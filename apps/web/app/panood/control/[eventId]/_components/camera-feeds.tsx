@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { RunnerRole } from '@/lib/panood-one-runner';
+import type { RunnerRole, SendsBy } from '@/lib/panood-one-runner';
 import { watchPanoodCameras, type PeerConnectionState } from '@/lib/panood-webrtc';
 import { getPanoodIceServers } from '@/app/panood/actions';
 
@@ -82,7 +82,17 @@ type FeedMap = Record<string, CameraFeed>;
 const CameraFeedsContext = createContext<FeedMap>({});
 
 /** Which of several open control rooms has the cameras (lib/panood-one-runner.ts). Without cameras at all: this one. */
-const RunnerContext = createContext<{ role: RunnerRole; runHere: () => void }>({ role: 'runs', runHere: () => {} });
+type Runner = {
+  role: RunnerRole;
+  runHere: () => void;
+  /** Standing by: how the screen that runs the show sends it to the viewers. */
+  otherSends: SendsBy;
+  /** How this one does, or would if it ran the show. */
+  mySends: SendsBy;
+  /** The desktop app's encoder and the program window say when they start and stop. */
+  saySends: (by: 'app' | 'window', yes: boolean) => void;
+};
+const RunnerContext = createContext<Runner>({ role: 'runs', runHere: () => {}, otherSends: null, mySends: null, saySends: () => {} });
 
 export function useRunner() {
   return useContext(RunnerContext);
@@ -99,6 +109,11 @@ export function useCameraFeed(slot: string | null): CameraFeed {
   const feeds = useContext(CameraFeedsContext);
   if (!slot) return EMPTY_FEED;
   return feeds[slot] ?? EMPTY_FEED;
+}
+
+/** Every camera this screen has, for the one place that needs them all: the show's sound. */
+export function useCameraFeeds(): Readonly<Record<string, CameraFeed>> {
+  return useContext(CameraFeedsContext);
 }
 
 export function CameraFeedsProvider({
@@ -120,6 +135,17 @@ export function CameraFeedsProvider({
 }) {
   const [feeds, setFeeds] = useState<FeedMap>({});
   const [role, setRole] = useState<RunnerRole>(streamingEnabled ? 'asking' : 'runs');
+
+  const [otherSends, setOtherSends] = useState<SendsBy>(null);
+  const [mySends, setMySends] = useState<SendsBy>(null);
+  const sending = useRef({ app: false, window: false });
+  const sendsNow = (): SendsBy => (sending.current.app ? 'app' : sending.current.window ? 'window' : null);
+  const saySends = useCallback((by: 'app' | 'window', yes: boolean) => {
+    if (sending.current[by] === yes) return;
+    sending.current[by] = yes;
+    setMySends(sendsNow());
+    viewerRef.current?.sendsChanged();
+  }, []);
 
   /**
    * Forget a camera's picture.
@@ -193,6 +219,8 @@ export function CameraFeedsProvider({
                 ? prev
                 : { ...prev, [slot]: { ...(prev[slot] ?? EMPTY_FEED), comingBack } },
             ),
+          sends: sendsNow,
+          onOther: setOtherSends,
           onRole: (next) => {
             setRole(next);
             if (next !== 'stands-by') return;
@@ -230,7 +258,10 @@ export function CameraFeedsProvider({
 
   const value = useMemo(() => feeds, [feeds]);
 
-  const runner = useMemo(() => ({ role, runHere: () => viewerRef.current?.runHere() }), [role]);
+  const runner = useMemo(
+    () => ({ role, runHere: () => viewerRef.current?.runHere(), otherSends, mySends, saySends }),
+    [role, otherSends, mySends, saySends],
+  );
 
   return (
     <RunnerContext.Provider value={runner}>

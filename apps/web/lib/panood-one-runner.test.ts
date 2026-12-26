@@ -1,22 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goesFirst, oneRunner, type RunnerClaim, type RunnerRole } from './panood-one-runner';
+import { goesFirst, oneRunner, runHereQuestion, standByWords, type RunnerClaim, type RunnerRole, type SendsBy } from './panood-one-runner';
 
-type Screen = ReturnType<typeof oneRunner> & { id: string; online: boolean; pictures: boolean; roles: RunnerRole[]; frozen: boolean };
+type Screen = ReturnType<typeof oneRunner> & { id: string; online: boolean; pictures: boolean; roles: RunnerRole[]; frozen: boolean; sends: SendsBy; other: SendsBy };
 
 /** Several screens on one channel. Messages arrive at once; a screen that is offline neither sends nor hears. */
 function venue() {
   let t = 1_000_000;
   const screens: Screen[] = [];
-  const open = (id: string, pictures = false): Screen => {
-    const me = { id, online: true, pictures, roles: [] as RunnerRole[], frozen: false } as Screen;
+  const open = (id: string, pictures = false, sends: SendsBy = null): Screen => {
+    const me = { id, online: true, pictures, roles: [] as RunnerRole[], frozen: false, sends: null, other: null } as unknown as Screen;
     Object.assign(
       me,
       oneRunner({
         id,
         now: () => t,
         hasPictures: () => me.pictures,
+        sends: () => me.sends,
+        onOther: (by) => (me.other = by),
         onRole: (r) => me.roles.push(r),
         send: (event, payload) => {
           if (!me.online) return;
@@ -24,6 +26,7 @@ function venue() {
         },
       }),
     );
+    me.sends = sends;
     screens.push(me);
     me.joined();
     return me;
@@ -161,7 +164,7 @@ test('a running screen in the background keeps the show: it answers without its 
 });
 
 test('two that run at once settle it the same way on both sides', () => {
-  const c = (over: Partial<RunnerClaim>): RunnerClaim => ({ id: 'x', since: 10, took: 0, pictures: false, ...over });
+  const c = (over: Partial<RunnerClaim>): RunnerClaim => ({ id: 'x', since: 10, took: 0, pictures: false, sends: null, ...over });
   const order = [c({ took: 9 }), c({ took: 5, pictures: true }), c({ pictures: true, since: 90 }), c({ since: 5 }), c({ id: 'a' }), c({ id: 'b' })];
   order.forEach((a, i) => order.forEach((b, j) => i !== j && assert.equal(goesFirst(a, b), i < j)));
 });
@@ -208,8 +211,90 @@ test('only the screen that runs the show answers a phone, and standing by it hol
 test('a screen that stands by says so, offers "Run it here", and its desktop encoder is silent', () => {
   const at = (p: string) => readFileSync(new URL(`../app/${p}`, import.meta.url), 'utf8');
   const C = 'panood/control/[eventId]';
-  assert.match(at(`${C}/_components/run-here.tsx`), /role !== 'stands-by'\) return null;[\s\S]*The show is run on another screen\.[\s\S]*label="Run it here"/);
+  assert.match(at(`${C}/_components/run-here.tsx`), /role !== 'stands-by'\) return null;[\s\S]*label="Run it here"/);
+  assert.match(standByWords(null, null).line, /The show is run on another screen\./);
   assert.match(at(`${C}/page.tsx`), /<RunHere \/>/);
   assert.match(at('dashboard/[eventId]/studio/panood/broadcast/control-room.tsx'), /<RunHereNotice role=\{role\}/);
-  assert.match(at(`${C}/_components/desktop-encoder-host.tsx`), /role === 'runs' && isTauri\(\)/);
+  const host = at(`${C}/_components/desktop-encoder-host.tsx`);
+  assert.match(host, /const shouldRun = canEncode && mayEncode;/);
+  assert.match(host, /if \(role !== 'stands-by' \|\| !otherSends\) return;\s+const stop = setTimeout\(\(\) => setMay\(false\), 1_000\);/);
+});
+
+test('the last "Run it here" goes first, then a screen that sends, then one with pictures, then the older', () => {
+  const claim = (over: Partial<RunnerClaim>): RunnerClaim => ({ id: 'a', since: 5, took: 0, pictures: false, sends: null, ...over });
+  const order = [
+    claim({ took: 9 }),
+    claim({ took: 8, sends: 'app', pictures: true, since: 1 }),
+    claim({ sends: 'window' }),
+    claim({ pictures: true }),
+    claim({ since: 1 }),
+    claim({}),
+    claim({ id: 'b' }),
+  ];
+  for (let i = 0; i < order.length; i += 1)
+    for (let j = i + 1; j < order.length; j += 1) {
+      assert.equal(goesFirst(order[i]!, order[j]!), true, `${i} before ${j}`);
+      assert.equal(goesFirst(order[j]!, order[i]!), false, `${j} not before ${i}`);
+    }
+});
+
+test('the screen that sends the show gets it back by itself after a gap', () => {
+  const v = venue();
+  const desk = v.open('desk', true, 'app');
+  v.pass(3);
+  const phone = v.open('phone');
+  v.pass(3);
+  assert.deepEqual(v.running(), ['desk']);
+  assert.equal(phone.other, 'app');
+  v.offline(desk);
+  v.pass(30);
+  assert.equal(phone.role(), 'runs', 'the phone took it while the desk was away');
+  v.back(desk);
+  v.pass(3);
+  assert.deepEqual(v.running(), ['desk']);
+});
+
+test('"Run it here" on a screen that can\u2019t send holds, although the other one sends', () => {
+  const v = venue();
+  const desk = v.open('desk', true, 'app');
+  v.pass(3);
+  const phone = v.open('phone');
+  v.pass(3);
+  phone.take();
+  assert.equal(desk.role(), 'stands-by');
+  assert.equal(desk.other, null, 'nobody else sends: its line stays open');
+  v.pass(60);
+  assert.deepEqual(v.running(), ['phone']);
+  desk.sendsChanged();
+  v.pass(10);
+  assert.deepEqual(v.running(), ['phone'], 'a press on a screen is not undone by itself');
+  desk.take();
+  assert.deepEqual(v.running(), ['desk']);
+});
+
+test('a screen that begins to send while another one that can\u2019t runs the show gets it; one that sends keeps it', () => {
+  const v = venue();
+  const phone = v.open('phone', true);
+  v.pass(3);
+  const desk = v.open('desk');
+  v.pass(3);
+  assert.deepEqual(v.running(), ['phone']);
+  desk.sends = 'window';
+  desk.sendsChanged();
+  assert.deepEqual(v.running(), ['desk']);
+  phone.sends = 'app';
+  phone.sendsChanged();
+  v.pass(20);
+  assert.deepEqual(v.running(), ['desk'], 'two that send: whoever runs it keeps it');
+  assert.equal(phone.other, 'window');
+});
+
+test('the press asks first only when the viewers would lose something, and says what', () => {
+  assert.equal(runHereQuestion(null, null), null);
+  assert.equal(runHereQuestion(null, 'app'), null);
+  assert.match(runHereQuestion('app', null)!.body, /^Your viewers will stop seeing the show, because this screen can\u2019t send it\./);
+  assert.match(runHereQuestion('app', 'window')!.body, /for a few seconds\. The other screen will need its stream key again/);
+  assert.doesNotMatch(runHereQuestion('window', 'app')!.body, /stream key/);
+  assert.match(standByWords('app', null).more, /sending the show to your viewers/);
+  assert.match(standByWords(null, 'app').more, /can\u2019t send it to your viewers/);
 });

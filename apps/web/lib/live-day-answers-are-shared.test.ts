@@ -448,9 +448,14 @@ test('2b · the guests’ day-of pages use the pulse; the 45 s re-render runs on
     const src = read(page);
     assert.match(src, /<PulsedLiveRefresher/, `${page} re-renders every 45 s again`);
     assert.doesNotMatch(src, /<LiveRefresher eventDate=/, `${page} still mounts the bare 45 s refresher`);
+    // Past the couple's "hide" switch, before the reads — on the table's sign and on the guest's own pass.
+    assert.equal((src.match(/if \(await hiddenAhead\) redirect\(`\/\$\{slug\}`\);\n\s*drawnOnEveryAnswer\(admin, event\.event_id, slug\);/g) ?? []).length, 2, `${page} asks the pulse after everything else again`);
+    assert.match(src, /function drawnOnEveryAnswer\([^)]*\)[^{]*\{\s*startAhead\(eventPulse\(slug\)\);/);
   }
   const findSeat = read('app/[slug]/find-seat/page.tsx');
-  assert.equal((findSeat.match(/pulseBaseline\(slug, null, renderedAt\)/g) ?? []).length, 2, 'find-seat: both the refresher and the name search take the baseline');
+  assert.match(findSeat, /const renderedAt = new Date\(\)\.toISOString\(\);[\s\S]*let pulseAhead = published \? startAhead\(pulseBaseline\(slug, null, renderedAt\)\) : null;/, 'find-seat: the baseline is asked beside the seats, not after them');
+  assert.match(findSeat, /if \(viewer\.kind === 'anonymous'\)[\s\S]*pulse=\{pulseAhead \? await pulseAhead : null\}/, 'find-seat: the name search takes the baseline');
+  assert.match(findSeat, /pulseAhead \?\?= startAhead\(pulseBaseline\(slug, null, renderedAt\)\);[\s\S]*<LiveRefresher[\s\S]{0,120}pulse=\{await pulseAhead\}/, 'find-seat: the refresher takes the baseline, seats shown or not');
   const search = read('app/[slug]/find-seat/_components/name-search.tsx');
   assert.match(search, /useEventPulse\(slug, eventDate, pulse, requery\);\s*useDayOfLiveTick\(eventDate && !pulse \? eventDate : null, requery\);/);
 });

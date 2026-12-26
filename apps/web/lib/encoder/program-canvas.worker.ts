@@ -21,8 +21,9 @@
  * HOW THE SOUND GETS HERE, AND WHY IT DRIVES THE PICTURE (S3). The page's audio graph
  * (`audio-mixer.ts`) hands this worker one end of a `MessageChannel`; the tap running on the
  * audio render thread posts every 128-frame quantum straight down it. Those quanta are the
- * only clock in this file. There is no `setInterval` and no `requestAnimationFrame` here any
- * more — S1 MEASURED what page/worker timers do when the window is minimised (26.0 ticks/s,
+ * clock. There is no `requestAnimationFrame` here, and the one `setInterval` only writes silence
+ * while no quantum comes at all (programme-timeline.ts), so a page whose sound may not start yet
+ * still sends its picture. The picture itself is never on a timer: S1 MEASURED what page/worker timers do when the window is minimised (26.0 ticks/s,
  * 635 gaps > 2 ticks in 540 s, worst 8.4 s; see audio-clock.ts for the full numbers), and a
  * live wedding cannot be at the mercy of which window the couple has in front. The audio
  * thread is real-time and visibility does not throttle it.
@@ -36,30 +37,31 @@
  *
  * S4: every tick also encodes `canvas` to H.264 (`new VideoFrame(canvas, { timestamp:
  * tick.timestampMicros })`), on the SAME master-clock timestamp the audio side stamps its AAC
- * packets from — see video-encode.ts for the config, the keyframe cadence, the mux-point drift
- * guard, and the bounded ring; this file only wires them to the real `VideoEncoder`.
+ * packets from — see video-encode.ts for the configs, the keyframe cadence, what happens to a
+ * late picture, and the bounded ring; this file only wires them to the real `VideoEncoder`.
  */
 
 import { ProgramCompositor, type ProgramPainter, type VideoFrameLike } from './program-compositor';
 import {
-  AUDIO_QUANTUM_FRAMES,
   AUDIO_SAMPLE_RATE,
   PROGRAM_FPS,
   createAudioMasterClock,
 } from './audio-clock';
 import { createAudioPacker, type AudioPacket } from './audio-packer';
+import { IDLE_EVERY_MS, createProgrammeTimeline } from './programme-timeline';
 import { PROGRAM_HEIGHT, PROGRAM_WIDTH, type ProgramFrameWire, type Region, type VideoSlot } from './program-plan';
 import type { ProgramAirDecision } from '../live-studio-publish-pure';
 import {
-  VIDEO_ENCODER_CONFIG,
   AUDIO_BITRATE,
   isKeyframeTick,
   createVideoEncodeSink,
   createChunkRing,
-  createDriftGuardedRing,
+  isLate,
+  ENCODE_QUEUE_LIMIT,
+  VIDEO_ENCODER_CONFIGS,
+  firstSupportedConfig,
   drainToWire,
   type MediaChunkWire,
-  type DriftEvent,
   type RingEntry,
 } from './video-encode';
 import type { ResolvedOverlays } from '../live-studio-overlays';
@@ -86,9 +88,8 @@ export type ProgramCanvasInbound =
   /** A transferred cloned `MediaStreamTrack` (WebKit path — the worker wraps it). */
   | { type: 'track'; slot: VideoSlot; track: MediaStreamTrack }
   /**
-   * The worker's end of the channel the audio tap posts quanta down. Until this arrives the
-   * worker has no clock at all and composites nothing — deliberately: a picture stamped on a
-   * timeline that does not exist yet is worse than no picture.
+   * The worker's end of the channel the audio tap posts quanta down. While none arrive the timeline goes on in silence
+   * (programme-timeline.ts), so the picture never waits for the sound.
    */
   | { type: 'audio-link'; port: MessagePort };
 
@@ -132,10 +133,14 @@ export type ProgramCanvasStats = {
   videoKeyframes: number;
   /** True once `decoderConfig.description` (the AVCDecoderConfigurationRecord) has been captured. */
   avccReady: boolean;
-  /** Mux-point drift events (`|videoTs − audioTs| > 100ms`) — the evidence bar is 0. */
-  videoDriftEvents: number;
-  /** Video chunks the drift guard dropped (never re-timestamped) instead of ringing. */
-  videoDriftDrops: number;
+  /** Pictures that left the encoder more than a second behind the sound. They are sent: their time is right. */
+  videoLate: number;
+  /** Pictures left out before the encoder, because it still had `ENCODE_QUEUE_LIMIT` to do. */
+  videoSkipped: number;
+  /** Is sound arriving from the page's audio graph? */
+  soundArrives: boolean;
+  /** Silence written because none did, in ms. */
+  silenceMs: number;
   /** Ring entries dropped for being unconsumed, not for drift — S5's backpressure, not S4's. */
   videoRingDrops: number;
   /**
@@ -168,7 +173,11 @@ export type ProgramCanvasOutbound =
    * FLV/RTMP muxer cannot decode a keyframe without them.
    */
   | { type: 'video-config'; description: ArrayBuffer; codec: string; width: number; height: number }
-  | { type: 'drift'; event: DriftEvent }
+  /**
+   * What this browser can encode, once, before any media. 'browser' = it said no to hardware and chooses by itself.
+   * A `false` or `null` here means nothing will ever be sent: Rust needs both halves.
+   */
+  | { type: 'support'; picture: 'hardware' | 'browser' | null; sound: boolean }
   /**
    * S18 · THE ENCODED MEDIA ITSELF — the message that was missing, and with it
    * the entire reason nothing this pipeline encodes ever reached YouTube.
@@ -319,8 +328,6 @@ compositor.setOverlayHook((_painter, frame) => {
 let startedAt = 0;
 let running = false;
 let audioPort: MessagePort | null = null;
-/** `currentFrame` of the first quantum we saw; everything downstream counts from it. */
-let originFrame: number | null = null;
 let framesRendered = 0;
 let audioQuanta = 0;
 let audioChunks = 0;
@@ -337,14 +344,12 @@ let encoder: AudioEncoder | null = null;
 let videoTickIndex = 0;
 let videoBytes = 0;
 let avccReady = false;
-let videoDriftEvents = 0;
-let videoDriftDrops = 0;
+let videoLate = 0;
+let videoSkipped = 0;
+/** A keyframe was due on a picture that was left out: the next one is it. */
+let keyframeDue = false;
 
-/**
- * The bounded ring (S5's consumer drains it) and, in front of it, the mux-point drift guard:
- * a video chunk stamped too far from the last known audio PTS is dropped rather than shipped
- * with a fabricated timestamp — see video-encode.ts's docblock for why re-stamping is wrong.
- */
+/** The bounded ring; the page drains it every tick. */
 let videoRing = createChunkRing(180); // 6s at 30fps of headroom before S5's consumer must run
 /**
  * S18 · the audio ring. Separate from the video one ON PURPOSE — see
@@ -355,44 +360,64 @@ let videoRing = createChunkRing(180); // 6s at 30fps of headroom before S5's con
  */
 let audioRing = createChunkRing(470);
 let audioSeq = 0;
-let driftGuardedRing = createDriftGuardedRing(videoRing, (event) => {
-  videoDriftEvents += 1;
-  videoDriftDrops += 1;
-  scope.postMessage({ type: 'drift', event });
-});
-let videoSink = createVideoEncodeSink({
-  onConfig: (description) => {
-    avccReady = true;
-    scope.postMessage(
-      {
-        type: 'video-config',
-        description,
-        codec: VIDEO_ENCODER_CONFIG.codec,
-        width: VIDEO_ENCODER_CONFIG.width,
-        height: VIDEO_ENCODER_CONFIG.height,
-      },
-      [description],
-    );
-  },
-  onChunk: (entry: RingEntry) => {
-    videoBytes += entry.data.byteLength;
-    driftGuardedRing.push(entry, lastAudioPtsMicros);
-  },
-});
+
+function makeVideoSink() {
+  return createVideoEncodeSink({
+    onConfig: (description) => {
+      avccReady = true;
+      const { codec, width, height } = VIDEO_ENCODER_CONFIGS[0]!;
+      scope.postMessage({ type: 'video-config', description, codec, width, height }, [description]);
+    },
+    onChunk: (entry: RingEntry) => {
+      videoBytes += entry.data.byteLength;
+      if (isLate(entry.timestampMicros, lastAudioPtsMicros)) videoLate += 1;
+      videoRing.push(entry);
+    },
+  });
+}
+let videoSink = makeVideoSink();
 
 let videoEncoder: VideoEncoder | null = null;
 
-function startVideoEncoder(): void {
+/** Close an encoder that may have closed itself (an error, or the page took the track away). */
+function closeCodec(codec: VideoEncoder | AudioEncoder | null): void {
+  if (codec && codec.state !== 'closed') codec.close();
+}
+
+/**
+ * Hardware first, else what the browser chooses. A setting that is accepted and then fails while encoding moves on to the
+ * next one: its first picture carries a new decoder configuration, which the page sends on before it.
+ */
+async function startVideoEncoder(from = 0): Promise<void> {
   if (videoEncoder || typeof VideoEncoder === 'undefined') return;
+  const run = started;
+  const at = await firstSupportedConfig(async (c) => (await VideoEncoder.isConfigSupported(c)).supported === true, from);
+  if (run !== started || !running) return;
+  const sound = typeof AudioEncoder !== 'undefined' && (await AudioEncoder.isConfigSupported(AUDIO_CONFIG).then((s) => s.supported === true, () => false));
+  if (run !== started || !running) return;
+  scope.postMessage({ type: 'support', picture: at < 0 ? null : at === 0 ? 'hardware' : 'browser', sound });
+  if (at < 0) return;
+  videoSink = makeVideoSink();
+  keyframeDue = true;
   const enc = new VideoEncoder({
     output: (chunk, metadata) => videoSink.handle(chunk, metadata),
     error: (err: DOMException) => {
       scope.postMessage({ type: 'error', where: 'video-encoder', message: err.message });
+      if (videoEncoder !== enc) return;
+      videoEncoder = null;
+      void startVideoEncoder(at + 1);
     },
   });
-  enc.configure(VIDEO_ENCODER_CONFIG);
+  enc.configure(VIDEO_ENCODER_CONFIGS[at]!);
   videoEncoder = enc;
 }
+
+const AUDIO_CONFIG: AudioEncoderConfig = {
+  codec: 'mp4a.40.2',
+  sampleRate: AUDIO_SAMPLE_RATE,
+  numberOfChannels: AUDIO_CHANNELS,
+  bitrate: AUDIO_BITRATE,
+};
 
 function startEncoder(): void {
   if (encoder || typeof AudioEncoder === 'undefined') return;
@@ -440,19 +465,14 @@ function startEncoder(): void {
       scope.postMessage({ type: 'error', where: 'audio-encoder', message: err.message });
     },
   });
-  enc.configure({
-    codec: 'mp4a.40.2',
-    sampleRate: AUDIO_SAMPLE_RATE,
-    numberOfChannels: AUDIO_CHANNELS,
-    bitrate: AUDIO_BITRATE,
-  });
+  enc.configure(AUDIO_CONFIG);
   encoder = enc;
 }
 
 function makePacker() {
   return createAudioPacker((packet: AudioPacket) => {
     lastAudioPtsMicros = packet.timestampMicros;
-    if (typeof AudioData === 'undefined' || !encoder) return;
+    if (typeof AudioData === 'undefined' || encoder?.state !== 'configured') return;
     const data = new AudioData({
       format: 'f32-planar',
       sampleRate: AUDIO_SAMPLE_RATE,
@@ -499,14 +519,21 @@ function makeClock() {
     compositor.tick();
     // S4: one encode per tick, stamped from the SAME counter the audio side stamps from —
     // this is the whole reason videoPTS and audioPTS cannot drift apart in steady state.
-    if (videoEncoder) {
-      const frame = new VideoFrame(canvas, { timestamp: tick.timestampMicros });
-      try {
-        videoEncoder.encode(frame, { keyFrame: isKeyframeTick(videoTickIndex) });
-      } finally {
-        frame.close();
-      }
+    if (videoEncoder?.state === 'configured') {
+      if (isKeyframeTick(videoTickIndex)) keyframeDue = true;
       videoTickIndex += 1;
+      if (videoEncoder.encodeQueueSize >= ENCODE_QUEUE_LIMIT) {
+        // Left out BEFORE the encoder: no later picture refers to it.
+        videoSkipped += 1;
+      } else {
+        const frame = new VideoFrame(canvas, { timestamp: tick.timestampMicros });
+        try {
+          videoEncoder.encode(frame, { keyFrame: keyframeDue });
+          keyframeDue = false;
+        } finally {
+          frame.close();
+        }
+      }
     }
     const skewMs = Math.abs(tick.timestampMicros - lastAudioPtsMicros) / 1000;
     if (skewMs > maxAvSkewMs) maxAvSkewMs = skewMs;
@@ -528,6 +555,26 @@ function makeClock() {
 let packer = makePacker();
 let clock = makeClock();
 
+function makeTimeline() {
+  return createProgrammeTimeline({
+    startedAtMs: performance.now(),
+    write: (planar, position) => {
+      framesRendered = position;
+      packer.push(planar);
+      clock.advance(position);
+    },
+    skip: (packets, position) => {
+      framesRendered = position;
+      packer.skip(packets);
+      clock.advance(position);
+    },
+  });
+}
+let timeline = makeTimeline();
+let idleTimer: ReturnType<typeof setInterval> | null = null;
+/** Which `start` this is; an answer that comes after a stop belongs to nobody. */
+let started = 0;
+
 /**
  * Rebuild the audio pipeline. `createProgramCanvas` terminates the worker on stop and builds a
  * new one on start, so a second `start` on the SAME worker cannot happen through its public
@@ -536,7 +583,6 @@ let clock = makeClock();
  * count. Rebuilding costs two allocations and removes the trap.
  */
 function resetAudio(): void {
-  originFrame = null;
   framesRendered = 0;
   audioQuanta = 0;
   audioChunks = 0;
@@ -547,50 +593,24 @@ function resetAudio(): void {
   ticksSinceStats = 0;
   packer = makePacker();
   clock = makeClock();
+  timeline = makeTimeline();
   videoTickIndex = 0;
   videoBytes = 0;
   avccReady = false;
-  videoDriftEvents = 0;
-  videoDriftDrops = 0;
+  videoLate = 0;
+  videoSkipped = 0;
+  keyframeDue = false;
   audioRing = createChunkRing(470);
   audioSeq = 0;
   videoRing = createChunkRing(180);
-  driftGuardedRing = createDriftGuardedRing(videoRing, (event) => {
-    videoDriftEvents += 1;
-    videoDriftDrops += 1;
-    scope.postMessage({ type: 'drift', event });
-  });
-  videoSink = createVideoEncodeSink({
-    onConfig: (description) => {
-      avccReady = true;
-      scope.postMessage(
-        {
-          type: 'video-config',
-          description,
-          codec: VIDEO_ENCODER_CONFIG.codec,
-          width: VIDEO_ENCODER_CONFIG.width,
-          height: VIDEO_ENCODER_CONFIG.height,
-        },
-        [description],
-      );
-    },
-    onChunk: (entry: RingEntry) => {
-      videoBytes += entry.data.byteLength;
-      driftGuardedRing.push(entry, lastAudioPtsMicros);
-    },
-  });
+  videoSink = makeVideoSink();
 }
 
-/** One quantum off the audio thread: pack it, then advance the clock it defines. */
+/** One quantum off the audio thread, onto the timeline: packed, and the clock moved on by it. */
 function onQuantum(currentFrame: number, frames: Float32Array): void {
   if (!running) return;
-  if (originFrame === null) originFrame = currentFrame;
   audioQuanta += 1;
-  // `currentFrame` is the index of the quantum's FIRST sample, so the count of frames the
-  // context has rendered once this quantum is done is one whole quantum past it.
-  framesRendered = currentFrame - originFrame + AUDIO_QUANTUM_FRAMES;
-  packer.push(frames);
-  clock.advance(framesRendered);
+  timeline.quantum(currentFrame, frames, performance.now());
 }
 
 function linkAudio(port: MessagePort): void {
@@ -684,8 +704,10 @@ function postStats(): void {
       videoChunks: v.chunks,
       videoKeyframes: v.keyframes,
       avccReady,
-      videoDriftEvents,
-      videoDriftDrops,
+      videoLate,
+      videoSkipped,
+      soundArrives: timeline.soundArrives(),
+      silenceMs: timeline.filledMs(),
       videoRingDrops: videoRing.stats().dropped,
       audioRingDrops: audioRing.stats().dropped,
       videoBytes,
@@ -700,13 +722,17 @@ scope.addEventListener('message', (ev) => {
     case 'start':
       startedAt = performance.now();
       running = true;
+      started += 1;
       resetAudio();
       startEncoder();
-      startVideoEncoder();
-      // No timer is started here. The first quantum off the audio thread starts the clock.
+      void startVideoEncoder();
+      // Not the picture's clock: it writes silence while no sound comes (programme-timeline.ts).
+      idleTimer = setInterval(() => running && timeline.idle(performance.now()), IDLE_EVERY_MS);
       return;
     case 'stop':
       running = false;
+      if (idleTimer !== null) clearInterval(idleTimer);
+      idleTimer = null;
       audioPort?.close();
       audioPort = null;
       // Flush THEN close: closing an encoder mid-flush drops the tail of the audio/video.
@@ -715,13 +741,13 @@ scope.addEventListener('message', (ev) => {
       void closing
         ?.flush()
         .catch(() => {})
-        .finally(() => closing.close());
+        .finally(() => closeCodec(closing));
       const closingVideo = videoEncoder;
       videoEncoder = null;
       void closingVideo
         ?.flush()
         .catch(() => {})
-        .finally(() => closingVideo.close());
+        .finally(() => closeCodec(closingVideo));
       detachSlot('primary');
       detachSlot('secondary');
       compositor.dispose();

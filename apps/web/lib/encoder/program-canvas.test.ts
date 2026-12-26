@@ -187,6 +187,60 @@ test('S2 — a real `overlays` option is forwarded verbatim, with qrSrc resolved
   host.dispose();
 });
 
+test('a change of the plan or the extras during the show reaches the worker; the same values again do not', async () => {
+  const host = installProgramBridge();
+  const w = fakeWorker();
+  const said = () => w.posted.map((p) => p.message).filter((x) => x.type === 'overlays' || x.type === 'air');
+  const extras = (title: string, mark: string | null) => ({
+    resolved: {
+      monogram: { text: 'J&M', position: 'top-right' as const, markDataUri: mark },
+      lowerThird: { title, subtitle: null, forced: false },
+      eventQr: null,
+    },
+    qrSrc: null,
+    lowerThirdFallback: 'J & M',
+  });
+  let drawn: ((png: string | null) => void)[] = [];
+  const canvas = createProgramCanvas({
+    overlays: extras('FIRST', null),
+    deps: {
+      createWorker: () => w.worker,
+      trackProcessor: null,
+      drawMark: () => new Promise((resolve) => drawn.push(resolve)),
+      ...fakeIntervals(),
+    },
+  });
+  canvas.update({ overlays: extras('FIRST', null) }); // before the start: kept, not sent
+  canvas.start();
+  assert.equal(said().length, 2);
+  w.posted.splice(0);
+
+  canvas.update({ air: null, overlays: extras('FIRST', null) });
+  assert.deepEqual(said(), []);
+  canvas.update({ air: { enforced: true, permittedSlots: ['cam1'] }, overlays: extras('SECOND', null) });
+  assert.deepEqual(said().map((x) => x.type), ['air', 'overlays']);
+  w.posted.splice(0);
+
+  // The couple's mark is drawn on the page first; what was asked for last wins, and a mark that fails leaves the initials.
+  canvas.update({ air: { enforced: true, permittedSlots: ['cam1'] }, overlays: extras('OLD', 'data:image/svg+xml,a') });
+  canvas.update({ air: { enforced: true, permittedSlots: ['cam1'] }, overlays: extras('NEW', 'data:image/svg+xml,b') });
+  drawn[1]!('data:image/png,b');
+  drawn[0]!('data:image/png,a');
+  await new Promise((r) => setImmediate(r));
+  const [only, ...more] = said() as { overlays: ResolvedOverlays }[];
+  assert.equal(more.length, 0);
+  assert.equal(only!.overlays.lowerThird?.title, 'NEW');
+  assert.equal(only!.overlays.monogram?.markDataUri, 'data:image/png,b');
+  drawn = [];
+  w.posted.splice(0);
+  canvas.update({ overlays: extras('NEW', 'data:image/svg+xml,broken') });
+  drawn[0]!(null);
+  await new Promise((r) => setImmediate(r));
+  assert.equal((said().at(-1) as { overlays: ResolvedOverlays }).overlays.monogram?.markDataUri, null);
+  canvas.stop();
+  host.dispose();
+});
+
 test('resolveQrUrl: null passes through; a relative path resolves against `location`, not the worker\'s own URL', () => {
   assert.equal(resolveQrUrl(null), null);
   // No `location` global in Node ⇒ returns the input unchanged (documented fallback).
@@ -347,8 +401,10 @@ test('onFrameCount fans out the worker\'s stats; onError its errors; stop unsubs
       videoChunks: 30,
       videoKeyframes: 1,
       avccReady: true,
-      videoDriftEvents: 0,
-      videoDriftDrops: 0,
+      videoLate: 0,
+      videoSkipped: 0,
+      soundArrives: true,
+      silenceMs: 0,
       videoRingDrops: 0,
       audioRingDrops: 0,
       videoBytes: 93_750,

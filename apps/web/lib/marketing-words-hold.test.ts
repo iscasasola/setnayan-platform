@@ -94,10 +94,10 @@ test('A1-026 · A1-055 · the Budget and Marketplace descriptions say what ships
   assert.doesNotMatch(compare, /wedding suppliers|wedding shortlist/);
 });
 
-test('A1-067 · A1-068 · /download says no "Trusted" and tells one story: it is the Live Watch app', () => {
+test('A1-067 · A1-068 · /download says no "Trusted", promises no streaming from the app yet, and sells planning no install', () => {
   const s = src('app/(shell)/download/page.tsx');
   assert.doesNotMatch(s, /Trusted/);
   assert.doesNotMatch(s, /one launch away|in their own window/);
-  assert.match(s, /streams your event with Live Watch/);
-  assert.match(s, /Only for streaming with Live Watch\. Planning needs no install\./);
+  assert.doesNotMatch(s, /streams your event|is for streaming your event/);
+  assert.match(s, /Only for streaming with Live Watch, once the app can send the show\. Planning needs no install\./);
 });

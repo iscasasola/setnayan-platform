@@ -105,6 +105,24 @@ export function fileHasTableColumn(rows: readonly CsvRow[]): boolean {
   return rows.length > 0 && Object.prototype.hasOwnProperty.call(rows[0], 'table');
 }
 
+/**
+ * 🪑 A WHOLE EMPTY TABLE COLUMN IS NEVER READ AS "TAKE EVERYBODY OFF": a file downloaded
+ * without the tables looks exactly like one whose cells were all cleared. With two or more guests seated the seats stay;
+ * one seated guest can still be cleared by their own cell. A +1 sits with their guest and is not counted apart. Rows
+ * that need a look count too: a table named on one of them is a filled cell.
+ */
+export function tableColumnTakesEverybodyOff(rows: readonly CsvRow[], world: SeatWorld): boolean {
+  if (!fileHasTableColumn(rows) || rows.some((r) => (r.table ?? '').trim() !== '')) return false;
+  const people = new Map(world.people.map((p) => [p.guest_id, p] as const));
+  const seated = new Set(world.seats.map((s) => s.guest_id));
+  let guests = 0;
+  for (const id of seated) {
+    const p = people.get(id);
+    if (p && !(p.plus_one_of_guest_id && people.has(p.plus_one_of_guest_id))) guests += 1;
+  }
+  return guests >= 2;
+}
+
 /** A new row's key, so the action can find the guest it just added (one name per file — `planGuestImport`). */
 export function arrivingKey(first: string, last: string, suffix: string | null | undefined): string {
   const n = (s: string | null | undefined) => (s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');

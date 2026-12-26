@@ -43,6 +43,7 @@
  */
 import ExcelJS from 'exceljs';
 import { guestExportTable, type ExportGuest, type GuestExportOpts } from './guest-export-file';
+import { SEAT_PLAN_NOT_GIVEN } from './guest-names-not-given';
 import { tableWords } from './table-words';
 import { effectiveCapacity, TABLE_SHAPE_WORD } from './seat-plan-engine/geometry';
 import { parseTableKind } from './seating';
@@ -290,6 +291,8 @@ function fontEverywhere(ws: ExcelJS.Worksheet): void {
 export type GuestWorkbookOpts = GuestExportOpts & {
   /** The Tables sheet and the tabs — null when the seat plan could not be read (then there is no Table column either). */
   tables: readonly WorkbookTable[] | null;
+  /** …and when they are null because this person was not given the seat plan, the file says that instead. */
+  seatPlanNotGiven?: boolean;
   /** For the workbook's properties only. */
   now?: Date;
 };
@@ -303,7 +306,7 @@ export const TABLES_FIRST_ROW = 3;
 export const TAB_FIRST_LINE = 9;
 
 /** 📖 The first sheet: how the file works, in plain words (owner 14 Dec 2026: *"make sure excel automates as well"*). */
-export function howToLines(withTables: boolean): string[] {
+export function howToLines(withTables: boolean, seatPlanNotGiven = false): string[] {
   return [
     'Your guest list — how this file works',
     '',
@@ -315,7 +318,9 @@ export function howToLines(withTables: boolean): string[] {
           '4 · The Tables sheet and the table tabs are protected, so a count is never typed over. Change a guest’s table on the Guests sheet.',
         ]
       : [
-          "1 · We couldn't read your seat plan when this file was made, so it has no Table column and no table tabs. Download your list again in a moment to get them.",
+          seatPlanNotGiven
+            ? '1 · You were not given the seat plan, so this file has no Table column and no table tabs. Uploading it moves no seat.'
+            : "1 · We couldn't read your seat plan when this file was made, so it has no Table column and no table tabs. Download your list again in a moment to get them.",
           '2 · To add a guest, type them on a new row of the Guests sheet.',
         ]),
     '5 · The grey columns (Guest of, RSVP, Reply set by) are for reading only: your guests’ answers stay as they gave them.',
@@ -344,7 +349,7 @@ export async function guestListWorkbook(guests: readonly ExportGuest[], opts: Gu
 
   // 0 · How to use ----------------------------------------------------------------------------------------------------
   const how = wb.addWorksheet(HOW_TO_SHEET);
-  howToLines(Boolean(col.table)).forEach((line, i) => {
+  howToLines(Boolean(col.table), opts.seatPlanNotGiven).forEach((line, i) => {
     const cell = how.getCell(i + 1, 1);
     cell.value = line;
     cell.font = { name: FONT, size: i === 0 ? 16 : 12, bold: i === 0 };
@@ -392,8 +397,8 @@ export async function guestListWorkbook(guests: readonly ExportGuest[], opts: Gu
   if (!col.table) {
     // 🔒 HONEST: the seat plan could not be read — no Table column, so no table sheets that would read "nobody seated".
     const ts = wb.addWorksheet(TABLES_SHEET);
-    ts.getCell('A1').value = "We couldn't read your seat plan just now, so this file has no Table column and no table tabs.";
-    ts.getCell('A2').value = 'Download your list again in a moment to get them. Nothing in your seat plan has changed.';
+    ts.getCell('A1').value = opts.seatPlanNotGiven ? `${SEAT_PLAN_NOT_GIVEN} This file has no Table column and no table tabs.` : "We couldn't read your seat plan just now, so this file has no Table column and no table tabs.";
+    ts.getCell('A2').value = opts.seatPlanNotGiven ? 'Uploading this file moves no seat.' : 'Download your list again in a moment to get them. Nothing in your seat plan has changed.';
     ts.getColumn(1).width = 90;
     fontEverywhere(ts);
     return Buffer.from(await wb.xlsx.writeBuffer());

@@ -31,7 +31,7 @@ import {
 import type { PanoodMomentRow } from '@/lib/panood-moments';
 import type { PanoodControlState } from '@/lib/panood-control';
 import { RunHereNotice } from '@/app/panood/control/[eventId]/_components/run-here';
-import type { RunnerRole } from '@/lib/panood-one-runner';
+import type { RunnerRole, SendsBy } from '@/lib/panood-one-runner';
 import { watchPanoodCameras, type PeerConnectionState } from '@/lib/panood-webrtc';
 import { getPanoodIceServers } from '@/app/panood/actions';
 import { panoodStreamingEnabled } from '@/lib/panood-camera-seats-pure';
@@ -292,6 +292,13 @@ export function PanoodControlRoom({
   }, []);
   const viewerRef = useRef<ReturnType<typeof watchPanoodCameras> | null>(null);
   const [role, setRole] = useState<RunnerRole>('runs');
+  const [otherSends, setOtherSends] = useState<SendsBy>(null);
+  // An open program window during the show is what the host's encoder sends to the viewers.
+  const [windowOpen, setWindowOpen] = useState(false);
+  const mySends: SendsBy = windowOpen && live ? 'window' : null;
+  const mySendsRef = useRef(mySends);
+  mySendsRef.current = mySends;
+  useEffect(() => viewerRef.current?.sendsChanged(), [mySends]);
   useEffect(() => {
     if (!streamingOn) return;
     let viewer: ReturnType<typeof watchPanoodCameras> | null = null;
@@ -318,6 +325,8 @@ export function PanoodControlRoom({
               track.onmute = () => dropSlot(slot);
             }
           },
+          sends: () => mySendsRef.current,
+          onOther: setOtherSends,
           onRole: (next) => {
             setRole(next);
             if (next !== 'stands-by') return;
@@ -369,7 +378,7 @@ export function PanoodControlRoom({
   const bridgeRef = useRef<ReturnType<typeof installProgramBridge> | null>(null);
   const popoutRef = useRef<Window | null>(null);
   useEffect(() => {
-    bridgeRef.current = installProgramBridge();
+    bridgeRef.current = installProgramBridge(undefined, undefined, setWindowOpen);
     return () => {
       bridgeRef.current?.dispose();
       bridgeRef.current = null;
@@ -513,7 +522,7 @@ export function PanoodControlRoom({
       style={fitHeight ? { height: `${fitHeight}px` } : undefined}
     >
       {dialog}
-      <RunHereNotice role={role} runHere={() => viewerRef.current?.runHere()} />
+      <RunHereNotice role={role} runHere={() => viewerRef.current?.runHere()} otherSends={otherSends} mySends={mySends} />
       {/* ── STATUS STRIP · 44px ────────────────────────────────────────────────────────────
           Everything the page header used to spend ~150px saying, in one row that is also useful
           during a show. 44px and not 32 because `globals.css` puts `min-height:44px` on every

@@ -64,6 +64,10 @@ export type ProgramFrame = {
 export type ProgramBridge = {
   get: () => ProgramFrame;
   subscribe: (fn: (frame: ProgramFrame) => void) => () => void;
+  /** The program window says whether the browser refused its sound. Missing on a bridge from before this. */
+  saySilent?: (silent: boolean) => void;
+  /** The program window says that it is there, and when it goes. */
+  sayOpen?: (open: boolean) => void;
 };
 
 /** Property name on `window`. Prefixed + versioned so a stale pop-out can't half-bind. */
@@ -89,7 +93,11 @@ export const EMPTY_FRAME: ProgramFrame = {
  * setter to push new frames. Call the returned `dispose` on unmount so a
  * re-mounted control room never leaves a dead bridge behind.
  */
-export function installProgramBridge(initial: ProgramFrame = EMPTY_FRAME): {
+export function installProgramBridge(
+  initial: ProgramFrame = EMPTY_FRAME,
+  onSilent: (silent: boolean) => void = () => {},
+  onOpen: (open: boolean) => void = () => {},
+): {
   publish: (frame: ProgramFrame) => void;
   dispose: () => void;
 } {
@@ -106,6 +114,8 @@ export function installProgramBridge(initial: ProgramFrame = EMPTY_FRAME): {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
+    saySilent: (silent) => onSilent(silent),
+    sayOpen: (open) => onOpen(open),
   };
 
   return {

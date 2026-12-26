@@ -693,9 +693,15 @@ export function AccordionLockButton({
 export function ChangePickButton({
   eventId,
   vendorId,
+  className = 'changebtn',
+  children,
 }: {
   eventId: string;
   vendorId: string;
+  /** Another page's own button classes; the word then sits in a `.lbl`. */
+  className?: string;
+  /** Stands beside the button, and goes with it when the step is refused. */
+  children?: ReactNode;
 }) {
   const [isPending, startTransition] = useTransition();
   const save = useSaveLoader();
@@ -704,10 +710,10 @@ export function ChangePickButton({
   // Not offered again where it was refused: why, and the way on, stand in its place.
   if (refused) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={refused} />;
   return (
-    <div className="lockbar">
+    <div className={className === 'changebtn' ? 'lockbar' : 'flex flex-wrap gap-2'}>
       <button
         type="button"
-        className="changebtn"
+        className={className}
         disabled={isPending}
         onClick={() => {
           haptic('tick');
@@ -727,8 +733,9 @@ export function ChangePickButton({
         }}
       >
         <RotateCcw aria-hidden className="mr-1 inline h-3 w-3" strokeWidth={2} />
-        {isPending ? 'Reopening…' : 'Change pick'}
+        <span className="lbl">{isPending ? 'Reopening…' : 'Change pick'}</span>
       </button>
+      {children}
       {said ? (
         <p role="alert" className="mt-1 text-xs text-[rgb(var(--color-danger))]">
           {said}

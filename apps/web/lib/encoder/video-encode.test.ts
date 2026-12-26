@@ -12,12 +12,13 @@ import assert from 'node:assert/strict';
 import {
   KEYFRAME_INTERVAL_TICKS,
   VIDEO_ENCODER_CONFIG,
-  DRIFT_THRESHOLD_MS,
+  LATE_AFTER_MS,
   isKeyframeTick,
-  checkDrift,
+  isLate,
   createVideoEncodeSink,
   createChunkRing,
-  createDriftGuardedRing,
+  VIDEO_ENCODER_CONFIGS,
+  firstSupportedConfig,
   type RingEntry,
   type VideoChunkLike,
   type VideoChunkMetadataLike,
@@ -112,39 +113,24 @@ test('config-before-media: a second description (should not happen, but if it di
   assert.equal(configCalls, 1);
 });
 
-/* ── the drift guard ────────────────────────────────────────────────────────────────────── */
+/* ── late pictures, and what the browser can encode ─────────────────────────────────────── */
 
-test('checkDrift: null in sync, event past the threshold, and the threshold is exactly 100ms', () => {
-  assert.equal(DRIFT_THRESHOLD_MS, 100);
-  assert.equal(checkDrift(0, 0), null);
-  assert.equal(checkDrift(50_000, 0), null, '50ms is within the guard');
-  assert.equal(checkDrift(100_000, 0), null, 'exactly 100ms is within the guard (> not >=)');
-  const event = checkDrift(150_000, 0);
-  assert.ok(event);
-  assert.equal(event?.type, 'drift');
-  assert.equal(event?.deltaMs, 150);
+test('a picture counts as late only when it is more than a second behind the sound', () => {
+  assert.equal(isLate(0, 0), false);
+  assert.equal(isLate(0, LATE_AFTER_MS * 1_000), false, 'exactly the threshold is not late');
+  assert.equal(isLate(0, LATE_AFTER_MS * 1_000 + 1), true);
+  assert.equal(isLate(5_000_000, 0), false, 'ahead of the sound is not late');
 });
 
-test('drift-guarded ring: an out-of-sync chunk is dropped (never re-timestamped) and reported once', () => {
-  const ring = createChunkRing(4);
-  const driftEvents: unknown[] = [];
-  const guarded = createDriftGuardedRing(ring, (e) => driftEvents.push(e));
-
-  const inSync: RingEntry = { keyframe: true, timestampMicros: 33_000, seq: 0, data: new Uint8Array([1]) };
-  const outOfSync: RingEntry = { keyframe: false, timestampMicros: 500_000, seq: 1, data: new Uint8Array([2]) };
-
-  guarded.push(inSync, 32_500);
-  guarded.push(outOfSync, 33_000); // |500000 - 33000| / 1000 = 467ms > 100ms
-
-  assert.equal(driftEvents.length, 1);
-  assert.equal(guarded.stats().driftEvents, 1);
-  assert.equal(guarded.stats().droppedForDrift, 1);
-  const drained = ring.drain();
-  assert.equal(drained.length, 1, 'only the in-sync chunk reached the ring');
-  assert.equal(drained[0]?.seq, 0);
-  // The dropped chunk's timestamp is untouched anywhere in this module — there is no
-  // re-timestamping code path to sabotage, which is the guard: nothing here ever writes
-  // to `entry.timestampMicros`.
+test('hardware is asked for first, then the browser may choose; the picture is the same', async () => {
+  const [first, second] = VIDEO_ENCODER_CONFIGS;
+  assert.equal(first?.hardwareAcceleration, 'prefer-hardware');
+  assert.deepEqual({ ...second, hardwareAcceleration: 'prefer-hardware' }, first);
+  assert.equal(await firstSupportedConfig(async () => true), 0);
+  assert.equal(await firstSupportedConfig(async (c) => c.hardwareAcceleration !== 'prefer-hardware'), 1);
+  assert.equal(await firstSupportedConfig(async () => true, 1), 1, 'after a failure the next one is asked');
+  assert.equal(await firstSupportedConfig(async () => true, 2), -1, 'and never the same one again');
+  assert.equal(await firstSupportedConfig(() => Promise.reject(new TypeError('no such codec'))), -1);
 });
 
 /* ── the bounded ring, on its own ───────────────────────────────────────────────────────── */

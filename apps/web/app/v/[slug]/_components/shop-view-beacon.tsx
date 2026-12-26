@@ -37,7 +37,7 @@ export function ShopViewBeacon({ vendorProfileId }: { vendorProfileId: string })
     } catch {
       /* no address to read — an un-tagged view */
     }
-    void recordVendorProfileView({ vendorProfileId, source: 'profile_direct', utm, eventId: null }).catch(() => {});
+    void recordVendorProfileView({ vendorProfileId, source: 'profile_direct', utm }).catch(() => {});
   }, [vendorProfileId]);
   return null;
 }

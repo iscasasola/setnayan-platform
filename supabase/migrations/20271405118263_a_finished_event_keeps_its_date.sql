@@ -3,9 +3,10 @@
 --
 -- A booked QR carries the date agreed with the supplier and sets it on the event when the hosts claim it. Once the
 -- event is over there is no date left to agree, so a code for another date is refused with `event_finished` and
--- nothing is written. A code for the event's own date is claimed as before. The hosts' own date change is untouched.
+-- nothing is written. On an event of several days, a code dated after its last day is refused too (`after_last_day`):
+-- the first day cannot move past the last. A code for the event's own date is claimed as before. The hosts' own date change is untouched.
 --
--- `vendor_claim_locked_qr` is the shipped body with that one check added (step 00). No price, fee or grant changes.
+-- `vendor_claim_locked_qr` is the shipped body with those two checks added (step 00). No price, fee or grant changes.
 -- ═══════════════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.vendor_claim_locked_qr(p_token text, p_event_id uuid)
@@ -30,6 +31,7 @@ DECLARE
   v_seatless   INT := 0;
   v_was_date   DATE;
   v_was_prec   TEXT;
+  v_was_end    DATE;
 BEGIN
   IF v_uid IS NULL THEN
     RETURN jsonb_build_object('status', 'unauthenticated');
@@ -71,7 +73,7 @@ BEGIN
   -- closed by the hosts). An event dated only to a month or a year is over once that whole period has passed. The hosts
   -- can still change the date themselves, on their own page.
   IF t.event_date IS NOT NULL THEN
-    SELECT event_date, event_date_precision INTO v_was_date, v_was_prec
+    SELECT event_date, event_date_precision, event_end_date INTO v_was_date, v_was_prec, v_was_end
       FROM public.events WHERE event_id = p_event_id;
     IF NOT (v_was_date IS NOT DISTINCT FROM t.event_date AND v_was_prec IS NOT DISTINCT FROM 'day')
        AND public.papic_event_is_done(p_event_id)
@@ -81,6 +83,11 @@ BEGIN
              ELSE '-infinity'::timestamp
            END) <= (now() AT TIME ZONE 'Asia/Manila') THEN
       RETURN jsonb_build_object('status', 'event_finished', 'event_date', v_was_date);
+    END IF;
+    -- An event of several days keeps its last day, so its first day cannot move past it: refused in plain words here,
+    -- where step (d0) would otherwise break on the table's own rule (`events_end_date_after_start`).
+    IF t.event_date > v_was_end THEN
+      RETURN jsonb_build_object('status', 'after_last_day', 'event_end_date', v_was_end);
     END IF;
   END IF;
 

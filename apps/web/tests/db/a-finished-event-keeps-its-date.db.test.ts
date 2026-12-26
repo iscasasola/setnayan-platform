@@ -101,6 +101,13 @@ test('an event of several days that is still running is not finished', async () 
   assert.equal((await claim(await event(-3, 'day', 3), 1)).status, 'ok');
 });
 
+test('an event of several days still ahead: a code after its last day is refused in plain words, not by an error', async () => {
+  assert.deepEqual(await claim(await event(40, 'day', 42), 43), { status: 'after_last_day', moved: false, code: 'pending', booked: 0 });
+  // Its last day itself, and any earlier day, work as before.
+  assert.equal((await claim(await event(40, 'day', 42), 42)).status, 'ok');
+  assert.equal((await claim(await event(40, 'day', 42), 38)).status, 'ok');
+});
+
 test('dated only to a year: not finished while that year runs, finished once it has passed', async () => {
   // The first day of this year has passed for most of the year; the event itself has not.
   const running = await event(0, 'year');

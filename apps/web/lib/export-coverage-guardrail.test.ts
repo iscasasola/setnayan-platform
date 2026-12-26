@@ -241,6 +241,8 @@ const DELIBERATE_EXCLUSIONS: Record<string, string> = {
     'started the purchase (an actor stamp); the plan itself is the shop’s vendor_subscriptions rows. ' +
     'Service-role only. Same decision as lib/export-completeness.ts.',
   // ── added 2026-10-08 with the table itself (the E-Gifts wish list) ──
+  event_egift_method_stamps:
+    'Which account added a way to give and which last changed it, with the times: two actor stamps on the EVENT\'s row, written by the database and read by the server only. Nothing here was typed by or describes the exporting person; the way to give itself is event_egift_methods (KNOWN_GAPS below). Same call as event_wish_items after it. Erasure nulls both stamps (AUTHOR_UUID_NULLS).',
   event_wish_items:
     'What an EVENT’s hosts would love as a gift — a name, an optional ' +
     'price, a photo, a link. Its only subject-identifying column is ' +

@@ -120,6 +120,13 @@ export const AREA_LEVEL_WORD: Readonly<Record<'edit' | 'view' | 'off', string>> 
   off: 'Off',
 };
 
+/** A part nobody opened and no host pressed Off (`hosts_off`). Closed like Off — but nobody said Off. */
+export const AREA_UNSET_WORD = 'Not set';
+
+export function areaIsUnset(permissions: ModeratorPermissions | null | undefined, area: DelegateArea): boolean {
+  return Boolean(permissions) && resolveAreaLevel(permissions, area) === null && !permissions!.hosts_off?.includes(area);
+}
+
 export type AreaChoice = 'edit' | 'view' | 'off';
 
 /**
@@ -269,7 +276,7 @@ export const COORDINATOR_OFF_AREAS: Readonly<Record<DelegateArea, AreaLevel>> = 
 export function materializeAreas(
   perms: ModeratorPermissions,
 ): Partial<Record<DelegateArea, AreaLevel>> {
-  // A row that already has a map keeps it: a part nobody named stays unnamed, so "not set" is never saved as an Off.
+  // A row that already has a map keeps it: a part nobody named stays unnamed, so "not set" is never saved as an answer.
   if (perms.areas) return { ...perms.areas };
   const out: Partial<Record<DelegateArea, AreaLevel>> = {};
   for (const area of DELEGATE_AREAS) out[area] = resolveAreaLevel(perms, area);

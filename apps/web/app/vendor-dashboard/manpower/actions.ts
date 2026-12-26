@@ -38,6 +38,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { resolveActiveShopId } from '@/lib/active-shop';
 
@@ -141,7 +142,7 @@ export async function acceptManpowerGig(
     p_gig_id: gigId,
   });
   if (error) {
-    return { status: 'error', message: error.message };
+    return { status: 'error', message: shopRefusal('claimGig', error) };
   }
   const out = (data ?? {}) as { ok?: boolean; reason?: string; event_id?: string };
   if (!out.ok) {
@@ -227,7 +228,7 @@ export async function completeGig(gigId: string): Promise<CompleteGigResult> {
     .select('event_id')
     .maybeSingle();
 
-  if (error) return { status: 'error', message: error.message };
+  if (error) return { status: 'error', message: shopRefusal('completeGig', error) };
   if (!updated) return { status: 'not_accepted' };
 
   revalidatePath('/vendor-dashboard/manpower');
@@ -285,7 +286,7 @@ export async function cancelGig(
     .select('event_id')
     .maybeSingle();
 
-  if (error) return { status: 'error', message: error.message };
+  if (error) return { status: 'error', message: shopRefusal('cancelGig', error) };
   if (!updated) return { status: 'not_found_or_unauthorized' };
 
   revalidatePath('/vendor-dashboard/manpower');
@@ -381,7 +382,7 @@ export async function postManpowerGig(formData: FormData): Promise<void> {
   if (insertError) {
     redirect(
       `/dashboard/${eventId}/manpower?error=` +
-        encodeURIComponent(insertError.message || 'Could not post gig.'),
+        encodeURIComponent(shopRefusal('postManpowerGig', insertError)),
     );
   }
 

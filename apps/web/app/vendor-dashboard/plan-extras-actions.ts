@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -106,8 +107,7 @@ export async function supplierPlanExtra(_prev: PlanExtraResult | null, formData:
       p_price_php: price,
     });
     if (error || typeof newId !== 'string') {
-      logQueryError('supplierPlanExtra.branch_copy', error ?? { message: 'no id' }, { vendorProfileId: ctx.vendorProfileId }, 'graceful_degrade');
-      return { ok: false, message: error?.message && /branch|price|Service/i.test(error.message) ? error.message : 'We could not copy the card. Please try again.' };
+      return { ok: false, message: shopRefusal('supplierPlanExtra.branch_copy', error) };
     }
     revalidatePath('/vendor-dashboard/services');
     revalidateShopPage(ctx.vendorProfileId);

@@ -12,6 +12,7 @@ import { SecureAccountBanner } from './_components/secure-account-banner';
 import { PendingVendorInquiryDispatcher } from './_components/pending-vendor-inquiry-dispatcher';
 import { AnonGateProvider } from '@/app/_components/anon-gate/anon-gate-context';
 import { dispatchPendingInquiries } from '@/lib/pending-inquiries';
+import { hostsAnEvent } from '@/lib/hosts-an-event';
 import { fetchUserRoleSummary } from '@/lib/roles';
 import { needsTermsAgreement, neverAgreedToTerms } from '@/lib/terms-agreement';
 import { TermsReacceptSheetLazy } from '@/app/_components/terms-reaccept/terms-reaccept-sheet-lazy';
@@ -225,8 +226,9 @@ export default async function DashboardLayout({
       ) : null}
       {/* 🔦 The host's spotlight journey — create the event → Event Hub → guests → suppliers (owner
           2026-10-02). Here in the layout so it survives a page change and the ring glides on to the
-          next page. The old welcome above stays off (`lib/tip-popups.ts`). */}
-      {!termsAsk ? <Spotlight tourKey="host_spotlight_v1" seenKeys={profile ? (profile.tour_seen_keys ?? []) : null} name={profile?.display_name ?? null} replay /> : null}
+          next page. The old welcome above stays off (`lib/tip-popups.ts`). It starts on its own only for a host of an
+          event (`hostsAnEvent`); a helper meets it when they make one of their own. */}
+      {!termsAsk ? <Spotlight tourKey="host_spotlight_v1" seenKeys={profile ? (profile.tour_seen_keys ?? []) : null} name={profile?.display_name ?? null} replay mayStart={() => hostsAnEvent(supabase, user.id)} /> : null}
     </div>
   );
 }

@@ -30,6 +30,9 @@ import {
   togglePaymentMethodShown,
 } from './actions';
 import { AddPaymentMethod } from './_components/add-payment-method';
+import { RemovePrimaryOption } from './_components/remove-primary-option';
+import { SwitchPrimaryOption } from './_components/switch-primary-option';
+import { isCoupleVisible } from '@/lib/deposit-pay-step';
 import { FormFlash } from '@/app/_components/forms/form-flash';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { StayConfirmForm, StayForm } from '@/app/_components/stay-form';
@@ -121,6 +124,18 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
   const linkAsks = vendorPaywallApplies(await isShopProActive(supabase, profile.vendor_profile_id));
   const isPro = !linkAsks;
 
+  // What clients see now, by the pay screen's own rule: only these can be the primary option.
+  const seen = methods.filter((m) => isCoupleVisible(m, isPro));
+  const seenIds = new Set(seen.map((m) => m.payment_method_id));
+  const othersOf = (id: string) =>
+    seen
+      .filter((o) => o.payment_method_id !== id)
+      .map((o) => ({
+        id: o.payment_method_id,
+        title: o.account_number ? `${cardTitle(o)} ${maskAccountNumber(o.account_number)}` : cardTitle(o),
+      }));
+  const noPrimary = methodsMeasured && seen.length > 1 && !methods.some((m) => m.is_primary);
+
   // Pre-resolve QR thumbnails through the shared helper, which presigns only a
   // ref that satisfies THIS supplier's own policy and
   // passes legacy http(s) values through unchanged.
@@ -159,6 +174,11 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
       ) : null}
 
       <section className="mb-6 space-y-3">
+        {noPrimary ? (
+          <p className="text-sm text-ink/70">
+            No primary option. Clients see your options in the order you added them. Press Make primary on the one you want first.
+          </p>
+        ) : null}
         {!methodsMeasured ? (
           <div className="rounded-2xl border border-dashed border-ink/20 px-5 py-8 text-center">
             <p className="text-sm font-medium text-ink">
@@ -282,9 +302,16 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
                   </div>
                 </div>
 
+                {m.is_primary && !seenIds.has(m.payment_method_id) ? (
+                  <SwitchPrimaryOption others={othersOf(m.payment_method_id)} returnTo={returnTo} />
+                ) : null}
+
                 {/* Per-card actions. */}
                 <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
-                  {!m.is_primary ? (
+                  {!m.is_primary && !seenIds.has(m.payment_method_id) ? (
+                    <p className="text-xs text-ink/55">Can&rsquo;t be primary while clients can&rsquo;t see it.</p>
+                  ) : null}
+                  {!m.is_primary && seenIds.has(m.payment_method_id) ? (
                     <StayForm door="supPayments.setPrimaryPaymentMethod" action={setPrimaryPaymentMethod}>
                       {back}
                       <input type="hidden" name="payment_method_id" value={m.payment_method_id} />
@@ -326,24 +353,39 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
                       whole console crashes the moment a shop has ONE saved
                       option (prod 2026-09-19). The confirm lives in the client
                       <ConfirmForm> instead. Guard: no-function-props-to-client.test.ts */}
-                  <StayConfirmForm
-                    door="supPayments.deletePaymentMethod"
-                    action={deletePaymentMethod}
-                    title="Remove this payment option?"
-                    message="Clients will no longer see it."
-                    confirmLabel="Remove"
-                    className="ml-auto"
-                  >
-                    {back}
-                    <input type="hidden" name="payment_method_id" value={m.payment_method_id} />
-                    <SubmitButton
-                      pendingLabel="Removing…"
-                      className="inline-flex items-center gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-xs font-medium text-ink/55 transition-colors hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700"
+                  {m.is_primary && seen.some((o) => o.payment_method_id !== m.payment_method_id) ? (
+                    <RemovePrimaryOption
+                      methodId={m.payment_method_id}
+                      others={othersOf(m.payment_method_id)}
+                      returnTo={returnTo}
+                    />
+                  ) : (
+                    <StayConfirmForm
+                      door="supPayments.deletePaymentMethod"
+                      action={deletePaymentMethod}
+                      title="Remove this payment option?"
+                      message={
+                        m.is_primary
+                          ? 'This is your primary option, and no other option clients can see can take its place. Clients will have no way here to pay you until you add or show one.'
+                          : seen.length === 1 && seenIds.has(m.payment_method_id)
+                            ? 'This is the only option clients can see. They will have no way here to pay you until you add or show one.'
+                            : 'Clients will no longer see it.'
+                      }
+                      confirmLabel="Remove"
+                      className="ml-auto"
                     >
-                      <Trash2 aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Delete
-                    </SubmitButton>
-                  </StayConfirmForm>
+                      {back}
+                      <input type="hidden" name="payment_method_id" value={m.payment_method_id} />
+                      {m.is_primary ? <input type="hidden" name="leave_none" value="yes" /> : null}
+                      <SubmitButton
+                        pendingLabel="Removing…"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-xs font-medium text-ink/55 transition-colors hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700"
+                      >
+                        <Trash2 aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        Delete
+                      </SubmitButton>
+                    </StayConfirmForm>
+                  )}
                 </div>
               </article>
             );

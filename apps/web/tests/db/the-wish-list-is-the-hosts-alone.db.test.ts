@@ -546,6 +546,7 @@ test('both host policies carry exactly the E-Gifts ways-to-give predicate', asyn
   const BUDGET_IS_OFF = /^\s*\(?NOT \(event_id IN \( SELECT helper_off_event_ids\('budget'::text\) AS helper_off_event_ids\)\)\)?\s*$/i;
   const OR_EVERY_PART_OFF = /^\s*\(?\(?NOT \(event_id IN \( SELECT seat_closed_event_ids\(NULL::text\) AS seat_closed_event_ids\)\)\) OR \(event_id IN \( SELECT helper_off_event_ids\(NULL::text\) AS helper_off_event_ids\)\)\)?\s*$/i;
   const EGIFT_OPEN = '(NOT (event_id IN ( SELECT egift_methods_closed_event_ids() AS egift_methods_closed_event_ids)))';
+  const NOT_A_HELPER = '(NOT (event_id IN ( SELECT helper_seat_event_ids() AS helper_seat_event_ids)))';
   const WAYS_TO_GIVE_CHANGED_BY: Record<string, (r: { qual: string; with_check: string }) => boolean> = {
     INSERT: (r) => r.qual === null && r.with_check === EGIFT_OPEN,
     UPDATE: (r) => r.qual === EGIFT_OPEN && r.with_check === EGIFT_OPEN,
@@ -559,6 +560,11 @@ test('both host policies carry exactly the E-Gifts ways-to-give predicate', asyn
     if (r.tablename === 'event_gift_records' && r.cmd === 'SELECT' && BUDGET_IS_OFF.test(r.qual ?? '')) continue;
     // Who changes the ways to give: the hosts, and a working coordinator with Budget & payments (20271408397215).
     if (r.tablename === 'event_egift_methods' && WAYS_TO_GIVE_CHANGED_BY[r.cmd]?.(r)) continue;
+    // A gift record is corrected by the same seats, and a wish is changed by no helper (20271408419736). USING alone also
+    // holds the changed row of an UPDATE.
+    if (r.tablename === 'event_gift_records' && r.cmd === 'UPDATE' && r.qual === EGIFT_OPEN && r.with_check === null) continue;
+    if (r.tablename === 'event_wish_items' && r.cmd === 'INSERT' && r.qual === null && r.with_check === NOT_A_HELPER) continue;
+    if (r.tablename === 'event_wish_items' && (r.cmd === 'UPDATE' || r.cmd === 'DELETE') && r.qual === NOT_A_HELPER && r.with_check === null) continue;
     assert.match(`${r.qual ?? ''} ${r.with_check ?? ''}`, /^\s*\(?NOT is_limited_helper\(event_id\)\)?\s*(null)?\s*$/i, `${r.tablename} ${r.cmd}: a RESTRICTIVE policy that is not the limited-seat refusal`);
   }
   assert.equal(pol.rows.length, 3, 'one policy per table — no second door');

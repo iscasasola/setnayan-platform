@@ -84,6 +84,7 @@ import { eventTypePhotoSrc, eventTypeRepoPhotoSrc } from '@/app/dashboard/(accou
 import { renderableImageSrc } from '@/lib/event-card-art';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveHero } from '@/lib/event-hero';
+import { resolveProfile } from '@/lib/event-type-profile';
 
 export const metadata = {
   title: 'Home',
@@ -342,13 +343,24 @@ async function UnihomeHome({
       ),
   ).then((pairs) => new Map(pairs));
 
+  // 🕯 The board's solemn types (a wake: `terminology.register === 'solemn'`) — their rows name the day and never
+  // count down (owner 2026-12-26). One remembered profile read per type on the board; a failed read counts down as before.
+  const solemnRead: Promise<ReadonlySet<string>> = Promise.all(
+    [...new Set(ordered.map((o) => o.e.event_type || 'wedding'))].map((t) =>
+      resolveProfile(t)
+        .then((p) => (p.terminology.register === 'solemn' ? t : null))
+        .catch(() => null),
+    ),
+  ).then((ts) => new Set(ts.filter((t): t is string => t !== null)));
+
   // ─── HOME'S ONE WAIT ─────────────────────────────────────────────────────
-  const [shop, people, memories, worth, vocab, ownHero, posters, hubs, helperGrants, coming, handle, needYou] = await Promise.all([
+  const [shop, people, memories, worth, vocab, solemnTypes, ownHero, posters, hubs, helperGrants, coming, handle, needYou] = await Promise.all([
     shopRead,
     peopleRead,
     memoriesRead,
     worthRead,
     vocabRead,
+    solemnRead,
     ownHeroRead,
     posterRead,
     hubRead,
@@ -393,7 +405,7 @@ async function UnihomeHome({
   };
 
   const toCard = ({ e, phase }: { e: EventWithRole; phase: YoursPhase }): UnihomeEventCard => {
-    const v = deriveEventView(e, null, phase === 'celebrated', todayISO);
+    const v = deriveEventView(e, null, phase === 'celebrated', solemnTypes.has(e.event_type || 'wedding'), todayISO);
     const stance = v.stance ?? 'invited';
     return {
       key: e.event_id,
@@ -597,6 +609,8 @@ function deriveEventView(
   event: EventWithRole,
   pct: number | null,
   finished: boolean | undefined,
+  /** 🕯 A solemn type (a wake) — the row names its day (the date line) and never counts down. */
+  solemn: boolean,
   /** The SAME PH-local day string the shelf split used — see the note below. */
   todayISO: string,
 ) {
@@ -622,6 +636,8 @@ function deriveEventView(
   const countdown =
     days == null
       ? null
+      : solemn && days > 1
+        ? null
       : days > 1
         ? left?.kind === 'days'
           ? `${left.days} ${left.days === 1 ? 'day' : 'days'} to go`

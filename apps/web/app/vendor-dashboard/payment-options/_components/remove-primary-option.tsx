@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Check, Trash2, X } from 'lucide-react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { StayForm } from '@/app/_components/stay-form';
 import { SubmitButton } from '@/app/_components/submit-button';
+import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { deletePaymentMethod } from '../actions';
 
 const DELETE_CLASS =
@@ -56,18 +57,18 @@ export function RemovePrimaryOption({
         dataAttr="data-next-primary"
       />
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
+        <ActionButton
+          tone="neutral"
+          icon={X}
+          label="Keep it"
           onClick={() => {
             setAsking(false);
             setNext('');
           }}
-          className="button-secondary"
-        >
-          Keep it
-        </button>
-        <SubmitButton pendingLabel="Removing…" disabled={!next} className="button-primary">
-          Remove and switch
+        />
+        <SubmitButton pendingLabel="Removing…" disabled={!next} className={actionButtonClass('danger', { main: true })}>
+          <Check aria-hidden strokeWidth={1.75} />
+          <span className="lbl">Remove and switch</span>
         </SubmitButton>
       </div>
     </StayForm>

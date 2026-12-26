@@ -5,6 +5,7 @@ import { Star } from 'lucide-react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { StayForm } from '@/app/_components/stay-form';
 import { SubmitButton } from '@/app/_components/submit-button';
+import { actionButtonClass } from '@/components/action-button';
 import { setPrimaryPaymentMethod } from '../actions';
 
 /**
@@ -52,9 +53,9 @@ export function SwitchPrimaryOption({
           onPick={setNext}
           dataAttr="data-switch-primary"
         />
-        <SubmitButton pendingLabel="Saving…" disabled={!next} className="button-primary inline-flex items-center gap-1.5">
-          <Star aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-          Make primary
+        <SubmitButton pendingLabel="Saving…" disabled={!next} className={actionButtonClass('brand', { main: true })}>
+          <Star aria-hidden strokeWidth={1.75} />
+          <span className="lbl">Make primary</span>
         </SubmitButton>
       </StayForm>
     </div>

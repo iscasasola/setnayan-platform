@@ -9,7 +9,9 @@
  *   · no answer for 15 s: it asks once more, and only then runs the show itself;
  *   · "Run it here" (`runner-take`): every other screen stands by at once;
  *   · a screen that leaves says so (`runner-bye`), and the waiting one asks at once;
- *   · a screen that was offline or asleep asks again before it goes on.
+ *   · a screen that was offline or asleep asks again before it goes on;
+ *   · a screen that sends the show to the viewers (the desktop app, or a program window that is open) goes before one
+ *     that can't, unless "Run it here" was pressed there: after a gap it gets the show back by itself.
  * Being here is only ever an ANSWER, never a timer of the running screen: a tab in the background has slowed timers but
  * hears a question at once, so a healthy show is not taken away.
  * The screens speak on a channel of their own, which no phone joins. A screen it refuses runs the show, as if alone.
@@ -23,11 +25,15 @@ export const RUNNER_GONE_AFTER_MS = 15_000;
 export const ASLEEP_MS = 20_000;
 
 export type RunnerRole = 'asking' | 'runs' | 'stands-by';
-export type RunnerClaim = { id: string; since: number; took: number; pictures: boolean };
+/** How a screen sends the show to the viewers: its own encoder (the desktop app), or a program window that is captured. */
+export type SendsBy = 'app' | 'window' | null;
+export type RunnerClaim = { id: string; since: number; took: number; pictures: boolean; sends: SendsBy };
 
-/** Of two screens that both run the show: the last "Run it here", else the one with pictures, else the older. */
+/** Of two screens that both run the show: the last "Run it here", else the one that sends it to the viewers, else the
+ *  one with pictures, else the older. */
 export function goesFirst(a: RunnerClaim, b: RunnerClaim): boolean {
   if (a.took !== b.took) return a.took > b.took;
+  if (!a.sends !== !b.sends) return Boolean(a.sends);
   if (a.pictures !== b.pictures) return a.pictures;
   if (a.since !== b.since) return a.since < b.since;
   return a.id < b.id;
@@ -36,21 +42,27 @@ export function goesFirst(a: RunnerClaim, b: RunnerClaim): boolean {
 function claimFrom(v: unknown): RunnerClaim | null {
   const c = v as Partial<RunnerClaim> | null;
   if (!c || typeof c.id !== 'string' || typeof c.since !== 'number' || typeof c.took !== 'number') return null;
-  return { id: c.id, since: c.since, took: c.took, pictures: c.pictures === true };
+  return { id: c.id, since: c.since, took: c.took, pictures: c.pictures === true, sends: c.sends === 'app' || c.sends === 'window' ? c.sends : null };
 }
 
 export function oneRunner({
   id,
   send,
   hasPictures,
+  sends = () => null,
   onRole,
+  onOther,
   now = Date.now,
 }: {
   id: string;
   send: (event: 'runner-ask' | 'runner-here' | 'runner-take' | 'runner-bye', payload: Record<string, unknown>) => void;
   /** Does this screen have a connected camera? */
   hasPictures: () => boolean;
+  /** Does this screen send the show to the viewers, or would it if it ran the show? */
+  sends?: () => SendsBy;
   onRole: (role: RunnerRole) => void;
+  /** Standing by: how the screen that runs the show sends it to the viewers, if it does. */
+  onOther?: (sends: SendsBy) => void;
   now?: () => number;
 }) {
   let role: RunnerRole = 'asking';
@@ -61,7 +73,7 @@ export function oneRunner({
   let lastTick = now();
   let leftAt: number | null = null; // said goodbye, and may be gone the next moment
 
-  const claim = (): RunnerClaim => ({ id, since, took, pictures: hasPictures() });
+  const claim = (): RunnerClaim => ({ id, since, took, pictures: hasPictures(), sends: sends() });
   const become = (next: RunnerRole) => {
     if (role === next) return;
     role = next;
@@ -76,9 +88,10 @@ export function oneRunner({
     become('runs');
     send('runner-here', claim());
   };
-  const standBy = () => {
+  const standBy = (other: RunnerClaim | null) => {
     heardAt = now();
     took = 0;
+    onOther?.(other?.sends ?? null); // before the role, which is judged by it
     become('stands-by');
   };
 
@@ -107,7 +120,7 @@ export function oneRunner({
         if (role === 'runs' || (role === 'asking' && askedAt !== null && other && goesFirst(claim(), other)))
           send('runner-here', claim());
       } else if (event === 'runner-take') {
-        standBy();
+        standBy(claimFrom(payload));
       } else if (event === 'runner-bye') {
         if (role === 'stands-by') {
           heardAt = now() - RUNNER_GONE_AFTER_MS;
@@ -117,7 +130,12 @@ export function oneRunner({
       } else if (event === 'runner-here') {
         const other = claimFrom(payload);
         if (!other) return;
-        if (role !== 'runs' || goesFirst(other, claim())) standBy();
+        const mine = claim();
+        if (role !== 'runs') {
+          // Whoever runs keeps it, except that a show nobody sends goes to the screen that can.
+          if (mine.sends && !other.sends && other.took === 0) run();
+          else standBy(other);
+        } else if (goesFirst(other, mine)) standBy(other);
         else send('runner-here', claim()); // the other one did not know
       }
     },
@@ -126,8 +144,14 @@ export function oneRunner({
       if (role === 'runs') return;
       since = now();
       took = since;
-      send('runner-take', { id });
+      send('runner-take', claim());
       run();
+    },
+    /** Whether this screen sends has changed: the others hear it at once. */
+    sendsChanged: () => {
+      if (askedAt === null || leftAt !== null) return;
+      if (role === 'runs') send('runner-here', claim());
+      else ask();
     },
     /** Once a second. */
     tick: () => {
@@ -166,4 +190,26 @@ export function oneRunner({
       if (role === 'runs' && askedAt !== null) say('runner-bye', { id });
     },
   };
+}
+
+/** What a screen that stands by says. */
+export function standByWords(other: SendsBy, mine: SendsBy): { line: string; more: string } {
+  if (other) return { line: 'The show is run on another screen.', more: 'It is sending the show to your viewers.' };
+  if (mine)
+    return {
+      line: 'The show is run on another screen.',
+      more: 'That one can’t send it to your viewers. Run it here to send it.',
+    };
+  return { line: 'The show is run on another screen.', more: 'If you run it here, the pictures are away for a few seconds.' };
+}
+
+/** What "Run it here" asks first when the other screen sends the show to the viewers; null: nothing to ask. */
+export function runHereQuestion(other: SendsBy, mine: SendsBy): { title: string; body: string; confirmLabel: string; cancelLabel: string } | null {
+  if (!other) return null;
+  const body = !mine
+    ? 'Your viewers will stop seeing the show, because this screen can’t send it. They see it again when the other screen runs it.'
+    : `Your viewers may lose the picture for a few seconds.${
+        other === 'app' ? ' The other screen will need its stream key again before it can send the show.' : ''
+      }`;
+  return { title: 'Run it here?', body, confirmLabel: 'Run it here', cancelLabel: 'Not now' };
 }

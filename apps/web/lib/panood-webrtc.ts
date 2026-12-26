@@ -42,7 +42,7 @@
 
 import { createClient } from '@/lib/supabase/client';
 import { cameraReturns, goodbyeIsFrom, pageLeavesOnPurpose, pageNameFor } from '@/lib/panood-camera-returns';
-import { NOBODY_ANSWERS_MS, oneRunner, type RunnerRole } from '@/lib/panood-one-runner';
+import { NOBODY_ANSWERS_MS, oneRunner, type RunnerRole, type SendsBy } from '@/lib/panood-one-runner';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 export type PeerConnectionState =
@@ -380,6 +380,8 @@ export type ControlRoomViewer = {
   listCameras: (slots: readonly string[]) => void;
   /** Run the show on this screen; the one that ran it stands by. */
   runHere: () => void;
+  /** `sends` answers differently now. */
+  sendsChanged: () => void;
 };
 
 /**
@@ -395,6 +397,8 @@ export function watchPanoodCameras({
   onSlotState,
   onComingBack,
   onRole,
+  sends,
+  onOther,
   onSignalRefused,
   iceServers = DEFAULT_ICE_SERVERS,
 }: {
@@ -405,6 +409,10 @@ export function watchPanoodCameras({
   onComingBack?: (slot: string, comingBack: boolean) => void;
   /** Whether this screen runs the show, stands by for another one, or still asks. Standing by, it has no camera. */
   onRole?: (role: RunnerRole) => void;
+  /** Does this screen send the show to the viewers, or would it if it ran the show? */
+  sends?: () => SendsBy;
+  /** Standing by: how the screen that runs the show sends it to the viewers, if it does. */
+  onOther?: (sends: SendsBy) => void;
   /** The signalling channel refused outright — no camera can reach this viewer. */
   onSignalRefused?: (status: string) => void;
   /** STUN + (ideally) a minted TURN relay from `getPanoodIceServers`; STUN-only if omitted. */
@@ -462,6 +470,8 @@ export function watchPanoodCameras({
       if (screens.state === 'joined') void screens.send({ type: 'broadcast', event, payload });
     },
     hasPictures: () => [...pcs.values()].some((pc) => pc.connectionState === 'connected'),
+    sends,
+    onOther,
     onRole: (role) => {
       if (closed) return;
       if (role === 'runs') {
@@ -639,6 +649,7 @@ export function watchPanoodCameras({
       returns.list(slots);
     },
     runHere: runner.take,
+    sendsChanged: runner.sendsChanged,
     close: () => {
       runner.leave();
       closed = true;

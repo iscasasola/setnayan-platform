@@ -29,11 +29,11 @@ function show() {
       skipped.push(packets);
     },
   });
-  const pass = (forMs: number, sound: boolean, timer = true) => {
+  const pass = (forMs: number, sound: boolean, timer = true, speed = 1) => {
     for (let t = 0; t < forMs; t += IDLE_EVERY_MS) {
       now += IDLE_EVERY_MS;
       if (sound) {
-        owed += (IDLE_EVERY_MS * AUDIO_SAMPLE_RATE) / 1000;
+        owed += (speed * IDLE_EVERY_MS * AUDIO_SAMPLE_RATE) / 1000;
         while (owed >= Q) {
           owed -= Q;
           if (held) held.push(audioFrame);
@@ -136,6 +136,21 @@ test('a laptop that slept is stepped over, not filled', () => {
   assert.ok(Math.abs(ms(s.position()) - s.elapsed()) < 5);
 });
 
+test('a computer whose sound loses time: the show stays with the event, and the time is counted', () => {
+  for (const speed of [0.3, 0.75, 0.97]) {
+    const s = show();
+    s.pass(5_000, true);
+    s.pass(60_000, true, true, speed);
+    assert.ok(Math.abs(ms(s.position()) - s.elapsed()) < 1_000, `${speed}: ${ms(s.position())} of ${s.elapsed()}`);
+    const lost = 60_000 * (1 - speed);
+    assert.ok(Math.abs(s.line.lostMs() - lost) < 1_000, `${speed}: ${s.line.lostMs()} of ${lost}`);
+    s.pass(10_000, true);
+    const loud = s.written.length;
+    s.pass(5_000, true);
+    assert.ok(s.written.slice(loud).every((w) => w.loud), 'the sound is whole again');
+  }
+});
+
 test('four hours: the audio thread is the clock while it runs, however far the wall clock is off', () => {
   let position = 0;
   const line = createProgrammeTimeline({ startedAtMs: 0, write: (_, to) => (position = to), skip: () => assert.fail() });
@@ -147,4 +162,5 @@ test('four hours: the audio thread is the clock while it runs, however far the w
   }
   assert.equal(position, quanta * Q);
   assert.equal(line.filledMs(), 0);
+  assert.equal(line.lostMs(), 0);
 });

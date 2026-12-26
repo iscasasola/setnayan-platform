@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isTauri, tauri } from '@/lib/desktop-oauth';
 import { createProgramCanvas, type ProgramCanvas } from '@/lib/encoder/program-canvas';
+import { PROGRAM_FPS } from '@/lib/encoder/audio-clock';
 import { createAudioMixer, type AudioMixer } from '@/lib/encoder/audio-mixer';
 import { createEncoderSession, type EncoderSession } from '@/lib/encoder/encoder-session';
 import { guardGoLive } from '@/lib/encoder/go-live-guard';
@@ -116,7 +117,8 @@ export function DesktopEncoderHost({
     let soundAskedAt: number | null = null;
     /** Left out and late so far, second by second, for the last ten. */
     const slowness: { leftOut: number; late: number }[] = [];
-    const inTenSeconds = (key: 'leftOut' | 'late') => (slowness.at(-1)?.[key] ?? 0) - (slowness[0]?.[key] ?? 0);
+    const inTenSeconds = (key: 'leftOut' | 'late') =>
+      Math.min(300, (slowness.at(-1)?.[key] ?? 0) - (slowness[0]?.[key] ?? 0));
 
     const mixer = createAudioMixer();
     mixerRef.current = mixer;
@@ -179,7 +181,8 @@ export function DesktopEncoderHost({
     const offMedia = canvas.onMedia((media) => session.acceptMedia(media));
     const offStats = canvas.onFrameCount((stats) => {
       droppedFrames = stats.videoRingDrops + stats.audioRingDrops + stats.videoSkipped;
-      slowness.push({ leftOut: stats.videoSkipped, late: stats.videoLate });
+      // Time the sound lost is time without a new picture, too.
+      slowness.push({ leftOut: stats.videoSkipped + Math.round((stats.lostMs * PROGRAM_FPS) / 1_000), late: stats.videoLate });
       if (slowness.length > 11) slowness.shift();
       emitHealth();
     });

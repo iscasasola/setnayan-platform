@@ -11,6 +11,10 @@
  * where they were, and overtake the silence within milliseconds: until then they are dropped. After a sound that was
  * really stopped they stay behind for good: after `REJOIN_MS` the timeline takes them from where it stands.
  *
+ * A SOUND THAT RUNS SLOWLY. On a computer that is too slow the audio thread itself loses time, and the show with it: ten
+ * seconds of sound for fifteen of the event. YouTube would run dry. So the timeline is also held to the wall clock, up to
+ * what two good clocks differ by; what is missing is written as silence and counted (`lostMs`), and the screen says it.
+ *
  * Pure. The worker owns the timer that calls `idle`, and everything `write` and `skip` lead to.
  */
 
@@ -22,6 +26,11 @@ export const STALL_MS = 250;
 export const REJOIN_MS = 500;
 /** A longer hole (the laptop slept) is stepped over, not filled: filling ten minutes would stop everything else. */
 export const MAX_FILL_MS = 2_000;
+/** Behind the wall clock by this much, for this long: time was lost. */
+export const LOST_MS = 250;
+export const LOST_FOR_MS = 1_000;
+/** Two healthy clocks differ by far less than one in a thousand. */
+const CLOCKS_DIFFER = 0.001;
 /** How often the worker calls `idle`. */
 export const IDLE_EVERY_MS = 20;
 /** Calls of `idle` in a row that saw no quantum: a burst waiting behind the timer is let in first. */
@@ -38,6 +47,8 @@ export type ProgrammeTimeline = {
   soundArrives(): boolean;
   /** Milliseconds of silence written because no sound came. */
   filledMs(): number;
+  /** Milliseconds the sound fell behind the event because the computer could not keep up. */
+  lostMs(): number;
 };
 
 export function createProgrammeTimeline({
@@ -59,6 +70,29 @@ export function createProgrammeTimeline({
   let behindSince: number | null = null;
   let quiet = 0;
   let filled = 0;
+  let lost = 0;
+  /** Where the timeline was last level with the wall clock. */
+  let level = { at: startedAtMs, position: 0 };
+  let lostSince: number | null = null;
+
+  const catchUp = (nowMs: number) => {
+    const wentBy = ((nowMs - level.at) * (1 - CLOCKS_DIFFER) * AUDIO_SAMPLE_RATE) / 1000;
+    const behind = wentBy - (position - level.position);
+    if (behind <= 0) level = { at: nowMs, position };
+    if (behind < framesIn(LOST_MS)) {
+      lostSince = null;
+      return;
+    }
+    lostSince ??= nowMs;
+    if (nowMs - lostSince < LOST_FOR_MS) return;
+    lostSince = null;
+    const missing = Math.floor(behind / AUDIO_QUANTUM_FRAMES) * AUDIO_QUANTUM_FRAMES;
+    lost += missing;
+    fillTo(position + missing);
+    if (offset !== null) offset -= missing; // the next quantum goes on from here
+    level = { at: nowMs, position };
+    anchor = level;
+  };
 
   const put = (planar: Float32Array) => {
     position += AUDIO_QUANTUM_FRAMES;
@@ -96,10 +130,11 @@ export function createProgrammeTimeline({
     idle(nowMs) {
       quiet += 1;
       const waited = nowMs - anchor.at;
-      if (waited < STALL_MS || (quiet < QUIET_CALLS && behindSince === null)) return;
-      fillTo(anchor.position + framesIn(waited));
+      if (waited >= STALL_MS && (quiet >= QUIET_CALLS || behindSince !== null)) fillTo(anchor.position + framesIn(waited));
+      catchUp(nowMs);
     },
     soundArrives: () => offset !== null && behindSince === null && quiet < STALL_MS / IDLE_EVERY_MS,
     filledMs: () => (filled * 1000) / AUDIO_SAMPLE_RATE,
+    lostMs: () => (lost * 1000) / AUDIO_SAMPLE_RATE,
   };
 }

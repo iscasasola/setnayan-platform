@@ -40,7 +40,7 @@ test('the page never writes the primary mark itself', () => {
 test('deleting the primary option asks which one takes its place, or says that none is left', () => {
   assert.match(SURFACE, /m\.is_primary && seen\.some\([\s\S]{0,80}\? \(\s+<RemovePrimaryOption/);
   assert.match(SURFACE, /\{m\.is_primary \? <input type="hidden" name="leave_none" value="yes" \/> : null\}/);
-  assert.match(SURFACE, /no other option clients can see can take its place/);
+  assert.match(SURFACE, /no other option is showing to take its place/);
   assert.match(read('_components/remove-primary-option.tsx'), /disabled=\{!next\}/);
 });
 
@@ -52,4 +52,8 @@ test('a primary option clients can no longer see says so, with the switch beside
   assert.match(sw, /useState\(''\)/);
   assert.match(sw, /disabled=\{!next\}/);
   assert.match(sw, /door="supPayments\.setPrimaryPaymentMethod"/);
+});
+
+test('a long account name wraps inside its card', () => {
+  assert.match(SURFACE, /<p className="\[overflow-wrap:anywhere\]">\{m\.account_name\}<\/p>/);
 });

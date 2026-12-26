@@ -247,7 +247,7 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
                     {/* Type-specific details. */}
                     {m.method_type === 'bank' ? (
                       <div className="text-sm text-ink/75">
-                        {m.account_name ? <p>{m.account_name}</p> : null}
+                        {m.account_name ? <p className="[overflow-wrap:anywhere]">{m.account_name}</p> : null}
                         {m.account_number ? (
                           <p className="font-mono text-ink">
                             {maskAccountNumber(m.account_number)}
@@ -290,7 +290,7 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
                     ) : null}
 
                     {m.note ? (
-                      <p className="text-xs italic text-ink/55">&ldquo;{m.note}&rdquo;</p>
+                      <p className="text-xs italic text-ink/55 [overflow-wrap:anywhere]">&ldquo;{m.note}&rdquo;</p>
                     ) : null}
 
                     {linkHiddenForTier ? (
@@ -366,7 +366,7 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
                       title="Remove this payment option?"
                       message={
                         m.is_primary
-                          ? 'This is your primary option, and no other option clients can see can take its place. Clients will have no way here to pay you until you add or show one.'
+                          ? 'This is your primary option, and no other option is showing to take its place. Clients will have no way here to pay you until you add or show one.'
                           : seen.length === 1 && seenIds.has(m.payment_method_id)
                             ? 'This is the only option clients can see. They will have no way here to pay you until you add or show one.'
                             : 'Clients will no longer see it.'

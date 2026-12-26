@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { isTauri, tauri } from '@/lib/desktop-oauth';
 import { createProgramCanvas, type ProgramCanvas } from '@/lib/encoder/program-canvas';
+import { createAudioMixer, type AudioMixer } from '@/lib/encoder/audio-mixer';
 import { createEncoderSession, type EncoderSession } from '@/lib/encoder/encoder-session';
 import { guardGoLive } from '@/lib/encoder/go-live-guard';
-import type { ProgramAirDecision } from '@/lib/live-studio-publish-pure';
+import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
 import type { ResolvedOverlays } from '@/lib/live-studio-overlays';
 import type { EncoderHealthInput, EncoderRtmpState } from '@/lib/live-studio-ingest-health';
 
@@ -14,6 +15,7 @@ const HEALTH_EVENT = 'encoder://health';
 import { publishEncoderHealth } from '@/lib/encoder/encoder-health-bus';
 import { readStreamKeyHandoffs, subscribeStreamKeyHeld } from '@/lib/encoder/encoder-key-bus';
 import { shouldAttemptStart } from '@/lib/encoder/encoder-start-attempt';
+import { useCameraFeeds } from './camera-feeds';
 
 /**
  * S18 · THE CALL SITE. This is the component whose absence was the finding.
@@ -57,7 +59,7 @@ export function DesktopEncoderHost({
   overlays,
 }: {
   eventId: string;
-  air: Pick<ProgramAirDecision, 'enforced' | 'permittedSlots'> | null;
+  air: ProgramAirDecision;
   isLive: boolean;
   streamingEnabled: boolean;
   overlays: {
@@ -69,6 +71,30 @@ export function DesktopEncoderHost({
   const canvasRef = useRef<ProgramCanvas | null>(null);
   const sessionRef = useRef<EncoderSession | null>(null);
   const [, setTick] = useState(0);
+
+  // The show's sound: every camera the screen has, and only the one on air is heard. The same question the picture
+  // answers (`ProgramBridgeHost`), so a camera that may not be shown is not heard either.
+  const feeds = useCameraFeeds();
+  const heard = programSourceAllowed(air, air.airSlot) ? air.airSlot : null;
+  const soundNow = useRef({ feeds, heard });
+  soundNow.current = { feeds, heard };
+  const mixerRef = useRef<AudioMixer | null>(null);
+  const soundIn = useRef(new Set<string>());
+  const bringSound = () => {
+    const mixer = mixerRef.current;
+    if (!mixer) return;
+    const now = soundNow.current;
+    for (const slot of new Set([...soundIn.current, ...Object.keys(now.feeds)])) {
+      const stream = now.feeds[slot]?.stream ?? null;
+      mixer.setCamera(slot, stream);
+      if (stream) soundIn.current.add(slot);
+      else soundIn.current.delete(slot);
+    }
+    if (mixer.stats().onAir !== now.heard) mixer.cut(now.heard);
+  };
+  const bringSoundRef = useRef(bringSound);
+  bringSoundRef.current = bringSound;
+  useEffect(() => bringSoundRef.current(), [feeds, heard]);
 
   const shouldRun = isLive && streamingEnabled && isTauri();
 
@@ -86,6 +112,24 @@ export function DesktopEncoderHost({
     let transportEnvelope: string | null = null;
     let guardSentence = '';
     const askedAt = Date.now();
+    let cannot: EncoderHealthInput['cannot'] = null;
+    let soundAskedAt: number | null = null;
+    /** Left out and late so far, second by second, for the last ten. */
+    const slowness: { leftOut: number; late: number }[] = [];
+    const inTenSeconds = (key: 'leftOut' | 'late') => (slowness.at(-1)?.[key] ?? 0) - (slowness[0]?.[key] ?? 0);
+
+    const mixer = createAudioMixer();
+    mixerRef.current = mixer;
+    soundIn.current = new Set();
+    function soundSaid(): EncoderHealthInput['sound'] {
+      const sound = mixer.stats();
+      if (sound.contextState !== 'running') {
+        // A moment to start by itself before anybody is asked to press.
+        return soundAskedAt !== null && Date.now() - soundAskedAt > 3_000 ? 'blocked' : undefined;
+      }
+      return sound.onAir !== null && !sound.onAirHasSound ? 'none' : 'on';
+    }
+    const wakeSound = () => void mixer.resume();
 
     function emitHealth(): void {
       const acceptedAt = sessionRef.current?.pictureAcceptedAt() ?? null;
@@ -100,6 +144,10 @@ export function DesktopEncoderHost({
         recording,
         accepted: acceptedAt !== null,
         silentForMs: Date.now() - (acceptedAt ?? askedAt),
+        cannot,
+        sound: soundSaid(),
+        leftOut: inTenSeconds('leftOut'),
+        late: inTenSeconds('late'),
       };
       publishEncoderHealth(eventId, input, { transportEnvelope, guardSentence });
       if (!cancelled) setTick((n) => n + 1);
@@ -130,7 +178,13 @@ export function DesktopEncoderHost({
     const offConfig = canvas.onConfig((config) => session.acceptConfig(config));
     const offMedia = canvas.onMedia((media) => session.acceptMedia(media));
     const offStats = canvas.onFrameCount((stats) => {
-      droppedFrames = stats.videoRingDrops + stats.audioRingDrops + stats.videoDriftDrops;
+      droppedFrames = stats.videoRingDrops + stats.audioRingDrops + stats.videoSkipped;
+      slowness.push({ leftOut: stats.videoSkipped, late: stats.videoLate });
+      if (slowness.length > 11) slowness.shift();
+      emitHealth();
+    });
+    const offSupport = canvas.onSupport((support) => {
+      cannot = support.picture === null ? 'picture' : support.sound ? null : 'sound';
       emitHealth();
     });
 
@@ -235,6 +289,16 @@ export function DesktopEncoderHost({
         if (cancelled) return;
         started = true;
         canvas.start();
+        // The sound goes from the audio thread straight into the canvas's worker; it is also the clock while it runs.
+        const link = new MessageChannel();
+        canvas.linkAudio(link.port2);
+        mixer.linkToWorker(link.port1);
+        soundAskedAt = Date.now();
+        bringSoundRef.current();
+        window.addEventListener('pointerdown', wakeSound);
+        window.addEventListener('keydown', wakeSound);
+        // The picture goes on in silence if this fails.
+        mixer.start().catch((error: unknown) => console.error('[encoder] the show has no sound', error));
         emitHealth();
       } catch {
         // The refusal is the honest outcome and the strip stays at
@@ -272,6 +336,11 @@ export function DesktopEncoderHost({
       offConfig();
       offMedia();
       offStats();
+      offSupport();
+      window.removeEventListener('pointerdown', wakeSound);
+      window.removeEventListener('keydown', wakeSound);
+      mixerRef.current = null;
+      void mixer.stop();
       canvas.stop();
       void session.stop();
       canvasRef.current = null;

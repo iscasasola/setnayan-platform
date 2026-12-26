@@ -46,6 +46,8 @@ export type AudioPacker = {
    * channel is worse than a missing one, and the count is on `stats()`.
    */
   push(planar: Float32Array): void;
+  /** Step over whole packets: the next one is stamped that much later. */
+  skip(packets: number): void;
   stats(): { packets: number; quanta: number; dropped: number };
 };
 
@@ -96,6 +98,9 @@ export function createAudioPacker(
       filled = 0;
       buffer = new Float32Array(channels * framesPerPacket);
       onPacket(packet);
+    },
+    skip(packets) {
+      packetIndex += packets;
     },
     stats: () => ({ packets: packetIndex, quanta, dropped }),
   };

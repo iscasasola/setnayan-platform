@@ -204,7 +204,7 @@ test('a supplier who is booked, asked, paid or in another package is answered fo
     const said = await press(x);
     assert.equal(said.status, want);
     assert.deepEqual(await all(x), was, `${want}: something was changed`);
-    if (!want.startsWith('already')) assert.match(whyPackageNotLocked(said.status, 'Lab Table') ?? '', /Lab Table.*(lock th|report a problem)/, want);
+    if (!want.startsWith('already')) assert.match(whyPackageNotLocked(said.status, 'Lab Table') ?? '', /Lab Table.*(book this|can’t be booked now)/, want);
     if (/^(other|already)/.test(want)) assert.ok(said.booking_id, `${want}: no package to open`);
   }
 });

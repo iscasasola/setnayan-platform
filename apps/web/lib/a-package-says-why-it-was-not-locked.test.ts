@@ -15,7 +15,7 @@ test('each answer about the supplier names what stands and the next step', () =>
   const words = readFileSync(join(root, 'lib/why-package-not-locked.ts'), 'utf8');
   const said = [...words.matchAll(/case '(\w+)'/g)].map((m) => m[1]!);
   assert.equal(said.length, 10);
-  for (const s of said) assert.match(whyPackageNotLocked(s, 'Lab Table')!, /(then lock this (package|one)|report a problem|if they say it was not received)\.$/, s);
+  for (const s of said) assert.match(whyPackageNotLocked(s, 'Lab Table')!, /(then book this (package|one)|report a problem|Message them about it|if they say it was not received)\.$/, s);
   for (const s of ['asked', 'booked', 'already_locked', undefined]) assert.equal(whyPackageNotLocked(s, 'Lab Table'), null);
 });
 

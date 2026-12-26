@@ -68,7 +68,7 @@ test('3 · the fee at the yes is one sentence: the amount, when, who never pays;
 test('4 · with Maya the route, the bill says no transfer note, no reference to copy, no 24-hour check', () => {
   const body = code('app/vendor-dashboard/booking-fees/[orderId]/fee-body.tsx');
   assert.match(body, /\{payable && !mayaOpen(?: && !sent)? \? \(\s*<section>\s*<PartSec>Payment instructions<\/PartSec>/, '"Payment instructions" shows while Maya is on');
-  assert.match(body, /\{payable && !mayaOpen \? \(\s*<p className="mt-1\.5">\s*Up for verification/, 'the 24-hour check shows while Maya is on');
+  assert.match(body, /\{payable && !mayaOpen(?: && !sent)? \? \(\s*<p className="mt-1\.5">\s*Up for verification/, 'the 24-hour check shows while Maya is on');
   assert.match(body, /feeOrderDescriptionNow\(order\.description, order\.status, \{ mayaOpen \}\)/);
   const page = code('app/vendor-dashboard/booking-fees/[orderId]/page.tsx');
   assert.match(page, /mayaRailOpen\(\{ amountPhp: totals\.headlineTotal, viewerId: user\.id \}\)/, 'the bill does not ask the pay page’s own Maya answer');

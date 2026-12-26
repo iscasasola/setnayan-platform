@@ -210,10 +210,10 @@ test('BEHAVIOURAL: a vendor cannot clear it either — a NULL deadline is a badg
 test('BEHAVIOURAL: an ordinary vendor edit still goes through — the guard is not a wall', async () => {
   const msg = await asVendorTry(
     V.guard.uid,
-    `UPDATE public.vendor_profiles SET tagline = 'Still editing my own shop' WHERE vendor_profile_id = $1`,
+    `UPDATE public.vendor_profiles SET business_owner_name = 'Still editing my own shop' WHERE vendor_profile_id = $1`,
     [V.guard.vid],
   );
-  assert.equal(msg, null, `a plain tagline edit was refused: ${msg}`);
+  assert.equal(msg, null, `a plain edit was refused: ${msg}`);
 });
 
 test('BEHAVIOURAL: a self-created profile cannot be born holding a deadline', async () => {

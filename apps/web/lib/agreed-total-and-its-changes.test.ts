@@ -456,10 +456,12 @@ test('only the two server functions stamp is_change_delta', () => {
 test('the couple’s card shows a change separately, and cannot delete it', () => {
   const src = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
   assert.ok(
-    src.includes('Changes you both agreed'),
+    src.includes('Changes since you booked'),
     'the change section lost its heading — a settled delta is back among the ' +
-      'couple’s own additions with nothing saying the supplier agreed to it',
+      'couple’s own additions with nothing saying what it is',
   );
+  // A line the couple took out of a package stands here too, and that was theirs alone.
+  assert.ok(!src.includes('you both agreed'), 'the heading says the supplier agreed to a line the couple took out');
   assert.ok(
     (src.match(/changeLines\.map/g) ?? []).length === 1,
     'the change lines are no longer rendered as their own list',
@@ -492,7 +494,7 @@ test('the card prints BOTH numbers around the changes, from the same arithmetic'
       'a second computation of "the price before changes" is how two numbers drift',
   );
   const card = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
-  const at = card.indexOf('Changes you both agreed');
+  const at = card.indexOf('Changes since you booked');
   assert.ok(at >= 0, 'the change section is gone — re-anchor');
   const end = card.indexOf("{priceSource === 'manual'", at);
   assert.ok(end > at, 'the change section no longer sits above the manual-entry block — re-anchor');

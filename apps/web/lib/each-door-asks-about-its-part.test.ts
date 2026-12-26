@@ -113,6 +113,6 @@ test('each file asks about the part it belongs to', () => {
   assert.equal((print.match(/await loadPrintSet\(/g) ?? []).length, 0, 'a set is loaded past the reader');
   assert.match(print, /set && host === null \? \{ \.\.\.set, data: \{ \.\.\.set\.data, details: \{ \.\.\.set\.data\.details, giftLines: \[\] \} \} \} : set/);
   assert.match(code('app/api/guest/pass-card/route.ts'), /return maySendInvitations\(eventId\);[\s\S]*callerIsHost\(target\.event_id\)/);
-  assert.match(code('app/api/live-studio/encoder/claim/route.ts'), /if \(!\(await isLiveStudioSetupHost\(eventId, user\.id\)\)\)/);
+  for (const door of ['claim', 'token', 'broadcast-ended']) assert.match(code(`app/api/live-studio/encoder/${door}/route.ts`), /if \(!\(await mayRunLiveStudio\(eventId, user\.id\)\)\)/, door);
   assert.match(code('app/dashboard/[eventId]/event-qr/page.tsx'), /if \(!\(await mayChangePart\(eventId, 'invitations'\)\)\) redirect\('\/dashboard'\);[\s\S]*createAdminClient\(\)/);
 });

@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
+import { maySendInvitations } from '@/lib/host-gate';
 import { ArrowLeft, Send } from 'lucide-react';
+import { InvitationsAreSentBy } from '../../_components/invitations-are-sent-by';
 import { ShareLinkPanel } from './_components/share-link-panel';
 
 export const metadata = { title: 'Invite guests' };
@@ -19,23 +20,14 @@ type Props = {
  * "Share" dropdown on the list header with nowhere to land; this is its home.
  *
  * Join link shape matches the list page's fetchJoinUrl: `${APP_URL}/join/${eventId}
- * ?token=${event_join_tokens.token}`. Couple-only (RLS + the membership guard).
+ * ?token=${event_join_tokens.token}`. It opens for who may send invitations, as the send run does; the rest read one line.
  */
 export default async function GuestInvitePage({ params }: Props) {
   const { eventId } = await params;
 
   const user = await getCurrentUser();
   if (!user) redirect('/login');
-  const supabase = await createClient();
-
-  const { data: membership } = await supabase
-    .from('event_members')
-    .select('member_type')
-    .eq('event_id', eventId)
-    .eq('user_id', user.id)
-    .eq('member_type', 'couple')
-    .maybeSingle();
-  if (!membership) redirect(`/dashboard/${eventId}`);
+  if (!(await maySendInvitations(eventId))) return <InvitationsAreSentBy />;
 
   return (
     <div className="mx-auto w-full max-w-2xl tab:max-w-3xl px-4 py-6 sm:px-6">

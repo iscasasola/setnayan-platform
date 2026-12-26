@@ -41,6 +41,7 @@ import {
   type WhereOption,
 } from '@/lib/supplier-where';
 import { BookedStandInCtx } from './booked-stand-ins';
+import { useViewerBooks } from './viewer-books';
 
 /**
  * 📍 THE ONE WRITE — `set_supplier_where`, on the host's own session (no server action: the database gates on the host,
@@ -352,6 +353,7 @@ export function WhereAsk({
   const [asked, setAsked] = useState<ReadonlySet<string> | null>(null);
   // One sheet per visit: once it closes (or confirms), nothing else opens until the next visit (N1, 29 Nov).
   const [closed, setClosed] = useState(false);
+  const viewerBooks = useViewerBooks();
   useEffect(() => {
     try {
       setAsked(new Set(JSON.parse(localStorage.getItem(whereAskedKey(eventId)) ?? '[]') as string[]));
@@ -359,7 +361,7 @@ export function WhereAsk({
       setAsked(new Set());
     }
   }, [eventId]);
-  if (!asked) return null;
+  if (!asked || !viewerBooks) return null; // the hosts' own question: the database takes the answer from them only
   const row = whereAskRow(rows, asked, closed);
   if (!row || row.where?.kind !== 'set') return null;
   const answer = (a: { kind: 'closed' } | { kind: 'confirmed'; vendorId: string }) => {

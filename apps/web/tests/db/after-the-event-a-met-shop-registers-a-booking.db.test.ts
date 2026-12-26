@@ -7,7 +7,8 @@
  *  4 · two presses, one bill; removing and adding again changes nothing; a no and day 30 leave no debt;
  *  5 · before the payment nothing that reads bookings has anything to read;
  *  6 · paid: a normal booking, the gift lands on an event that is over, a review and a cancellation work as usual;
- *  7 · who may press, and what no browser reads.
+ *  7 · who may press, and what no browser reads;
+ *  8 · that booking owes nothing: the credit it carries, who writes it, when it goes.
  *
  * Run: pnpm --filter @setnayan/web test:db
  */
@@ -367,6 +368,41 @@ test('6 · paid: a normal booking, and the gift lands on the event that is over'
   assert.notEqual(await ended(), 'no', 'Setnayan can still end it, as on any booking');
 });
 
+test('6 · Setnayan confirms the booking is off: the paid fee is carried over once, and the shop is not listed again without a fee', async () => {
+  await quote(PRICE, 10);
+  await host('add');
+  await register();
+  const b = await bill();
+  await pay(b.charge_id);
+  const carry = () => num(`SELECT public.booking_fee_carry_available($1)`, [F.shop]);
+  const off = async () => (await db.query<{ v: { result: string; carried_centavos?: number } }>(`SELECT public.booking_fee_confirm_booking_off($1) AS v`, [b.charge_id])).rows[0]!.v;
+  const id = await one(`SELECT vendor_id FROM public.event_vendors WHERE event_id = $1`, [F.event]);
+  // The couple never recorded a payment, so nothing but Setnayan's word moves the fee.
+  assert.equal(await one(`SELECT public.booking_fee_couple_has_paid(ev)::text FROM public.event_vendors ev WHERE vendor_id = $1`, [id]), 'false');
+  assert.equal(await one(`SELECT (work_credit_id IS NOT NULL)::text FROM public.booking_fee_charges WHERE charge_id = $1`, [b.charge_id]), 'true');
+  await db.query(`UPDATE public.event_vendors SET archived_at = NOW() WHERE vendor_id = $1`, [id]);
+  assert.equal(await carry(), 0, 'nothing moves by itself once the day has come');
+  assert.deepEqual(await off(), { result: 'carried', carried_centavos: FEE, waiting_centavos: FEE, bills: [] });
+  assert.equal((await off()).result, 'already_carried');
+  assert.equal(await carry(), FEE);
+
+  // The same row cannot name the shop again: not by adding, answering, registering, the clean-up or a deleted booking.
+  const nothingAgain = async () => {
+    assert.equal(await host('add'), 'already');
+    assert.equal(await host('remove'), 'gone');
+    assert.equal(await answer('accept'), 'already');
+    assert.notEqual(await register(), 'registered');
+    await tidy();
+    assert.equal(await status(), 'booked');
+    assert.equal(await num(`SELECT count(*) FROM public.event_vendors WHERE event_id = $1 AND archived_at IS NULL`, [F.event]), 0);
+    assert.equal(await num(`SELECT count(*) FROM public.event_work_credits WHERE event_id = $1 AND status = 'accepted'`, [F.event]), 0);
+  };
+  await nothingAgain();
+  await db.query(`DELETE FROM public.event_vendors WHERE vendor_id = $1`, [id]);
+  await nothingAgain();
+  assert.equal(await carry(), FEE, 'carried once');
+});
+
 test('6 · a booking that cannot be made keeps the payment, tells Setnayan, and is made on the next try', async () => {
   await quote(PRICE, 10);
   await host('add');
@@ -434,4 +470,124 @@ test('7 · only the shop presses, and no browser reads the bill side or calls th
     }
   }
   assert.equal((await as(other, () => db.query(`SELECT * FROM public.work_credit_gift_holds($1)`, [F.shop]))).rows.length, 0);
+});
+
+/** Registered and paid for: the booking row, and the credit it carries. */
+async function registered() {
+  await quote(PRICE, 10);
+  await host('add');
+  await register();
+  await pay((await bill()).charge_id);
+  return one(`SELECT vendor_id FROM public.event_vendors WHERE event_id = $1`, [F.event]);
+}
+const marked = (id: string) => one(`SELECT work_credit_id FROM public.event_vendors WHERE vendor_id = $1`, [id]);
+
+test('8 · a registered booking carries its credit and is done on both sides, and the couple is not marked as having paid', async () => {
+  const noticesBefore = await num(`SELECT count(*) FROM public.notifications`);
+  const id = await registered();
+  assert.equal(await marked(id), await credit());
+  const row = (await db.query<Record<string, unknown>>(
+    `SELECT status::text, completion_status::text, service_marked_complete_at IS NOT NULL AS marked, customer_confirmed_received_at IS NOT NULL AS received,
+            deposit_paid_php, deposit_recorded_at, deposit_acknowledged_at FROM public.event_vendors WHERE vendor_id = $1`, [id])).rows[0];
+  assert.deepEqual(row, { status: 'contracted', completion_status: 'confirmed', marked: true, received: true, deposit_paid_php: null, deposit_recorded_at: null, deposit_acknowledged_at: null });
+  assert.equal(await num(`SELECT count(*) FROM public.event_vendor_payments WHERE event_id = $1`, [F.event]), 0);
+  assert.equal(await num(`SELECT count(*) FROM public.notifications WHERE type::text LIKE 'completion%'`), 0, 'nobody is asked to confirm anything');
+  assert.ok((await num(`SELECT count(*) FROM public.notifications`)) >= noticesBefore);
+  assert.equal(await as(F.host, () => one(`SELECT public.host_review_booking_is_complete($1, $2)::text`, [F.event, F.shop])), 'true', 'the hosts can review at once');
+  // A complaint about them opens as on any booking, and it freezes the review.
+  await as(F.host, () => db.query(`INSERT INTO public.force_majeure_flags (event_id, event_vendor_id, couple_user_id, flag_type, description) VALUES ($1, $2, $3, 'other', 'They left two hours before the program ended.')`, [F.event, id, F.host]));
+  assert.equal(await num(`SELECT count(*) FROM public.force_majeure_flags WHERE event_vendor_id = $1`, [id]), 1);
+  await db.query(`UPDATE public.event_vendors SET completion_status = 'disputed', completion_disputed_at = NOW() WHERE vendor_id = $1`, [id]);
+  assert.equal(await as(F.host, () => one(`SELECT public.host_review_booking_is_complete($1, $2)::text`, [F.event, F.shop])), 'false');
+  assert.equal(await marked(id), await credit());
+});
+
+test('8 · no browser writes the credit on a booking, on insert or on update, and no row carries another booking\'s credit', async () => {
+  const id = await registered();
+  const cid = await credit();
+  const refused = /written only when a booking is registered after the event|permission denied/;
+  await assert.rejects(as(F.host, () => db.query(`UPDATE public.event_vendors SET work_credit_id = NULL WHERE vendor_id = $1`, [id])), refused);
+  const mine = await as(F.host, () => one(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status) VALUES ($1, 'cake_maker', 'Hand typed', 'considering') RETURNING vendor_id`, [F.event]));
+  await assert.rejects(as(F.host, () => db.query(`UPDATE public.event_vendors SET work_credit_id = $2 WHERE vendor_id = $1`, [mine, cid])), refused);
+  await assert.rejects(
+    as(F.host, () => db.query(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, work_credit_id) VALUES ($1, 'cake_maker', 'Hand typed 2', 'considering', $2)`, [F.event, cid])),
+    refused,
+  );
+  await assert.rejects(db.query(`UPDATE public.event_vendors SET work_credit_id = $2 WHERE vendor_id = $1`, [mine, cid]), /does not belong to this booking/);
+  // The one function that may write it. A new one has to be looked at here.
+  const writers = (await db.query<{ proname: string }>(
+    `SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND prosrc ~* '(INSERT INTO|UPDATE)\\s+(public\\.)?event_vendors\\M[^;]*\\mwork_credit_id\\M' ORDER BY 1`)).rows.map((r) => r.proname);
+  assert.deepEqual(writers, ['booked_qr_is_an_ordinary_booking', 'work_credit_book']);
+});
+
+test('8 · the credit on the booking outlives the credit row', async () => {
+  const id = await registered();
+  const cid = await credit();
+  await quietly(`DELETE FROM public.event_work_credits WHERE credit_id = $1`, [cid]);
+  assert.equal(await marked(id), cid);
+  assert.equal(await num(`SELECT count(*) FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) WHERE c.contype = 'f' AND c.conrelid = 'public.event_vendors'::regclass AND a.attname = 'work_credit_id'`), 0);
+});
+
+test('8 · ended and agreed again, it is an ordinary booking that owes as usual', async () => {
+  const id = await registered();
+  await as(F.host, () => db.query(`UPDATE public.event_vendors SET updated_at = NOW() WHERE vendor_id = $1`, [id]));
+  assert.equal(await marked(id), await credit(), 'any other change leaves it');
+  await db.query(`UPDATE public.event_vendors SET archived_at = NOW() WHERE vendor_id = $1`, [id]);
+  await db.query(`UPDATE public.event_vendors SET archived_at = NULL WHERE vendor_id = $1`, [id]);
+  assert.equal(await marked(id), await credit(), 'taken off the list and put back is the same booking');
+  await as(F.host, () => db.query(`UPDATE public.event_vendors SET status = 'considering' WHERE vendor_id = $1`, [id]));
+  await db.query(`UPDATE public.event_vendors SET status = 'contracted', lock_agreed_at = NOW() WHERE vendor_id = $1`, [id]);
+  assert.equal(await marked(id), null);
+  assert.equal(await one(`SELECT completion_status::text FROM public.event_vendors WHERE vendor_id = $1`, [id]), 'awaiting_vendor', 'the new one is not done yet');
+});
+
+test('8 · agreed again without being ended first, it is ordinary too', async () => {
+  const id = await registered();
+  await db.query(`UPDATE public.event_vendors SET lock_agreed_at = NOW() + interval '1 minute' WHERE vendor_id = $1`, [id]);
+  assert.equal(await marked(id), null);
+});
+
+test('8 · a Booked QR on that booking brings its own plan, so it is ordinary from there', async () => {
+  const id = await registered();
+  const token = await one(
+    `INSERT INTO public.vendor_locked_qr_tokens (vendor_profile_id, created_by_user_id, category, total_php, schedule_json)
+     VALUES ($1, $2, 'photographer', 60000, '[]'::jsonb) RETURNING token`, [F.shop, F.owner]);
+  const said = await as(F.host, () => one(`SELECT public.vendor_claim_locked_qr($1, $2) ->> 'status'`, [token, F.event]));
+  assert.equal(said, 'ok');
+  assert.equal(await marked(id), null);
+});
+
+test('8 · a real booking that takes the bill over keeps its own plan: it does not carry the credit', async () => {
+  await quote(PRICE, 10);
+  await host('add');
+  await register();
+  const b = await bill();
+  const id = await one(`INSERT INTO public.event_vendors (event_id, marketplace_vendor_id, linked_vendor_profile_id, category, vendor_name, status, total_cost_php) VALUES ($1, $2, $2, 'photographer', 'Sunday Photos', 'deposit_paid', 50000) RETURNING vendor_id`, [F.event, F.shop]);
+  await db.query(`SELECT public.booking_fee_open_lock_charge($1)`, [id]);
+  assert.equal(await status(), 'booked', 'the booking took it over');
+  await pay(b.charge_id);
+  assert.equal(await marked(id), null);
+  assert.equal(await one(`SELECT completion_status::text FROM public.event_vendors WHERE vendor_id = $1`, [id]), 'awaiting_vendor');
+});
+
+test('8 · a hand-typed record claimed by the same shop folds into that booking, which stays as it is', async () => {
+  const id = await registered();
+  const rec = await one(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, total_cost_php) VALUES ($1, 'photographer', 'Sunday (typed)', 'contracted', 70000) RETURNING vendor_id`, [F.event]);
+  assert.equal(await one(`SELECT public.claim_link_record_to_shop($1, $2)`, [rec, F.shop]), id);
+  assert.equal(await marked(id), await credit());
+  assert.equal(await marked(rec), null, 'the typed row never gets it');
+});
+
+test('8 · the shop\'s payment timeline asks for nothing on it, with a plan or without, and asks as usual on an ordinary booking made after its day', async () => {
+  const id = await registered();
+  const payday = () => as(F.owner, async () => (await db.query<{ label: string; amount: string }>(`SELECT label, amount_php::text AS amount FROM public.vendor_payday_installments() WHERE event_vendor_id = $1 ORDER BY seq`, [id])).rows);
+  assert.deepEqual(await payday(), []);
+  await quietly(`INSERT INTO public.event_vendor_payment_plan (event_id, event_vendor_id, instances_json) VALUES ($1, $2, '[{"seq":1,"label":"First payment","amount_php":1000,"due_date":"2026-01-01"}]')`, [F.event, id]);
+  assert.deepEqual(await payday(), []);
+  // Agreed again as an ordinary booking, on the same day after the event: it owes.
+  await db.query(`UPDATE public.event_vendors SET lock_agreed_at = NOW() + interval '1 minute' WHERE vendor_id = $1`, [id]);
+  assert.equal(await marked(id), null);
+  assert.deepEqual((await payday()).map((r) => r.label), ['First payment']);
+  await quietly(`DELETE FROM public.event_vendor_payment_plan WHERE event_vendor_id = $1`, [id]);
+  assert.deepEqual((await payday()).map((r) => r.label), ['Balance']);
 });

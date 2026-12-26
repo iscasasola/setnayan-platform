@@ -506,6 +506,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
           paidPhp: summaryFigures.paidPhp,
           owedPhp: summaryFigures.owedPhp,
           overpaidPhp: money?.overpaid ?? 0,
+          notTrackedPhp: money?.notTracked ?? 0,
           partial: ledgerRefused,
           // 🔌 A refused target read is not "no target" (reads-are-honest, 2026-11-02 audit #44).
           targetUnread: eventData === null && Boolean(eventRes.error),

@@ -26,6 +26,7 @@
  * No ＋ Record, no Target pencil, no Pay. Due next carries "Remind the hosts" when the seat opens Payments.
  */
 
+import { PAYMENTS_NOT_TRACKED, WORKED_YOUR_EVENT } from '@/lib/registered-after';
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -590,7 +591,11 @@ function CategoryRow({ bar }: { bar: CategoryBar }) {
       ) : null}
       <span className={`${styles.cs} ${styles.num}`}>
         {counted ? `${counted} · ` : ''}
-        {bar.agreedPhp > 0 && bar.owedPhp === 0 ? (
+        {bar.untracked ? (
+          <>
+            <Peso value={bar.paidPhp} /> paid · <Peso value={bar.owedPhp} /> owed · some payments not tracked
+          </>
+        ) : bar.agreedPhp > 0 && bar.owedPhp === 0 ? (
           'paid in full'
         ) : (
           <>
@@ -739,7 +744,9 @@ function SupplierGroup({
                 <span className={styles.name}>{s.name}</span>
                 <span className={`${styles.svc} ${styles.num}`}>
                   {s.service} ·{' '}
-                  {s.owedPhp > 0 ? (
+                  {s.status === 'untracked' ? (
+                    WORKED_YOUR_EVENT
+                  ) : s.owedPhp > 0 ? (
                     <>
                       <Peso value={s.paidPhp} /> paid
                     </>
@@ -754,7 +761,7 @@ function SupplierGroup({
                   <b className={styles.num}>
                     <Peso value={s.agreedPhp} />
                   </b>
-                  <OwedLine owedPhp={s.owedPhp} />
+                  {s.status === 'untracked' ? <small>{PAYMENTS_NOT_TRACKED}</small> : <OwedLine owedPhp={s.owedPhp} />}
                 </span>
                 <ChevronRight className={`${styles.chev} h-4 w-4`} aria-hidden />
               </span>

@@ -31,8 +31,9 @@ import type { ModerationStatus, PaymentMethodType } from './vendor-payment-metho
  * - `unknown`   — the read was refused. NOT `due`: telling a couple who has
  *                 already paid to "pay your deposit" is the failure-shaped-like-
  *                 an-answer this project has shipped seven fixes for.
+ * - `none`      — registered after the event (`lib/registered-after.ts`): no payment is asked for or tracked here.
  */
-export type DepositStep = 'due' | 'sent' | 'confirmed' | 'refused' | 'unknown';
+export type DepositStep = 'due' | 'sent' | 'confirmed' | 'refused' | 'unknown' | 'none';
 
 export function depositStepOf(
   row: {
@@ -40,8 +41,11 @@ export function depositStepOf(
     deposit_acknowledged_at: string | null;
     deposit_declined_at?: string | null;
   } | null,
+  /** 🤝 Registered after the event; null = that could not be read, so nothing is claimed. */
+  registeredAfter: boolean | null,
 ): DepositStep {
-  if (!row) return 'unknown';
+  if (!row || registeredAfter === null) return 'unknown';
+  if (registeredAfter) return 'none';
   // An acknowledgement outranks everything: the supplier has said yes.
   if (row.deposit_acknowledged_at) return 'confirmed';
   if (row.deposit_declined_at) return 'refused';

@@ -1939,12 +1939,14 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const quoteSchedule = quoteScheduleFrame(stage !== null, displayName);
   // R12 · an unbooked quote's rows are terms, not debts — no "that day has already passed" on them.
   const quoteBooked = stage !== null;
+  // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.
+  const paymentsNotTracked = bookedMoney.step.kind === 'not_tracked';
   const statusSection = (
       <section id="payments" aria-label="Payment" className="space-y-1">
         <PaymentAsksCard
           vendorName={displayName}
-          measured={paymentAsks.measured}
-          asks={paymentAsks.rows.map((a) => ({
+          measured={paymentsNotTracked || paymentAsks.measured}
+          asks={(paymentsNotTracked ? [] : paymentAsks.rows).map((a) => ({
             askId: a.ask_id,
             // PostgREST returns NUMERIC as a STRING, and `Number(null)` is 0 —
             // which would print "₱0", a real-looking figure for a value we do
@@ -1983,7 +1985,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           no real per-booking plan exists (`paymentScheduleSource`), so one booking never shows two schedules with two
           different amounts.
         */}
-        {scheduleSource === 'quote' && acceptedQuote ? (
+        {!paymentsNotTracked && scheduleSource === 'quote' && acceptedQuote ? (
           <TemplateSection
             label={quoteSchedule.label}
             right={scheduleTotalCentavos !== null ? <b className={TEMPLATE_MONEY}>Total {pesoFromCentavos(scheduleTotalCentavos)}</b> : undefined}
@@ -2018,7 +2020,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           "cleared" banner once the vendor settles the whole plan. A locked-but-no-schedule booking ([] steps) still
           renders the banner once cleared.
         */}
-        {scheduleSource !== 'quote' &&
+        {!paymentsNotTracked &&
+        scheduleSource !== 'quote' &&
         planProgress.steps !== null &&
         (planProgress.steps.length > 0 || planProgress.clearedAt) ? (
           <TemplateSection
@@ -2037,6 +2040,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         ) : null}
 
         {/* Order & payment status — 3 truthful stages, as ONE line (the frame's "Progress"). */}
+        {paymentsNotTracked ? null : (
         <TemplateSection label="Progress" data="progress">
           <ol aria-label="Order and payment status" className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-[14px]">
             {STAGE_ORDER.map((st, idx) => {
@@ -2059,6 +2063,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet. Log a payment above as money moves.</p>
           ) : null}
         </TemplateSection>
+        )}
 
         {/* 💸 B2-E: refunds this supplier recorded giving you — beside your payments, in their words. */}
         {!supplierRefunds.measured ? (
@@ -3195,7 +3200,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     eventDate: deliverEventDate,
     isBooked: stage !== null,
     quoteToDecide: moneyHidden ? false : quoteToDecide,
-    nextDue: moneyHidden ? null : planProgressUnread ? undefined : nextDueStep ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
+    nextDue: moneyHidden || paymentsNotTracked ? null : planProgressUnread ? undefined : nextDueStep ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
     handoverWaiting: handoverRowsError ? undefined : handovers.some((h) => h.status === 'delivered' && !h.couple_acknowledged_at),
   });
 

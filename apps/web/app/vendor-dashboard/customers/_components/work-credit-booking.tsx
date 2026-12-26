@@ -47,7 +47,8 @@ export function WorkCreditBooking({ credit, deal, open, busy, said, onClose, onN
           {waiting ? 'Waiting for the booking fee' : 'Register this as a booking'}
         </h2>
         <p className="mt-1 break-words text-sn-md text-ink/70">{credit.eventName}</p>
-        {said ? (
+        {/* The price lines below say the rest themselves; only a refusal, or what to do next, is repeated here. */}
+        {said && (!said.ok || waiting) ? (
           <p role={said.ok ? 'status' : 'alert'} className={`mt-2 text-sn-md ${said.ok ? 'text-[rgb(var(--color-ok))]' : 'text-[rgb(var(--color-danger))]'}`}>
             {said.text}
           </p>
@@ -107,7 +108,7 @@ export function WorkCreditBooking({ credit, deal, open, busy, said, onClose, onN
             {deal.sent ? (
               <p className="text-sn-md text-ink">Payment sent. We check it within 24 hours, then your shop is listed.</p>
             ) : deal.payHref ? (
-              <ActionButton tone="brand" main icon={Receipt} label="Pay the booking fee" href={deal.payHref} />
+              <ActionButton tone="brand" main icon={Receipt} label="Pay the booking fee" href={deal.payHref} onClick={onClose} />
             ) : (
               <p className="text-sn-md text-ink">Your bill is being made. Reload the page in a minute.</p>
             )}

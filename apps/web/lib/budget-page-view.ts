@@ -150,7 +150,8 @@ export function shortDate(iso: string): string {
 // means "we do not know" and must draw words. The type makes a caller choose.
 
 /** Which side of the All · Owing · Paid filter a row falls on. */
-export type RowStatus = 'owing' | 'paid';
+/** 'untracked' = registered after the event: nothing is owed, and nobody says it was paid. */
+export type RowStatus = 'owing' | 'paid' | 'untracked';
 
 /** One dated payment still owed to a supplier — a "Due" row in its sheet. */
 export type SupplierDue = {
@@ -277,7 +278,7 @@ export function buildBudgetList(money: EventMoney): BudgetList {
         paidPhp: sumPhp(lines.map((l) => l.paidPhp)),
         owedPhp,
         dues,
-        status: statusOf(owedPhp),
+        status: lines.some((l) => l.notTracked) ? 'untracked' : statusOf(owedPhp),
       };
     });
   }
@@ -515,6 +516,8 @@ export type CategoryBar = {
   agreedPhp: number;
   paidPhp: number;
   owedPhp: number;
+  /** 🤝 A booking registered after the event is in this category: ₱0 owed is not "paid in full". */
+  untracked: boolean;
   /** The suggested share, or null when the category has none. */
   sharePhp: number | null;
   /** agreed ÷ share as a whole percent, or null with no share. May pass 100 (over the share). */
@@ -544,6 +547,7 @@ export function categoryBars(
       agreedPhp: r.agreedPhp,
       paidPhp: r.paidPhp,
       owedPhp: r.owedPhp,
+      untracked: mine.some((l) => l.notTracked),
       sharePhp: share,
       ofSharePct: share === null ? null : Math.round((r.agreedPhp / share) * 100),
       count,

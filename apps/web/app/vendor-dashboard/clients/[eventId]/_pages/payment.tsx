@@ -20,6 +20,7 @@
  *
  * 🔒 app/vendor-dashboard/clients/[eventId]/_pages/the-payment-page-reads-like-the-budget.test.ts
  */
+import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Wallet } from 'lucide-react';
@@ -83,6 +84,8 @@ export type PaymentMoney = {
   unreadableNote?: ReactNode;
   /** Manila's today from the server (`manilaTodayIso`). Absent → the Next line never says "Overdue" (never a guess). */
   todayIso?: string | null;
+  /** 🤝 Registered after the event (`lib/registered-after.ts`): one line, no figures, no ask. */
+  notTracked?: boolean;
 };
 
 export type PaymentPageProps = PickedPageProps & {
@@ -105,6 +108,16 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
         {shipped ?? null}
         <ReservationLine acknowledgedAt={reservationAcknowledgedAt} />
       </>
+    );
+  }
+  if (money.notTracked) {
+    return (
+      <div className="space-y-5 pb-24" data-client-payment={ctx.eventId}>
+        <p className="text-sm text-ink/70" data-client-payment-not-tracked="">
+          {REGISTERED_AFTER_LINE}
+        </p>
+        {asks ?? null}
+      </div>
     );
   }
   const view = clientPaymentView({

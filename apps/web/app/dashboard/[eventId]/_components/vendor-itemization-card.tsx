@@ -41,6 +41,7 @@
 //     when the per-vendor VendorBudgetSummary loads.
 // ============================================================================
 
+import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
 import Link from 'next/link';
 import {
@@ -203,6 +204,7 @@ export function VendorItemizationCard({
     paidTotal,
     paymentsMeasured,
     lineItemsMeasured,
+    notTracked: summary.notTracked,
   });
 
   const refusedReadNotice = paymentsMeasured ? null : (
@@ -242,7 +244,7 @@ export function VendorItemizationCard({
               ? 'Overpaid by'
               : 'Remaining'
           }
-          value={balance.state === 'unknown' ? '—' : formatPhp(balance.amountPhp)}
+          value={balance.state === 'unknown' ? '—' : balance.state === 'untracked' ? 'Not tracked' : formatPhp(balance.amountPhp)}
           tone={
             balance.state === 'owing' || balance.state === 'overpaid' ? 'warn' : 'good'
           }
@@ -279,6 +281,7 @@ export function VendorItemizationCard({
           directPayMethods={directPayMethods}
           installments={installments}
           paymentDoor={paymentDoor}
+          notTracked={summary.notTracked}
         />
     </div>
   );
@@ -905,6 +908,7 @@ function PaymentSection({
   directPayMethods,
   installments,
   paymentDoor = 'log',
+  notTracked = false,
 }: {
   payments: PaymentRow[];
   lineItems: LineItemRow[];
@@ -915,6 +919,7 @@ function PaymentSection({
   directPayMethods: CoupleFacingMethod[];
   installments?: PlanInstance[] | null;
   paymentDoor?: PaymentDoor;
+  notTracked?: boolean;
 }) {
   const hasVendorControlled = vendorControlledItems.length > 0;
   const planInstallments = installments ?? [];
@@ -926,7 +931,7 @@ function PaymentSection({
           disclosure. Rendered just above the payment log so the host sees
           HOW to pay before they record THAT they paid. Methods are fetched
           server-side via the secure helper (see budget/page.tsx). */}
-      <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />
+      {notTracked ? null : <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />}
 
       <header className="mt-[18px] flex items-center gap-2">
         <Receipt aria-hidden className="h-4 w-4 text-success-700" strokeWidth={1.75} />
@@ -936,7 +941,7 @@ function PaymentSection({
       </header>
       {payments.length === 0 ? (
         <p className="py-2 text-sm text-ink/70">
-          No payments logged yet — record one below as soon as money moves.
+          {notTracked ? WORKED_YOUR_EVENT_LINE : 'No payments logged yet — record one below as soon as money moves.'}
         </p>
       ) : (
         <ul className="divide-y divide-ink/10">
@@ -1012,7 +1017,7 @@ function PaymentSection({
           confirm) and later ones through `logPayment`. Logging here as well was
           a second door: a first payment logged here counted as Paid, held
           nothing, and left the first payment still owed. */}
-      {paymentDoor === 'amount_to_pay' ? (
+      {notTracked ? null : paymentDoor === 'amount_to_pay' ? (
         <div className="space-y-1.5 border-t border-ink/10 pt-3 text-sm text-ink/70">
           <p>
             Payments to {vendorName} are recorded under Amount to pay, which shows

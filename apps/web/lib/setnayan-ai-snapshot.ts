@@ -48,6 +48,7 @@
  * fetch is a thin wrapper. Consumers: computeUserAiDigest (the account digest
  * render) and lib/setnayan-ai-notify.ts (the guard-notification sweep).
  */
+import { readRegisteredAfter } from './registered-after';
 import { blockClosesDay, manilaDayOf, NOT_AVAILABLE_COLUMNS, notAvailableFieldsOf, type DayPart, type RepeatRule } from '@/lib/not-available';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -554,7 +555,7 @@ export async function buildPlanningSnapshot(
       .maybeSingle(),
     admin
       .from('event_vendor_line_items')
-      .select('line_item_id, amount_php, due_date, event_vendors(vendor_name)')
+      .select('line_item_id, vendor_id, amount_php, due_date, event_vendors(vendor_name)')
       .eq('event_id', eventId),
     admin
       .from('event_vendor_payments')
@@ -609,7 +610,10 @@ export async function buildPlanningSnapshot(
   ]);
 
   // --- GRD-01 payments (line items + per-line settlement) --------------------
-  const lineItems: BudgetLineItem[] = (lineRows ?? []).map((r) => {
+  // 🤝 A booking registered after the event owes nothing, so none of its lines is a reminder. Refused = no reminders.
+  const registered = await readRegisteredAfter(admin, { eventId });
+  const owedLines = registered ? (lineRows ?? []).filter((r) => !registered.has((r as { vendor_id: string }).vendor_id)) : [];
+  const lineItems: BudgetLineItem[] = owedLines.map((r) => {
     const ev = (r as { event_vendors?: { vendor_name?: string } | { vendor_name?: string }[] })
       .event_vendors;
     const vendorName = Array.isArray(ev) ? ev[0]?.vendor_name : ev?.vendor_name;

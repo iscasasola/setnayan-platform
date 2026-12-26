@@ -1,3 +1,4 @@
+import { readRegisteredAfter } from './registered-after';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { paidToVendorPhp } from './paid-to-vendor';
 import { VENDOR_CATEGORY_LABEL, type EventVendorRow } from './vendors';
@@ -162,6 +163,8 @@ export type VendorBudgetSummary = {
   agreedBeforeChanges: number;
   paidTotal: number;
   remaining: number;
+  /** 🤝 Registered after the event (`lib/registered-after.ts`): `remaining` is 0 and nothing here is called paid. */
+  notTracked?: boolean;
   /**
    * False when the PAYMENTS read was refused.
    *
@@ -587,7 +590,7 @@ export async function fetchVendorBudgetSummary(
   vendorId: string,
 ): Promise<VendorBudgetSummary | null> {
   // 🔒 the five amounts come from event_vendor_money_read (#5936), not the row select.
-  const [vendorRes, lineItemsRes, paymentsRes, money] = await Promise.all([
+  const [vendorRes, lineItemsRes, paymentsRes, money, registered] = await Promise.all([
     supabase
       .from('event_vendors')
       .select(
@@ -617,12 +620,13 @@ export async function fetchVendorBudgetSummary(
       console.error('[supabase-error] budget: fetchVendorBudgetSummary event_vendor_money_read', e);
       return null;
     }),
+    readRegisteredAfter(supabase, { eventId }),
   ]);
 
   if (vendorRes.error) {
     console.error('[supabase-error] budget: fetchVendorBudgetSummary event_vendors', vendorRes.error);
   }
-  if (vendorRes.error || !vendorRes.data || !money) return null;
+  if (vendorRes.error || !vendorRes.data || !money || !registered) return null;
   const vendor = mergeBookingMoney([vendorRes.data as { vendor_id: string }], money)[0] as unknown as EventVendorRow;
   const myLineItems = (lineItemsRes.data ?? []) as LineItemRow[];
   const myPayments = (paymentsRes.data ?? []) as PaymentRow[];
@@ -659,6 +663,7 @@ export async function fetchVendorBudgetSummary(
   // must stay 0 + `paymentsMeasured: false`, never a partial figure.
   const paidTotal = paymentsMeasured ? paidToVendorPhp(myPayments, vendor.deposit_paid_php, vendor.marketplace_vendor_id != null) : 0;
 
+  const notTracked = registered.has(vendor.vendor_id);
   return {
     vendor,
     lineItems: myLineItems,
@@ -666,7 +671,8 @@ export async function fetchVendorBudgetSummary(
     itemizedTotal,
     agreedBeforeChanges: agreed.basePart,
     paidTotal,
-    remaining: Math.max(0, itemizedTotal - paidTotal),
+    remaining: notTracked ? 0 : Math.max(0, itemizedTotal - paidTotal),
+    notTracked,
     paymentsMeasured,
     lineItemsMeasured,
     priceSource,
@@ -695,6 +701,7 @@ export async function fetchVendorBudgetSummary(
  */
 export type SupplierBalance =
   | { state: 'unknown' }
+  | { state: 'untracked' }
   | { state: 'settled'; amountPhp: 0 }
   | { state: 'owing'; amountPhp: number }
   | { state: 'overpaid'; amountPhp: number };
@@ -704,8 +711,10 @@ export function describeSupplierBalance(input: {
   paidTotal: number;
   paymentsMeasured: boolean;
   lineItemsMeasured: boolean;
+  notTracked?: boolean;
 }): SupplierBalance {
   const { itemizedTotal, paidTotal, paymentsMeasured, lineItemsMeasured } = input;
+  if (input.notTracked) return { state: 'untracked' };
   if (!paymentsMeasured || !lineItemsMeasured) return { state: 'unknown' };
   const delta = itemizedTotal - paidTotal;
   if (delta > 0) return { state: 'owing', amountPhp: delta };
@@ -718,7 +727,7 @@ export async function fetchBudgetSnapshot(
   eventId: string,
 ): Promise<BudgetSnapshot> {
   // 🔒 the five amounts come from event_vendor_money_read (#5936), not the row select.
-  const [vendorsRes, lineItemsRes, paymentsRes, money] = await Promise.all([
+  const [vendorsRes, lineItemsRes, paymentsRes, money, registered] = await Promise.all([
     supabase
       .from('event_vendors')
       .select(
@@ -745,8 +754,10 @@ export async function fetchBudgetSnapshot(
       .eq('event_id', eventId)
       .order('paid_at', { ascending: false }),
     readBookingMoney(supabase, eventId),
+    readRegisteredAfter(supabase, { eventId }),
   ]);
 
+  if (!registered) throw new Error('fetchBudgetSnapshot: which bookings owe nothing could not be read');
   if (vendorsRes.error) throw new Error(vendorsRes.error.message);
   if (lineItemsRes.error) throw new Error(lineItemsRes.error.message);
   if (paymentsRes.error) throw new Error(paymentsRes.error.message);
@@ -819,7 +830,8 @@ export async function fetchBudgetSnapshot(
       itemizedTotal,
       agreedBeforeChanges: agreed.basePart,
       paidTotal,
-      remaining: Math.max(0, itemizedTotal - paidTotal),
+      remaining: registered.has(vendor.vendor_id) ? 0 : Math.max(0, itemizedTotal - paidTotal),
+      notTracked: registered.has(vendor.vendor_id),
       // Honest BY CONSTRUCTION, not by flag: this loader THROWS on any of the
       // three read errors above rather than degrading to `?? []`, so a summary
       // can only exist here if all three reads happened. That is the opposite
@@ -839,6 +851,7 @@ export async function fetchBudgetSnapshot(
   let upcomingDueAmount = 0;
   let upcomingDueCount = 0;
   for (const s of summaries) {
+    if (s.notTracked) continue;
     for (const li of s.lineItems) {
       if (!li.due_date) continue;
       const d = new Date(`${li.due_date}T00:00:00`);

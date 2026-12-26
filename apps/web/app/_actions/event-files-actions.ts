@@ -197,7 +197,7 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
         userId: shopRow.user_id as string,
         type: 'work_credit',
         title: 'Did you work this event?',
-        body: `${ev?.display_name?.trim() || 'The hosts of an event'} said your shop worked their event. Say yes and you are named in their Story.`,
+        body: `${ev?.display_name?.trim() || 'The hosts of an event'} said your shop worked their event. Open it to answer.`,
         relatedUrl: routes.vendorDashboard.customersList(),
         eventId,
       });
@@ -232,7 +232,7 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
       await emitNotification({
         userId: row.asked_by as string,
         type: 'work_credit',
-        title: `Is this what you paid ${name}?`,
+        title: `Is this the price you agreed with ${name}?`,
         body: `They say ${formatPhp(centavos / 100)}. Say yes or no on your Suppliers page.`,
         relatedUrl: `/dashboard/${row.event_id}/vendors?tab=build`,
         eventId: row.event_id as string,

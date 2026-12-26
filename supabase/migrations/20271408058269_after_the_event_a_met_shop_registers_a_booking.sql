@@ -182,6 +182,64 @@ AS $$
     'misc'::public.vendor_category);
 $$;
 
+-- A booking registered after the event carries its credit. Nobody paid through Setnayan for it and nobody says the couple
+-- did, so the couple is asked for no payment on it. Written here only; no foreign key, so it outlives the credit row.
+ALTER TABLE public.event_vendors ADD COLUMN IF NOT EXISTS work_credit_id UUID;
+COMMENT ON COLUMN public.event_vendors.work_credit_id IS
+  'Set when the booking was registered after the event (work_credit_book). Its payments are not tracked: it counts at its total and owes nothing. Cleared when the booking ends or is agreed again.';
+GRANT SELECT (work_credit_id) ON public.event_vendors TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.event_vendors_registered_after_the_event()
+RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_changed BOOLEAN := CASE WHEN TG_OP = 'INSERT' THEN NEW.work_credit_id IS NOT NULL ELSE NEW.work_credit_id IS DISTINCT FROM OLD.work_credit_id END;
+BEGIN
+  IF v_changed AND current_user IN ('authenticated', 'anon') THEN
+    RAISE EXCEPTION 'event_vendors: work_credit_id is written only when a booking is registered after the event' USING ERRCODE = '42501';
+  END IF;
+  -- A copied or merged row never carries another booking's credit.
+  IF v_changed AND NEW.work_credit_id IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM public.event_work_credits c
+        WHERE c.credit_id = NEW.work_credit_id AND c.status = 'booked'
+          AND c.event_id = NEW.event_id AND c.vendor_profile_id = NEW.marketplace_vendor_id) THEN
+    RAISE EXCEPTION 'event_vendors: work_credit_id does not belong to this booking' USING ERRCODE = '42501';
+  END IF;
+  -- Ended, agreed again or handed to another shop: from here it is an ordinary booking, which owes as usual.
+  IF TG_OP = 'UPDATE' AND NOT v_changed AND OLD.work_credit_id IS NOT NULL
+     AND ((OLD.status IN ('contracted', 'deposit_paid', 'delivered', 'complete') AND NEW.status NOT IN ('contracted', 'deposit_paid', 'delivered', 'complete'))
+          OR (NEW.lock_agreed_at IS NOT NULL AND NEW.lock_agreed_at IS DISTINCT FROM OLD.lock_agreed_at)
+          OR (NEW.marketplace_vendor_id IS NOT NULL AND NEW.marketplace_vendor_id IS DISTINCT FROM OLD.marketplace_vendor_id)) THEN
+    NEW.work_credit_id := NULL;
+    IF NEW.completion_status::text = 'confirmed' THEN   -- it was said by the registration, not by this booking
+      NEW.completion_status := 'awaiting_vendor';
+      NEW.service_marked_complete_at := NULL;
+      NEW.customer_confirmed_received_at := NULL;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+-- Named to run after event_vendors_guard_completion: triggers of one kind run in name order.
+DROP TRIGGER IF EXISTS event_vendors_registered_after_the_event ON public.event_vendors;
+CREATE TRIGGER event_vendors_registered_after_the_event BEFORE INSERT OR UPDATE ON public.event_vendors
+  FOR EACH ROW EXECUTE FUNCTION public.event_vendors_registered_after_the_event();
+
+-- A Booked QR scanned onto that booking is a new agreement with its own payment plan.
+CREATE OR REPLACE FUNCTION public.booked_qr_is_an_ordinary_booking()
+RETURNS TRIGGER
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+AS $$
+BEGIN
+  UPDATE public.event_vendors SET work_credit_id = NULL WHERE vendor_id = NEW.claimed_event_vendor_id AND work_credit_id IS NOT NULL;
+  RETURN NULL;
+END;
+$$;
+DROP TRIGGER IF EXISTS booked_qr_is_an_ordinary_booking ON public.vendor_locked_qr_tokens;
+CREATE TRIGGER booked_qr_is_an_ordinary_booking AFTER UPDATE OF claimed_event_vendor_id ON public.vendor_locked_qr_tokens
+  FOR EACH ROW WHEN (NEW.claimed_event_vendor_id IS NOT NULL) EXECUTE FUNCTION public.booked_qr_is_an_ordinary_booking();
+
 -- From here it is a normal booking. p_no_fee is for a Setnayan that charges no booking fee at all.
 CREATE OR REPLACE FUNCTION public.work_credit_book(p_credit_id UUID, p_no_fee BOOLEAN DEFAULT FALSE)
 RETURNS TEXT
@@ -216,11 +274,14 @@ BEGIN
   IF v_row IS NULL THEN
     INSERT INTO public.event_vendors
       (event_id, marketplace_vendor_id, linked_vendor_profile_id, category, vendor_name, status, total_cost_php,
-       lock_request_state, lock_requested_at, lock_requested_by_user_id, lock_agreed_at, lock_answered_by_user_id)
+       lock_request_state, lock_requested_at, lock_requested_by_user_id, lock_agreed_at, lock_answered_by_user_id,
+       work_credit_id, completion_status, service_marked_complete_at, customer_confirmed_received_at)
     SELECT v_credit.event_id, v_credit.vendor_profile_id, v_credit.vendor_profile_id,
            public.work_credit_category(v_credit.event_id, v_credit.vendor_profile_id),
            COALESCE(NULLIF(btrim(vp.business_name), ''), 'A supplier'), 'contracted', v_deal.price_centavos / 100.0,
-           'agreed', v_credit.asked_at, v_credit.asked_by, v_deal.yes_at, v_deal.yes_by
+           'agreed', v_credit.asked_at, v_credit.asked_by, v_deal.yes_at, v_deal.yes_by,
+           -- both sides have said the work was done: the shop's yes, and the hosts who named it
+           p_credit_id, 'confirmed', v_deal.yes_at, v_credit.asked_at
       FROM public.vendor_profiles vp WHERE vp.vendor_profile_id = v_credit.vendor_profile_id
     RETURNING vendor_id INTO v_row;
   ELSIF v_status NOT IN ('contracted', 'deposit_paid', 'delivered', 'complete') THEN
@@ -230,7 +291,11 @@ BEGIN
            lock_request_state = 'agreed', lock_requested_at = COALESCE(lock_requested_at, v_credit.asked_at),
            lock_requested_by_user_id = COALESCE(lock_requested_by_user_id, v_credit.asked_by),
            lock_request_expires_at = NULL, lock_declined_at = NULL, lock_decline_reason = NULL, lock_request_cancelled_at = NULL,
-           lock_agreed_at = v_deal.yes_at, lock_answered_by_user_id = v_deal.yes_by, updated_at = NOW()
+           lock_agreed_at = v_deal.yes_at, lock_answered_by_user_id = v_deal.yes_by, updated_at = NOW(),
+           work_credit_id = p_credit_id,
+           completion_status = CASE WHEN completion_status = 'disputed' THEN completion_status ELSE 'confirmed' END,
+           service_marked_complete_at = COALESCE(service_marked_complete_at, v_deal.yes_at),
+           customer_confirmed_received_at = COALESCE(customer_confirmed_received_at, v_credit.asked_at)
      WHERE vendor_id = v_row;
   END IF;
   UPDATE public.booking_fee_charges SET event_vendor_id = v_row, updated_at = NOW() WHERE charge_id = v_charge;
@@ -1465,6 +1530,8 @@ REVOKE ALL ON FUNCTION public.work_credit_deleted_closes_its_bill() FROM PUBLIC,
 REVOKE ALL ON FUNCTION public.work_credit_category(UUID, UUID) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.work_credit_book(UUID, BOOLEAN) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.work_credit_adopt(UUID, UUID, UUID) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.event_vendors_registered_after_the_event() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.booked_qr_is_an_ordinary_booking() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.work_credit_fee_settled() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.work_credit_tidy(UUID) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.work_credit_gift_check(UUID, BIGINT, TEXT[]) FROM PUBLIC, anon, authenticated;
@@ -1479,3 +1546,105 @@ GRANT EXECUTE ON FUNCTION public.work_credit_admin_price(UUID, BIGINT) TO servic
 GRANT EXECUTE ON FUNCTION public.work_credit_gift_holds(UUID) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.work_credit_register(UUID, TEXT[]) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.work_credit_price(UUID, TEXT, BIGINT, TEXT) TO authenticated;
+
+-- The shop's payment timeline (newest body: 20271394938812): a booking registered after the event has no plan rows and no
+-- balance to collect.
+CREATE OR REPLACE FUNCTION public.vendor_payday_installments()
+ RETURNS TABLE(event_vendor_id uuid, event_id uuid, event_name text, event_date date, seq integer, label text, amount_php numeric, due_date date, confirmed boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- ARM 1 — the frozen installment plan.
+  SELECT
+    ev.vendor_id                                   AS event_vendor_id,
+    pl.event_id                                    AS event_id,
+    e.display_name                                 AS event_name,
+    e.event_date                                   AS event_date,
+    (inst->>'seq')::INT                            AS seq,
+    (inst->>'label')                               AS label,
+    CASE
+      WHEN inst->>'amount_php' IS NULL THEN NULL
+      ELSE (inst->>'amount_php')::NUMERIC
+    END                                            AS amount_php,
+    CASE
+      WHEN inst->>'due_date' IS NULL THEN NULL
+      ELSE (inst->>'due_date')::DATE
+    END                                            AS due_date,
+    -- By the money, not by the instalment's number alone (public.plan_settlement).
+    EXISTS (
+      SELECT 1
+      FROM public.plan_settlement(ev.vendor_id) s
+      WHERE s.seq = (inst->>'seq')::INT
+        AND s.state = 'paid'
+    )                                              AS confirmed
+  FROM public.vendor_profiles vp
+  JOIN public.event_vendors ev
+    ON ev.marketplace_vendor_id = vp.vendor_profile_id
+  JOIN public.event_vendor_payment_plan pl
+    ON pl.event_vendor_id = ev.vendor_id
+  JOIN public.events e
+    ON e.event_id = pl.event_id
+  CROSS JOIN LATERAL jsonb_array_elements(pl.instances_json) AS inst
+  WHERE vp.user_id = auth.uid()
+    -- Registered after the event: nothing on a plan is asked for. Money that was logged still shows, from ARM 2.
+    AND ev.work_credit_id IS NULL
+
+  UNION ALL
+
+  -- ARM 2 — a booking with no plan: the money actually logged, then the balance.
+  SELECT
+    b.vendor_id, b.event_id, b.display_name, b.event_date,
+    r.seq, r.label, r.amount_php, r.due_date, r.confirmed
+  FROM (
+    SELECT ev.vendor_id, ev.event_id, ev.total_cost_php, ev.work_credit_id,
+           ev.deposit_declined_at, ev.deposit_acknowledged_at,
+           e.display_name, e.event_date
+    FROM public.vendor_profiles vp
+    JOIN public.event_vendors ev
+      ON ev.marketplace_vendor_id = vp.vendor_profile_id
+    JOIN public.events e
+      ON e.event_id = ev.event_id
+    WHERE vp.user_id = auth.uid()
+      AND ev.status IN ('contracted', 'deposit_paid', 'delivered', 'complete')
+      AND ev.archived_at IS NULL
+      AND ev.voided_by_fraud IS NOT TRUE
+      AND (ev.work_credit_id IS NOT NULL OR NOT EXISTS (
+        SELECT 1 FROM public.event_vendor_payment_plan pl
+         WHERE pl.event_vendor_id = ev.vendor_id
+           -- A plan of `[]` is the documented "no schedule / direct-pay"
+           -- snapshot: it yields no Arm-1 rows, so it must not hide Arm 2.
+           AND jsonb_array_length(pl.instances_json) > 0
+      ))
+  ) b
+  CROSS JOIN LATERAL (
+    WITH counted AS (
+      SELECT p.payment_id, p.amount_php, p.paid_at, p.created_at, p.is_deposit_record,
+             (p.vendor_confirmed_at IS NOT NULL
+               OR p.payment_dispute_outcome IS NOT DISTINCT FROM 'payment_stands') AS is_confirmed
+        FROM public.event_vendor_payments p
+       WHERE p.vendor_id = b.vendor_id
+         AND (p.payment_refused_at IS NULL OR p.payment_dispute_outcome = 'payment_stands')
+         AND NOT (p.is_deposit_record
+                  AND b.deposit_declined_at IS NOT NULL
+                  AND b.deposit_acknowledged_at IS NULL)
+    )
+    SELECT (1000 + row_number() OVER (ORDER BY c.paid_at, c.created_at, c.payment_id))::INT AS seq,
+           CASE WHEN c.is_deposit_record THEN 'Deposit' ELSE 'Payment' END
+             || CASE WHEN c.is_confirmed THEN '' ELSE ' · awaiting your confirmation' END AS label,
+           c.amount_php::NUMERIC AS amount_php,
+           CASE WHEN c.is_confirmed THEN c.paid_at::DATE ELSE NULL END AS due_date,
+           c.is_confirmed AS confirmed
+      FROM counted c
+    UNION ALL
+    SELECT 9999, 'Balance',
+           (b.total_cost_php - COALESCE((SELECT sum(amount_php) FROM counted), 0))::NUMERIC,
+           NULL::DATE, false
+     WHERE b.total_cost_php IS NOT NULL
+       AND b.work_credit_id IS NULL
+       AND b.total_cost_php - COALESCE((SELECT sum(amount_php) FROM counted), 0) > 0
+  ) r;
+$function$;
+
+REVOKE ALL ON FUNCTION public.vendor_payday_installments() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.vendor_payday_installments() TO authenticated;

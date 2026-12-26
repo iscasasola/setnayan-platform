@@ -14,6 +14,13 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'u
 const later = read('../../supabase/migrations/20271408058269_after_the_event_a_met_shop_registers_a_booking.sql');
 const sql = read('../../supabase/migrations/20271407538216_they_worked_our_event.sql');
 
+test('the first notice to a shop promises nothing and names no fee: with proof, the name waits for a payment', () => {
+  const src = read('app/_actions/event-files-actions.ts');
+  const body = /title: 'Did you work this event\?',\s*body: `([^\n]*)`,/.exec(src)?.[1] ?? '';
+  assert.match(body, /said your shop worked their event\. Open it to answer\.$/);
+  assert.doesNotMatch(body, /named|Story|fee|pay|free|₱/i);
+});
+
 test('every word the two functions answer has its own sentence', () => {
   // The later migration restates both and adds the booking's own.
   const answers = (fn: string) => {

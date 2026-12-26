@@ -119,6 +119,7 @@ export function PaySheet({
 
         {state.kind === 'ok' ? (
           <>
+            {state.data.step.kind === 'not_tracked' ? null : (
             <section className="space-y-1.5" data-pay-section="plan" data-pay-plan={state.data.scheduleSource}>
               <p className={SHEET_LABEL}>
                 Payment plan
@@ -162,6 +163,7 @@ export function PaySheet({
                 </ol>
               ) : null}
             </section>
+            )}
 
             {state.data.own ? <OwnPayWays vendorName={vendorName} ways={state.data.ownWays} /> : null}
 

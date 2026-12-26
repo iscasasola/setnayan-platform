@@ -18,7 +18,14 @@ Where the shop and the hosts met on Setnayan before the event ended, the yes is 
 - It carries the usual gift, Papic packs only. The gift lands when the shop is listed.
 - The hosts read only "Waiting for their answer" and "Not listed yet".
 
-The hosts' other ways to add a shop after the last day point to this step first. Fees owed (Admin) lists what a person
+A booking registered this way asks for no payment, because Setnayan does not know what was paid:
+
+- It counts in the Budget at its total, with "Payments not tracked" beside it. Nothing is owed on it and nothing says paid.
+- The hosts' lists say "Worked your event", and the review is open at once. A problem can still be reported.
+- The shop's pages say "Registered after the event. Payments are not tracked here." and offer no "Ask for a payment".
+- An ordinary booking made after its day still owes as usual.
+
+For those 30 days Suppliers opens on My list. The hosts' other ways to add a shop after the last day point to this step first. Fees owed (Admin) lists what a person
 must look at. Rates, minimum, cap and Terms are unchanged.
 
 SPEC IMPACT: None.

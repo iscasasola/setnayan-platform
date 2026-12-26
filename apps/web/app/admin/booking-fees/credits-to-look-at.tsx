@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { TEMPLATE_SUBLINE, TemplateEmpty, TemplateFail, TemplateRow, TemplateRows, TemplateSection } from '@/app/_components/template-rows';
@@ -57,23 +58,30 @@ export async function CreditsToLookAt({ admin }: { admin: SupabaseClient }) {
           <AreaFence area="prices_promos" level="basic">
           <TemplateRows label="Credits to look at">
             {rows.map((r) => (
-              <TemplateRow
-                key={r.credit_id}
-                data={r.credit_id}
-                wrap
-                title={
-                  <Link href={`/admin/vendors/${r.vendor_profile_id}`} className="underline decoration-ink/25 underline-offset-4">
-                    {shopName.get(r.vendor_profile_id) ?? 'A supplier'} · {eventName.get(r.event_id) ?? 'An event'}
-                  </Link>
-                }
-                line={
-                  <span className="tabular-nums" data-credit-why="">
-                    {r.status === 'accepted' ? 'Credit accepted, asked' : r.status === 'booked' ? 'Booked, asked' : 'Credit asked'} {day(r.asked_at)}
-                    {creditTrouble(r, formatCentavosPhp) ? ` · ${creditTrouble(r, formatCentavosPhp)}` : ''} · before it: {creditReasons(r, day, formatCentavosPhp).join(' · ') || 'nothing on record'}
-                  </span>
-                }
-                right={r.price_doubt_at && r.status === 'asked' ? <CreditPriceForm creditId={r.credit_id} pesos={r.price_centavos == null ? '' : String(Number(r.price_centavos) / 100)} /> : <LookedAtButton creditId={r.credit_id} />}
-              />
+              <Fragment key={r.credit_id}>
+                <TemplateRow
+                  data={r.credit_id}
+                  wrap
+                  title={
+                    <Link href={`/admin/vendors/${r.vendor_profile_id}`} className="underline decoration-ink/25 underline-offset-4">
+                      {shopName.get(r.vendor_profile_id) ?? 'A supplier'} · {eventName.get(r.event_id) ?? 'An event'}
+                    </Link>
+                  }
+                  line={
+                    <span className="tabular-nums" data-credit-why="">
+                      {r.status === 'accepted' ? 'Credit accepted, asked' : r.status === 'booked' ? 'Booked, asked' : 'Credit asked'} {day(r.asked_at)}
+                      {creditTrouble(r, formatCentavosPhp) ? ` · ${creditTrouble(r, formatCentavosPhp)}` : ''} · before it: {creditReasons(r, day, formatCentavosPhp).join(' · ') || 'nothing on record'}
+                    </span>
+                  }
+                  right={r.price_doubt_at && r.status === 'asked' ? undefined : <LookedAtButton creditId={r.credit_id} />}
+                />
+                {/* Under the words, never beside them: on a phone the box left them one letter wide. */}
+                {r.price_doubt_at && r.status === 'asked' ? (
+                  <li className="pb-3">
+                    <CreditPriceForm creditId={r.credit_id} pesos={r.price_centavos == null ? '' : String(Number(r.price_centavos) / 100)} />
+                  </li>
+                ) : null}
+              </Fragment>
             ))}
           </TemplateRows>
           </AreaFence>

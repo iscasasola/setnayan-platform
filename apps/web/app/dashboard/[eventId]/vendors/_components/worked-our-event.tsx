@@ -99,7 +99,7 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
               <span className="min-w-0 flex-1 basis-40">
                 <b className="block break-words text-sn-base font-semibold text-ink">{r.name}</b>
                 <span className="block text-sn-sm text-ink/70">{hostCreditLine(r.status)}</span>
-                {r.priceAsk !== null ? <span className="block text-sn-sm text-ink">They say you paid {pesoFromCentavos(r.priceAsk)}. Is that right?</span> : null}
+                {r.priceAsk !== null ? <span className="block text-sn-sm text-ink">They say the price was {pesoFromCentavos(r.priceAsk)}. Is that right?</span> : null}
               </span>
               {r.priceAsk !== null ? (
                 <span className="flex flex-none gap-2" data-worked-price="">

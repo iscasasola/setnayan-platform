@@ -1,5 +1,5 @@
 /**
- * WHO SENT A COUNTER (migration 20271405096310, 25 Dec 2026). The hosts' side reads the sender's first name and seat from
+ * WHO SENT A COUNTER (migration 20271408402963, 25 Dec 2026). The hosts' side reads the sender's first name and seat from
  * the saved ask; the shop reads neither. The line a nameless sender leaves is named by their seat.
  */
 import { test, before, after } from 'node:test';

@@ -168,7 +168,7 @@ export async function MemoriesSegment({
     <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-2 sm:px-6 lg:px-8">
       {/* 🏠 No "Memories" masthead: on Home the section is named by the segments row and the pinned picker. */}
       {/* 🔦 First visit only — this tab's own spotlight, after the host journey (owner 2026-10-25). */}
-      <Spotlight tourKey="customer_library_v1" after="host_spotlight_v1" />
+      <Spotlight tourKey="customer_library_v1" after="host_spotlight_v1" replay="page" />
 
       {/* 📌 HOME'S ONE PINNED ROW (v3 row 7) — Memories ▾ (sections · Event · Show · Also kept · ⤓) · ⚙ — then the
           search as this section's first row. It was the bottom thumb row (owner 2026-10-05); same list, same words. */}

@@ -7,6 +7,9 @@ import {
 import { anInvitationStillOnTheList } from '@/lib/event-board';
 import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
 import type { EventDatePrecision } from '@/lib/event-date-words';
+import { HOST_MEMBER_TYPES } from '@/app/[slug]/_lib/host-scope';
+import type { DelegateArea } from '@/lib/delegate-areas';
+import { seatIsFullCohost } from '@/lib/guest-access';
 import { isTransientReadError, schemaBlipError, withSchemaRetry } from '@/lib/read-retry';
 
 export {
@@ -908,6 +911,74 @@ export async function userHostsEvent(
 
   return false;
 }
+
+export type EventStanding = 'host' | 'seat';
+export type SeatRow = { role_subtype: string };
+
+/** What an accepted seat makes of its holder — the words of {@link standingOnEvent}. */
+export async function standingOfSeat(userId: string, eventId: string, seat: SeatRow): Promise<EventStanding> {
+  if (seat.role_subtype === 'wedding_planner_external') return (await plannerSeatHosts(userId, eventId)) ? 'host' : 'seat';
+  return seatIsFullCohost(seat.role_subtype) || (PRIMARY_HOST_ROLE_SUBTYPES as readonly string[]).includes(seat.role_subtype) ? 'host' : 'seat';
+}
+
+/**
+ * WHAT A PERSON IS TO ONE EVENT'S OWN PAGES, archived or not — read with the service client, decided here.
+ *   · `host` the creator, a co-host, a parent, and the hosts' coordinator while their switch is on;
+ *   · `seat` any other seat on the event; null: none.
+ * A read that failed is asked once more, and either of the two reads alone still answers for a host.
+ */
+export async function standingOnEvent(
+  admin: SupabaseClient,
+  userId: string,
+  eventId: string,
+): Promise<EventStanding | null> {
+  if (!userId || !eventId) return null;
+  const readMember = () =>
+    admin
+      .from('event_members')
+      .select('member_type')
+      .eq('event_id', eventId)
+      .eq('user_id', userId)
+      .in('member_type', [...HOST_MEMBER_TYPES])
+      .maybeSingle();
+  const readSeat = () =>
+    admin
+      .from('event_moderators')
+      .select('role_subtype')
+      .eq('event_id', eventId)
+      .eq('user_id', userId)
+      .not('accepted_at', 'is', null)
+      .is('removed_at', null)
+      .maybeSingle();
+  let [member, seat] = await Promise.all([readMember(), readSeat()]);
+  if (member.error) member = await readMember();
+  if (member.data?.member_type === 'couple') return 'host';
+  if (seat.error) seat = await readSeat();
+  for (const { error } of [member, seat]) if (error) logQueryError('standingOnEvent', error, { event_id: eventId }, 'graceful_degrade');
+
+  if (seat.data) return standingOfSeat(userId, eventId, seat.data as SeatRow);
+  return member.data ? 'seat' : null;
+}
+
+/**
+ * May this person LOOK at one part of the event? A host always; any other seat by the database's own answer for the
+ * signed-in person (`moderator_area_level`; View is enough); nobody else.
+ */
+export async function opensThePart(
+  session: () => Promise<SupabaseClient>,
+  eventId: string,
+  standing: EventStanding | null,
+  part: DelegateArea,
+): Promise<boolean> {
+  if (standing !== 'seat') return standing === 'host';
+  const { data, error } = await (await session()).rpc('moderator_area_level', { p_event_id: eventId, p_area: part });
+  if (error) logQueryError('opensThePart', error, { event_id: eventId, part }, 'graceful_degrade');
+  return !error && (data === 'view' || data === 'edit');
+}
+
+/** Who opens the hosts' own look at their page — hidden, ahead of its stage, or still a draft: the Event Hub part. */
+export const opensTheHostsPages = (session: () => Promise<SupabaseClient>, eventId: string, standing: EventStanding | null): Promise<boolean> =>
+  opensThePart(session, eventId, standing, 'invitations');
 
 export async function resolvePrimaryHostEvent(
   client: SupabaseClient,

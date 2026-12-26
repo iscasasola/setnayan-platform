@@ -62,7 +62,7 @@ import { addedCategoriesOf, resolveBenchRing, ringBuildCount } from '@/lib/explo
 import { starterTilesFor } from '@/lib/supplier-find';
 import { readFindGrid } from '@/lib/find-grid.server';
 import { readFindCategories } from '@/lib/find-categories.server';
-import { buildMyList, listWaitsWords, quoteOf } from '@/lib/my-list';
+import { buildMyList, listWaitsWords, quoteOf, type SetBudget } from '@/lib/my-list';
 import { readEventToPay } from '@/lib/event-to-pay.server';
 import { owedVendorIdsOf } from '@/lib/budget-truth';
 import { addOwnCategoriesFromRows } from '@/lib/add-your-own';
@@ -2381,7 +2381,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     const buildBudgetPhp =
       ev?.estimated_budget_centavos != null ? Math.round(ev.estimated_budget_centavos / 100) : null;
     // The set strip and Compare sets say "Couldn't read" when the event row failed — never "no budget set".
-    const setBudgetPhp: number | null | 'unread' = eventCtx.error ? 'unread' : buildBudgetPhp;
+    // A seat without Budget & payments reads the target as empty: the strip then leaves the budget out.
+    const budgetHidden = isDelegateWithoutArea(viewer, 'budget');
+    const setBudgetPhp: SetBudget = eventCtx.error ? 'unread' : budgetHidden ? 'hidden' : buildBudgetPhp;
     // 📋 ONE RING FOR BUILD'S LINES AND BUILD N/M (walkthrough 29 Nov, item 4). The lines called `resolveBenchRing`
     // WITHOUT `listedOnly` while Build N/M (below) called it WITH it, so the lines grew the starter and planned
     // categories the couple never added, folded as "Nobody yet · N", beside a Home that said every category was
@@ -2862,7 +2864,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
               // fill your set from your quotes (nothing when there are none) · clear the ★ · reuse a past booking.
               endSlot={
                 <>
-                  <QuoteFillRow eventId={eventId} fillable={quoteFillable} budgetPhp={buildBudgetPhp} />
+                  <QuoteFillRow eventId={eventId} fillable={quoteFillable} budgetPhp={buildBudgetPhp} budgetHidden={budgetHidden} />
                   {buildLines.some((l) => l.pick && !l.booked) ? (
                     <div className="flex justify-end">
                       <TeamClearCandidates eventId={eventId} />

@@ -1311,7 +1311,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     const [printEvent, printPro, rsvpHosts, printParents, egifts, printInputs, sampleVersion, feelRes, storyLiveRes, scheduleRes, announceOn] = await Promise.all([
       printEventP,
       printOwnsPro(eventId),
-      readRsvpHosts(eventId),
+      printEventP.then((e) => readRsvpHosts(eventId, parsePrintDetails(e?.print_details ?? null).rsvp)),
       parentGuestsForEvent(eventId),
       fetchEgiftMethods(printAdmin, eventId, { enabledOnly: true }),
       // ⚡ What the print previews are drawn from, hashed — their cache key.

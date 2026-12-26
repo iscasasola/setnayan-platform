@@ -1,5 +1,4 @@
-import { everyPartIsSavedOff, type ModeratorPermissions } from '@/lib/delegate-areas';
-import { eventDelegateGrantOnce } from '@/lib/event-delegate-once';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { type PapicOutcomes } from './studio/papic/_components/papic-outcome-banners';
 import { withDisplayNames } from '@/lib/table-auto-name';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
@@ -558,6 +557,7 @@ export default async function EventHomePage({
       dayOfGuestMessages,
     },
     eventPlanHeld,
+    planClosed,
   ] = await Promise.all([
     // ☀ Every read behind Today, from the one reader (`startEventTodayReads`).
     todayReads.all,
@@ -565,14 +565,13 @@ export default async function EventHomePage({
     dayOfRead,
     // 🛒 The door on Today (Event services, owner 2026-11-23): the plan held, for its one row.
     readEventPlanHeld(eventId),
+    // The hosts' to-do list belongs to no part: the database's own answer for whom it is closed (a helper every part is
+    // Off for, a coordinator switched off, a supplier's seat). Asked for nobody who hosts.
+    partIsClosed(eventId, 'papers'),
   ]);
   const { rows: guests, measured: guestsMeasured, stats: guestStats } = todayRaw.guests;
   const { nikahImamBooked } = todayRaw.nikah;
   const { canViewPapicCounts, viewerMemberType } = todayRaw.viewer;
-  // A helper every part is Off for reads no to-do list (the render's one delegate read, already asked by the money).
-  const planClosed =
-    viewerMemberType !== 'couple' &&
-    everyPartIsSavedOff((await eventDelegateGrantOnce(supabase, eventId, user.id)).data?.permissions_json as ModeratorPermissions | null | undefined);
   const { aiOffer, aiOfferSettings, paywallOn } = todayRaw.ai;
   const { storeShell, papicTile, apple: appleFacts } = todayRaw;
   const { guard: guardMoney } = todayRaw.money;

@@ -285,6 +285,7 @@ export function VendorItemizationCard({
           suggestTotalPhp={itemizedTotal}
           agreedBeforeChangesPhp={agreedBeforeChanges}
           agreedTotalStands={agreedTotalStands}
+          noAgreedTotal={noAgreedTotal}
           acceptedQuoteLines={acceptedQuoteLines}
           acceptedQuoteTotalCentavos={acceptedQuoteTotalCentavos}
         />
@@ -585,6 +586,7 @@ function LineItemSection({
   suggestTotalPhp,
   agreedBeforeChangesPhp,
   agreedTotalStands,
+  noAgreedTotal,
   acceptedQuoteLines = null,
   acceptedQuoteTotalCentavos = null,
 }: {
@@ -601,6 +603,8 @@ function LineItemSection({
   agreedBeforeChangesPhp: number;
   /** The lines below break the agreed total down; they never add to it. */
   agreedTotalStands: boolean;
+  /** No total is agreed yet: a line added here would count nowhere, so none is offered. */
+  noAgreedTotal: boolean;
 }) {
   const lead = lineItemsPanelLead({
     // An agreed total is a price: "hasn't shared pricing yet" never sits under it.
@@ -886,7 +890,7 @@ function LineItemSection({
             </SubmitButton>
           </SafeForm>
         </>
-      ) : (
+      ) : noAgreedTotal ? null : (
         // Vendor-controlled / pending — quiet "add an extra" path for
         // ad-hoc cash tips or off-catalog add-ons the vendor doesn't
         // itemize. Keeps manual entry alive without competing with the

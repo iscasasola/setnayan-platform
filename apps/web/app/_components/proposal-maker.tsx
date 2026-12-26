@@ -45,6 +45,7 @@ import {
   type InstallmentDue,
   type AutoBalanceMeta,
 } from '@/lib/proposal-payment-schedule';
+import { passedPlanDaysLine } from '@/lib/accepted-quote-terms';
 import {
   sendCustomProposalFromChat,
   loadPackageLinesForQuote,
@@ -971,6 +972,12 @@ export function ProposalMaker({
   const schedule = useMemo(() => resolveSchedule(scheduleDraft), [scheduleDraft]);
   // The generated auto "Final balance" row (last resolved installment), if any.
   const autoRow = schedule.installments.find((r) => r.is_auto_balance) ?? null;
+  // A payment of ₱0 has nothing due, so its day is not named (the receipt's rule).
+  const passedPlanDays = passedPlanDaysLine(
+    schedule.installments.filter((r) => r.amount_centavos > 0).map((r) => ({ due: r.due, offsetDays: r.offset_days })),
+    eventDate,
+    todayIso,
+  );
 
   const selectedMethodIds = useMemo(
     () => paymentMethods.filter((m) => selectedMethods[m.id]).map((m) => m.id),
@@ -2839,6 +2846,12 @@ export function ProposalMaker({
               <span className="ml-auto text-ink/45">covers the remainder</span>
             </div>
           </div>
+        ) : null}
+
+        {passedPlanDays ? (
+          <p className="text-sn-base text-warn-800" data-quote-plan-passed="">
+            {passedPlanDays}
+          </p>
         ) : null}
 
         <button

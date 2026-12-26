@@ -55,7 +55,7 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
  */
 const NO_EVENT_WRITE: Record<string, string> = {
   'delete-actions.ts#getEventDeletionImpact': 'read: counts what a delete would remove',
-  'actions.ts#previewPersonalizationConflicts': 'read: a preview, writes nothing',
+  'actions.ts#previewPersonalizationConflicts': 'read: a preview, writes nothing; asks the Suppliers part itself (`opensThePart`)',
   'studio/patiktok/actions.ts#matchPatiktokFace': 'read: face lookup, returns a guest',
   'studio/mood-board/actions.ts#readMoodboardThemeDescription': 'read: parses text',
   'studio/mood-board/actions.ts#fetchThemeTemplates': 'read: template catalogue',

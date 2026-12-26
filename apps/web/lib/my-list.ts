@@ -324,18 +324,26 @@ export type SetStripTotal = {
   estimate: boolean;
 };
 
+/** The event's budget target as one reader has it: a number, none set, a failed read, or not shared with this seat. */
+export type SetBudget = number | null | 'unread' | 'hidden';
+
 /**
  * The strip's total line. `knownPhp` is the tally's (`buildTally`: booked at what was agreed, each ★ not booked yet
  * at its quote, else its card's "from"). `budgetPhp` is `events_host.estimated_budget_centavos` in pesos — null when
- * none is set, 'unread' when the read failed (said, never "no budget"). Nothing priced → "No prices yet", never ₱0.
+ * none is set, 'unread' when the read failed (said, never "no budget"), 'hidden' for a seat without Budget & payments (left out).
+ * Nothing priced → "No prices yet", never ₱0.
  */
 export function setStripTotalOf(args: {
   knownPhp: number;
   unpriced: number;
-  budgetPhp: number | null | 'unread';
+  budgetPhp: SetBudget;
   /** A ★ not booked yet is in the total. */
   hasCandidates: boolean;
 }): SetStripTotal {
+  const estimate = args.knownPhp > 0 && (args.hasCandidates || args.unpriced > 0);
+  if (args.budgetPhp === 'hidden') {
+    return { words: args.knownPhp > 0 ? formatPhp(args.knownPhp) : LIST_WORDS.noPrices, estimate };
+  }
   const budget =
     args.budgetPhp === 'unread'
       ? `budget: ${LIST_WORDS.unread}`
@@ -348,5 +356,5 @@ export function setStripTotalOf(args: {
     args.knownPhp > 0
       ? `${formatPhp(args.knownPhp)}${args.budgetPhp != null && args.budgetPhp !== 'unread' ? ' ' : ' · '}${budget}`
       : `${LIST_WORDS.noPrices} · ${budget}`;
-  return { words, estimate: args.knownPhp > 0 && (args.hasCandidates || args.unpriced > 0) };
+  return { words, estimate };
 }

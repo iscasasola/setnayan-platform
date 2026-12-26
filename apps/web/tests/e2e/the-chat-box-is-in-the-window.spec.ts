@@ -30,7 +30,7 @@ const MARKUP = JSON.parse(
     cwd: WEB,
     encoding: 'utf8',
   }),
-) as { panes: string; phone: string };
+) as { panes: string; phone: string; phoneTool: string };
 
 const LOCAL_CSS = process.env.CHAT_FIT_CSS;
 /** The system's two columns (`.sn-cols`) are a route stylesheet — loaded by the Chats layouts, not by `/` — so the
@@ -222,3 +222,19 @@ test('chat · phone 390×844 · a busy thread — the composer is in the window 
   expectInWindow('scrolled', await readComposer(page));
   await page.screenshot({ path: 'test-results/chat-box-phone-390.png' });
 });
+
+// The second height is the room a phone's keyboard leaves.
+for (const height of [780, 440]) {
+  test(`chat · phone 360×${height} · a tool open — the thread ends where the tool ends, with no empty band under it`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height });
+    await mount(page, TOP_BAR + MARKUP.phoneTool);
+    const at = await page.evaluate(() => {
+      const box = document.querySelector('[data-chat-takeover]') as HTMLElement;
+      const body = document.querySelector('details[data-thread-tool][open]')!.lastElementChild as HTMLElement;
+      box.scrollTop = box.scrollHeight;
+      return { foot: body.getBoundingClientRect().bottom, window: window.innerHeight, taller: body.scrollHeight - body.clientHeight };
+    });
+    expect(at.taller, 'the form fits its panel — this test would prove nothing').toBeGreaterThan(200);
+    expect(Math.abs(at.foot - at.window), `the panel ends at ${at.foot} in a window of ${at.window}`).toBeLessThanOrEqual(1);
+  });
+}

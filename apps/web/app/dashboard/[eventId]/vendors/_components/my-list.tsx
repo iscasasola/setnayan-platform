@@ -43,6 +43,7 @@ import {
   type ListRow,
   type MyListView,
   setStripTotalOf,
+  type SetBudget,
 } from '@/lib/my-list';
 import { removeBuildPick, setBuildPick } from '../build-pick-actions';
 import { contactShortlistVendor } from '../_actions/contact-shortlist-vendor';
@@ -68,8 +69,9 @@ export type SetStrip = {
   booked: number;
   knownPhp: number;
   unpriced: number;
-  /** `events_host.estimated_budget_centavos` in pesos; null = none set; 'unread' = the read failed ("Couldn't read"). */
-  budgetPhp: number | null | 'unread';
+  /** `events_host.estimated_budget_centavos` in pesos; null = none set; 'unread' = the read failed ("Couldn't read");
+   *  'hidden' = this seat has no Budget & payments. */
+  budgetPhp: SetBudget;
   /** The total includes a ★ not booked yet (at its quote or "from") → "estimate". */
   estimate: boolean;
 };

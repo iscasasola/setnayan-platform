@@ -42,6 +42,7 @@ import { resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { printPreviewVersion } from '@/lib/print-preview-cache';
 import { blocksWithDraftedCeremony } from '@/lib/ceremony-time';
 import { overlayHubDraftEvent, type HubDraftEvents } from '@/lib/hub-draft';
+import { standingOfSeat, type SeatRow } from '@/lib/events';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { GROUP_CATEGORY_LABELS, SIDE_LABELS, fetchGuestsByEventMeasured, guestPrintName, guestRoleLabel, type GuestGroupCategory, type GuestRole, type GuestSide } from '@/lib/guests';
 import { createClient } from '@/lib/supabase/server';
@@ -301,9 +302,9 @@ export type RsvpHostOption = { moderatorId: string; label: string; contact: stri
  * The people a couple may name as "Kindly reply" — the event's accepted hosts,
  * coordinator included (owner 2026-09-25: *"will either be the host information
  * or coordinator they just pick"*). Name and a phone (else an email) from their
- * own account — read here, never copied into the event.
+ * own account — read here, never copied into the event. `chosen` is the one already printed: they stay.
  */
-export async function readRsvpHosts(eventId: string): Promise<RsvpHostOption[]> {
+export async function readRsvpHosts(eventId: string, chosen: RsvpChoice | null = null): Promise<RsvpHostOption[]> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('event_moderators')
@@ -315,8 +316,13 @@ export async function readRsvpHosts(eventId: string): Promise<RsvpHostOption[]> 
     logQueryError('print-set.readRsvpHosts', error, { event_id: eventId }, 'graceful_degrade');
     return [];
   }
-  type M = { moderator_id: string; user_id: string | null; role_subtype: string | null; display_label: string | null };
-  const mods = (data ?? []) as M[];
+  type M = SeatRow & { moderator_id: string; user_id: string | null; display_label: string | null };
+  const offered = await Promise.all(
+    ((data ?? []) as M[]).map(async (m) =>
+      (chosen?.kind === 'host' && chosen.moderatorId === m.moderator_id) || (m.user_id && (await standingOfSeat(m.user_id, eventId, m)) === 'host') ? m : null,
+    ),
+  );
+  const mods = offered.filter((m): m is M => m !== null);
   const ids = mods.map((m) => m.user_id).filter((v): v is string => Boolean(v));
   const users = new Map<string, { display_name: string | null; first_name: string | null; last_name: string | null; phone: string | null; email: string | null }>();
   if (ids.length) {
@@ -744,7 +750,7 @@ async function readPrintSetInputs(admin: SupabaseClient, eventId: string, event:
     loadVenueBookings(admin, eventId),
     event.slug ? resolveEventOwnerSlug(admin, eventId).catch(() => null) : Promise.resolve(null),
     readGiftLines(admin, eventId),
-    stored.rsvp?.kind === 'host' ? readRsvpHosts(eventId) : Promise.resolve([] as RsvpHostOption[]),
+    stored.rsvp?.kind === 'host' ? readRsvpHosts(eventId, stored.rsvp) : Promise.resolve([] as RsvpHostOption[]),
     // The menu's order of sources: the couple's own typed menu, else their booked caterer's lines.
     menuHasDishes(stored.menu) ? Promise.resolve([] as MenuMoment[]) : readCatererMenu(admin, eventId),
   ]);

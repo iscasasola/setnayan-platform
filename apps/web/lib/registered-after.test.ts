@@ -273,7 +273,9 @@ test('the shop’s client page says the payments are not tracked, never that the
 
 test('no quote on it waits for the hosts’ answer', () => {
   const at = (p: string) => readFileSync(`app/dashboard/[eventId]/vendors/[vendorId]/workspace/${p}`, 'utf8');
-  assert.match(at('page.tsx'), /registeredAfter=\{paymentsNotTracked\}/);
+  const drawn = [...at('page.tsx').matchAll(/<VendorProposalsCard[\s\S]*?\/>/g)].map((m) => m[0]);
+  assert.equal(drawn.length, 2);
+  for (const card of drawn) assert.match(card, /registeredAfter=\{paymentsNotTracked\}/, 'the quote list is drawn without the mark');
   assert.match(at('page.tsx'), /quoteToDecide: moneyHidden \|\| paymentsNotTracked \? false/);
   assert.match(at('_components/vendor-proposals-card.tsx'), /p\.status === 'sent' && !registeredAfter \? 'Awaiting your reply'/);
 });

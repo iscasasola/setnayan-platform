@@ -3133,6 +3133,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               marketplaceVendorId={ev.marketplace_vendor_id}
               displayName={displayName}
               whenEmpty={quotationEmpty}
+              registeredAfter={paymentsNotTracked}
             />
           </section>
         ) : null}

@@ -19,12 +19,10 @@ import { pickedSupplierMenuFor, visiblePickedSupplierPage } from './_components/
 const Mod = Module as unknown as { _load: (request: string, ...rest: unknown[]) => unknown };
 const load = Mod._load;
 Mod._load = (request, ...rest) => (/(?:\/actions|^server-only)$/.test(request) ? {} : load(request, ...rest));
-/* eslint-disable @typescript-eslint/no-require-imports -- after the stub above, on purpose */
 const { ChangeOrderTrail } = require('./_components/change-order-trail') as typeof import('./_components/change-order-trail');
 const { HandoverInbox } = require('./_components/handover-inbox') as typeof import('./_components/handover-inbox');
 const { CostsForm, CostsSubmit } = require('./_components/costs-form') as typeof import('./_components/costs-form');
 const { VendorItemizationCard } = require('../../../_components/vendor-itemization-card') as typeof import('../../../_components/vendor-itemization-card');
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 const draw = (value: boolean, node: ReactNode) => renderToStaticMarkup(h(LoaderOverlayProvider, null, h(ToastProvider, null, h(ChatReadOnly, { value, children: node }))));
 

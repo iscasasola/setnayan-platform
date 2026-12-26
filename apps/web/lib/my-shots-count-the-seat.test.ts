@@ -166,7 +166,7 @@ test('the Event Hub reads a guest\'s seat shots in the same round, joined throug
 
 test('an empty read is a real answer: zero shots, zero total', async () => {
   const { client } = stubAdmin({});
-  assert.deepEqual(await readOwnShots(client, 'ev-1', { guestId: 'g-1', seatIds: [] }, 30), { shots: [], total: 0 });
+  assert.deepEqual(await readOwnShots(client, 'ev-1', { guestId: 'g-1', seatIds: [] }, 30), { shots: [], total: 0, next: null });
 });
 
 test('the seat camera page reads its own shots and hands a failed read to the sheet', () => {

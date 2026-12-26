@@ -229,6 +229,46 @@ CREATE POLICY vendor_reviews_couple_insert ON public.vendor_reviews
     )
   );
 
+-- The "Verified" marks on a review belong to a booking. The shipped body, with one step added: a review written on a
+-- credit carries neither mark, also when the shop was on the hosts' list without being booked.
+CREATE OR REPLACE FUNCTION public.stamp_review_provenance()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  -- An orphaned review (its celebration is gone) keeps the receipt it has; it is never worked out again.
+  IF NEW.event_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  -- ⟵ 20271407538216: credited, and no booked row with this shop.
+  IF EXISTS (
+       SELECT 1 FROM public.event_work_credits c
+        WHERE c.event_id = NEW.event_id AND c.vendor_profile_id = NEW.vendor_profile_id AND c.review_opened_at IS NOT NULL
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM public.event_vendors ev
+        WHERE ev.event_id = NEW.event_id
+          AND NEW.vendor_profile_id IN (ev.linked_vendor_profile_id, ev.marketplace_vendor_id)
+          AND ev.status IN ('contracted', 'deposit_paid', 'delivered', 'complete')
+     ) THEN
+    NEW.booked_through_setnayan := FALSE;
+    NEW.via_vendor_import := FALSE;
+    RETURN NEW;
+  END IF;
+
+  -- The same two facts `review_is_booked_through_setnayan` and `review_via_vendor_import` answer, for any writer.
+  SELECT count(*) > 0, COALESCE(bool_or(ev.source = 'vendor_invite'), FALSE)
+    INTO NEW.booked_through_setnayan, NEW.via_vendor_import
+    FROM public.event_vendors ev
+   WHERE ev.event_id = NEW.event_id
+     AND (ev.linked_vendor_profile_id = NEW.vendor_profile_id OR ev.marketplace_vendor_id = NEW.vendor_profile_id);
+  RETURN NEW;
+END;
+$$;
+
 -- CREDITS TO LOOK AT — for Setnayan's admins only. A credit whose shop and event had already met on Setnayan before the
 -- credit was asked, with what and when. It lists. It changes nothing, charges nothing and blocks nobody.
 CREATE OR REPLACE FUNCTION public.work_credits_to_look_at()

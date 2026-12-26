@@ -225,9 +225,12 @@ test('6 · a review needs the hosts’ own press, and leaves with the credit', a
   await host('add');
   await answer('accept');
   await host('review');
+  // Saved to their list, never booked: still no "Verified" mark on the review.
+  await db.query(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id) VALUES ($1, 'misc', 'Credit Test Shop', 'considering', $2)`, [F.event, F.shop]);
   await review();
   assert.equal(await one(`SELECT booked_through_setnayan::text FROM public.vendor_reviews WHERE event_id = $1`, [F.event]), 'false');
   await db.query(`DELETE FROM public.vendor_reviews WHERE event_id = $1`, [F.event]);
+  await db.query(`DELETE FROM public.event_vendors WHERE event_id = $1`, [F.event]);
 });
 
 test('7 · Credits to look at: what came before, for the server alone', async () => {

@@ -506,7 +506,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
 
         {/* 🪪 "Shown as" (prototype 6 Nov § 2) — the one dropdown above Submit. No name on the event → nothing to
             abbreviate; the review shows "Verified couple" either way. */}
-        {coupleName && shownInitials ? <ShownAsRow names={coupleName} initials={shownInitials} /> : null}
+        {coupleName && shownInitials ? <ShownAsRow names={coupleName} initials={shownInitials} booked={!credit} /> : null}
 
         <div className="flex items-center justify-between gap-3 border-t border-ink/10 pt-4">
           <p className="inline-flex items-center gap-2 text-xs text-ink/60">

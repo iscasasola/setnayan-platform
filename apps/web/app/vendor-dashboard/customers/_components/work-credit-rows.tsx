@@ -41,7 +41,7 @@ export function WorkCreditRows({ rows }: { rows: readonly ShopCredit[] | null })
   const asked = rows.filter((r) => r.status === 'asked');
   const named = rows.filter((r) => r.status === 'accepted');
   const who = (r: ShopCredit) => (
-    <span className="min-w-0 flex-1 basis-44">
+    <span className="min-w-0 flex-1 basis-28">
       <b className="block break-words text-sn-lg font-semibold text-ink">{r.eventName}</b>
       {r.date ? <span className="block text-sn-md text-[color:var(--m-slate-2)]">{formatRecordedAt(r.date)}</span> : null}
     </span>
@@ -59,14 +59,16 @@ export function WorkCreditRows({ rows }: { rows: readonly ShopCredit[] | null })
         <>
           <h2 className="px-1 pb-1 text-sn-md font-semibold text-[color:var(--m-slate-2)]">Did you work this event?</h2>
           <p className="px-1 pb-2 text-sn-md text-[color:var(--m-slate-2)]">
-            The hosts named your shop. Say yes and you show in their Story and can add your photos. It is free and is not a booking.
+            The hosts named your shop. Say yes and you show in their Story and can add your photos. It is not a booking and there is no fee.
           </p>
           <ul className="sn-frame px-4">
             {asked.map((r) => (
               <li key={r.creditId} className={row} data-work-credit="asked">
                 {who(r)}
-                <ActionButton tone="ok" icon={Check} label="Yes" name={`Yes, we worked ${r.eventName}`} disabled={busy} onClick={() => answer(r, 'accept')} />
-                <ActionButton tone="neutral" icon={X} label="No" name={`No, we did not work ${r.eventName}`} disabled={busy} onClick={() => setEnding(r)} />
+                <span className="flex flex-none gap-2">
+                  <ActionButton tone="ok" icon={Check} label="Yes" name={`Yes, we worked ${r.eventName}`} disabled={busy} onClick={() => answer(r, 'accept')} />
+                  <ActionButton tone="neutral" icon={X} label="No" name={`No, we did not work ${r.eventName}`} disabled={busy} onClick={() => setEnding(r)} />
+                </span>
               </li>
             ))}
           </ul>

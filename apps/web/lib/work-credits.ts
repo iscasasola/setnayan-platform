@@ -35,11 +35,11 @@ export function hostCreditWords(answer: string | null | undefined, shop: string)
   switch (answer) {
     case 'added':
     case 'again':
-      return { ok: true, text: `Asked ${shop}. They show in your Story once they accept.` };
+      return { ok: true, text: `${shop} was asked. They show in your Story once they say yes.` };
     case 'removed':
       return { ok: true, text: `${shop} is off your list.` };
     case 'review':
-      return { ok: true, text: `You can review ${shop} now.` };
+      return { ok: true, text: `${shop} can be reviewed now.` };
     case 'already':
       return { ok: false, text: `${shop} is already on this list.` };
     case 'booked':

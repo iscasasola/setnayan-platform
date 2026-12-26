@@ -1203,6 +1203,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const panels: Record<string, ReactNode> = { ...rosterPanels, ...showPanels };
 
   const monthPart = await monthPartRead;
+  const workCredits = await workCreditsRead;
   return (
     <>
       {notice ? <SupplierToast text={notice.text} tone={notice.tone} retry={notice.retry} retryHref="/vendor-dashboard/customers" /> : null}
@@ -1214,8 +1215,6 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       {/* `#customers` is where the search and every old roster link land; the chats this list opens come back here. */}
       <div id="customers" className="min-w-0 scroll-mt-24" data-customers-events="">
         <ChatOriginMark />
-        {/* 🤝 Hosts who said this shop worked their event: answer, then add photos. Not a client and not a booking. */}
-        <WorkCreditRows rows={await workCreditsRead} />
         {monthPart.head}
         <CustomersPin
           seg="events"
@@ -1230,12 +1229,16 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
           }
           columns={{ rest: 'Pick a client from the list to see them here.' }}
           between={
-            paydayIncomplete ? (
+            <>
+            {/* 🤝 Hosts who said this shop worked their event: answer, then add photos. Not a client and not a booking. */}
+            <WorkCreditRows rows={workCredits} />
+            {paydayIncomplete ? (
               <p role="status" className="mb-2 text-sn-md text-[color:var(--m-slate-2)]">
                 Some payments couldn&rsquo;t load, so a client may show Booked while a payment is due. Reload the page to try
                 again.
               </p>
-            ) : null
+            ) : null}
+            </>
           }
         />
       </div>

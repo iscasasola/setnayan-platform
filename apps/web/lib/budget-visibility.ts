@@ -25,7 +25,7 @@
  * files. It was simply never consulted on the door guarding money. So NOTHING
  * here invents a policy: it copies a working call site.
  *
- * ⚖ SINCE 25 DEC 2026 THE VIEW SAYS THE SAME (migration 20271404339028): `events_host` answers the target and the band
+ * ⚖ SINCE 25 DEC 2026 THE VIEW SAYS THE SAME (migration 20271408214673): `events_host` answers the target and the band
  * only to who may see the budget (`money_hidden_event_ids`), and the event itself to every seat as before: a coordinator
  * needs it for seating, schedule, guests and suppliers. The refusal in words stays here, at the surface that prints it.
  *

@@ -240,7 +240,7 @@ test('the couple read their own wishes and gifts — and not another event’s',
 test('an accepted seat reads the wishes, and the gifts once Budget is open to it; admin reads every event', async () => {
   const cohost = await seenBy(COHOST);
   assert.deepEqual(cohost.wishes, [WISH_AIR, WISH_ANY].sort());
-  assert.deepEqual(cohost.gifts, [], 'the amount, giver and message follow Budget & payments (20271404339028)');
+  assert.deepEqual(cohost.gifts, [], 'the amount, giver and message follow Budget & payments (20271408214673)');
   const budget = (level: string | null) =>
     db.query(`UPDATE public.event_moderators SET permissions_json = COALESCE(permissions_json, '{}'::jsonb) || jsonb_build_object('areas', jsonb_build_object('budget', $2::text)) WHERE user_id = $1`, [COHOST, level]);
   await budget('view');
@@ -548,7 +548,7 @@ test('both host policies carry exactly the E-Gifts ways-to-give predicate', asyn
   for (const r of all.rows.filter((p) => p.permissive !== 'PERMISSIVE')) {
     if (r.tablename === 'event_egift_methods' && r.cmd === 'SELECT' && OR_EVERY_PART_OFF.test(r.qual ?? '')) continue;
     if (r.cmd === 'SELECT' && NOT_A_SUPPLIERS_SEAT.test(r.qual ?? '')) continue;
-    // The amount, giver and message follow Budget & payments (20271404339028).
+    // The amount, giver and message follow Budget & payments (20271408214673).
     if (r.tablename === 'event_gift_records' && r.cmd === 'SELECT' && /^\s*\(?NOT \(event_id IN \( SELECT money_hidden_event_ids\(\) AS money_hidden_event_ids\)\)\)?\s*$/i.test(r.qual ?? '')) continue;
     if (r.tablename === 'event_gift_records' && r.cmd === 'SELECT' && BUDGET_IS_OFF.test(r.qual ?? '')) continue;
     assert.match(`${r.qual ?? ''} ${r.with_check ?? ''}`, /^\s*\(?NOT is_limited_helper\(event_id\)\)?\s*(null)?\s*$/i, `${r.tablename} ${r.cmd}: a RESTRICTIVE policy that is not the limited-seat refusal`);

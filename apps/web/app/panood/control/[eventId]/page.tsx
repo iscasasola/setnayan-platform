@@ -112,7 +112,7 @@ import { FacebookDualStreamCard } from '@/app/_components/facebook-dual-stream-c
 import { LiveStudioRecordingsCard } from '@/app/_components/live-studio-recordings-card';
 import { readEventWatchUrls } from '@/lib/watch-live-links';
 import { TransportRow } from './transport-row';
-import { CameraFeedsProvider, ChannelVideo } from './_components/camera-feeds';
+import { CameraFeedsProvider, ChannelReady, ChannelVideo } from './_components/camera-feeds';
 import { ProgramBridgeHost } from './_components/program-bridge';
 import { DesktopEncoderHost } from './_components/desktop-encoder-host';
 import { SetupSheet } from './_components/setup-sheet';
@@ -2921,7 +2921,19 @@ function TileSurface({
   // Second line: the host's venue grouping when they set one, and always the honest
   // answer to "is a camera actually on this channel yet?".
   const ready = tile.kind === 'zone' ? channelReadyCaption(tile.status) : null;
-  const metaLine = subtitle ?? (tile.venue && ready ? `${tile.venue} · ${ready}` : (tile.venue ?? ready));
+  const metaLine =
+    subtitle ??
+    (tile.venue || ready ? (
+      <>
+        {tile.venue}
+        {ready ? (
+          <ChannelReady slot={slot ?? null}>
+            {tile.venue ? ' · ' : null}
+            {ready}
+          </ChannelReady>
+        ) : null}
+      </>
+    ) : null);
 
   return (
     <span className="absolute inset-0 block bg-ink/90">
@@ -2935,7 +2947,7 @@ function TileSurface({
 
       {/* WAVE 4 · the channel's live picture, when one genuinely exists. Renders
           nothing at all otherwise, so the honest state above stays visible. */}
-      <ChannelVideo slot={slot ?? null} />
+      <ChannelVideo slot={slot ?? null} small />
 
       {/* Channel chip. Red ONLY when this channel is genuinely on air. */}
       <span

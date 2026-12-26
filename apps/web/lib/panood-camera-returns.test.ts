@@ -117,6 +117,8 @@ test('a phone that locks or goes to the background has not left', () => {
 test('the tile says a camera is coming back, over its last picture', () => {
   const src = readFileSync(new URL('../app/panood/control/[eventId]/_components/camera-feeds.tsx', import.meta.url), 'utf8');
   const tile = src.slice(src.indexOf('export function ChannelVideo'));
-  assert.match(tile, /\{comingBack \? \([\s\S]*role="status"[\s\S]*bg-ink [\s\S]*\{CAMERA_COMING_BACK\}/);
+  assert.match(tile, /\{comingBack \? \([\s\S]*role="status"[\s\S]*bg-ink [\s\S]*CAMERA_COMING_BACK_SMALL : CAMERA_COMING_BACK\}/);
+  const page = readFileSync(new URL('../app/panood/control/[eventId]/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /<ChannelReady slot=/, 'the tile still says "Camera connected" while the camera is gone');
   assert.match(src, /track\.onunmute = /, 'a stream that went quiet and came back stays off the tile');
 });

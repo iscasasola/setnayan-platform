@@ -73,6 +73,8 @@ const EMPTY_FEED: CameraFeed = { stream: null, state: null };
 
 /** What a tile says while its camera is asked back. */
 export const CAMERA_COMING_BACK = 'This camera lost its connection. It is coming back.';
+/** The same on a small tile, between its channel number and its name. */
+export const CAMERA_COMING_BACK_SMALL = 'Lost connection. Coming back.';
 
 type FeedMap = Record<string, CameraFeed>;
 
@@ -229,7 +231,7 @@ export function CameraFeedsProvider({
  * — and autoplay is blocked for unmuted media anyway. Audio rides the transport
  * for the broadcast's benefit; this surface is a picture monitor.
  */
-export function ChannelVideo({ slot, className }: { slot: string | null; className?: string }) {
+export function ChannelVideo({ slot, className, small = false }: { slot: string | null; className?: string; small?: boolean }) {
   const { stream, comingBack } = useCameraFeed(slot);
   const ref = useRef<HTMLVideoElement>(null);
 
@@ -256,11 +258,18 @@ export function ChannelVideo({ slot, className }: { slot: string | null; classNa
         <span
           role="status"
           data-camera-coming-back
-          className="absolute inset-0 flex items-center justify-center bg-ink px-3 text-center text-xs font-medium leading-snug text-cream"
+          className={`absolute inset-0 flex items-center justify-center bg-ink text-center font-medium text-cream ${
+            small ? 'px-6 pb-8 pt-6 text-[11px] leading-tight' : 'px-3 text-xs leading-snug'
+          }`}
         >
-          {CAMERA_COMING_BACK}
+          {small ? CAMERA_COMING_BACK_SMALL : CAMERA_COMING_BACK}
         </span>
       ) : null}
     </>
   );
+}
+
+/** What the list last knew of a camera ("Camera connected"), silent while this screen says it is gone. */
+export function ChannelReady({ slot, children }: { slot: string | null; children: React.ReactNode }) {
+  return useCameraFeed(slot).comingBack ? null : <>{children}</>;
 }

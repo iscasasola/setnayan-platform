@@ -11,10 +11,16 @@ export type AskSender = {
   /** Undefined: the read did not say (an older database) — the side's own word stands. */
   isYou?: boolean;
   name?: string | null;
-  seat?: 'host' | 'coordinator' | 'helper' | null;
+  /** `other` and anything not known here: on the hosts' side, and not said to be a host. */
+  seat?: 'host' | 'coordinator' | 'helper' | 'family_helper' | 'other' | null;
 };
 
-const HELPER_WORD = ACCESS_LEVEL_LABEL.limited_helper.toLowerCase();
+/** The seat's own word, as the Hosts page and the guest list say it (`ROLE_SUBTYPE_LABEL`, `ACCESS_LEVEL_LABEL`). */
+const SEAT_WORD: Readonly<Record<string, string>> = {
+  coordinator: 'coordinator',
+  helper: ACCESS_LEVEL_LABEL.limited_helper.toLowerCase(),
+  family_helper: 'family helper',
+};
 
 /** The card's small line and the sheet's sentence. */
 export function askSenderWords(input: {
@@ -30,13 +36,16 @@ export function askSenderWords(input: {
   if (viewer === 'vendor' || sender.isYou !== false) return { kicker: 'You', from: 'you' };
   const name = sender.name?.trim() || null;
   const whose = readerIsHost ? 'your' : 'the';
+  const word = SEAT_WORD[sender.seat ?? ''];
   const said =
-    sender.seat === 'coordinator' || sender.seat === 'helper'
-      ? name
-        ? `${name}, ${whose} ${sender.seat === 'coordinator' ? 'coordinator' : HELPER_WORD}`
-        : sender.seat === 'coordinator'
-          ? 'the coordinator'
-          : `a ${HELPER_WORD}`
-      : (name ?? 'a co-host');
+    sender.seat === 'host'
+      ? (name ?? 'a co-host')
+      : word
+        ? name
+          ? `${name}, ${whose} ${word}`
+          : `${sender.seat === 'coordinator' ? 'the' : 'a'} ${word}`
+        : name
+          ? `${name}, on ${readerIsHost ? 'your' : 'the hosts’'} side`
+          : 'somebody on the hosts’ side';
   return { kicker: `Sent by ${said}`, from: said };
 }

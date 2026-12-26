@@ -388,20 +388,33 @@ export async function removeBlock(formData: FormData): Promise<void> {
   if (!blockId) fail('save_failed');
 
   // Snapshot the freed date range before the row disappears.
-  const { data: blockRow } = await supabase
+  const { data: blockRow, error: readError } = await supabase
     .from('vendor_calendar_blocks')
     .select(`blocked_at, blocked_until, ${NOT_AVAILABLE_COLUMNS}`)
     .eq('block_id', blockId)
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .maybeSingle();
+  if (readError) {
+    console.error('[supabase-error] removeBlock · from:vendor_calendar_blocks.select', readError);
+    fail('save_failed');
+  }
 
-  const { error } = await supabase
+  const { data: removed, error } = await supabase
     .from('vendor_calendar_blocks')
     .delete()
     .eq('block_id', blockId)
     .eq('vendor_profile_id', profile.vendor_profile_id)
-    .in('block_source', ['manual', 'external_client']);
+    .in('block_source', ['manual', 'external_client'])
+    .select('block_id');
   if (error) fail('save_failed');
+  // Nothing was removed: never "removed", and no couple is told a date opened. A row that is still there is not one
+  // this step removes (a booking's own); one that is not was taken off already, so the screen is read again.
+  if ((removed ?? []).length === 0) {
+    if (blockRow) fail('save_failed');
+    revalidateScheduleSurfaces();
+    if (inPlace) return;
+    backToCalendar(formData, 'block_gone');
+  }
 
   const range = blockRow as { blocked_at: string; blocked_until: string; repeat_rule?: string; repeat_until?: string | null; day_part?: string } | null;
   if (range) {

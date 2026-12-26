@@ -9,6 +9,7 @@ import type { SupplierOutcomeTone } from '../_components/supplier-toast';
  */
 export const DATES_NOTICES: Readonly<Record<string, { tone: SupplierOutcomeTone; text: string; retry?: boolean }>> = {
   block_added: { tone: 'ok', text: 'Marked not available. Couples see only “unavailable”.' },
+  block_gone: { tone: 'note', text: 'That was already taken off. This is your calendar now.' },
   block_removed: { tone: 'ok', text: 'Open again — bookable on Setnayan.' },
   client_imported: { tone: 'ok', text: 'Booking from outside added. It holds that date on your schedule now.' },
   capacity_saved: { tone: 'ok', text: 'How many a day — saved.' },
@@ -36,10 +37,10 @@ export const DATES_NOTICES: Readonly<Record<string, { tone: SupplierOutcomeTone;
 };
 
 /**
- * The outcomes that are NOT a save — every `bad` one, and the three `note`s that say nothing happened (a full waiting
- * list, a plan without one, nobody waiting). `capacity_clamped` is a note too, but it DID save (at the most a day).
+ * The outcomes that are NOT a save — every `bad` one, and the four `note`s that say nothing happened (a full waiting
+ * list, a plan without one, nobody waiting, a closure already taken off). `capacity_clamped` is a note too, but it DID save (at the most a day).
  */
-const NOTHING_HAPPENED = new Set(['waitlist_full', 'waitlist_not_in_plan', 'waitlist_none']);
+const NOTHING_HAPPENED = new Set(['waitlist_full', 'waitlist_not_in_plan', 'waitlist_none', 'block_gone']);
 
 /** The sentence for a calendar outcome that did not save, or null when it saved (or is not a calendar outcome). */
 export function datesRefusal(notice: string | null): string | null {

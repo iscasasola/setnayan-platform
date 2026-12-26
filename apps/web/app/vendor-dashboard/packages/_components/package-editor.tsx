@@ -471,7 +471,7 @@ export function PackageEditor({
               <Lock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>
                 Someone has booked this bundle, so what is in it and its price are now fixed — that booking is a promise you
-                have already made. You can still rename it or take it offline. To sell something different, make a new bundle.
+                have already made. You can still rename it. To sell something different, make a new bundle.
               </span>
             </p>
           ) : null}

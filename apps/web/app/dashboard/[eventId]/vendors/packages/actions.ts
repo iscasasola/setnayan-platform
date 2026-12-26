@@ -19,6 +19,13 @@ import {
   priceCustomizedPackage,
   unresolvedRequiredChoices,
 } from '@/lib/package-credit-adapter';
+import {
+  AGREED_PACKAGE_ITEM_SELECT,
+  AGREED_PACKAGE_SELECT,
+  bookedPackage,
+  buildAgreedPackage,
+  liveMatchesBooking,
+} from '@/lib/package-agreed-copy';
 import { chargeableExtraHours, chargeableOptionIds } from '@/lib/package-choice-tree';
 import {
   buildPricingSnapshot,
@@ -151,7 +158,7 @@ export async function lockPackage(
   // 2. Load the package + its items. Active-only.
   const { data: pkgRow, error: pkgErr } = await supabase
     .from('vendor_packages')
-    .select(VENDOR_PACKAGE_SELECT)
+    .select(AGREED_PACKAGE_SELECT)
     .eq('package_id', packageId)
     .maybeSingle();
   if (pkgErr) return { status: 'error', message: pkgErr.message };
@@ -164,7 +171,7 @@ export async function lockPackage(
       // `is_required` is load-bearing: `isRemovableItem` refuses to price a
       // removal without it, so omitting it here silently let a host drop a
       // line the vendor marked mandatory.
-      VENDOR_PACKAGE_ITEM_SELECT,
+      AGREED_PACKAGE_ITEM_SELECT,
     )
     .eq('package_id', packageId)
     .order('display_order', { ascending: true });
@@ -360,6 +367,13 @@ export async function lockPackage(
     creditEnabled: packageCreditEnabled(),
   });
 
+  // THE CONTENTS ARE KEPT TOO, in the same insert as the booking: no copy, no booking.
+  const agreedPackage = buildAgreedPackage(pkg);
+  if (!agreedPackage) {
+    console.error('[lockPackage] the package could not be copied to the booking', { package_id: packageId });
+    return { status: 'error', message: 'We couldn’t keep a copy of this package, so nothing was booked. Try again.' };
+  }
+
   // Persist the SANITISED set, not the raw client object — otherwise a bogus id
   // survives in customizations_json and reads as truth to every later consumer.
   const persistedCustomizations: PackageCustomizationsStored = {
@@ -380,6 +394,8 @@ export async function lockPackage(
     // and never from live vendor rows, so a later rate edit, cap change, option
     // retirement or flag flip cannot move an agreed price.
     pricing_snapshot: pricingSnapshot,
+    // After the spread on purpose: a copy sent by the browser is never the one kept.
+    agreed_package: agreedPackage,
     // Same rule as the option ids, and for the same reason: spreading
     // `customizations` carries the BROWSER's `credit_additions` verbatim, so an
     // id we refused to price (another vendor's service, or one with no
@@ -510,7 +526,10 @@ export async function lockPackage(
   //    the rows. `locked_at` stays NULL for the same reason: it is the receipt
   //    for an event that has not happened.
   //    primary_event_vendor_id is filled in after the cascade inserts.
-  const { data: bookingRow, error: bookingErr } = await supabase
+  //    Written with the SERVER's access, not the couple's session: the total, the
+  //    freeze and the copy are what both sides agreed. The couple's place on this
+  //    event was proven in step 1.
+  const { data: bookingRow, error: bookingErr } = await createMoneyWriterClient()
     .from('event_vendor_packages')
     .insert({
       event_id: eventId,
@@ -791,10 +810,13 @@ export async function releasePackage(formData: FormData) {
  * row for that canonical_service, and refunds the replacement value
  * into the consumable pool (when is_consumable_flexible is TRUE).
  *
+ * A refusal the couple should read is ANSWERED as `{ error }`: production
+ * replaces the words of a thrown one.
+ *
  * Useful for "I want the package but skip the photobooth — I already
  * booked one separately."
  */
-export async function removeItemFromPackage(formData: FormData) {
+export async function removeItemFromPackage(formData: FormData): Promise<{ error: string } | void> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
   const bookingId = formData.get('booking_id');
@@ -829,59 +851,63 @@ export async function removeItemFromPackage(formData: FormData) {
     throw new Error('Can only remove items from a booked package');
   }
 
-  const { data: pkgRow } = await supabase
-    .from('vendor_packages')
-    .select(VENDOR_PACKAGE_SELECT)
-    .eq('package_id', booking.package_id)
-    .maybeSingle();
-  if (!pkgRow) throw new Error('Package not found');
+  // What was booked: the copy kept with the booking. Only a booking made before the copy existed reads the live package.
+  let changedSince = false;
+  let pkg: VendorPackageWithItems | null = bookedPackage(booking, { row: null, items: null });
+  if (!pkg) {
+    const { data: pkgRow, error: pkgErr } = await supabase
+      .from('vendor_packages')
+      .select(VENDOR_PACKAGE_SELECT)
+      .eq('package_id', booking.package_id)
+      .maybeSingle();
+    const { data: itemsRows, error: itemsErr } = await supabase
+      .from('vendor_package_items')
+      .select(
+        // `is_required` is load-bearing: `isRemovableItem` refuses to price a
+        // removal without it, so omitting it here silently let a host drop a
+        // line the vendor marked mandatory.
+        VENDOR_PACKAGE_ITEM_SELECT,
+      )
+      .eq('package_id', booking.package_id)
+      .order('display_order', { ascending: true });
 
-  const { data: itemsRows } = await supabase
-    .from('vendor_package_items')
-    .select(
-      // `is_required` is load-bearing: `isRemovableItem` refuses to price a
-      // removal without it, so omitting it here silently let a host drop a
-      // line the vendor marked mandatory.
-      VENDOR_PACKAGE_ITEM_SELECT,
-    )
-    .eq('package_id', booking.package_id)
-    .order('display_order', { ascending: true });
-
-  const pkg: VendorPackageWithItems = {
-    ...pkgRow,
-    items: itemsRows ?? [],
-  };
-
-  // Update the customizations payload + recompute the math.
-  // Options, so a choice line is still a choice line when we re-price. Without
-  // this every line reads as plain and the surcharge vanishes.
-  // ⚠ NO `is_available` FILTER HERE, unlike the lock path — and that difference
-  // is a fix, not an oversight. On the LOCK path the filter is right: a retired
-  // option is not on offer, so nobody may newly pick it. On this path every
-  // pick is ALREADY LOCKED, and filtering made the row vanish so the charge
-  // silently disappeared with it — the couple's ₱5,000 upgrade erased because
-  // the vendor stopped offering it to new couples. The snapshot forces
-  // `is_available` back on for locked picks and synthesises the row outright if
-  // the vendor deleted it, so reading them all here just keeps the live
-  // `display_order` / `is_default` for the ones that still exist.
-  const removeItemIds = (itemsRows ?? []).map((i) => i.item_id);
-  const { data: removeOptionRows } = removeItemIds.length
-    ? await supabase
-        .from('vendor_package_item_options')
-        .select(PACKAGE_ITEM_OPTION_SELECT)
-        .in('item_id', removeItemIds)
-        .order('display_order', { ascending: true })
-    : { data: [] as VendorPackageItemOptionRow[] };
-  const removeOptionsByItem = new Map<string, VendorPackageItemOptionRow[]>();
-  for (const row of (removeOptionRows ?? []) as VendorPackageItemOptionRow[]) {
-    const list = removeOptionsByItem.get(row.item_id) ?? [];
-    list.push(row);
-    removeOptionsByItem.set(row.item_id, list);
+    // Options, so a choice line is still a choice line when we re-price. Without
+    // this every line reads as plain and the surcharge vanishes.
+    // ⚠ NO `is_available` FILTER HERE, unlike the lock path — and that difference
+    // is a fix, not an oversight. On the LOCK path the filter is right: a retired
+    // option is not on offer, so nobody may newly pick it. On this path every
+    // pick is ALREADY LOCKED, and filtering made the row vanish so the charge
+    // silently disappeared with it — the couple's ₱5,000 upgrade erased because
+    // the vendor stopped offering it to new couples. The snapshot forces
+    // `is_available` back on for locked picks and synthesises the row outright if
+    // the vendor deleted it, so reading them all here just keeps the live
+    // `display_order` / `is_default` for the ones that still exist.
+    const removeItemIds = (itemsRows ?? []).map((i) => i.item_id);
+    const { data: removeOptionRows, error: optionsErr } = removeItemIds.length
+      ? await supabase
+          .from('vendor_package_item_options')
+          .select(PACKAGE_ITEM_OPTION_SELECT)
+          .in('item_id', removeItemIds)
+          .order('display_order', { ascending: true })
+      : { data: [] as VendorPackageItemOptionRow[], error: null };
+    const removeOptionsByItem = new Map<string, VendorPackageItemOptionRow[]>();
+    for (const row of (removeOptionRows ?? []) as VendorPackageItemOptionRow[]) {
+      const list = removeOptionsByItem.get(row.item_id) ?? [];
+      list.push(row);
+      removeOptionsByItem.set(row.item_id, list);
+    }
+    const readErr = pkgErr ?? itemsErr ?? optionsErr;
+    if (readErr) {
+      console.error('[supabase-error] removeItemFromPackage: the live package', readErr);
+      return { error: 'We couldn’t read this package, so nothing was removed. Try again.' };
+    }
+    if (!pkgRow) throw new Error('Package not found');
+    pkg = {
+      ...(pkgRow as VendorPackageRow),
+      items: ((itemsRows ?? []) as VendorPackageItemRow[]).map((i) => ({ ...i, options: removeOptionsByItem.get(i.item_id) ?? [] })),
+    };
+    changedSince = !liveMatchesBooking(pkg, (booking.customizations_json ?? {}) as PackageCustomizationsStored, Number(booking.total_locked_centavos ?? 0));
   }
-  pkg.items = pkg.items.map((i) => ({
-    ...i,
-    options: removeOptionsByItem.get(i.item_id) ?? [],
-  }));
 
   const existingCustom = (booking.customizations_json ?? {}) as PackageCustomizations;
   const existingRemoved = existingCustom.removed_item_ids ?? [];
@@ -919,9 +945,14 @@ export async function removeItemFromPackage(formData: FormData) {
     // posture as the credit purchase with no recorded price below. Only
     // bookings locked before the snapshot shipped can land here, and prod has
     // none (0 locked bookings).
-    throw new Error(
-      'This booking was confirmed before prices were recorded. Ask support to re-price it before removing a line.',
-    );
+    return {
+      error: 'This booking was confirmed before prices were recorded. Ask support to re-price it before removing a line.',
+    };
+  }
+
+  // A booking without a copy, whose package no longer gives the agreed total: a new total would be a guess.
+  if (changedSince) {
+    return { error: 'The supplier changed this package after you booked it, so we can’t work out the new total. Ask support to check this booking.' };
   }
 
   // Credit already spent on the vendor's other services survives a line removal
@@ -1032,15 +1063,17 @@ export async function removeItemFromPackage(formData: FormData) {
     if (legacyErr) throw new Error(legacyErr.message);
   }
 
-  // Persist new customization + recomputed totals.
-  const { error: updateErr } = await supabase
+  // Persist new customization + recomputed totals, with the server's access like the lock: the booking was read above
+  // with the couple's own session, which only finds bookings of their event.
+  const { error: updateErr } = await createMoneyWriterClient()
     .from('event_vendor_packages')
     .update({
       customizations_json: newCustom,
       remaining_consumable_centavos: remainingConsumableCentavos,
       total_locked_centavos: totalLockedCentavos,
     })
-    .eq('booking_id', bookingId);
+    .eq('booking_id', bookingId)
+    .eq('event_id', eventId);
   if (updateErr) throw new Error(updateErr.message);
 
   revalidatePath(`/dashboard/${eventId}`);

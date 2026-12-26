@@ -73,6 +73,7 @@ import {
 } from '@/lib/print-pieces';
 import { fetchEgiftMethods } from '@/lib/egift';
 import { loveStoryPartners, printStoryChapters } from '@/lib/love-story-moments';
+import { bookedPackageItems, readAgreedPackage } from '@/lib/package-agreed-copy';
 import { VENDOR_PACKAGE_ITEM_SELECT, keptItemRows, resolveVendorCategory, type VendorPackageItemRow } from '@/lib/vendor-packages';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 import { filterPassCardRows, type PassCardRow } from '@/lib/pass-card';
@@ -440,7 +441,7 @@ const MENU_CATEGORIES = new Set(['catering', 'cake_maker', 'mobile_bar']);
  * every LOCKED package's lines that survived the couple's own customisation
  * (`keptItemRows`, the one definition the budget uses), where the line is food
  * or drink (`resolveVendorCategory`). One moment per package, named as the
- * supplier named it. Read at print time, never copied — the couple's own typed
+ * supplier named it, as agreed at booking (`bookedPackage`) — the couple's own typed
  * menu, when they have one, is what prints.
  *
  * A refused read is logged and reads as "no caterer menu" — the couple can
@@ -465,8 +466,8 @@ export async function readCatererMenu(admin: SupabaseClient, eventId: string): P
   ]);
   if (pkgRes.error) logQueryError('print-set.readCatererMenu.packages', pkgRes.error, { event_id: eventId }, 'graceful_degrade');
   if (itemRes.error) {
+    // A booking with its own copy still prints; the others say nothing.
     logQueryError('print-set.readCatererMenu.items', itemRes.error, { event_id: eventId }, 'graceful_degrade');
-    return [];
   }
   const names = new Map(((pkgRes.data ?? []) as Array<{ package_id: string; package_name: string | null }>).map((p) => [p.package_id, p.package_name]));
   const items = (itemRes.data ?? []) as unknown as VendorPackageItemRow[];
@@ -474,11 +475,11 @@ export async function readCatererMenu(admin: SupabaseClient, eventId: string): P
   for (const b of rows) {
     const cj = b.customizations_json as { removed_item_ids?: unknown } | null;
     const removed = Array.isArray(cj?.removed_item_ids) ? (cj!.removed_item_ids as unknown[]).filter((v): v is string => typeof v === 'string') : [];
-    const dishes = keptItemRows(items.filter((i) => i.package_id === b.package_id), removed)
+    const dishes = keptItemRows(bookedPackageItems(b, items.filter((i) => i.package_id === b.package_id)), removed)
       .filter((i) => MENU_CATEGORIES.has(resolveVendorCategory(i.canonical_service)))
       .map((i) => i.service_description?.replace(/\s+/g, ' ').trim())
       .filter((d): d is string => Boolean(d));
-    if (dishes.length) out.push({ title: names.get(b.package_id)?.trim() || '', dishes });
+    if (dishes.length) out.push({ title: (readAgreedPackage(b)?.package.package_name ?? names.get(b.package_id))?.trim() || '', dishes });
   }
   return out;
 }

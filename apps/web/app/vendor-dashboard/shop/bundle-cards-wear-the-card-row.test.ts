@@ -100,7 +100,7 @@ test('4 · off and delete are refused while any booking of it is open — and an
   assert.match(bundleRowRefusal({ status: 'frozen', changed: ['has_bookings'] }) ?? '', /can’t be deleted/, 'a refused delete talks about staying online');
   assert.match(CARD, /if \(live && hold\) \{\s*setRefusal\(hold\)/, 'Offline no longer waits for the open bookings');
   assert.match(CARD, /function onSwipeDelete[\s\S]{0,120}if \(hold\) \{\s*setRefusal\(hold\)/, 'Delete no longer waits for the open bookings');
-  assert.match(LOADER, /countActiveBookings\(supabase, admin, vendorId, p\.package_id\)/, 'the bundles read no longer reads each bundle’s open bookings');
+  assert.match(LOADER, /countActiveBookings\(supabase, admin, vendorId, p\.package_id, 'online'\)/, 'the bundles read no longer reads each bundle’s open bookings');
 });
 
 test('5 · Share is drawn waiting, like before — no new notice without the owner’s word', () => {

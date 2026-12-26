@@ -250,7 +250,9 @@ test('catalogue items win over a stale headline (no double-count)', () => {
   const m = computeEventMoney(
     base({
       vendors: [vendor({ vendor_id: 'a', total_cost_php: 999999 })],
-      pricing: pricingWith('a', 'service', [{ id: 's1', amount: 50000 }]),
+      // A package's items. A listed starting price never reaches here beside an agreed total
+      // (`an-agreed-total-is-never-a-listed-price.test.ts`).
+      pricing: pricingWith('a', 'package', [{ id: 'p1', amount: 50000 }]),
     }),
   );
   assert.equal(m.committed, 50000, 'headline must not be added on top of catalogue pricing');

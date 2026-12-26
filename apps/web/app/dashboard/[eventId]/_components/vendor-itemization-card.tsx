@@ -82,7 +82,7 @@ import { SafeForm } from './safe-form';
 import { FileUpload } from '@/app/_components/file-upload';
 import { VendorDirectPay } from '@/app/dashboard/[eventId]/_components/vendor-direct-pay';
 import { SuggestMilestonesButton } from '@/app/dashboard/[eventId]/budget/_components/suggest-milestones-button';
-import { splitVendorLines } from '@/lib/agreed-total-and-its-changes';
+import { splitVendorLines, sumAmountPhp } from '@/lib/agreed-total-and-its-changes';
 import { pesoLabel } from '@/lib/proposal-amendments';
 import {
   lineItemsPanelLead,
@@ -172,6 +172,7 @@ export function VendorItemizationCard({
     paidTotal,
     priceSource,
     vendorControlledItems,
+    agreedTotalStands = false,
     paymentsMeasured,
     lineItemsMeasured,
   } = summary;
@@ -266,6 +267,7 @@ export function VendorItemizationCard({
           vendorId={vendor.vendor_id}
           suggestTotalPhp={itemizedTotal}
           agreedBeforeChangesPhp={agreedBeforeChanges}
+          agreedTotalStands={agreedTotalStands}
           acceptedQuoteLines={acceptedQuoteLines}
           acceptedQuoteTotalCentavos={acceptedQuoteTotalCentavos}
         />
@@ -360,7 +362,7 @@ export function VendorItemizationCard({
                 <h2 className="truncate text-[15px] font-semibold text-ink">
                   {vendor.vendor_name}
                 </h2>
-                <PriceSourceChip priceSource={priceSource} />
+                {agreedTotalStands ? null : <PriceSourceChip priceSource={priceSource} />}
               </div>
               <p className="text-[13px] text-ink/70">
                 {VENDOR_CATEGORY_LABEL[vendor.category]}
@@ -564,6 +566,7 @@ function LineItemSection({
   vendorId,
   suggestTotalPhp,
   agreedBeforeChangesPhp,
+  agreedTotalStands,
   acceptedQuoteLines = null,
   acceptedQuoteTotalCentavos = null,
 }: {
@@ -578,9 +581,12 @@ function LineItemSection({
   suggestTotalPhp: number;
   /** The agreed price before any change — `agreedBeforeChanges`. */
   agreedBeforeChangesPhp: number;
+  /** The lines below break the agreed total down; they never add to it. */
+  agreedTotalStands: boolean;
 }) {
   const lead = lineItemsPanelLead({
-    priceSource,
+    // An agreed total is a price: "hasn't shared pricing yet" never sits under it.
+    priceSource: agreedTotalStands ? 'service' : priceSource,
     hasVendorControlled: vendorControlledItems.length > 0,
     quoteLines: acceptedQuoteLines,
   });
@@ -597,6 +603,7 @@ function LineItemSection({
   const { breakdown: manualLines, changes: changeLines } = splitVendorLines(lineItems);
   const hasManual = manualLines.length > 0;
   const hasChanges = changeLines.length > 0;
+  const linesTotalPhp = sumAmountPhp(manualLines);
   return (
     <section className="space-y-3 py-2">
       <header className="mt-[18px] flex items-center gap-2">
@@ -704,7 +711,7 @@ function LineItemSection({
         <div className="space-y-2">
           {hasVendorControlled ? (
             <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-              Your own additions
+              {agreedTotalStands ? 'Your breakdown' : 'Your own additions'}
             </p>
           ) : null}
           <ul className="divide-y divide-ink/10">
@@ -739,6 +746,13 @@ function LineItemSection({
             ))}
           </ul>
         </div>
+      ) : null}
+
+      {agreedTotalStands && linesTotalPhp > agreedBeforeChangesPhp ? (
+        <p data-lines-over-total="" className="text-sn-md text-ink">
+          Your lines add up to {formatPhp(linesTotalPhp)}, more than the agreed total of {formatPhp(agreedBeforeChangesPhp)}. The
+          agreed total is what counts.
+        </p>
       ) : null}
 
       {hasChanges ? (
@@ -854,8 +868,13 @@ function LineItemSection({
         <details className="group border-t border-ink/10 pt-3">
           <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-semibold text-sn-accent">
             <PencilLine aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            Add an extra not on the supplier&rsquo;s catalog
+            {agreedTotalStands ? 'Break down this price' : <>Add an extra not on the supplier&rsquo;s catalog</>}
           </summary>
+          {agreedTotalStands ? (
+            <p className="mt-2 text-sn-md text-ink/70">
+              Lines show what the agreed total covers. If the price changed, agree on it with the supplier in chat.
+            </p>
+          ) : null}
           <SafeForm action={addLineItem} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="vendor_id" value={vendorId} />
@@ -886,7 +905,7 @@ function LineItemSection({
               pendingLabel="Adding…"
             >
               <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
-              Add extra
+              {agreedTotalStands ? 'Add line' : 'Add extra'}
             </SubmitButton>
           </SafeForm>
         </details>

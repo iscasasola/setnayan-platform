@@ -26,6 +26,9 @@ export async function mergeServiceRefinements(
   vendorProfileId: string,
   canonicalService: string,
   formData: FormData,
+  /** The server's client: the score and the listing mark are worked out here, so the row is the server's to write.
+   *  The caller has checked the person is the shop's owner or a manager. */
+  write: SupabaseClient,
   /** Already read by the caller — passed so the schema is read once per save. */
   preRead?: Awaited<ReturnType<typeof fetchSchemaWithSharedGroups>>,
 ): Promise<string | null> {
@@ -66,7 +69,7 @@ export async function mergeServiceRefinements(
   const meetsVisibility = minimumFields.every((k) => isAttributeFieldFilled(merged[k]));
   const completeness = await computeAttributeCompleteness(supabase, merged, schema.fields);
 
-  const { error: upsertErr } = await supabase.from('vendor_service_attributes').upsert(
+  const { error: upsertErr } = await write.from('vendor_service_attributes').upsert(
     {
       vendor_profile_id: vendorProfileId,
       canonical_service: canonicalService,

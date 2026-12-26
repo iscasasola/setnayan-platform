@@ -27,10 +27,12 @@ import {
   DELEGATE_AREAS,
   DELEGATE_AREA_LABEL,
   areaChoices,
+  seatAreaChoices,
+  withArea,
   type ModeratorPermissions,
 } from './delegate-areas';
 import { delegateAccessLastDay } from './delegate-access-window';
-import { areaCells, buildPeopleWithAccess, coordinatorSwitchWrites, peopleWithAccessHref, type SeatInput } from './people-with-access';
+import { areaCells, askableParts, buildPeopleWithAccess, coordinatorSwitchWrites, helperCells, peopleWithAccessHref, seatWaitsLine, supplierCells, type SeatInput } from './people-with-access';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -79,6 +81,38 @@ test('🖼 Mood Board reads View until the hosts set Edit — never an Off nothi
   const off = coordinatorSwitchWrites(granted, false);
   assert.ok(off.every((w) => granted.find((c) => c.area === w.area)!.choices!.includes(w.choice)), 'OFF writes a level the area cannot take');
   assert.deepEqual(off.find((w) => w.area === 'mood_board'), { area: 'mood_board', choice: 'view' });
+});
+
+test('🔑 the Hub and the Mood Board have an Off on a helper’s and a supplier’s seat — never on the coordinator’s one switch', () => {
+  for (const holder of ['helper', 'supplier'] as const) {
+    assert.deepEqual(seatAreaChoices('invitations', holder), ['view', 'off'], holder);
+    assert.deepEqual(seatAreaChoices('mood_board', holder), ['edit', 'view', 'off'], holder);
+    assert.deepEqual(seatAreaChoices('budget', holder), areaChoices('budget'), 'the other parts keep their choices');
+  }
+  assert.equal(seatAreaChoices('invitations', 'coordinator'), null);
+  assert.deepEqual(seatAreaChoices('mood_board', 'coordinator'), ['edit', 'view']);
+
+  const flags = { edit_all: false, checkout: false, invite_hosts: false, remove_hosts: false };
+  const read = (cells: ReturnType<typeof areaCells>, area: string) => cells.find((c) => c.area === area);
+  // A helper: a part nobody set stays open to look at; a saved Off is Off.
+  const partial: ModeratorPermissions = { ...flags, areas: { guest_list: 'view' } };
+  for (const a of ['invitations', 'mood_board'] as const) {
+    assert.equal(read(helperCells(partial), a)!.choice, 'view', `${a} nobody set`);
+    const off = withArea(partial, a, null);
+    assert.equal(read(helperCells(off), a)!.choice, 'off', `${a} saved Off`);
+    assert.deepEqual(off.hosts_off, [a], 'the press itself is saved');
+    assert.deepEqual(withArea(off, 'schedule', 'edit').hosts_off, [a], 'another part leaves it');
+    assert.equal(withArea(off, a, 'view').hosts_off, undefined, 'and opening it takes it back');
+    const empty = { ...partial, areas: { ...partial.areas, [a]: null } };
+    assert.equal(read(helperCells(empty), a)!.choice, 'view', `${a} has no level, and no host pressed Off`);
+    assert.deepEqual(Object.keys(off.areas!).sort(), ['guest_list', a].sort(), 'setting one part answers no other');
+  }
+  assert.ok(!askableParts(helperCells(withArea(partial, 'invitations', null))).some((c) => c.area === 'invitations'), 'the ask has no Hub');
+  // A supplier: open only when it is set, and always drawn, so Off can be put back to View.
+  assert.equal(read(supplierCells(partial, 'supplier'), 'invitations')!.choice, 'off');
+  assert.equal(read(supplierCells(partial, 'supplier'), 'mood_board')!.choice, 'off');
+  assert.equal(read(supplierCells(withArea(partial, 'mood_board', 'view'), 'supplier'), 'mood_board')!.choice, 'view');
+  assert.deepEqual(read(supplierCells(partial, 'supplier'), 'mood_board')!.choices, ['view', 'off'], 'a supplier proposes, so no Edit');
 });
 
 test('a coordinator’s defaults read back as the owner set them', () => {
@@ -234,4 +268,35 @@ test('ONE mechanism: outside People with access — and the guest card’s Acces
   assert.deepEqual(offenders, [], 'a second place sets access — People with access is its one home (replace means remove)');
   // ⚙ Since 2026-10-30 (owner: *"that shoud be inside home settings"*) the one home is Home's ⚙ Event Settings sheet.
   assert.equal(peopleWithAccessHref('E'), '/dashboard/E?settings=1&row=access');
+});
+
+test('a seat that waits behind another the same person holds says which, and what to do', () => {
+  const build = (kind: 'supplier' | null, joined: boolean, role = 'wedding_planner_external', pick = 'co_host') =>
+    buildPeopleWithAccess({
+      hosts: [],
+      seats: [seat({ moderatorId: 'held', userId: 'ana', roleSubtype: role }), seat({ moderatorId: 'pick', userId: null, guestId: 'g-ana', roleSubtype: pick })],
+      seatGuests: new Map([['g-ana', { guestId: 'g-ana', name: 'Ana Cruz', firstName: 'Ana', role: 'guest' }]]),
+      userNames: new Map([['ana', 'Ana Cruz']]),
+      suppliers: [],
+      window: WINDOW,
+      viewerUserId: 'x',
+      now: NOW,
+      supplierSeats: kind ? new Map([['ana', { kind, vendorProfileId: 'shop', shopName: 'Ana Blooms' }]]) : undefined,
+      guestUsers: joined ? new Map([['g-ana', 'ana']]) : undefined,
+    }).find((r) => r.moderatorId === 'pick')!;
+  assert.equal(build(null, true).waitsBehind, 'coordinator');
+  assert.match(seatWaitsLine(build('supplier', true))!, /^Waiting: Ana Cruz already has a supplier’s access here.*remove both, then add them again\.$/);
+  assert.equal(seatWaitsLine(build(null, false)), null, 'not joined yet: waiting to join');
+  assert.equal(seatWaitsLine(build(null, true, 'viewer')), null, 'a helper becomes the co-host once they are coming');
+  assert.match(seatWaitsLine(build(null, true, 'viewer', 'viewer'))!, /already a limited helper here/);
+  const after = (given: boolean) =>
+    buildPeopleWithAccess({
+      hosts: [], suppliers: [], window: WINDOW, viewerUserId: 'x', now: NOW, userNames: new Map(),
+      seats: [seat({ moderatorId: 'pick', userId: null, guestId: 'g-ana', roleSubtype: 'viewer' })],
+      seatGuests: new Map([['g-ana', { guestId: 'g-ana', name: 'Ana Cruz', firstName: 'Ana', role: 'guest' }]]),
+      guestUsers: new Map([['g-ana', 'ana']]),
+      givenBeforeRemoval: new Set(given ? ['pick'] : []),
+    })[0]!;
+  assert.match(seatWaitsLine(after(true))!, /was removed after this was given.*choose None, then add them again\.$/);
+  assert.equal(seatWaitsLine(after(false)), null, 'joined, and not coming yet: waiting to join');
 });

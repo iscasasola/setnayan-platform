@@ -167,7 +167,14 @@ export async function POST(req: Request) {
 
         if (!msg || msg.hide_from_wall || msg.status === 'rejected') return;
 
-        await admin.rpc('wall_approve_caption', { p_message_id: messageId });
+        // The database decides again (switch on, still waiting, clean, not hidden). The couple is told only of a Flash
+        // that really went up; one that did not waits in their list.
+        const { data: posted, error: postErr } = await admin.rpc('wall_approve_caption', { p_message_id: messageId });
+        if (postErr) {
+          logQueryError('kwento flash auto-wall: post', postErr, { event_id: session.event_id });
+          return;
+        }
+        if (posted !== true) return;
 
         // Audit-trail notice, debounced (never emailed — see notifications.ts
         // on kwento_flash_auto_walled: "informational coordinator-only count

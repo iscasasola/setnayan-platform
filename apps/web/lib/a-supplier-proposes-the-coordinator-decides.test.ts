@@ -33,7 +33,7 @@ import {
   proposableOps,
 } from './change-requests';
 import { answerLines, whoDecides } from './access-ask-words';
-import { accessAnswerNotice, areaAnswerRefusal } from './access-answer-notice';
+import { accessAnswerNotice, areaAnswerRefusal, everyAskedPartGranted } from './access-answer-notice';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
@@ -151,9 +151,20 @@ test('3 · the words name who decides, and say every answer — never silent, ne
     ['answer_area_access_request: nobody answers their own ask', /cannot answer your own/],
     ['answer_area_access_request: the coordinator cannot share budget, which they do not hold', /only share a part the host shared/],
     ['answer_area_access_request: already answered', /already answered/],
+    ['answer_area_access_request: their access was removed, so a host answers this ask', /a host answers this one/],
   ] as const) assert.match(areaAnswerRefusal(msg), want);
   assert.match(changeAnswerRefusal('answer_event_change_request: nothing changed — the guest or supplier is gone'), /is gone/);
   assert.match(changeAnswerRefusal('answer_event_change_request: nobody answers their own change'), /your own change/);
+});
+
+test('3 · the booking’s seat is opened only for a yes to every part asked for', () => {
+  assert.equal(everyAskedPartGranted(['schedule'], { schedule: 'granted' }), true);
+  assert.equal(everyAskedPartGranted(['schedule', 'guest_list'], { schedule: 'granted', guest_list: 'granted' }), true);
+  assert.equal(everyAskedPartGranted(['schedule', 'guest_list'], { schedule: 'granted', guest_list: 'declined' }), false, 'a part was declined');
+  assert.equal(everyAskedPartGranted(['schedule', 'guest_list'], { schedule: 'granted' }), false, 'a part was left unanswered');
+  assert.equal(everyAskedPartGranted([], {}), false);
+  const action = src('app/dashboard/[eventId]/access-requests/actions.ts');
+  assert.match(action, /const yesToAll = user\.id !== req\.requester_user_id && everyAskedPartGranted\(asked, decisions\);\s+if \(yesToAll && req\.vendor_profile_id\) await openTheBookedCoordinatorsSeat\(/);
 });
 
 // ─── 4 · the screens ─────────────────────────────────────────────────────
@@ -163,7 +174,7 @@ test('4 · the ask is ONE dropdown with checkmarks — no row of chip toggles', 
   assert.match(ask, /<PickMenu[\s\S]*?picked=\{picked\}/, 'the parts are not one checkmark dropdown');
   assert.doesNotMatch(ask, /aria-pressed/, 'a chip toggle is back');
   assert.match(ask, /GRANT_WORDS\[/, 'what they hold is not said in what it lets them do');
-  assert.match(ask, /whoDecides\(/, 'the waiting line does not name who decides');
+  assert.match(ask, /whoDecides\(hostsAlone\)/, 'the waiting line does not name who decides THIS ask');
   assert.match(ask, /answerLines\(/, 'the last answer is not shown');
 });
 

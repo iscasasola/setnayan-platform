@@ -298,6 +298,11 @@ type Props = {
    * rendered under the couple's own opening inquiry).
    */
   dealEntry: DealEntry;
+  /**
+   * May this login speak for its side on deals and meetings? The shop's owner and managers (and every host) may; other
+   * staff see the cards with no button. The server asks the same (`negotiation-actions.ts` · `sideOfThread`).
+   */
+  canAnswer?: boolean;
   initialMessages: ChatMessageRow[];
   currentUserId: string;
   /**
@@ -511,6 +516,7 @@ const TYPING_IDLE_MS = 3000;
 
 export function ChatMessageStream({
   dealEntry,
+  canAnswer = true,
   threadId,
   initialMessages,
   currentUserId,
@@ -856,6 +862,12 @@ export function ChatMessageStream({
     if (h) return hostFirstName(h);
     return senderNames[userId] ?? counterpartyLabel;
   };
+  // 🪪 A deal or a meeting request says who sent it, the way the chat lines beside it do ("Lab Photo Co. · Lito").
+  const cardSender = (m: (typeof messages)[number]) => (
+    <p className="px-1 text-sn-sm text-[color:var(--m-slate-2)]" data-card-sender="">
+      {ownsBubble(m, viewerRole, currentUserId) ? 'You' : m.sender_user_id ? personName(m.sender_user_id) : counterpartyLabel} · {formatChatTimestamp(m.created_at)}
+    </p>
+  );
   // 🗣 Who wrote this line, in one word: you; another person on the hosts' side by name; else the other side. The time
   // line, the unsent line and a Maker's note all say it, so one line never carries two names.
   const authorOf = (m: { sender_role: string; sender_user_id?: string | null; vendor_profile_id?: string | null }): string =>
@@ -1296,8 +1308,12 @@ export function ChatMessageStream({
           guestCounts: decisionGuestCounts,
         }),
         nowMs: Date.now(),
-      }),
+      }).map((d) =>
+        // Theirs to read, not to answer: no button, and not counted as waiting on this person.
+        !canAnswer && (d.reply?.kind === 'meeting' || d.reply?.kind === 'adjustment') ? { ...d, reply: null, now: { ...d.now, needsYou: false } } : d,
+      ),
     [
+      canAnswer,
       messages,
       proposalCards,
       appointmentCards,
@@ -2767,7 +2783,8 @@ export function ChatMessageStream({
           if (negotiationOn && m.appointment_id) {
             const appt = appointmentCards[m.appointment_id];
             return (
-              <li key={m.message_id} className="flex justify-center">
+              <li key={m.message_id} className="flex flex-col items-center gap-1">
+                {cardSender(m)}
                 {appt ? (
                   <ChatAppointmentCard
                     data={appt}
@@ -2776,6 +2793,7 @@ export function ChatMessageStream({
                     vendorProfileId={m.vendor_profile_id}
                     returnPath={returnPathFor(m)}
                     eventDate={eventDate}
+                    canAnswer={canAnswer}
                   />
                 ) : (
                   <div className="w-full max-w-[92%] rounded-xl border border-terracotta/40 bg-terracotta/[0.06] p-3">
@@ -2792,7 +2810,8 @@ export function ChatMessageStream({
           if (negotiationOn && m.amendment_id) {
             const am = amendmentCards[m.amendment_id];
             return (
-              <li key={m.message_id} className="flex justify-center">
+              <li key={m.message_id} className="flex flex-col items-center gap-1">
+                {cardSender(m)}
                 {am ? (
                   <ChatAmendmentCard
                     data={am.data}
@@ -2803,6 +2822,7 @@ export function ChatMessageStream({
                     counterpartyLabel={counterpartyLabel}
                     lockHandshake={lockHandshake}
                     moneyHidden={moneyHidden}
+                    canAnswer={canAnswer}
                   />
                 ) : (
                   <div className="w-full max-w-[92%] rounded-xl border border-mulberry/30 bg-mulberry/[0.06] p-3">
@@ -3269,6 +3289,7 @@ export function ChatMessageStream({
                   offer a one-tap "set up this meeting" chip. Suggestion-grade —
                   nothing is created until they tap + confirm. Flag-gated. */}
               {negotiationOn &&
+              canAnswer &&
               ownsBubble(m, viewerRole, currentUserId) &&
               !m.proposal_id &&
               !m.appointment_id &&
@@ -3288,6 +3309,7 @@ export function ChatMessageStream({
                   creating new changes; existing change-order cards still
                   resolve). Opens the multi-item amendment builder. */}
               {negotiationOn &&
+              canAnswer &&
               dealEntry.offerDeal &&
               ownsBubble(m, viewerRole, currentUserId) &&
               !m.proposal_id &&

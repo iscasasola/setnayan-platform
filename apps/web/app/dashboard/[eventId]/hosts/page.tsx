@@ -11,7 +11,7 @@ import { PageMasthead } from '@/app/_components/page-masthead';
 import { eventNoun } from '@/lib/event-noun';
 import { eventClockOf } from '@/lib/event-clock.server';
 import { SUPPLIER_SEAT_ROLE } from '@/lib/supplier-seat';
-import { readOwnSupplierSeat } from '@/lib/supplier-seat.server';
+import { readSupplierSeatKind } from '@/lib/supplier-seat.server';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { seatAccessWord } from '@/lib/guest-access';
 import { ROLE_SUBTYPE_LABEL, isRoleSubtype } from '@/lib/event-moderators';
@@ -79,7 +79,7 @@ export default async function EventHostsPage({ params }: Props) {
   const admin = createAdminClient();
   const [supplierSeat, { data: eventRow, error: eventRowError }, { data: seat, error: seatError }, { data: colourRows, error: colourError }] =
     await Promise.all([
-      readOwnSupplierSeat(eventId, user.id).catch(() => null),
+      readSupplierSeatKind(eventId, user.id).catch(() => null),
       admin
         .from('events')
         .select(`display_name, event_type, timezone, ${EVENT_CLOCK_COLUMNS}`)

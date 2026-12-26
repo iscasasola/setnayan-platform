@@ -23,8 +23,10 @@ import {
   DELEGATE_AREA_LABEL,
   FIXED_AREA_LEVEL,
   areaChoices,
+  areaIsSavedOff,
   choiceOfLevel,
   resolveAreaLevel,
+  seatAreaChoices,
   type AreaChoice,
   type DelegateArea,
   type ModeratorPermissions,
@@ -83,6 +85,8 @@ export type PersonRow = {
   access: GuestAccessState | null;
   /** Joined and live (a waiting seat is false). */
   live: boolean;
+  /** Why this seat waits though the person has joined ({@link seatWaitsLine}): the seat they hold here, or a removal after it. */
+  waitsBehind?: 'coordinator' | 'supplier' | 'helper' | 'removal' | null;
   /** One cell per area for a delegate; null for a co-host (every area, Edit)
    *  and for a supplier (their booking decides — not set here yet). */
   areas: AreaCell[] | null;
@@ -130,19 +134,32 @@ export function areaCells(permissions: ModeratorPermissions | null): AreaCell[] 
 
 /**
  * A supplier's seat: the parts it can hold at all. `moderator_area_level` opens it neither Payments nor Memories, and
- * the Hub — which every helper can look at — is closed to it until the hosts open it, so it is drawn only then. A booked supplier proposes changes, so Edit is not offered: a saved Edit
+ * the Hub and the Mood Board are closed to it until the hosts open them. A booked supplier proposes changes, so Edit is not offered: a saved Edit
  * opens the part to look at (the database's own cap), and reads as View.
  */
 export function supplierCells(permissions: ModeratorPermissions | null, kind: SupplierSeatKind): AreaCell[] {
   return areaCells(permissions).filter((c) =>
     c.area === 'invitations'
-      ? resolveAreaLevel(permissions, 'invitations') !== null
+      ? kind === 'supplier' || resolveAreaLevel(permissions, 'invitations') !== null
       : kind === 'coordination' || (c.area !== 'payments' && c.area !== 'photos'),
   ).map((c) =>
     kind === 'supplier'
-      ? { ...c, choice: c.choice === 'edit' ? 'view' : c.choice, choices: c.choices && c.choices.filter((x) => x !== 'edit') }
+      ? {
+          ...c,
+          choice: resolveAreaLevel(permissions, c.area) === null ? 'off' : 'view',
+          choices: (seatAreaChoices(c.area, 'supplier') ?? []).filter((x) => x !== 'edit'),
+        }
       : c,
   );
+}
+
+/** A helper's seat: Off closes the Hub and the Mood Board too, once a host saves it. A part nobody set stays open to look at. */
+export function helperCells(permissions: ModeratorPermissions | null): AreaCell[] {
+  return areaCells(permissions).map((c) => ({
+    ...c,
+    choice: areaIsSavedOff(permissions, c.area) ? 'off' : c.choice,
+    choices: seatAreaChoices(c.area, 'helper'),
+  }));
 }
 
 function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames: ReadonlyMap<string, string>): string {
@@ -156,6 +173,15 @@ function seatName(seat: SeatInput, guest: SeatGuestInput | undefined, userNames:
     seat.invitationEmail ||
     'Someone'
   );
+}
+
+/** What the hosts read on a seat that waits behind another one the same person holds. */
+export function seatWaitsLine(row: Pick<PersonRow, 'name' | 'waitsBehind'>): string | null {
+  if (!row.waitsBehind) return null;
+  if (row.waitsBehind === 'removal') return `Waiting: ${row.name}’s access was removed after this was given. To give it, choose None, then add them again.`;
+  if (row.waitsBehind === 'helper') return `Waiting: ${row.name} is already a limited helper here. Set what they can open on that row.`;
+  const held = row.waitsBehind === 'supplier' ? 'a supplier’s' : 'the coordinator’s';
+  return `Waiting: ${row.name} already has ${held} access here, and each person has one. To change it, remove both, then add them again.`;
 }
 
 /**
@@ -173,6 +199,10 @@ export function buildPeopleWithAccess(input: {
   now: Date;
   /** Whose seats are a supplier's (`readSupplierSeats`). Absent = nobody's. */
   supplierSeats?: ReadonlyMap<string, SupplierSeat>;
+  /** The account behind a guest row whose seat is waiting. Absent = nobody has joined. */
+  guestUsers?: ReadonlyMap<string, string>;
+  /** Waiting seats the hosts gave before they removed the same person's access: the removal is the later word. */
+  givenBeforeRemoval?: ReadonlySet<string>;
 }): PersonRow[] {
   const { hosts, seats, seatGuests, userNames, suppliers, window: w, viewerUserId, now } = input;
   const used = new Set<string>();
@@ -214,6 +244,17 @@ export function buildPeopleWithAccess(input: {
     });
   }
 
+  /** The seat this waiting one stands behind: the database keeps a live coordinator's or supplier's seat as it is. */
+  const waitsBehind = (seat: SeatInput): PersonRow['waitsBehind'] => {
+    const uid = !seat.userId && seat.guestId ? input.guestUsers?.get(seat.guestId) : undefined;
+    const held = uid ? seats.find((s) => s.userId === uid)?.roleSubtype : undefined;
+    if (!uid) return null;
+    if (!held) return input.givenBeforeRemoval?.has(seat.moderatorId) ? 'removal' : null;
+    if (seatIsFullCohost(held)) return null;
+    // A co-host pick goes over a helper's seat once they are coming: that one only waits to join.
+    if (held !== PLANNER_ROLE) return seatIsFullCohost(seat.roleSubtype) ? null : 'helper';
+    return input.supplierSeats?.get(uid)?.kind === 'supplier' ? 'supplier' : 'coordinator';
+  };
   const coordinators: PersonRow[] = [];
   const helpers: PersonRow[] = [];
   /** The suppliers opened a part, by shop — each becomes that shop's row below. */
@@ -240,6 +281,7 @@ export function buildPeopleWithAccess(input: {
             })
           : null,
         live,
+        waitsBehind: waitsBehind(seat),
         areas: null,
         lastDay: null,
         ended: false,
@@ -313,7 +355,8 @@ export function buildPeopleWithAccess(input: {
           })
         : null,
       live,
-      areas: areaCells(seat.permissions),
+      waitsBehind: waitsBehind(seat),
+      areas: helperCells(seat.permissions),
       lastDay,
       ended,
       isViewer: seat.userId === viewerUserId,
@@ -535,7 +578,7 @@ export function ownAccessOf(input: {
         : ACCESS_LEVEL_LABEL.limited_helper;
   return {
     roleWord,
-    areas: supplierSeat ? supplierCells(permissions, supplierSeat) : areaCells(permissions),
+    areas: supplierSeat ? supplierCells(permissions, supplierSeat) : roleSubtype === 'viewer' ? helperCells(permissions) : areaCells(permissions),
     lastDay: delegateAccessLastDay({ isCouple: false, eventDate: w.eventDate, eventEndDate: w.eventEndDate, precision: w.precision }),
   };
 }
@@ -549,9 +592,9 @@ export function ownAccessOf(input: {
  */
 const LEVEL_RANK: Readonly<Record<AreaChoice, number>> = { off: 0, view: 1, edit: 2 };
 
-/** The parts a helper can ask more of: a host could set a higher level than they hold (Event Hub has no setting). */
+/** The parts a helper can ask more of: a host could set a higher level than they hold. The ask's own door has no Hub. */
 export function askableParts(cells: readonly AreaCell[]): AreaCell[] {
-  return cells.filter((c) => c.choices !== null && c.choices.some((x) => LEVEL_RANK[x] > LEVEL_RANK[c.choice]));
+  return cells.filter((c) => areaChoices(c.area) !== null && c.choices !== null && c.choices.some((x) => LEVEL_RANK[x] > LEVEL_RANK[c.choice]));
 }
 
 /** The sheet's one visible line; the rest is its ⓘ. */

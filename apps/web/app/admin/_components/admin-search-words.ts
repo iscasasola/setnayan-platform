@@ -31,7 +31,7 @@ export const ADMIN_SEARCH_WORDS: ReadonlyMap<string, AdminSearchWords> = new Map
   ['/admin/repost-watch', { name: 'Repost watch', about: 'Cross-supplier image matches flagged for review — detect only, never auto-takedown.', aliases: '' }],
   ['/admin/corrections', { name: 'Profile corrections', about: 'Verified-shop correction requests to apply or decline.', aliases: '' }],
   ['/admin/data-privacy', { name: 'Data Privacy & NPC Filing', about: '', aliases: 'npc privacy dpo consent ra10173 filing' }],
-  ['/admin/integrity-watch', { name: 'Integrity watch', about: 'Review-fraud and ghost-listing screener — detect and review only.', aliases: '' }],
+  ['/admin/integrity-watch', { name: 'Integrity watch', about: 'Review-fraud, ghost-listing and paid-access screener — detect and review only.', aliases: 'paid access' }],
   ['/admin/fraud', { name: 'Fraud queue', about: 'Scored suppliers from the fake-results hunt — investigate, then dismiss, un-suspend, or confirm a wipe + ban.', aliases: 'scam suspicious fake abuse' }],
   ['/admin/approvals', { name: 'Approvals', about: 'A colleague is waiting on your second sign-off.', aliases: 'pending sign off second admin two admin' }],
   ['/admin/pakanta', { name: 'Music Maker queue', about: 'Each couple\'s custom-song brief for the music team to write.', aliases: '' }],

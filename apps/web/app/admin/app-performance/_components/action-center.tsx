@@ -54,6 +54,7 @@ const QUEUE_CARDS: QueueCardDef[] = [
   { key: 'payment-options', label: 'Payment options', todo: 'Fraud-screen the submitted payment method.' },
   { key: 'help', label: 'Help tickets', todo: 'Answer within the 24-hr SLA.' },
   { key: 'integrity-watch', label: 'Integrity watch', todo: 'Check the review-fraud / ghost-listing flag.' },
+  { key: 'paid-access', label: 'Paid access', todo: 'Find what is behind a paid feature that is on.' },
 ];
 
 /** The credits · limits · renewals the DB can't see — named, never numbered. */

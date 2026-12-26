@@ -140,6 +140,8 @@ test('every other queue still has a clock', () => {
     clockless,
     [
       'vendor-partnerships',
+      // Worked out live, so no row says when it began: there is no age to hold a clock to.
+      'paid-access',
       'repost-watch',
       'fraud',
       'editorial-review',

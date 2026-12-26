@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getHostUserId } from '@/lib/host-gate';
+import { getHostUserId, INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { loadGuestPasses, loadPrintSet, printInputsVersion, printOwnsPro, printThemeFor, readPrintEvent, type LoadedPrintSet } from '@/lib/print-set.server';
 import { PRINT_VERSION_HEADER } from '@/lib/printed-stamp';
@@ -372,6 +372,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
   const wantsSet = rawPiece === 'set' || wantsEverything;
   if (!wantsSet && !isPrintPieceKey(rawPiece)) return new NextResponse('No such piece.', { status: 404 });
   const piece = (wantsSet ? 'invitation' : rawPiece) as PrintPieceKey;
+  /* 🔗 A file with the guests' own codes is for who may send the invitations, like the send run (`maySendInvitations`). */
+  const holdsGuestCodes = wantsEverything || piece === 'passes' || piece === 'qr-codes' || url.searchParams.has('pass_guest');
+  if (holdsGuestCodes && !(await maySendInvitations(eventId))) return new NextResponse(INVITATIONS_SENT_BY, { status: 403 });
   /* 🎟 PICK GUESTS (owner 2026-10-25): `guests=<id>,<id>,…` narrows the two all-guests files — every guest's pass (`passes`) and the
      Guest QR sheet (`qr-codes`) — to the guests picked. Read AFTER the host gate above; each id is then checked against THIS event's
      own list by the loader (`pickGuestRows`) and one unknown id refuses the file. Absent: every guest, exactly as before. The

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { CEREMONY_TIME_OWN_WORDS, ceremonyRowLabel, ceremonyTimeLabel } from './ceremony-time-label';
+import { CEREMONY_TIME_OWN_WORDS, RECEPTION_IN_PROGRAM, ceremonyRowLabel, ceremonyTimeLabel, receptionRowLabel } from './ceremony-time-label';
 import { buildRunOfShowSeed } from './schedule-run-of-show';
 import { stripComments } from './strip-comments';
 
@@ -55,4 +55,30 @@ test('the editor and the Event Details row ask the rule, never a hard-coded "Cer
   const details = stripComments(readFileSync(join(root, 'details', 'page.tsx'), 'utf8'));
   assert.doesNotMatch(details, /label="Ceremony"/);
   assert.match(details, /ceremonyRowLabel\(/);
+});
+
+test('the Reception time row: a wedding and a christening keep it; types with no reception in their program have none', () => {
+  assert.equal(receptionRowLabel('wedding', false), 'Reception');
+  assert.equal(receptionRowLabel(null, false), 'Reception');
+  assert.equal(receptionRowLabel('christening', false), 'Reception');
+  for (const t of ['debut', 'birthday', 'gender_reveal', 'corporate', 'wake', 'graduation', 'reunion', 'tournament', 'anniversary']) {
+    assert.equal(receptionRowLabel(t, false), null, `${t} was shown a Reception row`);
+  }
+  assert.equal(receptionRowLabel('birthday', true), 'Reception', 'a reception the host scheduled lost its row');
+});
+
+test('the reception list matches the programs', () => {
+  const seedsReception = (t: string) => buildRunOfShowSeed(t, {}, '2027-02-22').some((b) => b.block_type === 'reception');
+  for (const t of RECEPTION_IN_PROGRAM.filter((k) => k !== 'wedding')) assert.equal(seedsReception(t), true, `${t} is listed but seeds no reception`);
+  for (const t of ['debut', 'birthday', 'gender_reveal', 'corporate', 'wake', 'graduation', 'reunion', 'tournament', 'anniversary', 'celebration']) {
+    assert.equal(seedsReception(t), false, `${t} seeds a reception — add it to RECEPTION_IN_PROGRAM`);
+  }
+});
+
+test('Event Details: the reception time row asks the rule, and a one-venue type gets ONE "Venue" row', () => {
+  const details = stripComments(readFileSync(join(__dirname, '..', 'app', 'dashboard', '[eventId]', 'details', 'page.tsx'), 'utf8'));
+  assert.match(details, /receptionRowLabel\(/);
+  assert.doesNotMatch(details, /row="reception-time" label="Reception"/);
+  assert.match(details, /words\.twoPeople \? \(/, 'the venue rows no longer follow the type like Event settings does');
+  assert.match(details, /label="Venue"/);
 });

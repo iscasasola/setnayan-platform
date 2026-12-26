@@ -137,6 +137,8 @@ export type HomeNextInput = {
    * Hub" (its steps — venues, attire, what to ask — are the details this event said it does not need).
    */
   needs?: { guestList: boolean; hubDetails: boolean } | null;
+  /** ✉ False: this person does not send invitations, so it is never their next step. Absent = they do. */
+  sendsInvites?: boolean;
 };
 
 /**
@@ -229,7 +231,7 @@ export function pickHomeNext(input: HomeNextInput): HomeNext {
       action: 'Add guests',
     };
   }
-  if (!noList && guests && guests.unsent > 0) {
+  if (!noList && input.sendsInvites !== false && guests && guests.unsent > 0) {
     const n = formatCount(guests.unsent);
     return {
       kind: 'invite',

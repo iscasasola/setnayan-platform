@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildPinFacts, firstBlocker, HOSTS_ONLY, maskPesos, type PinFactInputs } from './chat-pin-facts';
+import { needsYouLevel, pinAction } from './chat-pins';
 import type { MoneyStep } from './accepted-quote-terms';
 
 const NOW = Date.parse('2026-11-09T10:00:00+08:00');
@@ -48,11 +49,33 @@ test('payment due: the host pays (you), the supplier waits (them); the amount is
   assert.equal(supplier[0]!.answerer, 'them');
 });
 
-test('🔒 a coordinator without Budget & payments reads "₱ — hosts only", never the figure', () => {
-  const masked = buildPinFacts(base({ mayReadMoney: false, money: { step: firstDue, schedule: [] } }));
+test('🔒 without Budget & payments there is no line about a payment, and a change reads "₱ — hosts only"', () => {
+  assert.deepEqual(buildPinFacts(base({ mayReadMoney: false, money: { step: firstDue, schedule: [] } })), []);
+  const changes = [{ amendmentId: 'a1', deltaPhp: -1000, createdAt: '2026-11-08T00:00:00Z' }];
+  const masked = buildPinFacts(base({ mayReadMoney: false, changes }));
   assert.ok(!/₱\s?\d/.test(masked[0]!.title), masked[0]!.title);
   assert.ok(masked[0]!.title.includes(HOSTS_ONLY));
   assert.equal(maskPesos('₱1,234.50 and ₱9'), `${HOSTS_ONLY} and ${HOSTS_ONLY}`);
+});
+
+test('👀 only who may answer reads "Answer ›"; the others see, and nothing takes their screen', () => {
+  const pay = { money: { step: firstDue, schedule: [] } };
+  const host = buildPinFacts(base(pay))[0]!;
+  assert.equal(host.seeOnly, undefined);
+  assert.equal(pinAction(host, false), 'Answer ›');
+  const helper = buildPinFacts(base({ ...pay, mayAnswer: false }))[0]!;
+  assert.equal(pinAction(helper, false), 'See ›');
+  // A change the shop asked for is answered by whoever writes in this chat, a week before the day included.
+  const changes = [{ amendmentId: 'a1', deltaPhp: null, createdAt: '2026-11-08T00:00:00Z' }];
+  const near = { nowMs: NOW, eventDate: '2026-11-12' };
+  const writes = buildPinFacts(base({ changes, mayAnswer: false, mayWrite: true }));
+  assert.equal(firstBlocker(writes, near, ['change_approval'])?.kind, 'change_approval');
+  const reads = buildPinFacts(base({ changes, mayAnswer: false, mayWrite: false }));
+  assert.equal(firstBlocker(reads, near, ['change_approval']), null);
+  assert.equal(needsYouLevel(reads[0]!, near), 'due');
+  assert.equal(pinAction(reads[0]!, false), '', 'a row that opens nothing names no press');
+  // The shop's own side never changes.
+  assert.equal(buildPinFacts(base({ side: 'vendor', changes, mayAnswer: false, mayWrite: false }))[0]!.seeOnly, undefined);
 });
 
 test('quote expired: the supplier must act (a blocker); the host reads "Lumina is sending a new one" and waits', () => {

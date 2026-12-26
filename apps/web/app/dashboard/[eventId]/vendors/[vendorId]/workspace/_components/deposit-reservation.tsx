@@ -196,7 +196,7 @@ export function DepositReservation({
   // ONE pay sheet serves both (the supplier's destinations do not change).
   // …and the destinations also appear once the couple opens "Pay early", since
   // that is the moment they need somewhere to send the money.
-  const payDue = !readOnly && ((owed && firstPaymentOffered) || later !== null || (notDueYet !== null && earlyOpen));
+  const payDue = (owed && firstPaymentOffered) || later !== null || (notDueYet !== null && earlyOpen);
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -411,7 +411,7 @@ export function DepositReservation({
       {/* STEP 1 · PAY THEM — the supplier's own destinations, first in the
           reading order, only while a deposit is still owed. The disclosure
           rides inside VendorDirectPay (always-on line + the sheet's locked copy). */}
-      {payDue ? (
+      {payDue && !readOnly ? (
         <div className="space-y-2 pt-1">
           {ownWaysShown ? (
             <p className="text-[13px] text-[color:var(--m-slate-2)]">Pay them one of the ways above, then record it here.</p>

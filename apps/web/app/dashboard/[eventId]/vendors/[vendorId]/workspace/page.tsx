@@ -1799,7 +1799,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             <h2 id="included-heading" className="mb-1 mt-[18px] text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
               What’s included
             </h2>
-            <ul className="space-y-1 text-[15px] text-ink">
+            <ul className="space-y-1 text-sn-lg text-ink">
               {(ev.host_inclusions ?? []).map((line, i) => (
                 <li key={i}>{line}</li>
               ))}
@@ -1849,7 +1849,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         manualContact?.payment_method_note,
       ].filter((v): v is string => Boolean(v?.trim()));
       return lines.length > 0 ? (
-        <section aria-label="Their contact details" className="space-y-1 text-[15px] text-ink">
+        <section aria-label="Their contact details" className="space-y-1 text-sn-lg text-ink">
           {lines.map((line, i) => (
             <p key={i} className="whitespace-pre-line">{line}</p>
           ))}

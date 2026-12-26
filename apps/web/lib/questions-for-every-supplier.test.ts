@@ -84,7 +84,7 @@ test('the couple’s answering card asks no host question', () => {
   assert.match(card, /event_question_requests/, 'a supplier who SENT their set is answered before a booking');
   assert.match(card, /standing !== 'booked'/, 'a booked supplier is answered without sending');
   const page = code('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx');
-  assert.match(page, /const supplierQuestionsSection = ev\.marketplace_vendor_id \?/, 'mounted for every Setnayan supplier');
+  assert.match(page, /const supplierQuestionsSection = !isHost \? null : ev\.marketplace_vendor_id \?/, 'mounted, for the hosts, for every Setnayan supplier');
   // Flag off: the long page draws the section. Flag on: the picked supplier's Forms page draws the SAME card, composed
   // with the forms card so its one empty line shows only when both are empty (11 Nov 2026), and says so when the
   // supplier is not on Setnayan (`?? (…)`) rather than drawing an empty page.

@@ -29,6 +29,8 @@ import { guestTablesWithShownNames } from '@/lib/table-auto-name.server';
 import { WayfindingMap } from '@/app/_components/wayfinding-map';
 import { publicDisplayName } from '@/lib/find-your-seat';
 import { PulsedLiveRefresher } from '@/app/_components/pulsed-live-refresher';
+import { eventPulse } from '@/lib/event-pulse.server';
+import { startAhead } from '@/lib/start-ahead';
 import { theDayIsOverAt, type TheDayWhen } from '@/lib/event-clock';
 import { theDayFor } from '@/lib/event-clock.server';
 import { ArrivalBloom } from './_components/arrival-bloom';
@@ -235,6 +237,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     // PERSONAL code went through the claim hop just above first, so it still signs them in and records the scan.
     // One reading: `_lib/part-door.server.ts`.
     if (await partDoorHidden(admin, event.event_id, 'seat')) redirect(`/${slug}`);
+    startAhead(eventPulse(slug)); // ⚡ every answer below carries the pulse — it leaves beside the reads, not after them
 
     // Table hit → stateless public table view (publication-gated below).
     const { rows: tables, failed: tablesFailed } = await readTables(admin, event.event_id);
@@ -269,6 +272,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
   // 👁 …and none on a stage the couple hid "Your seat" on — the same exit as above. This is where the claim hop lands,
   // so a guest who scanned their own code arrives on the event's page, signed in, with no seat shown.
   if (await partDoorHidden(admin, event.event_id, 'seat')) redirect(`/${slug}`);
+  startAhead(eventPulse(slug)); // ⚡ as above: `PulsedLiveRefresher` takes this same answer when the pass is drawn
   // 🔑 A4-B11 (owner, Add 34): the invite-link cookie, else the seat the SIGNED-IN account holds here — its own seat only.
   const session = await readGuestSessionForEvent(event.event_id);
   if (!session || session.event_id !== event.event_id) {

@@ -10,7 +10,8 @@
  *   · `GET` of `app/[slug]/redeem/route.ts`            — the personal link, up to its redirect;
  *   · the default export of `app/[slug]/find-seat/page.tsx` — a seated guest holding their pass, and a stranger;
  *   · the Event Hub's body (`InvitationBody`, found in what `app/[slug]/page.tsx` returns) — the hub and Me;
- *   · `loadGuestContext` — the guest's own reads, on the day.
+ *   · `loadGuestContext` — the guest's own reads, on the day;
+ *   · the default export of `app/[slug]/seat/page.tsx`, drawn to its last async component — the pass, and a table's sign.
  * …with `server-only`, `next/headers` and `next/font` stood in (`guest-hub-speed.*.cjs`), React's `cache()` one memo
  * per view, and `fetch` answering like PostgREST from the small world below after `GUEST_HUB_SPEED_LAT_MS` (default
  * 2 ms; the depth does not depend on it). Each view runs twice and reports the second (warm) run.
@@ -146,6 +147,7 @@ const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const GUEST_ID = '00000000-0000-4000-8000-0000000000a1';
 const PLUS_ONE_ID = '00000000-0000-4000-8000-0000000000b2';
 const SLUG = 'maria-and-jose';
+const TABLE_TOKEN = 'qr0harness0table00000000000000t1';
 const TOKEN = 'qr0harness0token00000000000000aa';
 const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
 /** The stand-in event's landing is open to everyone (a row the fake database serves; nothing writes it). */
@@ -209,10 +211,12 @@ const STORE: Record<string, Row[]> = {
     },
   ],
   event_seat_assignments: [{ event_id: EVENT_ID, guest_id: GUEST_ID, table_id: 't1', seat_number: 1 }],
-  event_tables: [{ table_id: 't1', event_id: EVENT_ID, table_label: 'Table 1', capacity: 8, shape: 'round', pos_x: 0, pos_y: 0 }],
+  event_tables: [{ table_id: 't1', event_id: EVENT_ID, qr_token: TABLE_TOKEN, table_label: 'Table 1', capacity: 8, shape: 'round', pos_x: 0, pos_y: 0 }],
 };
 
 let sent: number[] = [];
+/** What the event was given — nothing, until the seat pass is measured (its host added the Custom QR pass). */
+let ownedSkus: string[] = [];
 
 function project(row: Row, select: string): Row {
   if (!select || select === '*') return { ...row };
@@ -246,7 +250,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-range': '*/0' } });
   let body: unknown = single ? null : [];
   if (path === 'rpc/event_public_stamp') body = [{ event_id: EVENT_ID, rev: 1 }];
-  else if (path === 'rpc/event_entitlement_facts') body = { orders: [], comp_skus: [], host_internal: false, founder_seat: false, basket: [] };
+  else if (path === 'rpc/event_entitlement_facts') body = { orders: [], comp_skus: ownedSkus, host_internal: false, founder_seat: false, basket: [] };
   else if (path.startsWith('rpc/')) body = /skus|granting/.test(path) ? [] : false;
   else if (method === 'GET' && STORE[path]) {
     const hits = STORE[path]!.filter((r) => matches(r, url.searchParams)).map((r) => project(r, url.searchParams.get('select') ?? '*'));
@@ -294,6 +298,13 @@ function propIn(node: unknown, key: string, seen = new WeakSet<object>()): unkno
   return undefined;
 }
 
+/** Every word in a drawn tree — so a test can tell the pass from "open this from your invitation". */
+function words(node: unknown): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(words).join(' ');
+  const kids = (node as { props?: { children?: unknown } } | null)?.props?.children;
+  return kids === undefined ? '' : words(kids);
+}
 /** `forgot` — how many of the event's live answers were dropped before the measured run (see `forgetLiveAnswers`). */
 type ViewReport = { depth: number; calls: number; ms: number; outcome: string; forgot: number; facts?: Record<string, unknown> };
 /**
@@ -335,12 +346,29 @@ async function view(
   return report;
 }
 
+/**
+ * Draw what a page returned the way React's server does, as far as reads go: every async component is called with its
+ * props, siblings side by side, and what it returns is drawn in turn. `through` names the plain components to look
+ * inside of; any other (a client component, a picture) is left as handed over.
+ */
+async function drawn(node: unknown, through: ReadonlySet<string>): Promise<unknown> {
+  if (!node || typeof node !== 'object') return node;
+  if (Array.isArray(node)) return Promise.all(node.map((n) => drawn(n, through)));
+  const el = node as { type?: unknown; props?: Record<string, unknown> };
+  if (!el.props || typeof el.props !== 'object') return node;
+  if (typeof el.type === 'function' && (el.type.constructor.name === 'AsyncFunction' || through.has(el.type.name)))
+    return drawn(await (el.type as (p: unknown) => unknown)(el.props), through);
+  const slots = await Promise.all(Object.entries(el.props).map(async ([k, v]) => [k, await drawn(v, through)] as const));
+  return { ...el, props: Object.fromEntries(slots) };
+}
+
 async function main() {
   const { setGuestSession } = await import('@/lib/guest-session');
   const { GET } = await import('@/app/[slug]/redeem/route');
   const { NextRequest } = await import('next/server');
   const findSeat = (await import('@/app/[slug]/find-seat/page')).default as (p: unknown) => Promise<unknown>;
   const hubPage = (await import('@/app/[slug]/page')).default as (p: unknown) => Promise<unknown>;
+  const seatPass = (await import('@/app/[slug]/seat/page')).default as (p: unknown) => Promise<unknown>;
   const L = await import('@/app/[slug]/_lib/loaders');
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const { startAhead } = await import('@/lib/start-ahead');
@@ -376,6 +404,17 @@ async function main() {
     return body.type(body.props);
   };
 
+  const seat = (search: Record<string, string>, signedIn: boolean) => async () => {
+    if (signedIn) holdingThePass();
+    else jar.clear();
+    ownedSkus = ['CUSTOM_QR_GUEST'];
+    try {
+      return await drawn(await seatPass({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve(search) }), new Set(['SeatPassShell']));
+    } finally {
+      ownedSkus = [];
+    }
+  };
+
   const out = {
     redeem: await view(async () => {
       jar.clear();
@@ -406,6 +445,8 @@ async function main() {
       const schedule = startAhead(startAhead(L.loadLiveLayer(admin, event, 'live')).then((layer) => layer.scheduleBlocks));
       return L.loadGuestContext(admin, event, { event_id: EVENT_ID, guest_id: GUEST_ID, qr_token: TOKEN } as never, 'live', SLUG, schedule);
     }),
+    seatPass: await view(seat({}, true), (page) => ({ said: words(page) })),
+    seatTable: await view(seat({ t: TABLE_TOKEN }, false), (page) => ({ said: words(page) })),
   };
   process.stdout.write(`GUEST_HUB_SPEED ${JSON.stringify(out)}\n`);
 }

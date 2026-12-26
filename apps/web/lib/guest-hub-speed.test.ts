@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
 type View = { depth: number; calls: number; ms: number; outcome: string; forgot: number; facts?: Record<string, unknown> };
-type Report = Record<'redeem' | 'findSeat' | 'findSeatStranger' | 'hub' | 'me' | 'guestContext', View>;
+type Report = Record<'redeem' | 'findSeat' | 'findSeatStranger' | 'hub' | 'me' | 'guestContext' | 'seatPass' | 'seatTable', View>;
 
 const WEB = join(__dirname, '..');
 
@@ -43,7 +43,7 @@ function measure(): Report {
 const REPORT = measure();
 
 /** The most round trips, one after another, each view may wait for. */
-const DEPTH = { redeem: 4, findSeat: 8, findSeatStranger: 6, hub: 8, me: 8, guestContext: 5 } as const;
+const DEPTH = { redeem: 4, findSeat: 8, findSeatStranger: 6, hub: 8, me: 8, guestContext: 5, seatPass: 18, seatTable: 17 } as const;
 
 for (const [name, most] of Object.entries(DEPTH) as Array<[keyof Report, number]>) {
   test(`${name}: its reads run at most ${most} deep`, () => {
@@ -57,8 +57,16 @@ for (const [name, most] of Object.entries(DEPTH) as Array<[keyof Report, number]
    for whoever opened the page with nobody just before them. The harness counted them only when a slow run let the
    answer run out (10 deep, 35 requests), and passed at 8 otherwise. Now it always measures without that answer. */
 test('find-seat is measured as a guest who opens it alone: nothing remembered from the seconds before', () => {
-  for (const name of ['findSeat', 'findSeatStranger'] as const)
+  for (const name of ['findSeat', 'findSeatStranger', 'seatPass', 'seatTable'] as const)
     assert.ok(REPORT[name].forgot > 0, `${name}: no live answer was dropped, so the count depends on how fast the runner is`);
+});
+
+/* 🎟 The seat pass (2026-12-27): drawn to the end — the pass, its refresher, its brand and mark lines — for an event whose
+   host added the Custom QR pass. 19 deep before the pulse left beside the reads, 18 after; the table's sign 17 (its
+   last word is the plan's mark line). Most of it is the page's own reads in single file: lower these when they are not. */
+test('the seat pass and the table sign are what was measured, not the "open your invitation" plate', () => {
+  assert.match(String(REPORT.seatPass.facts?.said), /Your seat pass[\s\S]*Table 1/);
+  assert.match(String(REPORT.seatTable.facts?.said), /Table view[\s\S]*Table 1/);
 });
 
 test('the personal link still lands on the invitation, carrying its landing code', () => {

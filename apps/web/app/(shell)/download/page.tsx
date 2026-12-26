@@ -35,15 +35,15 @@ const APP_JSON_LD = { '@context': 'https://schema.org', ...setnayanAppJsonLd(sit
 export const metadata = {
   title: DOWNLOAD_TITLE,
   description: HAS_IPHONE_APP
-    ? 'Get the Setnayan app for iPhone and iPad on the App Store, or the desktop app for Mac or Windows that streams your event with Live Watch. Planning also works in your browser.'
-    : 'The Setnayan desktop app for Mac or Windows streams your event with Live Watch. Planning needs no install — it works in your browser.',
+    ? 'Get the Setnayan app for iPhone and iPad on the App Store, or the desktop app for Mac or Windows. Planning also works in your browser.'
+    : 'The Setnayan desktop app for Mac or Windows. Planning needs no install — it works in your browser.',
   alternates: { canonical: '/download' },
   openGraph: {
     images: BRAND_OG_IMAGES,
     title: DOWNLOAD_TITLE,
     description: HAS_IPHONE_APP
-      ? 'The Setnayan app for iPhone and iPad, and the desktop app that streams your event with Live Watch.'
-      : 'The Setnayan desktop app streams your event with Live Watch. Planning needs no install.',
+      ? 'The Setnayan app for iPhone and iPad, and the desktop app for Mac and Windows.'
+      : 'The Setnayan desktop app for Mac and Windows. Planning needs no install.',
     url: '/download',
   },
 };
@@ -97,17 +97,15 @@ export default async function DownloadPage() {
             </LineRevealH1>
 
             <p data-reveal-item className="max-w-md text-lg leading-relaxed text-ink/65">
-              The desktop app is for streaming your event with Live Watch. Planning
+              The desktop app opens Setnayan in a window of its own. Planning
               needs no install — your guest list, invitations and seating work in
               your browser.
             </p>
 
             {/* READINESS GATE — rendered verbatim, above both download buttons
-                (S10 guard test asserts the exact string). Not a claim about the
-                app in general: the OS floor for Setnayan's own future in-app
-                encoder specifically. See DESKTOP_ENCODER_READINESS_NOTICE's
-                docblock in lib/live-studio-readiness.ts for why this is a
-                separate fact from "you need OBS today". The OBS link itself
+                (S10 guard test asserts the exact string): the app does not send
+                the show yet, and what does. See DESKTOP_ENCODER_READINESS_NOTICE
+                in lib/live-studio-readiness.ts. The OBS link itself
                 lives in PlatformCompatBanner just below, next to the
                 best-effort per-visitor nudge, rather than mid-sentence here. */}
             <p data-reveal-item className="max-w-md text-xs leading-relaxed text-ink/50">
@@ -367,7 +365,8 @@ export default async function DownloadPage() {
                   Live Watch system requirements.
                 </h3>
                 <p className="mt-2 text-sm text-ink/65">
-                  Only for streaming with Live Watch. Planning needs no install.
+                  Only for streaming with Live Watch. Planning needs no install. They count once the app can send
+                  the show itself.
                 </p>
                 <ul className="mt-4 divide-y divide-ink/8">
                   <Req>Apple-silicon Mac (M1 or newer) on macOS 14 or later, with the Safari 26 update</Req>

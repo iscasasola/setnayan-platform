@@ -55,6 +55,7 @@ export type EncoderSessionDeps = {
   invoke: EncoderInvoke;
   /** POSTs `/api/live-studio/encoder/token` and returns the minted token. */
   mintToken: (eventId: string) => Promise<string>;
+  now?: () => number;
 };
 
 /** What the caller learns when a session ends. */
@@ -141,6 +142,8 @@ export type EncoderSession = {
   stop(): Promise<EncoderSessionOutcome>;
   /** True once the Config chunk has gone and media is flowing. */
   isSending(): boolean;
+  /** When the desktop app last ACCEPTED a picture frame (not when one was handed over); null: never. */
+  pictureAcceptedAt(): number | null;
 };
 
 export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
@@ -151,6 +154,7 @@ export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
   let chunksPushed = 0;
   let chunksDroppedAwaitingConfig = 0;
   let pushErrors = 0;
+  let acceptedAt: number | null = null;
 
   /**
    * Fire-and-count. `encoder_push` is `try_send` on the Rust side and returns
@@ -173,6 +177,7 @@ export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
       .invoke(command, { chunk: chunkToBase64(chunk) })
       .then(() => {
         chunksPushed += 1;
+        if (chunk.header.kind === ChunkKind.Video) acceptedAt = (deps.now ?? Date.now)();
       })
       .catch(() => {
         pushErrors += 1;
@@ -241,5 +246,6 @@ export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
     },
 
     isSending: () => sending,
+    pictureAcceptedAt: () => acceptedAt,
   };
 }

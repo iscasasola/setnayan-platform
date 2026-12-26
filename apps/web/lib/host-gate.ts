@@ -1,6 +1,7 @@
 /**
- * Host-membership gate for guest-website editor server actions
- * (OPEN-BROWSE PR10 — council verdict 2026-07-22 §1.4 "one requireHostMembership
+ * The gates in front of an event's own pages, files and server actions. {@link getHostUserId} says who hosts; the acting
+ * seat below ({@link requireActingSeat}) is the older, wider check the guest-website editor's actions share
+ * (OPEN-BROWSE PR10 — council verdict 2026-07-22 §1.4 "one requireActingSeat
  * helper in lib/host-gate.ts"). Before this, five website-editor action files
  * (`site-chrome`, `our-photos`, `hero-photo`, `widgets`, `privacy`) each carried
  * a byte-for-byte copy of the same event_moderators-OR-legacy-couple check —
@@ -10,12 +11,12 @@
  * `site-chrome` / `our-photos` / `hero-photo` `redirect('/dashboard')`, while
  * `widgets` / `privacy` `throw new Error('Forbidden — …')`. That inconsistency
  * is SURFACED, not silently resolved (§4/§5.6): the shared auth CORE lives in
- * {@link getHostUserId}; each caller keeps its behavior by choosing the
- * redirect wrapper ({@link requireHostMembership}) or the throwing wrapper
- * ({@link requireHostMembershipOrThrow}). A future decision to unify them (the
+ * {@link getActingSeatUserId}; each caller keeps its behavior by choosing the
+ * redirect wrapper ({@link requireActingSeat}) or the throwing wrapper
+ * ({@link requireActingSeatOrThrow}). A future decision to unify them (the
  * §5.6 moderator-vs-couple owner sign-off) changes only which wrapper they call.
  *
- * NOTE (§1.4): this is `requireHostMembership` — moderators OR legacy couple.
+ * NOTE (§1.4): this is `requireActingSeat` — moderators OR legacy couple.
  * The stricter couple-only `requireCouple` (launch + STD studio) is a DIFFERENT
  * gate and is deliberately NOT folded in here.
  */
@@ -72,10 +73,10 @@ export async function limitedHelperRefusal(eventId: unknown, area: DelegateArea 
 /**
  * May the signed-in person send invitations — may they mark one sent? The very question `markGuestInvitationSent` and
  * `setGuestInvitationSent` ask before they write, so a page that hands out every guest's own link never opens for
- * somebody those would refuse.
+ * somebody those would refuse. A guest's own link names the guest, so the guest list has to be open to them too.
  */
 export async function maySendInvitations(eventId: string): Promise<boolean> {
-  return (await limitedHelperRefusal(eventId, 'invitations')) === null;
+  return (await mayChangePart(eventId, 'invitations')) && (await mayLookAtPart(eventId, 'guest_list'));
 }
 
 /** What somebody who may not send invitations is told where every guest's own link would be. */
@@ -141,14 +142,47 @@ export async function moodBoardHostRefusal(eventId: unknown): Promise<string | n
 }
 
 /**
- * The shared auth core. Returns the authenticated user's id when they are an
- * accepted host of `eventId` (an `event_moderators` row with `accepted_at` set
- * and no `removed_at`, OR a legacy `event_members` `couple` row); returns
- * `null` when authenticated but NOT a host. Redirects to `/login` when there is
- * no session at all (every prior inline copy did this identically). The
- * forbidden (`null`) decision is the caller's — see the two wrappers.
+ * Who hosts this event, or runs it for the hosts: the couple, a co-host, a parent, and a coordinator while the hosts' switch
+ * is on. The signed-in person's id, or null for everybody else. This is the answer to use in front of anything the hosts
+ * keep; a seat that was given ONE part asks {@link mayLookAtPart} or {@link mayChangePart} about that part.
  */
 export async function getHostUserId(eventId: string): Promise<string | null> {
+  const userId = await getActingSeatUserId(eventId);
+  if (userId === null) return null;
+  const [refusal, supplier] = await Promise.all([
+    limitedHelperRefusal(eventId, null),
+    gateClient().then((c) => c.rpc('supplier_proposes_only', { p_event_id: eventId })),
+  ]);
+  // Unlike an action, a door has nothing behind it: a check that did not answer keeps it shut.
+  return refusal === null && !supplier.error && supplier.data !== true ? userId : null;
+}
+
+/** How far one part is open to the signed-in person: a host has all of it, any other seat what the database answers. */
+async function partLevel(eventId: string, part: DelegateArea): Promise<'view' | 'edit' | null> {
+  if ((await getHostUserId(eventId)) !== null) return 'edit';
+  const { data, error } = await (await gateClient()).rpc('moderator_area_level', { p_event_id: eventId, p_area: part });
+  return !error && (data === 'view' || data === 'edit') ? data : null;
+}
+
+/** May the signed-in person look at this part of the event? A read that failed does not open it. */
+export async function mayLookAtPart(eventId: string, part: DelegateArea): Promise<boolean> {
+  return (await partLevel(eventId, part)) !== null;
+}
+
+/** May the signed-in person change this part of the event? A read that failed does not open it. */
+export async function mayChangePart(eventId: string, part: DelegateArea): Promise<boolean> {
+  return (await partLevel(eventId, part)) === 'edit';
+}
+
+/**
+ * An ACTING SEAT: signed in with an accepted seat on this event that is not view-only, or the older couple row. Null for
+ * anybody else; no session at all goes to `/login`.
+ *
+ * ⚠ It does NOT say that the person hosts the event or which part they hold — a supplier with one part passes it. Ask the
+ * part first (`refuseLimitedHelper`, `limitedHelperRefusal`); for a door of its own use {@link getHostUserId},
+ * {@link mayLookAtPart} or {@link mayChangePart}.
+ */
+export async function getActingSeatUserId(eventId: string): Promise<string | null> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -190,25 +224,25 @@ export async function getHostUserId(eventId: string): Promise<string | null> {
 }
 
 /**
- * Host gate, REDIRECT variant (site-chrome / our-photos / hero-photo behavior):
- * non-hosts are sent to `/dashboard`. Returns the host user id.
+ * The acting seat, REDIRECT variant (site-chrome / our-photos / hero-photo behavior):
+ * non-hosts are sent to `/dashboard`. Returns the user id. Ask the part first.
  */
-export async function requireHostMembership(eventId: string): Promise<string> {
-  const userId = await getHostUserId(eventId);
+export async function requireActingSeat(eventId: string): Promise<string> {
+  const userId = await getActingSeatUserId(eventId);
   if (userId === null) redirect('/dashboard');
   return userId;
 }
 
 /**
- * Host gate, THROW variant (widgets / privacy behavior): non-hosts raise a
+ * The acting seat, THROW variant (widgets / privacy behavior): non-hosts raise a
  * `Forbidden` error. `message` preserves each caller's original wording.
- * Returns the host user id.
+ * Returns the user id. Ask the part first.
  */
-export async function requireHostMembershipOrThrow(
+export async function requireActingSeatOrThrow(
   eventId: string,
   message = 'Forbidden — only current hosts can edit this event.',
 ): Promise<string> {
-  const userId = await getHostUserId(eventId);
+  const userId = await getActingSeatUserId(eventId);
   if (userId === null) throw new Error(message);
   return userId;
 }

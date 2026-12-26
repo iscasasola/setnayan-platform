@@ -19,7 +19,7 @@ import { landAfterWrite } from '@/lib/maker-land.server';
 import { redirect } from 'next/navigation';
 import { parseClientRef, eventMediaPolicy } from '@/lib/r2-client-ref';
 import { createClient } from '@/lib/supabase/server';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { refChange } from '@/lib/hub-look-pro';
 import { lookProAllows } from '@/lib/hub-look-gate';
 import { revalidateGuestSite, revalidateWebsiteEditor } from '@/lib/revalidate-site';
@@ -58,7 +58,7 @@ export async function updateSiteChrome(
   formData: FormData,
 ): Promise<void> {
   await refuseLimitedHelper(eventId, 'invitations');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
 
   // Omit-when-untouched (council §1.4 hardening): only write a column when the
   // form actually carried its control. The unconditional write nulled

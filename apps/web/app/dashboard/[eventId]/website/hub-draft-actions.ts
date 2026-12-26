@@ -77,7 +77,7 @@ import { isRenamableSection } from '@/lib/entourage';
 import { revalidateMarch } from '@/lib/entourage-write';
 import { nameStyleFrom } from '@/lib/name-style';
 import { passCardDesignFrom } from '@/lib/pass-card';
-import { requireHostMembershipOrThrow, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeatOrThrow, refuseLimitedHelper } from '@/lib/host-gate';
 import { hubOwnershipForWrite } from '@/lib/hub-look-gate';
 import { NO_HUB_PARTS } from '@/lib/hub-parts';
 import { renameEventSlug } from '@/lib/event-slug-rename.server';
@@ -170,7 +170,7 @@ export async function hubDraftAction(
 
   /* 👥 `me` — the host making this step: recorded on it (`by`, ruling A names them to the other host) and the one whose
      steps ↺ takes back (ruling B). */
-  const me = await requireHostMembershipOrThrow(eventId, FORBIDDEN);
+  const me = await requireActingSeatOrThrow(eventId, FORBIDDEN);
   const supabase = await createClient();
   const done = (applied = 0, held: Array<{ label: string; reason: HubDraftRefusal }> = []) =>
     ({ ok: true, intent, applied, held }) as const;
@@ -574,7 +574,7 @@ export async function hubDraftAction(
        UPDATE grant for `authenticated` (20271219583821 — its one writer goes
        through the admin client after the host check and the Pro re-check), and
        an ungranted column in the patch would refuse EVERY column in it. It is
-       written on its own below, after `requireHostMembershipOrThrow` (top of
+       written on its own below, after `requireActingSeatOrThrow` (top of
        this action), the Pro gate (`planHubDraftApply` → `lookProAllows`) and
        the wedding fence above — the same order `setInviteTheme` kept. */
     const themeWrite = 'invite_theme' in eventsPatch ? eventsPatch.invite_theme : undefined;

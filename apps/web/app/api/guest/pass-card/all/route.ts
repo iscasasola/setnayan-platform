@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import archiver from 'archiver';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import { getHostUserId, INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
+import { INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
 import { PASS_CARD_WORDS, PASS_CARD_ZIP_MAX, passCardsZipFileName, uniqueFileNames } from '@/lib/pass-card';
 import { eligiblePassCardGuests, loadPassCardKit, passCardDesignFor, passCardFileNameFor, renderPassCardFor } from '@/lib/pass-card.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -24,7 +24,7 @@ import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests, pickGuest
  * draws a free event PLAIN WHITE and a Pro event in its Hub look (#6744).
  *
  * 🔒 TWO GATES, BOTH HERE ON THE SERVER — a hidden button is never the lock:
- *   1. signed in, and a HOST of this event (`getHostUserId`: an accepted
+ *   1. signed in, and somebody who may send the invitations (`maySendInvitations`: an accepted
  *      moderator who is not a view-only helper, or the legacy couple row);
  *   2. only guests who HAVE a card (`eligiblePassCardGuests` → the pure
  *      `passCardEligibility`): accepted, not "can't come", named — pending
@@ -67,9 +67,6 @@ export async function GET(req: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new NextResponse(`Sign in to download your ${PASS_CARD_WORDS.plural}.`, { status: 401 });
-  if (!(await getHostUserId(eventId))) {
-    return new NextResponse('Only the hosts of this event can download its passes.', { status: 403 });
-  }
   if (!(await maySendInvitations(eventId))) return new NextResponse(INVITATIONS_SENT_BY, { status: 403 });
 
   const pickedParam = parsePickedGuests(url.searchParams.get(PICKED_GUESTS_PARAM));

@@ -1,4 +1,11 @@
+import { getCurrentUser } from '@/lib/auth';
+import { eventMemberTypeOnce } from '@/lib/event-membership-once';
+import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
+import { readEventNeedsFor } from '@/lib/event-needs-read.server';
+import { getHostUserId } from '@/lib/host-gate';
+import { createClient } from '@/lib/supabase/server';
 import LaunchHubPage from '../launch/page';
+import { PrintsToSave } from './prints-to-save';
 import { PRINTS_PAGE_CARRY, PRINTS_PAGE_LABEL, PRINTS_PAGE_SURFACE, printsPageItem } from '@/lib/prints-page';
 
 export const metadata = { title: PRINTS_PAGE_LABEL };
@@ -22,9 +29,29 @@ const one = (v: string | string[] | undefined): string | undefined => (typeof v 
  *
  * The address names the piece: `?item=<print>` (else "On every print", where the Studio tile opened), and it carries a
  * save's flash, a picked size and View as on (`PRINTS_PAGE_CARRY`). Opened from Home's Prints line; every old print
- * address of the Maker forwards here (`printsForward`). A viewer with nothing to make is sent to Home by the Maker's page.
+ * address of the Maker forwards here (`printsForward`).
+ *
+ * A coordinator working for the hosts has no Maker, and gets the same prints as files to save (`./prints-to-save.tsx`;
+ * owner 2026-10-07, "Coordinator Access is Same as User Host of the event"). Anybody else is sent to Home by the Maker's page.
  */
+/** Is this somebody who works for the hosts without being one of them, on an event that has prints? */
+async function savesForTheHosts(eventId: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  const supabase = await createClient();
+  const [member, needs, host, profile] = await Promise.all([
+    eventMemberTypeOnce(supabase, eventId, user.id),
+    readEventNeedsFor(supabase, eventId, 'PrintsPage'),
+    getHostUserId(eventId),
+    resolveProfileByEvent(eventId),
+  ]);
+  if (member.error) return false;
+  return host !== null && needs.hubDetails && (member.data as { member_type?: string } | null)?.member_type !== 'couple' && surfaceEnabled(profile, 'website');
+}
+
 export default async function PrintsPage({ params, searchParams }: Props) {
+  const { eventId } = await params;
+  if (await savesForTheHosts(eventId)) return <PrintsToSave eventId={eventId} />;
   const sp = await searchParams;
   const carried = Object.fromEntries(PRINTS_PAGE_CARRY.map((k) => [k, one(sp[k])]));
   return (

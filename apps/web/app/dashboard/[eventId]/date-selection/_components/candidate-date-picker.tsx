@@ -561,20 +561,24 @@ export function CandidateDatePicker({
         >
           Pick a different date
         </a>
-        {solemn ? null : (
-          <>
-            {' '}
-            or{' '}
-            <a
-              href={`/dashboard/${eventId}/date-selection?path=guided`}
-              className="font-medium text-terracotta-700 underline underline-offset-2"
-            >
-              get a meaningful suggestion
-            </a>
-          </>
-        )}
+        {solemn ? null : <OrASuggestion eventId={eventId} />}
         .
       </p>
     </section>
+  );
+}
+
+function OrASuggestion({ eventId }: { eventId: string }) {
+  return (
+    <>
+      {' '}
+      or{' '}
+      <a
+        href={`/dashboard/${eventId}/date-selection?path=guided`}
+        className="font-medium text-terracotta-700 underline underline-offset-2"
+      >
+        get a meaningful suggestion
+      </a>
+    </>
   );
 }

@@ -483,7 +483,7 @@ async function UnihomeHome({
           }))}
         />
       ) : null}
-      <Spotlight tourKey="customer_account_bar_v2" after="host_spotlight_v1" />
+      <Spotlight tourKey="customer_account_bar_v2" after="host_spotlight_v1" replay="page" />
       <Unihome
         me={{ name }}
         switcher={switcher}

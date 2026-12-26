@@ -35,6 +35,8 @@ import {
   updateVendorTeamMember,
   voteAdminMotion,
 } from '../actions';
+import { shopInvites } from '@/lib/team-invites';
+import { readShopInvites } from '@/lib/team-invites.server';
 import { HelpersView } from './helpers-view';
 import { TeamUnread } from './team-unread';
 
@@ -75,13 +77,14 @@ export async function TeamScreen({ search, embedded = false }: { search: TeamSea
   const rows = await fetchVendorTeam(supabase, vendorProfileId);
   const admin = createAdminClient();
   const enriched = await enrichTeamWithUsers(admin, rows);
-  const [services, assignments, motionData, branchScope, roleNames] = await Promise.all([
+  const [services, assignments, motionData, branchScope, roleNames, inviteRows] = await Promise.all([
     fetchAssignableServices(supabase, vendorProfileId),
     fetchAgentServiceAssignments(supabase, vendorProfileId),
     fetchOpenAdminMotions(supabase, vendorProfileId),
     readBranchScope(supabase, admin, vendorProfileId),
     // A refused read throws — the page then says it couldn't load, never the fixed names for a shop that renamed them.
     fetchVendorRoleNames(supabase, vendorProfileId),
+    readShopInvites(vendorProfileId),
   ]);
 
 
@@ -131,6 +134,7 @@ export async function TeamScreen({ search, embedded = false }: { search: TeamSea
       embedded={embedded}
       manager={{ duty: ctx.duty, branchId: ctx.branchId }}
       roleNames={roleNames}
+      invites={inviteRows === null ? null : shopInvites(inviteRows, { duty: ctx.duty, branchId: ctx.branchId }, Date.now())}
       actions={{
         update: updateVendorTeamMember,
         remove: removeVendorTeamMember,

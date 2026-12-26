@@ -696,8 +696,8 @@ tpriv	public.vendor_spotlight_awards|anon	SIUD
 tpriv	public.vendor_spotlight_awards|authenticated	SIUD
 tpriv	public.vendor_subscriptions|anon	SIUD
 tpriv	public.vendor_subscriptions|authenticated	SIUD
-tpriv	public.vendor_team_members|anon	SIUD
-tpriv	public.vendor_team_members|authenticated	SIUD
+tpriv	public.vendor_team_members|anon	SD
+tpriv	public.vendor_team_members|authenticated	SD
 tpriv	public.vendor_tier_history|anon	SIUD
 tpriv	public.vendor_tier_history|authenticated	SIUD
 tpriv	public.vendor_token_purchases|anon	SIUD
@@ -6874,19 +6874,19 @@ col	public.vendor_subscriptions.sku_code	anon=SIU authenticated=SIU
 col	public.vendor_subscriptions.status	anon=SIU authenticated=SIU
 col	public.vendor_subscriptions.tier	anon=SIU authenticated=SIU
 col	public.vendor_subscriptions.vendor_id	anon=SIU authenticated=SIU
-col	public.vendor_team_members.branch_id	anon=SIU authenticated=SIU
-col	public.vendor_team_members.created_at	anon=SIU authenticated=SIU
-col	public.vendor_team_members.deactivated_at	anon=SIU authenticated=SIU
-col	public.vendor_team_members.duty	anon=SIU authenticated=SIU
-col	public.vendor_team_members.paused_by_plan_at	anon=SIU authenticated=SIU
-col	public.vendor_team_members.public_id	anon=SIU authenticated=SIU
-col	public.vendor_team_members.role	anon=SIU authenticated=SIU
-col	public.vendor_team_members.team_label	anon=SIU authenticated=SIU
-col	public.vendor_team_members.updated_at	anon=SIU authenticated=SIU
-col	public.vendor_team_members.user_id	anon=SIU authenticated=SIU
-col	public.vendor_team_members.vendor_profile_id	anon=SIU authenticated=SIU
-col	public.vendor_team_members.vendor_team_member_id	anon=SIU authenticated=SIU
-col	public.vendor_team_members.whole_branch_keys	anon=SIU authenticated=SIU
+col	public.vendor_team_members.branch_id	anon=S authenticated=SU
+col	public.vendor_team_members.created_at	anon=S authenticated=S
+col	public.vendor_team_members.deactivated_at	anon=S authenticated=SU
+col	public.vendor_team_members.duty	anon=S authenticated=SU
+col	public.vendor_team_members.paused_by_plan_at	anon=S authenticated=SU
+col	public.vendor_team_members.public_id	anon=S authenticated=S
+col	public.vendor_team_members.role	anon=S authenticated=SU
+col	public.vendor_team_members.team_label	anon=S authenticated=SU
+col	public.vendor_team_members.updated_at	anon=S authenticated=SU
+col	public.vendor_team_members.user_id	anon=S authenticated=S
+col	public.vendor_team_members.vendor_profile_id	anon=S authenticated=S
+col	public.vendor_team_members.vendor_team_member_id	anon=S authenticated=S
+col	public.vendor_team_members.whole_branch_keys	anon=S authenticated=SU
 col	public.vendor_tier_history.admin_user_id	anon=SIU authenticated=SIU
 col	public.vendor_tier_history.application_id	anon=SIU authenticated=SIU
 col	public.vendor_tier_history.created_at	anon=SIU authenticated=SIU

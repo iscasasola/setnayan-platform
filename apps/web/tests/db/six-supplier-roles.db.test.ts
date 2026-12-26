@@ -170,12 +170,36 @@ test('a Branch Manager holds their branch’s cards — and only theirs', async 
 });
 
 test('a Branch Manager adds below them at their branch — never above, never elsewhere', async () => {
-  const added = await as(F.bm, async () =>
-    db.query<{ duty: string; role: string }>(
-      `INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role, duty, branch_id)
-       VALUES ($1, $2, 'viewer', 'event_crew', $3) RETURNING duty, role::text AS role`,
-      [F.shop, F.newbie, F.makati],
+  // Since 20271407231904 a browser seats nobody: the Branch Manager asks, and the person's own yes makes the seat.
+  await assert.rejects(
+    as(F.bm, () =>
+      db.query(`INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role, duty, branch_id) VALUES ($1, $2, 'viewer', 'event_crew', $3)`, [
+        F.shop,
+        F.newbie,
+        F.makati,
+      ]),
     ),
+    /permission denied/,
+  );
+  await db.query(`UPDATE auth.users SET email_confirmed_at = NOW() WHERE id = $1`, [F.newbie]);
+  const ask = async (duty: string, branch: string | null) =>
+    (
+      await db.query<{ result: string; invite_id: string }>(
+        `SELECT * FROM public.vendor_team_invite_send($1, $2, (SELECT email FROM auth.users WHERE id = $3), $4, $5, NULL)`,
+        [F.shop, F.bm, F.newbie, duty, branch],
+      )
+    ).rows[0]!;
+  assert.equal((await ask('shop_manager', null)).result, 'not_allowed');
+  assert.equal((await ask('event_crew', null)).result, 'not_allowed', 'a Branch Manager asked for Main');
+  const invite = await ask('event_crew', F.makati);
+  assert.equal(invite.result, 'sent');
+  await db.query(
+    `SELECT public.vendor_team_invite_answer($1, $2, true, 'event_crew', $3, (SELECT count(*)::int FROM public.vendor_team_members WHERE vendor_profile_id = $4))`,
+    [invite.invite_id, F.newbie, F.makati, F.shop],
+  );
+  const added = await db.query<{ duty: string; role: string }>(
+    `SELECT duty, role::text AS role FROM public.vendor_team_members WHERE vendor_profile_id = $1 AND user_id = $2`,
+    [F.shop, F.newbie],
   );
   assert.deepEqual(added.rows[0], { duty: 'event_crew', role: 'viewer' });
 
@@ -229,7 +253,7 @@ test('a Branch Manager cannot hold anyone whole at another branch — the Shop M
   );
   assert.deepEqual((await row(F.amSeat)).whole_branch_keys, [F.makati]);
 
-  // A new seat written by a Branch Manager is pinned the same way.
+  // A new seat is no longer a browser's to write at all (20271407231904), at another branch or their own.
   let err = '';
   try {
     await as(F.bm, () =>
@@ -242,7 +266,7 @@ test('a Branch Manager cannot hold anyone whole at another branch — the Shop M
   } catch (e) {
     err = (e as Error).message;
   }
-  assert.match(err, /VENDOR_TEAM_OTHER_BRANCH/);
+  assert.match(err, /permission denied/);
 
   // The Shop Manager may still file a seat across branches (the shipped Whole branch picker).
   await as(F.owner, () =>

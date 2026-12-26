@@ -22,6 +22,7 @@
  */
 import { redirect } from 'next/navigation';
 import { AUTH_READ_FAILED_MESSAGE, authReadFailed } from '@/lib/auth-read';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 import {
   isEventIdShape,
@@ -153,6 +154,7 @@ export async function getHostUserId(eventId: string): Promise<string | null> {
     limitedHelperRefusal(eventId, null),
     gateClient().then((c) => c.rpc('supplier_proposes_only', { p_event_id: eventId })),
   ]);
+  if (supplier.error) logQueryError('host-gate/supplier_proposes_only', supplier.error, { event_id: eventId });
   // Unlike an action, a door has nothing behind it: a check that did not answer keeps it shut.
   return refusal === null && !supplier.error && supplier.data !== true ? userId : null;
 }
@@ -161,7 +163,11 @@ export async function getHostUserId(eventId: string): Promise<string | null> {
 async function partLevel(eventId: string, part: DelegateArea): Promise<'view' | 'edit' | null> {
   if ((await getHostUserId(eventId)) !== null) return 'edit';
   const { data, error } = await (await gateClient()).rpc('moderator_area_level', { p_event_id: eventId, p_area: part });
-  return !error && (data === 'view' || data === 'edit') ? data : null;
+  if (error) {
+    logQueryError('host-gate/moderator_area_level', error, { event_id: eventId, part });
+    return null;
+  }
+  return data === 'view' || data === 'edit' ? data : null;
 }
 
 /** May the signed-in person look at this part of the event? A read that failed does not open it. */

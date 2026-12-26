@@ -1,16 +1,22 @@
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * Does the database keep this event's control room shut for the signed-in seat (`seat_closed_event_ids(NULL)`, the rule
- * its own tables ask)? Both gates below stand in front of server-role reads, so an unread answer counts as shut.
+ * Is this event's control room shut for the signed-in seat? To a seat that holds parts only (`seat_closed_event_ids`, the
+ * rule its own tables ask), and to a helper whose Memories the hosts turned Off. Both gates below stand in front of
+ * server-role reads, so an unread answer counts as shut.
  */
 async function controlRoomIsShut(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('seat_closed_event_ids', { p_area: null });
-  if (error) {
-    console.error('[supabase-error] lib/panood-control-room-access.ts · rpc:seat_closed_event_ids', error);
-    return true;
-  }
-  return ((data ?? []) as string[]).includes(eventId);
+  const answers = await Promise.all([
+    supabase.rpc('seat_closed_event_ids', { p_area: null }),
+    supabase.rpc('helper_off_event_ids', { p_area: 'photos' }),
+  ]);
+  return answers.some(({ data, error }) => {
+    if (error) {
+      console.error('[supabase-error] lib/panood-control-room-access.ts · controlRoomIsShut', error);
+      return true;
+    }
+    return ((data ?? []) as string[]).includes(eventId);
+  });
 }
 
 /**

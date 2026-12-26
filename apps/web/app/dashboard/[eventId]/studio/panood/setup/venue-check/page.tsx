@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
@@ -21,6 +23,7 @@ export default async function VenueCheckPage({ params }: { params: Promise<{ eve
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  if (await toolIsClosed(eventId, 'photos')) return <PartClosed part="photos" />;
 
   const { data: event, error: eventError } = await eventRowOnce(supabase, eventId, 'event_id', () =>
       supabase.from('events').select('event_id').eq('event_id', eventId).maybeSingle());

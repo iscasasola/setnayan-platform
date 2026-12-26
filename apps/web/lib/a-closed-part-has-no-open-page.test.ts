@@ -23,6 +23,28 @@ test('every Hub, Mood Board and photo wall page refuses a person the hosts keep 
   }
 });
 
+/** The tools of a part: closed to a helper whose part is Off. A supplier and a coordinator work with them, so never `partIsClosed`. */
+const TOOLS = {
+  invitations: ['monogram', 'studio/save-the-date', 'studio/save-the-date/stamp'],
+  schedule: ['studio/playlist'],
+  photos: ['memories/thank-you', 'memories/countdown', 'studio/photo-delivery', 'studio/panood/setup', 'studio/panood/setup/venue-check', 'galleries'],
+  guest_list: ['guests/new', 'guests/import'],
+} as const;
+
+test('every tool of a part asks for the helper’s Off, and a supplier keeps it', () => {
+  for (const [part, dirs] of Object.entries(TOOLS))
+    for (const d of dirs) {
+      const src = readFileSync(join(EVENT, d, 'page.tsx'), 'utf8');
+      assert.ok(src.includes(`if (await toolIsClosed(eventId, '${part}')) return <PartClosed part="${part}" />;`), `${d} opens a closed part`);
+      assert.ok(!src.includes('partIsClosed('), `${d} would close to a supplier who works with it`);
+    }
+});
+
+test('the papers and the seat walkthrough say they are closed', () => {
+  for (const [page, part] of [['paperwork', 'papers'], ['seating/walkthrough', 'seat_plan']] as const)
+    assert.ok(readFileSync(join(EVENT, page, 'page.tsx'), 'utf8').includes(`if (await partIsClosed(eventId, '${part}')) return <PartClosed part="${part}" />;`), page);
+});
+
 test('a page that reads with the server’s rights asks which parts are open first', () => {
   const page = (p: string) => readFileSync(join(EVENT, p, 'page.tsx'), 'utf8');
   const before = (src: string, gate: string, where: string) => {

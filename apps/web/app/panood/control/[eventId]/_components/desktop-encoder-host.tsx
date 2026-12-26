@@ -85,8 +85,10 @@ export function DesktopEncoderHost({
     // Set once by the go-live probe, then carried for the life of the session.
     let transportEnvelope: string | null = null;
     let guardSentence = '';
+    const askedAt = Date.now();
 
     function emitHealth(): void {
+      const acceptedAt = sessionRef.current?.pictureAcceptedAt() ?? null;
       const input: EncoderHealthInput = {
         rtmp,
         reconnectingForMs,
@@ -96,6 +98,8 @@ export function DesktopEncoderHost({
         // quality decision nothing actually made.
         bitrateRung: 0,
         recording,
+        accepted: acceptedAt !== null,
+        silentForMs: Date.now() - (acceptedAt ?? askedAt),
       };
       publishEncoderHealth(eventId, input, { transportEnvelope, guardSentence });
       if (!cancelled) setTick((n) => n + 1);
@@ -129,6 +133,10 @@ export function DesktopEncoderHost({
       droppedFrames = stats.videoRingDrops + stats.audioRingDrops + stats.videoDriftDrops;
       emitHealth();
     });
+
+    // Every reading above comes from something that happened. A second is counted here as well, because an encoder that
+    // sends nothing makes nothing happen, and that is the state the strip has to say (`NOTHING_SENT_AFTER_MS`).
+    const everySecond = setInterval(emitHealth, 1_000);
 
     // Rust emits here for the life of the broadcast. An event rather than an
     // `ipc::Channel` because the web app has no `@tauri-apps/api` dependency —
@@ -258,6 +266,7 @@ export function DesktopEncoderHost({
 
     return () => {
       cancelled = true;
+      clearInterval(everySecond);
       offKeyHeld();
       unlisten?.();
       offConfig();

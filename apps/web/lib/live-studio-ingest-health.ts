@@ -120,7 +120,17 @@ export type EncoderHealthInput = {
   /** 0 = full quality; see `live-studio-encoder-bitrate.ts`'s `BITRATE_LADDER`. */
   bitrateRung: 0 | 1 | 2;
   recording: boolean;
+  /** Has the desktop app accepted at least one picture frame since the show went live? */
+  accepted: boolean;
+  /** Milliseconds since it last accepted one, or since the encoder was asked to start when it never has. */
+  silentForMs: number;
 };
+
+/**
+ * No picture frame accepted for this long: the app is not sending the show, whatever the line to YouTube says. An open
+ * line is not a broadcast, so green needs accepted frames (`accepted`), never `rtmp: 'publishing'` alone.
+ */
+export const NOTHING_SENT_AFTER_MS = 10_000;
 
 /**
  * A local `reconnecting` reading must hold for at least this long before it
@@ -215,7 +225,11 @@ const DEGRADED_SENTENCE =
 const RECEIVING_SENTENCE = 'Receiving video from your encoder.';
 const OWN_CHANNEL_NO_YOUTUBE_NOTE =
   " Setnayan can't check your YouTube status directly on your own channel.";
-const ENCODER_IDLE_SENTENCE = 'Your desktop encoder is idle. Start it before you go live.';
+const ENCODER_IDLE_SENTENCE = 'This app has not started sending the show yet.';
+/** What to do when the desktop app sends nothing. The program window is not promised inside the desktop app. */
+export const NOTHING_SENT_SENTENCE =
+  'This app is not sending the show. Viewers see nothing from it. Open this control room in Chrome or Edge, open the program window, and capture it with its sound in OBS.';
+const YOUTUBE_GETS_NOTHING_SENTENCE = `YouTube receives nothing. ${NOTHING_SENT_SENTENCE}`;
 const ENCODER_CONNECTING_SENTENCE = 'Your desktop encoder is connecting…';
 const ENCODER_PUBLISHING_SENTENCE = 'Receiving video from your desktop encoder.';
 const ENCODER_RECONNECTING_SENTENCE = 'Your desktop encoder lost connection and is reconnecting…';
@@ -225,6 +239,11 @@ const REDUCED_QUALITY_SUFFIX = ' Streaming at reduced quality to keep up with yo
 
 const YOUTUBE_BAD_HEALTH = new Set(['bad', 'noData']);
 
+/** Nothing accepted for too long. A lost line (`reconnecting`, `down`) says so itself. */
+function sendsNothing(encoder: EncoderHealthInput): boolean {
+  return encoder.rtmp !== 'reconnecting' && encoder.rtmp !== 'down' && encoder.silentForMs >= NOTHING_SENT_AFTER_MS;
+}
+
 /** The encoder's own reading, with no YouTube broadcast to combine it against
  * (own-channel/by-hand, or not `live` yet). Used both when `!input.live` and
  * as the base for the S9 precedence rules below. */
@@ -232,12 +251,16 @@ function decideFromEncoderOnly(
   encoder: EncoderHealthInput,
   ownChannelNote: string,
 ): Omit<IngestHealthDecision, 'transportNote'> {
+  if (sendsNothing(encoder)) return { state: 'encoder_down', sentence: NOTHING_SENT_SENTENCE + ownChannelNote };
   switch (encoder.rtmp) {
     case 'idle':
       return { state: 'waiting_for_encoder', sentence: ENCODER_IDLE_SENTENCE + ownChannelNote };
     case 'connecting':
       return { state: 'waiting_for_encoder', sentence: ENCODER_CONNECTING_SENTENCE + ownChannelNote };
     case 'publishing':
+      if (!encoder.accepted) {
+        return { state: 'waiting_for_encoder', sentence: ENCODER_CONNECTING_SENTENCE + ownChannelNote };
+      }
       return {
         state: 'receiving',
         sentence:
@@ -298,7 +321,18 @@ export function decideIngestHealth(input: IngestHealthInput): IngestHealthDecisi
   // PRECEDENCE 1 — YouTube `no_data` always wins. A locally "fine" encoder
   // reading must never make this GREENER than what YouTube itself reports.
   if (youtube.state === 'no_data' || !encoder) {
+    // Still `no_data`; only the help is for the person at the desktop app, who has no OBS to check.
+    if (encoder && sendsNothing(encoder)) {
+      const sentence = youtube.sentence === NOT_SENDING_SENTENCE ? YOUTUBE_GETS_NOTHING_SENTENCE : NOTHING_SENT_SENTENCE;
+      return { state: 'no_data', sentence, transportNote };
+    }
     return { ...youtube, transportNote };
+  }
+
+  // This app was sending and has stopped: YouTube's last answer can be minutes old. An app that never sent says
+  // nothing here, because YouTube has just confirmed that somebody else does (OBS on the same broadcast).
+  if (encoder.accepted && sendsNothing(encoder)) {
+    return { state: 'encoder_down', sentence: NOTHING_SENT_SENTENCE, transportNote };
   }
 
   // PRECEDENCE 2 — local reconnecting/down pre-empts an otherwise-fine

@@ -47,9 +47,12 @@ test('a signed-in account with NO seat here still gets the invite-link message',
     ['app/[slug]/seat/page.tsx', 'Your seat pass is part of your personal invitation.'],
   ] as const) {
     const src = code(rel);
-    assert.match(src, /const session = await readGuestSessionForEvent\(event\.event_id\);/, `${rel} asks only the cookie`);
+    // (27 Dec 2026: asked ahead, beside the page's other gates — and only when no code is in the address.)
+    assert.match(src, /const sessionAhead = t \? null : startAhead\(readGuestSessionForEvent\(event\.event_id\)\);/, `${rel} asks only the cookie`);
+    assert.equal((src.match(/\bsessionAhead\b/g) ?? []).length, 2, `${rel}: the answer is used before, or beside, its one gate`);
     assert.doesNotMatch(src, /\breadGuestSession\(/, `${rel} still reads the cookie alone somewhere`);
-    const at = src.indexOf('const session = await readGuestSessionForEvent(event.event_id);');
+    const at = src.indexOf('const session = await sessionAhead;');
+    assert.ok(at > 0, `${rel}: the session is no longer read off the one answer`);
     const gate = src.slice(at, at + 700);
     assert.match(gate, /if \(!session \|\| session\.event_id !== event\.event_id\) \{/, `${rel}: no session no longer refuses`);
     assert.ok(gate.includes('Open this from your invitation') && gate.includes(words), `${rel}: the invite-link message moved`);

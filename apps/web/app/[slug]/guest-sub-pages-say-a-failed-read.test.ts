@@ -38,8 +38,14 @@ const raw = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
 test('A4-51 · /seat asks the seat gate to throw on a failed read, both times', () => {
   const src = code('app/[slug]/seat/page.tsx');
   const calls = src.match(/guestsMaySeeSeatsFor\([^)]*\)/g) ?? [];
-  assert.ok(calls.length >= 2, `expected the table view and the personal pass to ask the gate, found ${calls.length}`);
+  assert.ok(calls.length >= 1, 'the page no longer asks the gate');
   for (const c of calls) assert.match(c, /throwOnReadError:\s*true/, `a seat gate call answers "show on the day" on a failed read: ${c}`);
+  // (27 Dec 2026: one call, asked ahead. `.catch(() => false)` only decides what else may be asked early; each way in
+  // still awaits the answer itself, uncaught, before its page can say "on the day". As drawn: guest-hub-speed.test.ts.)
+  const sign = src.indexOf('if (!(await publishedAhead) || !seatedAhead) {');
+  const pass = src.search(/\n\s*await publishedAhead;\n\s*return \(\s*<PersonalPass/);
+  assert.ok(sign > 0, 'the table view no longer throws on a failed read of the rule');
+  assert.ok(pass > sign, 'the personal pass no longer throws on a failed read of the rule');
 });
 
 test('A4-50 · /seat consults tablesFailed before the personal pass', () => {

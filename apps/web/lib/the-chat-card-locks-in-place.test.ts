@@ -219,14 +219,13 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test('the TypeScript writers of a lock ask are the four that predate the chat card — the card added none', () => {
+test('the TypeScript writers of a lock ask are the ones that predate the chat card (a package’s ask is written by the database) — the card added none', () => {
   const writers = [...walk(join(WEB, 'app')), ...walk(join(WEB, 'lib'))]
     .filter((abs) => /lock_request_state:\s*'pending'/.test(stripComments(readFileSync(abs, 'utf8'))))
     .map((abs) => abs.slice(WEB.length + 1))
     .sort();
   assert.deepEqual(writers, [
     'app/dashboard/[eventId]/vendors/actions.ts',
-    'app/dashboard/[eventId]/vendors/packages/actions.ts',
     'app/dashboard/[eventId]/wizard-actions.ts',
     'lib/chat-lock-booking.server.ts',
   ]);

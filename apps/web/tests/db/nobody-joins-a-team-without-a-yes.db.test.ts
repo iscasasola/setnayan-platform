@@ -331,6 +331,10 @@ test('6 · the server’s own writers still seat people: sign-up, open shop, the
   );
   assert.ok(await one(`SELECT deactivated_at FROM public.vendor_team_members WHERE vendor_profile_id = $1 AND user_id = $2`, [s.id, helper.id]));
   // Two managers: one asks to remove the other, and the vote's own function does it.
-  await as(s.owner.id, 'authenticated', () => db.query(`SELECT public.vendor_propose_admin_motion($1, $2, 'remove', 'agent')`, [s.id, p.id]));
+  const said = await as(s.owner.id, 'authenticated', () =>
+    db.query<{ status: string | null }>(`SELECT * FROM public.vendor_propose_admin_motion($1, $2, 'remove', 'agent')`, [s.id, p.id]),
+  );
+  // The vote belongs to the seat and goes with it, so the answer is empty: `lib/team-vote-removal.ts` asks the team.
+  assert.equal(said.rows[0]!.status, null);
   assert.equal(await seat(s.id, p.id), undefined);
 });

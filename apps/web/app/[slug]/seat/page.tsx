@@ -22,6 +22,7 @@ import {
   eventOwnsPakanta,
 } from '@/lib/seat-pass';
 import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
+import { eventSetnayanMark } from '@/lib/setnayan-mark-by-plan.server';
 import { eventOwnsAnimatedMonogram } from '@/lib/animated-monogram';
 import { resolveMonogram } from '@/lib/monogram';
 import { fetchPublicTables, type EventTableRow } from '@/lib/seating';
@@ -29,6 +30,8 @@ import { guestTablesWithShownNames } from '@/lib/table-auto-name.server';
 import { WayfindingMap } from '@/app/_components/wayfinding-map';
 import { publicDisplayName } from '@/lib/find-your-seat';
 import { PulsedLiveRefresher } from '@/app/_components/pulsed-live-refresher';
+import { eventPulse } from '@/lib/event-pulse.server';
+import { startAhead } from '@/lib/start-ahead';
 import { theDayIsOverAt, type TheDayWhen } from '@/lib/event-clock';
 import { theDayFor } from '@/lib/event-clock.server';
 import { ArrivalBloom } from './_components/arrival-bloom';
@@ -156,18 +159,24 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
   // a christening makes it reachable and wrong, so it is fixed in the same
   // change rather than left as a known defect on a newly-unlocked audience.
   const noun = eventNoun(event.event_type);
+  /* ⚡ THE QUESTIONS THAT LET SOMEBODY IN LEAVE TOGETHER (2026-12-27: the pass ran 18 round trips in single file). Each is
+     awaited on the line that always awaited it, so the first "no" is still the one that answers:
+       · nothing here is about a seat — the doors, the couple's "hide" switch, "may guests see their seats?" (the rule
+         itself, not a seat) and whose pass this browser holds;
+       · the guest's own table and chair are asked only once the pass is theirs AND the seats are open (`ownSeat`). */
   // EARNED, not assumed: this room already ran the same visibility gate the
   // money-gift page applies, and refused otherwise.
-  const roomLinks = await loadRoomLinks({
-    event,
-    current: 'seat',
-    pabuyaViewerAllowed: true,
-  });
-
+  const roomLinksAhead = startAhead(loadRoomLinks({ event, current: 'seat', pabuyaViewerAllowed: true }));
+  const ownsAhead = startAhead(eventOwnsCustomQrGuest(admin, event.event_id));
+  const hiddenAhead = startAhead(partDoorHidden(admin, event.event_id, 'seat'));
+  const publishedAhead = startAhead(guestsMaySeeSeatsFor(admin, event.event_id, { throwOnReadError: true }));
+  // 🔑 A4-B11 (owner, Add 34): the invite-link cookie, else the seat the SIGNED-IN account holds here — its own seat only.
+  const sessionAhead = t ? null : startAhead(readGuestSessionForEvent(event.event_id));
+  const roomLinks = await roomLinksAhead;
 
   // Gate FIRST — before any token lookup. Unowned events get a friendly prompt
   // and we never confirm whether a token is valid for this wedding.
-  const owns = await eventOwnsCustomQrGuest(admin, event.event_id);
+  const owns = await ownsAhead;
   if (!owns) {
     return (
       <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
@@ -234,16 +243,15 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     // scan goes back to the event's page, the exit the free finders take (`find-seat`, `find-my-table`). A guest's
     // PERSONAL code went through the claim hop just above first, so it still signs them in and records the scan.
     // One reading: `_lib/part-door.server.ts`.
-    if (await partDoorHidden(admin, event.event_id, 'seat')) redirect(`/${slug}`);
+    if (await hiddenAhead) redirect(`/${slug}`);
+    drawnOnEveryAnswer(admin, event.event_id, slug);
 
     // Table hit → stateless public table view (publication-gated below).
-    const { rows: tables, failed: tablesFailed } = await readTables(admin, event.event_id);
-    // 🧊 The room's real shape with the entrance: the map draws the hall as it is, its tables to scale.
-    const [entrance, room] = await Promise.all([fetchEntrance(admin, event.event_id), readRoomShape(admin, event.event_id)]);
+    const table = tableRow!; // neither row → answered above; a guest's → redirected above
+    const seatedAhead = (await publishedAhead.catch(() => false)) ? startAhead(seatedAtTable(admin, event.event_id, table.table_id)) : null;
+    const { tables, tablesFailed, entrance, room } = await readRoom(admin, event.event_id);
     if (tablesFailed) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
-    const published = await guestsMaySeeSeatsFor(admin, event.event_id, { throwOnReadError: true });
-
-    if (!published) {
+    if (!(await publishedAhead) || !seatedAhead) {
       return (
         <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
           <SeatsShowOnTheDay eventDate={event.event_date} />
@@ -253,11 +261,12 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
 
     return (
       <PublicTableView
-        admin={admin}
         event={event}
         slug={slug}
+        roomLinks={roomLinks}
+        seated={await seatedAhead}
         // 🪑 The sign's name is the one the table SHOWS (read in `readTables`), never the stored label.
-        table={{ table_id: tableRow!.table_id, table_label: tables.find((x) => x.table_id === tableRow!.table_id)?.table_label ?? tableRow!.table_label }}
+        table={{ table_id: table.table_id, table_label: tables.find((x) => x.table_id === table.table_id)?.table_label ?? table.table_label }}
         tables={tables}
         entrance={entrance}
         room={room}
@@ -268,9 +277,9 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
   // ── Shape B: clean URL (no token) → personal pass from the session cookie ──
   // 👁 …and none on a stage the couple hid "Your seat" on — the same exit as above. This is where the claim hop lands,
   // so a guest who scanned their own code arrives on the event's page, signed in, with no seat shown.
-  if (await partDoorHidden(admin, event.event_id, 'seat')) redirect(`/${slug}`);
-  // 🔑 A4-B11 (owner, Add 34): the invite-link cookie, else the seat the SIGNED-IN account holds here — its own seat only.
-  const session = await readGuestSessionForEvent(event.event_id);
+  if (await hiddenAhead) redirect(`/${slug}`);
+  drawnOnEveryAnswer(admin, event.event_id, slug);
+  const session = await sessionAhead;
   if (!session || session.event_id !== event.event_id) {
     return (
       <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
@@ -282,7 +291,11 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     );
   }
 
-  const linkedAhead = linkedProfileNamesForEvent(admin, event.event_id);
+  /* ⚡ The room (every guest's, not this one's) and the monogram's plan leave beside the guest's row. */
+  const seatsShown = await publishedAhead.catch(() => false);
+  const roomAhead = startAhead(readRoom(admin, event.event_id));
+  const animatedAhead = seatsShown ? startAhead(eventOwnsAnimatedMonogram(admin, event.event_id)) : null;
+  const linkedAhead = startAhead(linkedProfileNamesForEvent(admin, event.event_id));
   const { data: guestRowAsTyped, error: guestErr } = await admin
     .from('guests')
     .select('guest_id, first_name, last_name, event_id, rsvp_status')
@@ -312,22 +325,79 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     );
   }
 
-  const { rows: tables, failed: tablesFailed } = await readTables(admin, event.event_id);
-  const [entrance, room] = await Promise.all([fetchEntrance(admin, event.event_id), readRoomShape(admin, event.event_id)]);
+  // 🔒 Only now: the pass is this guest's, on the list, and the seats are open. A draft's seat is never asked.
+  const seatAhead = seatsShown ? startAhead(ownSeat(admin, event.event_id, guestRow.guest_id)) : null;
+  const { tables, tablesFailed, entrance, room } = await roomAhead;
   // 🔌 A4-50: a failed table read is not "the floor plan is on its way" — same exit as the table view above.
   if (tablesFailed) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
+  // (Here, where the pass always asked it: a rule that could not be read goes to the error page, never "not yet".)
+  await publishedAhead;
 
   return (
     <PersonalPass
-      admin={admin}
       event={event}
       slug={slug}
       guest={guestRow}
+      roomLinks={roomLinks}
+      seat={seatAhead ? await seatAhead : null}
+      hasAnimatedMonogram={animatedAhead ? await animatedAhead : false}
       tables={tables}
       entrance={entrance}
       room={room}
     />
   );
+}
+
+/** ⚡ What the shell draws on EVERY answer past the gates — the pulse and the plan's mark: they leave now, and
+ *  `PulsedLiveRefresher` and the mark lines take these same answers when the page is drawn. */
+function drawnOnEveryAnswer(admin: ReturnType<typeof createAdminClient>, eventId: string, slug: string): void {
+  startAhead(eventPulse(slug));
+  startAhead(eventSetnayanMark(admin, eventId));
+}
+
+/** The room the map draws: its tables, the entrance, and its real shape (🧊 the hall as it is, its tables to scale). */
+async function readRoom(admin: ReturnType<typeof createAdminClient>, eventId: string) {
+  const [{ rows, failed }, entrance, room] = await Promise.all([
+    readTables(admin, eventId),
+    fetchEntrance(admin, eventId),
+    readRoomShape(admin, eventId),
+  ]);
+  return { tables: rows, tablesFailed: failed, entrance, room };
+}
+
+/**
+ * ONE guest's seat (table + chair) and arrival — called only past both gates: the pass is theirs, the seats are open.
+ *
+ * `failed` — a refused seat read, never "no seat assigned to me yet". 🪑 `chairs` numbers the chair on its whole table, in
+ * walking order (`readChairNumbering`): a serpentine's pieces end to end, never "Seat 1" on every piece; refused → the
+ * table without a number. `arrived` — guest_checkins (RLS = couple/coordinator/admin, so the admin client); a refused read
+ * draws the plain "You're at <table>" line, which claims nothing.
+ */
+async function ownSeat(admin: ReturnType<typeof createAdminClient>, eventId: string, guestId: string) {
+  const [{ data: assignment, error: assignmentErr }, chairs, { data: checkin, error: checkinErr }] = await Promise.all([
+    admin
+      .from('event_seat_assignments')
+      .select('table_id, seat_number')
+      .eq('event_id', eventId)
+      .eq('guest_id', guestId)
+      .maybeSingle(),
+    readChairNumbering(admin, eventId),
+    admin
+      .from('guest_checkins')
+      .select('checked_in_at')
+      .eq('event_id', eventId)
+      .eq('guest_id', guestId)
+      .maybeSingle(),
+  ]);
+  if (assignmentErr) console.error('[supabase-error] app/[slug]/seat/page.tsx · from:event_seat_assignments.select', assignmentErr);
+  if (checkinErr) console.error('[supabase-error] app/[slug]/seat/page.tsx · from:guest_checkins.select', checkinErr);
+  const tableId = (assignment?.table_id as string | null) ?? null;
+  return {
+    failed: Boolean(assignmentErr),
+    tableId,
+    seatNumber: chairs?.of(tableId ?? '', (assignment?.seat_number as number | null) ?? null) ?? null,
+    arrived: Boolean(checkin?.checked_in_at),
+  };
 }
 
 /**
@@ -408,18 +478,23 @@ type EventRow = {
 };
 
 async function PersonalPass({
-  admin,
   event,
   slug,
   guest,
+  roomLinks,
+  seat,
+  hasAnimatedMonogram,
   tables,
   entrance,
   room,
 }: {
-  admin: ReturnType<typeof createAdminClient>;
   event: EventRow;
   slug: string;
   guest: { guest_id: string; first_name: string | null; last_name: string | null; rsvp_status: string | null };
+  roomLinks: RoomLink[];
+  /** This guest's own seat (`ownSeat`); null = the couple has not opened the seats, so it was never asked. */
+  seat: Awaited<ReturnType<typeof ownSeat>> | null;
+  hasAnimatedMonogram: boolean;
   tables: EventTableRow[];
   entrance: EntrancePos;
   /** 🧊 The room's real shape (`readRoomShape`); null = the plain 4:3 map. */
@@ -429,21 +504,12 @@ async function PersonalPass({
   // Who is throwing this event, in this event type's own word. Wedding →
   // 'couple', so both plates below are byte-identical for a wedding.
   const words = await eventWordsFor(event.event_type);
-  // EARNED, not assumed: this room already ran the same visibility gate the
-  // money-gift page applies, and refused otherwise.
-  const roomLinks = await loadRoomLinks({
-    event,
-    current: 'seat',
-    pabuyaViewerAllowed: true,
-  });
-
 
   // PUBLICATION gate — a DRAFT plan must not reveal the guest's room/seat. The
   // guest's NAME is fine to greet; the room + seat marker stay hidden until the
   // couple publishes the seating pack. (The /claim hop already recorded the
   // personal scan; no scan insert here.)
-  const published = await guestsMaySeeSeatsFor(admin, event.event_id, { throwOnReadError: true });
-  if (!published) {
+  if (!seat) {
     // 🪑 The one waiting state, for a named guest too (owner 2026-10-11) — this branch had a card of its own, with
     // no word that an event with no date has no day yet.
     return (
@@ -452,45 +518,13 @@ async function PersonalPass({
       </SeatPassShell>
     );
   }
+  if (seat.failed) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
 
-  // This guest's seat assignment (table + seat number).
-  // A failed read here silently drops the guest's table number from a pass that
-  // otherwise renders perfectly — they read it as "no seat assigned to me yet".
-  // 🪑 …and the chair's number on its whole table, in walking order (`readChairNumbering`): a serpentine's pieces are
-  // numbered end to end, never "Seat 1" on every piece. A refused read shows the table without a number.
-  const [{ data: assignment, error: assignmentErr }, chairs] = await Promise.all([
-    admin
-      .from('event_seat_assignments')
-      .select('table_id, seat_number')
-      .eq('event_id', event.event_id)
-      .eq('guest_id', guest.guest_id)
-      .maybeSingle(),
-    readChairNumbering(admin, event.event_id),
-  ]);
-  if (assignmentErr) console.error('[supabase-error] app/[slug]/seat/page.tsx · from:event_seat_assignments.select', assignmentErr);
-  if (assignmentErr) {
-    return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
-  }
-
-  // Arrival signal — guest_checkins (RLS = couple/coordinator/admin) read via
-  // the admin client. checked_in_at non-null ⇒ "arrived" copy in the bloom.
-  // A refused read draws the plain "You're at <table>" line, which claims nothing.
-  const { data: checkin, error: checkinErr } = await admin
-    .from('guest_checkins')
-    .select('checked_in_at')
-    .eq('event_id', event.event_id)
-    .eq('guest_id', guest.guest_id)
-    .maybeSingle();
-  if (checkinErr) console.error('[supabase-error] app/[slug]/seat/page.tsx · from:guest_checkins.select', checkinErr);
-  const arrived = Boolean(checkin?.checked_in_at);
-
-  const targetTableId = (assignment?.table_id as string | null) ?? null;
+  const { tableId: targetTableId, seatNumber, arrived } = seat;
   const targetTable = tables.find((t) => t.table_id === targetTableId) ?? null;
-  const seatNumber = chairs?.of(targetTableId ?? '', (assignment?.seat_number as number | null) ?? null) ?? null;
 
   const mono = resolveMonogram(event);
-  const hasAnimatedMonogram = await eventOwnsAnimatedMonogram(admin, event.event_id);
-  const hasPakanta = await eventOwnsPakanta(admin, event.event_id); // stub → false
+  const hasPakanta = await eventOwnsPakanta(createAdminClient(), event.event_id); // stub → false
 
   if (tables.length === 0) {
     return (
@@ -574,74 +608,71 @@ async function PersonalPass({
 // No bloom, no animated/Pakanta enrichment; static monogram welcome only.
 // ─────────────────────────────────────────────────────────────────────────
 
-async function PublicTableView({
-  admin,
+/** Who sits at this table — first name + last initial only. No emails, no QR
+ *  tokens, no plus-one internal flags. Mirrors what the physical table sign
+ *  already shows in the room. Asked only while the seats are open.
+ *  🔌 "No one has been seated here yet." is said of a table that was READ
+ *  (2026-10-11): null = a read was refused, never "nobody sits there". */
+async function seatedAtTable(admin: ReturnType<typeof createAdminClient>, eventId: string, tableId: string): Promise<string[] | null> {
+  const linkedAhead = startAhead(linkedProfileNamesForEvent(admin, eventId));
+  const { data: assignments, error: assignmentsErr } = await admin
+    .from('event_seat_assignments')
+    .select('guest_id, seat_number')
+    .eq('event_id', eventId)
+    .eq('table_id', tableId)
+    .order('seat_number', { ascending: true });
+  if (assignmentsErr) {
+    console.error('[supabase-error] app/[slug]/seat/page.tsx · from:event_seat_assignments.select (table view)', assignmentsErr);
+    return null;
+  }
+  const guestIds = (assignments ?? []).map((a) => a.guest_id as string);
+  if (guestIds.length === 0) return [];
+  const { data: guests, error: occupantsErr } = await admin
+    .from('guests')
+    .select('guest_id, first_name, last_name')
+    .eq('event_id', eventId)
+    .in('guest_id', guestIds)
+    .is('deleted_at', null);
+  if (occupantsErr) {
+    console.error('[supabase-error] app/[slug]/seat/page.tsx · from:guests.select (table view)', occupantsErr);
+    return null;
+  }
+  const byId = new Map(
+    wearProfileNames(guests ?? [], await linkedAhead).map((g) => [g.guest_id as string, g as { first_name: string | null; last_name: string | null }]),
+  );
+  return guestIds
+    .map((id) => byId.get(id))
+    .filter((g): g is { first_name: string | null; last_name: string | null } => Boolean(g))
+    .map((g) => publicDisplayName(g.first_name, g.last_name))
+    .filter(Boolean);
+}
+
+// No scan_events insert on the table path: scan_events.guest_id is NOT NULL,
+// and the table QR carries no guest, so the insert would always fail. Table
+// scans are anonymous public wayfinding — there's no per-guest analytics to
+// record. (The personal path's scan is recorded by the /claim hop.)
+function PublicTableView({
   event,
   slug,
+  roomLinks,
+  seated: occupants,
   table,
   tables,
   entrance,
   room,
 }: {
-  admin: ReturnType<typeof createAdminClient>;
   event: EventRow;
   slug: string;
+  roomLinks: RoomLink[];
+  /** `seatedAtTable` — null when it could not be read. */
+  seated: string[] | null;
   table: { table_id: string; table_label: string };
   tables: EventTableRow[];
   entrance: EntrancePos;
   /** 🧊 The room's real shape (`readRoomShape`); null = the plain 4:3 map. */
   room: YourSeatRoomShape | null;
 }) {
-  // Same earned gate as the personal pass above.
-  const roomLinks = await loadRoomLinks({
-    event,
-    current: 'seat',
-    pabuyaViewerAllowed: true,
-  });
-  // No scan_events insert on the table path: scan_events.guest_id is NOT NULL,
-  // and the table QR carries no guest, so the insert would always fail. Table
-  // scans are anonymous public wayfinding — there's no per-guest analytics to
-  // record. (The personal path's scan is recorded by the /claim hop.)
-
-  // Occupants of this table — first name + last initial only. No emails, no QR
-  // tokens, no plus-one internal flags. Mirrors what the physical table sign
-  // already shows in the room.
-  // 🔌 "No one has been seated here yet." is said of a table that was READ
-  // (2026-10-11). Both reads below threw their error away, so a failed read
-  // told a guest standing at their table that nobody sits there.
-  const { data: assignments, error: assignmentsErr } = await admin
-    .from('event_seat_assignments')
-    .select('guest_id, seat_number')
-    .eq('event_id', event.event_id)
-    .eq('table_id', table.table_id)
-    .order('seat_number', { ascending: true });
-  if (assignmentsErr) {
-    console.error('[supabase-error] app/[slug]/seat/page.tsx · from:event_seat_assignments.select (table view)', assignmentsErr);
-    return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
-  }
-
-  const guestIds = (assignments ?? []).map((a) => a.guest_id as string);
-  let occupants: string[] = [];
-  if (guestIds.length > 0) {
-    const { data: guests, error: occupantsErr } = await admin
-      .from('guests')
-      .select('guest_id, first_name, last_name')
-      .eq('event_id', event.event_id)
-      .in('guest_id', guestIds)
-      .is('deleted_at', null);
-    if (occupantsErr) {
-      console.error('[supabase-error] app/[slug]/seat/page.tsx · from:guests.select (table view)', occupantsErr);
-      return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
-    }
-    const byId = new Map(
-      wearProfileNames(guests ?? [], await linkedProfileNamesForEvent(admin, event.event_id)).map((g) => [g.guest_id as string, g as { first_name: string | null; last_name: string | null }]),
-    );
-    occupants = guestIds
-      .map((id) => byId.get(id))
-      .filter((g): g is { first_name: string | null; last_name: string | null } => Boolean(g))
-      .map((g) => publicDisplayName(g.first_name, g.last_name))
-      .filter(Boolean);
-  }
+  if (!occupants) return <SeatCouldNotLoad event={event} slug={slug} roomLinks={roomLinks} />;
 
   const mono = resolveMonogram(event);
 

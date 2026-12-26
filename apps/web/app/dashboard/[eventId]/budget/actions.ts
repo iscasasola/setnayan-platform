@@ -518,7 +518,9 @@ export async function logPayment(formData: FormData) {
         .from('event_vendor_payments')
         .select('payment_id', { count: 'exact', head: true })
         .eq('vendor_id', vendorId)
-        .eq('event_id', eventId),
+        .eq('event_id', eventId)
+        // As in `recordDeposit`: a payment that was "Not received" is not the first one.
+        .is('payment_refused_at', null),
     ]);
   if (!doorErr && !doorRow) throw new Error('Supplier not found on this event.');
   const door = doorRow as {

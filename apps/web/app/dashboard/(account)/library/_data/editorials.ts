@@ -215,6 +215,8 @@ export async function fetchLibraryEditorials(
           'photo_id, r2_object_key, display_r2_key, thumb_r2_key, full_res_dropped_at, photo_type, moderation_state',
         )
         .in('photo_id', heroPhotoIds)
+        // Taken down after it was picked as the cover: the card falls back to the event's own.
+        .is('hidden_at', null)
         // Public-safe: only a capture the screen PASSED becomes a thumb
         // (relay 2026-10-23 — 'unscreened' is not safe, only unseen).
         .eq('moderation_state', 'clean');

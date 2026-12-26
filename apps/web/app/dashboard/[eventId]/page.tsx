@@ -1,3 +1,5 @@
+import { everyPartIsSavedOff, type ModeratorPermissions } from '@/lib/delegate-areas';
+import { eventDelegateGrantOnce } from '@/lib/event-delegate-once';
 import { type PapicOutcomes } from './studio/papic/_components/papic-outcome-banners';
 import { withDisplayNames } from '@/lib/table-auto-name';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
@@ -567,6 +569,10 @@ export default async function EventHomePage({
   const { rows: guests, measured: guestsMeasured, stats: guestStats } = todayRaw.guests;
   const { nikahImamBooked } = todayRaw.nikah;
   const { canViewPapicCounts, viewerMemberType } = todayRaw.viewer;
+  // A helper every part is Off for reads no to-do list (the render's one delegate read, already asked by the money).
+  const planClosed =
+    viewerMemberType !== 'couple' &&
+    everyPartIsSavedOff((await eventDelegateGrantOnce(supabase, eventId, user.id)).data?.permissions_json as ModeratorPermissions | null | undefined);
   const { aiOffer, aiOfferSettings, paywallOn } = todayRaw.ai;
   const { storeShell, papicTile, apple: appleFacts } = todayRaw;
   const { guard: guardMoney } = todayRaw.money;
@@ -671,7 +677,7 @@ export default async function EventHomePage({
       cover={homeCover0}
       /* 🪪 The logo tile — the couple's and their helpers' Home; it opens "Your logo" (download · send to suppliers). */
       logo={viewerMemberType === 'couple' || viewerMemberType === 'coordinator' ? logoTile : null}
-      todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests), done: todayDone }}
+      todayList={{ asks: todayRows.asks, bodies: todayRows.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames(guests), done: todayDone, closed: planClosed }}
       /* ☀ The one Today list — composed by the Today reader, the figure My Home's "N need you" shows. */
       today={eventToday}
       /* ⭐ YOUR PLAN, the band panel's last fact (owner 3 Dec 2026, "TODAY, PLANNED SIMPLY"): the plan held, from the very

@@ -1,3 +1,4 @@
+import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
@@ -436,14 +437,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     const listThreadIds = listVisible.map((t) => t.thread_id);
 
     const [listLastRes, listInterestRes, listReadRes] = await Promise.all([
-      listThreadIds.length > 0
-        ? supabase
-            .from('chat_messages')
-            .select('thread_id, sender_role, sender_user_id, body, created_at')
-            .in('thread_id', listThreadIds)
-            .order('created_at', { ascending: false })
-            .limit(600)
-        : Promise.resolve({ data: [], error: null }),
+      readChatLastLines(supabase, listThreadIds),
       listThreadIds.length > 0
         ? supabase
             .from('thread_service_interests')

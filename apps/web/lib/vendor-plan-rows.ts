@@ -164,9 +164,9 @@ export function bookingFeeRow(
   const due: PlanRowBadge | null = dueCount > 0 ? { tone: 'no', word: `${formatCount(dueCount)} to pay` } : null;
   switch (standing.kind) {
     case 'silent':
-      return due ? { line: 'Bills waiting', badge: due } : null;
+    // Said of one booking on its own page; this screen asks for the shop as a whole.
     case 'not_sourced':
-      return { line: 'Free when you bring the event first · every other booking carries the fee', badge: due };
+      return due ? { line: 'Bills waiting', badge: due } : null;
     // 🎉 An event whose fee an admin waived (owner 13 Dec 2026). Said only with an event in hand; the plan screen has none.
     case 'event_waived':
       return { line: 'No booking fee for this event', badge: due ?? { tone: 'ok', word: 'Waived' } };

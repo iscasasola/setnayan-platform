@@ -129,7 +129,7 @@ test('2 · a door that names no page opens the first one: Chat with a conversati
 test('3 · Report is on every menu, and it is the shipped Report a problem about THIS supplier', () => {
   for (const menu of MENUS) assert.equal(menu.at(-1)?.id, 'report', 'a picked supplier without Report');
   const ws = read('page.tsx');
-  assert.match(ws, /report: <ReportSupplierPage eventId=\{eventId\} eventVendorId=\{ev\.vendor_id\} supplierName=\{displayName\} \/>/);
+  assert.match(ws, /report: isHost \? <ReportSupplierPage eventId=\{eventId\} eventVendorId=\{ev\.vendor_id\} supplierName=\{displayName\} \/> : null,/);
   const page = read('_components/report-supplier-page.tsx');
   assert.match(page, /<NewFlagForm eventId=\{eventId\} supplier=\{\{ id: eventVendorId, name: supplierName \}\}/, 'Report is not the shipped Disputes form');
   const parts = stripComments(readFileSync(join(HERE, '..', '..', '..', 'disputes', '_components', 'dispute-parts.tsx'), 'utf8'));
@@ -187,7 +187,7 @@ test('4 · Quotation and Forms never render nothing — the line and its one act
   const ws = read('page.tsx');
   assert.match(ws, /whenEmpty=\{quotationEmpty\}/, 'the Quotation page hands its card no empty line');
   assert.match(ws, /whenEmpty=\{formsCardFor\(ev\.marketplace_vendor_id, formsEmpty\)\}\s*>\s*\{formsCardFor\(ev\.marketplace_vendor_id, null\)\}/);
-  assert.match(ws, /const formsBody = formsPage \?\? \(/, 'the Forms part no longer draws the composed forms');
+  assert.match(ws, /const formsBody = ev\.marketplace_vendor_id && !isHost \? questionsAreTheHosts : \(formsPage \?\? \(/, 'the Forms part no longer draws the composed forms');
   assert.match(ws, /id="forms"[\s\S]{0,200}\{formsBody\}/, 'Details no longer holds the Forms part (seven tabs, 18 Nov)');
   // The line: one sentence and one action that opens the chat — and no action without a chat.
   const withChat = renderToStaticMarkup(React.createElement(PickedSupplierEmpty, { page: 'quote', line: 'No quotation from Lumière yet.', ask: 'Ask for one in the chat' }));
@@ -218,7 +218,7 @@ test('5 · every page but Chat opens with who can do what — the approved proto
   const ws = read('page.tsx');
   assert.match(
     ws,
-    /page === 'chat' \|\| body == null \? \(\s*body\s*\) : \(\s*<div className="space-y-4">\s*<PickedSupplierWho page=\{page\} supplierName=\{displayName\} \/>\s*\{body\}/,
+    /page === 'chat' \|\| body == null \? \(\s*body\s*\) : \(\s*<div className="space-y-4">\s*(?:\{\/\*[^*]*\*\/\}|\{\s*\})?\s*\{reads \? null : <PickedSupplierWho page=\{page\} supplierName=\{displayName\} \/>\}\s*\{body\}/,
     'the pages are not each topped by the strip',
   );
   assert.match(ws, /bodies=\{pickedPages\}/, 'the shell draws the pages without the strip');

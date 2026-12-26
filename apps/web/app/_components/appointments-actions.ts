@@ -25,6 +25,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -238,7 +239,12 @@ export async function proposeAppointment(formData: FormData): Promise<void> {
     note: str(formData.get('note'), 1000),
   });
 
-  if (!error) {
+  // Said, never swallowed: the form keeps what was typed and shows its one plain line.
+  if (error) {
+    logQueryError('proposeAppointment', error, { event_id: eventId }, 'will_throw');
+    throw new Error('The meeting was not proposed.');
+  }
+  {
     const label = str(formData.get('label'), 120) ?? customLabel ?? type;
     await notifyOtherParty({
       party: initiatedBy === 'vendor' ? 'couple' : 'vendor',

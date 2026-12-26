@@ -20,6 +20,7 @@ import {
   FileText,
   MessageSquare,
 } from 'lucide-react';
+import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ActionButton } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -111,6 +112,7 @@ function HandoverItem({
   handover: HandoverRow;
   canAdvanceToDelivered: boolean;
 }) {
+  const readOnly = useChatReadOnly();
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // ☐ Starts UNTICKED (walk 13 Nov 2026, F-W1-72): marking a supplier delivered is the couple's own choice, never a default.
@@ -118,6 +120,7 @@ function HandoverItem({
   const save = useSaveLoader();
   const { label, Icon } = KIND_META[handover.kind];
   const acked = handover.status === 'acknowledged';
+  const mine = !acked && !readOnly;
 
   function confirm() {
     setErrorMsg(null);
@@ -146,7 +149,7 @@ function HandoverItem({
   }
 
   return (
-    <li className={`min-h-14 py-2.5 ${acked ? '' : 'border-l-[3px] border-l-terracotta pl-3'}`}>
+    <li className={`min-h-14 py-2.5 ${!mine ? '' : 'border-l-[3px] border-l-terracotta pl-3'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
           <Icon aria-hidden className="h-4 w-4 text-ink/70" strokeWidth={1.75} />
@@ -156,7 +159,7 @@ function HandoverItem({
         {acked ? (
           <Badge tone="ok">Confirmed {fmtDate(handover.couple_acknowledged_at)}</Badge>
         ) : (
-          <Badge tone="wait">Awaiting your confirmation</Badge>
+          <Badge tone="wait">{readOnly ? 'Not confirmed yet' : 'Awaiting your confirmation'}</Badge>
         )}
       </div>
 
@@ -185,7 +188,7 @@ function HandoverItem({
         <p className="mt-1 whitespace-pre-wrap text-[13px] text-ink/70">{handover.payload}</p>
       ) : null}
 
-      {!acked ? (
+      {mine ? (
         <div className="mt-2 space-y-2">
           {canAdvanceToDelivered ? (
             <label className="flex min-h-11 items-center gap-2 text-sm text-ink">

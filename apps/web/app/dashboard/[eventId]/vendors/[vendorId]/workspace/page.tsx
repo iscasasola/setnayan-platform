@@ -34,6 +34,10 @@
 // Vendors-tab cards): #conversation · #documents · #payments.
 // ============================================================================
 
+import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
+import { limitedHelperRefusal } from '@/lib/host-gate';
+import { LIMITED_HELPER_CHECK_FAILED } from '@/lib/limited-helper-gate';
+import { mayAnswerQuotes } from '@/lib/quote-answer-right';
 import { ContractsEmptyState } from '@/app/_components/contracts/contract-card';
 import { CopyButton } from '@/app/_components/copy-button';
 import { bookedCounterpartyPhone, shopIsBookedOnEvent } from '@/lib/shop-booking.server';
@@ -411,6 +415,22 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       console.error('[supabase-error] app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx · rpc:chat_money_hidden', error);
       return !(await resolveBudgetVisibility(supabase, eventId, user.id)).mayRead;
     });
+
+  /*
+    👀 WHO MAY DO WHAT HERE, so nothing is drawn that the server would refuse:
+      · `isHost` — a change to the price, the logged payments, the shop's questions, the photos it asks to show and a
+        complaint are the hosts' alone;
+      · `runsEvent` — what belongs to the event and to no part of it (colours, who coordinates, "we received
+        everything"): the hosts and a coordinator, not a helper;
+      · `reads` — Suppliers is View for this person: the page as it stands, without its forms and buttons.
+    An unanswered check draws the page as before; every press is still asked at the server.
+  */
+  const isHost = await mayAnswerQuotes(supabase, eventId);
+  const [partRefusal, eventRefusal] = isHost
+    ? [null, null]
+    : await Promise.all([limitedHelperRefusal(eventId, 'vendors'), limitedHelperRefusal(eventId, null)]);
+  const reads = partRefusal !== null && partRefusal !== LIMITED_HELPER_CHECK_FAILED;
+  const runsEvent = eventRefusal === null || eventRefusal === LIMITED_HELPER_CHECK_FAILED;
 
   /*
     THE SUPPLIER'S REFUSAL — READ SEPARATELY, AND THAT IS DELIBERATE.
@@ -1697,9 +1717,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             // deposit (deposit_recorded_at, no deposit_paid_php) offers the
             // dispute, never a "Cancel booking" the server can only refuse.
             if (bookingMoneyMoved(ev)) {
-              return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
+              return isHost ? <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" /> : null;
             }
-            if (ev.status === 'contracted') {
+            if (ev.status === 'contracted' && !reads) {
               return (
                 <CancelBookingButton
                   eventId={eventId}
@@ -1777,6 +1797,19 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             ))}
           </ul>
         </section>
+      ) : showsHostEditor && reads ? (
+        (ev.host_inclusions ?? []).length > 0 ? (
+          <section aria-labelledby="included-heading">
+            <h2 id="included-heading" className="mb-1 mt-[18px] text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
+              What’s included
+            </h2>
+            <ul className="space-y-1 text-sn-lg text-ink">
+              {(ev.host_inclusions ?? []).map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null
       ) : showsHostEditor ? (
         /* DIY parity (owner doctrine 2026-06-11): an off-platform supplier has
            no vendor-authored package, so the HOST describes the order — what's
@@ -1811,6 +1844,22 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const selfAddedContactSection = selfAdded && manualContactRes?.error ? (
     // A7-22: a refused contact read draws no form — a blank card's Save would write the empty address over the stored one.
     <ReadRefusedNotice what="their contact details" />
+  ) : selfAdded && reads ? (
+    (() => {
+      const lines = [
+        manualContact?.contact_person,
+        manualContact?.contact_number,
+        manualContact?.address,
+        manualContact?.payment_method_note,
+      ].filter((v): v is string => Boolean(v?.trim()));
+      return lines.length > 0 ? (
+        <section aria-label="Their contact details" className="space-y-1 text-sn-lg text-ink">
+          {lines.map((line, i) => (
+            <p key={i} className="whitespace-pre-line">{line}</p>
+          ))}
+        </section>
+      ) : null;
+    })()
   ) : selfAdded ? (
     <SelfAddedContactCard
       eventId={eventId}
@@ -1943,6 +1992,21 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const quoteSchedule = quoteScheduleFrame(stage !== null, displayName);
   // R12 · an unbooked quote's rows are terms, not debts — no "that day has already passed" on them.
   const quoteBooked = stage !== null;
+  const itemization = vendorBudgetSummary ? (
+    <VendorItemizationCard
+      summary={vendorBudgetSummary}
+      eventId={eventId}
+      variant="embed"
+      vendorName={displayName}
+      directPayMethods={directPayMethods}
+      installments={paymentPlan}
+      acceptedQuoteLines={acceptedQuote?.lines ?? null}
+      acceptedQuoteTotalCentavos={acceptedQuote?.totalCentavos ?? null}
+      paymentDoor={itemizationDoor}
+      // Its lines and payments are the hosts' to write; everybody else reads them.
+      readOnly={!isHost}
+    />
+  ) : null;
   // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.
   const paymentsNotTracked = bookedMoney.step.kind === 'not_tracked';
   const statusSection = (
@@ -2011,7 +2075,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 />
               ))}
               {acceptedQuote.publicId ? (
-                <TemplateRow href={`/proposals/${acceptedQuote.publicId}`} title="The quote you accepted" data="accepted-quote" />
+                <TemplateRow href={`/proposals/${acceptedQuote.publicId}`} title={isHost ? 'The quote you accepted' : 'The accepted quote'} data="accepted-quote" />
               ) : null}
             </TemplateRows>
           </TemplateSection>
@@ -2064,7 +2128,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             })}
           </ol>
           {stage === null ? (
-            <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet. Log a payment above as money moves.</p>
+            <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet.{isHost ? ' Log a payment above as money moves.' : null}</p>
           ) : null}
         </TemplateSection>
         )}
@@ -2103,13 +2167,15 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         */}
         {policyAck ? <ReservationTermsAck ack={policyAck} vendorName={displayName} /> : null}
 
-        <ChangeOrderTrail
-          eventId={eventId}
-          vendorId={ev.vendor_id}
-          vendorName={displayName}
-          changeOrders={changeOrders}
-          readFailed={Boolean(changeOrderRowsError)}
-        />
+        <ChatReadOnly value={!isHost}>
+          <ChangeOrderTrail
+            eventId={eventId}
+            vendorId={ev.vendor_id}
+            vendorName={displayName}
+            changeOrders={changeOrders}
+            readFailed={Boolean(changeOrderRowsError)}
+          />
+        </ChatReadOnly>
 
         {/* 📦 The Delivery Handover moved to Files (walk 13 Nov 2026, F-W1-71) — see `pickedBodies.files`. */}
 
@@ -2123,18 +2189,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         {/* 👀 The supplier's checklists — the ticks, as they tick them (owner 23 Nov 2026). */}
         {checklists ? <SupplierChecklistsCard vendorName={displayName} read={checklists} /> : null}
 
-        {vendorBudgetSummary ? (
-          <VendorItemizationCard
-            summary={vendorBudgetSummary}
-            eventId={eventId}
-            variant="embed"
-            vendorName={displayName}
-            directPayMethods={directPayMethods}
-            installments={paymentPlan}
-            acceptedQuoteLines={acceptedQuote?.lines ?? null}
-            acceptedQuoteTotalCentavos={acceptedQuote?.totalCentavos ?? null}
-            paymentDoor={itemizationDoor}
-          />
+        {itemization ? (
+          itemization
+        ) : !isHost ? (
+          <TemplateEmpty data="milestones">No payment milestones added yet.</TemplateEmpty>
         ) : (
           <TemplateEmpty data="milestones">
             No payment milestones added yet. Add a line item or log a payment as money moves to {displayName}.
@@ -2189,15 +2247,15 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                     it. Dedupes on the chat_threads UNIQUE(event_id,
                     vendor_profile_id) index, so it can never make a second. */}
                 <p className="text-xs text-ink/65">
-                  You haven&rsquo;t started a chat with {displayName} yet.
+                  {reads ? <>There is no chat with {displayName} yet.</> : <>You haven&rsquo;t started a chat with {displayName} yet.</>}
                 </p>
-                <ContactShortlistVendorButton
+                {reads ? null : <ContactShortlistVendorButton
                   eventId={eventId}
                   vendorId={ev.vendor_id}
                   label="Send the first note"
                   pendingLabel="Opening…"
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-terracotta/30 bg-cream px-3 py-2 text-xs font-medium text-terracotta-700 transition-colors hover:bg-terracotta/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta disabled:opacity-60"
-                />
+                />}
               </>
             )
           ) : (
@@ -2216,8 +2274,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
      send the couple to the Hosts page for them. That page's "Promote your
      coordinator" now lives here, on the booking it is about, with the
      planner's grants and colour domains inside it. */
-  const colourAccessSection =
-    ev.category === 'planner_coordinator' ? (
+  const colourAccessSection = !runsEvent ? null : ev.category === 'planner_coordinator' ? (
     <PromoteCoordinatorCard
       eventId={eventId}
       vendor={{
@@ -2299,8 +2356,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 href={`/dashboard/${eventId}/contracts`}
                 className="inline-flex min-h-11 items-center gap-1 text-[11px] font-medium text-terracotta-700 hover:text-terracotta-800"
               >
-                <Upload aria-hidden className="h-3 w-3" strokeWidth={2} />
-                Manage
+                {reads ? null : <Upload aria-hidden className="h-3 w-3" strokeWidth={2} />}
+                {reads ? 'Open' : 'Manage'}
               </Link>
             </div>
           </header>
@@ -2464,7 +2521,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                Details (`PickedSupplierShell`), so a "Message" button here only re-opened where they already were.
                Without one, the start-a-chat control stays — it is the only way in. */
             reach={
-              chatThread ? null : (
+              chatThread || reads ? null : (
                 <ContactShortlistVendorButton
                   eventId={eventId}
                   vendorId={ev.vendor_id}
@@ -2476,7 +2533,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               )
             }
             reviewLinkHref={
-              ev.status === 'delivered' || ev.status === 'complete'
+              runsEvent && (ev.status === 'delivered' || ev.status === 'complete')
                 ? `/dashboard/${eventId}/vendors/${ev.vendor_id}/review`
                 : null
             }
@@ -2587,7 +2644,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             Costing
           </h2>
           <p className="mb-4 text-sm text-ink/70">
-            The price is set by the quote you accepted:{' '}
+            The price is set by {isHost ? 'the quote you accepted' : 'the accepted quote'}:{' '}
             <span className="font-medium text-ink">{pesoFromCentavos(acceptedQuote.totalCentavos)}</span>
             {acceptedQuote.publicId ? (
               <>
@@ -2602,7 +2659,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 )
               </>
             ) : null}
-            . To change it, ask {displayName} to send an updated quote.
+            .{reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
           </p>
           <CostsForm className="space-y-3">
             <input type="hidden" name="event_id" value={eventId} />
@@ -2627,14 +2684,16 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           >
             Costing
           </h2>
-        <p className="mb-4 text-xs text-ink/55">
-          What you&apos;ll budget is the service price + transport + food
-          allowance. Leave a line blank to count it as ₱0.
-        </p>
+        {reads ? null : (
+          <p className="mb-4 text-xs text-ink/55">
+            What you&apos;ll budget is the service price + transport + food
+            allowance. Leave a line blank to count it as ₱0.
+          </p>
+        )}
 
         {/* Vendor-authored quote bridge — calm, advisory chips that open an
             editable confirm modal; nothing saves without the couple's tap. */}
-        <div className="mb-4">
+        {reads ? null : <div className="mb-4">
           <QuoteBridge
             eventId={eventId}
             vendorId={ev.vendor_id}
@@ -2645,7 +2704,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             currentFoodPesos={foodNum || null}
             showChatChip={showChatQuoteChip}
           />
-        </div>
+        </div>}
 
         <CostsForm className="space-y-3">
           <input type="hidden" name="event_id" value={eventId} />
@@ -2711,6 +2770,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // vendor (Coordinator P4). Self-gating server component: flag off ⇒ null.
   const workingFolderSection = (
     <WorkingFolderNotes
+      reads={reads}
       eventId={eventId}
       vendorId={ev.vendor_id}
       displayName={displayName}
@@ -2768,7 +2828,13 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // every supplier"). Only a supplier with a Setnayan shop can ask; the card renders nothing unless they ask something
   // AND are booked or sent their set from the chat. Lives on Details (flag-on) / after the inclusions (flag-off).
   // 📋 …and every form the shop SENT into this event (THE ONE BUILD · Forms), each its own section under it.
-  const supplierQuestionsSection = ev.marketplace_vendor_id ? (
+  // Their answers are the hosts' to read and to write: for anybody else the card would call every question unanswered.
+  const questionsAreTheHosts = (
+    <p className="py-2 text-sm text-ink/70" data-questions-hosts-only="">
+      Only the hosts can read and answer these questions.
+    </p>
+  );
+  const supplierQuestionsSection = !isHost ? null : ev.marketplace_vendor_id ? (
     <>
       <SupplierQuestionsCard
         supabase={supabase}
@@ -2794,6 +2860,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // ------------------------------------------------------------------------
   if (!relationshipShellEnabled) {
     return (
+      <ChatReadOnly value={reads}>
       <div className="space-y-6">
         {backNav}
         {heroSection}
@@ -2817,6 +2884,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         {workingFolderSection}
         {claimSection}
       </div>
+      </ChatReadOnly>
     );
   }
 
@@ -2887,7 +2955,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // step that nobody would ever take. A waiting-on-them line above a door
   // nobody is walking through is a worse lie than the blank.
   const reviewHref = `/dashboard/${eventId}/vendors/${ev.vendor_id}/review`;
-  const coupleCompletionSection =
+  const coupleCompletionSection = !runsEvent ? null :
     coupleHandshake === 'awaiting_confirm' ? (
       <section
         aria-labelledby="completion-heading"
@@ -3005,7 +3073,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // Chat page without a conversation.
   // ------------------------------------------------------------------------
   const hasQuotesToShow = Boolean(ev.marketplace_vendor_id);
-  const pickedMenu = pickedSupplierMenuFor({ chat: Boolean(chatThread) });
+  const pickedMenu = pickedSupplierMenuFor({ chat: Boolean(chatThread), report: isHost });
 
   // 💗 INSPIRATION (the prototype's host tab) — the SHIPPED board's strip for this supplier's category
   // (`FindInspirationStrip`, Suppliers › Find), the looks the host saved there; "See all" opens the whole board. A
@@ -3029,7 +3097,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // nothing — `VendorProposalsCard` and the two forms cards render nothing when nothing was sent). Each now hands its
   // page ONE honest line and the one action the host has: ask in the chat (no chat → the line alone).
   // The words are the approved prototype's (owner 11 Nov 2026, `prototypes/client_supplier_page_2026-11-11/`).
-  const askInChat = chatThread ? 'Ask in the chat' : null;
+  const askInChat = chatThread && !reads ? 'Ask in the chat' : null;
   const quotationEmpty = (
     <PickedSupplierEmpty
       page="quote"
@@ -3069,9 +3137,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     </SupplierQuestionsCard>
   ) : null;
 
-  const formsBody = formsPage ?? (
+  const formsBody = ev.marketplace_vendor_id && !isHost ? questionsAreTheHosts : (formsPage ?? (
     <p className="py-6 text-sm text-ink/60">{displayName} is not on Setnayan, so there are no forms from them to answer.</p>
-  );
+  ));
   const pickedBodies: Record<PickedSupplierPage, ReactNode> = {
     details: (
       <div className="space-y-6" data-picked-supplier-page="details">
@@ -3148,7 +3216,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     files: (
       <div className="space-y-6" data-picked-supplier-page="files">
         {/* 📸 Piece 3b: the shop asks to show photos as from your day — only with your yes (FIVE GUARDS 4). */}
-        {ev.marketplace_vendor_id ? (
+        {ev.marketplace_vendor_id && isHost ? (
           <>
             <CouplePhotoApprovals eventId={eventId} vendorProfileId={ev.marketplace_vendor_id} shopName={displayName} />
             {/* ✓ Today v3 part 3: the photos the shop sent for your story at its wrap-up — Approve all · Hide some. */}
@@ -3178,7 +3246,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     ),
     inspiration: null,
     // 🚩 Report (owner 11 Nov 2026, "There is also no report") — the host's shipped Report a problem, about this supplier.
-    report: <ReportSupplierPage eventId={eventId} eventVendorId={ev.vendor_id} supplierName={displayName} />,
+    report: isHost ? <ReportSupplierPage eventId={eventId} eventVendorId={ev.vendor_id} supplierName={displayName} /> : null,
   };
 
   // 👥 Every page but Chat opens with who can do what on it (the approved prototype's strip) — a blank page stays blank.
@@ -3189,7 +3257,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         body
       ) : (
         <div className="space-y-4">
-          <PickedSupplierWho page={page} supplierName={displayName} />
+          {/* What the hosts do and the shop does — not for somebody who does neither. */}
+          {reads ? null : <PickedSupplierWho page={page} supplierName={displayName} />}
           {body}
         </div>
       ),
@@ -3214,6 +3283,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const myMute = await myMuteP;
 
   return (
+    <ChatReadOnly value={reads}>
     <PickedSupplierShell
       eventId={eventId}
       eventVendorId={ev.vendor_id}
@@ -3225,10 +3295,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       initialPage={visiblePickedSupplierPage(rawLanding, pickedMenu)}
       landAt={pickedSupplierAnchorOf(rawLanding)}
       workDefault={workColumnDefault({ todayIso: manilaTodayIso(), eventDate: deliverEventDate, isBooked: stage !== null })}
-      nextStep={hostNextStep ? <NextStepRow step={hostNextStep} /> : null}
+      nextStep={hostNextStep && !reads ? <NextStepRow step={hostNextStep} /> : null}
       bodies={pickedPages}
       call={{ tel: bookedTelHref(bookedCall.booked, bookedCall.phone), viber: bookedViberHref(bookedCall.booked, bookedCall.phone) }}
       mute={chatThread && myMute !== null ? { threadId: chatThread.thread_id, muted: myMute } : null}
     />
+    </ChatReadOnly>
   );
 }

@@ -6,6 +6,9 @@
  *
  * The rule is the database's (`chat_may_write`); the page asks it once and hands the answer down here, so the cards that
  * sit deep in the stream, its pins and its lazy chunks all read the same one. No provider = the reader writes.
+ *
+ * The supplier's own page hands the same answer to its cards (payments, changes, handover, meetings, costs), so the
+ * two never disagree about who only reads.
  */
 import { createContext, useContext, type ReactNode } from 'react';
 

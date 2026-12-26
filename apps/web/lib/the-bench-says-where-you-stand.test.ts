@@ -304,7 +304,7 @@ test('🔑 11 · the bench reader ranks through the shared resolver and names no
   assertNamesNoRung(reader, 'the bench reader');
   // ⚡ Batched. A rail holds dozens of cards and the page holds many rails, so a
   // per-card probe is not a slow page, it is a page that stops responding.
-  assert.ok(/\.in\('thread_id', threadIds\)/.test(reader), 'the last-message read stopped batching');
+  assert.ok(reader.includes('readChatLastLines(supabase, threadIds)'), 'the last-message read stopped batching');
   assert.ok(
     !/readCoupleStageFacts\([\s\S]{0,200}for \(/.test(reader),
     'the stage facts are being read inside a loop',

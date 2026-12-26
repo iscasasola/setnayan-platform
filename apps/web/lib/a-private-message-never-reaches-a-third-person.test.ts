@@ -309,10 +309,10 @@ const PREVIEW_READS = [
   'app/dashboard/[eventId]/messages/[threadId]/page.tsx',
 ];
 
-/** The receiver of every `.from('chat_messages')` in `code` — the identifier the chain hangs off. */
+/** Who reads the chat lines in `code`: the client each `.from('chat_messages')` hangs off, and the one each `readChatLastLines` is handed. */
 function chatMessageReceivers(code: string): string[] {
   const src = stripComments(code);
-  return [...src.matchAll(/([A-Za-z_$][\w$]*)\s*\.from\(\s*'chat_messages'\s*\)/g)].map((m) => m[1]!);
+  return [...src.matchAll(/([A-Za-z_$][\w$]*)\s*\.from\(\s*'chat_messages'\s*\)|\breadChatLastLines\(\s*([^,]+?)\s*,/g)].map((m) => (m[1] ?? m[2])!);
 }
 
 test('the receiver scanner names the client a chain hangs off (sabotage)', () => {
@@ -320,7 +320,7 @@ test('the receiver scanner names the client a chain hangs off (sabotage)', () =>
   assert.deepEqual(chatMessageReceivers(`await admin.from('chat_messages').select('*')`), ['admin']);
   // On the REAL supplier preview read, in memory: moving it to the service role is caught.
   const real = fs.readFileSync(path.join(WEB, 'lib/vendor-conversation-inputs.server.ts'), 'utf8');
-  const sabotaged = real.replace(/supabase(\s*\.from\('chat_messages'\))/, 'adminClient$1');
+  const sabotaged = real.replace(/readChatLastLines\(supabase,/, 'readChatLastLines(adminClient,');
   assert.notEqual(sabotaged, real, 'sabotage anchor moved');
   assert.deepEqual(chatMessageReceivers(sabotaged), ['adminClient']);
 });
@@ -340,6 +340,10 @@ test('search: every read that feeds a searchable preview is the viewer’s own s
       assert.match(stripComments(code), /const supabase = await createClient\(\);/, `${f}: \`supabase\` is not the session client`);
     }
   }
+  // The shared reader itself: it asks through the client it was handed, and its function runs as the caller.
+  const shared = stripComments(fs.readFileSync(path.join(WEB, 'lib/chat-last-lines.ts'), 'utf8'));
+  assert.deepEqual([...shared.matchAll(/([\w$]+)\s*\.(?:rpc|from)\(/g)].map((m) => m[1]), ['supabase', 'supabase']);
+  assert.doesNotMatch(shared, /createAdminClient/);
   // The supplier-side reader is handed `supabase` by both callers — the session client in each.
   for (const caller of ['app/vendor-dashboard/messages/page.tsx', 'app/vendor-dashboard/messages/[threadId]/page.tsx']) {
     const code = stripComments(fs.readFileSync(path.join(WEB, caller), 'utf8'));

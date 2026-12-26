@@ -168,6 +168,22 @@ test('a seat inserted WITHOUT naming accepted_at still waits and still goes live
   assert.equal(await membership(eventId, u), 'couple');
 });
 
+test('the welcome names the seat, and promises a view-only helper no more than they have', async () => {
+  const words = async (role: string, areas: Record<string, string | null>, supplier = false) =>
+    (await db.query<{ title: string; body: string }>(`SELECT * FROM public.seat_welcome_words($1, $2, $3)`, [role, JSON.stringify({ areas }), supplier])).rows[0]!;
+  const look = { guest_list: 'view', seat_plan: 'view', budget: 'view', vendors: 'view', schedule: 'view', payments: null };
+  const theirs = /^The hosts choose what you can see and change\./;
+  assert.equal((await words('co_host', {})).title, 'You are now a co-host for %s event.');
+  assert.equal((await words('wedding_planner_external', look)).title, 'You are now a coordinator for %s event.');
+  assert.match((await words('wedding_planner_external', look)).body, theirs);
+  assert.equal((await words('wedding_planner_external', look, true)).title, 'You can now open parts of %s event.');
+  assert.equal((await words('viewer', look)).title, 'You are now a limited helper for %s event.');
+  assert.match((await words('viewer', look)).body, /You can view everything, but you can't edit/);
+  assert.match((await words('viewer', { ...look, schedule: 'edit' })).body, theirs, 'a part they may change');
+  assert.match((await words('viewer', { ...look, vendors: null })).body, theirs, 'a part they may not open');
+  assert.match((await db.query<{ body: string }>(`SELECT body FROM public.seat_welcome_words('viewer', NULL, NULL)`)).rows[0]!.body, theirs);
+});
+
 test('a limited helper can VIEW the plan but cannot WRITE it', async () => {
   const { eventId, creator } = await newEvent('helper');
   await db.query(

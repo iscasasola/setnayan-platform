@@ -40,7 +40,7 @@ export const ROLE_SUBTYPE_LABEL: Readonly<Record<RoleSubtype, string>> = {
   man_of_honor: 'Man of honor',
   best_man: 'Best man',
   best_woman: 'Best woman',
-  wedding_planner_external: 'Wedding planner (external)',
+  wedding_planner_external: 'Coordinator',
   ninong: 'Ninong (godfather sponsor)',
   ninang: 'Ninang (godmother sponsor)',
   family_helper: 'Family helper',

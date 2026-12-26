@@ -47,6 +47,19 @@ export async function acceptedCreditOf(
   return { creditId: row.credit_id, gate: gateOf(row.events), unread: false };
 }
 
+/** Does the signed-in shop hold an accepted credit here? `supabase` is its OWN session. A refused read opens nothing. */
+export async function ownAcceptedCredit(supabase: SupabaseClient, eventId: string, shopId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('event_work_credits')
+    .select('credit_id')
+    .eq('event_id', eventId)
+    .eq('vendor_profile_id', shopId)
+    .eq('status', 'accepted')
+    .maybeSingle();
+  if (error) logQueryError('ownAcceptedCredit', error, { eventId }, 'graceful_degrade');
+  return Boolean(data);
+}
+
 type EventDays = { event_date: string | null; event_end_date: string | null; archived: boolean | null };
 const gateOf = (e: EventDays) => afterTheDayAdds({ eventDate: e.event_date, eventEndDate: e.event_end_date, archived: e.archived });
 

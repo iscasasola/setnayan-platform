@@ -51,5 +51,5 @@ test('photos under a credit never count as a delivered booking', () => {
   assert.match(own, /return \{ \.\.\.booking, adds, gate: credit\.gate, eventVendorId: null, creditId: credit\.creditId \};/);
   assert.doesNotMatch(own, /eligible:|completionConfirmed:/);
   // The page passes the fee screen on a credit only where no charge was ever made.
-  assert.match(read('app/vendor-dashboard/clients/[eventId]/editorial-media/page.tsx'), /credit\.creditId !== null && feeGate\.access\.reason === 'no_charge'/);
+  assert.match(read('app/vendor-dashboard/clients/[eventId]/editorial-media/page.tsx'), /credited && feeGate\.access\.reason === 'no_charge'/);
 });

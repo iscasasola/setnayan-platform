@@ -101,6 +101,7 @@ function setMembers(name: string): Set<string> {
 const SCOPE_TREES = ['app/vendor-dashboard', 'app/dashboard/[eventId]/vendors'];
 const SCOPE_FILES = [
   'lib/chat-actions.ts',
+  'app/_actions/event-files-actions.ts',
   'lib/offer-service-core.ts',
   'lib/reusable-bookings.server.ts',
   'lib/ghosting.ts',

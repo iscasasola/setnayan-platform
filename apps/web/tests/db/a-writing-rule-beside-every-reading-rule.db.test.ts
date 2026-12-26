@@ -1,7 +1,7 @@
 /**
  * A WRITING RULE BESIDE EVERY READING RULE (26 Dec 2026, migration 20271408419736).
  *
- * For Suppliers and Budget: where the hosts turned the part Off for a person, a table that person does not read is a table
+ * For every part of an event: where the hosts turned the part Off for a person, a table that person does not read is a table
  * that person does not write. The rules are asked themselves, from `pg_policies`, for one row of the event: the reading
  * ones, then each writing one the browser role has the right to use. A new restrictive reading rule with no writing rule
  * fails here, whatever it is called and however it is written.
@@ -11,10 +11,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { COORDINATOR_AREAS } from '../../lib/delegate-areas';
+import { COORDINATOR_AREAS, DELEGATE_AREAS } from '../../lib/delegate-areas';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
 
-const PARTS = ['vendors', 'budget'] as const;
+const PARTS = DELEGATE_AREAS;
 const EXCEPTIONS: Record<string, string> = {
   'proposal_amendment_items INSERT':
     'A line goes in once, with the change its own writer has just raised, and the shop answers it (each-side-writes-its-own-part). Reading an amount follows Budget; raising a change does not.',
@@ -98,7 +98,7 @@ after(async () => {
   await db.exec('ROLLBACK').catch(() => {});
 });
 
-test('Suppliers and Budget: a table a person does not read is a table that person does not write', async () => {
+test('every part: a table a person does not read is a table that person does not write', async () => {
   const found = await unwritten();
   const left = [...found].filter(([k]) => !(k in EXCEPTIONS)).map(([k, who]) => `${k} · ${who.join(' · ')}`);
   assert.deepEqual(left, [], 'a reading rule with no writing rule beside it');

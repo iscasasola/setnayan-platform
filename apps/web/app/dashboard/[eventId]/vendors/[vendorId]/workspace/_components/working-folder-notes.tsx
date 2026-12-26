@@ -48,7 +48,10 @@ export async function WorkingFolderNotes({
   eventId,
   vendorId,
   displayName,
+  reads = false,
 }: {
+  /** Suppliers is View for this person: the notes, without the box to write one. */
+  reads?: boolean;
   eventId: string;
   vendorId: string;
   displayName: string;
@@ -138,7 +141,7 @@ export async function WorkingFolderNotes({
       </h2>
 
       {/* Composer — append-only; visibility chosen at write time. */}
-      <SafeForm action={addWorkingNoteAction} className="space-y-3">
+      {reads ? null : <SafeForm action={addWorkingNoteAction} className="space-y-3">
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="vendor_id" value={vendorId} />
         <label htmlFor="working-folder-body" className="sr-only">
@@ -191,7 +194,7 @@ export async function WorkingFolderNotes({
             Add note
           </SubmitButton>
         </div>
-      </SafeForm>
+      </SafeForm>}
 
       {notes.length === 0 ? (
         <p className="py-2 text-sm text-ink/70">No notes in this folder yet.</p>
@@ -220,7 +223,7 @@ export async function WorkingFolderNotes({
                 </div>
             );
             /* 👈 Your own note deletes by its swipe (owner 2026-11-03) — no trash on the note. */
-            return canDeleteWorkingNote(user.id, n) ? (
+            return !reads && canDeleteWorkingNote(user.id, n) ? (
               <WorkingNoteSwipe key={n.note_id} eventId={eventId} vendorId={vendorId} noteId={n.note_id} className={card}>
                 {body}
               </WorkingNoteSwipe>

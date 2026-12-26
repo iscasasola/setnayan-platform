@@ -1,8 +1,8 @@
 -- A shop's tagline and its About paragraph are saved by the server, the way its name already is.
 --
 -- `a_shop_writes_its_own_details` (20271403913278) as it stands, with those two added to the list of columns the server
--- writes. The three saves (`updatePublicLine`, `updateVendorWebsiteField`, `applyVendorPageDraft`) go through it, and the
--- tagline's length is theirs (`parseTagline`). Admin, the claim functions and the seeds write as before: none of them runs
+-- writes. The three saves (`updatePublicLine`, `updateVendorWebsiteField`, `applyVendorPageDraft`) write as the server.
+-- Admin, the claim functions and the seeds write as before: none of them runs
 -- as the shop's own session. A row saved again with the words it already holds is not a change. Nothing stored is touched.
 
 CREATE OR REPLACE FUNCTION public.a_shop_writes_its_own_details()
@@ -44,8 +44,9 @@ BEGIN
     v_old := '{}'::jsonb;
   END IF;
 
-  -- The pages' own lengths (WEBSITE_MAX, IDENTITY_FIELD_MAX).
-  IF (v_new -> 'website' IS DISTINCT FROM v_old -> 'website' AND char_length(NEW.website) > 500)
+  -- The pages' own lengths (TAGLINE_MAX, WEBSITE_MAX, IDENTITY_FIELD_MAX).
+  IF (v_new -> 'tagline' IS DISTINCT FROM v_old -> 'tagline' AND char_length(NEW.tagline) > 120)
+     OR (v_new -> 'website' IS DISTINCT FROM v_old -> 'website' AND char_length(NEW.website) > 500)
      OR (v_new -> 'business_owner_name' IS DISTINCT FROM v_old -> 'business_owner_name' AND char_length(NEW.business_owner_name) > 256)
      OR (v_new -> 'registered_business_name' IS DISTINCT FROM v_old -> 'registered_business_name' AND char_length(NEW.registered_business_name) > 256)
      OR (v_new -> 'tin_number' IS DISTINCT FROM v_old -> 'tin_number' AND char_length(NEW.tin_number) > 64)

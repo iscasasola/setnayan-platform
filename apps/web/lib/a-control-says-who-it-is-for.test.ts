@@ -19,6 +19,7 @@ test('a seat reads its own reason, and the hosts read none', async () => {
   assert.equal(closedReason(null, 'photos'), null, 'a host, or a coordinator');
   assert.equal(closedReason({ editable: ['photos'], proposes: false }, 'photos'), null, 'a helper set to Edit');
   assert.match(closedReason({ editable: [], proposes: false }, 'photos')!, /^You can view the photos but not change /);
+  assert.ok(closedReason({ editable: ['photos', 'guest_list'], proposes: false }, null), 'a part no seat is given');
   assert.match(closedReason({ editable: ['photos'], proposes: true }, 'photos')!, /propose it from your client page/, 'a supplier proposes, whatever is saved');
 });
 
@@ -57,6 +58,14 @@ test('an accepted quote offers Book to a host, and tells anybody else that it wa
   assert.equal(at({ mayAnswer: false, handshake: 'requested' }).note, 'Accepted · the hosts asked them to confirm the booking');
   assert.match(src('app/proposals/[publicId]/page.tsx'), /lockTarget && !mayBook \?/);
   assert.match(src('app/dashboard/[eventId]/orders/page.tsx'), /const mayOrder = member\?\.member_type === 'couple'/);
+});
+
+test('the sponsors and the paperwork close as the server closes them: no part opens them to a seat', () => {
+  const closes = /await refuseLimitedHelper\(formData\.get\('event_id'\), null\)/;
+  assert.match(src('app/dashboard/[eventId]/sponsors/actions.ts'), closes);
+  assert.doesNotMatch(src('app/dashboard/[eventId]/sponsors/actions.ts'), /refuseLimitedHelper\([^)]*\), '/);
+  assert.match(src('app/dashboard/[eventId]/sponsors/page.tsx'), /<PartControls area=\{null\} say/);
+  assert.match(src('app/dashboard/[eventId]/paperwork/page.tsx'), /<PartControls area=\{null\} say/);
 });
 
 test('presses that are the hosts’ alone are offered to a host', () => {

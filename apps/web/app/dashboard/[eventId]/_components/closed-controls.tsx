@@ -30,18 +30,20 @@ export function useIsHost(): boolean {
   return useContext(Host);
 }
 
-/** Why this part's controls are closed to the seat, in the words the server refuses with; null = open. */
-export function closedReason(seat: SeatMayChange, area: DelegateArea): string | null {
-  if (!seat || (!seat.proposes && seat.editable.includes(area))) return null;
-  return seat.proposes ? supplierProposesRefusal(area) : limitedHelperAreaRefusal(area);
+/** Why this part's controls are closed to the seat, in the words the server refuses with; null = open. A null part is
+ *  one no seat is given by itself (the paperwork). */
+export function closedReason(seat: SeatMayChange, area: DelegateArea | null): string | null {
+  if (!seat || (area && !seat.proposes && seat.editable.includes(area))) return null;
+  if (seat.proposes) return supplierProposesRefusal(area);
+  return area ? limitedHelperAreaRefusal(area) : 'You can view this but not change it.';
 }
 
-export function useClosedReason(area: DelegateArea): string | null {
+export function useClosedReason(area: DelegateArea | null): string | null {
   return closedReason(useContext(Seat), area);
 }
 
 /** The part's controls: as they are, or switched off as a group. `say` puts the reason above them (once per page). */
-export function PartControls({ area, say = false, className = '', children }: { area: DelegateArea; say?: boolean; className?: string; children: ReactNode }) {
+export function PartControls({ area, say = false, className = '', children }: { area: DelegateArea | null; say?: boolean; className?: string; children: ReactNode }) {
   const reason = useClosedReason(area);
   if (!reason) return <div className={className}>{children}</div>;
   return (

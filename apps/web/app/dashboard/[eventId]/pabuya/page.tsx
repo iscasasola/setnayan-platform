@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readEgiftMethods, isPabuyaPublicRouteEnabled } from '@/lib/egift';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
+import { egiftMethodsRefusal } from './egift-methods-gate.server';
 import { PabuyaManager } from './_components/pabuya-manager';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { PabuyaMessageEditor } from './_components/pabuya-message-editor';
@@ -97,8 +98,9 @@ export default async function PabuyaDashboardPage({ params }: Props) {
 
   // The event's own words, so the LIVE PREVIEW below reads byte-identically to
   // what a guest gets on the public gift page. Parity is the preview's whole job.
-  const [words, isHost] = await Promise.all([
+  const [words, readOnlyWhy, isHost] = await Promise.all([
     eventWordsForEvent(eventId),
+    egiftMethodsRefusal(eventId),
     getCurrentUser()
       .then((u) => (u ? eventMemberTypeOnce(supabase, eventId, u.id) : null))
       .then((r) => (r?.data as { member_type?: string } | null)?.member_type === 'couple'),
@@ -148,6 +150,7 @@ export default async function PabuyaDashboardPage({ params }: Props) {
       ) : (
       <PabuyaManager
         eventId={eventId}
+        readOnlyWhy={readOnlyWhy}
         coupleName={event?.display_name ?? null}
         organizerPossessive={words.theOrganizerPossessive}
         theOrganizer={words.theOrganizer}

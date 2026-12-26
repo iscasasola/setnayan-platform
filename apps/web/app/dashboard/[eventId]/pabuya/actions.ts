@@ -17,6 +17,7 @@ import { egiftFieldsThisScreenChanged, type EgiftEditField } from '@/lib/egift-m
 import { wishListWrite, type WishWriteResult } from './wish-items.server';
 import { GIFT_READ_OP } from './gift-records.server';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { egiftBudgetRefusal } from './egift-methods-gate.server';
 
 /**
  * Server actions for the Pabuya e-gift surface (/dashboard/[eventId]/pabuya).
@@ -139,6 +140,9 @@ export async function saveEgiftMethod(
     if (changed && formData.get('wish_op') !== GIFT_READ_OP) after(() => revalidateSurfaces(eventId));
     return wish;
   }
+
+  const budgetRefusal = await egiftBudgetRefusal(eventId);
+  if (budgetRefusal) return { ok: false, error: budgetRefusal };
 
   const methodKind = str(formData, 'method_kind');
   if (!isEgiftMethodKind(methodKind)) {
@@ -394,6 +398,8 @@ export async function deleteEgiftMethod(
   } catch {
     return { ok: false, error: 'Missing event reference. Please refresh.' };
   }
+  const budgetRefusal = await egiftBudgetRefusal(eventId);
+  if (budgetRefusal) return { ok: false, error: budgetRefusal };
   const id = str(formData, 'egift_method_id');
   if (id.length === 0) return { ok: false, error: 'Nothing to remove.' };
 
@@ -444,6 +450,8 @@ export async function setEgiftMethodEnabled(
   } catch {
     return { ok: false, error: 'Missing event reference. Please refresh.' };
   }
+  const budgetRefusal = await egiftBudgetRefusal(eventId);
+  if (budgetRefusal) return { ok: false, error: budgetRefusal };
   const id = str(formData, 'egift_method_id');
   if (id.length === 0) return { ok: false, error: 'Nothing to update.' };
   const enabled = str(formData, 'is_enabled') === 'true';
@@ -484,6 +492,8 @@ export async function moveEgiftMethod(
   } catch {
     return { ok: false, error: 'Missing event reference. Please refresh.' };
   }
+  const budgetRefusal = await egiftBudgetRefusal(eventId);
+  if (budgetRefusal) return { ok: false, error: budgetRefusal };
   const id = str(formData, 'egift_method_id');
   const direction = str(formData, 'direction');
   if (id.length === 0 || (direction !== 'up' && direction !== 'down')) {

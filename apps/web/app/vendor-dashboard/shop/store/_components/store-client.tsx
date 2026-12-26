@@ -17,6 +17,7 @@ import { TypedRow } from '@/app/_components/form-row';
 import { cardInputProblem, splitExpiry, tokenizeMayaCard } from '@/lib/maya-vault';
 import { CARD_PRIVACY_WORDS, CARD_WAY_WORDS, HAND_WAY_WORDS, thenWords, type MakerCardRail } from '@/lib/maker-subscription';
 import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
+import { narrow } from './narrow-shelf';
 
 const CARD_NOT_THROUGH = 'Couldn’t reach Setnayan to confirm the card. Check your signal, then reopen this page to see if it went through before trying again.';
 
@@ -103,41 +104,6 @@ const view = { words: '', show: 'all', chip: 'all', sort: 'listed', countWord: n
 
 function renarrow() {
   narrow(view.words, view.show, view.sort, view.countWord, view.chip, view.installed);
-}
-
-/** Narrow every `[data-store-row]` under `[data-store-list]` by its words and its `data-store-show` tags. */
-function narrow(words: string, show: string, sort: string, countWord: string | null, chip = 'all', installed = false) {
-  const needle = words.trim().toLowerCase();
-  let shown = 0;
-  for (const list of document.querySelectorAll<HTMLElement>('[data-store-list]')) {
-    const rows = [...list.querySelectorAll<HTMLElement>('[data-store-row]')];
-    const names = rows.map((r) => r.dataset.storeName ?? '').sort();
-    // Sort · Name: CSS order inside the rows' own list, so no node moves.
-    const box = rows[0]?.parentElement;
-    if (box && sort === 'name') {
-      box.style.display = 'flex';
-      box.style.flexDirection = box.tagName === 'UL' && box.closest('[data-store-shelf]') ? 'row' : 'column';
-    }
-    let hits = 0;
-    for (const r of rows) {
-      const tags = (r.dataset.storeShow ?? '').split(' ');
-      const hit = (!needle || (r.textContent ?? '').toLowerCase().includes(needle)) && (show === 'all' || tags.includes(show)) && (chip === 'all' || tags.includes(chip)) && (!installed || tags.includes('installed'));
-      r.style.display = hit ? '' : 'none';
-      r.style.order = sort === 'name' ? String(names.indexOf(r.dataset.storeName ?? '')) : '';
-      if (hit) hits += 1;
-    }
-    const block = list.closest<HTMLElement>('[data-store-block]');
-    if (block) block.style.display = hits > 0 ? '' : 'none';
-    shown += hits;
-  }
-  const sub = document.querySelector<HTMLElement>('[data-store-sub]');
-  if (sub) {
-    sub.dataset.storeSubRest ??= sub.textContent ?? '';
-    sub.textContent =
-      needle && countWord ? `${shown} ${shown === 1 ? countWord : `${countWord}s`} match “${words.trim()}”.` : (sub.dataset.storeSubRest ?? '');
-  }
-  const none = document.querySelector<HTMLElement>('[data-store-none]');
-  if (none) none.hidden = shown > 0;
 }
 
 export function StoreThumb({

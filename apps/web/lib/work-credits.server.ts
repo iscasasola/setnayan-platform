@@ -25,28 +25,6 @@ export async function acceptedCredits(admin: SupabaseClient, eventId: string): P
   );
 }
 
-/** The accepted credit of ONE shop on ONE event. `unread` = refused, never "no credit". */
-export async function acceptedCreditOf(
-  admin: SupabaseClient,
-  eventId: string,
-  shopId: string,
-): Promise<{ creditId: string | null; gate: AfterTheDayAdds | null; unread: boolean }> {
-  const { data, error } = await admin
-    .from('event_work_credits')
-    .select(`credit_id, events(${AFTER_THE_DAY_ADD_COLUMNS})`)
-    .eq('event_id', eventId)
-    .eq('vendor_profile_id', shopId)
-    .eq('status', 'accepted')
-    .maybeSingle();
-  if (error) {
-    logQueryError('acceptedCreditOf', error, { eventId }, 'graceful_degrade');
-    return { creditId: null, gate: null, unread: true };
-  }
-  const row = data as unknown as { credit_id: string; events: EventDays | null } | null;
-  if (!row?.events) return { creditId: null, gate: null, unread: false };
-  return { creditId: row.credit_id, gate: gateOf(row.events), unread: false };
-}
-
 /** Does the signed-in shop hold an accepted credit here? `supabase` is its OWN session. A refused read opens nothing. */
 export async function ownAcceptedCredit(supabase: SupabaseClient, eventId: string, shopId: string): Promise<boolean> {
   const { data, error } = await supabase

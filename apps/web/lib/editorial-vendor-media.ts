@@ -11,7 +11,6 @@ import { withSupplierPart } from '@/lib/supplier-took-part';
 import { AFTER_THE_DAY_ADD_COLUMNS, afterTheDayAdds, type AfterTheDayAdds } from '@/lib/after-the-day-adds';
 import { isBookedStatus } from '@/lib/booked-status';
 import { storyAdds, type StoryAdds } from '@/lib/story-photo-adds';
-import { acceptedCreditOf } from '@/lib/work-credits.server';
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -188,6 +187,32 @@ async function bookedEligibility(
     eventVendorId: match.vendor_id,
     creditId: null,
   };
+}
+
+/**
+ * The accepted credit of ONE shop on ONE event. `unread` = refused, never "no credit".
+ * ⚠ Kept here, not in `work-credits.server.ts`: the studio (a client component) reads MAX_PER_TYPE from this file, so it
+ * may not import a server-only module.
+ */
+async function acceptedCreditOf(
+  admin: Admin,
+  eventId: string,
+  shopId: string,
+): Promise<{ creditId: string | null; gate: AfterTheDayAdds | null; unread: boolean }> {
+  const { data, error } = await admin
+    .from('event_work_credits')
+    .select(`credit_id, events(${AFTER_THE_DAY_ADD_COLUMNS})`)
+    .eq('event_id', eventId)
+    .eq('vendor_profile_id', shopId)
+    .eq('status', 'accepted')
+    .maybeSingle();
+  if (error) {
+    logQueryError('acceptedCreditOf', error, { eventId }, 'graceful_degrade');
+    return { creditId: null, gate: null, unread: true };
+  }
+  const row = data as unknown as { credit_id: string; events: { event_date: string | null; event_end_date: string | null; archived: boolean | null } | null } | null;
+  if (!row?.events) return { creditId: null, gate: null, unread: false };
+  return { creditId: row.credit_id, gate: afterTheDayAdds({ eventDate: row.events.event_date, eventEndDate: row.events.event_end_date, archived: row.events.archived }), unread: false };
 }
 
 /**

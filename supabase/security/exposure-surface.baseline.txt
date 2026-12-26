@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8891
+# facts: 8892
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6369
 #   policy    1357
 #   view      9
-#   func      451
+#   func      452
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8830,6 +8830,7 @@ func	public.swap_seat_assignments(p_event_id uuid, p_guest_a uuid, p_guest_b uui
 func	public.swap_seat_unit_assignments(p_event_id uuid, p_guests_a uuid[], p_guests_b uuid[])	secdef=no exec=authenticated search_path=public
 func	public.swap_table_assignments(p_event_id uuid, p_table_a uuid, p_table_b uuid)	secdef=no exec=anon,authenticated search_path=public
 func	public.sweep_vendor_tier_expiry(p_vendor_id uuid)	secdef=yes exec=anon,authenticated search_path=UNPINNED
+func	public.switched_off_event_ids()	secdef=yes exec=authenticated search_path=public
 func	public.touch_part_editor_lock(p_lock_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.trusted_circle_vendor_signal(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.undo_mood_board_change(p_change_id uuid)	secdef=no exec=authenticated search_path=public

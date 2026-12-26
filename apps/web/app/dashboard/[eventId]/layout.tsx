@@ -59,11 +59,11 @@ import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher
 import type { SwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { PromoFreeWindowBanner } from '@/app/_components/promo-free-window-banner';
 import { CohostWelcome, cohostWelcomeNotice } from './_components/cohost-welcome';
-import { OpenedPartsLine, ViewOnlyLine } from './_components/view-only-line';
+import { OpenedPartsLine, SwitchedOffLine, ViewOnlyLine } from './_components/view-only-line';
 import { openedParts, type SupplierSeatKind } from '@/lib/supplier-seat';
 import { readSupplierSeats } from '@/lib/supplier-seat.server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { DELEGATE_AREAS, resolveAreaLevel, type DelegateArea, type ModeratorPermissions } from '@/lib/delegate-areas';
+import { DELEGATE_AREAS, coordinatorSwitchedOff, resolveAreaLevel, type DelegateArea, type ModeratorPermissions } from '@/lib/delegate-areas';
 import { resolveRailAccount } from '@/app/_components/frontdoor/rail-data';
 import { resolveCommandItems } from '@/app/_components/frontdoor/command-data';
 import { AppPreload } from '@/app/_components/app-preload';
@@ -230,6 +230,8 @@ export default async function EventLayout({ children, panel, params }: Props) {
 
   // 🧩 Whether this person's seat is a SUPPLIER's, open to some parts only (`supplier_seats`): the one line says which.
   let supplierSeatP: Promise<{ kind: SupplierSeatKind; parts: DelegateArea[] } | null> = Promise.resolve(null);
+  // 🔀 …and whether the hosts switched a coordinator's seat Off: said once, or a closed part would read as an empty one.
+  let switchedOff = false;
 
   // Authorization (per acceptance criterion: 404 for non-couples).
   // 🔁 A schema-cache BLIP is retried, and one that outlasts the window throws
@@ -346,6 +348,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
       coordinatorCheckInP = applyDelegateAccessWindow(supabase, eventId, seat.permissions_json ?? null, false)
         .then((p) => resolveAreaLevel(p, 'guest_list') !== null)
         .catch(() => false);
+      switchedOff = coordinatorSwitchedOff(seat.permissions_json ?? null);
       supplierSeatP = readSupplierSeats(createAdminClient(), eventId)
         .then((seats) => {
           const kind = seats?.get(user.id)?.kind;
@@ -914,6 +917,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                   (owner 2026-09-28). Renders nothing for everyone else. */}
               <CohostWelcome eventId={eventId} userId={user.id} />
               {limitedHelper ? <ViewOnlyLine editable={limitedHelper.editable} /> : null}
+              {switchedOff && !supplierSeat ? <SwitchedOffLine /> : null}
               {supplierSeat ? <OpenedPartsLine parts={supplierSeat.parts} kind={supplierSeat.kind} /> : null}
               {/* 💾 Whose last-seen data the five main pages keep and show
                   (owner 2026-10-02, DECISION_LOG "LAST-SEEN DATA SHOWS
@@ -923,7 +927,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                 {/* 👀 WHO'S HERE — the event's ONE presence channel, joined here so it lives while the person moves
                     between this event's pages (owner 2026-10-29). Home's card reads it; nothing else joins one. */}
                 <EventTeamPresence
-                  enabled={teamPresenceEnabled() && !supplierSeat}
+                  enabled={teamPresenceEnabled() && !supplierSeat && !switchedOff}
                   eventId={eventId}
                   me={{ id: user.id, name: firstName(switcherData.displayName), role: teamRole, photo: switcherData.photoUrl ?? null }}
                 >

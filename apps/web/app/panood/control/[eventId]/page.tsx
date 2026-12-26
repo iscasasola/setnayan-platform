@@ -112,7 +112,7 @@ import { FacebookDualStreamCard } from '@/app/_components/facebook-dual-stream-c
 import { LiveStudioRecordingsCard } from '@/app/_components/live-studio-recordings-card';
 import { readEventWatchUrls } from '@/lib/watch-live-links';
 import { TransportRow } from './transport-row';
-import { CameraFeedsProvider, ChannelVideo } from './_components/camera-feeds';
+import { CameraFeedsProvider, ChannelReady, ChannelVideo } from './_components/camera-feeds';
 import { ProgramBridgeHost } from './_components/program-bridge';
 import { DesktopEncoderHost } from './_components/desktop-encoder-host';
 import { SetupSheet } from './_components/setup-sheet';
@@ -531,6 +531,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   // phone has joined it. Null means there is genuinely nothing to show, and the
   // honest placeholder stays.
   const programSlot = mainStageZone?.camera?.slot ?? null;
+  const cameraSlots = zones.flatMap((z) => (z.camera && !z.camera.revoked ? [z.camera.slot] : []));
   // Real media only flows when the owner has flipped streaming on (the
   // couple's-unrepeatable-day gate). OFF → no peer connection, no picture, and the
   // placeholder says so rather than a black rectangle pretending to be a feed.
@@ -1035,7 +1036,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
           every tile must subscribe to the SAME connection — two viewers would
           fight and one of them would go black. See _components/camera-feeds.tsx. For the same reason somebody who may
           only look never connects: their screen would take the pictures from whoever runs the show. */}
-      <CameraFeedsProvider eventId={eventId} streamingEnabled={streamingOn && runs}>
+      <CameraFeedsProvider eventId={eventId} streamingEnabled={streamingOn && runs} slots={cameraSlots}>
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pt-2 lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-stretch lg:gap-3 lg:px-3">
         {/* ── LEFT · CH 1 monitor + transport. Never scrolls. ───────────────── */}
         <div data-lsc-left
@@ -2920,7 +2921,19 @@ function TileSurface({
   // Second line: the host's venue grouping when they set one, and always the honest
   // answer to "is a camera actually on this channel yet?".
   const ready = tile.kind === 'zone' ? channelReadyCaption(tile.status) : null;
-  const metaLine = subtitle ?? (tile.venue && ready ? `${tile.venue} · ${ready}` : (tile.venue ?? ready));
+  const metaLine =
+    subtitle ??
+    (tile.venue || ready ? (
+      <>
+        {tile.venue}
+        {ready ? (
+          <ChannelReady slot={slot ?? null}>
+            {tile.venue ? ' · ' : null}
+            {ready}
+          </ChannelReady>
+        ) : null}
+      </>
+    ) : null);
 
   return (
     <span className="absolute inset-0 block bg-ink/90">
@@ -2934,7 +2947,7 @@ function TileSurface({
 
       {/* WAVE 4 · the channel's live picture, when one genuinely exists. Renders
           nothing at all otherwise, so the honest state above stays visible. */}
-      <ChannelVideo slot={slot ?? null} />
+      <ChannelVideo slot={slot ?? null} small />
 
       {/* Channel chip. Red ONLY when this channel is genuinely on air. */}
       <span

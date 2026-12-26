@@ -8,6 +8,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { countActiveBookings } from '@/lib/package-draft-loader';
+import { packageItemsForSave } from '@/lib/package-save-items';
+import type { DraftPackage } from '@/lib/package-authoring';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
 
 let db: PGlite;
@@ -174,6 +178,7 @@ test('a save replaces the lines and keeps the package online; a name alone keeps
   await set(`UPDATE public.vendor_packages SET is_active = true WHERE package_id = $1`, [p]);
   assert.equal((await save(mine.uid, mine.shop, p, pack({ package_name: 'Hall table', total_price_centavos: 7_000_000 }), [line('Buffet', 0)])).status, 'ok');
   assert.deepEqual(await holds(p), { package_name: 'Hall table', total: 7_000_000, is_active: true, lines: ['Buffet'] });
+  assert.equal(await id(`SELECT (updated_at > created_at)::text FROM public.vendor_packages WHERE package_id = $1`, [p]), 'true', 'the row does not say when it was saved');
   assert.equal((await save(mine.uid, mine.shop, p, pack({ package_name: 'Hall', total_price_centavos: 7_000_000 }), null)).status, 'ok');
   assert.deepEqual((await holds(p)).lines, ['Buffet']);
 });
@@ -223,6 +228,67 @@ test('a booked package takes a new name and nothing else; a declined ask and a r
   assert.equal((await save(mine.uid, mine.shop, asked.pkg, pack(), menu())).status, 'booked', 'an ask waiting for the answer holds the package');
   await set(`UPDATE public.event_vendors SET lock_request_state = 'declined', lock_declined_at = now() WHERE vendor_id = $1`, [asked.anchor]);
   assert.equal((await save(mine.uid, mine.shop, asked.pkg, pack(), menu())).status, 'ok');
+});
+
+/** The reads `countActiveBookings` makes, over the real database. */
+const reader = (uid: string | null) =>
+  ({
+    from: (table: string) => {
+      const where: string[] = [];
+      const args: unknown[] = [];
+      const q = {
+        select: () => q,
+        eq: (c: string, v: unknown) => (args.push(v), where.push(`${c}::text = $${args.length}`), q),
+        in: (c: string, v: unknown[]) => (args.push(v), where.push(`${c}::text = ANY ($${args.length}::text[])`), q),
+        maybeSingle: async () => ({ data: (await run(uid, `SELECT * FROM public.${table} WHERE ${where.join(' AND ')}`, args))[0] ?? null, error: null }),
+        then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) =>
+          run(uid, `SELECT * FROM public.${table} WHERE ${where.join(' AND ')}`, args).then((data) => ({ data, error: null })).then(ok, no),
+      };
+      return q;
+    },
+  }) as unknown as SupabaseClient;
+
+test('the page and the database count the same bookings, in every state one can be in', async () => {
+  const states: [string, boolean, string, number][] = [
+    ['asked', true, ``, 1],
+    ['asked, past the deadline', true, `UPDATE public.event_vendors SET lock_request_expires_at = now() - interval '1 hour' WHERE vendor_id = $1`, 0],
+    ['declined', true, `UPDATE public.event_vendors SET lock_request_state = 'declined', lock_declined_at = now() WHERE vendor_id = $1`, 0],
+    ['withdrawn', true, `UPDATE public.event_vendors SET lock_request_state = 'cancelled', lock_request_cancelled_at = now() WHERE vendor_id = $1`, 0],
+    ['booked', false, ``, 1],
+    ['deposit paid', false, `UPDATE public.event_vendors SET status = 'deposit_paid' WHERE vendor_id = $1`, 1],
+    ['finished', false, `UPDATE public.event_vendors SET status = 'complete' WHERE vendor_id = $1`, 1],
+    ['released', false, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = (SELECT event_vendor_package_id FROM public.event_vendors WHERE vendor_id = $1)`, 0],
+    ['booked, its line let go', false, `UPDATE public.event_vendors SET status = 'considering' WHERE vendor_id = $1`, 0],
+    ['booked, its line gone', false, `DELETE FROM public.event_vendors WHERE vendor_id = $1`, 1],
+    ['asked, its line gone', true, `DELETE FROM public.event_vendors WHERE vendor_id = $1`, 0],
+  ];
+  for (const [name, ask, sql, count] of states) {
+    const w = await lock(ask);
+    if (sql) {
+      await db.exec(`SET session_replication_role = replica`);
+      assert.equal((await set(`${sql} RETURNING 1`, [w.anchor])).length, 1, name);
+      await db.exec(`SET session_replication_role = origin`);
+    }
+    const page = await countActiveBookings(reader(mine.uid), reader(null), mine.shop, w.pkg);
+    const database = (await run<{ c: number }>(mine.uid, `SELECT public.package_bookings_to_keep($1) AS c`, [w.pkg]))[0]!.c;
+    assert.deepEqual([page, database], [count, count], name);
+  }
+});
+
+test('the app sends a draft the way the save takes it: parents first, each line in its own place', async () => {
+  const item = (ref: string, more: Row = {}) => ({ ref, canonical_service: 'catering', service_description: ` ${ref} `, is_default_included: true, is_required: false, replacement_value_centavos: 0, options: [], ...more });
+  const draft = {
+    items: [
+      item('Sauce', { is_default_included: false, parentRef: { itemRef: 'Buffet', optionRef: 'lamb' }, pickMin: 1 }),
+      item('Buffet', { maxExtraHours: 2, options: [{ ref: 'lamb', label: ' Lamb ', price_delta_centavos: 0, is_default: false, is_available: true }] }),
+    ],
+  } as unknown as DraftPackage;
+  const lines = packageItemsForSave(draft);
+  assert.ok(lines.ok);
+  const saved = await save(mine.uid, mine.shop, null, pack(), lines.items);
+  assert.deepEqual((await holds(saved.package_id!)).lines, ['Sauce < Lamb', 'Buffet [Lamb]']);
+  const lost = packageItemsForSave({ items: [item('Sauce', { parentRef: { itemRef: 'Gone', optionRef: 'x' } })] } as unknown as DraftPackage);
+  assert.ok(!lost.ok && lost.problems[0]!.code === 'followup_parent_unknown');
 });
 
 /* ── 2 · the removal ─────────────────────────────────────────────────────── */
@@ -321,6 +387,14 @@ test('the release walks, and a release that stopped half way is finished by the 
   assert.equal((await lines()).length, 2);
   assert.equal((await row()).length, 1);
   assert.deepEqual([(await standing(w)).status, (await standing(w)).total], ['released', 80_000]);
+});
+
+test('a supplier row that goes first leaves the booking without it, for a couple’s own session', async () => {
+  const w = await lock();
+  assert.equal((await run(w.couple, `DELETE FROM public.event_vendors WHERE vendor_id = $1 RETURNING vendor_id`, [w.anchor])).length, 1);
+  const main = await id(`SELECT COALESCE(primary_event_vendor_id::text, 'none') FROM public.event_vendor_packages WHERE booking_id = $1`, [w.booking]);
+  assert.equal(main, 'none');
+  assert.equal((await run(w.couple, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1 RETURNING booking_id`, [w.booking])).length, 1);
 });
 
 test('a host cannot write the agreed figures, the copy, a yes or somebody else’s line', async () => {

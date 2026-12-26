@@ -35,7 +35,45 @@ test('the control room’s controls are drawn for whoever may run the broadcast,
   const access = read('lib/panood-control-room-access.ts');
   assert.match(access, /mayChangePart\(eventId, 'photos'\)\]\);\s*return opens && changes;/);
   const setup = read('app/dashboard/[eventId]/studio/panood/setup/actions.ts');
-  for (const fn of ['goLivePanood', 'endPanoodBroadcast']) assert.match(setup.slice(setup.indexOf(`export async function ${fn}`)).slice(0, 200), /refuseLimitedHelper\(eventId, 'photos'\)/, fn);
+  assert.match(setup, /if \(user && \(await mayRunLiveStudio\(eventId, user\.id\)\)\) return null;/);
+  for (const fn of ['goLivePanood', 'endPanoodBroadcast']) {
+    const body = setup.slice(setup.indexOf(`export async function ${fn}`)).split(/^}/m)[0]!;
+    const asked = body.indexOf('const refused = await showIsNotTheirs(eventId);\n  if (refused) return { error: refused };');
+    assert.ok(asked > 0, `${fn} does not ask who runs the show`);
+    // Nothing is read, claimed or written before the answer.
+    for (const later of ['createAdminClient()', 'resolveEventBroadcastToken', 'getEventYoutubeAccessToken', 'getActivePanoodBroadcast', 'completePanoodBroadcast', 'createClient()']) {
+      const at = body.indexOf(later);
+      assert.ok(at === -1 || at > asked, `${fn}: ${later} comes before the question`);
+    }
+  }
+});
+
+test('what whoever runs the show presses is also kept: the question first, then one write for this event', () => {
+  const actions = read('app/panood/control/[eventId]/actions.ts');
+  const parts = actions.split(/^export async function /m).slice(1);
+  const pressed = parts.filter((a) => a.includes('await requireHostMembership(eventId);'));
+  assert.ok(pressed.length >= 20, `${pressed.length} actions ask the question`);
+  for (const a of pressed) {
+    const name = a.slice(0, a.indexOf('('));
+    const asked = a.indexOf('await requireHostMembership(eventId);');
+    assert.doesNotMatch(a, /await createClient\(\)/, `${name} writes as the person, whom the table may not know`);
+    const service = a.indexOf('createAdminClient()');
+    assert.ok(service === -1 || service > asked, `${name} opens the service client before the question`);
+    // Every statement on a table names the event the question was about, so an id from another event finds nothing.
+    for (const q of a.matchAll(/\.from\('(\w+)'\)([\s\S]*?);/g)) {
+      assert.match(q[2]!, /\.eq\('event_id', eventId\)|event_id: eventId/, `${name}: ${q[1]} without its event`);
+      // A write names its columns; nothing the browser sent goes through whole.
+      const written = q[2]!.match(/\.(?:update|insert|upsert)\(([\s\S]*)/)?.[1];
+      if (written) assert.match(written, /^\s*\{/, `${name}: ${q[1]} is written from something it did not spell out`);
+      assert.doesNotMatch(written ?? '', /\.\.\.formData|Object\.fromEntries/, `${name}: ${q[1]} takes the form as it came`);
+      // A write that found no row says so: it is asked for its rows, or it adds one.
+      if (/\.(?:update|delete)\(/.test(q[2]!) && !/_(?:stage|featured): false/.test(q[2]!)) assert.match(q[2]!, /\.select\(/, `${name}: ${q[1]} may change nothing without a word`);
+    }
+    if (/\bzoneId\b/.test(a) && /_stage: false|featured: false/.test(a) && name !== 'addRoamZone') {
+      assert.ok(a.indexOf('isZoneOfEvent(supabase, eventId, zoneId)') < a.indexOf(': false }'), `${name} takes a camera down for one it does not know`);
+      assert.ok(a.includes('isZoneOfEvent('), name);
+    }
+  }
 });
 
 test('the invite page opens for who may send invitations; only the hosts may replace its link', () => {

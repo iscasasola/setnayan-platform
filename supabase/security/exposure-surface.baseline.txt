@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8932
+# facts: 8940
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     702
 #   col       6379
-#   policy    1375
+#   policy    1381
 #   view      9
-#   func      463
+#   func      465
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -7204,6 +7204,8 @@ policy	public.chat_decision_topics|chat_decision_topics_read	mode=PERMISSIVE cmd
 policy	public.chat_file_removals|chat_file_removals_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((user_id = ( SELECT auth.uid() AS uid)) OR (for_everyone AND (EXISTS ( SELECT 1 FROM chat_messages m WHERE (m.message_id = chat_file_removals.message_id))))) check=NULL
 policy	public.chat_message_flags|chat_message_flags_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.chat_message_flags|chat_message_flags_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
+policy	public.chat_message_hearts|chat_message_hearts_a_reader_changes_nothing	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=NULL check=(EXISTS ( SELECT 1 FROM chat_messages m WHERE ((m.message_id = chat_message_hearts.message_id) AND chat_may_write(m.thread_id))))
+policy	public.chat_message_hearts|chat_message_hearts_a_reader_writes_nothing	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(EXISTS ( SELECT 1 FROM chat_messages m WHERE ((m.message_id = chat_message_hearts.message_id) AND chat_may_write(m.thread_id))))
 policy	public.chat_message_hearts|chat_message_hearts_block_guard_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT chat_pair_is_blocked(event_id, vendor_profile_id))
 policy	public.chat_message_hearts|chat_message_hearts_block_guard_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=NULL check=(NOT chat_pair_is_blocked(event_id, vendor_profile_id))
 policy	public.chat_message_hearts|chat_message_hearts_follow_the_message	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(EXISTS ( SELECT 1 FROM chat_messages m WHERE (m.message_id = chat_message_hearts.message_id))) check=NULL
@@ -7214,6 +7216,7 @@ policy	public.chat_message_hearts|chat_message_hearts_own_update	mode=PERMISSIVE
 policy	public.chat_message_reminders|chat_message_reminders_own_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=NULL
 policy	public.chat_message_reminders|chat_message_reminders_own_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((user_id = ( SELECT auth.uid() AS uid)) AND (delivered_at IS NULL) AND (remind_at > (now() - '00:01:00'::interval)) AND (remind_at <= (now() + '366 days'::interval)) AND (EXISTS ( SELECT 1 FROM chat_messages m WHERE ((m.message_id = chat_message_reminders.message_id) AND (m.thread_id = chat_message_reminders.thread_id) AND (m.unsent_at IS NULL)))))
 policy	public.chat_message_reminders|chat_message_reminders_own_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(user_id = ( SELECT auth.uid() AS uid)) check=NULL
+policy	public.chat_messages|chat_messages_a_reader_writes_nothing	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=chat_may_write(thread_id)
 policy	public.chat_messages|chat_messages_a_removed_member_reads_nothing	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IS NULL) OR (NOT (vendor_profile_id IN ( SELECT chat_lost_shop_ids() AS chat_lost_shop_ids))) OR (thread_id IN ( SELECT current_thread_ids() AS current_thread_ids)) OR (( SELECT is_admin() AS is_admin) AND chat_private_in_dispute(event_id, vendor_profile_id))) check=NULL
 policy	public.chat_messages|chat_messages_a_removed_member_writes_nothing	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT chat_shop_seat_is_lost(vendor_profile_id)) OR ((thread_id IN ( SELECT current_thread_ids() AS current_thread_ids)) AND (sender_role IS DISTINCT FROM 'vendor'::chat_sender_role)))
 policy	public.chat_messages|chat_messages_block_guard	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT chat_pair_is_blocked(event_id, vendor_profile_id))
@@ -7397,6 +7400,9 @@ policy	public.event_editorial|lh_ro_del_event_editorial	mode=RESTRICTIVE cmd=DEL
 policy	public.event_editorial|lh_ro_ins_event_editorial	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT is_limited_helper(event_id))
 policy	public.event_editorial|lh_ro_upd_event_editorial	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
 policy	public.event_editorial|pt_read_event_editorial	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('invitations'::text) AS seat_closed_event_ids))) check=NULL
+policy	public.event_egift_methods|egift_methods_open_delete	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (event_id IN ( SELECT egift_methods_closed_event_ids() AS egift_methods_closed_event_ids))) check=NULL
+policy	public.event_egift_methods|egift_methods_open_insert	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (event_id IN ( SELECT egift_methods_closed_event_ids() AS egift_methods_closed_event_ids)))
+policy	public.event_egift_methods|egift_methods_open_update	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (event_id IN ( SELECT egift_methods_closed_event_ids() AS egift_methods_closed_event_ids))) check=(NOT (event_id IN ( SELECT egift_methods_closed_event_ids() AS egift_methods_closed_event_ids)))
 policy	public.event_egift_methods|event_egift_methods_host_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=((event_id IN ( SELECT event_moderators.event_id FROM event_moderators WHERE ((event_moderators.user_id = ( SELECT auth.uid() AS uid)) AND (event_moderators.accepted_at IS NOT NULL) AND (event_moderators.removed_at IS NULL)))) OR (event_id IN ( SELECT event_members.event_id FROM event_members WHERE ((event_members.user_id = ( SELECT auth.uid() AS uid)) AND (event_members.member_type = 'couple'::member_type)))) OR ( SELECT is_admin() AS is_admin)) check=((event_id IN ( SELECT event_moderators.event_id FROM event_moderators WHERE ((event_moderators.user_id = ( SELECT auth.uid() AS uid)) AND (event_moderators.accepted_at IS NOT NULL) AND (event_moderators.removed_at IS NULL)))) OR (event_id IN ( SELECT event_members.event_id FROM event_members WHERE ((event_members.user_id = ( SELECT auth.uid() AS uid)) AND (event_members.member_type = 'couple'::member_type)))) OR ( SELECT is_admin() AS is_admin))
 policy	public.event_egift_methods|lh_ro_del_event_egift_methods	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
 policy	public.event_egift_methods|lh_ro_ins_event_egift_methods	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT is_limited_helper(event_id))
@@ -8585,6 +8591,7 @@ func	public.chat_last_lines(p_thread_ids uuid[])	secdef=no exec=authenticated se
 func	public.chat_lost_shop_ids()	secdef=yes exec=authenticated search_path=public
 func	public.chat_mask_money_json(p_value jsonb)	secdef=no exec=authenticated search_path=public
 func	public.chat_mask_pesos(p_text text)	secdef=no exec=authenticated search_path=public
+func	public.chat_may_write(p_thread_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_money_hidden(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_pair_is_blocked(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_poll_close(p_poll_id uuid)	secdef=yes exec=authenticated search_path=public
@@ -8663,6 +8670,7 @@ func	public.demand_radar_admin()	secdef=yes exec=anon,authenticated search_path=
 func	public.demand_radar_for_vendor(p_vendor_profile_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.detect_self_review_signal(p_vendor_profile_id uuid, p_reviewer_user_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.edit_my_chat_message(p_message_id uuid, p_body text)	secdef=yes exec=authenticated search_path=public
+func	public.egift_methods_closed_event_ids()	secdef=yes exec=authenticated search_path=public
 func	public.ensure_papic_auto_missions(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.ensure_papic_board(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.evaluate_earned_token_expiry(p_vendor_id uuid)	secdef=no exec=anon,authenticated search_path=UNPINNED

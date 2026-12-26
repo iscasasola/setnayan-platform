@@ -9,10 +9,13 @@ import type { SavePackageResult } from '@/app/vendor-dashboard/packages/actions'
 /** The house warning's lines — what deleting a bundle does (its cards are untouched; nothing booked can be deleted). */
 export const BUNDLE_DELETE_WARNING = ['The bundle leaves your shop and couples stop seeing it.', 'Its service cards stay as they are.'] as const;
 
+/** Said whenever the bookings of a package could not be counted: nothing is saved, taken offline or deleted. */
+export const BOOKINGS_UNCHECKED = 'We couldn’t check if a couple has booked this. Try again.';
+
 /** Why this bundle may not go offline or be deleted right now — null when it may. An unread count is never "none". */
 export function bundleHoldLine(openBookings: number | null): string | null {
-  if (openBookings === null) return 'Couldn’t check this bundle’s bookings — try again in a moment.';
-  if (openBookings > 0) return `${formatCount(openBookings)} open ${openBookings === 1 ? 'booking' : 'bookings'} — it stays online until ${openBookings === 1 ? 'it is' : 'they are'} complete.`;
+  if (openBookings === null) return BOOKINGS_UNCHECKED;
+  if (openBookings > 0) return `${formatCount(openBookings)} ${openBookings === 1 ? 'booking shows' : 'bookings show'} this bundle — it stays online.`;
   return null;
 }
 
@@ -24,7 +27,8 @@ export function bundleHoldLine(openBookings: number | null): string | null {
 export function bundleRowRefusal(res: SavePackageResult): string | null {
   if (res.status === 'ok') return null;
   if (res.status === 'invalid') return res.problems.map((p) => p.message).join('\n');
-  if (res.status === 'frozen') return 'It has open bookings — it stays online until they are complete.';
+  if (res.status === 'frozen' && res.changed.includes('has_bookings')) return 'A couple asked for or booked this bundle, so it can’t be deleted.';
+  if (res.status === 'frozen') return 'A couple’s booking shows this bundle — it stays online.';
   if (res.status === 'error') return res.message;
   return 'That change could not be saved.';
 }

@@ -37,6 +37,8 @@ import {
 } from '@/lib/panood-youtube';
 import type { YoutubeStream } from '@/lib/panood-youtube';
 import { refuseLimitedHelper, requireActingSeat } from '@/lib/host-gate';
+import { getCurrentUser } from '@/lib/auth';
+import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
 
 /**
  * Server actions for the Panood setup page's watch-URL field — the FIRST real
@@ -181,16 +183,24 @@ export async function clearPanoodFacebookUrl(formData: FormData): Promise<void> 
  */
 export type GoLiveResult = { ok: true; notice?: string | null } | { error: string };
 
+/** Who may start and end the show: the control room's own question. Null when they may; else what they read. */
+async function showIsNotTheirs(eventId: string): Promise<string | null> {
+  const user = await getCurrentUser();
+  if (user && (await mayRunLiveStudio(eventId, user.id))) return null;
+  return 'The hosts run the live stream, and anyone they gave Photos & memories to edit.';
+}
+
 export async function goLivePanood(eventId: string): Promise<GoLiveResult> {
   await refuseLimitedHelper(eventId, 'photos');
-  // (a) Host-only. requireActingSeat redirects (throws) for non-hosts.
+  // (a) Whoever runs the show, asked before a channel is claimed or anything is written.
   //     This is the ONLY gate on single-cam go-live: it's an auth scope, not a
   //     paywall. Owner model 2026-06-26 — single-cam Panood live is FREE for any
   //     host ("the tool is free; the premium layer is paid"). PANOOD_SYSTEM
   //     gates the PAID multi-camera control-room + broadcast-style overlays
   //     upgrade (built at ./broadcast), so we intentionally do NOT
   //     eventSkuActive-gate go-live.
-  await requireActingSeat(eventId);
+  const refused = await showIsNotTheirs(eventId);
+  if (refused) return { error: refused };
 
   const supabase = await createClient();
 
@@ -371,7 +381,8 @@ export async function goLivePanood(eventId: string): Promise<GoLiveResult> {
   );
   let mirrorFailed = false;
   if (watchUrl) {
-    const { data: mirrored, error: mirrorError } = await supabase
+    // Through the service client: whoever may start the show (asked above) also gets its picture onto the event's page.
+    const { data: mirrored, error: mirrorError } = await createAdminClient()
       .from('events')
       .update({ panood_watch_url: watchUrl })
       .eq('event_id', eventId)
@@ -470,7 +481,8 @@ export async function goLivePanood(eventId: string): Promise<GoLiveResult> {
  */
 export async function endPanoodBroadcast(eventId: string): Promise<GoLiveResult> {
   await refuseLimitedHelper(eventId, 'photos');
-  await requireActingSeat(eventId);
+  const refused = await showIsNotTheirs(eventId);
+  if (refused) return { error: refused };
 
   // Read the active row first (broadcast_id needed for the YouTube transition),
   // then close it in the DB so the couple can always stop even if YouTube errors.
@@ -564,8 +576,7 @@ export async function endPanoodBroadcast(eventId: string): Promise<GoLiveResult>
   // surprising behaviour, and it would cost them a re-paste on any
   // end-then-restart. The Facebook link is host-removable above and stops
   // rendering on its own when the live window closes.
-  const supabase = await createClient();
-  const { data: clearedRows, error: clearError } = await supabase
+  const { data: clearedRows, error: clearError } = await createAdminClient()
     .from('events')
     .update({ panood_watch_url: null })
     .eq('event_id', eventId)

@@ -23,6 +23,7 @@ import {
   PIN_TOPIC,
   collapsedLine,
   countdownLabel,
+  pinAction,
   pinPress,
   stackPins,
   waitingLine,
@@ -204,7 +205,7 @@ export function ChatPins({
           tone={tone}
           kicker={kicker}
           line={f.title}
-          action={tone === 'waiting' ? `Waiting for ${f.themName ?? 'them'}` : tone === 'blocker' ? 'Open ›' : 'Answer ›'}
+          action={tone === 'waiting' ? `Waiting for ${f.themName ?? 'them'}` : tone === 'blocker' ? 'Open ›' : pinAction(f, Boolean(body))}
           expanded={body ? openKey === f.key : undefined}
           onPress={() => {
             if (tone === 'blocker' && onBlocker) return onBlocker(f.key);

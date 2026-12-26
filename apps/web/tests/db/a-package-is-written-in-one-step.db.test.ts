@@ -357,6 +357,24 @@ test('only the server takes a line out, and only for one of the couple', async (
   assert.equal((await standing(w)).total, 80_000);
 });
 
+test('the minimum is told to a host, and never to somebody whose amounts are hidden', async () => {
+  const w = await lock();
+  await pay(w);
+  const helper = await user(`helper${++n}@one-step.test`);
+  await set(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'coordinator')`, [w.event, helper]);
+  await set(
+    `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, 'wedding_planner_external', now(), '{"areas":{"vendors":"edit"}}'::jsonb)`,
+    [w.event, helper],
+  );
+  const hidden = async (uid: string) => (await run<{ h: boolean }>(uid, `SELECT public.chat_money_hidden($1, $2) AS h`, [w.event, mine.shop]))[0]!.h;
+  const reads = async (uid: string) => (await run(uid, `SELECT booking_id FROM public.event_vendor_packages WHERE booking_id = $1`, [w.booking])).length;
+  assert.deepEqual([await hidden(w.couple), await reads(w.couple)], [false, 1]);
+  assert.deepEqual([await hidden(helper), await reads(helper)], [true, 0], 'removeItemFromPackage stops at a booking it cannot read');
+  assert.deepEqual(await takeOut(w, w.items[1]!, 70_000), { status: 'below_floor', floor_centavos: 8_000_000 });
+  await assert.rejects(takeOut(w, w.items[1]!, 70_000, { actor: helper }), (e: Error) => /NOT_THE_COUPLE/.test(e.message) && !/[0-9]/.test(e.message));
+  assert.equal((await standing(w)).total, 80_000);
+});
+
 /* ── 2b · the release ────────────────────────────────────────────────────── */
 
 const letGo = async (w: World, actor = w.couple, as: string | null = null) =>

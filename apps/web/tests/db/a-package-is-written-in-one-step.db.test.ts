@@ -401,7 +401,7 @@ test('a release lets the rows, the booking and its own place go together', async
 
   assert.deepEqual(await letGo(w), { status: 'released', vendor_profile_id: mine.shop });
   const after = await standing(w);
-  assert.deepEqual([after.status, after.total, after.rows], ['released', 80_000, ['anchor:considering', 'covered:considering']]);
+  assert.deepEqual([after.status, after.total, after.rows], ['released', 80_000, ['covered:considering']]);
   assert.deepEqual((await held()).map((r) => r.event_vendor_id), [beside], 'another booking on the event keeps its place');
   assert.equal(await id(`SELECT lock_request_state FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor]), 'cancelled');
   assert.equal((await letGo(w)).status, 'already');
@@ -480,6 +480,35 @@ test('the shop’s yes books the package', async () => {
   const said = await run<{ r: { status: string } }>(mine.uid, `SELECT public.vendor_agree_to_lock($1) AS r`, [w.anchor]);
   assert.equal(said[0]!.r.status, 'ok');
   assert.deepEqual([(await standing(w)).status, (await standing(w)).rows], ['locked', ['anchor:contracted', 'covered:contracted']]);
+});
+
+const agree = async (row: string) => (await run<{ r: { status: string; package_lines_booked?: number } }>(mine.uid, `SELECT public.vendor_agree_to_lock($1) AS r`, [row]))[0]!.r;
+const askAgain = (w: World) =>
+  run(w.couple, `UPDATE public.event_vendors SET lock_request_state = 'pending', lock_requested_at = now(), lock_requested_by_user_id = $2 WHERE vendor_id = $1 RETURNING vendor_id`, [w.anchor, w.couple]);
+const own = async (w: World) =>
+  (await set<Row>(`SELECT status, package_role, event_vendor_package_id AS package, package_item_id AS item, total_cost_php::int AS total FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor]))[0]!;
+
+test('after a release the supplier is a booking on its own: its yes books only itself, at a total of its own', async () => {
+  const w = await lock();
+  assert.equal((await letGo(w)).status, 'released');
+  assert.deepEqual(await own(w), { status: 'considering', package_role: null, package: null, item: null, total: null });
+  const kept = async () => (await set<Row>(`SELECT status, total_locked_centavos::int / 100 AS total, primary_event_vendor_id AS main, customizations_json ? 'agreed_package' AS copy FROM public.event_vendor_packages WHERE booking_id = $1`, [w.booking]))[0]!;
+  const record = { status: 'released', total: 80_000, main: w.anchor, copy: true };
+  assert.deepEqual(await kept(), record);
+
+  assert.equal((await askAgain(w)).length, 1);
+  assert.deepEqual([(await agree(w.anchor)).status, await own(w)], ['ok', { status: 'contracted', package_role: null, package: null, item: null, total: null }]);
+  assert.deepEqual([await kept(), (await standing(w)).rows], [record, ['covered:considering']], 'the released package came back');
+  await run(w.couple, `UPDATE public.event_vendors SET total_cost_php = 45000 WHERE vendor_id = $1`, [w.anchor]);
+  assert.equal((await own(w)).total, 45_000, 'a new total cannot be agreed');
+});
+
+test('a row that still names a package released before is answered for by itself', async () => {
+  const w = await lock();
+  await run(w.couple, `UPDATE public.event_vendors SET status = 'considering' WHERE event_id = $1 AND event_vendor_package_id = $2`, [w.event, w.booking]);
+  await run(w.couple, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1`, [w.booking]);
+  await askAgain(w);
+  assert.deepEqual([(await agree(w.anchor)).package_lines_booked, (await standing(w)).status, (await standing(w)).rows], [0, 'released', ['anchor:contracted', 'covered:considering']]);
 });
 
 test('the release of the app live before this one walks, and one that stopped half way is finished by the next press', async () => {

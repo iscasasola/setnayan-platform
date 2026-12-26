@@ -37,38 +37,20 @@ function safeFileName(name: string): string {
 // Resolve the event_vendors booking a contract covers, by matching
 // (event_id, vendor_profile_id == marketplace_vendor_id). Returns the booking's
 // vendor_id (the event_vendors PK) or null when the couple hasn't booked this
-// vendor. Prefers the resolve_event_vendor_for_contract() RPC; falls back to a
-// direct query, then to null — so an unmigrated prod never breaks upload.
+// vendor. Only through resolve_event_vendor_for_contract(), which asks whose
+// shop is calling: a shop's own session reads no event_vendors row. A failed
+// answer is logged and the contract is kept without its link.
 async function resolveEventVendorId(
   supabase: Awaited<ReturnType<typeof createClient>>,
   eventId: string,
   vendorProfileId: string,
 ): Promise<string | null> {
-  try {
-    const { data, error } = await supabase.rpc('resolve_event_vendor_for_contract', {
-      p_event_id: eventId,
-      p_vendor_profile_id: vendorProfileId,
-    });
-    if (error) console.error('[supabase-error] app/vendor-dashboard/contracts/actions.ts · rpc:resolve_event_vendor_for_contract', error);
-    if (!error && typeof data === 'string') return data;
-  } catch {
-    /* RPC missing (pre-migration) — fall through to the direct query */
-  }
-  const { data, error } = await supabase
-    .from('event_vendors')
-    .select('vendor_id')
-    .eq('event_id', eventId)
-    .eq('marketplace_vendor_id', vendorProfileId)
-    .is('archived_at', null)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) console.error('[supabase-error] app/vendor-dashboard/contracts/actions.ts · from:event_vendors.select', error);
-  if (error) {
-    // 42703 (column missing) / 42883 etc → graceful-degrade, link stays null.
-    return null;
-  }
-  return (data?.vendor_id as string | undefined) ?? null;
+  const { data, error } = await supabase.rpc('resolve_event_vendor_for_contract', {
+    p_event_id: eventId,
+    p_vendor_profile_id: vendorProfileId,
+  });
+  if (error) console.error('[supabase-error] app/vendor-dashboard/contracts/actions.ts · rpc:resolve_event_vendor_for_contract', error);
+  return !error && typeof data === 'string' ? data : null;
 }
 
 // ----------------------------------------------------------------------------
@@ -132,7 +114,6 @@ export async function uploadVendorContract(formData: FormData) {
   // contract can mark the booking. Best-effort: a contract may be uploaded
   // before the couple has booked the vendor, in which case there's no row to
   // link (event_vendor_id stays null and the booking simply has no contract).
-  // Graceful-degrade if the column/RPC isn't present yet (pre-migration prod).
   const eventVendorId = await resolveEventVendorId(
     supabase,
     eventId,

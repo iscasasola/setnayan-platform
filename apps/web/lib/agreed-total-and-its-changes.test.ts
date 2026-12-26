@@ -456,10 +456,12 @@ test('only the two server functions stamp is_change_delta', () => {
 test('the couple’s card shows a change separately, and cannot delete it', () => {
   const src = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
   assert.ok(
-    src.includes('Changes you both agreed'),
+    src.includes('Changes since you booked'),
     'the change section lost its heading — a settled delta is back among the ' +
-      'couple’s own additions with nothing saying the supplier agreed to it',
+      'couple’s own additions with nothing saying what it is',
   );
+  // A line the couple took out of a package stands here too, and that was theirs alone.
+  assert.ok(!src.includes('you both agreed'), 'the heading says the supplier agreed to a line the couple took out');
   assert.ok(
     (src.match(/changeLines\.map/g) ?? []).length === 1,
     'the change lines are no longer rendered as their own list',
@@ -492,7 +494,7 @@ test('the card prints BOTH numbers around the changes, from the same arithmetic'
       'a second computation of "the price before changes" is how two numbers drift',
   );
   const card = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
-  const at = card.indexOf('Changes you both agreed');
+  const at = card.indexOf('Changes since you booked');
   assert.ok(at >= 0, 'the change section is gone — re-anchor');
   const end = card.indexOf("{priceSource === 'manual'", at);
   assert.ok(end > at, 'the change section no longer sits above the manual-entry block — re-anchor');
@@ -915,6 +917,8 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
 
 /** NOT A PRICE SHOWN TO A PERSON — each with the reason that makes it so. */
 const NOT_A_PRICE_SHOWN: Record<string, string> = {
+  'lib/booking-cancel-refusal.ts':
+    'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',
   'lib/cancelled-quote.server.ts':
     'CLEARS the price a cancelled booking’s accepted quote had written (owner 25 Dec 2026) — it compares the stored headline to that quote’s total and shows nothing',
   'lib/booking-cost-write.ts':

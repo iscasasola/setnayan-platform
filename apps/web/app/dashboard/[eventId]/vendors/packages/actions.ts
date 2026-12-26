@@ -25,6 +25,7 @@ import {
   bookedPackage,
   buildAgreedPackage,
   liveMatchesBooking,
+  readAgreedPackage,
 } from '@/lib/package-agreed-copy';
 import { takePackageLineOut } from '@/lib/package-removal-money';
 import { packageLineTakenOutNotice } from '@/lib/change-order-notice';
@@ -50,6 +51,8 @@ import {
   type VendorPackageWithItems,
 } from '@/lib/vendor-packages';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
+import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
 import { demoBookingRefusal } from '@/lib/demo-scope';
 import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { routes } from '@/lib/routes';
@@ -740,6 +743,8 @@ export type ReleasePackageResult =
   | { status: 'already_released' }
   | { status: 'error'; message: string };
 
+const NOT_RELEASED = 'We couldn’t release this package, so nothing was changed. Reload the page and try again.';
+
 /**
  * Release a locked package. Reverts every cascade-created event_vendors
  * row back to 'considering' status (preserves the row so the host can
@@ -749,57 +754,70 @@ export type ReleasePackageResult =
  * Reverting rather than deleting keeps the host's history intact + lets
  * them re-lock without losing context. Per-row deletion remains
  * available via the existing deleteVendor action.
+ *
+ * A paid booking ends through the same steps, package or not: the shared question refuses it here in words, and the
+ * page shows them with the way on. Answers come back as `{ status: 'error', message }`: a thrown one loses its words.
  */
-export async function releasePackage(formData: FormData) {
+export async function releasePackage(formData: FormData): Promise<{ status: 'ok' } | { status: 'error'; message: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
   const bookingId = formData.get('booking_id');
-  if (typeof eventId !== 'string' || typeof bookingId !== 'string') {
-    throw new Error('Invalid input');
-  }
+  if (typeof eventId !== 'string' || typeof bookingId !== 'string') return { status: 'error', message: NOT_RELEASED };
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
+  const refresh = () => {
+    revalidatePath(`/dashboard/${eventId}`);
+    revalidatePath(`/dashboard/${eventId}/vendors`);
+    revalidatePath(`/dashboard/${eventId}/vendors/packages/${bookingId}`);
+  };
 
-  // Load the booking; RLS enforces host scope but we still want a clean
-  // not-found vs already-released distinction for UX copy.
-  const { data: booking } = await supabase
+  const { data: booking, error: bookingReadErr } = await supabase
     .from('event_vendor_packages')
-    .select('booking_id, status, event_id')
+    .select('booking_id, status, package_id, customizations_json')
     .eq('booking_id', bookingId)
     .eq('event_id', eventId)
     .maybeSingle();
-  if (!booking) throw new Error('Package booking not found');
+  if (bookingReadErr) console.error('[supabase-error] releasePackage: the booking', bookingReadErr);
+  if (!booking) return { status: 'error', message: NOT_RELEASED };
   if (booking.status === 'released') {
-    // Already released — no-op, just revalidate so the UI catches up.
-    revalidatePath(`/dashboard/${eventId}`);
-    revalidatePath(`/dashboard/${eventId}/vendors`);
-    return;
+    // Already released — just let the screen catch up.
+    refresh();
+    return { status: 'ok' };
   }
 
-  // 1. Revert linked event_vendors rows to 'considering'. The FK back-
-  //    link stays so the planning-card "from package" badge persists
-  //    (the host can see this was once a package booking).
-  const { error: revertErr } = await supabase
-    .from('event_vendors')
-    .update({ status: 'considering' })
-    .eq('event_id', eventId)
-    .eq('event_vendor_package_id', bookingId);
-  if (revertErr) throw new Error(revertErr.message);
+  // MAY IT BE RELEASED BY A BUTTON? The question a single supplier's cancel asks, over every supplier row of the package.
+  const refusal = await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: bookingId }, 'release');
+  if (refusal) return { status: 'error', message: refusal.message };
 
-  // 2. Mark the booking released.
-  const { error: bookingErr } = await supabase
-    .from('event_vendor_packages')
-    .update({ status: 'released', released_at: new Date().toISOString() })
-    .eq('booking_id', bookingId);
-  if (bookingErr) throw new Error(bookingErr.message);
+  // The rows, the booking and the place it held, in one step; the database asks about payments again while it holds them.
+  const admin = createMoneyWriterClient();
+  const { data, error } = await admin.rpc('release_package', { p_actor: user.id, p_event_id: eventId, p_booking_id: bookingId });
+  const said = (data ?? {}) as { status?: string; vendor_profile_id?: string | null };
+  if (error || (said.status !== 'released' && said.status !== 'already')) {
+    // Something changed since the question above: ask it again, for its own words.
+    const now = said.status === 'money_moved' || said.status === 'payment_logged' ? await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: bookingId }, 'release') : null;
+    if (!now) console.error('[supabase-error] releasePackage · rpc:release_package', error ?? said);
+    return { status: 'error', message: now?.message ?? NOT_RELEASED };
+  }
 
-  revalidatePath(`/dashboard/${eventId}`);
-  revalidatePath(`/dashboard/${eventId}/vendors`);
-  revalidatePath(`/dashboard/${eventId}/vendors/packages/${bookingId}`);
+  // The shop is told, as when a single supplier is cancelled.
+  const shopId = said.status === 'released' ? said.vendor_profile_id : null;
+  if (shopId) {
+    const { data: live } = await admin.from('vendor_packages').select('package_name').eq('package_id', booking.package_id).maybeSingle();
+    await tellShopBookingCancelled(admin, {
+      eventId,
+      vendorProfileId: shopId,
+      hostUserId: user.id,
+      packageName: readAgreedPackage(booking)?.package.package_name ?? live?.package_name ?? 'booked',
+    });
+  }
+
+  refresh();
+  return { status: 'ok' };
 }
 
 /* ──────────────────────────────────────────────────────────────────────── */

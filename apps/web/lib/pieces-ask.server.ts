@@ -1,5 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { readOwnAsk } from '@/lib/own-ask';
 
 /**
  * 🪑 THE PIECES ASK (Availability plan step 4, owner ruling 2, DECISION_LOG 2026-11-19 "AVAILABILITY STEPS 3 AND 4
@@ -18,28 +20,23 @@ export type PiecesAsk = {
   asked: number | null;
 };
 
-export async function piecesAskOf(supabase: SupabaseClient, eventVendorId: string): Promise<PiecesAsk | null> {
+export async function piecesAskOf(supabase: SupabaseClient, eventVendorId: string, admin: SupabaseClient = createAdminClient()): Promise<PiecesAsk | null> {
   try {
-    const { data: ev, error } = await supabase
-      .from('event_vendors')
-      .select('service_id, booked_quantity')
-      .eq('vendor_id', eventVendorId)
-      .maybeSingle();
-    const row = ev as { service_id: string | null; booked_quantity: number | null } | null;
+    const row = await readOwnAsk(supabase, eventVendorId, admin);
     const serviceId = row?.service_id ?? null;
-    if (error) console.error('[piecesAskOf] booking read failed', error.message);
-    if (error || !serviceId) return null;
-    const { data: card, error: cardErr } = await supabase
+    if (!row || !serviceId) return null;
+    const { data: card, error: cardErr } = await admin
       .from('vendor_services')
       .select('title, availability_style, daily_capacity')
       .eq('vendor_service_id', serviceId)
+      .eq('vendor_profile_id', row.marketplace_vendor_id)
       .maybeSingle();
     if (cardErr) console.error('[piecesAskOf] card read failed', cardErr.message);
     if (cardErr || !card) return null;
     const c = card as { title: string | null; availability_style: string | null; daily_capacity: number | null };
     if (c.availability_style !== 'piece') return null;
     const have = c.daily_capacity && c.daily_capacity >= 1 ? c.daily_capacity : null;
-    return { cardName: c.title?.trim() || 'this card', have, asked: row?.booked_quantity ?? null };
+    return { cardName: c.title?.trim() || 'this card', have, asked: row.booked_quantity ?? null };
   } catch (e) {
     console.error('[piecesAskOf] read threw', e);
     return null;

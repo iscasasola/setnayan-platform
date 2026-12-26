@@ -342,7 +342,8 @@ export function setStripTotalOf(args: {
 }): SetStripTotal {
   const estimate = args.knownPhp > 0 && (args.hasCandidates || args.unpriced > 0);
   if (args.budgetPhp === 'hidden') {
-    return { words: args.knownPhp > 0 ? formatPhp(args.knownPhp) : LIST_WORDS.noPrices, estimate };
+    // A price this seat may not read looks like no price: a total is said only when every one is known.
+    return args.knownPhp > 0 && args.unpriced === 0 ? { words: formatPhp(args.knownPhp), estimate } : { words: '', estimate: false };
   }
   const budget =
     args.budgetPhp === 'unread'

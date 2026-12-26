@@ -1,3 +1,4 @@
+import { mayChangePart } from '@/lib/host-gate';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -107,4 +108,14 @@ export async function isLiveStudioSetupHost(
     .maybeSingle();
   const type = (legacy as { member_type?: string } | null)?.member_type;
   return type === 'couple' || type === 'coordinator';
+}
+
+/**
+ * May this person run the broadcast: start it, end it, cut, add a camera or a screen? Whoever may open the control room
+ * and may also change Photos & memories: the hosts, a coordinator while the hosts' switch is on, and a helper set to
+ * Edit. A helper set to View looks at the control room and changes nothing in it.
+ */
+export async function mayRunLiveStudio(eventId: string, userId: string): Promise<boolean> {
+  const [opens, changes] = await Promise.all([isLiveStudioSetupHost(eventId, userId), mayChangePart(eventId, 'photos')]);
+  return opens && changes;
 }

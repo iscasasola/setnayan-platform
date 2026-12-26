@@ -61,14 +61,7 @@ const WEB = join(HERE, '..', '..');
  * reason it is not repaired here. A line may only be DELETED (by fixing the
  * site); adding one is a decision a reviewer sees.
  */
-const EXEMPT: Record<string, string> = {
-  'app/vendor-dashboard/contracts/actions.ts':
-    'NOT A DEFECT. The direct query is a documented FALLBACK after ' +
-    '`resolve_event_vendor_for_contract`, which is SECURITY DEFINER and VERIFIED ' +
-    'PRESENT IN PRODUCTION (pg_proc, 2026-08-28) — so the fallback is not reached, ' +
-    'and when it is (a pre-migration environment) it degrades to a null link ' +
-    'rather than to a wrong answer.',
-};
+const EXEMPT: Record<string, string> = {};
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -434,4 +427,26 @@ test('lib: the three audit C2 families stay repaired', () => {
     'vendor-first-steps.server.ts reads event_vendors on a handed-in client again — the customers step can never read done',
   );
   assert.match(firstSteps, /\.from\(\s*'event_vendors'\s*\)/, 'the customers step stopped counting event_vendors');
+});
+
+test('lib: the checks around the yes read the ask through its one reader', () => {
+  // Their files are named after what they check, so the walk above does not see them.
+  assert.match(stripComments(readFileSync(join(WEB, 'lib/own-ask.ts'), 'utf8')), /await admin\s*\.from\('event_vendors'\)/);
+  for (const [rel, fn] of [
+    ['lib/closed-day.server.ts', 'closedDayOfAsk'],
+    ['lib/schedule-pools.ts', 'fullSchedulesOfAsk'],
+    ['lib/service-plan-hold.server.ts', 'heldServiceOfAsk'],
+    ['lib/pieces-ask.server.ts', 'piecesAskOf'],
+  ] as const) {
+    const src = stripComments(readFileSync(join(WEB, rel), 'utf8'));
+    const body = src.slice(src.indexOf(`export async function ${fn}(`)).split('\n}\n')[0]!;
+    assert.match(body, /await readOwnAsk\(supabase, eventVendorId, admin\)/, `${fn} reads the ask another way`);
+    assert.doesNotMatch(body, /from\('event_vendors'\)/, `${fn} reads event_vendors itself`);
+  }
+});
+
+test('the line for the admin log is written with the server’s access, and a failed one is said', () => {
+  const src = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/shop/inline-docs-actions.ts'), 'utf8'));
+  assert.match(src, /const \{ error: logErr \} = await createAdminClient\(\)\.from\('admin_audit_log'\)\.insert\([\s\S]*?if \(logErr\) console\.error\(/);
+  assert.doesNotMatch(src, /supabase\s*\.from\('admin_audit_log'\)/, 'the log takes no line from a shop’s own session');
 });

@@ -144,6 +144,10 @@ const AREA_RULES: ReadonlyArray<readonly [string, DelegateArea | null]> = [
   ['studio/patiktok/', 'photos'],
   ['studio/photo-delivery/', 'photos'],
   ['alaala/', 'photos'],
+  // Running the show: whoever may change Photos & memories starts and ends it (`mayRunLiveStudio`). The channel, the
+  // cameras list and the settings around it stay the hosts' own.
+  ['studio/panood/setup/actions.ts#goLivePanood', 'photos'],
+  ['studio/panood/setup/actions.ts#endPanoodBroadcast', 'photos'],
 ];
 
 function areaOf(key: string): DelegateArea | null {

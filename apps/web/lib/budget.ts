@@ -158,7 +158,7 @@ export type VendorBudgetSummary = {
    * The agreed price BEFORE any change agreed after the lock — `basePart` of
    * `resolveAgreedTotal`, so `itemizedTotal === agreedBeforeChanges + Σ change
    * lines` by construction (the same expression, not a second sum). The card
-   * prints it above the "Changes you both agreed" lines so a couple sees the
+   * prints it above the "Changes since you booked" lines so a couple sees the
    * ₱100,000 they agreed, the −₱15,000 beside it, and the ₱85,000 it now is —
    * owner 2026-09-09, "Both, shown separately".
    */

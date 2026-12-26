@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { isLiveStudioSetupHost } from '@/lib/panood-control-room-access';
+import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
 import { mintEncoderClaim } from '@/lib/live-studio-encoder-claims';
 
 /**
@@ -10,7 +10,7 @@ import { mintEncoderClaim } from '@/lib/live-studio-encoder-claims';
  *
  * Called from the webview (never from Rust — Rust only ever sees the resulting
  * `claimToken`, and this route never returns a stream key). It asks what the Live
- * Studio's own controls and the token route beside it ask (`isLiveStudioSetupHost`).
+ * Studio's own controls and the token route beside it ask (`mayRunLiveStudio`).
  * The claim is bound server-side to whichever `panood_broadcasts` row is currently
  * active for the event — the client never supplies a broadcast id, so it cannot
  * mint a claim for a broadcast it doesn't own.
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
-  if (!(await isLiveStudioSetupHost(eventId, user.id))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  if (!(await mayRunLiveStudio(eventId, user.id))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
   const claim = await mintEncoderClaim(eventId, user.id);
   if (!claim) {

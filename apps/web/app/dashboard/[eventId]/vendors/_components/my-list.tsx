@@ -272,15 +272,17 @@ export function MyList({
             <p className="mt-1 text-sn-sm text-ink/70">
               {formatCount(strip.filled)} of {countNoun(strip.total, 'category', 'categories')} · {formatCount(strip.booked)} booked
             </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sn-base text-ink" data-set-total="">
-              {/* `setStripTotalOf`: nothing priced is said, never ₱0; a failed budget read says "Couldn't read". */}
-              <span className="tabular-nums">{total.words}</span>
-              {total.estimate ? (
-                <span className="rounded-full bg-ink/[0.06] px-2 text-sn-xs text-ink/70" data-set-estimate="">
-                  {LIST_WORDS.estimate}
-                </span>
-              ) : null}
-            </p>
+            {total.words ? (
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sn-base text-ink" data-set-total="">
+                {/* `setStripTotalOf`: nothing priced is said, never ₱0; a failed budget read says "Couldn't read". */}
+                <span className="tabular-nums">{total.words}</span>
+                {total.estimate ? (
+                  <span className="rounded-full bg-ink/[0.06] px-2 text-sn-xs text-ink/70" data-set-estimate="">
+                    {LIST_WORDS.estimate}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
           </>
         ) : (
           <p className="mt-1 text-sn-sm text-ink/70">{LIST_WORDS.noSet}</p>

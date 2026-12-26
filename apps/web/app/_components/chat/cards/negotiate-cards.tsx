@@ -14,6 +14,7 @@
  *     shows beforehand what it will make — the plan re-split, paid rows fixed, and any money owed back.
  *   "Expired · ask again" is derived from Good until — no job, no stored state.
  */
+import { askSenderWords } from '@/lib/ask-sender';
 import { QUOTE_PRICE_IS_THE_HOSTS } from '@/lib/quote-answer-right';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Lock, MessageCircleQuestion, Plus, Send, X } from 'lucide-react';
@@ -749,7 +750,7 @@ export function NegotiationCard({
   // The hosts' side: a reader who is not a host reads the card and is offered no answer.
   const theHostsAnswer = viewer === 'couple' && read.at === 'ok' && read.data.mayAnswer === false;
   const mine = ask ? (ask.raisedBy === 'supplier') === (viewer === 'vendor') : false;
-  const who = mine ? 'You' : viewer === 'vendor' ? 'The hosts' : 'The supplier';
+  const { kicker: who, from } = askSenderWords({ viewer, raisedBy: ask?.raisedBy, sender: ask?.sender ?? {}, readerIsHost: !theHostsAnswer });
   const until = goodUntilWords(ask?.goodUntil ?? null, today);
   const onLiveQuote = !!ask && !!quote && ask.proposalId === quote.proposalId;
   const paid = new Set(quote?.paidSeqs ?? []);
@@ -954,7 +955,7 @@ export function NegotiationCard({
             <p id={sheetTitle} className="text-base font-semibold text-ink">
               {title}
             </p>
-            <p className="mt-0.5 text-[13px] text-ink/70">Counter from {mine ? 'you' : who === 'The hosts' ? 'the hosts' : 'the supplier'}.</p>
+            <p className="mt-0.5 text-[13px] text-ink/70">Counter from {from}.</p>
           </div>
           {details}
           {status(true)}

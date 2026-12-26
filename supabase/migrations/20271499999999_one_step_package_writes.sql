@@ -1,11 +1,13 @@
 -- ============================================================================
--- A package is saved in one step, a line is taken out in one step, and the hosts write only their own part of a
+-- A package is saved in one step, a line is taken out and a booking released in one step, and the hosts write only their own part of a
 -- package booking.
 --
 -- 1 · save_vendor_package        the shop's save: name, price, lines and choices together, or nothing.
 -- 2 · take_package_line_out      a removal: the change beside the agreed total, the booking and the line's own row
 --                                together, or nothing. Server only; the person is checked here too.
--- 3 · event_vendor_packages      a session may delete a booking that holds no line, point it at its own main line, and
+-- 3 · release_package           a release: the supplier rows, the booking and the place it held together, or nothing.
+--                                Server only; the person and the payments are asked about here too.
+-- 4 · event_vendor_packages      a session may delete a booking that holds no line, point it at its own main line, and
 --                                release it. The agreed figures and the copy are written by the server's functions.
 --
 -- No price, fee rule or figure changes. No row is changed.
@@ -312,9 +314,84 @@ REVOKE ALL ON FUNCTION public.take_package_line_out(UUID, UUID, UUID, UUID, TEXT
 GRANT EXECUTE ON FUNCTION public.take_package_line_out(UUID, UUID, UUID, UUID, TEXT, TIMESTAMPTZ, JSONB, BIGINT, BIGINT, public.vendor_category)
   TO service_role;
 
--- ── 3 · WHAT A HOST WRITES ON A PACKAGE BOOKING ─────────────────────────────
+-- ── 3 · A PACKAGE BOOKING RELEASED ───────────────────────────────────────────
+-- Its supplier rows, the booking and the place it held go together or not at all. The app has already asked whether a
+-- host may release it with a button (lib/booking-cancel-refusal.ts); the same question is asked here again while the
+-- rows are held, because a payment can be logged or confirmed in between. A payment being logged waits for the rows.
+-- Rows first (the main line, then the rest), the booking second: the order take_package_line_out uses.
+CREATE OR REPLACE FUNCTION public.release_package(p_actor UUID, p_event_id UUID, p_booking_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_rows   UUID[];
+  v_shop   UUID;
+  v_status TEXT;
+BEGIN
+  IF p_actor IS NULL OR NOT EXISTS (
+       SELECT 1 FROM public.event_members m
+        WHERE m.event_id = p_event_id AND m.user_id = p_actor AND m.member_type = 'couple') THEN
+    RAISE EXCEPTION 'release_package: NOT_THE_COUPLE' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT array_agg(held.vendor_id), (array_agg(held.marketplace_vendor_id) FILTER (WHERE held.marketplace_vendor_id IS NOT NULL))[1]
+    INTO v_rows, v_shop
+    FROM (SELECT ev.vendor_id, ev.marketplace_vendor_id
+            FROM public.event_vendors ev
+           WHERE ev.event_id = p_event_id AND ev.event_vendor_package_id = p_booking_id
+           ORDER BY (ev.package_role IS DISTINCT FROM 'anchor'), ev.vendor_id
+             FOR UPDATE) held;
+  SELECT status INTO v_status FROM public.event_vendor_packages
+   WHERE booking_id = p_booking_id AND event_id = p_event_id
+     FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status', 'not_found');
+  ELSIF v_status = 'released' THEN
+    RETURN jsonb_build_object('status', 'already');
+  ELSIF v_status <> 'locked' THEN
+    RETURN jsonb_build_object('status', 'not_booked');
+  END IF;
+
+  -- Money that moved, or a payment the supplier confirmed: the way on is a report. A payment nobody confirmed: Budget.
+  IF EXISTS (
+       SELECT 1 FROM public.event_vendors ev
+        WHERE ev.vendor_id = ANY (v_rows)
+          AND (ev.status IN ('deposit_paid', 'delivered', 'complete')
+               OR COALESCE(ev.deposit_paid_php, 0) > 0
+               OR ev.deposit_recorded_at IS NOT NULL
+               OR EXISTS (SELECT 1 FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id AND p.vendor_confirmed_at IS NOT NULL))) THEN
+    RETURN jsonb_build_object('status', 'money_moved');
+  ELSIF EXISTS (SELECT 1 FROM public.event_vendor_payments p WHERE p.vendor_id = ANY (v_rows)) THEN
+    RETURN jsonb_build_object('status', 'payment_logged');
+  END IF;
+
+  -- The supplier's yes is taken back with the booking, as a single supplier's Undo does.
+  UPDATE public.event_vendors
+     SET status = 'considering',
+         lock_request_state = CASE WHEN lock_request_state = 'agreed' THEN 'cancelled' ELSE lock_request_state END,
+         lock_request_cancelled_at = CASE WHEN lock_request_state = 'agreed' THEN now() ELSE lock_request_cancelled_at END,
+         updated_at = now()
+   WHERE vendor_id = ANY (v_rows);
+  UPDATE public.event_vendor_packages
+     SET status = 'released', released_at = now()
+   WHERE booking_id = p_booking_id;
+  -- Only the places this booking held.
+  UPDATE public.vendor_schedule_pool_bookings
+     SET released_at = now(), release_reason = 'host_cancelled'
+   WHERE event_vendor_id = ANY (v_rows) AND released_at IS NULL;
+
+  RETURN jsonb_build_object('status', 'released', 'vendor_profile_id', v_shop);
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.release_package(UUID, UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.release_package(UUID, UUID, UUID) TO service_role;
+
+-- ── 4 · WHAT A HOST WRITES ON A PACKAGE BOOKING ─────────────────────────────
 -- The app's own session writes, all in app/dashboard/[eventId]/vendors/packages/actions.ts: the main line's id after a
--- lock, the delete of a booking whose lines could not be written, and the release.
+-- lock and the delete of a booking whose lines could not be written. The release is release_package now; the right to
+-- write "released" stays for the app that is live while this lands, and can go in a later one.
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.event_vendor_packages FROM anon, authenticated;
 GRANT UPDATE (status, released_at, primary_event_vendor_id) ON public.event_vendor_packages TO authenticated;
 GRANT DELETE ON public.event_vendor_packages TO authenticated;

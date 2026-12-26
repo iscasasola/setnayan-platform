@@ -61,9 +61,9 @@ const method = (kind: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-async function egifts(methods: unknown[], registryUrl: string | null | undefined) {
+async function egifts(methods: unknown[], registryUrl: string | null | undefined, readOnlyWhy: string | null = null) {
   const { StudioEgifts } = await import(`../${TOOLS}`);
-  return html(React.createElement(StudioEgifts as React.ComponentType<Record<string, unknown>>, { eventId: 'E1', methods, registryUrl }));
+  return html(React.createElement(StudioEgifts as React.ComponentType<Record<string, unknown>>, { eventId: 'E1', methods, registryUrl, readOnlyWhy, mayTypeRegistry: true }));
 }
 
 /** The states the page is drawn in. */
@@ -234,4 +234,13 @@ test('9 · the first load: the page’s files and the templates they pull in are
     const src = read(`${L}/${f}`).replace(/^import type [^;]*;$/gm, '');
     assert.doesNotMatch(src, /from '\.\/studio-tools'|from '\.\/details-answers'|from '\.\.\/\.\.\/pabuya\/_components\/pabuya-message-editor'|from '@\/app\/_components\/form-row'|studio-actions-context/, `${f} imports a lazy E-Gifts file, the Form row or the Studio writes' context statically`);
   }
+});
+
+test('a seat that only reads the ways to give sees one sentence, and no switch, number or QR to press', async () => {
+  const drawn = await egifts([method('gcash')], undefined);
+  assert.match(drawn, /data-studio-gift="gcash"/);
+  const out = await egifts([method('gcash')], undefined, 'Read only here.');
+  assert.match(out, /data-studio-egifts-read-only=""[^>]*>Read only here\.</);
+  assert.match(out, /0917 555 0101/, 'what guests see is still read');
+  assert.doesNotMatch(out, /data-studio-gift=|data-studio-gift-qr=|role="switch"/);
 });

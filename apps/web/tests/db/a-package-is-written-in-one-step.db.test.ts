@@ -357,6 +357,67 @@ test('only the server takes a line out, and only for one of the couple', async (
   assert.equal((await standing(w)).total, 80_000);
 });
 
+/* ── 2b · the release ────────────────────────────────────────────────────── */
+
+const letGo = async (w: World, actor = w.couple, as: string | null = null) =>
+  (await run<{ r: { status: string; vendor_profile_id?: string } }>(as, `SELECT public.release_package($1, $2, $3) AS r`, [actor, w.event, w.booking]))[0]!.r;
+const LOCKED = ['anchor:contracted', 'covered:contracted'];
+
+test('a release lets the rows, the booking and its own place go together', async () => {
+  const w = await lock();
+  const pool = await id(`INSERT INTO public.vendor_schedule_pools (vendor_profile_id, pool_label, daily_booking_capacity) VALUES ($1, $2, 5) RETURNING pool_id`, [mine.shop, w.event.slice(0, 8)]);
+  await set(`UPDATE public.events SET event_date = current_date + 200 WHERE event_id = $1`, [w.event]);
+  const beside = await id(`INSERT INTO public.event_vendors (event_id, vendor_name, category, status) VALUES ($1, 'Lab Flowers', 'florist', 'contracted') RETURNING vendor_id`, [w.event]);
+  for (const row of [w.anchor, beside]) await set(`INSERT INTO public.vendor_schedule_pool_bookings (pool_id, vendor_profile_id, event_id, event_vendor_id, booked_date) VALUES ($1, $4, $2, $3, current_date + 200)`, [pool, w.event, row, mine.shop]);
+  const held = () => set<{ event_vendor_id: string }>(`SELECT event_vendor_id FROM public.vendor_schedule_pool_bookings WHERE event_id = $1 AND released_at IS NULL`, [w.event]);
+  await set(`UPDATE public.event_vendors SET lock_request_state = 'agreed', lock_agreed_at = now() WHERE vendor_id = $1`, [w.anchor]);
+
+  for (const [table, when] of [
+    ['event_vendors', 'UPDATE ON public.event_vendors'],
+    ['event_vendor_packages', 'UPDATE ON public.event_vendor_packages'],
+    ['vendor_schedule_pool_bookings', 'UPDATE ON public.vendor_schedule_pool_bookings'],
+  ] as const) {
+    await breaking(table, when, () => letGo(w));
+    assert.deepEqual([(await standing(w)).status, (await standing(w)).rows, (await held()).length], ['locked', LOCKED, 2], `failed at ${table}`);
+  }
+
+  assert.deepEqual(await letGo(w), { status: 'released', vendor_profile_id: mine.shop });
+  const after = await standing(w);
+  assert.deepEqual([after.status, after.total, after.rows], ['released', 80_000, ['anchor:considering', 'covered:considering']]);
+  assert.deepEqual((await held()).map((r) => r.event_vendor_id), [beside], 'another booking on the event keeps its place');
+  assert.equal(await id(`SELECT lock_request_state FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor]), 'cancelled');
+  assert.equal((await letGo(w)).status, 'already');
+});
+
+test('a release asks about payments again, over every line, and leaves everything where it stood', async () => {
+  const covered = (w: World) => id(`SELECT vendor_id FROM public.event_vendors WHERE event_vendor_package_id = $1 AND package_role = 'covered'`, [w.booking]);
+  const log = (w: World, row: string) => set(`INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, paid_at) VALUES ($1, $2, 20000, now())`, [w.event, row]);
+  const cases: [string, string, (w: World) => Promise<unknown>][] = [
+    ['confirmed', 'money_moved', pay],
+    ['logged', 'payment_logged', (w) => log(w, w.anchor)],
+    ['logged on another line', 'payment_logged', async (w) => log(w, await covered(w))],
+    ['a deposit marked', 'money_moved', (w) => set(`UPDATE public.event_vendors SET status = 'deposit_paid' WHERE vendor_id = $1`, [w.anchor])],
+    ['finished', 'money_moved', (w) => set(`UPDATE public.event_vendors SET status = 'complete' WHERE vendor_id = $1`, [w.anchor])],
+  ];
+  for (const [name, status, paid] of cases) {
+    const w = await lock();
+    await paid(w);
+    const before = await standing(w);
+    assert.equal((await letGo(w)).status, status, name);
+    assert.deepEqual(await standing(w), before, name);
+  }
+});
+
+test('only the server releases, for one of the couple, and only a booking of that event', async () => {
+  const w = await lock();
+  for (const as of [w.couple, 'anon']) await assert.rejects(letGo(w, w.couple, as), /permission denied/);
+  await assert.rejects(letGo(w, mine.uid), /NOT_THE_COUPLE/);
+  const elsewhere = await lock();
+  assert.equal((await letGo({ ...elsewhere, booking: w.booking })).status, 'not_found');
+  assert.equal((await letGo(await lock(true))).status, 'not_booked');
+  assert.deepEqual((await standing(w)).rows, LOCKED);
+});
+
 /* ── 3 · what a host writes ──────────────────────────────────────────────── */
 
 test('the lock walks, and a booking whose lines could not be written is taken back', async () => {
@@ -377,7 +438,7 @@ test('the shop’s yes books the package', async () => {
   assert.deepEqual([(await standing(w)).status, (await standing(w)).rows], ['locked', ['anchor:contracted', 'covered:contracted']]);
 });
 
-test('the release walks, and a release that stopped half way is finished by the next press', async () => {
+test('the release of the app live before this one walks, and one that stopped half way is finished by the next press', async () => {
   const w = await lock();
   const lines = () => run(w.couple, `UPDATE public.event_vendors SET status = 'considering' WHERE event_id = $1 AND event_vendor_package_id = $2 RETURNING vendor_id`, [w.event, w.booking]);
   const row = () => run(w.couple, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1 RETURNING booking_id`, [w.booking]);

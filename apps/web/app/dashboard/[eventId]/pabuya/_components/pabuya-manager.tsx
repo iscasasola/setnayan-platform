@@ -66,6 +66,7 @@ const EMPTY_DRAFT: DraftState = {
 
 export function PabuyaManager({
   eventId,
+  readOnlyWhy,
   coupleName,
   slug,
   visibility,
@@ -77,6 +78,8 @@ export function PabuyaManager({
   theOrganizer,
 }: {
   eventId: string;
+  /** Why this reader may not change the methods, or null when they may. Required: the page always asks. */
+  readOnlyWhy: string | null;
   coupleName: string | null;
   slug: string | null;
   visibility: string | null;
@@ -277,8 +280,9 @@ export function PabuyaManager({
         <section aria-label="Your e-gift methods" className="space-y-3">
           {initialMethods.length === 0 && !formOpen ? (
             <p className="rounded-2xl border border-dashed border-ink/20 bg-cream/60 px-4 py-8 text-center text-sm text-ink/70">
-              No e-gift methods yet. Add your first account so guests can send
-              you a gift.
+              {readOnlyWhy
+                ? 'No e-gift methods yet.'
+                : 'No e-gift methods yet. Add your first account so guests can send you a gift.'}
             </p>
           ) : null}
 
@@ -330,6 +334,7 @@ export function PabuyaManager({
                   ) : null}
                 </div>
 
+                {readOnlyWhy ? null : (
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
                   <button
                     type="button"
@@ -405,13 +410,14 @@ export function PabuyaManager({
                     Remove
                   </button>
                 </div>
+                )}
               </article>
             );
           })}
         </section>
 
         {/* Add / edit form */}
-        {formOpen ? (
+        {formOpen && !readOnlyWhy ? (
           <section
             aria-label={editingId ? 'Edit e-gift method' : 'Add e-gift method'}
             className="border-t border-ink/10 py-5"
@@ -586,6 +592,10 @@ export function PabuyaManager({
               </div>
             </div>
           </section>
+        ) : readOnlyWhy ? (
+          <p className="text-sm text-ink/70" data-egift-read-only="">
+            {readOnlyWhy}
+          </p>
         ) : (
           <button
             type="button"

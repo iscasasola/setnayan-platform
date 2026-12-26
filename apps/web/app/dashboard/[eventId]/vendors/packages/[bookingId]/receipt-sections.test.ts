@@ -26,7 +26,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { receiptSections } from './receipt-sections';
+import { receiptSections, totalWords } from './receipt-sections';
 import type {
   VendorPackageItemRow,
   VendorPackageWithItems,
@@ -230,4 +230,11 @@ test('a follow-up is the ONLY line the partition drops', () => {
 
   const printed = [...ids(s.included), ...ids(s.notIncluded), ...ids(s.removed)];
   assert.deepEqual(printed, ['base']);
+});
+
+test('the total says which total it is: asked for, booked, changed since, or the one it ended with', () => {
+  assert.equal(totalWords('considering', false), 'Total asked for');
+  assert.equal(totalWords('locked', false), 'Total booked');
+  assert.equal(totalWords('locked', true), 'Agreed total now');
+  assert.equal(totalWords('released', false), 'Total when it was released');
 });

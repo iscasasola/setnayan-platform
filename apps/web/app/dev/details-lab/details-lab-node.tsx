@@ -190,6 +190,8 @@ export function detailsLabHubSettings(sp: Record<string, string | string[] | und
       qrStyleAction: updateQrStyle.bind(null, EVENT),
       studio: {
         hub: { visibility: 'unlisted', pinned: null, openBrowse: false, launched: false, scheduledAt: null },
+        egiftsReadOnlyWhy: null,
+        mayTypeRegistry: true,
         egiftMethods: null,
         whatToBring: null,
         livePath: `/${LAB_SAMPLE.slug}`,
@@ -461,6 +463,8 @@ export function detailsLabNode(sp: Record<string, string | string[] | undefined>
           studioLab
             ? {
                 hub: { visibility: 'unlisted', pinned: null, openBrowse: false, launched: false, scheduledAt: null },
+                egiftsReadOnlyWhy: null,
+                mayTypeRegistry: true,
                 egiftMethods: [
                   { egift_method_id: 'g1', method_kind: 'gcash', label: 'GCash', account_name: 'Maria Santos', handle: '0917 555 0101', qr_r2_key: null, note: null, is_enabled: wishState !== 'noway', qrDisplayUrl: null },
                 ],

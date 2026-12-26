@@ -5,7 +5,7 @@
  * owner said: "live studio is paid… depends on their live studio." Ruling:
  * screens are bundled into the SAME ₱2,500 unlock (lib/live-studio-window.ts)
  * — no second charge, no second flag. Before this PR,
- * `screens-actions.ts`'s `gate()` checked only `isLiveStudioSetupHost` (who
+ * `screens-actions.ts`'s `gate()` checked only `isLiveStudioSetupHost` (now `mayRunLiveStudio`) (who
  * may run the controller), never whether the event had actually paid for
  * Live Studio — every couple could add, pair and drive venue screens for
  * free, on any event, entitled or not.
@@ -135,7 +135,7 @@ test('gate() itself resolves the SAME entitlement the controller page uses for b
   );
   // The old, un-gated shape this replaces: a mutation that deletes the
   // entitlement check but leaves the host check must fail here.
-  assert.match(gateBody, /isLiveStudioSetupHost/, 'the host check must still run');
+  assert.match(gateBody, /mayRunLiveStudio/, 'the host check must still run');
 });
 
 /* ── 2 · the /live pairing path refuses a locked event ────────────────────── */

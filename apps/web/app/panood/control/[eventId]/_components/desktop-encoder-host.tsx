@@ -6,7 +6,7 @@ import { createProgramCanvas, type ProgramCanvas } from '@/lib/encoder/program-c
 import { PROGRAM_FPS } from '@/lib/encoder/audio-clock';
 import { createAudioMixer, type AudioMixer } from '@/lib/encoder/audio-mixer';
 import { createEncoderSession, sessionStillRuns, type EncoderSession } from '@/lib/encoder/encoder-session';
-import { forgetShow, rememberShow, resumeShowAt } from '@/lib/encoder/show-memory';
+import { forgetShow, rememberShow, resumeShowAt, showGoesOn } from '@/lib/encoder/show-memory';
 import { guardGoLive } from '@/lib/encoder/go-live-guard';
 import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
 import type { ResolvedOverlays } from '@/lib/live-studio-overlays';
@@ -57,12 +57,15 @@ export function DesktopEncoderHost({
   eventId,
   air,
   isLive,
+  airUnknown,
   streamingEnabled,
   overlays,
 }: {
   eventId: string;
   air: ProgramAirDecision;
   isLive: boolean;
+  /** The page could not find out whether the event is on air: that is no reason to stop, and none to start. */
+  airUnknown: boolean;
   streamingEnabled: boolean;
   overlays: {
     resolved: ResolvedOverlays | null;
@@ -102,7 +105,19 @@ export function DesktopEncoderHost({
   // Every render, because these come fresh from the server each time; the same values send nothing.
   useEffect(() => canvasRef.current?.update({ air, overlays }));
 
-  const shouldRun = isLive && streamingEnabled && isTauri();
+  const wasLive = useRef<boolean | null>(null);
+  if (!airUnknown) wasLive.current = isLive;
+  const live = airUnknown ? showGoesOn(wasLive.current, resumeShowAt(eventId) !== null) : isLive;
+  const shouldRun = live && streamingEnabled && isTauri();
+
+  // Taken off air while this page was being loaded: nothing here ever started, so nothing would stop what the app still
+  // holds open. The line to YouTube would stay open, and the app would count as in the middle of a show.
+  useEffect(() => {
+    if (live || resumeShowAt(eventId) === null) return;
+    forgetShow();
+    const shell = isTauri() ? tauri() : null;
+    for (const command of ['encoder_stop', 'stop_keep_awake']) void shell?.core.invoke(command, {}).catch(() => {});
+  }, [live, eventId]);
 
   useEffect(() => {
     if (!shouldRun) return;

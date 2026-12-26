@@ -110,12 +110,40 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
       </>
     );
   }
+  const cardPath = `/vendor-dashboard/clients/${ctx.eventId}?tab=payments`;
+  // Answering a payment they logged asks for nothing, so it stays also where payments are not tracked.
+  const logged = money.pending.length > 0 ? (
+    <section id="payment-logged" aria-label="Payments the couple logged" data-client-payment-logged={money.pending.length}>
+      <p className={H}>Payments the couple logged</p>
+      <ul role="list">
+        {money.pending.map((p) => (
+          <li key={p.paymentId} className="border-t border-ink/10 py-3 first:border-t-0" data-client-payment-pending={p.paymentId}>
+            <p className="text-sm text-ink">
+              <b className="font-semibold tabular-nums">{formatPhp(p.amountPhp)}</b>
+              {p.installmentLabel ? ` · ${p.installmentLabel}` : p.isDepositRecord ? ' · first payment' : ''}
+              <span className="text-ink/70"> · logged {loggedDay(p.paidAt)}</span>
+            </p>
+            {p.method || p.reference ? (
+              <p className="text-[13px] text-ink/70">{[p.method, p.reference].filter(Boolean).join(' · ')}</p>
+            ) : null}
+            {p.proofUrl ? (
+              <a href={p.proofUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-[13px] font-semibold text-sn-accent underline-offset-2 hover:underline">
+                Their receipt
+              </a>
+            ) : null}
+            <PendingPaymentAnswer payment={p} threadId={ctx.threadId ?? ''} returnTo={cardPath} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  ) : null;
   if (money.notTracked) {
     return (
       <div className="space-y-5 pb-24" data-client-payment={ctx.eventId}>
         <p className="text-sm text-ink/70" data-client-payment-not-tracked="">
           {REGISTERED_AFTER_LINE}
         </p>
+        {logged}
         {asks ?? null}
       </div>
     );
@@ -125,7 +153,6 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
     // Paid is what they paid LESS what the shop gave back; a refused refunds read is "part of this couldn't load".
     refundedPhp: refunds ? (refunds.measured ? refundedTotalPhp(refunds.rows) : null) : 0,
   });
-  const cardPath = `/vendor-dashboard/clients/${ctx.eventId}?tab=payments`;
   const nothing = view.plan === null && !view.partial && money.ledgerMoney.rows.length === 0;
   return (
     <div className="space-y-5 pb-24" data-client-payment={ctx.eventId}>
@@ -197,31 +224,7 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
         <BookingMoneySummary money={money.ledgerMoney} />
       ) : null}
 
-      {money.pending.length > 0 ? (
-        <section id="payment-logged" aria-label="Payments the couple logged" data-client-payment-logged={money.pending.length}>
-          <p className={H}>Payments the couple logged</p>
-          <ul role="list">
-            {money.pending.map((p) => (
-              <li key={p.paymentId} className="border-t border-ink/10 py-3 first:border-t-0" data-client-payment-pending={p.paymentId}>
-                <p className="text-sm text-ink">
-                  <b className="font-semibold tabular-nums">{formatPhp(p.amountPhp)}</b>
-                  {p.installmentLabel ? ` · ${p.installmentLabel}` : p.isDepositRecord ? ' · first payment' : ''}
-                  <span className="text-ink/70"> · logged {loggedDay(p.paidAt)}</span>
-                </p>
-                {p.method || p.reference ? (
-                  <p className="text-[13px] text-ink/70">{[p.method, p.reference].filter(Boolean).join(' · ')}</p>
-                ) : null}
-                {p.proofUrl ? (
-                  <a href={p.proofUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-[13px] font-semibold text-sn-accent underline-offset-2 hover:underline">
-                    Their receipt
-                  </a>
-                ) : null}
-                <PendingPaymentAnswer payment={p} threadId={ctx.threadId ?? ''} returnTo={cardPath} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {logged}
 
       {refunds ? (
         <ClientRefunds

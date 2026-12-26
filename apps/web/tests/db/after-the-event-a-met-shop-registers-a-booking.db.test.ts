@@ -497,6 +497,10 @@ test('8 · a registered booking carries its credit and is done on both sides, an
   // A complaint about them opens as on any booking, and it freezes the review.
   await as(F.host, () => db.query(`INSERT INTO public.force_majeure_flags (event_id, event_vendor_id, couple_user_id, flag_type, description) VALUES ($1, $2, $3, 'other', 'They left two hours before the program ended.')`, [F.event, id, F.host]));
   assert.equal(await num(`SELECT count(*) FROM public.force_majeure_flags WHERE event_vendor_id = $1`, [id]), 1);
+  // As on any booking already confirmed done: the complaint is on file, the mark and the open review stay.
+  assert.equal(await one(`SELECT completion_status::text FROM public.event_vendors WHERE vendor_id = $1`, [id]), 'confirmed');
+  assert.equal(await as(F.host, () => one(`SELECT public.host_review_booking_is_complete($1, $2)::text`, [F.event, F.shop])), 'true');
+  assert.equal(await num(`SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'host_review_booking_is_complete' AND prosrc ~ 'work_credit'`), 0, 'the review gate knows no special case');
   await db.query(`UPDATE public.event_vendors SET completion_status = 'disputed', completion_disputed_at = NOW() WHERE vendor_id = $1`, [id]);
   assert.equal(await as(F.host, () => one(`SELECT public.host_review_booking_is_complete($1, $2)::text`, [F.event, F.shop])), 'false');
   assert.equal(await marked(id), await credit());
@@ -590,4 +594,21 @@ test('8 · the shop\'s payment timeline asks for nothing on it, with a plan or w
   assert.deepEqual((await payday()).map((r) => r.label), ['First payment']);
   await quietly(`DELETE FROM public.event_vendor_payment_plan WHERE event_vendor_id = $1`, [id]);
   assert.deepEqual((await payday()).map((r) => r.label), ['Balance']);
+});
+
+test('8 · a saved row with an old plan, a declined first payment, an open ask and a logged payment: nothing is asked, and what was logged stays', async () => {
+  const v = await one(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id) VALUES ($1, 'photographer', 'Saved shop', 'considering', $2) RETURNING vendor_id`, [F.event, F.shop]);
+  await quietly(`UPDATE public.event_vendors SET deposit_recorded_at = NOW() - interval '60 days', deposit_declined_at = NOW() - interval '59 days', deposit_acknowledged_at = NULL WHERE vendor_id = $1`, [v]);
+  await quietly(`INSERT INTO public.event_vendor_payment_plan (event_id, event_vendor_id, instances_json) VALUES ($1, $2, '[{"seq":1,"label":"First payment","amount_php":1000,"due_date":"2026-01-01"},{"seq":2,"label":"Balance","amount_php":49000,"due_date":"2026-02-01"}]')`, [F.event, v]);
+  await quietly(`INSERT INTO public.event_vendor_line_items (event_id, vendor_id, label, amount_php, due_date) VALUES ($1, $2, 'Old balance', 49000, '2026-02-01')`, [F.event, v]);
+  await quietly(`INSERT INTO public.vendor_payment_asks (event_id, event_vendor_id, vendor_profile_id, amount_php) VALUES ($1, $2, $3, 1000)`, [F.event, v, F.shop]);
+  await quietly(`INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, paid_at, vendor_confirmed_at) VALUES ($1, $2, 5000, CURRENT_DATE - 50, NOW() - interval '49 days')`, [F.event, v]);
+  const about = `SELECT count(*) FROM public.notifications WHERE type::text ~ '(payment|deposit|plan|completion)' AND type::text !~ 'booking_fee'`;
+  const before = await num(about);
+  assert.equal(await registered(), v, 'the saved row becomes the booking');
+  assert.equal(await marked(v), await credit());
+  assert.equal(await num(about), before, 'nobody is told about a payment, a plan or a completion');
+  const asked = await as(F.owner, async () => (await db.query<{ label: string; amount: string; confirmed: boolean }>(`SELECT label, amount_php::float8::text AS amount, confirmed FROM public.vendor_payday_installments() WHERE event_vendor_id = $1`, [v])).rows);
+  assert.deepEqual(asked, [{ label: 'Payment', amount: '5000', confirmed: true }], 'only the money that came in');
+  assert.equal(await num(`SELECT count(*) FROM public.event_vendor_payments WHERE vendor_id = $1 AND payment_refused_at IS NULL`, [v]), 1);
 });

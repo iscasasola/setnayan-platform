@@ -73,6 +73,30 @@ test('whichever price wins, it owes nothing', () => {
   assert.equal(checkMoneyInvariant(m), null);
 });
 
+test('a saved row with old dated lines and a logged payment: the payment counts as paid, the rest is not asked for', () => {
+  const inputs = (after: boolean) => ({
+    now: NOW, targetCentavos: null, orders: [], costs: [], pricing: new Map(), packageLockedCentavos: new Map(), benchmarks: [],
+    vendors: [booking({ vendor_id: 'after', registered_after: after })],
+    lineItems: [
+      { line_item_id: 'l1', vendor_id: 'after', label: 'First payment', amount_php: 1_000, due_date: '2026-10-01' },
+      { line_item_id: 'l2', vendor_id: 'after', label: 'Balance', amount_php: 49_000, due_date: '2026-11-01' },
+    ],
+    payments: [{ payment_id: 'p1', vendor_id: 'after', line_item_id: null, amount_php: 5_000, paid_at: '2026-10-05', vendor_confirmed_at: '2026-10-06' }],
+  }) as unknown as Parameters<typeof computeEventMoney>[0];
+  const m = computeEventMoney(inputs(true));
+  assert.deepEqual([m.committed, m.paid, m.stillOwed, m.notTracked], [50_000, 5_000, 0, 45_000]);
+  assert.equal(paymentsStillOwed(m.lines).length, 0);
+  assert.equal(checkMoneyInvariant(m), null);
+  assert.equal(computeEventMoney(inputs(false)).stillOwed, 45_000, 'the same row as an ordinary booking owes');
+  // A first payment the shop once said never came is not asked for again either.
+  const declined = { deposit_recorded_at: '2026-10-01', deposit_acknowledged_at: null, deposit_declined_at: '2026-10-02' };
+  assert.deepEqual([depositStepOf(declined, true), depositStepOf(declined, false)], ['none', 'refused']);
+  // An ask left open is not drawn on the couple's page, and the shop's page has no ask form.
+  const page = stripComments(readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx', 'utf8'));
+  assert.match(page, /asks=\{\(paymentsNotTracked \? \[\] : paymentAsks\.rows\)\.map/);
+  assert.match(stripComments(readFileSync('app/vendor-dashboard/clients/[eventId]/page.tsx', 'utf8')), /canAsk=\{isBooked && !paymentsNotTracked\}/);
+});
+
 test('an ordinary booking agreed after its day still owes, also beside a registered one', () => {
   const m = money([booking({ vendor_id: 'plain' }), booking({ vendor_id: 'after', registered_after: true })]);
   assert.deepEqual([m.committed, m.paid, m.stillOwed, m.notTracked], [100_000, 0, 50_000, 50_000]);

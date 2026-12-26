@@ -13,6 +13,7 @@ test('the chapters a supplier works are picked by the hosts and read by everybod
   const row = read('app/dashboard/[eventId]/vendors/_components/booked-row.tsx');
   assert.match(row, /row\.where && viewerBooks \? <BookedWhere /);
   assert.match(row, /row\.where && !viewerBooks \? <QuoteWhereFact /);
+  assert.match(read('app/dashboard/[eventId]/vendors/_components/booked-where.tsx'), /if \(!asked \|\| !viewerBooks\) return null;/, 'the sheet that asks for the chapters opens for a reader');
 });
 
 test('a quote not shared with somebody on the team is said in a line, and its door is not drawn in the chat', () => {

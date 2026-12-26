@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
-type View = { depth: number; calls: number; ms: number; outcome: string; facts?: Record<string, unknown> };
+type View = { depth: number; calls: number; ms: number; outcome: string; forgot: number; facts?: Record<string, unknown> };
 type Report = Record<'redeem' | 'findSeat' | 'findSeatStranger' | 'hub' | 'me' | 'guestContext', View>;
 
 const WEB = join(__dirname, '..');
@@ -52,6 +52,14 @@ for (const [name, most] of Object.entries(DEPTH) as Array<[keyof Report, number]
     assert.ok(v.depth <= most, `${name} now waits for ${v.depth} round trips in single file (was ${most}) — ${v.calls} requests`);
   });
 }
+
+/* ⏱ THE EVENT'S PULSE IS REMEMBERED FOR SECONDS (2026-12-27). Find-your-seat used to await it last: two more round trips
+   for whoever opened the page with nobody just before them. The harness counted them only when a slow run let the
+   answer run out (10 deep, 35 requests), and passed at 8 otherwise. Now it always measures without that answer. */
+test('find-seat is measured as a guest who opens it alone: nothing remembered from the seconds before', () => {
+  for (const name of ['findSeat', 'findSeatStranger'] as const)
+    assert.ok(REPORT[name].forgot > 0, `${name}: no live answer was dropped, so the count depends on how fast the runner is`);
+});
 
 test('the personal link still lands on the invitation, carrying its landing code', () => {
   assert.equal(REPORT.redeem.outcome, '307 https://setnayan.test/maria-and-jose?k=<code>');

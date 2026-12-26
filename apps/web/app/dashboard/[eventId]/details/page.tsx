@@ -39,7 +39,7 @@ import { CEREMONY_LABEL, VENUE_LABEL, titleCase } from '@/lib/personalized-menu'
 import { CEREMONY_VENUE_SETTING_SHORT_LABEL } from '@/lib/venue-settings';
 import { fetchScheduleBlocks } from '@/lib/schedule';
 import { blockTime, ceremonyBlock, firstBlockOf } from '@/lib/print-pieces';
-import { ceremonyRowLabel } from '@/lib/ceremony-time-label';
+import { ceremonyRowLabel, receptionRowLabel } from '@/lib/ceremony-time-label';
 import { guestsArriveFrom, guestsArriveSource } from '@/lib/guests-arrive';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { computeGuestStats, fetchGuestsByEventMeasured, seatsNotYetOnTheList } from '@/lib/guests';
@@ -374,6 +374,8 @@ export default async function EventDetailsPage({
   /* 🕒 The row follows the type's program — "Baptism", "Funeral service"…, and no row where the program has no ceremony. */
   const ceremonyRow = ceremonyRowLabel(str('event_type'), Boolean(ceremony));
   const reception = firstBlockOf(blocks, 'reception');
+  /* 🍽 Only a program with a reception (a wedding, a christening) — or a Schedule the host gave one — has this row. */
+  const receptionRow = receptionRowLabel(str('event_type'), Boolean(reception));
   /* ⏰ "Guests arrive" — THE one guests' time (`lib/guests-arrive.ts`): the invitation's first moment, which the dress
      code's Guests row reads as its CALL TIME (owner 2026-10-19) — said "· from Ceremony" when it is borrowed. */
   const arrive = guestsArriveSource(blocks);
@@ -749,7 +751,9 @@ export default async function EventDetailsPage({
                   <Row row="ceremony-time" label={ceremonyRow} value={ceremonyTime} open={opens('ceremony-time')} record={record} waiting={draftedCeremonyTime !== null} />
                 ) : null}
                 <Row row="arrive" fact="arrive" label="Guests arrive" value={arrive ? `${blockTime(arrive.moment) ?? ''}${arrive.own ? '' : ` · from ${guestsArriveFrom(blocks)}`}` : null} tool={`${base}/schedule`} />
-                <Row row="reception-time" label="Reception" value={reception ? blockTime(reception) : null} tool={`${base}/schedule`} />
+                {receptionRow ? (
+                  <Row row="reception-time" label={receptionRow} value={reception ? blockTime(reception) : null} tool={`${base}/schedule`} />
+                ) : null}
               </>
             ) : (
               <Row fact="arrive" label="Times on the day" value={COULD_NOT_LOAD} />
@@ -760,29 +764,45 @@ export default async function EventDetailsPage({
           {/* ── Venues — a booked one is fixed; otherwise the venue is typed here ── */}
           <Section k="venues">
             {vendorsRead.ok ? (
-              <>
+              /* 🏛 The rows follow Event settings (`loadYourEvent`): a ceremony + reception pair only where the type names
+                 two people (a wedding); every other type has ONE venue, kept in the reception columns. */
+              words.twoPeople ? (
+                <>
+                  <Row
+                    row="venues"
+                    fact="venues"
+                    label={eventWord === 'wedding' ? 'Ceremony' : 'Ceremony venue'}
+                    value={ceremonySheetRow.value}
+                    hint={ceremonySheetRow.hint}
+                    lock={ceremonySheetRow.locked ? lockNote(ceremonySheetRow.value ?? 'This venue') : null}
+                    open={opens('venues')}
+                    record={record}
+                    waiting={venuesWaiting}
+                  />
+                  <Row
+                    row="reception-venue"
+                    label="Reception"
+                    value={receptionSheetRow.value}
+                    hint={receptionSheetRow.hint}
+                    lock={receptionSheetRow.locked ? lockNote(receptionSheetRow.value ?? 'This venue') : null}
+                    open={opens('reception-venue')}
+                    record={record}
+                    waiting={venuesWaiting}
+                  />
+                </>
+              ) : (
                 <Row
                   row="venues"
                   fact="venues"
-                  label={eventWord === 'wedding' ? 'Ceremony' : 'Ceremony venue'}
-                  value={ceremonySheetRow.value}
-                  hint={ceremonySheetRow.hint}
-                  lock={ceremonySheetRow.locked ? lockNote(ceremonySheetRow.value ?? 'This venue') : null}
+                  label="Venue"
+                  value={receptionSheetRow.value}
+                  hint={receptionSheetRow.hint}
+                  lock={receptionSheetRow.locked ? lockNote(receptionSheetRow.value ?? 'This venue') : null}
                   open={opens('venues')}
                   record={record}
                   waiting={venuesWaiting}
                 />
-                <Row
-                  row="reception-venue"
-                  label="Reception"
-                  value={receptionSheetRow.value}
-                  hint={receptionSheetRow.hint}
-                  lock={receptionSheetRow.locked ? lockNote(receptionSheetRow.value ?? 'This venue') : null}
-                  open={opens('reception-venue')}
-                  record={record}
-                  waiting={venuesWaiting}
-                />
-              </>
+              )
             ) : (
               <Row fact="venues" label="Venues" value={COULD_NOT_LOAD} />
             )}

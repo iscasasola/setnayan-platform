@@ -400,7 +400,7 @@ function bookedRowOf(
   const thread = f.threadId !== null;
   // A budget line item stands in place of the headline, so an agreed figure on
   // the ledger is a price too — the couple itemised instead of typing a total.
-  const priced = f.pricePhp != null || (money !== null && money.agreedPhp > 0);
+  const priced = f.pricePhp != null || (money !== null && !money.noAgreedTotal && money.agreedPhp > 0);
   const base = {
     vendorId: team.vendorId,
     name: team.name,

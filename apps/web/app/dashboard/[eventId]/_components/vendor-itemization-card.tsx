@@ -173,6 +173,8 @@ export function VendorItemizationCard({
     priceSource,
     vendorControlledItems,
     agreedTotalStands = false,
+    noAgreedTotal = false,
+    estimatePhp = 0,
     paymentsMeasured,
     lineItemsMeasured,
   } = summary;
@@ -204,6 +206,7 @@ export function VendorItemizationCard({
     paidTotal,
     paymentsMeasured,
     lineItemsMeasured,
+    noAgreedTotal,
   });
 
   const refusedReadNotice = paymentsMeasured ? null : (
@@ -226,8 +229,9 @@ export function VendorItemizationCard({
           not touched.) */}
       <dl className="grid grid-cols-3 gap-x-4 py-3">
         <Money
-          label={lineItemsMeasured ? 'Budget' : 'Budget (partly loaded)'}
-          value={formatPhp(itemizedTotal)}
+          label={noAgreedTotal ? 'Estimate' : lineItemsMeasured ? 'Budget' : 'Budget (partly loaded)'}
+          value={noAgreedTotal ? (estimatePhp > 0 ? formatPhp(estimatePhp) : '—') : formatPhp(itemizedTotal)}
+          tone={noAgreedTotal ? 'muted' : 'default'}
         />
         <Money label="Paid" value={paymentsMeasured ? formatPhp(paidTotal) : '—'} tone="muted" />
         {/* 🚨 AN OVERPAID SUPPLIER IS NOT A SETTLED ONE. `remaining` is clamped
@@ -243,12 +247,17 @@ export function VendorItemizationCard({
               ? 'Overpaid by'
               : 'Remaining'
           }
-          value={balance.state === 'unknown' ? '—' : formatPhp(balance.amountPhp)}
+          value={balance.state === 'no_total' ? '—' : balance.state === 'unknown' ? '—' : formatPhp(balance.amountPhp)}
           tone={
-            balance.state === 'owing' || balance.state === 'overpaid' ? 'warn' : 'good'
+            balance.state === 'owing' || balance.state === 'overpaid' ? 'warn' : balance.state === 'no_total' ? 'muted' : 'good'
           }
         />
       </dl>
+      {noAgreedTotal ? (
+        <p data-no-agreed-total="" className="pb-3 text-sn-md text-ink/70">
+          No agreed total yet, so nothing is owed. Agree on a price with the supplier in chat.
+        </p>
+      ) : null}
     </>
   );
 
@@ -604,6 +613,7 @@ function LineItemSection({
   const hasManual = manualLines.length > 0;
   const hasChanges = changeLines.length > 0;
   const linesTotalPhp = sumAmountPhp(manualLines);
+  const packageItemsPhp = lead === 'catalogue' ? sumAmountPhp(vendorControlledItems.filter((i) => i.source_kind === 'package')) : 0;
   return (
     <section className="space-y-3 py-2">
       <header className="mt-[18px] flex items-center gap-2">
@@ -746,6 +756,13 @@ function LineItemSection({
             ))}
           </ul>
         </div>
+      ) : null}
+
+      {agreedTotalStands && packageItemsPhp > agreedBeforeChangesPhp ? (
+        <p data-items-over-total="" className="text-sn-md text-ink">
+          The package&rsquo;s items add up to {formatPhp(packageItemsPhp)}, more than the agreed total of{' '}
+          {formatPhp(agreedBeforeChangesPhp)}. The agreed total is what counts.
+        </p>
       ) : null}
 
       {agreedTotalStands && linesTotalPhp > agreedBeforeChangesPhp ? (

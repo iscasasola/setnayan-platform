@@ -590,7 +590,11 @@ function CategoryRow({ bar }: { bar: CategoryBar }) {
       ) : null}
       <span className={`${styles.cs} ${styles.num}`}>
         {counted ? `${counted} · ` : ''}
-        {bar.agreedPhp > 0 && bar.owedPhp === 0 ? (
+        {bar.noAgreedTotal ? (
+          <>
+            <Peso value={bar.paidPhp} /> paid · {bar.count > 1 ? 'one has no agreed total yet' : 'no agreed total yet'}
+          </>
+        ) : bar.agreedPhp > 0 && bar.owedPhp === 0 ? (
           'paid in full'
         ) : (
           <>
@@ -739,7 +743,9 @@ function SupplierGroup({
                 <span className={styles.name}>{s.name}</span>
                 <span className={`${styles.svc} ${styles.num}`}>
                   {s.service} ·{' '}
-                  {s.owedPhp > 0 ? (
+                  {s.noAgreedTotal ? (
+                    <span data-budget-no-total="">No agreed total yet</span>
+                  ) : s.owedPhp > 0 ? (
                     <>
                       <Peso value={s.paidPhp} /> paid
                     </>
@@ -751,10 +757,19 @@ function SupplierGroup({
               </span>
               <span className={styles.end}>
                 <span className={styles.amt}>
-                  <b className={styles.num}>
-                    <Peso value={s.agreedPhp} />
-                  </b>
-                  <OwedLine owedPhp={s.owedPhp} />
+                  {s.noAgreedTotal ? (
+                    <>
+                      {s.paidPhp > 0 ? <b className={styles.num}><Peso value={s.paidPhp} /> paid</b> : null}
+                      {(s.estimatePhp ?? 0) > 0 ? <small className={styles.num}>about <Peso value={s.estimatePhp!} /></small> : null}
+                    </>
+                  ) : (
+                    <>
+                      <b className={styles.num}>
+                        <Peso value={s.agreedPhp} />
+                      </b>
+                      <OwedLine owedPhp={s.owedPhp} />
+                    </>
+                  )}
                 </span>
                 <ChevronRight className={`${styles.chev} h-4 w-4`} aria-hidden />
               </span>

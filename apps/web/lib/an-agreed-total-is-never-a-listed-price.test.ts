@@ -7,11 +7,13 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { agreedTotalNow, resolveAgreedTotal } from './agreed-total-and-its-changes';
-import { fetchBudgetSnapshot, fetchVendorBudgetSummary } from './budget';
+import { buildBudgetLiveSummary, describeSupplierBalance, fetchBudgetSnapshot, fetchVendorBudgetSummary } from './budget';
+import { buildBudgetList, categoryBars, filterBudgetList } from './budget-page-view';
 import { resolveEventMoney } from './budget-truth';
 
 // The card's own imports reach server-only modules; drawn here, those are empty.
@@ -129,16 +131,17 @@ test('a supplier the hosts typed by hand: their own lines are still the price', 
   assert.ok(!r.page.agreedTotalStands);
 });
 
+const card = async (c: Case) => {
+  const { VendorItemizationCard } = await import('@/app/dashboard/[eventId]/_components/vendor-itemization-card');
+  const summary = (await fetchVendorBudgetSummary(client(c), 'e1', 'v1'))!;
+  const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
+  const { ToastProvider } = await import('@/app/_components/toast/toast-provider');
+  const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as never;
+  const drawn = createElement(VendorItemizationCard, { summary, eventId: 'e1' } as never);
+  return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, createElement(ToastProvider, null, drawn))).replace(/<!-- -->/g, '');
+};
+
 test('the card says what a line does: it breaks the agreed total down, and says when the lines pass it', async () => {
-  const card = async (c: Case) => {
-    const { VendorItemizationCard } = await import('@/app/dashboard/[eventId]/_components/vendor-itemization-card');
-    const summary = (await fetchVendorBudgetSummary(client(c), 'e1', 'v1'))!;
-    const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
-    const { ToastProvider } = await import('@/app/_components/toast/toast-provider');
-    const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as never;
-    const drawn = createElement(VendorItemizationCard, { summary, eventId: 'e1' } as never);
-    return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, createElement(ToastProvider, null, drawn))).replace(/<!-- -->/g, '');
-  };
   const LINE = 'Lines show what the agreed total covers. If the price changed, agree on it with the supplier in chat.';
   for (const listed of [35_000, null]) {
     const html = await card({ listed, lines: [{ amount_php: 2_000 }] });
@@ -162,13 +165,101 @@ test('a supplier still being considered keeps the listed price, as an estimate',
   assert.equal(r.page.vendorControlledItems.length, 1);
 });
 
-test('a booked package reads its agreed total on the ledger, never the listed price', async () => {
-  const r = await read({ vendor: { package_role: 'anchor', event_vendor_package_id: 'b1' } });
-  assert.equal(r.ledger.committed, 50_000);
+const PACKAGE = {
+  event_vendor_packages: [{ booking_id: 'b1', package_id: 'k1', status: 'locked', total_locked_centavos: 4_800_000, customizations_json: null }],
+  vendor_package_items: [30_000, 55_000].map((php, i) => ({
+    item_id: `i${i}`, package_id: 'k1', canonical_service: 'catering', service_description: `Item ${i}`, is_default_included: true,
+    is_required: true, replacement_value_centavos: php * 100, display_order: i, parent_option_id: null,
+  })),
+};
+
+test('a booked package reads its agreed total in all three, never the sum of its items', async () => {
+  const vendor = { package_role: 'anchor', event_vendor_package_id: 'b1' };
+  const r = await read({ vendor, tables: PACKAGE });
+  assert.equal(r.page.vendorControlledItems.length, 2, 'the package was not read');
+  assert.deepEqual(r.agreed, three(50_000));
+  assert.deepEqual(r.owed, three(50_000));
+  const changed = await read({ vendor, tables: PACKAGE, lines: [{ amount_php: -5_000, is_change_delta: true }], payments: [{ amount_php: 20_000 }] });
+  assert.deepEqual(changed.agreed, three(45_000));
+  assert.deepEqual(changed.owed, three(25_000));
+  // Its own total never written: the total locked with the package.
+  assert.deepEqual((await read({ vendor, tables: PACKAGE, total: null })).agreed, three(48_000));
+  // A booking from before the role was written.
+  assert.deepEqual((await read({ vendor: { event_vendor_package_id: 'b1' }, tables: PACKAGE })).agreed, three(50_000));
 });
 
-test('a booking with no agreed total is left as it was', async () => {
-  assert.deepEqual((await read({ total: null })).agreed, three(35_000));
+test('a line on a booked package breaks its agreed total down, and never adds to it', async () => {
+  const vendor = { package_role: 'anchor', event_vendor_package_id: 'b1' };
+  for (const lines of [[2_000], [50_000], [30_000, 30_000]]) {
+    const r = await read({ vendor, tables: PACKAGE, lines: lines.map((amount_php) => ({ amount_php })) });
+    assert.deepEqual(r.agreed, three(50_000), `lines ${lines}`);
+    assert.deepEqual(r.owed, three(50_000), `lines ${lines}`);
+    assert.equal(r.page.agreedTotalStands, true);
+    assert.ok(!r.ledger.warnings.some((w) => w.code === 'package_total_missing'));
+  }
+  const card = readFileSync('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx', 'utf8');
+  assert.match(card, /agreedTotalStands && packageItemsPhp > agreedBeforeChangesPhp/);
+});
+
+test('a service inside a package is counted once, in the package’s price', async () => {
+  const r = await read({ vendor: { package_role: 'covered', event_vendor_package_id: 'b1' }, tables: PACKAGE, total: null });
+  assert.deepEqual(r.agreed, three(0));
+  assert.ok(!r.page.noAgreedTotal);
+});
+
+test('booked with no agreed total: nothing is owed, and the listed price is only an estimate', async () => {
+  for (const [listed, estimate] of [[35_000, 35_000], [null, 0]] as const) {
+    const r = await read({ total: null, listed });
+    assert.deepEqual(r.agreed, three(0));
+    assert.deepEqual(r.owed, three(0));
+    assert.equal(r.ledger.estimated, estimate);
+    assert.equal(r.page.noAgreedTotal, true);
+    assert.equal(r.page.estimatePhp, estimate);
+    assert.ok(r.ledger.warnings.some((w) => w.code === 'committed_without_price'));
+  }
+});
+
+test('…a recorded payment is paid, and never overpaid', async () => {
+  const c = { total: null, payments: [{ amount_php: 60_000 }], lines: [{ amount_php: 2_000, due_date: '2027-01-10' }] };
+  const r = await read(c);
+  const event = await fetchBudgetSnapshot(client(c), 'e1');
+  assert.deepEqual([r.ledger.paid, event.totals.paid, r.page.paidTotal], three(60_000));
+  assert.deepEqual(r.owed, three(0));
+  assert.equal(r.ledger.overpaid, 0);
+  assert.equal(r.ledger.committed, event.totals.budget);
+  assert.ok(!r.ledger.warnings.some((w) => w.code === 'overpaid_vendor' || w.code === 'payment_without_commitment'));
+  assert.equal(describeSupplierBalance(r.page).state, 'no_total');
+  assert.deepEqual(buildBudgetLiveSummary(event).upcoming, [], 'a line of the hosts reads as owed');
+});
+
+test('…it stays in the Budget list, in words: not missing, and never paid in full', async () => {
+  const list = async (c: Case) => {
+    const { ledger } = await read(c);
+    return { ledger, rows: buildBudgetList(ledger).suppliers! };
+  };
+  const bare = await list({ total: null });
+  assert.equal(bare.rows.length, 1, 'a booked shop vanished from the list');
+  assert.deepEqual([bare.rows[0]!.noAgreedTotal, bare.rows[0]!.estimatePhp, bare.rows[0]!.owedPhp, bare.rows[0]!.status], [true, 35_000, 0, 'no_total']);
+  const paid = await list({ total: null, payments: [{ amount_php: 20_000 }] });
+  assert.equal(paid.rows.length, 1);
+  assert.deepEqual([paid.rows[0]!.noAgreedTotal, paid.rows[0]!.paidPhp], [true, 20_000]);
+  // The rows still add up to the summary, and neither filter claims it.
+  assert.equal(paid.rows[0]!.agreedPhp, paid.ledger.committed);
+  const all = buildBudgetList(paid.ledger);
+  assert.equal(filterBudgetList(all, 'paid', '').suppliers!.length, 0);
+  assert.equal(filterBudgetList(all, 'owing', '').suppliers!.length, 0);
+  const line = paid.ledger.lines.find((l) => l.source === 'vendor_unbooked_payment')!;
+  const row = { bucketId: line.bucket, label: 'Catering', agreedPhp: 20_000, paidPhp: 20_000, owedPhp: 0, plannedPhp: null };
+  assert.equal(categoryBars([row], paid.ledger.lines, new Set(['v1'])).booked[0]!.noAgreedTotal, true);
+  assert.ok(!(await list({})).rows[0]!.noAgreedTotal);
+});
+
+test('…and the card says it', async () => {
+  const html = await card({ total: null, payments: [{ amount_php: 20_000 }] });
+  assert.match(html, /No agreed total yet, so nothing is owed/);
+  assert.match(html, />Estimate</);
+  assert.doesNotMatch(html, /Overpaid|>Budget</);
+  assert.doesNotMatch(await card({}), /No agreed total yet/);
 });
 
 test('the same supplier, claimed after the hosts added and paid it, is booked for all three', async () => {
@@ -183,4 +274,11 @@ test('the rule itself: the agreed total stands whatever the lines add up to', ()
     assert.equal(r.agreed, 51_000);
     assert.equal(r.pricePart + r.breakdownPart, r.basePart);
   }
+});
+
+test('the head of the supplier’s page never shows ₱0 for an amount that was not read', () => {
+  const page = readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx', 'utf8');
+  assert.match(page, /serviceNowNum > 0 \? formatPHP\(ev\.total_cost_php\) : null;/);
+  assert.match(page, /: packageHeader\?\.priceCentavos\s*\? formatCentavosPhp/);
+  assert.match(page, /headPriceFormatted \?\? '—'/);
 });

@@ -80,6 +80,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   buildVendorPricingLookup,
+  isPackageAnchorRow,
   type VendorControlledLineItem,
   type VendorPricingLookup,
   type VendorPriceSource,
@@ -1072,18 +1073,20 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     const changesC = changeLines.reduce((acc, li) => acc + toCentavos(li.amount_php), 0);
     const headlineC = toCentavos(v.total_cost_php);
     const controlledC = controlled.reduce((acc, it) => acc + toCentavos(it.amount_php), 0);
-    const isPackageAnchor =
-      v.package_role === 'anchor' ||
-      (priceSource === 'package' && Boolean(v.event_vendor_package_id));
-    const listingEstimate = priceSource === 'service' && controlledC !== 0 && !isCommitted;
+    const isPackageAnchor = isPackageAnchorRow(v, priceSource);
+    // Booked, and no total was agreed: priced as an estimate and settled like a supplier not booked yet, so nothing is
+    // owed and a recorded payment is counted without ever reading as overpaid.
+    const noTotal = Boolean(pricing?.noAgreedTotal);
+    const listingEstimate = priceSource === 'service' && controlledC !== 0 && (!isCommitted || noTotal);
 
+    const packageLocked = inputs.packageLockedCentavos.get(v.event_vendor_package_id ?? '') ?? 0;
     const agreed = resolveAgreedTotal({
       headline: headlineC,
       catalogue: controlledC,
       breakdown: manualC,
       changes: changesC,
       isPackageAnchor,
-      packageLocked: inputs.packageLockedCentavos.get(v.event_vendor_package_id ?? '') ?? 0,
+      packageLocked,
       listingEstimate,
       agreedTotalStands: pricing?.agreedTotalStands,
     });
@@ -1101,7 +1104,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       priceKind = 'vendor_package';
       priceLabel = `${v.vendor_name} — package`;
       priceReadOnly = true;
-      if (priceC === 0) {
+      if (headlineC === 0 && packageLocked === 0) {
         warnings.push({
           code: 'package_total_missing',
           message: `${v.vendor_name}'s booked package has no agreed total recorded.`,
@@ -1126,7 +1129,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     // Otherwise the price is the breakdown itself (priceC === 0, no price row)
     // or the legacy headline — both keep the defaults above.
 
-    const kind: MoneyKind = isCommitted ? 'committed' : 'estimated';
+    const kind: MoneyKind = isCommitted && !noTotal ? 'committed' : 'estimated';
     const vendorLines: WorkingLine[] = [];
 
     if (priceC !== 0) {
@@ -1261,10 +1264,19 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     }
 
     // ── Not booked yet → the money is an ESTIMATE (§18.5 rule 3) ───────────
-    if (!isCommitted) {
+    if (!isCommitted || noTotal) {
       const estC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);
       estimatedC += estC;
       b.estimatedC += estC;
+      if (noTotal) {
+        warnings.push({
+          code: 'committed_without_price',
+          message: `${v.vendor_name} is booked, with no agreed total yet.`,
+          vendorId: v.vendor_id,
+          vendorName: v.vendor_name,
+          bucket: bucketId,
+        });
+      }
 
       if (vendorPaidC > 0) {
         // Money handed to a vendor the couple hasn't marked as booked. The
@@ -1291,7 +1303,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
         paidC += vendorPaidC;
         b.committedC += vendorPaidC;
         b.paidC += vendorPaidC;
-        warnings.push({
+        if (!noTotal) warnings.push({
           code: 'payment_without_commitment',
           message:
             `You've paid ${v.vendor_name} but they aren't marked as booked yet — ` +

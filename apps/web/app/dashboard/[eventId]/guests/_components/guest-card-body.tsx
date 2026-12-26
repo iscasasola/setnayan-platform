@@ -516,6 +516,7 @@ export function GuestCardBody({
         tools={more}
         status={status}
         about={isCouple ? 'A host — nothing to send.' : 'What they see on their phone.'}
+        closed={isCouple ? null : inviteClosed}
       />
     ) : hasTicket ? (
       // eslint-disable-next-line @next/next/no-img-element -- the guest's own ticket route, drawn by the server
@@ -638,7 +639,7 @@ export function GuestCardBody({
               const words =
                 [
                   linked === null ? null : linked ? '✓ Linked' : 'Not linked',
-                  isCouple ? hostWord : guest.passed_away ? 'Not sent · passed away' : inviteClosed,
+                  isCouple ? hostWord : guest.passed_away ? 'Not sent · passed away' : TicketThumb ? null : inviteClosed,
                 ]
                   .filter(Boolean)
                   .join(' · ') || '—';

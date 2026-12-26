@@ -53,6 +53,7 @@ export function GuestTicketThumb({
   tools,
   status,
   about,
+  closed,
 }: {
   guestId: string;
   /** The guest's full name — the saved file is named after them. */
@@ -72,6 +73,8 @@ export function GuestTicketThumb({
   status?: ReactNode;
   /** One short line inside the opened ticket — "What they see on their phone." */
   about?: ReactNode;
+  /** Why their ticket is not shown to this person. Said in place of "No ticket", which would not be true. */
+  closed?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);
@@ -100,14 +103,14 @@ export function GuestTicketThumb({
     if (mounted && img?.complete && img.naturalWidth > 0) setLoaded(true);
   }, [mounted, src]);
 
-  const has = available && !broken;
+  const has = available && !broken && !closed;
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
         className="sn-press group flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-ink/10 px-3 py-2 text-left"
-        aria-label={has ? `View ${name}'s ticket` : `${name}'s ticket — none yet`}
+        aria-label={has ? `View ${name}'s ticket` : closed ? `${name}'s ticket` : `${name}'s ticket — none yet`}
         aria-haspopup="dialog"
         data-guest-ticket-thumb={has ? '' : 'none'}
       >
@@ -137,7 +140,7 @@ export function GuestTicketThumb({
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-medium leading-tight text-ink">Their ticket</span>
           <span className="mt-0.5 block truncate text-[13px] text-ink/60" data-guest-invite-status="">
-            {has ? words ?? 'Tap to view' : <>No ticket{words ? <> · {words}</> : null}</>}
+            {closed ?? (has ? words ?? 'Tap to view' : <>No ticket{words ? <> · {words}</> : null}</>)}
           </span>
         </span>
         <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink/45" strokeWidth={2} />
@@ -183,7 +186,7 @@ export function GuestTicketThumb({
             </>
           ) : (
             <p role="status" className="w-full py-6 text-center text-sm text-ink/60" data-guest-ticket-none="">
-              No ticket yet.
+              {closed ?? 'No ticket yet.'}
             </p>
           )}
           {/* 🏷 What were icons on the ticket row, each with its word (drawing § 3: "labelled buttons inside the opened ticket"). */}

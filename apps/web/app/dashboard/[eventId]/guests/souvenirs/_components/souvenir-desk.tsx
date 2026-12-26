@@ -36,6 +36,9 @@ function timeLabel(iso: string): string {
   return manilaTime(iso);
 }
 
+/** A press that got no answer. This desk keeps nothing on the phone, so it says so. */
+const NOT_REACHED = 'No signal: that wasn’t saved. Try again when you’re back online.';
+
 export function SouvenirDesk({
   eventId,
   mayScan,
@@ -206,6 +209,8 @@ export function SouvenirDesk({
         } else {
           setNotice(result.error);
         }
+      } catch {
+        setNotice(NOT_REACHED);
       } finally {
         setBusy(false);
         lastHitRef.current = null;
@@ -230,6 +235,8 @@ export function SouvenirDesk({
         } else {
           setNotice(result.error);
         }
+      } catch {
+        setNotice(NOT_REACHED);
       } finally {
         setBusy(false);
       }

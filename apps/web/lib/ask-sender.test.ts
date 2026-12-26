@@ -23,7 +23,8 @@ test('nobody who is not a host is ever called one', () => {
   assert.equal(said('couple', 'host', { isYou: false, name: null, seat: 'family_helper' }).kicker, 'Sent by a family helper');
   assert.equal(said('couple', 'host', { isYou: false, name: null, seat: 'host' }).kicker, 'Sent by a co-host');
   // A seat not known here, and a sender the read could not name.
-  for (const seat of ['other', 'steward' as never, null, undefined]) {
+  const unknown: AskSender['seat'][] = ['other', 'steward' as never, null, undefined];
+  for (const seat of unknown) {
     assert.equal(said('couple', 'host', { isYou: false, name: 'Mia', seat }).kicker, 'Sent by Mia, on your side', String(seat));
     assert.equal(said('couple', 'host', { isYou: false, name: 'Mia', seat }, false).from, 'Mia, on the hosts’ side', String(seat));
     assert.equal(said('couple', 'host', { isYou: false, name: null, seat }).kicker, 'Sent by somebody on the hosts’ side', String(seat));

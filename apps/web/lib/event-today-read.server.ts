@@ -25,6 +25,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { switchOnRows } from '@/lib/event-needs';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
+import { maySendInvitations } from '@/lib/host-gate';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { readHomeChecklist, readHomeHub, readHomeSuppliers } from '@/lib/home-control.server';
 import { readHomeSchedule } from '@/lib/home-schedule.server';
@@ -372,8 +373,13 @@ export function startEventTodayReads(
      "Add your guests — your list is empty" and "Start your schedule". Their Today leaves that part out, as an event
      without it does. Asked from the render's own membership and seat reads. */
   const closedRead = fetchEventViewer(supabase, eventId, userId)
-    .then((v) => ({ guests: isDelegateWithoutArea(v, 'guest_list'), schedule: isDelegateWithoutArea(v, 'schedule') }))
-    .catch(() => ({ guests: false, schedule: false }));
+    .then(async (v) => ({
+      guests: isDelegateWithoutArea(v, 'guest_list'),
+      schedule: isDelegateWithoutArea(v, 'schedule'),
+      // ✉ Sending invitations is the hosts' and whoever may mark one sent: nobody else is told to do it.
+      invites: !v.isCouple && v.delegatePermissions !== null && !(await maySendInvitations(eventId)),
+    }))
+    .catch(() => ({ guests: false, schedule: false, invites: false }));
 
   const reads = {
     needs: early.needs,
@@ -491,6 +497,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     hasDate: Boolean(event.event_date),
     // 👥 From the SAME measured guest read the numbers below use; a refused read is null.
     guests: homeGuestsRead(guests, guestsMeasured),
+    sendsInvites: !raw.closed.invites,
     noun: eventNoun(str('event_type')),
     // Papic's page is web-only in the store shell, so the Next card does not send an App Store user there.
     papicReady: Boolean(event.event_date && papicNudgeVisible && !storeShell),
@@ -589,6 +596,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     eventDate: str('event_date'),
     venueName: str('venue_name'),
     needs: shownNeeds,
+    sendsInvites: !raw.closed.invites,
     roster: guestsMeasured ? homeRoster : null,
     money: moneyNow,
     ledger: guardMoney ? { allOk: moneyReadsAllOk(guardMoney), lines: guardMoney.lines } : null,

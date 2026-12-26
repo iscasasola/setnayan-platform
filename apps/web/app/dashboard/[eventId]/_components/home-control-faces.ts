@@ -156,6 +156,8 @@ export type HomeGuestsCounts = {
   noReply: number;
   /** `rosterStats().toInvite` — `isToInvite`, the ONE rule ("N to invite"). */
   toInvite: number;
+  /** ✉ False: this person does not send invitations — the count is said, with no button. Absent = they do. */
+  sendsInvites?: boolean;
   /** `rosterStats().no` — the "not coming" filter. */
   declined: number;
   /** `rosterStats().total` — guests who count toward the event. */
@@ -641,9 +643,13 @@ export function guestsTile(input: HomeControlInput, today: HomeToday): HomeTileM
         big: n(g.toInvite),
         count: { value: g.toInvite, format: 'int' },
         unit: 'not invited yet',
-        sm: 'Send the invitations',
-        href: `/dashboard/${e}/guests/send`,
-        action: { icon: 'mail', label: 'Send the invitations', href: `/dashboard/${e}/guests/send`, main: input.next.kind === 'invite' },
+        ...(g.sendsInvites === false
+          ? { sm: 'On the guest list', href: `/dashboard/${e}/guests?q=to+invite` }
+          : {
+              sm: 'Send the invitations',
+              href: `/dashboard/${e}/guests/send`,
+              action: { icon: 'mail', label: 'Send the invitations', href: `/dashboard/${e}/guests/send`, main: input.next.kind === 'invite' },
+            }),
       });
     }
     /* 🪑 SEATS (R4 moved the seat plan into Guests › Seats): who is coming or still to answer and has no seat yet — the
@@ -1056,6 +1062,8 @@ export function composeHomeControl(i: {
   schedule?: HomeControlInput['schedule'];
   /** The Countdown's page when it is not Home's ⚙ (a helper has no ⚙) — absent = the ⚙ sheet. */
   countdownDoor?: string;
+  /** ✉ May this person send invitations (`maySendInvitations`)? Absent = yes. */
+  sendsInvites?: boolean;
   /** 🔑 Access asks waiting (`accessAsksWaiting`); absent = not read for this viewer. */
   asks?: number | 'unread' | null;
   /** 🪑 Guests › Seats' unseated count (`homeUnseated`); absent = not read. */
@@ -1072,7 +1080,7 @@ export function composeHomeControl(i: {
       i.needs.guestList === false
         ? null
         : i.roster
-          ? { coming: i.roster.yes, noReply: i.roster.none, toInvite: i.roster.toInvite, declined: i.roster.no, total: i.roster.total, unseated: i.unseated ?? null }
+          ? { coming: i.roster.yes, noReply: i.roster.none, toInvite: i.roster.toInvite, declined: i.roster.no, total: i.roster.total, unseated: i.unseated ?? null, ...(i.sendsInvites === false ? { sendsInvites: false } : {}) }
           : 'unread',
     hub: i.hub,
     suppliers: i.suppliers && i.suppliers !== 'unread' ? { ...i.suppliers, inspiration: i.inspiration ?? null } : i.suppliers,

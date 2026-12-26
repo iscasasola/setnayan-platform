@@ -1,4 +1,6 @@
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { InvitationsAreSentBy } from '@/app/dashboard/[eventId]/_components/invitations-are-sent-by';
+import { maySendInvitations } from '@/lib/host-gate';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
@@ -80,6 +82,8 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
   if (!user) redirect('/login');
   // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
   if (!(await viewerHostsThisEvent(eventId))) notFound();
+  // 🔗 Every guest's own link and QR is on this page: it opens for who may mark an invitation sent.
+  if (!(await maySendInvitations(eventId))) return <InvitationsAreSentBy />;
   const supabase = await createClient();
   // The couple's own words for roles (owner 2026-09-30).
   const roleNames = await loadRoleNames(supabase, eventId, 'InvitationAdminPage.roleNames');

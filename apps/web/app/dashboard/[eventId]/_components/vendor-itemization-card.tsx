@@ -805,7 +805,7 @@ function LineItemSection({
       {hasChanges ? (
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-            {readOnly ? 'Changes the hosts and the supplier agreed' : 'Changes you both agreed'}
+            {readOnly ? 'Changes since the booking' : 'Changes since you booked'}
           </p>
           {/* 🔢 BOTH NUMBERS, AND THE SUM BETWEEN THEM (owner 2026-09-09, "Both,
               shown separately"). The price they agreed first, each change on its

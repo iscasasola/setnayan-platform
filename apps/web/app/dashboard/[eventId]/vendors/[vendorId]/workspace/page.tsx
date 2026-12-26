@@ -2739,7 +2739,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
 
           {changesSinceLockNum !== 0 ? (
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-ink/65">Changes you both agreed after the booking</span>
+              <span className="text-ink/65">Changes since you booked</span>
               <span className="font-medium text-ink">
                 {changesSinceLockNum < 0 ? '−' : '+'}
                 {formatPHP(Math.abs(changesSinceLockNum))}

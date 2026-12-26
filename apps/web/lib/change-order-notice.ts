@@ -68,6 +68,13 @@ export function changeOrderProposedNotice(args: {
       };
 }
 
+/** The couple took a line out of the package they booked: written to the supplier, with what it takes off. */
+export function packageLineTakenOutNotice(args: { itemName: string; packageName: string; takenOffPhp: number }): { title: string; body: string } {
+  const amount = changeOrderAmountPhrase(-args.takenOffPhp);
+  const what = `The couple took “${args.itemName.slice(0, 80)}” out of ${args.packageName.slice(0, 80)}`;
+  return { title: 'A line was taken out of a package', body: amount ? `${what}. It ${amount}.` : `${what}. The total stays the same.` };
+}
+
 /**
  * The other side answered. `by: 'couple'` is written to the supplier who raised
  * it; `by: 'supplier'` to the couple who raised it.

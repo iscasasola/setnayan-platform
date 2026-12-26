@@ -105,6 +105,7 @@ import type { EventVendorRow, VendorCategory } from './vendors';
 import { formatCentavosPhp, formatPhp } from './php';
 import { logQueryError } from './supabase/error-detect';
 import { orderTotalShown } from './orders';
+import { readRegisteredAfter } from './registered-after';
 import { getEffectiveVatRatePct } from './platform-settings';
 
 // ── Public shape ─────────────────────────────────────────────────────────────
@@ -195,6 +196,8 @@ export type MoneyLine = {
    * milestone overdue.
    */
   dueState: MoneyDueState;
+  /** 🤝 A booking registered after the event (`lib/registered-after.ts`): counted, owed nothing, and not called paid. */
+  notTracked?: true;
 };
 
 /** @see MoneyLine.dueState */
@@ -376,6 +379,8 @@ export type EventMoney = {
   stillOwed: number;
   /** Money handed over beyond what was agreed. §18.5 rule 6. */
   overpaid: number;
+  /** 🤝 Agreed money nobody tracks (`MoneyLine.notTracked`): in `committed`, in neither `paid` nor `stillOwed`. Absent = 0. */
+  notTracked?: number;
   /**
    * §18.5 rule 4 — the ONE meaning of "over budget": what the couple has
    * actually agreed exceeds their target. Not a shortlist range, not a
@@ -407,6 +412,8 @@ export type VendorMoneyRow = Pick<
   event_vendor_package_id?: string | null;
   marketplace_vendor_id?: string | null;
   manual_vendor_id?: string | null;
+  /** 🤝 Registered after the event (`readRegisteredAfter`). */
+  registered_after?: boolean;
 };
 
 export type LineItemMoneyRow = {
@@ -730,6 +737,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
   let estimatedC = 0;
   let paidC = 0;
   let owedC = 0;
+  let notTrackedC = 0;
   let overpaidC = 0;
 
   const buckets = new Map<string, BucketAcc>();
@@ -1346,7 +1354,10 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     // invariant exact for every sign of every input:
     //     committed + overpaid === paid + stillOwed
     // (max(0, c−p) + c ≡ max(0, p−c) + p for all real c, p.)
-    const vendorOwedC = Math.max(0, vendorCommittedC - vendorPaidC);
+    // 🤝 Registered after the event: what is not logged is not tracked, so it is not owed. Whichever price won above.
+    const vendorUntrackedC = v.registered_after ? Math.max(0, vendorCommittedC - vendorPaidC) : 0;
+    notTrackedC += vendorUntrackedC;
+    const vendorOwedC = Math.max(0, vendorCommittedC - vendorPaidC) - vendorUntrackedC;
     const vendorOverpaidC = Math.max(0, vendorPaidC - vendorCommittedC);
     committedC += vendorCommittedC;
     paidC += vendorPaidC;
@@ -1420,7 +1431,8 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       pool -= take;
     }
     for (const l of vendorLines) {
-      l.owedC = Math.max(0, l.amountC - l.creditC - l.paidC);
+      l.owedC = v.registered_after ? 0 : Math.max(0, l.amountC - l.creditC - l.paidC);
+      if (v.registered_after) l.notTracked = true;
       l.paidPhp = toPhp(l.paidC);
       l.stillOwedPhp = toPhp(l.owedC);
     }
@@ -1590,6 +1602,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     paid: toPhp(paidC),
     stillOwed: toPhp(owedC),
     overpaid: toPhp(overpaidC),
+    notTracked: toPhp(notTrackedC),
     // §18.5 rule 4 — the ONE meaning, said in exactly one place.
     isOverBudget: targetPhp !== null && overBudgetBy > 0,
     overBudgetByPhp: Math.max(0, Math.round(overBudgetBy * 100) / 100),
@@ -1671,7 +1684,7 @@ function stripWorking(l: WorkingLine): MoneyLine {
 }
 
 /**
- * THE INVARIANT — `committed + overpaid === paid + stillOwed`.
+ * THE INVARIANT — `committed + overpaid === paid + stillOwed + notTracked`.
  *
  * Returns null when the totals reconcile, or a human-readable description of
  * the discrepancy. Never throws: a render must not die because the arithmetic
@@ -1684,7 +1697,7 @@ function stripWorking(l: WorkingLine): MoneyLine {
  */
 export function checkMoneyInvariant(money: EventMoney): string | null {
   const lhs = Math.round((money.committed + money.overpaid) * 100);
-  const rhs = Math.round((money.paid + money.stillOwed) * 100);
+  const rhs = Math.round((money.paid + money.stillOwed + (money.notTracked ?? 0)) * 100);
   if (lhs === rhs) return null;
   return (
     `Budget totals do not reconcile: committed ${formatPhp(money.committed)} + overpaid ` +
@@ -1754,7 +1767,7 @@ export async function resolveEventMoney(
   supabase: SupabaseClient,
   eventId: string,
 ): Promise<EventMoney> {
-  const [eventRes, vendorsRes, lineItemsRes, paymentsRes, ordersRes, benchmarksRes, costsRes, moneyRes, vatRatePct] =
+  const [eventRes, vendorsRes, lineItemsRes, paymentsRes, ordersRes, benchmarksRes, costsRes, moneyRes, vatRatePct, registered] =
     await Promise.all([
       // SEC-2b: events_host, not events — estimated_budget_centavos is
       // SELECT-denied to `authenticated` on the base table by 20271008731642.
@@ -1804,6 +1817,8 @@ export async function resolveEventMoney(
       ),
       // A Setnayan order counts at what the couple pays, VAT included, as on Orders (owner, 25 Dec 2026).
       getEffectiveVatRatePct(supabase),
+      // 🤝 The bookings registered after the event owe nothing.
+      readRegisteredAfter(supabase, { eventId }),
     ]);
 
   // ── WHICH SOURCES ANSWERED (B0 · 2026-10-08) ─────────────────────────────
@@ -1833,8 +1848,10 @@ export async function resolveEventMoney(
   if (moneyRes.error) {
     refused('event_vendor_money_read', moneyRes.error);
     vendorRows = null;
+  } else if (registered === null) {
+    vendorRows = null; // logged by its reader; a total that might ask for money nobody owes is not shown
   } else if (vendorRows && moneyRes.money) {
-    vendorRows = mergeBookingMoney(vendorRows, moneyRes.money) as unknown as VendorMoneyRow[];
+    vendorRows = (mergeBookingMoney(vendorRows, moneyRes.money) as unknown as VendorMoneyRow[]).map((v) => ({ ...v, registered_after: registered.has(v.vendor_id) }));
   }
 
   const lineItemRows = rowsOrRefused<LineItemMoneyRow>(lineItemsRes, (e) =>

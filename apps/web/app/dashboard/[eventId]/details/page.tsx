@@ -1,3 +1,4 @@
+import { PAYMENTS_NOT_TRACKED } from '@/lib/registered-after';
 import { LogoDetailsRow } from '../_components/logo-door';
 import { logoTileFace, type LogoTileRow } from '@/lib/logo-tile';
 import { getCurrentUser } from '@/lib/auth';
@@ -393,9 +394,9 @@ export default async function EventDetailsPage({
   const vat = vatRead && vatRead.ok ? vatRead.v : null;
   const grossOf = (o: { confirmed_total_php: number | null; requested_total_php: number }) =>
     vat == null ? null : orderTotalShown(o, vat);
-  let money: { target: number | null; agreed: number; paid: number; owed: number } | null = null;
+  let money: { target: number | null; agreed: number; paid: number; owed: number; notTracked?: number } | null = null;
   if (moneyRead && moneyRead.ok) {
-    money = { target: moneyRead.v.targetPhp, agreed: moneyRead.v.committed, paid: moneyRead.v.paid, owed: moneyRead.v.stillOwed };
+    money = { target: moneyRead.v.targetPhp, agreed: moneyRead.v.committed, paid: moneyRead.v.paid, owed: moneyRead.v.stillOwed, notTracked: moneyRead.v.notTracked };
   } else if (snapshotRead && snapshotRead.ok && orders && vat != null) {
     // Flag OFF (or the resolver refused): `/budget`'s legacy arithmetic — paid
     // orders + confirmed suppliers for Agreed, the live summary for Paid/Owed.
@@ -870,7 +871,7 @@ export default async function EventDetailsPage({
                   <>
                     <Row label="Agreed" value={formatPhp(money.agreed)} hint={lockedSuppliers.length > 0 ? `with ${lockedSuppliers.length} booked supplier${lockedSuppliers.length === 1 ? '' : 's'}` : null} />
                     <Row label="Paid" value={formatPhp(money.paid)} />
-                    <Row label="Still owed" value={formatPhp(money.owed)} />
+                    <Row label="Still owed" value={formatPhp(money.owed)} hint={(money.notTracked ?? 0) > 0 ? `${PAYMENTS_NOT_TRACKED}: ${formatPhp(money.notTracked ?? 0)}` : null} />
                   </>
                 ) : null}
               </>

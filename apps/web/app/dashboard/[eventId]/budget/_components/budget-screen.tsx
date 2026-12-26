@@ -26,6 +26,7 @@
  * No ＋ Record, no Target pencil, no Pay. Due next carries "Remind the hosts" when the seat opens Payments.
  */
 
+import { PAYMENTS_NOT_TRACKED, WORKED_YOUR_EVENT } from '@/lib/registered-after';
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -158,6 +159,7 @@ export function BudgetScreen({
     owedPhp: number | null;
     /** `EventMoney.overpaid` — said under Paid when above zero. */
     overpaidPhp?: number;
+    notTrackedPhp?: number;
     /** A source was refused — the totals say they couldn't be read. */
     partial?: boolean;
     /** 🔌 The target read was refused (audit #44). */
@@ -247,6 +249,7 @@ export function BudgetScreen({
         paidPhp={summary.paidPhp}
         owedPhp={summary.owedPhp}
         overpaidPhp={summary.overpaidPhp}
+        notTrackedPhp={summary.notTrackedPhp}
         partial={summary.partial}
         targetUnread={summary.targetUnread}
         targetNote={targetNote}
@@ -590,7 +593,11 @@ function CategoryRow({ bar }: { bar: CategoryBar }) {
       ) : null}
       <span className={`${styles.cs} ${styles.num}`}>
         {counted ? `${counted} · ` : ''}
-        {bar.noAgreedTotal ? (
+        {bar.untracked ? (
+          <>
+            <Peso value={bar.paidPhp} /> paid · <Peso value={bar.owedPhp} /> owed · some payments not tracked
+          </>
+        ) : bar.noAgreedTotal ? (
           <>
             <Peso value={bar.paidPhp} /> paid · {bar.count > 1 ? 'one has no agreed total yet' : 'no agreed total yet'}
           </>
@@ -743,7 +750,9 @@ function SupplierGroup({
                 <span className={styles.name}>{s.name}</span>
                 <span className={`${styles.svc} ${styles.num}`}>
                   {s.service} ·{' '}
-                  {s.noAgreedTotal ? (
+                  {s.status === 'untracked' ? (
+                    WORKED_YOUR_EVENT
+                  ) : s.noAgreedTotal ? (
                     <span data-budget-no-total="">No agreed total yet</span>
                   ) : s.owedPhp > 0 ? (
                     <>
@@ -767,7 +776,7 @@ function SupplierGroup({
                       <b className={styles.num}>
                         <Peso value={s.agreedPhp} />
                       </b>
-                      <OwedLine owedPhp={s.owedPhp} />
+                      {s.status === 'untracked' ? <small>{PAYMENTS_NOT_TRACKED}</small> : <OwedLine owedPhp={s.owedPhp} />}
                     </>
                   )}
                 </span>

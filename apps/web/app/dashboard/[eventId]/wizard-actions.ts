@@ -62,6 +62,7 @@ import { parsePersonName } from '@/lib/person-name-parse';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { uploadPublicAsset } from '@/lib/storage';
 import {
@@ -533,6 +534,9 @@ async function completeVendorPickFromMarketplace(
       vendorProfileId: marketplaceVendorIdRaw,
     });
     if (demoRefusal) throw new Error(demoRefusal);
+    // 🤝 After the last day: "They worked our event" first.
+    const after = await workedOurEventFirst(createAdminClient(), eventIdRaw, marketplaceVendorIdRaw);
+    if (after) throw new Error(after);
   }
   // ⬜ A day the supplier closed: no ask, no book (owner 2026-11-14, `lib/closed-day.server.ts`). The wizard names no
   // card, so the day must be closed for the shop as a whole. Day-precise events only; fails open.

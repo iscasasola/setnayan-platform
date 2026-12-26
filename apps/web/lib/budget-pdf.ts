@@ -32,6 +32,7 @@
  *
  * Pure layout: the route (`app/api/budget/[eventId]/export/route.ts`) does every read and hands the answers in.
  */
+import { PAYMENTS_NOT_TRACKED } from './registered-after';
 import type { EventMoney, MoneyLine } from '@/lib/budget-truth';
 import { moneyReadsAllOk } from '@/lib/budget-truth';
 import type { BudgetLedger } from '@/lib/budget-ledger';
@@ -141,6 +142,7 @@ export function budgetPdfDoc(input: BudgetPdfInput): SharePdfDoc {
         : { text: `${formatCount(Math.round((money.committed / money.targetPhp) * 100))}% of your target is agreed.`, tone: 'soft' },
     );
   }
+  if ((money.notTracked ?? 0) > 0) notes.push({ text: `${PAYMENTS_NOT_TRACKED}: ${peso(money.notTracked ?? 0)}.`, tone: 'soft' });
   if (money.overpaid > 0) notes.push({ text: `${peso(money.overpaid)} was paid beyond what was agreed.`, tone: 'soft' });
 
   const out: SharePdfSection[] = sections.map((s) => ({
@@ -153,7 +155,7 @@ export function budgetPdfDoc(input: BudgetPdfInput): SharePdfDoc {
       cells: [
         peso(l.amountPhp),
         { text: peso(l.paidPhp), tone: 'soft' as const },
-        { text: peso(l.stillOwedPhp), tone: l.stillOwedPhp > 0 ? ('ink' as const) : ('soft' as const) },
+        { text: l.notTracked ? 'Not tracked' : peso(l.stillOwedPhp), tone: l.stillOwedPhp > 0 ? ('ink' as const) : ('soft' as const) },
         { text: dueWord(l.dueDate), tone: l.dueState === 'overdue' ? ('accent' as const) : ('soft' as const) },
       ],
     })),

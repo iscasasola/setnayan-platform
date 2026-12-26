@@ -53,7 +53,9 @@ function client(c: Case) {
   const tables = rowsOf(c);
   const answer = (data: Row[]) => {
     const q: Row = { then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok, no) };
-    for (const m of ['select', 'eq', 'in', 'is', 'not', 'order', 'limit']) q[m] = () => q;
+    for (const m of ['select', 'eq', 'in', 'is', 'order', 'limit']) q[m] = () => q;
+    // Honoured for the after-event mark, so an ordinary booking does not read as a marked one.
+    q.not = (col: string) => (col === 'work_credit_id' ? answer(data.filter((r) => r[col] != null)) : q);
     q.maybeSingle = async () => ({ data: data[0] ?? null, error: null });
     return q;
   };

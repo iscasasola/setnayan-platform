@@ -16,6 +16,7 @@
  * and "booked" is the bench's own `isBookedView` (`BOOKED_EVENT_VENDOR_STATUSES` underneath). Every rule here is run
  * by `my-list.test.ts`.
  */
+import { WORKED_YOUR_EVENT } from './registered-after';
 import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
 import type { SupplierStanding } from './supplier-standing';
 import { isBookedView } from './booked-status';
@@ -102,6 +103,9 @@ export const LIST_WORDS = {
   quoteIn: 'Quote in',
   toPay: 'Pay the reservation fee',
   booked: THREAD_STAGE_LABEL.booked,
+  /** 🤝 Registered after the event (`lib/registered-after.ts`). */
+  worked: WORKED_YOUR_EVENT,
+  leaveReview: 'Leave a review',
   askSet: 'Ask your set for a quote',
   askAll: 'Ask both for a quote',
   noSet: 'Star one per category to build your set.',
@@ -197,6 +201,8 @@ export function buildMyList(args: {
   /** 🔢 Bookings with money still owed, from the ONE money reader (`owedVendorIdsOf`, `lib/event-to-pay.server.ts`):
    *  every payment due, not only a reservation fee (owner 6 Dec 2026). Absent → only the Pay links mark a row. */
   owedVendorIds?: ReadonlySet<string>;
+  /** 🤝 Bookings registered after the event → their review page, or null once it is written (`teamRows`' own answer). */
+  registeredAfter?: Readonly<Record<string, string | null>>;
   /** The ★ picks (`event_build_picks`). */
   starredVendorIds: ReadonlySet<string>;
   /** vendor_id → the grown card's address (`?service=`), when the supplier has a card. */
@@ -222,6 +228,7 @@ export function buildMyList(args: {
         const payHref = args.payHrefByVendorId[v.vendorId] ?? null;
         const state = listStateOf({ v, standing, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) });
         const locked = state === 'booked' || state === 'to_pay';
+        const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
         const row: ListRow = {
           vendorId: v.vendorId,
           name: v.name,
@@ -230,9 +237,10 @@ export function buildMyList(args: {
           planGroupId: v.planGroupId,
           state,
           line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing), v.inquiryStatus),
+          ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,
-          href: listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
+          href: review ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
           marketplaceVendorId: v.marketplaceVendorId,
           threadId: v.threadId,
           chatHref: v.threadId ? routes.dashboard.messages.detail(args.eventId, v.threadId) : null,

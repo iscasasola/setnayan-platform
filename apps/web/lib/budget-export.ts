@@ -25,6 +25,7 @@
  * opened in a spreadsheet, so text cells are prefixed with `'`. Amounts are
  * written as bare numbers and never go through that path.
  */
+import { PAYMENTS_NOT_TRACKED } from './registered-after';
 import type { EventMoney, MoneyLine } from './budget-truth';
 import { bucketLabel } from './budget-truth';
 import type { BudgetLedger } from './budget-ledger';
@@ -90,6 +91,7 @@ export function budgetExportCsv(input: BudgetExportInput): string {
   row('Agreed', csvNum(money.committed));
   row('Paid', csvNum(money.paid));
   row('Still owed', csvNum(money.stillOwed));
+  if ((money.notTracked ?? 0) > 0) row(PAYMENTS_NOT_TRACKED, csvNum(money.notTracked));
   if (money.overpaid > 0) row('Paid beyond what was agreed', csvNum(money.overpaid));
   row('');
   row('Category', 'Planned (PHP)', 'Plan source', 'Agreed (PHP)', 'Paid (PHP)', 'Still owed (PHP)');
@@ -112,7 +114,7 @@ export function budgetExportCsv(input: BudgetExportInput): string {
       csvText(l.vendorName),
       csvNum(l.amountPhp),
       csvNum(l.paidPhp),
-      csvNum(l.stillOwedPhp),
+      l.notTracked ? PAYMENTS_NOT_TRACKED : csvNum(l.stillOwedPhp),
       l.dueDate ?? '',
     );
   }

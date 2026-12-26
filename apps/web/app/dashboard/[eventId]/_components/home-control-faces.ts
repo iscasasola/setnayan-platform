@@ -230,6 +230,8 @@ export type HomePayLine = {
 export type HomeBudgetFacts = {
   paidPhp: number;
   owingPhp: number;
+  /** 🤝 Agreed money nobody tracks (`EventMoney.notTracked`): in neither figure, and said beside them. Absent = 0. */
+  untrackedPhp?: number;
   /** Every payment still to settle, or 'unread' when the ledger could not be resolved. */
   pays: HomePayLine[] | 'unread';
 };
@@ -898,8 +900,8 @@ export function budgetTile(input: HomeControlInput, today: HomeToday): HomeTileM
       b.pays === 'unread'
         ? `${pct !== null ? `${n(pct)}% paid · ` : ''}payments couldn’t load`
         : pct !== null
-          ? `${n(pct)}% paid · ${formatPhpRounded(b.paidPhp)} of ${formatPhpRounded(agreed)}`
-          : 'nothing agreed yet',
+          ? [`${n(pct)}% paid · ${formatPhpRounded(b.paidPhp)} of ${formatPhpRounded(agreed)}`, untrackedWords(b)].filter(Boolean).join(' · ')
+          : (untrackedWords(b) ?? 'nothing agreed yet'),
     href: budgetPageHref(e),
     meter: pct,
   });
@@ -1000,6 +1002,16 @@ export function homeControlTiles(input: HomeControlInput): { today: HomeToday; t
  * (`MoneyLine.dueState`, `lib/budget-truth.ts`). A ledger that is unresolved, or whose sources did not all answer, is
  * 'unread': never "nothing to settle".
  */
+/** 🤝 What was agreed on bookings registered after the event and nobody tracks. */
+function homeUntracked(ledger: { lines: readonly MoneyLine[] } | null): number {
+  return (ledger?.lines ?? []).filter((l) => l.notTracked).reduce((a, l) => a + Math.max(0, l.amountPhp - l.paidPhp), 0);
+}
+
+/** "₱50,000 not tracked", or null when there is none. */
+export function untrackedWords(b: Pick<HomeBudgetFacts, 'untrackedPhp'>): string | null {
+  return (b.untrackedPhp ?? 0) > 0 ? `${formatPhpRounded(b.untrackedPhp!)} not tracked` : null;
+}
+
 export function homePaysFrom(ledger: { allOk: boolean; lines: readonly MoneyLine[] } | null): HomePayLine[] | 'unread' {
   if (!ledger || !ledger.allOk) return 'unread';
   // 💸 The ONE list the Budget page's dues are read from too (`paymentsStillOwed`, N4 29 Nov).
@@ -1082,7 +1094,7 @@ export function composeHomeControl(i: {
         ? null
         : i.money === null
           ? 'unread'
-          : { paidPhp: i.money.paid, owingPhp: i.money.owing, pays: homePaysFrom(i.ledger) },
+          : { paidPhp: i.money.paid, owingPhp: i.money.owing, untrackedPhp: homeUntracked(i.ledger), pays: homePaysFrom(i.ledger) },
     checklist: i.checklist,
     schedule: i.schedule ?? null,
     asks: i.asks ?? null,

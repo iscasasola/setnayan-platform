@@ -41,7 +41,8 @@ import { forgetGiftReturn } from '@/app/vendor-dashboard/shop/promote/_component
 
 const ico = { 'aria-hidden': true, strokeWidth: 1.9 } as const;
 
-export function AgreeGiftPicker({ basis, regift = false }: { basis: AgreeGiftBasis; regift?: boolean }) {
+/** `afterEvent` — a booking registered after the event: the gift lands when the shop is listed, not at a first payment. */
+export function AgreeGiftPicker({ basis, regift = false, afterEvent = false }: { basis: AgreeGiftBasis; regift?: boolean; afterEvent?: boolean }) {
   const pathname = usePathname();
   const returned = useSearchParams().get('agree_gift');
   const [codes, setCodes] = useState<string[]>(() => agreeGiftStart(basis, returned));
@@ -163,7 +164,8 @@ export function AgreeGiftPicker({ basis, regift = false }: { basis: AgreeGiftBas
             Every booking needs at least 1 gift. Everything you give together stays within your gift limit — a share of
             this booking&rsquo;s fee, at the price couples pay; the smallest Papic pack can always be given. Gifts come
             from your stock, or from gifts you bought whose payment is waiting for approval. None left? Add more in Your
-            gifts and come back here. Stock gifts land at the couple&rsquo;s first payment.
+            gifts and come back here.{' '}
+            {afterEvent ? 'The couple gets the gift when your shop is listed.' : <>Stock gifts land at the couple&rsquo;s first payment.</>}
           </InfoTip>
 
           {better ? (

@@ -7,8 +7,12 @@
 --      total. The released booking keeps its record (total, copy of the package, main line).
 --   2. `vendor_agree_to_lock`: the other lines follow a yes only while the package is booked or being asked for.
 --
--- Each function is the one that runs today with the one change named above; nothing else in them moved. No row is
--- rewritten here. The app that runs today reads both the same way: it takes the released booking's supplier from the booking.
+--   3. Once: the main line of a package that was let go before this is set the same way, and only while nothing stands on
+--      it: still considered, not asked, no payment marked or logged. What it said is kept first in
+--      `package_main_lines_let_go`, which only the server reads, so the rows and their count can be read there afterwards.
+--
+-- Each function is the one that runs today with the change named above; nothing else in them moved. The app that runs
+-- today reads both the same way: it takes the released booking's supplier from the booking.
 
 CREATE OR REPLACE FUNCTION public.release_package(p_actor UUID, p_event_id UUID, p_booking_id UUID)
 RETURNS JSONB
@@ -86,6 +90,15 @@ BEGIN
    WHERE vendor_id = ANY (v_rows);
   -- The main line goes on as a supplier on their own: no package, and no agreed total until the supplier gives one. The
   -- booking keeps its own total, its own copy of the package and which line was its main one.
+  -- A change agreed for this booking is already in that total, and is no part of a next one.
+  UPDATE public.event_vendor_packages
+     SET main_line_before = COALESCE(main_line_before, '{}'::jsonb) || jsonb_build_object('changes_of_this_booking', c.lines)
+    FROM (SELECT jsonb_agg(to_jsonb(li) ORDER BY li.created_at) AS lines
+            FROM public.event_vendor_line_items li JOIN public.event_vendors ev ON ev.vendor_id = li.vendor_id
+           WHERE li.vendor_id = ANY (v_rows) AND ev.package_role = 'anchor' AND li.is_change_delta) c
+   WHERE booking_id = p_booking_id AND c.lines IS NOT NULL;
+  DELETE FROM public.event_vendor_line_items li USING public.event_vendors ev
+   WHERE ev.vendor_id = li.vendor_id AND li.vendor_id = ANY (v_rows) AND ev.package_role = 'anchor' AND li.is_change_delta;
   PERFORM set_config('setnayan.package_credit_rpc', 'on', true);
   UPDATE public.event_vendors
      SET package_role = NULL, event_vendor_package_id = NULL, package_item_id = NULL, total_cost_php = NULL
@@ -494,3 +507,49 @@ BEGIN
     'package_lines_booked', COALESCE(v_covered, 0));
 END;
 $function$;
+
+-- ── once: packages that were let go before this ─────────────────────────────
+
+CREATE TABLE IF NOT EXISTS public.package_main_lines_let_go (
+  booking_id      UUID PRIMARY KEY REFERENCES public.event_vendor_packages(booking_id) ON DELETE CASCADE,
+  event_vendor_id UUID NOT NULL,
+  package_item_id UUID,
+  total_cost_php  NUMERIC,
+  agreed_changes  JSONB NOT NULL DEFAULT '[]'::jsonb,
+  kept_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE public.package_main_lines_let_go ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.package_main_lines_let_go FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.package_main_lines_let_go TO service_role;
+COMMENT ON TABLE public.package_main_lines_let_go IS
+  'What the main line of a package that was let go said before it became a supplier on their own. Written once, by the migration that made it. Server only.';
+
+DO $once$
+DECLARE
+  v_rows UUID[];
+BEGIN
+  SELECT array_agg(held.vendor_id) INTO v_rows
+    FROM (SELECT ev.vendor_id
+            FROM public.event_vendors ev
+            JOIN public.event_vendor_packages b ON b.booking_id = ev.event_vendor_package_id AND b.event_id = ev.event_id
+           WHERE b.status = 'released' AND ev.package_role = 'anchor' AND ev.status = 'considering'
+             AND COALESCE(ev.lock_request_state, 'none') NOT IN ('pending', 'agreed')
+             AND ev.deposit_recorded_at IS NULL AND ev.deposit_acknowledged_at IS NULL AND COALESCE(ev.deposit_paid_php, 0) = 0
+             AND NOT EXISTS (SELECT 1 FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id)
+             FOR UPDATE OF ev, b) held;
+
+  INSERT INTO public.package_main_lines_let_go (booking_id, event_vendor_id, package_item_id, total_cost_php, agreed_changes)
+  SELECT ev.event_vendor_package_id, ev.vendor_id, ev.package_item_id, ev.total_cost_php,
+         (SELECT COALESCE(jsonb_agg(to_jsonb(li)), '[]'::jsonb) FROM public.event_vendor_line_items li
+           WHERE li.vendor_id = ev.vendor_id AND li.is_change_delta)
+    FROM public.event_vendors ev
+   WHERE ev.vendor_id = ANY (v_rows)
+  ON CONFLICT (booking_id) DO NOTHING;
+  DELETE FROM public.event_vendor_line_items WHERE vendor_id = ANY (v_rows) AND is_change_delta;
+  PERFORM set_config('setnayan.package_credit_rpc', 'on', true);
+  UPDATE public.event_vendors
+     SET package_role = NULL, event_vendor_package_id = NULL, package_item_id = NULL, total_cost_php = NULL
+   WHERE vendor_id = ANY (v_rows);
+  PERFORM set_config('setnayan.package_credit_rpc', 'off', true);
+  RAISE NOTICE 'main lines of packages let go before: %', COALESCE(cardinality(v_rows), 0);
+END $once$;

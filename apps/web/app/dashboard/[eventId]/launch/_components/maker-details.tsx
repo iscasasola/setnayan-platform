@@ -230,6 +230,8 @@ export type MakerDetailsProps = {
     egiftMethods: ManagerMethod[] | null;
     /** Why this seat reads the methods and changes none (`egiftMethodsRefusal`); null = it changes them. */
     egiftsReadOnlyWhy: string | null;
+    /** The registry link is saved live by the hosts alone; another seat sees it under What guests see. */
+    mayTypeRegistry: boolean;
     /** What to bring (`events.what_to_bring`, drafted over live). */
     whatToBring: string | null;
     /**
@@ -1394,6 +1396,7 @@ export function MakerDetails(props: MakerDetailsProps) {
             eventId={eventId}
             methods={st.egiftMethods}
             readOnlyWhy={st.egiftsReadOnlyWhy}
+            mayTypeRegistry={st.mayTypeRegistry}
             registryUrl={st.registryUrl}
             openWishes={wishList?.read ? wishList.wishes.filter((w) => !studioWishIsGot(w)).length : undefined}
           />

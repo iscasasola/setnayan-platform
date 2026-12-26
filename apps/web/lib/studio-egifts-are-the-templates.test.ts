@@ -63,7 +63,7 @@ const method = (kind: string, over: Record<string, unknown> = {}) => ({
 
 async function egifts(methods: unknown[], registryUrl: string | null | undefined, readOnlyWhy: string | null = null) {
   const { StudioEgifts } = await import(`../${TOOLS}`);
-  return html(React.createElement(StudioEgifts as React.ComponentType<Record<string, unknown>>, { eventId: 'E1', methods, registryUrl, readOnlyWhy }));
+  return html(React.createElement(StudioEgifts as React.ComponentType<Record<string, unknown>>, { eventId: 'E1', methods, registryUrl, readOnlyWhy, mayTypeRegistry: true }));
 }
 
 /** The states the page is drawn in. */

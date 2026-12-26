@@ -139,11 +139,18 @@ export default async function PabuyaDashboardPage({ params }: Props) {
       {/* The couple's own sentence, above their payment details — owner
           2026-09-15. Mounted ABOVE the manager because that is where it sits
           on the public page; a preview that reorders the page is not one. */}
-      <PabuyaMessageEditor
-        eventId={eventId}
-        initialMessage={event?.pabuya_message ?? null}
-        templates={pabuyaTemplatesFor(words)}
-      />
+      {/* The hosts' alone: the database takes these words from nobody else. Another seat reads them. */}
+      {isHost ? (
+        <PabuyaMessageEditor
+          eventId={eventId}
+          initialMessage={event?.pabuya_message ?? null}
+          templates={pabuyaTemplatesFor(words)}
+        />
+      ) : event?.pabuya_message ? (
+        <p className="mb-6 whitespace-pre-line text-ink/80" data-pabuya-words-read="">
+          {event.pabuya_message}
+        </p>
+      ) : null}
 
       {!methodsRead ? (
         <ReadRefusedNotice what="your E-Gift methods" />

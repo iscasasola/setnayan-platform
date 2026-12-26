@@ -17,6 +17,7 @@ import { egiftFieldsThisScreenChanged, type EgiftEditField } from '@/lib/egift-m
 import { wishListWrite, type WishWriteResult } from './wish-items.server';
 import { GIFT_READ_OP } from './gift-records.server';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { EGIFT_WORDS_ARE_THE_HOSTS } from '@/lib/egift-methods-words';
 import { egiftBudgetRefusal } from './egift-methods-gate.server';
 
 /**
@@ -624,7 +625,7 @@ export async function savePabuyaMessage(
     that never changed.
   */
   if (!data || data.length === 0) {
-    return { ok: false, error: 'We could not save that — please reload and try again.' };
+    return { ok: false, error: EGIFT_WORDS_ARE_THE_HOSTS };
   }
 
   await revalidateSurfaces(eventId);

@@ -37,7 +37,8 @@ test('a limited helper is told they only read', async () => {
 test('the page asks one gate, and hands its answer to every button', () => {
   const gate = read('egift-methods-gate.server.ts');
   assert.match(gate, /limitedHelperRefusal\(eventId, null\)\) \?\? \(await egiftBudgetRefusal\(eventId\)\)/);
-  assert.match(gate, /mayRead \? null : EGIFT_METHODS_NEED_BUDGET/);
+  assert.match(gate, /if \(!mayRead\) return EGIFT_METHODS_NEED_BUDGET/);
+  assert.match(gate, /rpc\('egift_methods_closed_event_ids'\)[\s\S]*includes\(eventId\) \? EGIFT_METHODS_READ_ONLY : null/, 'the database’s own list is not asked');
   assert.match(read('page.tsx'), /egiftMethodsRefusal\(eventId\)/);
   assert.match(read('page.tsx'), /readOnlyWhy=\{readOnlyWhy\}/);
   const manager = read('_components/pabuya-manager.tsx');
@@ -68,4 +69,14 @@ test('the Maker asks the same question in both places it draws the ways to give'
   assert.match(page, /egiftReadOnlyP = startAhead\(egiftMethodsRefusal\(eventId\)\)/);
   assert.match(page, /<PabuyaManager\s+eventId=\{eventId\}\s+readOnlyWhy=\{await egiftReadOnlyP\}/);
   assert.match(at('_components/maker-details.tsx'), /readOnlyWhy=\{st\.egiftsReadOnlyWhy\}/);
+});
+
+test('the words above the methods are typed by the hosts, and read by the other seats', () => {
+  assert.match(read('page.tsx'), /\{isHost \? \(\s*<PabuyaMessageEditor[\s\S]{0,240}\) : event\?\.pabuya_message \? \(\s*<p /);
+  assert.match(read('actions.ts'), /error: EGIFT_WORDS_ARE_THE_HOSTS/);
+});
+
+test('the registry link is typed by the hosts in the Maker too, and guests see it as before', () => {
+  assert.match(stripComments(readFileSync(join(DIR, '../launch/page.tsx'), 'utf8')), /mayTypeRegistry: [^,]*member_type === 'couple',/);
+  assert.match(stripComments(readFileSync(join(DIR, '../launch/_components/studio-tools.tsx'), 'utf8')), /\{mayTypeRegistry && registryUrl !== undefined \? \(/);
 });

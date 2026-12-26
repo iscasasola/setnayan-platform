@@ -171,6 +171,7 @@ export function StudioEgifts({
   eventId,
   methods,
   readOnlyWhy,
+  mayTypeRegistry,
   thanks,
   registryUrl,
   openWishes,
@@ -179,6 +180,8 @@ export function StudioEgifts({
   methods: readonly ManagerMethod[];
   /** Said in place of the ways' switches and fields when this seat reads them only; null = they are drawn. */
   readOnlyWhy: string | null;
+  /** The registry link's field is the hosts' (`events` takes it from nobody else). */
+  mayTypeRegistry: boolean;
   /** The thank-you line's shipped editor (`PabuyaMessageEditor`) — absent where the form draws it as its own item. */
   thanks?: ReactNode;
   /**
@@ -422,7 +425,7 @@ export function StudioEgifts({
               />
             );
           })}
-          {registryUrl !== undefined ? (
+          {mayTypeRegistry && registryUrl !== undefined ? (
             <TypedRow
               name="Registry link"
               data="gift-registry"

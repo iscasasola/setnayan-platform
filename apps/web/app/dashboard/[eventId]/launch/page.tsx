@@ -1915,6 +1915,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
               }))
             : null,
           egiftsReadOnlyWhy,
+          mayTypeRegistry: (membership as { member_type?: string | null } | null)?.member_type === 'couple',
           photosHeading,
           whatToBring:
             'what_to_bring' in draftedEvents

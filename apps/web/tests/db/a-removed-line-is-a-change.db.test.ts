@@ -171,7 +171,9 @@ test('two presses for the same line take its amount off once, whichever of them 
     const loser = both[1 - winner]!;
     assert.ok(loser.ok);
     await loser.undo();
-    assert.equal((await read(w)).now, 70_000, `press ${winner + 1} wrote the booking`);
+    const left = await read(w);
+    assert.equal(left.now, 70_000, `press ${winner + 1} wrote the booking`);
+    assert.deepEqual(left.labels, ['Taken out: Agreed dessert'], `press ${winner + 1}: the change that stays says what was taken out`);
   }
 });
 /** The second press read the agreed total before the first one's change was there. */

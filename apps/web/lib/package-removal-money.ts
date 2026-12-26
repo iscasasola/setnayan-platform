@@ -92,14 +92,12 @@ export async function recordRemovalAsChange(
   if (answer.status !== 'changed' && answer.status !== 'unchanged') return refuse('rpc:record_agreed_price_change', answer);
 
   const lineId = answer.line_item_id;
-  if (lineId) {
-    // The function names every change "New deal agreed in chat"; this one is a line taken out.
-    const { error: labelErr } = await admin
-      .from('event_vendor_line_items')
-      .update({ label: `Taken out: ${itemName}`.slice(0, LABEL_MAX) })
-      .eq('line_item_id', lineId);
+  // The function names every change "New deal agreed in chat"; this one is a line taken out.
+  const name = async (line: string, label: string) => {
+    const { error: labelErr } = await admin.from('event_vendor_line_items').update({ label: label.slice(0, LABEL_MAX) }).eq('line_item_id', line);
     if (labelErr) console.error('[supabase-error] lib/package-removal-money.ts · from:event_vendor_line_items.update', bookingId, labelErr);
-  }
+  };
+  if (lineId) await name(lineId, `Taken out: ${itemName}`);
 
   return {
     ok: true,
@@ -115,8 +113,12 @@ export async function recordRemovalAsChange(
       // the booking as it stands now. When nothing else was written this records nothing.
       const { data: now, error: nowErr } = await admin.from('event_vendor_packages').select('total_locked_centavos').eq('booking_id', bookingId).maybeSingle();
       const standing = (now as { total_locked_centavos?: number | string | null } | null)?.total_locked_centavos;
-      const { error: againErr } = nowErr || standing == null ? { error: nowErr ?? 'no booking' } : await record(agreed + Number(standing) - lockedBeforeCentavos);
+      const { data: again, error: againErr } =
+        nowErr || standing == null ? { data: null, error: nowErr ?? 'no booking' } : await record(agreed + Number(standing) - lockedBeforeCentavos);
       if (againErr) console.error('[supabase-error] lib/package-removal-money.ts · undo total', bookingId, againErr);
+      // The change that stays is the other press's: the same line when the booking lost this line's amount.
+      const kept = (again as { line_item_id?: string } | null)?.line_item_id;
+      if (kept) await name(kept, Number(standing) === lockedAfterCentavos ? `Taken out: ${itemName}` : 'Taken out of the package');
       // The unpaid payments were split again for the change; a deleted line does not split them back.
       const { error: planErr } = await admin.rpc('plan_replot_for_booking', { p_event_vendor_id: row.vendor_id, p_source: 'change' });
       if (planErr) console.error('[supabase-error] lib/package-removal-money.ts · undo plan', bookingId, planErr);

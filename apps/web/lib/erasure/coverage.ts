@@ -652,6 +652,26 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
 
   // ── batch 4, settled 2026-08-02 ──
   {
+    table: 'event_work_credits',
+    column: 'asked_by',
+    why: 'The host who named a shop that worked the event. SET NULL ⇒ actor stamp; the credit belongs to the event and the shop.',
+  },
+  {
+    table: 'event_work_credits',
+    column: 'answered_by',
+    why: 'Who at the shop answered. SET NULL ⇒ actor stamp; the shop’s answer stays.',
+  },
+  {
+    table: 'event_work_credit_bookings',
+    column: 'price_confirmed_by',
+    why: 'The host who said yes to a price. SET NULL ⇒ actor stamp on a booking’s money record, which the fee needs.',
+  },
+  {
+    table: 'event_work_credit_bookings',
+    column: 'yes_by',
+    why: 'Who at the shop registered the booking. SET NULL ⇒ actor stamp; the record belongs to the shop and the event.',
+  },
+  {
     table: 'event_journey_steps',
     column: 'completed_by',
     why: 'Who ticked a planning step. Twin of event_preparation_items.created_by — the shared journey belongs to the event, the tick’s author does not.',

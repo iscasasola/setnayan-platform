@@ -83,6 +83,7 @@ type ChargeRow = {
   vendor_profile_id: string;
   event_id: string;
   event_vendor_id: string | null;
+  work_credit_id: string | null;
 };
 
 const num = (v: number | string | null): number => (v == null ? 0 : Number(v));
@@ -99,7 +100,7 @@ export default async function AdminBookingFeesPage() {
   const { data, error } = await admin
     .from('booking_fee_charges')
     .select(
-      'charge_id, public_id, amount_charged_centavos, proposal_amount_centavos, status, created_at, vendor_profile_id, event_id, event_vendor_id',
+      'charge_id, public_id, amount_charged_centavos, proposal_amount_centavos, status, created_at, vendor_profile_id, event_id, event_vendor_id, work_credit_id',
     )
     .eq('status', 'pending')
     .order('created_at', { ascending: true })
@@ -199,6 +200,7 @@ export default async function AdminBookingFeesPage() {
     .map((c) => ({
       chargeId: c.charge_id,
       eventVendorId: c.event_vendor_id,
+      workCreditId: c.work_credit_id,
       status: c.status,
       createdAt: c.created_at,
     }));

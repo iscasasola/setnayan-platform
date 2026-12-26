@@ -180,6 +180,10 @@ const PURGED_WITHOUT_SUBJECT_COLUMN: ReadonlySet<string> = new Set([
   // The ask for a change (2026-11-09, migration 20271332041210) — keyed by thread_id / vendor_profile_id; its two person
   // columns are `asked_by` and `answered_by` (no FK). Same blind spot; both stamps are nulled (AUTHOR_UUID_NULLS).
   'booking_change_asks',
+  // They worked our event (2026-12-26) — keyed by event_id / vendor_profile_id; the person columns are `asked_by` and
+  // `answered_by`, `price_confirmed_by` and `yes_by`. Same blind spot; the stamps are nulled (AUTHOR_UUID_NULLS).
+  'event_work_credits',
+  'event_work_credit_bookings',
   'oauth_state',
   'vendor_ig_oauth_state',
   'patiktok_oauth_state',

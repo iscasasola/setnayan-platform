@@ -54,6 +54,7 @@ export function BookingFeeBody({
   payable,
   foundLine,
   carryLine = null,
+  lastDayLine = null,
   paidByCredit = false,
   topUp,
   pointer,
@@ -74,6 +75,8 @@ export function BookingFeeBody({
   foundLine: string | null;
   /** ♻ `carryOnTheBill`: the fee, what a cancelled booking's fee already paid of it, and what is left. */
   carryLine?: string | null;
+  /** 🤝 A booking registered after the event: the last day to pay (`afterEventLastDay`). */
+  lastDayLine?: string | null;
   /** ♻ A late credit paid the whole open bill (`billPaidByCredit`): it reads paid, not cancelled. */
   paidByCredit?: boolean;
   topUp: { stage: TopUpStage; dueOn: string | null } | null;
@@ -140,6 +143,11 @@ export function BookingFeeBody({
             {foundLine ? (
               <p data-found-you="" className="mt-1.5 font-bold !text-sn-accent">
                 ★ {foundLine}
+              </p>
+            ) : null}
+            {lastDayLine ? (
+              <p data-fee-last-day="" className="mt-1.5">
+                {lastDayLine}
               </p>
             ) : null}
             {carryLine ? (

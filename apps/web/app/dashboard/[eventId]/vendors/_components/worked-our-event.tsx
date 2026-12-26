@@ -2,16 +2,17 @@
 
 /**
  * 🤝 THEY WORKED OUR EVENT — for 30 days after the event the hosts name a shop that worked it (`lib/work-credits.ts`).
- * A credit, not a booking: no price, no fee, no reminder, and a review only from the button here. The shop is asked
- * first; it shows in the Story once it says yes.
+ * No reminder, and a review only from the button here. The shop is asked first. Nothing here names a fee: the hosts read
+ * "Waiting for their answer" or "Not listed yet", whatever the shop is reading.
  */
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageSquareText, Plus, Trash2 } from 'lucide-react';
+import { Ban, Check, MessageSquareText, Plus, Trash2 } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ConfirmDialog } from '@/app/_components/confirm-dialog';
 import { Sheet } from '@/app/_components/sheet';
 import { eventFilesAction, type EventFilesState } from '@/app/_actions/event-files-actions';
+import { pesoFromCentavos } from '@/lib/accepted-quote-terms';
 import { hostCreditLine, type HostCredit, type HostCreditsFace } from '@/lib/work-credits';
 
 const NOT_THROUGH = 'We couldn’t reach Setnayan. Check this list before trying again.';
@@ -33,12 +34,14 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
     for (const [k, v] of Object.entries(fields)) fd.set(k, v);
     return eventFilesAction({ status: 'idle' }, fd).catch((): EventFilesState => ({ status: 'error', message: NOT_THROUGH }));
   };
-  const press = (op: string, shopId: string, then?: () => void) =>
+  const press = (op: string, shopId: string, then?: () => void, more: Record<string, string> = {}) =>
     start(async () => {
-      const r = await send(op, { vendor_profile_id: shopId });
+      const r = await send(op, { vendor_profile_id: shopId, ...more });
       setSaid(r.status === 'done' || r.status === 'error' ? { ok: r.status === 'done', text: r.message } : null);
       if (r.status === 'done') then?.();
     });
+
+  const price = (r: HostCredit, say: 'host_yes' | 'host_no') => press('creditprice', r.shopId, undefined, { credit_id: r.creditId, say, price: String((r.priceAsk ?? 0) / 100) });
 
   return (
     <section className="sn-frame px-4 py-3" aria-labelledby={headId} data-worked-our-event="">
@@ -61,7 +64,7 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
         ) : null}
       </div>
       <p className="mt-1 text-sn-sm text-ink/70">
-        Name a supplier who was there. Once they say yes, they show in your Story and can add their photos.
+        Name a supplier who was there. We ask them first. Once they are listed, they show in your Story and can add their photos.
         {face.until ? ` You can add until ${face.until}.` : ''}
       </p>
       {said ? (
@@ -81,7 +84,14 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
               <span className="min-w-0 flex-1 basis-40">
                 <b className="block break-words text-sn-base font-semibold text-ink">{r.name}</b>
                 <span className="block text-sn-sm text-ink/70">{hostCreditLine(r.status)}</span>
+                {r.priceAsk !== null ? <span className="block text-sn-sm text-ink">They say you paid {pesoFromCentavos(r.priceAsk)}. Is that right?</span> : null}
               </span>
+              {r.priceAsk !== null ? (
+                <span className="flex flex-none gap-2" data-worked-price="">
+                  <ActionButton tone="ok" icon={Check} label="Yes" name={`Yes, we paid ${r.name} that`} disabled={busy} onClick={() => price(r, 'host_yes')} />
+                  <ActionButton tone="neutral" icon={Ban} label="No" name={`No, we did not pay ${r.name} that`} disabled={busy} onClick={() => price(r, 'host_no')} />
+                </span>
+              ) : null}
               {r.status === 'accepted' && !r.reviewed ? (
                 <ActionButton
                   tone="neutral"
@@ -92,7 +102,7 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
                   onClick={() => press('creditreview', r.shopId, () => router.push(`/dashboard/${eventId}/vendors/${r.creditId}/review`))}
                 />
               ) : null}
-              {r.status !== 'declined' ? (
+              {r.status !== 'declined' && r.status !== 'lapsed' ? (
                 <ActionButton tone="danger" quiet iconOnly icon={Trash2} label={`Remove ${r.name}`} disabled={busy} onClick={() => setRemoving(r)} />
               ) : null}
             </li>

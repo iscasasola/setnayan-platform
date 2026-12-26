@@ -5,17 +5,21 @@ import { AreaFence } from '@/app/admin/_components/area-fence';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { formatCentavosPhp } from '@/lib/payouts';
 import { formatRecordedAt } from '@/lib/recorded-at';
-import { creditReasons, type CreditLookRow } from '@/lib/work-credits';
+import { creditReasons, creditTrouble, type CreditLookRow } from '@/lib/work-credits';
+import { tidyWorkCredits } from '@/lib/work-credits.server';
+import { CreditPriceForm } from './credit-price-form';
 import { LookedAtButton } from './looked-at-button';
 
 const day = (iso: string) => formatRecordedAt(iso) ?? 'on an unread day';
 
 /**
  * 🤝 CREDITS TO LOOK AT — a shop credited as "They worked our event" whose event had already met it on Setnayan before
- * the credit was asked, with what came first and when. Being listed blocks nobody, charges nothing and tells nobody;
+ * the credit was asked, with what came first and when. Where Setnayan connected them the booking rule decides by itself,
+ * so only a price or a booking somebody must look at is here. Being listed blocks nobody, charges nothing, tells nobody;
  * "Looked at" takes the line off this list.
  */
 export async function CreditsToLookAt({ admin }: { admin: SupabaseClient }) {
+  await tidyWorkCredits(admin, null);
   const { data, error } = await admin.rpc('work_credits_to_look_at');
   if (error) logQueryError('admin/booking-fees.credits', error);
   const rows = (data ?? []) as CreditLookRow[];
@@ -64,10 +68,11 @@ export async function CreditsToLookAt({ admin }: { admin: SupabaseClient }) {
                 }
                 line={
                   <span className="tabular-nums" data-credit-why="">
-                    {r.status === 'accepted' ? 'Credit accepted, asked' : 'Credit asked'} {day(r.asked_at)} · before it: {creditReasons(r, day, formatCentavosPhp).join(' · ')}
+                    {r.status === 'accepted' ? 'Credit accepted, asked' : r.status === 'booked' ? 'Booked, asked' : 'Credit asked'} {day(r.asked_at)}
+                    {creditTrouble(r, formatCentavosPhp) ? ` · ${creditTrouble(r, formatCentavosPhp)}` : ''} · before it: {creditReasons(r, day, formatCentavosPhp).join(' · ') || 'nothing on record'}
                   </span>
                 }
-                right={<LookedAtButton creditId={r.credit_id} />}
+                right={r.price_doubt_at && r.status === 'asked' ? <CreditPriceForm creditId={r.credit_id} pesos={r.price_centavos == null ? '' : String(Number(r.price_centavos) / 100)} /> : <LookedAtButton creditId={r.credit_id} />}
               />
             ))}
           </TemplateRows>

@@ -21,6 +21,8 @@ export async function saveFeeReviewMin(_prev: ReviewMinState, formData: FormData
   // a line off the admin's list: nothing is charged, blocked or told, so it is a Basic step.
   const lookedAt = formData.get('looked_credit_id');
   if (typeof lookedAt === 'string') return markCreditLookedAt(lookedAt, adminUserId);
+  const priced = formData.get('price_credit_id');
+  if (typeof priced === 'string') return setCreditPrice(priced, String(formData.get('price') ?? ''), adminUserId);
   // A8·L-8: the booking-fee switches are Prices & promos · Escalated.
   const refused = await adminCanRefusal('prices_promos', 'escalated');
   if (refused) return { ok: false, message: refused };
@@ -75,6 +77,33 @@ async function markCreditLookedAt(creditId: string, adminUserId: string): Promis
   if (auditErr) logQueryError('admin/booking-fees.markCreditLookedAt.audit', auditErr);
   revalidatePath('/admin/booking-fees');
   return { ok: true, message: 'Looked at.' };
+}
+
+/**
+ * The price of a booking registered after the event, where the shop said its quote is not the price
+ * (`work_credit_admin_price`). It sets the price only; the fee follows from it by the normal rules at the shop's yes.
+ */
+async function setCreditPrice(creditId: string, price: string, adminUserId: string): Promise<ReviewMinState> {
+  const refused = await adminCanRefusal('prices_promos', 'escalated');
+  if (refused) return { ok: false, message: refused };
+  if (!/^[0-9a-f-]{36}$/i.test(creditId)) return { ok: false, message: 'Pick a credit first.' };
+  const centavos = Math.round(Number(price.replace(/[₱,\s]/g, '')) * 100);
+  if (!Number.isFinite(centavos) || centavos <= 0) return { ok: false, message: 'Enter the price in pesos.' };
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc('work_credit_admin_price', { p_credit_id: creditId, p_centavos: centavos });
+  if (error || data !== 'price_set') {
+    if (error) logQueryError('admin/booking-fees.setCreditPrice', error);
+    return { ok: false, message: error ? 'That didn’t save. Please try again.' : 'That changed while you were here. Reload the page.' };
+  }
+  const { error: auditErr } = await admin.from('admin_audit_log').insert({
+    action: 'work_credit_price_set',
+    target_id: creditId,
+    actor_user_id: adminUserId,
+    metadata: { table: 'event_work_credit_bookings', after: { price_centavos: centavos } },
+  });
+  if (auditErr) logQueryError('admin/booking-fees.setCreditPrice.audit', auditErr);
+  revalidatePath('/admin/booking-fees');
+  return { ok: true, message: 'Saved.' };
 }
 
 export type BookingsOpenState = { ok: boolean; message: string | null };

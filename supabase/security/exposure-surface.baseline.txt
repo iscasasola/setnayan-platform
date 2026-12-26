@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8907
+# facts: 8910
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6378
 #   policy    1359
 #   view      9
-#   func      455
+#   func      458
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8924,5 +8924,8 @@ func	public.wall_unhide(p_source_table text, p_source_id uuid)	secdef=yes exec=a
 func	public.withdraw_change_order(p_change_order_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.withdraw_schedule_request(p_suggestion_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.withdraw_vendor_payment_ask(p_ask_id uuid)	secdef=yes exec=authenticated search_path=public
+func	public.work_credit_gift_holds(p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.work_credit_host(p_event_id uuid, p_vendor_profile_id uuid, p_op text)	secdef=yes exec=authenticated search_path=public
+func	public.work_credit_price(p_credit_id uuid, p_op text, p_centavos bigint, p_note text)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.work_credit_register(p_credit_id uuid, p_codes text[])	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.work_credit_shop(p_credit_id uuid, p_op text)	secdef=yes exec=authenticated search_path=public

@@ -77,6 +77,8 @@ export type PendingCharge = {
   chargeId: string;
   /** NULL for a legacy send-path charge — it has no booking row to re-run. */
   eventVendorId: string | null;
+  /** Registered after the event (`event_work_credits`): no booking until this fee is settled, so it is not a legacy one. */
+  workCreditId?: string | null;
   status: string;
   /** ISO. The sweep's ordering key. */
   createdAt: string;
@@ -113,6 +115,7 @@ export function selectUnbilledCharges(
 export type UnbilledFacts = {
   chargeId: string;
   eventVendorId: string | null;
+  workCreditId?: string | null;
   /** FALSE when the `event_vendors` row could not be found at all. */
   bookingFound: boolean;
   acknowledged: boolean;
@@ -153,6 +156,14 @@ export type UnbilledVerdict = {
  * true at the moment it is read.
  */
 export function whyNotBilled(f: UnbilledFacts): UnbilledVerdict {
+  if (!f.eventVendorId && f.workCreditId) {
+    return {
+      code: 'retrying',
+      reason:
+        'The supplier registered this booking after the event and the bill has not been raised yet. Setnayan raises it when the supplier next opens their pages.',
+      durable: false,
+    };
+  }
   if (!f.eventVendorId) {
     return {
       code: 'send_path',

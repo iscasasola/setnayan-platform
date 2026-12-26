@@ -7,7 +7,8 @@
  *  4 · a "no" stays a no; a removed credit may be asked again; a shop on the event as booked is not credited;
  *  5 · no write reaches the table from a browser, and only the two sides read a row;
  *  6 · a review needs the hosts' own press, and leaves with the credit;
- *  7 · "Credits to look at" lists what came BEFORE the credit, for the server alone; a look is not told to either side.
+ *  7 · "Credits to look at" lists what came BEFORE the credit where nothing proves they met here, for the server alone; a
+ *      look is not told to either side. Proof makes it a booking instead (`after-the-event-a-met-shop-…`), off this list.
  *
  * Run: pnpm --filter @setnayan/web test:db
  */
@@ -242,16 +243,12 @@ test('7 · Credits to look at: what came before, for the server alone', async ()
   const thread = await one(`INSERT INTO public.chat_threads (event_id, vendor_profile_id) VALUES ($1, $2) RETURNING thread_id`, [F.event, F.shop]);
   await db.query(`UPDATE public.chat_threads SET created_at = NOW() + interval '1 hour' WHERE thread_id = $1`, [thread]);
   assert.equal((await look()).length, 0);
-  // Met before it: a chat, a search view and a quote, each with its day.
+  // Met before it, with no proof of how: a chat that did not begin from Setnayan, and a search view, each with its day.
   await db.query(`UPDATE public.chat_threads SET created_at = NOW() - interval '40 days' WHERE thread_id = $1`, [thread]);
   await db.query(`INSERT INTO public.vendor_profile_views (vendor_profile_id, event_id, source, viewed_at) VALUES ($1, $2, 'search', NOW() - interval '50 days')`, [F.shop, F.event]);
-  await db.query(
-    `INSERT INTO public.vendor_proposals (vendor_profile_id, event_id, title, status, total_centavos, valid_until, created_at) VALUES ($1, $2, 'Lab quote', 'sent', 5000000, '2099-01-01', NOW() - interval '35 days')`,
-    [F.shop, F.event],
-  );
   const [row] = await look();
-  assert.ok(row?.chat_at && row.found_at && row.quote_at);
-  assert.equal(Number(row.quote_centavos), 5000000);
+  assert.ok(row?.chat_at && row.found_at);
+  assert.equal(row.quote_at, null);
   assert.equal(row.saved_at, null);
 
   // It blocks nobody, and neither side is told.

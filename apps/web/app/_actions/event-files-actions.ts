@@ -22,6 +22,9 @@ import { stylistAssetObjectKey } from '@/lib/moodboard-library-key';
 import { emitNotification } from '@/lib/notification-emit';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
 import { hostCreditWords, shopCreditWords } from '@/lib/work-credits';
+import { mintBookingFeeForBooking } from '@/lib/booking-fee-mint.server';
+import { tellCoupleTheBookingIsConfirmed } from '@/lib/couple-booking-confirmed.server';
+import { formatPhp } from '@/lib/orders';
 import { routes } from '@/lib/routes';
 
 /** Where "move to Supplier Ultra" goes — the shop's Plan, the same page storage sends a shop to. */
@@ -55,7 +58,8 @@ const ALBUM_SHARE_UPGRADE_HREF = STORAGE_UPGRADE_HREF;
  *                photo · taken off your shop"), private to the shop's owner. 🔑 THE DECISION IS THE SUCCESS: a failed
  *                line is logged, never reported as a failed decision.
  * 🤝 "They worked our event" (`lib/work-credits.ts`), here for the same one-route reason:
- *   • `creditsearch` · `creditadd` · `creditremove` · `creditreview` — the hosts. `creditanswer` — the shop.
+ *   • `creditsearch` · `creditadd` · `creditremove` · `creditreview` — the hosts. `creditanswer` · `creditregister` — the shop.
+ *   • `creditprice` — both, each their own words.
  *
  * Every write `.select()`s so a write refused to zero rows is never reported as saved.
  */
@@ -201,6 +205,52 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
     return done({ status: 'done', message: said.text });
   }
 
+  // 💬 The price of a booking registered after the event, when no quote set it: the shop enters it, the hosts say yes or no
+  // to that very number, and a shop that thinks its quote is not the price sends it to Setnayan. `work_credit_price` holds
+  // who may say what.
+  if (op === 'creditprice') {
+    const creditId = String(fd.get('credit_id') ?? '');
+    const say = String(fd.get('say') ?? '');
+    const centavos = Math.round(Number(String(fd.get('price') ?? '').replace(/[₱,\s]/g, '')) * 100);
+    if (!UUID.test(creditId)) return { status: 'error', message: 'Reload the page and try again.' };
+    const { data: answer, error } = await supabase.rpc('work_credit_price', {
+      p_credit_id: creditId,
+      p_op: say,
+      p_centavos: Number.isFinite(centavos) && centavos > 0 ? centavos : null,
+      p_note: String(fd.get('note') ?? '').slice(0, 500) || null,
+    });
+    if (error) logQueryError('eventFilesAction.creditprice', error, { event_id: eventId }, 'graceful_degrade');
+    const admin = createAdminClient();
+    const { data: row, error: rowErr } = await admin.from('event_work_credits').select('asked_by, event_id, vendor_profiles(business_name, user_id)').eq('credit_id', creditId).maybeSingle();
+    if (rowErr) logQueryError('eventFilesAction.creditprice.row', rowErr, { event_id: eventId }, 'graceful_degrade');
+    const owner = row?.vendor_profiles as unknown as { business_name: string | null; user_id: string | null } | null | undefined;
+    const name = owner?.business_name?.trim() || 'That supplier';
+    const word = error ? null : (answer as string | null);
+    const said = say.startsWith('host') ? hostCreditWords(word, name) : shopCreditWords(word);
+    if (!said.ok) return { status: 'error', message: said.text };
+    if (word === 'price_sent' && row?.asked_by) {
+      await emitNotification({
+        userId: row.asked_by as string,
+        type: 'work_credit',
+        title: `Is this what you paid ${name}?`,
+        body: `They say ${formatPhp(centavos / 100)}. Say yes or no on your Suppliers page.`,
+        relatedUrl: `/dashboard/${row.event_id}/vendors?tab=build`,
+        eventId: row.event_id as string,
+      });
+    }
+    if ((word === 'price_yes' || word === 'price_no') && owner?.user_id) {
+      await emitNotification({
+        userId: owner.user_id,
+        type: 'work_credit',
+        title: word === 'price_yes' ? 'The hosts said yes to your price' : 'The hosts say the price is not right',
+        body: word === 'price_yes' ? 'You can register the booking now.' : 'Enter the price you agreed on.',
+        relatedUrl: routes.vendorDashboard.customersList(),
+        eventId: row?.event_id as string,
+      });
+    }
+    return done({ status: 'done', message: said.text });
+  }
+
   // ── the supplier's ops ──────────────────────────────────────────────────
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { status: 'error', message: 'Only a shop files for an event.' };
@@ -229,6 +279,7 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
     if (error) logQueryError('eventFilesAction.creditanswer', error, { event_id: eventId }, 'graceful_degrade');
     const said = shopCreditWords(error ? null : (answer as string | null));
     if (!said.ok) return { status: 'error', message: said.text };
+    if (answer === 'register') return done({ status: 'done', message: said.text });
     const { data: row, error: rowErr } = await createAdminClient().from('event_work_credits').select('asked_by, event_id').eq('credit_id', creditId).maybeSingle();
     if (rowErr) logQueryError('eventFilesAction.creditanswer.asker', rowErr, { event_id: eventId }, 'graceful_degrade');
     if (row?.asked_by) {
@@ -243,6 +294,26 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
       });
     }
     return done({ status: 'done', message: said.text });
+  }
+
+  // 🤝 "Register this as a booking" — a shop the couple met on Setnayan (`work_credit_register`). The one charge maker opens
+  // the bill at this yes; nothing lists the shop until it is settled, and a booking with no fee is listed at once.
+  if (op === 'creditregister') {
+    const creditId = String(fd.get('credit_id') ?? '');
+    if (!UUID.test(creditId)) return { status: 'error', message: 'Reload the page and try again.' };
+    const gifts = fd.getAll('gift').filter((g): g is string => typeof g === 'string' && /^[A-Z0-9_]{1,64}$/.test(g));
+    const { data: answer, error } = await supabase.rpc('work_credit_register', { p_credit_id: creditId, p_codes: gifts });
+    if (error) logQueryError('eventFilesAction.creditregister', error, { event_id: eventId }, 'graceful_degrade');
+    const word = error ? null : (answer as string | null);
+    if (word !== 'registered' && word !== 'waiting') return { status: 'error', message: shopCreditWords(word).text };
+    const admin = createAdminClient();
+    const minted = await mintBookingFeeForBooking(admin, { workCreditId: creditId, door: 'work_credit' });
+    const { data: now, error: nowErr } = await admin.from('event_work_credits').select('status').eq('credit_id', creditId).maybeSingle();
+    if (nowErr) logQueryError('eventFilesAction.creditregister.now', nowErr, { event_id: eventId }, 'graceful_degrade');
+    const listed = now?.status === 'booked';
+    // Listed at the yes = no fee to wait for: the hosts hear it here, once. With a fee they hear it when it is settled.
+    if (listed && word === 'registered' && minted.fee && 'chargeId' in minted.fee) await tellCoupleTheBookingIsConfirmed(admin, minted.fee.chargeId);
+    return done({ status: 'done', message: shopCreditWords(listed ? 'booked_now' : word).text });
   }
 
   if (op === 'known') {

@@ -49,4 +49,7 @@ begin
      when others then insert into filled values(r.tn,sqlerrm) on conflict(t) do update set how=excluded.how; exit; end;
    end loop; end;
  end loop; end loop; end $d$;
+-- Shapes the filler cannot guess.
+insert into public.event_colour_changes (event_id, vendor_id, domain, target_kind, target_key, new_value, actor_kind, actor_user_id)
+values (current_setting('sweep.event')::uuid, gen_random_uuid(), 'decor', 'room_dressing', 'linen', '#a1b2c3', 'coordinator', gen_random_uuid());
 set local session_replication_role = origin;

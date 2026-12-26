@@ -204,7 +204,7 @@ const CLOSES: Record<DelegateArea, string> = {
   schedule: 'event_day_requests event_schedule_blocks event_schedule_tasks event_song_picks event_song_requests event_stage_notes event_supplier_schedule_marks papic_chapter_windows supplier_own_times',
   vendors: 'booking_change_asks booking_handovers chat_decision_messages chat_decision_topics chat_messages chat_poll_choices chat_poll_votes chat_polls chat_thread_members chat_threads event_appointments event_manual_vendors event_vendor_working_notes event_vendors proposal_amendment_items proposal_amendments vendor_change_orders vendor_lock_proposals',
   invitations: 'event_editorial event_site_drafts event_std_views hub_guest_views invitation_widgets',
-  mood_board: '',
+  mood_board: 'event_colour_changes event_inspiration_assets',
   budget: 'event_costs event_gift_records event_vendor_line_items event_vendor_payments orders vendor_change_orders vendor_payment_asks',
   payments: 'vendor_payment_asks',
   photos: 'event_recaps event_shot_list_items kwento_assignments papic_guest_captures papic_mission_completions papic_missions papic_photos patiktok_render_job_clips patiktok_render_jobs patiktok_source_clips photo_messages photo_tags render_jobs wall_display_sessions wall_feed',
@@ -237,7 +237,7 @@ test('the live call, the change log and the people list follow the same Off', as
     await db.exec('SAVEPOINT s');
     try {
       await save('helper', permissions);
-      const guest = await one<string>(`INSERT INTO public.guests (event_id, first_name, last_name) VALUES ($1, 'Ana', 'Lab') RETURNING guest_id AS v`, [event]);
+      const guest = await one<string>(`INSERT INTO public.guests (event_id, first_name, last_name, side, group_category, role) VALUES ($1, 'Ana', 'Lab', 'both', 'friends', 'guest') RETURNING guest_id AS v`, [event]);
       await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type, guest_id) VALUES ($1, $2, 'guest', $3)`, [event, uid.guest, guest]);
       for (const area of ['guest_list', 'seat_plan', 'schedule', 'vendors'])
         await db.query(`INSERT INTO public.event_action_log (event_id, action_type, performed_by_role, notes, payload_json) VALUES ($1, 'delegate_update', 'coordinator', $2, jsonb_build_object('area', $2::text))`, [event, area]);

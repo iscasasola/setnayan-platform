@@ -19,6 +19,8 @@ import { pctOfTotalPhp } from '@/lib/vendor-service-payment-schedules';
 import { DUE_ANCHOR_LABELS, type DueAnchor } from '@/lib/vendor-service-payment-schedules';
 import { getEventTypeVocab } from '@/lib/event-types-db';
 import { formatEventDate } from '@/lib/events';
+import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
+import { eventClockOf } from '@/lib/event-clock.server';
 import { getVendorAvailableDays, formatDayKey } from '@/lib/vendor-availability';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -58,6 +60,12 @@ const STATUS_COPY: Record<string, string> = {
   // registered first, so this one booked nothing. The code is still the supplier's to move to another date.
   date_full:
     'Someone booked this supplier for this date just before you. Nothing was booked. Ask the supplier for another date, or see their other options.',
+  // 📅 A finished event keeps its date (20271405118263): a code for another day books nothing, and stays unused.
+  event_finished:
+    'That event is already over, so this code can’t change its date. Nothing was booked. You can still add the supplier on your Suppliers page.',
+  // 📅 The same step: an event of several days cannot start after its own last day.
+  after_last_day:
+    'This code’s date is after your event’s last day. Nothing was booked. Change your event’s dates first, or ask the supplier for a code with a date inside them.',
   // 🚪 owner 2026-11-02 — bookings closed (`lib/bookings-open.ts`, door 7b). The code stays unused.
   bookings_closed: BOOKINGS_CLOSED_COUPLE_MESSAGE,
   not_verified: LOCKED_QR_SHOP_NOT_VERIFIED,
@@ -406,10 +414,12 @@ async function ClaimForm({
   // A6-29: a refused date-options read is said ("couldn't check it against your date options"), never a silent
   // "changes your date" over a date that may be one of their options.
   let metaUnread = false;
+  /** Events this code cannot be claimed onto, and why: over (the date stays), or it is dated after their last day. */
+  const refused = new Map<string, string>();
   if (agreedDate) {
     const { data: metaRows, error: metaError } = await adminClient
       .from('events')
-      .select('event_id, date_candidates, date_window_start, date_window_end')
+      .select(`event_id, date_candidates, date_window_start, date_window_end, event_date_precision, ${EVENT_CLOCK_COLUMNS}`)
       .in(
         'event_id',
         hostEvents.map((e) => e.event_id),
@@ -418,7 +428,10 @@ async function ClaimForm({
       metaUnread = true;
       console.error('[supabase-error] app/vendor/lock/[token]/page.tsx · from:events.select (date options)', metaError);
     }
-    for (const m of (metaRows ?? []) as ({ event_id: string } & EventDateMeta)[]) {
+    for (const m of (metaRows ?? []) as unknown as ({ event_id: string; event_date: string | null; event_end_date: string | null; event_date_precision: string | null } & EventDateMeta)[]) {
+      // Day-dated events only: the claim itself answers for one dated to a month or a year.
+      if (m.event_date_precision === 'day' && m.event_date !== agreedDate && eventClockOf(m).menu === 'after') refused.set(m.event_id, 'This event is already over, so its date can’t change.');
+      else if (m.event_end_date && agreedDate > m.event_end_date) refused.set(m.event_id, 'This code’s date is after this event’s last day.');
       metaById.set(m.event_id, {
         date_candidates: m.date_candidates,
         date_window_start: m.date_window_start,
@@ -429,6 +442,8 @@ async function ClaimForm({
   const resolutions = await Promise.all(
     hostEvents.map(async (ev) => {
       if (!agreedDate || ev.event_date === agreedDate) return null;
+      const refusal = refused.get(ev.event_id);
+      if (refusal) return { message: refusal, warn: null };
       const fmt = formatEventDate(agreedDate, 'en-PH');
       const meta = metaById.get(ev.event_id);
       const inOptions =
@@ -455,6 +470,7 @@ async function ClaimForm({
     }),
   );
 
+  const firstOpen = hostEvents.find((ev) => !refused.has(ev.event_id))?.event_id;
   return (
     <form action={claimLockedQr} className="space-y-3">
       <input type="hidden" name="token" value={token} />
@@ -472,7 +488,8 @@ async function ClaimForm({
                 type="radio"
                 name="event_id"
                 value={ev.event_id}
-                defaultChecked={i === 0}
+                disabled={refused.has(ev.event_id)}
+                defaultChecked={ev.event_id === firstOpen}
                 className="mt-1 h-5 w-5 accent-mulberry"
               />
               <span className="min-w-0">
@@ -498,7 +515,7 @@ async function ClaimForm({
           );
         })}
       </fieldset>
-      <SubmitButton pendingLabel="Locking…" className={actionButtonClass('brand', { main: true, extra: 'w-full' })}>
+      <SubmitButton pendingLabel="Locking…" disabled={!firstOpen} className={actionButtonClass('brand', { main: true, extra: 'w-full' })}>
         <Lock aria-hidden />
         <span className="lbl">Lock it in</span>
       </SubmitButton>

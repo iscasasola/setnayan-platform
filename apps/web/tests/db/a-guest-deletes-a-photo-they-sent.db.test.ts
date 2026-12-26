@@ -247,6 +247,25 @@ test('a copy queued for the couple’s Drive is not sent; one already there is l
   assert.deepEqual(left.map((r) => r.drive_file_id), ['on-their-drive']);
 });
 
+test('the hosts’ delete asks the same question: a file another photo names is kept, whichever goes first', async () => {
+  const e = await seedEvent();
+  const g = await seedGuest(e);
+  const { seatId } = await camera(e, g);
+  const [a, b] = [await seatPhoto(e, seatId), await seatPhoto(e, seatId)];
+  const [own, shared] = [await keyOf(a), await keyOf(b)];
+  await db.query(`UPDATE public.papic_photos SET clip_web_r2_key = $2 WHERE photo_id = $1`, [a, shared]);
+  // Nobody deleted either yet: the hosts' press removes a row that carries no mark.
+  assert.deepEqual(await named('papic_photos', a, [own, shared]), [shared]);
+  assert.deepEqual(await named('papic_photos', b, [shared]), [shared]);
+  // One its guest already deleted still answers for its files, until its clean-up is done.
+  await del(e, g, 'papic_photos', b);
+  assert.deepEqual(await named('papic_photos', a, [own, shared]), [shared]);
+  // The hosts' press removes the row; the file is then the other photo's alone, and goes with it.
+  await db.query(`DELETE FROM public.papic_photos WHERE photo_id = $1`, [a]);
+  assert.equal(await named('papic_photos', a, [own, shared]), null);
+  assert.deepEqual(await erase('papic_photos', b), { deleted: [shared], kept: [], done: true });
+});
+
 test('only the server may call it', async () => {
   for (const fn of ['papic_guest_delete_own_shot(uuid,uuid,text,uuid)', 'papic_guest_deleted_shot_files_gone(text,uuid,text[])', 'papic_files_named_elsewhere(text,uuid,text[])']) {
     for (const role of ['anon', 'authenticated']) {

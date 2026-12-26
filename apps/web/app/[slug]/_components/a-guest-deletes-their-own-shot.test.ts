@@ -75,7 +75,7 @@ test('other guests’ kept copies of the event page are cleared too', () => {
 
 test('a file another record names is kept: asked before any file goes, once, for the press and the clean-up', () => {
   const erase = LIB.slice(LIB.indexOf('async function eraseFilesOfDeletedShot('), LIB.indexOf('const SWEEP_BATCH'));
-  const order = ["rpc('papic_files_named_elsewhere'", 'if (namedError) throw namedError;', 'if (keep.has(refOf(target))) continue;', 'executeCleanupDelete(target)'];
+  const order = ['await filesOnlyThisPhotoNames(admin, { table, id }, plan.deletes)', 'if (mine === null) return true;', 'for (const target of mine)', 'executeCleanupDelete(target)'];
   const at = order.map((o) => erase.indexOf(o));
   assert.ok(at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1]!)), at.join());
   assert.equal((LIB.match(/executeCleanupDelete\(/g) ?? []).length, 1, 'a second place deletes files');

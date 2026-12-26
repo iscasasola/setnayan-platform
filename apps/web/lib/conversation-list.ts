@@ -1,3 +1,4 @@
+import { readChatLastLines } from '@/lib/chat-last-lines';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isHostsSideLine } from '@/lib/chat-bubble-owner';
 import { shopInitials } from '@/lib/shop-initials';
@@ -860,12 +861,7 @@ export async function buildBenchStandings({
 
   const [facts, lastRes, extras] = await Promise.all([
     readCoupleStageFacts(supabase, eventId),
-    supabase
-      .from('chat_messages')
-      .select('thread_id, sender_role, created_at')
-      .in('thread_id', threadIds)
-      .order('created_at', { ascending: false })
-      .limit(600),
+    readChatLastLines(supabase, threadIds),
     readStandingExtras(
       supabase,
       eventId,

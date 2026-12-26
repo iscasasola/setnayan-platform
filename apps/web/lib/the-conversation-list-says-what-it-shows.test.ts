@@ -562,13 +562,8 @@ test('🔑 18 · the OTHER shipped inbox gets the same preview, sender included,
     !/lastMessagePreview:\s*last\?\.body\s*\?\?\s*null/.test(bookings),
     'the old sender-blind preview line is still there',
   );
-  // ⚠ MEASURED: this fetched every message of every thread on every load, with
-  // no cap. `.limit(600)` mirrors the ceiling `VendorThreadPage` already
-  // accepts for the identical "latest message per thread" read.
-  const fetchBlock = bookings.slice(
-    bookings.indexOf("from('chat_messages')"),
-    bookings.indexOf("from('chat_messages')") + 400,
-  );
-  assert.ok(/\.order\(\s*'created_at'/.test(fetchBlock), 'the bookings message read lost its newest-first order');
-  assert.ok(/\.limit\(\s*600\s*\)/.test(fetchBlock), 'the bookings message read is still unbounded');
+  // ⚠ MEASURED: this fetched every message of every thread on every load. One line per chat now, for the chats of the
+  // page (`chat_last_lines`, lib/chat-last-lines.ts) — asked by every list of chats, never read again by hand.
+  assert.ok(bookings.includes('await readChatLastLines(supabase, pageThreadIds)'), 'the bookings list reads its last lines another way');
+  assert.ok(!bookings.includes(".from('chat_messages')"), 'the bookings list reads whole chats again');
 });

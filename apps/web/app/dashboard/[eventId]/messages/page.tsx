@@ -21,6 +21,7 @@
  * `lib/couple-inbox.ts` — the one rule the Suppliers header's badge also reads,
  * so the badge and the dots cannot disagree.
  */
+import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -154,14 +155,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
 
   const [unread, lastRes, interestRes, picksRes] = await Promise.all([
     readCoupleUnread(supabase, user.id, threadIds),
-    threadIds.length > 0
-      ? supabase
-          .from('chat_messages')
-          .select('thread_id, sender_role, sender_user_id, body, created_at')
-          .in('thread_id', threadIds)
-          .order('created_at', { ascending: false })
-          .limit(600)
-      : Promise.resolve({ data: [], error: null }),
+    readChatLastLines(supabase, threadIds),
     threadIds.length > 0
       ? supabase
           .from('thread_service_interests')

@@ -392,11 +392,18 @@ test('a release lets the rows, the booking and its own place go together', async
 test('a release asks about payments again, over every line, and leaves everything where it stood', async () => {
   const covered = (w: World) => id(`SELECT vendor_id FROM public.event_vendors WHERE event_vendor_package_id = $1 AND package_role = 'covered'`, [w.booking]);
   const log = (w: World, row: string) => set(`INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, paid_at) VALUES ($1, $2, 20000, now())`, [w.event, row]);
+  const first = async (w: World) => {
+    await set(`UPDATE public.event_vendors SET deposit_recorded_at = now() WHERE vendor_id = $1`, [w.anchor]);
+    await set(`INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, paid_at, notes) VALUES ($1, $2, 20000, now(), 'Deposit (date held · awaiting vendor confirmation)')`, [w.event, w.anchor]);
+  };
   const cases: [string, string, (w: World) => Promise<unknown>][] = [
     ['confirmed', 'money_moved', pay],
     ['logged', 'payment_logged', (w) => log(w, w.anchor)],
     ['logged on another line', 'payment_logged', async (w) => log(w, await covered(w))],
-    ['a deposit marked', 'money_moved', (w) => set(`UPDATE public.event_vendors SET status = 'deposit_paid' WHERE vendor_id = $1`, [w.anchor])],
+    ['a first payment marked', 'waits_for_answer', first],
+    ['only the mark is left', 'waits_for_answer', async (w) => { await first(w); await set(`DELETE FROM public.event_vendor_payments WHERE vendor_id = $1`, [w.anchor]); }],
+    ['the step after booked, unanswered', 'waits_for_answer', (w) => set(`UPDATE public.event_vendors SET status = 'deposit_paid' WHERE vendor_id = $1`, [w.anchor])],
+    ['a first payment received', 'money_moved', async (w) => { await first(w); await run(mine.uid, `SELECT public.acknowledge_vendor_deposit($1)`, [w.anchor]); }],
     ['finished', 'money_moved', (w) => set(`UPDATE public.event_vendors SET status = 'complete' WHERE vendor_id = $1`, [w.anchor])],
   ];
   for (const [name, status, paid] of cases) {
@@ -406,6 +413,25 @@ test('a release asks about payments again, over every line, and leaves everythin
     assert.equal((await letGo(w)).status, status, name);
     assert.deepEqual(await standing(w), before, name);
   }
+
+  // The shop said it did not arrive: a first payment, and a later one.
+  const refused = await lock();
+  await first(refused);
+  await run(mine.uid, `SELECT public.reject_vendor_deposit($1)`, [refused.anchor]);
+  assert.equal((await letGo(refused)).status, 'released');
+  const later = await lock();
+  await log(later, later.anchor);
+  await run(mine.uid, `SELECT public.refuse_vendor_payment(payment_id) FROM public.event_vendor_payments WHERE vendor_id = $1`, [later.anchor]);
+  assert.equal((await letGo(later)).status, 'released');
+  // A supplier with no shop: a logged payment only.
+  const own = await lock();
+  await first(own);
+  await db.exec(`SET session_replication_role = replica`);
+  await set(`UPDATE public.event_vendors SET marketplace_vendor_id = NULL, linked_vendor_profile_id = NULL WHERE event_vendor_package_id = $1`, [own.booking]);
+  await db.exec(`SET session_replication_role = origin`);
+  assert.equal((await letGo(own)).status, 'payment_logged');
+  await set(`DELETE FROM public.event_vendor_payments WHERE vendor_id = $1`, [own.anchor]);
+  assert.equal((await letGo(own)).status, 'released');
 });
 
 test('only the server releases, for one of the couple, and only a booking of that event', async () => {

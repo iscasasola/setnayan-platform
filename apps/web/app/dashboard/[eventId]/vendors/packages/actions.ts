@@ -53,6 +53,7 @@ import {
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
+import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { demoBookingRefusal } from '@/lib/demo-scope';
 import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { routes } from '@/lib/routes';
@@ -799,7 +800,7 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
   const said = (data ?? {}) as { status?: string; vendor_profile_id?: string | null };
   if (error || (said.status !== 'released' && said.status !== 'already')) {
     // Something changed since the question above: ask it again, for its own words.
-    const now = said.status === 'money_moved' || said.status === 'payment_logged' ? await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: bookingId }, 'release') : null;
+    const now = ['money_moved', 'waits_for_answer', 'payment_logged'].includes(said.status ?? '') ? await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: bookingId }, 'release') : null;
     if (!now) console.error('[supabase-error] releasePackage · rpc:release_package', error ?? said);
     return { status: 'error', message: now?.message ?? NOT_RELEASED };
   }
@@ -807,6 +808,8 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
   // The shop is told, as when a single supplier is cancelled.
   const shopId = said.status === 'released' ? said.vendor_profile_id : null;
   if (shopId) {
+    // Its accepted quote is retired with the booking, so its price books nothing later (owner, 25 Dec 2026).
+    await retireQuoteOfCancelledBooking(admin, { eventId, vendorProfileId: shopId, cancelled: true });
     const { data: live } = await admin.from('vendor_packages').select('package_name').eq('package_id', booking.package_id).maybeSingle();
     await tellShopBookingCancelled(admin, {
       eventId,

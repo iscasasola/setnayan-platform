@@ -13,6 +13,7 @@
  * the sheet, the record and the guard.
  */
 import { formatCount } from './format-number';
+import { VENDOR_CATEGORY_LABEL, type VendorCategory } from './vendors';
 
 /** The four steps, in the order drawn. Their names are the progress line's. */
 export const ADD_OWN_STEPS = ['Name', 'What they do', 'Contact', 'Their link'] as const;
@@ -59,6 +60,24 @@ export function addOwnRecordNote(name: string): { lead: string; strong: string }
 export function addOwnDoneLine(name: string): string {
   return `You added ${name} — your record, not a booking`;
 }
+/**
+ * Where "Yes — Inquire" files a shop. `rows` is the event's categories when NOBODY chose one (Find's "add yourself" row,
+ * opened with no category: the walk then starts on the list's first), else null. A shop that does something else goes
+ * under what it does — a band is never filed as a venue. A category the hosts chose always stands.
+ */
+export function addOwnAskAt<C extends string>(
+  shop: { categories: readonly C[]; serves_current_category: boolean },
+  at: { category: string; tile: string | null; label: string },
+  rows: ReadonlyArray<{ category: string; label: string; tile?: string }> | null,
+): { category: string; tile: string | null; label: string } {
+  const own = shop.categories[0];
+  if (!rows || !own || shop.serves_current_category) return at;
+  const row = rows.find((r) => shop.categories.includes(r.category as C));
+  return row
+    ? { category: row.category, tile: row.tile ?? null, label: row.label }
+    : { category: own, tile: null, label: VENDOR_CATEGORY_LABEL[own as unknown as VendorCategory] ?? own };
+}
+
 /** After "Yes — Inquire": the real shop was asked; no hand-made twin exists. */
 export function addOwnAskedLine(name: string): string {
   return `Asked ${name} — now under Yours`;

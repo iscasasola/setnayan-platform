@@ -533,11 +533,14 @@ test('both host policies carry exactly the E-Gifts ways-to-give predicate', asyn
   );
   // A DOOR is a PERMISSIVE policy. The RESTRICTIVE ones only narrow — and the only kind allowed here is the
   // limited-seat refusal (migration 20271302707661: a Limited coordinator or a limited helper changes nothing), and, to read,
-  // the seat of a supplier (migration 20271403505218: gifts belong to no part the hosts open to one).
+  // the seat of a supplier (migration 20271403505218: gifts belong to no part the hosts open to one), and a helper whose
+  // Budget the hosts turned off, for the gift records (20271404008570).
   const pol = { rows: all.rows.filter((p) => p.permissive === 'PERMISSIVE') };
   const NOT_A_SUPPLIERS_SEAT = /^\s*\(?NOT \(event_id IN \( SELECT seat_closed_event_ids\(NULL::text\) AS seat_closed_event_ids\)\)\)?\s*$/i;
+  const BUDGET_IS_OFF = /^\s*\(?NOT \(event_id IN \( SELECT helper_off_event_ids\('budget'::text\) AS helper_off_event_ids\)\)\)?\s*$/i;
   for (const r of all.rows.filter((p) => p.permissive !== 'PERMISSIVE')) {
     if (r.cmd === 'SELECT' && NOT_A_SUPPLIERS_SEAT.test(r.qual ?? '')) continue;
+    if (r.tablename === 'event_gift_records' && r.cmd === 'SELECT' && BUDGET_IS_OFF.test(r.qual ?? '')) continue;
     assert.match(`${r.qual ?? ''} ${r.with_check ?? ''}`, /^\s*\(?NOT is_limited_helper\(event_id\)\)?\s*(null)?\s*$/i, `${r.tablename} ${r.cmd}: a RESTRICTIVE policy that is not the limited-seat refusal`);
   }
   assert.equal(pol.rows.length, 3, 'one policy per table — no second door');

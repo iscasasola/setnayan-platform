@@ -239,7 +239,8 @@ async function writeSeatPart(
         },
         swap: async (guestA, guestB) => {
           try {
-            return !isSeatLockedRefusal(await swapSeats(form({ guest_a_id: guestA, guest_b_id: guestB })));
+            // Any answer is a refusal (a locked seat, somebody who has no seat any more): only silence is a swap done.
+            return (await swapSeats(form({ guest_a_id: guestA, guest_b_id: guestB }))) === undefined;
           } catch (err) {
             logQueryError('ImportGuests.trade', err, { eventId }, 'graceful_degrade');
             return false;

@@ -100,12 +100,34 @@ test('the eight folded required checks are reported by the guards job, each from
   assert.equal(r.find((x) => x.name === 'migration timestamp guard').stepIds.length, 7, 'the guard and its six rule tests');
 });
 
-test('🚨 "bundle size check" reads the ONE production build — green only if the build and both budgets passed', () => {
+test('🚨 bundle size, lighthouse and the e2e suite read the ONE production build — each green only if the build and every step of its own passed', () => {
   const r = parseReportedChecks(CI).filter((x) => x.job === 'build');
-  assert.deepEqual(r.map((x) => [x.name, x.stepIds]), [['bundle size check', ['build_web', 'bundle_size', 'maker_budget']]]);
+  assert.deepEqual(r.map((x) => [x.name, x.stepIds]), [
+    ['bundle size check', ['build_web', 'bundle_size', 'maker_budget']],
+    ['lighthouse', ['build_web', 'lighthouse']],
+    ['playwright e2e (chromium)', ['build_web', 'pw_deps', 'e2e_server', 'e2e']],
+  ]);
   const builds = parseJobs(CI).filter((j) => j.steps.some((st) => /^ {8}run:.*pnpm --filter @setnayan\/web build\s*$/m.test(st) || /^ {10}pnpm --filter @setnayan\/web build\s*$/m.test(st)));
   assert.deepEqual(builds.map((j) => j.id), ['build'], 'ci.yml runs exactly one production build');
+  for (const [f, text] of Object.entries(others)) {
+    if (/^ {2}pull_request:/m.test(text)) assert.doesNotMatch(text, /@setnayan\/web build/, `${f} builds the app again on every pull request`);
+  }
   mentions(problemsOf(broken('bundle size check=${{ steps.build_web.outcome }}', 'bundle size check=${{ steps.build_webb.outcome }}')), /reads steps\.build_webb, which is not a step of job "build"/);
+});
+
+test('🚨 in the build job, no check hides another, and a red one on main is a red run', () => {
+  const build = parseJobs(CI).find((j) => j.id === 'build');
+  const step = (id) => build.steps.find((st) => new RegExp(`^ {8}id: ${id}$`, 'm').test(st));
+  for (const id of ['bundle_size', 'maker_budget', 'lighthouse', 'pw_deps', 'e2e_server', 'e2e']) {
+    assert.match(step(id), /^ {8}if: \$\{\{ !cancelled\(\)/m, `${id} runs whatever failed before it`);
+    assert.match(step(id), /^ {8}continue-on-error: true$/m, `${id} does not stop the steps after it`);
+  }
+  const last = build.steps.at(-1);
+  assert.match(last, /^ {8}if: \$\{\{ always\(\) && github\.event_name != 'pull_request' \}\}$/m);
+  const read = [...last.matchAll(/steps\.(\w+)\.outcome/g)].map((m) => m[1]);
+  const reported = parseReportedChecks(CI).filter((x) => x.job === 'build').flatMap((x) => x.stepIds).filter((id) => id !== 'build_web');
+  assert.deepEqual(read, reported, 'it reads every step a reported name reads');
+  assert.equal(/= "([a-z ]+)" \]/.exec(last)[1], read.map(() => 'success').join(' '), 'one "success" for each');
 });
 
 test('🚨 a reported name with a renamed step id, or no outcome, is caught', () => {
@@ -258,7 +280,8 @@ test('a gate that needs a job that does not exist is caught', () => {
 test('a renamed or duplicated required name is caught', () => {
   mentions(problemsOf(broken('            lint nested forms=', '            lint forms nested=')), /required check "lint nested forms" is no longer the name of any job/);
   mentions(problemsOf(broken('    name: typecheck\n', '    name: typecheck + lint\n')), /"typecheck \+ lint" is reported by 2 places/);
-  mentions(problemsOf(CI, webPackage, {}), /required check "lighthouse" is no longer/);
+  mentions(problemsOf(broken(/ {12}lighthouse=.*\n/, '')), /required check "lighthouse" is no longer/);
+  mentions(problemsOf(broken(/ {12}playwright e2e \(chromium\)=.*\n/, '')), /required check "playwright e2e \(chromium\)" is no longer/);
 });
 
 test('a step the split dropped is caught, one by one', () => {
@@ -376,10 +399,10 @@ test('🚨 skipping drafts without `ready_for_review` is caught — a PR marked 
   assert.ok(CI.includes(types), 'ci.yml lists the four pull_request types');
   mentions(problemsOf(broken(types, '    types: [opened, synchronize, reopened]\n')), /ci\.yml: its jobs skip draft PRs[\s\S]*missing ready_for_review/);
   mentions(problemsOf(broken(types, '')), /ci\.yml: its jobs skip draft PRs/);
-  for (const f of ['e2e.yml', 'lighthouse.yml']) {
-    assert.ok(others[f].includes(DRAFT_CLAUSE) && others[f].includes(types), `${f} skips drafts and lists the four types`);
-    mentions(problemsOf(CI, webPackage, { ...others, [f]: others[f].replace(types, '') }), new RegExp(`${f.replace('.', '\\.')}: its jobs skip draft PRs`));
-  }
+  // Any other workflow that skips drafts by the event payload is held to the same rule.
+  const other = `on:\n  pull_request:\n${types}\njobs:\n  suite-is-never-skipped:\n    runs-on: ubuntu-latest\n  heavy:\n    if: \${{ ${DRAFT_CLAUSE} }}\n    runs-on: ubuntu-latest\n`;
+  assert.deepEqual(problemsOf(CI, webPackage, { ...others, 'other.yml': other }), []);
+  mentions(problemsOf(CI, webPackage, { ...others, 'other.yml': other.replace(types, '') }), /other\.yml: its jobs skip draft PRs/);
 });
 
 /* ── a pull_request workflow never ends ALL-SKIPPED (#8098 auto-merge.yml · #8465 lighthouse.yml) ───────────*/
@@ -397,7 +420,7 @@ function withoutNeverSkipped(text, file) {
 }
 
 test('🚨 every workflow that skips its jobs on a draft or a label also has one job that never skips', () => {
-  for (const f of ['auto-merge.yml', 'e2e.yml', 'lighthouse.yml']) {
+  for (const f of ['auto-merge.yml']) {
     const j = parseJobs(others[f]).find((x) => x.id === NEVER_SKIPPED_JOB);
     assert.ok(j, `${f} has a ${NEVER_SKIPPED_JOB} job`);
     assert.equal(j.if, null, `${f}: ${NEVER_SKIPPED_JOB} has no if:`);
@@ -409,7 +432,7 @@ test('🚨 every workflow that skips its jobs on a draft or a label also has one
 });
 
 test('🚨 a pull_request workflow whose every job can skip is caught — its suite would swallow reported checks', () => {
-  for (const f of ['auto-merge.yml', 'e2e.yml', 'lighthouse.yml']) {
+  for (const f of ['auto-merge.yml']) {
     const cut = withoutNeverSkipped(others[f], f);
     assert.ok(parseJobs(cut).every((j) => j.if || j.needs.length), `${f}: every remaining job is conditional`);
     mentions(problemsOf(CI, webPackage, { ...others, [f]: cut }), new RegExp(`${f.replace('.', '\\.')}: runs on pull_request but every job has an \`if:\``));

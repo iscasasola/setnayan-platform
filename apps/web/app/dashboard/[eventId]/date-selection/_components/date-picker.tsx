@@ -28,11 +28,14 @@ import {
   type CeremonyType,
   type MeaningfulDate,
 } from '@/lib/auspicious-date';
+import { plainDateReasons, type DatePageVoice } from '@/lib/date-page-voice';
 import { isChineseWedding } from '@/lib/chinese-wedding';
 import { isNextControlFlow } from '@/lib/safe-form';
 import { thrownWords } from '@/lib/thrown-words';
 
 type Props = {
+  /** Which words the event's type calls for (`lib/date-page-voice.ts`). */
+  voice?: DatePageVoice;
   /** 💍 The founders' (is_internal) account — any date; everyone else from December 19, 2026 (lib/event-date-floor.ts). */
   dateExempt?: boolean;
   eventId: string;
@@ -58,6 +61,7 @@ type Props = {
 
 export function DatePicker({
   eventId,
+  voice = 'wedding',
   dateExempt = false,
   ceremonyType,
   secondaryCeremonyType = null,
@@ -89,12 +93,12 @@ export function DatePicker({
     const [y, m, d] = selected.split('-').map(Number);
     if (y && m && d) {
       const dateObj = new Date(y, m - 1, d);
-      previewReasons = computeAuspiciousReasons(
-        dateObj,
-        ceremonyType,
-        meaningfulDates,
-        chineseTradition,
-      );
+      previewReasons =
+        voice === 'wedding'
+          ? computeAuspiciousReasons(dateObj, ceremonyType, meaningfulDates, chineseTradition)
+          : voice === 'plain'
+            ? plainDateReasons(selected, meaningfulDates, todayISO)
+            : [];
       prettyDate = formatAuspiciousDate(selected);
       dow = dayOfWeekLabel(dateObj);
     }
@@ -148,7 +152,9 @@ export function DatePicker({
           What date are you thinking of?
         </h1>
         <p className="text-base text-ink/70">
-          You can change your mind — we&apos;ll show you what makes the date you pick beautiful.
+          {voice === 'wedding'
+            ? 'You can change your mind — we’ll show you what makes the date you pick beautiful.'
+            : 'You can change it later.'}
         </p>
       </div>
 
@@ -158,7 +164,7 @@ export function DatePicker({
           className="flex items-center gap-2 text-xs uppercase tracking-[0.06em] text-ink/70"
         >
           <CalendarDays aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-          Wedding date
+          {voice === 'wedding' ? 'Wedding date' : 'Date'}
         </label>
         <input
           id="phase0-date"
@@ -173,7 +179,7 @@ export function DatePicker({
           aria-describedby="phase0-date-hint"
         />
         <p id="phase0-date-hint" className="mt-2 text-xs text-ink/70">
-          Today or later. You can refine after seeing what makes this date special.
+          {voice === 'wedding' ? 'Today or later. You can refine after seeing what makes this date special.' : 'Today or later.'}
         </p>
       </div>
 
@@ -183,7 +189,7 @@ export function DatePicker({
           aria-labelledby="picker-auspicious-headline"
         >
           <p className="text-xs uppercase tracking-[0.06em] text-terracotta">
-            Why this date works
+            {voice === 'wedding' ? 'Why this date works' : 'Your date'}
           </p>
           <h2
             id="picker-auspicious-headline"
@@ -191,7 +197,7 @@ export function DatePicker({
           >
             {prettyDate}
           </h2>
-          <p className="text-sm text-ink/70">{dow} · a beautiful day to be wed</p>
+          {voice === 'wedding' ? <p className="text-sm text-ink/70">{`${dow} · a beautiful day to be wed`}</p> : null}
 
           {previewReasons.length > 0 ? (
             <ul className="mt-5 space-y-2.5">
@@ -214,7 +220,7 @@ export function DatePicker({
 
       {isInPast ? (
         <p className="text-sm text-ink/65">
-          Pick today or a future day — wedding dates live ahead of us.
+          {voice === 'wedding' ? 'Pick today or a future day — wedding dates live ahead of us.' : 'Pick today or a later day.'}
         </p>
       ) : null}
 
@@ -248,7 +254,7 @@ export function DatePicker({
           ) : (
             <>
               <CheckCircle2 aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-              Lock this date and start planning
+              {voice === 'solemn' ? 'Lock this date' : 'Lock this date and start planning'}
               <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.75} />
             </>
           )}

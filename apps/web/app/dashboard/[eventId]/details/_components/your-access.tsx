@@ -1,5 +1,5 @@
 import { InfoTip } from '@/app/_components/info-tip';
-import { AREA_LEVEL_WORD } from '@/lib/delegate-areas';
+import { AREA_LEVEL_WORD, AREA_UNSET_WORD } from '@/lib/delegate-areas';
 import { OWN_ACCESS_TIP, accessDayLabel, askableParts, type OwnAccess } from '@/lib/people-with-access';
 import { AskTheHosts } from './ask-the-hosts';
 
@@ -29,7 +29,7 @@ export function YourAccess({ access, eventId, askedAt = null }: { access: OwnAcc
           <li key={cell.area} className="flex min-h-11 items-center justify-between gap-3 py-1" data-area={cell.area} data-level={cell.choice}>
             <span className="min-w-0 text-[13px] text-ink/75">{cell.label}</span>
             <span className={`shrink-0 text-[13px] ${cell.choice === 'off' ? 'text-ink/70' : 'font-medium text-ink'}`}>
-              {AREA_LEVEL_WORD[cell.choice]}
+              {cell.unset ? AREA_UNSET_WORD : AREA_LEVEL_WORD[cell.choice]}
             </span>
           </li>
         ))}

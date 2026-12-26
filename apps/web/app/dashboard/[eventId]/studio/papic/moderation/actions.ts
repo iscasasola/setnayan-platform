@@ -714,6 +714,20 @@ export async function deletePhotoForever(eventId: string, formData: FormData): P
       continue;
     }
 
+    // 🖼 Off the Our Day poster, which keeps a photo by its file: the same rule a guest's own delete uses. Before the row
+    // goes, so a failure here leaves the photo listed and the host can press again.
+    if (mine && mine.length > 0) {
+      const { error: posterError } = await admin.rpc('papic_day_poster_lets_go', {
+        p_event_id: eventId,
+        p_files: mine.map((t) => `r2://${t.bucket}/${t.key}`),
+      });
+      if (posterError) {
+        console.error(`[delete-photo-forever] could not take ${table} ${id} off the poster`, posterError);
+        if (bulk) { out.failed += 1; continue; }
+        redirect(`${home}?error=delete_failed`);
+      }
+    }
+
     // No rows asked back: the two reads above already proved the row is this event's and still there. A zero match
     // now only means the other press won in the milliseconds since the re-read — the photograph is gone, and done.
     const { error: deleteError } = await admin

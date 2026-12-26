@@ -37,7 +37,7 @@ function problemsOf(body: string): string[] {
   if (ask < 0) return ['never asks requireSecondStep(formData)'];
   const shop = body.indexOf('await requireVendor()');
   if (shop < 0 || shop > ask) out.push('asks before it knows the shop');
-  for (const work of ['.from(', 'decodeQrFromR2(', 'isShopProActive(', 'createAdminClient(']) {
+  for (const work of ['.from(', '.rpc(', 'decodeQrFromR2(', 'isShopProActive(', 'createAdminClient(']) {
     const at = body.indexOf(work);
     if (at >= 0 && at < ask) out.push(`runs ${work} before the second step`);
   }
@@ -70,10 +70,12 @@ test('the second step asks the one reader, sends to the code step, and waits for
 
 test('no write shows the database its own words, and a write that matched nothing is never a success', () => {
   assert.doesNotMatch(SRC, /fail\(error\.message\)/);
-  for (const name of ['deletePaymentMethod', 'setPrimaryPaymentMethod', 'togglePaymentMethodShown']) {
-    const body = ACTIONS.find((a) => a.name === name)!.body;
-    assert.match(body, /if \(!data\?\.length\) fail\(NOT_CHANGED\)/, `${name} reports a 0-row write`);
-  }
+  assert.doesNotMatch(SRC, /(return|:) error\.message/, 'the database’s own words are logged, never returned');
+  const body = (name: string) => ACTIONS.find((a) => a.name === name)!.body;
+  assert.match(body('togglePaymentMethodShown'), /if \(!data\?\.length\) fail\(NOT_CHANGED\)/);
+  // These two are answered by the database in a word; anything but its "done" words is a refusal.
+  assert.match(body('setPrimaryPaymentMethod'), /if \(data !== 'ok'\) fail\(NOT_CHANGED\)/);
+  assert.match(body('deletePaymentMethod'), /data !== 'removed' && data !== 'removed_and_moved' && data !== 'removed_none_left'\) fail\(NOT_CHANGED\)/);
   assert.match(ACTIONS.find((a) => a.name === 'addPaymentMethod')!.body, /if \(!inserted\) fail\(NOT_CHANGED\)/);
 });
 

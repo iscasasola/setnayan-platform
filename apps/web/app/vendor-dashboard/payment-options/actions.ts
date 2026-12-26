@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import {
+  accountNumberProblem,
   classifyPaymentLink,
   initialLinkModeration,
   isShopProActive,
@@ -85,9 +86,15 @@ async function requireSecondStep(formData: FormData): Promise<void> {
 /** The database said no to a payment-options write (M1's rule, or the row isn't this shop's). Never its raw text. */
 const NOT_CHANGED = 'That payment option was not changed. Refresh the page and try again.';
 const NEEDS_TWO_STEP = 'Changing where clients pay you needs two-step sign-in. Turn it on in Profile › Sign-in & security.';
-/** `42501` is Postgres "insufficient privilege": RLS refused the row. Anything else keeps the plain message. */
+/** The primary option must be one clients can see. */
+const CLIENTS_CANNOT_SEE_IT =
+  'Clients can’t see that option right now, so it can’t be your primary one. Pick an option that is showing.';
+const PICK_THE_NEXT = 'This is your primary option. Pick which one takes its place, then remove it.';
+/** `42501` is Postgres "insufficient privilege": RLS refused the row. Anything else is logged, never shown. */
 function writeRefused(error: { code?: string; message: string }): string {
-  return error.code === '42501' ? NEEDS_TWO_STEP : error.message;
+  if (error.code === '42501') return NEEDS_TWO_STEP;
+  console.error('[payment-options] write refused:', error.code, error.message);
+  return NOT_CHANGED;
 }
 
 function str(raw: FormDataEntryValue | null, max = 200): string | null {
@@ -145,8 +152,11 @@ export async function addPaymentMethod(formData: FormData) {
     // the (then 'approved') DEFAULT fill it. That default is now
     // 'pending_review', so the intent has to be stated rather than inherited.
     autoApprove = true;
-    const accountNumber = str(formData.get('account_number'), 64);
+    // Read whole, never cut: a number shortened to fit would send a client's money somewhere else.
+    const accountNumber = str(formData.get('account_number'), 512);
     if (!accountNumber) fail('Enter the account number or mobile.');
+    const problem = accountNumberProblem(accountNumber);
+    if (problem) fail(problem);
     row.provider = str(formData.get('provider'), 48);
     row.account_name = str(formData.get('account_name'), 96);
     row.account_number = accountNumber;
@@ -234,18 +244,29 @@ export async function deletePaymentMethod(formData: FormData) {
   await requireSecondStep(formData);
   const id = str(formData.get('payment_method_id'), 64);
   if (!id) fail('Missing payment option.');
-  const { data, error } = await supabase
-    .from('vendor_payment_methods')
-    .delete()
-    .eq('payment_method_id', id)
-    .eq('vendor_profile_id', vendorProfileId)
-    .select('payment_method_id');
+  // One step in the database: the primary option goes only with the option that takes its place, or when the page has
+  // said that none is left (`leave_none`).
+  const { data, error } = await supabase.rpc('vendor_remove_payment_method', {
+    p_vendor_profile_id: vendorProfileId,
+    p_payment_method_id: id,
+    p_next_payment_method_id: str(formData.get('next_payment_method_id'), 64),
+    p_leave_none: formData.get('leave_none') === 'yes',
+  });
   if (error) fail(writeRefused(error));
+  if (data === 'needs_next') fail(PICK_THE_NEXT);
+  if (data === 'next_clients_cannot_see_it') fail(CLIENTS_CANNOT_SEE_IT);
+  if (data === 'next_not_found') fail('The option you picked to take its place is gone. Nothing was removed. Pick another one.');
   // A refused delete matches no row and says nothing; never call that "removed".
-  if (!data?.length) fail(NOT_CHANGED);
+  if (data !== 'removed' && data !== 'removed_and_moved' && data !== 'removed_none_left') fail(NOT_CHANGED);
   revalidatePath(LANDING);
   revalidatePath('/vendor-dashboard/customers');
-  flash('Payment option removed.');
+  flash(
+    data === 'removed_and_moved'
+      ? 'Payment option removed. The one you picked is now your primary option.'
+      : data === 'removed_none_left'
+        ? 'Payment option removed. You have no primary option now.'
+        : 'Payment option removed.',
+  );
 }
 
 export async function setPrimaryPaymentMethod(formData: FormData) {
@@ -257,21 +278,14 @@ export async function setPrimaryPaymentMethod(formData: FormData) {
   await requireSecondStep(formData);
   const id = str(formData.get('payment_method_id'), 64);
   if (!id) fail('Missing payment option.');
-  const nowIso = new Date().toISOString();
-  // Clear the current primary first; the partial unique index guarantees one.
-  await supabase
-    .from('vendor_payment_methods')
-    .update({ is_primary: false, updated_at: nowIso })
-    .eq('vendor_profile_id', vendorProfileId)
-    .eq('is_primary', true);
-  const { data, error } = await supabase
-    .from('vendor_payment_methods')
-    .update({ is_primary: true, updated_at: nowIso })
-    .eq('payment_method_id', id)
-    .eq('vendor_profile_id', vendorProfileId)
-    .select('payment_method_id');
+  // One step in the database: the new option is checked before the old one stops being primary.
+  const { data, error } = await supabase.rpc('vendor_set_main_payment_method', {
+    p_vendor_profile_id: vendorProfileId,
+    p_payment_method_id: id,
+  });
   if (error) fail(writeRefused(error));
-  if (!data?.length) fail(NOT_CHANGED);
+  if (data === 'clients_cannot_see_it') fail(CLIENTS_CANNOT_SEE_IT);
+  if (data !== 'ok') fail(NOT_CHANGED);
   revalidatePath(LANDING);
   revalidatePath('/vendor-dashboard/customers');
   flash('Primary payment option updated.');

@@ -74,13 +74,42 @@ test('(2) each of the three pages draws this state for every waiting branch, and
   }
 });
 
+/**
+ * /seat asks the rule ONCE, ahead, beside the other questions that let somebody in (27 Dec 2026), and both ways in wait
+ * for that one answer. Each way in is held from the rule to the state, link by link:
+ *   · a table's code — `if (!(await publishedAhead) …)` draws the state;
+ *   · a guest's own pass — the seat is asked only on a "yes" (`seatsShown`), the pass is handed that seat or null and
+ *     nothing else, and on null it draws the state before anything about a table.
+ * As drawn, by both ways in, with no seat asked for: lib/guest-hub-speed.test.ts (`passDraft`, `signDraft`).
+ */
+function seatArms(): { sign: boolean; pass: boolean } {
+  const src = page('seat/page.tsx');
+  const rule = /const publishedAhead = startAhead\(guestsMaySeeSeatsFor\(admin, event\.event_id, \{ throwOnReadError: true \}\)\);/.test(src);
+  const state = String.raw`\{\s*return \(\s*<SeatPassShell[^>]*>\s*<SeatsShowOnTheDay eventDate=\{event\.event_date\} \/>`;
+  const sign = new RegExp(String.raw`if \(!\(await publishedAhead\) \|\| !seatedAhead\) ${state}`).test(src);
+  const passFrom = src.slice(src.indexOf('async function PersonalPass('));
+  const waits = new RegExp(String.raw`if \(!seat\) ${state}`).exec(passFrom);
+  const pass =
+    /const seatsShown = await publishedAhead\.catch\(\(\) => false\);/.test(src) &&
+    /const seatAhead = seatsShown \? startAhead\(ownSeat\(admin, event\.event_id, guestRow\.guest_id\)\) : null;/.test(src) &&
+    (src.match(/\bownSeat\(/g) ?? []).length === 2 && // its own line, and the one call above
+    (src.match(/<PersonalPass\b/g) ?? []).length === 1 &&
+    /<PersonalPass\b[^>]*\sseat=\{seatAhead \? await seatAhead : null\}/.test(src) &&
+    waits !== null &&
+    // …before the pass says a table, a chair or a map.
+    !/tables\b.*[.(]|WayfindingMap|targetTable/.test(passFrom.slice(passFrom.indexOf(') {'), waits.index));
+  return { sign: rule && sign, pass: rule && pass };
+}
+
 test('(3) the rule is still asked: the state stands behind guestsMaySeeSeatsFor on each page', () => {
   for (const rel of PAGES) {
     const src = page(rel);
     assert.match(src, /guestsMaySeeSeatsFor\(/, `${rel} no longer asks whether guests may see seats`);
   }
-  // seat: the state is the arm of the answer "no".
-  assert.match(page('seat/page.tsx'), /const published = await guestsMaySeeSeatsFor\([^)]*\);\s*if \(!published\) \{\s*return \(\s*<SeatPassShell[^>]*>\s*<SeatsShowOnTheDay/);
+  // seat: the state is the arm of the answer "no" — on both ways in (`seatArms`).
+  const { sign, pass } = seatArms();
+  assert.ok(sign, 'a table’s code: the state no longer stands behind the rule');
+  assert.ok(pass, 'a guest’s own pass: the state no longer stands behind the rule');
 });
 
 /*
@@ -109,10 +138,9 @@ test('(4) the named guest’s waiting branch on each page is this state too — 
 
   // /seat — BOTH passes (a table's code, a guest's own pass) stand behind the rule and draw the state.
   const seat = page('seat/page.tsx');
-  const arms = [...seat.matchAll(/const published = await guestsMaySeeSeatsFor\([^)]*\);\s*if \(!published\) \{\s*return \(\s*<SeatPassShell[^>]*>\s*<SeatsShowOnTheDay eventDate=\{event\.event_date\} \/>/g)];
-  assert.equal(arms.length, 2, `/seat draws the shared state on ${arms.length} of its 2 waiting branches`);
-  assert.equal((seat.match(/guestsMaySeeSeatsFor\(/g) ?? []).length, 2, 'a third reading of the rule appeared on /seat — hold its waiting branch here too');
-
+  assert.deepEqual(seatArms(), { sign: true, pass: true }, '/seat draws the shared state on fewer than its 2 waiting branches');
+  assert.equal((seat.match(/guestsMaySeeSeatsFor\(/g) ?? []).length, 1, 'a second reading of the rule appeared on /seat — hold its waiting branch here too');
+  assert.equal((seat.match(/\bpublishedAhead\b/g) ?? []).length, 5, 'the one answer is used in a new place on /seat — hold its waiting branch here too');
 });
 
 test('(5) /everyone’s "check back closer to the day" follows the same rule for an event with no day', () => {

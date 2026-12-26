@@ -15,6 +15,7 @@ import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
 import { applyReferralAtSignup } from '@/lib/referral-signup.server';
 import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
 import { isPasswordLeaked } from '@/lib/leaked-password';
+import { saveOnceMore } from '@/lib/save-once-more';
 import { TERMS_FIELD, TERMS_VERSION, hasAgreedToTerms } from '@/lib/terms-agreement';
 import { isEmailVerificationRequired } from '@/lib/email-verification';
 import { isEventSignup, signupLanding } from '@/lib/signup-landing';
@@ -182,20 +183,23 @@ export async function signUp(formData: FormData) {
       // created at anon sign-in (account_type already 'customer'). Best-effort:
       // the auth account is already converted, so a failure here doesn't block
       // the user — it just leaves a stale placeholder email to reconcile.
-      const { error: profileError } = await admin
-        .from('users')
-        .update({
-          email,
-          account_type: 'customer',
-          ...(displayName ? { display_name: displayName } : {}),
-          ...(publicSummaryConsent
-            ? { public_summary_consent_at: new Date().toISOString() }
-            : {}),
-          // The Terms gate above passed on this door too — record it, both halves.
-          terms_accepted_at: new Date().toISOString(),
-          terms_version: TERMS_VERSION,
-        })
-        .eq('user_id', userId);
+      const { error: profileError } = await saveOnceMore(() =>
+        admin
+          .from('users')
+          .update({
+            email,
+            account_type: 'customer',
+            ...(displayName ? { display_name: displayName } : {}),
+            ...(publicSummaryConsent
+              ? { public_summary_consent_at: new Date().toISOString() }
+              : {}),
+            // The Terms gate above passed on this door too — record it, both halves.
+            terms_accepted_at: new Date().toISOString(),
+            terms_version: TERMS_VERSION,
+          })
+          .eq('user_id', userId)
+          .select('user_id'),
+      );
       if (profileError) {
         console.warn('[signup/convert] public.users email update failed:', profileError.message);
       }
@@ -347,22 +351,25 @@ export async function signUp(formData: FormData) {
           if (row) break;
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
-        const { error: profileErr } = await admin
-          .from('users')
-          .update({
-            ...(displayName ? { display_name: displayName } : {}),
-            ...(publicSummaryConsent
-              ? { public_summary_consent_at: new Date().toISOString() }
-              : {}),
-            // Unconditional: this point is only reached because the gate
-            // above passed, so the agreement is a fact about every account
-            // created here. Both columns together — a timestamp alone says
-            // somebody clicked, not what they agreed to — and the CHECK on
-            // `users` refuses one without the other.
-            terms_accepted_at: new Date().toISOString(),
-            terms_version: TERMS_VERSION,
-          })
-          .eq('user_id', userId);
+        const { error: profileErr } = await saveOnceMore(() =>
+          admin
+            .from('users')
+            .update({
+              ...(displayName ? { display_name: displayName } : {}),
+              ...(publicSummaryConsent
+                ? { public_summary_consent_at: new Date().toISOString() }
+                : {}),
+              // Unconditional: this point is only reached because the gate
+              // above passed, so the agreement is a fact about every account
+              // created here. Both columns together — a timestamp alone says
+              // somebody clicked, not what they agreed to — and the CHECK on
+              // `users` refuses one without the other.
+              terms_accepted_at: new Date().toISOString(),
+              terms_version: TERMS_VERSION,
+            })
+            .eq('user_id', userId)
+            .select('user_id'),
+        );
         if (profileErr) {
           console.warn(
             '[signup] profile (name/consent) update failed:',

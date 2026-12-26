@@ -540,6 +540,8 @@ test('both host policies carry exactly the E-Gifts ways-to-give predicate', asyn
   const BUDGET_IS_OFF = /^\s*\(?NOT \(event_id IN \( SELECT helper_off_event_ids\('budget'::text\) AS helper_off_event_ids\)\)\)?\s*$/i;
   for (const r of all.rows.filter((p) => p.permissive !== 'PERMISSIVE')) {
     if (r.cmd === 'SELECT' && NOT_A_SUPPLIERS_SEAT.test(r.qual ?? '')) continue;
+    // The amount, giver and message follow Budget & payments (20271404339028).
+    if (r.tablename === 'event_gift_records' && r.cmd === 'SELECT' && /^\s*\(?NOT \(event_id IN \( SELECT money_hidden_event_ids\(\) AS money_hidden_event_ids\)\)\)?\s*$/i.test(r.qual ?? '')) continue;
     if (r.tablename === 'event_gift_records' && r.cmd === 'SELECT' && BUDGET_IS_OFF.test(r.qual ?? '')) continue;
     assert.match(`${r.qual ?? ''} ${r.with_check ?? ''}`, /^\s*\(?NOT is_limited_helper\(event_id\)\)?\s*(null)?\s*$/i, `${r.tablename} ${r.cmd}: a RESTRICTIVE policy that is not the limited-seat refusal`);
   }

@@ -1,7 +1,8 @@
 -- A paid booking ends through the same steps, whichever screen it starts on.
 --
 -- For a person's own session only: a supplier row stays booked while it holds a payment the supplier confirmed, and it
--- stays finished once the supplier has said the work is done. The way on is "Report a problem".
+-- stays finished once the supplier has said the work is done. A line of a package stays in it while the package holds
+-- such a payment. The way on is "Report a problem".
 --
 -- Still possible in that same session: undoing a deposit the host marked by mistake (nobody confirmed a payment), and
 -- moving a row forward. Not asked at all: the server, the functions the app calls (they run as their owner, so WHEN
@@ -23,8 +24,10 @@ DECLARE
                       AND (NEW.archived_at IS NOT NULL OR NOT (NEW.status::text = ANY (v_booked)));
   v_unfinishes BOOLEAN := OLD.status::text IN ('delivered', 'complete')
                       AND NOT (NEW.status::text IN ('delivered', 'complete'));
+  v_unlinks BOOLEAN := OLD.event_vendor_package_id IS NOT NULL AND OLD.status::text = ANY (v_booked)
+                      AND NEW.event_vendor_package_id IS DISTINCT FROM OLD.event_vendor_package_id;
 BEGIN
-  IF NOT v_leaves AND NOT v_unfinishes THEN
+  IF NOT v_leaves AND NOT v_unfinishes AND NOT v_unlinks THEN
     RETURN NEW;
   END IF;
   IF public.is_admin()
@@ -33,7 +36,7 @@ BEGIN
   END IF;
 
   -- A package's payments are on its main line, and answer for every line of it.
-  IF v_leaves AND EXISTS (
+  IF (v_leaves OR v_unlinks) AND EXISTS (
     SELECT 1 FROM public.event_vendors ev
      WHERE (ev.vendor_id = OLD.vendor_id
             OR (OLD.event_vendor_package_id IS NOT NULL AND ev.event_vendor_package_id = OLD.event_vendor_package_id))
@@ -63,8 +66,9 @@ REVOKE ALL ON FUNCTION public.guard_event_vendor_stays_booked() FROM PUBLIC, ano
 
 DROP TRIGGER IF EXISTS event_vendors_guard_stays_booked ON public.event_vendors;
 CREATE TRIGGER event_vendors_guard_stays_booked
-  BEFORE UPDATE OF status, archived_at ON public.event_vendors
+  BEFORE UPDATE OF status, archived_at, event_vendor_package_id ON public.event_vendors
   FOR EACH ROW
   WHEN (CURRENT_USER IN ('authenticated', 'anon')
-        AND (OLD.status IS DISTINCT FROM NEW.status OR OLD.archived_at IS DISTINCT FROM NEW.archived_at))
+        AND (OLD.status IS DISTINCT FROM NEW.status OR OLD.archived_at IS DISTINCT FROM NEW.archived_at
+             OR OLD.event_vendor_package_id IS DISTINCT FROM NEW.event_vendor_package_id))
   EXECUTE FUNCTION public.guard_event_vendor_stays_booked();

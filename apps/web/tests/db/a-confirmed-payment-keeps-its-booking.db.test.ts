@@ -96,6 +96,7 @@ const record = async (w: World) =>
     rows: await run(null, `SELECT vendor_id, status, archived_at, updated_at, deposit_recorded_at, deposit_acknowledged_at FROM public.event_vendors WHERE event_id = $1 ORDER BY vendor_id`, [w.event]),
     fee: await run(null, `SELECT * FROM public.booking_fee_charges WHERE event_vendor_id = $1`, [w.main]),
     payments: await run(null, `SELECT * FROM public.event_vendor_payments WHERE event_id = $1 ORDER BY payment_id`, [w.event]),
+    changes: await run(null, `SELECT * FROM public.event_vendor_line_items WHERE event_id = $1 ORDER BY 1`, [w.event]),
     held: await run(null, `SELECT * FROM public.vendor_schedule_pool_bookings WHERE event_id = $1 ORDER BY 1`, [w.event]),
     days: await run(null, `SELECT b.* FROM public.vendor_calendar_blocks b JOIN public.events e ON (b.blocked_at AT TIME ZONE 'Asia/Manila')::date = e.event_date WHERE e.event_id = $1 ORDER BY 1`, [w.event]),
   });
@@ -107,6 +108,7 @@ async function full(kind: 'single' | 'package', state: State, opts = {}): Promis
   const w = await booked(kind, state, opts);
   await run(w.couple, `SELECT public.acquire_schedule_pools($1, $2, ARRAY[$3]::uuid[])`, [w.event, w.main, pool]);
   if (state === 'payment confirmed') await move(w.couple, w, 'deposit_paid');
+  await run(null, `INSERT INTO public.event_vendor_line_items (event_id, vendor_id, label, amount_php, is_change_delta) VALUES ($1, $2, 'Added', 500, TRUE)`, [w.event, w.main]);
   await id(`SELECT public.booking_fee_open_lock_charge($1)::text`, [w.main]);
   return w;
 }
@@ -228,6 +230,59 @@ test('the server, a function the app calls, an admin and the supplier are not as
   await run(null, `INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple')`, [theirs.event, owner]);
   await move(owner, theirs, 'considering');
   assert.equal(await status(theirs), 'considering');
+});
+
+test('a line does not leave a package that holds a confirmed payment; the server still takes one out', async () => {
+  const w = await full('package', 'payment confirmed');
+  const unlink = (uid: string | null, x: World) => run(uid, `UPDATE public.event_vendors SET event_vendor_package_id = NULL WHERE vendor_id = $1 RETURNING vendor_id`, [x.second]);
+  const before = await record(w);
+  await assert.rejects(unlink(w.couple, w), KEPT);
+  await assert.rejects(run(w.couple, `UPDATE public.event_vendors SET event_vendor_package_id = NULL, status = 'considering' WHERE vendor_id = $1`, [w.second]), KEPT);
+  assert.equal(await record(w), before);
+  // Taking a line out: the server deletes the line's own row.
+  await db.exec('SET ROLE service_role');
+  const gone = await db.query(`DELETE FROM public.event_vendors WHERE vendor_id = $1 AND package_role = 'covered' RETURNING vendor_id`, [w.second]);
+  await as(null);
+  assert.equal(gone.rows.length, 1);
+  assert.equal(await status(w), 'deposit_paid');
+
+  const unpaid = await booked('package', 'nothing paid');
+  assert.equal((await unlink(unpaid.couple, unpaid)).length, 1, 'before a payment nothing is asked');
+});
+
+test('Switch, and the step that sets the other picks of a category aside, still work on what is not paid', async () => {
+  const aside = (w: World, row: string) => run(w.couple, `UPDATE public.event_vendors SET archived_at = now(), archived_by_lock_of = $2 WHERE vendor_id = $1 RETURNING vendor_id`, [row, w.main]);
+  const w = await full('single', 'nothing paid');
+  // Switch walks the booked one back (finalizeVendor, overrideExisting).
+  await run(w.couple, `UPDATE public.event_vendors SET status = 'considering', updated_at = now() WHERE vendor_id = $1 AND event_id = $2`, [w.main, w.event]);
+  assert.equal(await status(w), 'considering');
+  const paid = await full('single', 'payment confirmed');
+  const pick = async (state: string) => id(`INSERT INTO public.event_vendors (event_id, vendor_name, category, status) VALUES ($1, 'Another table', 'catering', $2::public.vendor_status) RETURNING vendor_id`, [paid.event, state]);
+  for (const state of ['considering', 'shortlisted']) assert.equal((await aside(paid, await pick(state))).length, 1, state);
+  // One set aside in the past comes back, and an unpaid booked one may be set aside.
+  assert.equal((await run(paid.couple, `UPDATE public.event_vendors SET archived_at = NULL, archived_by_lock_of = NULL WHERE archived_by_lock_of = $1 RETURNING vendor_id`, [paid.main])).length, 2);
+  const unpaid = await full('single', 'nothing paid');
+  assert.equal((await run(unpaid.couple, `UPDATE public.event_vendors SET archived_at = now() WHERE vendor_id = $1 RETURNING vendor_id`, [unpaid.main])).length, 1);
+});
+
+test('a dispute is still settled by Setnayan, both ways, and the booking follows the answer', async () => {
+  const admin = await user('admin@stays-booked.test');
+  await db.exec(`SET session_replication_role = replica`);
+  await run(null, `UPDATE public.users SET account_type = 'admin' WHERE user_id = $1`, [admin]);
+  await db.exec(`SET session_replication_role = origin`);
+  for (const [outcome, stays] of [['payment_stands', true], ['not_received', false]] as const) {
+    const w = await full('single', 'first payment recorded');
+    assert.match(String((await run(owner, `SELECT public.reject_vendor_deposit($1)::text AS r`, [w.main]))[0]!.r), /"ok"/);
+    assert.match(String((await run(admin, `SELECT public.settle_vendor_deposit_dispute($1, $2, 'checked')::text AS r`, [w.main, outcome]))[0]!.r), /"ok"/);
+    assert.equal(await id(`SELECT deposit_dispute_outcome FROM public.event_vendors WHERE vendor_id = $1`, [w.main]), outcome);
+    if (stays) await assert.rejects(move(w.couple, w, 'considering'), KEPT);
+    else await move(w.couple, w, 'considering');
+    // The team's own step on the booking, through the server.
+    await db.exec('SET ROLE service_role');
+    await db.query(`UPDATE public.event_vendors SET status = 'considering' WHERE vendor_id = $1`, [w.main]);
+    await as(null);
+    assert.equal(await status(w), 'considering', outcome);
+  }
 });
 
 test('deleting the event still takes its bookings with it', async () => {

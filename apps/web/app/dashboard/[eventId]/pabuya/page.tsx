@@ -9,6 +9,8 @@ import { PabuyaManager } from './_components/pabuya-manager';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { PabuyaMessageEditor } from './_components/pabuya-message-editor';
 import { pabuyaTemplatesFor } from '@/lib/pabuya-templates-for';
+import { getCurrentUser } from '@/lib/auth';
+import { eventMemberTypeOnce } from '@/lib/event-membership-once';
 import { giftsSentHref } from '@/lib/gift-notice.server';
 import { GIFTS_SENT_TITLE } from '@/lib/wish-list-studio';
 
@@ -95,7 +97,12 @@ export default async function PabuyaDashboardPage({ params }: Props) {
 
   // The event's own words, so the LIVE PREVIEW below reads byte-identically to
   // what a guest gets on the public gift page. Parity is the preview's whole job.
-  const words = await eventWordsForEvent(eventId);
+  const [words, isHost] = await Promise.all([
+    eventWordsForEvent(eventId),
+    getCurrentUser()
+      .then((u) => (u ? eventMemberTypeOnce(supabase, eventId, u.id) : null))
+      .then((r) => (r?.data as { member_type?: string } | null)?.member_type === 'couple'),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-5xl">
@@ -112,18 +119,20 @@ export default async function PabuyaDashboardPage({ params }: Props) {
       />
 
       {/* 🎁 Where the gifts are: this page sets up the ways to give, and the list of who said they sent one is in the
-          Maker (guest walk, 25 Dec 2026: nothing here said so). */}
-      <Link
-        href={giftsSentHref(eventId)}
-        data-gifts-sent-door=""
-        className="mb-6 flex min-h-11 items-center justify-between gap-3 border-y border-ink/10 py-3 text-ink"
-      >
-        <span>
-          <span className="block font-medium">{GIFTS_SENT_TITLE}</span>
-          <span className="block text-sm text-ink/70">Who says they sent one, how much, and their words.</span>
-        </span>
-        <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={1.75} />
-      </Link>
+          Maker (guest walk, 25 Dec 2026: nothing here said so). The hosts' list: the Maker opens it to nobody else. */}
+      {isHost ? (
+        <Link
+          href={giftsSentHref(eventId)}
+          data-gifts-sent-door=""
+          className="mb-6 flex min-h-11 items-center justify-between gap-3 border-y border-ink/10 py-3 text-ink"
+        >
+          <span>
+            <span className="block font-medium">{GIFTS_SENT_TITLE}</span>
+            <span className="block text-sm text-ink/70">Who says they sent one, how much, and their words.</span>
+          </span>
+          <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={1.75} />
+        </Link>
+      ) : null}
 
       {/* The couple's own sentence, above their payment details — owner
           2026-09-15. Mounted ABOVE the manager because that is where it sits

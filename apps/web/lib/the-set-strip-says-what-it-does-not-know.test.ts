@@ -59,9 +59,20 @@ test('3 · the total against the budget, marked estimate; a failed budget read s
   assert.equal(unread.words, `${formatPhp(150000)} · budget: ${LIST_WORDS.unread}`);
   assert.doesNotMatch(unread.words, /no budget/);
   // The page hands a failed event read in as 'unread', to the strip and to Compare sets alike.
-  assert.match(PAGE, /const setBudgetPhp: number \| null \| 'unread' = eventCtx\.error \? 'unread' : buildBudgetPhp;/);
+  assert.match(PAGE, /const setBudgetPhp: SetBudget = eventCtx\.error \? 'unread' : budgetHidden \? 'hidden' : buildBudgetPhp;/);
   assert.match(PAGE, /budgetPhp: setBudgetPhp,\s*estimate:/);
   assert.match(PAGE, /<SetsControl[\s\S]{0,200}budgetPhp=\{setBudgetPhp\}/);
+});
+
+test('a seat without Budget & payments reads no word about the budget, and a host still does', () => {
+  const at = (budgetPhp: 'hidden' | null, knownPhp: number) =>
+    setStripTotalOf({ knownPhp, unpriced: 0, budgetPhp, hasCandidates: true });
+  assert.deepEqual(at('hidden', 150000), { words: formatPhp(150000), estimate: true });
+  assert.equal(at('hidden', 0).words, LIST_WORDS.noPrices);
+  assert.match(at(null, 150000).words, /no budget set/);
+  // The page asks the seat, and hands the answer to every place that would say "no budget set".
+  assert.match(PAGE, /budgetHidden = isDelegateWithoutArea\(viewer, 'budget'\)/);
+  assert.match(PAGE, /<QuoteFillRow[^>]*budgetHidden=\{budgetHidden\}/);
 });
 
 test('4 · ONE price rule for every figure that sums a set — the strip, the live tally and the set lines', () => {

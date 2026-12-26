@@ -105,6 +105,8 @@ type Spec = {
   hostCannot?: true;
   /** Seed again for the INSERT (a junction row is unique per job+clip). */
   freshClip?: true;
+  /** The row carries an amount: a seat reads it, and so changes it, with Budget open to it. */
+  money?: true;
 };
 
 const byEvent = (c: Ctx): [string, unknown[]] => ['event_id = $1', [c.ev]];
@@ -116,7 +118,7 @@ const SPECS: Spec[] = [
     ins: (c, _w, n) => [`INSERT INTO public.event_category_decisions (event_id, decision, tile) VALUES ($1, 'deferred', $2)`, [c.ev, `tile_${n}`]] },
   { t: 'event_egift_methods', cmds: ['INSERT', 'UPDATE', 'DELETE'],
     ins: (c, _w, n) => [`INSERT INTO public.event_egift_methods (event_id, method_kind, label) VALUES ($1, 'other', $2)`, [c.ev, `Way ${n}`]] },
-  { t: 'event_gift_records', cmds: ['INSERT', 'UPDATE', 'DELETE'],
+  { t: 'event_gift_records', cmds: ['INSERT', 'UPDATE', 'DELETE'], money: true,
     ins: (c, _w, n) => [`INSERT INTO public.event_gift_records (event_id, amount_php, giver_name) VALUES ($1, 500, $2)`, [c.ev, `Tita ${n}`]] },
   { t: 'event_manual_vendors', cmds: ['INSERT', 'UPDATE', 'DELETE'],
     ins: (c, _w, n) => [`INSERT INTO public.event_manual_vendors (event_id, business_name) VALUES ($1, $2)`, [c.ev, `Shop ${n}`]] },
@@ -179,6 +181,8 @@ async function granted(t: string, cmd: 'INSERT' | 'UPDATE' | 'DELETE'): Promise<
 
 async function attempt(spec: Spec, actor: Actor): Promise<Outcome> {
   const { ev, creator, uid, guest } = await eventFor(actor);
+  if (spec.money && actor !== 'host')
+    await db.query(`UPDATE public.event_moderators SET permissions_json = jsonb_set(permissions_json, '{areas}', COALESCE(permissions_json -> 'areas', '{}'::jsonb) || '{"budget": "view"}'::jsonb) WHERE event_id = $1 AND user_id = $2`, [ev, uid]);
   const c = await ctxFor(ev, creator, guest);
   const where = (spec.where ?? byEvent)(c);
   const out: Outcome = {};

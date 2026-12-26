@@ -31,6 +31,13 @@ test('the two desks read the codes on their own, only for somebody who may work 
     assert.match(read(`${D}/guests/${c}.tsx`), /data-desk-looks-only/, `${c} still offers a scan it cannot match`);
 });
 
+test('what a press at the souvenir table said stays while the code is still in view', () => {
+  const src = read(`${D}/guests/souvenirs/_components/souvenir-desk.tsx`);
+  const forgets = [...src.matchAll(/lastHitRef\.current = null;/g)];
+  assert.equal(forgets.length, 1, 'the scan is forgotten somewhere else than when the code has left view');
+  assert.match(src, /lastSeenRef\.current > CODE_LEFT_VIEW_MS\) \{\s+lastHitRef\.current = null;/);
+});
+
 test('a link to one guest is made only for somebody who may send it', () => {
   assert.match(read(`${D}/guests/_components/guest-card-data.ts`), /if \(!\(await maySendInvitations\(eventId\)\)\) return \{ code: null, closed: INVITATIONS_SENT_BY \};\s+const codes = await readGuestCodes\(/);
   assert.match(read(`${D}/guests/_components/guest-card-body.tsx`), /SendInvite && !inviteClosed &&/, 'the card still offers to send');

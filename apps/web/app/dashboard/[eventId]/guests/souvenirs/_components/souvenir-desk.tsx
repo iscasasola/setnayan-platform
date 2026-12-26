@@ -37,6 +37,8 @@ function timeLabel(iso: string): string {
 }
 
 /** A press that got no answer. This desk keeps nothing on the phone, so it says so. */
+/** Taken away this long and shown again is a new scan. Until then the same code changes nothing, so what a press said stays. */
+const CODE_LEFT_VIEW_MS = 1500;
 const NOT_REACHED = 'No signal: that wasn’t saved. Try again when you’re back online.';
 
 export function SouvenirDesk({
@@ -72,6 +74,7 @@ export function SouvenirDesk({
   const rafRef = useRef<number>(0);
   const lastDecodeRef = useRef(0);
   const lastHitRef = useRef<string | null>(null);
+  const lastSeenRef = useRef(0);
 
   const guestByToken = useMemo(() => {
     const m = new Map<string, DeskGuest>();
@@ -167,9 +170,12 @@ export function SouvenirDesk({
           inversionAttempts: 'dontInvert',
         });
         if (code?.data) {
+          lastSeenRef.current = now;
           const token = parseGuestQrPayload(code.data);
           if (token) onToken(token);
           else setNotice('That QR isn’t a Setnayan guest code.');
+        } else if (now - lastSeenRef.current > CODE_LEFT_VIEW_MS) {
+          lastHitRef.current = null;
         }
       }
       rafRef.current = requestAnimationFrame(tick);
@@ -213,7 +219,6 @@ export function SouvenirDesk({
         setNotice(NOT_REACHED);
       } finally {
         setBusy(false);
-        lastHitRef.current = null;
       }
     },
     [eventId],

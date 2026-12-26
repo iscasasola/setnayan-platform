@@ -329,6 +329,11 @@ DECLARE
   v_rows   UUID[];
   v_shop   UUID;
   v_status TEXT;
+  v_is_shop   BOOLEAN;
+  v_settled   BOOLEAN;
+  v_marked    BOOLEAN;
+  v_confirmed BOOLEAN;
+  v_logged    BOOLEAN;
 BEGIN
   IF p_actor IS NULL OR NOT EXISTS (
        SELECT 1 FROM public.event_members m
@@ -354,20 +359,34 @@ BEGIN
     RETURN jsonb_build_object('status', 'not_booked');
   END IF;
 
-  -- Money that moved, or a payment the supplier confirmed: the way on is a report. A payment nobody confirmed: Budget.
-  IF EXISTS (
-       SELECT 1 FROM public.event_vendors ev
-        WHERE ev.vendor_id = ANY (v_rows)
-          AND (ev.status IN ('deposit_paid', 'delivered', 'complete')
-               OR COALESCE(ev.deposit_paid_php, 0) > 0
-               OR ev.deposit_recorded_at IS NOT NULL
-               OR EXISTS (SELECT 1 FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id AND p.vendor_confirmed_at IS NOT NULL))) THEN
+  -- The rule of lib/booking-cancel-refusal.ts. A payment the supplier confirmed, or a booking that is finished: the way
+  -- on is a report. A first payment the host marked: the supplier answers it first. A payment "Not received" holds
+  -- nothing. A supplier with no shop here can neither answer nor be reported to, so only a logged payment counts there.
+  SELECT bool_or(ev.marketplace_vendor_id IS NOT NULL),
+         bool_or(ev.deposit_acknowledged_at IS NOT NULL OR ev.status IN ('delivered', 'complete')),
+         bool_or((ev.deposit_declined_at IS NULL OR ev.deposit_acknowledged_at IS NOT NULL)
+                 AND (ev.status = 'deposit_paid' OR COALESCE(ev.deposit_paid_php, 0) > 0 OR ev.deposit_recorded_at IS NOT NULL))
+    INTO v_is_shop, v_settled, v_marked
+    FROM public.event_vendors ev
+   WHERE ev.vendor_id = ANY (v_rows);
+  SELECT COALESCE(bool_or(p.vendor_confirmed_at IS NOT NULL), FALSE), count(*) > 0
+    INTO v_confirmed, v_logged
+    FROM public.event_vendor_payments p
+    JOIN public.event_vendors ev ON ev.vendor_id = p.vendor_id
+   WHERE p.vendor_id = ANY (v_rows)
+     AND p.payment_refused_at IS NULL
+     AND NOT (p.is_deposit_record AND ev.deposit_declined_at IS NOT NULL AND ev.deposit_acknowledged_at IS NULL);
+  IF v_confirmed OR (v_is_shop AND v_settled) THEN
     RETURN jsonb_build_object('status', 'money_moved');
-  ELSIF EXISTS (SELECT 1 FROM public.event_vendor_payments p WHERE p.vendor_id = ANY (v_rows)) THEN
+  ELSIF v_is_shop AND v_marked THEN
+    RETURN jsonb_build_object('status', 'waits_for_answer');
+  ELSIF v_logged THEN
     RETURN jsonb_build_object('status', 'payment_logged');
   END IF;
 
-  -- The supplier's yes is taken back with the booking, as a single supplier's Undo does.
+  -- The supplier's yes is taken back with the booking, as a single supplier's Undo does. Its accepted quote is retired by
+  -- the app right after: a quote that stands a moment longer than its booking books nothing, the other way round would
+  -- leave a booking without its price.
   UPDATE public.event_vendors
      SET status = 'considering',
          lock_request_state = CASE WHEN lock_request_state = 'agreed' THEN 'cancelled' ELSE lock_request_state END,

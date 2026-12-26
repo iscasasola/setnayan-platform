@@ -612,3 +612,43 @@ test('8 · a saved row with an old plan, a declined first payment, an open ask a
   assert.deepEqual(asked, [{ label: 'Payment', amount: '5000', confirmed: true }], 'only the money that came in');
   assert.equal(await num(`SELECT count(*) FROM public.event_vendor_payments WHERE vendor_id = $1 AND payment_refused_at IS NULL`, [v]), 1);
 });
+
+test('8 · a change agreed on it: the fee follows as on an ordinary booking after its day, and its payments stay untracked', async () => {
+  /** The hosts raise a change, the shop says yes. */
+  const change = async (id: string, php: number) => {
+    const co = await one(
+      `INSERT INTO public.vendor_change_orders (event_vendor_id, event_id, vendor_profile_id, raised_by, title, delta_amount_php, proposed_by_user_id)
+       VALUES ($1, $2, $3, 'couple', 'One more hour', $4, $5) RETURNING change_order_id`, [id, F.event, F.shop, php, F.host]);
+    await as(F.owner, () => db.query(`SELECT public.accept_change_order($1)`, [co]));
+  };
+  const bills = async (id: string) =>
+    (await db.query<Record<string, unknown>>(
+      `SELECT kind, status, amount_charged_centavos::int AS fee, credit_centavos::int AS credit, expires_at::date - NOW()::date AS due_in
+         FROM public.booking_fee_charges WHERE event_vendor_id = $1 AND kind <> 'primary' ORDER BY kind`, [id])).rows;
+  const id = await registered();
+  await change(id, 20_000);
+  const raised = await bills(id);
+  assert.deepEqual(raised.map((r) => [r.kind, r.status, r.fee]), [['amendment_delta', 'pending', 1_000 * PHP]], 'a rise opens the difference');
+  assert.equal(await marked(id), await credit());
+  assert.deepEqual(await as(F.owner, async () => (await db.query(`SELECT label FROM public.vendor_payday_installments() WHERE event_vendor_id = $1`, [id])).rows), [], 'the change is not asked for either');
+  await change(id, -30_000);
+  const lowered = await bills(id);
+  assert.deepEqual(lowered.map((r) => [r.kind, r.status, r.fee, r.credit]), [['amendment_credit', 'paid', 0, 500 * PHP], ['amendment_delta', 'expired', 1_000 * PHP, null]], 'a drop closes it and records the difference');
+  assert.equal(await marked(id), await credit());
+
+  // The very same two changes on an ordinary booking whose day has passed.
+  const [h, o] = [await user('customer'), await user('vendor')];
+  const ev = await one(`INSERT INTO public.events (display_name, event_type, event_date) VALUES ('Lab day two', 'birthday', '2099-12-18') RETURNING event_id`);
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple') ON CONFLICT DO NOTHING`, [ev, h]);
+  F = { host: h, owner: o, shop: await newShop(o), event: ev };
+  await ended(3);
+  await chat('explore');
+  const plain = await one(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, total_cost_php, marketplace_vendor_id) VALUES ($1, 'photographer', 'Lab shop', 'contracted', 50000, $2) RETURNING vendor_id`, [ev, F.shop]);
+  const b = (await db.query<{ v: Bill }>(`SELECT public.booking_fee_open_lock_charge($1) AS v`, [plain])).rows[0]!.v;
+  await pay(b.charge_id);
+  assert.equal(await marked(plain), null);
+  await change(plain, 20_000);
+  assert.deepEqual(await bills(plain), raised);
+  await change(plain, -30_000);
+  assert.deepEqual((await bills(plain)).map((r) => ({ ...r, due_in: null })), lowered.map((r) => ({ ...r, due_in: null })));
+});

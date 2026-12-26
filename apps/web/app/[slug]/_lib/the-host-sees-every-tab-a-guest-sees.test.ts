@@ -92,3 +92,25 @@ test('the page hands the album to the couple only, and says on the day whether t
     "the couple's day Memories no longer follows the wall's own three facts",
   );
 });
+
+/**
+ * 👑 THE DAY'S DETAILS TAB (owner 26 Dec 2026, "yes fix the Details gap"). On The Day the guest's Details tab is drawn
+ * when their Welcome has anything in it (`hasWelcome`, `welcomePartsOnTheDay`). The host's page used the stranger's
+ * fence for it — public reminders only, no walking order, no venue — so a Day whose Details held a "guests only"
+ * reminder, the walk or the venue gave the guest a Details tab and the host none. The host now reads them as a guest
+ * does; only the guest's own look (a role to dress by) stays a guest's.
+ */
+test("on The Day the host's Welcome carries the guest's reminders, walking order and venue", () => {
+  const body = readFileSync(join(process.cwd(), 'app/[slug]/_components/site-body.tsx'), 'utf8');
+  const host = body.slice(body.indexOf('const hostReadsOwnDay'), body.indexOf('const anonBar = resolveSiteNav'));
+  assert.ok(host.length > 0, 'the host tree no longer names hostReadsOwnDay before its bar');
+  assert.match(host, /const hostReadsOwnDay = viewerIsHost && !isEditorCanvas;/);
+  assert.match(host, /remindersOn: dayWelcomeFacts\.remindersOn && \(hostReadsOwnDay \|\| dayRemindersPublic\),/, 'the host is fenced like a stranger from their own reminders');
+  assert.match(host, /march: hostReadsOwnDay && pageStage === 'event' && entourageShownOn\(pageStage\) && entourage\.length > 0,/, "the walking order left the host's Details");
+  assert.match(host, /venue: hostReadsOwnDay && pageStage === 'event' && dayVenues\.length > 0 && !hostVenueSceneOnDetails,/, "the venue left the host's Details");
+  // What makes the tab is drawn on it: the walk and the venue reach the host's Welcome, and the walk is drawn once.
+  assert.match(body, /march=\{hostMarchOnWelcome \? <>\{blockMark\('entourage'\)\}\{pageEntourage\}<\/> : null\}/, "the host's Welcome no longer draws the walk it counts");
+  assert.match(body, /\{hostMarchOnWelcome \? null : group\(at\('f:entourage', scenesTab\)/, 'the walk is drawn twice on the host page');
+  const hostWelcome = body.slice(body.indexOf('march={hostMarchOnWelcome'), body.indexOf("{makerDayStandIns('before')}"));
+  assert.match(hostWelcome, /venue=\{<DayDirections venues=\{dayVenues\} \/>\}/, "the host's Welcome no longer draws the venue it counts");
+});

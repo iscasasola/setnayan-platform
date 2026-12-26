@@ -67,6 +67,7 @@ import {
 } from '@/lib/bundle-sums';
 import { sanitizeScheduleDrafts } from '@/lib/proposal-payment-schedule';
 import { canUse } from '@/lib/locks';
+import { BOOKINGS_UNCHECKED } from '@/lib/bundle-card-row';
 import { formatPhpRounded } from '@/lib/php';
 
 export type SavePackageResult =
@@ -234,15 +235,14 @@ export async function savePackage(
     }
     const stored = read.loaded.draft;
 
-    const bookings = await countActiveBookings(supabase, packageId);
+    const bookings = await countActiveBookings(supabase, createAdminClient(), vendorProfileId, packageId);
     if (bookings === null) {
       // Same rule as above, one level out: an unreadable booking count read as
       // zero would unfreeze a BOOKED package and unlock the branch that deletes
       // every item row underneath a live contract.
       return {
         status: 'error',
-        message:
-          'Could not check whether this package has bookings, so nothing was changed.',
+        message: BOOKINGS_UNCHECKED,
       };
     }
 
@@ -584,8 +584,8 @@ async function setPackageActive(
   // 🔒 OFFLINE WAITS FOR EVERY OPEN BOOKING (owner 11 Nov: a bundle card follows the service card row — "off/delete
   // refused while any booking of it is open"). An unread count is NOT zero: it refuses with words, never goes offline.
   if (!isActive) {
-    const open = await countActiveBookings(supabase, packageId);
-    if (open === null) return { status: 'error', message: 'Couldn’t check this bundle’s bookings, so it stays online. Try again in a moment.' };
+    const open = await countActiveBookings(supabase, createAdminClient(), profile.vendor_profile_id as string, packageId, 'online');
+    if (open === null) return { status: 'error', message: BOOKINGS_UNCHECKED };
     if (open > 0) return { status: 'frozen', changed: ['has_open_bookings'] };
   }
 
@@ -643,12 +643,9 @@ async function deletePackage(packageId: string): Promise<SavePackageResult> {
 
   // Any booking at all, including released ones — a released booking is still
   // the couple's record of a real transaction.
-  const { count, error: countErr } = await supabase
-    .from('event_vendor_packages')
-    .select('booking_id', { count: 'exact', head: true })
-    .eq('package_id', packageId);
+  const count = await countActiveBookings(supabase, createAdminClient(), profile.vendor_profile_id as string, packageId, 'ever');
   // An unread count is NOT zero — read as zero it would delete a booked bundle out from under its couple.
-  if (countErr || count === null) return { status: 'error', message: 'Couldn’t check whether this bundle has bookings, so nothing was deleted.' };
+  if (count === null) return { status: 'error', message: BOOKINGS_UNCHECKED };
   if (count > 0) return { status: 'frozen', changed: ['has_bookings'] };
 
   const { error } = await supabase

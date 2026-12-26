@@ -9,7 +9,7 @@
  *
  * Auth mirrors the Our Photos / hero-photo editors: host membership via
  * event_moderators (canonical) OR the legacy event_members couple row, through
- * the shared requireHostMembership gate.
+ * the shared requireActingSeat gate.
  *
  * Pro gate: these are Website Pro perks. The EDITOR page renders a locked
  * upsell when the event doesn't own Website Pro, but the action is also the
@@ -37,7 +37,7 @@ import { sanitizeHubFontKey } from '@/lib/hub-fonts';
 import { sanitizeMagicTraveller } from '@/lib/magic-move';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { combineChanges, siteLookChange } from '@/lib/hub-look-pro';
 import { encodeSiteBackground, ombreLookChange, parseSiteBackground } from '@/lib/ombre';
 import { requireLookPro } from '@/lib/hub-look-gate';
@@ -73,7 +73,7 @@ export async function updateSiteColors(
   formData: FormData,
 ): Promise<void> {
   await refuseLimitedHelper(eventId, 'invitations');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
 
   // ABSENT = UNCHANGED, like every other field on this row. A free couple's
   // panel posts the background colour ONLY, and without this rule that save

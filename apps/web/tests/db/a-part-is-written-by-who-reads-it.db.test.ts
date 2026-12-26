@@ -152,6 +152,24 @@ test('Suppliers: a helper whose Suppliers part is Off changes none; the others a
   }
 });
 
+test('a guest’s gift is kept by the server as before, and no guest writes one of these tables directly', async () => {
+  const all = `SELECT count(*) AS v FROM public.event_gift_records WHERE event_id = '${event}'`;
+  const send = `INSERT INTO public.event_gift_records (event_id, method_kind, amount_php, giver_name) VALUES ('${event}', 'gcash', 50, 'Lia')`;
+  await db.exec('SAVEPOINT g; SET LOCAL ROLE service_role');
+  await db.query(send);
+  await db.exec('RESET ROLE');
+  assert.equal(Number(await one(all)), 2, 'the server keeps the gift');
+  await db.exec('ROLLBACK TO SAVEPOINT g');
+  assert.equal(await after_('guest', send, all), 1, 'signed in');
+  for (const t of ['event_gift_records', 'event_wish_items', 'event_paperwork', ...SUPPLIERS.map((x) => x.t)]) {
+    // Signed out: no door on any of them, by privilege or by rule.
+    await db.exec('SAVEPOINT g; SET LOCAL ROLE anon');
+    const n = await db.query(`DELETE FROM public.${t}`).then((r) => r.affectedRows ?? 0, () => 0);
+    await db.exec('ROLLBACK TO SAVEPOINT g');
+    assert.equal(n, 0, `${t}: signed out`);
+  }
+});
+
 test('a shop keeps its own lines, also when its owner helps the hosts', async () => {
   for (const x of SUPPLIERS.slice(2)) assert.deepEqual((await does('owner', x)).slice(-2), ['change', 'change all'], x.t);
   await db.exec('SAVEPOINT s');

@@ -49,7 +49,7 @@
 import { landAfterWrite } from '@/lib/maker-land.server';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { galleryChange } from '@/lib/hub-look-pro';
 import { requireLookPro } from '@/lib/hub-look-gate';
 import { revalidateGuestSite, revalidateWebsiteEditor } from '@/lib/revalidate-site';
@@ -65,7 +65,7 @@ export async function updateOurPhotos(
   formData: FormData,
 ): Promise<void> {
   await refuseLimitedHelper(eventId, 'invitations');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
 
   // The multi-file <FileUpload> emits one hidden input named `photos` per
   // uploaded ref, in insertion order. Keep only well-formed r2:// refs,

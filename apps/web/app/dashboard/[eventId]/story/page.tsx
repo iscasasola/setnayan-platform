@@ -163,7 +163,12 @@ export default async function EditorialEditorPage({
 
   // 👁 Not a host: what guests and suppliers sent, to look at — never what was withdrawn or held back. Nothing of the hosts' own draft is read for them.
   if (!door.host) {
-    const seen = await loadDesk(eventId, door).catch(() => null);
+    let seen: Awaited<ReturnType<typeof loadDesk>> | null = null;
+    try {
+      seen = await loadDesk(eventId, door);
+    } catch {
+      seen = null; // said below, like the hosts' own
+    }
     return (
       <div className="mx-auto max-w-[1010px] tab:max-w-5xl px-4 py-8 sm:px-6 lg:px-8" data-story-reader="">
         <PageMasthead title="Story Maker" />

@@ -27,6 +27,8 @@ import { formatCount } from '@/lib/format-number';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import type { UploaderSnapshot } from '@/lib/papic-upload/replayer';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
+import { DeleteMyShot } from '@/app/[slug]/_components/delete-my-shot';
+import { MORE_SHOTS_WORDS } from '@/app/[slug]/_components/use-more-of-my-shots';
 import { SaveToPhotos } from './save-to-photos';
 
 export type MyShot = {
@@ -40,6 +42,8 @@ export type MyShot = {
   waiting?: boolean;
   /** 📲 Added from the phone's gallery: "from your phone", or "with <hosts>" while the couple checks it first. */
   note?: string;
+  /** 🗑 The shot as the event knows it. Absent until the event has it (and on a seat camera): no Delete is drawn. */
+  sent?: { sourceTable: 'papic_photos' | 'papic_guest_captures'; sourceId: string } | null;
 };
 
 /** This event's guest shots still on the phone, not yet recorded by the event. */
@@ -226,6 +230,8 @@ export function MyShotsSheet({
   eventId,
   eventName,
   onAddFromPhone,
+  onDeleted,
+  older = null,
   sub,
 }: {
   open: boolean;
@@ -241,13 +247,19 @@ export function MyShotsSheet({
    * this guest has no camera of their own to add with (no owner tag), and the button is not drawn.
    */
   onAddFromPhone: (() => void) | null;
+  /** 🗑 The guest deleted this one: it leaves the camera's own list. */
+  onDeleted: (shot: MyShot) => void;
+  /** 📸 There are older shots than these: the button that reads the next page. Null: this is all of them. */
+  older?: { state: 'idle' | 'loading' | 'failed'; load: () => void } | null;
   /** The line under the title — how many from this phone, and the credits line the camera used to carry on top. */
   sub?: ReactNode;
 }) {
   const snap = usePapicUploads();
   const waiting = unsentIds(snap, eventId);
   const shots = given.map((s) => (waiting.has(s.id) ? { ...s, waiting: true } : s));
-  const [viewing, setViewing] = useState<MyShot | null>(null);
+  const [opened, setViewing] = useState<MyShot | null>(null);
+  // The shot as it stands now: one opened while it was still sending gets its Delete once the event has it.
+  const viewing = opened ? (shots.find((s) => s.id === opened.id) ?? opened) : null;
   const [drag, setDrag] = useState(0);
   const startY = useRef<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -386,23 +398,51 @@ export function MyShotsSheet({
                 </button>
               </li>
             ))}
+            {older ? (
+              <li className="col-span-3 px-4 pt-3">
+                <button
+                  type="button"
+                  data-my-shots-more=""
+                  data-needs-internet=""
+                  onClick={older.load}
+                  disabled={older.state === 'loading'}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-raised px-4 text-sn-base font-semibold text-ink disabled:opacity-60"
+                >
+                  <span role="status">{MORE_SHOTS_WORDS[older.state]}</span>
+                </button>
+              </li>
+            ) : null}
           </ul>
         )}
 
         {viewing ? (
           <div className="absolute inset-0 z-10 flex flex-col rounded-t-2xl bg-page dark:bg-raised">
-            <div className="flex items-center justify-between gap-2 p-2">
+            <div className="flex items-start justify-between gap-2 p-2">
               {/* 💾 Long-press save is gone (owner 27 Nov 2026, R1): the guest's own shot is saved with a button. */}
               {/* A video with no copy here yet has only its still: no button that would save a picture named as a video
                   ("Save to Photos" above takes the video the phone still holds). */}
               {viewing.media === 'clip' && !viewing.playUrl ? null : (
                 <LightboxSaveButton url={viewing.playUrl ?? viewing.url} onPaper filename={viewing.media === 'clip' ? 'My Papic clip.mp4' : 'My Papic shot.jpg'} />
               )}
+              {viewing.sent && !viewing.waiting ? (
+                <DeleteMyShot
+                  key={viewing.sent.sourceId}
+                  onPaper
+                  eventId={eventId}
+                  sourceTable={viewing.sent.sourceTable}
+                  sourceId={viewing.sent.sourceId}
+                  video={viewing.media === 'clip'}
+                  onDeleted={() => {
+                    setViewing(null);
+                    onDeleted(viewing);
+                  }}
+                />
+              ) : null}
               <button
                 type="button"
                 onClick={() => setViewing(null)}
                 aria-label="Back to my shots"
-                className="ml-auto flex h-11 w-11 items-center justify-center rounded-full bg-raised text-ink"
+                className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-raised text-ink"
               >
                 <X aria-hidden className="h-4 w-4" strokeWidth={2} />
               </button>

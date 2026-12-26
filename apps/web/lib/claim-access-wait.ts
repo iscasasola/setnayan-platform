@@ -34,6 +34,8 @@ export const CLAIM_WAIT_UNREADABLE =
 /** The notice the supplier gets when the couple answers. */
 export function claimAnswerNotice(args: {
   approved: boolean;
+  /** `false` when the approval let them in without a booking (a booking rule refused, or a request still waits for their yes). */
+  booked?: boolean;
   eventId: string;
   eventName: string | null;
 }): { title: string; body: string; relatedUrl: string } {
@@ -41,7 +43,7 @@ export function claimAnswerNotice(args: {
   return args.approved
     ? {
         title: `${who} let you in`,
-        body: 'You are on their event now. Open it to see your day.',
+        body: args.booked === false ? 'You are not booked yet. Open the chat to agree the booking.' : 'You are on their event now. Open it to see your day.',
         relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
       }
     : {

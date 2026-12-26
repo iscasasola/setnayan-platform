@@ -27,6 +27,7 @@ import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { formatCentavosPhp } from '@/lib/php';
 import { formatCount } from '@/lib/format-number';
 import { availabilityName, type AvailabilityStyle } from '@/lib/availability-styles';
+import { passedPlanDaysLine } from '@/lib/accepted-quote-terms';
 import { planLedger, type Ledger } from '@/lib/chat-cards';
 import { newReceiptLine, receiptLineCentavos, receiptLineUnpriced, type ReceiptDraft, type ReceiptLine, type ReceiptMoney, type ReceiptPlan, type ReceiptPlanChoice } from '@/lib/quote-receipt';
 import { QUOTE_LINE_AMOUNT_NOT_SET } from '@/lib/quote-line-price-words';
@@ -118,7 +119,7 @@ export function QuoteReceipt({
                   <ChevronDown aria-hidden className="h-4 w-4 flex-none text-ink/70 transition-transform duration-sn-pill ease-sn group-open:rotate-180" strokeWidth={2} />
                 </summary>
                 <div className="grid gap-1 pb-2">
-                  <TypedRow name="Item" value={l.label} empty="Name it" maxLength={120} openAsk={fresh === l.key ? 1 : 0} onType={(v) => setLine(l.key, { label: v })} onKeep={(v) => setLine(l.key, { label: v })} data="receipt-line-name" />
+                  <TypedRow name="Item" value={l.label} empty="Name it" maxLength={120} openNow={fresh === l.key} onType={(v) => setLine(l.key, { label: v })} onKeep={(v) => setLine(l.key, { label: v })} data="receipt-line-name" />
                   {l.free ? null : (
                     <TypedRow
                       name="Price each"
@@ -295,16 +296,26 @@ export function ReceiptPlanRow({
   onPick,
   money,
   paidSeqs = [],
+  eventDate,
+  today,
 }: {
   choices: readonly ReceiptPlanChoice[];
   pick: string;
   onPick: (key: string) => void;
   money: ReceiptMoney;
   paidSeqs?: readonly number[];
+  eventDate: string | null;
+  today: string;
 }) {
   const chosen = choices.find((c) => c.key === pick) ?? choices[0] ?? null;
   if (!chosen) return null;
   const ledger = chosen.plan ? receiptLedger(chosen.plan, money, paidSeqs) : null;
+  // Only a payment still to come can have a day that already passed.
+  const plan = chosen.plan;
+  const ahead = plan && ledger
+    ? ledger.rows.flatMap((r) => (r.state === 'paid' || r.amountCentavos <= 0 ? [] : [r.state === 'final' ? plan.autoBalance : plan.manual[r.seq]!]))
+    : [];
+  const passed = passedPlanDaysLine(ahead, eventDate, today);
   return (
     <div className="grid gap-2" data-receipt-plan={!ledger ? 'none' : ledger.paysInFull ? 'pays-in-full' : 'short'}>
       {/* The caption sits ABOVE its pick: a plan's label is long, and beside it the caption broke into three lines on a phone. */}
@@ -315,6 +326,11 @@ export function ReceiptPlanRow({
         </div>
       </div>
       {ledger && money.net > 0 ? <LedgerStrip ledger={ledger} /> : null}
+      {passed ? (
+        <p className="text-sn-base text-warn-800" data-receipt-plan-passed="">
+          {passed}
+        </p>
+      ) : null}
     </div>
   );
 }

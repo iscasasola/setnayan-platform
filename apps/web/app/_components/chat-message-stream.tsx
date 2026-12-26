@@ -21,6 +21,8 @@
 // resubscribe we refetch the latest messages so any inserts that happened
 // while we were offline catch up without a page reload.
 
+import { affordancePanelId } from '@/lib/chat-box-tools';
+import { revealThreadTool } from '@/app/_components/chat/reveal-thread-tool';
 import { shopInitials } from '@/lib/shop-initials';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE, BOOKINGS_OPEN_SOON } from '@/lib/bookings-open';
@@ -2695,6 +2697,8 @@ export function ChatMessageStream({
                           quoteState.offerCounter ? (
                             <Link
                               href={counterHref}
+                              // On the page that holds the panel, a second press opens it again: the address is already there.
+                              onClick={counterHref.startsWith('?') ? () => void revealThreadTool(affordancePanelId('deal')) : undefined}
                               className={actionButtonClass('brand', { extra: 'min-h-11' })}
                             >
                               Counter-offer

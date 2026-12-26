@@ -305,7 +305,7 @@ function MakeQuoteForm({
       {draft && receipt ? (
         <>
           <QuoteReceipt draft={draft} onDraft={setDraft} money={receipt} tags={tags} />
-          <ReceiptPlanRow choices={plans} pick={planKey} onPick={setPlanKey} money={receipt} />
+          <ReceiptPlanRow choices={plans} pick={planKey} onPick={setPlanKey} money={receipt} eventDate={eventDate} today={today} />
           <div className="flex">
             <ActionButton tone="neutral" quiet icon={Undo2} label="Use one price" onClick={() => setDraft(null)} data-make-quote-one-price="" />
           </div>

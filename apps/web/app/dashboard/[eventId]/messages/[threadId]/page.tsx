@@ -52,6 +52,7 @@ import { CHAT_ATTACH_INPUT_ID } from '@/lib/chat-attach-input-id';
 import { readHostsSideWriters, readThreadReceipts } from '@/lib/chat-thread-receipts.server';
 import { isHostsSideLine } from '@/lib/chat-bubble-owner';
 import { ChatThreadFrame } from '@/app/_components/chat/chat-thread-frame';
+import { ThreadToolHashReveal } from '@/app/_components/chat/reveal-thread-tool';
 import { COUPLE_THREAD_PANELS, affordancePanelId } from '@/lib/chat-box-tools';
 import { dealEntryFor, threadHasQuote } from '@/lib/deal-entry';
 import { chatNegotiationEnabled } from '@/lib/chat-negotiation-flag';
@@ -843,6 +844,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     'deal-or-meeting': (
       <NegotiationComposerMenu
         embedded
+        key={composeMode ?? 'none'}
         entry={dealEntry}
         initialMode={composeMode}
         threadId={threadId}
@@ -1069,6 +1071,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       <div data-picked-supplier-page="chat" className="flex min-h-0 flex-1 flex-col">
         {/* The ONE place the picked supplier marks the conversation read — mounted only while Chat is shown. */}
         <MarkReadWhenShown threadId={threadId} />
+        <ThreadToolHashReveal />
         {chatBox}
       </div>
     );
@@ -1077,6 +1080,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   return (
     // THE ONE THREAD PAGE (`ChatThreadFrame`) — the supplier's thread returns the same frame, holding one ChatBox.
     <ChatThreadFrame
+      openTool={composeMode === 'deal' ? affordancePanelId('deal') : null}
       // LIST · CONVERSATION (owner 2026-09-08). The list appears at xl, where there is room for it without squeezing the
       // conversation — giving the conversation back its space was the whole point.
       list={

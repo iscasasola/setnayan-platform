@@ -675,6 +675,7 @@ async function loadFormForAnswer(input: { eventId: string; formId: string }): Pr
 
 const ASK_PAYMENT_WORDS: Record<string, string> = {
   amount: 'Type an amount above ₱0.',
+  pastdate: 'That day has already passed. Pick today or a later day.',
   notbooked: 'Opens once they book you.',
   signin: 'Please sign in again.',
   shop: "Couldn't find your shop.",

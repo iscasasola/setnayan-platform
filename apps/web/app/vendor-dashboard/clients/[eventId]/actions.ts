@@ -2222,7 +2222,7 @@ export async function vendorAskForPayment(formData: FormData): Promise<void> {
 /** What a payment ask came to — every refusal NAMED. */
 export type PaymentAskOutcome =
   | { ok: true }
-  | { ok: false; code: 'event' | 'amount' | 'signin' | 'shop' | 'notbooked' | 'unverified' | 'unknown' | 'error' };
+  | { ok: false; code: 'event' | 'amount' | 'pastdate' | 'signin' | 'shop' | 'notbooked' | 'unverified' | 'unknown' | 'error' };
 
 /**
  * The ask itself, with no redirect. NOT exported (each export is a Vercel route): `vendorAskForPayment` above is this
@@ -2235,6 +2235,8 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
   if (amount === null) return { ok: false, code: 'amount' };
   const dueRaw = formData.get('due_date');
   const dueDate = typeof dueRaw === 'string' && dueRaw.length > 0 ? dueRaw : null;
+  // Nobody can pay by a day that has passed.
+  if (dueDate && dueDate < manilaTodayYmd()) return { ok: false, code: 'pastdate' };
   const note = nullIfBlank(formData.get('note'), 500);
 
   const supabase = await createClient();

@@ -107,6 +107,14 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
   const { data, error } = await supabase.rpc('get_vendor_mood_board', {
     p_event_id: eventId,
   });
+  // A shop that is not on this event's list of suppliers is told so: the read answered, and the answer was no.
+  if (error?.message === 'not_booked') {
+    return (
+      <PartPage column="mx-auto w-full tab:max-w-3xl" mark="mood-board">
+        <TemplateEmpty data="mood-board-not-booked">Their mood board opens once they book you.</TemplateEmpty>
+      </PartPage>
+    );
+  }
   // 🧾 A6-55 (final check 25 Nov): only the RPC's own refusals (42501 · P0002: not booked, fee, not published …) send
   // the supplier back to the brief; any other error is a read that did not answer — said here, never a silent bounce.
   if (error && error.code !== '42501' && error.code !== 'P0002') {

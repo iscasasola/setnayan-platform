@@ -13,6 +13,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { SERVICE_REQUESTS_HREF } from '@/lib/service-requests';
@@ -57,7 +58,7 @@ export async function putCardUnderRequest(formData: FormData) {
     .eq('vendor_profile_id', vendorProfileId)
     .select('vendor_service_id')
     .maybeSingle();
-  if (error) return redirect(`${here}?error=${encodeURIComponent(error.message)}`);
+  if (error) return redirect(`${here}?error=${encodeURIComponent(shopRefusal('putCardUnderRequest', error))}`);
   // A zero-row update is not a success: the card is not this shop's.
   if (!moved) return redirect(`${here}?error=${encodeURIComponent('That card is not in your shop.')}`);
 

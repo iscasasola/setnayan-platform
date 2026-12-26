@@ -4,5 +4,6 @@
 - A booked coordinator with Budget on View keeps both. A guest still sees their own gift.
 - The event itself and the wish list stay with every seat.
 - The door to the list of gifts sent is drawn for the hosts, whose page it opens.
+- My list leaves the budget out for a seat without Budget, where it would have said none is set.
 
 SPEC IMPACT: None.

@@ -811,6 +811,26 @@ const PRIMARY_HOST_ROLE_SUBTYPES = [
   'wedding_planner_external',
 ] as const;
 
+/**
+ * A planner's seat hosts when the DATABASE says it does: the hosts' coordinator, not switched off, and not the seat a
+ * booked supplier is let in on (their seat has the same role). The two answers are the ones its read rules ask
+ * (`seat_is_a_suppliers` · `seat_is_switched_off`, service role only). An answer that did not come is a no — for this
+ * seat alone: every other host's answer never waits on these two.
+ */
+async function plannerSeatHosts(userId: string, eventId: string): Promise<boolean> {
+  try {
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const admin = createAdminClient();
+    const who = { p_event_id: eventId, p_user_id: userId };
+    const answers = await Promise.all([admin.rpc('seat_is_a_suppliers', who), admin.rpc('seat_is_switched_off', who)]);
+    for (const { error } of answers) if (error) logQueryError('plannerSeatHosts', error, { event_id: eventId }, 'graceful_degrade');
+    return answers.every((a) => !a.error && a.data === false);
+  } catch (error) {
+    console.error('[plannerSeatHosts]', error);
+    return false;
+  }
+}
+
 export type PrimaryHostResolution = {
   event_id: string;
   source: 'event_members' | 'event_moderators';
@@ -871,7 +891,7 @@ export async function userHostsEvent(
 
   const { data: modRows, error: modErr } = await client
     .from('event_moderators')
-    .select('event_id, events:event_id(archived)')
+    .select('event_id, role_subtype, events:event_id(archived)')
     .eq('user_id', userId)
     .eq('event_id', eventId)
     .is('removed_at', null)
@@ -882,7 +902,8 @@ export async function userHostsEvent(
     const ev = (Array.isArray(row.events) ? row.events[0] : row.events) as
       | { archived: boolean }
       | null;
-    if (ev && !ev.archived) return true;
+    if (!ev || ev.archived) continue;
+    if (row.role_subtype !== 'wedding_planner_external' || (await plannerSeatHosts(userId, eventId))) return true;
   }
 
   return false;
@@ -917,7 +938,7 @@ export async function resolvePrimaryHostEvent(
   }
 
   type EventStub = { event_id: string; is_primary: boolean; archived: boolean };
-  type Candidate = { event: EventStub; source: PrimaryHostResolution['source'] };
+  type Candidate = { event: EventStub; source: PrimaryHostResolution['source']; plannerSeat?: boolean };
   const candidates: Candidate[] = [];
 
   for (const row of memberRows ?? []) {
@@ -934,7 +955,7 @@ export async function resolvePrimaryHostEvent(
       | EventStub
       | null;
     if (ev && !ev.archived) {
-      candidates.push({ event: ev, source: 'event_moderators' });
+      candidates.push({ event: ev, source: 'event_moderators', plannerSeat: row.role_subtype === 'wedding_planner_external' });
     }
   }
 
@@ -960,7 +981,9 @@ export async function resolvePrimaryHostEvent(
     a.event.is_primary === b.event.is_primary ? 0 : a.event.is_primary ? -1 : 1,
   );
 
-  const winner = sorted[0];
-  if (!winner) return null;
-  return { event_id: winner.event.event_id, source: winner.source };
+  // Best first; a planner's seat is asked about only when its event is the next one up.
+  for (const { event, source, plannerSeat } of sorted) {
+    if (!plannerSeat || (await plannerSeatHosts(userId, event.event_id))) return { event_id: event.event_id, source };
+  }
+  return null;
 }

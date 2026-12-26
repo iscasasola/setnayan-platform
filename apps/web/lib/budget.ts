@@ -205,6 +205,10 @@ export type VendorBudgetSummary = {
   vendorControlledItems: VendorControlledLineItem[];
   /** The agreed total stands: the hosts' lines break it down and never change it (`buildVendorPricingLookup`). */
   agreedTotalStands?: boolean;
+  /** Booked, and no total was agreed: `itemizedTotal` and `remaining` are 0 and mean "not agreed", never "free" or "paid". */
+  noAgreedTotal?: boolean;
+  /** With no agreed total: the listed price, or what the hosts' own lines add up to. An estimate. 0 = nothing to go on. */
+  estimatePhp?: number;
 };
 
 export type BudgetSnapshot = {
@@ -282,6 +286,7 @@ export function buildBudgetLiveSummary(
 
   const upcoming: UpcomingPayment[] = [];
   for (const s of snapshot.vendors) {
+    if (s.noAgreedTotal) continue; // nothing is owed on it
     for (const li of s.lineItems) {
       if (!li.due_date) continue;
       const amount = Number(li.amount_php);
@@ -329,6 +334,10 @@ export type VendorPricingLookup = Map<
     items: VendorControlledLineItem[];
     /** Booked with an agreed total, which stands: no listed price in `items`. Hand it to `resolveAgreedTotal`. */
     agreedTotalStands?: boolean;
+    /** Booked with no agreed total and no package: a listed price in `items` is an estimate, and nothing is owed. */
+    noAgreedTotal?: boolean;
+    /** The package's total locked at booking, for a row whose own total was never written. */
+    packageLockedPhp?: number;
   }
 >;
 
@@ -350,6 +359,57 @@ function isMissingRelation(error: { code?: string } | null | undefined): boolean
  */
 function agreedTotalStands(ev: EventVendorRow): boolean {
   return ev.marketplace_vendor_id !== null && isBookedStatus(ev.status) && Number(ev.total_cost_php ?? 0) !== 0;
+}
+
+/** A shop on Setnayan, booked, and no total was agreed. The part a package covers is not one: its price is the package's. */
+function noAgreedTotal(ev: EventVendorRow): boolean {
+  return (
+    ev.marketplace_vendor_id !== null && isBookedStatus(ev.status) && Number(ev.total_cost_php ?? 0) === 0 &&
+    !(ev as PackagePart).package_role
+  );
+}
+
+type PackagePart = { package_role?: string | null; event_vendor_package_id?: string | null };
+
+/** The row that carries a booked package's agreed total. One answer for the ledger, the event snapshot and the supplier's page. */
+export function isPackageAnchorRow(ev: PackagePart, priceSource: VendorPriceSource): boolean {
+  return ev.package_role === 'anchor' || (priceSource === 'package' && Boolean(ev.event_vendor_package_id));
+}
+
+/** One booking's figures, for the event snapshot and the supplier's page alike. */
+function bookingFigures(
+  vendor: EventVendorRow,
+  pricing: ReturnType<VendorPricingLookup['get']>,
+  lineItems: LineItemRow[],
+  paidTotal: number,
+): Pick<VendorBudgetSummary, 'itemizedTotal' | 'agreedBeforeChanges' | 'remaining' | 'agreedTotalStands' | 'noAgreedTotal' | 'estimatePhp'> {
+  // A service inside a package is counted once, in the package's price (as on the ledger).
+  if ((vendor as PackagePart).package_role === 'covered') return { itemizedTotal: 0, agreedBeforeChanges: 0, remaining: 0 };
+  const items = pricing?.items ?? [];
+  const { breakdown, changes } = splitVendorLines(lineItems);
+  // ── A CHANGE RIDES ON THE AGREED TOTAL (owner 2026-09-09): one cascade, shared with `lib/budget-truth.ts`.
+  const headline = Number(vendor.total_cost_php ?? 0);
+  const agreed = resolveAgreedTotal({
+    headline,
+    catalogue: items.reduce((acc, item) => acc + item.amount_php, 0),
+    breakdown: sumAmountPhp(breakdown),
+    changes: sumAmountPhp(changes),
+    isPackageAnchor: isPackageAnchorRow(vendor as PackagePart, pricing?.priceSource ?? 'manual'),
+    packageLocked: pricing?.packageLockedPhp ?? 0,
+    listingEstimate: Boolean(pricing?.noAgreedTotal) && items.length > 0,
+    agreedTotalStands: pricing?.agreedTotalStands,
+  });
+  if (pricing?.noAgreedTotal) {
+    return { itemizedTotal: 0, agreedBeforeChanges: 0, remaining: 0, noAgreedTotal: true, estimatePhp: Math.max(0, agreed.agreed) };
+  }
+  // A package's agreed total stands the same way: what the couple adds breaks it down.
+  const packageStands = agreed.baseSource === 'package' && (headline !== 0 || (pricing?.packageLockedPhp ?? 0) !== 0);
+  return {
+    itemizedTotal: agreed.agreed,
+    agreedBeforeChanges: agreed.basePart,
+    remaining: Math.max(0, agreed.agreed - paidTotal),
+    agreedTotalStands: pricing?.agreedTotalStands || packageStands || undefined,
+  };
 }
 
 export async function buildVendorPricingLookup(
@@ -403,6 +463,7 @@ export async function buildVendorPricingLookup(
     booking_id: string;
     package_id: string;
     status: string;
+    total_locked_centavos: number | string | null;
   }[] = [];
   const eventVendorPackageIds = Array.from(
     new Set(
@@ -414,7 +475,7 @@ export async function buildVendorPricingLookup(
   if (eventVendorPackageIds.length > 0) {
     const bookingsRes = await supabase
       .from('event_vendor_packages')
-      .select('booking_id, package_id, status')
+      .select('booking_id, package_id, status, total_locked_centavos')
       .in('booking_id', eventVendorPackageIds);
     // Graceful-degrade — if event_vendor_packages doesn't exist in prod
     // yet (it shipped via 20260604110000_vendor_packages.sql), skip the
@@ -424,6 +485,7 @@ export async function buildVendorPricingLookup(
         booking_id: string;
         package_id: string;
         status: string;
+        total_locked_centavos: number | string | null;
       }[]) {
         // Only 'locked' bookings drive vendor-controlled items. A
         // 'considering' booking is still a draft from the host's side;
@@ -501,6 +563,7 @@ export async function buildVendorPricingLookup(
       lookup.set(ev.vendor_id, {
         priceSource: 'package',
         items: controlled,
+        packageLockedPhp: Number(booking.total_locked_centavos ?? 0) / 100,
       });
     }
   }
@@ -570,6 +633,7 @@ export async function buildVendorPricingLookup(
               vendor_business_name: vendorBusinessName,
             },
           ],
+          noAgreedTotal: noAgreedTotal(ev),
         });
       }
     }
@@ -580,7 +644,7 @@ export async function buildVendorPricingLookup(
   //     poke the vendor in chat instead of typing the pricing themselves.
   for (const ev of marketplaceVendors) {
     if (!lookup.has(ev.vendor_id)) {
-      lookup.set(ev.vendor_id, { priceSource: 'pending', items: [], agreedTotalStands: agreedTotalStands(ev) });
+      lookup.set(ev.vendor_id, { priceSource: 'pending', items: [], agreedTotalStands: agreedTotalStands(ev), noAgreedTotal: noAgreedTotal(ev) });
     }
   }
 
@@ -613,7 +677,7 @@ export async function fetchVendorBudgetSummary(
     supabase
       .from('event_vendors')
       .select(
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id',
+        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role',
       )
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId)
@@ -661,23 +725,6 @@ export async function fetchVendorBudgetSummary(
   const priceSource: VendorPriceSource = pricing?.priceSource ?? 'manual';
   const vendorControlledItems = pricing?.items ?? [];
 
-  const vendorControlledTotal = vendorControlledItems.reduce((acc, item) => acc + item.amount_php, 0);
-
-  // ── A CHANGE RIDES ON THE AGREED TOTAL (owner 2026-09-09) ────────────────
-  // The cascade that used to live here is now `resolveAgreedTotal`, shared with
-  // `fetchBudgetSnapshot` below and with `lib/budget-truth.ts`. It was three
-  // copies; two of them had never inherited R12, and none of them could tell a
-  // settled change-order delta from an itemisation — so accepting a −₱15,000
-  // reduction on a ₱100,000 supplier reported −₱15,000, not ₱85,000.
-  const { breakdown, changes } = splitVendorLines(myLineItems);
-  const agreed = resolveAgreedTotal({
-    headline: Number(vendor.total_cost_php ?? 0),
-    catalogue: vendorControlledTotal,
-    breakdown: sumAmountPhp(breakdown),
-    changes: sumAmountPhp(changes),
-    agreedTotalStands: pricing?.agreedTotalStands,
-  });
-  const itemizedTotal = agreed.agreed;
   // The ONE paid rule (`lib/paid-to-vendor.ts`, shared with computeEventMoney):
   // the log wins, the legacy `deposit_paid_php` counts only for a booking with
   // no logged payment. Only when the log was actually READ — a refused read
@@ -689,16 +736,14 @@ export async function fetchVendorBudgetSummary(
     vendor,
     lineItems: myLineItems,
     payments: myPayments,
-    itemizedTotal,
-    agreedBeforeChanges: agreed.basePart,
     paidTotal,
-    remaining: notTracked ? 0 : Math.max(0, itemizedTotal - paidTotal),
+    ...bookingFigures(vendor, pricing, myLineItems, paidTotal),
+    ...(notTracked ? { remaining: 0 } : {}), // registered after the event: it owes nothing
     notTracked,
     paymentsMeasured,
     lineItemsMeasured,
     priceSource,
     vendorControlledItems,
-    agreedTotalStands: pricing?.agreedTotalStands,
   };
 }
 
@@ -724,6 +769,7 @@ export async function fetchVendorBudgetSummary(
 export type SupplierBalance =
   | { state: 'unknown' }
   | { state: 'untracked' }
+  | { state: 'no_total' }
   | { state: 'settled'; amountPhp: 0 }
   | { state: 'owing'; amountPhp: number }
   | { state: 'overpaid'; amountPhp: number };
@@ -733,10 +779,14 @@ export function describeSupplierBalance(input: {
   paidTotal: number;
   paymentsMeasured: boolean;
   lineItemsMeasured: boolean;
+  /** Registered after the event: nothing is owed, and nobody says it was paid. */
   notTracked?: boolean;
+  /** Booked and no total was agreed: nothing is owed, and nothing can be overpaid. */
+  noAgreedTotal?: boolean;
 }): SupplierBalance {
   const { itemizedTotal, paidTotal, paymentsMeasured, lineItemsMeasured } = input;
   if (input.notTracked) return { state: 'untracked' };
+  if (input.noAgreedTotal) return { state: 'no_total' };
   if (!paymentsMeasured || !lineItemsMeasured) return { state: 'unknown' };
   const delta = itemizedTotal - paidTotal;
   if (delta > 0) return { state: 'owing', amountPhp: delta };
@@ -758,7 +808,7 @@ export async function fetchBudgetSnapshot(
         // lineage). Both fields are nullable + non-breaking — when the
         // column is missing in prod, Supabase returns undefined and the
         // downstream code treats it as null + falls back to 'manual'.
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id',
+        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role',
       )
       .eq('event_id', eventId)
       .order('created_at', { ascending: true }),
@@ -823,37 +873,14 @@ export async function fetchBudgetSnapshot(
       pricing?.priceSource ?? 'manual';
     const vendorControlledItems = pricing?.items ?? [];
 
-    const vendorControlledTotal = vendorControlledItems.reduce(
-      (acc, item) => acc + item.amount_php,
-      0,
-    );
-
-    // Itemized total — vendor-controlled items take precedence; the couple's own
-    // BREAKDOWN lines stand in for the headline; the headline is the fallback.
-    // And a settled CHANGE-ORDER delta rides on top of whichever of those won,
-    // instead of being mistaken for a breakdown and deleting it (owner
-    // 2026-09-09, "Both, shown separately"). ONE cascade, shared with
-    // `fetchVendorBudgetSummary` above and `lib/budget-truth.ts` — this was the
-    // second of three hand-copied versions.
-    const { breakdown, changes } = splitVendorLines(myLineItems);
-    const agreed = resolveAgreedTotal({
-      headline: Number(vendor.total_cost_php ?? 0),
-      catalogue: vendorControlledTotal,
-      breakdown: sumAmountPhp(breakdown),
-      changes: sumAmountPhp(changes),
-      agreedTotalStands: pricing?.agreedTotalStands,
-    });
-    const itemizedTotal = agreed.agreed;
-
     const paidTotal = paidToVendorPhp(myPayments, vendor.deposit_paid_php, vendor.marketplace_vendor_id != null);
     return {
       vendor,
       lineItems: myLineItems,
       payments: myPayments,
-      itemizedTotal,
-      agreedBeforeChanges: agreed.basePart,
       paidTotal,
-      remaining: registered.has(vendor.vendor_id) ? 0 : Math.max(0, itemizedTotal - paidTotal),
+      ...bookingFigures(vendor, pricing, myLineItems, paidTotal),
+      ...(registered.has(vendor.vendor_id) ? { remaining: 0 } : {}),
       notTracked: registered.has(vendor.vendor_id),
       // Honest BY CONSTRUCTION, not by flag: this loader THROWS on any of the
       // three read errors above rather than degrading to `?? []`, so a summary
@@ -865,7 +892,6 @@ export async function fetchBudgetSnapshot(
       lineItemsMeasured: true,
       priceSource,
       vendorControlledItems,
-      agreedTotalStands: pricing?.agreedTotalStands,
     };
   });
 
@@ -875,7 +901,7 @@ export async function fetchBudgetSnapshot(
   let upcomingDueAmount = 0;
   let upcomingDueCount = 0;
   for (const s of summaries) {
-    if (s.notTracked) continue;
+    if (s.notTracked || s.noAgreedTotal) continue; // nothing is owed on it
     for (const li of s.lineItems) {
       if (!li.due_date) continue;
       const d = new Date(`${li.due_date}T00:00:00`);
@@ -887,7 +913,8 @@ export async function fetchBudgetSnapshot(
   }
 
   const totals = {
-    budget: summaries.reduce((acc, s) => acc + s.itemizedTotal, 0),
+    // With no agreed total, what was paid counts as agreed and paid (as on the ledger), so it never reads as overpaid.
+    budget: summaries.reduce((acc, s) => acc + (s.noAgreedTotal ? s.paidTotal : s.itemizedTotal), 0),
     paid: summaries.reduce((acc, s) => acc + s.paidTotal, 0),
     remaining: summaries.reduce((acc, s) => acc + s.remaining, 0),
     upcomingDueAmount,
@@ -940,7 +967,7 @@ export function renderBudgetIcs(args: {
   const events: string[] = [];
 
   for (const summary of vendors) {
-    if (summary.notTracked) continue; // registered after the event: nothing is due
+    if (summary.notTracked || summary.noAgreedTotal) continue; // nothing is owed on it
     for (const li of summary.lineItems) {
       if (!li.due_date) continue;
       // Credits (change-order removals store a signed-negative amount_php) are

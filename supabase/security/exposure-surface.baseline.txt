@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8933
+# facts: 8932
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     702
 #   col       6379
-#   policy    1376
+#   policy    1375
 #   view      9
 #   func      463
 #
@@ -2676,7 +2676,7 @@ col	public.event_vendors.updated_at	anon=SIU authenticated=SIU
 col	public.event_vendors.vendor_id	anon=SIU authenticated=SIU
 col	public.event_vendors.vendor_name	anon=SIU authenticated=SIU
 col	public.event_vendors.voided_by_fraud	anon=SIU authenticated=SIU
-col	public.event_vendors.work_credit_id	anon=IU authenticated=SIU
+col	public.event_vendors.work_credit_id	anon=SIU authenticated=SIU
 col	public.event_vendors.workspace_status	anon=SIU authenticated=SIU
 col	public.event_walkthrough_zones.created_at	anon=- authenticated=SIU
 col	public.event_walkthrough_zones.duration_seconds	anon=- authenticated=SIU
@@ -7624,7 +7624,6 @@ policy	public.event_wish_items|lh_ro_del_event_wish_items	mode=RESTRICTIVE cmd=D
 policy	public.event_wish_items|lh_ro_ins_event_wish_items	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT is_limited_helper(event_id))
 policy	public.event_wish_items|lh_ro_upd_event_wish_items	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
 policy	public.event_wish_items|pt_read_event_wish_items	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids(NULL::text) AS seat_closed_event_ids))) check=NULL
-policy	public.event_work_credit_looks|event_work_credit_looks_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.event_work_credits|event_work_credits_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.events|anon_cannot_create_public_event	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((((( SELECT auth.jwt() AS jwt) ->> 'is_anonymous'::text))::boolean IS NOT TRUE) OR ((landing_page_visibility = 'private'::text) AND (scheduled_launch_at IS NULL)))
 policy	public.events|anon_cannot_publish_event	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=true check=((((( SELECT auth.jwt() AS jwt) ->> 'is_anonymous'::text))::boolean IS NOT TRUE) OR ((landing_page_visibility = 'private'::text) AND (scheduled_launch_at IS NULL)))

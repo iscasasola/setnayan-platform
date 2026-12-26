@@ -8,6 +8,8 @@ import { FileUpload } from '@/app/_components/file-upload';
 import { CopyButton } from '@/app/_components/copy-button';
 import { createClient } from '@/lib/supabase/server';
 import { payPath } from '@/lib/pay-path';
+import { canLogPaymentAgainstOrder } from '@/lib/order-promotion-rule';
+import { paymentSoFar, paymentSoFarWords, REST_WORDS } from '@/lib/payment-so-far';
 import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
 import { paymentProofPolicy } from '@/lib/r2-client-ref';
 import {
@@ -68,6 +70,10 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
     fetchPlatformSettings(supabase),
   ]);
   const totals = computeOrderTotals(order, payments);
+  // What was sent or received already: the page says so, and stops asking for the same money.
+  // Not on a closed order: a refund leaves its payment matched.
+  const soFar = canLogPaymentAgainstOrder(order.status) ? paymentSoFar(payments, totals.gross) : null;
+  const covered = soFar !== null && soFar.leftPhp === 0;
 
   // Whose name will the buyer actually see on the transfer screen? Take it from
   // whichever rail is configured (BDO first, matching the order they render in),
@@ -240,7 +246,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           </p>
           <p className="text-sm">
             We&rsquo;ve got your payment details and we&rsquo;re checking them against our
-            bank and GCash records. Nothing more is needed from you.
+            bank and GCash records.{soFar && !covered ? null : ' Nothing more is needed from you.'}
           </p>
           <p className="text-sm">
             Your service unlocks the moment it&rsquo;s confirmed &mdash; usually within a
@@ -252,15 +258,9 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               <span className="font-semibold">
                 {latestPayment.reference_number}
               </span>
-              . If that doesn&rsquo;t match your receipt, log the payment again below with
-              the right one &mdash; no need to create a new order.
+              .
             </p>
-          ) : (
-            <p className="text-xs text-warn-900/85">
-              Adding the reference number from your receipt below helps us confirm it
-              faster.
-            </p>
-          )}
+          ) : null}
         </div>
       ) : null}
 
@@ -369,7 +369,35 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           This page keeps everything that is a RECORD rather than a till: what
           they were charged, the admin's note when we ask for a better picture,
           the receipt, cancelling, and the payment log below. */}
-      {totals.remaining > 0 && order.status !== 'cancelled' ? (
+      {/* The payment page is closed while a payment is checked, and cannot take the rest of a part we received, so neither
+          has a button. Sent in full is said by "Verifying your payment" above when that shows. */}
+      {soFar && (soFar.sentPhp > 0 ? !(covered && awaitingVerification) : !covered) ? (
+        <section className="py-2 space-y-3" data-paid-so-far={covered ? 'covers' : soFar.sentPhp > 0 ? 'sent' : 'received'}>
+          <p role="status" className="text-sm font-semibold text-ink">
+            {paymentSoFarWords(soFar)}
+          </p>
+          {soFar.sentPhp === 0 ? (
+            <>
+              <dl className="space-y-2 text-sm">
+                {[
+                  { label: 'Amount to send', shown: formatPhp(soFar.leftPhp), value: soFar.leftPhp.toFixed(2) },
+                  { label: 'Reference code', shown: order.reference_code, value: order.reference_code },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <dt className="text-ink/70">{row.label}</dt>
+                      <dd className="font-semibold tabular-nums text-ink">{row.shown}</dd>
+                    </div>
+                    <CopyButton value={row.value} label="Copy" />
+                  </div>
+                ))}
+              </dl>
+              <p className="text-sm text-ink/70">{REST_WORDS}</p>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+      {totals.remaining > 0 && !soFar && order.status !== 'cancelled' ? (
         <section className="py-2 space-y-3">
           <h2 className="sn-eye">Paying for this</h2>
           {/* 🔑 NOT A SENTENCE TYPED HERE. What the code on /pay actually

@@ -17,6 +17,7 @@ import { pesoFromCentavos } from '@/lib/accepted-quote-terms';
 import { hostCreditLine, type HostCredit, type HostCreditsFace } from '@/lib/work-credits';
 
 const NOT_THROUGH = 'We couldn’t reach Setnayan. Check this list before trying again.';
+const notThrough = (): EventFilesState => ({ status: 'error', message: NOT_THROUGH });
 type Shop = { id: string; name: string; city: string | null };
 
 export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostCreditsFace }) {
@@ -33,11 +34,11 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
     fd.set('event_id', eventId);
     fd.set('return_path', `/dashboard/${eventId}/vendors`);
     for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-    return eventFilesAction({ status: 'idle' }, fd).catch((): EventFilesState => ({ status: 'error', message: NOT_THROUGH }));
+    return eventFilesAction({ status: 'idle' }, fd);
   };
   const press = (op: string, shopId: string, then?: () => void, more: Record<string, string> = {}) =>
     start(async () => {
-      const r = await send(op, { vendor_profile_id: shopId, ...more });
+      const r = await send(op, { vendor_profile_id: shopId, ...more }).catch(notThrough);
       setSaid(r.status === 'done' || r.status === 'error' ? { ok: r.status === 'done', text: r.message } : null);
       if (r.status === 'done') then?.();
     });
@@ -126,7 +127,7 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
       <AddShopSheet
         open={adding}
         onClose={() => setAdding(false)}
-        search={(q) => send('creditsearch', { q })}
+        search={(q) => send('creditsearch', { q }).catch(notThrough)}
         busy={busy}
         said={said && !said.ok ? said.text : null}
         onPick={(s) => press('creditadd', s.id, () => setAdding(false))}
@@ -134,7 +135,7 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
       <ConfirmDialog
         open={removing !== null}
         title={`Remove ${removing?.name ?? 'them'}?`}
-        body="Their name and their photos leave your Story. You can add them again while the 30 days are open."
+        body={`Their name and their photos leave your Story.${face.until ? ` You can add them again until ${face.until}.` : ''}`}
         confirmLabel="Remove"
         cancelLabel="Keep"
         destructive

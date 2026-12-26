@@ -156,7 +156,7 @@ test('the card never prints a peso figure it did not measure', () => {
   assert.match(src, /paymentsMeasured \? formatPhp\(paidTotal\) : '—'/, 'Paid must be gated');
   assert.match(
     src,
-    /balance\.state === 'unknown' \? '—' : balance\.state === 'untracked' \? 'Not tracked' : formatPhp\(balance\.amountPhp\)/,
+    /balance\.state === 'unknown' \|\| balance\.state === 'no_total' \? '—' : balance\.state === 'untracked' \? 'Not tracked' : formatPhp\(balance\.amountPhp\)/,
     'the balance cell must be gated on the measured state, not printed unconditionally',
   );
   assert.match(

@@ -54,7 +54,7 @@ test('a voice note plays in the bubble through the chat’s own route, and is no
 });
 
 test('the menu is Edit · Unsend · Remind me — offered by the shared rule, and no private door', () => {
-  assert.match(STREAM, /canEdit=\{mine && privateWith === null && canOfferEdit\(m, currentUserId, Date\.now\(\)\)\}/);
+  assert.match(STREAM, /canEdit=\{!readOnly && mine && privateWith === null && canOfferEdit\(m, currentUserId, Date\.now\(\)\)\}/);
   assert.match(STREAM, /canUnsend=\{mine && canOfferUnsend\(m, currentUserId, Date\.now\(\)\)\}/);
   const kinds = [...MENU.matchAll(/data-chat-extras="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(kinds, ['edit', 'unsend', 'remind']);

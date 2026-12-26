@@ -60,6 +60,8 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION public.tg_chat_a_reader_writes_nothing() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS a_reader_edits_nothing ON public.chat_messages;
 CREATE TRIGGER a_reader_edits_nothing BEFORE UPDATE ON public.chat_messages
   FOR EACH ROW WHEN (NEW.edited_at IS DISTINCT FROM OLD.edited_at)

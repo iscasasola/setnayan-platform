@@ -1,6 +1,7 @@
 /** A fee bill with a payment still being checked says so, and its big button does not ask for the same money again. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
 import { feePaymentSent } from '@/lib/fee-payment-sent';
@@ -79,4 +80,12 @@ test('what is already matched is not due again', () => {
 
 test('a bill that is settled says nothing about sending', async () => {
   assert.doesNotMatch(await bill([pay(1337.5)], { payable: false }), /data-fee-sent|Send another payment/);
+});
+
+// SABOTAGE: say "Send your payment" on the order page whatever is waiting → RED.
+test('the page of any other order does the same', () => {
+  const src = readFileSync('app/dashboard/[eventId]/orders/[orderId]/page.tsx', 'utf8');
+  assert.match(src, /const sent = feePaymentSent\(payments, totals\.gross\);\s*const covered = sent !== null && sent\.leftPhp === 0;/);
+  assert.match(src, /\{covered \? 'Send another payment' : 'Send your payment'\}/);
+  assert.match(src, /covered \? 'button-secondary' : 'button-primary'/);
 });

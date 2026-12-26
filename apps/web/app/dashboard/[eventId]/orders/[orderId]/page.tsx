@@ -8,6 +8,7 @@ import { FileUpload } from '@/app/_components/file-upload';
 import { CopyButton } from '@/app/_components/copy-button';
 import { createClient } from '@/lib/supabase/server';
 import { payPath } from '@/lib/pay-path';
+import { feePaymentSent } from '@/lib/fee-payment-sent';
 import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
 import { paymentProofPolicy } from '@/lib/r2-client-ref';
 import {
@@ -68,6 +69,9 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
     fetchPlatformSettings(supabase),
   ]);
   const totals = computeOrderTotals(order, payments);
+  // A payment still being checked: the page says so, and stops asking for the same money.
+  const sent = feePaymentSent(payments, totals.gross);
+  const covered = sent !== null && sent.leftPhp === 0;
 
   // Whose name will the buyer actually see on the transfer screen? Take it from
   // whichever rail is configured (BDO first, matching the order they render in),
@@ -378,8 +382,15 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               answer. Written by hand, it said "already has the amount in it"
               on a day the payment page was showing a static code — see
               lib/qr-amount-truth.ts. */}
-          <p className="text-sm text-ink/70">
-            {formatPhp(totals.remaining)} still to send.{' '}
+          {sent ? (
+            <p role="status" className="text-sm font-semibold text-ink" data-fee-sent={covered ? 'covers' : 'part'}>
+              {covered
+                ? 'Payment sent. We check it within 24 hours.'
+                : `${formatPhp(sent.sentPhp)} sent. We check it within 24 hours. ${formatPhp(sent.leftPhp)} is left to send.`}
+            </p>
+          ) : null}
+          {covered ? null : <p className="text-sm text-ink/70">
+            {sent ? null : `${formatPhp(totals.remaining)} still to send. `}
             {qrWords(
               everyOpenRailCarriesAmount({
                 amountPhp: totals.remaining,
@@ -388,13 +399,13 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               }),
               payAmount(totals.remaining),
             ).pointer}
-          </p>
+          </p>}
           <Link
             href={payPath(order.reference_code)}
-            className="button-primary inline-flex items-center gap-2"
+            className={`${covered ? 'button-secondary' : 'button-primary'} inline-flex items-center gap-2`}
           >
             <Send aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            Send your payment
+            {covered ? 'Send another payment' : 'Send your payment'}
           </Link>
         </section>
       ) : null}

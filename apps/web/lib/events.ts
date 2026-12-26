@@ -8,6 +8,7 @@ import { anInvitationStillOnTheList } from '@/lib/event-board';
 import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
 import type { EventDatePrecision } from '@/lib/event-date-words';
 import { HOST_MEMBER_TYPES } from '@/app/[slug]/_lib/host-scope';
+import type { DelegateArea } from '@/lib/delegate-areas';
 import { seatIsFullCohost } from '@/lib/guest-access';
 import { isTransientReadError, schemaBlipError, withSchemaRetry } from '@/lib/read-retry';
 
@@ -960,19 +961,24 @@ export async function standingOnEvent(
 }
 
 /**
- * Who opens the hosts' own look at their page — hidden, ahead of its stage, or still a draft: a host, and a seat whose
- * Event Hub part is open, by the database's own answer for the signed-in person (`moderator_area_level`; View is enough).
+ * May this person LOOK at one part of the event? A host always; any other seat by the database's own answer for the
+ * signed-in person (`moderator_area_level`; View is enough); nobody else.
  */
-export async function opensTheHostsPages(
+export async function opensThePart(
   session: () => Promise<SupabaseClient>,
   eventId: string,
   standing: EventStanding | null,
+  part: DelegateArea,
 ): Promise<boolean> {
   if (standing !== 'seat') return standing === 'host';
-  const { data, error } = await (await session()).rpc('moderator_area_level', { p_event_id: eventId, p_area: 'invitations' });
-  if (error) logQueryError('opensTheHostsPages', error, { event_id: eventId }, 'graceful_degrade');
+  const { data, error } = await (await session()).rpc('moderator_area_level', { p_event_id: eventId, p_area: part });
+  if (error) logQueryError('opensThePart', error, { event_id: eventId, part }, 'graceful_degrade');
   return !error && (data === 'view' || data === 'edit');
 }
+
+/** Who opens the hosts' own look at their page — hidden, ahead of its stage, or still a draft: the Event Hub part. */
+export const opensTheHostsPages = (session: () => Promise<SupabaseClient>, eventId: string, standing: EventStanding | null): Promise<boolean> =>
+  opensThePart(session, eventId, standing, 'invitations');
 
 export async function resolvePrimaryHostEvent(
   client: SupabaseClient,

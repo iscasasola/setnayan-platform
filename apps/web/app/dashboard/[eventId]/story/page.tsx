@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
-import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { storyGate } from '@/lib/story-opens-when-untold';
@@ -25,7 +25,8 @@ import { STORY_PRO_EXTRA_KEYS, storyProExtrasOf, type StoryProExtras } from '@/l
 import { readHubDraft } from '@/lib/hub-draft-store';
 import { deskIsClear, percentDecided } from '@/lib/story-desk';
 import { loadDesk } from './_lib/load-desk';
-import { hostUserId } from './_lib/host-authority';
+import { storyDoor } from './_lib/host-authority';
+import { PartClosed } from '../_components/part-closed';
 import { TheDesk } from './_components/the-desk';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -95,8 +96,10 @@ export default async function EditorialEditorPage({
     .eq('event_id', eventId)
     .maybeSingle();
   if (error || !event) notFound();
-  // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
-  if (!(await viewerHostsThisEvent(eventId))) notFound();
+  // 🚪 The hosts work here; a seat whose photos and videos part is open looks (`storyDoor`).
+  const door = await storyDoor(eventId);
+  if (!door) notFound();
+  if (door === 'closed') return <PartClosed part="photos" />;
 
   /*
     ── THE STORY OPENS WHEN THE CELEBRATION IS UNTOLD ────────────────────────
@@ -154,6 +157,21 @@ export default async function EditorialEditorPage({
             Back to your page
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  // 👁 Not a host: what guests and suppliers sent, to look at — never what was withdrawn or held back. Nothing of the hosts' own draft is read for them.
+  if (!door.host) {
+    const seen = await loadDesk(eventId, door).catch(() => null);
+    return (
+      <div className="mx-auto max-w-[1010px] tab:max-w-5xl px-4 py-8 sm:px-6 lg:px-8" data-story-reader="">
+        <PageMasthead title="Story Maker" />
+        {seen ? (
+          <TheDesk eventId={eventId} items={seen.items.filter((i) => i.heldBack === null)} unreadable={seen.unreadable} lettersDark={seen.lettersDark} readOnly />
+        ) : (
+          <ReadRefusedNotice what="the story desk" className="mt-6" />
+        )}
       </div>
     );
   }
@@ -352,7 +370,7 @@ export default async function EditorialEditorPage({
     sources disagree about who their RLS admits, so a co-host reading through
     their own session would get a desk silently missing two of them. That makes
     proving authority HERE the whole fence for this read, so it is proved
-    explicitly and through the caller's OWN session (`hostUserId`) rather than
+    explicitly at the top (`storyDoor`; only a host gets this far) rather than
     inferred from the RLS-scoped `events` read above: that read admits any event
     member, and a guest who scanned the QR is one.
 
@@ -362,13 +380,11 @@ export default async function EditorialEditorPage({
   let desk: Awaited<ReturnType<typeof loadDesk>> | null = null;
   // E-05 (final check): a desk that could not load is SAID, never just absent.
   let deskReadFailed = false;
-  if (await hostUserId(eventId)) {
-    try {
-      desk = await loadDesk(eventId);
-    } catch {
-      desk = null;
-      deskReadFailed = true;
-    }
+  try {
+    desk = await loadDesk(eventId);
+  } catch {
+    desk = null;
+    deskReadFailed = true;
   }
 
   /*

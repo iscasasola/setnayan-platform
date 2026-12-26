@@ -99,5 +99,5 @@ test('A1-067 · A1-068 · /download says no "Trusted", promises no streaming fro
   assert.doesNotMatch(s, /Trusted/);
   assert.doesNotMatch(s, /one launch away|in their own window/);
   assert.doesNotMatch(s, /streams your event|is for streaming your event/);
-  assert.match(s, /Only for streaming with Live Watch\. Planning needs no install\./);
+  assert.match(s, /Only for streaming with Live Watch, once the app can send the show\. Planning needs no install\./);
 });

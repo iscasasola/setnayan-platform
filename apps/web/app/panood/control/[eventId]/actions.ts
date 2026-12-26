@@ -135,6 +135,18 @@ async function requireHostMembership(eventId: string): Promise<void> {
   if (!ok) redirect('/dashboard');
 }
 
+/** Is this camera channel one of this event's? Asked before another is taken down for it. */
+async function isZoneOfEvent(db: ReturnType<typeof createAdminClient>, eventId: string, zoneId: number): Promise<boolean> {
+  const { data, error } = await db
+    .from('live_studio_roam_zones')
+    .select('id')
+    .eq('event_id', eventId)
+    .eq('id', zoneId)
+    .maybeSingle();
+  if (error) console.error('[live-studio] channel read refused', error);
+  return Boolean(data);
+}
+
 /**
  * The PAID gate — now used ONLY by the ⚡ highlight-moment actions.
  *
@@ -382,12 +394,13 @@ export async function renameRoamZone(formData: FormData): Promise<void> {
 
   await requireHostMembership(eventId);
   const supabase = createAdminClient();
-  const { error } = await supabase
+  const { data: renamed, error } = await supabase
     .from('live_studio_roam_zones')
     .update({ label, venue_label: venueLabel })
     .eq('event_id', eventId)
-    .eq('id', zoneId);
-  if (error) {
+    .eq('id', zoneId)
+    .select('id');
+  if (error || !renamed?.length) {
     redirect(`${SETUP_PATH(eventId)}?zone_error=save`);
   }
 
@@ -414,6 +427,7 @@ export async function cutToMainStage(formData: FormData): Promise<void> {
 
   await requireHostMembership(eventId);
   const supabase = createAdminClient();
+  if (!(await isZoneOfEvent(supabase, eventId, zoneId))) writeFailed(eventId);
   // Clear the current cut, then set the chosen one. Two writes (Supabase JS has no
   // multi-statement txn); a transient partial state degrades to "no cut → featured"
   // rather than error (selectMainStageZone).
@@ -470,6 +484,7 @@ export async function setFeaturedRoamZone(formData: FormData): Promise<void> {
 
   await requireHostMembership(eventId);
   const supabase = createAdminClient();
+  if (!(await isZoneOfEvent(supabase, eventId, zoneId))) writeFailed(eventId);
   // Clear existing featured, then set the chosen one. Two writes (Supabase JS has
   // no multi-statement txn); the picker's selectFeaturedZone tolerates zero-or-one
   // featured, so a transient partial state degrades to "first live" rather than error.
@@ -647,11 +662,12 @@ export async function setGuestPick(formData: FormData): Promise<void> {
   await requireHostMembership(eventId);
   const supabase = createAdminClient();
 
-  const { error } = await supabase
+  const { data: picked, error } = await supabase
     .from('events')
     .update({ live_studio_guest_pick_enabled: enabledRaw === 'true' })
-    .eq('event_id', eventId);
-  if (error) redirect(`${SETUP_PATH(eventId)}?overlay_error=save`);
+    .eq('event_id', eventId)
+    .select('event_id');
+  if (error || !picked?.length) redirect(`${SETUP_PATH(eventId)}?overlay_error=save`);
 
   revalidatePath(SETUP_PATH(eventId));
   // The public event page reads this column — re-render it so the change is live.

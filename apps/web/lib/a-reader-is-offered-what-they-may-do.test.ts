@@ -49,9 +49,19 @@ test('what whoever runs the show presses is also kept: the question first, then 
     assert.doesNotMatch(a, /await createClient\(\)/, `${name} writes as the person, whom the table may not know`);
     const service = a.indexOf('createAdminClient()');
     assert.ok(service === -1 || service > asked, `${name} opens the service client before the question`);
-    // Every statement on a table names the event it is for.
+    // Every statement on a table names the event the question was about, so an id from another event finds nothing.
     for (const q of a.matchAll(/\.from\('(\w+)'\)([\s\S]*?);/g)) {
       assert.match(q[2]!, /\.eq\('event_id', eventId\)|event_id: eventId/, `${name}: ${q[1]} without its event`);
+      // A write names its columns; nothing the browser sent goes through whole.
+      const written = q[2]!.match(/\.(?:update|insert|upsert)\(([\s\S]*)/)?.[1];
+      if (written) assert.match(written, /^\s*\{/, `${name}: ${q[1]} is written from something it did not spell out`);
+      assert.doesNotMatch(written ?? '', /\.\.\.formData|Object\.fromEntries/, `${name}: ${q[1]} takes the form as it came`);
+      // A write that found no row says so: it is asked for its rows, or it adds one.
+      if (/\.(?:update|delete)\(/.test(q[2]!) && !/_(?:stage|featured): false/.test(q[2]!)) assert.match(q[2]!, /\.select\(/, `${name}: ${q[1]} may change nothing without a word`);
+    }
+    if (/\bzoneId\b/.test(a) && /_stage: false|featured: false/.test(a) && name !== 'addRoamZone') {
+      assert.ok(a.indexOf('isZoneOfEvent(supabase, eventId, zoneId)') < a.indexOf(': false }'), `${name} takes a camera down for one it does not know`);
+      assert.ok(a.includes('isZoneOfEvent('), name);
     }
   }
 });

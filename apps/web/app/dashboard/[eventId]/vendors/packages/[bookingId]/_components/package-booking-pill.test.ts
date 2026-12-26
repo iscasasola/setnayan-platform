@@ -1,7 +1,7 @@
 /**
  * The package booking page in each state it can be in: booked, asked for, let go.
  *
- * Run from apps/web: npx tsx "app/dashboard/[eventId]/vendors/packages/[bookingId]/_components/package-booking-pill.test.tsx"
+ * Run from apps/web: npx tsx "app/dashboard/[eventId]/vendors/packages/[bookingId]/_components/package-booking-pill.test.ts"
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ for (const [status, words] of [
   ['released', 'Released'],
 ] as const) {
   test(`a ${status} booking is drawn, and says ${words}`, () => {
-    const html = renderToStaticMarkup(<PackageBookingPill status={status} />);
+    const html = renderToStaticMarkup(React.createElement(PackageBookingPill, { status }));
     assert.equal(html.replace(/<[^>]+>/g, ''), words);
   });
 }

@@ -155,9 +155,10 @@ export function oneRunner({
         ask();
       } else if (t - askedAt >= STAND_BY_ASKS_EVERY_MS) ask();
     },
-    leave: () => {
+    /** `say`: how the last word goes out, for a page the live channel will not outlive. */
+    leave: (say: (event: 'runner-bye', payload: Record<string, unknown>) => void = send) => {
       leftAt = now();
-      if (role === 'runs' && askedAt !== null) send('runner-bye', { id });
+      if (role === 'runs' && askedAt !== null) say('runner-bye', { id });
     },
   };
 }

@@ -2,7 +2,8 @@
 -- A counter or a payment plan says who sent it, from the saved ask: the hosts read the sender's first name and, when it
 -- was not a host, the seat they hold. A sender with no saved name is named by their seat, never as a host they are not.
 
--- host · coordinator · helper: the seat somebody holds, or last held, on the hosts' side of an event.
+-- The seat somebody holds, or last held, on the hosts' side of an event. 'host' is said of a host or a co-host only
+-- (their membership, or a seat seat_is_full_cohost names). Any seat not named here is 'other', never a host.
 CREATE OR REPLACE FUNCTION public.hosts_side_seat(p_event_id uuid, p_user_id uuid)
 RETURNS text
 LANGUAGE sql
@@ -12,9 +13,15 @@ AS $function$
   SELECT CASE
     WHEN EXISTS (SELECT 1 FROM public.event_members em
                   WHERE em.event_id = p_event_id AND em.user_id = p_user_id AND em.member_type = 'couple') THEN 'host'
-    ELSE COALESCE((SELECT CASE m.role_subtype WHEN 'viewer' THEN 'helper' WHEN 'wedding_planner_external' THEN 'coordinator' ELSE 'host' END
+    ELSE COALESCE((SELECT CASE
+                            WHEN public.seat_is_full_cohost(m.role_subtype) THEN 'host'
+                            WHEN m.role_subtype = 'wedding_planner_external' THEN 'coordinator'
+                            WHEN m.role_subtype = 'viewer' THEN 'helper'
+                            WHEN m.role_subtype = 'family_helper' THEN 'family_helper'
+                            ELSE 'other'
+                          END
                      FROM public.event_moderators m
-                    WHERE m.event_id = p_event_id AND m.user_id = p_user_id), 'coordinator')
+                    WHERE m.event_id = p_event_id AND m.user_id = p_user_id), 'other')
   END;
 $function$;
 REVOKE ALL ON FUNCTION public.hosts_side_seat(uuid, uuid) FROM PUBLIC, anon, authenticated;
@@ -229,7 +236,13 @@ BEGIN
     SELECT NULLIF(btrim(u.first_name), '') INTO v_name FROM public.users u WHERE u.user_id = v_uid;
   END IF;
   v_name := COALESCE(v_name, CASE WHEN v_supplier THEN 'The supplier'
-                                 ELSE CASE public.hosts_side_seat(v_thread.event_id, v_uid) WHEN 'coordinator' THEN 'The coordinator' WHEN 'helper' THEN 'A limited helper' ELSE 'A host' END END);
+                                 ELSE CASE public.hosts_side_seat(v_thread.event_id, v_uid)
+                                        WHEN 'host' THEN 'A host'
+                                        WHEN 'coordinator' THEN 'The coordinator'
+                                        WHEN 'helper' THEN 'A limited helper'
+                                        WHEN 'family_helper' THEN 'A family helper'
+                                        ELSE 'Somebody on the hosts’ side'
+                                      END END);
 
   IF v_counter THEN
     -- "Counter · the total · ₱57,000 · Ana" — the stream draws its card (lib/chat-card-lines.ts changeAskFromLine).

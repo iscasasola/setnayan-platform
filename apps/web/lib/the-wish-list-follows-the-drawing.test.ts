@@ -59,7 +59,7 @@ async function section(state: Parameters<typeof labWishList>[0], methods = WAY_O
   const { StudioWishList } = await import(`../${L}/studio-wish-list`);
   const { renderToStaticMarkup } = await import('react-dom/server');
   const action = async () => ({ ok: true as const });
-  return renderToStaticMarkup(React.createElement(StudioWishList, { eventId: EVENT, methods, list: labWishList(state), readOnlyWhy: null, action }));
+  return renderToStaticMarkup(React.createElement(StudioWishList, { eventId: EVENT, methods, list: labWishList(state), action }));
 }
 
 /** What a person reads: tags out, entities back, spaces settled. */
@@ -194,7 +194,7 @@ test('7 · lazy: the section is reached only through the StudioTool door', () =>
   assert.match(lazy, /export const StudioTool = dynamic\(\(\) => import\(\s*'\.\/studio-tools'\)/);
   const md = read(`${L}/maker-details.tsx`);
   assert.match(md, /import \{ StudioTool \} from '\.\/details-lazy';/);
-  assert.match(md, /<StudioTool part="wish-list" eventId=\{eventId\} methods=\{st\.egiftMethods\} list=\{wishList\} readOnlyWhy=\{st\.wishesReadOnlyWhy\} \/>/);
+  assert.match(md, /<StudioTool part="wish-list" eventId=\{eventId\} methods=\{st\.egiftMethods\} list=\{wishList\} \/>/);
   /* A type-only import is erased; a VALUE import of the Studio tools would be first-load weight. */
   assert.doesNotMatch(md, /^import \{[^}]*\} from '\.\/studio-(tools|wish-list)'/m, 'the Maker’s details import the Studio tools directly — that is first-load weight');
 
@@ -232,19 +232,4 @@ test('8 · +0 server actions: four writes, one existing door', () => {
   const live = tools.slice(tools.indexOf('function StudioWishListLive('), tools.indexOf('export type StudioToolProps'));
   assert.match(live, /<StudioWishList \{\.\.\.props\} action=\{saveEgiftMethod\} \/>/);
   for (const op of ['save', 'delete', 'move', 'got']) assert.match(wl, new RegExp(`wish_op: '${op}'`), `the screen never asks for "${op}"`);
-});
-
-test('a seat that only reads the wish list: the wishes, one sentence, and nothing to add, move or change', async () => {
-  const { StudioWishList } = await import(`../${L}/studio-wish-list`);
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const draw = (readOnlyWhy: string | null) =>
-    renderToStaticMarkup(React.createElement(StudioWishList, { eventId: EVENT, methods: [{ is_enabled: true }], list: labWishList('five'), readOnlyWhy, action: async () => ({ ok: true as const }) }));
-  assert.match(draw(null), /data-wish-grip=[\s\S]*data-testid="wish-add"/);
-  const out = draw('Read only here.');
-  assert.match(out, /data-wish-row="open"/, 'the wishes are still read');
-  assert.match(out, /data-wish-read-only=""[^>]*>Read only here\.</);
-  assert.doesNotMatch(out, /data-wish-grip=|data-testid="wish-add"/);
-  const list = readFileSync(join(process.cwd(), L, 'studio-wish-list.tsx'), 'utf8');
-  assert.match(list, /\{readOnly \? null : \(\s*<ActionButton\s*tone="danger"/, 'Remove is drawn for a reader');
-  assert.equal(list.match(/readOnly=\{readOnlyWhy !== null\}/g)?.length, 2, 'an open wish or an open gift is not told');
 });

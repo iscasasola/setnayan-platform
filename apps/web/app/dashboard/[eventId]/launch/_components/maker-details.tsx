@@ -230,8 +230,6 @@ export type MakerDetailsProps = {
     egiftMethods: ManagerMethod[] | null;
     /** Why this seat reads the methods and changes none (`egiftMethodsRefusal`); null = it changes them. */
     egiftsReadOnlyWhy: string | null;
-    /** Why this seat reads the wish list and changes none of it; null = it changes it. */
-    wishesReadOnlyWhy: string | null;
     /** The registry link is saved live by the hosts alone; another seat sees it under What guests see. */
     mayTypeRegistry: boolean;
     /** What to bring (`events.what_to_bring`, drafted over live). */
@@ -1404,7 +1402,7 @@ export function MakerDetails(props: MakerDetailsProps) {
           />
           {/* 🎁 The wish list — between the ways to give and the thank-you words, under the SAME
               "Guests see this right away" line (it saves live, like the rows above it). */}
-          {wishList ? <StudioTool part="wish-list" eventId={eventId} methods={st.egiftMethods} list={wishList} readOnlyWhy={st.wishesReadOnlyWhy} /> : null}
+          {wishList ? <StudioTool part="wish-list" eventId={eventId} methods={st.egiftMethods} list={wishList} /> : null}
           {wishList && theme.tour ? <MiniTour tourKey="customer_wish_list_v1" storeShell={theme.storeShell} /> : null}
         </div>
       );

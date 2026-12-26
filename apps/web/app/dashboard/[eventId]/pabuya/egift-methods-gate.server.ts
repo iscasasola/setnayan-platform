@@ -27,8 +27,8 @@ export async function egiftBudgetRefusal(eventId: string): Promise<string | null
 }
 
 /**
- * WHO MAY CHANGE THE WISH LIST: the hosts and a coordinator. A helper reads it (migration 20271408419736), and the gifts
- * in it. The Maker's buttons and the action ask here.
+ * WHO MAY CHANGE THE WISH LIST: the hosts and a coordinator (migration 20271408419736). Its screen, the Maker's E-Gifts, is
+ * drawn for the hosts only (`makerHasWork`); the action behind it asks here.
  */
 export async function wishListRefusal(eventId: string): Promise<string | null> {
   if (!(await getCurrentUser())) return null; // the action's own sign-in check answers this

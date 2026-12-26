@@ -35,7 +35,7 @@ REVOKE ALL ON public.vendor_team_invites FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.vendor_team_invites TO service_role;
 
 COMMENT ON TABLE public.vendor_team_invites IS
-  'A shop asks someone to join its team. Not a seat: nothing reads it as access. Server only, through vendor_team_invite_send, _answer and _take_back. Ended rows are deleted after 30 days. Migration 20271407231904.';
+  'A shop asks someone to join its team. Not a seat: nothing reads it as access. Server only, through vendor_team_invite_send, _answer and _take_back. A row is deleted 30 days after the invite ends, by the weekly retention sweep. Migration 20271407231904.';
 
 -- Who may give this role at this place: a Shop Manager, or a Branch Manager for their own branch and the roles below theirs.
 CREATE OR REPLACE FUNCTION public.vendor_team_may_give(p_shop UUID, p_user UUID, p_duty TEXT, p_branch_id UUID)
@@ -135,6 +135,22 @@ BEGIN
 END;
 $$;
 
+-- FORGET. Thirty days after an invite was answered, taken back or ran out, the row goes, and the email address with it.
+-- The weekly retention sweep runs it for every shop (lib/retention-sweep.ts); sending does the same for its own shop.
+CREATE OR REPLACE FUNCTION public.vendor_team_invites_forget_old()
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE v_gone INTEGER;
+BEGIN
+  DELETE FROM public.vendor_team_invites i WHERE COALESCE(i.answered_at, i.expires_at) < NOW() - INTERVAL '30 days';
+  GET DIAGNOSTICS v_gone = ROW_COUNT;
+  RETURN v_gone;
+END;
+$$;
+
 -- TAKE BACK. The link stops working at once.
 CREATE OR REPLACE FUNCTION public.vendor_team_invite_take_back(p_shop UUID, p_user UUID, p_invite_id UUID)
 RETURNS TEXT
@@ -222,6 +238,8 @@ REVOKE ALL ON FUNCTION public.vendor_team_invite_lock(UUID) FROM PUBLIC, anon, a
 REVOKE ALL ON FUNCTION public.vendor_team_invite_send(UUID, UUID, TEXT, TEXT, UUID, TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.vendor_team_invite_take_back(UUID, UUID, UUID) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.vendor_team_invite_answer(UUID, UUID, BOOLEAN, TEXT, UUID, INT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.vendor_team_invites_forget_old() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.vendor_team_invites_forget_old() TO service_role;
 GRANT EXECUTE ON FUNCTION public.vendor_team_may_give(UUID, UUID, TEXT, UUID) TO service_role;
 GRANT EXECUTE ON FUNCTION public.vendor_team_invite_send(UUID, UUID, TEXT, TEXT, UUID, TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.vendor_team_invite_take_back(UUID, UUID, UUID) TO service_role;

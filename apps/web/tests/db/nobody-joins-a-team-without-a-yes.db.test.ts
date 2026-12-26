@@ -262,6 +262,37 @@ test('5 · a deleted branch takes its invites along, and a deleted sender theirs
   assert.equal(await status(left.invite_id), 'taken_back');
 });
 
+test('5 · an invite that is over is forgotten after 30 days, in a shop that never sends another', async () => {
+  const s = await shop();
+  const guest = await person();
+  const yes = await send(s.id, s.owner.id, guest.email);
+  await answer(yes.invite_id, guest.id, true);
+  const no = await person();
+  const refused = await send(s.id, s.owner.id, no.email);
+  await answer(refused.invite_id, no.id, false);
+  const back = await send(s.id, s.owner.id, 'forget-back@team.test');
+  await takeBack(s.id, s.owner.id, back.invite_id);
+  const ranOut = await send(s.id, s.owner.id, 'forget-out@team.test');
+  const open = await send(s.id, s.owner.id, 'forget-open@team.test');
+  const sweep = () => as(null, 'service_role', () => one(`SELECT public.vendor_team_invites_forget_old()`));
+  const left = async () =>
+    (await db.query<{ invite_id: string }>(`SELECT invite_id FROM public.vendor_team_invites WHERE vendor_profile_id = $1`, [s.id])).rows.map((r) => r.invite_id).sort();
+  const over = [yes, refused, back].map((i) => i.invite_id);
+
+  // Twenty-nine days after each ended: all still there.
+  await db.query(`UPDATE public.vendor_team_invites SET answered_at = NOW() - INTERVAL '29 days' WHERE invite_id = ANY($1)`, [over]);
+  await db.query(`UPDATE public.vendor_team_invites SET expires_at = NOW() - INTERVAL '29 days' WHERE invite_id = $1`, [ranOut.invite_id]);
+  await sweep();
+  assert.equal((await left()).length, 5);
+
+  await db.query(`UPDATE public.vendor_team_invites SET answered_at = NOW() - INTERVAL '31 days' WHERE invite_id = ANY($1)`, [over]);
+  await db.query(`UPDATE public.vendor_team_invites SET expires_at = NOW() - INTERVAL '31 days' WHERE invite_id = $1`, [ranOut.invite_id]);
+  assert.ok(Number(await sweep()) >= 4);
+  assert.deepEqual(await left(), [open.invite_id], 'only the invite that is still open keeps its address');
+  assert.ok(await seat(s.id, guest.id), 'the seat it gave stays');
+  await assert.rejects(as(s.owner.id, 'authenticated', () => one(`SELECT public.vendor_team_invites_forget_old()`)), /permission denied/);
+});
+
 test('6 · no browser session adds a seat or moves one; the Team page’s own changes still save', async () => {
   const s = await shop();
   const [p, mate] = [await person(), await person()];

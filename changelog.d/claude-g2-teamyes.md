@@ -8,5 +8,6 @@
 - Leaving a team ends the invites that lean on that seat. People already on a team stay as they are.
 - "Sign in with that email" brings the person back to the invite.
 - One migration: `vendor_team_invites`, its functions, and a seat is written by the server only.
+- The invited email address goes 30 days after an invite ends (the weekly retention sweep), and with the account of the person or of the shop's owner.
 
 SPEC IMPACT: None.

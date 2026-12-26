@@ -658,7 +658,7 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
   {
     table: 'vendor_team_invites',
     column: 'answered_by',
-    why: 'Who said yes or no. The invite is the shop’s record; the person’s own address goes with OWN_ROW_DELETES_BY_EMAIL.',
+    why: 'Who said yes or no. purge.ts deletes the invites the subject answered before this runs, so nothing is left to null; listed because the column is SET NULL.',
   },
 
   // ── batch 4, settled 2026-08-02 ──
@@ -1768,7 +1768,7 @@ export const OWN_ROW_DELETES_BY_EMAIL: ReadonlyArray<{ table: string; why: strin
   },
   {
     table: 'vendor_team_invites',
-    why: 'A shop asked this email to join its team (migration 20271407231904). The address is the only thing that names the person until they answer. An invite they SENT ends with their seat, or with their account.',
+    why: 'A shop asked this email to join its team (migration 20271407231904). The address is the only thing that names the person until they answer. purge.ts also deletes the ones they answered, and every invite of their own shop. An invite they SENT for another shop ends with their seat. Everybody else’s address goes 30 days after the invite ends (vendor_team_invites_forget_old).',
   },
 ];
 

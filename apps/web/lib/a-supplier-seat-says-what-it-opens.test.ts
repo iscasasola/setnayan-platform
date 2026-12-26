@@ -78,7 +78,7 @@ test('Today never calls a part the hosts kept closed an empty one', () => {
 
 test('the hosts read that Seats opens with Guests before they press it', () => {
   const src = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/details/_components/people-with-access.tsx'), 'utf8');
-  assert.match(src, /cell\.area === 'seat_plan' && !row\.ended && shown\.guest_list === 'off' \? \(/, 'the line follows what the screen shows, not only what is saved');
+  assert.match(src, /cell\.area === 'seat_plan' && !row\.ended && \(shown\.guest_list \?\? 'off'\) === 'off' \? \(/, 'the line follows what the screen shows, not only what is saved');
 });
 
 test('a booked supplier proposes: Edit is not offered, and a saved Edit reads as View', () => {

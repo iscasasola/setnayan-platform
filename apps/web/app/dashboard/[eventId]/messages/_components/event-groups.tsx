@@ -47,7 +47,9 @@ export async function EventGroups({
   const mine = await supabase.rpc('chat_group_my_kind', { p_event_id: eventId });
   if (mine.error) logQueryError('EventGroups (chat_group_my_kind)', mine.error, { event_id: eventId }, 'graceful_degrade');
   const me = (mine.data ?? null) as GroupPersonKind | null;
-  const opener = me === 'host' || me === 'coordinator';
+  // A group nobody opened yet holds the hosts and the guests it is for: a coordinator is inside once added, so the row
+  // would lead them to a chat they are not in. It is offered to a host.
+  const opener = me === 'host';
   const [rows, wanted] = await Promise.all([readEventGroups(supabase, eventId), opener ? groupsToOpen(supabase, eventId) : null]);
   const toOpen = rows && wanted ? unopenedGroups(wanted, rows) : [];
   return (

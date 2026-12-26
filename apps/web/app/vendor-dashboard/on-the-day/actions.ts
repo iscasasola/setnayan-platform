@@ -673,8 +673,8 @@ async function eventSideOf(eventId: string) {
  * (launcher step 3 · per-event account grants, owner override 2026-07-16).
  *
  * Only the vendor owner/admin may manage grants (RLS enforces via
- * current_vendor_ids('admin'); we re-check the booking + membership here for a
- * friendly error). Grant = upsert an active row; revoke = soft-revoke.
+ * current_vendor_ids('admin'); we re-check the booking here for a friendly
+ * error, and that the person is on this shop's team now). Grant = upsert an active row; revoke = soft-revoke.
  */
 export async function setEventAccessGrant(
   eventId: string,
@@ -698,6 +698,21 @@ export async function setEventAccessGrant(
   if (feeBlocked) return { ok: false, error: feeBlocked };
 
   if (grant) {
+    // The page may be older than the team: the person must be on THIS shop's team now. A seat paused by the plan is
+    // still on it; a seat switched off for good is not. Read past RLS so a refused read is never "not on the team".
+    const { data: seat, error: seatError } = await createAdminClient()
+      .from('vendor_team_members')
+      .select('deactivated_at, paused_by_plan_at')
+      .eq('vendor_profile_id', profile.vendor_profile_id)
+      .eq('user_id', granteeUserId)
+      .maybeSingle();
+    if (seatError) {
+      logQueryError('setEventAccessGrant.seat', seatError, { event_id: eventId });
+      return { ok: false, error: 'Couldn’t check your team right now. Try again in a moment.' };
+    }
+    if (!seat || (seat.deactivated_at && !seat.paused_by_plan_at)) {
+      return { ok: false, error: 'This person is no longer on your team, so this can’t be switched on.' };
+    }
     const { error } = await supabase.from('vendor_event_access_grants').upsert(
       {
         vendor_profile_id: profile.vendor_profile_id,

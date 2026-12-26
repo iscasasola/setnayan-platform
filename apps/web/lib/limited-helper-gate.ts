@@ -84,7 +84,7 @@ const AREA_IN_A_SENTENCE: Readonly<Record<DelegateArea, string>> = {
 
 /** The refusal for one area — the host did not set it to Edit for this helper. */
 export function limitedHelperAreaRefusal(area: DelegateArea | null): string {
-  return area ? `You can view ${AREA_IN_A_SENTENCE[area]} but not change it.` : LIMITED_HELPER_REFUSAL;
+  return area ? `You can view ${AREA_IN_A_SENTENCE[area]} but not change ${area === 'vendors' || area === 'photos' ? 'them' : 'it'}.` : LIMITED_HELPER_REFUSAL;
 }
 
 /**

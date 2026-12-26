@@ -236,7 +236,7 @@ import {
 // vendor_profiles id (ev.marketplace_vendor_id), never the event_vendors PK.
 import { TrustedCircleBadge } from '../../_components/trusted-circle-badge';
 import { ContactShortlistVendorButton } from '../../_components/contact-shortlist-vendor-button';
-import { actionButtonClass } from '@/components/action-button';
+import { actionButtonClass } from '@/components/action-button-class';
 import { ChangePickButton } from '../../_components/accordion-lock';
 import { CancelRefusalNote } from '../../_components/cancel-refusal-note';
 import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';

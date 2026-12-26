@@ -3,7 +3,7 @@
 import { manilaTime } from '@/lib/manila-clock';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, CameraOff, Check, Gift, Search, Undo2 } from 'lucide-react';
-import { arrivalsAmongComing, parseGuestQrPayload, guestInitials } from '@/lib/checkin';
+import { CODE_LEFT_VIEW_MS, arrivalsAmongComing, parseGuestQrPayload, guestInitials } from '@/lib/checkin';
 import { markSouvenirReceived, undoSouvenirReceived } from '../actions';
 import { formatCount } from '@/lib/format-number';
 import { PartControls, useClosedReason } from '../../../_components/closed-controls';
@@ -37,8 +37,6 @@ function timeLabel(iso: string): string {
 }
 
 /** A press that got no answer. This desk keeps nothing on the phone, so it says so. */
-/** Taken away this long and shown again is a new scan. Until then the same code changes nothing, so what a press said stays. */
-const CODE_LEFT_VIEW_MS = 1500;
 const NOT_REACHED = 'No signal: that wasn’t saved. Try again when you’re back online.';
 
 export function SouvenirDesk({

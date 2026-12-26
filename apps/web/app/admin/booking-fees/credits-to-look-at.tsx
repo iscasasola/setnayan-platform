@@ -1,5 +1,7 @@
+import Link from 'next/link';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { TEMPLATE_SUBLINE, TemplateEmpty, TemplateFail, TemplateRow, TemplateRows, TemplateSection } from '@/app/_components/template-rows';
+import { AreaFence } from '@/app/admin/_components/area-fence';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { formatCentavosPhp } from '@/lib/payouts';
 import { formatRecordedAt } from '@/lib/recorded-at';
@@ -48,22 +50,28 @@ export async function CreditsToLookAt({ admin }: { admin: SupabaseClient }) {
           <p className={`py-1 ${TEMPLATE_SUBLINE}`} data-credits-note="">
             Listed only. Being listed charges nothing, stops nobody and tells nobody.
           </p>
+          <AreaFence area="prices_promos" level="basic">
           <TemplateRows label="Credits to look at">
             {rows.map((r) => (
               <TemplateRow
                 key={r.credit_id}
                 data={r.credit_id}
-                href={`/admin/vendors/${r.vendor_profile_id}`}
-                title={`${shopName.get(r.vendor_profile_id) ?? 'A supplier'} · ${eventName.get(r.event_id) ?? 'An event'}`}
+                wrap
+                title={
+                  <Link href={`/admin/vendors/${r.vendor_profile_id}`} className="underline decoration-ink/25 underline-offset-4">
+                    {shopName.get(r.vendor_profile_id) ?? 'A supplier'} · {eventName.get(r.event_id) ?? 'An event'}
+                  </Link>
+                }
                 line={
                   <span className="tabular-nums" data-credit-why="">
-                    Credit {r.status === 'accepted' ? 'accepted' : 'asked'}, asked {day(r.asked_at)} · before it: {creditReasons(r, day, formatCentavosPhp).join(' · ')}
+                    {r.status === 'accepted' ? 'Credit accepted, asked' : 'Credit asked'} {day(r.asked_at)} · before it: {creditReasons(r, day, formatCentavosPhp).join(' · ')}
                   </span>
                 }
                 right={<LookedAtButton creditId={r.credit_id} />}
               />
             ))}
           </TemplateRows>
+          </AreaFence>
         </>
       )}
     </TemplateSection>

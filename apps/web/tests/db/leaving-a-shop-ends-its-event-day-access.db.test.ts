@@ -4,7 +4,7 @@
  *  1 · the person had the day (control), and a shop admin taking them off the team ends it in the same step;
  *  2 · another shop's access for the same person, and the hosts' own seat for them, stay;
  *  3 · an admin who takes themselves off loses that shop's days too;
- *  4 · a team vote ends it; 5 · a plan pause does not, and leaving for good does;
+ *  4 · a team vote ends it; 5 · a plan pause does not, and leaving for good does, also from a paused seat (5b);
  *  6 · a colleague's access is untouched, coming back does not switch the days on, and the shop can;
  *  7 · deleting the shop or the account still works.
  *
@@ -82,6 +82,17 @@ const live = (shopId: string, uid: string) =>
 const onTeam = (shopId: string, uid: string) => one(`SELECT count(*)::text FROM public.vendor_team_members WHERE vendor_profile_id = $1 AND user_id = $2`, [shopId, uid]);
 const takeOff = (by: string, uid: string) => as(by, () => db.query(`DELETE FROM public.vendor_team_members WHERE vendor_profile_id = $1 AND user_id = $2`, [F.shop, uid]));
 
+/** The team votes an admin off. */
+const voteOff = async (uid: string) => {
+  const motion = await one(
+    `INSERT INTO public.vendor_admin_motions (vendor_profile_id, target_member_id, target_user_id, kind, proposed_by)
+     SELECT vendor_profile_id, vendor_team_member_id, user_id, 'remove', $2 FROM public.vendor_team_members WHERE vendor_profile_id = $1 AND user_id = $3 RETURNING motion_id`,
+    [F.shop, F.owner, uid],
+  );
+  await db.query(`INSERT INTO public.vendor_admin_motion_votes (motion_id, voter_user_id, approve) VALUES ($1, $2, TRUE)`, [motion, F.owner]);
+  await db.query(`SELECT public._resolve_vendor_admin_motion($1)`, [motion]);
+};
+
 before(async () => {
   db = (await createReplayedDb()).db;
   await reset();
@@ -148,13 +159,7 @@ test('3 · an admin who takes themselves off loses that shop’s days', async ()
 test('4 · a team vote that removes an admin ends their days', async () => {
   await join(F.shop, F.admin3, 'admin');
   await grant(F.shop, F.admin3);
-  const motion = await one(
-    `INSERT INTO public.vendor_admin_motions (vendor_profile_id, target_member_id, target_user_id, kind, proposed_by)
-     SELECT vendor_profile_id, vendor_team_member_id, user_id, 'remove', $2 FROM public.vendor_team_members WHERE vendor_profile_id = $1 AND user_id = $3 RETURNING motion_id`,
-    [F.shop, F.owner, F.admin3],
-  );
-  await db.query(`INSERT INTO public.vendor_admin_motion_votes (motion_id, voter_user_id, approve) VALUES ($1, $2, TRUE)`, [motion, F.owner]);
-  await db.query(`SELECT public._resolve_vendor_admin_motion($1)`, [motion]);
+  await voteOff(F.admin3);
   assert.equal(await onTeam(F.shop, F.admin3), '0', 'control: the vote removed them');
   assert.equal(await hasDay(F.admin3), false);
 });
@@ -168,6 +173,28 @@ test('5 · a plan pause keeps the days for the seat’s return; being switched o
   await set('deactivated_at = NOW()');
   assert.equal(await live(F.shop, F.mate), 'false');
   assert.equal(await passStatus(F.shop, F.mate), 'removed');
+});
+
+test('5b · somebody ALREADY paused who then leaves, each way, loses the days', async () => {
+  const seats = { removed: '', voted: '', self: '', off: '' };
+  for (const k of Object.keys(seats) as (keyof typeof seats)[]) {
+    seats[k] = await user(`paused-${k}@leave.test`);
+    await join(F.shop, seats[k], k === 'voted' || k === 'self' ? 'admin' : 'agent');
+    await grant(F.shop, seats[k]);
+    await pass(F.shop, seats[k]);
+    await db.query(`UPDATE public.vendor_team_members SET deactivated_at = NOW(), paused_by_plan_at = NOW() WHERE vendor_profile_id = $1 AND user_id = $2`, [F.shop, seats[k]]);
+    assert.equal(await live(F.shop, seats[k]), 'true', `${k}: control, paused keeps the day`);
+  }
+  await takeOff(F.owner, seats.removed);
+  // A paused admin has no session rights on the team table, so their own row is taken off as the server would.
+  await db.query(`DELETE FROM public.vendor_team_members WHERE vendor_profile_id = $1 AND user_id = $2`, [F.shop, seats.self]);
+  await voteOff(seats.voted); // after the self one: every admin seat counts toward the vote
+  await db.query(`UPDATE public.vendor_team_members SET paused_by_plan_at = NULL WHERE vendor_profile_id = $1 AND user_id = $2`, [F.shop, seats.off]);
+  for (const k of ['removed', 'voted', 'self'] as const) assert.equal(await onTeam(F.shop, seats[k]), '0', `${k}: control, they are off the team`);
+  for (const [k, u] of Object.entries(seats)) {
+    assert.equal(await live(F.shop, u), 'false', k);
+    assert.equal(await passStatus(F.shop, u), 'removed', k);
+  }
 });
 
 test('7 · the account and the shop can still be deleted', async () => {

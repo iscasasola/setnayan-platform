@@ -8,7 +8,7 @@
 --   * The rows stay (revoked_at / status 'removed'): it is the record of who had the day. Coming back to the team does
 --     not switch the days on again; the shop does, event by event.
 --   * A seat PAUSED BY THE PLAN (paused_by_plan_at) is not leaving: it comes back by itself, so its days stay as they
---     are.
+--     are. A paused seat that is then removed, or switched off for good, has left like any other.
 --   * Rows that already exist are not changed here.
 CREATE OR REPLACE FUNCTION public.tg_vendor_team_members_end_event_day()
 RETURNS TRIGGER
@@ -42,11 +42,13 @@ CREATE TRIGGER vendor_team_members_end_event_day_on_delete
 
 DROP TRIGGER IF EXISTS vendor_team_members_end_event_day_on_change ON public.vendor_team_members;
 CREATE TRIGGER vendor_team_members_end_event_day_on_change
-  AFTER UPDATE OF deactivated_at, user_id, vendor_profile_id ON public.vendor_team_members
+  AFTER UPDATE OF deactivated_at, paused_by_plan_at, user_id, vendor_profile_id ON public.vendor_team_members
   FOR EACH ROW
   WHEN (
     OLD.user_id IS DISTINCT FROM NEW.user_id
     OR OLD.vendor_profile_id IS DISTINCT FROM NEW.vendor_profile_id
-    OR (OLD.deactivated_at IS NULL AND NEW.deactivated_at IS NOT NULL AND NEW.paused_by_plan_at IS NULL)
+    -- Off for good now, and it was not before: an active seat switched off, or a paused seat whose pause mark goes.
+    OR (NEW.deactivated_at IS NOT NULL AND NEW.paused_by_plan_at IS NULL
+        AND (OLD.deactivated_at IS NULL OR OLD.paused_by_plan_at IS NOT NULL))
   )
   EXECUTE FUNCTION public.tg_vendor_team_members_end_event_day();

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { studioHubHref } from '@/lib/studio-hub';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { getCurrentUser } from '@/lib/auth';
 import { filmInsertFromLink } from '@/lib/event-films';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
@@ -52,10 +53,8 @@ import { normalizeFacebookWatchUrl } from '@/lib/facebook-watch';
  * it before any streaming credentials exist; the picker simply stays dark (empty
  * manifest) until provisioning mirrors live videoIds in.
  *
- * Auth: requireHostMembership mirrors the shipped panood/save-the-date pattern
- * (moderator OR legacy couple membership). The live_studio_roam_zones RLS
- * (couple + coordinator + admin, migration 20270919193341) is the hard backstop —
- * these actions use the user-session client so RLS applies.
+ * Auth: requireHostMembership asks `mayRunLiveStudio`, the same question as the page. The writes then go through the
+ * service client, and every one of them names its event.
  *
  * The whole surface is behind NEXT_PUBLIC_LIVE_STUDIO_ROAM_ENABLED; each action
  * re-checks the flag (defense-in-depth — a server action id ships in the client
@@ -115,6 +114,11 @@ function writeFailed(eventId: string): never {
 const DETAIL_PATH = (eventId: string) =>
   `/dashboard/${eventId}/studio/live-studio-control`;
 
+/**
+ * THE ONE QUESTION. Every action below asks it first and then writes through the service client, always for this
+ * event: the tables' own rules know the couple, not everybody the hosts let run the show, and a press that is offered
+ * must also be kept.
+ */
 async function requireHostMembership(eventId: string): Promise<void> {
   const supabase = await createClient();
   const {
@@ -168,9 +172,9 @@ export async function addRoamZone(formData: FormData): Promise<void> {
   }
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
-  // Read current zones (for cap + next index). RLS scopes this to the host's event.
+  // Read current zones (for cap + next index). Scoped to this event by name.
   const { data: existing } = await supabase
     .from('live_studio_roam_zones')
     .select('id, zone_index')
@@ -232,7 +236,7 @@ export async function addRoamZone(formData: FormData): Promise<void> {
   redirect(`${SETUP_PATH(eventId)}?zone_added=1`);
 }
 
-/** Delete a channel/zone by id (event-scoped; RLS backstops cross-event tampering). */
+/** Delete a channel/zone by id (event-scoped by name). */
 export async function deleteRoamZone(formData: FormData): Promise<void> {
   const eventIdRaw = formData.get('event_id');
   const zoneIdRaw = formData.get('zone_id');
@@ -243,7 +247,7 @@ export async function deleteRoamZone(formData: FormData): Promise<void> {
   if (!Number.isFinite(zoneId)) redirect(SETUP_PATH(eventId));
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   // WAVE 4: kill this channel's join link BEFORE the row goes.
   //
@@ -377,7 +381,7 @@ export async function renameRoamZone(formData: FormData): Promise<void> {
   const venueLabel = normalizeVenueLabel(formData.get('venue_label'));
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { error } = await supabase
     .from('live_studio_roam_zones')
     .update({ label, venue_label: venueLabel })
@@ -409,7 +413,7 @@ export async function cutToMainStage(formData: FormData): Promise<void> {
   if (!Number.isFinite(zoneId)) redirect(SETUP_PATH(eventId));
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   // Clear the current cut, then set the chosen one. Two writes (Supabase JS has no
   // multi-statement txn); a transient partial state degrades to "no cut → featured"
   // rather than error (selectMainStageZone).
@@ -442,7 +446,7 @@ export async function clearMainStage(formData: FormData): Promise<void> {
   if (!liveStudioRoamEnabled()) redirect(studioHubHref(eventId));
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { error: clearError } = await supabase
     .from('live_studio_roam_zones')
     .update({ is_main_stage: false })
@@ -465,7 +469,7 @@ export async function setFeaturedRoamZone(formData: FormData): Promise<void> {
   if (!Number.isFinite(zoneId)) redirect(SETUP_PATH(eventId));
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   // Clear existing featured, then set the chosen one. Two writes (Supabase JS has
   // no multi-statement txn); the picker's selectFeaturedZone tolerates zero-or-one
   // featured, so a transient partial state degrades to "first live" rather than error.
@@ -532,7 +536,7 @@ export async function setMonogramOverlay(formData: FormData): Promise<void> {
   const positionRaw = formData.get('position');
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const patch: Parameters<typeof saveOverlaySettings>[2] = {};
   if (typeof enabledRaw === 'string') patch.monogram_enabled = enabledRaw === 'true';
@@ -568,7 +572,7 @@ export async function setLowerThird(formData: FormData): Promise<void> {
   const hasText = formData.has('title') || formData.has('subtitle');
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const patch: Parameters<typeof saveOverlaySettings>[2] = {};
   if (typeof enabledRaw === 'string') patch.lower_third_enabled = enabledRaw === 'true';
@@ -605,7 +609,7 @@ export async function setEventQrOverlay(formData: FormData): Promise<void> {
   const positionRaw = formData.get('position');
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const patch: Parameters<typeof saveOverlaySettings>[2] = {};
   if (typeof enabledRaw === 'string') patch.event_qr_enabled = enabledRaw === 'true';
@@ -641,7 +645,7 @@ export async function setGuestPick(formData: FormData): Promise<void> {
   if (typeof enabledRaw !== 'string') redirect(SETUP_PATH(eventId));
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const { error } = await supabase
     .from('events')
@@ -674,10 +678,8 @@ export async function markHighlight(formData: FormData): Promise<void> {
 
   await requireHostMembership(eventId);
   await requireLiveStudioOwned(eventId);
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const supabase = createAdminClient();
+  const user = await getCurrentUser();
 
   // Server-resolved liveness — never trust a posted "isLive".
   let broadcast: Awaited<ReturnType<typeof getActivePanoodBroadcast>> = null;
@@ -726,7 +728,7 @@ export async function deleteHighlight(formData: FormData): Promise<void> {
 
   await requireHostMembership(eventId);
   await requireLiveStudioOwned(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: removedMoments, error: removeError } = await supabase
     .from('live_studio_highlights')
     .delete()
@@ -765,7 +767,7 @@ export async function saveControlWatchUrl(formData: FormData): Promise<void> {
   }
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: savedRows, error: saveError } = await supabase
     .from('events')
     .update({ panood_watch_url: normalized })
@@ -810,15 +812,15 @@ export async function addEventFilm(formData: FormData): Promise<void> {
   if (!row) redirect(`${SETUP_PATH(eventId)}?film_error=1`);
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const supabase = createAdminClient();
+  const user = await getCurrentUser();
 
   // upsert, not insert: the UNIQUE (event_id, provider, video_id) means pasting the
   // same film twice is a no-op rather than a duplicate-key error the couple sees as
   // "something went wrong" for an action that was, in their terms, already done.
   const { error } = await supabase
     .from('event_films')
-    .upsert({ event_id: eventId, ...row!, added_by: auth?.user?.id ?? null },
+    .upsert({ event_id: eventId, ...row!, added_by: user?.id ?? null },
             { onConflict: 'event_id,provider,video_id' });
   if (error) {
     console.error('[live-studio] attach film refused', error);
@@ -839,8 +841,8 @@ export async function removeEventFilm(formData: FormData): Promise<void> {
   const eventId = eventIdRaw;
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
-  // .eq('event_id') as well as the id: RLS already scopes this, and a delete keyed on
+  const supabase = createAdminClient();
+  // .eq('event_id') as well as the id: a delete keyed on
   // an id alone would depend on that policy being the only thing standing between one
   // event and another's row.
   const { data: removedFilms, error: filmError } = await supabase
@@ -864,7 +866,7 @@ export async function clearControlWatchUrl(formData: FormData): Promise<void> {
   if (!liveStudioRoamEnabled()) redirect(studioHubHref(eventId));
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: clearedRows, error: clearError } = await supabase
     .from('events')
     .update({ panood_watch_url: null })
@@ -903,7 +905,7 @@ export async function saveControlFacebookUrl(formData: FormData): Promise<void> 
   }
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: fbRows, error: fbError } = await supabase
     .from('events')
     .update({ panood_watch_url_facebook: normalized })
@@ -924,7 +926,7 @@ export async function clearControlFacebookUrl(formData: FormData): Promise<void>
   if (!liveStudioRoamEnabled()) redirect(studioHubHref(eventId));
 
   await requireHostMembership(eventId);
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { data: fbRows, error: fbError } = await supabase
     .from('events')
     .update({ panood_watch_url_facebook: null })

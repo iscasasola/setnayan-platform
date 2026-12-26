@@ -599,7 +599,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   type ControlFilm = NonNullable<ReturnType<typeof filmFromRow>> & { id: number };
   let films: ControlFilm[] = [];
   try {
-    const { data: filmRows } = await supabase
+    const { data: filmRows } = await admin
       .from('event_films')
       .select('id, provider, video_id, video_hash, label')
       .eq('event_id', eventId)
@@ -860,8 +860,12 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
     : zones.length === 0
       ? isLive
         ? FREE_CAMERA_NAME
-        : 'Go live below to start your stream'
-      : 'Nothing on Channel 1 yet — tap a camera below';
+        : runs
+          ? 'Go live below to start your stream'
+          : 'Not on air yet'
+      : runs
+        ? 'Nothing on Channel 1 yet — tap a camera below'
+        : 'Nothing on Channel 1 yet';
 
   return (
     /* ═══════════════════════════════════════════════════════════════════════════

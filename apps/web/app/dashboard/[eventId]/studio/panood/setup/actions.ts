@@ -371,7 +371,8 @@ export async function goLivePanood(eventId: string): Promise<GoLiveResult> {
   );
   let mirrorFailed = false;
   if (watchUrl) {
-    const { data: mirrored, error: mirrorError } = await supabase
+    // Through the service client: whoever may start the show (asked above) also gets its picture onto the event's page.
+    const { data: mirrored, error: mirrorError } = await createAdminClient()
       .from('events')
       .update({ panood_watch_url: watchUrl })
       .eq('event_id', eventId)
@@ -564,8 +565,7 @@ export async function endPanoodBroadcast(eventId: string): Promise<GoLiveResult>
   // surprising behaviour, and it would cost them a re-paste on any
   // end-then-restart. The Facebook link is host-removable above and stops
   // rendering on its own when the live window closes.
-  const supabase = await createClient();
-  const { data: clearedRows, error: clearError } = await supabase
+  const { data: clearedRows, error: clearError } = await createAdminClient()
     .from('events')
     .update({ panood_watch_url: null })
     .eq('event_id', eventId)

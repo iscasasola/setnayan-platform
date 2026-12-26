@@ -38,6 +38,24 @@ test('the control room’s controls are drawn for whoever may run the broadcast,
   for (const fn of ['goLivePanood', 'endPanoodBroadcast']) assert.match(setup.slice(setup.indexOf(`export async function ${fn}`)).slice(0, 200), /refuseLimitedHelper\(eventId, 'photos'\)/, fn);
 });
 
+test('what whoever runs the show presses is also kept: the question first, then one write for this event', () => {
+  const actions = read('app/panood/control/[eventId]/actions.ts');
+  const parts = actions.split(/^export async function /m).slice(1);
+  const pressed = parts.filter((a) => a.includes('await requireHostMembership(eventId);'));
+  assert.ok(pressed.length >= 20, `${pressed.length} actions ask the question`);
+  for (const a of pressed) {
+    const name = a.slice(0, a.indexOf('('));
+    const asked = a.indexOf('await requireHostMembership(eventId);');
+    assert.doesNotMatch(a, /await createClient\(\)/, `${name} writes as the person, whom the table may not know`);
+    const service = a.indexOf('createAdminClient()');
+    assert.ok(service === -1 || service > asked, `${name} opens the service client before the question`);
+    // Every statement on a table names the event it is for.
+    for (const q of a.matchAll(/\.from\('(\w+)'\)([\s\S]*?);/g)) {
+      assert.match(q[2]!, /\.eq\('event_id', eventId\)|event_id: eventId/, `${name}: ${q[1]} without its event`);
+    }
+  }
+});
+
 test('the invite page opens for who may send invitations; only the hosts may replace its link', () => {
   const page = read('app/dashboard/[eventId]/guests/invite/page.tsx');
   assert.match(page, /if \(!\(await maySendInvitations\(eventId\)\)\) return <InvitationsAreSentBy \/>;/);

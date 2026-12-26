@@ -203,7 +203,7 @@ export async function applyClaimAutoLink(args: {
     // bookings page renders a "Say hello" empty state, and the host
     // sees the thread show up in their /messages list with a "No
     // messages yet" pill. Standard 0019 communications shape.
-    await admin
+    const { error: threadErr } = await admin
       .from('chat_threads')
       .upsert(
         {
@@ -213,6 +213,8 @@ export async function applyClaimAutoLink(args: {
         },
         { onConflict: 'event_id,vendor_profile_id', ignoreDuplicates: true },
       );
+    // The claim goes on without the chat row, as before; the refusal is said in the log.
+    if (threadErr) console.error('[supabase-error] lib/vendor-claim-link.server.ts · from:chat_threads.upsert', threadErr);
 
     // (6. The flat 1-token claim burn — `claim_unlock_vendor_event` — is gone,
     // 2026-11-05: the token balance is RETIRED (2026-05-11), so it could only

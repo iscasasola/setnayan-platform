@@ -80,6 +80,13 @@ type FeedMap = Record<string, CameraFeed>;
 
 const CameraFeedsContext = createContext<FeedMap>({});
 
+/** Which of several open control rooms has the cameras (lib/panood-one-runner.ts). Without cameras at all: this one. */
+const RunnerContext = createContext<{ role: RunnerRole; runHere: () => void }>({ role: 'runs', runHere: () => {} });
+
+export function useRunner() {
+  return useContext(RunnerContext);
+}
+
 /**
  * Subscribe to one camera slot (`cam{index}` — see `cameraSlotForIndex`).
  *
@@ -111,6 +118,7 @@ export function CameraFeedsProvider({
   children: React.ReactNode;
 }) {
   const [feeds, setFeeds] = useState<FeedMap>({});
+  const [role, setRole] = useState<RunnerRole>(streamingEnabled ? 'asking' : 'runs');
 
   /**
    * Forget a camera's picture.
@@ -183,6 +191,12 @@ export function CameraFeedsProvider({
                 ? prev
                 : { ...prev, [slot]: { ...(prev[slot] ?? EMPTY_FEED), comingBack } },
             ),
+          onRole: (next) => {
+            setRole(next);
+            if (next !== 'stands-by') return;
+            latest.clear();
+            setFeeds({}); // the pictures are on the other screen now
+          },
           onSignalRefused: (status) => {
             // The control room can reach no camera at all. Logged rather than
             // rendered here: each tile already shows its honest placeholder, and a
@@ -214,7 +228,13 @@ export function CameraFeedsProvider({
 
   const value = useMemo(() => feeds, [feeds]);
 
-  return <CameraFeedsContext.Provider value={value}>{children}</CameraFeedsContext.Provider>;
+  const runner = useMemo(() => ({ role, runHere: () => viewerRef.current?.runHere() }), [role]);
+
+  return (
+    <RunnerContext.Provider value={runner}>
+      <CameraFeedsContext.Provider value={value}>{children}</CameraFeedsContext.Provider>
+    </RunnerContext.Provider>
+  );
 }
 
 /**

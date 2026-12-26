@@ -91,10 +91,10 @@ const int = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** ₱3,350 — whole pesos when whole, else two decimals. */
+/** ₱3,350, or −₱2,000 for money off — whole pesos when whole, else two decimals. */
 export function pesoFromCentavos(centavos: number): string {
   const whole = centavos % 100 === 0;
-  return `₱${(centavos / 100).toLocaleString('en-PH', {
+  return `${centavos < 0 ? '−' : ''}₱${(Math.abs(centavos) / 100).toLocaleString('en-PH', {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
@@ -174,7 +174,8 @@ function readLines(raw: unknown): QuoteLine[] {
     const label = typeof o.label === 'string' ? o.label.trim() : '';
     if (!label) continue;
     const detail = typeof o.detail === 'string' && o.detail.trim() ? o.detail.trim() : null;
-    out.push({ label, detail, amountCentavos: Math.max(0, int(o.amount_centavos)) });
+    // A counter or a discount takes money off: its line keeps its sign, so the lines add up to the quote's total.
+    out.push({ label, detail, amountCentavos: int(o.amount_centavos) });
   }
   return out;
 }

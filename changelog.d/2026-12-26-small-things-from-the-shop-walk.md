@@ -4,5 +4,6 @@
 - The mood board is offered to a shop only where it opens, and says so when it is closed.
 - Only a shop's owner or an admin can change its web address, on the server too.
 - A booking fee bill with a payment still being checked says so, and its button becomes a quiet "Send another payment". A part payment says how much is left.
+- On the supplier's page, a counter or a discount in the accepted quote shows its minus, so the lines add up to the total.
 
 SPEC IMPACT: None

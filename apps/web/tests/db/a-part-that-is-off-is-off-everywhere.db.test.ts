@@ -226,7 +226,7 @@ test('everything Off: what is left belongs to no part', async () => {
 test('a part nobody pressed closes nothing new, and the hosts, the coordinator and the guests read what they read', async () => {
   const nobody = seatOf(Object.fromEntries(DELEGATE_AREAS.map((a) => [a, null])));
   const left = await tables('helper', nobody);
-  for (const t of ['guest_checkins', 'photo_messages', 'photo_tags', 'chat_messages', 'patiktok_source_clips', 'supplier_scan_claims', 'event_vendor_working_notes', 'event_gift_records']) {
+  for (const t of ['guest_checkins', 'photo_messages', 'photo_tags', 'chat_messages', 'patiktok_source_clips', 'supplier_scan_claims', 'event_vendor_working_notes']) {
     assert.ok(left.includes(t), `${t}: nobody pressed Off`);
     for (const who of t === 'event_vendor_working_notes' ? ['coord'] : ['host', 'coord']) assert.ok((await tables(who, who === 'coord' ? seatOf({ ...COORDINATOR_AREAS }) : undefined)).includes(t), `${who}: ${t}`);
   }

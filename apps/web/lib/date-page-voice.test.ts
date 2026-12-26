@@ -52,6 +52,7 @@ test('a plain reason is a fact about the date: no word of it is a wedding’s', 
   assert.deepEqual(plainDateReasons('2027-01-05', [], TODAY), ['10 days from today']);
   assert.match(holidayNote('2027-06-12')!, /^Falls on Independence Day/);
   assert.equal(holidayNote('2027-03-10'), null);
+  assert.match(plainDateReasons('2027-01-02', [], TODAY)[0]!, /^New Year's Day is 1 day away/, 'the closest holiday');
 });
 
 test('a wedding is asked four questions and any other event one, and every step counts to the same total', () => {

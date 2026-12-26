@@ -63,10 +63,10 @@ const daysBetween = (a: string, b: string) => Math.round((dayOf(b).getTime() - d
  * enough to one that a long weekend forms (Sat/Sun next to a Fri/Mon holiday, or
  * a holiday within 2 days either side). Null when nothing notable.
  */
-export function holidayNote(dateKey: string): string | null {
+export function holidayNote(dateKey: string, near: readonly number[] = [-2, -1, 1, 2]): string | null {
   const exact = PH_HOLIDAYS[dateKey.slice(5)];
   if (exact) return `Falls on ${exact} — guests are already off work and gathered`;
-  for (const delta of [-2, -1, 1, 2]) {
+  for (const delta of near) {
     const probe = plusDays(dateKey, delta);
     const name = PH_HOLIDAYS[probe.slice(5)];
     // A2-H13: the span from the date to the holiday (both included) must hold a Saturday or Sunday.
@@ -114,7 +114,8 @@ function timeLeft(todayKey: string, dateKey: string): string {
 
 /** Plain facts about a date, for an event that is not a wedding. */
 export function plainDateReasons(dateKey: string, meaningfulDates: readonly MeaningfulDate[], todayKey: string): string[] {
-  const holiday = holidayNote(dateKey);
+  // The closest holiday is the one to name.
+  const holiday = holidayNote(dateKey, [-1, 1, -2, 2]);
   return [...plainPersonalReasons(dateKey, meaningfulDates), ...(holiday ? [holiday] : []), timeLeft(todayKey, dateKey)];
 }
 

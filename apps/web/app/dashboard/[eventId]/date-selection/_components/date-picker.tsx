@@ -197,7 +197,7 @@ export function DatePicker({
           >
             {prettyDate}
           </h2>
-          <p className="text-sm text-ink/70">{voice === 'wedding' ? `${dow} · a beautiful day to be wed` : dow}</p>
+          {voice === 'wedding' ? <p className="text-sm text-ink/70">{`${dow} · a beautiful day to be wed`}</p> : null}
 
           {previewReasons.length > 0 ? (
             <ul className="mt-5 space-y-2.5">
@@ -254,7 +254,7 @@ export function DatePicker({
           ) : (
             <>
               <CheckCircle2 aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-              Lock this date and start planning
+              {voice === 'solemn' ? 'Lock this date' : 'Lock this date and start planning'}
               <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.75} />
             </>
           )}

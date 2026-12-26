@@ -733,7 +733,8 @@ function SuggestionsList({
                   <p className="text-xl text-ink font-semibold">
                     {formatAuspiciousDate(s.date)}
                   </p>
-                  <p className="text-xs text-ink/70">{dow}</p>
+                  {/* The date already names its weekday. */}
+                  {voice === 'wedding' ? <p className="text-xs text-ink/70">{dow}</p> : null}
                 </div>
                 <button
                   type="button"

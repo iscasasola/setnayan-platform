@@ -12,7 +12,8 @@
  *   5. NO GIFT on a bundle — no gift row in the maker, and the save forces none;
  *   6. full screen (`RiseScreen`), ✕ is Cancel, and the thumb row is Save to my shop | Send to this couple at equal widths;
  *   7. the shared lock: the page shows the shared explainer, the save asks `canUse('bundleMaker')`;
- *   8. Enter sends (saves) from the maker's typed fields.
+ *   8. Enter sends (saves) from the maker's typed fields;
+ *   9. why a save did not go through is said in the thumb row, where Save was pressed, and is spoken.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -120,4 +121,18 @@ test('9 · a booked bundle keeps its price; going offline and deleting wait for 
   assert.match(active, /if \(open === null\) return \{ status: 'error'/, 'an unread booking count lets a bundle go offline');
   const del = ACTIONS.slice(ACTIONS.indexOf('async function deletePackage('));
   assert.match(del, /if \(countErr \|\| count === null\) return \{ status: 'error'/, 'an unread booking count reads as zero and deletes a booked bundle');
+});
+
+test('9 · why Save did not go through is said beside Save, and spoken', () => {
+  const from = EDITOR.indexOf('const refusal =');
+  const row = EDITOR.indexOf('<EqualRow data="bundle-thumb">');
+  const at = EDITOR.indexOf('data-bundle-refusal=');
+  assert.ok(from > 0 && at > from && at < row, 'the refusal is not in the thumb row, above Save');
+  const words = EDITOR.slice(from, EDITOR.indexOf('const thumb = (', from));
+  assert.match(words, /serverError \?\?/, 'a refusal from the server is not said beside Save');
+  assert.match(words, /nameFair\.length > 0/, 'a name that holds Save back is not said beside Save');
+  assert.match(words, /to fix first\. \$\{shown\[0\]!\.message\}/, 'what to fix first is not said beside Save');
+  assert.match(EDITOR.slice(EDITOR.lastIndexOf('<p', at), at), /role=\{serverError \|\| nameFair\.length === 0 \? 'alert'/, 'a screen reader does not hear the refusal');
+  assert.equal(EDITOR.split('{serverError}').length, 1, 'the refusal is drawn at the end of the long form again');
+  assert.match(EDITOR, /useEffect\(\(\) => setServerError\(null\), \[draft, plan\]\)/, 'an old refusal stays after the bundle was changed');
 });

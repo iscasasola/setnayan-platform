@@ -34,7 +34,7 @@
  * Money is edited in PESOS and stored in CENTAVOS; the conversion happens once, at the input boundary.
  */
 
-import { useMemo, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2, Lock, ChevronDown, Check, Send, Settings, AlertCircle, Info } from 'lucide-react';
 
@@ -312,6 +312,9 @@ export function PackageEditor({
     });
   };
 
+  // The sentence now stays on the screen, so it leaves with the first change made after it.
+  useEffect(() => setServerError(null), [draft, plan]);
+
   const save = () => {
     setServerError(null);
     setTried(true);
@@ -341,7 +344,7 @@ export function PackageEditor({
       }
       if (res.status === 'invalid') {
         // The server's own words: some of its rules (the card-text gate, today's card prices) have no inline note.
-        setServerError(res.problems.length > 0 ? res.problems.map((p) => p.message).join(' ') : 'Some details still need fixing — see the notes below.');
+        setServerError(res.problems.length > 0 ? res.problems.map((p) => p.message).join(' ') : 'Some details still need fixing — see the notes above.');
         return;
       }
       setServerError(res.status === 'error' ? res.message : 'That bundle could not be saved.');
@@ -411,14 +414,36 @@ export function PackageEditor({
     </>
   );
 
+  // 🗣️ WHY SAVE DID NOT GO THROUGH, said where Save was pressed. This row stays on the screen while the long form
+  // scrolls; at the end of the form the sentence was out of sight. One sentence, and a screen reader hears it.
+  const refusal =
+    serverError ??
+    (nameFair.length > 0
+      ? 'Save waits for the name. See the note under it.'
+      : shown.length > 0
+        ? `${shown.length} thing${shown.length === 1 ? '' : 's'} to fix first. ${shown[0]!.message}`
+        : null);
+
+  // 👍 Save to my shop | Send to this couple — at equal widths (one maker for bundles and quotes, 7 Nov). ✕ is Cancel.
   const thumb = (
-    // 👍 Save to my shop | Send to this couple — at equal widths (one maker for bundles and quotes, 7 Nov). ✕ is Cancel.
-    <EqualRow data="bundle-thumb">
-      <ActionButton tone="ok" main icon={Check} label={pending ? 'Saving…' : 'Save to my shop'} onClick={save} waiting={pending || nameFair.length > 0} data-testid="bundle-save" />
-      {/* ⏸ NOT WIRED YET, drawn waiting: sending a bundle as a quote must copy each card at its lowest, the extra
-          discount and this plan into the quote's own lines (9 Nov freeze ruling) — the quote maker's job, next slice. */}
-      <ActionButton tone="brand" main icon={Send} label="Send to this couple" title="Send to this couple — opens from a couple’s chat, coming next" waiting data-bundle-send="" />
-    </EqualRow>
+    <>
+      {refusal ? (
+        <p
+          key={refusal}
+          role={serverError || nameFair.length === 0 ? 'alert' : undefined /* the note under the name speaks for itself */}
+          className="mb-2 max-h-32 overflow-y-auto text-sm text-danger-700"
+          data-bundle-refusal=""
+        >
+          {refusal}
+        </p>
+      ) : null}
+      <EqualRow data="bundle-thumb">
+        <ActionButton tone="ok" main icon={Check} label={pending ? 'Saving…' : 'Save to my shop'} onClick={save} waiting={pending || nameFair.length > 0} data-testid="bundle-save" />
+        {/* ⏸ NOT WIRED YET, drawn waiting: sending a bundle as a quote must copy each card at its lowest, the extra
+            discount and this plan into the quote's own lines (9 Nov freeze ruling) — the quote maker's job, next slice. */}
+        <ActionButton tone="brand" main icon={Send} label="Send to this couple" title="Send to this couple — opens from a couple’s chat, coming next" waiting data-bundle-send="" />
+      </EqualRow>
+    </>
   );
 
   return (
@@ -846,17 +871,6 @@ export function PackageEditor({
               </div>
             </Fold>
           </div>
-
-          {shown.length > 0 ? (
-            <p className="px-4 text-xs text-ink/55">
-              {shown.length} thing{shown.length === 1 ? '' : 's'} to fix first
-            </p>
-          ) : null}
-          {serverError ? (
-            <p role="alert" className="px-4 text-sm text-danger-700">
-              {serverError}
-            </p>
-          ) : null}
         </div>
 
         {/* ---- What the couple gets, as they will see it — beside the form from 701 ---- */}

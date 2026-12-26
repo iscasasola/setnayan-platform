@@ -31,6 +31,21 @@ export function pageLeavesOnPurpose({ kept, inFront }: { kept: boolean; inFront:
   return inFront && !kept;
 }
 
+/** The public name of a page that holds `key`: what its offers carry. The key itself is only said at the goodbye. */
+export async function pageNameFor(key: string): Promise<string> {
+  const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Is this goodbye from the page the camera's connection belongs to? The channel lets in only the event's own team and
+ * its camera phones, but it does not know which phone holds which camera. The page proves it: only it has the key its
+ * offer was named after. Any other goodbye ends nothing.
+ */
+export async function goodbyeIsFrom(page: unknown, key: unknown): Promise<boolean> {
+  return typeof page === 'string' && typeof key === 'string' && (await pageNameFor(key)) === page;
+}
+
 export type CameraReturns = {
   /** This screen has the picture. */
   connected: (slot: string) => void;

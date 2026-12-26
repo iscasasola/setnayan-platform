@@ -8,7 +8,9 @@ import {
   CLAIM_LASTS_MS,
   SETTING_UP_MS,
   cameraReturns,
+  goodbyeIsFrom,
   pageLeavesOnPurpose,
+  pageNameFor,
 } from './panood-camera-returns';
 
 const nothing = () => null;
@@ -121,4 +123,21 @@ test('the tile says a camera is coming back, over its last picture', () => {
   const page = readFileSync(new URL('../app/panood/control/[eventId]/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /<ChannelReady slot=/, 'the tile still says "Camera connected" while the camera is gone');
   assert.match(src, /track\.onunmute = /, 'a stream that went quiet and came back stays off the tile');
+});
+
+test('a goodbye ends a camera only when it comes from the page that holds it', async () => {
+  const page = await pageNameFor('this-page');
+  assert.equal(await goodbyeIsFrom(page, 'this-page'), true);
+  assert.equal(await goodbyeIsFrom(page, 'another-phone'), false);
+  assert.equal(await goodbyeIsFrom(await pageNameFor('the-page-after-it'), 'this-page'), false, 'a late goodbye');
+  assert.equal(await goodbyeIsFrom(page, page), false, 'the name everybody heard is not the key');
+  assert.equal(await goodbyeIsFrom(undefined, undefined), false);
+  assert.equal(await goodbyeIsFrom(page, undefined), false);
+});
+
+test('the screen asks for that proof before it lets a camera go, and the phone says its key only at the end', () => {
+  const src = readFileSync(new URL('./panood-webrtc.ts', import.meta.url), 'utf8');
+  assert.match(src, /goodbyeIsFrom\(page, p\.key\)\.then\(\(itIs\) => \{\s+if \(itIs && !closed && pages\.get\(slot\) === page\) letGo\(slot\);/);
+  assert.equal(src.match(/\{ slot, key \}/g)?.length, 2);
+  assert.doesNotMatch(src, /rtc-offer', \{[^}]*key/);
 });

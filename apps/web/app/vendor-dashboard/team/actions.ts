@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { formatPhp } from '@/lib/php';
 import { revokeAllSessions } from '@/lib/force-logout';
+import { openRemovalVote, removedByVote, type RemovalVote } from '@/lib/team-vote-removal';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { orderRowFor, paymentRowFor } from '@/lib/order-mint-identity';
 import {
@@ -507,6 +508,17 @@ function friendlyRpcError(message: string | undefined): string {
   return 'That action couldn’t be completed. Please try again.';
 }
 
+/** A vote that took the person off the team signs them out, as taking them off by hand does. */
+async function signOutIfRemoved(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  removal: RemovalVote | null,
+  answer: { status?: string | null } | null,
+): Promise<boolean> {
+  if (!removal || !(await removedByVote(supabase, removal, answer))) return false;
+  after(() => revokeAllSessions(removal.userId).catch(() => {}));
+  return true;
+}
+
 /** Start a vote to demote (→ agent/viewer) or remove a peer admin. */
 export async function proposeAdminMotion(formData: FormData) {
   const { supabase, ctx } = await ensureAdmin();
@@ -528,13 +540,14 @@ export async function proposeAdminMotion(formData: FormData) {
   if (error) return err(friendlyRpcError(error.message));
 
   const row = Array.isArray(data) ? data[0] : data;
-  if (row?.status === 'executed' && row?.kind === 'remove' && row?.target_user_id) {
-    const removed = row.target_user_id as string;
-    after(() => revokeAllSessions(removed).catch(() => {}));
-  }
+  const removed = await signOutIfRemoved(
+    supabase,
+    kind === 'remove' ? { shopId: ctx.vendorProfileId, userId: targetUserId } : null,
+    row,
+  );
 
   revalidatePath(TEAM);
-  return back(row?.status === 'executed' ? 'saved=1' : 'motion=started');
+  return back(removed || row?.status === 'executed' ? 'saved=1' : 'motion=started');
 }
 
 /** Cast / change a vote on an open admin motion. */
@@ -545,6 +558,8 @@ export async function voteAdminMotion(formData: FormData) {
   if (typeof motionId !== 'string' || motionId.length === 0) {
     return err('Missing motion id');
   }
+  // Read before the vote: a removal that passes takes its own vote row away with the person.
+  const removal = await openRemovalVote(supabase, motionId);
   const { data, error } = await supabase.rpc('vendor_vote_admin_motion', {
     p_motion_id: motionId,
     p_approve: approve,
@@ -552,10 +567,7 @@ export async function voteAdminMotion(formData: FormData) {
   if (error) return err(friendlyRpcError(error.message));
 
   const row = Array.isArray(data) ? data[0] : data;
-  if (row?.status === 'executed' && row?.kind === 'remove' && row?.target_user_id) {
-    const removed = row.target_user_id as string;
-    after(() => revokeAllSessions(removed).catch(() => {}));
-  }
+  await signOutIfRemoved(supabase, removal, row);
 
   revalidatePath(TEAM);
   return back(row?.status === 'open' ? 'voted=1' : 'saved=1');

@@ -195,7 +195,8 @@ export function PabuyaTrustNote({
   audience = 'guest',
   organizerPossessive,
 }: {
-  audience?: 'guest' | 'couple';
+  /** `reader` — somebody helping, who sees the ways to give and may not change them. */
+  audience?: 'guest' | 'couple' | 'reader';
   /**
    * The event's own possessive for whoever is throwing it — `'the couple’s'`,
    * `'the family’s'`, `'the celebrant’s'`. Comes from `EventWords`.
@@ -226,6 +227,13 @@ export function PabuyaTrustNote({
               money.
             </b>{' '}
             We only display the handles and QR codes you add here.
+          </>
+        ) : audience === 'reader' ? (
+          <>
+            <b className="text-ink-on-light">
+              Guests send directly to {organizerPossessive} own account — Setnayan never holds the money.
+            </b>{' '}
+            We only display the handles and QR codes added here.
           </>
         ) : (
           <>

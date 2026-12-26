@@ -19,7 +19,7 @@
  *   4. A seat capture and a guest phone read the SAME pool.
  *
  * The guest-phone path's own exhaustion is pinned in
- * `lib/papic-pool-metering.test.ts` (test "route pool gate").
+ * `tests/db/papic-pool-metering.db.test.ts` (test "route pool gate").
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

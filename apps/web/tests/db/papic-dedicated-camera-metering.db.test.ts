@@ -36,19 +36,18 @@
  *       raises its balance without minting a second camera — the reason a
  *       reload never strands whoever is already holding the first QR.
  *
- * Lives under lib/ (not tests/db/) so it runs in the `test:unit` glob alongside
- * papic-pool-metering.test.ts; the replay harness is fully in-process (no
- * docker / supabase / network).
+ * Lives under tests/db/ since 2026-12-26: under lib/ it replayed every migration by itself; here `test:db:ci` hands it a
+ * copy of the one saved database. In-process (no docker / supabase / network).
  */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
-import { createReplayedDb, type ReplayResult } from '../tests/db/replay-migrations';
+import { createReplayedDb, type ReplayResult } from './replay-migrations';
 // PAPIC_ONE_SKU still appears here because the RELOAD test replays a real
 // pre-retirement camera order — the shape an event minted before 2026-08-11 and
 // the reason those activation hooks stay wired even though nobody can buy one.
-import { PAPIC_ONE_SKU } from './papic-one';
+import { PAPIC_ONE_SKU } from '../../lib/papic-one';
 
 let replay: ReplayResult;
 let db: PGlite;

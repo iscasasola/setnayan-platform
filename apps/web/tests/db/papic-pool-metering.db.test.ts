@@ -2,7 +2,7 @@
  * Papic ONE-POOL metering — END-TO-END DB verification (executed, not prose).
  *
  * Exercises the REAL production schema (all supabase/migrations replayed into an
- * in-process PGlite — see ../tests/db/replay-migrations.ts) for the three
+ * in-process PGlite — see ./replay-migrations.ts) for the three
  * load-bearing guarantees of the Papic One / Pool / Free one-pool model
  * (owner 2026-07-22 · Papic_One_Pool_Model_Spec §0):
  *
@@ -24,9 +24,8 @@
  *       booking-and-record call (papic_record_guest_capture_and_spend) land 50
  *       and refuse the (N+1)th as `camera_points_exhausted` with no row.
  *
- * Lives under lib/ (not tests/db/) so it runs in the `test:unit` glob
- * (lib/**\/*.test.ts) alongside the other metering unit tests; the replay
- * harness runs fully in-process (no docker / supabase / network).
+ * Lives under tests/db/ since 2026-12-26: under lib/ it replayed every migration by itself; here `test:db:ci` hands it a
+ * copy of the one saved database. In-process (no docker / supabase / network).
  */
 
 import { test, before } from 'node:test';
@@ -34,9 +33,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createReplayedDb, type ReplayResult } from '../tests/db/replay-migrations';
-import { papicCaptureCost } from './papic-cameras';
-import { papicEventPoolPreCheckExhausted } from './papic-event-pool-gate';
+import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { papicCaptureCost } from '../../lib/papic-cameras';
+import { papicEventPoolPreCheckExhausted } from '../../lib/papic-event-pool-gate';
 
 let replay: ReplayResult;
 let db: PGlite;

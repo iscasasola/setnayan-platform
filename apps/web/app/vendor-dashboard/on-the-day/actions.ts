@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { shopRefusal } from '@/lib/shop-refusal';
+import { shopRefusal, someRefused } from '@/lib/shop-refusal';
 import { resolveSongDeskAccess, fetchBookedTiles } from '@/lib/song-desk-gate';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -978,6 +978,8 @@ async function editSetSongs(
         .eq('set_song_id', side.id)
         .eq('set_id', setId)
         .select('set_song_id');
+      // The first song has already moved when the second write is refused.
+      if (side === swap.b && (wErr || !hit?.length)) return { ok: false, error: someRefused('editSetSongs', wErr ?? new Error('no row was moved')) };
       if (wErr) return { ok: false, error: shopRefusal('editSetSongs', wErr) };
       if (!hit || hit.length === 0) return { ok: false, error: 'That move didn’t save — refresh and try again.' };
     }

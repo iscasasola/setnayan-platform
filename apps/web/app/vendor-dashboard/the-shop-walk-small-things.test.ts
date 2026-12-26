@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { shopRefusal } from '@/lib/shop-refusal';
+import { shopRefusal, someRefused } from '@/lib/shop-refusal';
 import { forYourServicePages } from '@/lib/supplier-event-lines';
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
@@ -31,7 +31,7 @@ test('2 · a link to the deal opens it: brought into sight, in deal mode, and fr
   }
 });
 
-test('3 · a refusal is said in words: the database’s own sentence, or that nothing was saved', () => {
+test('3 · a refusal is said in words: the database’s own sentence, or that it did not save', () => {
   const quiet = console.error;
   console.error = () => {};
   try {
@@ -40,7 +40,7 @@ test('3 · a refusal is said in words: the database’s own sentence, or that no
     assert.equal(say(kept), kept);
     assert.equal(say('That pay plan belongs to another shop.'), 'That pay plan belongs to another shop.');
     assert.equal(say('service_on_hold: this service is on hold.'), 'This service is on hold.');
-    const plain = 'That did not save. Nothing was changed. Please try again.';
+    const plain = 'That did not save. Please try again.';
     for (const raw of [
       'new row violates row-level security policy for table "vendor_songs"',
       'duplicate key value violates unique constraint "x_key"',
@@ -52,6 +52,7 @@ test('3 · a refusal is said in words: the database’s own sentence, or that no
       '',
     ])
       assert.equal(say(raw), plain, raw);
+    assert.equal(someRefused('test', { message: 'x' }), 'Some of this did not save. Check it and try again.');
   } finally {
     console.error = quiet;
   }
@@ -60,8 +61,17 @@ test('3 · a refusal is said in words: the database’s own sentence, or that no
 // SABOTAGE: answer an action on the supplier side with error.message → RED.
 test('3b · no supplier action answers with a raw error', () => {
   for (const f of files('app/vendor-dashboard').filter((f) => f.endsWith('.ts'))) {
-    assert.doesNotMatch(read(f), /(?:error|message): \w*[eE]rr(?:or)?\.message|encodeURIComponent\(\w*[eE]rr(?:or)?\.message/, f);
+    assert.doesNotMatch(read(f), /(?:error|message): \w*[eE]rr(?:or)?\??\.message(?! \?\? null)|encodeURIComponent\(\w*[eE]rr(?:or)?\.message/, f);
   }
+});
+
+// SABOTAGE: say a later write's refusal with shopRefusal → RED.
+test('3c · a save that was partly made says so', () => {
+  const packages = read('app/vendor-dashboard/packages/actions.ts');
+  assert.match(packages, /if \(delErr\) return \{ status: 'error', message: someRefused\(/);
+  assert.match(packages, /writeItems\(supabase, packageId, input, someRefused\)/);
+  assert.match(packages, /writeItems\(supabase, created\.package_id, input, shopRefusal\)/, 'a new package is taken back whole');
+  assert.match(read('app/vendor-dashboard/on-the-day/actions.ts'), /if \(side === swap\.b && \(wErr \|\| !hit\?\.length\)\) return \{ ok: false, error: someRefused\(/);
 });
 
 // SABOTAGE: drop savedWords, or answer a write that matched nothing as saved → RED.

@@ -167,7 +167,7 @@ export async function addShot(
     })
     .select(ROW_COLUMNS)
     .single();
-  if (error || !data) return { ok: false, error: error?.message ?? 'Not saved.' };
+  if (error || !data) return { ok: false, error: shopRefusal('addShot', error) };
   return { ok: true, shot: shotFromRow(data as ShotRow) };
 }
 

@@ -30,7 +30,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { shopRefusal } from '@/lib/shop-refusal';
+import { shopRefusal, someRefused } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -283,9 +283,10 @@ export async function savePackage(
         .from('vendor_package_items')
         .delete()
         .eq('package_id', packageId);
-      if (delErr) return { status: 'error', message: shopRefusal('savePackage', delErr) };
+      // The name and the price are already saved.
+      if (delErr) return { status: 'error', message: someRefused('savePackage', delErr) };
 
-      const wrote = await writeItems(supabase, packageId, input);
+      const wrote = await writeItems(supabase, packageId, input, someRefused);
       if (wrote) return wrote;
     }
 
@@ -322,10 +323,10 @@ export async function savePackage(
     .select('package_id')
     .single();
   if (insErr || !created) {
-    return { status: 'error', message: insErr?.message ?? 'Package insert failed' };
+    return { status: 'error', message: shopRefusal('savePackage', insErr) };
   }
 
-  const wrote = await writeItems(supabase, created.package_id, input);
+  const wrote = await writeItems(supabase, created.package_id, input, shopRefusal);
   if (wrote) {
     // Roll back rather than leave a package with no inclusions — the couple
     // side would render an empty configurator.
@@ -444,6 +445,8 @@ async function writeItems(
   supabase: SupabaseClient,
   packageId: string,
   draft: DraftPackage,
+  /** What a refusal is said as: an edit has already saved part of itself, a new package is taken back whole. */
+  refused: typeof shopRefusal,
 ): Promise<SavePackageResult | null> {
   if (draft.items.length === 0) return null;
 
@@ -514,7 +517,7 @@ async function writeItems(
       .insert(itemRows)
       .select('item_id, display_order');
     if (itemErr || !inserted) {
-      return { status: 'error', message: itemErr?.message ?? 'Item insert failed' };
+      return { status: 'error', message: refused('savePackage.items', itemErr) };
     }
 
     // Re-key by display_order — the insert preserves it, and it is the only
@@ -547,7 +550,7 @@ async function writeItems(
       .insert(optionRows.map(({ __ref, ...row }) => row))
       .select('option_id, item_id, display_order');
     if (optErr || !insertedOptions) {
-      return { status: 'error', message: optErr?.message ?? 'Option insert failed' };
+      return { status: 'error', message: refused('savePackage.options', optErr) };
     }
 
     // (item_id, display_order) is unique within one save, so it is a safe key

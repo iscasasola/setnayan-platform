@@ -547,7 +547,7 @@ async function PersonalPass({
       <div className="space-y-6">
         <ArrivalBloom
           firstName={firstName}
-          tableLabel={targetTable?.table_label ?? 'your table'}
+          tableLabel={targetTable?.table_label ?? null}
           monogramText={mono.text}
           monogramColor={mono.color}
           fontFamily={mono.fontFamily}

@@ -12,12 +12,15 @@
  *   · while one screen asks, another that never had the camera leaves the answer to it;
  *   · it stops when the phone says goodbye, when the camera is no longer on the list, and when the page closes;
  *   · every 3 s for the first minute, then every 10 s, for as long as the page is open;
+ *   · a screen that starts to run the show asks for every camera on the list for two minutes, had or not;
  *   · never while a new connection is still being set up: a new question would start that one over.
  */
 
 export const ASK_EVERY_MS = 3_000;
 export const ASK_SLOWLY_EVERY_MS = 10_000;
 export const ASK_SLOWLY_AFTER_MS = 60_000;
+/** How long a screen that starts to run the show asks for cameras it never had. */
+export const EXPECT_FOR_MS = 120_000;
 /** Longer than the slow pace, so a screen that still asks keeps its claim between two questions. */
 export const CLAIM_LASTS_MS = 15_000;
 /** How long a new connection may take before the screen asks once more. */
@@ -37,6 +40,10 @@ export type CameraReturns = {
   letGo: (slot: string) => void;
   /** Another screen asks this camera back. */
   otherAsks: (slot: string) => void;
+  /** This screen runs the show from now on: ask for these too, for a while. The first general hello was just said. */
+  expect: (slots: readonly string[]) => void;
+  /** Another screen runs the show: forget them all. */
+  forget: () => void;
   /** Did this screen have this camera last? */
   had: (slot: string) => boolean;
   /** May this screen answer that camera now? */
@@ -51,7 +58,7 @@ export type CameraReturns = {
 
 export function cameraReturns(now: () => number = Date.now): CameraReturns {
   const held = new Set<string>();
-  const missing = new Map<string, { since: number; askedAt: number | null }>();
+  const missing = new Map<string, { since: number; askedAt: number | null; until?: number }>();
   const claimed = new Map<string, number>();
   let listed: Set<string> | null = null;
 
@@ -69,10 +76,19 @@ export function cameraReturns(now: () => number = Date.now): CameraReturns {
     },
     lost: (slot) => {
       if (!held.has(slot)) return false;
-      if (!missing.has(slot)) missing.set(slot, { since: now(), askedAt: null });
+      if (!missing.has(slot) || missing.get(slot)?.until) missing.set(slot, { since: now(), askedAt: null });
       return true;
     },
     letGo,
+    expect: (slots) => {
+      const t = now();
+      for (const slot of slots) if (!held.has(slot) && !missing.has(slot)) missing.set(slot, { since: t, askedAt: t, until: t + EXPECT_FOR_MS });
+    },
+    forget: () => {
+      held.clear();
+      missing.clear();
+      claimed.clear();
+    },
     otherAsks: (slot) => {
       if (!held.has(slot)) claimed.set(slot, now() + CLAIM_LASTS_MS);
     },
@@ -85,6 +101,10 @@ export function cameraReturns(now: () => number = Date.now): CameraReturns {
       const t = now();
       const ask: string[] = [];
       for (const [slot, m] of missing) {
+        if (m.until && t > m.until) {
+          missing.delete(slot);
+          continue;
+        }
         if (listed && !listed.has(slot)) continue; // taken off the list, which may also be read again
         const started = settingUpSince(slot);
         if (started !== null && t - started < SETTING_UP_MS) continue;

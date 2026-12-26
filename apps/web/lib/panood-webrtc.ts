@@ -32,12 +32,15 @@
  *   rtc-ice      {slot, side, candidate}    trickle ICE, both directions
  *   cam-bye      {slot}                    the phone left on purpose: nobody asks it back
  *   cam-held     {slot}                    a viewer has this camera now: the others stop asking for it
+ *   runner-*     {id, …}                   which of several open control rooms runs the show (lib/panood-one-runner.ts);
+ *                                          only that one answers a phone
  * A viewer that HAD a camera and lost its connection says `viewer-hello {slot}` again until it is back
  * (lib/panood-camera-returns.ts). A phone answers a hello without a slot, or with its own.
  */
 
 import { createClient } from '@/lib/supabase/client';
 import { cameraReturns, pageLeavesOnPurpose } from '@/lib/panood-camera-returns';
+import { oneRunner, type RunnerRole } from '@/lib/panood-one-runner';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 export type PeerConnectionState =
@@ -316,6 +319,8 @@ export type ControlRoomViewer = {
   close: () => void;
   /** The cameras the event has now. One that is no longer among them is not asked back. */
   listCameras: (slots: readonly string[]) => void;
+  /** Run the show on this screen; the one that ran it stands by. */
+  runHere: () => void;
 };
 
 /**
@@ -330,6 +335,7 @@ export function watchPanoodCameras({
   onTrack,
   onSlotState,
   onComingBack,
+  onRole,
   onSignalRefused,
   iceServers = DEFAULT_ICE_SERVERS,
 }: {
@@ -338,6 +344,8 @@ export function watchPanoodCameras({
   onSlotState: (slot: string, state: PeerConnectionState) => void;
   /** A camera this screen had lost its connection and is being asked back (true), or that is over (false). */
   onComingBack?: (slot: string, comingBack: boolean) => void;
+  /** Whether this screen runs the show, stands by for another one, or still asks. Standing by, it has no camera. */
+  onRole?: (role: RunnerRole) => void;
   /** The signalling channel refused outright — no camera can reach this viewer. */
   onSignalRefused?: (status: string) => void;
   /** STUN + (ideally) a minted TURN relay from `getPanoodIceServers`; STUN-only if omitted. */
@@ -375,6 +383,35 @@ export function watchPanoodCameras({
     for (const slot of returns.due(settingUp)) send('viewer-hello', { slot });
   };
 
+  let listed: readonly string[] = [];
+  const runner = oneRunner({
+    id: crypto.randomUUID(),
+    send,
+    hasPictures: () => [...pcs.values()].some((pc) => pc.connectionState === 'connected'),
+    onRole: (role) => {
+      if (closed) return;
+      if (role === 'runs') {
+        send('viewer-hello', {});
+        returns.expect(listed);
+        askTimer ??= setInterval(askBack, 1_000);
+      } else if (role === 'stands-by') {
+        stopAsking();
+        returns.forget();
+        for (const off of unwatchers.values()) off();
+        unwatchers.clear();
+        for (const pc of pcs.values()) pc.close();
+        pcs.clear();
+      }
+      onRole?.(role);
+    },
+  });
+  const runs = () => runner.role() === 'runs';
+  const runnerTimer = setInterval(runner.tick, 1_000);
+  const onPageHide = (e: PageTransitionEvent) => {
+    if (pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' })) runner.leave();
+  };
+  window.addEventListener('pagehide', onPageHide);
+
   /** Close this camera's connection and forget it: it left, or another screen has it. */
   const letGo = (slot: string) => {
     returns.letGo(slot);
@@ -406,7 +443,7 @@ export function watchPanoodCameras({
   };
 
   const answerOffer = async (slot: string, sdp: Sdp) => {
-    if (closed || !returns.mayAnswer(slot)) return;
+    if (closed || !runs() || !returns.mayAnswer(slot)) return;
     // A fresh offer for a slot replaces any previous peer (phone retried).
     pcs.get(slot)?.close();
     unwatchers.get(slot)?.();
@@ -431,7 +468,7 @@ export function watchPanoodCameras({
   channel
     .on('broadcast', { event: 'cam-hello' }, ({ payload }) => {
       const p = payload as { slot?: unknown };
-      if (!isSlot(p.slot) || !returns.mayAnswer(p.slot)) return;
+      if (!isSlot(p.slot) || !runs() || !returns.mayAnswer(p.slot)) return;
       // A phone says hello only while it has no connection. If this screen had it, what stands here is a leftover
       // (the page was reloaded, the connection just broke): ask it back at once, by name.
       if (returns.had(p.slot)) {
@@ -460,6 +497,10 @@ export function watchPanoodCameras({
       const p = payload as { slot?: unknown } | undefined;
       if (isSlot(p?.slot)) returns.otherAsks(p.slot);
     })
+    .on('broadcast', { event: 'runner-ask' }, ({ payload }) => runner.heard('runner-ask', payload))
+    .on('broadcast', { event: 'runner-here' }, ({ payload }) => runner.heard('runner-here', payload))
+    .on('broadcast', { event: 'runner-take' }, ({ payload }) => runner.heard('runner-take', payload))
+    .on('broadcast', { event: 'runner-bye' }, ({ payload }) => runner.heard('runner-bye', payload))
     .on('broadcast', { event: 'rtc-offer' }, ({ payload }) => {
       const p = payload as { slot?: unknown; sdp?: Sdp };
       if (!isSlot(p.slot) || !p.sdp) return;
@@ -477,9 +518,10 @@ export function watchPanoodCameras({
     if (closed) return;
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED' && !closed) {
-        send('viewer-hello', {});
+        runner.joined();
         return;
       }
+      if (!closed) runner.lost();
       if (isSignalFailureStatus(status) && !closed) {
         console.error(`[panood-rtc] viewer subscribe ${status} on ${signalChannelName(eventId)}`);
         onSignalRefused?.(status);
@@ -488,9 +530,16 @@ export function watchPanoodCameras({
   });
 
   return {
-    listCameras: returns.list,
+    listCameras: (slots) => {
+      listed = slots;
+      returns.list(slots);
+    },
+    runHere: runner.take,
     close: () => {
+      runner.leave();
       closed = true;
+      clearInterval(runnerTimer);
+      window.removeEventListener('pagehide', onPageHide);
       stopAsking();
       for (const [slot, pc] of pcs) {
         unwatchers.get(slot)?.();

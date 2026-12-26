@@ -329,8 +329,8 @@ test('a shop cannot be BORN holding a window either', async () => {
     await assert.rejects(
       db.query(
         `INSERT INTO public.vendor_profiles
-           (user_id, business_name, location_city, papic_challenge_expires_at)
-         VALUES ($1, 'Born Paid', 'Manila', '2099-01-01')`,
+           (user_id, location_city, papic_challenge_expires_at)
+         VALUES ($1, 'Manila', '2099-01-01')`,
         [userId],
       ),
       /self-grant blocked/,

@@ -68,6 +68,8 @@ type Props = {
    * (which names the price) is the hosts' to see.
    */
   moneyHidden?: boolean;
+  /** Staff who may not answer for the shop see no button (`negotiation-actions.ts` · `sideOfThread`). */
+  canAnswer?: boolean;
 };
 
 const STATUS: Record<AmendmentStatus, { label: string; cls: string }> = {
@@ -93,10 +95,11 @@ export function ChatAmendmentCard({
   counterpartyLabel = null,
   lockHandshake = null,
   moneyHidden = false,
+  canAnswer = true,
 }: Props) {
   const [counterOpen, setCounterOpen] = useState(false);
   const isProposer = data.raised_by === viewerRole;
-  const canAct = data.status === 'proposed' && !isProposer;
+  const canAct = canAnswer && data.status === 'proposed' && !isProposer;
   const isAccepted = data.status === 'accepted';
   const meta = STATUS[data.status];
   const newTotal = newTotalPhp(data.baseTotalCentavos, items);
@@ -174,7 +177,7 @@ export function ChatAmendmentCard({
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-700">
                     <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /> Delivered
                   </span>
-                ) : viewerRole === 'vendor' ? (
+                ) : viewerRole === 'vendor' && canAnswer ? (
                   <NotThroughForm action={markAmendmentItemDelivered}>
                     <input type="hidden" name="thread_id" value={threadId} />
                     <input type="hidden" name="item_id" value={it.item_id} />

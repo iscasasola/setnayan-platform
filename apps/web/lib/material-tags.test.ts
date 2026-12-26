@@ -182,7 +182,7 @@ test('(b) the view writes its piece; the page hands the piece to both asks', () 
   const rec = code('lib/shop-view-count.ts');
   assert.match(rec, /const via = materialViaOf\(input\.via\);/);
   assert.match(rec, /utm: input\.utm \?\? null,\s*via,\s*viewer_hash: shopViewerHash\(ctx\),/);
-  assert.match(code('lib/record-vendor-view.ts'), /await recordShopViewWith\(createAdminClient\(\), input, await readShopViewContext\(\{ mint: true \}\)\);/, 'the beacon hands the piece to the same recorder');
+  assert.match(code('lib/record-vendor-view.ts'), /await recordShopViewWith\(createAdminClient\(\), \{ \.\.\.input, eventId: null \}, await readShopViewContext\(\{ mint: true \}\)\);/, 'the beacon hands the piece to the same recorder');
   const page = code('app/v/[slug]/page.tsx');
   assert.match(page, /source: viewSource,\s*utm: utmParam,\s*via: shopArrival\.via,/, 'the view row gets the piece');
   assert.match(page, /inquirySource=\{arrivalInquirySource\}\s*inquiryVia=\{shopArrival\.via\}\s*inquiryUtm=\{shopArrival\.utm\}/);

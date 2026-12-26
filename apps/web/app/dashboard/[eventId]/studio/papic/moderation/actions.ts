@@ -10,6 +10,7 @@ import { everyCopyIsNowStale } from '@/lib/a-withdrawal-reaches-every-copy.serve
 import { isKwentoModerator } from '@/lib/security/kwento-moderation-authz';
 import { executeCleanupDelete } from '@/lib/cleanup-delete';
 import { EVENT_MEDIA_KEY_SETS, planPapicRowDeletes } from '@/lib/event-media-sweep-core';
+import { filesOnlyThisPhotoNames } from '@/lib/papic-files-named-elsewhere.server';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 
 // Iteration 0012 Papic — couple-side UGC moderation actions.
@@ -646,8 +647,22 @@ export async function deletePhotoForever(eventId: string, formData: FormData): P
       row: rowRecord,
     });
 
+    /*
+      A FILE ANOTHER RECORD NAMES IS KEPT, and this photograph still goes: the same question a guest's own delete asks.
+      No answer (the question failed) deletes nothing and keeps the row. `null` is a photograph another press just
+      finished: nothing of it is deleted here, and the re-read below says it is done.
+    */
+    let mine: Awaited<ReturnType<typeof filesOnlyThisPhotoNames>>;
+    try {
+      mine = await filesOnlyThisPhotoNames(admin, { table, id }, plan.deletes);
+    } catch (err) {
+      console.error(`[delete-photo-forever] could not ask who else names the files of ${table} ${id}`, err);
+      if (bulk) { out.failed += 1; continue; }
+      redirect(`${home}?error=delete_failed`);
+    }
+
     let filesFailed = 0;
-    for (const target of plan.deletes) {
+    for (const target of mine ?? []) {
       try {
         await executeCleanupDelete(target);
       } catch (err) {

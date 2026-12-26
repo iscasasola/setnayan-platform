@@ -51,6 +51,22 @@ import { acceptClaimChangeQuote } from '@/lib/supplier-purchase-change.server';
 import { plusGateRefusal } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { routes } from '@/lib/routes';
+import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { pickChatBooking, type ChatBookingRow } from '@/lib/chat-booking';
+
+/**
+ * A refusal is an ANSWER the form keeps under its button (`NotThroughForm`, `heardOrLeft`): the words stay until the next
+ * press and what was typed is kept. It never travels in the address, where the page's toast said it for a few seconds.
+ */
+type Refused = { status: 'error'; message: string };
+const refused = (message: string): Refused => ({ status: 'error', message });
+const NOT_SENT = 'We could not send that. Try again.';
+const NOT_OPEN_YET = 'You can send this once the inquiry is accepted.';
+const ALREADY_ANSWERED = 'This was already answered.';
+const notBookedWords = (role: 'couple' | 'vendor'): string =>
+  role === 'vendor' ? 'You can send a deal once the hosts have booked you.' : 'Book this supplier first to send quote changes.';
+const NOT_YOURS_TO_SEND = 'Only the hosts, or the shop’s owner and managers, can send this.';
 
 function str(v: FormDataEntryValue | null, max: number): string | null {
   if (typeof v !== 'string') return null;
@@ -69,7 +85,7 @@ function safeReturn(v: FormDataEntryValue | null): string | null {
  * (redirect back) when the flag is off, the thread isn't accepted, or the caller
  * isn't a member. Best-effort notification to the other party.
  */
-export async function createScheduleRequestFromChat(formData: FormData): Promise<void> {
+export async function createScheduleRequestFromChat(formData: FormData): Promise<void | Refused> {
   const threadId = str(formData.get('thread_id'), 64);
   const back = safeReturn(formData.get('return_to'));
   const dest = back ?? '/dashboard';
@@ -85,12 +101,12 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
   const title = str(formData.get('title'), 120);
   const shapeOk =
     !!date && !!time && /^\d{4}-\d{2}-\d{2}$/.test(date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
-  if (!kind || !shapeOk) redirect(dest);
+  if (!kind || !shapeOk) return refused('Pick a day and a time for the meeting.');
   // Read at the VENUE. The offset used to be typed in right here, which meant
   // three copies of it across the appointment paths and one form that never
   // got one at all.
   const scheduledIso = datetimeLocalToIso(`${date}T${time}:00`);
-  if (!scheduledIso) redirect(dest);
+  if (!scheduledIso) return refused('Pick a day and a time for the meeting.');
 
   const supabase = await createClient();
   const {
@@ -100,32 +116,12 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
 
   const thread = await fetchThreadById(supabase, threadId);
   // Schedule requests only make sense on an OPEN (accepted) relationship.
-  if (!thread || thread.inquiry_status !== 'accepted') redirect(dest);
+  if (!thread || thread.inquiry_status !== 'accepted') return refused(NOT_OPEN_YET);
 
-  // Resolve the caller's role on this thread. RLS independently enforces write
-  // access, so a mis-derived role can never grant access — this only stamps
-  // initiated_by truthfully.
-  const [coupleCheck, vendorCheck] = await Promise.all([
-    supabase
-      .from('event_members')
-      .select('event_id')
-      .eq('event_id', thread.event_id)
-      .eq('user_id', user.id)
-      .eq('member_type', 'couple')
-      .maybeSingle(),
-    supabase
-      .from('vendor_profiles')
-      .select('vendor_profile_id')
-      .eq('vendor_profile_id', thread.vendor_profile_id)
-      .eq('user_id', user.id)
-      .maybeSingle(),
-  ]);
-  const role: 'couple' | 'vendor' | null = coupleCheck.data
-    ? 'couple'
-    : vendorCheck.data
-      ? 'vendor'
-      : null;
-  if (!role) redirect(dest);
+  // The caller's side of this conversation. RLS independently enforces write access, so a mis-derived role can never
+  // grant access — this only stamps initiated_by truthfully.
+  const role = await sideOfThread(supabase, thread, user.id);
+  if (!role) return refused(NOT_YOURS_TO_SEND);
 
   // A Virtual meeting is a Jitsi link of ours — made here when the form's is missing or not ours
   // (owner 2026-11-04 "VIRTUAL = JITSI ONLY"). Nothing another app's is ever written.
@@ -143,20 +139,14 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
     .eq('event_id', thread.event_id)
     .maybeSingle();
   const eventDate = (evRow as { event_date?: string | null } | null)?.event_date ?? null;
-  const failWindow = (msg: string): never => {
-    if (back) {
-      redirect(`${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(msg)}`);
-    }
-    redirect(dest);
-  };
   // 🪪 A ＋ tool needs a verified shop — the SHOP's side only; a couple asking for a meeting is never gated.
   if (role === 'vendor') {
     const refusal = plusGateRefusal(await shopPlusGate(supabase, thread.vendor_profile_id));
-    if (refusal) failWindow(refusal);
+    if (refusal) return refused(refusal);
   }
-  if ((date as string) < todayManila) failWindow('Pick a meeting date from today onward.');
+  if ((date as string) < todayManila) return refused('Pick a meeting date from today onward.');
   if (eventDate && (date as string) >= eventDate) {
-    failWindow('Meetings must be scheduled before the event day.');
+    return refused('Meetings must be scheduled before the event day.');
   }
 
   const label = title ?? 'Meeting';
@@ -181,8 +171,7 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
     .maybeSingle();
   if (apptErr || !appt) {
     console.error('[negotiation] appointment insert failed:', apptErr?.message);
-    if (back) redirect(`${back}${back.includes('?') ? '&' : '?'}error=1`);
-    redirect(dest);
+    return refused(NOT_SENT);
   }
   const appointmentId = (appt as { appointment_id: string }).appointment_id;
 
@@ -268,6 +257,29 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
 
 type ThreadRole = { userId: string; thread: NonNullable<Awaited<ReturnType<typeof fetchThreadById>>>; role: 'couple' | 'vendor' };
 
+/**
+ * Which side of this conversation is the caller on? A host of the event, or the SHOP: its owner and its managers, the
+ * same people the database counts as the shop (`current_vendor_profile_ids`). Other staff are neither, and the page
+ * draws them no button (`canAnswer`).
+ */
+async function sideOfThread(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  thread: { event_id: string; vendor_profile_id: string },
+  userId: string,
+): Promise<'couple' | 'vendor' | null> {
+  const [coupleCheck, shopRole] = await Promise.all([
+    supabase
+      .from('event_members')
+      .select('event_id')
+      .eq('event_id', thread.event_id)
+      .eq('user_id', userId)
+      .eq('member_type', 'couple')
+      .maybeSingle(),
+    resolveVendorRoleForProfile(supabase, userId, thread.vendor_profile_id),
+  ]);
+  return coupleCheck.data ? 'couple' : canManageVendor(shopRole) ? 'vendor' : null;
+}
+
 /** Load the thread + resolve the caller's role, or null if unauthenticated /
  *  not an accepted thread / not a member. */
 async function loadThreadRole(
@@ -280,43 +292,44 @@ async function loadThreadRole(
   if (!user) return null;
   const thread = await fetchThreadById(supabase, threadId);
   if (!thread || thread.inquiry_status !== 'accepted') return null;
-  const [coupleCheck, vendorCheck] = await Promise.all([
-    supabase
-      .from('event_members')
-      .select('event_id')
-      .eq('event_id', thread.event_id)
-      .eq('user_id', user.id)
-      .eq('member_type', 'couple')
-      .maybeSingle(),
-    supabase
-      .from('vendor_profiles')
-      .select('vendor_profile_id')
-      .eq('vendor_profile_id', thread.vendor_profile_id)
-      .eq('user_id', user.id)
-      .maybeSingle(),
-  ]);
-  const role: 'couple' | 'vendor' | null = coupleCheck.data
-    ? 'couple'
-    : vendorCheck.data
-      ? 'vendor'
-      : null;
+  const role = await sideOfThread(supabase, thread, user.id);
   if (!role) return null;
   return { userId: user.id, thread, role };
 }
 
-/** The booked event_vendors row id for (event, vendor profile), or null. */
+/**
+ * The booking (event_vendors row) this conversation is about, `null` when there is none, or `'unread'` when it could not
+ * be read — which is never said as "not booked".
+ *
+ * The hosts read it with their own session. A supplier's session reads no `event_vendors` row at all, so for the
+ * supplier it is read here on the server — after `loadThreadRole` has proved the shop on this conversation is theirs,
+ * for this conversation's event and shop only, and only its id leaves. A supplier's change is for a booking that is made.
+ * There can be several rows: `pickChatBooking` picks the same one for both sides.
+ */
 async function resolveEventVendorId(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  eventId: string,
-  vendorProfileId: string,
-): Promise<string | null> {
-  const { data } = await supabase
+  { thread, role }: ThreadRole,
+  /** The quotation the deal changes. */
+  quoteId: string | null,
+): Promise<{ id: string | null } | 'unread'> {
+  const booking = (role === 'vendor' ? createAdminClient() : supabase)
     .from('event_vendors')
-    .select('vendor_id')
-    .eq('event_id', eventId)
-    .eq('marketplace_vendor_id', vendorProfileId)
-    .maybeSingle();
-  return (data as { vendor_id?: string } | null)?.vendor_id ?? null;
+    .select('vendor_id, service_id, package_role, status, created_at')
+    .eq('event_id', thread.event_id)
+    .eq('marketplace_vendor_id', thread.vendor_profile_id)
+    .is('archived_at', null);
+  const [rows, quote] = await Promise.all([
+    role === 'vendor' ? booking.in('status', [...BOOKED_EVENT_VENDOR_STATUSES]) : booking,
+    quoteId === null
+      ? { data: null, error: null }
+      : supabase.from('vendor_proposals').select('service_card_ids').eq('proposal_id', quoteId).maybeSingle(),
+  ]);
+  if (rows.error || quote.error) {
+    console.error('[negotiation] booking read failed:', (rows.error ?? quote.error)?.message);
+    return 'unread';
+  }
+  const cards = (quote.data as { service_card_ids: string[] | null } | null)?.service_card_ids ?? [];
+  return { id: pickChatBooking((rows.data ?? []) as ChatBookingRow[], cards) };
 }
 
 /** Best-effort notification to the party who did NOT act. */
@@ -402,7 +415,7 @@ async function respondChangeRequestFromChat(formData: FormData): Promise<void> {
     .select('title')
     .eq('change_order_id', changeOrderId)
     .maybeSingle();
-  await notifyChangeCounterparty(ctx!, (co as { title?: string } | null)?.title ?? 'Request', decision === 'accept' ? 'accepted' : 'declined');
+  await notifyChangeCounterparty(ctx, (co as { title?: string } | null)?.title ?? 'Request', decision === 'accept' ? 'accepted' : 'declined');
 
   if (back) {
     revalidatePath(revalidationTarget(back));
@@ -456,13 +469,13 @@ function parseAmendmentItems(raw: FormDataEntryValue | null): AmendmentItemInput
 }
 
 /** Latest live proposal for the thread's (event, vendor) — its total is the
- *  "current" baseline the amendment is shown against. Null if none. */
+ *  "current" baseline the amendment is shown against. Null if none, 'unread' if it could not be read. */
 async function latestProposal(
   supabase: Awaited<ReturnType<typeof createClient>>,
   eventId: string,
   vendorProfileId: string,
-): Promise<{ proposalId: string; totalCentavos: number } | null> {
-  const { data } = await supabase
+): Promise<{ proposalId: string; totalCentavos: number } | null | 'unread'> {
+  const { data, error } = await supabase
     .from('vendor_proposals')
     .select('proposal_id, total_centavos')
     .eq('event_id', eventId)
@@ -471,21 +484,23 @@ async function latestProposal(
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (error) {
+    console.error('[negotiation] quotation read failed:', error.message);
+    return 'unread';
+  }
   if (!data) return null;
   const row = data as { proposal_id: string; total_centavos: number };
   return { proposalId: row.proposal_id, totalCentavos: row.total_centavos };
 }
 
-/** Insert an amendment + its items (RLS-scoped) + post the in-thread card +
- *  notify. Returns the amendment_id or null. */
-async function insertAmendment(
+/** Write an amendment and its items (RLS-scoped). Returns the amendment_id, or null with nothing left open. */
+async function writeAmendment(
   supabase: Awaited<ReturnType<typeof createClient>>,
   ctx: ThreadRole,
   eventVendorId: string,
   baseProposalId: string | null,
   items: AmendmentItemInput[],
   note: string | null,
-  fallbackBody: string,
 ): Promise<string | null> {
   const { thread, role, userId } = ctx;
   const { data, error } = await supabase
@@ -520,7 +535,35 @@ async function insertAmendment(
       sort_order: idx,
     })),
   );
-  if (itemsErr) console.error('[negotiation] amendment items insert failed:', itemsErr.message);
+  if (itemsErr) {
+    console.error('[negotiation] amendment items insert failed:', itemsErr.message);
+    await takeBackAmendment(amendmentId);
+    return null;
+  }
+  return amendmentId;
+}
+
+/**
+ * Withdraw a deal this request has just written and shown to nobody. Whoever raised a deal cannot change it from their
+ * session, so the server does it, for that one new id only.
+ */
+async function takeBackAmendment(amendmentId: string): Promise<void> {
+  const { error } = await createAdminClient()
+    .from('proposal_amendments')
+    .update({ status: 'withdrawn', updated_at: new Date().toISOString() })
+    .eq('amendment_id', amendmentId)
+    .eq('status', 'proposed');
+  if (error) console.error('[negotiation] taking back an unshown deal failed:', error.message);
+}
+
+/** Post a written amendment's card in the conversation and tell the other side. */
+async function postAmendment(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ctx: ThreadRole,
+  amendmentId: string,
+  fallbackBody: string,
+): Promise<void> {
+  const { thread } = ctx;
 
   // sender_user_id / sender_role omitted — derived in the DB from auth.uid()
   // (migration 20271132839561); `authenticated` cannot write either column.
@@ -534,30 +577,24 @@ async function insertAmendment(
   if (cardErr) console.error('[negotiation] amendment card insert failed:', cardErr.message);
 
   await notifyChangeCounterparty(ctx, 'Deal', 'raised');
-  return amendmentId;
 }
 
 /**
  * 🔒 THE SUPPLIER LOCKED THIS QUOTATION (FINAL RULINGS 2026-11-09) — the hosts' counter-offer is refused BEFORE anything
- * is written (the counter path declines the original first, so a refusal after that would lose it). The database
+ * is written. The database
  * refuses the insert too (`proposal_amendments_respect_the_lock`); this is the half that says why.
  */
-async function refuseIfQuoteLocked(
+async function quoteLockedWords(
   supabase: Awaited<ReturnType<typeof createClient>>,
   ctx: ThreadRole,
-  back: string | null,
-  dest: string,
-): Promise<void> {
-  if (ctx.role !== 'couple') return;
-  const base = await latestProposal(supabase, ctx.thread.event_id, ctx.thread.vendor_profile_id);
-  if (!base) return;
-  if ((await askRefusal(supabase, 'quote', base.proposalId)) !== 'quote_locked') return;
-  if (back) redirect(`${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(LOCK_REFUSAL_WORDS.quote_locked)}`);
-  redirect(dest);
+  base: { proposalId: string } | null,
+): Promise<string | null> {
+  if (ctx.role !== 'couple' || !base) return null;
+  return (await askRefusal(supabase, 'quote', base.proposalId)) === 'quote_locked' ? LOCK_REFUSAL_WORDS.quote_locked : null;
 }
 
 /** createAmendmentFromChat — raise a bundled amendment. */
-export async function createAmendmentFromChat(formData: FormData): Promise<void> {
+export async function createAmendmentFromChat(formData: FormData): Promise<void | Refused> {
   const threadId = str(formData.get('thread_id'), 64);
   const back = safeReturn(formData.get('return_to'));
   const dest = back ?? '/dashboard';
@@ -565,34 +602,24 @@ export async function createAmendmentFromChat(formData: FormData): Promise<void>
 
   const items = parseAmendmentItems(formData.get('items'));
   const note = str(formData.get('note'), 2000);
-  if (!items) redirect(dest);
+  if (!items) return refused('Add at least one item, with a name.');
 
   const supabase = await createClient();
   const ctx = await loadThreadRole(supabase, threadId);
-  if (!ctx) redirect(dest);
-
-  const eventVendorId = await resolveEventVendorId(supabase, ctx.thread.event_id, ctx.thread.vendor_profile_id);
-  if (!eventVendorId) {
-    if (back) {
-      redirect(
-        `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent('Book this supplier first to send quote changes.')}`,
-      );
-    }
-    redirect(dest);
-  }
-  await refuseIfQuoteLocked(supabase, ctx!, back, dest);
+  if (!ctx) return refused(NOT_YOURS_TO_SEND);
 
   const base = await latestProposal(supabase, ctx.thread.event_id, ctx.thread.vendor_profile_id);
-  const n = items!.length;
-  await insertAmendment(
-    supabase,
-    ctx!,
-    eventVendorId!,
-    base?.proposalId ?? null,
-    items!,
-    note,
-    `🧾 Deal — ${formatCount(n)} item${n === 1 ? "" : "s"}`,
-  );
+  if (base === 'unread') return refused(NOT_SENT);
+  const booking = await resolveEventVendorId(supabase, ctx, base?.proposalId ?? null);
+  if (booking === 'unread') return refused(NOT_SENT);
+  if (!booking.id) return refused(notBookedWords(ctx.role));
+  const locked = await quoteLockedWords(supabase, ctx, base);
+  if (locked) return refused(locked);
+
+  const n = items.length;
+  const amendmentId = await writeAmendment(supabase, ctx, booking.id, base?.proposalId ?? null, items, note);
+  if (!amendmentId) return refused(NOT_SENT);
+  await postAmendment(supabase, ctx, amendmentId, `🧾 Deal — ${formatCount(n)} item${n === 1 ? "" : "s"}`);
 
   if (back) {
     revalidatePath(revalidationTarget(back));
@@ -602,7 +629,7 @@ export async function createAmendmentFromChat(formData: FormData): Promise<void>
 }
 
 /** respondAmendmentFromChat — the counterparty accepts / declines the bundle. */
-export async function respondAmendmentFromChat(formData: FormData): Promise<void> {
+export async function respondAmendmentFromChat(formData: FormData): Promise<void | Refused> {
   const threadId = str(formData.get('thread_id'), 64);
   const amendmentId = str(formData.get('amendment_id'), 64);
   const back = safeReturn(formData.get('return_to'));
@@ -613,11 +640,11 @@ export async function respondAmendmentFromChat(formData: FormData): Promise<void
 
   const supabase = await createClient();
   const ctx = await loadThreadRole(supabase, threadId);
-  if (!ctx) redirect(dest);
+  if (!ctx) return refused(NOT_YOURS_TO_SEND);
 
   // Single-winner + counterparty: only a 'proposed' amendment the actor did NOT
   // raise may be resolved. RLS scopes the row to this relationship.
-  const { data: updated } = await supabase
+  const { data: updated, error: answerErr } = await supabase
     .from('proposal_amendments')
     .update({
       status: decision === 'accept' ? 'accepted' : 'declined',
@@ -626,21 +653,28 @@ export async function respondAmendmentFromChat(formData: FormData): Promise<void
     })
     .eq('amendment_id', amendmentId)
     .eq('status', 'proposed')
-    .neq('raised_by', ctx!.role)
+    .neq('raised_by', ctx.role)
     .select('amendment_id');
 
   if (updated && updated.length > 0) {
     // 🔒 AN APPROVED CLAIM CHANGE IS LOCKABLE (DECISION_LOG 2026-11-13): when the couple accepts a supplier's claim-door
     // change, the quote staged beside it becomes their accepted quote, so Lock can book it. A no-op for any other Deal.
-    if (decision === 'accept' && ctx!.role === 'couple') {
+    if (decision === 'accept' && ctx.role === 'couple') {
       await acceptClaimChangeQuote(createAdminClient(), {
         amendmentId,
-        eventId: ctx!.thread.event_id,
-        shopId: ctx!.thread.vendor_profile_id,
-        coupleUserId: ctx!.userId,
+        eventId: ctx.thread.event_id,
+        shopId: ctx.thread.vendor_profile_id,
+        coupleUserId: ctx.userId,
       }).catch((e: unknown) => console.error('[negotiation] claim quote accept failed:', e));
     }
-    await notifyChangeCounterparty(ctx!, 'Deal', decision === 'accept' ? 'accepted' : 'declined');
+    await notifyChangeCounterparty(ctx, 'Deal', decision === 'accept' ? 'accepted' : 'declined');
+  } else {
+    if (answerErr) {
+      console.error('[negotiation] deal answer failed:', answerErr.message);
+      return refused(NOT_SENT);
+    }
+    if (back) revalidatePath(revalidationTarget(back));
+    return refused(ALREADY_ANSWERED);
   }
 
   if (back) {
@@ -651,7 +685,7 @@ export async function respondAmendmentFromChat(formData: FormData): Promise<void
 }
 
 /** counterAmendmentFromChat — decline the current bundle AND raise a new one. */
-export async function counterAmendmentFromChat(formData: FormData): Promise<void> {
+export async function counterAmendmentFromChat(formData: FormData): Promise<void | Refused> {
   const threadId = str(formData.get('thread_id'), 64);
   const originalId = str(formData.get('amendment_id'), 64);
   const back = safeReturn(formData.get('return_to'));
@@ -660,40 +694,42 @@ export async function counterAmendmentFromChat(formData: FormData): Promise<void
 
   const items = parseAmendmentItems(formData.get('items'));
   const note = str(formData.get('note'), 2000);
-  if (!items) redirect(dest);
+  if (!items) return refused('Add at least one item, with a name.');
 
   const supabase = await createClient();
   const ctx = await loadThreadRole(supabase, threadId);
-  if (!ctx) redirect(dest);
+  if (!ctx) return refused(NOT_YOURS_TO_SEND);
 
-  const eventVendorId = await resolveEventVendorId(supabase, ctx.thread.event_id, ctx.thread.vendor_profile_id);
-  if (!eventVendorId) redirect(dest);
-  await refuseIfQuoteLocked(supabase, ctx!, back, dest);
+  const base = await latestProposal(supabase, ctx.thread.event_id, ctx.thread.vendor_profile_id);
+  if (base === 'unread') return refused(NOT_SENT);
+  const booking = await resolveEventVendorId(supabase, ctx, base?.proposalId ?? null);
+  if (booking === 'unread') return refused(NOT_SENT);
+  if (!booking.id) return refused(notBookedWords(ctx.role));
+  const locked = await quoteLockedWords(supabase, ctx, base);
+  if (locked) return refused(locked);
 
-  // Decline the original (counterparty + single-winner), then raise the counter.
-  const { data: declined } = await supabase
+  // The counter is written first, and the original is closed after it, so a write that fails leaves the original open.
+  // One winner: only a 'proposed' deal the other side raised is closed here. If somebody answered it meanwhile, the
+  // counter is taken back before anybody is shown it.
+  const amendmentId = await writeAmendment(supabase, ctx, booking.id, base?.proposalId ?? null, items, note);
+  if (!amendmentId) return refused(NOT_SENT);
+  const { data: declined, error: declineErr } = await supabase
     .from('proposal_amendments')
     .update({ status: 'declined', decline_reason: 'Countered', updated_at: new Date().toISOString() })
     .eq('amendment_id', originalId)
+    .eq('event_id', ctx.thread.event_id)
+    .eq('vendor_profile_id', ctx.thread.vendor_profile_id)
     .eq('status', 'proposed')
-    .neq('raised_by', ctx!.role)
+    .neq('raised_by', ctx.role)
     .select('amendment_id');
-  if (!declined || declined.length === 0) {
-    if (back) redirect(`${back}${back.includes('?') ? '&' : '?'}error=1`);
-    redirect(dest);
+  if (declineErr || !declined || declined.length === 0) {
+    if (declineErr) console.error('[negotiation] closing the original failed:', declineErr.message);
+    await takeBackAmendment(amendmentId);
+    if (back) revalidatePath(revalidationTarget(back));
+    return refused(declineErr ? NOT_SENT : ALREADY_ANSWERED);
   }
-
-  const base = await latestProposal(supabase, ctx.thread.event_id, ctx.thread.vendor_profile_id);
-  const n = items!.length;
-  await insertAmendment(
-    supabase,
-    ctx!,
-    eventVendorId!,
-    base?.proposalId ?? null,
-    items!,
-    note,
-    `🧾 Counter deal — ${formatCount(n)} item${n === 1 ? "" : "s"}`,
-  );
+  const n = items.length;
+  await postAmendment(supabase, ctx, amendmentId, `🧾 Counter deal — ${formatCount(n)} item${n === 1 ? "" : "s"}`);
 
   if (back) {
     revalidatePath(revalidationTarget(back));
@@ -853,11 +889,10 @@ export async function lockDeal(formData: FormData): Promise<void> {
     }
     redirect(dest);
   };
-  const eventVendorId = await resolveEventVendorId(
-    supabase,
-    ctx.thread.event_id,
-    ctx.thread.vendor_profile_id,
-  );
+  const booking = await resolveEventVendorId(supabase, ctx, am.base_proposal_id ?? null);
+  // A booking we could not read is not "no booking": freezing the price then would record a deal nobody was asked for.
+  if (booking === 'unread') failBack('We could not book this deal just now — please try again.');
+  const eventVendorId = booking === 'unread' ? null : booking.id;
   // ── DID THIS PRESS BOOK ANYBODY, OR ONLY ASK? ────────────────────────────
   // Under PR-H (live) the usual answer is ASK. The supplier must not then be
   // told "Couple accepted: Deal locked" on top of "A couple wants to book you"

@@ -1,6 +1,6 @@
 -- a_saved_off_is_off
 -- Who the hosts closed out of the supplier chats, split by who holds the seat:
---   a helper: Suppliers saved as Off is Off. A part nobody set closes nothing here.
+--   a helper: a part a host pressed Off (`hosts_off`) is Off. A part nobody set closes nothing here.
 --   a coordinator: only the hosts' one switch, Off as a whole, closes them (21 Nov 2026).
 -- A person's own shop's chat always stays theirs, by their shop and not by their seat.
 
@@ -59,10 +59,12 @@ AS $function$
         SELECT 1 FROM public.event_moderators m
          WHERE m.event_id = p_event_id AND m.user_id = p_user_id
            AND m.accepted_at IS NOT NULL AND m.removed_at IS NULL
-           AND m.role_subtype IS DISTINCT FROM 'wedding_planner_external'
-           AND jsonb_typeof(m.permissions_json -> 'areas') = 'object'
-           AND (m.permissions_json -> 'areas') ? 'vendors'
-           AND COALESCE(m.permissions_json -> 'areas' ->> 'vendors', '') = '');
+           AND m.role_subtype IN ('viewer', 'family_helper')
+           AND (m.permissions_json -> 'hosts_off') ? 'vendors'
+           AND COALESCE(m.permissions_json -> 'areas' ->> 'vendors', '') = ''
+           AND NOT EXISTS (
+             SELECT 1 FROM public.event_members c
+              WHERE c.event_id = m.event_id AND c.user_id = m.user_id AND c.member_type = 'couple'));
 $function$;
 REVOKE ALL ON FUNCTION public.seat_is_out_of_the_chats(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.seat_is_out_of_the_chats(uuid, uuid) TO service_role;
@@ -147,4 +149,35 @@ AS $function$
                     AND g.event_id = p_event_id AND g.deleted_at IS NULL) THEN 'guest'
     ELSE NULL
   END;
+$function$;
+
+-- The parts closed to the caller: a helper's saved Off counts for every part, not the Hub and the Mood Board alone.
+CREATE OR REPLACE FUNCTION public.seat_closed_event_ids(p_area text)
+RETURNS SETOF uuid
+LANGUAGE sql
+STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+  SELECT m.event_id
+    FROM public.event_moderators m
+   WHERE m.user_id = auth.uid()
+     AND m.accepted_at IS NOT NULL
+     AND m.removed_at IS NULL
+     AND (public.seat_is_a_suppliers(m.event_id, m.user_id)
+          OR m.event_id IN (SELECT public.switched_off_event_ids()))
+     AND (p_area IS NULL OR public.moderator_area_level(m.event_id, p_area) IS NULL)
+  -- Any part of a helper's seat a host pressed Off.
+  UNION ALL
+  SELECT m.event_id
+    FROM public.event_moderators m
+   WHERE p_area IS NOT NULL
+     AND m.user_id = auth.uid()
+     AND m.accepted_at IS NOT NULL
+     AND m.removed_at IS NULL
+     AND m.role_subtype IN ('viewer', 'family_helper')
+     AND (m.permissions_json -> 'hosts_off') ? p_area
+     AND COALESCE(m.permissions_json -> 'areas' ->> p_area, '') = ''
+     AND NOT EXISTS (
+       SELECT 1 FROM public.event_members c
+        WHERE c.event_id = m.event_id AND c.user_id = m.user_id AND c.member_type = 'couple');
 $function$;

@@ -304,5 +304,5 @@ test('7 · an approved claim change is lockable: a real quote, exactly the accep
   assert.match(accept, /status: 'accepted'/);
 
   const respond = body(read('app/_components/negotiation-actions.ts'), 'respondAmendmentFromChat');
-  assert.match(respond, /decision === 'accept' && ctx!\.role === 'couple'\) \{\s*await acceptClaimChangeQuote\(/);
+  assert.match(respond, /decision === 'accept' && ctx\.role === 'couple'\) \{\s*await acceptClaimChangeQuote\(/);
 });

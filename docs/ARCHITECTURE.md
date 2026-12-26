@@ -45,8 +45,8 @@ Checks: `/verify-wiring`, `/audit` (`.claude/commands/`). Hooks: `.claude/settin
 
 | Workflow | Trigger | Builds the app? |
 |---|---|---|
-| `ci.yml` | every PR + push to main | yes — `pnpm --filter @setnayan/web build` |
-| `e2e.yml` | every PR + push to main | **yes, a second full build** — `pnpm --filter @setnayan/web build` |
+| `ci.yml` | every PR; main every two hours (`main-checks.yml`) | yes — `pnpm --filter @setnayan/web build` |
+| `e2e.yml` | every PR; main every two hours (`main-checks.yml`) | **yes, a second full build** — `pnpm --filter @setnayan/web build` |
 | `release-rehearsal.yml` | manual | yes |
 | `supabase-migrations.yml` | manual | — |
 | `build-desktop.yml` | manual | `tauri build` |

@@ -2085,7 +2085,7 @@ export async function finalizeVendor(
     // IS the couple's chosen pick for that leaf category, so stamp it as the
     // RECOMMENDED #1 pick here. This activates the vendor-side "From Your
     // Vendors" editorial-media feature + the #1-match stat, both of which gate
-    // on selection_match_rank = 1 (findRecommendedEventVendorId,
+    // on selection_match_rank = 1 (getEditorialEligibility,
     // lib/editorial-vendor-media.ts; editorial firstPick stat,
     // app/[slug]/_components/editorial/data.ts). Idempotent — the write always
     // sets rank=1 on the lock transition, and the lock path is guarded against

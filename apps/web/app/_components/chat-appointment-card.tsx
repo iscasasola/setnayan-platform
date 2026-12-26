@@ -36,6 +36,8 @@ type Props = {
   vendorProfileId: string;
   returnPath: string;
   eventDate: string | null;
+  /** Staff who may not answer for the shop see no button. */
+  canAnswer?: boolean;
 };
 
 function formatWhen(iso: string | null): string {
@@ -67,10 +69,11 @@ export function ChatAppointmentCard({
   vendorProfileId,
   returnPath,
   eventDate,
+  canAnswer = true,
 }: Props) {
   const [reviseOpen, setReviseOpen] = useState(false);
   const isProposer = data.initiated_by === viewerRole;
-  const canAct = data.status === 'proposed' && !isProposer;
+  const canAct = canAnswer && data.status === 'proposed' && !isProposer;
   const st = STATUS[data.status];
   const isVirtual = meetingModeOf(data.kind) === 'virtual';
   const live = data.status === 'proposed' || data.status === 'confirmed';

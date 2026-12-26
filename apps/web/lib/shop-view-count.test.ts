@@ -139,5 +139,5 @@ test('4 · every "opened your page" reader counts couples; the live render reads
   const page = src('app/v/[slug]/page.tsx');
   assert.match(page, /const viewCtx = await readShopViewContext\(\);\s*after\(\(\) =>\s*recordShopViewWith\(/);
   assert.doesNotMatch(page, /after\(\(\) =>\s*recordVendorProfileView\(/, 'the render reads the request inside after() again');
-  assert.match(src('lib/record-vendor-view.ts'), /recordShopViewWith\(createAdminClient\(\), input, await readShopViewContext\(\{ mint: true \}\)\)/);
+  assert.match(src('lib/record-vendor-view.ts'), /recordShopViewWith\(createAdminClient\(\), \{ \.\.\.input, eventId: null \}, await readShopViewContext\(\{ mint: true \}\)\)/);
 });

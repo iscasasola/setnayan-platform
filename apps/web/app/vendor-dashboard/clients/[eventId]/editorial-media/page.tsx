@@ -3,7 +3,11 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import { partReadOutcome } from '@/lib/vendor-part-read';
+import { routes } from '@/lib/routes';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
+import { storyAddsClosedWords, storyAddsOpensWords, storyAddsUntilWords } from '@/lib/story-photo-adds';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import type { ExistingMedia } from './_components/editorial-media-studio';
 import { EditorialMediaBody, type EditorialEligibilityView } from './editorial-media-body';
@@ -15,9 +19,9 @@ export const metadata = { title: 'From your camera · Supplier' };
 /**
  * Vendor "From Your Vendors" submit surface (iteration 0046, Inc 2). Visible
  * only to the couple's RECOMMENDED pick (event_vendors.selection_match_rank=1)
- * for a category on this event. They add up to 3 photos + 3 five-second clips
+ * for a category on this event, for 30 days after it (lib/story-photo-adds.ts). They add up to 3 photos + 3 five-second clips
  * of their day-of service; clips bake to a boomerang in the browser. The media
- * auto-shows on the couple's editorial once it clears the NSFW screen.
+ * is checked by the picture screen, then the hosts choose what enters their Story.
  */
 export default async function VendorEditorialMediaPage({
   params,
@@ -41,6 +45,18 @@ export default async function VendorEditorialMediaPage({
     return <EventLockedPage eventId={eventId} gate={feeGate} />;
   }
 
+  // The client's own page and its other parts ask this brief first; this part asks it too. Its gates are an answer —
+  // back to Clients, as always. A brief that did not answer is SAID, with no event name on the line.
+  const { data: brief, error: briefErr } = await supabase.rpc('get_vendor_event_brief', { p_event_id: eventId });
+  const briefRead = partReadOutcome(briefErr, brief);
+  if (briefRead === 'gate') redirect(routes.vendorDashboard.customersList());
+  if (briefRead === 'failed') {
+    logQueryError('VendorEditorialMedia.brief', briefErr!, { eventId }, 'graceful_degrade');
+    return (
+      <EditorialMediaBody eventId={eventId} eventName={null} vendorProfileId={profile.vendor_profile_id} view={{ kind: 'unread' }} />
+    );
+  }
+
   const admin = createAdminClient();
   // ⏱ ONE ROUND TRIP: the eligibility and the event's name ask nothing of each other. Only the eligibility can throw,
   // and it was the first of the two, so the batch rejects exactly when, and with what, it did alone.
@@ -48,9 +64,10 @@ export default async function VendorEditorialMediaPage({
     getEditorialEligibility(admin, eventId, profile.vendor_profile_id),
     admin.from('events').select('display_name').eq('event_id', eventId).maybeSingle(),
   ]);
-  // Hard gate (matches the submit action): only show the upload studio when the
-  // booking is the couple's recommended pick AND confirmed complete.
-  const eventVendorId = eligibility.eligible ? eligibility.eventVendorId : null;
+  // Hard gate (matches the submit action): the couple's recommended pick, while adding is open. Once it has closed the
+  // shop still sees, and may remove, what it added.
+  const { adds, gate } = eligibility;
+  const eventVendorId = adds === 'open' || adds === 'closed' ? eligibility.eventVendorId : null;
 
   if (evErr) console.error('[supabase-error] editorial-media: event name read', evErr);
 
@@ -62,7 +79,7 @@ export default async function VendorEditorialMediaPage({
   if (eventVendorId) {
     const { data: rows, error: rowsErr } = await admin
       .from('editorial_vendor_media')
-      .select('media_id, media_type, still_r2_key, boomerang_r2_key, caption, moderation_state, hidden_by_couple')
+      .select('media_id, media_type, still_r2_key, boomerang_r2_key, caption, moderation_state, hidden_by_couple, status')
       .eq('event_id', eventId)
       .eq('vendor_profile_id', profile.vendor_profile_id)
       .order('sort_order', { ascending: true })
@@ -83,6 +100,7 @@ export default async function VendorEditorialMediaPage({
         caption: (r.caption as string | null) ?? null,
         moderationState: String(r.moderation_state ?? 'unscreened'),
         hiddenByCouple: Boolean(r.hidden_by_couple),
+        chosen: r.status === 'approved' ? 'in' : r.status === 'rejected' ? 'out' : 'waiting',
       })),
     );
   }
@@ -90,9 +108,11 @@ export default async function VendorEditorialMediaPage({
   const view: EditorialEligibilityView = eligibility.unread
     ? { kind: 'unread' }
     : eventVendorId
-    ? { kind: 'open', existing, existingUnread }
+    ? adds === 'closed'
+      ? { kind: 'closed', existing, existingUnread, words: storyAddsClosedWords(gate) }
+      : { kind: 'open', existing, existingUnread, until: storyAddsUntilWords(gate) }
     : eligibility.isRecommendedPick
-      ? { kind: 'almost', disputed: Boolean(eligibility.isDisputed) }
+      ? { kind: 'almost', disputed: Boolean(eligibility.isDisputed), opens: storyAddsOpensWords(gate) }
       : { kind: 'not-recommended' };
   return (
     <EditorialMediaBody

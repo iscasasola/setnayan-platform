@@ -251,7 +251,7 @@ test('v16 ③ · specialties compile: picks in ink + "+ Add" when closed, every 
   // Ruling 5820: the read moved to the ONE loader every picker door shares; the page calls it.
   assert.match(PAGE, /getServicePickerSpecialties\(supabase, serviceTree\)/);
   assert.match(read('lib/service-picker-tree.server.ts'), /fetchCategoryChipRefinementsMany\(/);
-  assert.match(ACTIONS, /await mergeServiceRefinements\(admin, vendorProfileId as string, svc, fd\)/);
+  assert.match(ACTIONS, /await mergeServiceRefinements\(admin, vendorProfileId as string, svc, fd, admin\)/);
 });
 
 test('v16 ④ → v19 · under each ticked event, ONLY the services it takes as chips; none on → refused', () => {

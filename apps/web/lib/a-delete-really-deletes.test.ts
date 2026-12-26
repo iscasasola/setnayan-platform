@@ -25,6 +25,16 @@ import { fileURLToPath } from 'node:url';
 import { stripComments } from './strip-comments';
 import { EVENT_MEDIA_KEY_SETS, planPapicRowDeletes } from './event-media-sweep-core';
 
+/* `server-only` is a no-op outside the bundler, so the shared question can be called here with a stand-in client. */
+{
+  const Mod = require('node:module');
+  const load = Mod._load;
+  Mod._load = function (request: string, ...rest: unknown[]) {
+    return request === 'server-only' ? {} : load.call(this, request, ...rest);
+  };
+}
+const { filesOnlyThisPhotoNames } = require('./papic-files-named-elsewhere.server') as typeof import('./papic-files-named-elsewhere.server');
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ACTIONS = resolve(
   HERE,
@@ -158,6 +168,39 @@ test('the celebration sweep and the single-photo delete see the IDENTICAL key se
   const single = planPapicRowDeletes({ table: 'papic_photos', eventId: E, row });
   assert.equal(single.deletes.length, EVENT_MEDIA_KEY_SETS.papic.length);
   assert.equal(EVENT_MEDIA_KEY_SETS.guestCapture.length, EVENT_MEDIA_KEY_SETS.papic.length);
+});
+
+// ─── A file another record names ────────────────────────────────────────────
+
+test('only the files this photo alone names are handed back; a failed question throws, a missing photo is null', async () => {
+  const { deletes } = planPapicRowDeletes({
+    table: 'papic_photos',
+    eventId: E,
+    row: { r2_object_key: `r2://setnayan-media/papic/event-${E}/seat-s/a.mp4`, clip_web_r2_key: `r2://setnayan-media/papic/event-${E}/seat-t/b.jpg` },
+  });
+  const asked: unknown[] = [];
+  const admin = (answer: { data: unknown; error: unknown }) =>
+    ({ rpc: async (fn: string, args: unknown) => (asked.push([fn, args]), answer) }) as never;
+  const photo = { table: 'papic_photos', id: 'p1' } as const;
+  const mine = await filesOnlyThisPhotoNames(admin({ data: [`r2://setnayan-media/papic/event-${E}/seat-t/b.jpg`], error: null }), photo, deletes);
+  assert.deepEqual(mine, [deletes[0]]);
+  assert.equal(mine![0], deletes[0], 'the executor accepts only the planner’s own target, never a copy of it');
+  assert.deepEqual(asked, [['papic_files_named_elsewhere', {
+    p_source_table: 'papic_photos', p_source_id: 'p1', p_refs: deletes.map((d) => `r2://${d.bucket}/${d.key}`),
+  }]]);
+  assert.deepEqual(await filesOnlyThisPhotoNames(admin({ data: [], error: null }), photo, deletes), deletes);
+  assert.equal(await filesOnlyThisPhotoNames(admin({ data: null, error: null }), photo, deletes), null);
+  await assert.rejects(filesOnlyThisPhotoNames(admin({ data: null, error: new Error('no') }), photo, deletes));
+  await assert.rejects(filesOnlyThisPhotoNames(admin({ data: 'odd', error: null }), photo, deletes));
+});
+
+test('the host’s delete asks before any file goes, and a failed question deletes nothing', () => {
+  const body = read(ACTIONS).slice(read(ACTIONS).indexOf('export async function deletePhotoForever'));
+  const ask = body.indexOf('mine = await filesOnlyThisPhotoNames(admin, { table, id }, plan.deletes)');
+  const loop = body.indexOf('for (const target of mine ?? [])');
+  assert.ok(ask > 0 && ask < loop && loop < body.indexOf('executeCleanupDelete(target)'));
+  assert.match(body.slice(ask, loop), /catch \(err\) \{[\s\S]*if \(bulk\) \{ out\.failed \+= 1; continue; \}\s*redirect\(`\$\{home\}\?error=delete_failed`\)/);
+  assert.equal((body.match(/executeCleanupDelete\(/g) ?? []).length, 1, 'a second place deletes files');
 });
 
 // ─── What the action does with the plan ─────────────────────────────────────

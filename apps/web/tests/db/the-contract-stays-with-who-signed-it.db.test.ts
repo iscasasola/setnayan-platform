@@ -214,8 +214,8 @@ test('a couple cannot write a false client name onto a supplier’s contract', a
      (`vendor_contracts_event_member_read`); every write policy keys on the
      vendor's own profile. So the couple cannot reach the column at all.
 
-     🔑 ASSERT THE OUTCOME, NOT A THROW — under RLS the UPDATE is filtered to
-     zero rows and resolves happily. */
+     Since 20271404454332 no signed-in session holds a write on this table at
+     all, so the UPDATE is refused by name. The outcome is still read back. */
   const { vendorProfileId } = await newVendor();
   const coupleU = await db.query<{ id: string }>(
     `INSERT INTO auth.users (email) VALUES ($1) RETURNING id`,
@@ -239,9 +239,9 @@ test('a couple cannot write a false client name onto a supplier’s contract', a
     'The test has no identity — without auth.uid() every policy matches nothing and this passes for the wrong reason.',
   );
   try {
-    await db.query(
-      `UPDATE public.vendor_contracts SET client_name_at_delete = 'Somebody Else' WHERE contract_id = $1`,
-      [contractId],
+    await assert.rejects(
+      db.query(`UPDATE public.vendor_contracts SET client_name_at_delete = 'Somebody Else' WHERE contract_id = $1`, [contractId]),
+      (e: { code?: string }) => e.code === '42501',
     );
   } finally {
     await db.exec(`RESET ROLE`).catch(() => {});

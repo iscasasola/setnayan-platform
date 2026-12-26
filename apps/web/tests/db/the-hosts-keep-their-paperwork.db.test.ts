@@ -1,7 +1,7 @@
 /**
- * THE HOSTS KEEP THEIR PAPERWORK (migration 20271405388127).
+ * THE HOSTS KEEP THEIR PAPERWORK AND THEIR SPECIAL DATES (migration 20271405388127).
  *
- * Each person reads, adds and changes a paper of one event. The hosts do, with a seat or without one; a coordinator's
+ * Each person reads, adds, changes and removes a paper, and a special date, of one event. The hosts do, with a seat or without one; a coordinator's
  * seat does; a helper who only views reads and changes nothing; a guest, a host of another event and a stranger see
  * nothing. The answer is counted in rows, because a refused UPDATE is an empty success.
  *
@@ -61,16 +61,24 @@ before(async () => {
   await seat('views', 'viewer', { areas: { guest_list: 'view', schedule: 'view' } });
   await seat('removed', 'wedding_planner_external', { edit_all: true }, true);
   await db.query(`INSERT INTO public.event_paperwork (event_id, document_type) VALUES ($1, 'marriage_license')`, [event]);
+  await db.query(`INSERT INTO public.event_meaningful_dates (event_id, meaningful_date, kind) VALUES ($1, '2020-02-02', 'honor')`, [event]);
 });
 after(async () => {
   await db?.exec('ROLLBACK').catch(() => {});
   await db?.close();
 });
 
-const PRESSES = {
-  read: `SELECT 1 FROM public.event_paperwork WHERE event_id = $1`,
-  add: `INSERT INTO public.event_paperwork (event_id, document_type) VALUES ($1, 'cenomar_partner_1') RETURNING 1`,
-  change: `UPDATE public.event_paperwork SET status = 'requested' WHERE event_id = $1 RETURNING 1`,
+const TABLES = {
+  'the paperwork': {
+    read: `SELECT 1 FROM public.event_paperwork WHERE event_id = $1`,
+    add: `INSERT INTO public.event_paperwork (event_id, document_type) VALUES ($1, 'cenomar_partner_1') RETURNING 1`,
+    change: `UPDATE public.event_paperwork SET status = 'requested' WHERE event_id = $1 RETURNING 1`,
+  },
+  'the special dates': {
+    read: `SELECT 1 FROM public.event_meaningful_dates WHERE event_id = $1`,
+    add: `INSERT INTO public.event_meaningful_dates (event_id, meaningful_date, kind) VALUES ($1, '2021-03-03', 'avoid') RETURNING 1`,
+    change: `UPDATE public.event_meaningful_dates SET note = 'Kept' WHERE event_id = $1 RETURNING 1`,
+  },
 } as const;
 
 const EVERYTHING = { read: 1, add: 1, change: 1 };
@@ -86,18 +94,23 @@ const EXPECTED: Record<string, object> = {
   stranger: NOTHING,
 };
 
-for (const [who, expected] of Object.entries(EXPECTED))
-  test(`${who} reads, adds and changes a paper as the event's access says`, async () => {
-    const got: Record<string, unknown> = {};
-    for (const [press, sql] of Object.entries(PRESSES)) got[press] = await as(who, sql);
-    assert.deepEqual(got, expected);
-  });
+for (const [table, presses] of Object.entries(TABLES))
+  for (const [who, expected] of Object.entries(EXPECTED))
+    test(`${table}: ${who} reads, adds and changes as the event's access says`, async () => {
+      const got: Record<string, unknown> = {};
+      for (const [press, sql] of Object.entries(presses)) got[press] = await as(who, sql);
+      assert.deepEqual(got, expected);
+    });
 
 test('the host of the test holds no seat, so it is the membership that lets them in', async () => {
   assert.equal(await one<number>(`SELECT count(*)::int AS v FROM public.event_moderators WHERE user_id = $1`, [uid.host]), 0);
 });
 
-test('removing a paper follows the same rule as changing it', async () => {
-  const rule = (cmd: string) => one<string>(`SELECT qual AS v FROM pg_policies WHERE tablename = 'event_paperwork' AND policyname = $1`, [`event_paperwork_host_${cmd}`]);
-  assert.equal(await rule('delete'), await rule('update'));
+test('removing follows the same rule as changing, on both tables', async () => {
+  for (const table of ['event_paperwork', 'event_meaningful_dates']) {
+    const rule = (cmd: string) => one<string>(`SELECT qual AS v FROM pg_policies WHERE tablename = $1 AND policyname = $2`, [table, `${table}_host_${cmd}`]);
+    const change = await rule('update');
+    assert.match(change, /current_couple_event_ids/);
+    assert.equal(await rule('delete'), change);
+  }
 });

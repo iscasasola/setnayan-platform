@@ -42,6 +42,8 @@ export function PortfolioForm({
   addOnly = false,
   pickedFiles = null,
   onSaved,
+  saveWhenUploaded = false,
+  onBusy,
 }: {
   vendorProfileId: string;
   storedRefs: string[];
@@ -64,10 +66,16 @@ export function PortfolioForm({
   pickedFiles?: readonly File[] | null;
   /** After a save that went through, the refs it ADDED (the Cover menu pre-picks the first as the cover). */
   onSaved?: (added: string[]) => void;
+  /** 💾 A screen that says "Changes save on their own" (`/open-shop/logo`): the uploaded photo is saved without a second press. */
+  saveWhenUploaded?: boolean;
+  /** True while a photo is uploading or its save is on its way — the screen's own way forward waits for it. */
+  onBusy?: (busy: boolean) => void;
 }) {
-  const [state, formAction] = useActionState(notThroughAction<FieldSaveResult | null>(updateVendorProfileField, { ok: false, error: NOT_THROUGH }), null);
+  const [state, formAction, saving] = useActionState(notThroughAction<FieldSaveResult | null>(updateVendorProfileField, { ok: false, error: NOT_THROUGH }), null);
   const initial = useMemo(() => [...storedRefs, ...(labPicked ?? [])], [storedRefs, labPicked]);
   const [refs, setRefs] = useState<string[]>(initial);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [uploading, setUploading] = useState(false);
   const dirty = refs.length !== storedRefs.length || refs.some((r, i) => r !== storedRefs[i]);
   // The save's own moment reads the list as it was pressed — never re-fired by a later edit.
   const savedRef = useRef({ refs, storedRefs, onSaved });
@@ -84,6 +92,23 @@ export function PortfolioForm({
       toast.error(state.error);
     }
   }, [state, toast]);
+
+  // Each uploaded list is sent once; one the server refused waits for the person's own press on Save.
+  const [sentList, setSentList] = useState('');
+  const list = refs.join('\n');
+  const waitingToSend = saveWhenUploaded && dirty && list !== sentList;
+  useEffect(() => {
+    if (!waitingToSend || uploading || saving) return;
+    setSentList(list);
+    formRef.current?.requestSubmit();
+  }, [waitingToSend, uploading, saving, list]);
+  const busy = uploading || saving || waitingToSend;
+  const tellBusy = useRef(onBusy);
+  tellBusy.current = onBusy;
+  useEffect(() => {
+    tellBusy.current?.(busy);
+  }, [busy]);
+  useEffect(() => () => tellBusy.current?.(false), []);
 
   const counter = portfolioCounter(new Set(refs.filter(Boolean)).size);
   const saveLabel = portfolioSaveLabel(portfolioAdded(storedRefs, refs));
@@ -104,14 +129,15 @@ export function PortfolioForm({
         <span style={{ color: 'var(--m-slate-3)' }}>{counter.right}</span>
       </div>
 
-      <form action={formAction} className="mt-3 space-y-3">
+      <form ref={formRef} action={formAction} className="mt-3 space-y-3">
         <input type="hidden" name="field" value="portfolio" />
         {addOnly ? initial.map((r) => <input key={r} type="hidden" name="portfolio_r2_keys" value={r} />) : null}
         <FileUpload
           bucket="media"
           pathPrefix={`vendors/${vendorProfileId}/portfolio`}
           name="portfolio_r2_keys"
-          unsavedHint="press Save below"
+          unsavedHint={saveWhenUploaded ? null : 'press Save below'}
+          onBusy={setUploading}
           currentValue={addOnly ? [] : initial}
           initialDisplayUrls={addOnly ? {} : displayMap}
           multiple

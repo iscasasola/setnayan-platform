@@ -20,6 +20,8 @@ import { closingCopy } from '@/lib/thread-closing-copy';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePaxWithSource } from '@/lib/pax';
 import { YOUR_ESTIMATE } from '@/lib/live-pax-source';
 import { parseThreadView } from '@/lib/thread-view';
+import { readClosedChatsWords } from '@/lib/closed-chats.server';
+import { CoupleChatsEmpty } from '../_components/couple-chats-empty';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { deriveThreadStage } from '@/lib/vendor-thread-stage';
 import { THREAD_STAGE_HAS_AGREEMENT } from '@/lib/vendor-thread-tools';
@@ -108,7 +110,12 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   if (!user) redirect('/login');
 
   const thread = await fetchThreadById(supabase, threadId);
-  if (!thread || thread.event_id !== eventId) notFound();
+  if (!thread || thread.event_id !== eventId) {
+    // 🔒 A link to a supplier chat the hosts closed to this person says so; anything else is not found.
+    const closed = await readClosedChatsWords(supabase, eventId, user.id).catch(() => null);
+    if (!closed) notFound();
+    return <CoupleChatsEmpty eventId={eventId} closed={closed} />;
+  }
   // A2-H3: only a host books or pays (owner 21 Nov "no booking, no paying"). Who the viewer is, started now and read
   // where Book and the pay card are worked out — the same reader and rule as the Suppliers page (`fetchEventViewer` → `isCouple`).
   // A failed read fails CLOSED: no Book and no Pay drawn (the server refuses a non-host anyway).

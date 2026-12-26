@@ -102,14 +102,37 @@ test('a helper: a saved Off closes the supplier chats, a part nobody set does no
   for (const [areas, open] of [
     [{ vendors: 'view' }, true],
     [{ guest_list: 'view' }, true],
-    [{ guest_list: 'view', vendors: null }, false],
-    [{ guest_list: 'view', vendors: '' }, false],
+    [{ guest_list: 'view', vendors: null }, true],
     [undefined, true],
   ] as const) {
     await save('helper', areas ? { areas } : { edit_all: false });
     assert.equal(await reads('helper'), open ? 'other own' : '', JSON.stringify(areas));
     assert.equal(await listed('helper'), open, JSON.stringify(areas));
   }
+  await save('helper', withArea(seatOf({ guest_list: 'view', vendors: 'edit' }), 'vendors', null));
+  assert.equal(await reads('helper'), '', 'the press on the hosts’ screen');
+  assert.equal(await listed('helper'), false);
+  await save('helper', withArea(withArea(seatOf({ vendors: 'edit' }), 'vendors', null), 'vendors', 'view'));
+  assert.equal(await reads('helper'), 'other own', 'opened again');
+});
+
+test('a helper: a pressed Off closes the rows of any part, a part nobody set closes none', async () => {
+  const closed = async (who: string, area: string | null) => {
+    await setAuthUid(db, uid[who]!);
+    const v = await one<boolean>(`SELECT $1::uuid IN (SELECT public.seat_closed_event_ids($2)) AS v`, [event, area]);
+    await setAuthUid(db, null);
+    return v;
+  };
+  const all = seatOf({ guest_list: 'view', seat_plan: 'view', schedule: 'view', vendors: 'view', photos: 'view', payments: 'view', budget: 'view' });
+  for (const area of ['guest_list', 'seat_plan', 'schedule', 'vendors', 'photos', 'payments', 'budget'] as const) {
+    await save('helper', withArea(all, area, null));
+    assert.equal(await closed('helper', area), true, area);
+    assert.equal(await closed('helper', area === 'photos' ? 'guest_list' : 'photos'), false, `${area} closes nothing else`);
+    assert.equal(await closed('helper', null), false, 'the event stays theirs');
+    await save('helper', seatOf({ [area]: null }));
+    assert.equal(await closed('helper', area), false, `${area}: nobody pressed Off`);
+  }
+  assert.equal(await closed('host', 'guest_list'), false);
 });
 
 test('changing another part never closes the chats, picking Off does', async () => {

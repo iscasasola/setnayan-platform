@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import {
   fetchSchemaWithSharedGroups,
   parseAttributeFieldValue,
@@ -145,7 +147,12 @@ export async function saveVendorServiceAttribute(formData: FormData) {
         totalFields === 0 ? 0 : Math.round((filledFields * 100) / totalFields);
     }
 
-    const { error: upsertErr } = await supabase.from('vendor_service_attributes').upsert(
+    // The score and the listing mark are worked out above, so the row is the server's to write — for the people the
+    // table's own policy names: the shop's owner and its managers.
+    if (!canManageVendor(await resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id))) {
+      return redirect(`/vendor-dashboard/attributes?error=${encodeURIComponent('Only the shop’s owner or a manager can change these details.')}&service=${encodeURIComponent(canonicalService)}`);
+    }
+    const { error: upsertErr } = await createAdminClient().from('vendor_service_attributes').upsert(
       {
         vendor_profile_id: profile.vendor_profile_id,
         canonical_service: canonicalService,

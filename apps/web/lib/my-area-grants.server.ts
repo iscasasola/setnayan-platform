@@ -63,7 +63,7 @@ export async function fetchMyAreaGrants(
 /** Whether this coordinator already has an unanswered ask outstanding. */
 export async function fetchMyPendingAsk(
   eventId: string,
-): Promise<{ requestedAreas: DelegateArea[]; createdAt: string } | null> {
+): Promise<{ requestedAreas: DelegateArea[]; createdAt: string; hostsAlone: boolean } | null> {
   // ⚡ The render's ONE sign-in answer (`getCurrentUser` is `cache()`d; the layout already asked) — this sent its own
   // auth round trip on every open (speed pass 2026-11-14). Outside a render it asks fresh, as before.
   const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
@@ -71,7 +71,7 @@ export async function fetchMyPendingAsk(
 
   const { data } = await supabase
     .from('event_access_requests')
-    .select('requested_areas, created_at')
+    .select('requested_areas, created_at, answerable_by_coordinator')
     .eq('event_id', eventId)
     .eq('requester_user_id', user.id)
     // The line-by-line ask only — a claim ask (joined from the couple's link,
@@ -81,7 +81,11 @@ export async function fetchMyPendingAsk(
     .maybeSingle();
 
   if (!data) return null;
-  const row = data as { requested_areas: string[]; created_at: string };
-  return { requestedAreas: row.requested_areas as DelegateArea[], createdAt: row.created_at };
+  const row = data as { requested_areas: string[]; created_at: string; answerable_by_coordinator: boolean };
+  return {
+    requestedAreas: row.requested_areas as DelegateArea[],
+    createdAt: row.created_at,
+    hostsAlone: !row.answerable_by_coordinator,
+  };
 }
 

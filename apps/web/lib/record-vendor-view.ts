@@ -42,8 +42,6 @@ type RecordVendorViewInput = {
    * brought this view. Re-validated here — only a known piece is written.
    */
   via?: string | null;
-  /** Couple-event context, when a signed-in couple with an active event views. */
-  eventId?: string | null;
   /**
    * 👁 A PORTFOLIO PHOTO was opened (Build 3 Lane E item 11) — count THAT photo's view through the one service-role RPC
    * (`lib/record-portfolio-photo-view.ts`) instead of a shop view. Rides this action so no new server action is added.
@@ -68,7 +66,8 @@ export async function recordVendorProfileView(
     // 👁 W1-B15: a bot, the shop's own people and the same device again are not "a couple who opened your page"
     // (`lib/shop-view-count.ts`). This is the browser's door (the cached copy's beacon) — an action may read the
     // request and set the cookie. The live render reads the same facts BEFORE `after()` (`readShopViewContext`).
-    await recordShopViewWith(createAdminClient(), input, await readShopViewContext({ mint: true }));
+    // Which event was viewing is decided by the server alone (`inline-more-row` · the shop page), never taken from a call.
+    await recordShopViewWith(createAdminClient(), { ...input, eventId: null }, await readShopViewContext({ mint: true }));
   } catch {
     // Fully best-effort — a failed view capture must never break a render.
   }

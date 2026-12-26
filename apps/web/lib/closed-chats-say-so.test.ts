@@ -25,7 +25,8 @@ test('the coordinator: the whole switch closes them, one part Off does not', () 
 });
 
 test('a helper: a saved Off closes them, a part nobody set does not; a host is never told so', () => {
-  assert.equal(words('viewer', seat({ vendors: null })), CHATS_NOT_SHARED);
+  assert.equal(words('viewer', withArea(seat({ vendors: 'view' }), 'vendors', null)), CHATS_NOT_SHARED);
+  assert.equal(words('viewer', seat({ vendors: null })), null, 'an empty level nobody pressed');
   assert.equal(words('viewer', seat({ guest_list: 'view' })), null);
   assert.equal(words(null, null), null);
   assert.equal(closedChatsWords({ supplierSeat: 'supplier', roleSubtype: 'wedding_planner_external', permissions: null }), SUPPLIER_SEAT_CHATS.supplier);
@@ -35,4 +36,9 @@ test('the Chats page says it in the list and in the ✎ sheet', () => {
   const page = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/messages/page.tsx'), 'utf8');
   assert.match(page, /<CoupleChatsEmpty eventId=\{eventId\} closed=\{closed\} \/>/);
   assert.match(page, /\{closed \? \(\s*<p[^>]*>\{closed\}<\/p>/);
+});
+
+test('a direct link to a closed chat says so too', () => {
+  const page = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/messages/[threadId]/page.tsx'), 'utf8');
+  assert.match(page, /if \(!closed\) notFound\(\);\s*return <CoupleChatsEmpty eventId=\{eventId\} closed=\{closed\} \/>/);
 });

@@ -472,6 +472,10 @@ export async function updateVendorProfileField(
           storedLogo = stored ? ((stored.logo_url as string | null) ?? null) : undefined;
         }
       }
+      // An upload of this shop, or the logo it already has (an older one may live elsewhere).
+      if (logoRef && logoRef !== storedLogo && !parseClientRef(logoRef, vendorOwnedMediaPolicy(shopId))) {
+        return { ok: false, error: 'That logo could not be kept. Upload it again.' };
+      }
       if (logoNeedsQrScan(logoRef, storedLogo) && (await vendorQrGuardRejects([logoRef]))) {
         return { ok: false, error: VENDOR_QR_MEDIA_ERROR };
       }
@@ -528,7 +532,7 @@ export async function updateVendorProfileField(
       // they can actually reach. Editing it writes both rows, so the two can
       // never drift into disagreeing about the same person, which is the whole
       // point of the rule.
-      const nextName = nullIfBlank(formData.get('business_owner_name'));
+      const nextName = nonBlank(formData.get('business_owner_name'), 256) || null;
       patch = { business_owner_name: nextName };
       // Best-effort on the account row: a failure here must not cost the vendor
       // the edit they just made. Worst case the two disagree until the next
@@ -753,7 +757,10 @@ export async function updateVendorProfileField(
     }
   }
 
-  const { error } = await supabase
+  // The shop's name is written by the server, once both questions above were asked (`resolveOwnedActiveShop` proved the
+  // owner). Everything else goes through the owner's own session.
+  const writer = field === 'business_name' ? createAdminClient() : supabase;
+  const { error } = await writer
     .from('vendor_profiles')
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq('vendor_profile_id', shopId);
@@ -1112,9 +1119,8 @@ function websiteFieldPatch(
       break;
     }
     case 'microsite_pinned_review': {
-      // Store the chosen review_id (or clear). The public render only pins it
-      // when it matches one of THIS vendor's fetched reviews, so a stale/foreign
-      // id simply doesn't pin — no cross-vendor leak. Cap length defensively.
+      // Store the chosen review_id (or clear). Both saves ask that it is one of this shop's reviews
+      // (`pinnedReviewRefusal`), and the public render only pins one it fetched for this shop.
       const raw = nullIfBlank(formData.get('microsite_pinned_review'));
       patch = { microsite_pinned_review_id: raw ? raw.slice(0, 64) : null };
       break;
@@ -1184,6 +1190,18 @@ async function aboutFairRefusal(shopId: string, patch: Record<string, unknown>):
   return fairPresentationRefusal({ vendorProfileId: shopId, texts: [{ field: 'about', value: about }] });
 }
 
+/** The pinned review is one of the shop's own. Asked by both saves, only when the patch pins one. */
+async function pinnedReviewRefusal(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  shopId: string,
+  patch: Record<string, unknown>,
+): Promise<string | null> {
+  const id = patch.microsite_pinned_review_id;
+  if (typeof id !== 'string') return null;
+  const { data } = await supabase.from('vendor_reviews').select('review_id').eq('review_id', id).eq('vendor_profile_id', shopId).maybeSingle();
+  return data ? null : 'Pick one of your own reviews.';
+}
+
 export async function updateVendorWebsiteField(
   _prevState: FieldSaveResult | null,
   formData: FormData,
@@ -1240,6 +1258,8 @@ export async function updateVendorWebsiteField(
   {
     const fair = await aboutFairRefusal(shopId, patch);
     if (fair) return { ok: false, error: fair };
+    const pin = await pinnedReviewRefusal(supabase, shopId, patch);
+    if (pin) return { ok: false, error: pin };
   }
 
   const { error } = await supabase
@@ -1329,6 +1349,8 @@ export async function applyVendorPageDraft(
   {
     const fair = await aboutFairRefusal(shopId, patch);
     if (fair) return { ok: false, error: `Nothing was applied. ${fair}` };
+    const pin = await pinnedReviewRefusal(supabase, shopId, patch);
+    if (pin) return { ok: false, error: `Nothing was applied. ${pin}` };
   }
 
   const { error } = await supabase

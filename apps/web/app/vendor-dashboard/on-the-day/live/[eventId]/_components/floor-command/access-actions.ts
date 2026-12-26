@@ -29,7 +29,13 @@ import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { plusGateRefusal } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 
-export type AskAccessResult = { ok: boolean; error?: string; asked?: DelegateArea[] };
+export type AskAccessResult = {
+  ok: boolean;
+  error?: string;
+  asked?: DelegateArea[];
+  /** Only a host answers this one (`answerable_by_coordinator` = false). */
+  hostsAlone?: boolean;
+};
 
 /**
  * Send the ask. Areas are normalized server-side — junk is dropped, duplicates
@@ -70,13 +76,17 @@ export async function askHostForAccess(
 
   const note = rawNote?.replace(/\s+/g, ' ').trim().slice(0, 240) || null;
 
-  const { error } = await supabase.from('event_access_requests').insert({
-    event_id: eventId,
-    requester_user_id: user.id,
-    vendor_profile_id: profile.vendor_profile_id,
-    requested_areas: areas,
-    note,
-  });
+  const { data: made, error } = await supabase
+    .from('event_access_requests')
+    .insert({
+      event_id: eventId,
+      requester_user_id: user.id,
+      vendor_profile_id: profile.vendor_profile_id,
+      requested_areas: areas,
+      note,
+    })
+    .select('answerable_by_coordinator')
+    .maybeSingle();
 
   if (error) {
     // The partial unique index is the one collision worth naming: it means an
@@ -98,5 +108,6 @@ export async function askHostForAccess(
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   revalidatePath(`/dashboard/${eventId}/access-requests`);
-  return { ok: true, asked: areas };
+  const answerable = (made as { answerable_by_coordinator?: boolean } | null)?.answerable_by_coordinator;
+  return { ok: true, asked: areas, hostsAlone: answerable === undefined ? undefined : !answerable };
 }

@@ -9,8 +9,10 @@ import { EditorialMediaStudio, type ExistingMedia } from './_components/editoria
 const ROUTE = '/vendor-dashboard/clients/[eventId]/editorial-media';
 
 export type EditorialEligibilityView =
-  | { kind: 'open'; existing: ExistingMedia[]; existingUnread: boolean }
-  | { kind: 'almost'; disputed: boolean }
+  | { kind: 'open'; existing: ExistingMedia[]; existingUnread: boolean; until?: string | null }
+  /** The 30 days have passed: nothing new goes in; what is in stays, and the shop may still remove its own. */
+  | { kind: 'closed'; existing: ExistingMedia[]; existingUnread: boolean; words: string }
+  | { kind: 'almost'; disputed: boolean; opens?: string | null }
   | { kind: 'not-recommended' }
   /** 🧾 A6-54: the eligibility read was refused — said, never "Not available for this event yet". */
   | { kind: 'unread' };
@@ -48,14 +50,26 @@ export function EditorialMediaBody({
         </InfoTip>
       }
       intro={
-        <p>
-          Add a few of your favourite shots from {who} — up to <strong>{MAX_PER_TYPE} photos</strong> and{' '}
-          <strong>{MAX_PER_TYPE} short clips</strong>.
-        </p>
+        view.kind === 'closed' ? undefined : (
+          <>
+            <p>
+              Add a few of your favourite shots from {who} — up to <strong>{MAX_PER_TYPE} photos</strong> and{' '}
+              <strong>{MAX_PER_TYPE} short clips</strong>.
+            </p>
+            {view.kind === 'open' && view.until ? <p data-story-until="">{view.until}</p> : null}
+          </>
+        )
       }
     >
-      {view.kind === 'open' ? (
+      {view.kind === 'closed' ? (
+        <PartNote icon={Clock}>
+          <strong className="block" data-story-closed="">{view.words}</strong>
+          {view.existing.length > 0 ? 'What you added stays. You can still remove your own.' : 'You can add for 30 days after the event.'}
+        </PartNote>
+      ) : null}
+      {view.kind === 'open' || view.kind === 'closed' ? (
         <EditorialMediaStudio
+          closed={view.kind === 'closed'}
           eventId={eventId}
           vendorProfileId={vendorProfileId}
           existing={view.existing}
@@ -66,7 +80,7 @@ export function EditorialMediaBody({
           <strong className="block">{view.disputed ? 'On hold for this event' : 'Almost there'}</strong>
           {view.disputed
             ? `${who} reported a problem with the delivery. Once that’s sorted out, you’ll be able to add a photo or a 5-second clip to their story.`
-            : `Once ${who} marks your service complete, you can add a photo or a 5-second clip to their story. Mark your service complete on the event brief, then confirm with them.`}
+            : view.opens ?? `Once ${who} marks your service complete, you can add a photo or a 5-second clip to their story. Mark your service complete on the event brief, then confirm with them.`}
         </PartNote>
       ) : view.kind === 'unread' ? (
         <ReadFailedNote mark="editorial-eligibility">

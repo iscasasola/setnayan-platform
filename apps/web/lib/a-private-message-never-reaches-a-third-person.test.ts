@@ -11,7 +11,7 @@
  * file pins the three places where that could go wrong:
  *
  *   1 · NOTICES — every notice the app sends about a chat line comes from
- *       `notifyOtherParty` (lib/chat-actions.ts), and it FANS OUT: a host's line
+ *       `notifyOtherParty` (lib/chat-notify.server.ts), and it FANS OUT: a host's line
  *       notifies the shop; a supplier's notifies EVERY host on the event, body
  *       included. Build 3 lane A's private composer is the first server path to
  *       write a recipient (`sendChatMessageCore`, lib/chat-send.ts), so the
@@ -127,10 +127,10 @@ test('the scanner sees a written recipient and ignores prose about one (sabotage
   // The constant counts too — a writer that never spells the name is still seen.
   assert.equal(mentionsOfRecipient(`insert({ body, ...(to ? { [CHAT_PRIVATE_RECIPIENT_COLUMN]: to } : {}) })`), 1);
   // On a REAL module that writes chat lines but no recipient (the change-approval card), in memory: adding one is caught.
-  const realFile = fs.existsSync(path.join(HERE, 'chat-actions.ts')) ? path.join(HERE, 'chat-actions.ts') : '';
-  assert.ok(realFile, 'chat-actions.ts moved — re-point this sabotage');
+  const realFile = fs.existsSync(path.join(HERE, 'chat-notify.server.ts')) ? path.join(HERE, 'chat-notify.server.ts') : '';
+  assert.ok(realFile, 'chat-notify.server.ts moved — re-point this sabotage');
   const real = fs.readFileSync(realFile, 'utf8');
-  assert.equal(mentionsOfRecipient(real), 0, 'chat-actions.ts names the column — judge it above');
+  assert.equal(mentionsOfRecipient(real), 0, 'chat-notify.server.ts names the column — judge it above');
   const sabotaged = real.replace('const preview = args.body.slice(0, 140);', "const preview = args.body.slice(0, 140); const r = 'recipient_user_id';");
   assert.notEqual(sabotaged, real, 'sabotage anchor moved');
   assert.equal(mentionsOfRecipient(sabotaged), 1);
@@ -149,7 +149,7 @@ test('notices: only the proven writer names the column, so the fan-out never car
     unjudged,
     [],
     'This code now names chat_messages.recipient_user_id. If it WRITES a private line, its notice must go to the ' +
-      'recipient ONLY — never through notifyOtherParty (lib/chat-actions.ts), which notifies the whole shop or ' +
+      'recipient ONLY — never through notifyOtherParty (lib/chat-notify.server.ts), which notifies the whole shop or ' +
       'every host on the event with the body as the preview — and the AI (lib/vendor-autoreply/*) must not read it. ' +
       'If it READS with the service role, it must filter recipient_user_id itself. Decide, then add the file ' +
       'to NAMES_THE_COLUMN_AS_METADATA only if it is metadata, or extend this test with the new path’s proof.',
@@ -164,7 +164,7 @@ test('notices: only the proven writer names the column, so the fan-out never car
 });
 
 test('notices: the fan-out notifies every host, and a private line leaves before it (recipient only)', () => {
-  const src = stripComments(fs.readFileSync(path.join(HERE, 'chat-actions.ts'), 'utf8'));
+  const src = stripComments(fs.readFileSync(path.join(HERE, 'chat-notify.server.ts'), 'utf8'));
   const fn = src.slice(src.indexOf('export async function notifyOtherParty'), src.indexOf('async function findPriorLockedEventName'));
   assert.ok(fn.length > 200, 'notifyOtherParty moved — re-point this test');
   // 👥 Since 20271330575424 a host reads a supplier chat only as its MEMBER, so the shop's message tells the hosts IN

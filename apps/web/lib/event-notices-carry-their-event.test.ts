@@ -11,7 +11,7 @@
  * satisfy it):
  *   1 · `rsvp_received` (an RSVP AND a guest's detail edit) · `guest_claim_pending` — every `emitNotification` call
  *       passes `eventId`, or links `/dashboard/${…}` (directly or through a local `const`);
- *   2 · a couple⇄supplier `chat_message` (lib/chat-actions.ts · lib/offer-service-core.ts ·
+ *   2 · a couple⇄supplier `chat_message` (lib/chat-notify.server.ts · lib/offer-service-core.ts ·
  *       app/_actions/thread-call-actions.ts) — the same, or the supplier's own `supplierChatHref` (the shop);
  *       ⚠ NOT every `chat_message`: help-desk and concierge threads are the account's own, and say so;
  *   3 · `connection_request` sent FROM an event (lib/people-connection-request.server.ts) passes that event's id —
@@ -103,7 +103,7 @@ test('1 · every RSVP / guest-edit / join-request notice carries its event', () 
 });
 
 test('2 · a couple⇄supplier chat notice carries its event (or the shop)', () => {
-  const files = ['lib/chat-actions.ts', 'lib/offer-service-core.ts', 'app/_actions/thread-call-actions.ts'];
+  const files = ['lib/chat-notify.server.ts', 'lib/offer-service-core.ts', 'app/_actions/thread-call-actions.ts'];
   for (const rel of files) {
     const src = SOURCES.get(rel);
     assert.ok(src, `${rel} moved`);

@@ -240,7 +240,7 @@ export function PollCard({
         </ul>
         <Problem text={problem} />
         {readOnly ? (
-          poll.savedDecisionId ? <p className="text-[14px] text-ink/70" data-poll-saved="">Saved as the decision</p> : null
+          poll.savedDecisionId ? <p className="text-sn-base text-ink/70" data-poll-saved="">Saved as the decision</p> : null
         ) : !closed ? (
           <div className="flex">
             <ActionButton tone="neutral" icon={Lock} label="Close poll" onClick={() => void close()} waiting={busy} />

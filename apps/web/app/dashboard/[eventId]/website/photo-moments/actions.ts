@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { requireHostMembership, limitedHelperRefusal } from '@/lib/host-gate';
+import { requireActingSeat, limitedHelperRefusal } from '@/lib/host-gate';
 import { isHubDraftWrite, saveHubDraftPatch } from '@/lib/hub-draft-store';
 import { HUB_DRAFT_TOO_LARGE_MESSAGE, HubDraftTooLargeError } from '@/lib/hub-draft';
 import {
@@ -136,7 +136,7 @@ export async function updatePhotoMoments(
      draft and guests keep the live one until Apply. This action RETURNS (the
      editor posts from a transition), so the door returns too. */
   if (isHubDraftWrite(formData)) {
-    await requireHostMembership(eventIdRaw);
+    await requireActingSeat(eventIdRaw);
     try {
       await saveHubDraftPatch(eventIdRaw, { events: { photo_moments_config: config } });
     } catch (e) {

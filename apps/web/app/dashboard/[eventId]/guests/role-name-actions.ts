@@ -10,7 +10,7 @@
  * Writes ONE key of `events.role_names`. The role itself (`guests.role`) is
  * never touched — see `lib/role-names.ts`.
  *
- * Same door as the Wedding March's section order: `requireHostMembership`, then
+ * Same door as the Wedding March's section order: `requireActingSeat`, then
  * the admin client (the column has no session UPDATE grant, on purpose — see
  * its migration). Returns a result the picker says in place; never redirects.
  *
@@ -23,7 +23,7 @@
  * (`section:<key>`) in the same column. See `lib/role-names.ts`.
  */
 import { createAdminClient } from '@/lib/supabase/admin';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { revalidateMarch } from '@/lib/entourage-write';
 import { isRenamableSection } from '@/lib/entourage';
 import { isRenamableRole, sectionNameKey, type RoleNames } from '@/lib/role-names';
@@ -76,7 +76,7 @@ export async function renameRole(
   many?: string | null,
 ): Promise<RenameRoleResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   if (!isKnownGuestRole(role) || !isRenamableRole(role)) {
     return { ok: false, reason: 'That role can’t be renamed.' };
   }
@@ -86,7 +86,7 @@ export async function renameRole(
 /** 🏷 "Rename this section" — one entourage section's heading, for this event. Blank = the usual heading. */
 export async function renameSection(eventId: string, section: string, one: string): Promise<RenameRoleResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   if (!isRenamableSection(section)) return { ok: false, reason: 'That section can’t be renamed.' };
   return writeOneWord(eventId, { key: sectionNameKey(section), one });
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getHostUserId } from '@/lib/host-gate';
+import { createClient } from '@/lib/supabase/server';
+import { isLiveStudioSetupHost } from '@/lib/panood-control-room-access';
 import { mintEncoderClaim } from '@/lib/live-studio-encoder-claims';
 
 /**
@@ -8,11 +9,11 @@ import { mintEncoderClaim } from '@/lib/live-studio-encoder-claims';
  * POST /api/live-studio/encoder/claim   body: { eventId: string }
  *
  * Called from the webview (never from Rust — Rust only ever sees the resulting
- * `claimToken`, and this route never returns a stream key). Host-gated the same
- * way every other Live Studio mutation is (`lib/host-gate.ts`): a moderator or
- * the couple. The claim is bound server-side to whichever `panood_broadcasts`
- * row is currently active for the event — the client never supplies a
- * broadcast id, so it cannot mint a claim for a broadcast it doesn't own.
+ * `claimToken`, and this route never returns a stream key). It asks what the Live
+ * Studio's own controls and the token route beside it ask (`isLiveStudioSetupHost`).
+ * The claim is bound server-side to whichever `panood_broadcasts` row is currently
+ * active for the event — the client never supplies a broadcast id, so it cannot
+ * mint a claim for a broadcast it doesn't own.
  *
  * See build-sessions/encoder/S8.md and lib/live-studio-encoder-claims.ts for
  * the full flow and threat model.
@@ -36,27 +37,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'missing_event_id' }, { status: 400 });
   }
 
-  // getHostUserId redirect()s to /login for an anonymous caller (the shared
-  // page-action behavior) rather than returning null — wrong for a fetch()-
-  // driven API route, so catch next/navigation's internal throw (a NEXT_REDIRECT
-  // digest) here and turn it into a clean 401. A non-host AUTHENTICATED caller
-  // still gets a normal null → 403 below; only the "no session at all" path
-  // needs this rescue.
-  let userId: string | null;
-  try {
-    userId = await getHostUserId(eventId);
-  } catch (err) {
-    const digest = (err as { digest?: string } | null)?.digest;
-    if (typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT')) {
-      return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
-    }
-    throw err;
-  }
-  if (userId === null) {
-    return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-  }
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!(await isLiveStudioSetupHost(eventId, user.id))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
-  const claim = await mintEncoderClaim(eventId, userId);
+  const claim = await mintEncoderClaim(eventId, user.id);
   if (!claim) {
     return NextResponse.json({ error: 'no_active_broadcast' }, { status: 409 });
   }

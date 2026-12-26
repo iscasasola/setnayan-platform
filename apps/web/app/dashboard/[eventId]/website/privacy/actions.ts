@@ -24,7 +24,7 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
  * visibility lever.
  *
  * Gate pattern mirrors apps/web/app/dashboard/[eventId]/sponsors/actions.ts
- * (requireHostMembership): caller must be an accepted host (event_moderators)
+ * (requireActingSeat): caller must be an accepted host (event_moderators)
  * OR a legacy event_members 'couple' row. Mirrors iteration 0048 V1 host
  * model from PR #183 (2026-05-20).
  */

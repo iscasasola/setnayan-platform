@@ -64,7 +64,7 @@ import {
 } from '@/lib/personalization-conflicts';
 import { formatCount } from '@/lib/format-number';
 import { eventDetailsToWrite } from '@/lib/event-details-merge';
-import { refuseLimitedHelper, requireHostMembershipOrThrow } from '@/lib/host-gate';
+import { refuseLimitedHelper, requireActingSeatOrThrow } from '@/lib/host-gate';
 import { getCreatableEventTypes } from '@/lib/event-types-db';
 import { maySwitchEventKind, type EventTypeRequestRow } from '@/lib/event-type-requests';
 
@@ -399,7 +399,7 @@ export async function setPlanningMode(formData: FormData) {
   const mode = modeRaw === 'manual' ? 'manual' : 'guided';
 
   // Hosts only. Being able to READ the event is not enough: a booked supplier or a guest can read it too.
-  await requireHostMembershipOrThrow(eventId);
+  await requireActingSeatOrThrow(eventId);
 
   // Apply via the admin client AFTER the host gate above. Why not the
   // user client: the `couple_can_update_event` policy keys on

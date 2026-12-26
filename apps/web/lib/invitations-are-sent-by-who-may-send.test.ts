@@ -38,7 +38,7 @@ test('the files with every guest’s code ask it too', () => {
 });
 
 test('it is the question the "mark sent" actions ask', () => {
-  assert.match(code('lib/host-gate.ts'), /maySendInvitations\(eventId: string\): Promise<boolean> \{\s*return \(await limitedHelperRefusal\(eventId, 'invitations'\)\) === null;/);
+  assert.match(code('lib/host-gate.ts'), /maySendInvitations\(eventId: string\): Promise<boolean> \{\s*return \(await mayChangePart\(eventId, 'invitations'\)\) && \(await mayLookAtPart\(eventId, 'guest_list'\)\);/);
   const actions = code(`${E}/invitation/actions.ts`);
   for (const name of ['markGuestInvitationSent', 'setGuestInvitationSent']) {
     const body = actions.slice(actions.indexOf(`export async function ${name}`)).slice(0, 700);

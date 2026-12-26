@@ -87,7 +87,9 @@ test('`started` is set only AFTER encoder_start resolves', () => {
 test('the paste panel announces the key only after Rust confirms it', () => {
   const src = code(PANEL);
   const announces = src.match(/announceStreamKeyHeld\(/g) ?? [];
-  assert.equal(announces.length, 1, 'exactly one announcement, on the success path only');
+  assert.equal(announces.length, 2, 'one announcement for each way a key arrives, on the success path only');
+  // Setnayan's own channel: the key is claimed instead of pasted, and the encoder has to hear of that too.
+  assert.match(src, /await claimHostedStreamKey\(claimToken\);\s*announceStreamKeyHeld\(eventId\);/);
 
   // The announcement must sit inside the `.then(` of the invoke — announcing on
   // submit would wake the encoder for a key Rust went on to refuse, and the retry

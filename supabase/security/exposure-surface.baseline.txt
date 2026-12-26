@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9027
+# facts: 9030
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     702
 #   col       6379
-#   policy    1467
+#   policy    1468
 #   view      9
-#   func      466
+#   func      468
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -233,8 +233,8 @@ tpriv	public.event_vendor_count_rules|authenticated	SIUD
 tpriv	public.event_vendor_found|authenticated	S
 tpriv	public.event_vendor_line_items|anon	SIUD
 tpriv	public.event_vendor_line_items|authenticated	SIUD
-tpriv	public.event_vendor_packages|anon	SIUD
-tpriv	public.event_vendor_packages|authenticated	SIUD
+tpriv	public.event_vendor_packages|anon	S
+tpriv	public.event_vendor_packages|authenticated	SD
 tpriv	public.event_vendor_payment_plan|anon	SIUD
 tpriv	public.event_vendor_payment_plan|authenticated	SIUD
 tpriv	public.event_vendor_payments|anon	SIUD
@@ -2499,18 +2499,18 @@ col	public.event_vendor_line_items.label	anon=SIU authenticated=SIU
 col	public.event_vendor_line_items.line_item_id	anon=SIU authenticated=SIU
 col	public.event_vendor_line_items.sort_order	anon=SIU authenticated=SIU
 col	public.event_vendor_line_items.vendor_id	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.booking_id	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.created_at	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.customizations_json	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.event_id	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.locked_at	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.package_id	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.primary_event_vendor_id	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.released_at	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.remaining_consumable_centavos	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.status	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.total_locked_centavos	anon=SIU authenticated=SIU
-col	public.event_vendor_packages.updated_at	anon=SIU authenticated=SIU
+col	public.event_vendor_packages.booking_id	anon=S authenticated=S
+col	public.event_vendor_packages.created_at	anon=S authenticated=S
+col	public.event_vendor_packages.customizations_json	anon=S authenticated=S
+col	public.event_vendor_packages.event_id	anon=S authenticated=S
+col	public.event_vendor_packages.locked_at	anon=S authenticated=S
+col	public.event_vendor_packages.package_id	anon=S authenticated=S
+col	public.event_vendor_packages.primary_event_vendor_id	anon=S authenticated=SU
+col	public.event_vendor_packages.released_at	anon=S authenticated=SU
+col	public.event_vendor_packages.remaining_consumable_centavos	anon=S authenticated=S
+col	public.event_vendor_packages.status	anon=S authenticated=SU
+col	public.event_vendor_packages.total_locked_centavos	anon=S authenticated=S
+col	public.event_vendor_packages.updated_at	anon=S authenticated=S
 col	public.event_vendor_payment_plan.cleared_at	anon=SIU authenticated=SIU
 col	public.event_vendor_payment_plan.cleared_by	anon=SIU authenticated=SIU
 col	public.event_vendor_payment_plan.created_at	anon=SIU authenticated=SIU
@@ -7607,8 +7607,9 @@ policy	public.event_vendor_line_items|event_vendor_line_items_couple_read	mode=P
 policy	public.event_vendor_line_items|event_vendor_line_items_couple_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
 policy	public.event_vendor_line_items|event_vendor_line_items_moderator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('budget'::text) l(event_id, level) WHERE (l.level = ANY (ARRAY['view'::text, 'edit'::text])))) check=NULL
 policy	public.event_vendor_line_items|event_vendor_line_items_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_id IN ( SELECT current_vendor_event_vendor_ids() AS current_vendor_event_vendor_ids)) check=NULL
+policy	public.event_vendor_packages|event_vendor_packages_couple_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) AND (NOT (EXISTS ( SELECT 1 FROM event_vendors ev WHERE (ev.event_vendor_package_id = event_vendor_packages.booking_id))))) check=NULL
 policy	public.event_vendor_packages|event_vendor_packages_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
-policy	public.event_vendor_packages|event_vendor_packages_couple_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
+policy	public.event_vendor_packages|event_vendor_packages_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
 policy	public.event_vendor_payment_plan|event_vendor_payment_plan_host_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_vendor_payment_plan|event_vendor_payment_plan_host_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.event_vendor_payments|event_vendor_payments_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
@@ -8841,6 +8842,7 @@ func	public.move_event_schedule_with_date(p_event_id uuid, p_to_day date)	secdef
 func	public.move_schedule_chapter(p_block_id uuid, p_start_at timestamp with time zone, p_keep_block_ids uuid[])	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.offer_creator_reach_hold(p_vendor_profile_id uuid, p_creator_user_id uuid, p_creator_rate_terms text, p_audience_rate_terms text, p_reach_tokens integer, p_expires_at timestamp with time zone)	secdef=yes exec=anon,authenticated search_path=public
 func	public.order_basket_lines(p_order_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.package_bookings_to_keep(p_package_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.paid_quote_floor_centavos(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.panood_camera_heartbeat(p_token text)	secdef=yes exec=anon,authenticated search_path=public, pg_temp
 func	public.panood_claim_camera(p_token text)	secdef=yes exec=anon,authenticated search_path=public
@@ -8907,6 +8909,7 @@ func	public.rls_auto_enable()	secdef=yes exec=anon,authenticated search_path=pg_
 func	public.rotate_guest_qr_token(p_guest_id uuid, p_actor_kind text, p_reason text)	secdef=yes exec=authenticated search_path=public
 func	public.running_late_shift_schedule(p_event_id uuid, p_block_ids uuid[], p_minutes integer)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.samahan_unread_counts()	secdef=no exec=authenticated search_path=public
+func	public.save_vendor_package(p_vendor_profile_id uuid, p_package_id uuid, p_package jsonb, p_items jsonb)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.schedule_crew_names_ok(p_names text[])	secdef=no exec=anon,authenticated search_path=public, pg_temp
 func	public.seat_closed_event_ids(p_area text)	secdef=yes exec=authenticated search_path=public
 func	public.service_card_couple_photos(p_vendor_service_ids uuid[])	secdef=yes exec=anon,authenticated search_path=public

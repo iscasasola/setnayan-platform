@@ -65,7 +65,7 @@ test('#14 · prints, exports and the seat plan never build from an unmeasured gu
     const code = src(D + f);
     assert.doesNotMatch(code, /fetchGuestsByEvent\(/, `${f} reads the guest list unmeasured`);
     assert.match(code, /fetchGuestsByEventMeasured\(/, `${f} reads the guest list measured`);
-    assert.match(code, /if \(!c?[gG]uestsRead\.measured\)/, `${f} acts on a refusal`);
+    assert.match(code, /if \(!c?[gG]uestsRead\.measured( \|\| !codes)?\)/, `${f} acts on a refusal`);
   }
 });
 

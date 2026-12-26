@@ -38,7 +38,8 @@ import { SHEET_LABEL } from '@/app/_components/sheet-groups';
 export type BoothGuest = {
   guestId: string;
   name: string;
-  qrToken: string;
+  /** Their own code, for matching a scan — null for somebody who may only look. */
+  qrToken: string | null;
   photoUrl: string | null;
 };
 export type BoothTable = {
@@ -89,7 +90,7 @@ export function TagSheet({
 
   const guestByToken = useMemo(() => {
     const m = new Map<string, BoothGuest>();
-    for (const g of guests) m.set(g.qrToken, g);
+    for (const g of guests) if (g.qrToken) m.set(g.qrToken, g);
     return m;
   }, [guests]);
   // Table refs come back from parseTableQrPayload as either an UPPER public_id

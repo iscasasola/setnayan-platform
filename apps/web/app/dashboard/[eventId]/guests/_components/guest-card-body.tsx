@@ -311,6 +311,7 @@ export function GuestCardBody({
   const {
     guest,
     isCouple,
+    inviteClosed,
     hasSides,
     availableRoles,
     groupOptions,
@@ -515,6 +516,7 @@ export function GuestCardBody({
         tools={more}
         status={status}
         about={isCouple ? 'A host — nothing to send.' : 'What they see on their phone.'}
+        closed={isCouple ? null : inviteClosed}
       />
     ) : hasTicket ? (
       // eslint-disable-next-line @next/next/no-img-element -- the guest's own ticket route, drawn by the server
@@ -612,7 +614,7 @@ export function GuestCardBody({
       <section className="space-y-3 pb-1" data-guest-card-top="" data-menus-open-below="">
           {/* 🕯 Nothing is offered for a guest marked Passed away, and the couple
               do not invite themselves. */}
-          {inviteSetup && SendInvite && !guest.passed_away && !isCouple ? (
+          {inviteSetup && SendInvite && !inviteClosed && !guest.passed_away && !isCouple ? (
             <SendInvite
               eventId={eventId}
               layout="card"
@@ -637,7 +639,7 @@ export function GuestCardBody({
               const words =
                 [
                   linked === null ? null : linked ? '✓ Linked' : 'Not linked',
-                  isCouple ? hostWord : guest.passed_away ? 'Not sent · passed away' : null,
+                  isCouple ? hostWord : guest.passed_away ? 'Not sent · passed away' : TicketThumb ? null : inviteClosed,
                 ]
                   .filter(Boolean)
                   .join(' · ') || '—';

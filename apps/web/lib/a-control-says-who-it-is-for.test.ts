@@ -81,5 +81,5 @@ test('presses that are the hosts’ alone are offered to a host', () => {
   assert.match(src('app/dashboard/[eventId]/schedule/_components/planning-todo-controls.tsx'), /disabled=\{pending \|\| !host\}/, 'the to-do list');
   // General and the role groups hold the hosts and the guests they are for (`chat_group_member_ids`).
   assert.match(src('app/dashboard/[eventId]/messages/_components/event-groups.tsx'), /const opener = me === 'host';/);
-  assert.match(src('app/dashboard/[eventId]/guests/checkin/_components/checkin-desk.tsx'), /<PartControls area="guest_list" say/, 'the door');
+  assert.match(src('app/dashboard/[eventId]/guests/checkin/_components/checkin-desk.tsx'), /<p role="status" data-desk-looks-only[^>]*>\{closedWhy\}</, 'the door');
 });

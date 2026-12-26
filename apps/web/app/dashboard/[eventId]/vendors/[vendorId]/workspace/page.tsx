@@ -1303,17 +1303,16 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const changesSinceLockNum = serviceNowNum - serviceCostNum;
   const rolledTotalNum = serviceNowNum + transportNum + foodNum;
 
-  // Hero price precedence: package locked total (centavos) → snapshot itemized
-  // (pesos) → host's total_cost_php (pesos). Every arm is the agreed total NOW:
-  // `itemizedTotal` already carries the changes (resolveAgreedTotal), and the
-  // package and headline arms add the same `changesSinceLockNum` the Costing
-  // row prints — a package locked at ₱100,000 with a −₱15,000 change reads
-  // ₱85,000 here too, not the lock-time price.
-  const heroPriceFormatted =
-    packageHeader?.priceCentavos != null
-      ? formatCentavosPhp(packageHeader.priceCentavos + Math.round(changesSinceLockNum * 100))
-      : vendorBudgetSummary
-        ? formatPHP(vendorBudgetSummary.itemizedTotal)
+  // The head's price is the budget's own agreed total NOW (changes included), the same figure the ledger bills. A row a
+  // package covers has no price of its own, so it reads the package's. The package and headline arms also stand in
+  // when the summary could not be read; they add the same `changesSinceLockNum` the Costing row prints.
+  const coveredByPackage = (vendorBudgetSummary?.vendor as { package_role?: string | null } | undefined)?.package_role === 'covered';
+  const heroPriceFormatted = vendorBudgetSummary?.noAgreedTotal
+    ? 'No agreed total yet'
+    : vendorBudgetSummary && !coveredByPackage && (vendorBudgetSummary.itemizedTotal !== 0 || !packageHeader)
+      ? formatPHP(vendorBudgetSummary.itemizedTotal)
+      : packageHeader?.priceCentavos != null
+        ? formatCentavosPhp(packageHeader.priceCentavos + Math.round(changesSinceLockNum * 100))
         : // The summary read failed, so no change lines were loaded to add.
           formatPHP(ev.total_cost_php);
 

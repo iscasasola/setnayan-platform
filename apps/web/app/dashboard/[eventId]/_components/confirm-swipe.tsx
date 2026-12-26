@@ -23,8 +23,11 @@ export function ConfirmSwipe({
   undoLabel,
   word = 'Delete',
   className,
+  readOnly = false,
   children,
 }: {
+  /** This person only reads the list: a plain row, nothing to swipe to that the server would refuse. */
+  readOnly?: boolean;
   /** The server action the old `<ConfirmForm action>` posted to. */
   action: (fd: FormData) => Promise<unknown>;
   /** The old form's hidden inputs, name → value. */
@@ -43,6 +46,7 @@ export function ConfirmSwipe({
 }) {
   const { confirm, dialog } = useConfirm();
   const [gone, setGone] = useState(false);
+  if (readOnly) return <li className={className}>{children}</li>;
   if (gone) return <li hidden data-swipe-gone="" />;
   return (
     <>

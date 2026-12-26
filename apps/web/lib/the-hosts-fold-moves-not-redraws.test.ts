@@ -42,7 +42,7 @@ const CARRY = (() => {
 test('a planner booking gets the Promote card, every other booking keeps its colour switch', () => {
   assert.match(
     WORKSPACE,
-    /const colourAccessSection =\s*ev\.category === 'planner_coordinator' \? \(\s*<PromoteCoordinatorCard[\s\S]*?\) : \(\s*<ColourAccessCard/,
+    /const colourAccessSection = !runsEvent \? null : ev\.category === 'planner_coordinator' \? \(\s*<PromoteCoordinatorCard[\s\S]*?\) : \(\s*<ColourAccessCard/,
     'the workspace no longer routes a planner booking to the Promote card',
   );
   assert.doesNotMatch(COLOUR_CARD, /hosts|isCoordinatorBooking/, 'the colour card still points a planner at the Hosts page');

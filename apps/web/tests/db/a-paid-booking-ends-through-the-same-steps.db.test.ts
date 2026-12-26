@@ -252,6 +252,10 @@ test('Change pick after “Not received” keeps the record of what was marked a
 // SABOTAGE: drop the way back from the page, or show it without the shared question → RED.
 test('a single supplier’s page offers the way back the shared question gives', () => {
   const page = readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx', 'utf8');
+  const drawn = page.slice(page.indexOf('if (moneyMoved) {'));
+  assert.ok(/^if \(moneyMoved\) \{[^{}]*if \(!isHost\) return null;/.test(drawn), 'somebody who is not a host is shown the way back');
+  assert.ok(drawn.indexOf('if (!isHost) return null;') < drawn.indexOf('<DisputeLinkButton'), 'nothing is drawn before the host is asked for');
+  assert.match(page, /const hasWayBack = isHost && moneyMoved/);
   assert.match(page, /const wayBack = hasWayBack \? await whyBookingNotTakenBack\(supabase, eventId, \{ vendorId \}, 'undo'\) : null;/);
   assert.match(page, /&& Boolean\(shopId\) && !ev\.event_vendor_package_id;/, 'a line of a package goes back with its package');
   assert.match(page, /'answer'[^\n]*return <CancelRefusalNote[^\n]*refusal=\{wayBack\}/);

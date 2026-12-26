@@ -37,6 +37,7 @@ import {
   Users as UsersIcon,
   X,
 } from 'lucide-react';
+import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { SaveFileLink } from '@/app/_components/save-file-link';
 import { AppointmentJoin } from '@/app/_components/appointment-join';
@@ -310,13 +311,14 @@ function AppointmentCard({
   vendorProfileId: string;
   returnPath: string;
 }) {
+  const readOnly = useChatReadOnly();
   const [proposingNew, setProposingNew] = useState(false);
 
   const status = APPOINTMENT_STATUS_META[a.status];
   const mode = meetingModeOf(a.kind);
   const Icon = MODE_ICON[mode];
   const iMadeIt = a.initiated_by === role;
-  const canRespond = a.status === 'proposed' && a.initiated_by !== null && a.initiated_by !== role;
+  const canRespond = !readOnly && a.status === 'proposed' && a.initiated_by !== null && a.initiated_by !== role;
   const isActive = a.status === 'proposed' || a.status === 'confirmed';
   const isOnline = mode === 'virtual';
   // Universal .ics download for a confirmed, timed appointment.
@@ -378,7 +380,7 @@ function AppointmentCard({
               location={a.location}
               scheduledAt={a.scheduled_at}
               confirmed={a.status === 'confirmed'}
-              isProposer={iMadeIt}
+              isProposer={iMadeIt && !readOnly}
               roomCreatedAt={a.room_created_at ?? null}
               returnPath={returnPath}
             />
@@ -477,7 +479,7 @@ function AppointmentCard({
       {a.status === 'proposed' && iMadeIt ? (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2.5">
           <span className="text-[11px] text-ink/55">Waiting for the other side to confirm.</span>
-          <NotThroughForm action={respondAppointment}>
+          {readOnly ? null : <NotThroughForm action={respondAppointment}>
             {hidden}
             <input type="hidden" name="decision" value="cancel" />
             <SubmitButton
@@ -487,12 +489,12 @@ function AppointmentCard({
             >
               Withdraw
             </SubmitButton>
-          </NotThroughForm>
+          </NotThroughForm>}
         </div>
       ) : null}
 
       {/* Confirmed — allow either side to cancel. */}
-      {a.status === 'confirmed' ? (
+      {a.status === 'confirmed' && !readOnly ? (
         <div className="mt-2 flex justify-end">
           <NotThroughForm action={respondAppointment}>
             {hidden}
@@ -525,6 +527,7 @@ export function AppointmentsSection({
   presets,
   appointments,
 }: Props) {
+  const readOnly = useChatReadOnly();
   return (
     <section
       aria-labelledby="appointments-heading"
@@ -538,13 +541,13 @@ export function AppointmentsSection({
           <CalendarClock aria-hidden className="h-4 w-4 text-terracotta" strokeWidth={1.75} />
           Appointments
         </h2>
-        <Scheduler
+        {readOnly ? null : <Scheduler
           eventId={eventId}
           vendorProfileId={vendorProfileId}
           returnPath={returnPath}
           threadId={threadId}
           presets={presets}
-        />
+        />}
       </header>
 
       <p className="flex items-center gap-1.5 text-[11px] text-ink/55">
@@ -555,7 +558,7 @@ export function AppointmentsSection({
 
       {appointments.length === 0 ? (
         <p className="rounded-lg border border-dashed border-ink/15 bg-white/50 px-3 py-4 text-center text-xs text-ink/55">
-          No appointments yet. Propose a meeting to get the first one on the calendar.
+          {readOnly ? 'No appointments yet.' : 'No appointments yet. Propose a meeting to get the first one on the calendar.'}
         </p>
       ) : (
         <ul className="space-y-2">

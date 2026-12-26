@@ -7,10 +7,11 @@
  */
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Ban, Check, MessageSquareText, Plus, Trash2 } from 'lucide-react';
+import { Ban, Check, MessageSquareText, Plus } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { ConfirmDialog } from '@/app/_components/confirm-dialog';
 import { Sheet } from '@/app/_components/sheet';
+import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { eventFilesAction, type EventFilesState } from '@/app/_actions/event-files-actions';
 import { pesoFromCentavos } from '@/lib/accepted-quote-terms';
 import { hostCreditLine, type HostCredit, type HostCreditsFace } from '@/lib/work-credits';
@@ -80,7 +81,21 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
       ) : (
         <ul>
           {face.rows.map((r) => (
-            <li key={r.creditId} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-ink/10 py-3 first:mt-2" data-worked-row={r.status}>
+            <SwipeToDelete
+              key={r.creditId}
+              as="li"
+              label={`Remove ${r.name}`}
+              word="Remove"
+              disabled={busy || r.status === 'declined' || r.status === 'lapsed'}
+              radiusClass=""
+              surfaceClass="bg-[rgb(var(--sn-frame-bg))]"
+              className="border-t border-ink/10 first:mt-2"
+              onDelete={(close) => {
+                close();
+                setRemoving(r);
+              }}
+            >
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3" data-worked-row={r.status}>
               <span className="min-w-0 flex-1 basis-40">
                 <b className="block break-words text-sn-base font-semibold text-ink">{r.name}</b>
                 <span className="block text-sn-sm text-ink/70">{hostCreditLine(r.status)}</span>
@@ -102,10 +117,8 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
                   onClick={() => press('creditreview', r.shopId, () => router.push(`/dashboard/${eventId}/vendors/${r.creditId}/review`))}
                 />
               ) : null}
-              {r.status !== 'declined' && r.status !== 'lapsed' ? (
-                <ActionButton tone="danger" quiet iconOnly icon={Trash2} label={`Remove ${r.name}`} disabled={busy} onClick={() => setRemoving(r)} />
-              ) : null}
-            </li>
+              </div>
+            </SwipeToDelete>
           ))}
         </ul>
       )}

@@ -286,8 +286,13 @@ test('2 · the reads this work changed decide something on failure — a throw, 
   // The public table view says "No one has been seated here yet." only of a table it read.
   const seat = src('seat/page.tsx');
   for (const name of ['assignmentsErr', 'occupantsErr']) {
-    assert.match(seat, new RegExp(`if \\(${name}\\) \\{[\\s\\S]{0,260}?return <SeatCouldNotLoad `), `seat: ${name} is not answered with "We couldn't load"`);
+    // (27 Dec 2026: the reads are asked beside the room, in `seatedAtTable` — a refused one answers null, never `[]`.)
+    assert.match(seat, new RegExp(`if \\(${name}\\) \\{\\s*console\\.error\\([^;]*\\);\\s*return null;\\s*\\}`), `seat: ${name} is not answered as unread`);
   }
+  assert.match(seat, /async function seatedAtTable\([^)]*\): Promise<string\[\] \| null>/);
+  assert.match(seat, /seated=\{await seatedAhead\}/, 'seat: the sign is handed something other than what was read');
+  // …and null is answered with "We couldn't load" before anything else the sign draws.
+  assert.match(seat, /seated: occupants,[\s\S]*?\}\) \{\s*if \(!occupants\) return <SeatCouldNotLoad /, 'seat: an unread table is not answered with "We couldn\'t load"');
   assert.ok(seat.indexOf('if (occupantsErr)') > -1 && seat.indexOf('if (occupantsErr)') < seat.indexOf('No one has been seated here yet.'), 'the "nobody seated" sentence is reached before the failed read is ruled out');
 
   // Where a page reaches `notFound()` for the event, the event came through `guestRead`.

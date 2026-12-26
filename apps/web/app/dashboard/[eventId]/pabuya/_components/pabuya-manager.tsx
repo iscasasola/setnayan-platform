@@ -249,7 +249,7 @@ export function PabuyaManager({
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
       {/* ── LEFT: manager ──────────────────────────────────────────────── */}
       <div className="space-y-5">
-        <PabuyaTrustNote audience="couple" organizerPossessive={organizerPossessive} />
+        <PabuyaTrustNote audience={readOnlyWhy ? 'reader' : 'couple'} organizerPossessive={organizerPossessive} />
 
         {/* 🔑 THE MEASUREMENT MUST REACH THE RENDER. The refused read was
             already logged to Sentry with a call_site; what it never did was
@@ -277,7 +277,7 @@ export function PabuyaManager({
         ) : null}
 
         {/* Saved methods list */}
-        <section aria-label="Your e-gift methods" className="space-y-3">
+        <section aria-label={readOnlyWhy ? 'E-gift methods' : 'Your e-gift methods'} className="space-y-3">
           {initialMethods.length === 0 && !formOpen ? (
             <p className="rounded-2xl border border-dashed border-ink/20 bg-cream/60 px-4 py-8 text-center text-sm text-ink/70">
               {readOnlyWhy
@@ -639,7 +639,9 @@ export function PabuyaManager({
             </div>
             <PabuyaCardList
               methods={previewCards}
-              emptyHint="Add a method to see how guests will send you a gift."
+              emptyHint={
+                readOnlyWhy ? 'Nothing for guests to see yet.' : 'Add a method to see how guests will send you a gift.'
+              }
             />
             <div className="mt-4">
               <PabuyaTrustNote audience="guest" organizerPossessive={organizerPossessive} />

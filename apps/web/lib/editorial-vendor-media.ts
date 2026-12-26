@@ -11,6 +11,7 @@ import { withSupplierPart } from '@/lib/supplier-took-part';
 import { AFTER_THE_DAY_ADD_COLUMNS, afterTheDayAdds, type AfterTheDayAdds } from '@/lib/after-the-day-adds';
 import { isBookedStatus } from '@/lib/booked-status';
 import { storyAdds, type StoryAdds } from '@/lib/story-photo-adds';
+import { acceptedCreditOf } from '@/lib/work-credits.server';
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -88,6 +89,8 @@ export type EditorialEligibility = {
   adds: StoryAdds;
   gate: AfterTheDayAdds;
   eventVendorId: string | null;
+  /** 🤝 The hosts' accepted credit ("They worked our event") this shop adds under, when no booking opens the page. */
+  creditId: string | null;
   /** 🧾 A6-54: a read behind the answer was refused — "couldn't read", never "not available for this event". */
   unread?: boolean;
 };
@@ -99,7 +102,7 @@ export type EditorialEligibility = {
  * RLS). Shared by the gate helper and the page so the resolution logic lives
  * in one place.
  */
-export async function getEditorialEligibility(
+async function bookedEligibility(
   admin: Admin,
   eventId: string,
   vendorProfileId: string,
@@ -112,6 +115,7 @@ export async function getEditorialEligibility(
     adds: 'early',
     gate: { state: 'no_date', lastDay: null, closesDay: null },
     eventVendorId: null,
+    creditId: null,
   };
 
   const { data: evRows, error: evRowsError } = await admin
@@ -182,5 +186,22 @@ export async function getEditorialEligibility(
     adds: storyAdds({ gate, booked: isBookedStatus(match.status), confirmed: completionConfirmed, disputed: isDisputed }),
     gate,
     eventVendorId: match.vendor_id,
+    creditId: null,
   };
+}
+
+/**
+ * The booking's answer first, as always. Only where it leaves the page shut ("early") does an accepted credit open it,
+ * for the same 30 days. A credit never sets `eligible` or `completionConfirmed`: it is not a delivered booking, so the
+ * mood-board gallery import stays with bookings.
+ */
+export async function getEditorialEligibility(admin: Admin, eventId: string, vendorProfileId: string): Promise<EditorialEligibility> {
+  const booking = await bookedEligibility(admin, eventId, vendorProfileId);
+  if (booking.unread || booking.adds !== 'early') return booking;
+  const credit = await acceptedCreditOf(admin, eventId, vendorProfileId);
+  if (credit.unread) return { ...booking, unread: true };
+  if (!credit.creditId || !credit.gate) return booking;
+  const adds = storyAdds({ gate: credit.gate, booked: true, confirmed: false, disputed: false });
+  if (adds !== 'open' && adds !== 'closed') return booking;
+  return { ...booking, adds, gate: credit.gate, eventVendorId: null, creditId: credit.creditId };
 }

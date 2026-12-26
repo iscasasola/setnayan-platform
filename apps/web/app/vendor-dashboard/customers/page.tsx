@@ -89,6 +89,8 @@ import {
 } from './_components/people-more';
 import { CustomersPin } from './_components/customers-pin';
 import { MeetingsList, PaymentsList } from './_components/clients-tile-lists';
+import { WorkCreditRows } from './_components/work-credit-rows';
+import { readShopCredits } from '@/lib/work-credits.server';
 import { ClientsUnreadRows, type UnreadClientRow } from './_components/clients-unread-rows';
 import { ClientsMonthSheet } from './_components/clients-month-sheet';
 import { readClientsUnread } from './clients-unread.server';
@@ -264,6 +266,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   // 📅 The month on top (Build 2 #43a): its own reads start NOW, beside the list's — one round, not a waterfall.
   const month = /^\d{4}-\d{2}$/.test(search.m ?? '') ? (search.m as string) : todayIso.slice(0, 7);
   const monthReads = startMonthReads(supabase, vendorProfileId, month, todayIso);
+  // 🤝 Hosts who named this shop for an event it worked (`readShopCredits` answers null on a refusal, never throws).
+  const workCreditsRead = readShopCredits(supabase, createAdminClient(), vendorProfileId);
 
   // The roster's reads, in parallel. Each helper is the SAME one the
   // dedicated pages use — one source of truth per surface.
@@ -1210,6 +1214,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       {/* `#customers` is where the search and every old roster link land; the chats this list opens come back here. */}
       <div id="customers" className="min-w-0 scroll-mt-24" data-customers-events="">
         <ChatOriginMark />
+        {/* 🤝 Hosts who said this shop worked their event: answer, then add photos. Not a client and not a booking. */}
+        <WorkCreditRows rows={await workCreditsRead} />
         {monthPart.head}
         <CustomersPin
           seg="events"

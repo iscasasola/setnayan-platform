@@ -26,6 +26,7 @@ import { BookingsOpenForm } from './bookings-open-form';
 import { bookingsOpenFromSetting } from '@/lib/bookings-open';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { AreaFence } from '@/app/admin/_components/area-fence';
+import { CreditsToLookAt } from './credits-to-look-at';
 
 export const metadata = { title: 'Fees owed · Admin' };
 
@@ -428,6 +429,8 @@ export default async function AdminBookingFeesPage() {
           </>
         )}
       </TemplateSection>
+
+      <CreditsToLookAt admin={admin} />
     </div>
   );
 }

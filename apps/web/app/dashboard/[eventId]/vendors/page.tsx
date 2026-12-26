@@ -190,6 +190,8 @@ import {
 import { CONFIRMED_VENDOR_STATUSES, formatEventDateWithPrecision, type EventDatePrecision } from '@/lib/events';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ViewerBooksProvider } from './_components/viewer-books';
+import { WorkedOurEvent } from './_components/worked-our-event';
+import { readHostCredits } from '@/lib/work-credits.server';
 import { HelpTheHostsChoose } from './_components/help-the-hosts-choose';
 import { BOOKED_SCHEDULE_PART, YOUR_TEAM_BUDGET_PART, budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
 import { openDashboardEventRow } from '@/lib/event-row-once';
@@ -462,6 +464,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     eventDate: ev?.event_date ?? null,
     ceremonyType: ev?.ceremony_type ?? null,
   });
+  // 🤝 "They worked our event": drawn only after the event, so nothing here is read into the plan or the money.
+  const hostCreditsRead = startRead(readHostCredits(supabase, createAdminClient(), eventId, viewer.isCouple));
   // PR5 — the date the couple is planning on IS the event's date: a pick on this page (or in the Maker) saves to the
   // event at once (owner 2026-11-05, "it shouldn't rely on the hub"), so the line, the bench's date fit and Build's
   // fit line all read the live row — one date, never a drafted second one.
@@ -2706,6 +2710,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
 
     // 🛒 MY LIST (drawing S7): the bench's own folders and standings, one line per supplier (`lib/my-list.ts`).
     const toPay = await toPayRead;
+    const hostCredits = await hostCreditsRead;
     const listView = buildMyList({
       eventId,
       folders: shortlistFolders,
@@ -2836,6 +2841,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                   {showGuard ? <MerkadoGuardBanner guard={buildGuard} demand={guardDemand} /> : null}
                   <WaitingForQuotes items={waitingForQuotes} />
                   <PendingLockProposals eventId={eventId} proposals={pendingLockProposals} />
+                  {/* 🤝 After the event, for 30 days: name who worked it. A credit, not a booking. */}
+                  {hostCredits ? <WorkedOurEvent eventId={eventId} face={hostCredits} /> : null}
                 </>
               }
               // The Build tab's extras, kept reachable under the list (drawing: "Quote fill → the set strip"):

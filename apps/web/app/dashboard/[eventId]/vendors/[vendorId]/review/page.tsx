@@ -105,7 +105,10 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
       'graceful_degrade',
     );
   }
-  const eventVendor = ev as EventVendorLookup | null;
+  // 🤝 A review for a credit ("They worked our event") opens on the credit's own id, and only once the hosts pressed
+  // "Leave a review" (`review_opened_at`). The INSERT policy asks the same (`host_opened_a_credit_review`).
+  const credit = ev || evError ? null : await openedCredit(supabase, eventId, vendorId);
+  const eventVendor = (ev as EventVendorLookup | null) ?? credit;
   if (!eventVendor) notFound();
 
   // Completion handshake (Event Lifecycle Menu §6.1): a review unlocks only
@@ -132,17 +135,17 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
   const { rows: completionRows } = await withSupplierPart(admin, [eventVendor], () => eventDate);
   const handshake = reviewState(completionRows[0]!, eventDate);
 
-  if (handshake === 'awaiting_confirm') {
+  if (!credit && handshake === 'awaiting_confirm') {
     return (
       <ConfirmReceiptState eventId={eventId} vendorId={vendorId} vendorName={eventVendor.vendor_name} />
     );
   }
-  if (handshake === 'disputed') {
+  if (!credit && handshake === 'disputed') {
     return (
       <DisputedState eventId={eventId} vendorName={eventVendor.vendor_name} />
     );
   }
-  if (handshake === 'awaiting_vendor') {
+  if (!credit && handshake === 'awaiting_vendor') {
     return (
       <NotEligibleState
         eventId={eventId}
@@ -251,7 +254,8 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
       'graceful_degrade',
     );
   }
-  const recommendCard = (
+  // A recommendation needs a delivered booking (its own INSERT policy), so a credit draws none.
+  const recommendCard = credit ? null : (
     <RecommendVendorCard
       eventId={eventId}
       vendorId={eventVendor.vendor_id}
@@ -507,7 +511,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
         <div className="flex items-center justify-between gap-3 border-t border-ink/10 pt-4">
           <p className="inline-flex items-center gap-2 text-xs text-ink/60">
             <ShieldCheck className="h-3.5 w-3.5 text-success-700" strokeWidth={2} />
-            Verified couple — review tied to a delivered service.
+            {credit ? 'From the hosts — this supplier worked the event.' : 'Verified couple — review tied to a delivered service.'}
           </p>
           <SubmitButton className="button-primary" pendingLabel="Submitting…">
             Submit review
@@ -518,6 +522,34 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
       {recommendCard}
     </section>
   );
+}
+
+/** The credit as the page's own row shape: no card, no price, no booking. Null when there is none, or no review was opened. */
+async function openedCredit(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, creditId: string): Promise<EventVendorLookup | null> {
+  const { data, error } = await supabase
+    .from('event_work_credits')
+    .select('credit_id, vendor_profile_id')
+    .eq('credit_id', creditId)
+    .eq('event_id', eventId)
+    .eq('status', 'accepted')
+    .not('review_opened_at', 'is', null)
+    .maybeSingle();
+  if (error) logQueryError('VendorReviewPage.credit', error, { event_id: eventId }, 'graceful_degrade');
+  const row = data as { credit_id: string; vendor_profile_id: string } | null;
+  if (!row) return null;
+  return {
+    vendor_id: row.credit_id,
+    service_id: null,
+    event_id: eventId,
+    vendor_name: 'this supplier',
+    category: 'misc',
+    contact_email: null,
+    marketplace_vendor_id: row.vendor_profile_id,
+    status: 'complete',
+    completion_status: null,
+    service_marked_complete_at: null,
+    customer_confirmed_received_at: null,
+  };
 }
 
 function NotEligibleState({

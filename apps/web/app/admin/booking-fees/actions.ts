@@ -17,6 +17,10 @@ export type ReviewMinState = { ok: boolean; message: string | null };
  */
 export async function saveFeeReviewMin(_prev: ReviewMinState, formData: FormData): Promise<ReviewMinState> {
   const { userId: adminUserId } = await requireAdminAction();
+  // "Credits to look at" → "Looked at" rides on this action (one route each — the server-action budget). It only takes
+  // a line off the admin's list: nothing is charged, blocked or told, so it is a Basic step.
+  const lookedAt = formData.get('looked_credit_id');
+  if (typeof lookedAt === 'string') return markCreditLookedAt(lookedAt, adminUserId);
   // A8·L-8: the booking-fee switches are Prices & promos · Escalated.
   const refused = await adminCanRefusal('prices_promos', 'escalated');
   if (refused) return { ok: false, message: refused };
@@ -50,6 +54,27 @@ export async function saveFeeReviewMin(_prev: ReviewMinState, formData: FormData
   if (auditErr) logQueryError('admin/booking-fees.saveFeeReviewMin.audit', auditErr);
   revalidatePath('/admin/booking-fees');
   return { ok: true, message: 'Saved.' };
+}
+
+async function markCreditLookedAt(creditId: string, adminUserId: string): Promise<ReviewMinState> {
+  const refused = await adminCanRefusal('prices_promos', 'basic');
+  if (refused) return { ok: false, message: refused };
+  if (!/^[0-9a-f-]{36}$/i.test(creditId)) return { ok: false, message: 'Pick a credit first.' };
+  const admin = createAdminClient();
+  const { error } = await admin.from('event_work_credit_looks').upsert({ credit_id: creditId, looked_at: new Date().toISOString() }, { onConflict: 'credit_id' });
+  if (error) {
+    logQueryError('admin/booking-fees.markCreditLookedAt', error);
+    return { ok: false, message: 'That didn’t save. Please try again.' };
+  }
+  const { error: auditErr } = await admin.from('admin_audit_log').insert({
+    action: 'work_credit_looked_at',
+    target_id: creditId,
+    actor_user_id: adminUserId,
+    metadata: { table: 'event_work_credit_looks' },
+  });
+  if (auditErr) logQueryError('admin/booking-fees.markCreditLookedAt.audit', auditErr);
+  revalidatePath('/admin/booking-fees');
+  return { ok: true, message: 'Looked at.' };
 }
 
 export type BookingsOpenState = { ok: boolean; message: string | null };

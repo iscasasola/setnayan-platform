@@ -84,8 +84,8 @@ export async function submitVendorEditorialMedia(
   // 1. Eligibility gate — must be the couple's recommended pick, while adding is open (lib/story-photo-adds.ts).
   const eligibility = await getEditorialEligibility(admin, eventId, profile.vendor_profile_id);
   if (eligibility.unread) return { ok: false, error: 'Couldn’t check this event right now. Try again in a moment.' };
-  const { eventVendorId, adds, gate } = eligibility;
-  if (!eventVendorId) {
+  const { eventVendorId, creditId, adds, gate } = eligibility;
+  if (!eventVendorId && !creditId) {
     return {
       ok: false,
       error: 'Only the couple’s recommended supplier for a category can add editorial media.',

@@ -19,6 +19,10 @@ import { STORAGE_UPGRADE_HREF, isStorageRefusal } from '@/lib/supplier-storage';
 import { storageRefusalWords } from '@/lib/supplier-storage.server';
 import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { stylistAssetObjectKey } from '@/lib/moodboard-library-key';
+import { emitNotification } from '@/lib/notification-emit';
+import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
+import { hostCreditWords, shopCreditWords } from '@/lib/work-credits';
+import { routes } from '@/lib/routes';
 
 /** Where "move to Supplier Ultra" goes — the shop's Plan, the same page storage sends a shop to. */
 const ALBUM_SHARE_UPGRADE_HREF = STORAGE_UPGRADE_HREF;
@@ -50,6 +54,8 @@ const ALBUM_SHARE_UPGRADE_HREF = STORAGE_UPGRADE_HREF;
  *                then ONE line in the supplier's chat ("Ana & Miguel approved 3 photos · shown on your shop" / "… hid 1
  *                photo · taken off your shop"), private to the shop's owner. 🔑 THE DECISION IS THE SUCCESS: a failed
  *                line is logged, never reported as a failed decision.
+ * 🤝 "They worked our event" (`lib/work-credits.ts`), here for the same one-route reason:
+ *   • `creditsearch` · `creditadd` · `creditremove` · `creditreview` — the hosts. `creditanswer` — the shop.
  *
  * Every write `.select()`s so a write refused to zero rows is never reported as saved.
  */
@@ -58,6 +64,8 @@ export type EventFilesState =
   | { status: 'idle' }
   | { status: 'known'; mediaId: string | null }
   | { status: 'done'; message: string; count?: number }
+  /** `creditsearch` — shops by name. */
+  | { status: 'shops'; shops: ReadonlyArray<{ id: string; name: string; city: string | null }> }
   /** `href` — the way out of a refusal (the Plan, for a file past the plan's storage). */
   | { status: 'error'; message: string; href?: string };
 
@@ -135,6 +143,64 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
     return done({ status: 'done', count, message: decision === 'approved' ? `In your story · ${formatCount(count)}` : 'Hidden from your story' });
   }
 
+  // 🤝 They worked our event — the hosts. Every rule (whose event, which days, who may be named) is in `work_credit_host`.
+  if (op === 'creditsearch') {
+    // Only a host of this event searches here; the names are the ones Find shows anybody.
+    const { data: hostRow, error: hostErr } = await supabase
+      .from('event_members')
+      .select('event_id')
+      .eq('event_id', eventId)
+      .eq('user_id', user.id)
+      .eq('member_type', 'couple')
+      .maybeSingle();
+    if (hostErr || !hostRow) return { status: 'error', message: hostErr ? 'We couldn’t search right now. Please try again.' : 'Only the hosts can do this.' };
+    const q = String(fd.get('q') ?? '').trim().slice(0, 80);
+    if (q.length < 2) return { status: 'shops', shops: [] };
+    const { data, error } = await createAdminClient()
+      .from('vendor_profiles')
+      .select('vendor_profile_id, business_name, location_city')
+      .ilike('business_name', `%${q.replace(/[\\%_]/g, '\\$&')}%`)
+      .match(FINDABLE_SHOP_GATE)
+      .order('business_name', { ascending: true })
+      .limit(8);
+    if (error) {
+      logQueryError('eventFilesAction.creditsearch', error, { event_id: eventId }, 'graceful_degrade');
+      return { status: 'error', message: 'We couldn’t search right now. Please try again.' };
+    }
+    return {
+      status: 'shops',
+      shops: ((data ?? []) as Array<{ vendor_profile_id: string; business_name: string | null; location_city: string | null }>).map((s) => ({
+        id: s.vendor_profile_id,
+        name: s.business_name?.trim() || 'A supplier',
+        city: s.location_city,
+      })),
+    };
+  }
+  if (op === 'creditadd' || op === 'creditremove' || op === 'creditreview') {
+    const shopId = String(fd.get('vendor_profile_id') ?? '');
+    if (!UUID.test(shopId)) return { status: 'error', message: 'Pick a supplier first.' };
+    const { data: answer, error } = await supabase.rpc('work_credit_host', { p_event_id: eventId, p_vendor_profile_id: shopId, p_op: op.slice('credit'.length) });
+    if (error) logQueryError('eventFilesAction.credit', error, { event_id: eventId, op }, 'graceful_degrade');
+    const admin = createAdminClient();
+    const { data: shopRow, error: shopErr } = await admin.from('vendor_profiles').select('business_name, user_id').eq('vendor_profile_id', shopId).maybeSingle();
+    if (shopErr) logQueryError('eventFilesAction.credit.shop', shopErr, { event_id: eventId }, 'graceful_degrade');
+    const said = hostCreditWords(error ? null : (answer as string | null), shopRow?.business_name?.trim() || 'That supplier');
+    if (!said.ok) return { status: 'error', message: said.text };
+    if (answer === 'added' && shopRow?.user_id) {
+      const { data: ev, error: evErr } = await admin.from('events').select('display_name').eq('event_id', eventId).maybeSingle();
+      if (evErr) logQueryError('eventFilesAction.credit.event', evErr, { event_id: eventId }, 'graceful_degrade');
+      await emitNotification({
+        userId: shopRow.user_id as string,
+        type: 'work_credit',
+        title: 'Did you work this event?',
+        body: `${ev?.display_name?.trim() || 'The hosts of an event'} said your shop worked their event. Say yes and you are named in their Story.`,
+        relatedUrl: routes.vendorDashboard.customersList(),
+        eventId,
+      });
+    }
+    return done({ status: 'done', message: said.text });
+  }
+
   // ── the supplier's ops ──────────────────────────────────────────────────
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { status: 'error', message: 'Only a shop files for an event.' };
@@ -152,6 +218,31 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
   if (addsToTheEvent) {
     const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
     if (feeBlocked) return { status: 'error', message: feeBlocked };
+  }
+
+  // 🤝 The shop answers a credit: yes, or no (also to step back from one it accepted). `work_credit_shop` holds the rules.
+  if (op === 'creditanswer') {
+    const creditId = String(fd.get('credit_id') ?? '');
+    const answered = String(fd.get('answer') ?? '');
+    if (!UUID.test(creditId) || (answered !== 'accept' && answered !== 'decline')) return { status: 'error', message: 'Say yes or no.' };
+    const { data: answer, error } = await supabase.rpc('work_credit_shop', { p_credit_id: creditId, p_op: answered });
+    if (error) logQueryError('eventFilesAction.creditanswer', error, { event_id: eventId }, 'graceful_degrade');
+    const said = shopCreditWords(error ? null : (answer as string | null));
+    if (!said.ok) return { status: 'error', message: said.text };
+    const { data: row, error: rowErr } = await createAdminClient().from('event_work_credits').select('asked_by, event_id').eq('credit_id', creditId).maybeSingle();
+    if (rowErr) logQueryError('eventFilesAction.creditanswer.asker', rowErr, { event_id: eventId }, 'graceful_degrade');
+    if (row?.asked_by) {
+      const name = profile.business_name?.trim() || 'A supplier';
+      await emitNotification({
+        userId: row.asked_by as string,
+        type: 'work_credit',
+        title: answer === 'accepted' ? `${name} is in your Story` : `${name} is not in your Story`,
+        body: answer === 'accepted' ? 'They said yes. They can add their photos, and you choose which ones show.' : 'They said they did not work this event, or took their name off.',
+        relatedUrl: `/dashboard/${row.event_id}/vendors?tab=build`,
+        eventId: row.event_id as string,
+      });
+    }
+    return done({ status: 'done', message: said.text });
   }
 
   if (op === 'known') {

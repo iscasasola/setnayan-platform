@@ -5,7 +5,7 @@ import { isTauri, tauri } from '@/lib/desktop-oauth';
 import { createProgramCanvas, type ProgramCanvas } from '@/lib/encoder/program-canvas';
 import { PROGRAM_FPS } from '@/lib/encoder/audio-clock';
 import { createAudioMixer, type AudioMixer } from '@/lib/encoder/audio-mixer';
-import { createEncoderSession, sessionStillRuns, type EncoderSession } from '@/lib/encoder/encoder-session';
+import { createEncoderSession, otherShowRuns, sessionStillRuns, type EncoderSession } from '@/lib/encoder/encoder-session';
 import { forgetShow, rememberShow, resumeShowAt, showGoesOn } from '@/lib/encoder/show-memory';
 import { guardGoLive } from '@/lib/encoder/go-live-guard';
 import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
@@ -371,6 +371,14 @@ export function DesktopEncoderHost({
           // A key cannot fix a broken transport, so this verdict is kept and a
           // later paste does not re-probe into the same refusal.
           rtmp = 'idle';
+          emitHealth();
+          return;
+        }
+
+        // The app has one line. While it holds another event's show, this one waits: `OtherShowNotice` says it.
+        if (!encoding && (await otherShowRuns(eventId, invoke)) !== null) {
+          rtmp = 'idle';
+          tryAgain();
           emitHealth();
           return;
         }

@@ -116,6 +116,7 @@ import { CameraFeedsProvider, ChannelReady, ChannelVideo } from './_components/c
 import { ProgramBridgeHost } from './_components/program-bridge';
 import { RunHere } from './_components/run-here';
 import { DesktopEncoderHost } from './_components/desktop-encoder-host';
+import { OtherShowNotice } from './_components/other-show-notice';
 import { SetupSheet } from './_components/setup-sheet';
 import { YoutubeDisconnect } from '@/app/_components/live-studio/youtube-disconnect';
 import { HostedChannelUpsell } from '@/app/_components/live-studio/hosted-channel-upsell';
@@ -1250,6 +1251,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               managed broadcast exists to poll — the by-hand route (below) has no
               stream_id for YouTube to report on. PERSISTENT, beside the tally —
               never a toast, never console-only. */}
+          {runs ? <OtherShowNotice eventId={eventId} /> : null}
           {liveAir.source === 'broadcast' || liveAir.source === 'manual' ? (
             <IngestHealthStrip
               eventId={eventId}

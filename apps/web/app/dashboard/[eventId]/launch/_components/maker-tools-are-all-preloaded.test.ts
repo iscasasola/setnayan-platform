@@ -27,6 +27,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { isClientModule, opensWithDirective } from '@/lib/opens-with-directive';
 import { stripComments } from '@/lib/strip-comments';
 import { createPreloader, preloadFraction, type PreloadJob, type PreloadProgress } from '@/lib/app-preload';
 
@@ -124,9 +125,7 @@ const NOT_A_TOOL: Record<string, string> = {
 
 const rel = (p: string) => relative(WEB, p);
 const read = (p: string) => readFileSync(p, 'utf8');
-const lead = String.raw`^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*`;
-const isClient = (src: string) => new RegExp(`${lead}['"]use client['"]`).test(src);
-const isServerOnly = (f: string, src: string) => /\.server\.tsx?$/.test(f) || new RegExp(`${lead}['"]use server['"]`).test(src);
+const isServerOnly = (f: string, src: string) => /\.server\.tsx?$/.test(f) || opensWithDirective(src, 'use server');
 
 function resolveSpec(from: string, spec: string): string | null {
   const base = spec.startsWith('@/') ? join(WEB, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
@@ -169,7 +168,7 @@ function makerDynamicTargets() {
     const f = stack.pop()!;
     if (server.has(f) || boundaries.has(f)) continue;
     const src = read(f);
-    if (isClient(src)) {
+    if (isClientModule(src)) {
       boundaries.add(f);
       continue;
     }

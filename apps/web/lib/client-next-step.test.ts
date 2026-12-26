@@ -112,7 +112,7 @@ test('11 · the host page draws the ONE row and feeds it only what it read; the 
   assert.match(supplier, /const nextStep = clientNextStep\(\{/, 'supplier: the next step is no longer worked out');
   assert.match(supplier, /step: nextStep \? \{ line: nextStep\.line, page: nextStep\.page \} : null,/, 'supplier: the strip is not handed the next step — its fact left the screen');
   assert.doesNotMatch(supplier, /<NextStepRow\b/, 'supplier: the Next step row is back on top of the chat beside the strip that already says it');
-  assert.match(ws, /nextStep=\{hostNextStep \? <NextStepRow step=\{hostNextStep\} \/> : null\}/, 'the host shell is not handed the row');
+  assert.match(ws, /nextStep=\{hostNextStep && !reads \? <NextStepRow step=\{hostNextStep\} \/> : null\}/, 'the host shell is not handed the row');
   // Unread is kept apart from empty, for each read the row uses.
   assert.match(ws, /if \(planProgress\.readComplete === false\) planProgressUnread = true;/);
   assert.match(ws, /nextDue: moneyHidden \|\| paymentsNotTracked \? null : planProgressUnread \? undefined :/, 'an unread plan can name an amount as due — or a viewer without Budget sees a figure');

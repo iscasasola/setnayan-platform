@@ -146,6 +146,14 @@ export async function contactShortlistVendor(input: {
     row?.service_id ? String(row.service_id) : null,
   );
   if (!resolved) {
+    // A shop that has paused every service still has the conversation the couple already started: open that one.
+    const { data: open } = await supabase
+      .from('chat_threads')
+      .select('thread_id')
+      .eq('event_id', eventId)
+      .eq('vendor_profile_id', vendorProfileId)
+      .maybeSingle();
+    if (open) return { status: 'ok', eventId, threadId: open.thread_id, isExisting: true, listed: true, posted: false };
     return {
       status: 'error',
       message: 'This supplier has no services to inquire about yet.',

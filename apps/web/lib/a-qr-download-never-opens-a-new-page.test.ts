@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isClientModule } from './opens-with-directive';
 import { stripComments } from './strip-comments';
 
 /**
@@ -126,8 +127,7 @@ test('a server component never hands SaveFileLink a FUNCTION child', () => {
         const src = stripComments(raw);
         if (!src.includes('<SaveFileLink')) continue;
         // 'use client' must be the first statement; comments may precede it.
-        const isClient = /^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))*\s*['"]use client['"]/.test(raw);
-        if (!isClient && saveFileLinkChildren(src).some((c) => FUNCTION_CHILD.test(c))) offenders.push(full.slice(APP.length + 1));
+        if (!isClientModule(raw) && saveFileLinkChildren(src).some((c) => FUNCTION_CHILD.test(c))) offenders.push(full.slice(APP.length + 1));
       }
     }
   };

@@ -94,10 +94,11 @@ export function defaultPickedSupplierPage(menu: readonly PickedSupplierMenuEntry
  * The menu this supplier shows: a page whose body would only ever be blank is not offered (the workspace's rule since
  * 2026-09-20 — "A TAB THAT CAN ONLY EVER BE BLANK IS NOT OFFERED"): no Chat without a conversation. Book & Budget is
  * always offered — its payments part is there for a supplier the host added themselves too (18 Nov: the quote part is
- * simply not drawn when nobody can send one).
+ * simply not drawn when nobody can send one). Report is a complaint about the booking: the hosts' (`report: false` for
+ * anybody else on the event).
  */
-export function pickedSupplierMenuFor(has: { chat: boolean }): PickedSupplierMenuEntry[] {
-  return PICKED_SUPPLIER_PAGES.filter((p) => (p.id === 'chat' ? has.chat : true));
+export function pickedSupplierMenuFor(has: { chat: boolean; report?: boolean }): PickedSupplierMenuEntry[] {
+  return PICKED_SUPPLIER_PAGES.filter((p) => (p.id === 'chat' ? has.chat : p.id === 'report' ? has.report !== false : true));
 }
 
 /** The page drawn: the asked page if this menu has it, else the menu's first (Chat, or Details without a chat). */

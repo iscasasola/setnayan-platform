@@ -983,6 +983,16 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: '⚠ This stamp records WHO FIRST PRESSED ADD, not whose account it is — the update path rewrites the handle and account name but never this column. So a row now holding the OTHER partner’s GCash number still carries the leaver’s uuid. Nulling is the only safe move; see PARTIALLY_PURGED for what is deliberately retained.',
   },
   {
+    table: 'event_egift_method_stamps',
+    column: 'added_by_user_id',
+    why: 'Who added a way to give, written by the database (2026-12-26) and read by the server only. The method belongs to the EVENT and outlives the person who typed it, so the row stays and the stamp goes. Nullable with ON DELETE SET NULL from the day it shipped.',
+  },
+  {
+    table: 'event_egift_method_stamps',
+    column: 'changed_by_user_id',
+    why: 'Who last changed a way to give. Same row and same call as added_by_user_id above.',
+  },
+  {
     table: 'event_wish_items',
     column: 'created_by_user_id',
     why: 'Which host pressed "Add an item" on the E-Gifts wish list (2026-10-08). The wish belongs to the EVENT — it is the couple’s shared list, guests may already have sent toward it, and its gift records hang off it — so deleting it because one partner or a co-host left would take a wish, and the meter guests are filling, away from the people still standing. Same stamp, same call as event_egift_methods beside it: selected by no reader, shown in no label, consulted by no RLS policy (the gate is the moderators / couple-member predicate). Nullable with ON DELETE SET NULL from the day it shipped. ⚠ Its sibling event_gift_records carries NO account column at all — a giver is a guest row plus the name they typed — so this detector cannot see it; what a guest wrote there is the couple’s record of a gift and is not touched by this rule.',

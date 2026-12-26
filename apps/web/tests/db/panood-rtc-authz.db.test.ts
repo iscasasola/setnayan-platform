@@ -178,6 +178,18 @@ test('revoking a camera drops its operator from the channel', async () => {
   assert.equal(await canAccess(F.operator, topicFor(F.event)), true);
 });
 
+test('the control rooms have a channel of their own: hosts and team join it, a camera phone does not', async () => {
+  const screens = `${topicFor(F.event)}:screens`;
+  assert.equal(await canAccess(F.host, screens), true);
+  assert.equal(await canAccess(F.moderator, screens), true);
+  assert.equal(await canAccess(F.operator, screens), false);
+  assert.equal(await canAccess(F.stranger, screens), false);
+  assert.equal(await canAccess(F.host, `${topicFor(F.otherEvent)}:screens`), false);
+  assert.equal(await canAccess(F.host, `${screens}:screens`), false);
+  assert.equal(await canAccess(F.host, 'panood-rtc::screens'), false);
+  assert.equal(await canAccess(F.host, 'panood-rtc:screens'), false);
+});
+
 /* ── 4. Malformed input never throws ──────────────────────────────────────── */
 
 test('malformed and foreign topics deny without throwing', async () => {

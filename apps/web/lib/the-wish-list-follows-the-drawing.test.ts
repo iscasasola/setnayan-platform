@@ -212,7 +212,7 @@ test('8 · +0 server actions: four writes, one existing door', () => {
     'the E-Gifts page gained an exported server action — each one is a Vercel route',
   );
   const door = actions.slice(actions.indexOf('export async function saveEgiftMethod('), actions.indexOf('const methodKind = str(formData,'));
-  assert.match(door, /if \(formData\.has\('wish_op'\)\) \{\s*const wish = await wishListWrite\(eventId, formData\);/);
+  assert.match(door, /if \(formData\.has\('wish_op'\)\) \{[^{}]*if \(wishRefusal\) return \{ ok: false, error: wishRefusal \};\s*const wish = await wishListWrite\(eventId, formData\);/);
 
   const writes = readFileSync(join(WEB, `${P}/wish-items.server.ts`), 'utf8');
   assert.doesNotMatch(writes, /^\s*['"]use server['"]/m, 'wish-items.server.ts became a "use server" file — its four exports would each be a route');

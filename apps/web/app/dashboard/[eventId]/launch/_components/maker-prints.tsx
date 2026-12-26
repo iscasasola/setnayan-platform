@@ -1,3 +1,4 @@
+import { SEAT_PLAN_NOT_GIVEN } from '@/lib/guest-names-not-given';
 import Link from 'next/link';
 import { guestsViewHref } from '@/lib/guests-views';
 import { INVITE_THEMES, type InviteThemeId } from '@/lib/invite-themes';
@@ -140,6 +141,8 @@ export type PrintsInput = {
    * cards row's View as ▾, Pick guests and count line. `null`: could not be read; absent: not read here.
    */
   seatedGuests?: PrintGuest[] | null;
+  /** 🪑 The person at the screen was not given the seat plan: the place cards say that, never "no guest is seated yet". */
+  seatsNotGiven?: boolean;
   /** 🏕 The seating pack's remembered Fold ▾ (`print_details.seating_fold`; owner 5 Dec 2026) — absent: Flat. */
   seatingFold?: SeatingFold;
   /** 👑 The tables that print premium — the VIP Kind, under the name each shows (`loadVipTableLabels`). Null: unread; absent: not read here. */
@@ -631,7 +634,7 @@ export function freePrintParts(
    * 💾 The previews' names — the live hash and the draft's (`FreePrintStamps`), so a QR look being tried shows on the sheet — and
    * (2026-10-17) who may save the all-guests files (`ownsPro`, `storeShell`) and who View as ▾ lists (`passGuests`).
    */
-  input?: Pick<PrintsInput, 'previewVersion' | 'draftVersion'> & Partial<Pick<PrintsInput, 'ownsPro' | 'storeShell' | 'passGuests' | 'qrGuests' | 'seatedGuests' | 'seatingFold' | 'vipTables'>>,
+  input?: Pick<PrintsInput, 'previewVersion' | 'draftVersion'> & Partial<Pick<PrintsInput, 'ownsPro' | 'storeShell' | 'passGuests' | 'qrGuests' | 'seatedGuests' | 'seatsNotGiven' | 'seatingFold' | 'vipTables'>>,
   /** 🧭 The new Maker's Studio › Prints: the blurb as the row's small line, the saves as small buttons (prototype `.pr-sv`). */
   studio = false,
 ): Array<{ key: FreePrint['key']; label: string; body: React.ReactNode; editor: React.ReactNode }> {
@@ -710,7 +713,7 @@ function studioFreeEditor(eventId: string, slug: string | null, fp: FreePrint, i
           }
           all={freeAllGuestsFile({ ...fp.saves[0]!, label: 'All guests' })}
           holds={guestPrintCountLine(fp.key, guests)}
-          none={qr ? 'No guest is on your list yet — add your guests, then pick one here.' : 'No guest is seated yet — seat your guests in the seat plan, then pick one here.'}
+          none={qr ? 'No guest is on your list yet — add your guests, then pick one here.' : input?.seatsNotGiven ? SEAT_PLAN_NOT_GIVEN : 'No guest is seated yet — seat your guests in the seat plan, then pick one here.'}
           /* 🎟 Pick guests on both (owner 2026-10-26, "all guest related prints"): the place cards' picked file is those guests'
              cards only — offered where All guests saves (Event Pro for the pack), refused by the route otherwise too. */
           pickNoun={qr ? { one: 'QR code', many: 'QR codes' } : { one: 'place card', many: 'place cards' }}

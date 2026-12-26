@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { GUEST_NAMES_NOT_GIVEN } from '@/lib/guest-names-not-given';
+import { GUEST_NAMES_NOT_GIVEN, SEAT_PLAN_NOT_GIVEN } from '@/lib/guest-names-not-given';
+import { printPaperHeader } from '@/lib/print-paper';
 
 /**
  * 🔌 A PRINT OR DOWNLOAD BUILT FROM A GUEST LIST WE COULD NOT READ (reads-are-honest, 2026-11-02 audit #14).
@@ -28,6 +29,24 @@ export function guestListUnreadResponse(): NextResponse {
  */
 export function guestListNotGivenResponse(): NextResponse {
   return new NextResponse(GUEST_NAMES_NOT_GIVEN, {
+    status: 403,
+    headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+}
+
+/**
+ * 🪑 A FILE THAT IS NOTHING BUT THE SEAT PLAN, asked for by a helper the host did not give it (`seatPlanWithheld`): the
+ * seating pack, the entrance chart, the blank seating sheet, the A3 plan. Their tables come back as zero rows, which every
+ * one of them printed as "No tables yet". Nothing is made, and the answer says why. Its picture on the Prints screen is an
+ * empty paper that says the same (`PAPER_EMPTY['not-given']`).
+ */
+export function seatPlanNotGivenResponse(preview: boolean): NextResponse {
+  if (preview)
+    return new NextResponse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297"><rect width="210" height="297" fill="#fff"/></svg>', {
+      status: 200,
+      headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store', ...printPaperHeader({ pages: 1, page: 1, empty: 'not-given' }) },
+    });
+  return new NextResponse(SEAT_PLAN_NOT_GIVEN, {
     status: 403,
     headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
   });

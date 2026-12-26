@@ -527,6 +527,7 @@ export default async function PapicGuestPage({
       dress={cameraDress}
       photoMark={photoMark}
       myShots={ownShots?.shots ?? null}
+      myShotsNext={ownShots?.next ?? null}
       myShotsUnread={ownShots === null}
       softStopPct={softStopPct}
       chapter={chapter}

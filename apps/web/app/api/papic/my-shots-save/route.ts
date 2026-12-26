@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readGuestSession } from '@/lib/guest-session';
+import { getGuestOwnShots, ownShotsPageAfter, OWN_SHOTS_SHOWN } from '@/lib/guest-live-gallery';
 import { readOwnSaveCopies } from '@/lib/papic-own-save-copies';
 
 // GET /api/papic/my-shots-save?event=<event id>
@@ -8,6 +9,11 @@ import { readOwnSaveCopies } from '@/lib/papic-own-save-copies';
 // sheet ("Save Images" → the camera roll). It prefers the shot as taken while the phone still holds it (the uploader's
 // `localOriginal`); a shot already sent was dropped from the phone, so this answers where its served copy is — keyed by
 // the phone's id and the server's (`readOwnSaveCopies`, lib/papic-own-save-copies.ts: clean, not hidden, blur-gated).
+//
+// GET /api/papic/my-shots-save?event=<event id>&after=<page mark>
+//
+// 📸 THE NEXT PAGE OF THEIR OWN SHOTS (26 Dec 2026: only the newest 30 were ever listed, so a guest could not reach, or
+// delete, an older one). The same read and the same shape the page itself drew its first 30 from.
 //
 // Who: the guest pass for THIS event only (`readGuestSession`, the signed cookie) — the same identity the camera shoots
 // as. No pass → 401 and the sheet saves the copies it already holds. A refused read → 503, never an empty list.
@@ -20,12 +26,20 @@ const NOT_HELD = { 'Cache-Control': 'private, no-store' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(req: Request) {
-  const eventId = new URL(req.url).searchParams.get('event') ?? '';
-  if (!UUID.test(eventId)) return NextResponse.json({ error: 'bad_request' }, { status: 400, headers: NOT_HELD });
+  const asked = new URL(req.url).searchParams;
+  const eventId = asked.get('event') ?? '';
+  const mark = asked.get('after');
+  const after = mark === null ? null : ownShotsPageAfter(mark);
+  if (!UUID.test(eventId) || (mark !== null && !after)) return NextResponse.json({ error: 'bad_request' }, { status: 400, headers: NOT_HELD });
   try {
     const session = await readGuestSession({ eventId });
     if (!session || session.event_id !== eventId) {
       return NextResponse.json({ error: 'no_guest_pass' }, { status: 401, headers: NOT_HELD });
+    }
+    if (after) {
+      const page = await getGuestOwnShots(eventId, session.guest_id, OWN_SHOTS_SHOWN, after);
+      if (!page) return NextResponse.json({ error: 'unreadable' }, { status: 503, headers: NOT_HELD });
+      return NextResponse.json({ shots: page.shots, next: page.next ?? null }, { headers: NOT_HELD });
     }
     const copies = await readOwnSaveCopies(eventId, session.guest_id);
     if (!copies) return NextResponse.json({ error: 'unreadable' }, { status: 503, headers: NOT_HELD });

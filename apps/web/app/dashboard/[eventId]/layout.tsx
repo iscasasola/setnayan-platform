@@ -919,7 +919,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                   when PROMO_FREE_WINDOWS_ENABLED is off or nothing is live). */}
               {/* "You are now a co-host…" · CONFIRM — shows until acknowledged
                   (owner 2026-09-28). Renders nothing for everyone else. */}
-              <CohostWelcome eventId={eventId} userId={user.id} />
+              <CohostWelcome eventId={eventId} userId={user.id} isHost={membership?.member_type === 'couple'} />
               {everyPartOff ? <EveryPartOffLine /> : limitedHelper ? <ViewOnlyLine editable={limitedHelper.editable} /> : null}
               {switchedOff && !supplierSeat ? <SwitchedOffLine /> : null}
               {supplierSeat ? <OpenedPartsLine parts={supplierSeat.parts} kind={supplierSeat.kind} /> : null}

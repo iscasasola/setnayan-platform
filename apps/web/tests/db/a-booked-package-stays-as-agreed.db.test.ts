@@ -11,7 +11,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { AGREED_PACKAGE_ITEM_SELECT, AGREED_PACKAGE_SELECT, bookedPackage, buildAgreedPackage } from '@/lib/package-agreed-copy';
 import { countActiveBookings } from '@/lib/package-draft-loader';
+import type { VendorPackageWithItems } from '@/lib/vendor-packages';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
 
 let db: PGlite;
@@ -57,7 +59,7 @@ function client(uid: string | null): SupabaseClient {
 }
 
 const id = async (sql: string, args: unknown[] = []) => Object.values((await db.query<Record<string, string>>(sql, args as never[])).rows[0]!)[0]!;
-const count = (question?: 'agreed' | 'ever', uid = F.owner, shop = F.shop) => countActiveBookings(client(uid), client(null), shop, F.pkg, question);
+const count = (question?: 'agreed' | 'online' | 'ever', uid = F.owner, shop = F.shop) => countActiveBookings(client(uid), client(null), shop, F.pkg, question);
 /** Sets the booking and its own line; the rules on how a booking moves are not what is tested here. */
 async function booking(status: string, line: string, ask: string | null, hoursLeft = 48): Promise<void> {
   await as(null);
@@ -81,6 +83,10 @@ before(async () => {
   F.pkg = await id(
     `INSERT INTO public.vendor_packages (vendor_profile_id, package_name, total_price_centavos, primary_canonical_service) VALUES ($1, 'Garden table', 8000000, 'catering') RETURNING package_id`,
     [F.shop],
+  );
+  await db.query(
+    `INSERT INTO public.vendor_package_items (package_id, canonical_service, service_description, is_default_included, replacement_value_centavos) VALUES ($1, 'catering', 'Long table for eighty', true, 4000000)`,
+    [F.pkg],
   );
   await db.exec(`SET session_replication_role = replica`);
   F.event = await id(`INSERT INTO public.events (display_name, event_type) VALUES ('Lab event', 'birthday') RETURNING event_id`);
@@ -124,15 +130,44 @@ test('an ask holds the package until it is answered; a no lets it go', async () 
   assert.equal(await count('ever'), 1, 'a delete would take the record of the ask');
 });
 
-test('a finished booking still holds the package: the couple reads its lines there, and only while it is online', async () => {
+test('a finished booking without its own copy keeps the package online: offline, the couple cannot read it', async () => {
   await booking('locked', 'complete', 'agreed');
   assert.equal(await count(), 1);
+  assert.equal(await count('online'), 1);
   await as(null);
   await db.query(`UPDATE public.vendor_packages SET is_active = false WHERE package_id = $1`, [F.pkg]);
   await as(F.other);
   const seen = await db.query(`SELECT 1 FROM public.vendor_packages WHERE package_id = $1`, [F.pkg]);
   await as(null);
   assert.equal(seen.rows.length, 0, 'an offline package became readable: going offline may then wait for open bookings only');
+});
+
+test('the couple’s own booking keeps the whole package, and still reads it when the shop is offline', async () => {
+  // Read as the couple, with the columns the lock asks for.
+  await as(null);
+  await db.query(`UPDATE public.vendor_packages SET is_active = true WHERE package_id = $1`, [F.pkg]);
+  const couple = client(F.other);
+  const row = (await couple.from('vendor_packages').select(AGREED_PACKAGE_SELECT).eq('package_id', F.pkg).maybeSingle()) as unknown as { data: object; error: unknown };
+  assert.equal(row.error, null);
+  const items = (await couple.from('vendor_package_items').select(AGREED_PACKAGE_ITEM_SELECT).eq('package_id', F.pkg)) as unknown as { data: object[]; error: unknown };
+  assert.equal(items.error, null);
+  assert.equal(items.data.length, 1);
+  const copy = buildAgreedPackage({ ...row.data, items: items.data } as unknown as VendorPackageWithItems);
+  assert.ok(copy, 'the real row does not make a copy: every package booking would be refused');
+  await as(null);
+  await db.query(`UPDATE public.event_vendor_packages SET customizations_json = $1::jsonb WHERE booking_id = $2`, [JSON.stringify({ agreed_package: copy }), F.booking]);
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple')`, [F.event, F.other]);
+  await db.query(`UPDATE public.vendor_packages SET is_active = false, package_name = 'Renamed' WHERE package_id = $1`, [F.pkg]);
+
+  const mine = (await couple.from('event_vendor_packages').select('customizations_json').eq('booking_id', F.booking).maybeSingle()) as unknown as { data: { customizations_json: unknown } };
+  const booked = bookedPackage(mine.data.customizations_json, { row: null, items: null });
+  assert.equal(booked?.package_name, 'Garden table');
+  assert.deepEqual(booked?.items.map((i) => i.service_description), ['Long table for eighty']);
+
+  assert.equal(await count('online'), 0, 'a finished booking with its copy still keeps the package online');
+  assert.equal(await count(), 1, 'a finished booking with its copy lets the package change');
+  await booking('locked', 'contracted', 'agreed');
+  assert.equal(await count('online'), 1, 'an open booking lets the package go offline');
 });
 
 test('a released or cancelled booking holds nothing', async () => {

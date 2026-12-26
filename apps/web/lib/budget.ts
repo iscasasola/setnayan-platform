@@ -14,6 +14,7 @@ import {
   readPricingSnapshot,
   snapshotChargeLines,
 } from './package-pricing-snapshot';
+import { bookedPackageItems } from './package-agreed-copy';
 import {
   resolveAgreedTotal,
   splitVendorLines,
@@ -464,6 +465,8 @@ export async function buildVendorPricingLookup(
     package_id: string;
     status: string;
     total_locked_centavos: number | string | null;
+    /** The couple's removals, the frozen prices and the package as agreed. */
+    customizations_json: unknown;
   }[] = [];
   const eventVendorPackageIds = Array.from(
     new Set(
@@ -475,7 +478,7 @@ export async function buildVendorPricingLookup(
   if (eventVendorPackageIds.length > 0) {
     const bookingsRes = await supabase
       .from('event_vendor_packages')
-      .select('booking_id, package_id, status, total_locked_centavos')
+      .select('booking_id, package_id, status, total_locked_centavos, customizations_json')
       .in('booking_id', eventVendorPackageIds);
     // Graceful-degrade — if event_vendor_packages doesn't exist in prod
     // yet (it shipped via 20260604110000_vendor_packages.sql), skip the
@@ -486,6 +489,7 @@ export async function buildVendorPricingLookup(
         package_id: string;
         status: string;
         total_locked_centavos: number | string | null;
+        customizations_json: unknown;
       }[]) {
         // Only 'locked' bookings drive vendor-controlled items. A
         // 'considering' booking is still a draft from the host's side;
@@ -518,31 +522,6 @@ export async function buildVendorPricingLookup(
     }
   }
 
-  // The bookings' raw customizations_json — carries BOTH the host's removals
-  // and (post charge-path, 2026-07-28) the frozen pricing snapshot the charged
-  // picks and hours are itemized from. Kept raw; packageBudgetLineItems owns
-  // the defensive parse.
-  const customizationsByBookingId = new Map<string, unknown>();
-  if (packageBookings.length > 0) {
-    const customRes = await supabase
-      .from('event_vendor_packages')
-      .select('booking_id, customizations_json')
-      .in(
-        'booking_id',
-        packageBookings.map((b) => b.booking_id),
-      );
-    if (customRes.error) {
-      console.error('[supabase-error] budget: event_vendor_packages customizations', customRes.error);
-    } else {
-      for (const row of (customRes.data ?? []) as Array<{
-        booking_id: string;
-        customizations_json: unknown;
-      }>) {
-        customizationsByBookingId.set(row.booking_id, row.customizations_json);
-      }
-    }
-  }
-
   // For each event_vendor with an event_vendor_package_id, walk the items
   // for that booking, skip removed ones, and stamp the lookup entry.
   for (const ev of eventVendors) {
@@ -551,12 +530,12 @@ export async function buildVendorPricingLookup(
     if (!bookingId) continue;
     const booking = packageBookings.find((b) => b.booking_id === bookingId);
     if (!booking) continue;
-    const items = itemsByPackageId.get(booking.package_id) ?? [];
+    const items = bookedPackageItems(booking.customizations_json, itemsByPackageId.get(booking.package_id));
     const vendorBusinessName =
       profileNameById.get(ev.marketplace_vendor_id as string) ?? ev.vendor_name;
     const controlled: VendorControlledLineItem[] = packageBudgetLineItems({
       items,
-      customizationsJson: customizationsByBookingId.get(bookingId) ?? null,
+      customizationsJson: booking.customizations_json,
       vendorBusinessName,
     });
     if (controlled.length > 0) {

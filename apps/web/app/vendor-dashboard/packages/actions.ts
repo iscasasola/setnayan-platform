@@ -584,7 +584,7 @@ async function setPackageActive(
   // 🔒 OFFLINE WAITS FOR EVERY OPEN BOOKING (owner 11 Nov: a bundle card follows the service card row — "off/delete
   // refused while any booking of it is open"). An unread count is NOT zero: it refuses with words, never goes offline.
   if (!isActive) {
-    const open = await countActiveBookings(supabase, createAdminClient(), profile.vendor_profile_id as string, packageId);
+    const open = await countActiveBookings(supabase, createAdminClient(), profile.vendor_profile_id as string, packageId, 'online');
     if (open === null) return { status: 'error', message: BOOKINGS_UNCHECKED };
     if (open > 0) return { status: 'frozen', changed: ['has_open_bookings'] };
   }

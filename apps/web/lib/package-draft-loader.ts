@@ -35,6 +35,7 @@ import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 import type { DraftPackage, DraftParentRef } from './package-authoring';
 import { packageGiftOf } from './package-gift';
+import { readAgreedPackage } from './package-agreed-copy';
 import { parseBundlePlan } from './bundle-sums';
 import {
   PACKAGE_ITEM_AUTHORING_SELECT,
@@ -181,8 +182,9 @@ export async function loadPackageDraft(
 /**
  * How many couples' bookings of ONE package answer a question:
  *   · `agreed` — bookings the package must stay unchanged for: agreed ones, finished ones included (their pages read
- *     the package's lines, and an offline package is not readable to them), and an ask still waiting for the shop's
- *     answer. A save and going offline wait for these;
+ *     the package's lines), and an ask still waiting for the shop's answer. A save waits for these;
+ *   · `online` — the same, without a finished booking that keeps its own copy of the package. An offline package is not
+ *     readable to couples, so a finished booking WITHOUT a copy still needs it online. Going offline waits for these;
  *   · `ever`   — every booking row there is: what a delete waits for.
  * A released booking, a cancelled one, and an ask that was declined, withdrawn or ran out hold nothing.
  *
@@ -199,7 +201,7 @@ export async function countActiveBookings(
   admin: SupabaseClient,
   vendorProfileId: string,
   packageId: string,
-  question: 'agreed' | 'ever' = 'agreed',
+  question: 'agreed' | 'online' | 'ever' = 'agreed',
 ): Promise<number | null> {
   const unread = (from: string, error: unknown): null => {
     if (error) console.error(`[supabase-error] lib/package-draft-loader.ts · from:${from}.select`, error);
@@ -209,9 +211,9 @@ export async function countActiveBookings(
   const own = await session.from('vendor_packages').select('package_id').eq('package_id', packageId).eq('vendor_profile_id', vendorProfileId).maybeSingle();
   if (own.error || !own.data) return unread('vendor_packages', own.error);
 
-  const read = await admin.from('event_vendor_packages').select('booking_id, status').eq('package_id', packageId);
+  const read = await admin.from('event_vendor_packages').select('booking_id, status, customizations_json').eq('package_id', packageId);
   if (read.error || !read.data) return unread('event_vendor_packages', read.error);
-  const rows = read.data as Array<{ booking_id: string; status: string }>;
+  const rows = read.data as Array<{ booking_id: string; status: string; customizations_json: unknown }>;
   if (question === 'ever') return rows.length;
   const live = rows.filter((r) => r.status !== 'released');
   if (live.length === 0) return 0;
@@ -230,6 +232,7 @@ export async function countActiveBookings(
     const line = lineOf.get(r.booking_id);
     // A locked booking whose line is gone still counts: nothing says it ended.
     if (!line) return r.status === 'locked';
+    if (question === 'online' && (line.status === 'delivered' || line.status === 'complete') && readAgreedPackage(r.customizations_json)) return false;
     if ((BOOKED_EVENT_VENDOR_STATUSES as readonly string[]).includes(line.status)) return true;
     // An ask past its deadline is over for the shop's desk too, whether or not the row says so yet.
     return r.status === 'considering' && line.lock_request_state === 'pending' && lockAskPhase(line.lock_request_expires_at, Date.now()) === 'answerable';

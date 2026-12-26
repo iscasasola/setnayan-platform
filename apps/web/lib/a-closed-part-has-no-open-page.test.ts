@@ -48,7 +48,7 @@ test('the papers and the seat walkthrough say they are closed', () => {
 test('Home says the to-do list is closed, never that nothing is left', () => {
   const list = readFileSync(join(EVENT, '_components/home-todo-list.tsx'), 'utf8');
   assert.ok(list.includes("{closed ? 'The hosts’ to-do list isn’t open to you.' :"));
-  assert.match(readFileSync(join(EVENT, 'page.tsx'), 'utf8'), /const planClosed = viewerMemberType !== 'couple' && \(await partIsClosed\(eventId, 'papers'\)\);/);
+  assert.match(readFileSync(join(EVENT, 'page.tsx'), 'utf8'), /eventPlanHeld,\s+planClosed,\s+\] = await Promise\.all\(\[[\s\S]*?partIsClosed\(eventId, 'papers'\),\s+\]\);/);
 });
 
 test('a page that reads with the server’s rights asks which parts are open first', () => {

@@ -159,6 +159,7 @@ export function BudgetScreen({
     owedPhp: number | null;
     /** `EventMoney.overpaid` — said under Paid when above zero. */
     overpaidPhp?: number;
+    notTrackedPhp?: number;
     /** A source was refused — the totals say they couldn't be read. */
     partial?: boolean;
     /** 🔌 The target read was refused (audit #44). */

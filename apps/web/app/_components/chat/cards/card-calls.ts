@@ -17,6 +17,7 @@
  *
  * A refused read returns `{ ok: false }` and the card says "Couldn't load" — never an empty list dressed as "none yet".
  */
+import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { mayAnswerQuotes, mayProposePrice } from '@/lib/quote-answer-right';
 import { createClient } from '@/lib/supabase/client';
 import { askKindOf, quoteLinesOf } from '@/lib/chat-deal';
@@ -677,6 +678,7 @@ const ASK_PAYMENT_WORDS: Record<string, string> = {
   amount: 'Type an amount above ₱0.',
   pastdate: 'That day has already passed. Pick today or a later day.',
   notbooked: 'Opens once they book you.',
+  nottracked: REGISTERED_AFTER_LINE,
   signin: 'Please sign in again.',
   shop: "Couldn't find your shop.",
   unverified: PLUS_NEEDS_VERIFIED,

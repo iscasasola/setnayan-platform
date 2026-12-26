@@ -65,6 +65,7 @@ import { bookingWindowRefusal } from '@/lib/booking-window.server';
 import { phTodayIso } from '@/lib/vendor-day-picker';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { demoBookingRefusal, demoRefusalFromDbError } from '@/lib/demo-scope';
+import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { triggerVendorActivityRecompute } from '@/lib/vendor-activity';
 import { getBatchVendorAvailableDays } from '@/lib/vendor-availability';
 import { intersectViableCandidates, formatCandidateDate } from '@/lib/candidate-dates';
@@ -1196,6 +1197,9 @@ export async function finalizeVendor(
         vendorName: (targetVendor.vendor_name as string | null) ?? 'this supplier',
       };
     }
+    // 🤝 A shop they had only saved, booked after the last day: "They worked our event" first (`workedOurEventFirst`).
+    const after = await workedOurEventFirst(createAdminClient(), eventId, targetVendor.marketplace_vendor_id as string);
+    if (after) return { status: 'error', message: after };
   }
 
   // Coordinator "propose a lock" (corpus spec § 4) — money-adjacent guard.
@@ -4303,6 +4307,9 @@ export async function attachMarketplaceVendorToCategory(
     vendorProfileId: marketplaceVendorIdRaw,
   });
   if (demoRefusal) return { status: 'error', message: demoRefusal };
+  // 🤝 After the last day: "They worked our event" first (`workedOurEventFirst`).
+  const after = await workedOurEventFirst(adminClient, eventIdRaw, marketplaceVendorIdRaw);
+  if (after) return { status: 'error', message: after };
 
   const { data: serviceRow } = await adminClient
     .from('vendor_services')

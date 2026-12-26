@@ -8,6 +8,7 @@ import {
   type CollectBookingFeeResult,
 } from '@/lib/booking-fee-lock.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { bookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
@@ -46,6 +47,11 @@ import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
  *                              couple brought is `waived_import`; one Setnayan
  *                              introduced is sourced (first five waived). The
  *                              sweep below re-makes it too, through this door.
+ *   · `work_credit`          — a shop the couple met on Setnayan registers its
+ *                              booking after the event (owner, 26 Dec 2026). It
+ *                              has no booking row until the fee is settled, so
+ *                              the charge hangs on the credit. The sweep re-makes
+ *                              it through this door too.
  * `lib/booking-fee-single-trigger.test.ts` keeps the collector to this file and
  * the door set to exactly these.
  *
@@ -73,7 +79,8 @@ export type BookingFeeMintDoor =
   | 'locked_qr_claim'
   | 'deposit_acknowledged'
   | 'catch_up'
-  | 'claim_approved';
+  | 'claim_approved'
+  | 'work_credit';
 
 /**
  * 🚪 The doors that make NOTHING while bookings are closed (owner 2026-11-02, `lib/bookings-open.ts`) — each is a
@@ -85,10 +92,12 @@ export const CLOSES_WITH_BOOKINGS: ReadonlySet<BookingFeeMintDoor> = new Set<Boo
   'locked_qr_claim',
   'deposit_acknowledged',
   'catch_up',
+  'work_credit',
 ]);
 
 export type BookingFeeMintOutcome = {
   door: BookingFeeMintDoor;
+  /** The booking row, or for `work_credit` the credit it is registered from. */
   eventVendorId: string;
   /** The money row; NULL ⇒ nothing is billed (covered row, archived, orphaned). */
   anchorId: string | null;
@@ -111,11 +120,11 @@ const SETTLED_AT_MINT: ReadonlySet<CollectBookingFeeResult['status']> = new Set(
 
 export async function mintBookingFeeForBooking(
   admin: SupabaseClient,
-  args: { eventVendorId: string; door: BookingFeeMintDoor },
+  args: { eventVendorId: string; door: Exclude<BookingFeeMintDoor, 'work_credit'> } | { workCreditId: string; door: 'work_credit' },
 ): Promise<BookingFeeMintOutcome> {
   const outcome: BookingFeeMintOutcome = {
     door: args.door,
-    eventVendorId: args.eventVendorId,
+    eventVendorId: 'workCreditId' in args ? args.workCreditId : args.eventVendorId,
     anchorId: null,
     anchorUnreadable: null,
     feeEnabled: isBookingFeeEnabled(),
@@ -137,14 +146,24 @@ export async function mintBookingFeeForBooking(
     // The MONEY ROW first. A package's cascade rows can reach a door, and
     // billing one would freeze a ledger ordinal on a row that never carries
     // money. NULL ⇒ bill nothing.
-    outcome.anchorId = await resolveFeeAnchorRowId(admin, args.eventVendorId, (why) => {
-      outcome.anchorUnreadable = why;
-    });
-    if (!outcome.anchorId || !outcome.feeEnabled) return outcome;
+    const credit = 'workCreditId' in args ? args.workCreditId : null;
+    if ('eventVendorId' in args) {
+      outcome.anchorId = await resolveFeeAnchorRowId(admin, args.eventVendorId, (why) => {
+        outcome.anchorUnreadable = why;
+      });
+    }
+    if (credit && !outcome.feeEnabled) {
+      // Setnayan charges no booking fee at all: nothing will settle, so the booking is made here.
+      const { error } = await admin.rpc('work_credit_book', { p_credit_id: credit, p_no_fee: true });
+      if (error) logQueryError('booking-fee-mint.workCredit', error, { credit });
+      return outcome;
+    }
+    if ((!outcome.anchorId && !credit) || !outcome.feeEnabled) return outcome;
 
-    outcome.fee = await collectBookingFeeAtLock(createMoneyWriterClient(), {
-      eventVendorId: outcome.anchorId,
-    });
+    outcome.fee = await collectBookingFeeAtLock(
+      createMoneyWriterClient(),
+      credit ? { workCreditId: credit } : { eventVendorId: outcome.anchorId! },
+    );
 
     if (SETTLED_AT_MINT.has(outcome.fee.status) && 'chargeId' in outcome.fee) {
       const { data, error } = await admin.rpc('vendor_hold_date_on_fee_settled', {
@@ -249,6 +268,42 @@ export async function maybeCatchUpHandshakesWithoutFee(userId: string): Promise<
       (p) => p.vendor_profile_id,
     );
     if (profileIds.length === 0) return;
+
+    // 🤝 Registered after the event, and the bill was never made (`work_credit_register` said yes, the mint failed). The
+    // tidy first: day 30 may have passed.
+    for (const p of profileIds) {
+      const { error: tErr } = await admin.rpc('work_credit_tidy', { p_vendor_profile_id: p });
+      if (tErr) logQueryError('booking-fee-mint.catchUp.tidy', tErr);
+    }
+    const { data: registered, error: rErr } = await admin
+      .from('event_work_credits')
+      .select('credit_id')
+      .in('vendor_profile_id', profileIds)
+      .eq('status', 'waiting')
+      .limit(CATCH_UP_MAX_MINTS);
+    if (rErr) logQueryError('booking-fee-mint.catchUp.registered', rErr);
+    const waiting = ((registered ?? []) as Array<{ credit_id: string }>).map((r) => r.credit_id);
+    if (waiting.length > 0) {
+      const { data: billed, error: bErr } = await admin
+        .from('booking_fee_charges')
+        .select('work_credit_id, charge_id')
+        .in('work_credit_id', waiting)
+        .in('status', [...LIVE_CHARGE_STATUSES]);
+      const made = (billed ?? []) as Array<{ work_credit_id: string; charge_id: string }>;
+      const { data: orders, error: oErr } = await admin
+        .from('orders')
+        .select('service_key')
+        .in('service_key', made.map((c) => bookingFeeLockServiceKey(c.charge_id)));
+      // A refused read is not "no bill": stop rather than run the mint for nothing.
+      if (bErr || oErr) logQueryError('booking-fee-mint.catchUp.registeredBills', bErr ?? oErr);
+      else {
+        const keys = new Set(((orders ?? []) as Array<{ service_key: string | null }>).map((o) => o.service_key));
+        const has = new Set(made.filter((c) => keys.has(bookingFeeLockServiceKey(c.charge_id))).map((c) => c.work_credit_id));
+        for (const workCreditId of waiting) {
+          if (!has.has(workCreditId)) await mintBookingFeeForBooking(admin, { workCreditId, door: 'work_credit' });
+        }
+      }
+    }
 
     const { data: agreed, error: aErr } = await admin
       .from('event_vendors')

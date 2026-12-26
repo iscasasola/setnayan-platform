@@ -1,3 +1,4 @@
+import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import 'server-only';
 import type { SupClientsStayDoor } from '@/lib/stay-doors/supClients';
 import type { StayWords } from '@/lib/save-in-place';
@@ -38,6 +39,8 @@ const ASK_REFUSED: Readonly<Record<string, string>> = {
   amount: 'Put in an amount above zero.',
   pastdate: 'That day has already passed. Pick today or a later day.',
   notbooked: 'You can only ask a customer who has booked you.',
+  nottracked: REGISTERED_AFTER_LINE,
+  unknown: 'We couldn’t check this booking just now. Nothing was sent. Try again.',
   error: 'That did not go through. Nothing was sent — try again.',
 };
 const CHANGE_ORDER_REFUSED = 'That didn’t go through — try again.';

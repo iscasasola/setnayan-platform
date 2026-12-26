@@ -88,6 +88,8 @@ export type EditorialEligibility = {
   adds: StoryAdds;
   gate: AfterTheDayAdds;
   eventVendorId: string | null;
+  /** 🤝 The hosts' accepted credit ("They worked our event") this shop adds under, when no booking opens the page. */
+  creditId: string | null;
   /** 🧾 A6-54: a read behind the answer was refused — "couldn't read", never "not available for this event". */
   unread?: boolean;
 };
@@ -99,7 +101,7 @@ export type EditorialEligibility = {
  * RLS). Shared by the gate helper and the page so the resolution logic lives
  * in one place.
  */
-export async function getEditorialEligibility(
+async function bookedEligibility(
   admin: Admin,
   eventId: string,
   vendorProfileId: string,
@@ -112,6 +114,7 @@ export async function getEditorialEligibility(
     adds: 'early',
     gate: { state: 'no_date', lastDay: null, closesDay: null },
     eventVendorId: null,
+    creditId: null,
   };
 
   const { data: evRows, error: evRowsError } = await admin
@@ -182,5 +185,48 @@ export async function getEditorialEligibility(
     adds: storyAdds({ gate, booked: isBookedStatus(match.status), confirmed: completionConfirmed, disputed: isDisputed }),
     gate,
     eventVendorId: match.vendor_id,
+    creditId: null,
   };
+}
+
+/**
+ * The accepted credit of ONE shop on ONE event. `unread` = refused, never "no credit".
+ * ⚠ Kept here, not in `work-credits.server.ts`: the studio (a client component) reads MAX_PER_TYPE from this file, so it
+ * may not import a server-only module.
+ */
+async function acceptedCreditOf(
+  admin: Admin,
+  eventId: string,
+  shopId: string,
+): Promise<{ creditId: string | null; gate: AfterTheDayAdds | null; unread: boolean }> {
+  const { data, error } = await admin
+    .from('event_work_credits')
+    .select(`credit_id, events(${AFTER_THE_DAY_ADD_COLUMNS})`)
+    .eq('event_id', eventId)
+    .eq('vendor_profile_id', shopId)
+    .eq('status', 'accepted')
+    .maybeSingle();
+  if (error) {
+    logQueryError('acceptedCreditOf', error, { eventId }, 'graceful_degrade');
+    return { creditId: null, gate: null, unread: true };
+  }
+  const row = data as unknown as { credit_id: string; events: { event_date: string | null; event_end_date: string | null; archived: boolean | null } | null } | null;
+  if (!row?.events) return { creditId: null, gate: null, unread: false };
+  return { creditId: row.credit_id, gate: afterTheDayAdds({ eventDate: row.events.event_date, eventEndDate: row.events.event_end_date, archived: row.events.archived }), unread: false };
+}
+
+/**
+ * The booking's answer first, as always. Only where it leaves the page shut ("early") does an accepted credit open it,
+ * for the same 30 days. A credit never sets `eligible` or `completionConfirmed`: it is not a delivered booking, so the
+ * mood-board gallery import stays with bookings.
+ */
+export async function getEditorialEligibility(admin: Admin, eventId: string, vendorProfileId: string): Promise<EditorialEligibility> {
+  const booking = await bookedEligibility(admin, eventId, vendorProfileId);
+  if (booking.unread || booking.adds !== 'early') return booking;
+  const credit = await acceptedCreditOf(admin, eventId, vendorProfileId);
+  if (credit.unread) return { ...booking, unread: true };
+  if (!credit.creditId || !credit.gate) return booking;
+  const adds = storyAdds({ gate: credit.gate, booked: true, confirmed: false, disputed: false });
+  if (adds !== 'open' && adds !== 'closed') return booking;
+  return { ...booking, adds, gate: credit.gate, eventVendorId: null, creditId: credit.creditId };
 }

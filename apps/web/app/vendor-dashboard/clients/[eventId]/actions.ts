@@ -1,5 +1,6 @@
 'use server';
 
+import { readRegisteredAfter } from '@/lib/registered-after';
 import { papicCardHref } from '@/lib/papic-home-href';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -2222,7 +2223,7 @@ export async function vendorAskForPayment(formData: FormData): Promise<void> {
 /** What a payment ask came to — every refusal NAMED. */
 export type PaymentAskOutcome =
   | { ok: true }
-  | { ok: false; code: 'event' | 'amount' | 'pastdate' | 'signin' | 'shop' | 'notbooked' | 'unverified' | 'unknown' | 'error' };
+  | { ok: false; code: 'event' | 'amount' | 'pastdate' | 'signin' | 'shop' | 'notbooked' | 'nottracked' | 'unverified' | 'unknown' | 'error' };
 
 /**
  * The ask itself, with no redirect. NOT exported (each export is a Vercel route): `vendorAskForPayment` above is this
@@ -2255,6 +2256,10 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
 
   const eventVendorId = await resolveOwnBookingId(eventId, profile.vendor_profile_id);
   if (!eventVendorId) return { ok: false, code: 'notbooked' };
+  // 🤝 Registered after the event: no payment is asked for. A read that was refused asks for nothing either.
+  const registered = await readRegisteredAfter(createAdminClient(), { vendorIds: [eventVendorId] });
+  if (!registered) return { ok: false, code: 'unknown' };
+  if (registered.has(eventVendorId)) return { ok: false, code: 'nottracked' };
   // RLS is the fence: confirmed booking ∩ own profile ∩ status='open' ∩
   // asked_by_user_id = auth.uid(). A shop that is merely in conversation is
   // refused HERE, not by a TypeScript check somebody could route around.

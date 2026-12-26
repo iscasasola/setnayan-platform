@@ -166,9 +166,10 @@ export function feeUrgency(dueOn: string | null, todayIso: string): TodayUrgency
  * A fee bill's closed-row line, under its level word (drawing V3 · 3: "Overdue · since Sat 14 Nov"). The amount and
  * how to pay are in its open card (`feeRowCopy` detail) — the closed row never says "overdue" twice.
  */
-export function feeRowLine(bill: { dueOn: string | null }, todayIso: string, detail: string): string {
+export function feeRowLine(bill: { dueOn: string | null; afterEvent?: boolean }, todayIso: string, detail: string): string {
   const stage = feeDueStage(bill.dueOn, todayIso);
   const when = bill.dueOn ? shortDay(bill.dueOn) : null;
+  if (bill.afterEvent) return when ? `last day to pay ${when}` : detail;
   if (stage === 'overdue') return when ? `since ${when}` : detail;
   if (stage === 'last_day') return detail.replace(/ · due today$/, '');
   return when ? `due ${when}` : detail;

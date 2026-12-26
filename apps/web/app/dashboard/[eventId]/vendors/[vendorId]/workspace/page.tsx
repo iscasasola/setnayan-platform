@@ -1303,19 +1303,18 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const changesSinceLockNum = serviceNowNum - serviceCostNum;
   const rolledTotalNum = serviceNowNum + transportNum + foodNum;
 
-  // Hero price precedence: package locked total (centavos) → snapshot itemized
-  // (pesos) → host's total_cost_php (pesos). Every arm is the agreed total NOW:
-  // `itemizedTotal` already carries the changes (resolveAgreedTotal), and the
-  // package and headline arms add the same `changesSinceLockNum` the Costing
-  // row prints — a package locked at ₱100,000 with a −₱15,000 change reads
-  // ₱85,000 here too, not the lock-time price.
-  const heroPriceFormatted =
-    packageHeader?.priceCentavos != null
-      ? formatCentavosPhp(packageHeader.priceCentavos + Math.round(changesSinceLockNum * 100))
-      : vendorBudgetSummary
-        ? formatPHP(vendorBudgetSummary.itemizedTotal)
-        : // The summary read failed, so no change lines were loaded to add.
-          formatPHP(ev.total_cost_php);
+  // The head's price is the budget's own agreed total NOW (changes included), the same figure the ledger bills. A row a
+  // package covers has no price of its own, so it reads the package's. The package and headline arms also stand in
+  // when the summary could not be read; they add the same `changesSinceLockNum` the Costing row prints.
+  const coveredByPackage = (vendorBudgetSummary?.vendor as { package_role?: string | null } | undefined)?.package_role === 'covered';
+  const heroPriceFormatted = vendorBudgetSummary?.noAgreedTotal
+    ? 'No agreed total yet'
+    : vendorBudgetSummary && !coveredByPackage && (vendorBudgetSummary.itemizedTotal !== 0 || !packageHeader)
+      ? formatPHP(vendorBudgetSummary.itemizedTotal)
+      : packageHeader?.priceCentavos
+        ? formatCentavosPhp(packageHeader.priceCentavos + Math.round(changesSinceLockNum * 100))
+        : // The summary read failed, so no change lines were loaded to add. An amount that was not read is a dash, never ₱0.
+          serviceNowNum > 0 ? formatPHP(ev.total_cost_php) : null;
 
   // Conversation deep-link target
   const conversationHref = chatThread
@@ -1939,12 +1938,14 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const quoteSchedule = quoteScheduleFrame(stage !== null, displayName);
   // R12 · an unbooked quote's rows are terms, not debts — no "that day has already passed" on them.
   const quoteBooked = stage !== null;
+  // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.
+  const paymentsNotTracked = bookedMoney.step.kind === 'not_tracked';
   const statusSection = (
       <section id="payments" aria-label="Payment" className="space-y-1">
         <PaymentAsksCard
           vendorName={displayName}
-          measured={paymentAsks.measured}
-          asks={paymentAsks.rows.map((a) => ({
+          measured={paymentsNotTracked || paymentAsks.measured}
+          asks={(paymentsNotTracked ? [] : paymentAsks.rows).map((a) => ({
             askId: a.ask_id,
             // PostgREST returns NUMERIC as a STRING, and `Number(null)` is 0 —
             // which would print "₱0", a real-looking figure for a value we do
@@ -1983,7 +1984,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           no real per-booking plan exists (`paymentScheduleSource`), so one booking never shows two schedules with two
           different amounts.
         */}
-        {scheduleSource === 'quote' && acceptedQuote ? (
+        {!paymentsNotTracked && scheduleSource === 'quote' && acceptedQuote ? (
           <TemplateSection
             label={quoteSchedule.label}
             right={scheduleTotalCentavos !== null ? <b className={TEMPLATE_MONEY}>Total {pesoFromCentavos(scheduleTotalCentavos)}</b> : undefined}
@@ -2018,7 +2019,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           "cleared" banner once the vendor settles the whole plan. A locked-but-no-schedule booking ([] steps) still
           renders the banner once cleared.
         */}
-        {scheduleSource !== 'quote' &&
+        {!paymentsNotTracked &&
+        scheduleSource !== 'quote' &&
         planProgress.steps !== null &&
         (planProgress.steps.length > 0 || planProgress.clearedAt) ? (
           <TemplateSection
@@ -2037,6 +2039,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         ) : null}
 
         {/* Order & payment status — 3 truthful stages, as ONE line (the frame's "Progress"). */}
+        {paymentsNotTracked ? null : (
         <TemplateSection label="Progress" data="progress">
           <ol aria-label="Order and payment status" className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-[14px]">
             {STAGE_ORDER.map((st, idx) => {
@@ -2059,6 +2062,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet. Log a payment above as money moves.</p>
           ) : null}
         </TemplateSection>
+        )}
 
         {/* 💸 B2-E: refunds this supplier recorded giving you — beside your payments, in their words. */}
         {!supplierRefunds.measured ? (
@@ -2375,6 +2379,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           eventId={eventId}
           marketplaceVendorId={ev.marketplace_vendor_id}
           displayName={displayName}
+          registeredAfter={paymentsNotTracked}
         />
   );
 
@@ -3127,6 +3132,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               marketplaceVendorId={ev.marketplace_vendor_id}
               displayName={displayName}
               whenEmpty={quotationEmpty}
+              registeredAfter={paymentsNotTracked}
             />
           </section>
         ) : null}
@@ -3194,8 +3200,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     todayIso: manilaTodayIso(),
     eventDate: deliverEventDate,
     isBooked: stage !== null,
-    quoteToDecide: moneyHidden ? false : quoteToDecide,
-    nextDue: moneyHidden ? null : planProgressUnread ? undefined : nextDueStep ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
+    quoteToDecide: moneyHidden || paymentsNotTracked ? false : quoteToDecide,
+    nextDue: moneyHidden || paymentsNotTracked ? null : planProgressUnread ? undefined : nextDueStep ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
     handoverWaiting: handoverRowsError ? undefined : handovers.some((h) => h.status === 'delivered' && !h.couple_acknowledged_at),
   });
 

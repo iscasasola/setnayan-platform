@@ -298,6 +298,9 @@ export type NotificationType =
   // it" and the record was kept (`tellTheCoupleOfAGift`, lib/gift-notice.server.ts). It says what the guest SAID, never
   // that money arrived — Setnayan does not see it. IN-APP ONLY: not on the email allowlist.
   | 'guest_gift_told'
+  /* 🤝 THEY WORKED OUR EVENT (Dec 2026): a host credits a shop that worked their event → the shop; the shop answers → the
+     host who asked. A credit, not a booking. ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271407514620. */
+  | 'work_credit'
   /* 🧑‍🤝‍🧑 A shop asks this account to join its team (Dec 2026, migration 20271407231904). They join only by their own yes on
      `/claim/team/[inviteId]`. ⚠ NOT on EMAIL_ENABLED_TYPES: the invite's own email goes to the address, account or not. */
   | 'shop_team_invite'
@@ -758,6 +761,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   vendor_payment_asked: 'Payment requested',
   client_refund_recorded: 'Refund recorded',
   guest_gift_told: 'A guest says they sent a gift',
+  work_credit: 'They worked our event',
   shop_team_invite: 'A shop asks you to join its team',
   waitlist_picked: 'Your date is being held',
   vendor_credit_expiring: 'Your credit is about to expire',
@@ -972,6 +976,7 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   client_refund_recorded: 'bg-sky-100 text-sky-800',
   // A guest saying they sent a gift = information, nothing to do here → sky.
   guest_gift_told: 'bg-sky-100 text-sky-800',
+  work_credit: 'bg-sky-100 text-sky-800',
   shop_team_invite: 'bg-warn-100 text-warn-900', // a yes or no is waited on
   // Being chosen is good news the couple must ACT on before somebody else is
   // picked — amber, the action-needed register, not the celebratory one.
@@ -1347,6 +1352,7 @@ export const NOTIFICATION_TYPE_SHORT_LABEL: Partial<Record<NotificationType, str
   vendor_payment_asked: 'Payment',
   client_refund_recorded: 'Payment',
   guest_gift_told: 'Gift',
+  work_credit: 'Supplier',
   shop_team_invite: 'Team',
   guest_claim_pending: 'Guest request',
   guest_claim_rejected: 'Guest request',
@@ -1466,6 +1472,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   security_alert: 'shield',
   gift: 'gift',
   guest_gift_told: 'gift',
+  work_credit: 'user-plus',
   shop_team_invite: 'user-plus',
   couple_photo_shared: 'image',
   couple_photo_answered: 'image',

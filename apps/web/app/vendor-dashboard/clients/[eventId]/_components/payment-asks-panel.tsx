@@ -1,3 +1,4 @@
+import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { Wallet, X } from 'lucide-react';
 import { AskSubmit } from '@/app/_components/ask-submit';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -140,7 +141,12 @@ export function PaymentAsksPanel({
           You can only ask a customer who has booked you.
         </p>
       ) : null}
-      {notice === 'error' ? (
+      {notice === 'nottracked' ? (
+        <p role="alert" className={`${NOTE} text-warn-800`}>
+          {REGISTERED_AFTER_LINE}
+        </p>
+      ) : null}
+      {notice === 'error' || notice === 'unknown' ? (
         <p role="alert" className={`${NOTE} text-warn-800`}>
           That did not go through. Nothing was sent — try again.
         </p>

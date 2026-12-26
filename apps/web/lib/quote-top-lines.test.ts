@@ -32,7 +32,7 @@ test('a refused plan read is said, never "Paid 0 of 0"; no plan draws no line', 
 
 test('the client page hands the lines to Quotation, booked only, from reads it already made', () => {
   const page = stripComments(readFileSync(join(HERE, '../app/vendor-dashboard/clients/[eventId]/page.tsx'), 'utf8'));
-  assert.match(page, /quoteTop: isBooked \? \(\s*<QuoteTopLines/, 'the lines are not booked-only');
+  assert.match(page, /quoteTop: isBooked && !paymentsNotTracked \? \(\s*<QuoteTopLines/, 'the lines are not booked-only');
   const at = page.indexOf('<QuoteTopLines');
   const body = page.slice(at, page.indexOf(') : null,', at));
   assert.doesNotMatch(body, /\.from\('|\.rpc\(|await /, 'the lines read on their own');

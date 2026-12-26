@@ -165,7 +165,7 @@ test('the fee detail page names the amount three times, all through the shared f
   // missed mount is the exact failure this has to catch.
   // SABOTAGE: revert either headline to a private `₱${Math.round(...)}` → 2 or 1.
   // 💳 Plus the Maya route's main button, "Pay ₱838" (plan #8939 § 8 item 4) — through the same formatter.
-  const headline = src.match(/formatPhp\(totals\.headlineTotal\)/g) ?? [];
+  const headline = src.match(/formatPhp\((?:totals\.headlineTotal|toSendPhp)\)/g) ?? [];
   assert.equal(headline.length, 3, `expected 3 headline mounts, found ${headline.length}`);
 
   const logRow = src.match(/formatPhp\(p\.amount_php\)/g) ?? [];
@@ -191,11 +191,11 @@ test('the copyable value is the exact two decimals — never rounded, never roun
   // `Math.round(...)` → "838". Both fail here.
   assert.match(
     src,
-    /<CopyButton value=\{totals\.headlineTotal\.toFixed\(2\)\}/,
+    /<CopyButton value=\{toSendPhp\.toFixed\(2\)\}/,
     'the "Amount to send" copy value is not the exact two-decimal string',
   );
   assert.ok(
-    !/CopyButton value=\{String\(totals\.headlineTotal\)\}/.test(src),
+    !/CopyButton value=\{String\(/.test(src),
     'the copy value is back to String(), which drops a trailing zero',
   );
   // And the decision itself, executed: what is copied is what is charged.

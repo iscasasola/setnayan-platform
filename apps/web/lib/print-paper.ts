@@ -19,11 +19,12 @@
  * PURE — no I/O; the routes and the Maker's Studio › Prints both read it.
  */
 import { formatCount } from '@/lib/format-number';
+import { SEAT_PLAN_NOT_GIVEN } from '@/lib/guest-names-not-given';
 
 export const PRINT_PAPER_HEADER = 'x-print-paper';
 
 /** What a print is waiting for, when it has nothing to print yet — read from the route's own rows. */
-export type PrintPaperEmpty = 'tables' | 'seated' | 'yes' | 'guests';
+export type PrintPaperEmpty = 'tables' | 'seated' | 'yes' | 'guests' | 'not-given';
 
 export type PrintPaperFacts = {
   /** How many pages the saved file has (≥ 1). */
@@ -55,7 +56,7 @@ export function parsePrintPaper(raw: string | null | undefined): PrintPaperFacts
     const v = JSON.parse(decodeURIComponent(raw)) as Partial<PrintPaperFacts>;
     const pages = Number.isInteger(v.pages) && (v.pages as number) > 0 ? (v.pages as number) : 1;
     const page = Number.isInteger(v.page) && (v.page as number) > 0 ? Math.min(v.page as number, pages) : 1;
-    const empty = v.empty === 'tables' || v.empty === 'seated' || v.empty === 'yes' || v.empty === 'guests' ? v.empty : null;
+    const empty = v.empty === 'tables' || v.empty === 'seated' || v.empty === 'yes' || v.empty === 'guests' || v.empty === 'not-given' ? v.empty : null;
     return {
       pages,
       page,
@@ -125,9 +126,11 @@ export const PAPER_HOW = {
  * 🫙 WHAT IS MISSING, said in the preview sheet under the paper (kind 16 — the template's empty state), with the
  * door that fixes it IN PLACE where it lives in the Maker (the Seat plan is an item of Details), or the Guest list.
  */
-export const PAPER_EMPTY: Record<PrintPaperEmpty, { title: string; line: string; door: 'seating' | 'guests' }> = {
+export const PAPER_EMPTY: Record<PrintPaperEmpty, { title: string; line: string; door: 'seating' | 'guests' | null }> = {
   tables: { title: 'No tables yet', line: 'Make your room in Seat plan — this prints from it.', door: 'seating' },
   seated: { title: 'Nobody is seated yet', line: 'Seat your guests in Seat plan — only guests with a seat are printed.', door: 'seating' },
   yes: { title: 'Nobody has said yes yet', line: 'This counts the guests who are coming.', door: 'guests' },
   guests: { title: 'No guests yet', line: 'Add your guests — this prints from your guest list.', door: 'guests' },
+  /** 🪑 A helper the host did not give the seat plan: nothing is missing, and there is no door to send them through. */
+  'not-given': { title: SEAT_PLAN_NOT_GIVEN, line: 'A host can print it, or share the seat plan with you.', door: null },
 };

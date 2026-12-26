@@ -136,7 +136,7 @@ export function GuestImportPreview({ state, run, unsent = null }: { state: Previ
         </ul>
       ) : null}
 
-      <SeatSection seats={seats} />
+      <SeatSection seats={seats} othersSave={ready > 0} />
 
       {unsent ? (
         // An answer can be lost after the save landed: the server matches the list again, so a second press is safe.
@@ -203,7 +203,7 @@ function GuestImportUpload({ state, run, unsent, form }: { state: GuestImportSta
  * 🪑 The seat part of the preview, on its own: what changes, what is left as it is (and why), or why seats wait.
  * Drawn by the preview above and by `/dev/guests-lab?part=import-seats`.
  */
-export function SeatSection({ seats }: { seats: GuestImportSeats }) {
+export function SeatSection({ seats, othersSave = false }: { seats: GuestImportSeats; othersSave?: boolean }) {
   if (seats.stage === 'none') return null;
   if (seats.stage === 'unread') {
     return (
@@ -212,6 +212,20 @@ export function SeatSection({ seats }: { seats: GuestImportSeats }) {
         <p role="status" className="text-sn-base text-ink/70">
           We couldn&rsquo;t read your seat plan — the Table column wasn&rsquo;t checked, and no seat will change.
         </p>
+      </div>
+    );
+  }
+  if (seats.stage === 'blank') {
+    return (
+      <div className="space-y-1" data-import-seats="blank">
+        <h3 className="text-sn-base font-semibold text-ink">Seats</h3>
+        <p role="status" className="text-sn-base text-ink/70">
+          Every Table cell in this file is empty, so no seat was changed.
+        </p>
+        <p className="text-sn-base text-ink/70">
+          To take someone off their seat, clear only their cell, or use the seat plan.
+        </p>
+        {othersSave ? <p className="text-sn-base text-ink/70">The other changes in this file still save.</p> : null}
       </div>
     );
   }

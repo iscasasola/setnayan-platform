@@ -385,6 +385,7 @@ export default async function CheckinDeskPage({ params }: Props) {
               initialCheckins={checkins}
               expected={expected}
               hasSides={hasSides}
+              seatsClosed={isDelegateWithoutArea(viewer, 'seat_plan')}
             />
           </RoleNamesProvider>
           )

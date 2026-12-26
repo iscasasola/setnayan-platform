@@ -192,7 +192,7 @@ test('CLOSED · 1c — a couple cannot relabel a Setnayan-sourced booking as the
 
 /* ── the couple's real flows still work ── */
 
-test('STILL WORKS · save from Find → book it yourself → hand-over → revert', async () => {
+test('STILL WORKS · save from Find → book it yourself → revert → book again → hand-over', async () => {
   const shop = await newShop();
   const second = await newShop();
   const couple = await newUser('couple');
@@ -209,6 +209,10 @@ test('STILL WORKS · save from Find → book it yourself → hand-over → rever
   const id = ins.rows[0]!.vendor_id;
   // finalizeVendor / chat "book" (lock handshake flag off): contracted + linked to its own shop.
   await db.query(`UPDATE public.event_vendors SET status = 'contracted', linked_vendor_profile_id = $2 WHERE vendor_id = $1`, [id, shop]);
+  // revertVendorToConsidering: clears the link. Before the hand-over: once the supplier has
+  // signed off, the booking stays finished (a-confirmed-payment-keeps-its-booking.db.test.ts).
+  await db.query(`UPDATE public.event_vendors SET status = 'considering', linked_vendor_profile_id = NULL WHERE vendor_id = $1`, [id]);
+  await db.query(`UPDATE public.event_vendors SET status = 'contracted', linked_vendor_profile_id = $2 WHERE vendor_id = $1`, [id, shop]);
   // acknowledgeHandover → delivered. The real flow acknowledges a hand-over
   // the supplier sent (a booking_handovers row, written server-side), and only
   // then advances the status — 20271384371144 requires the supplier's part.
@@ -219,8 +223,6 @@ test('STILL WORKS · save from Find → book it yourself → hand-over → rever
   );
   await asCouple(couple);
   await db.query(`UPDATE public.event_vendors SET status = 'delivered' WHERE vendor_id = $1`, [id]);
-  // revertVendorToConsidering: clears the link.
-  await db.query(`UPDATE public.event_vendors SET status = 'considering', linked_vendor_profile_id = NULL WHERE vendor_id = $1`, [id]);
   // the wizard / lockPackage: a shop row INSERTed straight to contracted.
   await db.query(
     `INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id, source)

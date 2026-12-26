@@ -36,6 +36,7 @@ import { KwentoQueue } from '../studio/papic/moderation/_components/kwento-queue
 import { WallModeControl } from './_components/mode-control';
 import { FlashAutoWallToggle } from './_components/flash-auto-wall-toggle';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { PartControls } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { formatCount } from '@/lib/format-number';
 
@@ -287,11 +288,13 @@ export default async function LiveWallConsolePage({
       <section className="border-t border-ink/10 bg-surface py-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           {/* L-08 (final check): an unread event row is not "Auto" — the picker waits for a real read. */}
-          {eventError ? (
-            <ReadRefusedNotice what="what Memory lane is showing" />
-          ) : (
-            <WallModeControl eventId={eventId} override={override} resolved={resolved} />
-          )}
+          <PartControls area="photos" say>
+            {eventError ? (
+              <ReadRefusedNotice what="what Memory lane is showing" />
+            ) : (
+              <WallModeControl eventId={eventId} override={override} resolved={resolved} />
+            )}
+          </PartControls>
           <dl className="flex items-center gap-5">
             {stats.map((s) => (
               <div key={s.label} className="text-center">
@@ -339,7 +342,9 @@ export default async function LiveWallConsolePage({
           />
         ) : null}
 
+        <PartControls area="photos">
         <LiveWallControls
+          hostsAlone={membership.member_type !== 'couple'}
           eventId={eventId}
           screens={screens}
           tiles={tiles}
@@ -349,6 +354,7 @@ export default async function LiveWallConsolePage({
             event?.live_photo_wall_visibility as string | null,
           )}
         />
+        </PartControls>
         <InfoTip labelAs="p" label="Open the screen page" labelNode={<Link href={`/wall/${eventId}`} target="_blank" className="inline-flex min-h-11 items-center font-medium text-mulberry underline underline-offset-2">Open the screen page</Link>} labelClassName="text-xs text-ink/70" className="mt-3" align="start">
           Open
           it in the browser of any TV or projector and enter a screen code. Memory lane also
@@ -365,11 +371,13 @@ export default async function LiveWallConsolePage({
               take any one down from the list below. Longer stories (up to 280 letters) always wait for you first.
             </InfoTip>
           </div>
-          {eventError ? null : <FlashAutoWallToggle eventId={eventId} enabled={flashAutoWall} />}
+          <PartControls area="photos">
+            {eventError ? null : <FlashAutoWallToggle eventId={eventId} enabled={flashAutoWall} />}
+          </PartControls>
         </div>
-        <div className="mt-4">
+        <PartControls area="photos" className="mt-4">
           <KwentoQueue eventId={eventId} />
-        </div>
+        </PartControls>
       </section>
     </div>
   );

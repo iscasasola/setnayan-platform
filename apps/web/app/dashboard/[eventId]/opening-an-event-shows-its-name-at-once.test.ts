@@ -42,7 +42,7 @@ test('the Home and the layout take the same words from the same function', () =>
   assert.match(page, /cover=\{homeCover0\}/);
   const layout = read('app/dashboard/[eventId]/layout.tsx');
   assert.match(layout, /<HomeCoverWordsProvider\s+eventId=\{eventId\}\s+words=\{homeCoverWords\(\s*withPickedDate\(/);
-  assert.match(layout, /\{children\}\s*<\/HomeCoverWordsProvider>/);
+  assert.match(layout, /\{children\}\s*<\/SeatMayChangeProvider>\s*<\/HomeCoverWordsProvider>/);
   assert.match(read('app/dashboard/[eventId]/loading.tsx'), /<HomeLoadingScreen/);
 });
 

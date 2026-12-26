@@ -27,10 +27,11 @@
  * Protocol (phone offers, viewer answers — the side with media initiates):
  *   cam-hello    {slot}                    phone announces itself, retries until acked
  *   viewer-hello {}                         viewer announces on subscribe + acks cam-hello
- *   rtc-offer    {slot, sdp}                phone → viewer
+ *   rtc-offer    {slot, sdp, page}          phone → viewer
  *   rtc-answer   {slot, sdp}                viewer → phone
  *   rtc-ice      {slot, side, candidate}    trickle ICE, both directions
- *   cam-bye      {slot}                    the phone left on purpose: nobody asks it back
+ *   cam-bye      {slot, page}              the phone left on purpose: nobody asks it back. `page` is the one that left, as
+ *                                          its offer said: a late goodbye does not end the page that came after it
  *   cam-held     {slot}                    a viewer has this camera now: the others stop asking for it
  * A viewer that HAD a camera and lost its connection says `viewer-hello {slot}` again until it is back
  * (lib/panood-camera-returns.ts). A phone answers a hello without a slot, or with its own.
@@ -121,6 +122,33 @@ function signalChannelConfig() {
   };
 }
 
+/**
+ * The last word of a page that is going away. A message on the live channel is dropped with the page (seen in the lab:
+ * two of three closed tabs, every page left for another), so this one goes as a request the browser finishes by itself.
+ */
+function sayLast(
+  supabase: ReturnType<typeof createClient>,
+  channel: RealtimeChannel,
+  eventId: string,
+  event: string,
+  payload: Record<string, unknown>,
+): void {
+  try {
+    void fetch(channel.broadcastEndpointURL, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabase.realtime.apiKey ?? '',
+        Authorization: `Bearer ${supabase.realtime.accessTokenValue ?? ''}`,
+      },
+      body: JSON.stringify({ messages: [{ topic: signalChannelName(eventId), event, payload, private: true }] }),
+    }).catch(() => {});
+  } catch {
+    // Not said: the screen goes on asking for a while, which harms nothing.
+  }
+}
+
 type Sdp = { type: RTCSdpType; sdp: string };
 
 /** A camera slot is any non-empty string (the control room uses `cam{index}`). */
@@ -188,6 +216,7 @@ export function publishPanoodCamera({
   let pc: RTCPeerConnection | null = null;
   let unwatch: (() => void) | null = null;
   let helloTimer: ReturnType<typeof setInterval> | null = null;
+  const page = crypto.randomUUID();
   let closed = false;
 
   const channel: RealtimeChannel = supabase.channel(
@@ -228,7 +257,7 @@ export function publishPanoodCamera({
     };
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    send('rtc-offer', { slot, sdp: { type: offer.type, sdp: offer.sdp } });
+    send('rtc-offer', { slot, page, sdp: { type: offer.type, sdp: offer.sdp } });
     onState('connecting');
   };
 
@@ -274,14 +303,14 @@ export function publishPanoodCamera({
   // Leaving on purpose is said, so no screen keeps asking for a camera that went home. A locked phone, one in the
   // background and a lost network say nothing, and are asked back.
   const sayGoodbye = () => {
-    if (!closed && channel.state === 'joined') send('cam-bye', { slot });
+    if (!closed && channel.state === 'joined') send('cam-bye', { slot, page });
   };
   // Some phones fire `pagehide` when they lock. It counts as leaving only when the page was in front and is not kept
   // (`pageLeavesOnPurpose`); and a page that is back after all announces itself again.
   let saidGoodbye = false;
   const onPageHide = (e: PageTransitionEvent) => {
     if (!pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' })) return;
-    sayGoodbye();
+    if (!closed) sayLast(supabase, channel, eventId, 'cam-bye', { slot, page });
     saidGoodbye = true;
   };
   const onPageBack = () => {
@@ -347,6 +376,7 @@ export function watchPanoodCameras({
   const pcs = new Map<string, RTCPeerConnection>();
   const unwatchers = new Map<string, () => void>();
   const startedAt = new Map<string, number>();
+  const pages = new Map<string, unknown>(); // which phone page each camera's connection belongs to
   const returns = cameraReturns();
   let askTimer: ReturnType<typeof setInterval> | null = null;
   let closed = false;
@@ -449,8 +479,8 @@ export function watchPanoodCameras({
       }
     })
     .on('broadcast', { event: 'cam-bye' }, ({ payload }) => {
-      const p = payload as { slot?: unknown };
-      if (isSlot(p.slot)) letGo(p.slot);
+      const p = payload as { slot?: unknown; page?: unknown };
+      if (isSlot(p.slot) && (!pcs.has(p.slot) || pages.get(p.slot) === p.page)) letGo(p.slot);
     })
     .on('broadcast', { event: 'cam-held' }, ({ payload }) => {
       const p = payload as { slot?: unknown };
@@ -461,9 +491,10 @@ export function watchPanoodCameras({
       if (isSlot(p?.slot)) returns.otherAsks(p.slot);
     })
     .on('broadcast', { event: 'rtc-offer' }, ({ payload }) => {
-      const p = payload as { slot?: unknown; sdp?: Sdp };
+      const p = payload as { slot?: unknown; sdp?: Sdp; page?: unknown };
       if (!isSlot(p.slot) || !p.sdp) return;
       const slot = p.slot;
+      if (returns.mayAnswer(slot)) pages.set(slot, p.page);
       void answerOffer(slot, p.sdp).catch(() => onSlotState(slot, 'failed'));
     })
     .on('broadcast', { event: 'rtc-ice' }, ({ payload }) => {

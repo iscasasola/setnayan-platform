@@ -26,6 +26,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isClientModule } from '@/lib/opens-with-directive';
 import { stripComments } from '@/lib/strip-comments';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -70,7 +71,6 @@ const LIGHT = new Map<string, string>([
 ]);
 
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^'"]*?from\s+)?['"]([^'"]+)['"]/g;
-const isClient = (src: string) => /^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*['"]use client['"]/.test(src);
 
 function resolve(from: string, spec: string): string | null {
   const base = spec.startsWith('@/') ? join(WEB, spec.slice(2)) : spec.startsWith('.') ? join(dirname(from), spec) : null;
@@ -96,7 +96,7 @@ function boundaries(starts: string[], skip = new Set<string>()): Set<string> {
     const f = stack.pop()!;
     if (seen.has(f) || skip.has(f)) continue;
     seen.add(f);
-    if (!starts.includes(f) && isClient(raw(f))) {
+    if (!starts.includes(f) && isClientModule(raw(f))) {
       found.add(f);
       continue;
     }
@@ -148,7 +148,7 @@ test('3 · Details stays in the first load', () => {
 test('4 · each on-demand module warms exactly what it wraps; the shell warms all three at idle', () => {
   for (const f of ON_DEMAND) {
     const src = read(f);
-    assert.ok(isClient(raw(f)), `${rel(f)} is not a client module — its wrappers would not split`);
+    assert.ok(isClientModule(raw(f)), `${rel(f)} is not a client module — its wrappers would not split`);
     const wrapped = [...src.matchAll(/export const \w+ = (?:dynamic|onDemand)\(\s*\(\) =>\s*import\(\s*(?:\/\*[^*]*\*\/\s*)?'([^']+)'\)/g)].map((m) => m[1]!);
     assert.ok(wrapped.length >= 4, `${rel(f)}: found ${wrapped.length} wrappers — re-anchor`);
     const warmFn = src.slice(src.indexOf('export function warm'));

@@ -48,6 +48,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { isClientModule } from './opens-with-directive';
 import { stripComments } from './strip-comments';
 import { MAIN_COLOUR_NAMES, pickerReadsOn, pickerShelves, readableFirst } from './mood-board-studio';
 import { contrastRatio } from './hub-legibility';
@@ -323,7 +324,6 @@ test('G · the Maker draws no colour input of its own, and no second swatch grid
 
 /* ── H · the first load ────────────────────────────────────────────────────── */
 
-const isClient = (src: string) => /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]/.test(src);
 function resolveSpec(from: string, spec: string): string | null {
   const base = spec.startsWith('@/') ? join(WEB, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
   if (!base) return null;
@@ -355,7 +355,7 @@ function makerFirstLoad(): Set<string> {
     const f = stack.pop()!;
     if (server.has(f) || boundaries.has(f)) continue;
     const src = raw(f);
-    if (isClient(src)) {
+    if (isClientModule(src)) {
       boundaries.add(f);
       continue;
     }

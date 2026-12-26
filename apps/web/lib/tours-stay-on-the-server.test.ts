@@ -18,6 +18,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 
+import { isClientModule } from './opens-with-directive';
+
 const WEB = process.cwd();
 const ROOTS = ['app', 'components', 'lib'];
 
@@ -34,14 +36,10 @@ function walk(dir: string, out: string[] = []): string[] {
 /** A value import of lib/tours: `import { TOURS } from '@/lib/tours'`, not `import type …`. */
 const VALUE_IMPORT = /^\s*import\s+(?!type\b)[^;]*?from\s+['"](?:@\/lib\/tours|(?:\.\.?\/)+(?:lib\/)?tours)['"]/m;
 
-function isClient(src: string): boolean {
-  return /^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*['"]use client['"]/.test(src);
-}
-
 test('no client file imports a value from lib/tours', () => {
   const files = ROOTS.flatMap((r) => walk(join(WEB, r)));
   assert.ok(files.length > 500, `scanned only ${files.length} files — the guard is looking at nothing`);
-  const clients = files.filter((f) => isClient(readFileSync(f, 'utf8')));
+  const clients = files.filter((f) => isClientModule(readFileSync(f, 'utf8')));
   assert.ok(clients.length > 100, `found only ${clients.length} client files — the 'use client' detector is blind`);
   const bad = clients.filter((f) => VALUE_IMPORT.test(readFileSync(f, 'utf8'))).map((f) => relative(WEB, f));
   assert.deepEqual(bad, [], 'a client file imports lib/tours — every tour’s words ship to the browser again');
@@ -55,16 +53,16 @@ test('the Maker bar (imported by the client shell) takes only the tour TYPE', ()
 
 test('GuidedTour stays a server component that hands the carousel one tour', () => {
   const wrapper = readFileSync(join(WEB, 'app/_components/guided-tour.tsx'), 'utf8');
-  assert.ok(!isClient(wrapper), 'guided-tour.tsx is a client file again — TOURS rides into every role layout');
+  assert.ok(!isClientModule(wrapper), 'guided-tour.tsx is a client file again — TOURS rides into every role layout');
   assert.match(wrapper, /<GuidedTourCard(?:Lazy)?\b/, 'the wrapper no longer renders the carousel');
   const card = readFileSync(join(WEB, 'app/_components/guided-tour-card.tsx'), 'utf8');
-  assert.ok(isClient(card), 'the carousel is the client half');
+  assert.ok(isClientModule(card), 'the carousel is the client half');
   // A client file that imports the WRAPPER drags it — and TOURS — into the
   // browser bundle (the guest page's `guest-guided-tour.tsx` did exactly that).
   const wrapperImport = /from\s+['"](?:@\/app\/_components\/|\.\/)guided-tour['"]/;
   const files = ROOTS.flatMap((r) => walk(join(WEB, r)));
   const bad = files
-    .filter((f) => { const src = readFileSync(f, 'utf8'); return isClient(src) && wrapperImport.test(src); })
+    .filter((f) => { const src = readFileSync(f, 'utf8'); return isClientModule(src) && wrapperImport.test(src); })
     .map((f) => relative(WEB, f));
   assert.deepEqual(bad, [], 'a client file imports the server GuidedTour wrapper — use GuidedTourCard with a server-built tour');
 });

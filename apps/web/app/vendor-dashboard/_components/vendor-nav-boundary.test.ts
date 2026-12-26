@@ -31,6 +31,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { VENDOR_BOTTOM_NAV_ITEMS } from './vendor-bottom-nav';
+import { isClientModule } from '../../../lib/opens-with-directive';
 import { legacyRedirectTarget } from '../../../lib/legacy-redirects';
 
 const HERE = import.meta.dirname;
@@ -47,11 +48,6 @@ const read = (p: string) => readFileSync(p, 'utf8');
  */
 function code(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-}
-
-/** The first non-comment, non-blank line — where a directive has to be. */
-function declaresUseClient(src: string): boolean {
-  return /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*['"]use client['"]/.test(src);
 }
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -90,7 +86,7 @@ test('every module that resolves a nav icon is itself a client module', () => {
     // The definition itself is the client module every caller depends on.
     if (file.endsWith(join('nav', 'nav-icon-component.tsx'))) continue;
     if (!/\bnavIconComponent\b/.test(code(src))) continue;
-    if (!declaresUseClient(src)) offenders.push(relative(WEB_ROOT, file));
+    if (!isClientModule(src)) offenders.push(relative(WEB_ROOT, file));
   }
   assert.deepEqual(
     offenders,
@@ -147,7 +143,7 @@ test('the rail is handed serializable values, not a finished list', () => {
 
 test('the rail resolves the rows on its own side of the wall', () => {
   const src = read(RAIL);
-  assert.ok(declaresUseClient(src), 'the rail context stopped being a client module');
+  assert.ok(isClientModule(src), 'the rail context stopped being a client module');
   assert.match(
     code(src),
     /\bresolveVendorDestinations\(/,
@@ -157,7 +153,7 @@ test('the rail resolves the rows on its own side of the wall', () => {
 
 test('the destinations module declares the side it lives on', () => {
   assert.ok(
-    declaresUseClient(read(DESTINATIONS)),
+    isClientModule(read(DESTINATIONS)),
     'vendor-nav-destinations.ts calls navIconComponent, so it IS a client ' +
       'module. Leaving the directive off is what let a server component ' +
       'import it and call it — the 2026-08-14 outage exactly.',

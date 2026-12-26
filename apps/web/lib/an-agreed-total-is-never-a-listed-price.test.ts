@@ -12,6 +12,7 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { agreedTotalNow, resolveAgreedTotal } from './agreed-total-and-its-changes';
 import { buildBudgetLiveSummary, describeSupplierBalance, fetchBudgetSnapshot, fetchVendorBudgetSummary } from './budget';
+import { buildBudgetList, categoryBars, filterBudgetList } from './budget-page-view';
 import { resolveEventMoney } from './budget-truth';
 
 // The card's own imports reach server-only modules; drawn here, those are empty.
@@ -215,6 +216,28 @@ test('…a recorded payment is paid, and never overpaid', async () => {
   assert.ok(!r.ledger.warnings.some((w) => w.code === 'overpaid_vendor' || w.code === 'payment_without_commitment'));
   assert.equal(describeSupplierBalance(r.page).state, 'no_total');
   assert.deepEqual(buildBudgetLiveSummary(event).upcoming, [], 'a line of the hosts reads as owed');
+});
+
+test('…it stays in the Budget list, in words: not missing, and never paid in full', async () => {
+  const list = async (c: Case) => {
+    const { ledger } = await read(c);
+    return { ledger, rows: buildBudgetList(ledger).suppliers! };
+  };
+  const bare = await list({ total: null });
+  assert.equal(bare.rows.length, 1, 'a booked shop vanished from the list');
+  assert.deepEqual([bare.rows[0]!.noAgreedTotal, bare.rows[0]!.estimatePhp, bare.rows[0]!.owedPhp, bare.rows[0]!.status], [true, 35_000, 0, 'no_total']);
+  const paid = await list({ total: null, payments: [{ amount_php: 20_000 }] });
+  assert.equal(paid.rows.length, 1);
+  assert.deepEqual([paid.rows[0]!.noAgreedTotal, paid.rows[0]!.paidPhp], [true, 20_000]);
+  // The rows still add up to the summary, and neither filter claims it.
+  assert.equal(paid.rows[0]!.agreedPhp, paid.ledger.committed);
+  const all = buildBudgetList(paid.ledger);
+  assert.equal(filterBudgetList(all, 'paid', '').suppliers!.length, 0);
+  assert.equal(filterBudgetList(all, 'owing', '').suppliers!.length, 0);
+  const line = paid.ledger.lines.find((l) => l.source === 'vendor_unbooked_payment')!;
+  const row = { bucketId: line.bucket, label: 'Catering', agreedPhp: 20_000, paidPhp: 20_000, owedPhp: 0, plannedPhp: null };
+  assert.equal(categoryBars([row], paid.ledger.lines, new Set(['v1'])).booked[0]!.noAgreedTotal, true);
+  assert.ok(!(await list({})).rows[0]!.noAgreedTotal);
 });
 
 test('…and the card says it', async () => {

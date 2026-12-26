@@ -88,4 +88,5 @@ test('the page of any other order does the same', () => {
   assert.match(src, /const sent = feePaymentSent\(payments, totals\.gross\);\s*const covered = sent !== null && sent\.leftPhp === 0;/);
   assert.match(src, /\{covered \? 'Send another payment' : 'Send your payment'\}/);
   assert.match(src, /covered \? 'button-secondary' : 'button-primary'/);
+  assert.match(src, /sent && !covered \? null : ' Nothing more is needed from you\.'/, 'a part payment is told nothing more is needed');
 });

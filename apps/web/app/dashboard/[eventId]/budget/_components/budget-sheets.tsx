@@ -245,7 +245,7 @@ function SupplierView({
         <div>
           <div className={styles.k}>Agreed</div>
           <div className={`${styles.v} ${styles.num}`}>
-            <Peso value={supplier.agreedPhp} />
+            {supplier.noAgreedTotal ? 'Not yet' : <Peso value={supplier.agreedPhp} />}
           </div>
         </div>
         <div>
@@ -257,10 +257,16 @@ function SupplierView({
         <div>
           <div className={styles.k}>Owed</div>
           <div className={`${styles.v} ${styles.vWine} ${styles.num}`}>
-            <Peso value={supplier.owedPhp} />
+            {supplier.noAgreedTotal ? '—' : <Peso value={supplier.owedPhp} />}
           </div>
         </div>
       </div>
+
+      {supplier.noAgreedTotal ? (
+        <p className={styles.empty} data-budget-no-total="">
+          No agreed total yet, so nothing is owed. Agree on a price with the supplier in chat.
+        </p>
+      ) : null}
 
       {supplier.dues.length > 0 ? (
         <>

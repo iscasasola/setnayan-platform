@@ -254,7 +254,7 @@ export function VendorItemizationCard({
         />
       </dl>
       {noAgreedTotal ? (
-        <p data-no-agreed-total="" className="pb-3 text-[13px] text-ink/70">
+        <p data-no-agreed-total="" className="pb-3 text-sn-md text-ink/70">
           No agreed total yet, so nothing is owed. Agree on a price with the supplier in chat.
         </p>
       ) : null}
@@ -758,7 +758,7 @@ function LineItemSection({
       ) : null}
 
       {agreedTotalStands && linesTotalPhp > agreedBeforeChangesPhp ? (
-        <p data-lines-over-total="" className="text-[13px] text-ink">
+        <p data-lines-over-total="" className="text-sn-md text-ink">
           Your lines add up to {formatPhp(linesTotalPhp)}, more than the agreed total of {formatPhp(agreedBeforeChangesPhp)}. The
           agreed total is what counts.
         </p>
@@ -880,7 +880,7 @@ function LineItemSection({
             {agreedTotalStands ? 'Break down this price' : <>Add an extra not on the supplier&rsquo;s catalog</>}
           </summary>
           {agreedTotalStands ? (
-            <p className="mt-2 text-[13px] text-ink/70">
+            <p className="mt-2 text-sn-md text-ink/70">
               Lines show what the agreed total covers. If the price changed, agree on it with the supplier in chat.
             </p>
           ) : null}

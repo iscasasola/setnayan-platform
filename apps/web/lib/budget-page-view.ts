@@ -149,8 +149,8 @@ export function shortDate(iso: string): string {
 // means "we looked and there are none" and draws the honest zero-state; `null`
 // means "we do not know" and must draw words. The type makes a caller choose.
 
-/** Which side of the All · Owing · Paid filter a row falls on. */
-export type RowStatus = 'owing' | 'paid';
+/** Which side of the All · Owing · Paid filter a row falls on. `no_total` is neither: only All shows it. */
+export type RowStatus = 'owing' | 'paid' | 'no_total';
 
 /** One dated payment still owed to a supplier — a "Due" row in its sheet. */
 export type SupplierDue = {
@@ -175,6 +175,10 @@ export type SupplierRow = {
   agreedPhp: number;
   paidPhp: number;
   owedPhp: number;
+  /** Booked, and no total was agreed: `agreedPhp` is then only what was paid, and the row says so in words. */
+  noAgreedTotal?: boolean;
+  /** With no agreed total: their listed price, as an estimate. 0 = nothing to go on. */
+  estimatePhp?: number;
   /** Their dated payments still owed, earliest first. */
   dues: SupplierDue[];
   status: RowStatus;
@@ -280,6 +284,21 @@ export function buildBudgetList(money: EventMoney): BudgetList {
         status: statusOf(owedPhp),
       };
     });
+    // Booked with no agreed total: still booked, so still in the list. It adds nothing to the summary beyond what was paid.
+    for (const w of money.warnings) {
+      if (w.code !== 'committed_without_price' || !w.vendorId) continue;
+      const estimatePhp = sumPhp(money.lines.filter((l) => l.vendorId === w.vendorId && l.kind === 'estimated').map((l) => l.amountPhp));
+      const said = { noAgreedTotal: true, estimatePhp: Math.max(0, estimatePhp), status: 'no_total' as const };
+      const paid = suppliers.find((r) => r.vendorId === w.vendorId);
+      if (paid) Object.assign(paid, said);
+      else {
+        const name = w.vendorName?.trim() || 'Supplier';
+        suppliers.push({
+          vendorId: w.vendorId, name, initials: initialsOf(name), service: bucketLabel(w.bucket ?? OTHER_BUCKET),
+          agreedPhp: 0, paidPhp: 0, owedPhp: 0, dues: [], ...said,
+        });
+      }
+    }
   }
 
   // ── Bought on Setnayan — the resolver already kept the vendor-payer booking
@@ -523,11 +542,15 @@ export type CategoryBar = {
   count: number;
   /** What `count` counts: Setnayan's own row counts purchases. */
   countWord: 'supplier' | 'purchase' | 'expense';
+  /** A booked supplier here has been paid and has no agreed total, so nothing owed does not mean paid in full. */
+  noAgreedTotal?: boolean;
 };
 
 export function categoryBars(
   rows: ReadonlyArray<Pick<BudgetLedgerRowLike, 'bucketId' | 'label' | 'agreedPhp' | 'paidPhp' | 'owedPhp' | 'plannedPhp'>>,
   lines: readonly MoneyLine[],
+  /** Booked suppliers with no agreed total (`SupplierRow.noAgreedTotal`). */
+  noTotal: ReadonlySet<string> = new Set(),
 ): { booked: CategoryBar[]; others: CategoryBar[] } {
   const committed = lines.filter((l) => l.kind === 'committed');
   const bars = rows.map((r): CategoryBar => {
@@ -548,6 +571,7 @@ export function categoryBars(
       ofSharePct: share === null ? null : Math.round((r.agreedPhp / share) * 100),
       count,
       countWord,
+      noAgreedTotal: r.owedPhp <= 0 && mine.some((l) => l.source === 'vendor_unbooked_payment' && noTotal.has(l.vendorId ?? '')),
     };
   });
   return { booked: bars.filter((b) => b.agreedPhp > 0), others: bars.filter((b) => b.agreedPhp <= 0) };

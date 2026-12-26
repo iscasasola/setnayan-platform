@@ -244,7 +244,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           </p>
           <p className="text-sm">
             We&rsquo;ve got your payment details and we&rsquo;re checking them against our
-            bank and GCash records. Nothing more is needed from you.
+            bank and GCash records.{sent && !covered ? null : ' Nothing more is needed from you.'}
           </p>
           <p className="text-sm">
             Your service unlocks the moment it&rsquo;s confirmed &mdash; usually within a
@@ -382,7 +382,8 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               answer. Written by hand, it said "already has the amount in it"
               on a day the payment page was showing a static code — see
               lib/qr-amount-truth.ts. */}
-          {sent ? (
+          {/* Sent in full is said once: by "Verifying your payment" above when that shows. */}
+          {sent && !(covered && awaitingVerification) ? (
             <p role="status" className="text-sm font-semibold text-ink" data-fee-sent={covered ? 'covers' : 'part'}>
               {covered
                 ? 'Payment sent. We check it within 24 hours.'

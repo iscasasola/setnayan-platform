@@ -363,7 +363,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
             }),
             labelFor: (id) => labels.get(id) ?? id,
           });
-          return categoryBars(ledger.rows, money.lines);
+          return categoryBars(ledger.rows, money.lines, new Set(money.warnings.flatMap((w) => (w.code === 'committed_without_price' && w.vendorId ? [w.vendorId] : []))));
         })()
       : null;
 

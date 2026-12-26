@@ -1,7 +1,7 @@
 /**
  * THE HOSTS KEEP THEIR PAPERWORK (migration 20271405388127).
  *
- * Each person reads, adds and changes a paper of one wedding. The hosts do, with a seat or without one; a coordinator's
+ * Each person reads, adds and changes a paper of one event. The hosts do, with a seat or without one; a coordinator's
  * seat does; a helper who only views reads and changes nothing; a guest, a host of another event and a stranger see
  * nothing. The answer is counted in rows, because a refused UPDATE is an empty success.
  *
@@ -44,7 +44,7 @@ before(async () => {
   const makeEvent = () =>
     one<string>(
       `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision)
-       VALUES ('Paperwork', 'wedding', (NOW() AT TIME ZONE 'Asia/Manila')::date + 90, 'day') RETURNING event_id AS v`,
+       VALUES ('Paperwork', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 90, 'day') RETURNING event_id AS v`,
     );
   event = await makeEvent();
   const other = await makeEvent();

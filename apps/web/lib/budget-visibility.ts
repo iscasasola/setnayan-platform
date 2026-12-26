@@ -25,10 +25,9 @@
  * files. It was simply never consulted on the door guarding money. So NOTHING
  * here invents a policy: it copies a working call site.
  *
- * ⛔ NO RLS, NO GRANT AND NO VIEW IS TOUCHED. Narrowing `events_host` would
- * kill a working feature — the coordinator legitimately needs that event for
- * seating, schedule, guests and vendors. The refusal belongs at the surface
- * that prints the money, not at the row that carries the event.
+ * ⚖ SINCE 25 DEC 2026 THE VIEW SAYS THE SAME (migration 20271404339028): `events_host` answers the target and the band
+ * only to who may see the budget (`money_hidden_event_ids`), and the event itself to every seat as before: a coordinator
+ * needs it for seating, schedule, guests and suppliers. The refusal in words stays here, at the surface that prints it.
  *
  * ─── WHICH WAY EACH FAILURE FALLS, AND WHY ────────────────────────────────
  * FAIL-OPEN FOR THE OWNER OF THE MONEY, FAIL-CLOSED FOR A DELEGATE. A refusal

@@ -26,6 +26,7 @@ import {
 } from '@/lib/vendor-packages';
 import { VENDOR_CATEGORY_LABEL } from '@/lib/vendors';
 import { releasePackage } from '../actions';
+import { PackageBookingPill } from './_components/package-booking-pill';
 import { PackageItemSwipe } from './_components/package-item-swipe';
 import { receiptSections } from './receipt-sections';
 import {
@@ -269,20 +270,7 @@ export default async function PackageBookingPage({ params }: Props) {
 
       {/* Status pill */}
       <div className="mt-4 flex items-center gap-2">
-        {isLocked ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-success-100 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-success-800">
-            <BookmarkCheck aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-            Booked
-          </span>
-        ) : isReleased ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ink/60">
-            Released
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-100 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-warn-900">
-            Considering
-          </span>
-        )}
+        <PackageBookingPill status={typedBooking.status} />
       </div>
 
       {/* Totals */}

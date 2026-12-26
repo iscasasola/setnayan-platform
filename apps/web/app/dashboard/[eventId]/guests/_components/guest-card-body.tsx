@@ -507,7 +507,7 @@ export function GuestCardBody({
   );
   /* 🎟 "Their ticket" — ONE row, its state in words; NFC · New QR · Unlink account are labelled buttons inside it (`more`). */
   const ticketRow = (status?: string) =>
-    away || inviteClosed ? null : TicketThumb ? (
+    away ? null : TicketThumb ? (
       <TicketThumb
         guestId={guest.guest_id}
         name={name}
@@ -613,7 +613,7 @@ export function GuestCardBody({
       <section className="space-y-3 pb-1" data-guest-card-top="" data-menus-open-below="">
           {/* 🕯 Nothing is offered for a guest marked Passed away, and the couple
               do not invite themselves. */}
-          {inviteSetup && SendInvite && !guest.passed_away && !isCouple && !inviteClosed ? (
+          {inviteSetup && SendInvite && !inviteClosed && !guest.passed_away && !isCouple ? (
             <SendInvite
               eventId={eventId}
               layout="card"
@@ -651,7 +651,7 @@ export function GuestCardBody({
                   {/* With no ticket row to hold them (🕯 or a surface that hands no ticket), the words stand as a line. */}
                   {row && TicketThumb ? null : (
                     <div className="space-y-1">
-                      {away || TicketThumb || inviteClosed ? null : more}
+                      {away || TicketThumb ? null : more}
                       <p className="text-xs text-ink/60" data-guest-invite-status="">
                         {words}
                       </p>

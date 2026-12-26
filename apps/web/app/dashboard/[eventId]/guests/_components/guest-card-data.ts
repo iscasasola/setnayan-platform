@@ -258,6 +258,13 @@ export type GuestProxyCard = {
   unread: boolean;
 };
 
+/** 🔗 The guest's own code, only for who may send invitations: their link, tag and ticket hang on it. Else why it is not here. */
+async function guestCodeFor(supabase: SupabaseClient, eventId: string, guestId: string): Promise<{ code: string | null; closed: string | null }> {
+  if (!(await maySendInvitations(eventId))) return { code: null, closed: INVITATIONS_SENT_BY };
+  const codes = await readGuestCodes(supabase, eventId, [guestId]);
+  return codes ? { code: codes.get(guestId) ?? null, closed: null } : { code: null, closed: 'Their link didn’t load. Reload to try again.' };
+}
+
 export async function loadGuestCard(
   supabase: SupabaseClient,
   eventId: string,
@@ -277,7 +284,7 @@ export async function loadGuestCard(
   // 🍽 Leaves with the reads below, awaited at the end — it needs no other answer.
   const notCountedRead = readGuestNotCounted(supabase, eventId, guestId).catch(() => null);
   const [
-    [stored, inviteClosed],
+    stored,
     profileNames,
     viewerId,
     singletonHolders,
@@ -293,20 +300,9 @@ export async function loadGuestCard(
     { data: holderRow, error: holderRowError },
     inviteChapterRead,
     chairs,
+    invite,
   ] = await Promise.all([
-    // 🔗 With the guest's own code only for who may send invitations: the link, the tag and the ticket hang on it.
-    Promise.all([
-      fetchGuestById(supabase, eventId, guestId),
-      maySendInvitations(eventId)
-        .then(async (may) => ({ may, codes: may ? await readGuestCodes(supabase, eventId, [guestId]) : null }))
-        .catch(() => ({ may: true, codes: null })),
-    ]).then(
-      ([row, { may, codes }]) =>
-        [
-          row ? { ...row, qr_token: codes?.get(guestId) ?? null } : null,
-          !may ? INVITATIONS_SENT_BY : codes ? null : 'Their link didn’t load. Reload to try again.',
-        ] as const,
-    ),
+    fetchGuestById(supabase, eventId, guestId),
     // 👤 Linked to an account with a formal name → the card wears the profile's
     // name, exactly as the list does (lib/linked-profile-names.ts).
     accountNamesByGuest(supabase, eventId),
@@ -370,6 +366,7 @@ export async function loadGuestCard(
     // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`, the plan's own reader): a
     // serpentine's pieces are numbered end to end. A refused read shows the table alone.
     readChairNumbering(supabase, eventId).catch(() => null),
+    guestCodeFor(supabase, eventId, guestId),
   ]);
   if (!stored) return null;
   const guest = withProfileName(stored, profileNames);
@@ -677,8 +674,8 @@ export async function loadGuestCard(
     seatTableId: (seatRow?.table_id as string | null | undefined) ?? null,
     seatPlaced: seatPlacedBy(seatRow?.placed_by) ? { by: seatPlacedBy(seatRow?.placed_by)!, at: (seatRow?.placed_at as string | null | undefined) ?? null } : null,
     groupChoices,
-    guest,
-    inviteClosed,
+    guest: { ...guest, qr_token: invite.code },
+    inviteClosed: invite.closed,
     isCouple,
     hasSides,
     availableRoles,

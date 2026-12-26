@@ -312,8 +312,8 @@ const STATES: Record<string, { label: string; draw: () => ReactNode }> = {
           kind: 'open',
           existingUnread: false,
           existing: [
-            { mediaId: 'm1', type: 'photo', stillUrl: P1, boomerangUrl: null, caption: 'Dessert table, before the doors', moderationState: 'clean', hiddenByCouple: false },
-            { mediaId: 'm2', type: 'photo', stillUrl: P2, boomerangUrl: null, caption: null, moderationState: 'unscreened', hiddenByCouple: false },
+            { mediaId: 'm1', type: 'photo', stillUrl: P1, boomerangUrl: null, caption: 'Dessert table, before the doors', moderationState: 'clean', hiddenByCouple: false, chosen: 'in' },
+            { mediaId: 'm2', type: 'photo', stillUrl: P2, boomerangUrl: null, caption: null, moderationState: 'unscreened', hiddenByCouple: false, chosen: 'waiting' },
           ],
         }}
       />

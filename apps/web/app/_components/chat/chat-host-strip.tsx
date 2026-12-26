@@ -215,7 +215,7 @@ export function ChatHostStrip({
             <button
               type="button"
               className="sn-press grid h-11 w-[38px] place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-mulberry"
-              aria-label="Add a host to this chat"
+              aria-label={word === 'Group chat' ? 'Add people to this chat' : 'Add a host to this chat'}
               aria-controls="chat-host-add"
               aria-expanded={adding}
               onClick={() => {

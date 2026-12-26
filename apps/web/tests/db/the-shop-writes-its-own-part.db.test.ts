@@ -212,7 +212,9 @@ test('the shop’s papers: sent by the shop, marked here', async () => {
   const id = await as(U.owner, () =>
     idOf(`INSERT INTO public.vendor_verification_applications (vendor_profile_id, application_type, status, fee_php_centavos, docs_complete) VALUES ($1, 'initial', 'draft', 9, true) RETURNING application_id AS id`, [shop]));
   const row = () => one<{ fee: number; done: boolean; sent: string | null; days: number | null }>(
-    `SELECT fee_php_centavos AS fee, docs_complete AS done, submitted_at::text AS sent, (sla_due_at::date - submitted_at::date) AS days FROM public.vendor_verification_applications WHERE application_id = $1`, [id]);
+    `SELECT fee_php_centavos AS fee, docs_complete AS done, submitted_at::text AS sent, CASE WHEN submitted_at IS NOT NULL THEN (SELECT count(*)::int
+        FROM generate_series((submitted_at AT TIME ZONE 'UTC')::date + 1, (sla_due_at AT TIME ZONE 'UTC')::date, interval '1 day') AS d(day)
+       WHERE extract(isodow FROM d.day) < 6) END AS days FROM public.vendor_verification_applications WHERE application_id = $1`, [id]);
   assert.deepEqual(await row(), { fee: 0, done: false, sent: null, days: null });
   const set = (s: string) => `UPDATE public.vendor_verification_applications SET ${s} WHERE application_id = '${id}'`;
   const paper = (k: string) => `'${k}', jsonb_build_object('r2_key', 'r2://setnayan-vendor-verification/vendors/${shop}/verification/${k}.pdf')`;
@@ -225,7 +227,7 @@ test('the shop’s papers: sent by the shop, marked here', async () => {
   assert.equal(await wrote(U.owner, set(`status = 'pending_review', submitted_at = '2020-01-01', sla_due_at = '2020-01-02'`)), 1);
   const sent = await row();
   assert.equal(sent.sent?.slice(0, 4) !== '2020', true);
-  assert.equal(sent.days, 7, 'five working days and one weekend');
+  assert.equal(sent.days, 5, 'five working days, whatever day it is sent');
 });
 
 test('a mood-board photo and its approval are the server’s', async () => {

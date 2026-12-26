@@ -71,9 +71,28 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
     );
   }
   if (!inviteRaw) {
-    // Could be (a) already accepted (token rotated to NULL on accept) or
-    // (b) malformed token. Either way, render not-found.
-    notFound();
+    // Accepting, declining and revoking all clear the token, so the row can no longer be named here.
+    if (search.declined === '1') {
+      return (
+        <TerminalCard
+          tone="warn"
+          eyebrow="Declined"
+          title="Invitation declined."
+          body="Thanks for letting us know. If you change your mind, ask the person who invited you to send a new one."
+        />
+      );
+    }
+    // Never a link this app made.
+    if (token.length < 32) notFound();
+    return (
+      <TerminalCard
+        tone="warn"
+        eyebrow="Invitation"
+        title="This link has been used, or it was withdrawn."
+        body="If you accepted it, the event is on your dashboard. If not, ask the person who invited you to send a new one."
+        cta={{ href: '/dashboard', label: 'Open dashboard' }}
+      />
+    );
   }
   const invite = inviteRaw as FullInviteRow;
 
@@ -127,17 +146,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
     'a host';
 
   // Terminal-state guards.
-  if (search.declined === '1') {
-    return (
-      <TerminalCard
-          tone="warn"
-          eyebrow="Declined"
-          title="Invitation declined."
-          body={`Thanks for letting us know. If you change your mind, ask ${inviterName} to send a new invite.`}
-        />
-    );
-  }
-  if (invite.removed_at) {
+  if (invite.removed_at || search.error === 'revoked') {
     return (
       <TerminalCard
           tone="warn"
@@ -168,6 +177,18 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
           eyebrow="Expired"
           title="This invitation has expired."
           body={`Invitation links expire 7 days after sending. Ask ${inviterName} to send a new one.`}
+        />
+    );
+  }
+
+  // An invitation belongs to the address it was sent to. With none on it, nobody can accept it.
+  if (!invite.invitation_email?.trim()) {
+    return (
+      <TerminalCard
+          tone="warn"
+          eyebrow="Invitation"
+          title="This invitation was not sent to an email address."
+          body={`It cannot be accepted. Ask ${inviterName} to send a new invitation to your email.`}
         />
     );
   }

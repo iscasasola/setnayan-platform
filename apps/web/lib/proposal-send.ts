@@ -8,7 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { demoBookingRefusal, demoRefusalFromDbError } from '@/lib/demo-scope';
 import { fetchOwnVendorProfile, type VendorProfileRow } from '@/lib/vendor-profile';
 import { fetchThreadById, type ChatThreadRow } from '@/lib/chat';
-import { notifyOtherParty } from '@/lib/chat-actions';
+import { notifyOtherParty } from '@/lib/chat-notify.server';
 import { resolveTokens, formatCentavos, type ProposalLineItem } from '@/lib/vendor-proposals';
 import {
   resolveProposalValues,

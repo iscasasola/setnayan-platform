@@ -66,7 +66,7 @@ test('4 · the list says who spoke last: "You" for the reader alone', () => {
 test('5 · a name nobody typed is "The coordinator" on the bubble, the list and the notice', () => {
   assert.match(read('app/_components/chat-message-stream.tsx'), /m\.sender_role === 'coordinator' \? 'The coordinator' : 'A co-host'/);
   assert.match(read('lib/chat-thread-receipts.server.ts'), /'coordinator' \? 'The coordinator' : 'A co-host'/);
-  assert.match(read('lib/chat-actions.ts'), /coordinators\.includes\(args\.senderUserId\) \? 'The coordinator' : 'A co-host'/);
+  assert.match(read('lib/chat-notify.server.ts'), /coordinators\.includes\(args\.senderUserId\) \? 'The coordinator' : 'A co-host'/);
 });
 
 test('6 · the time line under a message names the same writer as the message', () => {

@@ -165,7 +165,6 @@ test('a coordination shop not yet booked has the parts it was given, and the res
 const STAYS_OPEN: Record<string, string> = {
   events: 'the event itself: name, day and place',
   event_moderators: 'their own seat',
-  event_site_drafts: 'the Hub, to look at',
   event_colour_changes: 'the Mood Board, to look at',
   event_colour_grants: 'the Mood Board, to look at',
   event_colour_grants_coordinator: 'the Mood Board, to look at',
@@ -178,7 +177,6 @@ const STAYS_OPEN: Record<string, string> = {
   event_schedule_tasks: 'a booked supplier’s own calls',
   event_schedule_task_contacts: 'a booked supplier’s own calls',
   registered_crew_devices: 'a booked supplier’s own crew',
-  event_supplier_story_shares: 'a shop’s own share',
   supplier_scan_claims: 'a shop’s own hand-over',
   supplier_scan_sessions: 'a shop’s own hand-over',
   guest_group_memberships: 'read through the guest groups, which are closed',

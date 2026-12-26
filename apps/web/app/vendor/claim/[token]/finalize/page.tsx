@@ -7,7 +7,7 @@ import { plainRefusal } from '@/app/dashboard/[eventId]/guests/_components/plain
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchClaimLandingByToken } from '@/lib/vendor-invites';
-import { applyClaimAutoLink } from '@/lib/vendor-invite-actions';
+import { applyClaimAutoLink } from '@/lib/vendor-claim-link.server';
 import { seatClaimedCoupleAsCustomer } from '@/lib/claimed-couple-is-a-customer.server';
 import { ensureBusinessAlaga } from '@/lib/business-alaga-ensure';
 import { VENDOR_CATEGORIES } from '@/lib/vendors';

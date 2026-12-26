@@ -71,6 +71,8 @@ async function backfillTable(
       `${idColumn}, ${typeColumn}, r2_object_key, display_r2_key, poster_r2_key, full_res_dropped_at`,
     )
     .is('tile_r2_key', null)
+    // A photo its own guest deleted has no file to make a tile from.
+    .is('guest_deleted_at', null)
     .limit(MAX_BATCH);
 
   // A rejected query is not a thrown error — never report a confident zero
@@ -97,7 +99,8 @@ async function backfillTable(
   const { count } = await admin
     .from(table)
     .select('*', { count: 'exact', head: true })
-    .is('tile_r2_key', null);
+    .is('tile_r2_key', null)
+    .is('guest_deleted_at', null);
 
   // `count === null` means NOT MEASURED, never zero. Passing the null through
   // keeps "nothing left" and "nobody counted" as two different answers.

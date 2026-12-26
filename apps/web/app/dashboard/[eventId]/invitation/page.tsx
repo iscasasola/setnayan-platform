@@ -593,7 +593,7 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
                   className="qr-slot h-20 w-20 shrink-0 overflow-hidden rounded bg-white p-1 [&_svg]:h-full [&_svg]:w-full"
                   dangerouslySetInnerHTML={{ __html: qr?.svg ?? '' }}
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <Link
                     href={`/dashboard/${eventId}/guests/${guest.guest_id}`}
                     className="inline-flex min-h-11 items-center font-medium text-ink hover:text-terracotta"

@@ -339,7 +339,7 @@ test('own-channel (not `live`) with an idle encoder → waiting, own-channel not
     healthStatus: null,
     live: false,
     lastOkAt: null,
-    encoder: encoder({ rtmp: 'idle' }),
+    encoder: encoder({ rtmp: 'idle', accepted: false }),
   });
   assert.equal(d.state, 'waiting_for_encoder');
   assert.match(d.sentence, /own channel/i);

@@ -1,3 +1,4 @@
+import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
 import { ControlRoomUnreadable, gateControlRoom } from './gate';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
@@ -187,7 +188,7 @@ export const metadata = { title: 'Live Watch controller' };
 //      fixed descendants. So this follows the SAME escape that pop-out already
 //      uses: a top-level route inheriting only the root layout. The old URL
 //      redirects here. Authorization is unchanged and still stricter than the
-//      layout's — `isLiveStudioSetupHost`, the same predicate the actions use.
+//      layout's — `isLiveStudioSetupHost`; the actions ask `mayRunLiveStudio`, and so does what is drawn below.
 //
 //   2. THE PAGE NEVER SCROLLS. The shell is `fixed inset-0` at `100dvh` (NOT
 //      `100vh`: mobile browser chrome resizes the viewport mid-session and `vh`
@@ -375,6 +376,8 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   const gate = await gateControlRoom(eventId);
   if (gate.refused) return <ControlRoomUnreadable />;
   const { supabase, user, event, appleIap } = gate;
+  /** May this person run the broadcast, or only look at it? The question every control's action asks (`mayRunLiveStudio`). */
+  const runs = await mayRunLiveStudio(eventId, user.id);
 
   /* 🍎 THE iPHONE APP, WHERE APPLE SELLS (version 1.1 — `IAP_OPENED_ROUTE` in lib/store-shell.ts; middleware opens
      this controller there ONLY then). There it is the "Go live" door of a Live Watch the event owns — bought in the app
@@ -596,7 +599,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   type ControlFilm = NonNullable<ReturnType<typeof filmFromRow>> & { id: number };
   let films: ControlFilm[] = [];
   try {
-    const { data: filmRows } = await supabase
+    const { data: filmRows } = await admin
       .from('event_films')
       .select('id, provider, video_id, video_hash, label')
       .eq('event_id', eventId)
@@ -857,8 +860,12 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
     : zones.length === 0
       ? isLive
         ? FREE_CAMERA_NAME
-        : 'Go live below to start your stream'
-      : 'Nothing on Channel 1 yet — tap a camera below';
+        : runs
+          ? 'Go live below to start your stream'
+          : 'Not on air yet'
+      : runs
+        ? 'Nothing on Channel 1 yet — tap a camera below'
+        : 'Nothing on Channel 1 yet';
 
   return (
     /* ═══════════════════════════════════════════════════════════════════════════
@@ -1026,8 +1033,9 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
       {/* WAVE 4 · ONE shared WebRTC viewer for the whole operating screen. The
           transport is one-publisher-→-one-viewer per slot, so the CH 1 monitor and
           every tile must subscribe to the SAME connection — two viewers would
-          fight and one of them would go black. See _components/camera-feeds.tsx. */}
-      <CameraFeedsProvider eventId={eventId} streamingEnabled={streamingOn}>
+          fight and one of them would go black. See _components/camera-feeds.tsx. For the same reason somebody who may
+          only look never connects: their screen would take the pictures from whoever runs the show. */}
+      <CameraFeedsProvider eventId={eventId} streamingEnabled={streamingOn && runs}>
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pt-2 lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-stretch lg:gap-3 lg:px-3">
         {/* ── LEFT · CH 1 monitor + transport. Never scrolls. ───────────────── */}
         <div data-lsc-left
@@ -1086,7 +1094,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
 
             {/* Take Channel 1 off air — a real control (clearMainStage), free:
                 a rehearsing host who cut a camera on must be able to cut it off. */}
-            {mainStageZone ? (
+            {mainStageZone && runs ? (
               <StayForm door="pubPanood.clearMainStage" action={clearMainStage} className="absolute right-2 top-2">
                 <input type="hidden" name="event_id" value={eventId} />
                 <SubmitButton
@@ -1141,7 +1149,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
             {/* ⚡ HIGHLIGHT MOMENT — a real control, and only when it can do
                 something real: paid AND on air (canMarkHighlight). One tap saves a
                 timestamped row; no video is touched. */}
-            {canMark ? (
+            {canMark && runs ? (
               <StayForm
                 door="pubPanood.markHighlight"
                 action={markHighlight}
@@ -1164,6 +1172,12 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
           </section>
 
           {/* ── TRANSPORT — go live / end + guest-pick ──────────────────────── */}
+          {!runs ? (
+            <p className="shrink-0 px-1 text-xs leading-snug text-ink/70">
+              You can look at the control room. The hosts run it, and anyone they gave Photos &amp; memories to edit; the
+              cameras&rsquo; live pictures stay on their screen.
+            </p>
+          ) : (
           <div
             /* ⭐ WAVE 8: two-up at EVERY width, which is what the prototype's
                `.transport` row does (`.golive{flex:1}` with the guest-pick switch
@@ -1224,6 +1238,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               </SubmitButton>
             </form>
           </div>
+          )}
 
           {/* ── INGEST HEALTH — is the encoder actually sending video? ──────────
               lib/live-studio-ingest-health.ts § the defect: `getYoutubeStreamStatus`
@@ -1254,7 +1269,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               Renders nothing outside the desktop shell — a browser here has no
               encoder to give a key to — and nothing for a hosted-channel couple,
               who reach air through the broadcast route above. */}
-          {manualOnAir ? (
+          {manualOnAir && runs ? (
             <DesktopOwnChannelKeyCard eventId={eventId} ownsHostedChannel={ownsHostedChannel} />
           ) : null}
 
@@ -1269,7 +1284,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               already on: a host who declares themselves on air and later connects
               YouTube must not watch the only way to turn it off disappear while the
               red light stays lit. Whenever the state exists, so does its handle. */}
-          {offerManualAir ? (
+          {offerManualAir && runs ? (
             <StayForm
               door={manualOnAir ? 'pubPanood.clearControlManualAir' : 'pubPanood.setControlManualAir'}
               action={manualOnAir ? clearControlManualAir : setControlManualAir}
@@ -1345,6 +1360,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               so a free host's chip reads "on" because their overlay genuinely is
               placed. What reaches AIR is stated in the line underneath rather than
               implied by a disabled control. */}
+          {runs ? (
           <div
             role="group"
             aria-label="Channel 1 overlays"
@@ -1416,6 +1432,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               Setup
             </a>
           </div>
+          ) : null}
         </div>
 
         {/* ── RIGHT · camera-channel grid — THE ONLY INTERNAL SCROLLER ──────────
@@ -1428,7 +1445,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
             <h2 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-ink/55">
               Camera channels · {formatCount(zones.length)} of {formatCount(MAX_ROAM_ZONES)}
             </h2>
-            <span className="ml-auto text-[11px] text-ink/45">tap = put on Channel 1</span>
+            {runs ? <span className="ml-auto text-[11px] text-ink/45">tap = put on Channel 1</span> : null}
           </div>
 
           {/* ⭐ NO RELAY = A NETWORK RULE THE HOST HAS TO KNOW BEFORE THE DAY.
@@ -1458,6 +1475,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
                 key={tile.key}
                 tile={tile}
                 eventId={eventId}
+                runs={runs}
                 detailHref={detailHref}
                 slot={tile.zoneId !== null ? slotByZoneId.get(tile.zoneId) ?? null : null}
               />
@@ -1466,7 +1484,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
             {/* Add a camera — FREE (Wave 3: rehearsal is unlimited), when there's
                 room. Opens the Setup sheet at the add-camera form (§ 4g: nothing to
                 scroll to any more — the anchor opens the sheet). */}
-            {!atCap ? (
+            {!atCap && runs ? (
               <a
                 href="#add-camera"
                 className="flex aspect-video flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink/20 text-center text-[11.5px] font-semibold text-ink/55 transition-colors hover:border-terracotta/50 hover:text-terracotta"
@@ -1491,13 +1509,14 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               </p>
             ) : (
               <p className="px-1 text-[11px] leading-snug text-ink/50">
-                No cameras yet. Add your first in Setup — each one becomes its own channel you can put on
-                Channel 1 with a tap. Setting them up and rehearsing with them is free.
+                {runs
+                  ? 'No cameras yet. Add your first in Setup — each one becomes its own channel you can put on Channel 1 with a tap. Setting them up and rehearsing with them is free.'
+                  : 'No cameras yet.'}
               </p>
             )
           ) : null}
 
-          {atCap ? (
+          {atCap && runs ? (
             <p className="px-1 text-[11px] text-ink/50">
               You’ve reached the {MAX_ROAM_ZONES}-camera limit. Remove one in Setup to add another.
             </p>
@@ -1514,14 +1533,14 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               and kill a host's live output mid-ceremony. It sits at the foot of the
               always-rendered scroller instead — the pop-out is opened once while
               setting OBS up, not reached for mid-show. */}
-          <ProgramBridgeHost
+          {runs ? <ProgramBridgeHost
             eventId={eventId}
             air={air}
             isLive={isLive}
             airLabel={airLabel}
             streamingEnabled={streamingOn}
             mainStageSlot={programSlot}
-          />
+          /> : null}
 
           {/* ⭐ S18 — THE ENCODER ITSELF, inside the desktop shell only.
               ProgramBridgeHost above delivers the streams to a window an
@@ -1536,7 +1555,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               the host closes the sheet. Renders nothing; its health goes to
               the IngestHealthStrip that already exists. In a plain browser
               `isTauri()` is false and this does nothing at all. */}
-          <DesktopEncoderHost
+          {runs ? <DesktopEncoderHost
             eventId={eventId}
             air={air}
             isLive={isLive}
@@ -1546,7 +1565,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               qrSrc: qrSrc,
               lowerThirdFallback: monogramText,
             }}
-          />
+          /> : null}
 
           {/* ⭐ THE RESOLVED STATUS, KEPT CURRENT. `resolveChannelStatus` above runs
               once per render and this page has no timer of its own, so without this
@@ -1564,7 +1583,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               channel: the cut is real rehearsal and the monitor follows it, but the
               encoder keeps seeing the one channel they may broadcast.
               Only ever rendered when there is a genuine difference to report. */}
-          {air.withheld ? (
+          {air.withheld && runs ? (
             <p className="flex flex-wrap items-baseline gap-x-1.5 rounded-xl border border-terracotta/35 bg-terracotta/[0.06] px-3.5 py-2.5 text-[11.5px] leading-snug text-ink/70">
               <MonitorPlay
                 aria-hidden
@@ -1596,7 +1615,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               Not a padlock over the tiles — a sentence beside the cameras it is
               about, and only once the host has more than one camera to broadcast.
               Their single-camera stream stays free and is not blocked. */}
-          {showUnlockNotice ? (
+          {showUnlockNotice && runs ? (
             <Link
               href={detailHref}
               className="flex flex-wrap items-center gap-2 rounded-xl border border-terracotta/40 bg-terracotta/[0.07] px-3.5 py-2.5 text-xs leading-snug text-ink/75 transition-colors hover:bg-terracotta/[0.12]"
@@ -1617,7 +1636,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               this is the entitlement-derived truth beside it, so the preview is
               never mistaken for a promise. Only shown when the two differ — a paid
               host needs no disclaimer. */}
-          {!owned ? (
+          {!owned && runs ? (
             <p className="px-1 text-[11px] leading-snug text-ink/55">
               <span className="font-semibold text-ink/70">Rehearsal preview.</span> A free
               broadcast goes out carrying{' '}
@@ -1642,7 +1661,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
           the last fixed row of the viewport and can never be scrolled away from —
           and the copy is clamped to two lines so a long catalog price string cannot
           grow the bar into the grid's space. */}
-      {!lock.multiCamUnlocked ? (
+      {!lock.multiCamUnlocked && runs ? (
         <Link
           href={detailHref}
           className="m-2 flex shrink-0 items-center gap-2 rounded-2xl border border-terracotta/40 bg-gradient-to-r from-terracotta/10 to-terracotta/[0.04] p-2.5 transition-colors hover:from-terracotta/15 sm:m-2.5 sm:gap-3 sm:p-3 lg:mx-3"
@@ -1681,7 +1700,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
           `#connect` / `#add-camera` anchors, which now open the sheet instead of
           scrolling a page that no longer scrolls).
           ═══════════════════════════════════════════════════════════════════════ */}
-      <SetupSheet>
+      {runs ? <SetupSheet>
 
       {/* Connect YouTube (the free single-cam prerequisite). */}
       <section id="connect" aria-labelledby="connect-heading" className="sn-tile space-y-3 p-5 sm:p-6">
@@ -2439,7 +2458,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
           — set up, go live on the day, then collect the recording. Compact because
           Wave 8 made vertical space the scarce resource in this sheet. */}
       <LiveStudioRecordingsCard recordings={recordings} compact />
-      </SetupSheet>
+      </SetupSheet> : null}
     </div>
   );
 }
@@ -2741,11 +2760,14 @@ function OverlayToggle({
 function ChannelTileCard({
   tile,
   eventId,
+  runs,
   detailHref,
   slot,
 }: {
   tile: ChannelTile;
   eventId: string;
+  /** May this person cut and rename? Without it the tile is a status, not a control. */
+  runs: boolean;
   detailHref: string;
   /** WAVE 4: this channel's WebRTC slot, or null when no phone is bound to it. */
   slot: string | null;
@@ -2762,7 +2784,7 @@ function ChannelTileCard({
 
   // Every real channel can be renamed — including the one on air, whose name is
   // exactly what a host is most likely to want to fix mid-show.
-  const showRename = tile.cuttable && tile.zoneId !== null;
+  const showRename = runs && tile.cuttable && tile.zoneId !== null;
 
   return (
     <div className="relative">
@@ -2770,7 +2792,7 @@ function ChannelTileCard({
           nothing to cut to (the monitor's "Clear" takes it off air). Same for the
           free tier's own camera. Rendering either as a *disabled* button would dim
           the one tile whose tally has to stay legible. */}
-      {tile.cuttable && !tile.onProgram ? (
+      {runs && tile.cuttable && !tile.onProgram ? (
         <form action={cutToMainStage}>
           <input type="hidden" name="event_id" value={eventId} />
           <input type="hidden" name="zone_id" value={String(tile.zoneId)} />
@@ -2802,7 +2824,7 @@ function ChannelTileCard({
           Placement is deliberate: bottom-RIGHT, above the name band, so it can
           never cover the top-left channel/tally chip. On-air red stays the one
           signal an operator can trust at a glance. */}
-      {tile.nudgeUnlock ? (
+      {runs && tile.nudgeUnlock ? (
         <Link
           href={detailHref}
           title={`${UNLOCK_TO_BROADCAST_LABEL} — CH ${tile.channel} is yours to rehearse with; broadcasting more than one camera is the unlock`}

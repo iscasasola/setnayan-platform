@@ -4,6 +4,7 @@ import { Home } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
 import { DoorActions, DoorNotice, DoorShell } from '@/app/_components/door/door-shell';
 import { LinkNotActive } from '@/app/_components/door/link-not-active';
+import { StayForm } from '@/app/_components/stay-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ActionButton } from '@/components/action-button';
 import { actionButtonClass } from '@/components/action-button-class';
@@ -118,7 +119,7 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
             <p className="text-sn-base text-ink/65">If you say yes, the shop sees your name and email. The invite ends on {inviteEndsOn(invite.expiresAt)}.</p>
             <DoorActions>
               {(['yes', 'no'] as const).map((step) => (
-                <form key={step} action={inviteVendorTeamMember}>
+                <StayForm key={step} door="supTeam.inviteVendorTeamMember" action={inviteVendorTeamMember}>
                   <input type="hidden" name="step" value={step} />
                   <input type="hidden" name="invite_id" value={invite.id} />
                   <input type="hidden" name="seen_duty" value={invite.duty} />
@@ -126,7 +127,7 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
                   <SubmitButton className={actionButtonClass(step === 'yes' ? 'brand' : 'neutral', { main: step === 'yes', extra: '!h-11 w-full' })} pendingLabel={step === 'yes' ? 'Joining…' : 'Sending…'}>
                     {step === 'yes' ? 'Yes, join the team' : 'No, thank you'}
                   </SubmitButton>
-                </form>
+                </StayForm>
               ))}
             </DoorActions>
           </>

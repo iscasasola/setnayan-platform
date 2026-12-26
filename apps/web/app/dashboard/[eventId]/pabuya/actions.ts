@@ -18,7 +18,7 @@ import { wishListWrite, type WishWriteResult } from './wish-items.server';
 import { GIFT_READ_OP } from './gift-records.server';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { EGIFT_WORDS_ARE_THE_HOSTS } from '@/lib/egift-methods-words';
-import { egiftBudgetRefusal } from './egift-methods-gate.server';
+import { egiftBudgetRefusal, wishListRefusal } from './egift-methods-gate.server';
 
 /**
  * Server actions for the Pabuya e-gift surface (/dashboard/[eventId]/pabuya).
@@ -125,6 +125,9 @@ export async function saveEgiftMethod(
      `saveCustomSection`'s six intents. A form WITHOUT the field is a way to
      give, exactly as before. Live, like every write on this page. */
   if (formData.has('wish_op')) {
+    // Opening a gift's picture is a read; every other step changes the list.
+    const wishRefusal = formData.get('wish_op') === GIFT_READ_OP ? null : await wishListRefusal(eventId);
+    if (wishRefusal) return { ok: false, error: wishRefusal };
     const wish = await wishListWrite(eventId, formData);
     /* ⚡ THE GUESTS' PAGES ARE REFRESHED AFTER THE ANSWER IS SENT (`after`), never
        before it (owner rule 2026-10-08: a press costs one request and never

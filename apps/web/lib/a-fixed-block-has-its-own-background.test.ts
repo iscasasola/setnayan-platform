@@ -390,7 +390,10 @@ test('5 · a guest’s page: no mark and no style unless something is kept; the 
      the layout (`announcement-look.tsx`), not here. Same claim. */
   /* 🔁 RE-AIMED 2026-10-24 (owner: "isn't this a dupe?"): 19 → 18. The one gone is THE DETAILS' — the block is drawn
      on no page (`OFF_THE_PAGE`), so nothing is left for a ground to land on. Same claim. */
-  assert.equal((BODY.match(/blockMark\(/g) ?? []).length, 18, 'a block is marked in a new place (or one fewer): re-walk where its ground lands');
+  /* 🔁 RE-AIMED 2026-12-26 (the host's day Details tab): 18 → 19. The new one is the entourage's, riding with its
+     second, either/or place on the host/stranger tree — the host's day Welcome (`hostMarchOnWelcome`). The ground lands
+     on the same EntourageSection card it did under Details. Same claim. */
+  assert.equal((BODY.match(/blockMark\(/g) ?? []).length, 19, 'a block is marked in a new place (or one fewer): re-walk where its ground lands');
   assert.equal((BODY.match(/blockMark\('look'\)/g) ?? []).length, 4);
   assert.equal((BODY.match(/blockMark\('live_hub'\)/g) ?? []).length, 7);
   assert.equal((BODY.match(/blockMark\('photos_of_you'\)/g) ?? []).length, 1);

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { bookingMoneyMoved, MONEY_MOVED_STATUSES, type BookingMoneySignals } from '@/lib/booking-money-moved';
 import { withBookingMoney, type BookingMoneyColumn } from '@/lib/event-vendor-money';
+import { PLAN_PAYMENT_COLUMNS, type PlanPaymentRow } from '@/lib/plan-payments';
 import { isOffPlatformSupplier } from '@/lib/supplier-invite-eligibility';
 
 /**
@@ -51,13 +52,7 @@ const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; 
   },
 };
 
-export type LoggedPayment = {
-  vendor_id: string;
-  amount_php: number | string | null;
-  vendor_confirmed_at: string | null;
-  payment_refused_at: string | null;
-  is_deposit_record: boolean | null;
-};
+export type LoggedPayment = Omit<PlanPaymentRow, 'schedule_instance_seq'> & { vendor_id: string };
 type BookingRow = BookingMoneySignals & {
   vendor_id: string;
   marketplace_vendor_id: string | null;
@@ -96,7 +91,7 @@ export function cancelRefusalOf(rows: readonly BookingRow[], logged: readonly Lo
 
 async function readPayments(supabase: SupabaseClient, vendorIds: readonly string[]): Promise<LoggedPayment[]> {
   if (vendorIds.length === 0) return [];
-  const { data, error } = await supabase.from('event_vendor_payments').select('vendor_id, amount_php, vendor_confirmed_at, payment_refused_at, is_deposit_record').in('vendor_id', [...vendorIds]);
+  const { data, error } = await supabase.from('event_vendor_payments').select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`).in('vendor_id', [...vendorIds]);
   if (error) throw error;
   return (data ?? []) as LoggedPayment[];
 }

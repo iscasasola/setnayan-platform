@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { actionButtonClass } from '@/components/action-button';
+import { actionButtonClass } from '@/components/action-button-class';
 import type { CancelRefusal } from '@/lib/booking-cancel-refusal';
 import { routes } from '@/lib/routes';
 import { DisputeLinkButton } from './cancel-booking-button';

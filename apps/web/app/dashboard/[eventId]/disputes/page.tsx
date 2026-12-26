@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { redirect } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
@@ -50,7 +51,7 @@ export default async function CoupleDisputesPage({ params, searchParams }: Props
       .from('event_vendors')
       .select('vendor_id, vendor_name, status')
       .eq('event_id', eventId)
-      .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete', 'shortlisted'])
+      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES, 'shortlisted'])
       .order('vendor_name', { ascending: true }),
   ]);
 

@@ -42,8 +42,8 @@ export async function PrintsToSave({ eventId }: { eventId: string }) {
         {rows.map((row) => (
           <li key={row.key} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3" data-print-row={row.key}>
             <span className="min-w-0 flex-1 basis-52">
-              <span className="block text-[15px] font-medium text-ink">{row.label}</span>
-              <span className="block text-[13px] text-ink/65">{row.about}</span>
+              <span className="block text-sn-lg font-medium text-ink">{row.label}</span>
+              <span className="block text-sn-md text-ink/65">{row.about}</span>
             </span>
             <span className="flex flex-wrap items-start gap-2">
               {row.saves.map((s) => (

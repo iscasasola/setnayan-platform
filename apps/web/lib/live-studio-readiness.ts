@@ -102,32 +102,17 @@ export type ReadinessDecision = {
  * between the controller, the admin board and the changelog.
  */
 export const ENCODER_NOTICE =
-  'Setnayan cannot send video to YouTube for you. Your computer must be running an encoder (OBS or similar) capturing the program output window — a web browser cannot push a livestream on its own, and the phones only feed your controller.';
+  'Setnayan cannot send video to YouTube for you. Your computer must be running an encoder (OBS or similar) capturing the program output window and its sound — a web browser cannot push a livestream on its own, and the phones only feed your controller.';
 
 /**
- * 💻 S10 (2026-09-05) — THE DESKTOP APP'S OWN FLOOR, SEPARATE FROM `ENCODER_NOTICE`.
+ * 💻 THE DESKTOP APP DOES NOT SEND THE SHOW YET. Rendered on `/download`, above both buttons, and on the readiness
+ * surface (`BroadcastReadiness`), so a host never counts on it for an event. It names the way that does send.
  *
- * `ENCODER_NOTICE` above answers "what software sends the picture out?" — OBS,
- * today, because the native in-app encoder (`build-sessions/encoder/README.md`
- * S1-S9) has not shipped yet. THIS sentence answers a narrower, later question:
- * once that native encoder exists, which machines can actually run it? Measured
- * 2026-09-05 (`S0-FINDING.md` § 4.1): WebKit throttles the encode pipeline within
- * seconds of the window losing focus unless `backgroundThrottling: "disabled"`
- * is set, and that setting only exists on macOS 14+ / iOS 17+ — so the floor is
- * not a policy choice, it is what the OS allows.
- *
- * Rendered on `/download` (verbatim, above both download buttons — the readiness
- * gate a visitor needs BEFORE clicking) and mirrored onto the `encoderNotice`
- * readiness surface (`BroadcastReadiness`) so a host who later opens the desktop
- * app sees the same floor there. Deliberately NOT merged into `ENCODER_NOTICE`
- * or `ENCODER_BUY_NOTICE` — those two are pinned equal to each other by
- * `the-laptop-requirement-is-disclosed.test.ts` on a DIFFERENT fact (a computer
- * running an encoder is required at all); this one is the OS floor for
- * Setnayan's own future encoder, true regardless of which encoder software a
- * couple ends up using today.
+ * It used to name which computers the app's own encoder needs. Those floors are true (`S0-FINDING.md` § 4.1) and stay in
+ * the requirements list on `/download`; when sending from the app works and has been seen working, this says so again.
  */
 export const DESKTOP_ENCODER_READINESS_NOTICE =
-  'Streaming Live Watch from this computer needs an Apple-silicon Mac on macOS 14 or later with the Safari 26 update, or Windows 10/11 with hardware video encoding. Older computers can stream with OBS instead.';
+  'To stream your event today, use OBS on the same computer. Sending straight from the desktop app is not ready yet.';
 
 /**
  * ⏳ THE LEAD-TIME NOTICE — shown BEFORE a couple pays, on the buy surface.

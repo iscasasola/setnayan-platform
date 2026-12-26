@@ -19,6 +19,7 @@
 
 import { useState, useTransition } from 'react';
 import { CheckCircle2, FilePlus2, MinusCircle, PlusCircle, XCircle } from 'lucide-react';
+import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Badge, type BadgeTone } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -90,6 +91,8 @@ export function ChangeOrderTrail({
   changeOrders,
   readFailed = false,
 }: Props) {
+  // The hosts and the shop settle a change; anybody else reads the list.
+  const readOnly = useChatReadOnly();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<'add-on' | 'removal'>('add-on');
   const [pending, startTransition] = useTransition();
@@ -186,12 +189,18 @@ export function ChangeOrderTrail({
             labelClassName="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70"
             align="start"
           >
-            Added or dropped something with {vendorName} after booking? Log it as a change order — they accept or
-            decline, and an accepted change updates your budget. Setnayan never holds your money; this is your own
-            record.
+            {readOnly ? (
+              <>What the hosts and {vendorName} changed after the booking. The hosts propose and answer these.</>
+            ) : (
+              <>
+                Added or dropped something with {vendorName} after booking? Log it as a change order — they accept or
+                decline, and an accepted change updates your budget. Setnayan never holds your money; this is your own
+                record.
+              </>
+            )}
           </InfoTip>
         </p>
-        <ActionButton tone="brand" icon={PlusCircle} label="Propose a change" onClick={() => setOpen(true)} />
+        {readOnly ? null : <ActionButton tone="brand" icon={PlusCircle} label="Propose a change" onClick={() => setOpen(true)} />}
       </div>
 
       {errorMsg && !open ? (
@@ -337,13 +346,13 @@ export function ChangeOrderTrail({
             return (
               <li
                 key={co.change_order_id}
-                className={`min-h-14 py-2.5 ${isProposed && isVendorRaised ? 'border-l-[3px] border-l-terracotta pl-3' : ''}`}
+                className={`min-h-14 py-2.5 ${isProposed && isVendorRaised && !readOnly ? 'border-l-[3px] border-l-terracotta pl-3' : ''}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-semibold text-ink">{co.title ?? 'Change order'}</p>
                     <p className="text-[13px] text-ink/70">
-                      {isVendorRaised ? `${vendorName} proposed` : 'You proposed'} ·{' '}
+                      {isVendorRaised ? `${vendorName} proposed` : readOnly ? 'The hosts proposed' : 'You proposed'} ·{' '}
                       {fmtDate(co.created_at)}
                       {co.proposed_due_date ? ` · due ${fmtDate(co.proposed_due_date)}` : ''}
                     </p>
@@ -369,7 +378,7 @@ export function ChangeOrderTrail({
                 </div>
 
                 {/* Couple is the counterparty to a VENDOR-raised proposed order. */}
-                {isProposed && isVendorRaised ? (
+                {isProposed && isVendorRaised && !readOnly ? (
                   <div className="mt-2 flex items-center gap-2">
                     <ActionButton
                       tone="ok"
@@ -391,7 +400,7 @@ export function ChangeOrderTrail({
                 ) : null}
 
                 {/* Couple withdraws their OWN proposed order. */}
-                {isProposed && !isVendorRaised ? (
+                {isProposed && !isVendorRaised && !readOnly ? (
                   <div className="mt-2">
                     <ActionButton
                       tone="neutral"

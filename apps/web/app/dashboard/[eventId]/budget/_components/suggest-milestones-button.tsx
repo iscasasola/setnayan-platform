@@ -14,6 +14,7 @@ import { Sparkles } from 'lucide-react';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { addSuggestedMilestones } from '../actions';
 import { useSaveLoader } from '@/components/sd-loader';
+import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ActionButton } from '@/components/action-button';
 
 export function SuggestMilestonesButton({
@@ -23,6 +24,7 @@ export function SuggestMilestonesButton({
   eventId: string;
   vendorId: string;
 }) {
+  const readOnly = useChatReadOnly();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
   const save = useSaveLoader();
@@ -51,6 +53,7 @@ export function SuggestMilestonesButton({
 
   // 📐 DESIGN TEMPLATE (14 Nov 2026, rule 3): the shared pill, not a hand-drawn button — outlined in the forward
   // step's colour (it is not the page's one main button), the 44-px floor, grey `waiting` while it adds (`run` ignores a second press).
+  if (readOnly) return null;
   return (
     <ActionButton
       tone="brand"

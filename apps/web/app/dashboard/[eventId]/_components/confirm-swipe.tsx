@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { useConfirm } from '@/app/_components/confirm-dialog';
@@ -41,8 +42,11 @@ export function ConfirmSwipe({
   className: string;
   children: ReactNode;
 }) {
+  const readOnly = useChatReadOnly();
   const { confirm, dialog } = useConfirm();
   const [gone, setGone] = useState(false);
+  // 👀 A reader's row is only a row: nothing to swipe to that the server would refuse.
+  if (readOnly) return <li className={className}>{children}</li>;
   if (gone) return <li hidden data-swipe-gone="" />;
   return (
     <>

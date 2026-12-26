@@ -50,7 +50,7 @@ export default async function CoupleDisputesPage({ params, searchParams }: Props
       .from('event_vendors')
       .select('vendor_id, vendor_name, status')
       .eq('event_id', eventId)
-      .in('status', ['contracted', 'deposit_paid', 'delivered', 'shortlisted'])
+      .in('status', ['contracted', 'deposit_paid', 'delivered', 'complete', 'shortlisted'])
       .order('vendor_name', { ascending: true }),
   ]);
 

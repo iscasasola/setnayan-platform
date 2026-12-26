@@ -41,8 +41,9 @@ test('after "Not received" the history stops saying it is waiting for the confir
 test('a cancelled booking is said in the shop’s chat, with no piece of the couple’s email address', () => {
   const all = read('app/dashboard/[eventId]/vendors/actions.ts');
   const src = all.slice(all.indexOf('export async function cancelBookingAsHost('), all.indexOf('export async function recordDeposit('));
-  assert.ok(src.indexOf('postThreadSystemLine(') > src.indexOf('.delete()'), 'the line is posted before the booking is gone');
-  assert.match(src, /body: 'Booking cancelled by the hosts · no payment was recorded'/);
-  assert.doesNotMatch(src, /split\('@'\)|\.select\('display_name, email'\)/, 'the shop is told part of the couple’s email address');
+  assert.ok(src.indexOf('tellShopBookingCancelled(') > src.indexOf('.delete()'), 'the line is posted before the booking is gone');
+  const notice = read('lib/booking-cancelled-notice.server.ts');
+  assert.match(notice, /'Booking cancelled by the hosts · no payment was recorded'/);
+  assert.doesNotMatch(src + notice, /split\('@'\)|\.select\('display_name, email'\)/, 'the shop is told part of the couple’s email address');
   assert.match(read('app/dashboard/[eventId]/vendors/_components/cancel-booking-button.tsx'), /message: thrownWords\(e, 'Something went wrong/, 'no signal reads "Failed to fetch"');
 });

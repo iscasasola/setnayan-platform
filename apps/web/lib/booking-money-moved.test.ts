@@ -68,12 +68,12 @@ function bodyOf(src: string, signature: string): string {
   throw new Error('unbalanced');
 }
 
-test('cancelBookingAsHost gates on the shared helper, reading deposit_recorded_at', () => {
+test('cancelBookingAsHost asks the one shared question, reading deposit_recorded_at', () => {
   const body = bodyOf(read(ACTIONS), 'export async function cancelBookingAsHost(');
-  const calls = body.match(/bookingMoneyMoved\(/g) ?? [];
-  console.log(`cancelBookingAsHost bookingMoneyMoved calls: ${calls.length}`);
-  assert.equal(calls.length, 1);
+  assert.equal(body.match(/whyNotTakenBack\(/g)?.length, 1);
+  assert.ok(body.indexOf('whyNotTakenBack(') < body.indexOf('.delete()'));
   assert.match(body, /deposit_recorded_at/);
+  assert.match(read('lib/booking-cancel-refusal.ts'), /rows\.some\(\(r\) => bookingMoneyMoved\(r\)\)/);
 });
 
 test('the workspace picks Cancel vs Dispute with the same helper, BEFORE offering Cancel', () => {

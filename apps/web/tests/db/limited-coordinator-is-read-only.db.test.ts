@@ -116,7 +116,7 @@ const SPECS: Spec[] = [
     ins: (c, who, n) => [`INSERT INTO public.coordinator_feature_recommendations (event_id, recommended_by_user_id, addon_key) VALUES ($1, $2, $3)`, [c.ev, who, `addon_${n}`]] },
   { t: 'event_category_decisions', cmds: ['INSERT', 'UPDATE', 'DELETE'],
     ins: (c, _w, n) => [`INSERT INTO public.event_category_decisions (event_id, decision, tile) VALUES ($1, 'deferred', $2)`, [c.ev, `tile_${n}`]] },
-  { t: 'event_egift_methods', cmds: ['INSERT', 'UPDATE', 'DELETE'],
+  { t: 'event_egift_methods', cmds: ['INSERT', 'UPDATE', 'DELETE'], money: true,
     ins: (c, _w, n) => [`INSERT INTO public.event_egift_methods (event_id, method_kind, label) VALUES ($1, 'other', $2)`, [c.ev, `Way ${n}`]] },
   { t: 'event_gift_records', cmds: ['INSERT', 'UPDATE', 'DELETE'], money: true,
     ins: (c, _w, n) => [`INSERT INTO public.event_gift_records (event_id, amount_php, giver_name) VALUES ($1, 500, $2)`, [c.ev, `Tita ${n}`]] },

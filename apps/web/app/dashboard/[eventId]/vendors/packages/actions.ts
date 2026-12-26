@@ -27,7 +27,7 @@ import {
   liveMatchesBooking,
   readAgreedPackage,
 } from '@/lib/package-agreed-copy';
-import { recordRemovalAsChange } from '@/lib/package-removal-money';
+import { takePackageLineOut } from '@/lib/package-removal-money';
 import { packageLineTakenOutNotice } from '@/lib/change-order-notice';
 import { chargeableExtraHours, chargeableOptionIds } from '@/lib/package-choice-tree';
 import {
@@ -53,7 +53,6 @@ import {
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
-import { releaseSchedulePools } from '@/lib/schedule-pools';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { demoBookingRefusal } from '@/lib/demo-scope';
 import { workedOurEventFirst } from '@/lib/work-credits.server';
@@ -795,43 +794,20 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
   const refusal = await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: bookingId }, 'release');
   if (refusal) return { status: 'error', message: refusal.message };
 
-  // 1. The supplier rows go back to 'considering'. The link to the booking stays, so the "from package" badge does too.
-  const { data: rows, error: revertErr } = await supabase
-    .from('event_vendors')
-    .update({ status: 'considering' })
-    .eq('event_id', eventId)
-    .eq('event_vendor_package_id', bookingId)
-    .select('vendor_id, marketplace_vendor_id');
-  if (revertErr) {
-    console.error('[supabase-error] releasePackage: the supplier rows', revertErr);
-    return { status: 'error', message: NOT_RELEASED };
+  // The rows, the booking and the place it held, in one step; the database asks about payments again while it holds them.
+  const admin = createMoneyWriterClient();
+  const { data, error } = await admin.rpc('release_package', { p_actor: user.id, p_event_id: eventId, p_booking_id: bookingId });
+  const said = (data ?? {}) as { status?: string; vendor_profile_id?: string | null };
+  if (error || (said.status !== 'released' && said.status !== 'already')) {
+    // Something changed since the question above: ask it again, for its own words.
+    const now = ['money_moved', 'waits_for_answer', 'payment_logged'].includes(said.status ?? '') ? await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: bookingId }, 'release') : null;
+    if (!now) console.error('[supabase-error] releasePackage · rpc:release_package', error ?? said);
+    return { status: 'error', message: now?.message ?? NOT_RELEASED };
   }
 
-  // 2. The booking itself.
-  const { error: bookingErr } = await supabase
-    .from('event_vendor_packages')
-    .update({ status: 'released', released_at: new Date().toISOString() })
-    .eq('booking_id', bookingId);
-  if (bookingErr) {
-    console.error('[supabase-error] releasePackage: the booking', bookingErr);
-    return { status: 'error', message: 'The package was only partly released. Reload the page and press Release again.' };
-  }
-
-  // The shop's yes is taken back with it, as Undo does on a single supplier.
-  const { error: yesErr } = await supabase
-    .from('event_vendors')
-    .update({ lock_request_state: 'cancelled', lock_request_cancelled_at: new Date().toISOString() })
-    .eq('event_id', eventId)
-    .eq('event_vendor_package_id', bookingId)
-    .eq('lock_request_state', 'agreed');
-  if (yesErr) console.error('[supabase-error] releasePackage: the yes', yesErr);
-
-  // 3. Any place this booking held in the shop's calendar — its own rows only — and the shop is told, as when a single
-  //    supplier is cancelled.
-  for (const row of rows ?? []) await releaseSchedulePools(supabase, row.vendor_id, 'host_cancelled');
-  const shopId = rows?.find((r) => r.marketplace_vendor_id)?.marketplace_vendor_id;
+  // The shop is told, as when a single supplier is cancelled.
+  const shopId = said.status === 'released' ? said.vendor_profile_id : null;
   if (shopId) {
-    const admin = createAdminClient();
     // Its accepted quote is retired with the booking, so its price books nothing later (owner, 25 Dec 2026).
     await retireQuoteOfCancelledBooking(admin, { eventId, vendorProfileId: shopId, cancelled: true });
     const { data: live } = await admin.from('vendor_packages').select('package_name').eq('package_id', booking.package_id).maybeSingle();
@@ -1081,102 +1057,37 @@ export async function removeItemFromPackage(formData: FormData): Promise<{ error
     throw new Error('That item is part of the package and cannot be removed.');
   }
 
-  // In this order, so that a failed step can be taken back: the change beside the agreed total, the booking, the line's
-  // own row. The booking is written only over the one that was read, so two presses cannot both take their amount off.
-  const lockedBefore = Number(booking.total_locked_centavos ?? 0);
-  const takenOffCentavos = lockedBefore - totalLockedCentavos;
+  // The change beside the agreed total, the booking and the line's own row, in one step. The booking is written only
+  // over the one that was read here, so two presses cannot both take their amount off.
   const admin = createMoneyWriterClient();
-  const money = await recordRemovalAsChange(supabase, admin, {
+  const taken = await takePackageLineOut(admin, {
+    actorUserId: user.id,
     eventId,
     bookingId,
-    lockedBeforeCentavos: lockedBefore,
-    lockedAfterCentavos: totalLockedCentavos,
+    itemId,
     itemName: removedItem.service_description,
+    readAt: booking.updated_at,
+    customizations: newCustom,
+    remainingCentavos: remainingConsumableCentavos,
+    totalCentavos: totalLockedCentavos,
+    category: resolveVendorCategory(removedItem.canonical_service),
   });
-  if (!money.ok) return { error: money.error };
-
-  const notRemoved = { error: 'We couldn’t remove this line, so nothing changed. Try again.' };
-  const { data: updatedRows, error: updateErr } = await admin
-    .from('event_vendor_packages')
-    .update({
-      customizations_json: newCustom,
-      remaining_consumable_centavos: remainingConsumableCentavos,
-      total_locked_centavos: totalLockedCentavos,
-    })
-    .eq('booking_id', bookingId)
-    .eq('event_id', eventId)
-    .eq('updated_at', booking.updated_at)
-    .select('updated_at');
-  if (updateErr || (updatedRows?.length ?? 0) === 0) {
-    if (updateErr) console.error('[supabase-error] removeItemFromPackage: the booking', updateErr);
-    await money.undo();
-    return updateErr ? notRemoved : { error: 'This booking changed at the same moment. Reload the page and check it.' };
-  }
-
-  // Delete by ITEM, not by category. resolveVendorCategory is many-to-one
-  // (reception_venue + hotel_ballroom + garden_… all → 'venue'), so the old
-  // category match deleted every sibling row in the category while recording
-  // only this one item_id — see migration 20271007240000.
-  //
-  // COVERED ROWS ONLY. The package's main line has no row of its own: it sits on
-  // the anchor, which is the supplier itself with the agreed total and the
-  // payments. Taking that line out takes its amount off and leaves the anchor.
-  const { data: deletedRows, error: deleteErr } = await supabase
-    .from('event_vendors')
-    .delete()
-    .eq('event_id', eventId)
-    .eq('event_vendor_package_id', bookingId)
-    .eq('package_item_id', itemId)
-    .eq('package_role', 'covered')
-    .select('vendor_id');
-
-  // Fallback for rows cascaded before package_item_id existed (none in prod —
-  // this booking predates the column). Category-scoped as before, but only
-  // when the precise match found nothing, so it can never over-delete a
-  // booking that does carry provenance. Those rows have no role either.
-  let rowErr = deleteErr;
-  if (!deleteErr && (deletedRows?.length ?? 0) === 0) {
-    const removedCategory = resolveVendorCategory(removedItem.canonical_service);
-    ({ error: rowErr } = await supabase
-      .from('event_vendors')
-      .delete()
-      .eq('event_id', eventId)
-      .eq('event_vendor_package_id', bookingId)
-      .eq('category', removedCategory)
-      .is('package_item_id', null)
-      .is('package_role', null));
-  }
-  if (rowErr) {
-    console.error('[supabase-error] removeItemFromPackage: the line’s row', rowErr);
-    const { error: backErr } = await admin
-      .from('event_vendor_packages')
-      .update({
-        customizations_json: booking.customizations_json,
-        remaining_consumable_centavos: booking.remaining_consumable_centavos,
-        total_locked_centavos: booking.total_locked_centavos,
-      })
-      .eq('booking_id', bookingId)
-      .eq('event_id', eventId)
-      .eq('updated_at', updatedRows![0]!.updated_at);
-    if (backErr) console.error('[supabase-error] removeItemFromPackage: putting the booking back', backErr);
-    await money.undo();
-    return notRemoved;
-  }
+  if (!taken.ok) return { error: taken.error };
 
   // The shop hears of the change in the app. A notice that fails never undoes the removal.
-  if (money.vendorProfileId) {
+  if (taken.takenOffCentavos !== null && taken.vendorProfileId) {
     try {
       const { data: shop } = await admin
         .from('vendor_profiles')
         .select('user_id')
-        .eq('vendor_profile_id', money.vendorProfileId)
+        .eq('vendor_profile_id', taken.vendorProfileId)
         .maybeSingle();
       const shopUserId = (shop as { user_id?: string | null } | null)?.user_id ?? null;
       if (shopUserId) {
         const notice = packageLineTakenOutNotice({
           itemName: removedItem.service_description,
           packageName: pkg.package_name,
-          takenOffPhp: takenOffCentavos / 100,
+          takenOffPhp: taken.takenOffCentavos / 100,
         });
         await emitNotification({
           userId: shopUserId,

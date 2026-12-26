@@ -258,10 +258,10 @@ test('every button that takes a booking back asks before it writes', () => {
   before(part(vendors, 'revertVendorToConsidering'), /whyBookingNotTakenBack\([^)]*'undo'\)/, /\.delete\(\)|status: 'considering',/, 'undo');
   before(part(vendors, 'finalizeVendor'), /whyBookingNotTakenBack\(supabase, eventId, \{ vendorId: existingLocked\.vendor_id \}/, /\.update\(\{ status: 'considering'/, 'switch');
   const release = part(read(`${D}packages/actions.ts`), 'releasePackage');
-  before(release, /whyBookingNotTakenBack\(supabase, eventId, \{ packageBookingId: bookingId \}, 'release'\)/, /\.update\(/, 'release');
+  before(release, /whyBookingNotTakenBack\(supabase, eventId, \{ packageBookingId: bookingId \}, 'release'\)/, /rpc\('release_package'/, 'release');
   assert.doesNotMatch(release, /throw /, 'a refusal of a release loses its words');
-  assert.ok(release.indexOf('tellShopBookingCancelled(') > release.lastIndexOf('.update('), 'the shop is told before the package is released');
-  assert.ok(release.indexOf('retireQuoteOfCancelledBooking(') > release.lastIndexOf('.update('), 'the accepted quote is retired before the package is released');
+  assert.ok(release.indexOf('tellShopBookingCancelled(') > release.indexOf("rpc('release_package'"), 'the shop is told before the package is released');
+  assert.ok(release.indexOf('retireQuoteOfCancelledBooking(') > release.indexOf("rpc('release_package'"), 'the accepted quote is retired before the package is released');
   const page = read(`${D}packages/[bookingId]/page.tsx`);
   const contact = read(`${D}_actions/contact-shortlist-vendor.ts`);
   assert.match(contact, /if \(!resolved\) \{[\s\S]*?if \(open\) return \{ status: 'ok', eventId, threadId: open\.thread_id,[\s\S]*?no services to inquire/, 'the chat the words point to opens');

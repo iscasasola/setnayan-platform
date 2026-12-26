@@ -917,8 +917,6 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
 
 /** NOT A PRICE SHOWN TO A PERSON — each with the reason that makes it so. */
 const NOT_A_PRICE_SHOWN: Record<string, string> = {
-  'lib/package-removal-money.ts':
-    'WRITES a change line for a line taken out of a package; it adds the change lines to the headline to find the total that line is measured against',
   'lib/booking-cancel-refusal.ts':
     'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',
   'lib/cancelled-quote.server.ts':

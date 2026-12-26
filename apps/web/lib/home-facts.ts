@@ -19,6 +19,7 @@ import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import { daysToGo, type DaysToGo } from '@/lib/countdown-target';
 import type { GuestStats } from '@/lib/guests';
 import { glanceCount, glanceDays, glanceMoney } from '@/lib/home-first-screen';
+import { dayMonth } from '@/lib/format-date';
 
 /**
  * Whole days from today to the event.
@@ -98,6 +99,20 @@ export function glanceDaysToGo(r: DaysToGo | null): { value: string; label: stri
   return glanceDays(r.days);
 }
 
+/**
+ * 🕯 A SOLEMN EVENT NEVER COUNTS DOWN (owner 2026-12-26: "fix the days to go showing on a wake"). A wake's days tile
+ * names its day — "2 Jan · the wake", "Tomorrow · the wake", "Today · the wake" — never "59 days to go". Null = not a
+ * day to name (no firm day, or the day has passed: those keep `glanceDaysToGo`'s own words).
+ */
+export function solemnDay(r: DaysToGo | null, eventDate: string | null, word: string): { value: string; label: string } | null {
+  if (r === null || r.kind === 'past') return null;
+  const label = `the ${word.trim() || 'gathering'}`;
+  if (r.kind === 'today') return { value: 'Today', label };
+  if (r.kind === 'tomorrow') return { value: 'Tomorrow', label };
+  const day = dayMonth(eventDate?.slice(0, 10) ?? null);
+  return day ? { value: day, label } : null;
+}
+
 export function homeFacts(input: {
   eventDate: string | null;
   /** `events.event_date_precision` — only 'day' counts down. */
@@ -109,6 +124,9 @@ export function homeFacts(input: {
   guests: { stats: GuestStats; measured: boolean; noReply: number; coming: number };
   money: HomeMoneyRead;
   now?: Date;
+  /** 🕯 The event's word when its type is solemn (a wake: `terminology.register === 'solemn'`) — the days tile names
+   *  the day instead of counting down (`solemnDay`). Absent = a countdown. */
+  solemnWord?: string | null;
 }): HomeFacts {
   const { guests, money } = input;
   /* 🔑 "No reply" is the Guests list's ONE definition (`awaitsReply` — invited guests who have not replied, owner
@@ -124,11 +142,12 @@ export function homeFacts(input: {
         daysUntil(input.eventDate, input.timezone || DEFAULT_EVENT_TZ, input.now);
   const toGo =
     daysOut === null ? null : daysToGo(input.eventDate, input.timezone || DEFAULT_EVENT_TZ, (input.now ?? new Date()).getTime());
+  const quiet = input.solemnWord ? solemnDay(toGo, input.eventDate, input.solemnWord) : null;
   return {
     daysOut,
     daysToGo: toGo,
     guestStats: guests.stats,
-    days: glanceDaysToGo(toGo),
+    days: quiet ?? glanceDaysToGo(toGo),
     coming: glanceCount(comingN, guests.measured),
     noReply: glanceCount(noReplyN, guests.measured),
     noReplyWaiting: guests.measured && noReplyN > 0,
@@ -137,7 +156,7 @@ export function homeFacts(input: {
         ? null
         : { paid: glanceMoney(money?.paid ?? null), owing: glanceMoney(money?.owing ?? null) },
     figures: {
-      days: toGo?.kind === 'days' ? toGo.days : null,
+      days: !quiet && toGo?.kind === 'days' ? toGo.days : null,
       coming: guests.measured ? comingN : null,
       noReply: guests.measured ? noReplyN : null,
       money: money === 'hidden' ? null : money === null ? 'unread' : { paid: money.paid, owing: money.owing },

@@ -72,7 +72,8 @@ export function AreaFence({
     return (
       <div className="flex max-w-[10rem] flex-col items-end gap-1 text-right">
         {fenced}
-        <p className={NOTE}>{why}</p>
+        {/* A row's right side is `nowrap`; the reason wraps in its own width or it runs over the row's name. */}
+        <p className={`whitespace-normal ${NOTE}`}>{why}</p>
       </div>
     );
   }

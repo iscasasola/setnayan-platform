@@ -38,6 +38,7 @@ lib/package-credit.ts :: String(option.per_pax_delta_centavos) :: IDENTIFIER —
 # ── BOUNDED: cannot reach 1,000 ──
 app/_components/chat/chat-step-card.tsx :: s + 1 :: BOUNDED — the one-step card's "2 of 4" counter; the step index of a (+) card whose steps are a fixed list in code (the Meeting card has 4), so it cannot reach 1,000
 app/_components/chat/chat-step-card.tsx :: n :: BOUNDED — the one-step card's step total ("of 4"); `steps.length` of a fixed in-code list (the Meeting card has 4), so it cannot reach 1,000
+app/dashboard/[eventId]/date-selection/_components/four-question-flow.tsx :: steps.length :: BOUNDED — the date page's step total ("Step 2 of 5"); the steps are two fixed lists in code (5 for a wedding, 2 for any other event), so it cannot reach 1,000
 app/open-shop/_components/claim-door.tsx :: step :: BOUNDED — the claim door's step counter ("Step 2 of 6", aria-label); `total` is 5 or 6 (`const total = team ? 5 : 6`), so neither can reach 1,000
 app/open-shop/_components/claim-door.tsx :: total :: BOUNDED — the claim door's step counter ("Step 2 of 6", aria-label); `total` is 5 or 6 (`const total = team ? 5 : 6`), so neither can reach 1,000
 app/open-shop/_components/claim-door.tsx :: step :: BOUNDED — the claim door's step counter ("Step 2 of 6", the Your answers summary); `total` is 5 or 6 (`const total = team ? 5 : 6`), so neither can reach 1,000

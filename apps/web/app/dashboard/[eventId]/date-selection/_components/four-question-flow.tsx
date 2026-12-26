@@ -48,12 +48,16 @@ import {
   type MeaningfulDateKind,
   type DateSuggestion,
 } from '@/lib/auspicious-date';
+import { plainDateSuggestions, type DatePageVoice } from '@/lib/date-page-voice';
+import { manilaDayKey } from '@/lib/manila-clock';
 import { ceremonyChoicesFor } from '@/lib/ceremony-choices';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { isNextControlFlow } from '@/lib/safe-form';
 import { thrownWords } from '@/lib/thrown-words';
 
 type Props = {
+  /** A wedding is asked four questions; any other event only for its special dates (`lib/date-page-voice.ts`). */
+  voice?: DatePageVoice;
   eventId: string;
   initialCeremonyType: CeremonyType | null;
   /**
@@ -74,6 +78,11 @@ type MeaningfulDateDraft = {
   kind: MeaningfulDateKind;
   note: string;
 };
+
+/** 3 asks for the special dates; the others are a wedding's own questions. */
+type Step = 1 | 2 | 3 | 4 | 'suggestions';
+const WEDDING_STEPS: readonly Step[] = [1, 2, 3, 4, 'suggestions'];
+const PLAIN_STEPS: readonly Step[] = [3, 'suggestions'];
 
 type IndoorOutdoor = 'indoor' | 'outdoor' | 'mixed' | 'undecided';
 
@@ -168,6 +177,7 @@ const SUKOB_OPTIONS = [
 ];
 
 export function FourQuestionFlow({
+  voice = 'wedding',
   eventId,
   initialCeremonyType,
   secondaryCeremonyType = null,
@@ -177,7 +187,10 @@ export function FourQuestionFlow({
 }: Props) {
   // The launch gate (lib/ceremony-choices.ts): a coming-soon rite is not offered.
   const offered = new Set<string>(ceremonyChoicesFor(CEREMONY_ORDER, activeCeremonies, initialCeremonyType));
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 'suggestions'>(1);
+  const steps: readonly Step[] = voice === 'wedding' ? WEDDING_STEPS : PLAIN_STEPS;
+  const [step, setStep] = useState<Step>(steps[0]!);
+  const stepLine = `Step ${steps.indexOf(step) + 1} of ${steps.length}`;
+  const goBy = (by: 1 | -1) => setStep(steps[steps.indexOf(step) + by] ?? step);
   const [ceremonyChoice, setCeremonyChoice] = useState<CeremonyType | 'undecided' | null>(
     initialCeremonyType,
   );
@@ -211,16 +224,16 @@ export function FourQuestionFlow({
       // events.ceremony_type stays NULL and the dashboard CTA still
       // surfaces correctly.
       if (ceremonyChoice && ceremonyChoice !== 'undecided') {
-        submitCeremonyType(() => setStep(2));
+        submitCeremonyType(() => goBy(1));
       } else {
-        setStep(2);
+        goBy(1);
       }
-    } else if (step === 2) setStep(3);
+    } else if (step === 2) goBy(1);
     else if (step === 3) {
-      // Save meaningful dates before moving to step 4
-      submitMeaningfulDates(() => setStep(4));
+      // Save meaningful dates before moving on
+      submitMeaningfulDates(() => goBy(1));
     } else if (step === 4) {
-      setStep('suggestions');
+      goBy(1);
     }
   }
 
@@ -250,10 +263,7 @@ export function FourQuestionFlow({
   }
 
   function back() {
-    if (step === 'suggestions') setStep(4);
-    else if (step === 4) setStep(3);
-    else if (step === 3) setStep(2);
-    else if (step === 2) setStep(1);
+    goBy(-1);
   }
 
   function submitMeaningfulDates(onSuccess?: () => void) {
@@ -339,11 +349,11 @@ export function FourQuestionFlow({
         Back to date selection
       </a>
 
-      <ProgressStrip step={step} />
+      <ProgressStrip at={steps.indexOf(step) + 1} of={steps.length} />
 
       {step === 1 ? (
         <StepContainer
-          eyebrow="Step 1 of 4"
+          eyebrow={stepLine}
           title="What tradition will you celebrate?"
           subtitle="This shapes the small cultural touchpoints we'll surface — feel free to skip if you're still deciding."
         >
@@ -362,7 +372,7 @@ export function FourQuestionFlow({
 
       {step === 2 ? (
         <StepContainer
-          eyebrow="Step 2 of 4"
+          eyebrow={stepLine}
           title="Indoor, outdoor, or both?"
           subtitle="Outdoor weddings carry weather considerations we'll gently account for — but rain in Filipino tradition is prosperity."
         >
@@ -377,9 +387,13 @@ export function FourQuestionFlow({
 
       {step === 3 ? (
         <StepContainer
-          eyebrow="Step 3 of 4"
-          title="Are there dates close to your heart?"
-          subtitle="Birthdays, anniversaries, dates you'd love to honor — or quietly avoid. All optional."
+          eyebrow={stepLine}
+          title={voice === 'wedding' ? 'Are there dates close to your heart?' : 'Are there dates that matter to you?'}
+          subtitle={
+            voice === 'wedding'
+              ? "Birthdays, anniversaries, dates you'd love to honor — or quietly avoid. All optional."
+              : 'Birthdays, anniversaries, dates to be near, or dates to avoid. All optional.'
+          }
         >
           <div className="space-y-3">
             {drafts.map((draft, idx) => (
@@ -459,7 +473,7 @@ export function FourQuestionFlow({
 
       {step === 4 ? (
         <StepContainer
-          eyebrow="Step 4 of 4"
+          eyebrow={stepLine}
           title="Are siblings getting married around the same time?"
           subtitle="Sukob is a beloved Filipino tradition — many families celebrate compounding joy, others prefer to space the celebrations out. Both are honored."
         >
@@ -474,6 +488,8 @@ export function FourQuestionFlow({
 
       {step === 'suggestions' ? (
         <SuggestionsList
+          voice={voice}
+          stepLine={stepLine}
           ceremonyType={
             ceremonyChoice && ceremonyChoice !== 'undecided'
               ? (ceremonyChoice as CeremonyType)
@@ -507,7 +523,7 @@ export function FourQuestionFlow({
       ) : null}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {step !== 1 ? (
+        {step !== steps[0] ? (
           <button
             type="button"
             onClick={back}
@@ -533,7 +549,7 @@ export function FourQuestionFlow({
                 
                 Saving...
               </>
-            ) : step === 4 ? (
+            ) : steps[steps.indexOf(step) + 1] === 'suggestions' ? (
               <>
                 See suggestions
                 <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.75} />
@@ -578,11 +594,10 @@ function StepContainer({
   );
 }
 
-function ProgressStrip({ step }: { step: 1 | 2 | 3 | 4 | 'suggestions' }) {
-  const stepNum = step === 'suggestions' ? 5 : step;
+function ProgressStrip({ at: stepNum, of }: { at: number; of: number }) {
   return (
     <ol className="flex w-full items-center gap-1.5" aria-label="Guided flow progress">
-      {[1, 2, 3, 4, 5].map((s) => {
+      {Array.from({ length: of }, (_, i) => i + 1).map((s) => {
         const isActive = s === stepNum;
         const isDone = s < stepNum;
         return (
@@ -647,6 +662,8 @@ function RadioGroup<T extends string>({
 }
 
 function SuggestionsList({
+  voice,
+  stepLine,
   ceremonyType,
   chineseTradition,
   meaningfulDates,
@@ -654,6 +671,8 @@ function SuggestionsList({
   pickedDate,
   pending,
 }: {
+  voice: DatePageVoice;
+  stepLine: string;
   ceremonyType: CeremonyType | null;
   chineseTradition: boolean;
   meaningfulDates: MeaningfulDate[];
@@ -661,18 +680,16 @@ function SuggestionsList({
   pickedDate: string | null;
   pending: boolean;
 }) {
-  const suggestions: DateSuggestion[] = suggestMeaningfulDates(
-    meaningfulDates,
-    ceremonyType,
-    undefined,
-    chineseTradition,
-  );
+  const suggestions: DateSuggestion[] =
+    voice === 'wedding'
+      ? suggestMeaningfulDates(meaningfulDates, ceremonyType, undefined, chineseTradition)
+      : plainDateSuggestions(meaningfulDates, manilaDayKey());
 
   if (suggestions.length === 0) {
     return (
       <div className="py-2">
         <p className="text-xs uppercase tracking-[0.06em] text-terracotta">
-          Step 5 of 5
+          {stepLine}
         </p>
         <h2 className="mt-1 text-[20px] leading-tight text-ink sm:text-[22px] font-semibold">
           Almost ready
@@ -690,10 +707,10 @@ function SuggestionsList({
     <div className="space-y-5">
       <div className="space-y-2">
         <p className="text-xs uppercase tracking-[0.06em] text-terracotta">
-          Step 5 of 5
+          {stepLine}
         </p>
         <h2 className="text-[20px] leading-tight text-ink sm:text-[22px] font-semibold">
-          A few dates that resonate with what you shared
+          {voice === 'wedding' ? 'A few dates that resonate with what you shared' : 'A few dates to choose from'}
         </h2>
         <p className="text-base text-ink/70">
           Pick one that feels right — or open the calendar to choose your own.
@@ -716,7 +733,8 @@ function SuggestionsList({
                   <p className="text-xl text-ink font-semibold">
                     {formatAuspiciousDate(s.date)}
                   </p>
-                  <p className="text-xs text-ink/70">{dow}</p>
+                  {/* The date already names its weekday. */}
+                  {voice === 'wedding' ? <p className="text-xs text-ink/70">{dow}</p> : null}
                 </div>
                 <button
                   type="button"

@@ -17,7 +17,7 @@ const page = stripComments(readFileSync(join(dirname(fileURLToPath(import.meta.u
 test('a set date is decided before any path to pick one', () => {
   const check = page.indexOf('if ((bookedCount ?? 0) > 0) {');
   assert.ok(check > 0, 'the page asks whether a supplier is booked');
-  for (const door of ["if (path === 'direct')", "if (path === 'guided')", 'Congratulations. Let&apos;s start with your date.']) {
+  for (const door of ["if (path === 'direct'", "if (path === 'guided')", 'title={datePageOpening(profile)}']) {
     assert.ok(check < page.indexOf(door), `${door} is reachable on a set date`);
   }
   assert.match(page, /\.in\('status', CONFIRMED_VENDOR_STATUSES as unknown as string\[\]\)/, 'the same rule as Event settings and the writer');

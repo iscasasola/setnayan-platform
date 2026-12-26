@@ -149,6 +149,12 @@ export function resolveAgreedTotal(args: {
    * estimate, drawn alone. §18.1.
    */
   listingEstimate?: boolean;
+  /**
+   * A booked shop with an agreed total and only a listed starting price beside it (`buildVendorPricingLookup` says so).
+   * The headline IS the total; the couple's lines draw part of it and never replace or extend it, which is also what
+   * `agreedTotalNow` answers for the same booking.
+   */
+  agreedTotalStands?: boolean;
 }): AgreedTotalParts {
   const { headline, catalogue, breakdown, changes } = args;
 
@@ -161,6 +167,10 @@ export function resolveAgreedTotal(args: {
     pricePart = headline !== 0 ? headline : args.packageLocked ?? 0;
     billBreakdown = breakdown !== 0;
     baseSource = 'package';
+  } else if (args.agreedTotalStands) {
+    billBreakdown = breakdown > 0 && breakdown <= headline;
+    pricePart = billBreakdown ? headline - breakdown : headline;
+    baseSource = 'headline';
   } else if (args.listingEstimate) {
     pricePart = catalogue;
     billBreakdown = false;

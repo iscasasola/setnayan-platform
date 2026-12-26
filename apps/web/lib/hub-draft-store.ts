@@ -475,7 +475,8 @@ export async function readHubLiveState(supabase: SessionClient, eventId: string)
   ] = await Promise.all([
     // 💎 + `slug` — the address guests use today, what a drafted custom address is compared with (2026-10-22).
     // 🗓 + the live date (`HUB_LIVE_DATE_COLUMNS`) — never drafted, read so a drafted ceremony time stands on the live day.
-    supabase.from('events').select([...HUB_DRAFT_EVENT_READ_COLUMNS, ...HUB_LIVE_DATE_COLUMNS, 'slug'].join(', ')).eq('event_id', eventId).maybeSingle(),
+    // 🕒 + `event_type` — the Apply sheet names the drafted ceremony time in the type's words ("Baptism time").
+    supabase.from('events').select([...HUB_DRAFT_EVENT_READ_COLUMNS, ...HUB_LIVE_DATE_COLUMNS, 'slug', 'event_type'].join(', ')).eq('event_id', eventId).maybeSingle(),
     supabase.from('invitation_widgets').select(WIDGET_LIVE_SELECT).eq('event_id', eventId),
     // 📖 Post Event's live arrangement — the story's own row (RLS: the couple's own).
     supabase.from('event_editorial').select('draft_json').eq('event_id', eventId).maybeSingle(),
@@ -500,9 +501,10 @@ export async function readHubLiveState(supabase: SessionClient, eventId: string)
   if (prefsErr) throw new Error(`Could not read the live scene styles: ${prefsErr.message}`);
   // Unread is not "no Reply by" — a drafted date would be compared against a guess.
   if (ev && deadline.error) throw new Error(`Could not read the live reply-by date: ${deadline.error.message}`);
-  const { slug: liveSlug, ...evCols } = (ev ?? {}) as Record<string, unknown>;
+  const { slug: liveSlug, event_type: liveType, ...evCols } = (ev ?? {}) as Record<string, unknown>;
   return {
     slug: typeof liveSlug === 'string' ? liveSlug : null,
+    eventType: typeof liveType === 'string' ? liveType : null,
     events: {
       ...(evCols as HubLiveState['events']),
       ceremony_time: ceremonyTime,

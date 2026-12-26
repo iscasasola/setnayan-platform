@@ -50,6 +50,7 @@ import { RSVP_CELEBRATION_LABEL, RSVP_CELEBRATION_NAME, readCelebrationKey } fro
 import { PASS_CARD_WORDS } from '@/lib/pass-card';
 import { MARCH_DRAFT_PLACE, marchChangesWord } from '@/lib/march-draft';
 import { HUB_EVENT_COLUMN_GATE, HUB_EVENT_COLUMN_PART, type HubOwnershipLike } from '@/lib/hub-parts';
+import { ceremonyTimeLabel } from '@/lib/ceremony-time-label';
 
 const LOOK = 'Look';
 /** The toolbar's Event Details (`MAKER_DETAILS_LABEL`, launch/_components/maker-bar.ts). */
@@ -250,6 +251,11 @@ export function hubDraftChangePlace(item: HubDraftItem, live: HubLiveState, stag
       }
       /* 🎫 The drafted print settings say WHICH one moved — the ticket style is
          the Guest's ticket's, the name style Event Details'. */
+      /* 🕒 The ceremony time in the type's own words (owner 2026-12-26) — "Event Details · Baptism time" for a
+         christening, as its box reads (`ceremonyTimeLabel`). A drafted time means the box was shown, so it is never null. */
+      if (item.column === 'ceremony_time') {
+        return { place: DETAILS, what: ceremonyTimeLabel(live.eventType, true) ?? HUB_DRAFT_EVENT_PLACE.ceremony_time.what };
+      }
       if (item.column === 'print_details') {
         const keys = printDetailsKeysChanged(live.events.print_details, item.value);
         if (keys.length === 1 && keys[0] === 'opening_line') return { place: 'Prints', what: 'Opening line' };

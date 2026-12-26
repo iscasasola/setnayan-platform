@@ -220,10 +220,12 @@ export function SeatSection({ seats, othersSave = false }: { seats: GuestImportS
       <div className="space-y-1" data-import-seats="blank">
         <h3 className="text-sn-base font-semibold text-ink">Seats</h3>
         <p role="status" className="text-sn-base text-ink/70">
-          Every Table cell in this file is empty, so no seat was changed. To take someone off their seat, clear only their
-          cell, or use the seat plan.
-          {othersSave ? ' The other changes in this file still save.' : ''}
+          Every Table cell in this file is empty, so no seat was changed.
         </p>
+        <p className="text-sn-base text-ink/70">
+          To take someone off their seat, clear only their cell, or use the seat plan.
+        </p>
+        {othersSave ? <p className="text-sn-base text-ink/70">The other changes in this file still save.</p> : null}
       </div>
     );
   }

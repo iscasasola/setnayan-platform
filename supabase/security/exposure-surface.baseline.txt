@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9027
+# facts: 9025
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     702
 #   col       6379
-#   policy    1467
+#   policy    1465
 #   view      9
 #   func      466
 #
@@ -7832,10 +7832,8 @@ policy	public.live_watch_venue_checks|lh_ro_ins_live_watch_venue_checks	mode=RES
 policy	public.live_watch_venue_checks|live_watch_venue_checks_team_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR (event_id IN ( SELECT current_moderator_event_ids() AS current_moderator_event_ids)) OR (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)))
 policy	public.live_watch_venue_checks|live_watch_venue_checks_team_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR (event_id IN ( SELECT current_moderator_event_ids() AS current_moderator_event_ids)) OR (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.live_watch_venue_checks|off_read_live_watch_venue_checks	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT helper_off_event_ids('photos'::text) AS helper_off_event_ids))) check=NULL
-policy	public.live_watch_venue_checks|pt_del_live_watch_venue_checks	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=((NOT (event_id IN ( SELECT helper_off_event_ids('photos'::text) AS helper_off_event_ids))) AND (NOT (event_id IN ( SELECT seat_closed_event_ids(NULL::text) AS seat_closed_event_ids)))) check=NULL
 policy	public.live_watch_venue_checks|pt_ins_live_watch_venue_checks	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT (event_id IN ( SELECT helper_off_event_ids('photos'::text) AS helper_off_event_ids))) AND (NOT (event_id IN ( SELECT seat_closed_event_ids(NULL::text) AS seat_closed_event_ids))))
 policy	public.live_watch_venue_checks|pt_read_live_watch_venue_checks	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids(NULL::text) AS seat_closed_event_ids))) check=NULL
-policy	public.live_watch_venue_checks|pt_upd_live_watch_venue_checks	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=((NOT (event_id IN ( SELECT helper_off_event_ids('photos'::text) AS helper_off_event_ids))) AND (NOT (event_id IN ( SELECT seat_closed_event_ids(NULL::text) AS seat_closed_event_ids)))) check=NULL
 policy	public.manpower_gigs|manpower_gigs_admin_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.manpower_gigs|manpower_gigs_booked_vendor_sees_open	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IS NULL) AND (status = 'pending'::text) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids))) check=NULL
 policy	public.manpower_gigs|manpower_gigs_host_posts_open	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) AND (posted_by_user_id = ( SELECT auth.uid() AS uid)) AND (vendor_profile_id IS NULL) AND (status = 'pending'::text))

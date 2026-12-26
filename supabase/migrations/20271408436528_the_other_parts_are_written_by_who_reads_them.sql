@@ -37,8 +37,7 @@ BEGIN
   FOR v_row IN
     SELECT * FROM (VALUES
       ('patiktok_source_clips'), ('live_studio_highlights'), ('live_studio_overlay_settings'), ('live_studio_roam_zones'),
-      ('panood_camera_operators'), ('panood_control_state'), ('panood_moments'), ('panood_screens'),
-      ('live_watch_venue_checks')
+      ('panood_camera_operators'), ('panood_control_state'), ('panood_moments'), ('panood_screens')
     ) AS x(tbl)
   LOOP
     v_ask := CASE WHEN v_row.tbl = 'panood_camera_operators'
@@ -65,3 +64,8 @@ DROP POLICY IF EXISTS pt_ins_event_stage_notes ON public.event_stage_notes;
 CREATE POLICY pt_ins_event_stage_notes ON public.event_stage_notes AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (event_id NOT IN (SELECT public.seat_closed_event_ids(NULL))
               AND (event_id NOT IN (SELECT public.seat_closed_event_ids('schedule')) OR recipient_vendor_profile_id IN (SELECT public.current_vendor_profile_ids())));
+
+-- A check of the venue's line. A signed-in person only adds one, so this table gets the add rule alone.
+DROP POLICY IF EXISTS pt_ins_live_watch_venue_checks ON public.live_watch_venue_checks;
+CREATE POLICY pt_ins_live_watch_venue_checks ON public.live_watch_venue_checks AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (event_id NOT IN (SELECT public.helper_off_event_ids('photos')) AND event_id NOT IN (SELECT public.seat_closed_event_ids(NULL)));

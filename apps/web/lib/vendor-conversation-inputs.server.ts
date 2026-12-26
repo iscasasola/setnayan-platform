@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readChatLastLines } from '@/lib/chat-last-lines';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchInquiryCustomerFacts, type InquiryCustomerFacts } from '@/lib/inquiry-customer.server';
 import { interestLabeller } from '@/lib/thread-interest-labels.server';
@@ -71,18 +72,8 @@ export async function readVendorConversationInputs({
     // so this is the admin-scoped helper the inbox already uses — the caller's
     // ownership proof is fetchVendorThreads.
     fetchInquiryCustomerFacts(adminClient, listEventIds),
-    // The last line of each conversation. Ordered newest-first and capped: the
-    // reducer keeps the FIRST row it sees per thread, which is that thread's
-    // latest. The cap is a ceiling on work, not on correctness — a shop past it
-    // loses the preview on its oldest conversations, never the conversation.
-    listThreadIds.length > 0
-      ? supabase
-          .from('chat_messages')
-          .select('thread_id, sender_role, body, created_at')
-          .in('thread_id', listThreadIds)
-          .order('created_at', { ascending: false })
-          .limit(600)
-      : Promise.resolve({ data: [], error: null }),
+    // The last line of each conversation: one row per thread, however busy another one is.
+    readChatLastLines(supabase, listThreadIds),
     // The service each couple asked about — one grey tag on the row.
     listThreadIds.length > 0
       ? supabase

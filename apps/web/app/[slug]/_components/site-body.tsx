@@ -2082,11 +2082,23 @@ export async function SiteBody({
     // only" (`lib/public-widget-allowlist.ts`, `openBrowseWidgetVisibleTo`).
     const dayRemindersPublic =
       PUBLIC_WIDGET_ALLOWLIST.includes('what_to_bring') && dayRemindersRow?.audience !== 'guests_only';
+    /* 👑 THE HOST'S DAY DETAILS IS NEVER SHORTER THAN THEIR GUEST'S (owner 15 Dec 2026, "the couple is never shown
+       less than their guest"; the day's Details tab, 26 Dec 2026). The host reading their own page gets what an
+       invited guest's Details carries without a guest's own row: their own reminders even when set to "guests only"
+       (they wrote them), the walking order and the ONE venue with directions. A stranger keeps the anonymous fence.
+       The guest's look stays a guest's: the host has no role to dress by here. 🛡 the-host-sees-every-tab-a-guest-sees.test.ts */
+    const hostReadsOwnDay = viewerIsHost && !isEditorCanvas;
+    /** The couple's Venue scene is on the day's Details, where "Getting there" would repeat it (the guest tree's rule). */
+    const hostVenueSceneOnDetails = makerPages !== null && detailsSceneList.some((w) => w.widget_type === 'venue_map' && sceneOwnPage(w) === 'home');
     const dayWelcome = welcomePartsOnTheDay({
       ...dayWelcomeFacts,
       identified: false,
-      remindersOn: dayWelcomeFacts.remindersOn && dayRemindersPublic,
+      remindersOn: dayWelcomeFacts.remindersOn && (hostReadsOwnDay || dayRemindersPublic),
+      march: hostReadsOwnDay && pageStage === 'event' && entourageShownOn(pageStage) && entourage.length > 0,
+      venue: hostReadsOwnDay && pageStage === 'event' && dayVenues.length > 0 && !hostVenueSceneOnDetails,
     });
+    /** The walking order is the host's Details on the day, as it is a guest's — so it is not drawn a second time below. */
+    const hostMarchOnWelcome = dayWelcome.includes('march');
     const findSeatShown = Boolean(
       insideAllowed && !seatFinderOver && doorwayFacts?.seatingSurfaceEnabled && doorwayFacts?.seatingPublished,
     );
@@ -2752,6 +2764,8 @@ export async function SiteBody({
                   mark={giftsBlockMark}
                   giftWishes={doorways.wishes}
                   giftContent={giftPage}
+                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} /> : null}</> : null}
+                  venue={<DayDirections venues={dayVenues} />}
                 />
               </div>
             )) : null}
@@ -2806,7 +2820,7 @@ export async function SiteBody({
             {/* 📏 A4-B05 (c), approved drawing § 01: 24 px between the block above (the venue) and "The entourage" eyebrow —
                 it sat flush. On the section itself (`gapAbove`; `group()` drops its own wrapper when the tabs are off), so
                 nothing is drawn when the entourage is empty; the guest tree's own wrapper already pads it, so this tree only. */}
-            {group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} gapAbove /> : null}</>)}
+            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} gapAbove /> : null}</>)}
             {stagesPages ? scenesByPage(stagesAround.after, 'mt-8') : detailsAround.after.length > 0 ? group(scenesTab, <div className="sn-hub-cards mt-8 space-y-4">{sceneNodes(detailsAround.after)}</div>) : null}
 
             {makerDayStandIns('last')}

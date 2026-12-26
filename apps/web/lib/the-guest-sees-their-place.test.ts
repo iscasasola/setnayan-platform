@@ -182,7 +182,14 @@ test('the event page hands the entourage the guest’s id only off the Maker’s
   const withId = mounts.filter((m) => /myGuestId=/.test(m));
   // 🪪 Two mounts name a viewer since 2026-10-19 (owner ruling (a), lib/pass-account-rule.ts): the guest tree its own
   // signed guest, and the HOST's page the host's OWN row — each off the canvas, and the host's never for a sample.
-  assert.equal(withId.length, 2, 'the guest tree and the host page name a viewer — nothing else');
+  // 🔁 RE-AIMED 2026-12-26 (the host's day Details tab): 2 → 3. The host page's walk has a second, either/or place —
+  // the host's day Welcome (`hostMarchOnWelcome`) — and it names the host's own row the same way. Same claim.
+  assert.equal(withId.length, 3, 'the guest tree and the host page name a viewer — nothing else');
+  assert.equal(
+    withId.filter((m) => /myGuestId=\{viewerIsHost && !isEditorCanvas && sampleViewer === null \? hostOwnGuestId : null\}/.test(m)).length,
+    2,
+    'both of the host page’s places: only the host’s own row, never on the canvas or a sample',
+  );
   assert.ok(
     withId.some((m) => /myGuestId=\{isMakerCanvas \? null : guest\.guest_id\}/.test(m)),
     'the guest tree: the canvas must pass no viewer',

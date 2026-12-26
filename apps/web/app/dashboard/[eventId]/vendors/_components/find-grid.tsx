@@ -237,6 +237,7 @@ export function FindGrid({
           category={(addOwn.categories.find((c) => c.tile === tile) ?? addOwn.categories[0])?.category ?? 'misc'}
           tile={tile ?? addOwn.categories[0]?.tile ?? null}
           categoryLabel={(addOwn.categories.find((c) => c.tile === tile) ?? addOwn.categories[0])?.label ?? 'Supplier'}
+          categoryGuessed={!tile}
           categories={addOwn.categories}
           initialName={query}
           quotedShops={addOwn.quotedShops}

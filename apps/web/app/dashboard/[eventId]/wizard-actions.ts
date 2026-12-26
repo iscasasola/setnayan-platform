@@ -53,6 +53,7 @@
 // (event name, primary flag, etc.) from silent staleness — the flag is
 // harmless when an action doesn't touch layout data, and load-bearing
 // when it does.
+import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { eventDateFloorRefusal } from '@/lib/event-date-floor';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
@@ -61,6 +62,7 @@ import { parsePersonName } from '@/lib/person-name-parse';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { uploadPublicAsset } from '@/lib/storage';
 import {
@@ -328,7 +330,7 @@ async function completeSetWeddingDateTask(
     note: (r.note as string | null) ?? null,
   }));
 
-  const reasons = computeAuspiciousReasons(
+  const reasons = !(await keepsDateReasons(eventIdRaw)) ? [] : computeAuspiciousReasons(
     composed,
     ceremonyType,
     meaningfulDates,
@@ -532,6 +534,9 @@ async function completeVendorPickFromMarketplace(
       vendorProfileId: marketplaceVendorIdRaw,
     });
     if (demoRefusal) throw new Error(demoRefusal);
+    // 🤝 After the last day: "They worked our event" first.
+    const after = await workedOurEventFirst(createAdminClient(), eventIdRaw, marketplaceVendorIdRaw);
+    if (after) throw new Error(after);
   }
   // ⬜ A day the supplier closed: no ask, no book (owner 2026-11-14, `lib/closed-day.server.ts`). The wizard names no
   // card, so the day must be closed for the shop as a whole. Day-precise events only; fails open.

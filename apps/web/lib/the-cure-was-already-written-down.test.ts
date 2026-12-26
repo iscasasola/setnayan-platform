@@ -96,7 +96,7 @@ test('the three sites that were broken now name the key, and still filter on it'
   const vendors = code('app/dashboard/[eventId]/vendors/page.tsx');
   const wizard = code('lib/wizard-recommendations.ts');
 
-  assert.match(vendors, /event:events!event_vendors_event_id_fkey!inner\(event_date\)/);
+  assert.match(vendors, /event:events!event_vendors_event_id_fkey!inner\(event_date, event_end_date\)/);
   assert.equal(
     (vendors.match(/event:events!event_vendors_event_id_fkey!inner/g) || []).length,
     2,

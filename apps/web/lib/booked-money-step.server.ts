@@ -29,6 +29,7 @@ import {
 import { paymentHistory, type PaymentHistory, type PaymentLedgerRow } from './payment-history';
 import { manilaToday } from './std-views';
 import { CONFIRMED_VENDOR_STATUSES } from './events';
+import { readRegisteredAfter } from './registered-after';
 
 export type BookedMoney = {
   step: MoneyStep;
@@ -131,7 +132,7 @@ export async function readBookedMoney(
   let termsUnreadable = false;
   // ⚡ The accepted quote and the ledger each need only the booking — asked together (speed pass 2026-11-14; was one
   // after the other). Each keeps its own refusal branch below, unchanged.
-  const [quoteRead, { data: payRows, error: payErr }] = await Promise.all([
+  const [quoteRead, { data: payRows, error: payErr }, registered] = await Promise.all([
     booking.marketplace_vendor_id
       ? db
           .from('vendor_proposals')
@@ -149,6 +150,7 @@ export async function readBookedMoney(
       .eq('event_id', args.eventId)
       .eq('vendor_id', booking.vendor_id)
       .order('paid_at', { ascending: true }),
+    readRegisteredAfter(db, { vendorIds: [booking.vendor_id] }),
   ]);
   if (quoteRead) {
     const { data: quoteRows, error: quoteErr } = quoteRead;
@@ -196,7 +198,9 @@ export async function readBookedMoney(
   }
 
   return {
-    step: moneyStep({
+    // Whether it is asked for at all could not be read: nothing is asked.
+    step: registered === null ? { kind: 'unknown' } : moneyStep({
+      notTracked: registered.has(booking.vendor_id),
       terms,
       booked: CONFIRMED.has(booking.status ?? ''),
       // TODAY IN MANILA — the one clock that decides "not due yet". Never

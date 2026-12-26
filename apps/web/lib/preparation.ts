@@ -82,6 +82,7 @@
  *    the Milestone source.
  */
 
+import { readRegisteredAfter } from './registered-after';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CONFIRMED_VENDOR_STATUSES } from './events';
 import { completeByDate, DOCUMENT_META, type PaperworkDocumentType } from './paperwork';
@@ -388,11 +389,14 @@ async function fetchPaymentItems(
     console.error('[preparation] payment suppliers:', vendorsError.message);
     return null;
   }
+  // 🤝 A booking registered after the event owes nothing.
+  const registered = await readRegisteredAfter(supabase, { eventId });
+  if (!registered) return null;
   // Only a REAL booking owes money on the plan — a milestone of a shortlisted or archived supplier is not owed.
   const booked = new Set<string>(CONFIRMED_VENDOR_STATUSES as readonly string[]);
   const owingVendor = new Set(
     ((vendors as EventVendorNameRow[]) ?? [])
-      .filter((v) => booked.has(v.status ?? '') && !v.archived_at)
+      .filter((v) => booked.has(v.status ?? '') && !v.archived_at && !registered.has(v.vendor_id))
       .map((v) => v.vendor_id),
   );
   const vendorName = new Map<string, string>(

@@ -23,7 +23,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
 import { eventIdForSlug, readGuestPassStanding } from '@/lib/guest-session';
 import { isAuthCookieName } from '@/lib/hub-view-key';
-import { loadHostMembership } from '@/app/[slug]/_lib/loaders';
+import { loadTeamMembership } from '@/app/[slug]/_lib/loaders';
 import { hubViewsEnabled } from '@/lib/whos-here';
 
 export const runtime = 'nodejs';
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     const jar = await cookies();
     if (jar.getAll().some((c) => isAuthCookieName(c.name))) {
       const user = await getCurrentUser();
-      if (user && (await loadHostMembership(createAdminClient(), eventId, user.id))) return done();
+      if (user && (await loadTeamMembership(createAdminClient(), eventId, user.id))) return done();
     }
 
     // 🔒 A NAME ONLY THROUGH THE GUEST'S OWN PASS — verified, checked against their current QR, and outranked by the

@@ -1,8 +1,8 @@
 /**
- * WHO WRITES IN A SUPPLIER'S CHAT (migration 20271403700117, 25 Dec 2026).
+ * WHO WRITES IN A SUPPLIER'S CHAT (migration 20271408391257, 25 Dec 2026).
  *
  * The hosts and their coordinator write (9 and 20 Nov 2026); only the hosts' one off switch closes that (21 Nov). A helper
- * reads, and writes when the hosts set Suppliers to Edit. The shop writes in its own chat. Every door is tried as the
+ * reads, and writes when the hosts set Suppliers to Edit. The shop writes in its own chat, and its seat counts in no other. Every door is tried as the
  * person: a line, a heart, a poll and its vote, a decision, an asked change, an edit, adding somebody to the chat.
  */
 import { test, before, after } from 'node:test';
@@ -59,9 +59,9 @@ const DOORS: Record<string, () => [string, unknown[]]> = {
 before(async () => {
   db = (await createReplayedDb()).db;
   await db.exec('BEGIN');
-  for (const who of ['host', 'cohost', 'coord', 'reader', 'editor', 'owner'])
+  for (const who of ['host', 'cohost', 'coord', 'reader', 'editor', 'owner', 'caterer'])
     uid[who] = (await one<string>(`INSERT INTO auth.users (email, email_confirmed_at) VALUES ($1, now()) RETURNING id AS v`, [`${who}@chat-reader.test`]))!;
-  for (const [key, who, service] of [['own', 'coord', 'planner_coordinator'], ['other', 'owner', 'photography']] as const) {
+  for (const [key, who, service] of [['own', 'coord', 'planner_coordinator'], ['other', 'owner', 'photography'], ['third', 'caterer', 'catering']] as const) {
     shop[key] = (await one<string>(
       `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services, verification_state, last_verified_at, public_visibility)
        VALUES ($1, $2, 'Manila', ARRAY[$3]::text[], 'verified', now(), 'verified') RETURNING vendor_profile_id AS v`,
@@ -75,17 +75,19 @@ before(async () => {
   ))!;
   await db.query(
     `INSERT INTO public.event_members (event_id, user_id, member_type)
-     VALUES ($1, $2, 'couple'), ($1, $3, 'coordinator'), ($1, $4, 'coordinator'), ($1, $5, 'coordinator')`,
-    [event, uid.host, uid.coord, uid.reader, uid.editor],
+     VALUES ($1, $2, 'couple'), ($1, $3, 'coordinator'), ($1, $4, 'coordinator'), ($1, $5, 'coordinator'), ($1, $6, 'coordinator')`,
+    [event, uid.host, uid.coord, uid.reader, uid.editor, uid.caterer],
   );
   await db.query(
-    `INSERT INTO public.event_vendors (event_id, vendor_name, category, status, marketplace_vendor_id) VALUES ($1, 'Shop own', 'planner_coordinator', 'contracted', $2)`,
-    [event, shop.own],
+    `INSERT INTO public.event_vendors (event_id, vendor_name, category, status, marketplace_vendor_id) VALUES ($1, 'Shop own', 'planner_coordinator', 'contracted', $2), ($1, 'Shop third', 'catering', 'contracted', $3)`,
+    [event, shop.own, shop.third],
   );
   for (const [who, role, areas] of [
     ['coord', 'wedding_planner_external', COORDINATOR_AREAS],
     ['reader', 'viewer', { vendors: 'view' }],
     ['editor', 'viewer', { vendors: 'edit' }],
+    // A supplier the hosts opened a part to.
+    ['caterer', 'wedding_planner_external', { schedule: 'view', vendors: 'edit' }],
   ] as const)
     await db.query(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, $3, now(), $4::jsonb)
        ON CONFLICT (event_id, user_id) DO UPDATE SET role_subtype = EXCLUDED.role_subtype, accepted_at = now(), permissions_json = EXCLUDED.permissions_json`, [
@@ -94,7 +96,7 @@ before(async () => {
       role,
       JSON.stringify({ areas }),
     ]);
-  for (const key of ['own', 'other'])
+  for (const key of ['own', 'other', 'third'])
     thread[key] = (await one<string>(
       `INSERT INTO public.chat_threads (event_id, vendor_profile_id, inquiry_status) VALUES ($1, $2, 'accepted')
        ON CONFLICT (event_id, vendor_profile_id) DO UPDATE SET inquiry_status = 'accepted' RETURNING thread_id AS v`,
@@ -147,6 +149,21 @@ test('the coordinator is closed out only by the one switch, never of their own s
   assert.equal(await say('coord', thread.own!), 'sent');
   await seat('coord', COORDINATOR_AREAS);
   assert.equal(await say('coord', thread.other!), 'sent');
+});
+
+test('a supplier with a part does not write in another supplier’s chat', async () => {
+  assert.equal(await as('caterer', `SELECT public.chat_may_write($1) AS v`, [thread.other]), 'false');
+  assert.match(await say('caterer', thread.other!), /^refused|^nothing$/);
+  for (const [name, door] of Object.entries(DOORS)) assert.match(await as('caterer', ...door()), /^refused/, name);
+});
+
+test('the same supplier writes in their own chat', async () => {
+  assert.equal(await as('caterer', `SELECT public.chat_may_write($1) AS v`, [thread.third]), 'true');
+  assert.equal(await say('caterer', thread.third!), 'sent');
+});
+
+test('a coordinator who also has a shop writes in both', async () => {
+  for (const to of [thread.own!, thread.other!]) assert.equal(await say('coord', to), 'sent');
 });
 
 test('a group chat is its members’ to write in, and a new answer counts at once', async () => {

@@ -56,7 +56,9 @@ test('the save, the page and the client card ask the same answer; removing is ne
   const [submit, remove] = actions.split('export async function deleteVendorEditorialMedia');
   assert.match(submit!, /if \(adds !== 'open'\) return \{ ok: false, error: storyAddsRefusal\(adds, gate\) \};[\s\S]*\.insert\(payload\)/);
   assert.doesNotMatch(remove!, /adds|getEditorialEligibility/);
-  assert.match(read(`${dir}page.tsx`), /adds === 'open' \|\| adds === 'closed' \? eligibility\.eventVendorId : null/);
+  // A booking, or the hosts' accepted credit ("They worked our event"), and in both cases only while the days say so.
+  assert.match(read(`${dir}page.tsx`), /const mayUse = \(adds === 'open' \|\| adds === 'closed'\) && Boolean\(eligibility\.eventVendorId \?\? eligibility\.creditId\);/);
+  assert.match(submit!, /if \(!eventVendorId && !creditId\) \{\s*return \{\s*ok: false/);
   const client = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
   assert.match(client, /editorialEligibility\.isRecommendedPick && editorialEligibility\.adds === 'open' \?/);
   assert.doesNotMatch(client, /editorialEligibility\.eligible/);

@@ -346,14 +346,14 @@ test('no reader keeps a fourth copy of the cascade', () => {
         'lib/agreed-total-and-its-changes.ts. Three copies is how these drifted.',
     );
   }
-  // budget.ts had TWO copies; both must be routed.
+  // budget.ts has TWO readers; both ask the one function that holds the shared rule.
   const budgetSrc = stripComments(readFileSync(BUDGET_TS, 'utf8'));
+  assert.equal((budgetSrc.match(/resolveAgreedTotal\s*\(/g) ?? []).length, 1, 'budget.ts grew a second copy of the rule');
   assert.equal(
-    (budgetSrc.match(/resolveAgreedTotal\s*\(/g) ?? []).length,
+    (budgetSrc.match(/\.\.\.bookingFigures\(vendor, pricing, myLineItems, paidTotal\)/g) ?? []).length,
     2,
-    'budget.ts has two vendor-total readers (fetchVendorBudgetSummary and ' +
-      'fetchBudgetSnapshot). Both must go through the shared rule — fixing one ' +
-      'of a pair is how this defect survived its first repair.',
+    'fetchVendorBudgetSummary and fetchBudgetSnapshot must both go through bookingFigures — fixing one of a pair is how ' +
+      'this defect survived its first repair.',
   );
 });
 
@@ -487,8 +487,8 @@ test('the card prints BOTH numbers around the changes, from the same arithmetic'
   const budgetSrc = stripComments(readFileSync(BUDGET_TS, 'utf8'));
   assert.equal(
     (budgetSrc.match(/agreedBeforeChanges:\s*agreed\.basePart/g) ?? []).length,
-    2,
-    'both summary builders must carry agreedBeforeChanges straight from basePart — ' +
+    1,
+    'bookingFigures, which both summary builders use, must carry agreedBeforeChanges straight from basePart — ' +
       'a second computation of "the price before changes" is how two numbers drift',
   );
   const card = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
@@ -829,9 +829,9 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     column: 2,
   },
   'lib/budget.ts': {
-    what: 'budget card (draws the breakdown) — resolveAgreedTotal, twice',
-    needles: [[/\bresolveAgreedTotal\s*\(/, 2]],
-    column: 2,
+    what: 'budget card (draws the breakdown) — bookingFigures, twice',
+    needles: [[/\bresolveAgreedTotal\s*\(/, 1], [/\.\.\.bookingFigures\(/, 2]],
+    column: 3,
   },
   'lib/budget-truth.ts': {
     what: 'budget resolver (draws the breakdown) — resolveAgreedTotal',

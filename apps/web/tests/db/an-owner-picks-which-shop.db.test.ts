@@ -29,10 +29,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import './supabase-over-pglite'; // the `server-only` shim, before any production module loads
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
-import { clientAs } from './pglite-client';
+import { clientAs, SERVICE } from './pglite-client';
 
 type Shop = typeof import('../../lib/active-shop');
 let S: Shop;
+let W: typeof import('../../lib/shop-words.server');
 let replay: ReplayResult;
 let db: PGlite;
 
@@ -95,6 +96,7 @@ before(async () => {
   );
 
   S = await import('../../lib/active-shop');
+  W = await import('../../lib/shop-words.server');
 });
 
 after(async () => {
@@ -171,7 +173,7 @@ test('4 · a write after switching lands on the switched shop — and switching 
   assert.deepEqual(await segmentsOf(SHOP_B), [...before.b, 'Grand march (B)'], 'switched back to A, B changed');
 });
 
-/** A line the owner's own session writes (a shop's name is written by Setnayan's server). */
+/** The save a page makes: the owner is proved, then the server writes the line (`shopWriter`). */
 const taglineOf = async (shop: string) =>
   (await db.query<{ t: string | null }>(`SELECT tagline AS t FROM public.vendor_profiles WHERE vendor_profile_id = $1`, [shop])).rows[0]!.t;
 
@@ -190,14 +192,21 @@ test('5 · owner-only editors refuse in the shop she only helps in — and the d
 
   const inA = await S.resolveOwnedActiveShop(as(ANA), ANA, SHOP_A);
   assert.deepEqual(inA, { ok: true, vendorProfileId: SHOP_A });
-  const edit = await as(ANA)
+  const patch = { tagline: 'Lights for quiet days', microsite_about: 'We light small rooms.' };
+  const edit = await W.shopWriter(as(ANA), patch, () => clientAs(db, SERVICE))
     .from('vendor_profiles')
-    .update({ tagline: 'Lights for quiet days' })
+    .update(patch)
     .eq('vendor_profile_id', (inA as { vendorProfileId: string }).vendorProfileId)
+    .eq('user_id', ANA)
     .select('vendor_profile_id');
   assert.deepEqual(edit.data, [{ vendor_profile_id: SHOP_A }], edit.error?.message);
   assert.equal(await taglineOf(SHOP_A), 'Lights for quiet days');
   assert.equal(await taglineOf(SHOP_B), null, 'editing her own shop touched the one she helps in');
+
+  // Any other part of the page still goes through her own session.
+  const other = { microsite_accent: null };
+  const session = as(ANA);
+  assert.equal(W.shopWriter(session, other, () => clientAs(db, SERVICE)), session);
 
   assert.deepEqual(await S.resolveOwnedActiveShop(as(CAT), CAT, null), { ok: false, error: S.OWNER_ONLY_SHOP_EDIT });
 });

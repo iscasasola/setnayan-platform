@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { getCurrentUser } from '@/lib/auth';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
@@ -91,6 +93,7 @@ export default async function SaveTheDatePage({ params }: Props) {
   if (!user) redirect('/login');
   // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
   if (!(await viewerHostsThisEvent(eventId))) notFound();
+  if (await toolIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   // Every paid-feature read on this page asks "does THIS EVENT hold it?" (owner
   // 2026-10-02) — the one host-facing resolver, never the visitor's own session.
   const ent = await eventEntitlementClient(eventId);

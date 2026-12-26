@@ -40,7 +40,14 @@ export const cohostWelcomeNotice = cache(async (eventId: string, userId: string)
     .maybeSingle();
 });
 
-export async function CohostWelcome({ eventId, userId }: { eventId: string; userId: string }) {
+/**
+ * A welcome is about the seat it was written for. The hosts may change the seat before the person has pressed "Got it":
+ * a co-host's welcome is then not theirs any more, nor a helper's once they are a host.
+ */
+export const welcomeFitsTheSeat = (title: string, isHost: boolean) =>
+  !(isHost ? /^(?:You are now a (?:limited helper|coordinator)|You can now open parts) / : /^You are now a co-host /).test(title);
+
+export async function CohostWelcome({ eventId, userId, isHost }: { eventId: string; userId: string; isHost: boolean }) {
   const { data, error } = await cohostWelcomeNotice(eventId, userId);
   if (error) {
     logQueryError('CohostWelcome', error, { eventId }, 'graceful_degrade');
@@ -48,6 +55,7 @@ export async function CohostWelcome({ eventId, userId }: { eventId: string; user
   }
   if (!data) return null;
   const notice = data as { notification_id: string; title: string; body: string | null };
+  if (!welcomeFitsTheSeat(notice.title, isHost)) return null;
 
   // 🔔 Inventory #19 — a line in the one notice system (the sheet is gone); see cohost-welcome-notice.tsx.
   return <CohostWelcomeNotice notificationId={notice.notification_id} title={notice.title} body={notice.body} />;

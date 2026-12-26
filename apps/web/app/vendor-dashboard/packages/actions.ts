@@ -30,6 +30,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { shopRefusal, someRefused } from '@/lib/shop-refusal';
+import { swapPackageItems } from '@/lib/package-item-swap';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -91,7 +93,7 @@ async function ensureProfile() {
 /**
  * Create a package, or replace an existing one's contents.
  *
- * Items and options are REPLACED wholesale rather than diffed. That is safe
+ * Items and options are REPLACED wholesale rather than diffed, the new written before the old are removed. That is safe
  * precisely because it is only reachable at `full` scope — no booking points at
  * the rows being dropped. Once a booking exists the write is refused before it
  * gets here.
@@ -261,31 +263,33 @@ export async function savePackage(
       if (short) return { status: 'error', message: short };
     }
 
-    const { error: upErr } = await supabase
-      .from('vendor_packages')
-      .update({
-        package_name: input.package_name.trim(),
-        total_price_centavos: input.total_price_centavos,
-        consumable_budget_centavos: input.consumable_budget_centavos,
-        is_consumable_flexible: input.is_consumable_flexible,
-        ...giftCols,
-        ...bundleCols(input, isBundle),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('package_id', packageId)
-      .eq('vendor_profile_id', vendorProfileId);
-    if (upErr) return { status: 'error', message: upErr.message };
+    const draft = input;
+    const saveRow = () =>
+      supabase
+        .from('vendor_packages')
+        .update({
+          package_name: draft.package_name.trim(),
+          total_price_centavos: draft.total_price_centavos,
+          consumable_budget_centavos: draft.consumable_budget_centavos,
+          is_consumable_flexible: draft.is_consumable_flexible,
+          ...giftCols,
+          ...bundleCols(draft, isBundle),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('package_id', packageId)
+        .eq('vendor_profile_id', vendorProfileId);
 
     if (scope === 'full') {
-      // Options cascade from items, so deleting the items clears both.
-      const { error: delErr } = await supabase
-        .from('vendor_package_items')
-        .delete()
-        .eq('package_id', packageId);
-      if (delErr) return { status: 'error', message: delErr.message };
-
-      const wrote = await writeItems(supabase, packageId, input);
-      if (wrote) return wrote;
+      // The old items go last, once the new ones and the row are saved (options cascade from their item).
+      const refusal = await swapPackageItems<SavePackageResult>(supabase, packageId, {
+        writeNew: (wrote) => writeItems(supabase, packageId, draft, wrote),
+        saveRow,
+        refused: { nothing: shopRefusal, some: someRefused },
+      });
+      if (refusal) return refusal;
+    } else {
+      const { error: upErr } = await saveRow();
+      if (upErr) return { status: 'error', message: shopRefusal('savePackage', upErr) };
     }
 
     revalidateShopPage(vendorProfileId);
@@ -321,7 +325,7 @@ export async function savePackage(
     .select('package_id')
     .single();
   if (insErr || !created) {
-    return { status: 'error', message: insErr?.message ?? 'Package insert failed' };
+    return { status: 'error', message: shopRefusal('savePackage', insErr) };
   }
 
   const wrote = await writeItems(supabase, created.package_id, input);
@@ -443,6 +447,8 @@ async function writeItems(
   supabase: SupabaseClient,
   packageId: string,
   draft: DraftPackage,
+  /** Filled with the id of each item written, so a save that stops part way can take them back. */
+  wrote: string[] = [],
 ): Promise<SavePackageResult | null> {
   if (draft.items.length === 0) return null;
 
@@ -513,8 +519,9 @@ async function writeItems(
       .insert(itemRows)
       .select('item_id, display_order');
     if (itemErr || !inserted) {
-      return { status: 'error', message: itemErr?.message ?? 'Item insert failed' };
+      return { status: 'error', message: shopRefusal('savePackage.items', itemErr) };
     }
+    wrote.push(...inserted.map((r) => r.item_id as string));
 
     // Re-key by display_order — the insert preserves it, and it is the only
     // link back to the draft's client-side refs.
@@ -546,7 +553,7 @@ async function writeItems(
       .insert(optionRows.map(({ __ref, ...row }) => row))
       .select('option_id, item_id, display_order');
     if (optErr || !insertedOptions) {
-      return { status: 'error', message: optErr?.message ?? 'Option insert failed' };
+      return { status: 'error', message: shopRefusal('savePackage.options', optErr) };
     }
 
     // (item_id, display_order) is unique within one save, so it is a safe key
@@ -609,7 +616,7 @@ async function setPackageActive(
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
     .eq('package_id', packageId)
     .eq('vendor_profile_id', profile.vendor_profile_id as string);
-  if (error) return { status: 'error', message: error.message };
+  if (error) return { status: 'error', message: shopRefusal('setPackageActive', error) };
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath('/vendor-dashboard/packages');
@@ -649,7 +656,7 @@ async function deletePackage(packageId: string): Promise<SavePackageResult> {
     .delete()
     .eq('package_id', packageId)
     .eq('vendor_profile_id', profile.vendor_profile_id as string);
-  if (error) return { status: 'error', message: error.message };
+  if (error) return { status: 'error', message: shopRefusal('deletePackage', error) };
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath('/vendor-dashboard/packages');

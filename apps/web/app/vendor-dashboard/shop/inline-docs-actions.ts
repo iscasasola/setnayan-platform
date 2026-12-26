@@ -1,5 +1,6 @@
 'use server';
 
+import { shopRefusal } from '@/lib/shop-refusal';
 import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
@@ -393,7 +394,7 @@ async function resolveEditableDraft(
     .select('application_id')
     .maybeSingle();
   if (error || !inserted) {
-    return { ok: false, error: error?.message ?? 'Could not start your application.' };
+    return { ok: false, error: shopRefusal('startApplication', error) };
   }
   const applicationId = (inserted as { application_id: string }).application_id;
   // The shop's own session starts the application; its fee is the server's to write.

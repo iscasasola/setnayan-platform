@@ -381,6 +381,7 @@ import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests'
 import { readReadsAs, readSceneLooks, type PostEventReadsAs, type PostEventSceneLooks } from '@/lib/post-event-draft';
 import { readStorySupplierCards, readUltraAlbums } from '@/lib/story-suppliers.server';
 import { ultraSuppliers } from '@/lib/story-suppliers';
+import { acceptedCredits } from '@/lib/work-credits.server';
 export type { CustomColumn };
 export { readCustomColumns };
 
@@ -1003,11 +1004,12 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
       .limit(EDITORIAL_PAPIC_GALLERY_CAP)),
     wallMirror: early(() =>
       guestWallMirrorActive(admin, eventId)),
+    credits: early(() => acceptedCredits(admin, eventId)),
     supplierMedia: early(() =>
       admin
       .from('editorial_vendor_media')
       .select(
-        'media_id, event_vendor_id, media_type, boomerang_r2_key, still_r2_key, caption, sort_order',
+        'media_id, event_vendor_id, vendor_profile_id, media_type, boomerang_r2_key, still_r2_key, caption, sort_order',
       )
       .eq('event_id', eventId)
       .eq('moderation_state', 'clean')
@@ -1222,6 +1224,8 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
   // metrics count every BOOKED supplier (regardless of vendor tier). The DISPLAYED team list, however,
   // hides Free vendors and gives Pro/Enterprise a richer card — §3.
   const vendors: VendorCredit[] = [];
+  // A refused read names nobody extra and shows none of their photos (fails closed).
+  const credits = (await ahead.credits) ?? new Map<string, string>();
   let ultraAlbums: UltraAlbum[] = [];
   let firstPickNum = 0;
   let firstPickDen = 0;
@@ -1236,13 +1240,14 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
       firstPickDen = rows.length;
 
       // Resolve linked marketplace profiles (tier + logo + slug) in one query.
-      const profileIds = Array.from(
-        new Set(
-          rows
-            .map((r) => asString((r as Record<string, unknown>).linked_vendor_profile_id))
-            .filter((v): v is string => Boolean(v)),
-        ),
+      const bookedShops = new Set(
+        rows
+          .map((r) => asString((r as Record<string, unknown>).linked_vendor_profile_id))
+          .filter((v): v is string => Boolean(v)),
       );
+      const creditedOnly = [...credits].filter(([shopId]) => !bookedShops.has(shopId));
+      const late: VendorCredit[] = [];
+      const profileIds = [...bookedShops, ...creditedOnly.map(([shopId]) => shopId)];
       const profiles = new Map<
         string,
         { tier: VendorCredit['tier']; logoUrl: string | null; slug: string | null; portfolioKeys: string[] }
@@ -1274,6 +1279,23 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
         }
       }
 
+      // 🤝 The shops the hosts credited and that said yes ("They worked our event"), after the booked ones and never
+      // twice. They are named; the numbers above still count bookings.
+      for (const [shopId, name] of creditedOnly) {
+        const prof = profiles.get(shopId);
+        const tagged = tierCaps(prof?.tier ?? null).editorialTagged;
+        late.push({
+          name,
+          category: null,
+          isFirstPick: false,
+          tier: prof?.tier ?? null,
+          logoUrl: tagged ? prof?.logoUrl ?? null : null,
+          slug: tagged ? prof?.slug ?? null : null,
+          vendorProfileId: prof ? shopId : null,
+          card: null,
+        });
+      }
+
       for (const r of rows as Array<Record<string, unknown>>) {
         const isFirstPick = Number(r.selection_match_rank) === 1;
         if (isFirstPick) firstPickNum += 1;
@@ -1302,6 +1324,8 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
           card: null,
         });
       }
+
+      vendors.push(...late);
 
       // 🤝 The rich card and each supplier's own scene — every paid size (owner 2026-11-13; Plus too since 2026-11-22). A failed read
       // keeps the plain credits and draws no Ultra scene — it never empties the list.
@@ -1924,8 +1948,9 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
       }
       for (const r of mediaRows) {
         const evId = asString(r.event_vendor_id);
-        const rec = evId ? recommended.get(evId) : undefined;
-        if (!rec) continue; // not (or no longer) the recommended pick → hide
+        const credited = credits.get(asString(r.vendor_profile_id) ?? '');
+        const rec = (evId ? recommended.get(evId) : undefined) ?? (credited ? { name: credited, category: null } : undefined);
+        if (!rec) continue; // neither the recommended pick (any more) nor credited by the hosts → hide
         const type = asString(r.media_type) === 'clip' ? 'clip' : 'photo';
         const still = await displayUrlForStoredAsset(asString(r.still_r2_key));
         if (!still) continue; // no still → can't render (and it's the NSFW proxy)

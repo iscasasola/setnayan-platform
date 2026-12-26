@@ -35,6 +35,7 @@
  * Pure: no I/O, never throws on malformed JSON. Executed by
  * `lib/accepted-quote-terms.test.ts`.
  */
+import { REGISTERED_AFTER_LINE, WORKED_YOUR_EVENT_LINE } from './registered-after';
 import {
   isResolvedSchedule,
   type InstallmentDue,
@@ -91,10 +92,10 @@ const int = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** ₱3,350 — whole pesos when whole, else two decimals. */
+/** ₱3,350, or −₱2,000 for money off — whole pesos when whole, else two decimals. */
 export function pesoFromCentavos(centavos: number): string {
   const whole = centavos % 100 === 0;
-  return `₱${(centavos / 100).toLocaleString('en-PH', {
+  return `${centavos < 0 ? '−' : ''}₱${(Math.abs(centavos) / 100).toLocaleString('en-PH', {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
@@ -149,6 +150,24 @@ export function installmentDueISO(
   return new Date(at.getTime() - d * 86_400_000).toISOString().slice(0, 10);
 }
 
+/**
+ * 🕰 The payments of a plan being made whose day has already passed, in one plain line for the maker, or null. Only a day
+ * that can be worked out counts: "on booking" has none, and neither has a plan for an event with no date.
+ */
+export function passedPlanDaysLine(
+  rows: readonly { due: InstallmentDue; offsetDays: number }[],
+  eventDate: string | null | undefined,
+  today: string,
+): string | null {
+  const passed = rows.filter((r) => {
+    const day = installmentDueISO(r.due, r.offsetDays, eventDate);
+    return day !== null && day < today;
+  });
+  if (passed.length === 0) return null;
+  const days = [...new Set(passed.map((r) => installmentDueText(r.due, r.offsetDays, eventDate)))].join(' and ');
+  return `The plan has a payment due ${days}. ${days.includes(' and ') ? 'Those days have' : 'That day has'} already passed.`;
+}
+
 /** The calendar date an installment falls due, when the event date is known. */
 export function installmentDueOn(
   due: InstallmentDue,
@@ -174,7 +193,8 @@ function readLines(raw: unknown): QuoteLine[] {
     const label = typeof o.label === 'string' ? o.label.trim() : '';
     if (!label) continue;
     const detail = typeof o.detail === 'string' && o.detail.trim() ? o.detail.trim() : null;
-    out.push({ label, detail, amountCentavos: Math.max(0, int(o.amount_centavos)) });
+    // A counter or a discount takes money off: its line keeps its sign, so the lines add up to the quote's total.
+    out.push({ label, detail, amountCentavos: int(o.amount_centavos) });
   }
   return out;
 }
@@ -629,6 +649,8 @@ export function installmentDueState(
 }
 
 export type MoneyStepInput = {
+  /** 🤝 Registered after the event (`lib/registered-after.ts`): no payment is asked for or tracked. */
+  notTracked?: boolean;
   terms: AcceptedQuoteTerms | null;
   /** The booking is locked (a CONFIRMED status). Before that nothing is owed. */
   booked: boolean;
@@ -652,6 +674,8 @@ export type MoneyStepInput = {
 export type MoneyStep =
   | { kind: 'not_booked' }
   | { kind: 'unknown' }
+  /** Registered after the event: nothing to pay here, and nothing says it was paid. */
+  | { kind: 'not_tracked' }
   /** Pay and record the first payment — `recordDeposit`, its minimum enforced. */
   | {
       kind: 'first_payment_due';
@@ -759,6 +783,7 @@ function laterStep(
 
 export function moneyStep(input: MoneyStepInput): MoneyStep {
   if (!input.booked) return { kind: 'not_booked' };
+  if (input.notTracked) return { kind: 'not_tracked' };
   const dep = input.deposit;
   if (dep === undefined) return { kind: 'unknown' };
   const today = input.today ?? null;
@@ -806,6 +831,8 @@ export function moneyStepLine(
   switch (step.kind) {
     case 'not_booked':
       return null;
+    case 'not_tracked':
+      return couple ? WORKED_YOUR_EVENT_LINE : REGISTERED_AFTER_LINE;
     case 'unknown':
       return couple
         ? "We couldn't load your payments here. Open the Payments tab to see what is due."

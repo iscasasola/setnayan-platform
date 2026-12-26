@@ -48,7 +48,7 @@ import { teamCountsLine, teamRows, type TeamRowFacts } from '@/lib/your-team-row
 import type { BookedFacts } from '@/lib/booked-rows';
 import { coveredKeyOf } from '@/lib/supplier-where';
 import { bookingMoneyMoved } from '@/lib/booking-money-moved';
-import { SUPPLIERS_MODE_TAB, buildTally, suppliersDateFact, suppliersPlaceFact, type LiveTallyBase } from '@/lib/suppliers-shell';
+import { suppliersOpeningTab, buildTally, suppliersDateFact, suppliersPlaceFact, type LiveTallyBase } from '@/lib/suppliers-shell';
 import { dateFitOf, takenOnWords, type DateFit } from '@/lib/calendar-truth';
 import { readCalendarTruth } from '@/lib/calendar-truth.server';
 import { readOpenDateChange } from '@/lib/date-change.server';
@@ -62,7 +62,7 @@ import { addedCategoriesOf, resolveBenchRing, ringBuildCount } from '@/lib/explo
 import { starterTilesFor } from '@/lib/supplier-find';
 import { readFindGrid } from '@/lib/find-grid.server';
 import { readFindCategories } from '@/lib/find-categories.server';
-import { buildMyList, listWaitsWords, quoteOf } from '@/lib/my-list';
+import { buildMyList, listWaitsWords, quoteOf, type SetBudget } from '@/lib/my-list';
 import { readEventToPay } from '@/lib/event-to-pay.server';
 import { owedVendorIdsOf } from '@/lib/budget-truth';
 import { addOwnCategoriesFromRows } from '@/lib/add-your-own';
@@ -79,6 +79,7 @@ import { isVerifiedForReach, reachCeilingKm, resolveDeclaredRings } from '@/lib/
 import { buildPlanBudgetModel, type VendorEnrichment } from '@/lib/vendors-plan-budget';
 import { fetchPlanGroupScope } from '@/lib/plan-groups-by-event-type';
 import { depositStepOf, type DepositStep } from '@/lib/deposit-pay-step';
+import { readRegisteredAfter } from '@/lib/registered-after';
 import { resolveAllocationInputs, fetchSavedAllocationPlan } from '@/lib/budget-allocation-data';
 import { resolvePlanned, suggestedPlanByBucket } from '@/lib/budget-ledger';
 import { computeBudgetAllocation } from '@/lib/budget-allocation';
@@ -126,7 +127,7 @@ import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server'
 import type { WeddingFolder } from '@/lib/taxonomy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PlanBudgetAccordion, type VendorReviewStatus } from './_components/plan-budget-accordion';
-import { reviewState } from '@/lib/completion-handshake';
+import { lastDayIsBefore, reviewState } from '@/lib/completion-handshake';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { FindInspirationStrip, InspirationBoardSheet } from './_components/find-inspiration';
 import { findBoardHref } from '@/lib/find-inspiration';
@@ -190,6 +191,8 @@ import {
 import { CONFIRMED_VENDOR_STATUSES, formatEventDateWithPrecision, type EventDatePrecision } from '@/lib/events';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ViewerBooksProvider } from './_components/viewer-books';
+import { WorkedOurEvent } from './_components/worked-our-event';
+import { readHostCredits } from '@/lib/work-credits.server';
 import { HelpTheHostsChoose } from './_components/help-the-hosts-choose';
 import { BOOKED_SCHEDULE_PART, YOUR_TEAM_BUDGET_PART, budgetPageHref, schedulePageHref } from '@/lib/pillar-parts';
 import { openDashboardEventRow } from '@/lib/event-row-once';
@@ -299,10 +302,10 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   const sp = await searchParams;
   // 🛒 THE TAB OPENS ON FIND (owner 3 Dec 2026, DECISION_LOG 2026-12-03 "OWNER APPROVED", the README's Q1): with no
   // `?tab=` the page opens on Find, like a shopping app. Every OLD address still lands — a `?tab=` picks its body, and
-  // `?open=<tile>` (Find with a category open) is now Find with that category set.
-  const initialTab: BudgetBuildTab = (BUDGET_BUILD_TABS as readonly string[]).includes(sp.tab ?? '')
+  // `?open=<tile>` (Find with a category open) is now Find with that category set (`suppliersOpeningTab`).
+  const namedTab: BudgetBuildTab | null = (BUDGET_BUILD_TABS as readonly string[]).includes(sp.tab ?? '')
     ? (sp.tab as BudgetBuildTab)
-    : SUPPLIERS_MODE_TAB.find;
+    : null;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   // 💰 THE BUDGET IS ITS OWN PAGE, OPENED FROM HOME (owner 2026-11-01, *"Okay place it in home"*). It was drawn here at
@@ -462,6 +465,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     eventDate: ev?.event_date ?? null,
     ceremonyType: ev?.ceremony_type ?? null,
   });
+  // 🤝 "They worked our event": drawn only after the event, so nothing here is read into the plan or the money.
+  const hostCreditsRead = startRead(readHostCredits(supabase, createAdminClient(), eventId, viewer.isCouple));
   // PR5 — the date the couple is planning on IS the event's date: a pick on this page (or in the Maker) saves to the
   // event at once (owner 2026-11-05, "it shouldn't rely on the hub"), so the line, the bench's date fit and Build's
   // fit line all read the live row — one date, never a drafted second one.
@@ -1532,11 +1537,14 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       .filter((v) => v.status === 'contracted')
       .map((v) => v.vendor_id);
     if (lockedIds.length === 0) return m;
-    const { data, error } = await supabase
-      .from('event_vendors')
-      .select('vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at')
-      .eq('event_id', eventId)
-      .in('vendor_id', lockedIds);
+    const [{ data, error }, registered] = await Promise.all([
+      supabase
+        .from('event_vendors')
+        .select('vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at')
+        .eq('event_id', eventId)
+        .in('vendor_id', lockedIds),
+      readRegisteredAfter(supabase, { eventId }),
+    ]);
     if (error) {
       logQueryError('CoupleVendorsPage.depositSteps', error, { eventId }, 'graceful_degrade');
     }
@@ -1549,7 +1557,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     const byId = new Map(
       (error ? [] : ((data ?? []) as DepositRow[])).map((r) => [r.vendor_id, r]),
     );
-    for (const id of lockedIds) m.set(id, depositStepOf(byId.get(id) ?? null));
+    for (const id of lockedIds) m.set(id, depositStepOf(byId.get(id) ?? null, registered && registered.has(id)));
     return m;
   }
 
@@ -2373,7 +2381,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
     const buildBudgetPhp =
       ev?.estimated_budget_centavos != null ? Math.round(ev.estimated_budget_centavos / 100) : null;
     // The set strip and Compare sets say "Couldn't read" when the event row failed — never "no budget set".
-    const setBudgetPhp: number | null | 'unread' = eventCtx.error ? 'unread' : buildBudgetPhp;
+    // A seat without Budget & payments reads the target as empty: the strip then leaves the budget out.
+    const budgetHidden = isDelegateWithoutArea(viewer, 'budget');
+    const setBudgetPhp: SetBudget = eventCtx.error ? 'unread' : budgetHidden ? 'hidden' : buildBudgetPhp;
     // 📋 ONE RING FOR BUILD'S LINES AND BUILD N/M (walkthrough 29 Nov, item 4). The lines called `resolveBenchRing`
     // WITHOUT `listedOnly` while Build N/M (below) called it WITH it, so the lines grew the starter and planned
     // categories the couple never added, folded as "Nobody yet · N", beside a Home that said every category was
@@ -2706,6 +2716,12 @@ export default async function VendorsPage({ params, searchParams }: Props) {
 
     // 🛒 MY LIST (drawing S7): the bench's own folders and standings, one line per supplier (`lib/my-list.ts`).
     const toPay = await toPayRead;
+    const hostCredits = await hostCreditsRead;
+    const initialTab = suppliersOpeningTab({
+      named: namedTab,
+      asksFind: Boolean(findTile) || findQuery !== '' || typeof sp.c === 'string' || typeof sp.open === 'string',
+      addsOpen: hostCredits?.canAdd === true,
+    });
     const listView = buildMyList({
       eventId,
       folders: shortlistFolders,
@@ -2719,6 +2735,10 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         : {},
       // …and every booking with money still owed, from the one money reader (only a host pays).
       owedVendorIds: viewer.isCouple ? owedVendorIdsOf(toPay.money) : undefined,
+      // 🤝 Registered after the event: "Worked your event", and the review is what is next.
+      registeredAfter: Object.fromEntries(
+        teamRowList.flatMap((r) => (r.registeredAfter ? [[r.vendorId, viewer.isCouple && r.action?.kind === 'review' ? r.action.href : null] as const] : [])),
+      ),
       starredVendorIds: new Set([...buildPicksByGroup.values()].flat()),
       // Owner 13 Nov 2026 — a supplier taken on the committed day reads "Taken on Dec 12" (the prototype's words).
       takenOnLabel: planPrecision === 'day' ? takenOnWords(planDate) : null,
@@ -2770,7 +2790,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
           // `?settings=1` — a moved row's old address (`MOVED_SETTINGS`) lands with the sheet open.
           settingsOpenAtFirst={sp.settings === '1'}
           // `?tab=` picks the FIRST body (the lock door, a checklist deep link,
-          // the finished-event summary); anything else opens on Find.
+          // the finished-event summary); anything else opens on Find, or on My list for the 30 days after the event.
           initialTab={initialTab}
           // The date · place line — the only place on this page they appear.
           factsSlot={
@@ -2836,13 +2856,15 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                   {showGuard ? <MerkadoGuardBanner guard={buildGuard} demand={guardDemand} /> : null}
                   <WaitingForQuotes items={waitingForQuotes} />
                   <PendingLockProposals eventId={eventId} proposals={pendingLockProposals} />
+                  {/* 🤝 After the event, for 30 days: name who worked it. A credit, not a booking. */}
+                  {hostCredits ? <WorkedOurEvent eventId={eventId} face={hostCredits} /> : null}
                 </>
               }
               // The Build tab's extras, kept reachable under the list (drawing: "Quote fill → the set strip"):
               // fill your set from your quotes (nothing when there are none) · clear the ★ · reuse a past booking.
               endSlot={
                 <>
-                  <QuoteFillRow eventId={eventId} fillable={quoteFillable} budgetPhp={buildBudgetPhp} />
+                  <QuoteFillRow eventId={eventId} fillable={quoteFillable} budgetPhp={buildBudgetPhp} budgetHidden={budgetHidden} />
                   {buildLines.some((l) => l.pick && !l.booked) ? (
                     <div className="flex justify-end">
                       <TeamClearCandidates eventId={eventId} />
@@ -3164,7 +3186,7 @@ async function sweepRipeReviewRequests(
           The alias mirrors ghosting.ts so the FILTER below names `event.`,
           the shape already proven in this codebase.
         */
-        'vendor_id, vendor_name, event:events!event_vendors_event_id_fkey!inner(event_date)',
+        'vendor_id, vendor_name, event:events!event_vendors_event_id_fkey!inner(event_date, event_end_date)',
       )
       .eq('event_id', eventId)
       .in('status', ['contracted', 'deposit_paid'])
@@ -3174,10 +3196,12 @@ async function sweepRipeReviewRequests(
     if (ripeError) {
       logQueryError('CoupleVendorsPage.ripe', ripeError, { eventId }, 'graceful_degrade');
     }
-    const rows = (ripe ?? []) as Array<{
+    // 🕰 An event of several days: the month counts from its LAST day, so nothing is flipped early.
+    const rows = ((ripe ?? []) as unknown as Array<{
       vendor_id: string;
       vendor_name: string | null;
-    }>;
+      event: { event_date: string | null; event_end_date: string | null } | null;
+    }>).filter((r) => lastDayIsBefore(r.event, cutoffIso));
     for (const v of rows) {
       const { data: updated, error: updErr } = await admin
         .from('event_vendors')

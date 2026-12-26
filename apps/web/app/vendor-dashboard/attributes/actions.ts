@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -167,7 +168,7 @@ export async function saveVendorServiceAttribute(formData: FormData) {
 
     if (upsertErr) {
       return redirect(
-        `/vendor-dashboard/attributes?error=${encodeURIComponent(upsertErr.message)}&service=${encodeURIComponent(canonicalService)}`,
+        `/vendor-dashboard/attributes?error=${encodeURIComponent(shopRefusal('saveVendorServiceAttribute', upsertErr))}&service=${encodeURIComponent(canonicalService)}`,
       );
     }
 
@@ -242,7 +243,7 @@ export async function removeVendorServiceAttribute(formData: FormData) {
       .eq('canonical_service', canonicalService);
     if (error) {
       return redirect(
-        `/vendor-dashboard/attributes?error=${encodeURIComponent(error.message)}`,
+        `/vendor-dashboard/attributes?error=${encodeURIComponent(shopRefusal('removeVendorServiceAttribute', error))}`,
       );
     }
 

@@ -2,7 +2,7 @@ import 'server-only';
 import { createClient } from '@/lib/supabase/server';
 import { readGuestSession } from '@/lib/guest-session';
 import { viewerIsRecognised } from '@/lib/pabuya-recognition-rule';
-import { userHostsEvent } from '@/lib/events';
+import { standingOnEvent } from '@/lib/events';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
@@ -34,10 +34,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
  * ── WHAT COUNTS AS RECOGNITION ─────────────────────────────────────────────
  *   • a guest session FOR THIS EVENT — the guest opened their personal link or
  *     scanned their invitation QR on this device; or
- *   • a signed-in HOST — an `event_members` row whose `member_type` passes
- *     `isHostMemberType`.
+ *   • a signed-in HOST — the couple's own membership, or a seat `standingOnEvent`
+ *     answers 'host' for.
  *
- * ⚠ `isHostMemberType`, NEVER `Boolean(row)`. A `guest`-typed member row once
+ * ⚠ THE WORD IS COMPARED, NEVER `Boolean(row)`. A `guest`-typed member row once
  * waved somebody into a private site because membership was tested for
  * existence and never compared.
  *
@@ -81,12 +81,9 @@ export async function viewerIsRecognisedForEvent(eventId: string): Promise<boole
       (member as { member_type?: string | null } | null)?.member_type ?? null;
 
     /*
-      ⚖ 2026-09-17 — the THIRD arm, and the reason it is `userHostsEvent` rather
-      than a second hand-rolled query: that function is the platform's single
-      definition of "hosts this event" (event_members couple, OR an accepted,
-      non-removed event_moderators row in a primary host role), and the QR route
-      already asks it. Asking the SAME function is what converges the two doors
-      instead of adding a third answer that can drift from both.
+      ⚖ 2026-09-17 — the THIRD arm, asked of `standingOnEvent` (lib/events.ts)
+      rather than a second hand-rolled query: the one answer to what a person is
+      to this event, which its own pages ask too.
 
       ⚠ Admin client on purpose: membership is an EVENT-level fact and a
       co-host's own RLS view of event_moderators can be narrower than the truth.
@@ -97,7 +94,7 @@ export async function viewerIsRecognisedForEvent(eventId: string): Promise<boole
       safe one and `hostsEvent` stays false.
     */
     try {
-      hostsEvent = await userHostsEvent(createAdminClient(), user.id, eventId);
+      hostsEvent = (await standingOnEvent(createAdminClient(), user.id, eventId)) === 'host';
     } catch {
       hostsEvent = false;
     }

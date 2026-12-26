@@ -1314,6 +1314,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     acceptedTerms || isBooked
       ? await supplierMoneyP
       : null;
+  // 🤝 Registered after the event: no payment is asked for or tracked on this page.
+  const paymentsNotTracked = supplierMoney?.step.kind === 'not_tracked';
   const supplierNextLine =
     supplierMoney &&
     (supplierMoney.step.kind === 'installment_due' ||
@@ -1325,7 +1327,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       : null;
   const supplierPaymentHistory = supplierMoney?.history ?? null;
   const firstPayment =
-    firstPaymentStatus && acceptedTerms && firstPaymentSentenceText
+    !paymentsNotTracked && firstPaymentStatus && acceptedTerms && firstPaymentSentenceText
       ? {
           sentence: firstPaymentSentenceText,
           status: firstPaymentStatus,
@@ -2418,6 +2420,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? yourBookingView({
         pay: stripPay,
         quoteLines: proposalRowsError ? null : agreedQuote ? quoteLinesOf(agreedQuote.line_items).map((l) => l.label) : undefined,
+        notTracked: paymentsNotTracked,
         peso: (php) => fmtPeso(php),
       })
     : null;
@@ -2484,10 +2487,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const askNext = isBooked
     ? clientPaymentView({ steps: planStepRows?.steps ?? null, clearedAt: planStepRows?.clearedAt ?? null, ledgerMoney, ledgerUnreadable }).next
     : null;
-  const askSuggestion = askNext && !askNext.check ? askNext : null;
+  const askSuggestion = askNext && !askNext.check && !paymentsNotTracked ? askNext : null;
   // Rendered when the shop CAN ask, or when it just tried and needs to be told
   // why it could not — never nothing in the second case.
-  const askPanel = isBooked || askNotice ? (
+  const askPanel = (isBooked && !paymentsNotTracked) || askNotice ? (
     <PaymentAsksPanel
       eventId={eventId}
       customerName={eventName}
@@ -2506,7 +2509,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       }))}
       measured={asksMeasured}
       notice={askNotice}
-      canAsk={isBooked}
+      canAsk={isBooked && !paymentsNotTracked}
       suggest={askSuggestion}
       // CHAT-32: the SAME accepted-quote row Details reads (`firstPaymentStatus`), so the two pages cannot disagree.
       quoteAskLine={firstPaymentStatus?.line ?? null}
@@ -2886,6 +2889,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     sentQuotePhp: proposalRowsError ? null : sentQuote ? sentQuote.total_centavos / 100 : undefined,
     perGuest: shopPerGuest,
     meetings: openMeetings,
+    notTracked: paymentsNotTracked,
     peso: (php) => fmtPeso(php),
   });
 
@@ -3039,6 +3043,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     isBooked,
     todayIso: stripToday,
     peso: (php) => fmtPeso(php),
+    notTracked: paymentsNotTracked,
     paid: stripPay && !(stripPay.partial && stripPay.paidPhp === null)
       ? { paidPhp: stripPay.paidPhp, agreedPhp: stripPay.agreedPhp, next: stripPay.next }
       : null,
@@ -3085,7 +3090,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     peso: (php) => fmtPeso(php),
     hasQuote: proposalRowsError ? null : Boolean(sentQuote),
     hasMeetingAhead: stripMeetings === null ? null : stripMeetings.some((m) => m.day !== null && m.day >= stripToday),
-    nextDue: !stripPay || (stripPay.partial && stripPay.paidPhp === null) ? undefined : stripPay.next && !stripPay.next.check ? { amountPhp: stripPay.next.amountPhp } : null,
+    nextDue: paymentsNotTracked ? null : !stripPay || (stripPay.partial && stripPay.paidPhp === null) ? undefined : stripPay.next && !stripPay.next.check ? { amountPhp: stripPay.next.amountPhp } : null,
   });
   // 💬 The first inquiry, as a card (drawing screen 10): what the supplier may already see of the event. A fact the
   // brief holds back until they book is `undefined` (said as "After they book"), never "Not given".
@@ -3156,6 +3161,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             ledgerUnreadable,
             unreadableNote: <LedgerUnreadableNote />,
             todayIso: manilaTodayIso(),
+            notTracked: paymentsNotTracked,
           }
         : undefined,
       asks: askPanel,
@@ -3166,7 +3172,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     },
     // 🧾 Owner 18 Nov 2026: "Paid N of M · Next due ›" → Payment and "Who it counts · rule · N", above the quote. Both
     // from reads above (the plan, `get_vendor_headcount_rule`) — booked only, as Payment is.
-    quoteTop: isBooked ? (
+    quoteTop: isBooked && !paymentsNotTracked ? (
       <QuoteTopLines
         eventId={eventId}
         plan={(() => {
@@ -3725,12 +3731,14 @@ function OverviewTab(props: {
               ))}
             </ul>
           )}
-          <Link
-            href={`/vendor-dashboard/clients/${eventId}/mood-board`}
-            className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-mulberry hover:underline"
-          >
-            Open mood board →
-          </Link>
+          {isBooked || eventVendorId ? (
+            <Link
+              href={`/vendor-dashboard/clients/${eventId}/mood-board`}
+              className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-mulberry hover:underline"
+            >
+              Open mood board →
+            </Link>
+          ) : null}
         </Card>
 
         {/* 🧾 YOUR BOOKING (owner 21 Nov 2026 — "the quotation, payment plan, status"): where "Budget" stood, the

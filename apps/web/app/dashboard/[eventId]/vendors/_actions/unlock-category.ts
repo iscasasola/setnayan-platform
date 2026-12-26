@@ -32,6 +32,7 @@
 
 import { eventCandidateDays } from '@/lib/event-chat-title';
 import { revalidatePath } from 'next/cache';
+import { eventIsOver } from '@/lib/event-is-over.server';
 import { supplierInquiryBody } from '@/lib/supplier-inquiry-opening';
 import { resolveProfileByEvent } from '@/lib/event-type-profile';
 import { createClient } from '@/lib/supabase/server';
@@ -54,6 +55,7 @@ import {
 } from '@/lib/inquiry-attribution';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { demoBookingRefusal } from '@/lib/demo-scope';
+import { workedOurEventFirst } from '@/lib/work-credits.server';
 
 export type UnlockCategoryResult =
   | { status: 'ok'; inquired: boolean; vendorName: string | null }
@@ -147,6 +149,9 @@ export async function unlockCategoryWithInquiry(input: {
 
   // adminClient bypasses vendor_services RLS (same pattern as the other add actions).
   const admin = createAdminClient();
+  // 🤝 After the last day: "They worked our event" first.
+  const after = await workedOurEventFirst(admin, eventId, candidates[0]!.vendorProfileId);
+  if (after) return { status: 'error', message: after };
   const done = new Set<string>();
   let inquiredAny = false;
   let addedAny = false;
@@ -280,6 +285,7 @@ export async function unlockCategoryWithInquiry(input: {
             candidateDays: (ev as { event_date?: string | null }).event_date
               ? null
               : eventCandidateDays({ eventDate: null, precision: null, candidates: (ev as { date_candidates?: unknown }).date_candidates }),
+            over: await eventIsOver(supabase, eventId),
           }),
         );
         // sendChatMessage posts as 'couple' + fires vendor_inquiry_received on

@@ -11,6 +11,7 @@
  * show as their own row, "Not saved yet", so the open state is never a guess.
  */
 
+import type { SetBudget } from './my-list';
 import { formatPhp } from './php';
 import { formatCount } from './format-number';
 import { lowestTotalIds, twinOf, type BuildCard, type BuildView } from './suppliers-build';
@@ -120,7 +121,8 @@ export type CompareBudget =
   | { kind: 'over'; words: string }
   | { kind: 'unpriced'; words: string }
   | { kind: 'none'; words: string }
-  | { kind: 'unread'; words: string };
+  | { kind: 'unread'; words: string }
+  | { kind: 'hidden'; words: string };
 
 export type SetsCompare = {
   /** Booked suppliers, each side; `same` = both sets hold the same ones. */
@@ -149,9 +151,10 @@ function isEstimate(card: BuildCard): boolean {
 
 export function compareBudgetOf(
   card: Pick<BuildCard, 'totalPhp' | 'unpriced' | 'rows'>,
-  budgetPhp: number | null | 'unread',
+  budgetPhp: SetBudget,
 ): CompareBudget {
   if (budgetPhp === 'unread') return { kind: 'unread', words: SETS_WORDS.unread };
+  if (budgetPhp === 'hidden') return { kind: 'hidden', words: '—' };
   if (budgetPhp == null) return { kind: 'none', words: SETS_WORDS.noBudget };
   const priced = card.rows.some((r) => r.costPhp != null);
   if (!priced) return { kind: 'unpriced', words: SETS_WORDS.noPrices };
@@ -165,7 +168,7 @@ export function compareBudgetOf(
 export function compareSetsOf(
   a: BuildCard,
   b: BuildCard,
-  budgetPhp: number | null | 'unread',
+  budgetPhp: SetBudget,
   /** The suppliers priced at their card's "from" (no quote yet) — the page's `setFromIds`. */
   fromIds?: ReadonlySet<string>,
 ): SetsCompare {

@@ -57,7 +57,8 @@ import { guestListIsClosed } from '@/lib/guest-list-closed';
 import { LIST_IS_FINAL } from '@/lib/guest-me-parts';
 import { RsvpCanvasBridge } from '../../_components/rsvp-canvas-bridge';
 import { EDITOR_CANVAS_HIDES_APP_CHROME, asksForHostCanvas } from '../../_lib/editor-canvas';
-import { loadEventShell, loadGuestLook, loadHostMembership, loadHostPreviewDraft } from '../../_lib/loaders';
+import { loadEventShell, loadGuestLook, loadHostMembership,
+  loadTeamMembership, loadHostPreviewDraft } from '../../_lib/loaders';
 import { eventShortcutMetadata } from '@/lib/event-app-icon';
 import { ShortcutLine } from '../_components/shortcut-line';
 import { shortcutLineShows } from '@/lib/home-screen-shortcut';
@@ -536,7 +537,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
   /* 🪪 Signed in as one guest, holding another's link: whose page this is, said first (`whose-page.tsx`). Nothing of the
      other guest — not a name — until they open it; and once open, nothing of it is offered to this account. */
   const pass = canvas ? null : await readGuestPassStanding({ eventId: event.event_id as string });
-  const managesEvent = user ? await loadHostMembership(admin, event.event_id as string, user.id) : false;
+  const managesEvent = user ? await loadTeamMembership(admin, event.event_id as string, user.id) : false;
   const openedTheirs = pass?.standing === 'host_preview' && !managesEvent;
   const ownFirstName = (guest.first_name as string | null) ?? null;
   const whosePage =

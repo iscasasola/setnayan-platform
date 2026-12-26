@@ -8,6 +8,7 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { MANILA_TZ } from '@/lib/manila-clock';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
@@ -64,6 +65,7 @@ import { bookingWindowRefusal } from '@/lib/booking-window.server';
 import { phTodayIso } from '@/lib/vendor-day-picker';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { demoBookingRefusal, demoRefusalFromDbError } from '@/lib/demo-scope';
+import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { triggerVendorActivityRecompute } from '@/lib/vendor-activity';
 import { getBatchVendorAvailableDays } from '@/lib/vendor-availability';
 import { intersectViableCandidates, formatCandidateDate } from '@/lib/candidate-dates';
@@ -1195,6 +1197,9 @@ export async function finalizeVendor(
         vendorName: (targetVendor.vendor_name as string | null) ?? 'this supplier',
       };
     }
+    // 🤝 A shop they had only saved, booked after the last day: "They worked our event" first (`workedOurEventFirst`).
+    const after = await workedOurEventFirst(createAdminClient(), eventId, targetVendor.marketplace_vendor_id as string);
+    if (after) return { status: 'error', message: after };
   }
 
   // Coordinator "propose a lock" (corpus spec § 4) — money-adjacent guard.
@@ -2785,7 +2790,7 @@ export async function finalizeVendor(
         .select('meaningful_date, kind, note')
         .eq('event_id', eventId);
       const [yy = 2027, mm = 1, dd = 1] = forcedDateKey.split('-').map(Number);
-      const reasons = computeAuspiciousReasons(
+      const reasons = !(await keepsDateReasons(eventId)) ? [] : computeAuspiciousReasons(
         new Date(yy, mm - 1, dd),
         ceremonyType,
         (meaningfulRows ?? []).map((r) => ({
@@ -4302,6 +4307,9 @@ export async function attachMarketplaceVendorToCategory(
     vendorProfileId: marketplaceVendorIdRaw,
   });
   if (demoRefusal) return { status: 'error', message: demoRefusal };
+  // 🤝 After the last day: "They worked our event" first (`workedOurEventFirst`).
+  const after = await workedOurEventFirst(adminClient, eventIdRaw, marketplaceVendorIdRaw);
+  if (after) return { status: 'error', message: after };
 
   const { data: serviceRow } = await adminClient
     .from('vendor_services')

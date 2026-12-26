@@ -89,6 +89,8 @@ import {
 } from './_components/people-more';
 import { CustomersPin } from './_components/customers-pin';
 import { MeetingsList, PaymentsList } from './_components/clients-tile-lists';
+import { WorkCreditRows } from './_components/work-credit-rows';
+import { readShopCredits } from '@/lib/work-credits.server';
 import { ClientsUnreadRows, type UnreadClientRow } from './_components/clients-unread-rows';
 import { ClientsMonthSheet } from './_components/clients-month-sheet';
 import { readClientsUnread } from './clients-unread.server';
@@ -265,6 +267,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   // 📅 The month on top (Build 2 #43a): its own reads start NOW, beside the list's — one round, not a waterfall.
   const month = /^\d{4}-\d{2}$/.test(search.m ?? '') ? (search.m as string) : todayIso.slice(0, 7);
   const monthReads = startMonthReads(supabase, vendorProfileId, month, todayIso);
+  // 🤝 Hosts who named this shop for an event it worked (`readShopCredits` answers null on a refusal, never throws).
+  const workCreditsRead = readShopCredits(supabase, createAdminClient(), vendorProfileId);
 
   // The roster's reads, in parallel. Each helper is the SAME one the
   // dedicated pages use — one source of truth per surface.
@@ -1200,6 +1204,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const panels: Record<string, ReactNode> = { ...rosterPanels, ...showPanels };
 
   const monthPart = await monthPartRead;
+  const workCredits = await workCreditsRead;
   return (
     <>
       {notice ? <SupplierToast text={notice.text} tone={notice.tone} retry={notice.retry} retryHref="/vendor-dashboard/customers" /> : null}
@@ -1225,12 +1230,16 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
           }
           columns={{ rest: 'Pick a client from the list to see them here.' }}
           between={
-            paydayIncomplete ? (
+            <>
+            {/* 🤝 Hosts who said this shop worked their event: answer, then add photos. Not a client and not a booking. */}
+            <WorkCreditRows rows={workCredits} />
+            {paydayIncomplete ? (
               <p role="status" className="mb-2 text-sn-md text-[color:var(--m-slate-2)]">
                 Some payments couldn&rsquo;t load, so a client may show Booked while a payment is due. Reload the page to try
                 again.
               </p>
-            ) : null
+            ) : null}
+            </>
           }
         />
       </div>

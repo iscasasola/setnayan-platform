@@ -332,6 +332,20 @@ export function DepositReservation({
         </form>
   );
 
+  // 🤝 Registered after the event: one plain line, no amount, no pay button (`lib/registered-after.ts`).
+  if (step?.kind === 'not_tracked') {
+    return (
+      <div id={DEPOSIT_ANCHOR_ID} className={compact ? 'space-y-2 pt-1' : 'scroll-mt-24 space-y-3 rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4'}>
+        {compact ? null : (
+          <p className="text-sn-lg font-semibold text-ink" data-payments-not-tracked="">
+            {stepLine}
+          </p>
+        )}
+        <PaymentHistoryList history={history} />
+      </div>
+    );
+  }
+
   return (
     <div
       id={DEPOSIT_ANCHOR_ID}

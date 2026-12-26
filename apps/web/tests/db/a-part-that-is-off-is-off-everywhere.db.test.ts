@@ -207,7 +207,7 @@ const CLOSES: Record<DelegateArea, string> = {
   mood_board: 'event_colour_changes event_inspiration_assets',
   budget: 'event_costs event_gift_records event_vendor_line_items event_vendor_payments orders vendor_change_orders vendor_payment_asks',
   payments: 'vendor_payment_asks',
-  photos: 'event_recaps event_shot_list_items kwento_assignments papic_guest_captures papic_mission_completions papic_missions papic_photos patiktok_render_job_clips patiktok_render_jobs patiktok_source_clips photo_messages photo_tags render_jobs wall_display_sessions wall_feed',
+  photos: 'event_recaps event_shot_list_items kwento_assignments live_studio_highlights live_studio_overlay_settings live_studio_roam_zones live_watch_venue_checks panood_camera_operators panood_control_state panood_moments panood_screens papic_guest_captures papic_mission_completions papic_missions papic_photos patiktok_render_job_clips patiktok_render_jobs patiktok_source_clips photo_messages photo_tags render_jobs wall_display_sessions wall_feed',
 };
 
 for (const area of DELEGATE_AREAS)
@@ -216,17 +216,129 @@ for (const area of DELEGATE_AREAS)
     assert.deepEqual(await tables('helper', withArea(off(area), area, 'view')), await tables('helper', every('view')));
   });
 
-/** Belongs to no part, or is public: the event's own list of things to do, its papers, the live studio, the catalogs. */
-const STAYS = 'coordinator_broadcasts coordinator_feature_recommendations creator_chapters event_action_log event_checklist_items event_colour_grants event_colour_grants_coordinator event_egift_methods event_feature_policy_override event_meaningful_dates event_paperwork event_part_editor_locks event_wish_items feature_reviews live_studio_highlights live_studio_overlay_settings live_studio_roam_zones live_watch_venue_checks moodboard_asset_color_ranges moodboard_library_assets pakanta_intake_drafts panood_camera_operators panood_control_state panood_moments panood_screens registered_crew_devices supplier_scan_sessions vendor_questions vendor_recommendations vendor_reviews';
+/** What a seat with every part Off still reads: how a gift is sent (every guest sees it), the song brief's drafts, what the team is told, the catalogs. */
+const STAYS = 'coordinator_broadcasts creator_chapters event_colour_grants event_colour_grants_coordinator event_egift_methods event_feature_policy_override event_part_editor_locks feature_reviews moodboard_asset_color_ranges moodboard_library_assets pakanta_intake_drafts registered_crew_devices supplier_scan_sessions vendor_questions vendor_recommendations vendor_reviews';
 
 test('everything Off: what is left belongs to no part', async () => {
   assert.equal((await tables('helper', off(...DELEGATE_AREAS))).join(' '), STAYS);
 });
 
+/** The hosts' own: read by a helper with any part On, or with one never pressed. */
+const NO_PART = ['event_checklist_items', 'event_meaningful_dates', 'event_paperwork', 'event_wish_items'];
+
+test('“every part” is all nine, pressed: eight and one never pressed closes nothing of what belongs to no part', async () => {
+  for (const spared of DELEGATE_AREAS) {
+    const eight = off(...DELEGATE_AREAS.filter((a) => a !== spared));
+    const unpressed = { ...eight, areas: { ...eight.areas, [spared]: null } };
+    for (const seat of [eight, unpressed]) {
+      const left = await tables('helper', seat);
+      for (const t of NO_PART) assert.ok(left.includes(t), `${spared}: ${t}`);
+    }
+  }
+});
+
+test('the database’s nine parts are the screens’ parts — a tenth fails here until somebody decides what it closes', async () => {
+  const fn = await one<string>(`SELECT pg_get_functiondef('public.helper_off_event_ids(text)'::regprocedure) AS v`);
+  assert.deepEqual([...fn!.match(/THEN ARRAY\[([^\]]*)\]/)![1]!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort(), [...DELEGATE_AREAS].sort());
+});
+
+test('only a helper’s own Off is answered: a coordinator, a supplier’s seat and the hosts keep their tools and Live Watch', async () => {
+  const none = off(...DELEGATE_AREAS);
+  const answers = async (who: string, permissions?: ModeratorPermissions) => {
+    await db.exec('SAVEPOINT s');
+    try {
+      if (permissions) await save(who, permissions);
+      await setAuthUid(db, uid[who]!);
+      await db.exec('SET LOCAL ROLE authenticated');
+      const out: string[] = [];
+      for (const a of [...DELEGATE_AREAS, null]) if (await one<boolean>(`SELECT $1::uuid IN (SELECT public.helper_off_event_ids($2)) AS v`, [event, a])) out.push(a ?? 'all');
+      return out.sort();
+    } finally {
+      await db.exec('ROLLBACK TO SAVEPOINT s');
+      await setAuthUid(db, null);
+    }
+  };
+  assert.deepEqual(await answers('helper', none), [...DELEGATE_AREAS, 'all'].sort());
+  assert.deepEqual(await answers('helper', off('photos')), ['photos']);
+  for (const who of ['host', 'owner', 'guest']) assert.deepEqual(await answers(who), [], who);
+  assert.deepEqual(await answers('coord', none), []);
+  // The booked photographer, whose seat holds the parts the hosts opened to it.
+  await db.exec('SAVEPOINT q');
+  try {
+    await db.query(
+      `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, 'wedding_planner_external', now(), '{}'::jsonb)
+       ON CONFLICT (event_id, user_id) DO UPDATE SET role_subtype = EXCLUDED.role_subtype, accepted_at = now()`,
+      [event, uid.owner],
+    );
+    assert.deepEqual(await answers('owner', none), []);
+  } finally {
+    await db.exec('ROLLBACK TO SAVEPOINT q');
+  }
+});
+
+test('Live Watch with a helper’s Memories Off: their control room closes; a camera they claimed, the hosts and a watching guest stay', async () => {
+  const topics = async (who: string) => {
+    await setAuthUid(db, uid[who]!);
+    await db.exec('SAVEPOINT r; SET LOCAL ROLE authenticated');
+    try {
+      return [
+        await one<boolean>(`SELECT public.panood_rtc_can_access('panood-rtc:' || $1) AS v`, [event]),
+        await one<boolean>(`SELECT public.live_studio_guest_rtc_can_access('panood-guest:' || $1) AS v`, [event]),
+        await one<number>(`SELECT count(*)::int AS v FROM public.panood_camera_operators WHERE event_id = $1`, [event]),
+      ];
+    } finally {
+      await db.exec('ROLLBACK TO SAVEPOINT r');
+      await setAuthUid(db, null);
+    }
+  };
+  await db.exec('SAVEPOINT s');
+  try {
+    await save('helper', every('view'));
+    await save('coord', seatOf({ ...COORDINATOR_AREAS }));
+    const camera = await one<string>(`INSERT INTO public.panood_camera_operators (event_id, camera_index, claim_qr_token) VALUES ($1, 1, 'lab-camera-one') RETURNING id AS v`, [event]);
+    assert.deepEqual(await topics('helper'), [true, true, 1]);
+    const others = { host: await topics('host'), coord: await topics('coord') };
+    assert.deepEqual(others, { host: [true, true, 1], coord: [true, true, 1] });
+
+    for (const seat of [off('photos'), off(...DELEGATE_AREAS)]) {
+      await save('helper', seat);
+      assert.deepEqual(await topics('helper'), [false, false, 0]);
+      assert.deepEqual({ host: await topics('host'), coord: await topics('coord') }, others);
+      await db.query(`UPDATE public.panood_camera_operators SET claimer_user_id = $2 WHERE id = $1`, [camera, uid.helper]);
+      assert.deepEqual(await topics('helper'), [true, true, 1], 'the camera they claimed');
+      await db.query(`UPDATE public.panood_camera_operators SET claimer_user_id = NULL WHERE id = $1`, [camera]);
+    }
+
+    // A guest watching: guest-pick on, a camera beating now.
+    await db.query(`UPDATE public.events SET live_studio_guest_pick_enabled = TRUE WHERE event_id = $1`, [event]);
+    await db.query(`UPDATE public.panood_camera_operators SET last_seen_at = now() WHERE id = $1`, [camera]);
+    await db.query(`INSERT INTO public.live_studio_roam_zones (event_id, zone_index, label, camera_operator_id, status) VALUES ($1, 1, 'Aisle', $2, 'live')`, [event, camera]);
+    assert.deepEqual((await topics('guest')).slice(0, 2), [false, true]);
+    assert.deepEqual((await topics('helper')).slice(0, 2), [false, true], 'they watch like any guest');
+  } finally {
+    await db.exec('ROLLBACK TO SAVEPOINT s');
+  }
+});
+
+test('every part Off: a suggestion of their own stays theirs, somebody else’s closes', async () => {
+  await db.exec('SAVEPOINT s');
+  try {
+    await save('helper', off(...DELEGATE_AREAS));
+    for (const [who, key] of [['helper', 'mine'], ['coord', 'theirs']] as const)
+      await db.query(`INSERT INTO public.coordinator_feature_recommendations (event_id, recommended_by_user_id, addon_key) VALUES ($1, $2, $3)`, [event, uid[who], key]);
+    await setAuthUid(db, uid.helper!);
+    await db.exec('SET LOCAL ROLE authenticated');
+    assert.equal(await one<string>(`SELECT string_agg(addon_key, ' ') AS v FROM public.coordinator_feature_recommendations WHERE event_id = $1`, [event]), 'mine');
+  } finally {
+    await db.exec('ROLLBACK TO SAVEPOINT s');
+    await setAuthUid(db, null);
+  }
+});
+
 test('a part nobody pressed closes nothing new, and the hosts, the coordinator and the guests read what they read', async () => {
   const nobody = seatOf(Object.fromEntries(DELEGATE_AREAS.map((a) => [a, null])));
   const left = await tables('helper', nobody);
-  for (const t of ['guest_checkins', 'photo_messages', 'photo_tags', 'chat_messages', 'patiktok_source_clips', 'supplier_scan_claims', 'event_vendor_working_notes', 'event_gift_records']) {
+  for (const t of ['guest_checkins', 'photo_messages', 'photo_tags', 'chat_messages', 'patiktok_source_clips', 'supplier_scan_claims', 'event_vendor_working_notes']) {
     assert.ok(left.includes(t), `${t}: nobody pressed Off`);
     for (const who of t === 'event_vendor_working_notes' ? ['coord'] : ['host', 'coord']) assert.ok((await tables(who, who === 'coord' ? seatOf({ ...COORDINATOR_AREAS }) : undefined)).includes(t), `${who}: ${t}`);
   }

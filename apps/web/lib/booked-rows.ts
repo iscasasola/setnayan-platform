@@ -41,6 +41,7 @@ import { bookedTimesLines, type BookedTimesLine, type OwnClocks } from './suppli
 import { lockRequestFuseLabel } from './lock-request-state';
 import { cardVerbWords, type CardVerbKey } from './supplier-card-verbs';
 import { initialsOf, type SupplierRow } from './budget-page-view';
+import { PAYMENTS_NOT_TRACKED } from './registered-after';
 import type { PlanProgress } from './vendor-service-payment-schedules';
 import { BOOK_PAYMENT_REFUSED, BOOK_STATUS_PAY, type TeamRow, type TeamRowTone } from './your-team-rows';
 import { canInviteSupplier } from './supplier-invite-eligibility';
@@ -400,7 +401,7 @@ function bookedRowOf(
   const thread = f.threadId !== null;
   // A budget line item stands in place of the headline, so an agreed figure on
   // the ledger is a price too — the couple itemised instead of typing a total.
-  const priced = f.pricePhp != null || (money !== null && money.agreedPhp > 0);
+  const priced = f.pricePhp != null || (money !== null && !money.noAgreedTotal && money.agreedPhp > 0);
   const base = {
     vendorId: team.vendorId,
     name: team.name,
@@ -423,7 +424,7 @@ function bookedRowOf(
     callTime: callTimeFor(extra.callTimes, team.vendorId),
     timesMark: timesMarkFor(extra.marks, f.shopId),
     times: timesFor(callTimeFor(extra.callTimes, team.vendorId), extra.crewCalls, f.shopId),
-    plan: planFor(plan, extra.plansKnown, money, moneyKnown, priced, extra.now),
+    plan: team.registeredAfter ? null : planFor(plan, extra.plansKnown, money, moneyKnown, priced, extra.now),
     where:
       extra.chapters === undefined
         ? null
@@ -459,6 +460,8 @@ function bookedRowOf(
 
   // After the day — the review window, exactly as `teamRowOf` decided it.
   if (team.action?.kind === 'review') return withVerbs(said(team.next, true), verb('review', { main: true }));
+  // 🤝 Registered after the event: no payment is the next step, whatever plan or price stands on the row.
+  if (team.registeredAfter) return withVerbs(said(PAYMENTS_NOT_TRACKED, false), verb('payments', { main: true, quiet: true }));
   if (!priced) return withVerbs({ kind: 'set_price' }, verb('set_price', { main: true }));
 
   // The shipped first-payment step (`depositStepOf`, through `teamRowOf`).

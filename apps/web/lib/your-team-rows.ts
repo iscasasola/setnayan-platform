@@ -36,6 +36,7 @@
  *
  * Pure: no React, no I/O, no env. The flag arrives as a parameter.
  */
+import { WORKED_YOUR_EVENT } from './registered-after';
 import { shopInitials } from '@/lib/shop-initials';
 import { lockRequestStateOf, lockRequestFuseLabel } from '@/lib/lock-request-state';
 import { depositStepHref, type DepositStep } from '@/lib/deposit-pay-step';
@@ -124,6 +125,8 @@ export type TeamRow = {
   isVerified?: boolean;
   notYetVerified: boolean;
   papersRenewing: boolean;
+  /** 🤝 Registered after the event: no payment step, and nothing here is called paid. */
+  registeredAfter?: boolean;
 };
 
 /**
@@ -136,6 +139,8 @@ export type TeamRow = {
 export const BOOK_STATUS_ASKED = 'Waiting for their answer';
 export const BOOK_STATUS_PAY = 'Waiting for your first payment';
 export const BOOK_STATUS_BOOKED = 'Booked ✓';
+/** 🤝 Registered after the event (`lib/registered-after.ts`). */
+export const BOOK_STATUS_WORKED = WORKED_YOUR_EVENT;
 /** The supplier said the first payment never arrived — send it again. */
 export const BOOK_PAYMENT_REFUSED = 'Payment not received';
 
@@ -177,7 +182,13 @@ export function teamRowOf(
 
   // ── 1 · Booked ───────────────────────────────────────────────────────────
   if (state === 'locked') {
-    const booked = { ...base, group: 'booked' as const, pill: { text: BOOK_STATUS_BOOKED, tone: 'ok' as const } };
+    const registeredAfter = f.depositStep === 'none';
+    const booked = {
+      ...base,
+      group: 'booked' as const,
+      pill: { text: registeredAfter ? BOOK_STATUS_WORKED : BOOK_STATUS_BOOKED, tone: 'ok' as const },
+      ...(registeredAfter ? { registeredAfter } : {}),
+    };
     // Their yes, before the first payment is confirmed, is not "Booked ✓" yet (Q10).
     const owed = { ...booked, pill: { text: BOOK_STATUS_PAY, tone: 'warn' as const } };
     // After the day: the review window, when (and only when) it is open.
@@ -237,6 +248,7 @@ export function teamRowOf(
             needsYou: false,
           };
         case 'confirmed':
+        case 'none':
           break;
       }
     }

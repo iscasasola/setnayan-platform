@@ -21,6 +21,7 @@
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   installProgramBridge,
@@ -252,4 +253,21 @@ test('re-resolving after dispose reports a failure rather than a stale bridge', 
 
   bridge.dispose(); // console unmounted cleanly
   assert.equal(resolveProgramBridge(), 'no-bridge', 'must degrade, not hand back the dead bridge');
+});
+
+test('the program window tells the control room when the browser refused its sound, and again after either side came back', () => {
+  installFakeWindow();
+  const heard: boolean[] = [];
+  installProgramBridge(EMPTY_FRAME, (silent) => heard.push(silent));
+  const bridge = (globalThis as unknown as { window: Record<string, ProgramBridge> }).window.__setnayanPanoodProgramV1!;
+  bridge.saySilent?.(true);
+  bridge.saySilent?.(false);
+  assert.deepEqual(heard, [true, false]);
+
+  const surface = readFileSync(new URL('../app/panood/program/[eventId]/program-surface.tsx', import.meta.url), 'utf8');
+  assert.match(surface, /bridge\.saySilent\?\.\(silentRef\.current\)/, 'a control room that came back hears it again');
+  assert.match(surface, /=== 'NotAllowedError'\) onSilent\?\.\(true\)/);
+  const host = readFileSync(new URL('../app/panood/control/[eventId]/_components/program-bridge.tsx', import.meta.url), 'utf8');
+  assert.match(host, /silent \? \([\s\S]{0,400}plays without sound\. Close that window and open it again\./);
+  assert.match(host, /Application Audio Capture/);
 });

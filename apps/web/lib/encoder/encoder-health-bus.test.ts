@@ -23,6 +23,8 @@ const reading: EncoderHealthInput = {
   droppedFrames: 0,
   bitrateRung: 0,
   recording: true,
+  accepted: true,
+  silentForMs: 0,
 };
 
 beforeEach(() => resetEncoderHealthBus());

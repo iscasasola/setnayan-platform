@@ -274,7 +274,7 @@ function OwnChannelPasteField({ eventId }: { eventId: string }) {
       {status === 'saved' ? (
         <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-success-900">
           <ShieldCheck aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-          Saved to your desktop encoder.
+          The stream key is in this app.
         </p>
       ) : null}
       {status === 'error' ? (
@@ -334,7 +334,7 @@ function HostedChannelConnect({ eventId }: { eventId: string }) {
       ) : (
         <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-success-900">
           <ShieldCheck aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-          Encoder connected.
+          The stream key is in this app.
         </p>
       )}
       {status === 'error' ? (

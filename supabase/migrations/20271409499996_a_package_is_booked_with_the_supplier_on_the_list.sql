@@ -8,7 +8,8 @@
 --      the files stay with it. A supplier who is booked, asked or paid is answered for, never changed.
 --   2. When the ask of a package ends without a yes (declined, expired, withdrawn), its main line is a considered supplier
 --      again: no package, no package total. A row that stood there before gets its own category, card and price back.
---   3. `event_vendor_packages.main_line_before`: what the row said before. Written by these two only.
+--   3. `tg_vendor_payments_chat_record`: silent while 1 moves an old first payment among the other payments.
+--   4. `event_vendor_packages.main_line_before`: what the row said before. Written by 1, read by 2.
 --
 -- The app that runs today keeps writing the rows by itself and is not touched by 1; 2 holds for it too. No row is
 -- rewritten here.
@@ -40,6 +41,8 @@ DECLARE
   v_with    public.event_vendor_packages%ROWTYPE;   -- the package the standing row is in, if any
   v_before  JSONB;
   v_retired INTEGER;
+  v_settled BOOLEAN;   -- a payment the supplier confirmed, or a finished booking
+  v_logged  BOOLEAN;
   v_total   NUMERIC := NULLIF((p_booking ->> 'total_locked_centavos')::BIGINT, 0) / 100.0;
   v_status  public.vendor_status := CASE WHEN p_ask THEN 'considering' ELSE 'contracted' END;
   v_line    JSONB;
@@ -77,6 +80,18 @@ BEGIN
     SELECT * INTO v_with FROM public.event_vendor_packages WHERE booking_id = v_row.event_vendor_package_id;
   END IF;
 
+  -- What holds it: the rule of `release_package`, over the supplier's row or every row of the package it is in. A payment
+  -- that was "Not received" holds nothing.
+  SELECT COALESCE(bool_or(ev.deposit_acknowledged_at IS NOT NULL OR ev.status IN ('delivered', 'complete')
+                          OR EXISTS (SELECT 1 FROM public.event_vendor_payments p
+                                      WHERE p.vendor_id = ev.vendor_id AND p.vendor_confirmed_at IS NOT NULL AND p.payment_refused_at IS NULL)), FALSE)
+    INTO v_settled
+    FROM public.event_vendors ev
+   WHERE ev.vendor_id = v_row.vendor_id OR ev.event_vendor_package_id = v_with.booking_id;
+  v_logged := EXISTS (SELECT 1 FROM public.event_vendor_payments p
+                       WHERE p.vendor_id = v_row.vendor_id AND p.payment_refused_at IS NULL
+                         AND NOT (p.is_deposit_record AND v_row.deposit_declined_at IS NOT NULL));
+
   SELECT b.booking_id INTO v_booking FROM public.event_vendor_packages b
    WHERE b.event_id = p_event_id AND b.package_id = p_package_id AND b.status = 'locked' LIMIT 1;
   IF v_booking IS NOT NULL THEN
@@ -87,16 +102,15 @@ BEGIN
     END IF;
     RETURN jsonb_build_object('status', CASE WHEN v_with.package_id = p_package_id THEN 'already_asked' ELSE 'other_package_asked' END, 'booking_id', v_with.booking_id);
   ELSIF v_with.status = 'locked' THEN
-    RETURN jsonb_build_object('status', 'other_package_booked', 'booking_id', v_with.booking_id);
+    RETURN jsonb_build_object('status', CASE WHEN v_settled THEN 'other_package_settled' ELSE 'other_package_booked' END, 'booking_id', v_with.booking_id);
   ELSIF v_row.status = ANY (v_booked) THEN
-    RETURN jsonb_build_object('status', 'supplier_booked');
-  ELSIF v_row.deposit_acknowledged_at IS NOT NULL
-        OR (v_row.deposit_declined_at IS NULL AND (COALESCE(v_row.deposit_paid_php, 0) > 0 OR v_row.deposit_recorded_at IS NOT NULL))
-        OR EXISTS (SELECT 1 FROM public.event_vendor_payments p
-                    WHERE p.vendor_id = v_row.vendor_id AND p.payment_refused_at IS NULL
-                      AND NOT (p.is_deposit_record AND v_row.deposit_declined_at IS NOT NULL)) THEN
-    -- The rule of `release_package`: a payment that was "Not received" holds nothing.
-    RETURN jsonb_build_object('status', 'supplier_paid');
+    RETURN jsonb_build_object('status', CASE WHEN v_settled THEN 'supplier_settled' ELSE 'supplier_booked' END);
+  ELSIF v_settled THEN
+    RETURN jsonb_build_object('status', 'payment_confirmed');
+  ELSIF v_row.deposit_declined_at IS NULL AND (COALESCE(v_row.deposit_paid_php, 0) > 0 OR v_row.deposit_recorded_at IS NOT NULL) THEN
+    RETURN jsonb_build_object('status', 'payment_waits');
+  ELSIF v_logged THEN
+    RETURN jsonb_build_object('status', 'payment_logged');
   END IF;
 
   -- From here on everything is written, or nothing.
@@ -113,6 +127,9 @@ BEGIN
     v_before := jsonb_build_object(
       'category', v_row.category, 'category_key', v_row.category_key,
       'service_id', v_row.service_id, 'service_time_slot_id', v_row.service_time_slot_id,
+      -- The answer of an earlier round, kept for the record only.
+      'earlier_answer', jsonb_strip_nulls(jsonb_build_object('state', v_row.lock_request_state, 'agreed_at', v_row.lock_agreed_at,
+        'declined_at', v_row.lock_declined_at, 'decline_reason', v_row.lock_decline_reason, 'cancelled_at', v_row.lock_request_cancelled_at)),
       -- Changes agreed for an earlier booking of this supplier. They belong to that booking, not to the package's total.
       'agreed_changes', (SELECT COALESCE(jsonb_agg(to_jsonb(li) ORDER BY li.created_at), '[]'::jsonb)
                            FROM public.event_vendor_line_items li WHERE li.vendor_id = v_row.vendor_id AND li.is_change_delta));
@@ -146,6 +163,18 @@ BEGIN
   ELSE
     v_main := v_row.vendor_id;
     DELETE FROM public.event_vendor_line_items WHERE vendor_id = v_main AND is_change_delta;
+    -- A change or a payment that was asked for in an earlier round is not asked of this package.
+    UPDATE public.vendor_change_orders SET status = 'withdrawn', updated_at = now() WHERE event_vendor_id = v_main AND status = 'proposed';
+    UPDATE public.vendor_payment_asks SET status = 'withdrawn', withdrawn_at = now(), updated_at = now() WHERE event_vendor_id = v_main AND status = 'open';
+    -- A first payment that was "Not received" stays in the list, as any other payment that was not received, with its
+    -- reason and any ruling on it. The package's own first payment is a new one.
+    UPDATE public.event_vendor_payments
+       SET is_deposit_record = FALSE, payment_refused_at = v_row.deposit_declined_at,
+           payment_refusal_reason = left(v_row.deposit_decline_reason, 240), payment_refused_by_user_id = v_row.deposit_declined_by_user_id,
+           payment_dispute_settled_at = v_row.deposit_dispute_settled_at, payment_dispute_outcome = v_row.deposit_dispute_outcome,
+           payment_dispute_note = left(v_row.deposit_dispute_note, 500), payment_dispute_settled_by_user_id = v_row.deposit_dispute_settled_by_user_id,
+           proof_r2_key = COALESCE(proof_r2_key, v_row.deposit_proof_url)
+     WHERE vendor_id = v_main AND is_deposit_record AND v_row.deposit_declined_at IS NOT NULL;
     PERFORM set_config('setnayan.package_credit_rpc', 'on', true);
     UPDATE public.event_vendors
        SET event_vendor_package_id = v_booking, package_role = 'anchor', package_item_id = (v_line ->> 'item_id')::UUID,
@@ -158,9 +187,19 @@ BEGIN
            contact_email = COALESCE(contact_email, p_supplier ->> 'contact_email'),
            contact_phone = COALESCE(contact_phone, p_supplier ->> 'contact_phone'),
            notes = COALESCE(notes, v_line ->> 'notes'),
-           lock_request_state = CASE WHEN p_ask THEN 'pending' ELSE lock_request_state END,
-           lock_requested_at = CASE WHEN p_ask THEN now() ELSE lock_requested_at END,
-           lock_requested_by_user_id = CASE WHEN p_ask THEN p_actor ELSE lock_requested_by_user_id END,
+           -- The marks of an earlier round: its first payment, its answer, and a gift that was offered and never confirmed.
+           deposit_recorded_at = NULL, deposit_paid_php = NULL, deposit_proof_url = NULL, deposit_method_id = NULL, deposit_method_label = NULL,
+           deposit_declined_at = NULL, deposit_decline_reason = NULL, deposit_declined_by_user_id = NULL,
+           deposit_dispute_settled_at = NULL, deposit_dispute_outcome = NULL, deposit_dispute_note = NULL, deposit_dispute_settled_by_user_id = NULL,
+           lock_agreed_at = NULL, lock_declined_at = NULL, lock_decline_reason = NULL, lock_answered_by_user_id = NULL, lock_request_cancelled_at = NULL,
+           setnayan_gift_locked_at = CASE WHEN setnayan_gift_confirmed_at IS NOT NULL THEN setnayan_gift_locked_at END,
+           setnayan_gift_offered_at_lock = CASE WHEN setnayan_gift_confirmed_at IS NOT NULL THEN setnayan_gift_offered_at_lock END,
+           setnayan_gift_credits_at_lock = CASE WHEN setnayan_gift_confirmed_at IS NOT NULL THEN setnayan_gift_credits_at_lock END,
+           setnayan_gift_centavos_at_lock = CASE WHEN setnayan_gift_confirmed_at IS NOT NULL THEN setnayan_gift_centavos_at_lock END,
+           setnayan_gift_fee_basis_centavos = CASE WHEN setnayan_gift_confirmed_at IS NOT NULL THEN setnayan_gift_fee_basis_centavos END,
+           lock_request_state = CASE WHEN p_ask THEN 'pending' END,
+           lock_requested_at = CASE WHEN p_ask THEN now() END,
+           lock_requested_by_user_id = CASE WHEN p_ask THEN p_actor END,
            updated_at = now()
      WHERE vendor_id = v_main;
     PERFORM set_config('setnayan.package_credit_rpc', 'off', true);
@@ -216,12 +255,14 @@ BEGIN
   IF NOT FOUND THEN
     RETURN NULL;
   END IF;
-  -- The other lines were only there for the package. They are put away, not removed, and come back if it is asked for again.
-  UPDATE public.event_vendors
-     SET archived_at = now(), updated_at = now()
-   WHERE event_vendor_package_id = NEW.event_vendor_package_id AND package_role = 'covered'
-     AND status = 'considering' AND archived_at IS NULL
-     AND NOT EXISTS (SELECT 1 FROM public.event_vendor_payments p WHERE p.vendor_id = event_vendors.vendor_id);
+  -- The other lines were only there for the package and go with its ask, unless somebody wrote something on one of them.
+  DELETE FROM public.event_vendors l
+   WHERE l.event_vendor_package_id = NEW.event_vendor_package_id AND l.package_role = 'covered' AND l.status = 'considering'
+     AND NOT EXISTS (SELECT 1 FROM public.event_vendor_payments x WHERE x.vendor_id = l.vendor_id)
+     AND NOT EXISTS (SELECT 1 FROM public.event_vendor_line_items x WHERE x.vendor_id = l.vendor_id)
+     AND NOT EXISTS (SELECT 1 FROM public.event_vendor_working_notes x WHERE x.event_vendor_id = l.vendor_id)
+     AND NOT EXISTS (SELECT 1 FROM public.event_schedule_tasks x WHERE x.vendor_id = l.vendor_id)
+     AND NOT EXISTS (SELECT 1 FROM public.vendor_contracts x WHERE x.event_vendor_id = l.vendor_id);
   PERFORM set_config('setnayan.package_credit_rpc', 'on', true);
   UPDATE public.event_vendors
      SET event_vendor_package_id = NULL, package_role = NULL, package_item_id = NULL,
@@ -254,3 +295,87 @@ CREATE TRIGGER event_vendors_package_ask_ended
         AND NEW.package_role = 'anchor' AND NEW.event_vendor_package_id IS NOT NULL
         AND NEW.status IN ('considering', 'shortlisted'))
   EXECUTE FUNCTION public.package_ask_ended();
+
+-- ── the chat stays silent when an old first payment becomes one of the other payments ───────
+-- The function that runs today, with the first four lines added.
+
+CREATE OR REPLACE FUNCTION public.tg_vendor_payments_chat_record()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_shop   UUID;
+  v_event  UUID;
+  v_amt    TEXT;
+  v_method TEXT;
+  v_ref    TEXT;
+  v_reason TEXT;
+  v_kind   TEXT;
+BEGIN
+  -- Which row is the first payment is bookkeeping: nothing was paid, refused or sent again by that.
+  IF TG_OP = 'UPDATE' AND NEW.is_deposit_record IS DISTINCT FROM OLD.is_deposit_record THEN
+    RETURN NULL;
+  END IF;
+  BEGIN
+    SELECT ev.marketplace_vendor_id, COALESCE(NEW.event_id, ev.event_id)
+      INTO v_shop, v_event
+      FROM public.event_vendors ev
+     WHERE ev.vendor_id = NEW.vendor_id;
+    IF v_shop IS NULL OR v_event IS NULL THEN
+      RETURN NULL;
+    END IF;
+
+    v_amt    := public.booking_change_php_words(NEW.amount_php);
+    v_method := left(NULLIF(btrim(COALESCE(NEW.method, '')), ''), 40);
+    v_ref    := left(NULLIF(btrim(COALESCE(NEW.reference, '')), ''), 60);
+    v_kind   := CASE WHEN NEW.is_deposit_record THEN 'First payment' ELSE 'Payment' END;
+
+    IF TG_OP = 'INSERT' THEN
+      IF NEW.vendor_confirmed_at IS NOT NULL THEN
+        PERFORM public.chat_record_post_line(v_event, v_shop,
+          v_kind || ' recorded · ' || v_amt || COALESCE(' · ' || v_method, '') || ' · confirmed');
+      ELSE
+        PERFORM public.chat_record_post_line(v_event, v_shop,
+          v_kind || ' logged · ' || v_amt || COALESCE(' · ' || v_method, '') || COALESCE(' · ref ' || v_ref, '')
+            || CASE WHEN NEW.proof_r2_key IS NOT NULL THEN ' · proof attached' ELSE '' END
+            || ' · waiting for the supplier to confirm',
+          v_kind || ' logged · ' || v_amt || COALESCE(' · ' || v_method, '')
+            || CASE WHEN NEW.proof_r2_key IS NOT NULL THEN ' · proof attached' ELSE '' END
+            || ' · waiting for the supplier to confirm');
+      END IF;
+      RETURN NULL;
+    END IF;
+
+    -- UPDATE
+    IF NEW.vendor_confirmed_at IS NOT NULL AND OLD.vendor_confirmed_at IS NULL THEN
+      PERFORM public.chat_record_post_line(v_event, v_shop, v_kind || ' confirmed · ' || v_amt);
+    END IF;
+    IF NEW.payment_refused_at IS NOT NULL AND OLD.payment_refused_at IS NULL THEN
+      v_reason := NULLIF(btrim(COALESCE(NEW.payment_refusal_reason, '')), '');
+      PERFORM public.chat_record_post_line(v_event, v_shop,
+        v_kind || ' not received · ' || v_amt || COALESCE(' · ' || v_reason, ''),
+        v_kind || ' not received · ' || v_amt);
+    END IF;
+    IF NEW.payment_refused_at IS NULL AND OLD.payment_refused_at IS NOT NULL
+       AND NEW.payment_dispute_settled_at IS NULL THEN
+      PERFORM public.chat_record_post_line(v_event, v_shop,
+        v_kind || ' sent again · ' || v_amt || ' · waiting for the supplier to confirm');
+    END IF;
+    IF NEW.payment_dispute_settled_at IS NOT NULL AND OLD.payment_dispute_settled_at IS NULL THEN
+      PERFORM public.chat_record_post_line(v_event, v_shop,
+        'Setnayan reviewed the ' || lower(v_kind) || ' · ' || v_amt || ' · '
+        || CASE NEW.payment_dispute_outcome WHEN 'payment_stands' THEN 'it stands'
+                                            WHEN 'not_received' THEN 'not received'
+                                            ELSE 'settled' END);
+    END IF;
+    IF NEW.proof_r2_key IS NOT NULL AND OLD.proof_r2_key IS NULL THEN
+      PERFORM public.chat_record_post_line(v_event, v_shop, v_kind || ' proof added · ' || v_amt);
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'tg_vendor_payments_chat_record payment %: % %', NEW.payment_id, SQLSTATE, SQLERRM;
+  END;
+  RETURN NULL;
+END;
+$function$;

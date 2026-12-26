@@ -132,7 +132,8 @@ for (const [how, end] of ends) {
     await press(w);
     await end(v);
     assert.deepEqual(await main(v), { status: 'considering', category: 'cake_maker', package_role: null, in_package: false, total: 31_000, service_id: card, notes: 'Ask about the tasting', ask: how });
-    assert.deepEqual(await listed(w), ['own:considering'], 'the package’s other lines stay on the list');
+    const left = await set<{ r: string }>(`SELECT COALESCE(package_role, 'own') AS r FROM public.event_vendors WHERE event_id = $1`, [w.event]);
+    assert.deepEqual(left, [{ r: 'own' }], 'the package’s other lines stay on the list');
 
     // A supplier the package brought, and one whose price came from a quote: nothing of a price is left.
     const x = await world();
@@ -146,11 +147,16 @@ for (const [how, end] of ends) {
     await end(quoted);
     assert.deepEqual([(await main(quoted)).status, (await main(quoted)).total], ['considering', null]);
 
-    // And the package can be asked for again: the same rows, none twice.
-    const before = (await set(`SELECT 1 FROM public.event_vendors WHERE event_id = $1`, [w.event])).length;
+    // The package can be asked for again: its lines once, and a line somebody wrote on stays and is used again.
     assert.equal((await press(w)).status, 'asked');
     assert.deepEqual(await listed(w), ['anchor:considering', 'covered:considering']);
-    assert.equal((await set(`SELECT 1 FROM public.event_vendors WHERE event_id = $1`, [w.event])).length, before);
+    const written = await id(`SELECT vendor_id FROM public.event_vendors WHERE event_id = $1 AND package_role = 'covered'`, [w.event]);
+    await run(w.couple, `INSERT INTO public.event_vendor_line_items (event_id, vendor_id, label, amount_php) VALUES ($1, $2, 'Cake stand', 900)`, [w.event, written]);
+    await end(v);
+    assert.deepEqual(await listed(w), ['covered:considering', 'own:considering']);
+    assert.equal((await press(w)).status, 'asked');
+    assert.deepEqual(await listed(w), ['anchor:considering', 'covered:considering']);
+    assert.equal(await id(`SELECT vendor_id FROM public.event_vendors WHERE event_id = $1 AND package_role = 'covered'`, [w.event]), written);
   });
 }
 
@@ -169,16 +175,26 @@ test('a package that was let go can be booked again', async () => {
 
 test('a supplier who is booked, asked, paid or in another package is answered for in words, and nothing changes', async () => {
   const w: World[] = [];
-  for (let i = 0; i < 8; i++) w.push(await world());
+  for (let i = 0; i < 11; i++) w.push(await world());
   const second = await pack('Second table');
   const other = (x: World) => press(x, { pkg: second.pkg, ls: lines(second.items) });
   const cases: Array<[string, World, () => Promise<unknown>]> = [
     ['supplier_booked', w[0]!, () => onTheList(w[0]!, `status = 'contracted'`)],
     ['supplier_asked', w[1]!, () => onTheList(w[1]!, `lock_request_state = 'pending', lock_requested_at = now()`)],
-    ['supplier_paid', w[2]!, async () => run(w[2]!.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php) VALUES ($1, $2, 2000)`, [w[2]!.event, await onTheList(w[2]!)])],
-    ['supplier_paid', w[3]!, () => onTheList(w[3]!, `deposit_recorded_at = now()`)],
+    ['payment_logged', w[2]!, async () => run(w[2]!.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php) VALUES ($1, $2, 2000)`, [w[2]!.event, await onTheList(w[2]!)])],
+    ['payment_waits', w[3]!, () => onTheList(w[3]!, `deposit_recorded_at = now()`)],
     ['other_package_asked', w[4]!, () => other(w[4]!)],
     ['other_package_booked', w[5]!, async () => agree((await other(w[5]!)).main_line!)],
+    ['payment_confirmed', w[8]!, async () => {
+      const v = await onTheList(w[8]!);
+      await set(`INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, vendor_confirmed_at) VALUES ($1, $2, 2000, now())`, [w[8]!.event, v]);
+    }],
+    ['supplier_settled', w[9]!, () => onTheList(w[9]!, `status = 'contracted', deposit_recorded_at = now(), deposit_acknowledged_at = now()`)],
+    ['other_package_settled', w[10]!, async () => {
+      const v = (await other(w[10]!)).main_line!;
+      await agree(v);
+      await set(`UPDATE public.event_vendors SET deposit_recorded_at = now(), deposit_acknowledged_at = now() WHERE vendor_id = $1`, [v]);
+    }],
     ['already_asked', w[6]!, () => press(w[6]!)],
     ['already_locked', w[7]!, async () => agree((await press(w[7]!)).main_line!)],
   ];
@@ -188,7 +204,7 @@ test('a supplier who is booked, asked, paid or in another package is answered fo
     const said = await press(x);
     assert.equal(said.status, want);
     assert.deepEqual(await all(x), was, `${want}: something was changed`);
-    if (!want.startsWith('already')) assert.match(whyPackageNotLocked(said.status, 'Lab Table') ?? '', /Lab Table.*lock th/, want);
+    if (!want.startsWith('already')) assert.match(whyPackageNotLocked(said.status, 'Lab Table') ?? '', /Lab Table.*(lock th|report a problem)/, want);
     if (/^(other|already)/.test(want)) assert.ok(said.booking_id, `${want}: no package to open`);
   }
 });
@@ -201,6 +217,42 @@ test('a payment that was not received holds nothing, and an ask whose time is ov
   const v = await onTheList(x, `lock_request_state = 'pending', lock_requested_at = now() - interval '3 days'`);
   await set(`UPDATE public.event_vendors SET lock_request_expires_at = now() - interval '1 day' WHERE vendor_id = $1`, [v]);
   assert.equal((await press(x)).status, 'asked');
+});
+
+test('an earlier round leaves nothing on the package: its first payment is its own, and the fee is worked out once on its total', async () => {
+  const w = await world();
+  const chat = async () => (await set<{ b: string }>(`SELECT m.body AS b FROM public.chat_messages m JOIN public.chat_threads t USING (thread_id) WHERE t.event_id = $1 ORDER BY m.created_at, m.message_id`, [w.event])).map((x) => x.b);
+  /** "Record payment", as `recordDeposit` writes it. */
+  const marks = async (v: string, php: number) => {
+    await run(w.couple, `UPDATE public.event_vendors SET deposit_recorded_at = COALESCE(deposit_recorded_at, now()) WHERE vendor_id = $1`, [v]);
+    return (await run<{ d: boolean }>(w.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, notes) VALUES ($1, $2, $3, 'Deposit (date held · awaiting vendor confirmation)') RETURNING is_deposit_record AS d`, [w.event, v, php]))[0]!.d;
+  };
+  // The earlier round: asked by itself, agreed, a first payment the shop did not receive, and the booking undone.
+  const v = await onTheList(w);
+  await run(w.couple, `UPDATE public.event_vendors SET lock_request_state = 'pending', lock_requested_at = now(), lock_requested_by_user_id = $2 WHERE vendor_id = $1`, [v, w.couple]);
+  await agree(v);
+  assert.equal(await marks(v, 9_000), true);
+  await run(owner, `SELECT public.reject_vendor_deposit($1, 'Nothing arrived')`, [v]);
+  await run(w.couple, `UPDATE public.event_vendors SET status = 'considering', lock_request_state = 'cancelled', lock_request_cancelled_at = now() WHERE vendor_id = $1`, [v]);
+  await set(`INSERT INTO public.vendor_change_orders (event_vendor_id, event_id, vendor_profile_id, raised_by, title, delta_amount_php) VALUES ($1, $2, $3, 'vendor', 'More chairs', 4000)`, [v, w.event, shop]);
+  const said = await chat();
+
+  assert.equal((await press(w)).main_line, v);
+  const marksLeft = `SELECT num_nonnulls(deposit_recorded_at, deposit_declined_at, deposit_decline_reason, deposit_declined_by_user_id, deposit_paid_php, deposit_proof_url, deposit_dispute_settled_at, lock_agreed_at, lock_declined_at, lock_decline_reason, lock_answered_by_user_id, lock_request_cancelled_at) AS n FROM public.event_vendors WHERE vendor_id = $1`;
+  assert.equal((await set<{ n: number }>(marksLeft, [v]))[0]!.n, 0);
+  const pays = () => set<Row>(`SELECT amount_php::int AS php, is_deposit_record AS first, payment_refusal_reason AS why, payment_refused_at IS NOT NULL AS refused, vendor_confirmed_at IS NOT NULL AS confirmed FROM public.event_vendor_payments WHERE vendor_id = $1 ORDER BY amount_php`, [v]);
+  const old = { php: 9_000, first: false, why: 'Nothing arrived', refused: true, confirmed: false };
+  assert.deepEqual(await pays(), [old], 'the couple’s record of the old payment');
+  assert.deepEqual((await chat()).slice(said.length), ['Booking ask sent by the hosts · waiting for the supplier’s answer'.replace('’', "'")]);
+  assert.equal((await set<{ r: string }>(`SELECT reason AS r FROM public.event_vendor_deposit_refusals WHERE event_vendor_id = $1`, [v]))[0]!.r, 'Nothing arrived');
+  assert.equal((await set<{ s: string }>(`SELECT status AS s FROM public.vendor_change_orders WHERE event_vendor_id = $1`, [v]))[0]!.s, 'withdrawn');
+
+  await agree(v);
+  assert.equal(await marks(v, 20_000), true, 'the package’s first payment is not its own');
+  assert.equal((await run<{ r: Said }>(owner, `SELECT public.acknowledge_vendor_deposit($1) AS r`, [v]))[0]!.r.status, 'ok');
+  assert.deepEqual(await pays(), [old, { php: 20_000, first: true, why: null, refused: false, confirmed: true }]);
+  for (const _ of [1, 2]) await run(null, `SELECT public.booking_fee_open_lock_charge($1)`, [v]);
+  assert.deepEqual(await set<Row>(`SELECT proposal_amount_centavos::int AS on_total, kind FROM public.booking_fee_charges WHERE event_vendor_id = $1`, [v]), [{ on_total: 8_000_000, kind: 'primary' }]);
 });
 
 test('a step that fails in the middle leaves every row exactly as it was', async () => {

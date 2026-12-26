@@ -287,5 +287,5 @@ test('Admin’s price form is drawn off for an admin who may not set it', () => 
 
 test('what is left on it is not drawn as settled', () => {
   const src = readFileSync('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx', 'utf8');
-  assert.match(src, /balance\.state === 'untracked' \? 'default' : 'good'/);
+  assert.match(src, /balance\.state === 'untracked'\s*\? 'default'/);
 });

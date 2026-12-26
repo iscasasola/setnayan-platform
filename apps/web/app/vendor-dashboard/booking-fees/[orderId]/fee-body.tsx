@@ -17,7 +17,7 @@ import { TOP_UP_WORDS, topUpPayLabel, type TopUpStage } from '@/lib/booking-fee-
 import { formatDueDate } from '@/lib/booking-fee-disclosure';
 import { manilaToday } from '@/lib/std-views';
 import { PAID_BY_CREDIT } from '@/lib/booking-fee-carry';
-import { feePaymentSent } from '@/lib/fee-payment-sent';
+import { paymentSoFar, paymentSoFarWords, REST_WORDS } from '@/lib/payment-so-far';
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
@@ -102,14 +102,17 @@ export function BookingFeeBody({
   const feeWords = { pointer };
   const dispute = { decision_note: decisionNote };
   const paymentScreenshotMap = screenshots;
+  // What was sent or received already. While a payment is being checked the bill asks for nothing; once a part was
+  // received it asks for the rest only. Neither has a button: the payment page is closed, or would ask for the full bill.
+  const soFar = payable ? paymentSoFar(loggedPayments, totals.headlineTotal) : null;
+  const covered = soFar !== null && soFar.leftPhp === 0;
+  const asksRest = soFar !== null && soFar.sentPhp === 0 && !covered;
+  const toSendPhp = asksRest ? soFar.leftPhp : totals.headlineTotal;
   const sendLabel = topUp
     ? topUpPayLabel(topUp.dueOn, manilaToday())
     : mayaOpen
       ? `Pay ${formatPhp(totals.headlineTotal)}`
       : 'Send your payment';
-  // A payment still being checked: the bill says so, and stops asking for the same money.
-  const sent = payable ? feePaymentSent(loggedPayments, totals.headlineTotal) : null;
-  const covered = sent !== null && sent.leftPhp === 0;
 
   return (
     <PartPage column={COLUMN} mark="booking-fee">
@@ -127,16 +130,12 @@ export function BookingFeeBody({
       />
 
       {/* First on the page: under the payment details it sat below the pinned button, out of sight on a phone. */}
-      {sent ? (
+      {soFar ? (
         <PartNote tone={covered ? 'ok' : 'warn'} icon={covered ? Check : Clock} role="status">
-          <span data-fee-sent={covered ? 'covers' : 'part'}>
-            {covered
-              ? 'Payment sent. We check it within 24 hours.'
-              : `${formatPhp(sent.sentPhp)} sent. We check it within 24 hours. ${formatPhp(sent.leftPhp)} is left to send.`}
-          </span>
+          <span data-paid-so-far={covered ? 'covers' : asksRest ? 'received' : 'sent'}>{paymentSoFarWords(soFar)}</span>
         </PartNote>
       ) : null}
-      {search.logged === '1' && !sent ? (
+      {search.logged === '1' && !soFar ? (
         <PartNote tone="ok" icon={Check} role="status">
           Payment logged. Our team reconciles within 24 hours and your fee moves to paid — no action needed on your end.
         </PartNote>
@@ -170,10 +169,10 @@ export function BookingFeeBody({
               </p>
             ) : null}
             <div className="mt-3">
-              <span className={setTwo.kicker}>Amount to send</span>
+              <span className={setTwo.kicker}>{soFar ? 'Booking fee' : 'Amount to send'}</span>
               <div className={setTwo.big}>{formatPhp(totals.headlineTotal)}</div>
             </div>
-            {payable && !mayaOpen ? (
+            {payable && !mayaOpen && !soFar ? (
               <p className="mt-1.5">
                 Up for verification — once you pay and we confirm it (within 24 hours), this fee moves to paid
                 automatically.
@@ -204,7 +203,7 @@ export function BookingFeeBody({
             </PartCard>
           ) : null}
 
-          {payable && !mayaOpen ? (
+          {asksRest || (payable && !mayaOpen && !soFar) ? (
             <section>
               <PartSec>Payment instructions</PartSec>
               <PartList>
@@ -213,9 +212,9 @@ export function BookingFeeBody({
                     recorded. `.toFixed(2)` is the same two decimals the /pay QR carries in EMV tag 54
                     (lib/pay-amount.ts), so what a supplier PASTES and what their wallet PRE-FILLS are the same. */}
                 <PartRow
-                  title={<span className="text-[17px] tabular-nums">{formatPhp(totals.headlineTotal)}</span>}
+                  title={<span className="text-[17px] tabular-nums">{formatPhp(toSendPhp)}</span>}
                   sub="Amount to send"
-                  end={<CopyButton value={totals.headlineTotal.toFixed(2)} label="Copy" />}
+                  end={<CopyButton value={toSendPhp.toFixed(2)} label="Copy" />}
                 />
                 <PartRow
                   title={<span className="text-[17px]">{order.reference_code}</span>}
@@ -227,7 +226,13 @@ export function BookingFeeBody({
                   carry no amount (the ₱0 scan the owner hit on this lane). The facts of the bill stay; sending the
                   money happens on /pay, which mints the code with the figure inside — see "Paying this fee". */}
               <PartText>
-                Include the <strong>reference code</strong> in your transfer note so we can match it to this fee.
+                {asksRest ? (
+                  REST_WORDS
+                ) : (
+                  <>
+                    Include the <strong>reference code</strong> in your transfer note so we can match it to this fee.
+                  </>
+                )}
               </PartText>
             </section>
           ) : null}
@@ -236,7 +241,7 @@ export function BookingFeeBody({
         <div className={setTwo.col}>
           {/* ── SENDING THE MONEY LIVES ON THE ONE PAYMENT PAGE (owner 2026-08-21). ⚖ The owner's 2026-08-06 rule — a
               reference is REQUIRED on this lane — travels with it: `requiresReference` makes it mandatory there. */}
-          {payable ? (
+          {payable && !soFar ? (
             <section>
               <PartSec>Paying this fee</PartSec>
               {mayaOpen ? (
@@ -251,10 +256,10 @@ export function BookingFeeBody({
               <PartFoot mark="booking-fee-pay" label="Pay this fee">
                 <ActionButton
                   href={payPath(order.reference_code)}
-                  tone={covered ? 'neutral' : 'brand'}
-                  main={!covered}
+                  tone="brand"
+                  main
                   icon={<Send aria-hidden />}
-                  label={covered ? 'Send another payment' : sendLabel}
+                  label={sendLabel}
                   className="w-full tab:w-auto"
                 />
               </PartFoot>

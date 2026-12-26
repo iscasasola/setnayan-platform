@@ -234,7 +234,7 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
         type: 'work_credit',
         title: `Is this the price you agreed with ${name}?`,
         body: `They say ${formatPhp(centavos / 100)}. Say yes or no on your Suppliers page.`,
-        relatedUrl: `/dashboard/${row.event_id}/vendors?tab=build`,
+        relatedUrl: routes.dashboard.vendors.myList(row.event_id as string),
         eventId: row.event_id as string,
       });
     }
@@ -289,7 +289,7 @@ export async function eventFilesAction(_prev: EventFilesState, fd: FormData): Pr
         type: 'work_credit',
         title: answer === 'accepted' ? `${name} is in your Story` : `${name} is not in your Story`,
         body: answer === 'accepted' ? 'They said yes. They can add their photos, and you choose which ones show.' : 'They said they did not work this event, or took their name off.',
-        relatedUrl: `/dashboard/${row.event_id}/vendors?tab=build`,
+        relatedUrl: routes.dashboard.vendors.myList(row.event_id as string),
         eventId: row.event_id as string,
       });
     }

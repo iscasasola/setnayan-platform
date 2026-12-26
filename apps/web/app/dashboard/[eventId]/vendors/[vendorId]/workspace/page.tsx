@@ -1998,6 +1998,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       acceptedQuoteLines={acceptedQuote?.lines ?? null}
       acceptedQuoteTotalCentavos={acceptedQuote?.totalCentavos ?? null}
       paymentDoor={itemizationDoor}
+      // Its lines and payments are the hosts' to write; everybody else reads them.
+      readOnly={!isHost}
     />
   ) : null;
   // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.
@@ -2183,16 +2185,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         {checklists ? <SupplierChecklistsCard vendorName={displayName} read={checklists} /> : null}
 
         {itemization ? (
-          isHost ? (
-            itemization
-          ) : (
-            /* Its lines and payments are the hosts' to write; everybody else reads them, without the forms. */
-            <ChatReadOnly value>
-              <div className="[&_details.group]:hidden [&_form]:hidden" data-itemization-reads="">
-                {itemization}
-              </div>
-            </ChatReadOnly>
-          )
+          itemization
         ) : !isHost ? (
           <TemplateEmpty data="milestones">No payment milestones added yet.</TemplateEmpty>
         ) : (
@@ -2661,7 +2654,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 )
               </>
             ) : null}
-            . To change it, ask {displayName} to send an updated quote.
+            .{reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
           </p>
           <CostsForm className="space-y-3">
             <input type="hidden" name="event_id" value={eventId} />
@@ -3099,7 +3092,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // nothing — `VendorProposalsCard` and the two forms cards render nothing when nothing was sent). Each now hands its
   // page ONE honest line and the one action the host has: ask in the chat (no chat → the line alone).
   // The words are the approved prototype's (owner 11 Nov 2026, `prototypes/client_supplier_page_2026-11-11/`).
-  const askInChat = chatThread ? 'Ask in the chat' : null;
+  const askInChat = chatThread && !reads ? 'Ask in the chat' : null;
   const quotationEmpty = (
     <PickedSupplierEmpty
       page="quote"

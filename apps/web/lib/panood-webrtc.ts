@@ -42,7 +42,7 @@
 
 import { createClient } from '@/lib/supabase/client';
 import { cameraReturns, goodbyeIsFrom, pageLeavesOnPurpose, pageNameFor } from '@/lib/panood-camera-returns';
-import { oneRunner, type RunnerRole } from '@/lib/panood-one-runner';
+import { NOBODY_ANSWERS_MS, oneRunner, type RunnerRole } from '@/lib/panood-one-runner';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 export type PeerConnectionState =
@@ -423,6 +423,7 @@ export function watchPanoodCameras({
 
   const screens: RealtimeChannel = supabase.channel(screensChannelName(eventId), signalChannelConfig());
   let screensOpened = false;
+  let aloneTimer: ReturnType<typeof setTimeout> | null = null;
 
   let listed: readonly string[] = [];
   let toCall = false; // it runs the show, and has not called the cameras since
@@ -589,6 +590,10 @@ export function watchPanoodCameras({
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED' && !closed) {
         callCameras();
+        // The cameras never wait for the screens' channel: not open by now, this screen runs the show, and asks later.
+        aloneTimer ??= setTimeout(() => {
+          if (!closed && !screensOpened) runner.alone();
+        }, NOBODY_ANSWERS_MS);
         return;
       }
       if (isSignalFailureStatus(status) && !closed) {
@@ -608,6 +613,7 @@ export function watchPanoodCameras({
       runner.leave();
       closed = true;
       clearInterval(runnerTimer);
+      if (aloneTimer) clearTimeout(aloneTimer);
       window.removeEventListener('pagehide', onPageHide);
       stopAsking();
       for (const [slot, pc] of pcs) {

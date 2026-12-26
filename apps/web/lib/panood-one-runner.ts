@@ -91,7 +91,7 @@ export function oneRunner({
       ask();
       if (role === 'runs') send('runner-here', claim());
     },
-    /** The screens' own channel does not let this screen in, and never did: it runs the show without asking. */
+    /** The screens' own channel is not open, and never was: it runs the show without asking. */
     alone: () => {
       if (askedAt === null && role === 'asking' && leftAt === null) become('runs');
     },

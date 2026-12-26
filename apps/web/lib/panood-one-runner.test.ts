@@ -166,12 +166,15 @@ test('two that run at once settle it the same way on both sides', () => {
   order.forEach((a, i) => order.forEach((b, j) => i !== j && assert.equal(goesFirst(a, b), i < j)));
 });
 
-test('a screen the screens’ channel refuses runs the show, as before there was one', () => {
+test('a screen whose screens’ channel is not open runs the show, as before there was one, and settles it once it opens', () => {
   const roles: RunnerRole[] = [];
   const said: string[] = [];
   const s = oneRunner({ id: 'a', send: (e) => said.push(e), hasPictures: () => false, onRole: (r) => roles.push(r) });
   s.alone();
   assert.deepEqual([s.role(), roles, said], ['runs', ['runs'], []]);
+  s.joined();
+  s.heard('runner-here', { id: 'b', since: 1, took: 0, pictures: true });
+  assert.equal(s.role(), 'stands-by');
 });
 
 test('a screen that was on the channel is never "alone" because it dropped', () => {
@@ -192,6 +195,7 @@ test('no phone hears or says who runs the show: that goes on the control rooms�
   assert.doesNotMatch(phone, /screensChannelName|runner-/);
   assert.match(src, /screens\s+\.on\('broadcast', \{ event: 'runner-ask' \}/);
   assert.match(src, /if \(!screensOpened\) runner\.alone\(\);/);
+  assert.match(src, /if \(!closed && !screensOpened\) runner\.alone\(\);\s+\}, NOBODY_ANSWERS_MS\)/);
 });
 
 test('only the screen that runs the show answers a phone, and standing by it holds no camera', () => {

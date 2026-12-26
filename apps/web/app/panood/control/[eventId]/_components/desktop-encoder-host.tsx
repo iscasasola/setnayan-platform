@@ -97,6 +97,10 @@ export function DesktopEncoderHost({
   bringSoundRef.current = bringSound;
   useEffect(() => bringSoundRef.current(), [feeds, heard]);
 
+  // The canvas is not built again for a change (that would restart the encoder in the middle of the show): it is told.
+  // Every render, because these come fresh from the server each time; the same values send nothing.
+  useEffect(() => canvasRef.current?.update({ air, overlays }));
+
   const shouldRun = isLive && streamingEnabled && isTauri();
 
   useEffect(() => {
@@ -403,9 +407,7 @@ export function DesktopEncoderHost({
       sessionRef.current = null;
       publishEncoderHealth(eventId, null);
     };
-    // `air` and `overlays` are server-resolved and stable for a render; the
-    // canvas is deliberately NOT torn down and rebuilt when their object
-    // identity changes, which would restart the encoder mid-ceremony.
+    // `air` and `overlays` reach the running canvas through `update` above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shouldRun, eventId]);
 

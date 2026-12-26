@@ -143,6 +143,7 @@ test('#17 · Planning Stage payments: a refused payments read is unread, and onl
   const fn = prep.slice(prep.indexOf('async function fetchPaymentItems'));
   assert.match(fn, /Promise<PreparationItem\[\] \| null>/);
   assert.match(fn, /if \(paymentsRes\.error && !isMissingRelation\(paymentsRes\.error\)\) \{[\s\S]{0,120}return null;/);
-  assert.match(fn, /\.filter\(\(v\) => booked\.has\(v\.status \?\? ''\) && !v\.archived_at\)/);
+  assert.match(fn, /\.filter\(\(v\) => booked\.has\(v\.status \?\? ''\) && !v\.archived_at && !registered\.has\(v\.vendor_id\)\)/);
+  assert.match(fn, /if \(!registered\) return null;/, 'a refused read of the after-event mark reads as an ordinary booking');
   assert.match(prep, /if \(payments === null\) unread\.push\('payment'\);/);
 });

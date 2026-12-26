@@ -42,6 +42,7 @@ import {
 } from '@/lib/vendor-packages';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { demoBookingRefusal } from '@/lib/demo-scope';
+import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { routes } from '@/lib/routes';
 
 /**
@@ -463,6 +464,9 @@ export async function lockPackage(
   {
     const demoRefusal = await demoBookingRefusal(createAdminClient(), { eventId, vendorProfileId: pkg.vendor_profile_id });
     if (demoRefusal) return { status: 'error', message: demoRefusal };
+    // 🤝 After the last day: "They worked our event" first.
+    const after = await workedOurEventFirst(createAdminClient(), eventId, pkg.vendor_profile_id);
+    if (after) return { status: 'error', message: after };
   }
   // 🔒 A day the shop closed takes no ask (`lib/closed-day.server.ts`) — the date sheet shows it "Not bookable". A
   // package names no single card, so the day must be closed for the shop as a whole. Day-precise only; fails open.

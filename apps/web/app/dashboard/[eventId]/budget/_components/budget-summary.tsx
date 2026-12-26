@@ -24,6 +24,7 @@
  * Coming back to the tab refreshes the server render (`router.refresh()`), so every figure re-reads the ONE resolver.
  */
 
+import { PAYMENTS_NOT_TRACKED } from '@/lib/registered-after';
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Pencil, Trash2, Undo2 } from 'lucide-react';
@@ -64,6 +65,7 @@ export function BudgetSummary({
   paidPhp,
   owedPhp,
   overpaidPhp = 0,
+  notTrackedPhp = 0,
   partial = false,
   targetUnread = false,
   targetNote,
@@ -77,6 +79,8 @@ export function BudgetSummary({
   owedPhp: number | null;
   /** `EventMoney.overpaid` — paid past what was agreed. Said under Paid when above zero. */
   overpaidPhp?: number;
+  /** 🤝 `EventMoney.notTracked` — agreed, in neither Paid nor Owed. Said under Owed when above zero. */
+  notTrackedPhp?: number;
   /** A source was refused: the totals are not shown, and the line beside the meter says so with Try again. */
   partial?: boolean;
   /** 🔌 The target could not be READ — said, never "Set a target" and never an empty field (audit #44). */
@@ -342,7 +346,19 @@ export function BudgetSummary({
               </span>
             ) : null,
         },
-        { key: 'owed', label: 'Owed', value: owedPhp, id: 'budget-owed', tone: 'wine' },
+        {
+          key: 'owed',
+          label: 'Owed',
+          value: owedPhp,
+          id: 'budget-owed',
+          tone: 'wine',
+          note:
+            owedPhp !== null && notTrackedPhp > 0 ? (
+              <span data-budget-not-tracked="">
+                {PAYMENTS_NOT_TRACKED}: <Peso value={notTrackedPhp} id="budget-not-tracked" />
+              </span>
+            ) : null,
+        },
       ]}
       meter={meter}
       swatches={['paid', 'agreed', 'target']}

@@ -51,6 +51,14 @@ export const SUPPLIERS_MODE_TAB: Record<SuppliersMode, BudgetBuildTab> = {
   list: 'budget',
 };
 
+/**
+ * The body the page opens on. A `?tab=` always wins, and an address that asks Find for something is Find. While the hosts may
+ * still add who worked their event (the 30 days after it), the page opens on My list, where that group stands.
+ */
+export function suppliersOpeningTab(a: { named: BudgetBuildTab | null; asksFind: boolean; addsOpen: boolean }): BudgetBuildTab {
+  return a.named ?? (a.addsOpen && !a.asksFind ? SUPPLIERS_MODE_TAB.list : SUPPLIERS_MODE_TAB.find);
+}
+
 /** Which body holds a section — every bus key and every `?tab=` resolves here. */
 export function suppliersModeOfTab(tab: BudgetBuildTab): SuppliersMode {
   // The Build tab is gone (drawing S11/S12, 3 Dec 2026): its saved builds are My list's sets, so its old

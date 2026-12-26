@@ -730,6 +730,11 @@ export type DueFeeBill = {
    */
   topUp?: boolean;
   /**
+   * 🤝 A booking registered after the event (`lib/work-credits.ts`): `dueOn` is the LAST DAY to pay. Paying is what
+   * lists the shop; unpaid by that day it closes and nothing is owed, so it is never "overdue". Absent/false → ordinary.
+   */
+  afterEvent?: boolean;
+  /**
    * 💸 `orders.reference_code` — the settle sheet reads the bill the way /pay does (`readSettlePay`), so it can show
    * WHERE to pay (owner 13 Nov). Absent → the shipped door to the pay page.
    */
@@ -851,6 +856,13 @@ export function feeDueCopy(
 ): FeeDisclosure {
   // 💸 A TOP-UP speaks its own three stages (held · due today · overdue — `lib/booking-fee-top-up.ts`).
   if (bill.topUp) return topUpDueCopy(bill, todayPh, enforced);
+  if (bill.afterEvent) {
+    return {
+      tone: 'due',
+      headline: `Booking fee — ${feePesos(bill.amountPhp)}${bill.coupleName?.trim() ? ` for ${bill.coupleName.trim()}` : ''}`,
+      detail: afterEventLastDay(bill.dueOn),
+    };
+  }
   const stage = feeDueStage(bill.dueOn, todayPh);
   const who = bill.coupleName?.trim() ? ` for ${bill.coupleName.trim()}` : '';
   const amount = feePesos(bill.amountPhp);
@@ -892,6 +904,11 @@ export function feeDueCopy(
           `${BOOKING_FEE_CHARGED_WHEN} Pay it the same way your couples pay — it clears within 24 hours of our team confirming it.`,
       };
   }
+}
+
+/** 🤝 What the last day means on a booking registered after the event — said before the yes and again on the bill. */
+export function afterEventLastDay(dueOn: string | null): string {
+  return `${dueOn ? `Last day to pay: ${formatDueDate(dueOn)}. ` : ''}Your shop is listed on the event once this is paid. If it is not paid by then, it closes and you owe nothing.`;
 }
 
 /**
@@ -952,9 +969,9 @@ export function formatDueDate(ymd: string): string {
  */
 export function bookingFeeNoticeCopy(bill: DueFeeBill): { title: string; body: string } {
   const who = bill.coupleName?.trim() ? ` for ${bill.coupleName.trim()}` : '';
-  const by = bill.dueOn ? ` It is due ${formatDueDate(bill.dueOn)}.` : '';
+  const by = bill.afterEvent ? ` ${afterEventLastDay(bill.dueOn)}` : bill.dueOn ? ` It is due ${formatDueDate(bill.dueOn)}.` : '';
   return {
-    title: `Booking fee due — ${feePesos(bill.amountPhp)}`,
+    title: `${bill.afterEvent ? 'Booking fee' : 'Booking fee due'} — ${feePesos(bill.amountPhp)}`,
     body:
       `Your ${feePesos(bill.amountPhp)} Setnayan booking fee${who} is ready to pay.${by} ` +
       'Pay it by QR or transfer to our receiving accounts — it clears once our team confirms your payment (within 24 hours).',

@@ -264,7 +264,10 @@ test('MOUNTS · the history renders on the couple\'s end and the supplier\'s', (
   // Couple: the "Amount to pay" card IS the Payments tab and the chat quote
   // card (which mounts it), so one mount covers both.
   const card = src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation.tsx');
-  assert.equal(card.split('<PaymentHistoryList').length - 1, 1, 'the couple history mount count changed');
+  // Two, and never both: a booking registered after the event returns early with the history alone.
+  const [untracked, ordinary, ...more] = card.split('<PaymentHistoryList').slice(1);
+  assert.ok(untracked && ordinary && more.length === 0, 'the couple history mount count changed');
+  assert.match(card, /if \(step\?\.kind === 'not_tracked'\) \{\s*return \((?:(?!\n  \}\n)[\s\S])*<PaymentHistoryList history=\{history\} \/>(?:(?!\n  \}\n)[\s\S])*\);\n  \}\n/, 'the first mount is not the early return');
   assert.match(card, /<PaymentHistoryList history=\{history\}/);
   const ws = src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx');
   assert.match(ws, /history=\{bookedMoney\.history\}/, 'the Payments tab does not feed the history');

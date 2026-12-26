@@ -86,12 +86,14 @@ const MINT_DOORS: Record<string, string[]> = {
   'app/vendor/lock/[token]/actions.ts': ['claimLockedQr'],
   // A confirmed payment — every acknowledging door reaches it through here.
   'lib/deposit-acknowledged-effects.server.ts': ['runDepositAcknowledgedEffects'],
-  // The catch-up for handshakes that pre-date the move or whose mint failed.
-  'lib/booking-fee-mint.server.ts': ['maybeCatchUpHandshakesWithoutFee'],
+  // The catch-up for handshakes that pre-date the move or whose mint failed: a yes after the event, and a booking's.
+  'lib/booking-fee-mint.server.ts': ['maybeCatchUpHandshakesWithoutFee', 'maybeCatchUpHandshakesWithoutFee'],
   // The couple's Approve on a supplier who joined from their link (audit G4, 2026-11-02): it books the hand-added row,
   // and a booked shop with no charge is locked out. Sits in the private `answerClaimAccess`, reached only through the
   // exported `answerAccessRequest` (the one server action) — the enclosing export is what this scan names.
   'app/dashboard/[eventId]/access-requests/actions.ts': ['answerAccessRequest'],
+  // A shop the couple met on Setnayan registers its booking after the event (owner 2026-12-26, "Yes, build this rule").
+  'app/_actions/event-files-actions.ts': ['eventFilesAction'],
 };
 
 /** Strip comments — the three "no fee here any more" notes must not read as calls. */

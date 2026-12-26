@@ -25,6 +25,19 @@ test('a quote not shared with somebody on the team is said in a line, and its do
   assert.match(read('app/_components/chat-message-stream.tsx'), /\{moneyHidden \? null : <Link\s*href=\{`\/proposals\/\$\{card\.publicId\}`\}/);
 });
 
+test('the control room’s controls are drawn for whoever may run the broadcast, and their actions ask the same', () => {
+  const page = read('app/panood/control/[eventId]/page.tsx');
+  assert.match(page, /const runs = await mayRunLiveStudio\(eventId, user\.id\);/);
+  assert.match(page, /streamingEnabled=\{streamingOn && runs\}/, 'a second screen takes the pictures from whoever runs the show');
+  for (const piece of ['<ProgramBridgeHost', '<DesktopEncoderHost', '<SetupSheet>']) assert.ok(page.includes(`{runs ? ${piece}`), piece);
+  assert.match(page, /\{!runs \? \([\s\S]{0,400}\) : \([\s\S]{0,900}<TransportRow/);
+  for (const f of ['actions.ts', 'screens-actions.ts']) assert.doesNotMatch(read(`app/panood/control/[eventId]/${f}`), /await isLiveStudioSetupHost/, f);
+  const access = read('lib/panood-control-room-access.ts');
+  assert.match(access, /mayChangePart\(eventId, 'photos'\)\]\);\s*return opens && changes;/);
+  const setup = read('app/dashboard/[eventId]/studio/panood/setup/actions.ts');
+  for (const fn of ['goLivePanood', 'endPanoodBroadcast']) assert.match(setup.slice(setup.indexOf(`export async function ${fn}`)).slice(0, 200), /refuseLimitedHelper\(eventId, 'photos'\)/, fn);
+});
+
 test('the invite page opens for who may send invitations; only the hosts may replace its link', () => {
   const page = read('app/dashboard/[eventId]/guests/invite/page.tsx');
   assert.match(page, /if \(!\(await maySendInvitations\(eventId\)\)\) return <InvitationsAreSentBy \/>;/);

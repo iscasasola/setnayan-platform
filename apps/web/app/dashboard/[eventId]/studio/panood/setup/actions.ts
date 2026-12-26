@@ -182,7 +182,7 @@ export async function clearPanoodFacebookUrl(formData: FormData): Promise<void> 
 export type GoLiveResult = { ok: true; notice?: string | null } | { error: string };
 
 export async function goLivePanood(eventId: string): Promise<GoLiveResult> {
-  await refuseLimitedHelper(eventId, null);
+  await refuseLimitedHelper(eventId, 'photos');
   // (a) Host-only. requireActingSeat redirects (throws) for non-hosts.
   //     This is the ONLY gate on single-cam go-live: it's an auth scope, not a
   //     paywall. Owner model 2026-06-26 — single-cam Panood live is FREE for any
@@ -469,7 +469,7 @@ export async function goLivePanood(eventId: string): Promise<GoLiveResult> {
  * with a row they can't clear). Clears the embed's watch URL too. Host-only.
  */
 export async function endPanoodBroadcast(eventId: string): Promise<GoLiveResult> {
-  await refuseLimitedHelper(eventId, null);
+  await refuseLimitedHelper(eventId, 'photos');
   await requireActingSeat(eventId);
 
   // Read the active row first (broadcast_id needed for the YouTube transition),

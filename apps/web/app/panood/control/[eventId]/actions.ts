@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { filmInsertFromLink } from '@/lib/event-films';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { isLiveStudioSetupHost } from '@/lib/panood-control-room-access';
+import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
 import {
   bindChannelCamera as bindChannelCameraSeat,
   reissueChannelCamera,
@@ -123,11 +123,11 @@ async function requireHostMembership(eventId: string): Promise<void> {
   if (!user) redirect('/login');
 
   // WAVE 4: this was an inline copy of the moderator-OR-couple-OR-coordinator
-  // check. It now delegates to the ONE definition (isLiveStudioSetupHost) that the
+  // check. It now delegates to the ONE definition (mayRunLiveStudio) that the
   // controller PAGE also uses — the page reads camera seat rows through the
   // service-role client, so a page gate that could drift from this one is exactly
   // the hazard worth deleting.
-  const ok = await isLiveStudioSetupHost(eventId, user.id);
+  const ok = await mayRunLiveStudio(eventId, user.id);
   if (!ok) redirect('/dashboard');
 }
 

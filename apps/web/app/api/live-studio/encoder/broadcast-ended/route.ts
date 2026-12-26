@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { isLiveStudioSetupHost } from '@/lib/panood-control-room-access';
+import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
 import {
   createPanoodBroadcast,
   getActivePanoodBroadcast,
@@ -29,8 +29,7 @@ import { liveStudioControlPath } from '@/lib/live-studio-control';
  * `goLivePanood` already uses), on the SAME `stream_id` — no new
  * `createYoutubeStream` call, so the encoder's RTMP target never changes.
  *
- * Host-gated with the SAME predicate as the control room's own poll
- * (`isLiveStudioSetupHost` — app/api/live-studio/ingest-health/route.ts),
+ * Gated like the control room's own controls (`mayRunLiveStudio`),
  * since the Tauri controller is the same session-cookied Next app in a
  * webview (build-sessions/encoder/README.md rule 22), not a separate service
  * with its own credential.
@@ -62,7 +61,7 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
   }
-  if (!(await isLiveStudioSetupHost(eventId, user.id))) {
+  if (!(await mayRunLiveStudio(eventId, user.id))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 

@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { getCurrentUser } from '@/lib/auth';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import Link from 'next/link';
@@ -56,6 +58,7 @@ export default async function PhotoDeliveryPage({ params, searchParams }: Props)
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  if (await toolIsClosed(eventId, 'photos')) return <PartClosed part="photos" />;
 
   const { data: event, error: eventError } = await supabase
     // SEC-2b: public.events_host, not public.events — this select names a column

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { servicesReturnBase } from '@/lib/vendor-services-return';
@@ -156,7 +157,7 @@ async function writeCoverageServes(formData: FormData): Promise<CoverageServesRe
     .update({ event_types: eventTypes, faiths, updated_at: new Date().toISOString() })
     .eq('id', coverageId)
     .eq('vendor_profile_id', profile.vendor_profile_id);
-  if (error) return { ok: false, message: error.message, savedKey: null };
+  if (error) return { ok: false, message: shopRefusal('writeCoverageServes', error), savedKey: null };
   await syncProfileFromCoverages(supabase, profile.vendor_profile_id);
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath(BASE);

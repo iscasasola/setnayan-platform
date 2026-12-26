@@ -144,6 +144,7 @@ import type { VendorOfferOption } from './_components/vendor-offer-service';
 import { OUTCOME_NOTICE } from './_lib/outcome-notice';
 import { DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY, DEMO_SHOP_CANNOT_BE_BOOKED } from '@/lib/demo-scope';
 import { ChatThreadFrame } from '@/app/_components/chat/chat-thread-frame';
+import { ThreadToolHashReveal } from '@/app/_components/chat/reveal-thread-tool';
 import { ChatBox } from '@/app/_components/chat/chat-box';
 import { ChatThreadHead } from '@/app/_components/chat/chat-thread-head';
 import { BookedCallButtons } from '@/app/_components/chat/booked-call-buttons';
@@ -1629,6 +1630,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         <NegotiationComposerMenu
           embedded
           entry={dealEntry}
+          // A new `?compose=` on the same page starts the menu afresh in that mode.
+          key={cm ?? 'none'}
           // `quote` is the Build-a-quote panel's mode, not this menu's.
           initialMode={cm === 'deal' ? 'deal' : null}
           threadId={threadId}
@@ -2643,6 +2646,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       <div data-picked-client-page="chat" className="flex min-h-0 flex-1 flex-col">
         {/* The ONE place the picked client marks the conversation read — mounted only while Chat is shown. */}
         <MarkReadWhenShown threadId={threadId} />
+        {/* A `#panel` link forwarded here from the full-screen thread opens its panel here too. */}
+        <ThreadToolHashReveal />
         {chatBox}
       </div>
     );
@@ -2700,6 +2705,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     // the answer to a booking ask in the notice band (it used to sit ABOVE the box, under the phone's takeover).
     <div className="mx-auto w-full px-4 pb-6 pt-3 sm:px-6 sm:pt-6 lg:px-8">
     <ChatThreadFrame
+      openTool={composeMode === 'deal' ? affordancePanelId('deal') : null}
       // LIST · CONVERSATION (owner 2026-09-08) — the list from xl, where there is room for it beside the conversation.
       list={
         <ConversationColumn

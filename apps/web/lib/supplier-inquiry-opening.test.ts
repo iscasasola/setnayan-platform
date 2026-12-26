@@ -146,3 +146,20 @@ test('case count', () => {
   console.log(`      (${ran} opening assertions executed)`);
   assert.ok(ran >= 25, `expected >= 25 executed assertions, ran ${ran}`);
 });
+
+test('🕰 after the event the opening says it is over, and never that it is being planned', () => {
+  for (const [name, profile] of PROFILES) {
+    // A leftover date, or none, changes nothing: over is said first.
+    for (const extra of [{ dated: true }, { dated: false }, { dated: false, candidateDays: 'May 22, 2027' }]) {
+      const body = supplierInquiryBody(profile, { ...extra, over: true });
+      assert.match(body, /has already taken place/, `${name}: ${body}`);
+      assert.doesNotMatch(body, /planning|arranging|our date|the date|no date yet|considering/i, `${name}: ${body}`);
+      assert.ok(body.includes(profile.terminology.eventWord));
+      assert.match(body, /availability/);
+      assert.match(body, /rates/);
+    }
+    // Before the day the sentence is the same as with nothing said.
+    assert.equal(supplierInquiryBody(profile, { over: false }), supplierInquiryBody(profile));
+  }
+  assert.doesNotMatch(supplierInquiryBody(WAKE_PROFILE, { over: true }), /!|packages|love/);
+});

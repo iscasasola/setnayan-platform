@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { paidToVendorPhp } from './paid-to-vendor';
 import { VENDOR_CATEGORY_LABEL, type EventVendorRow } from './vendors';
 import { withBookedByPayment, type PaymentFact } from './booked-by-payment';
+import { isBookedStatus } from './booked-status';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import {
   VENDOR_PACKAGE_ITEM_SELECT,
@@ -202,6 +203,8 @@ export type VendorBudgetSummary = {
   priceSource: VendorPriceSource;
   /** Read-only line items sourced from the vendor's published catalog. */
   vendorControlledItems: VendorControlledLineItem[];
+  /** The agreed total stands: the hosts' lines break it down and never change it (`buildVendorPricingLookup`). */
+  agreedTotalStands?: boolean;
 };
 
 export type BudgetSnapshot = {
@@ -324,6 +327,8 @@ export type VendorPricingLookup = Map<
   {
     priceSource: VendorPriceSource;
     items: VendorControlledLineItem[];
+    /** Booked with an agreed total, which stands: no listed price in `items`. Hand it to `resolveAgreedTotal`. */
+    agreedTotalStands?: boolean;
   }
 >;
 
@@ -336,6 +341,15 @@ export type VendorPricingLookup = Map<
  */
 function isMissingRelation(error: { code?: string } | null | undefined): boolean {
   return error?.code === '42P01';
+}
+
+/**
+ * A shop on Setnayan, booked with an agreed total: that total stands, whether or not the shop lists a price, and the
+ * hosts' lines only break it down. Asked here, once, for every reader of the lookup. A supplier the hosts typed by hand
+ * is never asked: there the hosts' own lines are the price.
+ */
+function agreedTotalStands(ev: EventVendorRow): boolean {
+  return ev.marketplace_vendor_id !== null && isBookedStatus(ev.status) && Number(ev.total_cost_php ?? 0) !== 0;
 }
 
 export async function buildVendorPricingLookup(
@@ -538,6 +552,11 @@ export async function buildVendorPricingLookup(
         const key = `${ev.marketplace_vendor_id}:${ev.category}`;
         const svc = serviceByKey.get(key);
         if (!svc || svc.starting_price_php === null) continue;
+        // A starting price nobody agreed to never stands in for the total both sides did.
+        if (agreedTotalStands(ev)) {
+          lookup.set(ev.vendor_id, { priceSource: 'service', items: [], agreedTotalStands: true });
+          continue;
+        }
         const vendorBusinessName =
           profileNameById.get(ev.marketplace_vendor_id as string) ?? ev.vendor_name;
         lookup.set(ev.vendor_id, {
@@ -561,7 +580,7 @@ export async function buildVendorPricingLookup(
   //     poke the vendor in chat instead of typing the pricing themselves.
   for (const ev of marketplaceVendors) {
     if (!lookup.has(ev.vendor_id)) {
-      lookup.set(ev.vendor_id, { priceSource: 'pending', items: [] });
+      lookup.set(ev.vendor_id, { priceSource: 'pending', items: [], agreedTotalStands: agreedTotalStands(ev) });
     }
   }
 
@@ -636,7 +655,8 @@ export async function fetchVendorBudgetSummary(
   const lineItemsMeasured = !lineItemsRes.error;
   const paymentsMeasured = !paymentsRes.error;
 
-  const pricingLookup = await buildVendorPricingLookup(supabase, eventId, [vendor]);
+  // Booked if paid, as in `fetchBudgetSnapshot`, so both ask the lookup about the same booking.
+  const pricingLookup = await buildVendorPricingLookup(supabase, eventId, withBookedByPayment([vendor], myPayments satisfies PaymentFact[]));
   const pricing = pricingLookup.get(vendor.vendor_id);
   const priceSource: VendorPriceSource = pricing?.priceSource ?? 'manual';
   const vendorControlledItems = pricing?.items ?? [];
@@ -655,6 +675,7 @@ export async function fetchVendorBudgetSummary(
     catalogue: vendorControlledTotal,
     breakdown: sumAmountPhp(breakdown),
     changes: sumAmountPhp(changes),
+    agreedTotalStands: pricing?.agreedTotalStands,
   });
   const itemizedTotal = agreed.agreed;
   // The ONE paid rule (`lib/paid-to-vendor.ts`, shared with computeEventMoney):
@@ -677,6 +698,7 @@ export async function fetchVendorBudgetSummary(
     lineItemsMeasured,
     priceSource,
     vendorControlledItems,
+    agreedTotalStands: pricing?.agreedTotalStands,
   };
 }
 
@@ -819,6 +841,7 @@ export async function fetchBudgetSnapshot(
       catalogue: vendorControlledTotal,
       breakdown: sumAmountPhp(breakdown),
       changes: sumAmountPhp(changes),
+      agreedTotalStands: pricing?.agreedTotalStands,
     });
     const itemizedTotal = agreed.agreed;
 
@@ -842,6 +865,7 @@ export async function fetchBudgetSnapshot(
       lineItemsMeasured: true,
       priceSource,
       vendorControlledItems,
+      agreedTotalStands: pricing?.agreedTotalStands,
     };
   });
 

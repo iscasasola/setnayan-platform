@@ -1,5 +1,6 @@
 'use server';
 
+import { shopRefusal } from '@/lib/shop-refusal';
 import { withoutAlbumRefs } from '@/lib/put-photo-on-my-page';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -1067,7 +1068,7 @@ export async function createVendorService(formData: FormData) {
 
   if (error) {
     return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(error.message)}`,
+      `${await servicesReturnBase()}?error=${encodeURIComponent(shopRefusal('createVendorService', error))}`,
     );
   }
 
@@ -1176,7 +1177,7 @@ export async function proposeCategory(formData: FormData) {
     .single();
   if (error) {
     return redirect(
-      `${back}&error=${encodeURIComponent(error.message)}${fromLockedKind}`,
+      `${back}&error=${encodeURIComponent(shopRefusal('proposeCategory', error))}${fromLockedKind}`,
     );
   }
 
@@ -1423,7 +1424,7 @@ export async function updateVendorService(formData: FormData) {
 
   if (error) {
     return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(error.message)}`,
+      `${await servicesReturnBase()}?error=${encodeURIComponent(shopRefusal('updateVendorService', error))}`,
     );
   }
   // Matched nothing. Not an error to PostgREST, and a lie to the supplier if we
@@ -2801,7 +2802,7 @@ export async function toggleVendorServiceActive(formData: FormData) {
 
   if (error) {
     return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(error.message)}`,
+      `${await servicesReturnBase()}?error=${encodeURIComponent(shopRefusal('toggleVendorServiceActive', error))}`,
     );
   }
 
@@ -2902,7 +2903,7 @@ export async function deleteServiceTimeSlot(formData: FormData) {
 
   if (error) {
     return redirect(
-      `${await servicesReturnBase()}?error=${encodeURIComponent(error.message)}`,
+      `${await servicesReturnBase()}?error=${encodeURIComponent(shopRefusal('deleteServiceTimeSlot', error))}`,
     );
   }
 
@@ -3004,7 +3005,7 @@ async function deleteOrRetireOwnService(
       .eq('vendor_service_id', idRaw)
       .eq('vendor_profile_id', profile.vendor_profile_id);
 
-    if (retireErr) return { ok: false, error: retireErr.message };
+    if (retireErr) return { ok: false, error: shopRefusal('deleteOrRetireOwnService', retireErr) };
 
     revalidateShopPage(profile.vendor_profile_id);
     revalidatePath('/vendor-dashboard/services');
@@ -3018,7 +3019,7 @@ async function deleteOrRetireOwnService(
     .eq('vendor_service_id', idRaw)
     .eq('vendor_profile_id', profile.vendor_profile_id);
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('deleteOrRetireOwnService', error) };
 
   revalidatePath('/vendor-dashboard/services');
   revalidatePath('/vendor-dashboard/shop');

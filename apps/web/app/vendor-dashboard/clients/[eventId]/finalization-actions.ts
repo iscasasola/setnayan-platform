@@ -22,6 +22,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
@@ -119,7 +120,7 @@ async function callVendorRpc(
   if (!user) redirect('/login');
 
   const { data, error } = await supabase.rpc(fn, args);
-  if (error) return { status: 'error', message: error.message };
+  if (error) return { status: 'error', message: shopRefusal('callVendorRpc', error) };
   const env = (data ?? {}) as { status?: string; current?: string };
   switch (env.status) {
     case 'ok':
@@ -132,7 +133,7 @@ async function callVendorRpc(
     case 'not_requested':
       return { status: 'not_pending', current: env.current };
     default:
-      return { status: 'error', message: env.status ?? 'unknown' };
+      return { status: 'error', message: shopRefusal('callVendorRpc', { message: env.status ?? 'unknown' }) };
   }
 }
 

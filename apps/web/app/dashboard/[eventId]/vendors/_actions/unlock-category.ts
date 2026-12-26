@@ -32,6 +32,7 @@
 
 import { eventCandidateDays } from '@/lib/event-chat-title';
 import { revalidatePath } from 'next/cache';
+import { eventIsOver } from '@/lib/event-is-over.server';
 import { supplierInquiryBody } from '@/lib/supplier-inquiry-opening';
 import { resolveProfileByEvent } from '@/lib/event-type-profile';
 import { createClient } from '@/lib/supabase/server';
@@ -284,6 +285,7 @@ export async function unlockCategoryWithInquiry(input: {
             candidateDays: (ev as { event_date?: string | null }).event_date
               ? null
               : eventCandidateDays({ eventDate: null, precision: null, candidates: (ev as { date_candidates?: unknown }).date_candidates }),
+            over: await eventIsOver(supabase, eventId),
           }),
         );
         // sendChatMessage posts as 'couple' + fires vendor_inquiry_received on

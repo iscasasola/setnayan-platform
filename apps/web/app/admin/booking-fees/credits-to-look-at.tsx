@@ -78,7 +78,9 @@ export async function CreditsToLookAt({ admin }: { admin: SupabaseClient }) {
                 {/* Under the words, never beside them: on a phone the box left them one letter wide. */}
                 {r.price_doubt_at && r.status === 'asked' ? (
                   <li className="pb-3">
-                    <CreditPriceForm creditId={r.credit_id} pesos={r.price_centavos == null ? '' : String(Number(r.price_centavos) / 100)} />
+                    <AreaFence area="prices_promos" level="escalated">
+                      <CreditPriceForm creditId={r.credit_id} pesos={r.price_centavos == null ? '' : String(Number(r.price_centavos) / 100)} />
+                    </AreaFence>
                   </li>
                 ) : null}
               </Fragment>

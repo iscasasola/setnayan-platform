@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventRowOnce } from '@/lib/event-row-once';
 import Link from 'next/link';
 import {
@@ -51,6 +53,7 @@ type Props = {
 
 export default async function NewGuestPage({ params, searchParams }: Props) {
   const { eventId } = await params;
+  if (await toolIsClosed(eventId, 'guest_list')) return <PartClosed part="guest_list" />;
   const search = await searchParams;
   const errorMessage = search.error ? newGuestErrorWords(search.error) : null;
 

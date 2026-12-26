@@ -2380,6 +2380,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           eventId={eventId}
           marketplaceVendorId={ev.marketplace_vendor_id}
           displayName={displayName}
+          registeredAfter={paymentsNotTracked}
         />
   );
 
@@ -3199,7 +3200,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     todayIso: manilaTodayIso(),
     eventDate: deliverEventDate,
     isBooked: stage !== null,
-    quoteToDecide: moneyHidden ? false : quoteToDecide,
+    quoteToDecide: moneyHidden || paymentsNotTracked ? false : quoteToDecide,
     nextDue: moneyHidden || paymentsNotTracked ? null : planProgressUnread ? undefined : nextDueStep ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
     handoverWaiting: handoverRowsError ? undefined : handovers.some((h) => h.status === 'delivered' && !h.couple_acknowledged_at),
   });

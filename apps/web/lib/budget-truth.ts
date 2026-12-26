@@ -1093,6 +1093,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       isPackageAnchor,
       packageLocked: inputs.packageLockedCentavos.get(v.event_vendor_package_id ?? '') ?? 0,
       listingEstimate,
+      agreedTotalStands: pricing?.agreedTotalStands,
     });
 
     const priceC = agreed.pricePart;

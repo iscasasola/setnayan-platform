@@ -1,0 +1,188 @@
+/**
+ * A booked supplier with an agreed total reads that total, never the starting price on the shop's card.
+ *
+ * The three readers of a booking's money run for real here, each through its own reads, over one set of stand-in rows:
+ * the Budget ledger (`resolveEventMoney`), the event snapshot (`fetchBudgetSnapshot`) and the supplier's own page
+ * (`fetchVendorBudgetSummary`). Each case must read the same in all three.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import React, { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { agreedTotalNow, resolveAgreedTotal } from './agreed-total-and-its-changes';
+import { fetchBudgetSnapshot, fetchVendorBudgetSummary } from './budget';
+import { resolveEventMoney } from './budget-truth';
+
+// The card's own imports reach server-only modules; drawn here, those are empty.
+(globalThis as unknown as { React: unknown }).React = React;
+{
+  const Mod = createRequire(import.meta.url)('node:module');
+  const load = Mod._load;
+  Mod._load = function (request: string, ...rest: unknown[]) {
+    return request === 'server-only' ? {} : load.call(this, request, ...rest);
+  };
+}
+
+type Row = Record<string, unknown>;
+type Case = { vendor?: Row; total?: number | null; lines?: Row[]; payments?: Row[]; listed?: number | null; tables?: Record<string, Row[]> };
+
+function rowsOf(c: Case): Record<string, Row[]> {
+  return {
+    event_vendors: [
+      {
+        vendor_id: 'v1', event_id: 'e1', category: 'catering', vendor_name: 'Lab Kusina', status: 'contracted',
+        marketplace_vendor_id: 'shop1', manual_vendor_id: null, event_vendor_package_id: null, package_role: null, ...c.vendor,
+      },
+    ],
+    vendor_profiles: [{ vendor_profile_id: 'shop1', business_name: 'Lab Kusina' }],
+    vendor_services: c.listed === null ? [] : [
+      { vendor_service_id: 's1', vendor_profile_id: 'shop1', category: 'catering', starting_price_php: c.listed ?? 35_000, is_active: true },
+    ],
+    event_vendor_line_items: (c.lines ?? []).map((l, i) => ({ line_item_id: `l${i}`, vendor_id: 'v1', due_date: null, is_change_delta: false, label: `Line ${i}`, ...l })),
+    event_vendor_payments: (c.payments ?? []).map((p, i) => ({
+      payment_id: `p${i}`, vendor_id: 'v1', line_item_id: null, paid_at: '2026-12-01', payment_refused_at: null, vendor_confirmed_at: '2026-12-02', ...p,
+    })),
+    ...c.tables,
+  };
+}
+
+function client(c: Case) {
+  const tables = rowsOf(c);
+  const answer = (data: Row[]) => {
+    const q: Row = { then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok, no) };
+    for (const m of ['select', 'eq', 'in', 'is', 'order', 'limit']) q[m] = () => q;
+    // Honoured for the after-event mark, so an ordinary booking does not read as a marked one.
+    q.not = (col: string) => (col === 'work_credit_id' ? answer(data.filter((r) => r[col] != null)) : q);
+    q.maybeSingle = async () => ({ data: data[0] ?? null, error: null });
+    return q;
+  };
+  return {
+    from: (t: string) => answer(tables[t] ?? []),
+    rpc: (name: string) =>
+      answer(name === 'event_vendor_money_read' ? [{ vendor_id: 'v1', total_cost_php: c.total === undefined ? 50_000 : c.total, deposit_paid_php: null, transport_php: null, food_allowance_php: null, pax_surcharge_php: null, money_shown: true }] : []),
+  } as never;
+}
+
+/** What each reader says is agreed and still owed for the booking. */
+async function read(c: Case) {
+  const ledger = await resolveEventMoney(client(c), 'e1');
+  const event = await fetchBudgetSnapshot(client(c), 'e1');
+  const page = (await fetchVendorBudgetSummary(client(c), 'e1', 'v1'))!;
+  return {
+    ledger,
+    page,
+    agreed: [ledger.committed, event.totals.budget, page.itemizedTotal],
+    owed: [ledger.stillOwed, event.totals.remaining, page.remaining],
+  };
+}
+
+const three = (n: number) => [n, n, n];
+
+test('booked at 50,000 with a card from 35,000: 50,000 is agreed and owed', async () => {
+  const r = await read({});
+  assert.deepEqual(r.agreed, three(50_000));
+  assert.deepEqual(r.owed, three(50_000));
+  // The listed price is on neither the ledger nor the supplier's page, and the page does not say "no pricing yet".
+  assert.ok(r.ledger.lines.every((l) => l.source !== 'vendor_service_listing'));
+  assert.deepEqual(r.page.vendorControlledItems, []);
+  assert.equal(r.page.priceSource, 'service');
+});
+
+test('…a listed price above the agreed one does not stand in either', async () => {
+  assert.deepEqual((await read({ listed: 80_000 })).agreed, three(50_000));
+});
+
+test('…with a payment recorded, what is owed follows the agreed total', async () => {
+  const r = await read({ payments: [{ amount_php: 20_000 }] });
+  assert.deepEqual(r.agreed, three(50_000));
+  assert.deepEqual(r.owed, three(30_000));
+});
+
+test('…with a change both sides agreed, the change rides on the agreed total', async () => {
+  const lines = [{ amount_php: -5_000, is_change_delta: true }];
+  const r = await read({ lines });
+  assert.deepEqual(r.agreed, three(45_000));
+  assert.equal(r.page.agreedBeforeChanges, 50_000);
+  assert.equal(agreedTotalNow(50_000, lines), 45_000, 'the payment plan reads the same total');
+});
+
+test('…with breakdown lines, the lines draw the total and never change it', async () => {
+  const whole = await read({ lines: [{ amount_php: 30_000, due_date: '2027-01-10' }, { amount_php: 20_000 }] });
+  assert.deepEqual(whole.agreed, three(50_000));
+  assert.deepEqual(whole.ledger.lines.map((l) => l.amountPhp).sort(), [20_000, 30_000]);
+  const part = await read({ lines: [{ amount_php: 2_000 }] });
+  assert.deepEqual(part.agreed, three(50_000), 'one small line stood in for the whole price');
+  assert.deepEqual(part.ledger.lines.map((l) => l.amountPhp).sort(), [2_000, 48_000]);
+  const over = await read({ lines: [{ amount_php: 60_000 }] });
+  assert.deepEqual(over.agreed, three(50_000));
+});
+
+test('booked with an agreed total and no listed price: one small line does not become the whole price', async () => {
+  const r = await read({ listed: null, lines: [{ amount_php: 2_000 }] });
+  assert.deepEqual(r.agreed, three(50_000));
+  assert.equal(r.page.agreedTotalStands, true);
+  assert.deepEqual((await read({ listed: null })).agreed, three(50_000));
+});
+
+test('a supplier the hosts typed by hand: their own lines are still the price', async () => {
+  const r = await read({ vendor: { marketplace_vendor_id: null, manual_vendor_id: 'm1' }, lines: [{ amount_php: 60_000 }] });
+  assert.deepEqual(r.agreed, three(60_000));
+  assert.ok(!r.page.agreedTotalStands);
+});
+
+test('the card says what a line does: it breaks the agreed total down, and says when the lines pass it', async () => {
+  const card = async (c: Case) => {
+    const { VendorItemizationCard } = await import('@/app/dashboard/[eventId]/_components/vendor-itemization-card');
+    const summary = (await fetchVendorBudgetSummary(client(c), 'e1', 'v1'))!;
+    const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
+    const { ToastProvider } = await import('@/app/_components/toast/toast-provider');
+    const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as never;
+    const drawn = createElement(VendorItemizationCard, { summary, eventId: 'e1' } as never);
+    return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, createElement(ToastProvider, null, drawn))).replace(/<!-- -->/g, '');
+  };
+  const LINE = 'Lines show what the agreed total covers. If the price changed, agree on it with the supplier in chat.';
+  for (const listed of [35_000, null]) {
+    const html = await card({ listed, lines: [{ amount_php: 2_000 }] });
+    assert.ok(html.includes('Break down this price') && html.includes(LINE));
+    assert.doesNotMatch(html, /Add an extra|Add extra|shared pricing yet|Awaiting pricing|add up to/);
+  }
+  const over = await card({ lines: [{ amount_php: 60_000 }] });
+  assert.match(over, /Your lines add up to ₱60,000(\.00)?, more than the agreed total of ₱50,000(\.00)?\./);
+  // A shop still being considered keeps the words it had, and so does a supplier the hosts typed.
+  const considering = await card({ vendor: { status: 'considering' }, total: null });
+  assert.match(considering, /Add an extra not on the supplier/);
+  assert.doesNotMatch(considering, /Break down this price/);
+  assert.match(await card({ vendor: { marketplace_vendor_id: null }, lines: [{ amount_php: 2_000 }] }), /Add line item/);
+});
+
+test('a supplier still being considered keeps the listed price, as an estimate', async () => {
+  const r = await read({ vendor: { status: 'considering' }, total: null });
+  assert.equal(r.ledger.committed, 0);
+  assert.equal(r.ledger.stillOwed, 0);
+  assert.equal(r.ledger.estimated, 35_000);
+  assert.equal(r.page.vendorControlledItems.length, 1);
+});
+
+test('a booked package reads its agreed total on the ledger, never the listed price', async () => {
+  const r = await read({ vendor: { package_role: 'anchor', event_vendor_package_id: 'b1' } });
+  assert.equal(r.ledger.committed, 50_000);
+});
+
+test('a booking with no agreed total is left as it was', async () => {
+  assert.deepEqual((await read({ total: null })).agreed, three(35_000));
+});
+
+test('the same supplier, claimed after the hosts added and paid it, is booked for all three', async () => {
+  const r = await read({ vendor: { status: 'considering', manual_vendor_id: 'm1' }, payments: [{ amount_php: 10_000 }] });
+  assert.deepEqual(r.agreed, three(50_000));
+});
+
+test('the rule itself: the agreed total stands whatever the lines add up to', () => {
+  for (const breakdown of [0, 2_000, 50_000, 70_000, -1_000]) {
+    const r = resolveAgreedTotal({ headline: 50_000, catalogue: 0, breakdown, changes: 1_000, agreedTotalStands: true });
+    assert.equal(r.basePart, 50_000);
+    assert.equal(r.agreed, 51_000);
+    assert.equal(r.pricePart + r.breakdownPart, r.basePart);
+  }
+});

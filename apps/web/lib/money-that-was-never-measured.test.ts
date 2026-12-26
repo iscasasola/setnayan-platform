@@ -51,7 +51,9 @@ const PAYMENT = { payment_id: 'p1', event_id: 'e1', vendor_id: 'v1', amount_php:
 function stub(byTable: Record<string, { data: unknown; error: unknown }>): SupabaseClient {
   const make = (result: { data: unknown; error: unknown }) => {
     const b: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'is', 'in', 'order', 'limit', 'not']) b[m] = () => b;
+    for (const m of ['select', 'eq', 'is', 'in', 'order', 'limit']) b[m] = () => b;
+    // Honoured for the after-event mark: an ordinary booking carries none.
+    b.not = (col: string) => (col === 'work_credit_id' ? make({ data: result.error ? null : [], error: result.error }) : b);
     b.maybeSingle = () => Promise.resolve(result);
     b.then = (res: (v: unknown) => unknown) => Promise.resolve(result).then(res);
     return b;
@@ -154,7 +156,7 @@ test('the card never prints a peso figure it did not measure', () => {
   assert.match(src, /paymentsMeasured \? formatPhp\(paidTotal\) : '—'/, 'Paid must be gated');
   assert.match(
     src,
-    /balance\.state === 'unknown' \? '—' : formatPhp\(balance\.amountPhp\)/,
+    /balance\.state === 'unknown' \? '—' : balance\.state === 'untracked' \? 'Not tracked' : formatPhp\(balance\.amountPhp\)/,
     'the balance cell must be gated on the measured state, not printed unconditionally',
   );
   assert.match(

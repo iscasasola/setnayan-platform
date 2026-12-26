@@ -25,6 +25,7 @@
  *
  * 🔒 lib/your-booking.test.ts
  */
+import { REGISTERED_AFTER_LINE } from './registered-after';
 import type { ClientPaymentView } from './client-payment-view';
 import { PRICE_BADGE, type PriceBadgeTone } from './price-summary';
 
@@ -56,6 +57,8 @@ export type YourBookingInput = {
    * (a claimed booking the couple recorded has none).
    */
   quoteLines: readonly string[] | null | undefined;
+  /** 🤝 Registered after the event: one sentence in place of the figures. */
+  notTracked?: boolean;
   peso: (php: number) => string;
 };
 
@@ -70,6 +73,7 @@ export function coversLine(lines: readonly string[]): string | null {
 
 export function yourBookingView(i: YourBookingInput): YourBookingView {
   const { pay, peso } = i;
+  if (i.notTracked) return { figures: [], note: REGISTERED_AFTER_LINE, next: null, covers: null };
   const dash = '—';
   const figures = [
     { key: 'price' as const, label: 'Price', value: pay.agreedPhp === null ? dash : peso(pay.agreedPhp) },

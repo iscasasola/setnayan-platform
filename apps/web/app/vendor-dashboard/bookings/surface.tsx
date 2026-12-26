@@ -1,3 +1,4 @@
+import { readChatLastLines } from '@/lib/chat-last-lines';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import Link from 'next/link';
 import { routes } from '@/lib/routes';
@@ -291,18 +292,9 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
   // `in.()` — a URL the gateway refuses past ~600 ids, and a read capped at 600
   // messages, so a busy shop's previews went blank. Now it asks about at most
   // one page of threads. The reducer keeps the FIRST row per thread
-  // (newest-first); the `.limit(600)` can still cost a preview if the threads
-  // on one page hold more than 600 messages between them — never a row.
+  // (`readChatLastLines` hands one per thread).
   const pageThreadIds = bookingsPage.items.map((t) => t.thread_id);
-  const { data: latestMessages, error: latestMessagesError } =
-    pageThreadIds.length > 0
-      ? await supabase
-          .from('chat_messages')
-          .select('thread_id,body,sender_role,created_at')
-          .in('thread_id', pageThreadIds)
-          .order('created_at', { ascending: false })
-          .limit(600)
-      : { data: [] as { thread_id: string; body: string; sender_role: string; created_at: string }[], error: null };
+  const { data: latestMessages, error: latestMessagesError } = await readChatLastLines(supabase, pageThreadIds);
   // A refused read of the last messages is not "No messages yet." on every row: each row says it could not be read.
   const previewsUnread = Boolean(latestMessagesError);
   if (latestMessagesError) logQueryError('vendorBookings.latestMessages', latestMessagesError, { threads: pageThreadIds.length }, 'graceful_degrade');

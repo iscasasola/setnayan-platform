@@ -14,6 +14,8 @@ import { checkMoneyInvariant, computeEventMoney, type VendorMoneyRow } from './b
 import { buildBudgetList } from './budget-page-view';
 import { budgetExportCsv } from './budget-export';
 import { budgetPdfDoc } from './budget-pdf';
+import { chatStrip } from './client-chat-strip';
+import { yourBookingView } from './your-booking';
 import { describeSupplierBalance, renderBudgetIcs, type VendorBudgetSummary } from './budget';
 import { moneyStep, moneyStepLine } from './accepted-quote-terms';
 import { depositStepOf } from './deposit-pay-step';
@@ -253,4 +255,35 @@ test('the Budget page hands the untracked amount all the way to the totals', () 
   assert.match(at('page.tsx'), /notTrackedPhp: money\?\.notTracked \?\? 0/);
   assert.match(at('_components/budget-screen.tsx'), /notTrackedPhp=\{summary\.notTrackedPhp\}/);
   assert.match(at('_components/budget-summary.tsx'), /<Peso value=\{notTrackedPhp\}/);
+});
+
+test('the shop’s client page says the payments are not tracked, never that they could not load', () => {
+  // The figures are absent on such a booking, which is what a failed read looks like.
+  const pay = { paidPhp: null, agreedPhp: null, collectPhp: null, collectAtLeast: false, partial: true, next: null } as unknown as Parameters<typeof yourBookingView>[0]['pay'];
+  const peso = (n: number) => `₱${n}`;
+  const box = (notTracked: boolean) =>
+    chatStrip({ isBooked: true, todayIso: '2026-12-26', peso, paid: null, notTracked, quote: undefined, theirAsk: undefined, next: undefined, forms: { open: 0, sent: 0 } }).find((b) => b.key === 'money')!;
+  assert.deepEqual([box(true).label, box(true).value, box(true).failed], ['Payments', 'Not tracked', false]);
+  assert.equal(box(false).failed, true);
+  const view = yourBookingView({ pay, quoteLines: undefined, notTracked: true, peso });
+  assert.deepEqual([view.figures.length, view.note, view.next], [0, REGISTERED_AFTER_LINE, null]);
+  const page = readFileSync('app/vendor-dashboard/clients/[eventId]/page.tsx', 'utf8');
+  assert.equal(page.split('notTracked: paymentsNotTracked').length - 1, 4);
+});
+
+test('no quote on it waits for the hosts’ answer', () => {
+  const at = (p: string) => readFileSync(`app/dashboard/[eventId]/vendors/[vendorId]/workspace/${p}`, 'utf8');
+  assert.match(at('page.tsx'), /registeredAfter=\{paymentsNotTracked\}/);
+  assert.match(at('page.tsx'), /quoteToDecide: moneyHidden \|\| paymentsNotTracked \? false/);
+  assert.match(at('_components/vendor-proposals-card.tsx'), /p\.status === 'sent' && !registeredAfter \? 'Awaiting your reply'/);
+});
+
+test('Admin’s price form is drawn off for an admin who may not set it', () => {
+  const src = readFileSync('app/admin/booking-fees/credits-to-look-at.tsx', 'utf8');
+  assert.match(src, /<AreaFence area="prices_promos" level="escalated">\s*<CreditPriceForm/);
+});
+
+test('what is left on it is not drawn as settled', () => {
+  const src = readFileSync('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx', 'utf8');
+  assert.match(src, /balance\.state === 'untracked' \? 'default' : 'good'/);
 });

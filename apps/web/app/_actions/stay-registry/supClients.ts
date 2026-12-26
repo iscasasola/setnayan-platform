@@ -37,6 +37,7 @@ const HANDOVER_REFUSED: Readonly<Record<string, string>> = {
 export const HANDOVER_SENT = 'Handover sent — the couple will confirm receipt.';
 const ASK_REFUSED: Readonly<Record<string, string>> = {
   amount: 'Put in an amount above zero.',
+  pastdate: 'That day has already passed. Pick today or a later day.',
   notbooked: 'You can only ask a customer who has booked you.',
   nottracked: REGISTERED_AFTER_LINE,
   unknown: 'We couldn’t check this booking just now. Nothing was sent. Try again.',

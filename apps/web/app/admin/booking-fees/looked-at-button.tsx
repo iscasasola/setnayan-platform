@@ -12,7 +12,7 @@ export function LookedAtButton({ creditId }: { creditId: string }) {
     <form action={act} className="flex items-center gap-2">
       <input type="hidden" name="looked_credit_id" value={creditId} />
       {state.message && !state.ok ? (
-        <span role="alert" className="text-[13px] text-[rgb(var(--color-danger))]">
+        <span role="alert" className="text-sn-md text-[rgb(var(--color-danger))]">
           {state.message}
         </span>
       ) : null}

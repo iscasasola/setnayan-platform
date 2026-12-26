@@ -134,7 +134,7 @@ export function WorkedOurEvent({ eventId, face }: { eventId: string; face: HostC
       <ConfirmDialog
         open={removing !== null}
         title={`Remove ${removing?.name ?? 'them'}?`}
-        body="Their name and their photos leave your Story. You can add them again while the 30 days are open."
+        body={`Their name and their photos leave your Story.${face.until ? ` You can add them again until ${face.until}.` : ''}`}
         confirmLabel="Remove"
         cancelLabel="Keep"
         destructive

@@ -187,7 +187,7 @@ $$;
 ALTER TABLE public.event_vendors ADD COLUMN IF NOT EXISTS work_credit_id UUID;
 COMMENT ON COLUMN public.event_vendors.work_credit_id IS
   'Set when the booking was registered after the event (work_credit_book). Its payments are not tracked: it counts at its total and owes nothing. Cleared when the booking ends or is agreed again.';
-GRANT SELECT (work_credit_id) ON public.event_vendors TO authenticated;
+GRANT SELECT (work_credit_id) ON public.event_vendors TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.event_vendors_registered_after_the_event()
 RETURNS TRIGGER

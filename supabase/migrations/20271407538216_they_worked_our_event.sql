@@ -48,9 +48,7 @@ CREATE TABLE IF NOT EXISTS public.event_work_credit_looks (
 ALTER TABLE public.event_work_credit_looks ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.event_work_credit_looks FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.event_work_credit_looks TO service_role;
-DROP POLICY IF EXISTS event_work_credit_looks_admin_read ON public.event_work_credit_looks;
-CREATE POLICY event_work_credit_looks_admin_read ON public.event_work_credit_looks
-  FOR SELECT TO authenticated USING ((SELECT public.is_admin()));
+-- Read and written by Setnayan's server only: no browser role holds a grant, so there is no policy either.
 
 -- 'open' from the day after the last day, up to and including day 30. Otherwise why not.
 CREATE OR REPLACE FUNCTION public.work_credit_window(p_event_id UUID)

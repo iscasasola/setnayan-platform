@@ -17,6 +17,7 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { routes } from '@/lib/routes';
+import { AFTER_THE_DAY_ADD_COLUMNS, addsStillTaken, afterTheDayAdds } from '@/lib/after-the-day-adds';
 
 /**
  * Open a vendor_disputes row so the demotion cron has input (cross-account QA,
@@ -528,17 +529,22 @@ export async function coupleConfirmReceived(formData: FormData) {
           .select('user_id')
           .eq('vendor_profile_id', marketplaceVendorId)
           .maybeSingle(),
-        admin.from('events').select('display_name').eq('event_id', eventId).maybeSingle(),
+        admin.from('events').select(`display_name, ${AFTER_THE_DAY_ADD_COLUMNS}`).eq('event_id', eventId).maybeSingle(),
       ]);
       const vendorUserId = (profileRow as { user_id: string | null } | null)?.user_id ?? null;
       if (vendorUserId) {
         const coupleName =
           (eventRow as { display_name: string | null } | null)?.display_name ?? 'The couple';
+        const day = eventRow as { event_date?: string | null; event_end_date?: string | null; archived?: boolean | null } | null;
+        const storyOpen = addsStillTaken(
+          afterTheDayAdds({ eventDate: day?.event_date, eventEndDate: day?.event_end_date, archived: day?.archived }),
+        );
         await emitNotification({
           userId: vendorUserId,
           type: 'completion_accepted',
           title: `${coupleName} confirmed your service`,
-          body: `${coupleName} confirmed they received everything — add a moment to their story.`,
+          // The Story takes a supplier's photos for 30 days after the event: past that, the notice offers nothing closed.
+          body: `${coupleName} confirmed they received everything${storyOpen ? ' — add a moment to their story' : ''}.`,
           relatedUrl: routes.vendorDashboard.clients.editorialMedia(eventId),
           eventId,
         });

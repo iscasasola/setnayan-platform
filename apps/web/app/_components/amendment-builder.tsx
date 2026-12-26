@@ -26,7 +26,7 @@ export function AmendmentBuilder({
   initial,
   onCancel,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<unknown>;
   threadId: string;
   returnPath: string;
   amendmentId?: string;

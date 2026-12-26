@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8897
+# facts: 8894
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     701
 #   col       6367
-#   policy    1366
+#   policy    1360
 #   view      9
-#   func      450
+#   func      453
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -54,8 +54,8 @@ tpriv	public.booking_changes|authenticated	S
 tpriv	public.booking_fee_disputes|authenticated	S
 tpriv	public.booking_fee_ledger|authenticated	SIUD
 tpriv	public.booking_gift_lines|authenticated	S
-tpriv	public.booking_handovers|anon	SIUD
-tpriv	public.booking_handovers|authenticated	SIUD
+tpriv	public.booking_handovers|anon	S
+tpriv	public.booking_handovers|authenticated	S
 tpriv	public.bouquet_designs|authenticated	S
 tpriv	public.budget_allocation_config|anon	SIUD
 tpriv	public.budget_allocation_config|authenticated	SIUD
@@ -140,8 +140,8 @@ tpriv	public.event_access_requests|authenticated	S
 tpriv	public.event_action_log|anon	SIUD
 tpriv	public.event_action_log|authenticated	SIUD
 tpriv	public.event_activity_picks|authenticated	SIUD
-tpriv	public.event_appointments|anon	SIUD
-tpriv	public.event_appointments|authenticated	SIUD
+tpriv	public.event_appointments|anon	S
+tpriv	public.event_appointments|authenticated	S
 tpriv	public.event_bench_arrangement|authenticated	SIUD
 tpriv	public.event_blocked_users|authenticated	SIUD
 tpriv	public.event_build_picks|anon	SIUD
@@ -421,10 +421,10 @@ tpriv	public.platform_package_catalog|authenticated	SIUD
 tpriv	public.platform_secret_rotations|authenticated	SIUD
 tpriv	public.platform_settings|authenticated	S
 tpriv	public.promo_free_windows|authenticated	SIUD
-tpriv	public.proposal_amendment_items|anon	SIUD
-tpriv	public.proposal_amendment_items|authenticated	SIUD
-tpriv	public.proposal_amendments|anon	SIUD
-tpriv	public.proposal_amendments|authenticated	SIUD
+tpriv	public.proposal_amendment_items|anon	S
+tpriv	public.proposal_amendment_items|authenticated	S
+tpriv	public.proposal_amendments|anon	S
+tpriv	public.proposal_amendments|authenticated	S
 tpriv	public.push_subscriptions|anon	SIUD
 tpriv	public.push_subscriptions|authenticated	SIUD
 tpriv	public.rate_limit_hits|authenticated	SIUD
@@ -503,7 +503,7 @@ tpriv	public.supplier_scan_review_skips|authenticated	S
 tpriv	public.supplier_scan_sessions|authenticated	S
 tpriv	public.supplier_scan_settings|authenticated	SIUD
 tpriv	public.supplier_today_put_offs|authenticated	SIUD
-tpriv	public.taxonomy_category_requests|authenticated	SIUD
+tpriv	public.taxonomy_category_requests|authenticated	SD
 tpriv	public.thread_calls|anon	SIUD
 tpriv	public.thread_calls|authenticated	SIUD
 tpriv	public.thread_service_interests|anon	SIUD
@@ -547,17 +547,17 @@ tpriv	public.vendor_bot_replies|anon	SIUD
 tpriv	public.vendor_bot_replies|authenticated	SIUD
 tpriv	public.vendor_bouquet_makers|authenticated	S
 tpriv	public.vendor_branch_papers|authenticated	S
-tpriv	public.vendor_branches|authenticated	SIUD
+tpriv	public.vendor_branches|authenticated	SD
 tpriv	public.vendor_cake_makers|authenticated	S
 tpriv	public.vendor_calendar_blocks|anon	SD
 tpriv	public.vendor_calendar_blocks|authenticated	SD
 tpriv	public.vendor_calendar_day_states|authenticated	SD
-tpriv	public.vendor_change_orders|anon	SIUD
-tpriv	public.vendor_change_orders|authenticated	SIUD
+tpriv	public.vendor_change_orders|anon	SD
+tpriv	public.vendor_change_orders|authenticated	SD
 tpriv	public.vendor_client_invites|authenticated	S
 tpriv	public.vendor_client_notes|authenticated	SIUD
-tpriv	public.vendor_contracts|anon	SIUD
-tpriv	public.vendor_contracts|authenticated	SIUD
+tpriv	public.vendor_contracts|anon	S
+tpriv	public.vendor_contracts|authenticated	S
 tpriv	public.vendor_correction_requests|anon	SIUD
 tpriv	public.vendor_correction_requests|authenticated	SIUD
 tpriv	public.vendor_coverages|anon	SIUD
@@ -591,8 +591,8 @@ tpriv	public.vendor_graph_unlocks_kept|authenticated	S
 tpriv	public.vendor_guest_deliveries|authenticated	SIUD
 tpriv	public.vendor_guest_reviews|authenticated	S
 tpriv	public.vendor_hub_tool_entries|authenticated	SD
-tpriv	public.vendor_ig_media|anon	SIUD
-tpriv	public.vendor_ig_media|authenticated	SIUD
+tpriv	public.vendor_ig_media|anon	SD
+tpriv	public.vendor_ig_media|authenticated	SD
 tpriv	public.vendor_ig_oauth_state|authenticated	SIUD
 tpriv	public.vendor_image_flags|authenticated	SIUD
 tpriv	public.vendor_image_hashes|authenticated	SIUD
@@ -601,14 +601,14 @@ tpriv	public.vendor_invites|anon	SIUD
 tpriv	public.vendor_invites|authenticated	SIUD
 tpriv	public.vendor_lines|authenticated	SIUD
 tpriv	public.vendor_lock_proposals|authenticated	SIUD
-tpriv	public.vendor_locked_qr_tokens|anon	SIUD
-tpriv	public.vendor_locked_qr_tokens|authenticated	SIUD
+tpriv	public.vendor_locked_qr_tokens|anon	S
+tpriv	public.vendor_locked_qr_tokens|authenticated	S
 tpriv	public.vendor_maker_charges|authenticated	S
 tpriv	public.vendor_maker_price_notices|authenticated	S
 tpriv	public.vendor_maker_subscriptions|authenticated	S
 tpriv	public.vendor_member_token_wallets|authenticated	SIUD
 tpriv	public.vendor_offer_cards|authenticated	SIUD
-tpriv	public.vendor_offers|authenticated	SIUD
+tpriv	public.vendor_offers|authenticated	SD
 tpriv	public.vendor_offline_code_uses|authenticated	S
 tpriv	public.vendor_offline_writes|authenticated	S
 tpriv	public.vendor_own_link_gifts|authenticated	S
@@ -621,7 +621,7 @@ tpriv	public.vendor_packages|authenticated	SIUD
 tpriv	public.vendor_papic_captures|anon	SIUD
 tpriv	public.vendor_papic_captures|authenticated	SIUD
 tpriv	public.vendor_papic_portfolio_credit_grants|authenticated	S
-tpriv	public.vendor_papic_portfolio_photos|authenticated	SI
+tpriv	public.vendor_papic_portfolio_photos|authenticated	S
 tpriv	public.vendor_partnerships|anon	SIUD
 tpriv	public.vendor_partnerships|authenticated	SIUD
 tpriv	public.vendor_pay_plans|authenticated	SIU
@@ -644,7 +644,7 @@ tpriv	public.vendor_push_tokens|anon	SIUD
 tpriv	public.vendor_push_tokens|authenticated	SIUD
 tpriv	public.vendor_qr_media_flags|authenticated	SIUD
 tpriv	public.vendor_questions|authenticated	SIU
-tpriv	public.vendor_recommendation_feedback|authenticated	SIUD
+tpriv	public.vendor_recommendation_feedback|authenticated	SD
 tpriv	public.vendor_recommendation_optins|authenticated	SIUD
 tpriv	public.vendor_recommendations|anon	SIUD
 tpriv	public.vendor_recommendations|authenticated	SIUD
@@ -652,8 +652,8 @@ tpriv	public.vendor_reply_templates|anon	SIUD
 tpriv	public.vendor_reply_templates|authenticated	SIUD
 tpriv	public.vendor_reuse_requests|authenticated	SIUD
 tpriv	public.vendor_review_appeals|authenticated	SIUD
-tpriv	public.vendor_review_flags|anon	SIUD
-tpriv	public.vendor_review_flags|authenticated	SIUD
+tpriv	public.vendor_review_flags|anon	SD
+tpriv	public.vendor_review_flags|authenticated	SD
 tpriv	public.vendor_reviews|anon	SIUD
 tpriv	public.vendor_reviews|authenticated	SIUD
 tpriv	public.vendor_ring_makers|authenticated	S
@@ -668,8 +668,8 @@ tpriv	public.vendor_screen_name_sequences|authenticated	SIUD
 tpriv	public.vendor_service_addons|anon	SIUD
 tpriv	public.vendor_service_addons|authenticated	SIUD
 tpriv	public.vendor_service_agents|authenticated	SIUD
-tpriv	public.vendor_service_attributes|anon	SIUD
-tpriv	public.vendor_service_attributes|authenticated	SIUD
+tpriv	public.vendor_service_attributes|anon	SD
+tpriv	public.vendor_service_attributes|authenticated	SD
 tpriv	public.vendor_service_card_hides|authenticated	SD
 tpriv	public.vendor_service_discounts|anon	SIUD
 tpriv	public.vendor_service_discounts|authenticated	SIUD
@@ -975,17 +975,17 @@ col	public.booking_gift_lines.price_centavos	anon=- authenticated=S
 col	public.booking_gift_lines.service_code	anon=- authenticated=S
 col	public.booking_gift_lines.title	anon=- authenticated=S
 col	public.booking_gift_lines.vendor_profile_id	anon=- authenticated=S
-col	public.booking_handovers.couple_acknowledged_at	anon=SIU authenticated=SIU
-col	public.booking_handovers.created_at	anon=SIU authenticated=SIU
-col	public.booking_handovers.delivered_at	anon=SIU authenticated=SIU
-col	public.booking_handovers.event_id	anon=SIU authenticated=SIU
-col	public.booking_handovers.event_vendor_id	anon=SIU authenticated=SIU
-col	public.booking_handovers.handover_id	anon=SIU authenticated=SIU
-col	public.booking_handovers.kind	anon=SIU authenticated=SIU
-col	public.booking_handovers.label	anon=SIU authenticated=SIU
-col	public.booking_handovers.payload	anon=SIU authenticated=SIU
-col	public.booking_handovers.status	anon=SIU authenticated=SIU
-col	public.booking_handovers.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.booking_handovers.couple_acknowledged_at	anon=S authenticated=S
+col	public.booking_handovers.created_at	anon=S authenticated=S
+col	public.booking_handovers.delivered_at	anon=S authenticated=S
+col	public.booking_handovers.event_id	anon=S authenticated=SI
+col	public.booking_handovers.event_vendor_id	anon=S authenticated=SI
+col	public.booking_handovers.handover_id	anon=S authenticated=S
+col	public.booking_handovers.kind	anon=S authenticated=SI
+col	public.booking_handovers.label	anon=S authenticated=SI
+col	public.booking_handovers.payload	anon=S authenticated=SI
+col	public.booking_handovers.status	anon=S authenticated=SI
+col	public.booking_handovers.vendor_profile_id	anon=S authenticated=SI
 col	public.bouquet_designs.config	anon=- authenticated=S
 col	public.bouquet_designs.counts	anon=- authenticated=S
 col	public.bouquet_designs.created_at	anon=- authenticated=S
@@ -1614,22 +1614,22 @@ col	public.earned_token_vouchers.tokens_granted	anon=- authenticated=SIU
 col	public.earned_token_vouchers.tokens_remaining	anon=- authenticated=SIU
 col	public.earned_token_vouchers.vendor_id	anon=- authenticated=SIU
 col	public.earned_token_vouchers.voucher_id	anon=- authenticated=SIU
-col	public.editorial_vendor_media.boomerang_r2_key	anon=S authenticated=SIU
-col	public.editorial_vendor_media.caption	anon=S authenticated=SIU
-col	public.editorial_vendor_media.created_at	anon=S authenticated=SIU
-col	public.editorial_vendor_media.created_by	anon=S authenticated=SIU
-col	public.editorial_vendor_media.event_id	anon=S authenticated=SIU
-col	public.editorial_vendor_media.event_vendor_id	anon=S authenticated=SIU
-col	public.editorial_vendor_media.hidden_by_couple	anon=S authenticated=SIU
-col	public.editorial_vendor_media.media_id	anon=S authenticated=SIU
-col	public.editorial_vendor_media.media_type	anon=S authenticated=SIU
+col	public.editorial_vendor_media.boomerang_r2_key	anon=S authenticated=S
+col	public.editorial_vendor_media.caption	anon=S authenticated=S
+col	public.editorial_vendor_media.created_at	anon=S authenticated=S
+col	public.editorial_vendor_media.created_by	anon=S authenticated=S
+col	public.editorial_vendor_media.event_id	anon=S authenticated=S
+col	public.editorial_vendor_media.event_vendor_id	anon=S authenticated=S
+col	public.editorial_vendor_media.hidden_by_couple	anon=S authenticated=SU
+col	public.editorial_vendor_media.media_id	anon=S authenticated=S
+col	public.editorial_vendor_media.media_type	anon=S authenticated=S
 col	public.editorial_vendor_media.moderation_state	anon=S authenticated=S
-col	public.editorial_vendor_media.public_id	anon=S authenticated=SIU
-col	public.editorial_vendor_media.sort_order	anon=S authenticated=SIU
+col	public.editorial_vendor_media.public_id	anon=S authenticated=S
+col	public.editorial_vendor_media.sort_order	anon=S authenticated=S
 col	public.editorial_vendor_media.status	anon=S authenticated=SU
-col	public.editorial_vendor_media.still_r2_key	anon=S authenticated=SIU
-col	public.editorial_vendor_media.updated_at	anon=S authenticated=SIU
-col	public.editorial_vendor_media.vendor_profile_id	anon=S authenticated=SIU
+col	public.editorial_vendor_media.still_r2_key	anon=S authenticated=S
+col	public.editorial_vendor_media.updated_at	anon=S authenticated=S
+col	public.editorial_vendor_media.vendor_profile_id	anon=S authenticated=S
 col	public.event_access_requests.answerable_by_coordinator	anon=- authenticated=S
 col	public.event_access_requests.created_at	anon=- authenticated=SIU
 col	public.event_access_requests.decided_at	anon=- authenticated=SIU
@@ -1659,25 +1659,25 @@ col	public.event_activity_picks.activity_id	anon=- authenticated=SIU
 col	public.event_activity_picks.created_at	anon=- authenticated=SIU
 col	public.event_activity_picks.event_id	anon=- authenticated=SIU
 col	public.event_activity_picks.scheduled_block_id	anon=- authenticated=SIU
-col	public.event_appointments.appointment_id	anon=SIU authenticated=SIU
-col	public.event_appointments.created_at	anon=SIU authenticated=SIU
-col	public.event_appointments.custom_label	anon=SIU authenticated=SIU
-col	public.event_appointments.duration_min	anon=SIU authenticated=SIU
-col	public.event_appointments.event_id	anon=SIU authenticated=SIU
-col	public.event_appointments.initiated_by	anon=SIU authenticated=SIU
-col	public.event_appointments.kind	anon=SIU authenticated=SIU
-col	public.event_appointments.location	anon=SIU authenticated=SIU
-col	public.event_appointments.note	anon=SIU authenticated=SIU
-col	public.event_appointments.previous_scheduled_at	anon=SIU authenticated=SIU
-col	public.event_appointments.proposed_by_user_id	anon=SIU authenticated=SIU
-col	public.event_appointments.room_created_at	anon=SIU authenticated=SIU
-col	public.event_appointments.room_created_by	anon=SIU authenticated=SIU
-col	public.event_appointments.scheduled_at	anon=SIU authenticated=SIU
-col	public.event_appointments.status	anon=SIU authenticated=SIU
-col	public.event_appointments.thread_id	anon=SIU authenticated=SIU
-col	public.event_appointments.type	anon=SIU authenticated=SIU
-col	public.event_appointments.updated_at	anon=SIU authenticated=SIU
-col	public.event_appointments.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.event_appointments.appointment_id	anon=S authenticated=S
+col	public.event_appointments.created_at	anon=S authenticated=S
+col	public.event_appointments.custom_label	anon=S authenticated=SI
+col	public.event_appointments.duration_min	anon=S authenticated=SIU
+col	public.event_appointments.event_id	anon=S authenticated=SI
+col	public.event_appointments.initiated_by	anon=S authenticated=SIU
+col	public.event_appointments.kind	anon=S authenticated=SI
+col	public.event_appointments.location	anon=S authenticated=SIU
+col	public.event_appointments.note	anon=S authenticated=SI
+col	public.event_appointments.previous_scheduled_at	anon=S authenticated=SU
+col	public.event_appointments.proposed_by_user_id	anon=S authenticated=SIU
+col	public.event_appointments.room_created_at	anon=S authenticated=SU
+col	public.event_appointments.room_created_by	anon=S authenticated=SU
+col	public.event_appointments.scheduled_at	anon=S authenticated=SIU
+col	public.event_appointments.status	anon=S authenticated=SIU
+col	public.event_appointments.thread_id	anon=S authenticated=SI
+col	public.event_appointments.type	anon=S authenticated=SI
+col	public.event_appointments.updated_at	anon=S authenticated=SU
+col	public.event_appointments.vendor_profile_id	anon=S authenticated=SI
 col	public.event_bench_arrangement.created_at	anon=- authenticated=SIU
 col	public.event_bench_arrangement.event_id	anon=- authenticated=SIU
 col	public.event_bench_arrangement.position	anon=- authenticated=SIU
@@ -4510,31 +4510,31 @@ col	public.promo_free_windows.show_banner	anon=- authenticated=SIU
 col	public.promo_free_windows.starts_at	anon=- authenticated=SIU
 col	public.promo_free_windows.title	anon=- authenticated=SIU
 col	public.promo_free_windows.updated_at	anon=- authenticated=SIU
-col	public.proposal_amendment_items.amendment_id	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.amount_php	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.created_at	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.delivered_at	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.event_id	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.item_id	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.item_kind	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.label	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.sort_order	anon=SIU authenticated=SIU
-col	public.proposal_amendment_items.vendor_profile_id	anon=SIU authenticated=SIU
-col	public.proposal_amendments.amendment_id	anon=SIU authenticated=SIU
-col	public.proposal_amendments.base_proposal_id	anon=SIU authenticated=SIU
-col	public.proposal_amendments.created_at	anon=SIU authenticated=SIU
-col	public.proposal_amendments.decline_reason	anon=SIU authenticated=SIU
-col	public.proposal_amendments.event_id	anon=SIU authenticated=SIU
-col	public.proposal_amendments.event_vendor_id	anon=SIU authenticated=SIU
-col	public.proposal_amendments.locked_at	anon=SIU authenticated=SIU
-col	public.proposal_amendments.note	anon=SIU authenticated=SIU
-col	public.proposal_amendments.proposed_by_user_id	anon=SIU authenticated=SIU
-col	public.proposal_amendments.public_id	anon=SIU authenticated=SIU
-col	public.proposal_amendments.raised_by	anon=SIU authenticated=SIU
-col	public.proposal_amendments.status	anon=SIU authenticated=SIU
-col	public.proposal_amendments.thread_id	anon=SIU authenticated=SIU
-col	public.proposal_amendments.updated_at	anon=SIU authenticated=SIU
-col	public.proposal_amendments.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.proposal_amendment_items.amendment_id	anon=S authenticated=SI
+col	public.proposal_amendment_items.amount_php	anon=S authenticated=SI
+col	public.proposal_amendment_items.created_at	anon=S authenticated=S
+col	public.proposal_amendment_items.delivered_at	anon=S authenticated=SU
+col	public.proposal_amendment_items.event_id	anon=S authenticated=SI
+col	public.proposal_amendment_items.item_id	anon=S authenticated=S
+col	public.proposal_amendment_items.item_kind	anon=S authenticated=SI
+col	public.proposal_amendment_items.label	anon=S authenticated=SI
+col	public.proposal_amendment_items.sort_order	anon=S authenticated=SI
+col	public.proposal_amendment_items.vendor_profile_id	anon=S authenticated=SI
+col	public.proposal_amendments.amendment_id	anon=S authenticated=S
+col	public.proposal_amendments.base_proposal_id	anon=S authenticated=SI
+col	public.proposal_amendments.created_at	anon=S authenticated=S
+col	public.proposal_amendments.decline_reason	anon=S authenticated=SU
+col	public.proposal_amendments.event_id	anon=S authenticated=SI
+col	public.proposal_amendments.event_vendor_id	anon=S authenticated=SI
+col	public.proposal_amendments.locked_at	anon=S authenticated=SU
+col	public.proposal_amendments.note	anon=S authenticated=SI
+col	public.proposal_amendments.proposed_by_user_id	anon=S authenticated=SI
+col	public.proposal_amendments.public_id	anon=S authenticated=S
+col	public.proposal_amendments.raised_by	anon=S authenticated=SI
+col	public.proposal_amendments.status	anon=S authenticated=SIU
+col	public.proposal_amendments.thread_id	anon=S authenticated=SI
+col	public.proposal_amendments.updated_at	anon=S authenticated=SU
+col	public.proposal_amendments.vendor_profile_id	anon=S authenticated=SI
 col	public.push_subscriptions.auth	anon=SIU authenticated=SIU
 col	public.push_subscriptions.created_at	anon=SIU authenticated=SIU
 col	public.push_subscriptions.endpoint	anon=SIU authenticated=SIU
@@ -5141,19 +5141,19 @@ col	public.supplier_today_put_offs.put_off_by	anon=- authenticated=SIU
 col	public.supplier_today_put_offs.task_key	anon=- authenticated=SIU
 col	public.supplier_today_put_offs.until_day	anon=- authenticated=SIU
 col	public.supplier_today_put_offs.vendor_profile_id	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.created_at	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.mapped_to_canonical	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.proposed_by_vendor_id	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.proposed_label	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.proposed_note	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.request_id	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.resolution_note	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.reviewed_at	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.reviewed_by_admin_id	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.status	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.supplier_seen_at	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.tile_id	anon=- authenticated=SIU
-col	public.taxonomy_category_requests.updated_at	anon=- authenticated=SIU
+col	public.taxonomy_category_requests.created_at	anon=- authenticated=S
+col	public.taxonomy_category_requests.mapped_to_canonical	anon=- authenticated=S
+col	public.taxonomy_category_requests.proposed_by_vendor_id	anon=- authenticated=SI
+col	public.taxonomy_category_requests.proposed_label	anon=- authenticated=SI
+col	public.taxonomy_category_requests.proposed_note	anon=- authenticated=SI
+col	public.taxonomy_category_requests.request_id	anon=- authenticated=S
+col	public.taxonomy_category_requests.resolution_note	anon=- authenticated=S
+col	public.taxonomy_category_requests.reviewed_at	anon=- authenticated=S
+col	public.taxonomy_category_requests.reviewed_by_admin_id	anon=- authenticated=S
+col	public.taxonomy_category_requests.status	anon=- authenticated=S
+col	public.taxonomy_category_requests.supplier_seen_at	anon=- authenticated=S
+col	public.taxonomy_category_requests.tile_id	anon=- authenticated=SI
+col	public.taxonomy_category_requests.updated_at	anon=- authenticated=S
 col	public.thread_calls.call_id	anon=SIU authenticated=SIU
 col	public.thread_calls.ended_at	anon=SIU authenticated=SIU
 col	public.thread_calls.event_id	anon=SIU authenticated=SIU
@@ -5486,21 +5486,21 @@ col	public.vendor_branch_papers.updated_at	anon=- authenticated=S
 col	public.vendor_branch_papers.vendor_profile_id	anon=- authenticated=S
 col	public.vendor_branches.branch_address	anon=- authenticated=SIU
 col	public.vendor_branches.branch_city	anon=- authenticated=SIU
-col	public.vendor_branches.branch_id	anon=- authenticated=SIU
+col	public.vendor_branches.branch_id	anon=- authenticated=S
 col	public.vendor_branches.branch_label	anon=- authenticated=SIU
 col	public.vendor_branches.branch_latitude	anon=- authenticated=SIU
 col	public.vendor_branches.branch_longitude	anon=- authenticated=SIU
-col	public.vendor_branches.branch_radius_km	anon=- authenticated=SIU
+col	public.vendor_branches.branch_radius_km	anon=- authenticated=SI
 col	public.vendor_branches.branch_subscription_active	anon=- authenticated=SIU
-col	public.vendor_branches.cancelled_at	anon=- authenticated=SIU
-col	public.vendor_branches.created_at	anon=- authenticated=SIU
-col	public.vendor_branches.included_in_plan	anon=- authenticated=SIU
-col	public.vendor_branches.parent_vendor_profile_id	anon=- authenticated=SIU
-col	public.vendor_branches.review_reason	anon=- authenticated=SIU
-col	public.vendor_branches.review_state	anon=- authenticated=SIU
-col	public.vendor_branches.review_submitted_at	anon=- authenticated=SIU
-col	public.vendor_branches.reviewed_at	anon=- authenticated=SIU
-col	public.vendor_branches.reviewed_by	anon=- authenticated=SIU
+col	public.vendor_branches.cancelled_at	anon=- authenticated=SU
+col	public.vendor_branches.created_at	anon=- authenticated=S
+col	public.vendor_branches.included_in_plan	anon=- authenticated=SI
+col	public.vendor_branches.parent_vendor_profile_id	anon=- authenticated=SI
+col	public.vendor_branches.review_reason	anon=- authenticated=S
+col	public.vendor_branches.review_state	anon=- authenticated=S
+col	public.vendor_branches.review_submitted_at	anon=- authenticated=S
+col	public.vendor_branches.reviewed_at	anon=- authenticated=S
+col	public.vendor_branches.reviewed_by	anon=- authenticated=S
 col	public.vendor_cake_makers.options	anon=- authenticated=S
 col	public.vendor_cake_makers.updated_at	anon=- authenticated=S
 col	public.vendor_cake_makers.updated_by	anon=- authenticated=S
@@ -5541,23 +5541,23 @@ col	public.vendor_calendar_day_states.updated_at	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.updated_by	anon=- authenticated=S
 col	public.vendor_calendar_day_states.vendor_profile_id	anon=- authenticated=SIU
 col	public.vendor_calendar_day_states.version	anon=- authenticated=S
-col	public.vendor_change_orders.acknowledged_at	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.acknowledged_by_user_id	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.change_order_id	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.created_at	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.decline_reason	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.delta_amount_php	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.description	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.event_id	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.event_vendor_id	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.proposed_by_user_id	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.proposed_due_date	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.raised_by	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.settled_line_item_id	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.status	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.title	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.updated_at	anon=SIU authenticated=SIU
-col	public.vendor_change_orders.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.vendor_change_orders.acknowledged_at	anon=S authenticated=S
+col	public.vendor_change_orders.acknowledged_by_user_id	anon=S authenticated=S
+col	public.vendor_change_orders.change_order_id	anon=S authenticated=S
+col	public.vendor_change_orders.created_at	anon=S authenticated=S
+col	public.vendor_change_orders.decline_reason	anon=S authenticated=S
+col	public.vendor_change_orders.delta_amount_php	anon=S authenticated=SI
+col	public.vendor_change_orders.description	anon=S authenticated=SI
+col	public.vendor_change_orders.event_id	anon=S authenticated=SI
+col	public.vendor_change_orders.event_vendor_id	anon=S authenticated=SI
+col	public.vendor_change_orders.proposed_by_user_id	anon=S authenticated=SI
+col	public.vendor_change_orders.proposed_due_date	anon=S authenticated=SI
+col	public.vendor_change_orders.raised_by	anon=S authenticated=SI
+col	public.vendor_change_orders.settled_line_item_id	anon=S authenticated=S
+col	public.vendor_change_orders.status	anon=S authenticated=SI
+col	public.vendor_change_orders.title	anon=S authenticated=SI
+col	public.vendor_change_orders.updated_at	anon=S authenticated=S
+col	public.vendor_change_orders.vendor_profile_id	anon=S authenticated=SI
 col	public.vendor_client_invites.claimed_at	anon=- authenticated=S
 col	public.vendor_client_invites.claimed_event_id	anon=- authenticated=S
 col	public.vendor_client_invites.client_contact	anon=- authenticated=S
@@ -5583,28 +5583,28 @@ col	public.vendor_client_notes.note_id	anon=- authenticated=SIU
 col	public.vendor_client_notes.remind_at	anon=- authenticated=SIU
 col	public.vendor_client_notes.updated_at	anon=- authenticated=SIU
 col	public.vendor_client_notes.vendor_profile_id	anon=- authenticated=SIU
-col	public.vendor_contracts.cancelled_at	anon=SIU authenticated=SIU
-col	public.vendor_contracts.cancelled_by_user_id	anon=SIU authenticated=SIU
-col	public.vendor_contracts.cancelled_reason	anon=SIU authenticated=SIU
-col	public.vendor_contracts.client_name_at_delete	anon=SIU authenticated=SIU
-col	public.vendor_contracts.contract_id	anon=SIU authenticated=SIU
-col	public.vendor_contracts.created_at	anon=SIU authenticated=SIU
-col	public.vendor_contracts.description	anon=SIU authenticated=SIU
-col	public.vendor_contracts.event_id	anon=SIU authenticated=SIU
-col	public.vendor_contracts.event_vendor_id	anon=SIU authenticated=SIU
-col	public.vendor_contracts.file_name	anon=SIU authenticated=SIU
-col	public.vendor_contracts.file_size_bytes	anon=SIU authenticated=SIU
-col	public.vendor_contracts.file_url	anon=SIU authenticated=SIU
-col	public.vendor_contracts.fully_signed_at	anon=SIU authenticated=SIU
-col	public.vendor_contracts.mime_type	anon=SIU authenticated=SIU
-col	public.vendor_contracts.order_id	anon=SIU authenticated=SIU
-col	public.vendor_contracts.public_id	anon=SIU authenticated=SIU
-col	public.vendor_contracts.sent_for_signature_at	anon=SIU authenticated=SIU
-col	public.vendor_contracts.status	anon=SIU authenticated=SIU
-col	public.vendor_contracts.title	anon=SIU authenticated=SIU
-col	public.vendor_contracts.updated_at	anon=SIU authenticated=SIU
-col	public.vendor_contracts.uploaded_by_user_id	anon=SIU authenticated=SIU
-col	public.vendor_contracts.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.vendor_contracts.cancelled_at	anon=S authenticated=S
+col	public.vendor_contracts.cancelled_by_user_id	anon=S authenticated=S
+col	public.vendor_contracts.cancelled_reason	anon=S authenticated=S
+col	public.vendor_contracts.client_name_at_delete	anon=S authenticated=S
+col	public.vendor_contracts.contract_id	anon=S authenticated=S
+col	public.vendor_contracts.created_at	anon=S authenticated=S
+col	public.vendor_contracts.description	anon=S authenticated=S
+col	public.vendor_contracts.event_id	anon=S authenticated=S
+col	public.vendor_contracts.event_vendor_id	anon=S authenticated=S
+col	public.vendor_contracts.file_name	anon=S authenticated=S
+col	public.vendor_contracts.file_size_bytes	anon=S authenticated=S
+col	public.vendor_contracts.file_url	anon=S authenticated=S
+col	public.vendor_contracts.fully_signed_at	anon=S authenticated=S
+col	public.vendor_contracts.mime_type	anon=S authenticated=S
+col	public.vendor_contracts.order_id	anon=S authenticated=S
+col	public.vendor_contracts.public_id	anon=S authenticated=S
+col	public.vendor_contracts.sent_for_signature_at	anon=S authenticated=S
+col	public.vendor_contracts.status	anon=S authenticated=S
+col	public.vendor_contracts.title	anon=S authenticated=S
+col	public.vendor_contracts.updated_at	anon=S authenticated=S
+col	public.vendor_contracts.uploaded_by_user_id	anon=S authenticated=S
+col	public.vendor_contracts.vendor_profile_id	anon=S authenticated=S
 col	public.vendor_correction_requests.created_at	anon=SIU authenticated=SIU
 col	public.vendor_correction_requests.current_value	anon=SIU authenticated=SIU
 col	public.vendor_correction_requests.decline_reason	anon=SIU authenticated=SIU
@@ -5855,18 +5855,18 @@ col	public.vendor_ig_connections.token_expires_at	anon=- authenticated=S
 col	public.vendor_ig_connections.updated_at	anon=- authenticated=S
 col	public.vendor_ig_connections.vendor_ig_connection_id	anon=- authenticated=S
 col	public.vendor_ig_connections.vendor_profile_id	anon=- authenticated=S
-col	public.vendor_ig_media.caption	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.created_at	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.ig_media_id	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.media_type	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.permalink	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.r2_key	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.show_on_profile	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.synced_at	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.taken_at	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.thumbnail_r2_key	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.vendor_ig_media_id	anon=SIU authenticated=SIU
-col	public.vendor_ig_media.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.vendor_ig_media.caption	anon=S authenticated=S
+col	public.vendor_ig_media.created_at	anon=S authenticated=S
+col	public.vendor_ig_media.ig_media_id	anon=S authenticated=S
+col	public.vendor_ig_media.media_type	anon=S authenticated=S
+col	public.vendor_ig_media.permalink	anon=S authenticated=S
+col	public.vendor_ig_media.r2_key	anon=S authenticated=S
+col	public.vendor_ig_media.show_on_profile	anon=S authenticated=S
+col	public.vendor_ig_media.synced_at	anon=S authenticated=S
+col	public.vendor_ig_media.taken_at	anon=S authenticated=S
+col	public.vendor_ig_media.thumbnail_r2_key	anon=S authenticated=S
+col	public.vendor_ig_media.vendor_ig_media_id	anon=S authenticated=S
+col	public.vendor_ig_media.vendor_profile_id	anon=S authenticated=S
 col	public.vendor_ig_oauth_state.created_at	anon=- authenticated=SIU
 col	public.vendor_ig_oauth_state.initiated_by	anon=- authenticated=SIU
 col	public.vendor_ig_oauth_state.state_token	anon=- authenticated=SIU
@@ -5950,33 +5950,33 @@ col	public.vendor_lock_proposals.proposed_by_user_id	anon=- authenticated=SIU
 col	public.vendor_lock_proposals.resolved_at	anon=- authenticated=SIU
 col	public.vendor_lock_proposals.resolved_by_user_id	anon=- authenticated=SIU
 col	public.vendor_lock_proposals.status	anon=- authenticated=SIU
-col	public.vendor_locked_qr_tokens.block_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.category	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.claimed_at	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.claimed_by_user_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.claimed_event_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.claimed_event_vendor_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.client_name	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.created_at	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.created_by_user_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.event_date	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.event_type	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.initial_paid_php	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.proof_r2_key	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.public_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.quote_line_items	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.remembrance_r2_key	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.schedule_json	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.service_description	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.source_contract_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.status	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.token	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.total_php	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.vendor_profile_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.vendor_service_id	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.vendor_service_ids	anon=SIU authenticated=SIU
-col	public.vendor_locked_qr_tokens.voided_at	anon=SIU authenticated=SIU
+col	public.vendor_locked_qr_tokens.block_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.category	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.claimed_at	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.claimed_by_user_id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.claimed_event_id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.claimed_event_vendor_id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.client_name	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.created_at	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.created_by_user_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.event_date	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.event_type	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.initial_paid_php	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.proof_r2_key	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.public_id	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.quote_line_items	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.remembrance_r2_key	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.schedule_json	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.service_description	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.source_contract_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.status	anon=S authenticated=SU
+col	public.vendor_locked_qr_tokens.token	anon=S authenticated=S
+col	public.vendor_locked_qr_tokens.total_php	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.vendor_profile_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.vendor_service_id	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.vendor_service_ids	anon=S authenticated=SI
+col	public.vendor_locked_qr_tokens.voided_at	anon=S authenticated=SU
 col	public.vendor_maker_charges.amount_php	anon=- authenticated=S
 col	public.vendor_maker_charges.attempt_no	anon=- authenticated=S
 col	public.vendor_maker_charges.attempted_at	anon=- authenticated=S
@@ -6018,20 +6018,20 @@ col	public.vendor_offer_cards.created_at	anon=- authenticated=SIU
 col	public.vendor_offer_cards.vendor_offer_id	anon=- authenticated=SIU
 col	public.vendor_offer_cards.vendor_profile_id	anon=- authenticated=SIU
 col	public.vendor_offer_cards.vendor_service_id	anon=- authenticated=SIU
-col	public.vendor_offers.created_at	anon=- authenticated=SIU
+col	public.vendor_offers.created_at	anon=- authenticated=S
 col	public.vendor_offers.first_n_cap	anon=- authenticated=SIU
-col	public.vendor_offers.first_n_taken	anon=- authenticated=SIU
+col	public.vendor_offers.first_n_taken	anon=- authenticated=S
 col	public.vendor_offers.first_payment	anon=- authenticated=SIU
 col	public.vendor_offers.first_payment_unit	anon=- authenticated=SIU
 col	public.vendor_offers.gift_mode	anon=- authenticated=SIU
 col	public.vendor_offers.gifts	anon=- authenticated=SIU
-col	public.vendor_offers.id	anon=- authenticated=SIU
+col	public.vendor_offers.id	anon=- authenticated=S
 col	public.vendor_offers.is_on	anon=- authenticated=SIU
 col	public.vendor_offers.min_lead_months	anon=- authenticated=SIU
 col	public.vendor_offers.name	anon=- authenticated=SIU
 col	public.vendor_offers.pct_off	anon=- authenticated=SIU
 col	public.vendor_offers.php_off	anon=- authenticated=SIU
-col	public.vendor_offers.public_id	anon=- authenticated=SIU
+col	public.vendor_offers.public_id	anon=- authenticated=S
 col	public.vendor_offers.reaches_all	anon=- authenticated=SIU
 col	public.vendor_offers.season_from	anon=- authenticated=SIU
 col	public.vendor_offers.season_to	anon=- authenticated=SIU
@@ -6161,17 +6161,17 @@ col	public.vendor_papic_portfolio_credit_grants.note	anon=- authenticated=S
 col	public.vendor_papic_portfolio_credit_grants.order_id	anon=- authenticated=S
 col	public.vendor_papic_portfolio_credit_grants.source	anon=- authenticated=S
 col	public.vendor_papic_portfolio_credit_grants.vendor_profile_id	anon=- authenticated=S
-col	public.vendor_papic_portfolio_photos.created_at	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.credits_spent	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.event_id	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.hidden_at	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.media_kind	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.nsfw_checked	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.photo_id	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.r2_object_key	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.size_bytes	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.vendor_profile_id	anon=- authenticated=SI
-col	public.vendor_papic_portfolio_photos.video_r2_key	anon=- authenticated=SI
+col	public.vendor_papic_portfolio_photos.created_at	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.credits_spent	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.event_id	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.hidden_at	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.media_kind	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.nsfw_checked	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.photo_id	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.r2_object_key	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.size_bytes	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.vendor_profile_id	anon=- authenticated=S
+col	public.vendor_papic_portfolio_photos.video_r2_key	anon=- authenticated=S
 col	public.vendor_partnerships.accepted_at	anon=SIU authenticated=SIU
 col	public.vendor_partnerships.additional_fee_centavos	anon=SIU authenticated=SIU
 col	public.vendor_partnerships.admin_verified	anon=SIU authenticated=SIU
@@ -6514,16 +6514,16 @@ col	public.vendor_questions.question_id	anon=- authenticated=SIU
 col	public.vendor_questions.updated_at	anon=- authenticated=SIU
 col	public.vendor_questions.vendor_profile_id	anon=- authenticated=SIU
 col	public.vendor_questions.video_url	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.created_at	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.feedback_type	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.id	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.note	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.resolved_at	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.resolved_by_admin_id	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.service_code	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.status	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.tile_id	anon=- authenticated=SIU
-col	public.vendor_recommendation_feedback.vendor_profile_id	anon=- authenticated=SIU
+col	public.vendor_recommendation_feedback.created_at	anon=- authenticated=S
+col	public.vendor_recommendation_feedback.feedback_type	anon=- authenticated=SI
+col	public.vendor_recommendation_feedback.id	anon=- authenticated=S
+col	public.vendor_recommendation_feedback.note	anon=- authenticated=SI
+col	public.vendor_recommendation_feedback.resolved_at	anon=- authenticated=S
+col	public.vendor_recommendation_feedback.resolved_by_admin_id	anon=- authenticated=S
+col	public.vendor_recommendation_feedback.service_code	anon=- authenticated=SI
+col	public.vendor_recommendation_feedback.status	anon=- authenticated=S
+col	public.vendor_recommendation_feedback.tile_id	anon=- authenticated=SI
+col	public.vendor_recommendation_feedback.vendor_profile_id	anon=- authenticated=SI
 col	public.vendor_recommendation_optins.created_at	anon=- authenticated=SIU
 col	public.vendor_recommendation_optins.enabled	anon=- authenticated=SIU
 col	public.vendor_recommendation_optins.id	anon=- authenticated=SIU
@@ -6575,15 +6575,15 @@ col	public.vendor_review_appeals.review_payload	anon=- authenticated=SIU
 col	public.vendor_review_appeals.reviewer_user_id	anon=- authenticated=SIU
 col	public.vendor_review_appeals.submitted_at	anon=- authenticated=SIU
 col	public.vendor_review_appeals.vendor_profile_id	anon=- authenticated=SIU
-col	public.vendor_review_flags.admin_note	anon=SIU authenticated=SIU
-col	public.vendor_review_flags.created_at	anon=SIU authenticated=SIU
-col	public.vendor_review_flags.flag_id	anon=SIU authenticated=SIU
-col	public.vendor_review_flags.reason	anon=SIU authenticated=SIU
-col	public.vendor_review_flags.reported_by_vendor_profile_id	anon=SIU authenticated=SIU
-col	public.vendor_review_flags.review_id	anon=SIU authenticated=SIU
-col	public.vendor_review_flags.reviewed_at	anon=SIU authenticated=SIU
-col	public.vendor_review_flags.reviewed_by_admin_id	anon=SIU authenticated=SIU
-col	public.vendor_review_flags.status	anon=SIU authenticated=SIU
+col	public.vendor_review_flags.admin_note	anon=S authenticated=S
+col	public.vendor_review_flags.created_at	anon=S authenticated=S
+col	public.vendor_review_flags.flag_id	anon=S authenticated=S
+col	public.vendor_review_flags.reason	anon=S authenticated=SI
+col	public.vendor_review_flags.reported_by_vendor_profile_id	anon=S authenticated=SI
+col	public.vendor_review_flags.review_id	anon=S authenticated=SI
+col	public.vendor_review_flags.reviewed_at	anon=S authenticated=S
+col	public.vendor_review_flags.reviewed_by_admin_id	anon=S authenticated=S
+col	public.vendor_review_flags.status	anon=S authenticated=S
 col	public.vendor_reviews.body	anon=SIU authenticated=SIU
 col	public.vendor_reviews.booked_through_setnayan	anon=SIU authenticated=SIU
 col	public.vendor_reviews.couple_user_id	anon=SIU authenticated=SIU
@@ -6668,14 +6668,14 @@ col	public.vendor_service_addons.vendor_service_id	anon=SIU authenticated=SIU
 col	public.vendor_service_agents.created_at	anon=- authenticated=SIU
 col	public.vendor_service_agents.vendor_service_id	anon=- authenticated=SIU
 col	public.vendor_service_agents.vendor_team_member_id	anon=- authenticated=SIU
-col	public.vendor_service_attributes.attribute_payload	anon=SIU authenticated=SIU
-col	public.vendor_service_attributes.canonical_service	anon=SIU authenticated=SIU
-col	public.vendor_service_attributes.completeness_score	anon=SIU authenticated=SIU
-col	public.vendor_service_attributes.created_at	anon=SIU authenticated=SIU
-col	public.vendor_service_attributes.meets_visibility_minimum	anon=SIU authenticated=SIU
-col	public.vendor_service_attributes.schema_version_at_fill	anon=SIU authenticated=SIU
-col	public.vendor_service_attributes.updated_at	anon=SIU authenticated=SIU
-col	public.vendor_service_attributes.vendor_profile_id	anon=SIU authenticated=SIU
+col	public.vendor_service_attributes.attribute_payload	anon=S authenticated=S
+col	public.vendor_service_attributes.canonical_service	anon=S authenticated=S
+col	public.vendor_service_attributes.completeness_score	anon=S authenticated=S
+col	public.vendor_service_attributes.created_at	anon=S authenticated=S
+col	public.vendor_service_attributes.meets_visibility_minimum	anon=S authenticated=S
+col	public.vendor_service_attributes.schema_version_at_fill	anon=S authenticated=S
+col	public.vendor_service_attributes.updated_at	anon=S authenticated=S
+col	public.vendor_service_attributes.vendor_profile_id	anon=S authenticated=S
 col	public.vendor_service_card_hides.hidden_at	anon=- authenticated=S
 col	public.vendor_service_card_hides.item_key	anon=- authenticated=SI
 col	public.vendor_service_card_hides.item_kind	anon=- authenticated=SI
@@ -6931,26 +6931,26 @@ col	public.vendor_units.vendor_profile_id	anon=- authenticated=SIU
 col	public.vendor_units.x_pos	anon=- authenticated=SIU
 col	public.vendor_units.y_pos	anon=- authenticated=SIU
 col	public.vendor_verification_applications.admin_user_id	anon=S authenticated=S
-col	public.vendor_verification_applications.application_id	anon=S authenticated=SIU
-col	public.vendor_verification_applications.application_type	anon=S authenticated=SIU
+col	public.vendor_verification_applications.application_id	anon=S authenticated=S
+col	public.vendor_verification_applications.application_type	anon=S authenticated=SI
 col	public.vendor_verification_applications.contact_email_confirmed_at	anon=S authenticated=S
 col	public.vendor_verification_applications.contact_email_confirmed_by	anon=S authenticated=S
 col	public.vendor_verification_applications.contact_phone_confirmed_at	anon=S authenticated=S
 col	public.vendor_verification_applications.contact_phone_confirmed_by	anon=S authenticated=S
-col	public.vendor_verification_applications.created_at	anon=S authenticated=SIU
+col	public.vendor_verification_applications.created_at	anon=S authenticated=S
 col	public.vendor_verification_applications.decided_at	anon=S authenticated=S
 col	public.vendor_verification_applications.decision	anon=S authenticated=S
 col	public.vendor_verification_applications.decision_reason	anon=S authenticated=S
 col	public.vendor_verification_applications.doc_uploads	anon=S authenticated=SIU
 col	public.vendor_verification_applications.docs_complete	anon=S authenticated=SIU
-col	public.vendor_verification_applications.fee_php_centavos	anon=S authenticated=SIU
+col	public.vendor_verification_applications.fee_php_centavos	anon=S authenticated=SI
 col	public.vendor_verification_applications.notes	anon=S authenticated=S
-col	public.vendor_verification_applications.public_id	anon=S authenticated=SIU
-col	public.vendor_verification_applications.sla_due_at	anon=S authenticated=SIU
+col	public.vendor_verification_applications.public_id	anon=S authenticated=S
+col	public.vendor_verification_applications.sla_due_at	anon=S authenticated=SU
 col	public.vendor_verification_applications.status	anon=S authenticated=SIU
-col	public.vendor_verification_applications.submitted_at	anon=S authenticated=SIU
-col	public.vendor_verification_applications.updated_at	anon=S authenticated=SIU
-col	public.vendor_verification_applications.vendor_profile_id	anon=S authenticated=SIU
+col	public.vendor_verification_applications.submitted_at	anon=S authenticated=SU
+col	public.vendor_verification_applications.updated_at	anon=S authenticated=SU
+col	public.vendor_verification_applications.vendor_profile_id	anon=S authenticated=SI
 col	public.vendor_verifications.approved_at	anon=- authenticated=S
 col	public.vendor_verifications.approved_by_admin_user_id	anon=- authenticated=S
 col	public.vendor_verifications.bank_account_proof_r2_key	anon=- authenticated=S
@@ -7151,7 +7151,7 @@ policy	public.booking_fee_ledger|booking_fee_ledger_admin_read	mode=PERMISSIVE c
 policy	public.booking_fee_ledger|booking_fee_ledger_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.booking_gift_lines|booking_gift_lines_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.booking_handovers|booking_handovers_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
-policy	public.booking_handovers|booking_handovers_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (status = 'delivered'::text))
+policy	public.booking_handovers|booking_handovers_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (status = 'delivered'::text) AND ((event_vendor_id, event_id, vendor_profile_id) IN ( SELECT o.event_vendor_id, o.event_id, o.vendor_profile_id FROM current_vendor_booking_rows() o(event_vendor_id, event_id, vendor_profile_id))))
 policy	public.booking_handovers|booking_handovers_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.booking_handovers|pt_read_booking_handovers	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids))) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
 policy	public.bouquet_designs|bouquet_designs_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(thread_id IN ( SELECT t.thread_id FROM chat_threads t WHERE ((t.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (t.vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ((t.vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) AND (t.event_id IN ( SELECT agent_customer_event_ids() AS agent_customer_event_ids)))))) check=NULL
@@ -7299,11 +7299,8 @@ policy	public.editorial_vendor_media|editorial_vendor_media_couple_read	mode=PER
 policy	public.editorial_vendor_media|editorial_vendor_media_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
 policy	public.editorial_vendor_media|editorial_vendor_media_host_decides	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (event_id IN ( SELECT em.event_id FROM event_moderators em WHERE ((em.user_id = ( SELECT auth.uid() AS uid)) AND (em.accepted_at IS NOT NULL) AND (em.removed_at IS NULL))))) check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (event_id IN ( SELECT em.event_id FROM event_moderators em WHERE ((em.user_id = ( SELECT auth.uid() AS uid)) AND (em.accepted_at IS NOT NULL) AND (em.removed_at IS NULL)))))
 policy	public.editorial_vendor_media|editorial_vendor_media_vendor_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=NULL
-policy	public.editorial_vendor_media|editorial_vendor_media_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status)))))
 policy	public.editorial_vendor_media|editorial_vendor_media_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status))))) check=NULL
-policy	public.editorial_vendor_media|editorial_vendor_media_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))
 policy	public.editorial_vendor_media|lh_ro_del_editorial_vendor_media	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
-policy	public.editorial_vendor_media|lh_ro_ins_editorial_vendor_media	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT is_limited_helper(event_id)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)))
 policy	public.editorial_vendor_media|lh_ro_upd_editorial_vendor_media	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
 policy	public.event_access_requests|event_access_requests_coordinator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(answerable_by_coordinator AND (requester_user_id <> ( SELECT auth.uid() AS uid)) AND (event_id IN ( SELECT current_coordinator_booked_event_ids() AS current_coordinator_booked_event_ids))) check=NULL
 policy	public.event_access_requests|event_access_requests_host_answer	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
@@ -7323,7 +7320,6 @@ policy	public.event_appointments|event_appointments_couple_update	mode=PERMISSIV
 policy	public.event_appointments|event_appointments_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)))
 policy	public.event_appointments|event_appointments_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.event_appointments|event_appointments_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids))) check=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)))
-policy	public.event_appointments|lh_ro_del_event_appointments	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('vendors'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) check=NULL
 policy	public.event_appointments|lh_ro_ins_event_appointments	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('vendors'::text) l(event_id, level) WHERE (l.level = 'edit'::text))) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)))
 policy	public.event_appointments|lh_ro_upd_event_appointments	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('vendors'::text) l(event_id, level) WHERE (l.level = 'edit'::text))) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))) check=NULL
 policy	public.event_appointments|pt_read_event_appointments	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids))) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
@@ -7421,6 +7417,7 @@ policy	public.event_inspiration_assets|event_inspiration_assets_admin_all	mode=P
 policy	public.event_inspiration_assets|event_inspiration_assets_host_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((added_by_user_id = ( SELECT auth.uid() AS uid)) AND ((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('mood_board'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))))
 policy	public.event_inspiration_assets|event_inspiration_assets_host_select	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=(EXISTS ( SELECT 1 FROM event_members em WHERE ((em.event_id = event_inspiration_assets.event_id) AND (em.user_id = ( SELECT auth.uid() AS uid))))) check=NULL
 policy	public.event_inspiration_assets|event_inspiration_assets_host_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('mood_board'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('mood_board'::text) l(event_id, level) WHERE (l.level = 'edit'::text))))
+policy	public.event_inspiration_assets|pt_read_event_inspiration_assets	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('mood_board'::text) AS seat_closed_event_ids))) check=NULL
 policy	public.event_inspiration_suggestions|event_inspiration_suggestions_admin_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.event_inspiration_suggestions|event_inspiration_suggestions_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_inspiration_suggestions|event_inspiration_suggestions_mood_board_editor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('mood_board'::text) l(event_id, level) WHERE (l.level = 'edit'::text))) check=NULL
@@ -7469,9 +7466,8 @@ policy	public.event_playlist_slot_vibes|event_playlist_slot_vibes_couple_write	m
 policy	public.event_playlist_slot_vibes|event_playlist_slot_vibes_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) OR (event_id IN ( SELECT current_vendor_dayof_grant_event_ids() AS current_vendor_dayof_grant_event_ids))) check=NULL
 policy	public.event_preparation_items|event_prep_items_couple_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
 policy	public.event_preparation_items|event_prep_items_vendor_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=NULL
-policy	public.event_preparation_items|event_prep_items_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status)))))
+policy	public.event_preparation_items|event_prep_items_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status)))) AND ((source_tag)::text = 'vendor_prep'::text) AND (created_by = ( SELECT auth.uid() AS uid)) AND (completed_at IS NULL))
 policy	public.event_preparation_items|event_prep_items_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status))))) check=NULL
-policy	public.event_preparation_items|event_prep_items_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))
 policy	public.event_question_answers|event_question_answers_asked_vendor_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT r.event_id FROM event_question_requests r WHERE (r.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)))) AND (question_id IN ( SELECT q.question_id FROM vendor_questions q WHERE (q.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))))) check=NULL
 policy	public.event_question_answers|event_question_answers_booked_vendor_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (question_id IN ( SELECT q.question_id FROM vendor_questions q WHERE (q.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))))) check=NULL
 policy	public.event_question_answers|event_question_answers_form_sent_vendor_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id, question_id) IN ( SELECT s.event_id, q.question_id FROM (event_form_sends s JOIN vendor_questions q ON ((q.form_id = s.form_id))) WHERE ((s.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (q.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))))) check=NULL
@@ -7523,6 +7519,7 @@ policy	public.event_site_drafts|event_site_drafts_host_all	mode=PERMISSIVE cmd=A
 policy	public.event_site_drafts|lh_ro_del_event_site_drafts	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT is_limited_helper(event_id)) check=NULL
 policy	public.event_site_drafts|lh_ro_ins_event_site_drafts	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('invitations'::text) l(event_id, level) WHERE (l.level = 'edit'::text))))
 policy	public.event_site_drafts|lh_ro_upd_event_site_drafts	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('invitations'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) check=NULL
+policy	public.event_site_drafts|pt_read_event_site_drafts	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('invitations'::text) AS seat_closed_event_ids))) check=NULL
 policy	public.event_song_picks|event_song_picks_booked_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) OR (event_id IN ( SELECT current_vendor_dayof_grant_event_ids() AS current_vendor_dayof_grant_event_ids))) check=NULL
 policy	public.event_song_picks|event_song_picks_host_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) AND (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level IS NOT NULL)))) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_song_picks|event_song_picks_host_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) AND (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) OR ( SELECT is_admin() AS is_admin)) check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) AND (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('schedule'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) OR ( SELECT is_admin() AS is_admin))
@@ -7784,12 +7781,11 @@ policy	public.moodboard_asset_color_ranges|moodboard_asset_color_ranges_vendor_a
 policy	public.moodboard_library_assets|moodboard_library_assets_admin_all	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=(EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = ( SELECT auth.uid() AS uid)) AND ((u.is_internal = true) OR (u.is_team_member = true) OR (u.account_type = 'admin'::account_type))))) check=(EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = ( SELECT auth.uid() AS uid)) AND ((u.is_internal = true) OR (u.is_team_member = true) OR (u.account_type = 'admin'::account_type)))))
 policy	public.moodboard_library_assets|moodboard_library_assets_public_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=((approved_at IS NOT NULL) AND (retired_at IS NULL) AND ((event_file_id IS NULL) OR inspiration_photo_is_on_the_shop(event_file_id))) check=NULL
 policy	public.moodboard_library_assets|moodboard_library_assets_vendor_delete_own	mode=PERMISSIVE cmd=DELETE roles=PUBLIC using=((uploaded_by = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = ( SELECT auth.uid() AS uid)) AND (u.account_type = 'vendor'::account_type))))) check=NULL
-policy	public.moodboard_library_assets|moodboard_library_assets_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=PUBLIC using=NULL check=((uploaded_by = ( SELECT auth.uid() AS uid)) AND (source = 'stylist_upload'::text) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = ( SELECT auth.uid() AS uid)) AND (u.account_type = 'vendor'::account_type)))))
 policy	public.moodboard_library_assets|moodboard_library_assets_vendor_select_own	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=((uploaded_by = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = ( SELECT auth.uid() AS uid)) AND (u.account_type = 'vendor'::account_type))))) check=NULL
-policy	public.moodboard_library_assets|moodboard_library_assets_vendor_update_own	mode=PERMISSIVE cmd=UPDATE roles=PUBLIC using=((uploaded_by = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = ( SELECT auth.uid() AS uid)) AND (u.account_type = 'vendor'::account_type))))) check=(uploaded_by = ( SELECT auth.uid() AS uid))
 policy	public.moodboard_part_finalizations|moodboard_part_finalizations_admin_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.moodboard_part_finalizations|moodboard_part_finalizations_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_event_team_ids() AS current_event_team_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.moodboard_part_finalizations|moodboard_part_finalizations_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_id IN ( SELECT current_vendor_event_vendor_ids() AS current_vendor_event_vendor_ids)) check=NULL
+policy	public.moodboard_part_finalizations|pt_read_moodboard_part_finalizations	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((NOT (event_id IN ( SELECT seat_closed_event_ids('mood_board'::text) AS seat_closed_event_ids))) OR (vendor_id IN ( SELECT current_vendor_event_vendor_ids() AS current_vendor_event_vendor_ids))) check=NULL
 policy	public.moodboard_theme_templates|moodboard_theme_templates_admin_all	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=(EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = ( SELECT auth.uid() AS uid)) AND ((u.is_internal = true) OR (u.is_team_member = true) OR (u.account_type = 'admin'::account_type))))) check=(EXISTS ( SELECT 1 FROM users u WHERE ((u.user_id = ( SELECT auth.uid() AS uid)) AND ((u.is_internal = true) OR (u.is_team_member = true) OR (u.account_type = 'admin'::account_type)))))
 policy	public.moodboard_theme_templates|moodboard_theme_templates_public_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=true check=NULL
 policy	public.nav_slot_override|nav_slot_override_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=true check=NULL
@@ -8063,7 +8059,6 @@ policy	public.supplier_today_put_offs|supplier_today_put_offs_shop_read	mode=PER
 policy	public.supplier_today_put_offs|supplier_today_put_offs_shop_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=(((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) AND (put_off_by = ( SELECT auth.uid() AS uid)))
 policy	public.taxonomy_category_request_drafts|taxonomy_category_request_drafts_admin_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.taxonomy_category_requests|taxonomy_category_requests_admin_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
-policy	public.taxonomy_category_requests|taxonomy_category_requests_admin_write	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.taxonomy_category_requests|taxonomy_category_requests_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(( SELECT is_admin() AS is_admin) OR (EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = taxonomy_category_requests.proposed_by_vendor_id) AND (vp.user_id = ( SELECT auth.uid() AS uid)))))) check=NULL
 policy	public.taxonomy_category_requests|taxonomy_category_requests_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=(EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = taxonomy_category_requests.proposed_by_vendor_id) AND (vp.user_id = ( SELECT auth.uid() AS uid)))))
 policy	public.thread_calls|thread_calls_member_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)))
@@ -8142,8 +8137,7 @@ policy	public.vendor_client_notes|vendor_client_notes_org_all	mode=PERMISSIVE cm
 policy	public.vendor_contracts|pt_read_vendor_contracts	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((event_id IS NULL) OR (NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids))) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
 policy	public.vendor_contracts|vendor_contracts_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_contracts|vendor_contracts_event_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((status <> 'draft'::text) AND (EXISTS ( SELECT 1 FROM event_members em WHERE ((em.event_id = vendor_contracts.event_id) AND (em.user_id = ( SELECT auth.uid() AS uid)) AND (em.member_type = ANY (ARRAY['couple'::member_type, 'coordinator'::member_type])))))) check=NULL
-policy	public.vendor_contracts|vendor_contracts_team_admin	mode=PERMISSIVE cmd=ALL roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
-policy	public.vendor_contracts|vendor_contracts_vendor_rw	mode=PERMISSIVE cmd=ALL roles=authenticated using=(EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = vendor_contracts.vendor_profile_id) AND (vp.user_id = ( SELECT auth.uid() AS uid))))) check=(EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = vendor_contracts.vendor_profile_id) AND (vp.user_id = ( SELECT auth.uid() AS uid)))))
+policy	public.vendor_contracts|vendor_contracts_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_correction_requests|vendor_correction_requests_admin_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_correction_requests|vendor_correction_requests_admin_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.vendor_correction_requests|vendor_correction_requests_owner_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((EXISTS ( SELECT 1 FROM vendor_profiles vp WHERE ((vp.vendor_profile_id = vendor_correction_requests.vendor_profile_id) AND (vp.user_id = ( SELECT auth.uid() AS uid))))) AND (status = 'open'::text) AND (resolved_at IS NULL) AND (resolved_by IS NULL))
@@ -8222,7 +8216,6 @@ policy	public.vendor_ig_connections|vendor_ig_connections_admin_all	mode=PERMISS
 policy	public.vendor_ig_connections|vendor_ig_connections_owner_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT vendor_profiles.vendor_profile_id FROM vendor_profiles WHERE (vendor_profiles.user_id = ( SELECT auth.uid() AS uid)))) check=NULL
 policy	public.vendor_ig_media|vendor_ig_media_admin_all	mode=PERMISSIVE cmd=ALL roles=authenticated using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.vendor_ig_media|vendor_ig_media_owner_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT vendor_profiles.vendor_profile_id FROM vendor_profiles WHERE (vendor_profiles.user_id = ( SELECT auth.uid() AS uid)))) check=NULL
-policy	public.vendor_ig_media|vendor_ig_media_owner_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT vendor_profiles.vendor_profile_id FROM vendor_profiles WHERE (vendor_profiles.user_id = ( SELECT auth.uid() AS uid)))) check=(vendor_profile_id IN ( SELECT vendor_profiles.vendor_profile_id FROM vendor_profiles WHERE (vendor_profiles.user_id = ( SELECT auth.uid() AS uid))))
 policy	public.vendor_ig_media|vendor_ig_media_public_read	mode=PERMISSIVE cmd=SELECT roles=anon,authenticated using=((show_on_profile = true) AND (vendor_profile_id IN ( SELECT vendor_profiles.vendor_profile_id FROM vendor_profiles WHERE (vendor_profiles.is_published = true)))) check=NULL
 policy	public.vendor_ig_oauth_state|vendor_ig_oauth_state_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_image_flags|vendor_image_flags_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
@@ -8242,7 +8235,9 @@ policy	public.vendor_lock_proposals|vendor_lock_proposals_couple_update	mode=PER
 policy	public.vendor_lock_proposals|vendor_lock_proposals_host_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) AND (proposed_by_user_id = ( SELECT auth.uid() AS uid)))
 policy	public.vendor_lock_proposals|vendor_lock_proposals_host_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_locked_qr_tokens|vendor_locked_qr_admin_read	mode=PERMISSIVE cmd=SELECT roles=PUBLIC using=( SELECT is_console_admin() AS is_console_admin) check=NULL
-policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_all	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
+policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_issue	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (status = 'pending'::text) AND ((source_contract_id IS NULL) OR (EXISTS ( SELECT 1 FROM vendor_contracts c WHERE ((c.contract_id = vendor_locked_qr_tokens.source_contract_id) AND (c.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id))))) AND ((vendor_service_id IS NULL) OR (EXISTS ( SELECT 1 FROM vendor_services vs WHERE ((vs.vendor_service_id = vendor_locked_qr_tokens.vendor_service_id) AND (vs.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id))))) AND (NOT (EXISTS ( SELECT 1 FROM jsonb_array_elements_text(vendor_locked_qr_tokens.vendor_service_ids) named(id) WHERE (NOT (EXISTS ( SELECT 1 FROM vendor_services vs WHERE (((vs.vendor_service_id)::text = named.id) AND (vs.vendor_profile_id = vendor_locked_qr_tokens.vendor_profile_id)))))))))
+policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
+policy	public.vendor_locked_qr_tokens|vendor_locked_qr_vendor_void	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (status = 'void'::text))
 policy	public.vendor_maker_charges|vendor_maker_charges_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.vendor_maker_charges|vendor_maker_charges_shop_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.vendor_maker_price_notices|vendor_maker_price_notices_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=true check=NULL
@@ -8275,7 +8270,6 @@ policy	public.vendor_papic_captures|vendor_papic_captures_vendor_insert	mode=PER
 policy	public.vendor_papic_captures|vendor_papic_captures_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_papic_captures|vendor_papic_captures_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))
 policy	public.vendor_papic_portfolio_credit_grants|vendor_papic_portfolio_credit_grants_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
-policy	public.vendor_papic_portfolio_photos|vendor_papic_portfolio_photos_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)))
 policy	public.vendor_papic_portfolio_photos|vendor_papic_portfolio_photos_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.vendor_partnerships|admins manage vendor partnerships	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
 policy	public.vendor_partnerships|parties read own vendor partnerships	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((recommending_vendor_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (recommended_vendor_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids))) check=NULL
@@ -8521,6 +8515,7 @@ func	public.booking_fee_centavos(p_amount_centavos bigint)	secdef=no exec=anon,a
 func	public.booking_fee_free_window_active(p_at timestamp with time zone)	secdef=no exec=anon,authenticated search_path=public
 func	public.booking_fee_proposal_cleared(p_proposal_id uuid)	secdef=no exec=anon,authenticated search_path=public
 func	public.booking_fee_registration_key(p_raw text)	secdef=no exec=authenticated search_path=UNPINNED
+func	public.booking_row_is_with(p_event_id uuid, p_vendor_profile_id uuid, p_event_vendor_id uuid, p_proposal_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.bundles_granting_sku(p_child text)	secdef=no exec=anon,authenticated search_path=public
 func	public.call_rtc_can_access(p_topic text)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.caller_shop_fee_open(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
@@ -8624,6 +8619,7 @@ func	public.current_thread_ids()	secdef=yes exec=anon,authenticated search_path=
 func	public.current_user_guest_ids()	secdef=yes exec=anon,authenticated search_path=public
 func	public.current_user_may_ask_supplier(p_event_id uuid, p_asked_as text, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.current_vendor_booked_event_ids()	secdef=yes exec=anon,authenticated search_path=public
+func	public.current_vendor_booking_rows()	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.current_vendor_branch_manager_scopes()	secdef=yes exec=authenticated search_path=public
 func	public.current_vendor_crew_pass(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.current_vendor_dayof_grant_event_ids()	secdef=yes exec=anon,authenticated search_path=public
@@ -8698,6 +8694,7 @@ func	public.is_couple_member(p_event_id uuid)	secdef=yes exec=anon,authenticated
 func	public.is_event_member(p_event_id uuid, p_user_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.is_limited_helper(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.is_platform_owner(p_user_id uuid)	secdef=yes exec=authenticated search_path=public
+func	public.is_shop_file(p_vendor_profile_id uuid, p_ref text)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.join_entourage_line(p_event_id uuid, p_anchor uuid, p_joiner uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.join_supplier_invite(p_inviter_slug text)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.link_creator_offer_deliverable(p_offer_id uuid, p_chapter_id uuid)	secdef=yes exec=anon,authenticated search_path=public

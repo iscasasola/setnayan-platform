@@ -50,6 +50,7 @@ import { readEventsYouRun } from '@/lib/events-you-run.server';
 import { OpenTheirEvent } from './_components/open-their-event';
 import { Badge } from '@/app/_components/badge';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
+import { storyAddsClosedWords, storyAddsOpensWords, storyAddsUntilWords } from '@/lib/story-photo-adds';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { briefHeadcount, headcountBasisWords, type HeadcountBasis } from '@/lib/brief-headcount';
 import { BoothPosterCard } from './_components/booth-poster-card';
@@ -2348,6 +2349,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventId={eventId}
         askable={askableAreas}
         pendingAreas={myPendingAsk?.requestedAreas ?? null}
+        waitingOnHosts={myPendingAsk?.hostsAlone}
         held={myGrants}
         lastAnswer={myLastAnswer}
         askerIsCoordinator={theBookedCoordinator}
@@ -3779,7 +3781,7 @@ function OverviewTab(props: {
       </Card>
 
       {/* "From your vendors" editorial media (booked, recommended pick only). */}
-      {editorialEligibility.eligible ? (
+      {editorialEligibility.isRecommendedPick && editorialEligibility.adds === 'open' ? (
         <Link
           href={`/vendor-dashboard/clients/${eventId}/editorial-media`}
           className="flex items-center justify-between gap-4 rounded-2xl border border-terracotta/30 bg-terracotta/[0.05] p-4 transition hover:bg-terracotta/[0.08] sm:p-5"
@@ -3788,11 +3790,22 @@ function OverviewTab(props: {
             <span className="block text-sm font-semibold">Add to their editorial ✨</span>
             <span className="mt-0.5 block text-sm text-ink/65">
               You&rsquo;re the couple&rsquo;s recommended pick — add up to 3 photos and 3 short clips of
-              your work, credited to you on their front-page story.
+              your work, credited to you on their front-page story. {storyAddsUntilWords(editorialEligibility.gate)}
             </span>
           </span>
           <span className="shrink-0 text-sm font-semibold text-mulberry">Open →</span>
         </Link>
+      ) : editorialEligibility.isRecommendedPick && editorialEligibility.adds === 'closed' ? (
+        <ShopCard className="flex items-start gap-3">
+          <Sparkles aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-ink/30" strokeWidth={1.75} />
+          <span className="text-sm text-ink/65">
+            <span className="block font-semibold text-ink">Photos for their Story</span>
+            {storyAddsClosedWords(editorialEligibility.gate)}{' '}
+            <Link href={`/vendor-dashboard/clients/${eventId}/editorial-media`} className="font-medium text-mulberry underline">
+              See what you added
+            </Link>
+          </span>
+        </ShopCard>
       ) : editorialEligibility.isRecommendedPick ? (
         <ShopCard className="flex items-start gap-3">
           <Sparkles aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-ink/30" strokeWidth={1.75} />
@@ -3801,7 +3814,8 @@ function OverviewTab(props: {
             <span className="mt-0.5 block text-sm text-ink/65">
               {editorialEligibility.isDisputed
                 ? `${brief.event.display_name ?? 'The couple'} reported a problem with the delivery. Once that’s sorted out, you can add a photo or a 5-second clip to their story.`
-                : `Once ${brief.event.display_name ?? 'the couple'} marks your service complete, you can add a photo or a 5-second clip to their story — credited to you on their front-page editorial.`}
+                : storyAddsOpensWords(editorialEligibility.gate) ??
+                  `Once ${brief.event.display_name ?? 'the couple'} marks your service complete, you can add a photo or a 5-second clip to their story — credited to you on their front-page editorial.`}
             </span>
           </span>
         </ShopCard>

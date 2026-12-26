@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { carryBeforeTheYes, carryCentavos, carryConfirmed, carryConfirmWords, carryOnTheBill, carryWaitingLine } from './booking-fee-carry';
+import { billPaidByCredit, carryBeforeTheYes, carryCentavos, carryConfirmed, carryConfirmWords, carryOnTheBill, carryWaitingLine, readBookingOffPlan } from './booking-fee-carry';
 import { waivedFeeCopy } from './booking-fee-disclosure';
 import { FEE_SETTLED_STATUSES, FEE_VOID_STATUSES } from './event-access-stage';
 
@@ -36,11 +36,43 @@ test('a fee paid by a carry is called paid, never waived or free: the shop did p
   assert.doesNotMatch(`${c.headline} ${c.detail}`, /waived|free/i);
 });
 
+const plan = (bills: Array<[number, number, string | null]>, waiting: number, carried = 250_000) =>
+  readBookingOffPlan({
+    carried_centavos: carried,
+    waiting_centavos: waiting,
+    bills: bills.map(([off, left, event_name]) => ({ taken_off_centavos: off, left_to_pay_centavos: left, event_name })),
+  })!;
+
 test('the admin is asked first, and told only what happened', () => {
-  assert.match(carryConfirmWords('Shop', 250_000).body, /cannot be undone/);
-  assert.equal(carryConfirmed('carried', 250_000).ok, true);
-  assert.equal(carryConfirmed('not_paid', 0).ok, false);
-  assert.equal(carryConfirmed(undefined, 0).ok, false);
+  const none = carryConfirmWords('Shop', plan([], 250_000)).body;
+  assert.match(none, /paid ₱2,500.*comes off their next booking fee.*cannot be undone/);
+  assert.doesNotMatch(none, /open/);
+  assert.match(carryConfirmed('carried', plan([], 250_000)).message, /₱2,500(\.00)? now comes off their next booking fee/);
+  assert.equal(carryConfirmed('not_paid', null).ok, false);
+  assert.equal(carryConfirmed(undefined, null).ok, false);
+});
+
+test('the admin reads which open bills it comes off before confirming (owner 25 Dec 2026)', () => {
+  const body = carryConfirmWords('Shop', plan([[100_000, 0, 'Ana & Ben'], [120_000, 80_000, null]], 30_000)).body;
+  assert.match(body, /₱1,000(\.00)? comes off the bill they have open for Ana & Ben, which closes it\./);
+  assert.match(body, /₱1,200(\.00)? comes off the bill they have open, leaving ₱800(\.00)? to pay\./);
+  assert.match(body, /The other ₱300(\.00)? comes off their next booking fee/);
+  assert.match(carryConfirmed('carried', plan([[250_000, 0, null]], 0)).message, /^₱2,500(\.00)? came off the bill they had open\.$/);
+});
+
+test('an amount we could not read is never asked about as if it were known', () => {
+  assert.equal(readBookingOffPlan(null), null);
+  assert.equal(readBookingOffPlan({ carried_centavos: 'x', bills: [] }), null);
+});
+
+test('a bill a credit paid in full says so, and never reads as cancelled', () => {
+  assert.match(carryOnTheBill({ feeCentavos: 100_000, carriedCentavos: 100_000 })!, /pays all of it, so there is nothing to send/);
+  const paid = { orderStatus: 'cancelled', chargeStatus: 'paid', cashCentavos: 0, carriedCentavos: 100_000 };
+  assert.equal(billPaidByCredit(paid), true);
+  // A bill closed because its booking ended, or a gift ticket paid, is not a credit's doing.
+  assert.equal(billPaidByCredit({ ...paid, chargeStatus: 'cancelled_unbilled' }), false);
+  assert.equal(billPaidByCredit({ ...paid, carriedCentavos: 0 }), false);
+  assert.equal(billPaidByCredit({ ...paid, cashCentavos: null, orderStatus: 'submitted' }), false);
 });
 
 test('a moved-on fee settles nothing: a re-booked supplier is not let in on it', () => {
@@ -60,4 +92,7 @@ test('the confirm step is behind the admin check, and audited', () => {
   assert.ok(fn.indexOf('requireAdminAction()') > 0 && fn.indexOf('requireAdminAction()') < fn.indexOf('.rpc('));
   assert.ok(fn.indexOf("adminCanRefusal('payments', 'escalated')") < fn.indexOf('.rpc('));
   assert.match(fn, /booking_fee_carried_over/);
+  // The look comes first and changes nothing; the press that moves money is the second call.
+  assert.ok(fn.indexOf('booking_fee_booking_off_preview') < fn.indexOf("'booking_fee_confirm_booking_off'"));
+  assert.doesNotMatch(fn, /emitNotification|sendEmail/);
 });

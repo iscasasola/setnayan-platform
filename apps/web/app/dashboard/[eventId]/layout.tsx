@@ -228,6 +228,11 @@ export default async function EventLayout({ children, panel, params }: Props) {
   const storeShellRead = isStoreShellRequest();
   void storeShellRead.catch(() => undefined);
 
+  // 🧩 Whether this person's seat is a SUPPLIER's, open to some parts only (`supplier_seats`): the one line says which.
+  let supplierSeatP: Promise<{ kind: SupplierSeatKind; parts: DelegateArea[] } | null> = Promise.resolve(null);
+  // 🔀 …and whether the hosts switched a coordinator's seat Off: said once, or a closed part would read as an empty one.
+  let switchedOff = false;
+
   // Authorization (per acceptance criterion: 404 for non-couples).
   // 🔁 A schema-cache BLIP is retried, and one that outlasts the window throws
   // `SchemaBlipError` (the browser shows "Reconnecting…") — it must never reach
@@ -262,10 +267,6 @@ export default async function EventLayout({ children, panel, params }: Props) {
   // a delegate below, no extra trip. Only decides whether to draw the "Coordinating … · Back to your shop" line; the
   // admission itself is the shipped check above and below, untouched.
   let coordinatorSeat = false;
-  // 🔀 …and whether the hosts switched it Off: one line says so, or every closed part would read as an empty one.
-  let switchedOff = false;
-  // 🧩 …and whether that seat is a SUPPLIER's, open to some parts only (`supplier_seats`): the one line says which.
-  let supplierSeatP: Promise<{ kind: SupplierSeatKind; parts: DelegateArea[] } | null> = Promise.resolve(null);
   // 🎫 …and whether that seat may open the shipped Check-in desk (owner 2026-10-28: "coordinators can also scan qr
   // codes for attendance in the reception"). The desk's OWN rule — the guest list shared, inside the window
   // (`isDelegateWithoutArea` over `applyDelegateAccessWindow`) — asked of the same seat, started now, read at the line.
@@ -350,7 +351,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
       switchedOff = coordinatorSwitchedOff(seat.permissions_json ?? null);
       supplierSeatP = readSupplierSeats(createAdminClient(), eventId)
         .then((seats) => {
-          const kind = seats.get(user.id)?.kind;
+          const kind = seats?.get(user.id)?.kind;
           return kind ? { kind, parts: openedParts(seat.permissions_json ?? null, kind) } : null;
         })
         .catch(() => null);

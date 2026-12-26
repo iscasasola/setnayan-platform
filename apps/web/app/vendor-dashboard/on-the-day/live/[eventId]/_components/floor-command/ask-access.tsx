@@ -38,6 +38,7 @@ export function AskAccess({
   held = {},
   lastAnswer = null,
   askerIsCoordinator = false,
+  waitingOnHosts = askerIsCoordinator,
 }: {
   eventId: string;
   /** Parts not shared yet — the only ones worth asking for. */
@@ -50,11 +51,14 @@ export function AskAccess({
   lastAnswer?: LastAccessAnswer | null;
   /** The booked coordinator asks the hosts only. */
   askerIsCoordinator?: boolean;
+  /** The waiting ask is the hosts' alone: the coordinator's own, or one from a person whose access was removed. */
+  waitingOnHosts?: boolean;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<DelegateArea[] | null>(null);
+  const [hostsAlone, setHostsAlone] = useState(waitingOnHosts);
   const [pending, startTransition] = useTransition();
 
   const holding = (Object.entries(held) as [DelegateArea, 'edit' | 'view' | null][]).filter(([, l]) => l);
@@ -69,7 +73,10 @@ export function AskAccess({
     startTransition(async () => {
       const res = await askHostForAccess(eventId, picked, note || null).catch(notThrough);
       if (!res.ok) setError(res.error ?? 'Could not send that.');
-      else setSent(res.asked ?? (picked as DelegateArea[]));
+      else {
+        setHostsAlone(res.hostsAlone ?? askerIsCoordinator);
+        setSent(res.asked ?? (picked as DelegateArea[]));
+      }
     });
   }
 
@@ -97,7 +104,7 @@ export function AskAccess({
         <p className="text-sm text-[color:var(--m-slate-2)]" data-ask-access-waiting="">
           You asked for{' '}
           <strong className="font-semibold text-ink">{waiting.map((a) => FLOOR_AREA_LABEL[a]).join(', ')}</strong>.
-          Waiting for {whoDecides(askerIsCoordinator)}.
+          Waiting for {whoDecides(hostsAlone)}.
         </p>
       ) : lastAnswer ? (
         <p className="text-sm text-[color:var(--m-slate-2)]" data-ask-access-answer="">

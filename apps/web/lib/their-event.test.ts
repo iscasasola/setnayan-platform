@@ -86,7 +86,8 @@ test('2 · THE CAP — never Payments or Memories, Budget at most View, in TS an
   // The SQL this migration replaces must be the NEWEST definition — a later file would undo the cap.
   const dir = join(REPO, 'supabase/migrations');
   const newest = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().filter((f) => readFileSync(join(dir, f), 'utf8').includes('FUNCTION public.moderator_area_level(')).pop();
-  assert.equal(newest, '20271357741892_the_their_event_door.sql');
+  assert.equal(newest, '20271403615161_the_coordinator_switch_covers_the_event.sql');
+  assert.match(readFileSync(join(dir, newest!), 'utf8'), /AND p_area IN \('payments', 'photos'\)\s+AND public\.supplier_proposes_only_for\(p_event_id, s\.user_id\)\s+THEN NULL/, 'the newest definition dropped the cap');
 });
 
 test('3 · a part the server would refuse is never a door', () => {

@@ -22,6 +22,7 @@ import {
   accessDayLabel as dayLabel,
   accessGroupOf,
   askedRowWords,
+  seatWaitsLine,
   coordinatorHasHostAccess,
   coordinatorSwitchWrites,
   type AreaCell,
@@ -29,7 +30,7 @@ import {
 } from '@/lib/people-with-access';
 import { setDelegateArea, removeHost } from '@/app/dashboard/[eventId]/hosts/actions';
 import { setGuestAccess } from '@/app/dashboard/[eventId]/guests/[guestId]/access-actions';
-import { SEATS_NEED_GUESTS, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
+import { BOARD_ON_THEIR_PAGE_LINE, SEATS_WAIT_LINE, SUPPLIER_SEAT_NOTE } from '@/lib/supplier-seat';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ClaimAccessCard } from '@/app/dashboard/[eventId]/access-requests/_components/claim-access-card';
 import type { ClaimAccessAsk } from '@/lib/claim-access-asks';
@@ -188,7 +189,12 @@ function AreaPicks({
                 {/* Said while Guests is Off, so the hosts read it before they press: a press saves at once. */}
                 {cell.area === 'seat_plan' && !row.ended && shown.guest_list === 'off' ? (
                   <p className="text-sn-sm text-ink/70" data-seats-need-guests="">
-                    {SEATS_NEED_GUESTS}
+                    {SEATS_WAIT_LINE}
+                  </p>
+                ) : null}
+                {cell.area === 'mood_board' && row.supplierSeat === 'supplier' && !row.ended && choice === 'off' ? (
+                  <p className="text-sn-sm text-ink/70" data-board-on-their-page="">
+                    {BOARD_ON_THEIR_PAGE_LINE}
                   </p>
                 ) : null}
               </div>
@@ -430,9 +436,14 @@ function PersonItem({
           <p className="text-[12px] text-ink/70">
             {row.roleWord}
             {row.kind === 'co_host' ? ' · every part, Edit' : ''}
-            {!row.live ? ' · waiting to join' : ''}
+            {row.live ? '' : row.waitsBehind ? ' · waiting' : ' · waiting to join'}
             {row.ended ? ' · access ended' : row.lastDay ? ` · until ${dayLabel(row.lastDay)}` : ''}
           </p>
+          {row.waitsBehind ? (
+            <p className="text-sn-sm text-ink/70" data-person-waits={row.waitsBehind}>
+              {seatWaitsLine(row)}
+            </p>
+          ) : null}
           {/* 🪪 What this helper asked the hosts for (owner 2026-10-31, "Ask the hosts") — the notice lands here. */}
           {row.asked ? (
             <p className="text-[12px] font-medium text-terracotta-700" data-person-asked="">

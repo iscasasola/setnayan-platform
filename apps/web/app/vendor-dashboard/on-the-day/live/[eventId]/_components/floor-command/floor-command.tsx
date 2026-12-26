@@ -100,6 +100,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
           eventId={eventId}
           askable={askable}
           pendingAreas={pendingAsk?.requestedAreas ?? null}
+          waitingOnHosts={pendingAsk?.hostsAlone}
           held={grants}
           askerIsCoordinator
         />

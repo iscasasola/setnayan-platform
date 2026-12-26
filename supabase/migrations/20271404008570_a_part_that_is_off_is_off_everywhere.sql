@@ -266,3 +266,35 @@ AS $function$
     JOIN public.users u ON u.user_id = p.user_id
    WHERE p.kind IS NOT NULL;
 $function$;
+
+-- An Off a host pressed before the mark was written: saved as an empty level, and shown as Off on the hosts' screen. It
+-- gets the mark, once, for a helper's seat, waiting or accepted. A part the seat never named stays without one; the Hub
+-- and the Mood Board had no Off before. No level changes, and this is not a change the hosts made (no stamp, no notice).
+DO $do$
+BEGIN
+  PERFORM set_config('setnayan.accepting_invitation', 'on', true);
+  UPDATE public.event_moderators m
+     SET permissions_json = jsonb_set(m.permissions_json, '{hosts_off}', o.marked, true)
+    FROM (
+      SELECT s.moderator_id, s.had || jsonb_agg(p.area ORDER BY p.ord) AS marked
+        FROM (
+          SELECT x.moderator_id, x.permissions_json -> 'areas' AS areas,
+                 CASE WHEN jsonb_typeof(x.permissions_json -> 'hosts_off') = 'array' THEN x.permissions_json -> 'hosts_off' ELSE '[]'::jsonb END AS had
+            FROM public.event_moderators x
+           WHERE x.role_subtype IN ('viewer', 'family_helper')
+             AND x.removed_at IS NULL
+             AND jsonb_typeof(x.permissions_json -> 'areas') = 'object'
+             AND NOT EXISTS (
+               SELECT 1 FROM public.event_members c
+                WHERE c.event_id = x.event_id AND c.user_id = x.user_id AND c.member_type = 'couple')
+        ) s
+        CROSS JOIN unnest(ARRAY['guest_list', 'seat_plan', 'schedule', 'vendors', 'budget', 'payments', 'photos']) WITH ORDINALITY AS p(area, ord)
+       WHERE s.areas ? p.area
+         AND COALESCE(s.areas ->> p.area, '') = ''
+         AND NOT s.had ? p.area
+       GROUP BY s.moderator_id, s.had
+    ) o
+   WHERE o.moderator_id = m.moderator_id;
+  PERFORM set_config('setnayan.accepting_invitation', '', true);
+END
+$do$;

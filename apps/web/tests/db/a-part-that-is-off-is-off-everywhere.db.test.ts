@@ -258,3 +258,55 @@ test('the live call, the change log and the people list follow the same Off', as
   assert.deepEqual(await asHelper(off('vendors')), { call: false, log: 'guest_list schedule seat_plan', people: 'coordinator guest host' });
   assert.deepEqual(await asHelper(off('seat_plan', 'schedule')), { call: true, log: 'guest_list vendors', people: 'coordinator guest host supplier' });
 });
+
+// ── The Offs pressed before the mark ────────────────────────────────────────
+
+const MIGRATION = readFileSync(join(process.cwd(), '../../supabase/migrations/20271404008570_a_part_that_is_off_is_off_everywhere.sql'), 'utf8');
+
+test('an Off pressed before the mark was written gets it, once, and only a helper’s', async () => {
+  await db.exec('SAVEPOINT s');
+  try {
+    const row = (who: string) => one<Record<string, unknown>>(`SELECT to_jsonb(m) AS v FROM public.event_moderators m WHERE event_id = $1 AND user_id = $2`, [event, uid[who]]);
+    // Guests pressed Off the old way, Payments saved empty beside it, Hub empty, Photos already marked, Budget never named.
+    const old = { ...seatOf({ guest_list: null, seat_plan: 'view', vendors: '' as never, payments: null, invitations: null, photos: null }), hosts_off: ['photos'] };
+    await save('helper', old);
+    await save('coord', seatOf({ guest_list: 'edit', vendors: null }));
+    const waiting = await one<string>(
+      `INSERT INTO public.event_moderators (event_id, role_subtype, permissions_json, invitation_email) VALUES ($1, 'viewer', $2::jsonb, 'waiting@saved-off.test') RETURNING moderator_id AS v`,
+      [event, JSON.stringify(seatOf({ schedule: null, photos: 'view' }))],
+    );
+    const plain = await one<string>(
+      `INSERT INTO public.event_moderators (event_id, role_subtype, permissions_json, invitation_email) VALUES ($1, 'viewer', $2::jsonb, 'plain@saved-off.test') RETURNING moderator_id AS v`,
+      [event, JSON.stringify({ edit_all: false })],
+    );
+    const seat = (id: string | null) => one<ModeratorPermissions>(`SELECT permissions_json AS v FROM public.event_moderators WHERE moderator_id = $1`, [id]);
+    const before = { helper: await row('helper'), coord: await row('coord') };
+    assert.ok((await tables('helper')).includes('guest_checkins'), 'without the mark it did not reach them');
+
+    const notices = () => one<number>(`SELECT (SELECT count(*) FROM public.notifications) + (SELECT count(*) FROM public.event_action_log) AS v`);
+    const told = await notices();
+    await db.exec(MIGRATION);
+    const helper = await row('helper');
+    assert.deepEqual(helper, { ...before.helper, permissions_json: { ...old, hosts_off: ['photos', 'guest_list', 'vendors', 'payments'] } }, 'the mark, and nothing else on the seat');
+    assert.deepEqual(await row('coord'), before.coord, 'a coordinator’s seat is not touched');
+    assert.deepEqual((await seat(waiting))?.hosts_off, ['schedule'], 'somebody who has not accepted yet');
+    assert.deepEqual(await seat(plain), { edit_all: false }, 'nobody named a part');
+    assert.equal(await notices(), told, 'nobody is told');
+
+    await db.exec(MIGRATION);
+    assert.deepEqual(await row('helper'), helper, 'a second run changes nothing');
+    const left = await tables('helper');
+    for (const t of ['guest_checkins', 'chat_messages', 'vendor_payment_asks', 'photo_messages']) assert.ok(!left.includes(t), t);
+    // Opened by the host, on their screen.
+    const opened = withArea(helper!.permissions_json as ModeratorPermissions, 'guest_list', 'view');
+    assert.ok((await tables('helper', opened)).includes('guest_checkins'));
+
+    // A host's own seat keeps its row as it is.
+    await db.query(`UPDATE public.event_members SET member_type = 'couple' WHERE event_id = $1 AND user_id = $2`, [event, uid.helper]);
+    await save('helper', old);
+    await db.exec(MIGRATION);
+    assert.deepEqual((await row('helper'))?.permissions_json, old);
+  } finally {
+    await db.exec('ROLLBACK TO SAVEPOINT s');
+  }
+});

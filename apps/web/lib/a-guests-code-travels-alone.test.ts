@@ -32,7 +32,8 @@ test('the two desks read the codes on their own, only for somebody who may work 
 });
 
 test('a link to one guest is made only for somebody who may send it', () => {
-  assert.match(read(`${D}/guests/_components/guest-card-data.ts`), /maySendInvitations\(eventId\)\s+\.then\(\(may\) => \(may \? readGuestCodes\(/);
+  assert.match(read(`${D}/guests/_components/guest-card-data.ts`), /maySendInvitations\(eventId\)\s+\.then\(async \(may\) => \(\{ may, codes: may \? await readGuestCodes\(/);
+  assert.match(read(`${D}/guests/_components/guest-card-body.tsx`), /SendInvite && !guest\.passed_away && !isCouple && !inviteClosed \?/, 'the card still offers to send');
   assert.match(read(`${D}/website/widgets/page.tsx`), /await maySendInvitations\(eventId\)\)\s+\? \(await readGuestCodes\(/);
   for (const p of ['guests/send/page.tsx', 'invitation/page.tsx', 'invitation/print/page.tsx']) {
     const src = read(`${D}/${p}`);

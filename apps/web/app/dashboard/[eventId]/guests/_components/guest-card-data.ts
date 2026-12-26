@@ -31,7 +31,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { readSeatAccount } from '@/lib/seat-unlink';
 import { readGuestCodes } from '@/lib/guest-codes.server';
-import { maySendInvitations } from '@/lib/host-gate';
+import { INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
 import { accountNamesByGuest } from '@/lib/linked-profile-names';
 import { withProfileName } from '@/lib/formal-name';
 import { offersThisIsMe } from '@/lib/creator-couple-row';
@@ -92,6 +92,8 @@ const asTeamSide = (v: string | null | undefined): GroupChip['teamSide'] => (v =
 
 export type GuestCardData = {
   guest: GuestRow;
+  /** Why their invitation is not handed out here — this person may not send it, or the code was not read. Null: it is. */
+  inviteClosed?: string | null;
   /** Bride & groom: renamable, never deletable, always attending, role locked. */
   isCouple: boolean;
   /** Sides are a wedding idea — the role set decides whether we ask at all. */
@@ -275,7 +277,7 @@ export async function loadGuestCard(
   // 🍽 Leaves with the reads below, awaited at the end — it needs no other answer.
   const notCountedRead = readGuestNotCounted(supabase, eventId, guestId).catch(() => null);
   const [
-    stored,
+    [stored, inviteClosed],
     profileNames,
     viewerId,
     singletonHolders,
@@ -296,9 +298,15 @@ export async function loadGuestCard(
     Promise.all([
       fetchGuestById(supabase, eventId, guestId),
       maySendInvitations(eventId)
-        .then((may) => (may ? readGuestCodes(supabase, eventId, [guestId]) : null))
-        .catch(() => null),
-    ]).then(([row, codes]) => (row ? { ...row, qr_token: codes?.get(guestId) ?? null } : null)),
+        .then(async (may) => ({ may, codes: may ? await readGuestCodes(supabase, eventId, [guestId]) : null }))
+        .catch(() => ({ may: true, codes: null })),
+    ]).then(
+      ([row, { may, codes }]) =>
+        [
+          row ? { ...row, qr_token: codes?.get(guestId) ?? null } : null,
+          !may ? INVITATIONS_SENT_BY : codes ? null : 'Their link didn’t load. Reload to try again.',
+        ] as const,
+    ),
     // 👤 Linked to an account with a formal name → the card wears the profile's
     // name, exactly as the list does (lib/linked-profile-names.ts).
     accountNamesByGuest(supabase, eventId),
@@ -670,6 +678,7 @@ export async function loadGuestCard(
     seatPlaced: seatPlacedBy(seatRow?.placed_by) ? { by: seatPlacedBy(seatRow?.placed_by)!, at: (seatRow?.placed_at as string | null | undefined) ?? null } : null,
     groupChoices,
     guest,
+    inviteClosed,
     isCouple,
     hasSides,
     availableRoles,

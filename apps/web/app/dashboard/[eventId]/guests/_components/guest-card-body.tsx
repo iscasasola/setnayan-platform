@@ -311,6 +311,7 @@ export function GuestCardBody({
   const {
     guest,
     isCouple,
+    inviteClosed,
     hasSides,
     availableRoles,
     groupOptions,
@@ -506,7 +507,7 @@ export function GuestCardBody({
   );
   /* 🎟 "Their ticket" — ONE row, its state in words; NFC · New QR · Unlink account are labelled buttons inside it (`more`). */
   const ticketRow = (status?: string) =>
-    away ? null : TicketThumb ? (
+    away || inviteClosed ? null : TicketThumb ? (
       <TicketThumb
         guestId={guest.guest_id}
         name={name}
@@ -612,7 +613,7 @@ export function GuestCardBody({
       <section className="space-y-3 pb-1" data-guest-card-top="" data-menus-open-below="">
           {/* 🕯 Nothing is offered for a guest marked Passed away, and the couple
               do not invite themselves. */}
-          {inviteSetup && SendInvite && !guest.passed_away && !isCouple ? (
+          {inviteSetup && SendInvite && !guest.passed_away && !isCouple && !inviteClosed ? (
             <SendInvite
               eventId={eventId}
               layout="card"
@@ -637,7 +638,7 @@ export function GuestCardBody({
               const words =
                 [
                   linked === null ? null : linked ? '✓ Linked' : 'Not linked',
-                  isCouple ? hostWord : guest.passed_away ? 'Not sent · passed away' : null,
+                  isCouple ? hostWord : guest.passed_away ? 'Not sent · passed away' : inviteClosed,
                 ]
                   .filter(Boolean)
                   .join(' · ') || '—';
@@ -650,7 +651,7 @@ export function GuestCardBody({
                   {/* With no ticket row to hold them (🕯 or a surface that hands no ticket), the words stand as a line. */}
                   {row && TicketThumb ? null : (
                     <div className="space-y-1">
-                      {away || TicketThumb ? null : more}
+                      {away || TicketThumb || inviteClosed ? null : more}
                       <p className="text-xs text-ink/60" data-guest-invite-status="">
                         {words}
                       </p>

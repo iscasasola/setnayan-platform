@@ -758,10 +758,10 @@ function LineItemSection({
               /* 👈 Your own line's Delete is its swipe (owner 2026-11-03) — the same ask, then Undo. */
               <ConfirmSwipe
                 key={li.line_item_id}
-                readOnly={readOnly}
                 action={deleteLineItem}
                 fields={{ event_id: eventId, line_item_id: li.line_item_id }}
                 title="Delete this line item?"
+                readOnly={readOnly}
                 message="It’s removed from this supplier’s budget — you can add it back anytime."
                 confirmLabel="Delete"
                 label={`Delete ${li.label}`}
@@ -1057,7 +1057,8 @@ function PaymentSection({
             );
             const rowClass = 'flex min-h-14 items-start justify-between gap-2 py-2.5 text-[15px]';
             // A confirmed payment stays (3 Dec 2026): no Delete to swipe to, since the save would refuse it.
-            if (readOnly || !paymentRemovable(standing)) return <li key={p.payment_id} className={rowClass}>{body}</li>;
+            if (readOnly) return <li key={p.payment_id} className={rowClass}>{body}</li>;
+            if (!paymentRemovable(standing)) return <li key={p.payment_id} className={rowClass}>{body}</li>;
             return (
               /* 👈 A logged payment's Delete is its swipe (owner 2026-11-03) — the same ask, then Undo. */
               <ConfirmSwipe

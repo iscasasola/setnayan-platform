@@ -339,6 +339,7 @@ export function ChangeOrderTrail({
           {changeOrders.map((co) => {
             const chip = STATUS_CHIP[co.status];
             const isVendorRaised = co.raised_by === 'vendor';
+            const proposedBy = isVendorRaised ? vendorName : readOnly ? 'The hosts' : 'You';
             const isProposed = co.status === 'proposed';
             const busy = busyId === co.change_order_id;
             const delta =
@@ -352,7 +353,7 @@ export function ChangeOrderTrail({
                   <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-semibold text-ink">{co.title ?? 'Change order'}</p>
                     <p className="text-[13px] text-ink/70">
-                      {isVendorRaised ? `${vendorName} proposed` : readOnly ? 'The hosts proposed' : 'You proposed'} ·{' '}
+                      {proposedBy} proposed ·{' '}
                       {fmtDate(co.created_at)}
                       {co.proposed_due_date ? ` · due ${fmtDate(co.proposed_due_date)}` : ''}
                     </p>

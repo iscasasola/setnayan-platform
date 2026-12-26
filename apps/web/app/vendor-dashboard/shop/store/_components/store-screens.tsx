@@ -423,7 +423,7 @@ export function StoreItemScreen({ shelf, itemKey, d }: { shelf: 'tools' | 'graph
 function subLine(shelf: StoreShelf, d: StoreData): string {
   if (shelf === 'tools') return `${storeToolRows(d.tools).length} widgets`;
   if (shelf === 'yours') return d.layout === null ? 'Couldn’t load which are installed.' : `${yourTools(d.tools).filter((r) => r.installed).length} installed`;
-  if (shelf === 'graphs') return `${CARD_ORDER.length} graphs, all free. ${d.on.length} ${d.on.length === 1 ? 'is' : 'are'} on your Analytics.`;
+  if (shelf === 'graphs') return `${CARD_ORDER.length} graphs, all free. ${d.on.length} added to your Analytics.`;
   if (shelf === 'badges') return 'Earned, never sold. Pick the badges that show on your Shop.';
   if (shelf === 'payment_plans') return 'Ready-made ways to split a payment. Change any part.';
   if (shelf === 'availability') return 'Ready-made ways your cards book. Change any of it.';

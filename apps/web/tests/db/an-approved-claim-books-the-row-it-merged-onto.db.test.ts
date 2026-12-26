@@ -39,7 +39,7 @@ async function approve(saved: Saved, opts: { typed?: string; bookings?: boolean;
   const k = ++n;
   const category = opts.category ?? 'photographer';
   const eventId = await one<string>(
-    `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision) VALUES ('Merge ' || $1::text, 'birthday', '2027-09-18', 'day') RETURNING event_id AS v`,
+    `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision) VALUES ('Merge ' || $1::text, 'birthday', (now() AT TIME ZONE 'Asia/Manila')::date + 200, 'day') RETURNING event_id AS v`,
     [k],
   );
   await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple') ON CONFLICT DO NOTHING`, [eventId, host]);

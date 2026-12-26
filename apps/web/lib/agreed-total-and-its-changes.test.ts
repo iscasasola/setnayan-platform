@@ -496,7 +496,7 @@ test('the card prints BOTH numbers around the changes, from the same arithmetic'
   const card = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
   const at = card.indexOf('Changes since you booked');
   assert.ok(at >= 0, 'the change section is gone — re-anchor');
-  const end = card.indexOf("{priceSource === 'manual'", at);
+  const end = card.indexOf("priceSource === 'manual'", at);
   assert.ok(end > at, 'the change section no longer sits above the manual-entry block — re-anchor');
   const section = card.slice(at, end);
   assert.ok(
@@ -917,8 +917,8 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
 
 /** NOT A PRICE SHOWN TO A PERSON — each with the reason that makes it so. */
 const NOT_A_PRICE_SHOWN: Record<string, string> = {
-  'lib/package-removal-money.ts':
-    'WRITES a change line for a line taken out of a package; it adds the change lines to the headline to find the total that line is measured against',
+  'lib/booking-cancel-refusal.ts':
+    'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',
   'lib/cancelled-quote.server.ts':
     'CLEARS the price a cancelled booking’s accepted quote had written (owner 25 Dec 2026) — it compares the stored headline to that quote’s total and shows nothing',
   'lib/booking-cost-write.ts':

@@ -67,9 +67,10 @@ test('3b · no supplier action answers with a raw error', () => {
 
 // SABOTAGE: say a later write's refusal with shopRefusal → RED.
 test('3c · a save that was partly made says so', () => {
+  // A package is written in one step, so its refusal may promise that nothing changed — and only that write may.
   const packages = read('app/vendor-dashboard/packages/actions.ts');
-  assert.match(packages, /refused: \{ nothing: shopRefusal, some: someRefused \}/);
-  assert.match(packages, /await supabase\.from\('vendor_packages'\)\.delete\(\)\.eq\('package_id', created\.package_id\);\s*return wrote;/, 'a new package is taken back whole');
+  assert.match(packages, /supabase\.rpc\('save_vendor_package'[\s\S]*shopRefusal\('savePackage', [^;]*NOTHING_CHANGED\)/);
+  assert.equal(packages.match(/NOTHING_CHANGED\)/g)?.length, 1);
   assert.match(read('app/vendor-dashboard/on-the-day/actions.ts'), /if \(side === swap\.b && \(wErr \|\| !hit\?\.length\)\) return \{ ok: false, error: someRefused\(/);
 });
 

@@ -24,6 +24,7 @@ import {
   startServiceInquiry,
   type StartServiceInquiryResult,
 } from '@/app/v/[slug]/inquiry-actions';
+import { followVendor } from '@/lib/follow-actions';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 
 export type ContactShortlistVendorResult =
@@ -79,6 +80,41 @@ function rowWasBroughtBySupplier(source: unknown): boolean {
   return typeof source === 'string' && SUPPLIER_BROUGHT_SOURCES.has(source);
 }
 
+type Session = Awaited<ReturnType<typeof createClient>>;
+
+async function readThreadWith(supabase: Session, eventId: string, vendorProfileId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('chat_threads')
+    .select('thread_id')
+    .eq('event_id', eventId)
+    .eq('vendor_profile_id', vendorProfileId)
+    .maybeSingle();
+  if (error) console.error('[supabase-error] contactShortlistVendor · from:chat_threads.select', error);
+  return data?.thread_id ?? null;
+}
+
+/** The conversation as it is, or a new one with nothing in it. Written by the couple's own session, so their rules hold. */
+async function openQuietly(
+  supabase: Session,
+  { eventId, vendorProfileId, userId }: { eventId: string; vendorProfileId: string; userId: string },
+): Promise<ContactShortlistVendorResult> {
+  const open = await readThreadWith(supabase, eventId, vendorProfileId);
+  if (open) return { status: 'ok', eventId, threadId: open, isExisting: true, listed: true, posted: false };
+  // Pressing it is the follow the first insert asks for, as at every other chat door.
+  const followed = await followVendor(vendorProfileId);
+  if (!followed.ok) console.error('[contactShortlistVendor] the follow did not land:', followed.message);
+  const { data: made, error } = await supabase
+    .from('chat_threads')
+    .upsert({ event_id: eventId, vendor_profile_id: vendorProfileId, created_by_user_id: userId }, { onConflict: 'event_id,vendor_profile_id' })
+    .select('thread_id')
+    .maybeSingle();
+  if (error || !made) {
+    console.error('[supabase-error] contactShortlistVendor · from:chat_threads.upsert', error);
+    return { status: 'error', message: 'Could not open the conversation. Check your connection and try again.' };
+  }
+  return { status: 'ok', eventId, threadId: made.thread_id, isExisting: false, listed: true, posted: false };
+}
+
 export async function contactShortlistVendor(input: {
   eventId: string;
   /** event_vendors.vendor_id — the couple's shortlist row for this vendor. */
@@ -93,6 +129,8 @@ export async function contactShortlistVendor(input: {
    * follow-up, and a second nudge is refused in the core's own words.
    */
   nudgeThreadId?: string;
+  /** Just the chat, for a shop that is already booked: opens the conversation, or an empty one, and posts nothing. */
+  openOnly?: boolean;
 }): Promise<ContactShortlistVendorResult> {
   await refuseLimitedHelper(input.eventId, 'vendors');
   const eventId = String(input.eventId ?? '').trim();
@@ -138,6 +176,7 @@ export async function contactShortlistVendor(input: {
     ? String(row.marketplace_vendor_id)
     : null;
   if (!vendorProfileId) return { status: 'not_marketplace' };
+  if (input.openOnly) return openQuietly(supabase, { eventId, vendorProfileId, userId: user.id });
 
   const admin = createAdminClient();
   const resolved = await resolveActiveServiceForVendor(
@@ -146,6 +185,9 @@ export async function contactShortlistVendor(input: {
     row?.service_id ? String(row.service_id) : null,
   );
   if (!resolved) {
+    // A shop that has paused every service still has the conversation the couple already started: open that one.
+    const open = await readThreadWith(supabase, eventId, vendorProfileId);
+    if (open) return { status: 'ok', eventId, threadId: open, isExisting: true, listed: true, posted: false };
     return {
       status: 'error',
       message: 'This supplier has no services to inquire about yet.',

@@ -2,8 +2,8 @@
  * A line taken out of a booked package is a change beside the agreed total — run against the replayed schema.
  *
  * Owner, 2026-09-09: "Both, shown separately." Owner, 2026-11-08: once a payment is confirmed, the paid quotation is
- * the minimum; "before any payment the quote moves freely." `recordRemovalAsChange` is called here for real, over the
- * real tables and functions; the booking's own row is written as the action writes it.
+ * the minimum; "before any payment the quote moves freely." `takePackageLineOut` is called here for real, over the
+ * real tables and functions. How the step holds together is a-package-is-written-in-one-step.db.test.ts.
  *
  * Run from apps/web: pnpm exec tsx --test tests/db/a-removed-line-is-a-change.db.test.ts
  */
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { agreedTotalNow, type ChangeLineRow } from '@/lib/agreed-total-and-its-changes';
-import { recordRemovalAsChange } from '@/lib/package-removal-money';
+import { takePackageLineOut } from '@/lib/package-removal-money';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
 
 let db: PGlite;
@@ -97,9 +97,26 @@ async function booked(): Promise<World> {
   return { couple, event, booking, anchor };
 }
 
-const money = (w: World, from: number, to: number, itemName = 'Agreed dessert') =>
-  recordRemovalAsChange(client(w.couple), client(null), { eventId: w.event, bookingId: w.booking, lockedBeforeCentavos: from * 100, lockedAfterCentavos: to * 100, itemName });
-const lock = (w: World, php: number) => db.query(`UPDATE public.event_vendor_packages SET total_locked_centavos = $1 WHERE booking_id = $2`, [php * 100, w.booking]);
+/** The same removal the action sends, its figures worked out from the booking as it stands. */
+async function money(w: World, from: number, to: number, itemName = 'Agreed dessert', item = '00000000-0000-4000-8000-' + String(++n).padStart(12, '0')) {
+  const { rows } = await db.query<{ at: string; c: { removed_item_ids?: string[] }; total: number }>(
+    `SELECT updated_at::text AS at, customizations_json AS c, total_locked_centavos::int / 100 AS total FROM public.event_vendor_packages WHERE booking_id = $1`,
+    [w.booking],
+  );
+  assert.equal(rows[0]!.total, from);
+  return takePackageLineOut(client(null), {
+    actorUserId: w.couple,
+    eventId: w.event,
+    bookingId: w.booking,
+    itemId: item,
+    itemName,
+    readAt: rows[0]!.at,
+    customizations: { ...rows[0]!.c, removed_item_ids: [...(rows[0]!.c.removed_item_ids ?? []), item] },
+    remainingCentavos: 0,
+    totalCentavos: to * 100,
+    category: 'catering',
+  });
+}
 /** What Budget, the supplier's page and the booking page read. */
 async function read(w: World) {
   const head = Number(await id(`SELECT total_cost_php FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor]));
@@ -153,9 +170,7 @@ test('before a payment: ₱80,000 stays, −₱10,000 stands beside it, ₱70,00
 test('a second line comes off the total as it stands, and a change made elsewhere is kept', async () => {
   const w = await booked();
   assert.equal((await money(w, 80_000, 70_000)).ok, true);
-  await lock(w, 70_000);
   assert.equal((await money(w, 70_000, 55_000, 'Agreed photo corner')).ok, true);
-  await lock(w, 55_000);
   assert.deepEqual((await read(w)).changes, [-10_000, -15_000]);
   assert.equal((await read(w)).now, 55_000);
   await db.query(`SELECT public.record_agreed_price_change($1, $2, 60000)`, [w.event, w.anchor]);
@@ -163,29 +178,16 @@ test('a second line comes off the total as it stands, and a change made elsewher
   assert.equal((await read(w)).now, 55_000, 'the ₱5,000 the two sides added in the chat was lost');
 });
 
-test('two presses for the same line take its amount off once, whichever of them writes the booking', async () => {
-  for (const winner of [0, 1]) {
-    const w = await booked();
-    const both = [await money(w, 80_000, 70_000), await recordRace(w)];
-    await lock(w, 70_000);
-    const loser = both[1 - winner]!;
-    assert.ok(loser.ok);
-    await loser.undo();
-    const left = await read(w);
-    assert.equal(left.now, 70_000, `press ${winner + 1} wrote the booking`);
-    assert.deepEqual(left.labels, ['Taken out: Agreed dessert'], `press ${winner + 1}: the change that stays says what was taken out`);
-  }
+test('two presses for the same line take its amount off once', async () => {
+  const w = await booked();
+  const item = '00000000-0000-4000-8000-0000000000ff';
+  assert.deepEqual(await money(w, 80_000, 70_000, 'Agreed dessert', item), { ok: true, takenOffCentavos: 1_000_000, vendorProfileId: shop });
+  // The second press answers that it is done, with nothing to tell the shop again.
+  assert.deepEqual(await money(w, 70_000, 60_000, 'Agreed dessert', item), { ok: true, takenOffCentavos: null, vendorProfileId: null });
+  assert.deepEqual(await read(w), { before: 80_000, changes: [-10_000], labels: ['Taken out: Agreed dessert'], now: 70_000 });
 });
-/** The second press read the agreed total before the first one's change was there. */
-async function recordRace(w: World) {
-  const admin = client(null);
-  const early = { ...admin, rpc: admin.rpc.bind(admin) } as SupabaseClient;
-  early.from = ((table: string) =>
-    table === 'event_vendor_line_items' ? { ...admin.from(table), select: () => ({ eq: async () => ({ data: [], error: null }) }) } : admin.from(table)) as never;
-  return recordRemovalAsChange(client(w.couple), early, { eventId: w.event, bookingId: w.booking, lockedBeforeCentavos: 8_000_000, lockedAfterCentavos: 7_000_000, itemName: 'Agreed dessert' });
-}
 
-test('a later step that fails puts the total, the fee and the unpaid payments back', async () => {
+test('the unpaid payments follow the removal', async () => {
   const w = await booked();
   await mint(w);
   const plan = [
@@ -199,10 +201,6 @@ test('a later step that fails puts the total, the fee and the unpaid payments ba
   const answer = await money(w, 80_000, 70_000);
   assert.ok(answer.ok);
   assert.equal(await asked(), 70_000, 'the unpaid payments do not follow the removal');
-  await answer.undo();
-  assert.deepEqual(await read(w), { before: 80_000, changes: [], labels: [], now: 80_000 });
-  assert.equal(await asked(), 80_000, 'the unpaid payments still ask for the smaller total');
-  assert.equal((await fees(w))[0]!.base, 80_000);
 });
 
 test('an extra that was in the price takes nothing off and records no change, also after a payment', async () => {
@@ -253,6 +251,33 @@ test('a booking with no agreed total on record is refused before anything is wri
   }
 });
 
+test('every refusal is said in words, and an error says that nothing was changed', async () => {
+  const answers = (data: unknown, error: unknown = null) =>
+    takePackageLineOut({ rpc: async () => ({ data, error }) } as unknown as SupabaseClient, { actorUserId: '', eventId: '', bookingId: '', itemId: '', itemName: '', readAt: '', customizations: {}, remainingCentavos: 0, totalCentavos: 0, category: '' });
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (const [status, words] of [
+      ['moved', /changed at the same moment\. Reload/],
+      ['not_booked', /not booked any more/],
+      ['not_found', /could not be found/],
+      ['no_agreed_total', /Ask support to check this booking/],
+      ['something new', /nothing was changed\. Try again/],
+    ] as const) {
+      const said = await answers({ status });
+      assert.ok(!said.ok, status);
+      assert.match(said.error, words);
+    }
+    const below = await answers({ status: 'below_floor', floor_centavos: 7_000_000 });
+    assert.ok(!below.ok);
+    assert.match(below.error, /^Can't go below ₱70,000 — what you paid for\. To swap this/);
+    const failed = await answers(null, { message: 'connection lost' });
+    assert.deepEqual(failed, { ok: false, error: 'We couldn’t remove this line, so nothing was changed. Try again.' });
+  } finally {
+    console.error = quiet;
+  }
+});
+
 test('the booking fee follows: a pending one is billed on the new total, a paid one leaves a credit', async () => {
   const pending = await booked();
   await mint(pending);
@@ -283,11 +308,7 @@ test('the main line sits on the supplier’s own row, with the agreed total: a r
 
   const src = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/packages/actions.ts'), 'utf8');
   const removal = src.slice(src.indexOf('export async function removeItemFromPackage'));
-  const deletes = removal.split("\n    .delete()").length + removal.split("\n      .delete()").length - 2;
-  assert.equal(deletes, 2);
-  assert.match(removal, /\.eq\('package_item_id', itemId\)\s*\.eq\('package_role', 'covered'\)/);
-  assert.match(removal, /\.is\('package_item_id', null\)\s*\.is\('package_role', null\)/);
-  // The order that can be taken back: the change, the booking as it was read, the line's row.
-  const at = ['await recordRemovalAsChange(', ".eq('updated_at', booking.updated_at)", ".eq('package_role', 'covered')", 'packageLineTakenOutNotice('].map((x) => removal.indexOf(x));
-  assert.ok(at.every((x, i) => x > (at[i - 1] ?? 0)), `the steps moved: ${at.join(' · ')}`);
+  assert.doesNotMatch(removal, /\.(delete|update|insert)\(/, 'the removal writes beside its one step again');
+  assert.match(removal, /await takePackageLineOut\(admin, \{\s*actorUserId: user\.id,/);
+  assert.match(removal, /if \(!taken\.ok\) return \{ error: taken\.error \};/);
 });

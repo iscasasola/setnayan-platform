@@ -39,6 +39,8 @@ import {
 } from '@/lib/vendor-time-slots';
 import { LOCK_PENDING_ICON, LockConfirmModal, LockMilestoneToast, LockPopup } from './lock-milestone';
 import type { LockImpact } from '@/lib/lock-impact';
+import type { CancelRefusal } from '@/lib/booking-cancel-refusal';
+import { CancelRefusalNote } from './cancel-refusal-note';
 import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
 import { markCategoryComplete } from '../category-decision-actions';
 import { formatCount } from '@/lib/format-number';
@@ -215,6 +217,7 @@ export function AccordionLockButton({
   papersRenewing?: boolean;
 }) {
   const [state, setState] = useState<LockState>({ kind: 'idle' });
+  const [refused, setRefused] = useState<CancelRefusal | null>(null);
   const [toast, setToast] = useState<ToastState>({ kind: 'hidden' });
   const [isPending, startTransition] = useTransition();
   const mountedRef = useRef(false);
@@ -496,6 +499,8 @@ export function AccordionLockButton({
         .run(() => revertVendorToConsidering(fd), { steps: ['Reverting your pick'], hint: 'Saving' })
         .catch(() => null);
       if (!res) setState({ kind: 'error', message: UNHEARD });
+      else if (res.status === 'error') setState({ kind: 'error', message: res.message });
+      else if (res.status === 'refused') setRefused(res.refusal);
     });
   };
 
@@ -548,6 +553,8 @@ export function AccordionLockButton({
         {icon}
         <span className="lbl">{isPending && state.kind === 'idle' ? pendingLabel : label}</span>
       </button>
+
+      {refused ? <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={refused} /> : null}
 
       {state.kind === 'error' ? (
         <p role="alert" className="mt-2 text-xs text-[rgb(var(--color-danger))]">
@@ -686,18 +693,27 @@ export function AccordionLockButton({
 export function ChangePickButton({
   eventId,
   vendorId,
+  className = 'changebtn',
+  children,
 }: {
   eventId: string;
   vendorId: string;
+  /** Another page's own button classes; the word then sits in a `.lbl`. */
+  className?: string;
+  /** Stands beside the button, and goes with it when the step is refused. */
+  children?: ReactNode;
 }) {
   const [isPending, startTransition] = useTransition();
   const save = useSaveLoader();
   const [said, setSaid] = useState<string | null>(null);
+  const [refused, setRefused] = useState<CancelRefusal | null>(null);
+  // Not offered again where it was refused: why, and the way on, stand in its place.
+  if (refused) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={refused} />;
   return (
-    <div className="lockbar">
+    <div className={className === 'changebtn' ? 'lockbar' : 'flex flex-wrap gap-2'}>
       <button
         type="button"
-        className="changebtn"
+        className={className}
         disabled={isPending}
         onClick={() => {
           haptic('tick');
@@ -712,12 +728,14 @@ export function ChangePickButton({
               .catch(() => null);
             if (!res) setSaid(UNHEARD);
             else if (res.status === 'error') setSaid(res.message);
+            else if (res.status === 'refused') setRefused(res.refusal);
           });
         }}
       >
         <RotateCcw aria-hidden className="mr-1 inline h-3 w-3" strokeWidth={2} />
-        {isPending ? 'Reopening…' : 'Change pick'}
+        <span className="lbl">{isPending ? 'Reopening…' : 'Change pick'}</span>
       </button>
+      {children}
       {said ? (
         <p role="alert" className="mt-1 text-xs text-[rgb(var(--color-danger))]">
           {said}

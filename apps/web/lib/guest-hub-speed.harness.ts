@@ -294,14 +294,27 @@ function propIn(node: unknown, key: string, seen = new WeakSet<object>()): unkno
   return undefined;
 }
 
-type ViewReport = { depth: number; calls: number; ms: number; outcome: string; facts?: Record<string, unknown> };
+/** `forgot` — how many of the event's live answers were dropped before the measured run (see `forgetLiveAnswers`). */
+type ViewReport = { depth: number; calls: number; ms: number; outcome: string; forgot: number; facts?: Record<string, unknown> };
+/**
+ * The event's live answers are remembered for a few seconds (`lib/live-day-cache.ts`), by the wall clock. Whether the
+ * warm run found one was a matter of how long the first run took: a slow runner read find-seat's pulse again and
+ * counted 10 deep, a quick one 8 (2026-12-27). Every run starts with those answers gone, as a guest who opens the page
+ * alone meets it: the deeper case is the one held, never the lucky one. What is remembered for longer stays warm.
+ */
+function forgetLiveAnswers() {
+  let forgot = 0;
+  for (const key of dataCache.keys()) if (key.includes('-live-day,')) forgot += Number(dataCache.delete(key));
+  return forgot;
+}
 async function view(
   run: () => Promise<unknown>,
   facts?: (returned: unknown) => Record<string, unknown>,
 ): Promise<ViewReport> {
-  let report: ViewReport = { depth: 0, calls: 0, ms: 0, outcome: '' };
+  let report: ViewReport = { depth: 0, calls: 0, ms: 0, outcome: '', forgot: 0 };
   for (let round = 0; round < 2; round++) {
     viewMemo = new Map();
+    const forgot = forgetLiveAnswers();
     sent = [];
     const fresh = new AsyncResource('guest-hub-speed.view', { triggerAsyncId: NOTHING });
     knows.set(fresh.asyncId(), 0);
@@ -317,7 +330,7 @@ async function view(
       outcome = `threw ${e.digest ?? e.message}`;
     }
     const ms = Math.round(performance.now() - t0);
-    report = { depth: Math.max(0, ...sent), calls: sent.length, ms, outcome, ...(seen ? { facts: seen } : {}) };
+    report = { depth: Math.max(0, ...sent), calls: sent.length, ms, outcome, forgot, ...(seen ? { facts: seen } : {}) };
   }
   return report;
 }

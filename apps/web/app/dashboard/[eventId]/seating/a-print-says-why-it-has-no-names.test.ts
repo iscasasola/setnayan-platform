@@ -25,7 +25,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, NOT_GIVEN_HERE, guestNamesWithheld } from '@/lib/guest-names-not-given';
+import { CARDS_WITHOUT_CODES, GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, NOT_GIVEN_HERE, guestNamesWithheld } from '@/lib/guest-names-not-given';
 import { layoutSeatingPack, type SeatingPackUnit } from '@/lib/print-seating-pack';
 import { layoutEntranceChart } from '@/lib/print-entrance-chart';
 import type { PrintDoc } from '@/lib/print-layout';
@@ -66,6 +66,20 @@ test('1 · the pack for a printer not given the names: the directory says why, t
   const plain = layoutSeatingPack({ coupleName: 'Ana & Ben', dateLabel: null, units: UNITS, signLine: 'x' });
   assert.ok(says(plain, '2 tables · 0 seated guests') && says(plain, '— no one seated —') && says(plain, '0 seated'), 'the couple’s empty pack changed its words');
   assert.ok(!says(plain, GUEST_NAMES_NOT_GIVEN), 'the couple’s pack says they were not given their own guest list');
+});
+
+test('1 · place cards for somebody not handed the guests’ codes: every sheet of cards says so, and no code is drawn', () => {
+  const bare = NAMED.map((u) => ({ ...u, guests: u.guests.map((g) => ({ ...g, qrRef: null })) }));
+  for (const fold of ['flat', 'tent'] as const)
+    for (const cardsOnly of [false, true]) {
+      const docs = layoutSeatingPack({ coupleName: 'Ana & Ben', dateLabel: null, units: bare, signLine: 'x', fold, cardsOnly });
+      assert.ok(says(docs, 'Ana Abad') && says(docs, 'Cora Cruz'), `${fold}: a card lost its name`);
+      assert.ok(says([docs.at(-1)!], CARDS_WITHOUT_CODES), `${fold}: the sheet of cards does not say it has no codes`);
+      if (!cardsOnly) assert.ok(says([docs[0]!], CARDS_WITHOUT_CODES), `${fold}: the first page does not say it`);
+      const refs = docs.flatMap((d) => d.ops.flatMap((o) => (o.t === 'image' ? [o.ref] : [])));
+      assert.ok(refs.every((r) => r.startsWith('t-')), `${fold}: a guest's code is still drawn`);
+    }
+  assert.ok(!says(layoutSeatingPack({ coupleName: 'Ana & Ben', dateLabel: null, units: NAMED, signLine: 'x' }), CARDS_WITHOUT_CODES), 'a pack with its codes says it has none');
 });
 
 test('1 · the entrance chart for a printer not given the names says why — never "No one is seated yet"', () => {

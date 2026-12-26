@@ -103,6 +103,7 @@ const SCOPE_FILES = [
   'lib/chat-actions.ts',
   'app/_actions/event-files-actions.ts',
   'lib/chat-notify.server.ts',
+  'lib/booking-cancelled-notice.server.ts',
   'lib/offer-service-core.ts',
   'lib/reusable-bookings.server.ts',
   'lib/ghosting.ts',

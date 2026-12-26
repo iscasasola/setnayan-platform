@@ -72,7 +72,7 @@ test('the guest-facing type carries guest_note and not notes', () => {
 
 test('the couple still receives BOTH — their own note and the guest\'s message', () => {
   const lib = read('lib/guests.ts');
-  assert.match(lib, /,rsvp_status,notes,guest_note,qr_token,/, 'couple select needs both');
+  assert.match(lib, /,rsvp_status,notes,guest_note,/, 'couple select needs both');
   assert.match(lib, /guest_note: string \| null;/);
   const page = read('app/dashboard/[eventId]/guests/_components/guest-card-body.tsx');
   assert.match(page, /guest\.guest_note/, "the couple must be shown the guest's message");

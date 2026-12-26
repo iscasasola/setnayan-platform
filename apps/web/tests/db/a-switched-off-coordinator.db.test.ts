@@ -118,6 +118,28 @@ test('the hosts switch them on again and everything is back', async () => {
   assert.equal(await sees('coord', 'event_day_requests'), '1');
 });
 
+test('which guest a shop scanned is of the guest list: switched off, only their own shop’s scans stay', async () => {
+  const guest = await one<string>(
+    `INSERT INTO public.guests (event_id, first_name, last_name, side, group_category) VALUES ($1, 'Sample', 'Guest', 'both', 'friends') RETURNING guest_id AS v`,
+    [event],
+  );
+  for (const v of [shop, otherShop]) {
+    const coverage = await one<string>(`INSERT INTO public.vendor_coverages (vendor_profile_id, canonical_service) VALUES ($1, 'photo_booth') RETURNING id::text AS v`, [v]);
+    await db.query(
+      `INSERT INTO public.supplier_scan_claims (event_id, guest_id, coverage_id, vendor_profile_id, scan_number, mode, method) VALUES ($1, $2, $3, $4, 1, 'once', 'supplier_qr')`,
+      [event, guest, coverage, v],
+    );
+  }
+  const shops = (who: string) => as(who, `SELECT string_agg(vendor_profile_id::text, ',') AS v FROM public.supplier_scan_claims WHERE event_id = $1`, [event]);
+  for (const who of ['host', 'coord', 'helper']) assert.equal(await sees(who, 'supplier_scan_claims'), '2', who);
+  await seat('coord', SWITCHED_OFF);
+  assert.equal(await shops('coord'), shop);
+  assert.equal(await sees('host', 'supplier_scan_claims'), '2');
+  assert.equal(await sees('owner', 'supplier_scan_claims'), '0', 'a shop without a seat reads its counts, not the rows');
+  await seat('coord', { areas: COORDINATOR_AREAS });
+  assert.equal(await sees('coord', 'supplier_scan_claims'), '2');
+});
+
 test('only that switch counts as Off', async () => {
   const off = async (who: string) => await as(who, `SELECT ($1::uuid IN (SELECT public.switched_off_event_ids())) AS v`, [event]);
   for (const permissions of [{ edit_all: true }, {}, { areas: { seat_plan: 'view' } }, { areas: { invitations: 'edit' } }, { areas: { ...COORDINATOR_OFF_AREAS, budget: 'view' } }]) {

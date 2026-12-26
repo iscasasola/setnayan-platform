@@ -21,7 +21,7 @@ test('the desk mounts the tag reader behind the NFC switch, once', () => {
   const src = readFileSync(DESK, 'utf8');
   assert.equal(src.split('useNfcTagReader(').length - 1, 1, 'one reader');
   assert.match(src, /const nfcDesk = useNfcEnabled\(\)/);
-  assert.match(src, /\{nfcDesk && nfc\.supported \? \(/, 'shown only where it can read, and only when on');
+  assert.match(src, /\{nfcDesk && nfc\.supported && !closed \? \(/, 'shown only where it can read, only when on, and to who may check in');
   assert.match(src, /Read a guest&rsquo;s tag/);
 });
 

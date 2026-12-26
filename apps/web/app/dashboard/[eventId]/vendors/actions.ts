@@ -3217,7 +3217,7 @@ export async function revertVendorToConsidering(
 
   const { data: current, error: readErr } = await supabase
     .from('event_vendors')
-    .select('status, marketplace_vendor_id, category, lock_request_state')
+    .select('status, marketplace_vendor_id, category, lock_request_state, deposit_declined_at')
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -3311,6 +3311,13 @@ export async function revertVendorToConsidering(
       vendorProfileId: (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id ?? null,
       cancelled: true,
     });
+  }
+
+  // The place it held goes back to the shop's calendar, and a shop that had answered this booking is told, as in a cancel.
+  await releaseSchedulePools(supabase, vendorId, 'host_cancelled');
+  const answeredBy = (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id;
+  if (answeredBy && (current.lock_request_state === 'agreed' || current.deposit_declined_at)) {
+    await tellShopBookingCancelled(createAdminClient(), { eventId, vendorProfileId: answeredBy, hostUserId: user.id });
   }
 
   // ── UN-ARCHIVE the picks THIS lock displaced ─────────────────────────────

@@ -147,7 +147,7 @@ test('once the shop says a payment never arrived, the host can go back; until th
     const w = await booked(kind, 'first payment recorded');
     const waits = await ask(w, does);
     assert.equal(waits?.way, 'answer');
-    assert.match(waits!.message, /^You marked a first payment to this supplier, so this (booking|package) can’t be (undone|released) yet\. If that was a mistake, ask them in the chat to answer “Not received”\. Then you can (undo the booking|release the package)\. If they don’t answer, report a problem\.$/);
+    assert.match(waits!.message, /^You marked a first payment to this supplier, so this (booking|package) can’t be (undone|released) yet\. If that was a mistake, ask them in the chat to answer “Not received”\. Then you can (change your pick|release the package)\. If they don’t answer, report a problem\.$/);
     // Deleting the payment on the Budget page is not enough: the first payment stays marked.
     const ledger = await run(w.couple, `DELETE FROM public.event_vendor_payments WHERE vendor_id = $1 RETURNING payment_id`, [w.main]);
     assert.equal(ledger.length, 1);
@@ -235,6 +235,30 @@ test('a bill of a booking whose day has come stands; before the day, an unpaid b
     await release(w);
     assert.deepEqual(await fees(w), [status], `${daysAhead} days ahead`);
   }
+});
+
+test('Change pick after “Not received” keeps the record of what was marked and sent', async () => {
+  const w = await booked('single', 'first payment recorded');
+  await run(w.couple, `SELECT public.acquire_schedule_pools($1, $2, ARRAY[$3]::uuid[])`, [w.event, w.main, pool]);
+  await run(owner, `SELECT public.reject_vendor_deposit($1, 'nothing in the account')`, [w.main]);
+  assert.equal(await ask(w, 'undo'), null);
+  // The writes of revertVendorToConsidering, as the couple.
+  await run(w.couple, `UPDATE public.event_vendors SET status = 'considering', selection_match_rank = NULL, linked_vendor_profile_id = NULL WHERE vendor_id = $1`, [w.main]);
+  await run(w.couple, `SELECT public.release_schedule_pools($1, 'host_cancelled')`, [w.main]);
+  const left = (await run(null, `SELECT status::text, deposit_recorded_at IS NOT NULL AS marked, deposit_decline_reason AS said, (SELECT count(*)::int FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id) AS payments, (SELECT count(*)::int FROM public.vendor_schedule_pool_bookings b WHERE b.event_vendor_id = ev.vendor_id AND b.released_at IS NULL) AS held FROM public.event_vendors ev WHERE vendor_id = $1`, [w.main]))[0];
+  assert.deepEqual(left, { status: 'considering', marked: true, said: 'nothing in the account', payments: 1, held: 0 });
+});
+
+// SABOTAGE: drop the way back from the page, or show it without the shared question → RED.
+test('a single supplier’s page offers the way back the shared question gives', () => {
+  const page = readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx', 'utf8');
+  assert.match(page, /const wayBack = hasWayBack \? await whyBookingNotTakenBack\(supabase, eventId, \{ vendorId \}, 'undo'\) : null;/);
+  assert.match(page, /&& Boolean\(shopId\) && !ev\.event_vendor_package_id;/, 'a line of a package goes back with its package');
+  assert.match(page, /'answer'[^\n]*return <CancelRefusalNote[^\n]*refusal=\{wayBack\}/);
+  assert.ok(page.indexOf('if (!hasWayBack || wayBack) return report;') < page.indexOf('<ChangePickButton'), 'offered only when nothing stands in the way');
+  const actions = readFileSync('app/dashboard/[eventId]/vendors/actions.ts', 'utf8');
+  const revert = actions.slice(actions.indexOf('export async function revertVendorToConsidering('));
+  assert.ok(revert.indexOf('releaseSchedulePools(') > revert.indexOf("status: 'considering',") && revert.indexOf('tellShopBookingCancelled(') < revert.indexOf('UN-ARCHIVE'));
 });
 
 // SABOTAGE: drop the question from any of these, or ask it after the write → RED.

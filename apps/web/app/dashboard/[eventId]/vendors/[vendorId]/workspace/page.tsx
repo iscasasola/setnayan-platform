@@ -236,6 +236,10 @@ import {
 // vendor_profiles id (ev.marketplace_vendor_id), never the event_vendors PK.
 import { TrustedCircleBadge } from '../../_components/trusted-circle-badge';
 import { ContactShortlistVendorButton } from '../../_components/contact-shortlist-vendor-button';
+import { actionButtonClass } from '@/components/action-button';
+import { ChangePickButton } from '../../_components/accordion-lock';
+import { CancelRefusalNote } from '../../_components/cancel-refusal-note';
+import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
   deriveBookingContractState,
@@ -1566,6 +1570,13 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       </Link>
   );
 
+  // THE WAY BACK, once money is marked on it: Undo's own question (`lib/booking-cancel-refusal.ts`). `null` = the shop
+  // answered "Not received", so the booking can go back and keep its record. A line of a package goes back with its
+  // package, on the package's page.
+  const moneyMoved = bookingMoneyMoved(ev);
+  const hasWayBack = moneyMoved && (ev.status === 'contracted' || ev.status === 'deposit_paid') && Boolean(shopId) && !ev.event_vendor_package_id;
+  const wayBack = hasWayBack ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo') : null;
+
   const heroSection = (
       <section
         aria-labelledby="vendor-workspace-header"
@@ -1696,8 +1707,15 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             // The SAME helper cancelBookingAsHost gates on — so a recorded
             // deposit (deposit_recorded_at, no deposit_paid_php) offers the
             // dispute, never a "Cancel booking" the server can only refuse.
-            if (bookingMoneyMoved(ev)) {
-              return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
+            if (moneyMoved) {
+              const report = <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
+              if (wayBack?.way === 'answer' || wayBack?.way === 'budget') return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={wayBack} />;
+              if (!hasWayBack || wayBack) return report;
+              return (
+                <ChangePickButton eventId={eventId} vendorId={vendorId} className={actionButtonClass('neutral', { quiet: true })}>
+                  {report}
+                </ChangePickButton>
+              );
             }
             if (ev.status === 'contracted') {
               return (

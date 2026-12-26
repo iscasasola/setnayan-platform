@@ -100,7 +100,7 @@ test('2 · Home draws nothing above the cover; the prompts live only in todayAsk
   // RE-AIMED 20 Nov 2026: before the day the SAME asks are rows of the first screen's one list — worded from the very
   // reads the doorways above take (`eventTodayAsks`), handed in as `todayList`; the lines themselves are drawn only
   // where there is no cover.
-  assert.match(page, /todayList=\{\{ asks: todayRows\.asks, bodies: todayRows\.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames\(guests\), done: todayDone \}\}/, 'the asks are not handed to the first screen as rows');
+  assert.match(page, /todayList=\{\{ asks: todayRows\.asks, bodies: todayRows\.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames\(guests\), done: todayDone, closed: planClosed \}\}/, 'the asks are not handed to the first screen as rows');
   // Worded by the event's one Today reader (`lib/event-today-read.server.ts`); the page hands its doorways the same reads (`todayRaw`).
   assert.match(page, /const accessAsks = todayRaw\.access;/);
   assert.match(src('lib/event-today-read.server.ts'), /eventTodayAsks\(\{\s*eventId,\s*access: accessAsks,\s*mood: moodAsks,\s*dateChange,/, 'the list’s asks are not the doorways’ own reads');

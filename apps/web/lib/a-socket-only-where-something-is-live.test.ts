@@ -82,7 +82,7 @@ const LAYOUT_MAY_REACH: Record<string, { why: string; gateFile: string; gate: Re
   'app/dashboard/[eventId]/_components/event-team-presence-join.ts': {
     why: "the event team's presence — every dashboard page of the event, only while the tab is visible, off with TEAM_PRESENCE_DISABLED",
     gateFile: 'app/dashboard/[eventId]/layout.tsx',
-    gate: /<EventTeamPresence\s+enabled=\{teamPresenceEnabled\(\) && !supplierSeat && !switchedOff\}/,
+    gate: /<EventTeamPresence\s+enabled=\{teamPresenceEnabled\(\) && !supplierSeat && !switchedOff && !everyPartOff\}/,
   },
   // ⚡ Chat arrives instantly (owner 2026-10-29). The envelope is in every signed-in layout, so its live half is
   // reachable from them — by `import()` only, and only past the kill switch: with NEXT_PUBLIC_CHAT_LIVE_ENABLED off

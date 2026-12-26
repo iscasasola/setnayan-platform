@@ -288,6 +288,10 @@ test('every button that takes a booking back asks before it writes', () => {
   assert.ok(release.indexOf('retireQuoteOfCancelledBooking(') > release.lastIndexOf('.update('), 'the accepted quote is retired before the package is released');
   const page = read(`${D}packages/[bookingId]/page.tsx`);
   const contact = read(`${D}_actions/contact-shortlist-vendor.ts`);
-  assert.match(contact, /if \(!resolved\) \{[\s\S]*?if \(open\) return \{ status: 'ok', eventId, threadId: open\.thread_id,[\s\S]*?no services to inquire/, 'the chat the words point to opens');
+  assert.match(contact, /if \(!resolved\) \{[\s\S]*?if \(open\) return \{ status: 'ok', eventId, threadId: open,[\s\S]*?no services to inquire/, 'the chat the words point to opens');
+  const quiet = contact.slice(contact.indexOf('async function openQuietly('), contact.indexOf('export async function contactShortlistVendor('));
+  assert.doesNotMatch(quiet, /startServiceInquiry|sendChatMessageCore|chat_messages/, 'a booked shop is sent a first inquiry');
+  assert.ok(contact.indexOf('if (input.openOnly) return openQuietly(') < contact.indexOf('return startServiceInquiry('), 'the quiet way comes first');
+  assert.match(read(`${D}_components/cancel-refusal-note.tsx`), /<ContactShortlistVendorButton[^>]* openOnly label="Open chat"/);
   assert.match(page, /refusal && refusalAbout \? \(\s*<CancelRefusalNote[\s\S]*\) : isLocked \? \(\s*<SafeForm action=\{releasePackage\}>/);
 });

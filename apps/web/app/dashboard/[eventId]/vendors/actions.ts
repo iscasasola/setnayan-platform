@@ -1332,7 +1332,15 @@ export async function finalizeVendor(
       .eq('vendor_id', existingLocked.vendor_id)
       .eq('event_id', eventId);
     if (revertErr) {
-      return { status: 'error', message: revertErr.message };
+      // Refused after the question above said yes: a payment may have been confirmed in between, so it is asked again.
+      console.error('[supabase-error] finalizeVendor · switch from:event_vendors.update', revertErr);
+      const since = await whyBookingNotTakenBack(supabase, eventId, { vendorId: existingLocked.vendor_id }, 'undo');
+      return {
+        status: 'error',
+        message: since
+          ? `${existingLocked.vendor_name} is already booked for this. ${since.message}`
+          : `We couldn’t switch from ${existingLocked.vendor_name}, so nothing was changed. Try again.`,
+      };
     }
   }
 
@@ -3301,7 +3309,10 @@ export async function revertVendorToConsidering(
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId);
   if (revertErr) {
-    return { status: 'error', message: revertErr.message };
+    // As in Switch: refused after the question said yes, so it is asked again.
+    console.error('[supabase-error] revertVendorToConsidering · from:event_vendors.update', revertErr);
+    const since = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
+    return since ? { status: 'refused', refusal: since } : { status: 'error', message: 'We couldn’t undo this booking, so it stands. Try again.' };
   }
 
   // A booking the shop had AGREED to is now cancelled: its accepted quote is retired with it (owner, 25 Dec 2026).

@@ -34,6 +34,7 @@ export function ContactShortlistVendorButton({
   vendorId,
   vendorProfileId,
   askAgain,
+  openOnly,
   label = 'Contact supplier',
   pendingLabel = 'Opening…',
   ariaLabel,
@@ -50,6 +51,8 @@ export function ContactShortlistVendorButton({
   vendorProfileId?: string;
   /** 🔁 With `vendorProfileId`: "Ask this shop again" after a cancelled booking (`contactVendorProfile`). */
   askAgain?: { serviceIds?: readonly string[] | null };
+  /** With `vendorId`: the shop is already booked, so the chat opens and nothing is sent. */
+  openOnly?: boolean;
   /**
    * Presentation props (Explore Replan slice D). The bench's three-action card
    * PORTS this shipped primitive rather than mounting a second composer, so it
@@ -79,7 +82,7 @@ export function ContactShortlistVendorButton({
       const unheard = () => ({ status: 'error' as const, message: 'Could not open the conversation. Check your connection and try again.' });
       const res = vendorProfileId
         ? await contactVendorProfile({ eventId, vendorProfileId, ...(askAgain ? { askAgain } : {}) }).catch(unheard)
-        : await contactShortlistVendor({ eventId, vendorId: vendorId! }).catch(unheard);
+        : await contactShortlistVendor({ eventId, vendorId: vendorId!, ...(openOnly ? { openOnly } : {}) }).catch(unheard);
       if (res.status === 'ok') {
         router.push(`/dashboard/${res.eventId}/messages/${res.threadId}`);
         return;

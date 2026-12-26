@@ -95,7 +95,7 @@ function boot(o: { ua?: string; host?: string } = {}) {
     return {
       match: async (k: Keyish) => s!.get(new URL(keyOf(k), origin).href)?.clone(),
       put: async (k: Keyish, res: Response) => {
-        if (server.full && name.startsWith('setnayan-static-immutable')) throw new DOMException('no room', 'QuotaExceededError');
+        if (server.full && (server.full === 'all' || name.startsWith('setnayan-static-immutable'))) throw new DOMException('no room', 'QuotaExceededError');
         s!.set(new URL(keyOf(k), origin).href, new Response(await res.arrayBuffer(), { status: res.status, headers: res.headers }));
       },
       delete: async (k: Keyish) => s!.delete(new URL(keyOf(k), origin).href),
@@ -148,7 +148,7 @@ function boot(o: { ua?: string; host?: string } = {}) {
     /** 🧩 Pages name the webpack runtime of the build they are from; `lost` code files answer 404; `full` = no room left. */
     runtime: false,
     lost: new Set<string>(),
-    full: false,
+    full: false as boolean | 'all',
     announcement: 'Phones down — the ceremony is starting' as string | null,
   };
   const navigator = { onLine: true, userAgent: o.ua ?? CHROME_UA };
@@ -1250,6 +1250,12 @@ test('💾 a phone with no room says so — nothing is called saved', async () =
   const words = (savedAt: number | null) => savedMark({ phase: 'failed', savedAt, now: w.clock.now, online: true, eventDay: true, problem: 'full' }).text;
   assert.equal(words(null), 'This phone is out of space · free some, then Update now');
   assert.match(words(w.clock.now), /^This phone is out of space · the copy from .+ is still here$/);
+  // No room for anything, not even the list of what is kept: the same words — and room again is a copy again.
+  const none = guestWorker();
+  none.server.full = 'all';
+  assert.deepEqual([((await hubSave(none)) as { ok: boolean }).ok, ((await hubSave(none)) as { full?: boolean }).full], [false, true]);
+  none.server.full = false;
+  assert.equal(((await hubSave(none, HUB_PAGES, { force: true })) as { ok: boolean }).ok, true);
   // An ordinary failure never blames the phone.
   w.server.full = false;
   w.server.down = true;

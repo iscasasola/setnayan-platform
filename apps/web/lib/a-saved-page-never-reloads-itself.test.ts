@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { withSignal } from './signal-back';
 import { loadedCode, rememberEveryLoadScript } from './loaded-code';
 import { MISSING_FILE_WORDS, STALE_RELOAD_KEY, missingFileState, recoverStaleTab, reloadForStaleBundle } from './stale-bundle';
 import { stripComments } from './strip-comments';
@@ -126,6 +127,50 @@ test('a venue’s sign-in page is not our answer, and the asking is gentle and s
   // The worker leaves it to the network, and no sign-in or address rule answers it.
   assert.match(read('public/sw.js'), /url\.pathname === '\/health' \|\|/);
   assert.match(read('app/health/route.ts'), /ok: true/);
+});
+
+test('a page that redraws itself asks our server first: without an answer it waits, and comes once', async () => {
+  const p = phone({ online: true });
+  const answer = (body: string) => ((globalThis as unknown as Record<string, unknown>).fetch = async () => new Response(body));
+  const settle = () => new Promise((r) => setTimeout(r, 15));
+  try {
+    let drawn = 0;
+    answer('{"ok":true}');
+    withSignal(() => void (drawn += 1));
+    await settle();
+    assert.equal(drawn, 1, 'with signal it is drawn at once');
+    withSignal(() => void (drawn += 1))();
+    await settle();
+    assert.equal(drawn, 1, 'drawn after its page was left, while the answer was on its way');
+    for (const none of ['<html>Welcome to Hotel Wi-Fi</html>', null]) {
+      drawn = 0;
+      if (none) answer(none);
+      else (globalThis as unknown as Record<string, unknown>).fetch = async () => Promise.reject(new TypeError('Failed to fetch'));
+      withSignal(() => void (drawn += 1));
+      const left = withSignal(() => assert.fail('drawn after its page was left'));
+      await settle();
+      await p.event('visibilitychange', true);
+      assert.equal(drawn, 0, 'drawn without an answer of ours');
+      left();
+      answer('{"ok":true}');
+      await p.event('visibilitychange', true);
+      await p.event('visibilitychange', true);
+      assert.equal(drawn, 1, 'the owed redraw did not come exactly once');
+    }
+  } finally {
+    p.done();
+  }
+  // Every redraw a guest's page makes by itself goes through it.
+  const pulse = read('lib/use-event-pulse.ts');
+  assert.equal((pulse.match(/onChangeRef\.current\(\)/g) ?? []).length, 1);
+  assert.match(pulse, /if \(refreshTimer\) return;\s*refreshTimer = setTimeout\(\(\) => \{\s*stopWaiting = withSignal\(\(\) => \{\s*refreshTimer = null;\s*stopWaiting = null;\s*if \(alive\) onChangeRef\.current\(\);/);
+  assert.match(pulse, /alive = false;[\s\S]*stopWaiting\?\.\(\);/);
+  const tick = read('app/_components/live-refresher.tsx');
+  assert.match(tick, /const redraw = useWithSignal\(\(\) => router\.refresh\(\)\);\s*useDayOfLiveTick\(pulsed \? null : eventDate, redraw, /);
+  const back = read('app/[slug]/find-seat/_components/refresh-on-return.tsx');
+  assert.match(back, /const redraw = useWithSignal\(\(\) => router\.refresh\(\)\);/);
+  assert.equal((back.match(/router\.refresh\(\)/g) ?? []).length, 1);
+  assert.match(back, />= minAwayMs\) redraw\(\);/);
 });
 
 /** A document with `n` pictures loaded before the late file. */

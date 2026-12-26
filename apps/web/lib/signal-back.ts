@@ -33,6 +33,25 @@ export function onSignalBack(go: () => void): () => void {
   };
 }
 
+/**
+ * Calls `go` now when our own server answers, else once when it does again. For a page that redraws ITSELF: Next turns a
+ * redraw that got no answer of ours into a full page load, so without a signal the page would reload — and on a venue's
+ * sign-in Wi-Fi it would leave the kept page for the sign-in page. Returns the way to stop.
+ */
+export function withSignal(go: () => void): () => void {
+  let stop: (() => void) | null = null;
+  let over = false;
+  void answers().then((ours) => {
+    if (over) return;
+    if (ours) go();
+    else stop = onSignalBack(go);
+  });
+  return () => {
+    over = true;
+    stop?.();
+  };
+}
+
 function rest(): void {
   if (timer) clearTimeout(timer);
   timer = null;

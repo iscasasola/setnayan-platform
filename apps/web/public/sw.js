@@ -674,8 +674,11 @@ async function immutableCacheFirst(request, url, after) {
 
 // 💾 The phone refused the space (storage quota). A save that asked for it says so (`full`), instead of "couldn't save".
 let refusedSpace = 0;
+function isNoSpace(err) {
+  return Boolean(err) && (err.name === 'QuotaExceededError' || err.code === 22);
+}
 function noteRefusedSpace(err) {
-  if (err && (err.name === 'QuotaExceededError' || err.code === 22)) refusedSpace += 1;
+  if (isNoSpace(err)) refusedSpace += 1;
 }
 
 function serveImmutable(event, url) {
@@ -2113,10 +2116,12 @@ self.addEventListener('message', (event) => {
       reply({ ok: false, dev: true, savedAt: null, failed: [] });
       return;
     }
+    // 💾 On a phone with no room at all even the list of what is kept cannot be written: that is said too.
+    const broke = (err) => reply({ ok: false, savedAt: null, failed: [], ...(isNoSpace(err) ? { full: true } : {}) });
     if (data.type === 'OFFLINE_CODE') {
       // Not behind the copies' lock: the first pages say "Saved" while the rest are still being asked for (M7).
       const after = (work) => event.waitUntil(withOfflineLock(work).catch(() => undefined));
-      event.waitUntil(keepLoadedCode(data, after).then(reply, () => reply({ ok: false, savedAt: null, failed: [] })));
+      event.waitUntil(keepLoadedCode(data, after).then(reply, broke));
       return;
     }
     // 🎟 The page says whose it is (its viewer is drawn by the server: the seal's own rule) — its ticket may be opened to it.
@@ -2150,7 +2155,7 @@ self.addEventListener('message', (event) => {
               }
               return { ok: true };
             });
-    event.waitUntil(work.then(reply, () => reply({ ok: false, savedAt: null, failed: [] })));
+    event.waitUntil(work.then(reply, broke));
     return;
   }
 

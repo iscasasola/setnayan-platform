@@ -26,10 +26,8 @@ export function DeniedState({ title, scopedTo, askPerson, actions }: Props) {
         <ShieldX aria-hidden className="mb-2.5 h-6 w-6 text-link" strokeWidth={1.75} />
         <h3 className="text-lg font-extrabold tracking-tight text-ink">{title}</h3>
         <p className="mt-1.5 max-w-md text-sm text-ink/65">
-          This surface is scoped to {scopedTo}, and your sign-in isn&rsquo;t on it.{' '}
-          <strong className="text-ink">
-            This is not an empty surface — its contents may already be waiting.
-          </strong>
+          This is open to {scopedTo}, and you are not one of them.{' '}
+          <strong className="text-ink">There may already be something here that you cannot see.</strong>
         </p>
         {askPerson ? (
           <p className="mt-2 max-w-md text-sm text-ink/65">

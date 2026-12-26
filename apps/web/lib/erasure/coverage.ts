@@ -1454,7 +1454,7 @@ export function collectStoredAssetRefs(raw: unknown, maxDepth = 8): string[] {
  *
  * `vendor_invites` — UNRESOLVED, deliberately out of scope here. A claimed
  * invite token is NOT dead: `resolveClaimContextForService`
- * (lib/vendor-invite-actions.ts) takes a claimed token as its INTENDED input and
+ * (lib/vendor-claim-link.server.ts) takes a claimed token as its INTENDED input and
  * returns the couple's `coupleDisplayName` through the RLS-bypassing admin
  * client. So a residual credential does survive erasure. It is left alone
  * because rotating it changes the guided first-service flow, which is a product

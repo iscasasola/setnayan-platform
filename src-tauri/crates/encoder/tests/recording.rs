@@ -20,7 +20,7 @@ use common::{
 };
 use setnayan_encoder::file_sink::{judge_disk, DiskVerdict, FlvFileWriter, DISK_REFUSE_BYTES};
 use setnayan_encoder::flv::StreamMeta;
-use setnayan_encoder::reconnect::{supervise, StopReason};
+use setnayan_encoder::reconnect::{supervise, HealthEvent, StopReason};
 use setnayan_encoder::tagger::{Pipeline, Tagger};
 use tokio::sync::mpsc;
 
@@ -131,15 +131,31 @@ async fn run_with_recording_gop(
 /// happened to be a keyframe; on a slower CI runner an inter-frame landed in between
 /// and it failed. The extras are not slack to be waved away, though — every one of
 /// them is accounted for exactly, below.
+///
+/// MATCHED FROM THE END, because only the beginning can be ambiguous. When the handshake
+/// finishes after the configuration was recorded and before any media was, the file opens
+/// with two sequence-header pairs that are identical in every byte. The broadcast is the
+/// LAST part of the file, so its headers are the last such pair; a search from the front
+/// took the first, and called the recording's own second pair unexplained.
 fn matched_indices(file: &[WireTag], wire: &[WireTag]) -> Option<Vec<usize>> {
     let mut matched = Vec::with_capacity(wire.len());
-    let mut cursor = 0usize;
-    for tag in wire {
-        let found = (cursor..file.len()).find(|&index| &file[index] == tag)?;
-        matched.push(found);
-        cursor = found + 1;
+    let mut end = file.len();
+    for tag in wire.iter().rev() {
+        end = file[..end].iter().rposition(|recorded| recorded == tag)?;
+        matched.push(end);
     }
+    matched.reverse();
     Some(matched)
+}
+
+/// The part recorded before the broadcast began holds the configuration ONCE, at its
+/// very start, or is empty. Matching from the end would otherwise let a pair recorded
+/// twice pass as more head.
+fn assert_head_holds_one_configuration(head: &[WireTag]) {
+    let headers: Vec<usize> =
+        (0..head.len()).filter(|&index| head[index].is_sequence_header()).collect();
+    let expected: Vec<usize> = if head.is_empty() { vec![] } else { vec![0, 1] };
+    assert_eq!(headers, expected, "the configuration is recorded once before the broadcast");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -193,6 +209,7 @@ async fn every_tag_the_ingest_received_is_in_the_recording_byte_for_byte_and_in_
 
     // And everything before the first match is the pre-broadcast head: produced while
     // the handshake was still in flight, so all of it is EARLIER than the broadcast.
+    assert_head_holds_one_configuration(&run.file[..first]);
     let first_broadcast = run.wire[0].timestamp_ms;
     for tag in &run.file[..first] {
         assert!(
@@ -257,6 +274,8 @@ async fn a_slow_connect_still_leaves_the_recording_and_the_broadcast_the_same_we
         "a 60 ms handshake should leave a real pre-broadcast head on disk, got {first} tags"
     );
 
+    assert_head_holds_one_configuration(&run.file[..first]);
+
     // The extras are still exactly the withheld inter-frames — nothing else crept in.
     let unmatched: Vec<&WireTag> = (first..run.file.len())
         .filter(|index| !matched.contains(index))
@@ -269,6 +288,83 @@ async fn a_slow_connect_still_leaves_the_recording_and_the_broadcast_the_same_we
     assert!(run.wire[0].is_sequence_header() && run.wire[1].is_sequence_header());
     // Audio was never gated even though every video frame was.
     assert!(run.wire.iter().any(|tag| tag.track == 'a' && !tag.is_sequence_header()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_configuration_recorded_alone_before_going_on_air_is_told_from_the_one_the_broadcast_sent() {
+    // The other awkward order, held still. The handshake can finish after the
+    // configuration was recorded and before ANY media was. The first frame on air then
+    // carries the same timestamp the configuration did, so the file opens with two
+    // sequence-header pairs that are identical in every byte: one recorded before the
+    // socket existed, one the broadcast sent. Both belong there.
+    //
+    // Nothing here is timed: the configuration is already waiting when the connect
+    // starts, and the media is not produced until the supervisor says it is on air.
+    let temp = TempDir::new("configalone");
+    let path = temp.join("wedding.flv");
+    let connector = ScriptedConnector::new(vec![Attempt::IngestAfter(
+        Policy::Accept,
+        Duration::from_millis(60),
+    )]);
+    let (tx, mut rx) = mpsc::channel(256);
+    let (events, mut event_rx) = mpsc::channel(512);
+    tx.send(config_chunk(0, 0)).await.expect("the configuration is waiting");
+    tokio::spawn(async move {
+        loop {
+            match event_rx.recv().await {
+                Some(HealthEvent::Publishing { .. }) => break,
+                Some(_) => continue,
+                None => return,
+            }
+        }
+        let mut seq = 1u32;
+        for index in 0..60u64 {
+            let base_us = index * 1_000_000;
+            for chunk in [
+                video_chunk(seq, base_us, index % 5 == 0),
+                audio_chunk(seq + 1, base_us + 500_000),
+            ] {
+                if tx.send(chunk).await.is_err() {
+                    return;
+                }
+            }
+            seq += 2;
+        }
+    });
+
+    let writer = FlvFileWriter::create(&path).expect("open the recording");
+    let mut pipeline = Pipeline::new(Tagger::new(), Box::new(writer));
+    let outcome = tokio::time::timeout(
+        RUN_BUDGET,
+        supervise(
+            &connector,
+            &destinations(false),
+            StreamMeta::defaults_720p30(),
+            &mut rx,
+            &mut pipeline,
+            &events,
+            &fast_policy(),
+        ),
+    )
+    .await
+    .expect("the supervisor stalled");
+    assert!(matches!(outcome.stop, StopReason::ProducerFinished), "got {:?}", outcome.stop);
+    assert_eq!(pipeline.gate().dropped_awaiting_keyframe(), 0, "the first frame was a keyframe");
+    drop(pipeline);
+
+    let wire: Vec<WireTag> =
+        connector.reports().await.into_iter().flat_map(|report| report.tags).collect();
+    let file = parse_flv(&std::fs::read(&path).expect("read the recording back"));
+
+    // The recorder's side, exactly: the pair recorded alone, then the whole broadcast.
+    assert!(file[0].is_sequence_header() && file[1].is_sequence_header());
+    assert_eq!(&file[..2], &wire[..2], "the two pairs are identical — that is the case held still");
+    assert_eq!(&file[2..], &wire[..], "the file is that pair and then the broadcast, nothing else");
+
+    // The matcher's side: it must land on the pair the broadcast sent.
+    let matched = matched_indices(&file, &wire).expect("every broadcast tag is in the recording");
+    assert_eq!(matched, (2..file.len()).collect::<Vec<_>>());
+    assert_head_holds_one_configuration(&file[..matched[0]]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

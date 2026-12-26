@@ -8,6 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchQuoteShopGifts } from '@/lib/shop-gifts.server';
 import { QuoteShopGiftNote } from '@/app/_components/quote-shop-gift-note';
 import { markProposalViewed } from '@/lib/proposal-send';
+import { ONLY_A_HOST_BOOKS } from '@/lib/coordinator-money-scope';
 import { mayAnswerQuotes, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { PLUS_TRAY_UNVERIFIED_CTA, PLUS_TRAY_VERIFY_HREF } from '@/lib/chat-plus';
@@ -44,6 +45,7 @@ import { giftQuoteCopy } from '@/lib/setnayan-gift';
 import { coupleLockTarget, type CoupleLockTarget } from '@/lib/lock-door';
 import { readThreadShopVerifiedNote } from '@/lib/not-yet-verified.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
+import { isCoordinatorProposeLockEnabled } from '@/lib/coordinator-propose-lock';
 import { AccordionLockButton } from '@/app/dashboard/[eventId]/vendors/_components/accordion-lock';
 import { proposalBackDoor } from '@/lib/proposal-back';
 import { fetchThreadLockHandshake } from '@/lib/thread-lock-handshake.server';
@@ -164,7 +166,10 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
 
   // Accept / Decline are drawn only for the hosts.
   const pending = !isVendorSide && (proposal.status === 'sent' || proposal.status === 'viewed');
-  const mayAnswer = pending && proposal.event_id ? await mayAnswerQuotes(supabase, proposal.event_id) : true;
+  const settles = pending || (!isVendorSide && proposal.status === 'accepted');
+  const mayAnswer = settles && proposal.event_id ? await mayAnswerQuotes(supabase, proposal.event_id) : true;
+  // Booking an accepted quote is a host's too; anybody else reads that it waits for them.
+  const mayBook = mayAnswer || isCoordinatorProposeLockEnabled();
 
   // Letterhead — vendor business identity (falls back to the frozen snapshot).
   // ⚠ `location_city`, NOT `city` — public.vendor_profiles has no `city`.
@@ -835,6 +840,10 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
             />
           ) : null}
         </section>
+      ) : lockTarget && !mayBook ? (
+        <p className="rounded-lg bg-ink/[0.05] px-3 py-2 text-sm text-ink/70 print:hidden" data-quote-hosts-book="">
+          {ONLY_A_HOST_BOOKS}
+        </p>
       ) : lockTarget ? (
         <section className="rounded-xl border border-terracotta/30 bg-terracotta/[0.06] p-4 print:hidden">
           {/* The confirm button itself — the same control and server action the chat

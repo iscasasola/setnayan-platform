@@ -5,6 +5,7 @@ import { Check, X, AlertTriangle, Loader2, Pencil } from 'lucide-react';
 import { slugForwardingLabel } from '@/lib/slug-forwarding-window';
 import { formatPhp } from '@/lib/php';
 import { PaidMark } from '@/app/_components/paid-mark';
+import { useClosedReason } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { Explain } from '@/app/_components/explain';
 
 type CheckResult =
@@ -113,6 +114,9 @@ export function SlugField({ eventId, initialSlug, saveAction, onDraft, drafted =
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a pick is drafted once per settled answer
   }, [canSave, value]);
+
+  const closed = useClosedReason('invitations');
+  if (closed) return <ClosedAddress slug={initialSlug} reason={closed} named={!bare && !compact} />;
 
   const submit = (formData: FormData) => {
     setNotSaved(false);
@@ -247,6 +251,20 @@ export function SlugField({ eventId, initialSlug, saveAction, onDraft, drafted =
       </p>
       )}
     </form>
+  );
+}
+
+/** The address, shown to someone whose seat may not change it: no box to type in, and why. */
+function ClosedAddress({ slug, reason, named }: { slug: string; reason: string; named: boolean }) {
+  return (
+    <div data-address-field="closed" className="space-y-1 py-2">
+      {named ? <p className="text-sn-sm text-ink/70">Address</p> : null}
+      <p className="break-all font-mono text-sn-md text-ink">
+        <span className="text-ink/55">setnayan.com/</span>
+        {slug}
+      </p>
+      <p className="text-xs text-ink/70">{reason}</p>
+    </div>
   );
 }
 
@@ -399,11 +417,13 @@ export function AddressField({
     const r = await makerSave(() => hubDraftAction(eventId, fd), () => undefined).catch(() => null);
     return Boolean(r && (r as { ok?: boolean }).ok);
   };
+  const closed = useClosedReason('invitations');
   const price = pricePhp !== null ? formatPhp(pricePhp) : null;
   const offered = owns || !storeShell;
   /* What renaming needs, said where no part is on sale — never named in the store shell (a couple there without the
      address sees no paid row at all: `offered`). */
   const needs = storeShell ? null : 'Event Pro';
+  if (compact && closed) return <ClosedAddress slug={slug} reason={closed} named={false} />;
   if (compact) {
     /* ⚙ The same three answers as below, on ONE row (prototype `.addr`): held → the box saves live (its Save);
        on sale → the box drafts, ◆ waits for ✓ Apply; neither (the store shell) → the address is shown, not typed.
@@ -474,7 +494,9 @@ export function AddressField({
           Share
         </button>
       </div>
-      {offered ? (
+      {closed ? (
+        <p className="text-xs text-ink/70">{closed}</p>
+      ) : offered ? (
         <div className="border-t border-ink/10 pt-1">
           <button
             type="button"

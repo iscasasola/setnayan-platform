@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { addressForMember } from '@/lib/api-event-access';
 import {
   apiErrorResponse,
   authenticateApiRequest,
@@ -51,7 +52,7 @@ export async function GET(req: Request, { params }: Params) {
        geolocation_enabled,
        created_at,
        updated_at,
-       event_members!inner ( user_id, member_type )`,
+       event_members!inner ( user_id, member_type, guest_id )`,
     )
     .eq(idColumn, eventId)
     .eq('event_members.user_id', auth.userId)
@@ -80,11 +81,17 @@ export async function GET(req: Request, { params }: Params) {
     ...event
   } = data as { event_members?: unknown; [k: string]: unknown };
   void _membersField;
+  const venue_address = await addressForMember(
+    admin,
+    data,
+    (callerMember as { member_type: string; guest_id: string | null } | undefined) ?? null,
+  );
 
   return NextResponse.json(
     {
       data: {
         ...event,
+        venue_address,
         slug: event.public_id,
         caller_role: callerRole,
       },

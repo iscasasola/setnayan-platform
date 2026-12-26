@@ -5,7 +5,7 @@
  * 2026-10-12, "fix the problems").
  *
  * Held here: the sheet branch of `fetchInlineMoreRow` (the sheet's ONE request)
- *   · records through the shipped writer `recordVendorProfileView`, inside
+ *   · records through the shipped writer `recordShopViewWith`, inside
  *     `after()` — after the answer is sent, never a second request;
  *   · passes THIS event and `FIND_SHEET_VIEW_SOURCE`;
  *   · only for an event the signed-in person can read (the membership read);
@@ -27,7 +27,7 @@ test("Find's sheet records one profile view for this event, after the answer, wi
   const start = SRC.indexOf('if (sheetFor) {');
   assert.ok(start > 0, 're-point: the sheet branch moved');
   const branch = SRC.slice(start, SRC.indexOf('return { ...EMPTY, sheet };', start));
-  assert.match(branch, /after\(\(\) =>\s*recordVendorProfileView\(\{ vendorProfileId: sheetFor, eventId, source: FIND_SHEET_VIEW_SOURCE \}\)/,
+  assert.match(branch, /after\(\(\) =>\s*recordShopViewWith\(createAdminClient\(\), \{ vendorProfileId: sheetFor, eventId, source: FIND_SHEET_VIEW_SOURCE \}, viewCtx\)/,
     'the sheet no longer records its view (inside after(), for this event, with Find\'s source)');
   assert.match(branch, /from\('events'\)\.select\('event_id'\)\.eq\('event_id', eventId\)/, 'the view is written without the membership read');
   assert.equal(bookingFeeAttribution(FIND_SHEET_VIEW_SOURCE), 'sourced', "Find's view source is not a surface the fee counts");

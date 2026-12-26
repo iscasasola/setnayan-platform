@@ -15,6 +15,7 @@ import { decideLogPayment } from '@/lib/accepted-quote-terms';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
+import { fetchVendorBudgetSummary } from '@/lib/budget';
 import { manilaTodayISO } from '@/lib/event-board';
 import { installmentForPayment } from '@/lib/vendor-service-payment-schedules.server';
 
@@ -192,7 +193,7 @@ function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-export async function addLineItem(formData: FormData) {
+export async function addLineItem(formData: FormData): Promise<void | { status: 'error'; message: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'budget');
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -217,6 +218,11 @@ export async function addLineItem(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
+
+  // With no agreed total a line counts nowhere, so none is added. Lines already saved can still be removed.
+  const summary = await fetchVendorBudgetSummary(supabase, eventId, vendorId);
+  if (!summary) return { status: 'error', message: 'We couldn’t check this supplier’s total. Try again.' };
+  if (summary.noAgreedTotal) return { status: 'error', message: 'Agree on a total with this supplier first, then add to it here.' };
 
   const { error } = await supabase.from('event_vendor_line_items').insert({
     event_id: eventId,

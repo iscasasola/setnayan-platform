@@ -107,6 +107,14 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
   const { data, error } = await supabase.rpc('get_vendor_mood_board', {
     p_event_id: eventId,
   });
+  // The board answers the shop's owner alone. A helper is told that, whichever way the read turned them down.
+  if (profile.user_id !== user.id && (error?.message === 'not_a_vendor' || error?.message === 'not_booked')) {
+    return (
+      <PartPage column="mx-auto w-full tab:max-w-3xl" mark="mood-board">
+        <TemplateEmpty data="mood-board-owner-only">Only the shop&rsquo;s owner can open their mood board.</TemplateEmpty>
+      </PartPage>
+    );
+  }
   // A shop that is not on this event's list of suppliers is told so: the read answered, and the answer was no.
   if (error?.message === 'not_booked') {
     return (

@@ -76,6 +76,8 @@ export type BookedFacts = {
    * DECISION_LOG 2026-11-07). Present only for the inviting couple; absent = nothing to mark.
    */
   corrections?: SupplierCorrections | null;
+  /** The package they were booked with. Given to a host only: the package's page is the hosts' own. */
+  packageBookingId?: string | null;
 };
 
 type VerbTone = ReturnType<typeof cardVerbWords>['tone'];
@@ -210,6 +212,8 @@ export type BookedRow = {
   suggestWhere: string[];
   verbs: BookedVerb[];
   threadId: string | null;
+  /** Set = the row says "See the package". Null for a supplier booked on their own, and for anybody but a host. */
+  packageBookingId: string | null;
   /**
    * 🔗 Not on Setnayan yet (`canInviteSupplier`: no shop, `marketplace_vendor_id` null) — the Team row is the ONE door to
    * their claim link (plan "Sync: … Move its door to the Team row. Until they join, the host enters their times.").
@@ -439,6 +443,7 @@ function bookedRowOf(
           }),
     suggestWhere: extra.chapters ? suggestedChapters(extra.chapters, keysForGroup(f.groupId, extra.tradeChapters)) : [],
     threadId: f.threadId,
+    packageBookingId: f.packageBookingId ?? null,
     invite: canInviteSupplier({ marketplace_vendor_id: f.shopId }),
   };
   const withVerbs = (next: BookedNext, main: BookedVerb): BookedRow => ({

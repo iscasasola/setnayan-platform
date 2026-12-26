@@ -46,15 +46,13 @@ Checks: `/verify-wiring`, `/audit` (`.claude/commands/`). Hooks: `.claude/settin
 | Workflow | Trigger | Builds the app? |
 |---|---|---|
 | `ci.yml` | every PR; main every two hours (`main-checks.yml`) | yes — `pnpm --filter @setnayan/web build` |
-| `e2e.yml` | every PR; main every two hours (`main-checks.yml`) | **yes, a second full build** — `pnpm --filter @setnayan/web build` |
 | `release-rehearsal.yml` | manual | yes |
 | `supabase-migrations.yml` | manual | — |
 | `build-desktop.yml` | manual | `tauri build` |
 | Vercel | `main` + `preview/*` | yes (its own) |
 
-→ **Merge candidate:** every PR compiles the app twice in GitHub Actions (ci + e2e). Build once in
-`ci.yml`, upload `.next` as an artifact, have `e2e.yml` download it. Re-measure:
-`grep -n "web build" .github/workflows/*.yml`.
+→ Every PR compiles the app once in GitHub Actions: `ci.yml`'s build job, which also runs lighthouse and the e2e
+suite. Re-measure: `grep -n "web build" .github/workflows/*.yml`.
 
 ---
 
@@ -208,7 +206,7 @@ components.** Re-measure with the regexes in `.claude/commands/audit.md`.
 ## Proposed cleanup order (awaiting approval — nothing done)
 
 1. **Disk — DONE 2026-11-18 (741 MB + 8 dead entries):** see section 1; the rest is live work.
-2. **CI double build:** build once in `ci.yml`, reuse in `e2e.yml`.
+2. **CI double build — DONE 2026-12-26:** lighthouse and the e2e suite run on `ci.yml`'s own build.
 3. **Routes:** decide — wire `lib/routes.ts` for real (codemod + `lint-routes` guard) or retire its
    "single source of truth" claim. Today it is a second source that nothing reads.
 4. **App URL:** one `appUrl()` helper; delete the five `localhost:3000` fallbacks.

@@ -313,7 +313,7 @@ test('§4 · the live render counts with after(); a cached copy counts each open
   assert.match(page, /\{countViewInBrowser \? <ShopViewBeacon vendorProfileId=\{vendor\.vendor_profile_id\} \/> : null\}/);
   const beacon = code('app/v/[slug]/_components/shop-view-beacon.tsx');
   assert.match(beacon, /^\s*'use client';/);
-  assert.match(beacon, /recordVendorProfileView\(\{ vendorProfileId, source: 'profile_direct', utm, eventId: null \}\)/);
+  assert.match(beacon, /recordVendorProfileView\(\{ vendorProfileId, source: 'profile_direct', utm \}\)/);
   assert.doesNotMatch(beacon, /return \(|<[a-z]/, 'the beacon draws nothing');
 });
 

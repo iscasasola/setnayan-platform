@@ -23,6 +23,14 @@ test('a seat reads its own reason, and the hosts read none', async () => {
   assert.match(closedReason({ editable: ['photos'], proposes: true }, 'photos')!, /propose it from your client page/, 'a supplier proposes, whatever is saved');
 });
 
+test('a coordinator the hosts switched Off changes nothing, so every part’s controls are closed to them', async () => {
+  const { closedReason } = await import('../app/dashboard/[eventId]/_components/closed-controls');
+  const { DELEGATE_AREAS } = await import('./delegate-areas');
+  const off = { editable: [], proposes: false };
+  for (const area of [...DELEGATE_AREAS, null]) assert.match(closedReason(off, area)!, /^You can view .* but not change (it|them)\.$/, String(area));
+  assert.match(src('app/dashboard/[eventId]/layout.tsx'), /<SeatMayChangeProvider [^\n]*: switchedOff \? \{ editable: \[\], proposes: false \} : null\}>/);
+});
+
 test('the Event Hub address is shown, not typed, to a seat that may not change it', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SeatMayChangeProvider } = await import('../app/dashboard/[eventId]/_components/closed-controls');

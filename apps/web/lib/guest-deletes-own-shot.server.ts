@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { executeCleanupDelete } from '@/lib/cleanup-delete';
 import { EVENT_MEDIA_KEY_SETS, planPapicRowDeletes, type PapicCaptureTable } from '@/lib/event-media-sweep-core';
 import { guestScopeForPhoto } from '@/lib/guest-wall-unpost';
+import { filesOnlyThisPhotoNames } from '@/lib/papic-files-named-elsewhere.server';
 import { GUEST_DELETED_SHOT_SWEEP_GAP_MS } from '@/lib/periodic-job-registry';
 import { runClaimedJob } from '@/lib/periodic-jobs';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -77,22 +78,10 @@ async function eraseFilesOfDeletedShot(admin: SupabaseClient, table: PapicCaptur
   if (plan.refused > 0) {
     console.error(`[guest-delete] REFUSED ${plan.refused} ref(s) on ${table} ${id} that are not this photograph’s own; those files are kept`);
   }
-  // 🔒 A file another record names is not this photo's to delete. Asked for every file, here, so the press and the
-  // clean-up both ask. A failed question throws: nothing is deleted and the clean-up asks again.
-  const refOf = (t: { bucket: string; key: string }) => `r2://${t.bucket}/${t.key}`;
-  const { data: named, error: namedError } = await admin.rpc('papic_files_named_elsewhere', {
-    p_source_table: table,
-    p_source_id: id,
-    p_refs: plan.deletes.map(refOf),
-  });
-  if (namedError) throw namedError;
-  if (!Array.isArray(named)) throw new Error('papic_files_named_elsewhere gave no answer');
-  const keep = new Set<string>(named as string[]);
-  if (keep.size > 0) {
-    console.warn(`[guest-delete] kept ${keep.size} file(s) of ${table} ${id}: another record names them`);
-  }
-  for (const target of plan.deletes) {
-    if (keep.has(refOf(target))) continue;
+  // Asked here, so the press and the clean-up both ask. A failed question throws and the clean-up asks again.
+  const mine = await filesOnlyThisPhotoNames(admin, { table, id }, plan.deletes);
+  if (mine === null) return true; // a second press just finished it
+  for (const target of mine) {
     try {
       await executeCleanupDelete(target);
     } catch (err) {

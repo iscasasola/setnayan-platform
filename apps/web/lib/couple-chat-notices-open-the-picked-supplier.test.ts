@@ -16,7 +16,7 @@
  *      the read marker was written); the doors it clears are THIS conversation's — old and new — and only chat types.
  *
  * SABOTAGE (each run once, each went red): put `/dashboard/${args.eventId}/messages/${args.threadId}` back as a
- * shop→host notice link in lib/chat-actions.ts → 2; drop the `markThreadNoticesRead` call → 3; drop the old thread
+ * shop→host notice link in lib/chat-notify.server.ts → 2; drop the `markThreadNoticesRead` call → 3; drop the old thread
  * page from `threadNoticeDoors` → 3.
  */
 import { test } from 'node:test';
@@ -85,7 +85,7 @@ test('2 · no couple chat notice opens the old thread page, and the supplier’s
     [],
     'a couple chat notice opens /dashboard/<event>/messages/<thread> — use readCoupleChatHref (the workspace’s Chat)',
   );
-  const chat = src('lib/chat-actions.ts');
+  const chat = src('lib/chat-notify.server.ts');
   assert.ok(
     (chat.match(/relatedUrl: coupleChatHref\(args\.eventId, await coupleRow\(\), args\.threadId\)/g) ?? []).length >= 3,
     'the shop→host and host→host chat notices lost the door',

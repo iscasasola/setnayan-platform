@@ -102,6 +102,7 @@ const SCOPE_TREES = ['app/vendor-dashboard', 'app/dashboard/[eventId]/vendors'];
 const SCOPE_FILES = [
   'lib/chat-actions.ts',
   'app/_actions/event-files-actions.ts',
+  'lib/chat-notify.server.ts',
   'lib/offer-service-core.ts',
   'lib/reusable-bookings.server.ts',
   'lib/ghosting.ts',
@@ -118,6 +119,7 @@ const SCOPE_FILES = [
   'lib/schedule-ask.server.ts',
   'lib/schedule-shift-notify.server.ts',
   'lib/vendor-invite-actions.ts',
+  'lib/vendor-claim-link.server.ts',
   'app/_components/negotiation-actions.ts',
   'app/dashboard/[eventId]/budget/actions.ts',
   'app/dashboard/[eventId]/schedule/actions.ts',

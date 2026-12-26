@@ -198,7 +198,6 @@ const MODULES: { rel: string; gated: Gated[]; open: Record<string, string> }[] =
       vendorAskForPayment: 'this booking’s money — always open',
       vendorWithdrawPaymentAsk: 'this booking’s money — always open',
       vendorWaitlistTheAsk: 'the booking handshake — always open',
-      resolveOwnBookingId: 'a lookup, writes nothing',
       // What the couple is OWED: locking it would punish the couple for their supplier's bill.
       vendorPostHandover: 'delivers the couple’s files — the couple is never blocked by a supplier’s unpaid fee',
       vendorMarkServiceComplete: 'marks the couple’s service delivered — the couple is never blocked',

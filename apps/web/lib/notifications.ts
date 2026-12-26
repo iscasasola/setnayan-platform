@@ -571,7 +571,7 @@ export type NotificationType =
   /* 💬 A CHAT MESSAGE, TOLD IN THE APP ONLY (chat gaps, owner 8 Nov 2026: "no new emails"). The people a message now
      ALSO reaches — a shop's team members who may chat in that conversation, the OTHER hosts in the thread, the event's
      coordinators — get this; the shop owner and the hosts keep `chat_message`, as it ships. Sent by `notifyOtherParty`
-     (lib/chat-actions.ts). ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271337067968. */
+     (lib/chat-notify.server.ts). ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271337067968. */
   | 'chat_message_in_app'
   /* 💬 A GUEST'S MESSAGE ON THE DAY (the Event Hub day template, owner-approved 8 Dec 2026, PLAN §5.3: "an in-app
      message … No call button"). → each coordinator of the event — or, with none, each host. The guest's words are the

@@ -105,8 +105,9 @@ test('6 · every pushed type becomes a phone sentence, from the titles the emit 
   assert.equal(s('security_alert', 'A guest replaced their QR code', 'Ana issued themselves a new QR.', `/dashboard/${EV}/invitation`, EV).sentence, 'A guest replaced their QR code');
 
   // The emit sites — a reworded title must fail HERE, not on a phone.
+  const notice = readFileSync(join(process.cwd(), 'lib', 'chat-notify.server.ts'), 'utf8');
   const chat = readFileSync(join(process.cwd(), 'lib', 'chat-actions.ts'), 'utf8');
-  assert.match(chat, /title: `New message from \$\{(eventName|vendorName)\}`/);
+  assert.match(notice, /title: `New message from \$\{(eventName|vendorName)\}`/);
   assert.match(chat, /`\$\{vendorName\} accepted your inquiry`/);
   const founder = readFileSync(join(process.cwd(), 'lib', 'founder-seats.ts'), 'utf8');
   assert.match(founder, /'This inquiry comes from a founder of Setnayan\. '/);

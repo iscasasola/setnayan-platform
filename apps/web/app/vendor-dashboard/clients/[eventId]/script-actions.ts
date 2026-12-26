@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { resolveOwnBookingId } from './actions';
+import { resolveOwnBookingId } from './own-booking.server';
 import { labelKey, toTemplate } from '@/lib/emcee-lines';
 import { isBookedStatus as isBookedStage } from '@/lib/booked-status';
 

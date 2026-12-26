@@ -15,7 +15,7 @@
  *      `savePushSubscription`).
  *
  * Sabotage (21 Nov 2026, each measured RED then restored): `mutes !== null &&` dropped from `chatNoticeSilentFor` (1) ·
- * one `silent: silent(userId),` removed from chat-actions (2) · `if (args.silent === true) return;` dropped (2) ·
+ * one `silent: silent(userId),` removed from chat-notify (2) · `if (args.silent === true) return;` dropped (2) ·
  * `tokensToBuzz(` replaced by the raw tokens in /api/notify (3) · `if (mute)` moved after Report in `hostMoreRows` (4).
  *
  * Run: cd apps/web && npx tsx --test lib/mute-this-chat.test.ts
@@ -58,7 +58,7 @@ test('2 · every chat notice asks — the bell row still lands, only the phone n
   assert.ok(insertAt > 0 && insertAt < muteAt, 'the bell row moved behind the mute');
   assert.equal(emit.split('args.silent').length - 1, 1, 'the mute is read somewhere else too (it must stop only the push)');
 
-  const chat = read('lib/chat-actions.ts');
+  const chat = read('lib/chat-notify.server.ts');
   const fn = chat.slice(chat.indexOf('const [shopPeople, privateMutes] = await Promise.all(['), chat.indexOf('\n}\n', chat.indexOf('const silent = (userId: string) => chatNoticeSilentFor(mutes, userId);')));
   const calls = fn.match(/emitNotification\(\{/g)?.length ?? 0;
   const silenced = (fn.match(/silent: silent\(userId\),/g)?.length ?? 0) + (fn.match(/silent: chatNoticeSilentFor\(privateMutes, to\),/g)?.length ?? 0);

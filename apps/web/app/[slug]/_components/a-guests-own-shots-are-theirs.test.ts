@@ -33,7 +33,7 @@ test('the opened shot carries the same switch as a tagged photo, only where the 
 });
 
 test('a shot is saved from the lane it came by, and that lane admits only its own guest', () => {
-  assert.match(read('app/[slug]/_components/your-shots-gallery.tsx'), /&src=\$\{s\.sourceTable === 'papic_photos' \? 'seat' : 'guest'\}/);
+  assert.match(read('app/[slug]/_components/own-shot-save-url.ts'), /&src=\$\{s\.sourceTable === 'papic_photos' \? 'seat' : 'guest'\}/);
   const route = read('app/papic/me/[token]/photo/route.ts');
   assert.match(route, /\.select\('photo_id, paparazzi_seats!inner\(guest_id\)'\)\s*\.eq\('event_id', eventId\)\s*\.eq\('paparazzi_seats\.guest_id', guestId\)\s*\.eq\('photo_id', id\)/, 'a seat photo opens for a guest who neither shot it nor is in it');
   assert.match(route, /if \(!tag && !own\) return NextResponse\.json\(\{ error: 'not_found' \}, \{ status: 404 \}\);/);

@@ -28,6 +28,7 @@ import { useModalA11y } from '@/lib/use-modal-a11y';
 import type { UploaderSnapshot } from '@/lib/papic-upload/replayer';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { DeleteMyShot } from '@/app/[slug]/_components/delete-my-shot';
+import { MORE_SHOTS_WORDS } from '@/app/[slug]/_components/use-more-of-my-shots';
 import { SaveToPhotos } from './save-to-photos';
 
 export type MyShot = {
@@ -230,6 +231,7 @@ export function MyShotsSheet({
   eventName,
   onAddFromPhone,
   onDeleted,
+  older = null,
   sub,
 }: {
   open: boolean;
@@ -247,6 +249,8 @@ export function MyShotsSheet({
   onAddFromPhone: (() => void) | null;
   /** 🗑 The guest deleted this one: it leaves the camera's own list. */
   onDeleted: (shot: MyShot) => void;
+  /** 📸 There are older shots than these: the button that reads the next page. Null: this is all of them. */
+  older?: { state: 'idle' | 'loading' | 'failed'; load: () => void } | null;
   /** The line under the title — how many from this phone, and the credits line the camera used to carry on top. */
   sub?: ReactNode;
 }) {
@@ -394,6 +398,20 @@ export function MyShotsSheet({
                 </button>
               </li>
             ))}
+            {older ? (
+              <li className="col-span-3 px-4 pt-3">
+                <button
+                  type="button"
+                  data-my-shots-more=""
+                  data-needs-internet=""
+                  onClick={older.load}
+                  disabled={older.state === 'loading'}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-raised px-4 text-sn-base font-semibold text-ink disabled:opacity-60"
+                >
+                  <span role="status">{MORE_SHOTS_WORDS[older.state]}</span>
+                </button>
+              </li>
+            ) : null}
           </ul>
         )}
 

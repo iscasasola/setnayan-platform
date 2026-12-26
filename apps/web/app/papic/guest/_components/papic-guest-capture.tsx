@@ -39,6 +39,7 @@ import { createLookRefresher, fetchEventLook, watchLook, type LookRefresher } fr
 import type { SmallPlane } from '@/lib/papic-upscale';
 import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
+import { useMoreOfMyShots } from '@/app/[slug]/_components/use-more-of-my-shots';
 import { MyShotsSheet, ThumbUploadMarks, UploadLine, useThumbUploadState, type MyShot } from './my-shots-sheet';
 import { useShotsLeftFromBefore } from './waiting-shots';
 import { saveShareChoice } from './share-ask';
@@ -359,6 +360,8 @@ type Props = {
    *  newest first) — the rest of "My shots" after this visit's (owner
    *  2026-10-24: this phone's shots, as a sheet over the camera). */
   myShots?: ReadonlyArray<{ id: string; url: string; clipUrl?: string | null; sourceTable?: 'papic_photos' | 'papic_guest_captures' }> | null;
+  /** 📸 Where their older shots start, when `myShots` is not all of them (the sheet reads the rest a page at a time). */
+  myShotsNext?: string | null;
   /** 🔌 A4-61: the earlier-shots read FAILED — the sheet says so instead of "Your shots land here". */
   myShotsUnread?: boolean;
   /** 🔌 A4-65: the live soft-stop line (`papic_event_pool_config.soft_stop_pct`); null = unread → last-resort default. */
@@ -484,6 +487,7 @@ export function PapicGuestCapture({
   shareChoice,
   lastShotUrl = null,
   myShots = null,
+  myShotsNext = null,
   myShotsUnread = false,
   softStopPct = null,
   dress = null,
@@ -775,6 +779,8 @@ export function PapicGuestCapture({
   // 🗑 What the event calls each shot this page saw it take in (phone id → event id), and the ones deleted since.
   const [sentAs, setSentAs] = useState<Record<string, string>>({});
   const [deletedShots, setDeletedShots] = useState<ReadonlySet<string>>(new Set());
+  // 📸 The shots older than the page's own list, read when the guest asks for them.
+  const olderShots = useMoreOfMyShots(seat ? null : eventId, { ids: (myShots ?? []).map((sh) => sh.id), next: myShotsNext });
   // Shots a reload found still on the phone.
   const shotsLeft = useShotsLeftFromBefore(lane, eventId, shotOwner);
   const snippetDownAtRef = useRef(0);
@@ -2291,7 +2297,7 @@ export function PapicGuestCapture({
     ...sessionShots.map((sh) => ({ ...sh, sent: sent(sentAs[sh.id]) })),
     // …and the ones still sending when this page was opened, unless the event already listed them.
     ...left.filter((sh) => !drawnIds.has(sh.id) && !(sh.captureId && earlierIds.has(sh.captureId))).map((sh) => ({ ...sh, sent: sent(sh.captureId) })),
-    ...(myShots ?? [])
+    ...[...(myShots ?? []), ...olderShots.more]
       .filter((sh) => !drawnSent.has(sh.id))
       .map((sh) => ({ id: sh.id, url: sh.url, media: sh.clipUrl ? ('clip' as const) : ('photo' as const), playUrl: sh.clipUrl ?? null, sent: sent(sh.id, sh.sourceTable) })),
   ];
@@ -2332,7 +2338,7 @@ export function PapicGuestCapture({
   /* The line under My shots' title: how many from this phone, then the credits line the top bar used to carry. */
   const shotsSub: ReactNode = (
     <>
-      {formatCount(myShotsList.length)} from this phone
+      {formatCount(myShotsList.length)}{olderShots.hasMore ? ' newest' : ''} from this phone
       {capApplies && !poolEmpty ? (
         <span data-tour="camera-credits">
           {' · '}
@@ -2970,6 +2976,7 @@ export function PapicGuestCapture({
         sub={shotsSub}
         onAddFromPhone={uploadOwner && !seat ? openPhone : null}
         onDeleted={onShotDeleted}
+        older={olderShots.hasMore ? { state: olderShots.state, load: olderShots.load } : null}
       />
       <AddFromPhoneSheet
         open={phoneOpen}

@@ -87,7 +87,7 @@ export function MeetingStepCard({
               empty="Name it"
               placeholder="Name it"
               maxLength={120}
-              openAsk={1}
+              openNow
               onType={(v) => setName(v)}
               onKeep={(v) => {
                 setName(v);

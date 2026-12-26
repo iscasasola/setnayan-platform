@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { shopRefusal } from '@/lib/shop-refusal';
 import { resolveSongDeskAccess, fetchBookedTiles } from '@/lib/song-desk-gate';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -326,7 +327,7 @@ export async function setSongRequestsOpen(
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .eq('event_id', eventId)
     .select('config_id');
-  if (updateError) return { ok: false, error: updateError.message };
+  if (updateError) return { ok: false, error: shopRefusal('setSongRequestsOpen', updateError) };
   if (updated && updated.length > 0) {
     revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
     return { ok: true };
@@ -350,7 +351,7 @@ export async function setSongRequestsOpen(
     song_requests_open: open,
     updated_at: now,
   });
-  if (insertError) return { ok: false, error: insertError.message };
+  if (insertError) return { ok: false, error: shopRefusal('setSongRequestsOpen', insertError) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -507,7 +508,7 @@ export async function submitVendorStatusPreset(
     author_user_id: ctx.user.id,
     author_vendor_profile_id: ctx.profile.vendor_profile_id,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('submitVendorStatusPreset', error) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   revalidatePath('/vendor-dashboard/on-the-day');
@@ -546,7 +547,7 @@ export async function submitDayRequest(
     author_vendor_profile_id: isCoordinator ? null : ctx.profile.vendor_profile_id,
     author_user_id: ctx.user.id,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('submitDayRequest', error) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   revalidatePath('/vendor-dashboard/on-the-day');
@@ -591,7 +592,7 @@ export async function setDayRequestStatus(
       .eq('event_id', eventId)
       .eq('origin', 'guest')
       .select('request_id');
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: shopRefusal('setDayRequestStatus', error) };
     if (!data || data.length === 0) return { ok: false, error: 'Could not update that item.' };
     revalidatePath(`/dashboard/${eventId}`);
     revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
@@ -615,7 +616,7 @@ export async function setDayRequestStatus(
     .eq('event_id', eventId)
     .select('request_id');
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('setDayRequestStatus', error) };
   if (!data || data.length === 0) return { ok: false, error: 'Could not update that item.' };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
@@ -723,7 +724,7 @@ export async function setEventAccessGrant(
       },
       { onConflict: 'vendor_profile_id,event_id,grantee_user_id' },
     );
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: shopRefusal('setEventAccessGrant', error) };
   } else {
     const { error } = await supabase
       .from('vendor_event_access_grants')
@@ -731,7 +732,7 @@ export async function setEventAccessGrant(
       .eq('vendor_profile_id', profile.vendor_profile_id)
       .eq('event_id', eventId)
       .eq('grantee_user_id', granteeUserId);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: shopRefusal('setEventAccessGrant', error) };
   }
 
   revalidatePath('/vendor-dashboard/on-the-day');
@@ -802,7 +803,7 @@ export async function createVendorEventSet(
     name: trimmed,
     slot_type: slotType,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('createVendorEventSet', error) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -848,7 +849,7 @@ export async function updateVendorEventSet(
     .update(update)
     .eq('set_id', setId)
     .eq('event_id', eventId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('updateVendorEventSet', error) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -867,7 +868,7 @@ export async function deleteVendorEventSet(
     .delete()
     .eq('set_id', setId)
     .eq('event_id', eventId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('deleteVendorEventSet', error) };
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   return { ok: true };
@@ -929,7 +930,7 @@ export async function addSongToVendorEventSet(
     // The UNIQUE (set_id, song_id) constraint speaking: twice in one set is
     // always a mistake, and saying so beats a raw Postgres string.
     if (error.code === '23505') return { ok: false, error: 'That song is already in this set.' };
-    return { ok: false, error: error.message };
+    return { ok: false, error: shopRefusal('addSongToVendorEventSet', error) };
   }
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
@@ -955,7 +956,7 @@ async function editSetSongs(
       .eq('set_song_id', removeSong)
       .eq('set_id', setId)
       .select('set_song_id');
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: shopRefusal('editSetSongs', error) };
     if (!data || data.length === 0) return { ok: false, error: 'That song is already gone — refresh.' };
   } else if (moveSong) {
     if (moveSong.dir !== 'up' && moveSong.dir !== 'down') return { ok: false, error: 'Nothing to move.' };
@@ -977,7 +978,7 @@ async function editSetSongs(
         .eq('set_song_id', side.id)
         .eq('set_id', setId)
         .select('set_song_id');
-      if (wErr) return { ok: false, error: wErr.message };
+      if (wErr) return { ok: false, error: shopRefusal('editSetSongs', wErr) };
       if (!hit || hit.length === 0) return { ok: false, error: 'That move didn’t save — refresh and try again.' };
     }
   }

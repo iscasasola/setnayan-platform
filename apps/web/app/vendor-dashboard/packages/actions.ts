@@ -30,6 +30,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -274,7 +275,7 @@ export async function savePackage(
       })
       .eq('package_id', packageId)
       .eq('vendor_profile_id', vendorProfileId);
-    if (upErr) return { status: 'error', message: upErr.message };
+    if (upErr) return { status: 'error', message: shopRefusal('savePackage', upErr) };
 
     if (scope === 'full') {
       // Options cascade from items, so deleting the items clears both.
@@ -282,7 +283,7 @@ export async function savePackage(
         .from('vendor_package_items')
         .delete()
         .eq('package_id', packageId);
-      if (delErr) return { status: 'error', message: delErr.message };
+      if (delErr) return { status: 'error', message: shopRefusal('savePackage', delErr) };
 
       const wrote = await writeItems(supabase, packageId, input);
       if (wrote) return wrote;
@@ -609,7 +610,7 @@ async function setPackageActive(
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
     .eq('package_id', packageId)
     .eq('vendor_profile_id', profile.vendor_profile_id as string);
-  if (error) return { status: 'error', message: error.message };
+  if (error) return { status: 'error', message: shopRefusal('setPackageActive', error) };
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath('/vendor-dashboard/packages');
@@ -649,7 +650,7 @@ async function deletePackage(packageId: string): Promise<SavePackageResult> {
     .delete()
     .eq('package_id', packageId)
     .eq('vendor_profile_id', profile.vendor_profile_id as string);
-  if (error) return { status: 'error', message: error.message };
+  if (error) return { status: 'error', message: shopRefusal('deletePackage', error) };
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath('/vendor-dashboard/packages');

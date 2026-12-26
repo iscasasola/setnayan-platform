@@ -1370,58 +1370,46 @@ export async function applyVendorPageDraft(
   return { ok: true };
 }
 
+const NOT_SAVED = 'That did not save. Nothing was changed. Please try again.';
+
 /**
- * Save the shop's precise founding DATE (`in_business_since_date`, migration
- * 20270805100000) — drives the exact business monthsary/anniversary day. A
- * plain server-action form (no client JS): blank clears it. The write is
- * guarded so a not-yet-applied migration (apply-lag) fails soft instead of
- * throwing; the revalidate re-renders the shop + Overview with the saved value.
+ * Save the shop's precise founding DATE (`in_business_since_date`, migration 20270805100000) — drives the exact
+ * business monthsary/anniversary day. Blank clears it. It answers a refusal in words, which its form says in place; no
+ * answer means it was saved.
  */
-export async function updateBusinessStartDate(formData: FormData): Promise<void> {
+export async function updateBusinessStartDate(formData: FormData): Promise<void | { status: 'error'; message: string }> {
+  const refuse = (message: string) => ({ status: 'error' as const, message });
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) return refuse('Please sign in again.');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
-  if (!profile) return;
+  if (!profile) return refuse(NOT_SAVED);
 
   const raw = String(formData.get('in_business_since_date') ?? '').trim();
-  // Accept a full ISO date, or blank to clear. Reject anything else.
-  const value = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
-  // A start date still to come is not one: the box stops at today, and a post past it changes nothing. (Tomorrow in
-  // UTC is allowed for: the shop's own today may be ahead of the server's.)
-  if (value && value > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) return;
+  // A full ISO date, or blank to clear.
+  if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return refuse('Pick a full date, or leave it blank.');
+  const value = raw || null;
+  // A start date still to come is not one. (Tomorrow in UTC is allowed for: the shop's own today may be ahead of the
+  // server's.)
+  if (value && value > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) return refuse('Pick today or an earlier date.');
 
+  const where = { vendorProfileId: profile.vendor_profile_id, clearing: value === null };
   try {
-    const { error } = await supabase
+    // The row comes back, so a write that matched nothing is not answered as saved.
+    const { data, error } = await supabase
       .from('vendor_profiles')
       .update({ in_business_since_date: value })
-      .eq('vendor_profile_id', profile.vendor_profile_id);
-    if (error) {
-      logQueryError('updateBusinessStartDate', error, {
-        vendorProfileId: profile.vendor_profile_id,
-        clearing: value === null,
-      });
+      .eq('vendor_profile_id', profile.vendor_profile_id)
+      .select('vendor_profile_id');
+    if (error || !data?.length) {
+      logQueryError('updateBusinessStartDate', error ?? new Error('no row was saved'), where);
+      return refuse(NOT_SAVED);
     }
   } catch (err) {
-    /*
-     * 🔑 A FAILED SAVE USED TO RENDER EXACTLY LIKE A SUCCESSFUL ONE.
-     *
-     * This swallowed and said "the revalidate will show whether it persisted".
-     * It does not: the revalidate re-renders the OLD value, which is also what
-     * the screen looks like when the supplier typed the date they already had.
-     * Nothing distinguished "saved" from "silently lost", and nothing anywhere
-     * recorded that it failed.
-     *
-     * Still degrades rather than throwing — a plain-form action has nowhere to
-     * put an error, and an apply-lag on a not-yet-applied migration must not
-     * take the page down. But it now leaves a trail.
-     */
-    logQueryError('updateBusinessStartDate', err, {
-      vendorProfileId: profile.vendor_profile_id,
-      clearing: value === null,
-    });
+    logQueryError('updateBusinessStartDate', err, where);
+    return refuse(NOT_SAVED);
   }
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath('/vendor-dashboard/shop');

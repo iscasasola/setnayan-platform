@@ -92,6 +92,16 @@ async function ownVendorId(): Promise<{ vendorId: string } | { error: string }> 
   return { vendorId: profile.vendor_profile_id };
 }
 
+/** The shop's own web address is the owner's and the managers' to change — asked before anything is written or sent. */
+async function managedVendorId(): Promise<{ vendorId: string } | { error: string }> {
+  const owner = await ownVendorId();
+  if ('error' in owner) return owner;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const role = user ? await resolveVendorRoleForProfile(supabase, user.id, owner.vendorId) : null;
+  return canManageVendor(role) ? owner : { error: 'Only the shop’s owner or an admin can change the web address.' };
+}
+
 export async function addVendorDomain(rawDomain: string): Promise<DomainActionResult> {
   if (!vercelDomainsConfigured()) {
     return { ok: false, error: 'Custom domains aren’t enabled yet. Please try again later.' };
@@ -100,7 +110,7 @@ export async function addVendorDomain(rawDomain: string): Promise<DomainActionRe
   const invalid = validate(domain);
   if (invalid) return { ok: false, error: invalid };
 
-  const owner = await ownVendorId();
+  const owner = await managedVendorId();
   if ('error' in owner) return { ok: false, error: owner.error };
 
   const supabase = await createClient();
@@ -163,7 +173,7 @@ export async function addVendorDomain(rawDomain: string): Promise<DomainActionRe
 
 export async function verifyVendorDomain(domainId: string): Promise<DomainActionResult> {
   if (!vercelDomainsConfigured()) return { ok: false, error: 'Custom domains aren’t enabled yet.' };
-  const owner = await ownVendorId();
+  const owner = await managedVendorId();
   if ('error' in owner) return { ok: false, error: owner.error };
 
   const supabase = await createClient();
@@ -196,7 +206,7 @@ export async function verifyVendorDomain(domainId: string): Promise<DomainAction
 }
 
 export async function removeVendorDomain(domainId: string): Promise<DomainActionResult> {
-  const owner = await ownVendorId();
+  const owner = await managedVendorId();
   if ('error' in owner) return { ok: false, error: owner.error };
 
   const supabase = await createClient();

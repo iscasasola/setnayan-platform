@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { findOrCreateSongId, isMusicToolCategory } from '@/lib/songs';
@@ -100,7 +101,7 @@ export async function addRepertoireSong(formData: FormData) {
       { vendor_profile_id: profile.vendor_profile_id, song_id: songId },
       { onConflict: 'vendor_profile_id,song_id', ignoreDuplicates: true },
     );
-  if (error) back({ q, error: error.message });
+  if (error) back({ q, error: shopRefusal('addRepertoireSong', error) });
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath(BASE);
@@ -118,7 +119,7 @@ export async function removeRepertoireSong(songId: number): Promise<{ ok: true }
     .delete()
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .eq('song_id', songId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('removeRepertoireSong', error) };
 
   revalidateShopPage(profile.vendor_profile_id);
   revalidatePath(BASE);
@@ -177,7 +178,7 @@ export async function setPerformanceLink(formData: FormData) {
     .eq('song_id', songId)
     .select('song_id');
 
-  if (error) back({ q, error: error.message });
+  if (error) back({ q, error: shopRefusal('setPerformanceLink', error) });
   if (!data || data.length === 0) {
     back({ q, error: 'That song is not in your repertoire, so the link was not saved.' });
   }

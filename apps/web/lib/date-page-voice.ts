@@ -121,13 +121,13 @@ export function plainDateReasons(dateKey: string, meaningfulDates: readonly Mean
 
 /**
  * Five dates from today on: each special date's next turn and the Saturday closest to it, then the coming Saturdays.
- * A date the host asked to avoid is never one of them.
+ * A day the host asked to avoid is never one of them, in any year.
  */
 export function plainDateSuggestions(meaningfulDates: readonly MeaningfulDate[], todayKey: string): DateSuggestion[] {
-  const avoid = new Set(meaningfulDates.filter((m) => m.kind === 'avoid').map((m) => m.date));
+  const avoid = new Set(meaningfulDates.filter((m) => m.kind === 'avoid').map((m) => m.date.slice(5)));
   const picked: string[] = [];
   const offer = (key: string) => {
-    if (picked.length < 5 && key > todayKey && !avoid.has(key) && !picked.includes(key)) picked.push(key);
+    if (picked.length < 5 && key > todayKey && !avoid.has(key.slice(5)) && !picked.includes(key)) picked.push(key);
   };
   const year = Number(todayKey.slice(0, 4));
   const turns = meaningfulDates

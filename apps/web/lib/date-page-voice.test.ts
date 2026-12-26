@@ -40,6 +40,14 @@ test('suggestions start from today, keep to the host’s own dates, and never of
   assert.ok(withLola.every((s) => s.date > TODAY && s.date !== '2027-01-09'));
 });
 
+test('a day to avoid is avoided in every year, as a special date and as a Saturday', () => {
+  const avoid = (date: string) => ({ date, kind: 'avoid' as const, note: null });
+  // The day itself, given with another year; and the Saturday beside it (8 May 2027).
+  assert.ok(plainDateSuggestions([lola, avoid('1990-05-06')], TODAY).every((s) => s.date !== '2027-05-06'));
+  assert.ok(plainDateSuggestions([lola, avoid('1990-05-08')], TODAY).every((s) => s.date !== '2027-05-08'));
+  assert.deepEqual(plainDateSuggestions([avoid('1985-01-09')], TODAY).map((s) => s.date), ['2027-01-02', '2027-01-16', '2027-01-23', '2027-01-30', '2027-02-06']);
+});
+
 test('a special date that passed this year comes back next year, across the new year too', () => {
   const soon = plainDateSuggestions([{ date: '1990-01-01', kind: 'honor', note: null }], TODAY);
   assert.equal(soon[0]!.date, '2027-01-01');

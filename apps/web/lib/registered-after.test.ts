@@ -247,3 +247,10 @@ test('the shop cannot ask for a payment on it, and the assistant reminds nobody'
   assert.ok(ask.indexOf("code: 'nottracked'") > 0 && ask.indexOf("code: 'nottracked'") < ask.indexOf(".from('vendor_payment_asks')"));
   assert.match(src('lib/setnayan-ai-snapshot.ts'), /const owedLines = registered \? \(lineRows \?\? \[\]\)\.filter\(\(r\) => !registered\.has/);
 });
+
+test('the Budget page hands the untracked amount all the way to the totals', () => {
+  const at = (p: string) => readFileSync(`app/dashboard/[eventId]/budget/${p}`, 'utf8');
+  assert.match(at('page.tsx'), /notTrackedPhp: money\?\.notTracked \?\? 0/);
+  assert.match(at('_components/budget-screen.tsx'), /notTrackedPhp=\{summary\.notTrackedPhp\}/);
+  assert.match(at('_components/budget-summary.tsx'), /<Peso value=\{notTrackedPhp\}/);
+});

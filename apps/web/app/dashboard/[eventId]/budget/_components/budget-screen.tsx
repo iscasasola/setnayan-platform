@@ -249,6 +249,7 @@ export function BudgetScreen({
         paidPhp={summary.paidPhp}
         owedPhp={summary.owedPhp}
         overpaidPhp={summary.overpaidPhp}
+        notTrackedPhp={summary.notTrackedPhp}
         partial={summary.partial}
         targetUnread={summary.targetUnread}
         targetNote={targetNote}

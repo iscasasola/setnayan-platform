@@ -24,20 +24,26 @@ type Rule = { t: string; mode: string; cmd: string; using: string | null; check:
 let db: ReplayResult['db'];
 let event = '';
 let rules: Rule[] = [];
+const people = new Map<string, string[]>();
 const one = async <T,>(sql: string, args: unknown[] = []) => (await db.query<{ v: T }>(sql, args)).rows[0]?.v ?? null;
 
 /** Do this person's rules let one row of the event through? `on` is the table the row is shaped as. */
-async function passes(t: string, cmd: 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE', extra: Rule[] = []): Promise<boolean> {
+async function passes(t: string, cmd: 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE', row: string, extra: Rule[] = []): Promise<boolean> {
   const mine = [...rules, ...extra].filter((r) => r.t === t && (r.cmd === cmd || r.cmd === 'ALL'));
-  const said = (r: Rule) => (cmd === 'INSERT' ? (r.check ?? r.using) : r.using);
-  const doors = mine.filter((r) => r.mode === 'PERMISSIVE' && said(r)).map((r) => `(${said(r)})`);
-  const narrow = mine.filter((r) => r.mode === 'RESTRICTIVE' && said(r)).map((r) => ` AND (${said(r)})`);
-  if (!doors.length) return false;
-  return (await one<boolean>(
-    `SELECT count(*) = 1 AS v FROM jsonb_populate_record(NULL::public.${t}, jsonb_build_object('event_id', $1::text)) AS ${t}
-      WHERE (${doors.join(' OR ')})${narrow.join('')}`,
-    [event],
-  ))!;
+  // An update is asked twice: of the row as it is, and of the row as it will be.
+  for (const side of cmd === 'INSERT' ? (['check'] as const) : cmd === 'UPDATE' ? (['using', 'check'] as const) : (['using'] as const)) {
+    const said = (r: Rule) => (side === 'check' ? (r.check ?? r.using) : r.using);
+    const doors = mine.filter((r) => r.mode === 'PERMISSIVE' && said(r)).map((r) => `(${said(r)})`);
+    const narrow = mine.filter((r) => r.mode === 'RESTRICTIVE' && said(r)).map((r) => ` AND (${said(r)})`);
+    if (!doors.length) return false;
+    const open = await one<boolean>(
+      `SELECT count(*) = 1 AS v FROM jsonb_populate_record(NULL::public.${t}, $1::jsonb) AS ${t}
+        WHERE (${doors.join(' OR ')})${narrow.join('')}`,
+      [row],
+    );
+    if (!open) return false;
+  }
+  return true;
 }
 
 async function unwritten(extra: Rule[] = []): Promise<Map<string, string[]>> {
@@ -47,18 +53,20 @@ async function unwritten(extra: Rule[] = []): Promise<Map<string, string[]>> {
     for (const role of ['family_helper', 'wedding_planner_external']) {
       const who = `${role}, ${part} Off`;
       await setAuthUid(db, (await one<string>(`SELECT id AS v FROM auth.users WHERE email = $1`, [mail(role, part)]))!);
-      for (const t of tables) {
-        if (await passes(t, 'SELECT', extra)) continue;
+      const me = await one<string>(`SELECT auth.uid()::text AS v`);
+      // One row nobody signed, and one signed by this person in every column that names one.
+      for (const t of tables) for (const row of [{}, Object.fromEntries((people.get(t) ?? []).map((c) => [c, me]))].map((x) => JSON.stringify({ event_id: event, ...x }))) {
+        if (await passes(t, 'SELECT', row, extra)) continue;
         for (const cmd of ['INSERT', 'UPDATE', 'DELETE'] as const) {
           const may = cmd === 'DELETE' ? `has_table_privilege('authenticated', 'public.${t}', 'DELETE')` : `has_any_column_privilege('authenticated', 'public.${t}', '${cmd}')`;
-          if ((await one<boolean>(`SELECT ${may} AS v`)) && (await passes(t, cmd, extra))) out.set(`${t} ${cmd}`, [...(out.get(`${t} ${cmd}`) ?? []), who]);
+          if ((await one<boolean>(`SELECT ${may} AS v`)) && (await passes(t, cmd, row, extra))) out.set(`${t} ${cmd}`, [...new Set([...(out.get(`${t} ${cmd}`) ?? []), who])]);
         }
       }
     }
   await setAuthUid(db, null);
   return out;
 }
-const mail = (role: string, part: string) => `${role.replace(/_/g, '-')}-${part}@rules.test`;
+const mail = (role: string, part: string) => `${role}-${part}@rules.test`.replace(/_/g, '-');
 
 before(async () => {
   db = (await createReplayedDb()).db;
@@ -81,6 +89,9 @@ before(async () => {
       WHERE p.schemaname = 'public' AND p.roles && ARRAY['authenticated', 'public']::name[]
         AND EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = p.tablename AND c.column_name = 'event_id')`,
   )).rows;
+  for (const c of (await db.query<{ t: string; c: string }>(
+    `SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = 'public' AND udt_name = 'uuid' AND column_name LIKE '%user_id'`,
+  )).rows) people.set(c.t, [...(people.get(c.t) ?? []), c.c]);
 });
 
 after(async () => {

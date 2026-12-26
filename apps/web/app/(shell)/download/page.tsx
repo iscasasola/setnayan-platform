@@ -365,8 +365,7 @@ export default async function DownloadPage() {
                   Live Watch system requirements.
                 </h3>
                 <p className="mt-2 text-sm text-ink/65">
-                  Only for streaming with Live Watch. Planning needs no install. They count once the app can send
-                  the show itself.
+                  Only for streaming with Live Watch, once the app can send the show. Planning needs no install.
                 </p>
                 <ul className="mt-4 divide-y divide-ink/8">
                   <Req>Apple-silicon Mac (M1 or newer) on macOS 14 or later, with the Safari 26 update</Req>

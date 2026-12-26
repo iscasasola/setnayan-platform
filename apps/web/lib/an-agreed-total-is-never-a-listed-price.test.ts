@@ -7,6 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -185,6 +186,19 @@ test('a booked package reads its agreed total in all three, never the sum of its
   assert.deepEqual((await read({ vendor, tables: PACKAGE, total: null })).agreed, three(48_000));
   // A booking from before the role was written.
   assert.deepEqual((await read({ vendor: { event_vendor_package_id: 'b1' }, tables: PACKAGE })).agreed, three(50_000));
+});
+
+test('a line on a booked package breaks its agreed total down, and never adds to it', async () => {
+  const vendor = { package_role: 'anchor', event_vendor_package_id: 'b1' };
+  for (const lines of [[2_000], [50_000], [30_000, 30_000]]) {
+    const r = await read({ vendor, tables: PACKAGE, lines: lines.map((amount_php) => ({ amount_php })) });
+    assert.deepEqual(r.agreed, three(50_000), `lines ${lines}`);
+    assert.deepEqual(r.owed, three(50_000), `lines ${lines}`);
+    assert.equal(r.page.agreedTotalStands, true);
+    assert.ok(!r.ledger.warnings.some((w) => w.code === 'package_total_missing'));
+  }
+  const card = readFileSync('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx', 'utf8');
+  assert.match(card, /agreedTotalStands && packageItemsPhp > agreedBeforeChangesPhp/);
 });
 
 test('a service inside a package is counted once, in the package’s price', async () => {

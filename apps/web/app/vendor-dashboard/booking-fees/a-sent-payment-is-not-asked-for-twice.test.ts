@@ -51,7 +51,8 @@ test('nothing sent: the button stays as it is', async () => {
 test('a payment being checked covers the fee: it says so, and the button goes quiet', async () => {
   const html = await bill([pay(1337.5)], { search: { logged: '1' } });
   assert.ok(html.includes(SENT));
-  assert.ok(html.indexOf(SENT) < html.indexOf('Amount to send'), 'said first, not under the pinned button');
+  assert.ok(html.indexOf(SENT) < html.indexOf('Booking fee<'), 'said first, not under the pinned button');
+  assert.doesNotMatch(html, /Amount to send/, 'nothing is left to send');
   assert.match(button(html), /Send another payment/);
   const look = (h: string) => /class="[^"]*"/.exec(button(h))![0];
   assert.notEqual(look(html), look(await bill([])), 'the button looks the same as the main one');
@@ -89,4 +90,18 @@ test('the page of any other order does the same', () => {
   assert.match(src, /\{covered \? 'Send another payment' : 'Send your payment'\}/);
   assert.match(src, /covered \? 'button-secondary' : 'button-primary'/);
   assert.match(src, /sent && !covered \? null : ' Nothing more is needed from you\.'/, 'a part payment is told nothing more is needed');
+});
+
+test('after a part payment, the amount shown and copied is what is left', async () => {
+  const html = await bill([pay(1000)]);
+  assert.equal((html.match(/Amount to send/g) ?? []).length, 2);
+  assert.match(html, /Booking fee: ₱1,337\.50/);
+  assert.equal((html.match(/₱1,337\.50/g) ?? []).length, 1, 'the full fee is asked for somewhere');
+  const source = readFileSync('app/vendor-dashboard/booking-fees/[orderId]/fee-body.tsx', 'utf8');
+  assert.match(source, /toSendPhp = sent && !covered \? sent\.leftPhp : totals\.headlineTotal/);
+  assert.match(source, /CopyButton value=\{toSendPhp\.toFixed\(2\)\}/);
+  assert.ok(!/CopyButton value=\{totals\.headlineTotal/.test(source), 'the full fee can still be copied');
+  assert.match(source, /data-fee-full=""/, 'the fee itself left the bill');
+  const order = readFileSync('app/dashboard/[eventId]/orders/[orderId]/page.tsx', 'utf8');
+  assert.match(order, /formatPhp\(sent \? sent\.leftPhp : totals\.remaining\)/);
 });

@@ -385,8 +385,9 @@ function bookingFigures(
   const items = pricing?.items ?? [];
   const { breakdown, changes } = splitVendorLines(lineItems);
   // ── A CHANGE RIDES ON THE AGREED TOTAL (owner 2026-09-09): one cascade, shared with `lib/budget-truth.ts`.
+  const headline = Number(vendor.total_cost_php ?? 0);
   const agreed = resolveAgreedTotal({
-    headline: Number(vendor.total_cost_php ?? 0),
+    headline,
     catalogue: items.reduce((acc, item) => acc + item.amount_php, 0),
     breakdown: sumAmountPhp(breakdown),
     changes: sumAmountPhp(changes),
@@ -398,11 +399,13 @@ function bookingFigures(
   if (pricing?.noAgreedTotal) {
     return { itemizedTotal: 0, agreedBeforeChanges: 0, remaining: 0, noAgreedTotal: true, estimatePhp: Math.max(0, agreed.agreed) };
   }
+  // A package's agreed total stands the same way: what the couple adds breaks it down.
+  const packageStands = agreed.baseSource === 'package' && (headline !== 0 || (pricing?.packageLockedPhp ?? 0) !== 0);
   return {
     itemizedTotal: agreed.agreed,
     agreedBeforeChanges: agreed.basePart,
     remaining: Math.max(0, agreed.agreed - paidTotal),
-    agreedTotalStands: pricing?.agreedTotalStands,
+    agreedTotalStands: pricing?.agreedTotalStands || packageStands || undefined,
   };
 }
 

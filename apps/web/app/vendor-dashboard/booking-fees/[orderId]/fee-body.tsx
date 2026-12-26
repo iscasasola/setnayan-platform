@@ -99,14 +99,16 @@ export function BookingFeeBody({
   const feeWords = { pointer };
   const dispute = { decision_note: decisionNote };
   const paymentScreenshotMap = screenshots;
-  const sendLabel = topUp
-    ? topUpPayLabel(topUp.dueOn, manilaToday())
-    : mayaOpen
-      ? `Pay ${formatPhp(totals.headlineTotal)}`
-      : 'Send your payment';
   // A payment still being checked: the bill says so, and stops asking for the same money.
   const sent = payable ? feePaymentSent(loggedPayments, totals.headlineTotal) : null;
   const covered = sent !== null && sent.leftPhp === 0;
+  // After a part payment, what is asked for and copied is what is left. The fee itself stays on the bill as the fee.
+  const toSendPhp = sent && !covered ? sent.leftPhp : totals.headlineTotal;
+  const sendLabel = topUp
+    ? topUpPayLabel(topUp.dueOn, manilaToday())
+    : mayaOpen
+      ? `Pay ${formatPhp(toSendPhp)}`
+      : 'Send your payment';
 
   return (
     <PartPage column={COLUMN} mark="booking-fee">
@@ -162,8 +164,9 @@ export function BookingFeeBody({
               </p>
             ) : null}
             <div className="mt-3">
-              <span className={setTwo.kicker}>Amount to send</span>
-              <div className={setTwo.big}>{formatPhp(totals.headlineTotal)}</div>
+              <span className={setTwo.kicker}>{covered ? 'Booking fee' : 'Amount to send'}</span>
+              <div className={setTwo.big}>{formatPhp(toSendPhp)}</div>
+              {sent && !covered ? <p data-fee-full="">Booking fee: {formatPhp(totals.headlineTotal)}</p> : null}
             </div>
             {payable && !mayaOpen ? (
               <p className="mt-1.5">
@@ -204,11 +207,14 @@ export function BookingFeeBody({
                     amount; rounding either way leaves an admin reconciling a transfer against a number nobody
                     recorded. `.toFixed(2)` is the same two decimals the /pay QR carries in EMV tag 54
                     (lib/pay-amount.ts), so what a supplier PASTES and what their wallet PRE-FILLS are the same. */}
-                <PartRow
-                  title={<span className="text-[17px] tabular-nums">{formatPhp(totals.headlineTotal)}</span>}
-                  sub="Amount to send"
-                  end={<CopyButton value={totals.headlineTotal.toFixed(2)} label="Copy" />}
-                />
+                {/* Sent in full: nothing is left to send, so there is no amount to copy. */}
+                {covered ? null : (
+                  <PartRow
+                    title={<span className="text-[17px] tabular-nums">{formatPhp(toSendPhp)}</span>}
+                    sub="Amount to send"
+                    end={<CopyButton value={toSendPhp.toFixed(2)} label="Copy" />}
+                  />
+                )}
                 <PartRow
                   title={<span className="text-[17px]">{order.reference_code}</span>}
                   sub="Reference code"
@@ -236,7 +242,8 @@ export function BookingFeeBody({
                 <PartText>{MAYA_ROUTE_LINE}</PartText>
               ) : (
                 <PartText>
-                  {feeWords.pointer} Have your {namesPhrase(openAccounts(settings).map((a) => a.label), 'bank or e-wallet')}{' '}
+                  {/* The pointer names the full fee, so it is not said once a payment is waiting. */}
+                  {sent ? null : <>{feeWords.pointer} </>}Have your {namesPhrase(openAccounts(settings).map((a) => a.label), 'bank or e-wallet')}{' '}
                   confirmation to hand — we need its reference number to match your payment.
                 </PartText>
               )}

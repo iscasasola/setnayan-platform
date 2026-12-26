@@ -296,9 +296,9 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           />
           <Stat label="Total to pay" value={formatPhp(totals.gross)} tone="good" />
           <Stat
-            label="Remaining"
-            value={formatPhp(totals.remaining)}
-            tone={totals.remaining > 0 ? 'warn' : 'good'}
+            label={sent ? 'Left to send' : 'Remaining'}
+            value={formatPhp(sent ? sent.leftPhp : totals.remaining)}
+            tone={(sent ? sent.leftPhp : totals.remaining) > 0 ? 'warn' : 'good'}
           />
         </dl>
         <p className="text-xs text-ink/70">
@@ -390,8 +390,9 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                 : `${formatPhp(sent.sentPhp)} sent. We check it within 24 hours. ${formatPhp(sent.leftPhp)} is left to send.`}
             </p>
           ) : null}
-          {covered ? null : <p className="text-sm text-ink/70">
-            {sent ? null : `${formatPhp(totals.remaining)} still to send. `}
+          {/* It names the full amount, so it is not said once a payment is waiting. */}
+          {sent ? null : <p className="text-sm text-ink/70">
+            {formatPhp(totals.remaining)} still to send.{' '}
             {qrWords(
               everyOpenRailCarriesAmount({
                 amountPhp: totals.remaining,

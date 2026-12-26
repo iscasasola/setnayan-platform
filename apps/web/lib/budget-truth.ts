@@ -1079,13 +1079,14 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     const noTotal = Boolean(pricing?.noAgreedTotal);
     const listingEstimate = priceSource === 'service' && controlledC !== 0 && (!isCommitted || noTotal);
 
+    const packageLocked = inputs.packageLockedCentavos.get(v.event_vendor_package_id ?? '') ?? 0;
     const agreed = resolveAgreedTotal({
       headline: headlineC,
       catalogue: controlledC,
       breakdown: manualC,
       changes: changesC,
       isPackageAnchor,
-      packageLocked: inputs.packageLockedCentavos.get(v.event_vendor_package_id ?? '') ?? 0,
+      packageLocked,
       listingEstimate,
       agreedTotalStands: pricing?.agreedTotalStands,
     });
@@ -1103,7 +1104,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       priceKind = 'vendor_package';
       priceLabel = `${v.vendor_name} — package`;
       priceReadOnly = true;
-      if (priceC === 0) {
+      if (headlineC === 0 && packageLocked === 0) {
         warnings.push({
           code: 'package_total_missing',
           message: `${v.vendor_name}'s booked package has no agreed total recorded.`,

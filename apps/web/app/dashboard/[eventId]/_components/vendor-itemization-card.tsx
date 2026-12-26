@@ -613,6 +613,7 @@ function LineItemSection({
   const hasManual = manualLines.length > 0;
   const hasChanges = changeLines.length > 0;
   const linesTotalPhp = sumAmountPhp(manualLines);
+  const packageItemsPhp = lead === 'catalogue' ? sumAmountPhp(vendorControlledItems.filter((i) => i.source_kind === 'package')) : 0;
   return (
     <section className="space-y-3 py-2">
       <header className="mt-[18px] flex items-center gap-2">
@@ -755,6 +756,13 @@ function LineItemSection({
             ))}
           </ul>
         </div>
+      ) : null}
+
+      {agreedTotalStands && packageItemsPhp > agreedBeforeChangesPhp ? (
+        <p data-items-over-total="" className="text-sn-md text-ink">
+          The package&rsquo;s items add up to {formatPhp(packageItemsPhp)}, more than the agreed total of{' '}
+          {formatPhp(agreedBeforeChangesPhp)}. The agreed total is what counts.
+        </p>
       ) : null}
 
       {agreedTotalStands && linesTotalPhp > agreedBeforeChangesPhp ? (

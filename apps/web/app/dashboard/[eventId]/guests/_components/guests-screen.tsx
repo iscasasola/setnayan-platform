@@ -2715,7 +2715,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
                       line={[
                         guestRoleLabel(g.role, roleNames),
                         groupsByGuest[g.guest_id]?.[0] ?? null,
-                        tableByGuest[g.guest_id] ?? 'No seat yet',
+                        tableByGuest[g.guest_id] ?? (tables.length ? 'No seat yet' : null),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

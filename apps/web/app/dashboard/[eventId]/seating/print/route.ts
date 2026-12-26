@@ -4,8 +4,8 @@ import { renderStyledUrlQrPng, renderStyledUrlQrSvg } from '@/lib/qr';
 import { QR_LOOK_COLUMNS, resolveEventQrLook } from '@/lib/qr-look.server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { guestListNotGivenResponse, guestListUnreadResponse } from '@/lib/guest-list-unread-response';
-import { CARDS_WITHOUT_CODES, GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, guestNamesWithheld } from '@/lib/guest-names-not-given';
+import { guestListNotGivenResponse, guestListUnreadResponse, seatPlanNotGivenResponse } from '@/lib/guest-list-unread-response';
+import { CARDS_WITHOUT_CODES, GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, guestNamesWithheld, seatPlanWithheld } from '@/lib/guest-names-not-given';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { mayHandOutGuestCodes } from '@/lib/host-gate';
 import { readGuestCodes } from '@/lib/guest-codes.server';
@@ -121,6 +121,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // the pack's QR work below runs for it. Same seat plan, same grouping
   // (`seatingUnits`), same name the place card prints. lib/print-entrance-chart.ts.
   const params = new URL(req.url).searchParams;
+
+  // 🪑 Every sheet below is the seat plan. A helper the host did not give it is told that, never "No tables yet".
+  if (seatPlanWithheld(await fetchEventViewer(supabase, eventId, user.id))) return seatPlanNotGivenResponse(params.get('format') === 'preview');
 
   // ── ✍ THE BLANK SEATING SHEET (owner 14 Dec 2026, *"is there a way to print the seatplan with blanks so i can list it?"*;
   // drawing build-sessions/2026-12-15-blank-seating-sheet): `?sheet=blank&names=0|1&paper=a4|letter|long&format=pdf|preview&page=N`.

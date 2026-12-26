@@ -139,7 +139,8 @@ export function GuestTicketThumb({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-medium leading-tight text-ink">Their ticket</span>
-          <span className="mt-0.5 block truncate text-[13px] text-ink/60" data-guest-invite-status="">
+          {/* Why there is no ticket to open is read whole, on as many lines as it needs; the state words keep their one line. */}
+          <span className={`mt-0.5 block text-[13px] text-ink/60 ${closed ? 'leading-snug' : 'truncate'}`} data-guest-invite-status="">
             {closed ?? (has ? words ?? 'Tap to view' : <>No ticket{words ? <> · {words}</> : null}</>)}
           </span>
         </span>

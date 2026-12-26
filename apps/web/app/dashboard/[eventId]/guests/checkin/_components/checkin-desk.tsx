@@ -75,6 +75,7 @@ export function CheckinDesk({
   initialCheckins,
   expected,
   hasSides = true,
+  seatsClosed = false,
   queue = offlineQueue,
 }: {
   eventId: string;
@@ -89,6 +90,8 @@ export function CheckinDesk({
   /** False on a sideless event (`eventHasSides`): the guest line names the
    *  role only. */
   hasSides?: boolean;
+  /** This person was not given the seat plan: a guest's table is not shown, never "no table yet". */
+  seatsClosed?: boolean;
 }) {
   // The couple's own words for roles (owner 2026-09-30).
   const roleNames = useRoleNames();
@@ -727,7 +730,7 @@ export function CheckinDesk({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-ink">{g.name}</span>
                       <span className="block truncate text-xs text-ink/70">
-                        {g.tableLabel ? tableWords(g.tableLabel) : 'No table yet'}
+                        {g.tableLabel ? tableWords(g.tableLabel) : seatsClosed ? 'Table not shown' : 'No table yet'}
                       </span>
                     </span>
                     {at ? (
@@ -839,8 +842,8 @@ export function CheckinDesk({
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/5 px-2.5 py-1 font-medium text-ink/80">
-                  <Utensils className="h-3.5 w-3.5" />
-                  {selected.tableLabel ? tableWords(selected.tableLabel) : 'No table assigned'}
+                  <Utensils className="h-3.5 w-3.5 shrink-0" />
+                  {selected.tableLabel ? tableWords(selected.tableLabel) : seatsClosed ? 'Table not shown. You were not given the seat plan.' : 'No table assigned'}
                 </span>
                 {selected.plusOneNames.length > 0 ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/5 px-2.5 py-1 text-ink/70">

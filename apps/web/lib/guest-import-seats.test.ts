@@ -31,6 +31,7 @@ import {
   fileHasTableColumn,
   planSeatChanges,
   seatRowsFromImport,
+  tableColumnTakesEverybodyOff,
   tableKey,
   type SeatHolder,
   type SeatTable,
@@ -121,7 +122,7 @@ function upload(s: Setup, edit: Record<string, string> = {}, extra = '') {
       entry_source: (x as { entry_source?: string }).entry_source ?? null,
     })),
   };
-  return { rows, plan, seat: planSeatChanges(seatRowsFromImport(rows, plan), world) };
+  return { rows, plan, world, seat: planSeatChanges(seatRowsFromImport(rows, plan), world) };
 }
 
 const seat = (g: ExportGuest, table: string, over: Partial<SeatHolder> = {}): SeatHolder => ({
@@ -316,4 +317,59 @@ test('6c · the lock: free → held for the writes and let go; someone else, or 
   // The seat part runs after the reconcile, so an emptied cell stays empty.
   const add = src.slice(src.indexOf('export async function importGuestsCsv('));
   assert.ok(add.indexOf('await applyReconcileForEvent(supabase, eventId);') < add.indexOf('await writeSeatPart('));
+});
+
+test('7 · the file of somebody not given the seat plan, uploaded by a host, leaves every seat as it is', async () => {
+  const { setup } = base();
+  const { guestListWorkbook } = await import('./guest-export-workbook');
+  const { readGuestWorkbook } = await import('./guest-import-workbook');
+  const file = await guestListWorkbook(setup.guests, { hasSides: true, tableByGuest: null, tables: null, seatPlanNotGiven: true });
+  const rows = readGuestFile(await readGuestWorkbook(file as unknown as Uint8Array));
+  assert.equal(rows.length, setup.guests.length, 'the file lost its guests');
+  assert.equal(fileHasTableColumn(rows), false, 'the upload finds a Table column, and reads its blanks as "take them off"');
+  // …and without the column the action plans no seat at all (`planFor`).
+  const action = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/guests/import/actions.ts'), 'utf8'));
+  assert.match(action, /const seats: GuestImportSeats = !withTables\s+\? \{ stage: 'none' \}/);
+  assert.match(action, /const seatRows = withTables \? seatRowsFromImport\(rows, plan\) : \[\];/);
+});
+
+test('8 · Table is the only column whose empty cell changes anything: every other one keeps what is on the list', () => {
+  const full = guest('Ana', { name_prefix: 'Ms.', middle_name: 'Lim', name_suffix: 'Jr.', side: 'groom', group_category: 'friends', role: 'bride_parents', plus_one_count: 2, mobile: '+639171234567' });
+  const csv = guestListCsv([full], { hasSides: true, tableByGuest: {} });
+  const headers = csv.split('\r\n')[0]!.replace(/^\uFEFF/, '').split(',');
+  const cells = csv.split('\r\n')[1]!.split(',');
+  assert.equal(cells.length, headers.length);
+  const named = new Set(['First name', 'Last name']); // who the row is
+  for (const [i, header] of headers.entries()) {
+    if (named.has(header)) continue;
+    const rows = readGuestFile([headers.join(','), cells.map((c, j) => (j === i ? '' : c)).join(',')].join('\r\n'));
+    const plan = planGuestImport(rows, { offeredRoles: resolveRoleSet('wedding').offeredRoles, singletonRoles: ['bride', 'groom'], hasSides: true, existing: [{ ...full, group_category: full.group_category ?? 'family' }] });
+    // An emptied Suffix is a question (father or son?) — shown for a look, and nothing is written.
+    assert.equal(plan.rows[0]?.status, header === 'Suffix' ? 'look' : 'same', `an empty "${header}" cell changes the guest`);
+    assert.equal(plan.rows[0]?.patch, undefined, `an empty "${header}" cell writes to the guest`);
+  }
+});
+
+test('9 · a wholly empty Table column takes nobody off, with two or more guests seated; the rest of the file still saves', () => {
+  const { ana, ben, cora, setup } = base();
+  const off = { [ana.guest_id]: '', [ben.guest_id]: '' };
+  const all = upload(setup, off);
+  assert.equal(tableColumnTakesEverybodyOff(all.rows, all.world), true, 'every cell empty');
+  // All but one empty: the host's own edit, read as today.
+  const one = upload(setup, { [ana.guest_id]: '' });
+  assert.equal(tableColumnTakesEverybodyOff(one.rows, one.world), false);
+  assert.deepEqual(one.seat.changes.map((c) => [c.kind, c.guestId]), [['unseat', ana.guest_id]]);
+  // One seated guest — with the +1 beside them — can still be cleared by their own cell.
+  const mate = guest('Mila', { plus_one_of_guest_id: ana.guest_id });
+  const single = upload({ ...setup, guests: [...setup.guests, mate], seats: [seat(ana, 't3'), seat(mate, 't3')] }, { [ana.guest_id]: '', [mate.guest_id]: '' });
+  assert.equal(tableColumnTakesEverybodyOff(single.rows, single.world), false);
+  assert.deepEqual(single.seat.changes.map((c) => c.kind), ['unseat']);
+  // No Table column at all is its own case, never this one.
+  assert.equal(tableColumnTakesEverybodyOff(readGuestFile('First name,Last name\r\nAna,Reyes\r\n'), all.world), false);
+  // A side changed in the same file is still planned, beside the seats that stay.
+  const edited = upload({ ...setup, guests: setup.guests.map((g) => (g === cora ? { ...g, side: 'groom' as const } : g)) }, off);
+  const plan = planGuestImport(edited.rows, { offeredRoles: resolveRoleSet('wedding').offeredRoles, singletonRoles: ['bride', 'groom'], hasSides: true, existing: setup.guests.map((x) => ({ ...x, group_category: x.group_category ?? 'family' })) });
+  assert.deepEqual(plan.rows.filter((r) => r.status === 'changed').map((r) => r.patch), [{ side: 'groom' }]);
+  const action = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/guests/import/actions.ts'), 'utf8'));
+  assert.match(action, /: tableColumnTakesEverybodyOff\(rows, world\)\s+\? \{ stage: 'blank' \}\s+: \{ stage: 'ready'/);
 });

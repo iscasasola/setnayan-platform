@@ -28,7 +28,7 @@ import { VENDOR_CATEGORY_LABEL } from '@/lib/vendors';
 import { releasePackage } from '../actions';
 import { PackageBookingPill } from './_components/package-booking-pill';
 import { PackageItemSwipe } from './_components/package-item-swipe';
-import { receiptSections } from './receipt-sections';
+import { receiptSections, totalWords } from './receipt-sections';
 import {
   readPricingSnapshot,
   snapshotChargeLines,
@@ -294,7 +294,7 @@ export default async function PackageBookingPage({ params }: Props) {
             </>
           ) : null}
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-ink/70">{changeLines.length > 0 ? 'Agreed total now' : 'Total booked'}</dt>
+            <dt className="text-ink/70">{totalWords(typedBooking.status, changeLines.length > 0)}</dt>
             <dd className="font-mono text-base text-ink">{formatPhp(totalPhp)}</dd>
           </div>
           {pkg.is_consumable_flexible &&

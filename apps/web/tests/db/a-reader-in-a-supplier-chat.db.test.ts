@@ -141,7 +141,9 @@ test('the coordinator is closed out only by the one switch, never of their own s
   await seat('coord', { ...COORDINATOR_AREAS, vendors: null });
   assert.equal(await say('coord', thread.other!), 'sent', 'a single saved Off is not the switch');
   await seat('coord', COORDINATOR_OFF_AREAS);
-  assert.match(await say('coord', thread.other!), /^refused/);
+  // The chat is not theirs to read any more either, so there is nothing to write in; asked directly, the answer is no.
+  assert.equal(await say('coord', thread.other!), 'nothing');
+  assert.equal(await as('coord', `SELECT public.chat_may_write($1) AS v`, [thread.other]), 'false');
   assert.equal(await say('coord', thread.own!), 'sent');
   await seat('coord', COORDINATOR_AREAS);
   assert.equal(await say('coord', thread.other!), 'sent');

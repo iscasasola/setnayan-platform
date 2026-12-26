@@ -27,11 +27,10 @@ export function OtherShowNotice({ eventId }: { eventId: string }) {
   return (
     <div role="status" data-other-show className="shrink-0 rounded-xl border border-warn-300/70 bg-warn-50 px-3 py-2 text-xs leading-snug text-warn-950">
       <span className="block font-semibold">This app is still sending the show of another event.</span>
-      This event can&rsquo;t be sent until that show ends.{' '}
       <Link href={`/panood/control/${encodeURIComponent(other)}`} className="inline-block py-2 font-semibold underline">
         Open that event
       </Link>{' '}
-      to go on with it or to end it. If you can&rsquo;t open it, close this app: that ends it too.
+      to go on with it or to end it. Closing this app ends it too.
     </div>
   );
 }

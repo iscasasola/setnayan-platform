@@ -138,9 +138,9 @@ test('3 · the tier gate: free → Plain with the line; Plus/Pro/Ultra → theme
 test('4 · the codes are unchanged — same payloads, and the SAME code on both sides of every tent', () => {
   const route = read('app/dashboard/[eventId]/seating/print/route.ts');
   assert.match(route, /png\(`\$\{site\}\?t=\$\{u\.lead\.public_id\}`\)/, 'the table’s code payload moved');
-  assert.match(route, /png\(`\$\{site\}\?g=\$\{codes\.get\(g\.qrRef\.slice\(2\)\) \?\? ''\}`\)/, 'the guest’s code payload moved');
+  assert.match(route, /png\(`\$\{site\}\?g=\$\{codes\.get\(g\.qrRef\.slice\(2\)\)\}`\)/, 'the guest’s code payload moved');
   assert.match(route, /qrRef: `t-\$\{u\.key\}`/);
-  assert.match(route, /qrRef: `g-\$\{g\.guest_id\}`/);
+  assert.match(route, /qrRef: withCodes \? `g-\$\{g\.guest_id\}` : null/);
   const docs = pack('tent');
   docs.slice(1, 8).forEach((d, i) => {
     const refs = images(d).map((o) => o.ref);

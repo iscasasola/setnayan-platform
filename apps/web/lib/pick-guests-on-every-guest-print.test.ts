@@ -134,7 +134,7 @@ const state = { ownsPro: true, drawnCards: [] as string[], drawnDocs: 0 };
     'client-only': {},
     '@/lib/supabase/server': { createClient: async () => USER_DB },
     '@/lib/supabase/admin': { createAdminClient: () => ADMIN },
-    '@/lib/host-gate': { getHostUserId: async () => 'host', maySendInvitations: async () => true, mayLookAtPart: async () => true, mayChangePart: async () => true, INVITATIONS_SENT_BY: '' },
+    '@/lib/host-gate': { getHostUserId: async () => 'host', maySendInvitations: async () => true, mayHandOutGuestCodes: async () => true, mayLookAtPart: async () => true, mayChangePart: async () => true, INVITATIONS_SENT_BY: '' },
     '@/lib/request-platform': { isStoreShellRequest: async () => false },
     '@/lib/qr': { renderStyledUrlQrPng: async () => Buffer.from('png'), renderStyledUrlQrSvg: async () => '<svg/>' },
     '@/lib/qr-look.server': { QR_LOOK_COLUMNS: 'qr_style', resolveEventQrLook: async () => ({ shape: 'square' }) },

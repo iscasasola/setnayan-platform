@@ -5,8 +5,9 @@ import { QR_LOOK_COLUMNS, resolveEventQrLook } from '@/lib/qr-look.server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { guestListNotGivenResponse, guestListUnreadResponse } from '@/lib/guest-list-unread-response';
-import { GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, guestNamesWithheld } from '@/lib/guest-names-not-given';
+import { CARDS_WITHOUT_CODES, GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, guestNamesWithheld } from '@/lib/guest-names-not-given';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
+import { mayHandOutGuestCodes } from '@/lib/host-gate';
 import { readGuestCodes } from '@/lib/guest-codes.server';
 import { fetchGuestsByEventMeasured, guestPrintName, type GuestRow } from '@/lib/guests';
 import { readNoSeatGuestIds } from '@/lib/guest-chapter-invites';
@@ -303,6 +304,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // (`GUEST_NAMES_NOT_GIVEN`) — no "0 seated", no "— no one seated —", no place cards.
   const withheld = guestNamesWithheld(viewer);
   const guests: GuestRow[] = withheld ? [] : guestsRead.rows;
+  // 🔗 A guest's code on a place card opens the event as that guest: drawn only for who may be handed the codes. Anybody
+  // else gets the same cards without it, and every sheet of cards says so (`CARDS_WITHOUT_CODES`).
+  const withCodes = !withheld && (viewer.isCouple || (await mayHandOutGuestCodes(eventId)));
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://setnayan-platform-web.vercel.app';
   // Nested /u/ under the cutover flag, bare root otherwise (self-noops OFF).
@@ -378,7 +382,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       guests: u.guests
         .filter((g) => oneGuest === null || g.guest_id === oneGuest)
         .filter((g) => picked === null || picked.has(g.guest_id.toLowerCase()))
-        .map((g) => ({ name: guestPrintName(g), qrRef: `g-${g.guest_id}` })),
+        .map((g) => ({ name: guestPrintName(g), qrRef: withCodes ? `g-${g.guest_id}` : null })),
     }));
     if (oneGuest !== null && !packUnits.some((u) => u.guests.length > 0)) {
       return new NextResponse('That guest has no seat yet — a place card prints once a guest is seated in your seat plan.', { status: 404 });
@@ -401,12 +405,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     }
     const images: PrintImages = { ...previewImages };
     // 🔗 The guests' codes, for the pictures alone: nothing in the file or the preview is named after one.
-    const codes = await readGuestCodes(supabase, eventId);
-    if (!codes) return guestListUnreadResponse();
+    const codes = withCodes ? await readGuestCodes(supabase, eventId) : null;
+    // Never a card that only looks complete: codes that were not read make no file.
+    if (withCodes && !(codes && packUnits.every((pu) => pu.guests.every((g) => g.qrRef && codes.has(g.qrRef.slice(2)))))) return guestListUnreadResponse();
     const png = async (text: string) => new Uint8Array(await renderStyledUrlQrPng(text, look, 600));
     if (!cardsOnly) for (const u of units) images[`t-${u.key}`] = { bytes: await png(`${site}?t=${u.lead.public_id}`), mime: 'image/png' };
     for (const pu of packUnits) {
-      for (const g of pu.guests) images[g.qrRef] = { bytes: await png(`${site}?g=${codes.get(g.qrRef.slice(2)) ?? ''}`), mime: 'image/png' };
+      for (const g of pu.guests) if (g.qrRef && codes) images[g.qrRef] = { bytes: await png(`${site}?g=${codes.get(g.qrRef.slice(2))}`), mime: 'image/png' };
     }
     const bytes = await renderPrintPdf(docs, images, { mode: 'plain', title: `${coupleNameEarly} — seating pack`, subject: `${units.length} tables` });
     /* 📤 Streamed — the same bytes, no Content-Length (`lib/stream-file.ts`). */
@@ -429,15 +434,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     ),
   );
   const placeCards = units.flatMap((u) => unitGuests(u).map((g) => ({ ...g, tableLabel: u.label })));
-  const codes = await readGuestCodes(supabase, eventId);
-  if (!codes) return guestListUnreadResponse();
+  const codes = withCodes ? await readGuestCodes(supabase, eventId) : null;
+  if (withCodes && !(codes && placeCards.every((g) => codes.has(g.guestId)))) return guestListUnreadResponse();
   const placeQr = new Map<string, string>(
     await Promise.all(
-      placeCards.map(
-        async (g) => [g.guestId, svgDataUrl(await renderStyledUrlQrSvg(`${site}?g=${codes.get(g.guestId) ?? ''}`, look))] as const,
+      (codes ? placeCards : []).map(
+        async (g) => [g.guestId, svgDataUrl(await renderStyledUrlQrSvg(`${site}?g=${codes!.get(g.guestId)}`, look))] as const,
       ),
     ),
   );
+  const withoutCodes = !withCodes && placeCards.length > 0;
 
   const coupleName = event.monogram_text || event.display_name || untitled;
   const dateStr = (() => {
@@ -481,7 +487,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       <div class="card">
         <div class="card-name">${esc(g.name)}</div>
         <div class="card-table">${esc(g.tableLabel)}</div>
-        <img class="card-qr" src="${placeQr.get(g.guestId)}" alt="" />
+        ${withCodes ? `<img class="card-qr" src="${placeQr.get(g.guestId)}" alt="" />` : ''}
       </div>`,
     )
     .join('');
@@ -523,6 +529,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   .sign-foot { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; color: var(--muted); margin: 6px 0 0; }
   .cards-title { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; letter-spacing: .2em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+  .cards-note { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; margin: 0 0 12px; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .card { border: 1px dashed rgba(30,34,41,.35); border-radius: 8px; padding: 14px; display: flex; flex-direction: column;
     align-items: center; text-align: center; break-inside: avoid; }
@@ -554,12 +561,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       <p class="stat">${formatCount(units.length)} ${units.length === 1 ? 'table' : 'tables'} · ${
         withheld ? `<span data-names-not-given="">${esc(GUEST_NAMES_NOT_GIVEN)}</span>` : `${formatCount(totalSeated)} seated ${totalSeated === 1 ? 'guest' : 'guests'}`
       }</p>
+      ${withoutCodes ? `<p class="stat" data-cards-without-codes="">${esc(CARDS_WITHOUT_CODES)}</p>` : ''}
       <table><tbody>${directoryRows || '<tr><td class="muted">No tables yet.</td></tr>'}</tbody></table>
     </section>
     ${signs}
     ${
       cards
-        ? `<section class="sheet cards-sheet"><p class="cards-title">Place cards</p><div class="cards">${cards}</div></section>`
+        ? `<section class="sheet cards-sheet"><p class="cards-title">Place cards</p>${withoutCodes ? `<p class="cards-note">${esc(CARDS_WITHOUT_CODES)}</p>` : ''}<div class="cards">${cards}</div></section>`
         : ''
     }
   </div>

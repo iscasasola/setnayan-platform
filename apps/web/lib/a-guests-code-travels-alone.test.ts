@@ -44,7 +44,9 @@ test('a link to one guest is made only for somebody who may send it', () => {
 test('a place card holds the finished picture: nothing in the file is named after a code', () => {
   const src = read(`${D}/seating/print/route.ts`);
   assert.doesNotMatch(src, /qr_token/);
-  assert.match(src, /qrRef: `g-\$\{g\.guest_id\}`/);
+  assert.match(src, /qrRef: withCodes \? `g-\$\{g\.guest_id\}` : null/);
+  assert.match(src, /const withCodes = !withheld && \(viewer\.isCouple \|\| \(await mayHandOutGuestCodes\(eventId\)\)\);/);
+  assert.match(read('app/api/website/qr/guest/[guestId]/route.ts'), /if \(!\(await mayHandOutGuestCodes\(guest\.event_id as string\)\)\) return/);
 });
 
 test('codes that were not read are said, not left out', async () => {

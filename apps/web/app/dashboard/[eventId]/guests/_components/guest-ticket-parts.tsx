@@ -103,7 +103,7 @@ export function GuestTicketThumb({
     if (mounted && img?.complete && img.naturalWidth > 0) setLoaded(true);
   }, [mounted, src]);
 
-  const has = available && !broken && !closed;
+  const has = available && !broken;
   return (
     <>
       <button

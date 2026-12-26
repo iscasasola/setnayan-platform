@@ -80,6 +80,14 @@ export async function maySendInvitations(eventId: string): Promise<boolean> {
   return (await mayChangePart(eventId, 'invitations')) && (await mayLookAtPart(eventId, 'guest_list'));
 }
 
+/**
+ * May the signed-in person be handed the guests' own codes, drawn or written? Whoever may change the guest list (they work
+ * the desks) or may send the invitations. A check that failed hands out none.
+ */
+export async function mayHandOutGuestCodes(eventId: string): Promise<boolean> {
+  return (await mayChangePart(eventId, 'guest_list')) || (await maySendInvitations(eventId));
+}
+
 /** What somebody who may not send invitations is told where every guest's own link would be. */
 export const INVITATIONS_SENT_BY = 'The hosts send the invitations, and anyone they gave the Event Hub to edit.';
 

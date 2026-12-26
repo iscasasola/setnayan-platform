@@ -4,6 +4,6 @@
 - Somebody who may only look sees the names and who has arrived on both desks, and the line that says so in place of the scan button.
 - The souvenir table says so when a press did not reach us, instead of nothing.
 - The guest card says who sends the invitations to somebody who does not.
-- Place cards are printed as before.
+- Place cards carry the guests' codes for the hosts, whoever may change the guest list and whoever sends the invitations. Anybody else prints them without, and each sheet says so.
 
 SPEC IMPACT: None.

@@ -55,7 +55,7 @@ import type { SeatingFold } from '@/lib/print-seating-pack-words';
 import { layoutReport, reportPage, REPORT_INK, REPORT_MUTED } from '@/lib/print-report';
 import { PT_PER_MM } from '@/lib/print-pieces';
 import { formatCount } from '@/lib/format-number';
-import { GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL } from '@/lib/guest-names-not-given';
+import { CARDS_WITHOUT_CODES, GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL } from '@/lib/guest-names-not-given';
 
 /**
  * The sign's line from the event's words (`EventWords`, app/[slug]/_lib/event-words):
@@ -99,7 +99,8 @@ export type SeatingPackUnit = {
   qrRef: string;
   /** 👑 The table's Kind is VIP (`isVipTable`, lib/seating.ts) — it and its guests' place cards print premium. */
   premium?: boolean;
-  guests: Array<{ name: string; qrRef: string }>;
+  /** `qrRef` null: the card prints without the guest's code, and its page says so. */
+  guests: Array<{ name: string; qrRef: string | null }>;
 };
 
 /**
@@ -144,7 +145,7 @@ function signFootLine(input: SeatingPackInput, u: SeatingPackUnit): string {
 }
 
 /** A guest's card, with the table it follows. */
-type Card = { name: string; qrRef: string; table: string; premium: boolean };
+type Card = { name: string; qrRef: string | null; table: string; premium: boolean };
 
 /** Place cards in print order: VIP (premium) first, then regular — each group in table order. */
 export function seatingPackCards(units: readonly SeatingPackUnit[]): Card[] {
@@ -405,16 +406,16 @@ function cardFace(c: Card, f: Face): PrintDoc {
     drawMonogram(ops, { paper: f.paper, accent: f.gold, headFont: f.headFont }, f.monogram, 26, 30, 9, false);
     const qx = w - 18 - q;
     const qy = h - 16 - q;
-    qr(ops, c.qrRef, qx, qy, q, f);
-    nameBlock(ops, c, f, nameFont, 18, h - 24, qx - 26, 'bottom');
+    if (c.qrRef) qr(ops, c.qrRef, qx, qy, q, f);
+    nameBlock(ops, c, f, nameFont, 18, h - 24, c.qrRef ? qx - 26 : w - 36, 'bottom');
     return doc;
   }
   // Regular (and Plain premium): the code left, the name and the table to its right (drawing "Place card").
   const qx = 20;
   const qy = (h - q) / 2;
-  qr(ops, c.qrRef, qx, qy, q, f);
+  if (c.qrRef) qr(ops, c.qrRef, qx, qy, q, f);
   if (f.premium) drawMonogram(ops, { paper: f.paper, accent: f.gold, headFont: f.headFont }, f.monogram, w - 22, 22, 8, false);
-  const nx = qx + q + 14;
+  const nx = c.qrRef ? qx + q + 14 : qx;
   nameBlock(ops, c, f, nameFont, nx, h / 2, w - nx - (f.premium ? 30 : 14), 'middle');
   return doc;
 }
@@ -506,6 +507,11 @@ function tableTentPage(input: SeatingPackInput, u: SeatingPackUnit): PrintDoc {
   return page;
 }
 
+/** 🔗 Cards printed for somebody who is not handed the codes say so on every sheet, above the cut lines. */
+function sayWithoutCodes(page: PrintDoc, cards: readonly Card[], top: number) {
+  if (cards.some((c) => !c.qrRef)) drawText(page.ops, CARDS_WITHOUT_CODES, page.w / 2, top - 4, { font: 'poppins', size: 8, color: REPORT_INK, align: 'center' });
+}
+
 /** Place tents, six to a landscape A4: each card's back (upside down) above its front, cut round, folded across. */
 function placeTentPages(input: SeatingPackInput, cards: Card[]): PrintDoc[] {
   const pages: PrintDoc[] = [];
@@ -527,6 +533,7 @@ function placeTentPages(input: SeatingPackInput, cards: Card[]): PrintDoc[] {
         cutRect(page.ops, x, y, fw, 2 * fh);
         foldLine(page.ops, x, y + fh, fw);
       });
+      sayWithoutCodes(page, group, y0);
       pages.push(brandUpTheSide(page, x0, input));
     }
   }
@@ -623,8 +630,9 @@ function flatCardPages(input: SeatingPackInput, cards: Card[]): PrintDoc[] {
         drawText(ops, c.table, mid, tableY, { font: 'poppinsMedium', size: 8.5, color: GOLD, align: 'center', caps: true, tracking: 0.08, maxWidth: cw - 30 });
         const qTop = tableY + 12;
         const q = Math.max(36, Math.min(84, y + ch - (f.premium ? 18 : 10) - qTop));
-        ops.push({ t: 'image', ref: c.qrRef, x: mid - q / 2, y: qTop, w: q, h: q });
+        if (c.qrRef) ops.push({ t: 'image', ref: c.qrRef, x: mid - q / 2, y: qTop, w: q, h: q });
       });
+      sayWithoutCodes(doc, group, MARGIN);
       pages.push(brandPage(doc, input)); // 🏷 every page carries Setnayan once — on a card page, in the margin below the cut lines
     }
   }
@@ -660,6 +668,7 @@ export function layoutSeatingPack(input: SeatingPackInput): PrintDoc[] {
       },
     ],
     footnote: [
+      !input.namesWithheld && input.units.some((u) => u.guests.some((g) => !g.qrRef)) ? CARDS_WITHOUT_CODES : null,
       // 🙈 No names given, no place cards follow — the footnote never promises pages the file does not hold.
       input.namesWithheld
         ? tent

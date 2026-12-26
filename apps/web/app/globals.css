@@ -7155,11 +7155,11 @@ div:has(> [data-apply-pro-sheet]),
   top: 100%;
   z-index: var(--sn-z-pop);
   width: max-content;
-  /* The bubble wraps in its own width, whatever its trigger does. A tip inside a `whitespace-nowrap` heading (the
-     Categories map's column heads) inherited `nowrap`: its text ran one 1,300-px line out of the 18rem box — off
-     screen when open, and while CLOSED (hidden, still laid out) it widened the page to 1,856 px at 1,280.
-     🔒 lib/a-tip-wraps-in-its-own-width.test.ts */
+  /* Its own letters, whatever heading it sits in: a `nowrap` one ran it off the screen, a capitals one had it read IN
+     CAPITALS. 🔒 lib/a-tip-wraps-in-its-own-width.test.ts */
   white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
   padding-top: 8px;
   opacity: 0;
   visibility: hidden;
@@ -7199,6 +7199,7 @@ div:has(> [data-apply-pro-sheet]),
    inside the list's width — the list scrolls (overflow clips), so an 18rem popover from a 200-px list would be cut. */
 [data-pick-off] .sn-tip { left: 0; right: 0; width: auto; max-width: none; }
 .sn-tip-body {
+  background: rgb(var(--color-raised)); /* solid, over .sn-glass-bare */
   border-radius: var(--m-r-md);
   padding: 10px 12px;
   font-size: 13px;
@@ -7206,6 +7207,7 @@ div:has(> [data-apply-pro-sheet]),
   font-weight: 500;
   color: var(--sn-ink-700);
 }
+html.dark .sn-tip-body { background: rgb(var(--color-raised-2)); }
 
 /* `.sn-side-panel` — deep actions slide in from the right at EVERY width
  * (brief §1: "off-canvas slide-out panels … rather than centered modal

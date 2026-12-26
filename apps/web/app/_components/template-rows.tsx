@@ -100,7 +100,11 @@ export function TemplateRow({
   data,
   onPress,
   wrap = false,
+  stack = false,
 }: {
+  /** On a phone the right side drops under the name, and the name and line show whole — for rows whose right side is a
+      chip AND a button, which left the name "S…" at 375 px (Paid fees, 26 Dec 2026). From `sm` up nothing changes. */
+  stack?: boolean;
   /** The name and the line wrap instead of being cut with … — for rows whose words must be read whole (My QRs). */
   wrap?: boolean;
   /** The whole row is a button that runs this (a step inside the same screen, final check B9); the same › is drawn. */
@@ -118,6 +122,7 @@ export function TemplateRow({
   lead?: ReactNode;
   data?: string;
 }) {
+  const whole = stack ? ' max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]' : '';
   const body = (
     <>
       {edge ? (
@@ -130,14 +135,14 @@ export function TemplateRow({
       ) : null}
       {lead ? <span className="flex-none">{lead}</span> : null}
       <span className="min-w-0 flex-1">
-        <b className={`block text-[15px] font-semibold leading-tight text-ink ${wrap ? '[overflow-wrap:anywhere]' : 'truncate'}`}>{title}</b>
-        {line ? <span className={`mt-0.5 block ${wrap ? 'leading-snug [overflow-wrap:anywhere]' : 'truncate'} ${TEMPLATE_SUBLINE}`}>{line}</span> : null}
+        <b className={`block text-[15px] font-semibold leading-tight text-ink ${wrap ? '[overflow-wrap:anywhere]' : 'truncate'}${whole}`}>{title}</b>
+        {line ? <span className={`mt-0.5 block ${wrap ? 'leading-snug [overflow-wrap:anywhere]' : 'truncate'}${whole} ${TEMPLATE_SUBLINE}`}>{line}</span> : null}
       </span>
-      {right ? <span className="flex flex-none items-center gap-2 whitespace-nowrap">{right}</span> : null}
+      {right ? <span className={`flex flex-none items-center gap-2 whitespace-nowrap${stack ? ' max-sm:basis-full max-sm:justify-end' : ''}`}>{right}</span> : null}
       {href || onPress ? <ChevronRight aria-hidden className="h-4 w-4 flex-none text-mulberry" strokeWidth={2.2} /> : null}
     </>
   );
-  const shape = `flex min-h-14 w-full items-center gap-2.5 py-2 text-left${edge ? ' min-h-16' : ''}`;
+  const shape = `flex min-h-14 w-full items-center gap-2.5 py-2 text-left${edge ? ' min-h-16' : ''}${stack ? ' max-sm:flex-wrap' : ''}`;
   return (
     <li data-template-row={data ?? ''}>
       {href ? (

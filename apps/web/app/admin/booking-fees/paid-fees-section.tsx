@@ -82,6 +82,7 @@ export async function PaidFeesSection({ admin }: { admin: SupabaseClient }) {
               <TemplateRow
                 key={r.charge_id}
                 data={r.charge_id}
+                stack
                 edge={r.booking_ended_at ? 'due' : undefined}
                 title={`${supplier} · ${formatCentavosPhp(paid)}`}
                 line={`${event ?? 'Event deleted'}${r.paid_at ? ` · paid ${manilaDay(r.paid_at)}` : ''}`}

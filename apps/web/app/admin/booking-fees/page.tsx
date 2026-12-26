@@ -346,6 +346,7 @@ export default async function AdminBookingFeesPage() {
                 <TemplateRow
                   key={c.charge_id}
                   data={c.charge_id}
+                  stack
                   edge={missing ? 'late' : pay?.hasProof ? 'due' : undefined}
                   title={`${name} · ${fee}`}
                   line={

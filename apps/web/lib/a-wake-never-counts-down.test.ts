@@ -64,6 +64,6 @@ test('wired: Today\'s reader passes the solemn word; My Home\'s row drops its co
   assert.match(reader, /solemnWord: raw\.profile\.terminology\?\.register === 'solemn' \? raw\.profile\.terminology\.eventWord : null/);
   const home = stripComments(readFileSync(join(__dirname, '..', 'app', '(hub)', 'dashboard', 'page.tsx'), 'utf8'));
   assert.match(home, /p\.terminology\.register === 'solemn'/);
-  assert.match(home, /solemnTypes\.has\(e\.event_type \|\| 'wedding'\)/);
+  assert.match(home, /solemnTypes\.has\(e\.event_type \|\| 'wedding'\), todayISO\)/);
   assert.match(home, /: solemn && days > 1\s*\? null/);
 });

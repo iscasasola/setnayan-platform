@@ -405,7 +405,7 @@ async function UnihomeHome({
   };
 
   const toCard = ({ e, phase }: { e: EventWithRole; phase: YoursPhase }): UnihomeEventCard => {
-    const v = deriveEventView(e, null, phase === 'celebrated', todayISO, solemnTypes.has(e.event_type || 'wedding'));
+    const v = deriveEventView(e, null, phase === 'celebrated', solemnTypes.has(e.event_type || 'wedding'), todayISO);
     const stance = v.stance ?? 'invited';
     return {
       key: e.event_id,
@@ -609,10 +609,10 @@ function deriveEventView(
   event: EventWithRole,
   pct: number | null,
   finished: boolean | undefined,
+  /** 🕯 A solemn type (a wake) — the row names its day (the date line) and never counts down. */
+  solemn: boolean,
   /** The SAME PH-local day string the shelf split used — see the note below. */
   todayISO: string,
-  /** 🕯 A solemn type (a wake) — the row names its day (the date line) and never counts down. */
-  solemn = false,
 ) {
   const badge = eventTypeBadge(event.event_type);
   // 🔴 ONE CLOCK. This used `daysUntilEvent(event.event_date)`, which reduces

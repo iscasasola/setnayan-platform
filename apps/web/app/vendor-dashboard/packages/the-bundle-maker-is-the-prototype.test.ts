@@ -133,6 +133,7 @@ test('9 · why Save did not go through is said beside Save, and spoken', () => {
   assert.match(words, /nameFair\.length > 0/, 'a name that holds Save back is not said beside Save');
   assert.match(words, /to fix first\. \$\{shown\[0\]!\.message\}/, 'what to fix first is not said beside Save');
   assert.match(EDITOR.slice(EDITOR.lastIndexOf('<p', at), at), /role=\{serverError \|\| nameFair\.length === 0 \? 'alert'/, 'a screen reader does not hear the refusal');
+  assert.match(EDITOR.slice(at - 400, at), /typing \? 'max-h-10'\s*: 'max-h-32'/, 'a long refusal takes the form’s room while the keyboard is up');
   assert.equal(EDITOR.split('{serverError}').length, 1, 'the refusal is drawn at the end of the long form again');
   assert.match(EDITOR, /useEffect\(\(\) => setServerError\(null\), \[draft, plan\]\)/, 'an old refusal stays after the bundle was changed');
 });

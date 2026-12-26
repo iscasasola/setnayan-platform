@@ -431,7 +431,7 @@ export function PackageEditor({
         <p
           key={refusal}
           role={serverError || nameFair.length === 0 ? 'alert' : undefined /* the note under the name speaks for itself */}
-          className="mb-2 max-h-32 overflow-y-auto text-sm text-danger-700"
+          className={`mb-2 overflow-y-auto text-sm text-danger-700 ${typing ? 'max-h-10' /* the keyboard is up: two lines, the form keeps the room */ : 'max-h-32'}`}
           data-bundle-refusal=""
         >
           {refusal}

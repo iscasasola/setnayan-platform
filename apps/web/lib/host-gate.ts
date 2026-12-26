@@ -69,6 +69,18 @@ export async function limitedHelperRefusal(eventId: unknown, area: DelegateArea 
   return limitedHelperRefusalWith(await gateClient(), eventId, area);
 }
 
+/**
+ * May the signed-in person send invitations — may they mark one sent? The very question `markGuestInvitationSent` and
+ * `setGuestInvitationSent` ask before they write, so a page that hands out every guest's own link never opens for
+ * somebody those would refuse.
+ */
+export async function maySendInvitations(eventId: string): Promise<boolean> {
+  return (await limitedHelperRefusal(eventId, 'invitations')) === null;
+}
+
+/** What somebody who may not send invitations is told where every guest's own link would be. */
+export const INVITATIONS_SENT_BY = 'The hosts send the invitations, and anyone they gave the Event Hub to edit.';
+
 /** The session client as the gate reads it: the two SQL questions, and the caller's own seat's recorded level. */
 async function gateClient(): Promise<LimitedHelperRpcClient> {
   const supabase = await createClient();

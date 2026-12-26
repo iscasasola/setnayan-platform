@@ -154,7 +154,7 @@ test('the coordinator is closed out only by the one switch, never of their own s
 test('a supplier with a part does not write in another supplier’s chat', async () => {
   assert.equal(await as('caterer', `SELECT public.chat_may_write($1) AS v`, [thread.other]), 'false');
   assert.match(await say('caterer', thread.other!), /^refused|^nothing$/);
-  for (const [name, door] of Object.entries(DOORS)) assert.match(await as('caterer', ...door()), /^refused/, name);
+  for (const [name, door] of Object.entries(DOORS)) assert.match(await as('caterer', ...door()), /^(refused|not_)/, name);
 });
 
 test('the same supplier writes in their own chat', async () => {

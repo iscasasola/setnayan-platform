@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import archiver from 'archiver';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import { getHostUserId } from '@/lib/host-gate';
+import { getHostUserId, INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
 import { PASS_CARD_WORDS, PASS_CARD_ZIP_MAX, passCardsZipFileName, uniqueFileNames } from '@/lib/pass-card';
 import { eligiblePassCardGuests, loadPassCardKit, passCardDesignFor, passCardFileNameFor, renderPassCardFor } from '@/lib/pass-card.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -70,6 +70,7 @@ export async function GET(req: Request) {
   if (!(await getHostUserId(eventId))) {
     return new NextResponse('Only the hosts of this event can download its passes.', { status: 403 });
   }
+  if (!(await maySendInvitations(eventId))) return new NextResponse(INVITATIONS_SENT_BY, { status: 403 });
 
   const pickedParam = parsePickedGuests(url.searchParams.get(PICKED_GUESTS_PARAM));
   if (!pickedParam.ok) return new NextResponse(pickedParam.why, { status: 400 });

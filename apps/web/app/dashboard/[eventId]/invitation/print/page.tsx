@@ -1,4 +1,6 @@
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { InvitationsAreSentBy } from '@/app/dashboard/[eventId]/_components/invitations-are-sent-by';
+import { maySendInvitations } from '@/lib/host-gate';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { getCurrentUser } from '@/lib/auth';
 import { notFound, redirect } from 'next/navigation';
@@ -31,6 +33,7 @@ export default async function PrintSheetPage({ params }: Props) {
   const roleNames = await loadRoleNames(supabase, eventId, 'PrintSheetPage.roleNames');
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  if (!(await maySendInvitations(eventId))) return <InvitationsAreSentBy />;
 
   const { data: event, error: eventReadError } = await supabase
     .from('events')

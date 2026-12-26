@@ -856,7 +856,7 @@ function LineItemSection({
       ) : null}
 
       {readOnly ? (
-        priceSource === 'manual' && !hasManual ? <p className="py-2 text-sm text-ink/70">No line items yet.</p> : null
+        lead === 'none' && !hasManual && !hasChanges ? <p className="py-2 text-sm text-ink/70">No line items yet.</p> : null
       ) : priceSource === 'manual' ? (
         <>
           {!hasManual ? (

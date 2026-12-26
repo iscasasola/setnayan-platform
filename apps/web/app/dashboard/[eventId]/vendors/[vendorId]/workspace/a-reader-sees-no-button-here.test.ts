@@ -90,6 +90,8 @@ test('the lines and payments: read by everybody the hosts show the amounts to, w
     draw(false, h(VendorItemizationCard, { summary: { ...(summary as object), ...extra } as never, eventId: 'e', variant: 'embed', readOnly }));
   const host = card(false);
   assert.ok(host.includes('<form') && host.includes('Log a payment') && host.includes('Add line item'));
+  // An empty heading says nothing: somebody who only reads is told there is nothing yet, whoever set the price.
+  for (const extra of [{}, { priceSource: 'service', agreedTotalStands: true }]) assert.ok(card(true, extra).includes('No line items yet.'), JSON.stringify(extra));
   for (const extra of [{}, { priceSource: 'pending' }, { priceSource: 'service', agreedTotalStands: true }, { noAgreedTotal: true }]) {
     const reader = card(true, extra);
     assert.ok(reader.includes('No payments logged yet.'));

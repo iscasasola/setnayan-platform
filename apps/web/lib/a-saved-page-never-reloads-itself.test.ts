@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { withSignal } from './signal-back';
+import { ourServerAnswered, withSignal } from './signal-back';
 import { loadedCode, rememberEveryLoadScript } from './loaded-code';
 import { MISSING_FILE_WORDS, STALE_RELOAD_KEY, missingFileState, recoverStaleTab, reloadForStaleBundle } from './stale-bundle';
 import { stripComments } from './strip-comments';
@@ -129,12 +129,16 @@ test('a venue’s sign-in page is not our answer, and the asking is gentle and s
   assert.match(read('app/health/route.ts'), /ok: true/);
 });
 
-test('a page that redraws itself asks our server first: without an answer it waits, and comes once', async () => {
+test('a page that redraws itself asks our server first: without an answer it waits, and comes once', async (t) => {
   const p = phone({ online: true });
   const answer = (body: string) => ((globalThis as unknown as Record<string, unknown>).fetch = async () => new Response(body));
   const settle = () => new Promise((r) => setTimeout(r, 15));
   try {
     let drawn = 0;
+    const now = Date.now;
+    let later = 0;
+    Date.now = () => now() + later;
+    t.after(() => void (Date.now = now));
     answer('{"ok":true}');
     withSignal(() => void (drawn += 1));
     await settle();
@@ -144,6 +148,7 @@ test('a page that redraws itself asks our server first: without an answer it wai
     assert.equal(drawn, 1, 'drawn after its page was left, while the answer was on its way');
     for (const none of ['<html>Welcome to Hotel Wi-Fi</html>', null]) {
       drawn = 0;
+      later += 60_000;
       if (none) answer(none);
       else (globalThis as unknown as Record<string, unknown>).fetch = async () => Promise.reject(new TypeError('Failed to fetch'));
       withSignal(() => void (drawn += 1));
@@ -171,6 +176,39 @@ test('a page that redraws itself asks our server first: without an answer it wai
   assert.match(back, /const redraw = useWithSignal\(\(\) => router\.refresh\(\)\);/);
   assert.equal((back.match(/router\.refresh\(\)/g) ?? []).length, 1);
   assert.match(back, />= minAwayMs\) redraw\(\);/);
+});
+
+test('an answer the page already got is the answer: a full room is asked nothing extra, and an owed redraw comes with it', async () => {
+  const p = phone({ online: true });
+  const settle = () => new Promise((r) => setTimeout(r, 15));
+  const now = Date.now;
+  let clock = now() + 3_600_000;
+  Date.now = () => clock;
+  try {
+    let drawn = 0;
+    const go = () => void (drawn += 1);
+    // The pulse has just answered: drawn, and `/health` not asked. The answer is good for ten seconds.
+    ourServerAnswered();
+    clock += 9_000;
+    withSignal(go);
+    await settle();
+    assert.deepEqual([drawn, p.asked], [1, []]);
+    // Longer ago, on a dead line: asked, once for two that ask together, and nothing drawn…
+    clock += 9_000;
+    withSignal(go);
+    withSignal(() => void (drawn += 1));
+    await settle();
+    assert.deepEqual([drawn, p.asked], [1, ['/health']]);
+    // …until the pulse gets its answer: both come, with nothing more asked.
+    ourServerAnswered();
+    assert.deepEqual([drawn, p.asked], [3, ['/health']]);
+  } finally {
+    Date.now = now;
+    p.done();
+  }
+  const pulse = read('lib/use-event-pulse.ts');
+  assert.match(pulse, /if \(verdict\.refresh\) redraw\(verdict\.because\);\s*ourServerAnswered\(\);/);
+  assert.match(pulse, /if \(!res\.ok\) \{\s*if \(res\.headers\.get\('content-type'\)\?\.includes\('json'\)\) ourServerAnswered\(\);\s*throw/);
 });
 
 /** A document with `n` pictures loaded before the late file. */

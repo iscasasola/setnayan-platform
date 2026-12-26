@@ -14,10 +14,13 @@ const SPREAD_MS = 10_000;
 /** After `online` or coming to the front: not at once, and not all together. */
 const SOON_SPREAD_MS = 4_000;
 const GIVE_UP_MS = 8_000;
+/** An answer of ours this recent is the answer: a full room is not asked twice (`ourServerAnswered`). */
+const STILL_GOOD_MS = 10_000;
 
 const waiting = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let asking = false;
+let answeredAt = -Infinity;
 
 /** Calls `go` once, when a request really gets through. Returns the way to stop waiting. */
 export function onSignalBack(go: () => void): () => void {
@@ -33,15 +36,22 @@ export function onSignalBack(go: () => void): () => void {
   };
 }
 
+/** Our server just answered something this page asked anyway (the live day's pulse): no `/health` is needed, and whatever waits goes. */
+export function ourServerAnswered(): void {
+  answeredAt = Date.now();
+  if (waiting.size > 0) letGo();
+}
+
 /**
- * Calls `go` now when our own server answers, else once when it does again. For a page that redraws ITSELF: Next turns a
+ * Calls `go` now when our own server answers (or just did), else once when it does again. For a page that redraws ITSELF: Next turns a
  * redraw that got no answer of ours into a full page load, so without a signal the page would reload — and on a venue's
  * sign-in Wi-Fi it would leave the kept page for the sign-in page. Returns the way to stop.
  */
 export function withSignal(go: () => void): () => void {
   let stop: (() => void) | null = null;
   let over = false;
-  void answers().then((ours) => {
+  const known = Date.now() - answeredAt < STILL_GOOD_MS;
+  void (known ? Promise.resolve(true) : answers()).then((ours) => {
     if (over) return;
     if (ours) go();
     else stop = onSignalBack(go);
@@ -79,19 +89,34 @@ async function ask(): Promise<void> {
     askIn(EVERY_MS + Math.random() * SPREAD_MS);
     return;
   }
+  letGo();
+}
+
+function letGo(): void {
   const all = [...waiting];
   waiting.clear();
   rest();
   for (const go of all) go();
 }
 
+let asked: Promise<boolean> | null = null;
+/** One request at a time, however many things on the page ask. */
+function answers(): Promise<boolean> {
+  asked ??= askHealth().finally(() => {
+    asked = null;
+  });
+  return asked;
+}
+
 /** Our own server answered — not a venue's sign-in page, which answers anything with a page of its own. */
-async function answers(): Promise<boolean> {
+async function askHealth(): Promise<boolean> {
   const stop = new AbortController();
   const late = setTimeout(() => stop.abort(), GIVE_UP_MS);
   try {
     const res = await fetch('/health', { cache: 'no-store', signal: stop.signal });
-    return res.ok && ((await res.json()) as { ok?: unknown }).ok === true;
+    const ours = res.ok && ((await res.json()) as { ok?: unknown }).ok === true;
+    if (ours) answeredAt = Date.now();
+    return ours;
   } catch {
     return false;
   } finally {

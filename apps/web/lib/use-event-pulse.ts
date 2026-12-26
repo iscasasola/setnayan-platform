@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { theDayIsOpenAt, theDayWhenKey, type TheDayWhen } from '@/lib/event-clock';
 import { herdDelay, jittered } from '@/lib/live-day-timing';
-import { withSignal } from '@/lib/signal-back';
+import { ourServerAnswered, withSignal } from '@/lib/signal-back';
 import {
   PULSE_AWAY_MS,
   PULSE_MISSES_BEFORE_REFRESH,
@@ -31,7 +31,8 @@ import {
  *   · `PULSE_MISSES_BEFORE_REFRESH` unanswered asks in a row → one full re-draw, the old behaviour. A broken pulse must
  *     never freeze a page: the full render then says whatever is true, including the guest boundary's "didn't load".
  *   · Every re-draw first asks whether our server answers at all (`withSignal`): without a signal Next would load the
- *     whole page again. It is not lost — it comes once, when the signal is back.
+ *     whole page again. It is not lost — it comes once, when the signal is back. The pulse's own answer counts, so a
+ *     change on a living line asks nothing extra.
  *
  * `baseline` null → the hook is inert, and the caller keeps `useDayOfLiveTick` (see `LiveRefresher`, `HubShell`).
  */
@@ -82,12 +83,18 @@ export function useEventPulse(
       try {
         // No request cache directive — see lib/live-day-cache.ts `liveEdgeHeaders`.
         const res = await fetch(`/${encodeURIComponent(slug)}/live-pulse`);
-        if (!res.ok) throw new Error(String(res.status));
+        if (!res.ok) {
+          // A refusal in our own words is an answer too: the server is there.
+          if (res.headers.get('content-type')?.includes('json')) ourServerAnswered();
+          throw new Error(String(res.status));
+        }
         const answer = (await res.json()) as PulseAnswer;
         if (typeof answer?.v !== 'string') throw new Error('no stamp');
         misses = 0;
         const verdict = pulseSaysRefresh(base, answer, actedOn.current);
         if (verdict.refresh) redraw(verdict.because);
+        // After the line above, so a re-draw still owed and this one are one.
+        ourServerAnswered();
       } catch {
         misses += 1;
         if (misses >= PULSE_MISSES_BEFORE_REFRESH) {

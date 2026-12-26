@@ -11,6 +11,7 @@
  */
 import { createContext, useContext, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { unstable_rethrow } from 'next/navigation';
+import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { updateVendorCosts } from '../../../actions';
 
@@ -22,6 +23,7 @@ export const CostsFormPending = createContext(false);
 export function CostsForm({ className, children }: { className?: string; children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
+  const readOnly = useChatReadOnly();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
@@ -37,6 +39,8 @@ export function CostsForm({ className, children }: { className?: string; childre
       }
     });
   };
+  // 👀 Suppliers is View for this person: the same figures, not to be typed over.
+  if (readOnly) return <fieldset disabled className={className}>{children}</fieldset>;
   return (
     <form className={className} onSubmit={onSubmit} aria-busy={pending}>
       <CostsFormPending.Provider value={pending}>{children}</CostsFormPending.Provider>
@@ -52,6 +56,7 @@ export function CostsForm({ className, children }: { className?: string; childre
 /** The form's save button: the shared SubmitButton, told it is pending by the form (no form action to read). */
 export function CostsSubmit({ className, children }: { className?: string; children: ReactNode }) {
   const pending = useContext(CostsFormPending);
+  if (useChatReadOnly()) return null;
   return (
     <SubmitButton pendingLabel="Saving…" pending={pending} className={className}>
       {children}

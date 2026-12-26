@@ -137,12 +137,15 @@ export function StudioWishList({
   eventId,
   methods,
   list,
+  readOnlyWhy,
   action,
 }: {
   eventId: string;
   /** The ways to give as the server last read them — is one switched on? */
   methods: readonly { is_enabled: boolean }[];
   list: StudioWishList;
+  /** Said in place of the buttons when this seat reads the list only; null = every button is drawn. */
+  readOnlyWhy: string | null;
   /**
    * The write. Handed in by the Studio's lazy door (`studio-tools.tsx`), which
    * owns the E-Gifts page's one action — so this file imports no server action.
@@ -423,7 +426,11 @@ export function StudioWishList({
 
   const noWay = !aWayToGiveIsOn(methods);
   const open = sheet?.kind === 'edit' ? (view.find((w) => w.id === sheet.id) ?? null) : null;
-  const addButton = (
+  const addButton = readOnlyWhy ? (
+    <p data-wish-read-only="" className="px-1.5 text-sn-md text-ink/75">
+      {readOnlyWhy}
+    </p>
+  ) : (
     <ActionButton tone="brand" icon={Plus} label="Add an item" className="w-full" data-testid="wish-add" onClick={() => setSheet({ kind: 'add' })} />
   );
 
@@ -435,6 +442,7 @@ export function StudioWishList({
       key={giftOpen.id}
       gift={giftOpen}
       wishes={view}
+      readOnly={readOnlyWhy !== null}
       onClose={() => {
         const backTo = openGift?.backTo ?? null;
         setOpenGift(null);
@@ -539,42 +547,44 @@ export function StudioWishList({
                       </span>
                     ) : null}
                   </button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    aria-label={`Move ${w.name} — drag, or use the arrow keys`}
-                    data-wish-grip={w.id}
-                    className="flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center text-ink/70 active:cursor-grabbing"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                      before.current = shown;
-                      setDragging(w.id);
-                    }}
-                    onPointerMove={(e) => {
-                      if (dragging === w.id) moveTo(w.id, placeAt(e.clientY));
-                    }}
-                    onPointerUp={() => {
-                      if (dragging === w.id) void finish(shown);
-                    }}
-                    onPointerCancel={() => {
-                      setDragging(null);
-                      setWishes(before.current);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                      e.preventDefault();
-                      const to = i + (e.key === 'ArrowUp' ? -1 : 1);
-                      if (to < 0 || to >= shown.length || studioWishIsGot(shown[to]!) !== got) return;
-                      before.current = shown;
-                      const next = shown.filter((x) => x.id !== w.id);
-                      next.splice(to, 0, w);
-                      setWishes(next);
-                      void finish(next);
-                    }}
-                  >
-                    <GripVertical aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-                  </button>
+                  {readOnlyWhy ? null : (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      aria-label={`Move ${w.name} — drag, or use the arrow keys`}
+                      data-wish-grip={w.id}
+                      className="flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center text-ink/70 active:cursor-grabbing"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                        before.current = shown;
+                        setDragging(w.id);
+                      }}
+                      onPointerMove={(e) => {
+                        if (dragging === w.id) moveTo(w.id, placeAt(e.clientY));
+                      }}
+                      onPointerUp={() => {
+                        if (dragging === w.id) void finish(shown);
+                      }}
+                      onPointerCancel={() => {
+                        setDragging(null);
+                        setWishes(before.current);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                        e.preventDefault();
+                        const to = i + (e.key === 'ArrowUp' ? -1 : 1);
+                        if (to < 0 || to >= shown.length || studioWishIsGot(shown[to]!) !== got) return;
+                        before.current = shown;
+                        const next = shown.filter((x) => x.id !== w.id);
+                        next.splice(to, 0, w);
+                        setWishes(next);
+                        void finish(next);
+                      }}
+                    >
+                      <GripVertical aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -595,7 +605,7 @@ export function StudioWishList({
         </p>
       ) : null}
 
-      {sheet?.kind === 'add' ? (
+      {sheet?.kind === 'add' && !readOnlyWhy ? (
         <WishSheet title="Add an item" titleId="wish-add-title" onClose={() => setSheet(null)}>
           <AddWish eventId={eventId} seed={addSeed} refused={addSeed ? error : null} onNotNow={() => setSheet(null)} onAdd={(draft) => void addWish(draft)} />
         </WishSheet>
@@ -606,6 +616,7 @@ export function StudioWishList({
           key={open.id}
           eventId={eventId}
           wish={open}
+          readOnly={readOnlyWhy !== null}
           onClose={() => setSheet(null)}
           onKeep={(draft) => keepWish(open.id, draft)}
           onGot={(got) => gotWish(open.id, got)}
@@ -792,6 +803,7 @@ function AddWish({
 function OpenWish({
   eventId,
   wish,
+  readOnly,
   onClose,
   onKeep,
   onGot,
@@ -800,6 +812,8 @@ function OpenWish({
 }: {
   eventId: string;
   wish: StudioWish;
+  /** A seat that reads the list: the same facts, with nothing to press but Done. */
+  readOnly: boolean;
   onClose: () => void;
   onKeep: (draft: Draft) => Promise<string | null>;
   onGot: (got: boolean) => Promise<string | null>;
@@ -849,25 +863,29 @@ function OpenWish({
         ) : null
       }
     >
-      <label htmlFor={switchId} data-wish-got-switch="" className="mt-3 flex min-h-[52px] cursor-pointer items-center justify-between gap-3">
-        <span className="flex min-w-0 flex-col">
-          <b className="text-[14.5px] font-semibold text-ink">Got it</b>
-          <span className="text-[12.5px] text-ink/70">{wishGotLine(wish)}</span>
-        </span>
-        <input
-          id={switchId}
-          type="checkbox"
-          role="switch"
-          checked={got}
-          onChange={async (e) => {
-            setRefused(null);
-            const said = await onGot(e.target.checked);
-            if (said) setRefused(said);
-          }}
-          className="peer sr-only"
-        />
-        <span aria-hidden className={SWITCH_TRACK} />
-      </label>
+      {readOnly ? (
+        <p className="mt-3 text-sn-md text-ink/70">{wishGotLine(wish)}</p>
+      ) : (
+        <label htmlFor={switchId} data-wish-got-switch="" className="mt-3 flex min-h-[52px] cursor-pointer items-center justify-between gap-3">
+          <span className="flex min-w-0 flex-col">
+            <b className="text-[14.5px] font-semibold text-ink">Got it</b>
+            <span className="text-[12.5px] text-ink/70">{wishGotLine(wish)}</span>
+          </span>
+          <input
+            id={switchId}
+            type="checkbox"
+            role="switch"
+            checked={got}
+            onChange={async (e) => {
+              setRefused(null);
+              const said = await onGot(e.target.checked);
+              if (said) setRefused(said);
+            }}
+            className="peer sr-only"
+          />
+          <span aria-hidden className={SWITCH_TRACK} />
+        </label>
+      )}
 
       {wish.gifts.length > 0 ? (
         <>
@@ -889,23 +907,37 @@ function OpenWish({
         </>
       ) : null}
 
-      <div className="border-t border-ink/10">
-        <WishFields
-          eventId={eventId}
-          draft={draft}
-          set={(p) => setDraft((d) => ({ ...d, ...p }))}
-          photoUrl={wish.photoUrl}
-          onLeave={() => void keep()}
-          onPhoto={(photo) => {
-            const next = { ...draft, photo };
-            setDraft(next);
-            void keep(next);
-          }}
-        />
-      </div>
-      <p className="flex items-center justify-center gap-1 pt-3.5 text-center text-[12px] text-ink/70">
-        {WISH_SHEET_KEEPS} · hold <GripVertical aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} /> in the list to reorder
-      </p>
+      {readOnly ? (
+        <div data-wish-read="" className="mt-3 flex flex-col gap-2 border-t border-ink/10 pt-3 text-sn-base text-ink">
+          <p>{wish.pricePhp != null ? `₱${wish.pricePhp.toLocaleString('en-PH')}` : 'Any amount'}</p>
+          {wish.note ? <p>{wish.note}</p> : null}
+          {wish.linkUrl ? (
+            <a href={wish.linkUrl} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center self-start underline underline-offset-2">
+              Shop link
+            </a>
+          ) : null}
+        </div>
+      ) : (
+        <>
+        <div className="border-t border-ink/10">
+          <WishFields
+            eventId={eventId}
+            draft={draft}
+            set={(p) => setDraft((d) => ({ ...d, ...p }))}
+            photoUrl={wish.photoUrl}
+            onLeave={() => void keep()}
+            onPhoto={(photo) => {
+              const next = { ...draft, photo };
+              setDraft(next);
+              void keep(next);
+            }}
+          />
+        </div>
+        <p className="flex items-center justify-center gap-1 pt-3.5 text-center text-[12px] text-ink/70">
+          {WISH_SHEET_KEEPS} · hold <GripVertical aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} /> in the list to reorder
+        </p>
+        </>
+      )}
       {refused ? (
         <p role="alert" className="pt-2 text-[14px] text-terracotta-700">
           {refused} Nothing else was changed.
@@ -913,17 +945,19 @@ function OpenWish({
       ) : null}
       <div data-wish-sheet-foot="open" className={FOOT}>
         {/* Two taps: the first only asks. */}
-        <ActionButton
-          tone="danger"
-          icon={Trash2}
-          label={asked ? 'Remove it?' : 'Remove'}
-          className="w-full"
-          data-testid={asked ? 'wish-remove-asked' : 'wish-remove'}
-          onClick={() => {
-            if (asked) onRemove();
-            else setAsked(true);
-          }}
-        />
+        {readOnly ? null : (
+          <ActionButton
+            tone="danger"
+            icon={Trash2}
+            label={asked ? 'Remove it?' : 'Remove'}
+            className="w-full"
+            data-testid={asked ? 'wish-remove-asked' : 'wish-remove'}
+            onClick={() => {
+              if (asked) onRemove();
+              else setAsked(true);
+            }}
+          />
+        )}
         <ActionButton tone="neutral" main icon={Check} label="Done" className="w-full" data-testid="wish-done" onClick={() => void close()} />
       </div>
     </WishSheet>

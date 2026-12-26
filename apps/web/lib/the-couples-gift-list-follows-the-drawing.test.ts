@@ -92,7 +92,7 @@ test('1 · the row under the wish list is a door, and says what guests say they 
   const { StudioWishList } = await import(`../${LIST.replace(/\.tsx$/, '')}`);
   const { renderToStaticMarkup } = await import('react-dom/server');
   const html = renderToStaticMarkup(
-    React.createElement(StudioWishList, { eventId: EVENT, methods: [{ is_enabled: true }], list: labWishList('five'), action: async () => ({ ok: true as const }) }),
+    React.createElement(StudioWishList, { eventId: EVENT, methods: [{ is_enabled: true }], list: labWishList('five'), readOnlyWhy: null, action: async () => ({ ok: true as const }) }),
   );
   const door = /<button[^>]*data-studio-gifts-sent=""[^>]*>(.*?)<\/button>/s.exec(html);
   assert.ok(door, '"Gifts sent to you" is not a button — it opens nothing');
@@ -196,7 +196,7 @@ test('4 · one gift open: the screenshot, their words, the amount, "Counts towar
   /* Two taps: the first only asks. */
   assert.match(open, /if \(!asked\) \{ setAsked\(true\); return; \} setRefused\(null\); const said = await onRemove\(true\);/);
   /* A removed gift: no fields to mistype into, its line, and Put it back. */
-  assert.match(open, /\{gift\.removed \? \( <p data-gift-removed-line=""[^>]*> \{GIFT_REMOVED_LINE\} <\/p> \) : \(/);
+  assert.match(open, /\{gift\.removed \? \( <p data-gift-removed-line=""[^>]*> \{GIFT_REMOVED_LINE\} <\/p> \) : readOnly \? \( <p data-gift-read=\"\"[\s\S]*?<\/p> \) : \(/);
   assert.match(open, /label="Put it back"[^/]*onClick=\{async \(\) => \{ setRefused\(null\); const said = await onRemove\(false\);/);
   /* A refusal is said here, in place. */
   assert.match(open, /\{refused \? \( <p role="alert" data-gift-refused=""[^>]*> \{refused\} <\/p> \) : null\}/);

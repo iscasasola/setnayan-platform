@@ -188,6 +188,7 @@ export function GiftsSent({
 export function OpenGift({
   gift,
   wishes,
+  readOnly,
   onClose,
   onAmount,
   onMove,
@@ -196,6 +197,8 @@ export function OpenGift({
 }: {
   gift: StudioWishGift;
   wishes: readonly Pick<StudioWish, 'id' | 'name'>[];
+  /** A seat that reads the gifts: the same facts, with nothing to press but Done. */
+  readOnly: boolean;
   onClose: () => void;
   onAmount: (amountPhp: number) => Promise<string | null>;
   onMove: (wishId: string | null) => Promise<string | null>;
@@ -312,6 +315,10 @@ export function OpenGift({
         <p data-gift-removed-line="" className="mt-4 border-t border-ink/10 pt-3 text-[13.5px] leading-snug text-ink/70">
           {GIFT_REMOVED_LINE}
         </p>
+      ) : readOnly ? (
+        <p data-gift-read="" className="mt-4 border-t border-ink/10 pt-3 text-sn-base text-ink">
+          ₱{gift.amountPhp.toLocaleString('en-PH')} · {toward.find((t) => t.key === (gift.wishId ?? ''))?.label ?? GIFT_ANY}
+        </p>
       ) : (
         <>
           <div className="mt-4 border-t border-ink/10 pt-3">
@@ -360,7 +367,7 @@ export function OpenGift({
         </p>
       ) : null}
       <div data-wish-sheet-foot="gift" className={FOOT}>
-        {gift.removed ? (
+        {readOnly ? null : gift.removed ? (
           <ActionButton
             tone="neutral"
             icon={RotateCcw}

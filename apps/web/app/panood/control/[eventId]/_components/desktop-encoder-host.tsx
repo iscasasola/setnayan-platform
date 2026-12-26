@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isTauri, tauri } from '@/lib/desktop-oauth';
 import { createProgramCanvas, type ProgramCanvas } from '@/lib/encoder/program-canvas';
+import { PROGRAM_FPS } from '@/lib/encoder/audio-clock';
 import { createAudioMixer, type AudioMixer } from '@/lib/encoder/audio-mixer';
 import { createEncoderSession, sessionStillRuns, type EncoderSession } from '@/lib/encoder/encoder-session';
 import { forgetShow, rememberShow, resumeShowAt } from '@/lib/encoder/show-memory';
@@ -122,7 +123,8 @@ export function DesktopEncoderHost({
     let noKey = false;
     /** Left out, late and refused so far, second by second, for the last ten. */
     const slowness: { leftOut: number; late: number; refused: number }[] = [];
-    const inTenSeconds = (key: 'leftOut' | 'late' | 'refused') => (slowness.at(-1)?.[key] ?? 0) - (slowness[0]?.[key] ?? 0);
+    const inTenSeconds = (key: 'leftOut' | 'late' | 'refused') =>
+      Math.min(300, (slowness.at(-1)?.[key] ?? 0) - (slowness[0]?.[key] ?? 0));
 
     const mixer = createAudioMixer();
     mixerRef.current = mixer;
@@ -195,7 +197,12 @@ export function DesktopEncoderHost({
     const offMedia = canvas.onMedia((media) => session.acceptMedia(media));
     const offStats = canvas.onFrameCount((stats) => {
       droppedFrames = stats.videoRingDrops + stats.audioRingDrops + stats.videoSkipped;
-      slowness.push({ leftOut: stats.videoSkipped, late: stats.videoLate, refused: session.picturesRefused() });
+      slowness.push({
+        // Time the sound lost is time without a new picture, too.
+        leftOut: stats.videoSkipped + Math.round((stats.lostMs * PROGRAM_FPS) / 1_000),
+        late: stats.videoLate,
+        refused: session.picturesRefused(),
+      });
       if (slowness.length > 11) slowness.shift();
       emitHealth();
     });

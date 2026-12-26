@@ -405,6 +405,7 @@ test('onFrameCount fans out the worker\'s stats; onError its errors; stop unsubs
       videoSkipped: 0,
       soundArrives: true,
       silenceMs: 0,
+      lostMs: 0,
       videoRingDrops: 0,
       audioRingDrops: 0,
       videoBytes: 93_750,

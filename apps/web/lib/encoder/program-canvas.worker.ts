@@ -141,6 +141,8 @@ export type ProgramCanvasStats = {
   soundArrives: boolean;
   /** Silence written because none did, in ms. */
   silenceMs: number;
+  /** Time the sound lost because this computer could not keep up, in ms. */
+  lostMs: number;
   /** Ring entries dropped for being unconsumed, not for drift — S5's backpressure, not S4's. */
   videoRingDrops: number;
   /**
@@ -708,6 +710,7 @@ function postStats(): void {
       videoSkipped,
       soundArrives: timeline.soundArrives(),
       silenceMs: timeline.filledMs(),
+      lostMs: timeline.lostMs(),
       videoRingDrops: videoRing.stats().dropped,
       audioRingDrops: audioRing.stats().dropped,
       videoBytes,

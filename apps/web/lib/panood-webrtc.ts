@@ -37,7 +37,7 @@
  */
 
 import { createClient } from '@/lib/supabase/client';
-import { cameraReturns } from '@/lib/panood-camera-returns';
+import { cameraReturns, pageLeavesOnPurpose } from '@/lib/panood-camera-returns';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 export type PeerConnectionState =
@@ -206,6 +206,15 @@ export function publishPanoodCamera({
     }
   };
 
+  const announce = () => {
+    stopHello();
+    send('cam-hello', { slot });
+    helloTimer = setInterval(() => {
+      if (pc && pc.connectionState === 'connected') stopHello();
+      else send('cam-hello', { slot });
+    }, HELLO_RETRY_MS);
+  };
+
   const startOffer = async () => {
     if (closed || (pc && pc.connectionState === 'connected')) return;
     stopHello();
@@ -248,11 +257,7 @@ export function publishPanoodCamera({
       if (status === 'SUBSCRIBED' && !closed) {
         // Announce until the viewer acks with viewer-hello (which triggers the
         // offer) — covers either side subscribing first.
-        send('cam-hello', { slot });
-        helloTimer = setInterval(() => {
-          if (pc && pc.connectionState === 'connected') stopHello();
-          else send('cam-hello', { slot });
-        }, HELLO_RETRY_MS);
+        announce();
         return;
       }
       // ⭐ THE BRANCH THAT DID NOT EXIST. Silence here is what made a refused
@@ -266,19 +271,36 @@ export function publishPanoodCamera({
     });
   });
 
-  // Leaving on purpose is said, so no screen keeps asking for a camera that went home. A locked phone or a lost
-  // network says nothing, and is asked back.
+  // Leaving on purpose is said, so no screen keeps asking for a camera that went home. A locked phone, one in the
+  // background and a lost network say nothing, and are asked back.
   const sayGoodbye = () => {
     if (!closed && channel.state === 'joined') send('cam-bye', { slot });
   };
+  // Some phones fire `pagehide` when they lock. It counts as leaving only when the page was in front and is not kept
+  // (`pageLeavesOnPurpose`); and a page that is back after all announces itself again.
+  let saidGoodbye = false;
   const onPageHide = (e: PageTransitionEvent) => {
-    if (!e.persisted) sayGoodbye();
+    if (!pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' })) return;
+    sayGoodbye();
+    saidGoodbye = true;
+  };
+  const onPageBack = () => {
+    if (!saidGoodbye || closed || document.visibilityState !== 'visible') return;
+    saidGoodbye = false;
+    unwatch?.();
+    pc?.close(); // the screen let go of it at the goodbye
+    pc = null;
+    announce();
   };
   window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageBack);
+  document.addEventListener('visibilitychange', onPageBack);
 
   return {
     close: () => {
       window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageBack);
+      document.removeEventListener('visibilitychange', onPageBack);
       sayGoodbye();
       closed = true;
       stopHello();

@@ -23,6 +23,11 @@ export const CLAIM_LASTS_MS = 15_000;
 /** How long a new connection may take before the screen asks once more. */
 export const SETTING_UP_MS = 12_000;
 
+/** Does a page that is being hidden leave for good? Only one that was in front and is not kept. In doubt: no. */
+export function pageLeavesOnPurpose({ kept, inFront }: { kept: boolean; inFront: boolean }): boolean {
+  return inFront && !kept;
+}
+
 export type CameraReturns = {
   /** This screen has the picture. */
   connected: (slot: string) => void;

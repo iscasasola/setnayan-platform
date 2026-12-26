@@ -8,6 +8,7 @@ import {
   CLAIM_LASTS_MS,
   SETTING_UP_MS,
   cameraReturns,
+  pageLeavesOnPurpose,
 } from './panood-camera-returns';
 
 const nothing = () => null;
@@ -104,6 +105,13 @@ test('a connection being made is given its time before the next question', () =>
   const started = now();
   assert.equal(run(SETTING_UP_MS, () => started), 0);
   assert.equal(run(1_000, () => started), 1);
+});
+
+test('a phone that locks or goes to the background has not left', () => {
+  assert.equal(pageLeavesOnPurpose({ kept: false, inFront: true }), true);
+  assert.equal(pageLeavesOnPurpose({ kept: false, inFront: false }), false);
+  assert.equal(pageLeavesOnPurpose({ kept: true, inFront: true }), false);
+  assert.equal(pageLeavesOnPurpose({ kept: true, inFront: false }), false);
 });
 
 test('the tile says a camera is coming back, over its last picture', () => {

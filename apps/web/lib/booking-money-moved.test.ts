@@ -73,7 +73,7 @@ test('cancelBookingAsHost asks the one shared question, reading deposit_recorded
   assert.equal(body.match(/whyNotTakenBack\(/g)?.length, 1);
   assert.ok(body.indexOf('whyNotTakenBack(') < body.indexOf('.delete()'));
   assert.match(body, /deposit_recorded_at/);
-  assert.match(read('lib/booking-cancel-refusal.ts'), /rows\.some\(\(r\) => bookingMoneyMoved\(r\)\)/);
+  assert.match(read('lib/booking-cancel-refusal.ts'), /does === 'remove'\) \{\s*if \(rows\.some\(\(r\) => \(shop \? bookingMoneyMoved\(r\)/);
 });
 
 test('the workspace picks Cancel vs Dispute with the same helper, BEFORE offering Cancel', () => {

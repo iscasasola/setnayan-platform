@@ -4523,7 +4523,7 @@ export async function cancelBookingAsHost(
   const { data: vendorRaw, error: readErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, vendor_name, status, deposit_recorded_at, marketplace_vendor_id, event_id',
+      'vendor_id, vendor_name, status, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, marketplace_vendor_id, event_id',
     )
     .eq('vendor_id', vendorIdRaw)
     .eq('event_id', eventIdRaw)
@@ -4546,6 +4546,8 @@ export async function cancelBookingAsHost(
     status: VendorStatus;
     deposit_paid_php: number | string | null;
     deposit_recorded_at: string | null;
+    deposit_acknowledged_at: string | null;
+    deposit_declined_at: string | null;
     marketplace_vendor_id: string | null;
     event_id: string;
   };

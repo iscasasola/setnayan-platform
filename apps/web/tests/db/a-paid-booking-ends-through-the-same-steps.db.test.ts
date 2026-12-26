@@ -82,11 +82,11 @@ async function booked(kind: 'single' | 'package', state: State, { daysAhead = 20
   const second = booking ? await add('photobooth', 'covered', null) : null;
   if (booking) await run(null, `UPDATE public.event_vendor_packages SET primary_event_vendor_id = $1 WHERE booking_id = $2`, [main, booking]);
 
+  // As recordDeposit writes it: the mark first, then the payment with its own note, which is what makes it the first one.
+  const first = state !== 'nothing paid' && state !== 'payment logged';
+  if (first) await run(couple, `UPDATE public.event_vendors SET deposit_recorded_at = now() WHERE vendor_id = $1`, [main]);
   if (state !== 'nothing paid') {
-    await run(couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, is_deposit_record) VALUES ($1, $2, 20000, $3)`, [event, payOn === 'second' ? second : main, state !== 'payment logged']);
-  }
-  if (state === 'first payment recorded' || state === 'payment confirmed' || state === 'finished') {
-    await run(couple, `UPDATE public.event_vendors SET deposit_recorded_at = now() WHERE vendor_id = $1`, [main]);
+    await run(couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, notes) VALUES ($1, $2, 20000, $3)`, [event, payOn === 'second' ? second : main, first ? 'Deposit (date held · awaiting vendor confirmation)' : null]);
   }
   if (state === 'payment confirmed' || state === 'finished') {
     assert.match(String((await run(owner, `SELECT public.acknowledge_vendor_deposit($1)::text AS r`, [main]))[0]!.r), /"ok"/);
@@ -127,17 +127,61 @@ after(async () => {
 });
 
 test('the answer is the same for a single supplier and for a package, in every state', async () => {
-  const ways: [State, string | null][] = [
-    ['nothing paid', null],
-    ['payment logged', 'budget'],
-    ['first payment recorded', 'dispute'],
-    ['payment confirmed', 'dispute'],
-    ['finished', 'dispute'],
+  const ways: [State, string | null, string | null][] = [
+    ['nothing paid', null, null],
+    ['payment logged', 'budget', 'budget'],
+    ['first payment recorded', 'dispute', 'answer'],
+    ['payment confirmed', 'dispute', 'dispute'],
+    ['finished', 'dispute', 'dispute'],
   ];
-  for (const [state, way] of ways) {
+  for (const [state, remove, way] of ways) {
     const single = await booked('single', state);
     const pack = await booked('package', state);
-    assert.deepEqual([(await ask(single, 'remove'))?.way ?? null, (await ask(single, 'undo'))?.way ?? null, (await ask(pack, 'release'))?.way ?? null, (await ask(pack, 'undo'))?.way ?? null], [way, way, way, way], state);
+    assert.deepEqual([(await ask(single, 'remove'))?.way ?? null, (await ask(single, 'undo'))?.way ?? null, (await ask(pack, 'release'))?.way ?? null, (await ask(pack, 'undo'))?.way ?? null], [remove, way, way, way], state);
+  }
+});
+
+test('once the shop says a payment never arrived, the host can go back; until then the words say what to do', async () => {
+  for (const kind of ['single', 'package'] as const) {
+    const does = kind === 'package' ? 'release' : 'undo';
+    const w = await booked(kind, 'first payment recorded');
+    const waits = await ask(w, does);
+    assert.equal(waits?.way, 'answer');
+    assert.match(waits!.message, /^You marked a first payment to this supplier, so this (booking|package) can’t be (undone|released) yet\. If that was a mistake, ask them in the chat to answer “Not received”\. Then you can (undo the booking|release the package)\. If they don’t answer, report a problem\.$/);
+    // Deleting the payment on the Budget page is not enough: the first payment stays marked.
+    const ledger = await run(w.couple, `DELETE FROM public.event_vendor_payments WHERE vendor_id = $1 RETURNING payment_id`, [w.main]);
+    assert.equal(ledger.length, 1);
+    assert.equal((await ask(w, does))?.way, 'answer');
+    // The way it names works, with the payment gone and with it there.
+    for (const x of [w, await booked(kind, 'first payment recorded')]) {
+      assert.match(String((await run(owner, `SELECT public.reject_vendor_deposit($1)::text AS r`, [x.main]))[0]!.r), /"ok"/);
+      assert.equal(await ask(x, does), null, 'the shop said it did not arrive');
+    }
+    assert.equal((await ask(w, 'remove'))?.way, 'dispute', 'removing would take the record away');
+  }
+});
+
+test('a later payment the shop refused holds nothing; one it has not answered still does', async () => {
+  const w = await booked('package', 'payment logged');
+  const payment = await id(`SELECT payment_id FROM public.event_vendor_payments WHERE vendor_id = $1`, [w.main]);
+  assert.match(String((await run(owner, `SELECT public.refuse_vendor_payment($1)::text AS r`, [payment]))[0]!.r), /"ok"/);
+  assert.equal(await ask(w, 'release'), null);
+  await run(w.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php) VALUES ($1, $2, 1000)`, [w.event, w.main]);
+  assert.match((await ask(w, 'release'))!.message, /a payment to this supplier \(₱1,000\)/, 'the refused one is not in the sum');
+});
+
+test('a supplier the host added themselves is held by a logged payment only', async () => {
+  for (const state of ['nothing paid', 'first payment recorded', 'payment logged', 'finished'] as const) {
+    const w = await booked('single', state === 'finished' ? 'nothing paid' : state);
+    await db.exec(`SET session_replication_role = replica`);
+    await run(null, `UPDATE public.event_vendors SET marketplace_vendor_id = NULL, linked_vendor_profile_id = NULL WHERE vendor_id = $1`, [w.main]);
+    if (state === 'finished') await run(null, `UPDATE public.event_vendors SET status = 'complete', deposit_recorded_at = now() WHERE vendor_id = $1`, [w.main]);
+    await db.exec(`SET session_replication_role = origin`);
+    const logged = state === 'first payment recorded' || state === 'payment logged';
+    assert.equal((await ask(w, 'undo'))?.way ?? null, logged ? 'budget' : null, state);
+    if (!logged) continue;
+    await run(w.couple, `DELETE FROM public.event_vendor_payments WHERE vendor_id = $1`, [w.main]);
+    assert.deepEqual([await ask(w, 'undo'), await ask(w, 'remove')], [null, null], `${state}, the payment deleted`);
   }
 });
 
@@ -217,6 +261,7 @@ test('every button that takes a booking back asks before it writes', () => {
   before(release, /whyBookingNotTakenBack\(supabase, eventId, \{ packageBookingId: bookingId \}, 'release'\)/, /\.update\(/, 'release');
   assert.doesNotMatch(release, /throw /, 'a refusal of a release loses its words');
   assert.ok(release.indexOf('tellShopBookingCancelled(') > release.lastIndexOf('.update('), 'the shop is told before the package is released');
+  assert.ok(release.indexOf('retireQuoteOfCancelledBooking(') > release.lastIndexOf('.update('), 'the accepted quote is retired before the package is released');
   const page = read(`${D}packages/[bookingId]/page.tsx`);
   assert.match(page, /refusal && typedBooking\.primary_event_vendor_id \? \(\s*<CancelRefusalNote[\s\S]*\) : isLocked \? \(\s*<SafeForm action=\{releasePackage\}>/);
 });

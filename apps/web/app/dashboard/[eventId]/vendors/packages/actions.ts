@@ -54,6 +54,7 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
 import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
 import { releaseSchedulePools } from '@/lib/schedule-pools';
+import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { demoBookingRefusal } from '@/lib/demo-scope';
 import { workedOurEventFirst } from '@/lib/work-credits.server';
 import { routes } from '@/lib/routes';
@@ -816,12 +817,23 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
     return { status: 'error', message: 'The package was only partly released. Reload the page and press Release again.' };
   }
 
+  // The shop's yes is taken back with it, as Undo does on a single supplier.
+  const { error: yesErr } = await supabase
+    .from('event_vendors')
+    .update({ lock_request_state: 'cancelled', lock_request_cancelled_at: new Date().toISOString() })
+    .eq('event_id', eventId)
+    .eq('event_vendor_package_id', bookingId)
+    .eq('lock_request_state', 'agreed');
+  if (yesErr) console.error('[supabase-error] releasePackage: the yes', yesErr);
+
   // 3. Any place this booking held in the shop's calendar — its own rows only — and the shop is told, as when a single
   //    supplier is cancelled.
   for (const row of rows ?? []) await releaseSchedulePools(supabase, row.vendor_id, 'host_cancelled');
   const shopId = rows?.find((r) => r.marketplace_vendor_id)?.marketplace_vendor_id;
   if (shopId) {
     const admin = createAdminClient();
+    // Its accepted quote is retired with the booking, so its price books nothing later (owner, 25 Dec 2026).
+    await retireQuoteOfCancelledBooking(admin, { eventId, vendorProfileId: shopId, cancelled: true });
     const { data: live } = await admin.from('vendor_packages').select('package_name').eq('package_id', booking.package_id).maybeSingle();
     await tellShopBookingCancelled(admin, {
       eventId,

@@ -66,6 +66,13 @@ test('a refused read draws no link, whichever of the two was refused', async () 
   assert.equal((await readBookedPackages(session({ event_vendor_packages: { data: [{ booking_id: 'b1' }], error: null }, event_vendors: no }), 'e1')).size, 0);
 });
 
+test('a supplier booked again on their own, after their package was let go, is no longer asked about as its line', () => {
+  const page = code('[vendorId]', 'workspace', 'page.tsx');
+  assert.match(page, /let inPackage = Boolean\(ev\.event_vendor_package_id\);/);
+  assert.match(page, /if \(booking\?\.status === 'released'\) inPackage = false;/);
+  assert.match(page, /const hasWayBack = isHost && moneyMoved && .{0,120}Boolean\(shopId\) && !inPackage;/);
+});
+
 test('the Suppliers page asks for a host only', () => {
   const page = code('page.tsx');
   assert.match(page, /startRead\(viewer\.isCouple \? readBookedPackages\(supabase, eventId\) : Promise\.resolve\(new Map/);

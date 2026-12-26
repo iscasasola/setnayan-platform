@@ -49,6 +49,10 @@ function client(uid: string, broken?: string): SupabaseClient {
         select: (c: string) => ((cols = c), q),
         eq: (c: string, v: unknown) => (args.push(v), where.push(`${c}::text = $${args.length}`), q),
         in: (c: string, v: unknown[]) => (args.push(v), where.push(`${c}::text = ANY ($${args.length}::text[])`), q),
+        maybeSingle: async () => {
+          const { data, error } = (await q) as { data: Row[] | null; error: unknown };
+          return { data: data?.[0] ?? null, error };
+        },
         then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) =>
           (table === broken ? Promise.resolve({ data: null, error: new Error('refused') }) : answer(`SELECT ${cols} FROM public.${table} WHERE ${where.join(' AND ')}`, args)).then(ok, no),
       };
@@ -249,6 +253,16 @@ test('Change pick after “Not received” keeps the record of what was marked a
   assert.deepEqual(left, { status: 'considering', marked: true, said: 'nothing in the account', payments: 1, held: 0 });
 });
 
+test('a supplier booked again after their package was let go answers for themselves; a booked package still answers for each line', async () => {
+  const w = await booked('package', 'nothing paid');
+  await release(w);
+  await run(null, `UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [w.main]);
+  await run(w.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php) VALUES ($1, $2, 20000)`, [w.event, w.second]);
+  assert.equal(await ask(w, 'undo'), null, 'a line of the released package still speaks for this booking');
+  assert.equal((await ask(w, 'undo', 'event_vendor_packages'))?.way, 'unread', 'a refused read is not a released package');
+  assert.equal((await ask(await booked('package', 'payment logged', { payOn: 'second' }), 'undo'))?.way, 'budget');
+});
+
 // SABOTAGE: drop the way back from the page, or show it without the shared question → RED.
 test('a single supplier’s page offers the way back the shared question gives', () => {
   const page = readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx', 'utf8');
@@ -257,7 +271,7 @@ test('a single supplier’s page offers the way back the shared question gives',
   assert.ok(drawn.indexOf('if (!isHost) return null;') < drawn.indexOf('<DisputeLinkButton'), 'nothing is drawn before the host is asked for');
   assert.match(page, /const hasWayBack = isHost && moneyMoved/);
   assert.match(page, /const wayBack = hasWayBack \? await whyBookingNotTakenBack\(supabase, eventId, \{ vendorId \}, 'undo'\) : null;/);
-  assert.match(page, /&& Boolean\(shopId\) && !ev\.event_vendor_package_id;/, 'a line of a package goes back with its package');
+  assert.match(page, /&& Boolean\(shopId\) && !inPackage;/, 'a line of a package goes back with its package');
   assert.match(page, /'answer'[^\n]*return <CancelRefusalNote[^\n]*refusal=\{wayBack\}/);
   assert.ok(page.indexOf('if (!hasWayBack || wayBack) return report;') < page.indexOf('<ChangePickButton'), 'offered only when nothing stands in the way');
   const actions = readFileSync('app/dashboard/[eventId]/vendors/actions.ts', 'utf8');

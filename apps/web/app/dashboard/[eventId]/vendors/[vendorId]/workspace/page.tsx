@@ -1102,6 +1102,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // throws. (A swallowed select error shipped a destructive bug in this repo
   // on 2026-07-27; the same shape, one table over.)
   // --------------------------------------------------------------------------
+  // A row keeps its link after the package was let go; the booking says whether it is still part of one.
+  let inPackage = Boolean(ev.event_vendor_package_id);
   let packageHeader: {
     name: string;
     description: string | null;
@@ -1131,6 +1133,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       total_locked_centavos: number | string | null;
       customizations_json: unknown;
     } | null;
+
+    if (booking?.status === 'released') inPackage = false;
 
     if (booking && booking.status === 'locked' && booking.package_id) {
       const [{ data: pkgRowRaw, error: pkgRowRawError }, { data: itemsRaw, error: itemsRawError }] = await Promise.all([
@@ -1595,7 +1599,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // answered "Not received", so the booking can go back and keep its record. A line of a package goes back with its
   // package, on the package's page.
   const moneyMoved = bookingMoneyMoved(ev);
-  const hasWayBack = isHost && moneyMoved && (ev.status === 'contracted' || ev.status === 'deposit_paid') && Boolean(shopId) && !ev.event_vendor_package_id;
+  const hasWayBack = isHost && moneyMoved && (ev.status === 'contracted' || ev.status === 'deposit_paid') && Boolean(shopId) && !inPackage;
   const wayBack = hasWayBack ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo') : null;
 
   const heroSection = (

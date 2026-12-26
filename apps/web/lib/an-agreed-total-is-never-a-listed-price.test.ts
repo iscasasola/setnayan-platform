@@ -151,7 +151,7 @@ test('the card says what a line does: it breaks the agreed total down, and says 
   const considering = await card({ vendor: { status: 'considering' }, total: null });
   assert.match(considering, /Add an extra not on the supplier/);
   assert.doesNotMatch(considering, /Break down this price/);
-  assert.match(await card({ vendor: { marketplace_vendor_id: null } }), /Add line item/);
+  assert.match(await card({ vendor: { marketplace_vendor_id: null }, lines: [{ amount_php: 2_000 }] }), /Add line item/);
 });
 
 test('a supplier still being considered keeps the listed price, as an estimate', async () => {

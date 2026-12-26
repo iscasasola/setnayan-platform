@@ -123,6 +123,16 @@ export function BookingFeeBody({
         }
       />
 
+      {/* First on the page: under the payment details it sat below the pinned button, out of sight on a phone. */}
+      {sent ? (
+        <PartNote tone={covered ? 'ok' : 'warn'} icon={covered ? Check : Clock} role="status">
+          <span data-fee-sent={covered ? 'covers' : 'part'}>
+            {covered
+              ? 'Payment sent. We check it within 24 hours.'
+              : `${formatPhp(sent.sentPhp)} sent. We check it within 24 hours. ${formatPhp(sent.leftPhp)} is left to send.`}
+          </span>
+        </PartNote>
+      ) : null}
       {search.logged === '1' && !sent ? (
         <PartNote tone="ok" icon={Check} role="status">
           Payment logged. Our team reconciles within 24 hours and your fee moves to paid — no action needed on your end.
@@ -230,15 +240,6 @@ export function BookingFeeBody({
                   confirmation to hand — we need its reference number to match your payment.
                 </PartText>
               )}
-              {sent ? (
-                <PartNote tone={covered ? 'ok' : 'warn'} icon={covered ? Check : Clock} role="status">
-                  <span data-fee-sent={covered ? 'covers' : 'part'}>
-                    {covered
-                      ? 'Payment sent. We check it within 24 hours.'
-                      : `${formatPhp(sent.sentPhp)} sent. We check it within 24 hours. ${formatPhp(sent.leftPhp)} is left to send.`}
-                  </span>
-                </PartNote>
-              ) : null}
               <PartFoot mark="booking-fee-pay" label="Pay this fee">
                 <ActionButton
                   href={payPath(order.reference_code)}

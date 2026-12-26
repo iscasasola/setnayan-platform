@@ -50,6 +50,7 @@ test('nothing sent: the button stays as it is', async () => {
 test('a payment being checked covers the fee: it says so, and the button goes quiet', async () => {
   const html = await bill([pay(1337.5)], { search: { logged: '1' } });
   assert.ok(html.includes(SENT));
+  assert.ok(html.indexOf(SENT) < html.indexOf('Amount to send'), 'said first, not under the pinned button');
   assert.match(button(html), /Send another payment/);
   const look = (h: string) => /class="[^"]*"/.exec(button(h))![0];
   assert.notEqual(look(html), look(await bill([])), 'the button looks the same as the main one');

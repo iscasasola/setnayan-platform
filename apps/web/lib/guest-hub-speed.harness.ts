@@ -147,6 +147,11 @@ const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const GUEST_ID = '00000000-0000-4000-8000-0000000000a1';
 const PLUS_ONE_ID = '00000000-0000-4000-8000-0000000000b2';
 const SLUG = 'maria-and-jose';
+const OTHER_EVENT_ID = '00000000-0000-4000-8000-0000000000e2';
+const OTHER_TOKEN = 'qr0harness0token00000000000000cc';
+const OTHER_TABLE_TOKEN = 'qr0harness0table00000000000000t9';
+/** The couple hid "Your seat" on every stage ("What guests see"). */
+const HIDDEN_SEAT = { event_id: '00000000-0000-4000-8000-0000000000e1', widget_type: 'hero', config_json: { part_show: { seat: { save_the_date: false, rsvp: false, event: false, editorial: false } } } };
 const TABLE_TOKEN = 'qr0harness0table00000000000000t1';
 const TOKEN = 'qr0harness0token00000000000000aa';
 const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
@@ -215,8 +220,10 @@ const STORE: Record<string, Row[]> = {
 };
 
 let sent: number[] = [];
-/** What the event was given — nothing, until the seat pass is measured (its host added the Custom QR pass). */
-let ownedSkus: string[] = [];
+/** Was one guest's seat, or one table's, asked for? (The pulse reads the whole plan, for its stamp alone.) */
+let seatAsked = false;
+/** Tables that answer with an error just now — a scenario's one read that fails alone. */
+let refused: ReadonlySet<string> = new Set();
 
 function project(row: Row, select: string): Row {
   if (!select || select === '*') return { ...row };
@@ -241,6 +248,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url);
   const step = known(executionAsyncId()) + 1;
   sent.push(step);
+  if (url.pathname.endsWith('/event_seat_assignments') && (url.searchParams.has('guest_id') || url.searchParams.has('table_id'))) seatAsked = true;
   await new Promise((r) => setTimeout(r, LAT + Math.random() * JITTER));
   learn(executionAsyncId(), step); // the Response this returns carries its depth to whoever awaits it
   const path = url.pathname.replace(/^\/rest\/v1\//, '');
@@ -248,9 +256,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.pathname.startsWith('/auth/')) return new Response(JSON.stringify({ message: 'no session' }), { status: 401 });
   const single = new Headers(init?.headers).get('accept')?.includes('vnd.pgrst.object') ?? false;
   if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-range': '*/0' } });
+  if (refused.has(path) || refused.has(`${path}?${(url.searchParams.get('select') ?? '').replace(/\s/g, '')}`))
+    return new Response(JSON.stringify({ code: 'XX000', message: 'refused by the scenario' }), { status: 400, headers: { 'content-type': 'application/json' } });
   let body: unknown = single ? null : [];
   if (path === 'rpc/event_public_stamp') body = [{ event_id: EVENT_ID, rev: 1 }];
-  else if (path === 'rpc/event_entitlement_facts') body = { orders: [], comp_skus: ownedSkus, host_internal: false, founder_seat: false, basket: [] };
+  else if (path === 'rpc/event_entitlement_facts') body = { orders: [], comp_skus: [], host_internal: false, founder_seat: false, basket: [] };
   else if (path.startsWith('rpc/')) body = /skus|granting/.test(path) ? [] : false;
   else if (method === 'GET' && STORE[path]) {
     const hits = STORE[path]!.filter((r) => matches(r, url.searchParams)).map((r) => project(r, url.searchParams.get('select') ?? '*'));
@@ -363,7 +373,7 @@ async function drawn(node: unknown, through: ReadonlySet<string>): Promise<unkno
 }
 
 async function main() {
-  const { setGuestSession } = await import('@/lib/guest-session');
+  const { setGuestSession, forgetRecentGuestSessionChecksForTest, guestSessionTokenStillCurrent } = await import('@/lib/guest-session');
   const { GET } = await import('@/app/[slug]/redeem/route');
   const { NextRequest } = await import('next/server');
   const findSeat = (await import('@/app/[slug]/find-seat/page')).default as (p: unknown) => Promise<unknown>;
@@ -407,12 +417,7 @@ async function main() {
   const seat = (search: Record<string, string>, signedIn: boolean) => async () => {
     if (signedIn) holdingThePass();
     else jar.clear();
-    ownedSkus = ['CUSTOM_QR_GUEST'];
-    try {
-      return await drawn(await seatPass({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve(search) }), new Set(['SeatPassShell']));
-    } finally {
-      ownedSkus = [];
-    }
+    return drawn(await seatPass({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve(search) }), new Set(['SeatPassShell', 'SeatCouldNotLoad', 'PromptCard', 'SeatsShowOnTheDay', 'PublicTableView']));
   };
 
   const out = {
@@ -448,7 +453,91 @@ async function main() {
     seatPass: await view(seat({}, true), (page) => ({ said: words(page) })),
     seatTable: await view(seat({ t: TABLE_TOKEN }, false), (page) => ({ said: words(page) })),
   };
-  process.stdout.write(`GUEST_HUB_SPEED ${JSON.stringify(out)}\n`);
+  /* ── The seat pass, answer by answer ── one world changed at a time, asked with nothing remembered; what is said, the
+     whole drawn tree's fingerprint, and whether anything about a seat is in the tree or the log. */
+  const SEAT_WORDS = ['Table 1', 'table_label', '"t1"', 'seat_number', 'Ben'];
+  const answer = async (search: Record<string, string>, signedIn: boolean, change: () => void, refusedTables: string[] = [], passJustSeen = false) => {
+    const kept = structuredClone(STORE);
+    const logged: string[] = [];
+    const { log, warn, error } = console;
+    console.log = console.warn = console.error = (...a: unknown[]) => void logged.push(a.map((x) => (x instanceof Error ? x.message : typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
+    try {
+      dataCache.clear();
+      viewMemo = new Map();
+      forgetRecentGuestSessionChecksForTest();
+      if (passJustSeen) await guestSessionTokenStillCurrent(GUEST_ID, TOKEN); // a render remembers a good pass for 30 s
+      viewMemo = new Map();
+      change();
+      seatAsked = false;
+      refused = new Set(refusedTables);
+      let page: unknown;
+      let threw: string | null = null;
+      try {
+        page = await seat(search, signedIn)();
+      } catch (e) {
+        threw = (e as { digest?: string; message?: string }).digest ?? (e as Error).message;
+      }
+      await new Promise((r) => setTimeout(r, 5 * LAT + JITTER)); // a read started ahead may still be answering
+      const tree = JSON.stringify(plain(page));
+      return {
+        outcome: threw ? `threw ${threw}` : outcomeOf(page),
+        said: words(page).replace(/\s+/g, ' ').trim(),
+        seatAsked,
+        seatInTree: SEAT_WORDS.filter((w) => (tree ?? '').includes(w)),
+        seatInLog: SEAT_WORDS.filter((w) => logged.join('\n').includes(w)),
+      };
+    } finally {
+      Object.assign(console, { log, warn, error });
+      refused = new Set();
+      for (const k of Object.keys(STORE)) if (!(k in kept)) delete STORE[k];
+      Object.assign(STORE, kept);
+      dataCache.clear();
+    }
+  };
+  const nothing = () => {};
+  const guest = (id: string) => STORE.guests!.find((g) => g.guest_id === id)!;
+  const draft = () => void (STORE.events![0]!.event_date = '2099-12-18');
+  const elsewhere = () => {
+    STORE.guests!.push({ ...guest(GUEST_ID), guest_id: '00000000-0000-4000-8000-0000000000c3', event_id: OTHER_EVENT_ID, qr_token: OTHER_TOKEN });
+    STORE.event_tables!.push({ ...STORE.event_tables![0]!, table_id: 't9', event_id: OTHER_EVENT_ID, qr_token: OTHER_TABLE_TOKEN });
+  };
+  const answers = {
+    pass: await answer({}, true, nothing),
+    passAlone: await answer({}, true, () => void (STORE.guests = STORE.guests!.filter((g) => g.guest_id !== PLUS_ONE_ID))),
+    passArrived: await answer({}, true, () => void (STORE.guest_checkins = [{ event_id: EVENT_ID, guest_id: GUEST_ID, checked_in_at: `${today}T08:00:00Z` }])),
+    passNotSeated: await answer({}, true, () => void (STORE.event_seat_assignments = [])),
+    passNoTables: await answer({}, true, () => void (STORE.event_tables = [])),
+    passDeclined: await answer({}, true, () => void (guest(GUEST_ID).rsvp_status = 'declined')),
+    passDraft: await answer({}, true, draft),
+    passEarly: await answer({}, true, () => (draft(), void (STORE.event_floor_plan = [{ event_id: EVENT_ID, published_at: '2026-01-01T00:00:00Z' }]))),
+    passHidden: await answer({}, true, () => void (STORE.invitation_widgets = [HIDDEN_SEAT])),
+    passRemovedGuest: await answer({}, true, () => void (guest(GUEST_ID).deleted_at = '2026-01-01T00:00:00Z')),
+    passRemovedJustNow: await answer({}, true, () => void (guest(GUEST_ID).deleted_at = '2026-01-01T00:00:00Z'), [], true),
+    passEnded: await answer({}, true, () => void (guest(GUEST_ID).qr_token = 'qr0harness0token00000000000000zz')),
+    noPass: await answer({}, false, nothing),
+    noEvent: await answer({}, true, () => void (STORE.events = [])),
+    sign: await answer({ t: TABLE_TOKEN }, false, nothing),
+    signDraft: await answer({ t: TABLE_TOKEN }, false, draft),
+    signHidden: await answer({ t: TABLE_TOKEN }, false, () => void (STORE.invitation_widgets = [HIDDEN_SEAT])),
+    signEmpty: await answer({ t: TABLE_TOKEN }, false, () => void (STORE.event_seat_assignments = [])),
+    personalCode: await answer({ t: TOKEN }, false, nothing),
+    removedGuestCode: await answer({ t: TOKEN }, false, () => void (guest(GUEST_ID).deleted_at = '2026-01-01T00:00:00Z')),
+    wrongCode: await answer({ t: 'nothing-at-all' }, true, nothing),
+    otherEventGuestCode: await answer({ t: OTHER_TOKEN }, true, elsewhere),
+    otherEventTableCode: await answer({ t: OTHER_TABLE_TOKEN }, true, elsewhere),
+    passCheckinRefused: await answer({}, true, nothing, ['guest_checkins']),
+    passSeatRefused: await answer({}, true, nothing, ['event_seat_assignments?table_id,seat_number']),
+    passTablesRefused: await answer({}, true, nothing, ['event_tables']),
+    passGuestRefused: await answer({}, true, nothing, ['guests?guest_id,first_name,last_name,event_id,rsvp_status']),
+    passRoomRefused: await answer({}, true, nothing, ['event_floor_plan?entrance_enabled,entrance_x,entrance_y', 'event_floor_plan?venue_width_m,venue_length_m', 'events?venue_entrance_x,venue_entrance_y']),
+    passRuleRefused: await answer({}, true, nothing, ['event_floor_plan?published_at']),
+    draftTablesRefused: await answer({}, true, draft, ['event_tables']),
+    signSeatsRefused: await answer({ t: TABLE_TOKEN }, false, nothing, ['event_seat_assignments?guest_id,seat_number']),
+    signGuestsRefused: await answer({ t: TABLE_TOKEN }, false, nothing, ['guests?guest_id,first_name,last_name']),
+    codeRefused: await answer({ t: TABLE_TOKEN }, false, nothing, ['event_tables?table_id,table_label,event_id']),
+    signRuleRefused: await answer({ t: TABLE_TOKEN }, false, nothing, ['event_floor_plan?published_at']),
+  };
+  process.stdout.write(`GUEST_HUB_SPEED ${JSON.stringify({ ...out, answers })}\n`);
 }
 
 main().then(

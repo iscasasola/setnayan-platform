@@ -197,7 +197,8 @@ test('1 · every seat map a guest or the couple sees is given the room’s real 
   assert.match(action, /room: roomShapeOf\(view\.data/, 'the preview does not hand the room on');
   const seat = read('app/[slug]/seat/page.tsx');
   assert.equal((seat.match(/<WayfindingMap [^>]*room=\{room \?\? undefined\} walk=\{1\} \/>/g) ?? []).length, 2, 'a seat pass map draws a long hall in a 4:3 box');
-  assert.equal((seat.match(/readRoomShape\(admin, event\.event_id\)/g) ?? []).length, 2);
+  assert.equal((seat.match(/readRoom\(admin, event\.event_id\)/g) ?? []).length, 2);
+  assert.match(seat, /async function readRoom\([\s\S]{0,400}?readRoomShape\(admin, eventId\)/);
   assert.match(read('app/[slug]/find-seat/_components/name-search.tsx'), /<WayfindingMap [^>]*room=\{room \?\? undefined\}/, 'the name search’s found table draws a long hall in a 4:3 box');
   assert.match(read('app/[slug]/find-seat/page.tsx'), /<NameSearch[\s\S]{0,400}?room=\{roomShape\}/);
   assert.match(read('app/[slug]/find-seat/_components/your-seat-room.tsx'), /<GuestSeatMap [^>]*room=\{room \?\? undefined\}/);

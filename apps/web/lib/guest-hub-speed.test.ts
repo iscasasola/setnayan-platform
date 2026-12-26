@@ -12,6 +12,7 @@
  *     find-seat (a stranger, name search) 9 deep → 6
  *     the Event Hub body, and Me         13 deep → 8
  *     loadGuestContext, on the day       7 deep → 5
+ *     the seat pass · a table's sign    18 → 6 · 17 → 7   (2026-12-27)
  *   …with the SAME answer from each (the harness's fingerprints matched, tree for tree).
  *
  * A change that makes a view deeper fails here: start the new read beside the others (`lib/start-ahead.ts`) or
@@ -23,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
 type View = { depth: number; calls: number; ms: number; outcome: string; forgot: number; facts?: Record<string, unknown> };
-type Report = Record<'redeem' | 'findSeat' | 'findSeatStranger' | 'hub' | 'me' | 'guestContext' | 'seatPass' | 'seatTable', View>;
+type Report = Record<'redeem' | 'findSeat' | 'findSeatStranger' | 'hub' | 'me' | 'guestContext' | 'seatPass' | 'seatTable', View> & { answers: Record<string, Answer> };
 
 const WEB = join(__dirname, '..');
 
@@ -43,9 +44,9 @@ function measure(): Report {
 const REPORT = measure();
 
 /** The most round trips, one after another, each view may wait for. */
-const DEPTH = { redeem: 4, findSeat: 8, findSeatStranger: 6, hub: 8, me: 8, guestContext: 5, seatPass: 18, seatTable: 17 } as const;
+const DEPTH = { redeem: 4, findSeat: 8, findSeatStranger: 6, hub: 8, me: 8, guestContext: 5, seatPass: 6, seatTable: 7 } as const;
 
-for (const [name, most] of Object.entries(DEPTH) as Array<[keyof Report, number]>) {
+for (const [name, most] of Object.entries(DEPTH) as Array<[keyof typeof DEPTH, number]>) {
   test(`${name}: its reads run at most ${most} deep`, () => {
     const v = REPORT[name];
     assert.ok(!v.outcome.startsWith('threw'), `${name} did not finish: ${v.outcome}`);
@@ -61,12 +62,60 @@ test('find-seat is measured as a guest who opens it alone: nothing remembered fr
     assert.ok(REPORT[name].forgot > 0, `${name}: no live answer was dropped, so the count depends on how fast the runner is`);
 });
 
-/* 🎟 The seat pass (2026-12-27): drawn to the end — the pass, its refresher, its brand and mark lines — for an event whose
-   host added the Custom QR pass. 19 deep before the pulse left beside the reads, 18 after; the table's sign 17 (its
-   last word is the plan's mark line). Most of it is the page's own reads in single file: lower these when they are not. */
-test('the seat pass and the table sign are what was measured, not the "open your invitation" plate', () => {
-  assert.match(String(REPORT.seatPass.facts?.said), /Your seat pass[\s\S]*Table 1/);
-  assert.match(String(REPORT.seatTable.facts?.said), /Table view[\s\S]*Table 1/);
+/* 🎟 THE SEAT PASS (2026-12-27): 18 deep for a guest, 17 for a table's sign, nearly all of it in single file → 6 and 7.
+   What may leave early is the room and the questions that let somebody in. One guest's seat, or who sits at one table, is
+   asked only once the pass (or the sign) is good AND the couple's seats are open. The harness changes one thing in the
+   world at a time and draws the whole page; each answer below is what the page said before its reads moved. */
+type Answer = { outcome: string; said: string; seatAsked: boolean; seatInTree: string[]; seatInLog: string[] };
+const ANSWERS = REPORT.answers;
+const REFUSED: Record<string, RegExp> = {
+  passDraft: /Your seat shows on the day/,
+  signDraft: /Your seat shows on the day/,
+  passHidden: /^threw NEXT_REDIRECT;replace;\/maria-and-jose;307;$/,
+  signHidden: /^threw NEXT_REDIRECT;replace;\/maria-and-jose;307;$/,
+  noPass: /Open this from your invitation/,
+  passRemovedGuest: /Open this from your invitation/,
+  passRemovedJustNow: /Open this from your invitation/, // the pass was good seconds ago: the guest list still refuses it
+  passEnded: /Open this from your invitation/,
+  personalCode: /^threw NEXT_REDIRECT;replace;\/maria-and-jose\/seat\/claim\?t=/,
+  removedGuestCode: /This QR code isn’t active/,
+  wrongCode: /This QR code isn’t active/,
+  otherEventGuestCode: /This QR code isn’t active/,
+  otherEventTableCode: /This QR code isn’t active/,
+  noEvent: /^threw NEXT_HTTP_ERROR_FALLBACK;404$/,
+  // A question that let nobody in, refused by the database: the error page or "couldn't load", never a guess.
+  passRuleRefused: /^threw Failed to resolve whether guests may see their seats/,
+  signRuleRefused: /^threw Failed to resolve whether guests may see their seats/,
+  passGuestRefused: /We couldn't load your seat pass/,
+  codeRefused: /We couldn't load your seat pass/,
+  draftTablesRefused: /We couldn't load your seat pass/,
+};
+
+for (const [name, says] of Object.entries(REFUSED)) {
+  test(`the seat pass, ${name}: the same refusal, and no seat asked, drawn or logged`, () => {
+    const a = ANSWERS[name]!;
+    assert.match(a.outcome.startsWith('threw') ? a.outcome : a.said, says);
+    assert.deepEqual({ asked: a.seatAsked, tree: a.seatInTree, log: a.seatInLog }, { asked: false, tree: [], log: [] });
+  });
+}
+
+test('the seat pass, let in: the seat, the arrival, and each thing that may be missing', () => {
+  for (const name of ['pass', 'passAlone', 'passDeclined', 'passEarly', 'passCheckinRefused']) assert.match(ANSWERS[name]!.said, /Your seat pass You’re at Table 1 · Seat 2 /, name);
+  assert.notEqual(ANSWERS.passArrived!.outcome, ANSWERS.pass!.outcome, 'an arrival reaches the pass');
+  assert.match(ANSWERS.passRoomRefused!.said, /You’re at Table 1 San Agustin/, 'the room refused: the table without a chair number');
+  assert.match(ANSWERS.passNotSeated!.said, /Your seat is being arranged/);
+  assert.match(ANSWERS.passNoTables!.said, /The floor plan is on its way/);
+  assert.match(ANSWERS.sign!.said, /Table view Table 1 San Agustin Church Seated here Ana R\./);
+  assert.match(ANSWERS.signEmpty!.said, /No one has been seated here yet\./);
+  for (const name of ['passSeatRefused', 'passTablesRefused', 'signSeatsRefused', 'signGuestsRefused']) {
+    assert.match(ANSWERS[name]!.said, /We couldn't load your seat pass/, name);
+    assert.deepEqual(ANSWERS[name]!.seatInTree, [], name);
+  }
+});
+
+test('every answer the harness asked is held here', () => {
+  const held = [...Object.keys(REFUSED), 'pass', 'passAlone', 'passArrived', 'passDeclined', 'passEarly', 'passNotSeated', 'passNoTables', 'passCheckinRefused', 'passSeatRefused', 'passTablesRefused', 'passRoomRefused', 'sign', 'signEmpty', 'signSeatsRefused', 'signGuestsRefused'];
+  assert.deepEqual(Object.keys(ANSWERS).sort(), held.sort());
 });
 
 test('the personal link still lands on the invitation, carrying its landing code', () => {

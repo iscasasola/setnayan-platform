@@ -68,9 +68,8 @@ test('3b · no supplier action answers with a raw error', () => {
 // SABOTAGE: say a later write's refusal with shopRefusal → RED.
 test('3c · a save that was partly made says so', () => {
   const packages = read('app/vendor-dashboard/packages/actions.ts');
-  assert.match(packages, /if \(delErr\) return \{ status: 'error', message: someRefused\(/);
-  assert.match(packages, /writeItems\(supabase, packageId, input, someRefused\)/);
-  assert.match(packages, /writeItems\(supabase, created\.package_id, input, shopRefusal\)/, 'a new package is taken back whole');
+  assert.match(packages, /refused: \{ nothing: shopRefusal, some: someRefused \}/);
+  assert.match(packages, /await supabase\.from\('vendor_packages'\)\.delete\(\)\.eq\('package_id', created\.package_id\);\s*return wrote;/, 'a new package is taken back whole');
   assert.match(read('app/vendor-dashboard/on-the-day/actions.ts'), /if \(side === swap\.b && \(wErr \|\| !hit\?\.length\)\) return \{ ok: false, error: someRefused\(/);
 });
 

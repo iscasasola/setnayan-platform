@@ -34,7 +34,7 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
 import { UNNAMED_EDITORIAL_LABEL } from '@/lib/editorial-event-types';
 import { resolveStillRef } from '@/lib/papic-display-ref';
-import { fetchUserEvents } from '@/lib/events';
+import { fetchUserEvents, opensTheHostsPages, standingOfSeat, type SeatRow } from '@/lib/events';
 
 /** A single editorial the user can see, ready to render as a card. */
 export type LibraryEditorial = {
@@ -119,13 +119,16 @@ export async function fetchLibraryEditorials(
   try {
     const { data } = await admin
       .from('event_moderators')
-      .select('event_id')
+      .select('event_id, role_subtype')
       .eq('user_id', userId)
       .not('accepted_at', 'is', null)
       .is('removed_at', null);
-    for (const r of (data ?? []) as Array<{ event_id: string | null }>) {
-      if (r.event_id) moderatorEventIds.add(r.event_id);
-    }
+    // A story still being written is for who opens the hosts' own pages (`opensTheHostsPages`), never for every seat.
+    await Promise.all(
+      ((data ?? []) as Array<SeatRow & { event_id: string | null }>).map(async (r) => {
+        if (r.event_id && (await opensTheHostsPages(createClient, r.event_id, await standingOfSeat(userId, r.event_id, r)))) moderatorEventIds.add(r.event_id);
+      }),
+    );
   } catch {
     // moderator table missing / read error → just no extra owned events.
   }

@@ -140,7 +140,7 @@ export function resolveAgreedTotal(args: {
   breakdown: number;
   /** Σ CHANGE lines (call `splitVendorLines` first), in the caller's unit. */
   changes: number;
-  /** A locked package anchor bills its agreed total; lines ride on top of it. */
+  /** A locked package anchor bills its agreed total; the couple's lines draw part of it and never add to it. */
   isPackageAnchor?: boolean;
   /** The package's locked total — the fallback when the headline is 0. */
   packageLocked?: number;
@@ -163,8 +163,12 @@ export function resolveAgreedTotal(args: {
 
   if (args.isPackageAnchor) {
     // A locked package bills the AGREED total, never Σ of its inclusions.
-    pricePart = headline !== 0 ? headline : args.packageLocked ?? 0;
-    billBreakdown = breakdown !== 0;
+    const total = headline !== 0 ? headline : args.packageLocked ?? 0;
+    // Lines draw part of the total. An old credit line (below zero) still comes off it, and with no total on file the
+    // lines are all there is to count.
+    const draws = total !== 0 && breakdown > 0;
+    billBreakdown = draws ? breakdown <= total : breakdown !== 0;
+    pricePart = draws && billBreakdown ? total - breakdown : total;
     baseSource = 'package';
   } else if (args.agreedTotalStands) {
     billBreakdown = breakdown > 0 && breakdown <= headline;

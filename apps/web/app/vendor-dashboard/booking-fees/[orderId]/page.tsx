@@ -10,11 +10,13 @@ import { computeOrderTotals, fetchOrderById, fetchPaymentsForOrder } from '@/lib
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { everyOpenRailCarriesAmount, qrWords } from '@/lib/qr-amount-truth';
 import { payAmount } from '@/lib/pay-amount';
-import { isVendorBookingFeeServiceKey, isFeeOrderPayable } from '@/lib/vendor-booking-fees';
+import { isVendorBookingFeeServiceKey, isFeeOrderPayable, VENDOR_BOOKING_FEES_PATH } from '@/lib/vendor-booking-fees';
 import { BookingFeeBody, BookingFeeReadFailed } from './fee-body';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { asDisputeStatus, foundYouLine } from '@/lib/booking-fee-dispute';
+import { tidyWorkCredits } from '@/lib/work-credits.server';
+import { afterEventLastDay } from '@/lib/booking-fee-disclosure';
 import { TOP_UP_CHARGE_KIND, topUpStage, type TopUpStage } from '@/lib/booking-fee-top-up';
 import { manilaToday } from '@/lib/std-views';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -150,6 +152,8 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   // ♻ The part an earlier, cancelled booking's fee already paid (owner 2026-12-09, 6).
   let carryLine: string | null = null;
   let paidByCredit = false;
+  // 🤝 Registered after the event: the last day to pay, and that nothing is owed after it.
+  let lastDayLine: string | null = null;
   // 💸 A TOP-UP (owner 2026-11-12, `lib/booking-fee-top-up.ts`): the fee grew with a booked quote. It is due on the
   // event day — "Settle early" before it (rule 2), "Due today" on it, overdue after. A6-61(c): THIS bill's own charge is
   // read ONCE (service role, proven the caller's above) for both the found-you line and the top-up; a failed read is
@@ -159,11 +163,11 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     const admin = createAdminClient();
     const { data: charge, error: chargeErr } = await admin
       .from('booking_fee_charges')
-      .select('event_id, vendor_profile_id, kind, expires_at, status, amount_charged_centavos, computed_fee_centavos, carried_in_centavos')
+      .select('event_id, vendor_profile_id, kind, expires_at, status, amount_charged_centavos, computed_fee_centavos, carried_in_centavos, work_credit_id, event_vendor_id')
       .eq('charge_id', chargeId)
       .maybeSingle();
     if (chargeErr) logQueryError('booking-fees/[orderId]: the bill’s charge', chargeErr);
-    const c = charge as { event_id: string | null; vendor_profile_id: string; kind: string | null; expires_at: string | null; status: unknown; amount_charged_centavos: unknown; computed_fee_centavos: unknown; carried_in_centavos: unknown } | null;
+    const c = charge as { event_id: string | null; vendor_profile_id: string; kind: string | null; expires_at: string | null; status: unknown; amount_charged_centavos: unknown; computed_fee_centavos: unknown; carried_in_centavos: unknown; work_credit_id: string | null; event_vendor_id: string | null } | null;
     if (c?.event_id) {
       const { data: found, error: foundErr } = await admin
         .from('event_vendor_found')
@@ -188,6 +192,13 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
         carriedCentavos: c.carried_in_centavos,
       });
     }
+    // 🤝 Registered after the event and its last day has passed: closed, nothing owed, so there is no bill to show (unless
+    // the money was already sent, which is checked first).
+    if (payable && c?.work_credit_id && !c.event_vendor_id && (c.expires_at?.slice(0, 10) ?? '9999') < manilaToday() && !payments.some(paymentWasLogged)) {
+      await tidyWorkCredits(admin, c.vendor_profile_id);
+      redirect(VENDOR_BOOKING_FEES_PATH);
+    }
+    if (payable && c?.work_credit_id && !c.event_vendor_id) lastDayLine = afterEventLastDay(c.expires_at?.slice(0, 10) ?? null);
     if (payable && c?.kind === TOP_UP_CHARGE_KIND) {
       const dueOn = c.expires_at ? c.expires_at.slice(0, 10) : null;
       topUp = { stage: topUpStage(dueOn, manilaToday()), dueOn };
@@ -219,6 +230,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       payable={payable}
       foundLine={foundLine}
       carryLine={carryLine}
+      lastDayLine={lastDayLine}
       paidByCredit={paidByCredit}
       topUp={topUp}
       pointer={feeWords.pointer}

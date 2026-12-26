@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { buildBenchStandings } from '@/lib/conversation-list';
 import { depositStepOf, type DepositStep } from '@/lib/deposit-pay-step';
+import { readRegisteredAfter } from '@/lib/registered-after';
 import { isBookedStatus } from '@/lib/booked-status';
 import { lockRequestStateOf } from '@/lib/lock-request-state';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
@@ -68,7 +69,7 @@ export async function readCardInList(
   const planGroupId = planGroupForCategory(raw.category as VendorCategory);
   const categories = tile ? categoriesForTile(tile) : [];
 
-  const [standings, starRes, othersRes, taxonomy] = await Promise.all([
+  const [standings, starRes, othersRes, taxonomy, registered] = await Promise.all([
     thread
       ? buildBenchStandings({
           supabase,
@@ -92,6 +93,7 @@ export async function readCardInList(
       : Promise.resolve(null),
     // The category's name as My list prints it — the live taxonomy, never a hand-kept copy.
     getTaxonomy(),
+    readRegisteredAfter(supabase, { eventId }),
   ]);
   const others =
     othersRes && !othersRes.error
@@ -99,7 +101,7 @@ export async function readCardInList(
           (o) => !isBookedStatus(o.status) && homeTileForRow(o) === tile,
         ).length
       : 0;
-  const depositStep: DepositStep | null = raw.status === 'contracted' ? depositStepOf(raw) : null;
+  const depositStep: DepositStep | null = raw.status === 'contracted' ? depositStepOf(raw, registered && registered.has(raw.vendor_id)) : null;
 
   return {
     eventId,

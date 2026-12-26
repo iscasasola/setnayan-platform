@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { guestColumnsActive } from '@/lib/guest-columns-gate';
 import { bylineFor } from '@/lib/guest-columns';
+import { acceptedCredits } from '@/lib/work-credits.server';
 import {
   captureHeldBack,
   deskCounts,
@@ -24,7 +25,7 @@ import {
  * THE DESK'S ONE READ — four tables, one queue (08 step 1.2).
  *
  * ═══ WHY THE ADMIN CLIENT HERE, AND WHY THAT IS NOT THE HOLE IT LOOKS LIKE ═══
- * The caller MUST have proved `hostUserId(eventId)` before calling this; there
+ * The caller MUST have proved `hostUserId(eventId)` or `storyDoor(eventId)` before calling this; there
  * is no event id taken from a client and trusted. That is the shipped house
  * pattern for a moderation queue — `studio/papic/moderation` and
  * `studio/guest-columns` both gate in the app and then read with the admin
@@ -111,7 +112,11 @@ export type DeskData = {
   lettersDark: boolean;
 };
 
-export async function loadDesk(eventId: string): Promise<DeskData> {
+/** `show`: whose names this reader may be shown — the guest list's and the suppliers' own parts. A host sees both. */
+export async function loadDesk(
+  eventId: string,
+  show: { guestNames: boolean; supplierNames: boolean } = { guestNames: true, supplierNames: true },
+): Promise<DeskData> {
   const admin = createAdminClient();
   const items: DeskItem[] = [];
   const unreadable: string[] = [];
@@ -132,7 +137,7 @@ export async function loadDesk(eventId: string): Promise<DeskData> {
     desk says the name list could not be read rather than quietly dropping it.
   */
   const nameOf = new Map<string, string>();
-  try {
+  if (show.guestNames) try {
     /*
       🪤 THE FIRST VERSION OF THIS SELECT NAMED `full_name`, WHICH DOES NOT
       EXIST ON `guests`. PostgREST fails the WHOLE query with 42703, so `data`
@@ -363,17 +368,20 @@ export async function loadDesk(eventId: string): Promise<DeskData> {
   try {
     const { data, error } = await admin
       .from('editorial_vendor_media')
-      .select('media_id, media_type, caption, moderation_state, status, created_at, event_vendor_id')
+      .select('media_id, media_type, caption, moderation_state, status, created_at, event_vendor_id, vendor_profile_id')
       .eq('event_id', eventId)
       .order('created_at', { ascending: false })
       .limit(200);
     if (error) throw error;
     const rows = (data ?? []) as Row[];
+    // 🤝 A shop here on the hosts' credit has no booking to take its name from.
+    const credits = rows.some((r) => !str(r.event_vendor_id)) ? await acceptedCredits(admin, eventId) : new Map<string, string>();
+    if (!credits) unreadable.push('your suppliers’ names');
     const evIds = Array.from(
       new Set(rows.map((r) => str(r.event_vendor_id)).filter((v): v is string => !!v)),
     );
     const vendorName = new Map<string, string>();
-    if (evIds.length) {
+    if (evIds.length && show.supplierNames) {
       // The shop's NAME is how the host tells one supplier's submission from
       // another's. Losing it renders every card as the generic "Your supplier",
       // which is indistinguishable from a supplier we genuinely cannot name.
@@ -395,6 +403,7 @@ export async function loadDesk(eventId: string): Promise<DeskData> {
       const id = str(r.media_id);
       if (!id) continue;
       const evId = str(r.event_vendor_id);
+      const named = (evId && vendorName.get(evId)) || credits?.get(str(r.vendor_profile_id) ?? '') || null;
       items.push({
         source: 'supplier',
         id,
@@ -402,10 +411,10 @@ export async function loadDesk(eventId: string): Promise<DeskData> {
         arrivedAt: str(r.created_at) ?? '',
         landsIn: 'From your suppliers',
         lane: 'supplier',
-        title: (evId && vendorName.get(evId)) || 'Your supplier',
+        title: named ?? 'Your supplier',
         body: str(r.caption) ?? '',
         authorKind: 'supplier',
-        byline: (evId && vendorName.get(evId)) || null,
+        byline: named,
         flag: SUPPLIER_CREDIT_IS_FREE,
         editable: false,
         heldBack: supplierHeldBack({

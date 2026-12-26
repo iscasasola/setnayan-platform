@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { findGuestSeatForUserMeasured } from '@/lib/guest-membership-session';
-import { isSignedInEventHost } from '@/lib/slug-access';
+import { standingOnEvent } from '@/lib/events';
 import { theDayWindow } from '@/lib/day-of-mode';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
@@ -62,7 +62,7 @@ export async function leaveEvent(formData: FormData): Promise<void> {
  * "LEAVE THIS EVENT" — the drawn answers are the ruling, each through the path that already does it:
  *
  *   1. THE GUARD. The seat is the account's OWN (`findGuestSeatForUserMeasured`: their own `event_members` row,
- *      member_type 'guest', live seat) — the guest id is never read from the form. Not a host (`isSignedInEventHost`).
+ *      member_type 'guest', live seat) — the guest id is never read from the form. Not on its team (`standingOnEvent`).
  *      Before the day only (`leaveIsOffered`, the one clock). A refused read refuses: it is thrown, and the box says so.
  *   2. THE REPLY becomes Can't make it — the reply's own columns (`rsvp_status` · `rsvp_set_by` · `rsvp_responded_at`),
  *      as `submitRsvp` writes a guest's own decline. The plus-ones on the same invitation (`plus_one_of_guest_id`) leave
@@ -84,9 +84,9 @@ export async function leaveEvent(formData: FormData): Promise<void> {
  */
 async function leaveThisEvent(eventId: string, userId: string, note: string | null): Promise<void> {
   const admin = createAdminClient();
-  const [seatRead, isHost, eventRes] = await Promise.all([
+  const [seatRead, standing, eventRes] = await Promise.all([
     findGuestSeatForUserMeasured(eventId, userId),
-    isSignedInEventHost(eventId),
+    standingOnEvent(admin, userId, eventId),
     admin
       .from('events')
       .select(`${EVENT_CLOCK_COLUMNS}, slug`)
@@ -108,7 +108,8 @@ async function leaveThisEvent(eventId: string, userId: string, note: string | nu
   const offered = leaveIsOffered({
     signedIn: true,
     ownSeat: seatRead.seat !== null,
-    isHost,
+    // Anybody on the event's team, whatever their seat opens.
+    isHost: standing !== null,
     canvas: false,
     dayOpensMs: ev.event_date ? theDayWindow(ev.event_date, tz, ev.event_end_date).opensMs : Number.NaN,
     nowMs: Date.now(),

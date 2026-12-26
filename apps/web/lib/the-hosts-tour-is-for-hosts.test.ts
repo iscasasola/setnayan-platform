@@ -67,3 +67,17 @@ test('the layout asks it, and the mount holds the first run on it alone', () => 
   assert.match(mount, /else if \(!seen && !waits && /);
   assert.equal(mount.match(/\bwaits\b/g)?.length, 4, 'waits is read somewhere else in the mount: "Show me around" must not ask it');
 });
+
+test('"Show me around" on My events, Memories and People plays that page’s own tour, first tour seen or not', () => {
+  for (const [file, key] of [
+    ['app/(hub)/dashboard/page.tsx', 'customer_account_bar_v2'],
+    ['app/dashboard/(account)/library/_components/memories-segment.tsx', 'customer_library_v1'],
+    ['app/dashboard/(account)/people/_components/people-segment.tsx', 'customer_people_v3'],
+  ] as const) {
+    const page = readFileSync(join(process.cwd(), file), 'utf8');
+    assert.match(page, new RegExp(`<Spotlight tourKey="${key}" after="host_spotlight_v1" replay="page" />`), `${file}: the tile has nothing to play there`);
+  }
+  const door = readFileSync(join(process.cwd(), 'app/_components/spotlight.tsx'), 'utf8');
+  assert.match(door, /if \(early && replay !== 'page'\) return null;/);
+  assert.match(door, /const waits = early \|\|/, 'a page’s tour starts on its own before its turn');
+});

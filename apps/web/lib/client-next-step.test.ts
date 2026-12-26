@@ -115,8 +115,8 @@ test('11 · the host page draws the ONE row and feeds it only what it read; the 
   assert.match(ws, /nextStep=\{hostNextStep \? <NextStepRow step=\{hostNextStep\} \/> : null\}/, 'the host shell is not handed the row');
   // Unread is kept apart from empty, for each read the row uses.
   assert.match(ws, /if \(planProgress\.readComplete === false\) planProgressUnread = true;/);
-  assert.match(ws, /nextDue: moneyHidden \? null : planProgressUnread \? undefined :/, 'an unread plan can name an amount as due — or a viewer without Budget sees a figure');
-  assert.match(ws, /quoteToDecide: moneyHidden \? false : quoteToDecide,/);
+  assert.match(ws, /nextDue: moneyHidden \|\| paymentsNotTracked \? null : planProgressUnread \? undefined :/, 'an unread plan can name an amount as due — or a viewer without Budget sees a figure');
+  assert.match(ws, /quoteToDecide: moneyHidden \|\| paymentsNotTracked \? false : quoteToDecide,/);
   assert.match(ws, /handoverWaiting: handoverRowsError \? undefined :/, 'a refused handovers read reads as "nothing delivered"');
   const fetcher = read('lib/vendor-service-payment-schedules.server.ts');
   assert.match(fetcher, /readComplete: !planError/, 'the plan fetch drops its error again');

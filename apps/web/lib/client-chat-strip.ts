@@ -70,6 +70,8 @@ export type StripInputs = {
     agreedPhp: number | null;
     next: { amountPhp: number; dueText: string | null; check: boolean; late: boolean } | null;
   } | null;
+  /** 🤝 Booked, registered after the event: nothing is to collect, so the box says that and no figure. */
+  notTracked?: boolean;
   /** Not booked: the newest sent quote. `null` = the quotes could not be read; `undefined` = none sent. */
   quote: { totalPhp: number; sentAt: string | null; validUntil: string | null } | null | undefined;
   /**
@@ -100,6 +102,7 @@ const failed = (key: StripBox['key'], label: string, door: StripDoor | null): St
 
 function moneyBox(i: StripInputs): StripBox {
   if (i.isBooked) {
+    if (i.notTracked) return { key: 'money', label: 'Payments', value: 'Not tracked', tone: 'quiet', sub: null, door: 'payments', failed: false };
     if (i.paid === null || i.paid.paidPhp === null) return failed('money', 'Paid', 'payments');
     const { paidPhp, agreedPhp, next } = i.paid;
     const sub = next

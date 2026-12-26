@@ -55,7 +55,7 @@ test('the deposit is ONE state, and a refused read is never "due"', () => {
     // an acknowledgement outranks a stale refusal
     [{ deposit_recorded_at: T, deposit_acknowledged_at: T, deposit_declined_at: T }, 'confirmed'],
   ];
-  for (const [row, want] of cases) assert.equal(depositStepOf(row), want, JSON.stringify(row));
+  for (const [row, want] of cases) assert.equal(depositStepOf(row, false), want, JSON.stringify(row));
   assert.equal(cases.length, 6, 'ran every case');
 
   assert.equal(depositNeedsAction('due'), true);

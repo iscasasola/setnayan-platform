@@ -11,7 +11,7 @@ import { readGuestSession } from '@/lib/guest-session';
 import { findGuestSeatForUser } from '@/lib/guest-membership-session';
 import { viewerIsBookedSupplier } from '@/lib/booked-supplier';
 import { closedEventAdmits, type ClosedEventFacts } from '@/lib/closed-event-admission';
-import { HOST_MEMBER_TYPES } from '@/app/[slug]/_lib/host-scope';
+import { opensTheHostsPages, standingOnEvent } from '@/lib/events';
 
 /**
  * canViewSlugEvent — the single source of truth for "may the current viewer see
@@ -253,7 +253,7 @@ export async function isInvitedAccount(
  * 🔑 This is the exact bug `app/[slug]/_lib/host-scope.ts` was written to kill.
  * The twin (`loadHostMembership`) was fixed and pinned; THIS CLONE NEVER
  * INHERITED IT. *A clone inherits the bug its twin fixed.* Both now filter on
- * the one shared `HOST_MEMBER_TYPES` definition.
+ * the one shared answer, `standingOnEvent` (lib/events.ts).
  *
  * ⚠ AND THE SENTENCE THAT STOOD HERE WAS FALSE. It claimed the guard "pins BOTH
  * by source so a third copy cannot quietly hold a laxer rule". It could not: the
@@ -281,23 +281,5 @@ export async function isSignedInEventHost(eventId: string): Promise<boolean> {
   } = await supabase.auth.getUser();
   if (!user) return false;
 
-  const admin = createAdminClient();
-  const [{ data: memberRow }, { data: moderatorRow }] = await Promise.all([
-    admin
-      .from('event_members')
-      .select('member_type')
-      .eq('event_id', eventId)
-      .eq('user_id', user.id)
-      .in('member_type', [...HOST_MEMBER_TYPES])
-      .maybeSingle(),
-    admin
-      .from('event_moderators')
-      .select('moderator_id')
-      .eq('event_id', eventId)
-      .eq('user_id', user.id)
-      .not('accepted_at', 'is', null)
-      .is('removed_at', null)
-      .maybeSingle(),
-  ]);
-  return Boolean(memberRow) || Boolean(moderatorRow);
+  return opensTheHostsPages(createClient, eventId, await standingOnEvent(createAdminClient(), user.id, eventId));
 }

@@ -35,6 +35,7 @@
  * Pure: no I/O, never throws on malformed JSON. Executed by
  * `lib/accepted-quote-terms.test.ts`.
  */
+import { REGISTERED_AFTER_LINE, WORKED_YOUR_EVENT_LINE } from './registered-after';
 import {
   isResolvedSchedule,
   type InstallmentDue,
@@ -648,6 +649,8 @@ export function installmentDueState(
 }
 
 export type MoneyStepInput = {
+  /** 🤝 Registered after the event (`lib/registered-after.ts`): no payment is asked for or tracked. */
+  notTracked?: boolean;
   terms: AcceptedQuoteTerms | null;
   /** The booking is locked (a CONFIRMED status). Before that nothing is owed. */
   booked: boolean;
@@ -671,6 +674,8 @@ export type MoneyStepInput = {
 export type MoneyStep =
   | { kind: 'not_booked' }
   | { kind: 'unknown' }
+  /** Registered after the event: nothing to pay here, and nothing says it was paid. */
+  | { kind: 'not_tracked' }
   /** Pay and record the first payment — `recordDeposit`, its minimum enforced. */
   | {
       kind: 'first_payment_due';
@@ -778,6 +783,7 @@ function laterStep(
 
 export function moneyStep(input: MoneyStepInput): MoneyStep {
   if (!input.booked) return { kind: 'not_booked' };
+  if (input.notTracked) return { kind: 'not_tracked' };
   const dep = input.deposit;
   if (dep === undefined) return { kind: 'unknown' };
   const today = input.today ?? null;
@@ -825,6 +831,8 @@ export function moneyStepLine(
   switch (step.kind) {
     case 'not_booked':
       return null;
+    case 'not_tracked':
+      return couple ? WORKED_YOUR_EVENT_LINE : REGISTERED_AFTER_LINE;
     case 'unknown':
       return couple
         ? "We couldn't load your payments here. Open the Payments tab to see what is due."

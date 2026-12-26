@@ -352,6 +352,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     // A2-H3: only a host pays — a non-host is handed no pay card ("Amount to pay").
     if (
       bookedMoney.step.kind !== 'not_booked' &&
+      bookedMoney.step.kind !== 'not_tracked' &&
       bookedMoney.eventVendorId &&
       bookedMoney.deposit &&
       ((await viewerRead)?.isCouple ?? false)

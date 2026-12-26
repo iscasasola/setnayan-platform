@@ -1,7 +1,8 @@
 -- who_writes_in_a_supplier_chat
 -- In a supplier's chat the hosts and their coordinator write (9 and 20 Nov 2026), and the coordinator's place in it is
 -- closed only by the hosts' one off switch (21 Nov 2026). A helper reads, and writes when the hosts set Suppliers to Edit
--- for them. The shop writes in its own chat, whatever its seat on the event. A group chat is its members' to write in.
+-- for them. The shop writes in its own chat, whatever its seat on the event, and a supplier's seat counts nowhere else.
+-- A group chat is its members' to write in.
 -- The server is not asked.
 CREATE OR REPLACE FUNCTION public.chat_may_write(p_thread_id uuid)
 RETURNS boolean
@@ -13,12 +14,13 @@ AS $function$
     SELECT t.kind IS DISTINCT FROM 'supplier'
         OR t.vendor_profile_id IN (SELECT public.current_vendor_profile_ids())
         OR t.vendor_profile_id IN (SELECT public.current_vendor_ids())
-        OR public.helper_may_change(t.event_id, 'vendors')
-        OR (t.event_id NOT IN (SELECT public.switched_off_event_ids())
-            AND EXISTS (SELECT 1 FROM public.event_moderators m
-                         WHERE m.event_id = t.event_id AND m.user_id = auth.uid()
-                           AND m.accepted_at IS NOT NULL AND m.removed_at IS NULL
-                           AND m.role_subtype = 'wedding_planner_external'))
+        OR (NOT public.seat_is_a_suppliers(t.event_id, auth.uid())
+            AND (public.helper_may_change(t.event_id, 'vendors')
+                 OR (t.event_id NOT IN (SELECT public.switched_off_event_ids())
+                     AND EXISTS (SELECT 1 FROM public.event_moderators m
+                                  WHERE m.event_id = t.event_id AND m.user_id = auth.uid()
+                                    AND m.accepted_at IS NOT NULL AND m.removed_at IS NULL
+                                    AND m.role_subtype = 'wedding_planner_external'))))
       FROM public.chat_threads t
      WHERE t.thread_id = p_thread_id
   ), FALSE);

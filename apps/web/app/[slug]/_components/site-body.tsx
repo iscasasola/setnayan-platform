@@ -3578,6 +3578,7 @@ export async function SiteBody({
               picture={hubSeatPicture}
               arrived={guestHubData.arrived}
               sceneStyle={fixedStyle('find_your_seat')}
+              onMe={seatOnMe}
               /* 🪪 The Place card is a name card: the guest's FORMAL name, in the
                  event's Name style and the hero's Names look (owner 2026-09-30)
                  — never a bare first name. */

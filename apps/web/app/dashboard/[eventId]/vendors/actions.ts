@@ -8,6 +8,7 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { MANILA_TZ } from '@/lib/manila-clock';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
@@ -2785,7 +2786,7 @@ export async function finalizeVendor(
         .select('meaningful_date, kind, note')
         .eq('event_id', eventId);
       const [yy = 2027, mm = 1, dd = 1] = forcedDateKey.split('-').map(Number);
-      const reasons = computeAuspiciousReasons(
+      const reasons = !(await keepsDateReasons(eventId)) ? [] : computeAuspiciousReasons(
         new Date(yy, mm - 1, dd),
         ceremonyType,
         (meaningfulRows ?? []).map((r) => ({

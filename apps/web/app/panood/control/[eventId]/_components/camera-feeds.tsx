@@ -281,7 +281,7 @@ export function ChannelVideo({ slot, className, small = false }: { slot: string 
           role="status"
           data-camera-coming-back
           className={`absolute inset-0 flex items-center justify-center bg-ink text-center font-medium text-cream ${
-            small ? 'px-6 pb-8 pt-6 text-[11px] leading-tight' : 'px-3 text-xs leading-snug'
+            small ? 'px-6 pb-8 pt-6 text-sn-xs leading-tight' : 'px-3 text-xs leading-snug'
           }`}
         >
           {small ? CAMERA_COMING_BACK_SMALL : CAMERA_COMING_BACK}

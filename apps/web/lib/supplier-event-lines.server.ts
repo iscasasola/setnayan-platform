@@ -400,7 +400,7 @@ export async function readSupplierEventLines(
         : (planOf.get(eventId) ?? [])
             .filter((r) => r.status === 'locked' && r.marketplace_vendor_id !== me && (r.vendor_name ?? '').trim())
             .map((r) => ({ name: (r.vendor_name ?? '').trim(), service: r.category ? displayServiceLabel(r.category) : 'Supplier' })),
-      forYou: forYourServicePages({ eventId, stage, shopServices: input.shopServices, eventTiles }),
+      forYou: forYourServicePages({ eventId, stage, shopServices: input.shopServices, eventTiles, onTheirList: mine.length > 0 }),
       firstEvent: first
         ? {
             title: [first.event?.display_name?.trim(), first.event?.event_type && first.event.event_type !== 'unspecified' ? eventTypeLabel(first.event.event_type) : null, eventDayWords(first.event?.event_date ?? null)]

@@ -22,12 +22,21 @@ import { ThreadToolHashReveal } from './reveal-thread-tool';
  * 1024 it is the page's column, the same width on both sides. `lib/one-chat-look-on-every-thread.test.ts` renders this
  * frame and reads both routes' returned tree.
  */
-export function ChatThreadFrame({ list, children }: { list?: ReactNode; children: ReactNode }) {
+export function ChatThreadFrame({
+  list,
+  children,
+  openTool = null,
+}: {
+  list?: ReactNode;
+  children: ReactNode;
+  /** The panel the address asked for (`?compose=deal`), brought into sight on arrival. */
+  openTool?: string | null;
+}) {
   return (
     <div className="flex h-[calc(100dvh-12rem)] min-h-[27rem] gap-4" data-chat-thread-frame="">
       {list ?? null}
       {/* A deep link (`#build-quote`, `#deal-or-meeting`, `#pending-payments`) lands on a CLOSED panel; this opens it. */}
-      <ThreadToolHashReveal />
+      <ThreadToolHashReveal named={openTool} />
       {/* The column scrolls ITSELF when the box outgrows it (a tool open on a short screen) — the box never clips its
           own composer (chat-box.tsx, 2026-09-19). */}
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">{children}</section>

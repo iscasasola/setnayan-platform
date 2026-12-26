@@ -118,7 +118,7 @@ export function QuoteReceipt({
                   <ChevronDown aria-hidden className="h-4 w-4 flex-none text-ink/70 transition-transform duration-sn-pill ease-sn group-open:rotate-180" strokeWidth={2} />
                 </summary>
                 <div className="grid gap-1 pb-2">
-                  <TypedRow name="Item" value={l.label} empty="Name it" maxLength={120} openAsk={fresh === l.key ? 1 : 0} onType={(v) => setLine(l.key, { label: v })} onKeep={(v) => setLine(l.key, { label: v })} data="receipt-line-name" />
+                  <TypedRow name="Item" value={l.label} empty="Name it" maxLength={120} openNow={fresh === l.key} onType={(v) => setLine(l.key, { label: v })} onKeep={(v) => setLine(l.key, { label: v })} data="receipt-line-name" />
                   {l.free ? null : (
                     <TypedRow
                       name="Price each"

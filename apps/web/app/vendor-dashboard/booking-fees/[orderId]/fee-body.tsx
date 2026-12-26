@@ -17,6 +17,7 @@ import { TOP_UP_WORDS, topUpPayLabel, type TopUpStage } from '@/lib/booking-fee-
 import { formatDueDate } from '@/lib/booking-fee-disclosure';
 import { manilaToday } from '@/lib/std-views';
 import { PAID_BY_CREDIT } from '@/lib/booking-fee-carry';
+import { feePaymentSent } from '@/lib/fee-payment-sent';
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
@@ -103,6 +104,9 @@ export function BookingFeeBody({
     : mayaOpen
       ? `Pay ${formatPhp(totals.headlineTotal)}`
       : 'Send your payment';
+  // A payment still being checked: the bill says so, and stops asking for the same money.
+  const sent = payable ? feePaymentSent(loggedPayments, totals.headlineTotal) : null;
+  const covered = sent !== null && sent.leftPhp === 0;
 
   return (
     <PartPage column={COLUMN} mark="booking-fee">
@@ -119,7 +123,17 @@ export function BookingFeeBody({
         }
       />
 
-      {search.logged === '1' ? (
+      {/* First on the page: under the payment details it sat below the pinned button, out of sight on a phone. */}
+      {sent ? (
+        <PartNote tone={covered ? 'ok' : 'warn'} icon={covered ? Check : Clock} role="status">
+          <span data-fee-sent={covered ? 'covers' : 'part'}>
+            {covered
+              ? 'Payment sent. We check it within 24 hours.'
+              : `${formatPhp(sent.sentPhp)} sent. We check it within 24 hours. ${formatPhp(sent.leftPhp)} is left to send.`}
+          </span>
+        </PartNote>
+      ) : null}
+      {search.logged === '1' && !sent ? (
         <PartNote tone="ok" icon={Check} role="status">
           Payment logged. Our team reconciles within 24 hours and your fee moves to paid — no action needed on your end.
         </PartNote>
@@ -229,10 +243,10 @@ export function BookingFeeBody({
               <PartFoot mark="booking-fee-pay" label="Pay this fee">
                 <ActionButton
                   href={payPath(order.reference_code)}
-                  tone="brand"
-                  main
+                  tone={covered ? 'neutral' : 'brand'}
+                  main={!covered}
                   icon={<Send aria-hidden />}
-                  label={sendLabel}
+                  label={covered ? 'Send another payment' : sendLabel}
                   className="w-full tab:w-auto"
                 />
               </PartFoot>

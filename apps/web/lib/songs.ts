@@ -249,6 +249,16 @@ export async function searchSongBank(
   return ((data ?? []) as SongBankDbRow[]).map(toSongBankRow);
 }
 
+/** The look-up only ever answers with Apple's own media addresses, so nothing else is kept as a song's sound or cover. */
+export function isAppleMediaUrl(raw: string | null | undefined): boolean {
+  try {
+    const u = new URL(raw ?? '');
+    return u.protocol === 'https:' && /(^|\.)(apple\.com|mzstatic\.com)$/.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Cache a song's resolved iTunes preview/artwork onto its master row (Song Bank
  * §5.4). Called the first time a song is looked up live so every later
@@ -266,7 +276,7 @@ export async function cacheSongItunes(
 ): Promise<void> {
   const title = input.title.trim();
   const artist = input.artist.trim();
-  if (!title || !input.previewUrl) return;
+  if (!title || !isAppleMediaUrl(input.previewUrl)) return;
   const nk = normalizedKey(title, artist);
 
   // Only cache a song that already exists AND isn't cached yet (idempotent — a
@@ -283,7 +293,7 @@ export async function cacheSongItunes(
     .update({
       apple_track_id: input.appleTrackId && input.appleTrackId > 0 ? input.appleTrackId : null,
       preview_url: input.previewUrl,
-      artwork_url: input.artworkUrl || null,
+      artwork_url: isAppleMediaUrl(input.artworkUrl) ? input.artworkUrl : null,
     })
     .eq('song_id', found.song_id)
     .is('preview_url', null); // don't clobber a value written by a concurrent caller

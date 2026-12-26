@@ -23,7 +23,7 @@ const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8')
 
 test('1 · the action hands a refusal back on the JS path, and the bubble says it', () => {
   const action = read('lib/chat-actions.ts');
-  const send = action.slice(action.indexOf('export async function sendChatMessage'), action.indexOf('export async function notifyOtherParty'));
+  const send = action.slice(action.indexOf('export async function sendChatMessage'), action.indexOf('async function loadVendorThreadForActor'));
   assert.ok(send.length > 0, 'sendChatMessage moved — re-point this guard');
   assert.match(send, /Promise<void \| ChatSendRefusal>/, 'the action no longer says it can answer with a refusal');
   // The rule refusals are ONE list (D7d); each is said back in words, and so is a broken upload.

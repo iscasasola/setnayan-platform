@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { mayReadGuestList } from '@/lib/api-event-access';
 import {
   apiErrorResponse,
   authenticateApiRequest,
@@ -78,6 +79,10 @@ export async function GET(req: Request, { params }: Params) {
   }
 
   const eventUuid = (eventLookup as { event_id: string }).event_id;
+  // The guest list follows the guest page. A member it is not shared with is answered as if there were no such event.
+  if (!(await mayReadGuestList(admin, eventUuid, auth.userId))) {
+    return apiErrorResponse(404, 'event_not_found', 'Event not found.');
+  }
 
   let query = admin
     .from('guests')

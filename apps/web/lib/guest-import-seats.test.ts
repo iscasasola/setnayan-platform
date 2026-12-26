@@ -31,6 +31,7 @@ import {
   fileHasTableColumn,
   planSeatChanges,
   seatRowsFromImport,
+  tableColumnTakesEverybodyOff,
   tableKey,
   type SeatHolder,
   type SeatTable,
@@ -121,7 +122,7 @@ function upload(s: Setup, edit: Record<string, string> = {}, extra = '') {
       entry_source: (x as { entry_source?: string }).entry_source ?? null,
     })),
   };
-  return { rows, plan, seat: planSeatChanges(seatRowsFromImport(rows, plan), world) };
+  return { rows, plan, world, seat: planSeatChanges(seatRowsFromImport(rows, plan), world) };
 }
 
 const seat = (g: ExportGuest, table: string, over: Partial<SeatHolder> = {}): SeatHolder => ({
@@ -347,4 +348,28 @@ test('8 · Table is the only column whose empty cell changes anything: every oth
     assert.equal(plan.rows[0]?.status, header === 'Suffix' ? 'look' : 'same', `an empty "${header}" cell changes the guest`);
     assert.equal(plan.rows[0]?.patch, undefined, `an empty "${header}" cell writes to the guest`);
   }
+});
+
+test('9 · a wholly empty Table column takes nobody off, with two or more guests seated; the rest of the file still saves', () => {
+  const { ana, ben, cora, setup } = base();
+  const off = { [ana.guest_id]: '', [ben.guest_id]: '' };
+  const all = upload(setup, off);
+  assert.equal(tableColumnTakesEverybodyOff(all.rows, all.world), true, 'every cell empty');
+  // All but one empty: the host's own edit, read as today.
+  const one = upload(setup, { [ana.guest_id]: '' });
+  assert.equal(tableColumnTakesEverybodyOff(one.rows, one.world), false);
+  assert.deepEqual(one.seat.changes.map((c) => [c.kind, c.guestId]), [['unseat', ana.guest_id]]);
+  // One seated guest — with the +1 beside them — can still be cleared by their own cell.
+  const mate = guest('Mila', { plus_one_of_guest_id: ana.guest_id });
+  const single = upload({ ...setup, guests: [...setup.guests, mate], seats: [seat(ana, 't3'), seat(mate, 't3')] }, { [ana.guest_id]: '', [mate.guest_id]: '' });
+  assert.equal(tableColumnTakesEverybodyOff(single.rows, single.world), false);
+  assert.deepEqual(single.seat.changes.map((c) => c.kind), ['unseat']);
+  // No Table column at all is its own case, never this one.
+  assert.equal(tableColumnTakesEverybodyOff(readGuestFile('First name,Last name\r\nAna,Reyes\r\n'), all.world), false);
+  // A side changed in the same file is still planned, beside the seats that stay.
+  const edited = upload({ ...setup, guests: setup.guests.map((g) => (g === cora ? { ...g, side: 'groom' as const } : g)) }, off);
+  const plan = planGuestImport(edited.rows, { offeredRoles: resolveRoleSet('wedding').offeredRoles, singletonRoles: ['bride', 'groom'], hasSides: true, existing: setup.guests.map((x) => ({ ...x, group_category: x.group_category ?? 'family' })) });
+  assert.deepEqual(plan.rows.filter((r) => r.status === 'changed').map((r) => r.patch), [{ side: 'groom' }]);
+  const action = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/guests/import/actions.ts'), 'utf8'));
+  assert.match(action, /: tableColumnTakesEverybodyOff\(rows, world\)\s+\? \{ stage: 'blank' \}\s+: \{ stage: 'ready'/);
 });

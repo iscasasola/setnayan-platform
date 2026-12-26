@@ -13,6 +13,7 @@ import { readEventHubToolServices } from '@/lib/event-hub-tool-services.server';
 import { hubToolCard } from './_components/hub-tool-cards';
 import { needsHidesStage, needsHidesStudioTile, needsLandingStage } from '@/lib/event-needs';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
+import { getHostUserId } from '@/lib/host-gate';
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
 import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
@@ -893,6 +894,13 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   */
   const budgetOn = surfaceEnabled(await resolveProfileByEvent(eventId), 'budget');
 
+  /* 🖨 Somebody working for the hosts has the prints as files to save (`../prints/page.tsx`); the couple reach them from the Maker. */
+  const savesPrints =
+    websiteOn &&
+    (membership as { member_type?: string | null } | null)?.member_type !== 'couple' &&
+    (await needsRead).hubDetails &&
+    (await getHostUserId(eventId)) !== null;
+
   const setOnce: Array<{ key: string; label: string; hint: string; href: string }> = [
     { key: 'editor', label: 'The page itself', hint: 'Copy, photos, colours, music', href: `${base}/website/editor` },
     { key: 'story', label: 'The story', hint: 'Chapters, guest columns, the album', href: `${base}/story` },
@@ -931,6 +939,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     ...(websiteOn
       ? [{ key: 'pabuya', label: 'E-Gifts', hint: 'Your own GCash, Maya or bank account', href: `${base}/pabuya` }]
       : []),
+    ...(savesPrints ? [{ key: 'prints', label: 'Prints', hint: 'Invitations, signs, lists and tickets to save', href: printsPageHref(eventId) }] : []),
   ];
 
   const phaseTitle =
@@ -950,7 +959,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   */
   const memberType = (membership as { member_type?: string | null } | null)?.member_type;
   const hasWork = makerHasWork(memberType, websiteOn);
-  /* 🖨 Prints is the couple's work, as the Studio tile was: a viewer with nothing to make is sent to the event's Home. */
+  /* 🖨 The Maker drawn on Prints is the couple's; a working coordinator got her own list before this (`../prints/page.tsx`). */
   if (printsPage && !hasWork) redirect(`/dashboard/${eventId}`);
 
   /* First visit = ONE quiet line on the canvas, "Tap anything to change it"

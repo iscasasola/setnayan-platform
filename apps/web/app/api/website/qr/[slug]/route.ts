@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { QR_LOOK_COLUMNS, qrLookForHostDraft, resolveEventQrLook } from '@/lib/qr-look.server';
-import { getHostUserId } from '@/lib/host-gate';
+import { mayLookAtPart } from '@/lib/host-gate';
 import { readHubDraftForHostPreview } from '@/lib/hub-draft-store';
 import { renderEventLandingQrPng } from '@/lib/qr';
 import { resolveEventOwnerSlug } from '@/lib/public-event-url';
@@ -53,12 +53,12 @@ export async function GET(
   /* 💾 THE HOST'S DRAFT PREVIEW (`?draft=1`, owner 2026-09-29 "yes to all 3").
      The Maker's Details page draws the QR look the couple is TRYING — their
      drafted shape · pattern · colour, worn as Pro would wear it — for a VERIFIED
-     host only (`getHostUserId`), never cached, never for a guest. Without the
+     who may look at the Event Hub part (`mayLookAtPart`), never cached, never for a guest. Without the
      param, or for anyone else, this is the live code exactly as before. */
   const draftAsked = new URL(req.url).searchParams.get('draft') === '1';
   let look = null as Awaited<ReturnType<typeof resolveEventQrLook>> | null;
   let preview = false;
-  if (draftAsked && (await getHostUserId(event.event_id).catch(() => null))) {
+  if (draftAsked && (await mayLookAtPart(event.event_id, 'invitations').catch(() => false))) {
     const draft = await readHubDraftForHostPreview(supabase, event.event_id);
     // The one rule every Maker preview of a code shares (`qrLookForHostDraft`).
     look = draft ? qrLookForHostDraft(event, draft.events) : null;

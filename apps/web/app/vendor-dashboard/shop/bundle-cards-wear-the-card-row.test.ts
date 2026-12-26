@@ -95,11 +95,12 @@ test('3 · swipe left deletes — after the house warning, with Cancel · Delete
 
 test('4 · off and delete are refused while any booking of it is open — and an unread count refuses too', () => {
   assert.equal(bundleHoldLine(0), null);
-  assert.match(bundleHoldLine(2) ?? '', /2 open bookings/);
-  assert.match(bundleHoldLine(null) ?? '', /Couldn’t check/, 'an unread booking count must never read as "none"');
+  assert.match(bundleHoldLine(2) ?? '', /2 bookings/);
+  assert.match(bundleHoldLine(null) ?? '', /We couldn’t check if a couple has booked this/, 'an unread booking count must never read as "none"');
+  assert.match(bundleRowRefusal({ status: 'frozen', changed: ['has_bookings'] }) ?? '', /can’t be deleted/, 'a refused delete talks about staying online');
   assert.match(CARD, /if \(live && hold\) \{\s*setRefusal\(hold\)/, 'Offline no longer waits for the open bookings');
   assert.match(CARD, /function onSwipeDelete[\s\S]{0,120}if \(hold\) \{\s*setRefusal\(hold\)/, 'Delete no longer waits for the open bookings');
-  assert.match(LOADER, /countActiveBookings\(supabase, p\.package_id\)/, 'the bundles read no longer reads each bundle’s open bookings');
+  assert.match(LOADER, /countActiveBookings\(supabase, admin, vendorId, p\.package_id\)/, 'the bundles read no longer reads each bundle’s open bookings');
 });
 
 test('5 · Share is drawn waiting, like before — no new notice without the owner’s word', () => {

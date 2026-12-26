@@ -30,6 +30,8 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { lockAskPhase } from '@/lib/answers-desk';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 import type { DraftPackage, DraftParentRef } from './package-authoring';
 import { packageGiftOf } from './package-gift';
@@ -177,23 +179,59 @@ export async function loadPackageDraft(
 }
 
 /**
- * Bookings that still bind the vendor. A released booking no longer does.
+ * How many couples' bookings of ONE package answer a question:
+ *   · `agreed` — bookings the package must stay unchanged for: agreed ones, finished ones included (their pages read
+ *     the package's lines, and an offline package is not readable to them), and an ask still waiting for the shop's
+ *     answer. A save and going offline wait for these;
+ *   · `ever`   — every booking row there is: what a delete waits for.
+ * A released booking, a cancelled one, and an ask that was declined, withdrawn or ran out hold nothing.
  *
- * `null` = the count could not be read. Same class as the loader above and the
- * same rule: callers must REFUSE, not assume zero. Reading a failed count as 0
- * unfreezes a BOOKED package, and the `full` scope it unlocks is the branch
- * that deletes every item row.
+ * ⚠ The bookings admit no shop: the shop's own session reads zero rows there, with no error, and every package would
+ * look unbooked. So the count is made with the ADMIN client, and only after the shop's own session has shown that the
+ * package is this shop's. Only the number leaves this function.
+ *
+ * `null` = it could not be counted, or the package is not this shop's. Callers must REFUSE, never read it as zero:
+ * zero unlocks the save that replaces every line of the package.
+ * 🔒 tests/db/a-booked-package-stays-as-agreed.db.test.ts
  */
 export async function countActiveBookings(
-  supabase: SupabaseClient,
+  session: SupabaseClient,
+  admin: SupabaseClient,
+  vendorProfileId: string,
   packageId: string,
+  question: 'agreed' | 'ever' = 'agreed',
 ): Promise<number | null> {
-  const { count, error } = await supabase
-    .from('event_vendor_packages')
-    .select('booking_id', { count: 'exact', head: true })
-    .eq('package_id', packageId)
-    .neq('status', 'released');
-  if (error) console.error('[supabase-error] lib/package-draft-loader.ts · from:event_vendor_packages.select', error);
-  if (error || count === null || count === undefined) return null;
-  return count;
+  const unread = (from: string, error: unknown): null => {
+    if (error) console.error(`[supabase-error] lib/package-draft-loader.ts · from:${from}.select`, error);
+    return null;
+  };
+
+  const own = await session.from('vendor_packages').select('package_id').eq('package_id', packageId).eq('vendor_profile_id', vendorProfileId).maybeSingle();
+  if (own.error || !own.data) return unread('vendor_packages', own.error);
+
+  const read = await admin.from('event_vendor_packages').select('booking_id, status').eq('package_id', packageId);
+  if (read.error || !read.data) return unread('event_vendor_packages', read.error);
+  const rows = read.data as Array<{ booking_id: string; status: string }>;
+  if (question === 'ever') return rows.length;
+  const live = rows.filter((r) => r.status !== 'released');
+  if (live.length === 0) return 0;
+
+  // The booking's own line carries the couple's ask and whether the booking still stands.
+  const lines = await admin
+    .from('event_vendors')
+    .select('event_vendor_package_id, status, lock_request_state, lock_request_expires_at')
+    .eq('package_role', 'anchor')
+    .in('event_vendor_package_id', live.map((r) => r.booking_id));
+  if (lines.error || !lines.data) return unread('event_vendors', lines.error);
+  const lineOf = new Map(
+    (lines.data as Array<{ event_vendor_package_id: string; status: string; lock_request_state: string | null; lock_request_expires_at: string | null }>).map((l) => [l.event_vendor_package_id, l]),
+  );
+  return live.filter((r) => {
+    const line = lineOf.get(r.booking_id);
+    // A locked booking whose line is gone still counts: nothing says it ended.
+    if (!line) return r.status === 'locked';
+    if ((BOOKED_EVENT_VENDOR_STATUSES as readonly string[]).includes(line.status)) return true;
+    // An ask past its deadline is over for the shop's desk too, whether or not the row says so yet.
+    return r.status === 'considering' && line.lock_request_state === 'pending' && lockAskPhase(line.lock_request_expires_at, Date.now()) === 'answerable';
+  }).length;
 }

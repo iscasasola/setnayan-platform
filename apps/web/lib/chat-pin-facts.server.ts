@@ -13,6 +13,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { BookedMoney } from './booked-money-step.server';
+import { mayWriteInChat } from './chat-write-right';
 import { mayAnswerQuotes, mayProposePrice } from './quote-answer-right';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from './booking-fee-disclosure.server';
 import { resolveBudgetVisibility } from './budget-visibility';
@@ -40,6 +41,8 @@ export type ChatPinRead = {
   /** The hosts' side: may this reader accept or decline · send a counter or a plan (`lib/quote-answer-right.ts`)? */
   mayAnswerQuotes: boolean;
   mayProposePrice: boolean;
+  /** The hosts' side: may this reader write in this chat (`lib/chat-write-right.ts`)? */
+  mayWrite: boolean;
   /** The newest quote expired (after this read's own expiry pass): its id, for "Send a new quotation". */
   expiredQuoteId: string | null;
 };
@@ -240,6 +243,7 @@ export async function readChatPinFacts(
 
   const answerRead = args.side === 'couple' ? mayAnswerQuotes(supabase, args.eventId) : Promise.resolve(true);
   const proposeRead = args.side === 'couple' ? mayProposePrice(supabase, args.eventId, args.vendorProfileId) : Promise.resolve(true);
+  const writeRead = args.side === 'couple' ? mayWriteInChat(supabase, args.threadId) : Promise.resolve(true);
 
   // 🗓 Rule 3 (SCHEDULES HAND-IN-HAND part (b), 12 Nov): the newest schedule-change line in this chat and the supplier's
   // own Seen (`event_supplier_schedule_marks`, their RLS). Supplier side only — the hosts' copy never pins.
@@ -281,7 +285,7 @@ export async function readChatPinFacts(
         })()
       : Promise.resolve(null);
 
-  const [quote, callTime, accessAsks, feeBills, coordinatorAgree, decisions, visibility, changes, hidden, scheduleChange, mayAnswer, mayPropose] = await Promise.all([
+  const [quote, callTime, accessAsks, feeBills, coordinatorAgree, decisions, visibility, changes, hidden, scheduleChange, mayAnswer, mayPropose, mayWrite] = await Promise.all([
     quoteRead,
     callTimeRead,
     accessRead,
@@ -294,6 +298,7 @@ export async function readChatPinFacts(
     scheduleRead,
     answerRead,
     proposeRead,
+    writeRead,
   ]);
   const masked = !visibility.mayRead || hidden === true;
 
@@ -303,6 +308,8 @@ export async function readChatPinFacts(
     supplierName: args.supplierName,
     nowMs,
     todayPh,
+    mayAnswer,
+    mayWrite,
     mayReadMoney: !masked,
     money: args.bookedMoney ? { step: args.bookedMoney.step, schedule: args.bookedMoney.terms?.schedule ?? [] } : null,
     callTime,
@@ -320,6 +327,7 @@ export async function readChatPinFacts(
     streamMasked: hidden === true,
     mayAnswerQuotes: mayAnswer,
     mayProposePrice: mayPropose,
+    mayWrite,
     expiredQuoteId: quote?.status === 'expired' ? quote.proposalId : null,
   };
 }

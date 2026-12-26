@@ -175,7 +175,7 @@ test('3 · everyone this build adds is told IN THE APP ONLY — a type of its ow
   assert.doesNotMatch(allow, /'chat_message_in_app'/, 'the new recipients are emailed');
   assert.equal(coupleSupplierNotice('chat_message_in_app')?.reach, 'app_only');
   assert.equal(PUSH_LEVEL.chat_message_in_app, 'normal', 'its phone notice does not follow the push levels');
-  const actions = read('lib/chat-actions.ts');
+  const actions = read('lib/chat-notify.server.ts');
   const fn = actions.slice(actions.indexOf('export async function notifyOtherParty'), actions.indexOf('async function findPriorLockedEventName'));
   assert.match(fn, /for \(const userId of told\.shopTeam\) await tellShop\(userId, false\);/);
   // tellShop(…, false) is the app-only face; every co-host / coordinator notice is app-only.

@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2172
+# versions: 2175
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2169,6 +2169,7 @@
 20271401202636	20271401202636_the_hosts_answer_a_quote.sql
 20271401975584	20271401975584_a_helpers_changes_follow_their_access.sql
 20271402568674	20271402568674_a_supplier_is_in_its_own_chat.sql
+20271402836021	20271402836021_a_guest_deletes_a_photo_they_sent.sql
 20271403082714	20271403082714_a_booked_qr_is_issued_waiting.sql
 20271403190852	20271403190852_a_late_confirmed_credit_comes_off_the_open_bill.sql
 20271403211000	20271403211000_a_story_photo_goes_in_through_the_page.sql
@@ -2181,3 +2182,5 @@
 20271403650233	20271403650233_an_invitation_is_accepted_in_one_write.sql
 20271403913278	20271403913278_the_shop_writes_its_own_and_setnayan_the_marks.sql
 20271404454332	20271404454332_each_side_writes_its_own_part.sql
+20271405118263	20271405118263_a_finished_event_keeps_its_date.sql
+20271405388127	20271405388127_the_hosts_keep_their_paperwork.sql

@@ -178,11 +178,11 @@ export default async function PapicStoragePage() {
   // in the one place a reader has been told they need not look.
   const pendingTiles = await (async (): Promise<number | null> => {
     const [a, b] = await Promise.all([
-      admin.from('papic_photos').select('*', { count: 'exact', head: true }).is('tile_r2_key', null),
+      admin.from('papic_photos').select('*', { count: 'exact', head: true }).is('tile_r2_key', null).is('guest_deleted_at', null),
       admin
         .from('papic_guest_captures')
         .select('*', { count: 'exact', head: true })
-        .is('tile_r2_key', null),
+        .is('tile_r2_key', null).is('guest_deleted_at', null),
     ]);
     if (a.error || b.error || a.count == null || b.count == null) return null;
     return a.count + b.count;

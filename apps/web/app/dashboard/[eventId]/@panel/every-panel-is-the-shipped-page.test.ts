@@ -52,7 +52,8 @@ const layoutRides = (dir: string) => {
 test('1 · the layout carries the slot and the doors; the slot draws the panel its query names', () => {
   const layout = src(join(EVENT, 'layout.tsx'));
   assert.match(layout, /export default async function EventLayout\(\{ children, panel, params \}: Props\)/);
-  assert.match(layout, /\{panel\}\s*<EventPanelDoors eventId=\{eventId\} \/>\s*\{children\}\s*<\/HomeCoverWordsProvider>/);
+  // The panel, the doors and the page, in that order and nothing between them, inside what the seat may change.
+  assert.match(layout, /<SeatMayChangeProvider [^\n]*>\s*\{panel\}\s*<EventPanelDoors eventId=\{eventId\} \/>\s*\{children\}\s*<\/SeatMayChangeProvider>\s*<\/HomeCoverWordsProvider>/);
   for (const f of ['default.tsx', 'loading.tsx']) assert.match(src(join(SLOT, f)), /return null;/, `@panel/${f} draws something`);
   for (const f of ['page.tsx', '[...rest]/page.tsx']) {
     assert.match(src(join(SLOT, f)), /<EventPanelFromQuery eventId=\{eventId\} searchParams=\{searchParams\} \/>/, `@panel/${f}`);

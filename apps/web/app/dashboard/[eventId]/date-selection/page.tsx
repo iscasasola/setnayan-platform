@@ -25,7 +25,14 @@
  * when date_status != 'locked'). No new orphan routes.
  */
 
-import { spanTouchesWeekend } from '@/lib/long-weekend';
+import {
+  datePageOpening,
+  datePageVoice,
+  holidayNote,
+  plainPersonalReasons,
+  type DatePageVoice,
+} from '@/lib/date-page-voice';
+import { resolveProfileByEvent } from '@/lib/event-type-profile';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
 import { viewerIsInternal } from '@/lib/view-as-free.server';
 import { blockClosesDay, notAvailableShapeOf, notAvailableWindowFilter } from '@/lib/not-available';
@@ -105,61 +112,11 @@ function monthNote(m: number): string {
   return 'Off-peak month · more supplier availability';
 }
 
-// ─── PH holiday / long-weekend detection ──────────────────────────────────────
-// Fixed-date PH regular + special holidays. Movable holidays (Easter, Eid,
-// National Heroes Day) are intentionally excluded — they can't be computed from
-// month/day alone, and an honest "near a holiday" claim is better than a wrong
-// one. Keyed "MM-DD".
-
-const PH_HOLIDAYS: Record<string, string> = {
-  '01-01': "New Year's Day",
-  '04-09': 'Araw ng Kagitingan',
-  '05-01': 'Labor Day',
-  '06-12': 'Independence Day',
-  '08-21': 'Ninoy Aquino Day',
-  '11-01': "All Saints' Day",
-  '11-02': "All Souls' Day",
-  '11-30': 'Bonifacio Day',
-  '12-08': 'Immaculate Conception',
-  '12-25': 'Christmas Day',
-  '12-30': 'Rizal Day',
-  '12-31': "New Year's Eve",
-};
-
-function mmdd(d: Date): string {
-  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-/**
- * Guest-travel signal. Returns a note when the candidate date IS a holiday, or
- * sits adjacent to one such that a long weekend forms (Sat/Sun next to a
- * Fri/Mon holiday, or a holiday within 1 day either side). Null when nothing
- * notable — the card then omits the row.
- */
-function holidayNote(dateKey: string): string | null {
-  const [y = 2027, m = 1, d = 1] = dateKey.split('-').map(Number);
-  const base = new Date(y, m - 1, d);
-
-  // Exact-day holiday.
-  const exact = PH_HOLIDAYS[mmdd(base)];
-  if (exact) {
-    return `Falls on ${exact} — guests are already off work and gathered`;
-  }
-
-  // Adjacent (±1, ±2) holiday that forms a long weekend.
-  for (let delta = -2; delta <= 2; delta++) {
-    if (delta === 0) continue;
-    const probe = new Date(y, m - 1, d + delta);
-    const name = PH_HOLIDAYS[mmdd(probe)];
-    if (!name) continue;
-    // Only call it a long weekend when the gap touches an actual weekend:
-    // candidate is Sat/Sun, OR the holiday is Sat/Sun, OR they bridge one.
-    // A2-H13: the span from the date to the holiday (both included) must hold a Saturday or Sunday.
-    if (spanTouchesWeekend(base, probe)) {
-      return `${name} is ${Math.abs(delta)} day${Math.abs(delta) === 1 ? '' : 's'} away — a long weekend gives guests time to travel`;
-    }
-  }
-  return null;
+/** The season's own words; what it means for a reception is a wedding's. */
+function seasonFor(m: number, voice: DatePageVoice): { seasonNote: string; monthNote: string } {
+  if (voice === 'solemn') return { seasonNote: '', monthNote: '' };
+  const season = SEASON_NOTES[m] ?? 'A lovely time of year';
+  return voice === 'plain' ? { seasonNote: season.split(' · ')[0]!, monthNote: '' } : { seasonNote: season, monthNote: monthNote(m) };
 }
 
 function labelFor(dateKey: string) {
@@ -215,7 +172,11 @@ function reasonsFor(
   ceremonyType: CeremonyType | null,
   meaningfulDates: MeaningfulDate[],
   chineseTradition: boolean,
+  voice: DatePageVoice,
 ): { meaningful: string[]; why: string[] } {
+  // The reasons below are written for weddings; any other event reads what is true of the date itself.
+  if (voice === 'solemn') return { meaningful: [], why: [] };
+  if (voice === 'plain') return { meaningful: plainPersonalReasons(dateKey, meaningfulDates).slice(0, 3), why: [] };
   const [y = 1970, m = 1, d = 1] = dateKey.split('-').map(Number);
   const groups = computeAuspiciousReasonsDetailed(
     new Date(y, m - 1, d),
@@ -370,6 +331,9 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
   }));
 
   const backToHomeHref = `/dashboard/${eventId}`;
+  // Which words this page speaks is the event type's own answer (`lib/date-page-voice.ts`).
+  const profile = await resolveProfileByEvent(eventId);
+  const voice = datePageVoice(profile);
 
   /* 🔒 A2-P9: A SET DATE IS NOT PICKED AGAIN. Once any supplier is confirmed the date is set and only support changes it
      — the rule Event settings states and the date's writer holds (`lockEventDate` / `updateEventDate`). So every path
@@ -416,11 +380,12 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
   const backToChooserHref = `/dashboard/${eventId}/date-selection`;
 
   // Path: direct calendar pick
-  if (path === 'direct') {
+  if (path === 'direct' || (path === 'guided' && voice === 'solemn')) {
     return (
       <section className="mx-auto max-w-2xl space-y-6">
         {chineseTradition ? <ChineseSpecialistNudge /> : null}
         <DatePicker
+          voice={voice}
           dateExempt={await viewerIsInternal().catch(() => false)}
           eventId={eventId}
           ceremonyType={ceremonyType}
@@ -442,6 +407,7 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
       <section className="mx-auto max-w-2xl space-y-6">
         {chineseTradition ? <ChineseSpecialistNudge /> : null}
         <FourQuestionFlow
+          voice={voice}
           eventId={eventId}
           initialCeremonyType={ceremonyType}
           secondaryCeremonyType={secondaryCeremonyType}
@@ -638,7 +604,7 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
       const booked = vendorStates.filter((v) => v.state === 'booked').length;
 
       const mkt = marketplaceCoverage(vpRows, blockRows, dateKey);
-      const { meaningful, why } = reasonsFor(dateKey, ceremonyType, meaningfulDates, chineseTradition);
+      const { meaningful, why } = reasonsFor(dateKey, ceremonyType, meaningfulDates, chineseTradition, voice);
       const [, m = 1] = dateKey.split('-').map(Number);
       const { label, dow, fullLabel } = labelFor(dateKey);
 
@@ -656,9 +622,8 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
         },
         meaningful,
         why,
-        seasonNote: SEASON_NOTES[m] ?? 'A lovely time of year',
-        monthNote: monthNote(m),
-        holiday: holidayNote(dateKey),
+        ...seasonFor(m, voice),
+        holiday: voice === 'solemn' ? null : holidayNote(dateKey),
         marketplace: {
           availableCategories: mkt.available,
           totalCategories: mkt.total,
@@ -686,6 +651,7 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
           displayName={(event as { display_name: string }).display_name}
           narrowedByLocks={narrowedByLocks}
           lockConflict={lockConflict}
+          solemn={voice === 'solemn'}
         />
       </section>
     );
@@ -703,11 +669,7 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
       </a>
 
       <PageMasthead
-        titleNode={
-          <>
-            Congratulations. Let&apos;s start with your date.
-          </>
-        }
+        title={datePageOpening(profile)}
       />
 
       {chineseTradition ? <ChineseSpecialistNudge /> : null}
@@ -717,16 +679,22 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
           href={`${backToChooserHref}?path=direct`}
           icon={Calendar}
           title="I have a date in mind"
-          description="Pick from the calendar and see what makes your date beautiful."
+          description={voice === 'wedding' ? 'Pick from the calendar and see what makes your date beautiful.' : 'Pick it from the calendar.'}
           accent="terracotta"
         />
-        <PathCard
-          href={`${backToChooserHref}?path=guided`}
-          icon={Heart}
-          title="Help me pick a meaningful one"
-          description="Four soft questions about what matters to you, then five date suggestions that resonate."
-          accent="terracotta"
-        />
+        {voice === 'solemn' ? null : (
+          <PathCard
+            href={`${backToChooserHref}?path=guided`}
+            icon={Heart}
+            title={voice === 'wedding' ? 'Help me pick a meaningful one' : 'Help me pick one'}
+            description={
+              voice === 'wedding'
+                ? 'Four soft questions about what matters to you, then five date suggestions that resonate.'
+                : 'Tell us the dates that matter to you, then choose from five suggestions.'
+            }
+            accent="terracotta"
+          />
+        )}
         <NotReadyForm eventId={eventId} />
       </div>
 

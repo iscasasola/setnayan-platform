@@ -358,7 +358,7 @@ type Props = {
   /** 🖼 The guest's own earlier shots in this event's Memories (server-read,
    *  newest first) — the rest of "My shots" after this visit's (owner
    *  2026-10-24: this phone's shots, as a sheet over the camera). */
-  myShots?: ReadonlyArray<{ id: string; url: string; clipUrl?: string | null }> | null;
+  myShots?: ReadonlyArray<{ id: string; url: string; clipUrl?: string | null; sourceTable?: 'papic_photos' | 'papic_guest_captures' }> | null;
   /** 🔌 A4-61: the earlier-shots read FAILED — the sheet says so instead of "Your shots land here". */
   myShotsUnread?: boolean;
   /** 🔌 A4-65: the live soft-stop line (`papic_event_pool_config.soft_stop_pct`); null = unread → last-resort default. */
@@ -772,6 +772,9 @@ export function PapicGuestCapture({
   const [shotsOpen, setShotsOpen] = useState(false);
   // This visit's shots, newest first — small copies, kept for the sheet.
   const [sessionShots, setSessionShots] = useState<MyShot[]>([]);
+  // 🗑 What the event calls each shot this page saw it take in (phone id → event id), and the ones deleted since.
+  const [sentAs, setSentAs] = useState<Record<string, string>>({});
+  const [deletedShots, setDeletedShots] = useState<ReadonlySet<string>>(new Set());
   // Shots a reload found still on the phone.
   const shotsLeft = useShotsLeftFromBefore(lane, eventId, shotOwner);
   const snippetDownAtRef = useRef(0);
@@ -1457,6 +1460,8 @@ export function PapicGuestCapture({
           setRemaining(Math.max(0, b.remaining - unsent));
           setCountUnread(false);
         }
+        const sentId = b.captureId;
+        if (sentId) setSentAs((was) => ({ ...was, [e.shot.id]: sentId }));
         // 🏆 A shot that played a challenge completes it now that the event has it (any shot, not only the latest).
         if (b.captureId) challengesRef.current.recorded(e.shot.id, b.captureId);
         // Kwento + scan-to-tag anchor on the LATEST shot only.
@@ -2275,12 +2280,28 @@ export function PapicGuestCapture({
      the earlier ones already in this event's Memories (the sheet marks waiting). */
   const earlierIds = new Set((myShots ?? []).map((sh) => sh.id));
   const drawnIds = new Set(sessionShots.map((sh) => sh.id));
-  const myShotsList: MyShot[] = [
-    ...sessionShots,
+  /* 🗑 Each carries what the event calls it, which is what Delete needs. A seat camera shows no Delete: a seat is not a
+     guest's own pass. */
+  const sent = (id: string | null | undefined, sourceTable: 'papic_photos' | 'papic_guest_captures' = 'papic_guest_captures') =>
+    id && !seat ? { sourceTable, sourceId: id } : null;
+  // The page's own list is read again after a delete, and then it names this visit's shots too: each is drawn once.
+  const drawnSent = new Set(sessionShots.map((sh) => sentAs[sh.id]).filter(Boolean));
+  const left = shotsLeft.map((sh) => ({ ...sh, captureId: sh.captureId ?? sentAs[sh.id] ?? null }));
+  const allMyShots: MyShot[] = [
+    ...sessionShots.map((sh) => ({ ...sh, sent: sent(sentAs[sh.id]) })),
     // …and the ones still sending when this page was opened, unless the event already listed them.
-    ...shotsLeft.filter((sh) => !drawnIds.has(sh.id) && !(sh.captureId && earlierIds.has(sh.captureId))),
-    ...(myShots ?? []).map((sh) => ({ id: sh.id, url: sh.url, media: sh.clipUrl ? ('clip' as const) : ('photo' as const), playUrl: sh.clipUrl ?? null })),
+    ...left.filter((sh) => !drawnIds.has(sh.id) && !(sh.captureId && earlierIds.has(sh.captureId))).map((sh) => ({ ...sh, sent: sent(sh.captureId) })),
+    ...(myShots ?? [])
+      .filter((sh) => !drawnSent.has(sh.id))
+      .map((sh) => ({ id: sh.id, url: sh.url, media: sh.clipUrl ? ('clip' as const) : ('photo' as const), playUrl: sh.clipUrl ?? null, sent: sent(sh.id, sh.sourceTable) })),
   ];
+  const myShotsList = allMyShots.filter((sh) => !deletedShots.has(sh.sent?.sourceId ?? sh.id));
+  const onShotDeleted = (shot: MyShot) => {
+    const gone = shot.sent?.sourceId ?? shot.id;
+    setDeletedShots((was) => new Set(was).add(gone));
+    // The thumbnail beside the shutter is the newest shot: never one that is gone.
+    if (myShotsList[0]?.id === shot.id) setThumb(myShotsList[1]?.url ?? null);
+  };
 
   /* 📷 The Pro dress prints the event's logo on the shutter's aperture blades (whole while it is shut); free keeps the
      cream blades. One shutter for every event (owner 14 Dec 2026). */
@@ -2948,6 +2969,7 @@ export function PapicGuestCapture({
         eventName={eventName}
         sub={shotsSub}
         onAddFromPhone={uploadOwner && !seat ? openPhone : null}
+        onDeleted={onShotDeleted}
       />
       <AddFromPhoneSheet
         open={phoneOpen}

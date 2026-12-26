@@ -27,6 +27,7 @@ import { formatCount } from '@/lib/format-number';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import type { UploaderSnapshot } from '@/lib/papic-upload/replayer';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
+import { DeleteMyShot } from '@/app/[slug]/_components/delete-my-shot';
 import { SaveToPhotos } from './save-to-photos';
 
 export type MyShot = {
@@ -40,6 +41,8 @@ export type MyShot = {
   waiting?: boolean;
   /** 📲 Added from the phone's gallery: "from your phone", or "with <hosts>" while the couple checks it first. */
   note?: string;
+  /** 🗑 The shot as the event knows it. Absent until the event has it (and on a seat camera): no Delete is drawn. */
+  sent?: { sourceTable: 'papic_photos' | 'papic_guest_captures'; sourceId: string } | null;
 };
 
 /** This event's guest shots still on the phone, not yet recorded by the event. */
@@ -226,6 +229,7 @@ export function MyShotsSheet({
   eventId,
   eventName,
   onAddFromPhone,
+  onDeleted,
   sub,
 }: {
   open: boolean;
@@ -241,13 +245,17 @@ export function MyShotsSheet({
    * this guest has no camera of their own to add with (no owner tag), and the button is not drawn.
    */
   onAddFromPhone: (() => void) | null;
+  /** 🗑 The guest deleted this one: it leaves the camera's own list. */
+  onDeleted: (shot: MyShot) => void;
   /** The line under the title — how many from this phone, and the credits line the camera used to carry on top. */
   sub?: ReactNode;
 }) {
   const snap = usePapicUploads();
   const waiting = unsentIds(snap, eventId);
   const shots = given.map((s) => (waiting.has(s.id) ? { ...s, waiting: true } : s));
-  const [viewing, setViewing] = useState<MyShot | null>(null);
+  const [opened, setViewing] = useState<MyShot | null>(null);
+  // The shot as it stands now: one opened while it was still sending gets its Delete once the event has it.
+  const viewing = opened ? (shots.find((s) => s.id === opened.id) ?? opened) : null;
   const [drag, setDrag] = useState(0);
   const startY = useRef<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -398,6 +406,20 @@ export function MyShotsSheet({
               {viewing.media === 'clip' && !viewing.playUrl ? null : (
                 <LightboxSaveButton url={viewing.playUrl ?? viewing.url} onPaper filename={viewing.media === 'clip' ? 'My Papic clip.mp4' : 'My Papic shot.jpg'} />
               )}
+              {viewing.sent && !viewing.waiting ? (
+                <DeleteMyShot
+                  key={viewing.sent.sourceId}
+                  onPaper
+                  eventId={eventId}
+                  sourceTable={viewing.sent.sourceTable}
+                  sourceId={viewing.sent.sourceId}
+                  video={viewing.media === 'clip'}
+                  onDeleted={() => {
+                    setViewing(null);
+                    onDeleted(viewing);
+                  }}
+                />
+              ) : null}
               <button
                 type="button"
                 onClick={() => setViewing(null)}

@@ -6,7 +6,7 @@ import { createProgramCanvas, type ProgramCanvas } from '@/lib/encoder/program-c
 import { PROGRAM_FPS } from '@/lib/encoder/audio-clock';
 import { createAudioMixer, type AudioMixer } from '@/lib/encoder/audio-mixer';
 import { createEncoderSession, sessionStillRuns, type EncoderSession } from '@/lib/encoder/encoder-session';
-import { forgetShow, rememberShow, resumeShowAt } from '@/lib/encoder/show-memory';
+import { forgetShow, rememberShow, resumeShowAt, showGoesOn } from '@/lib/encoder/show-memory';
 import { guardGoLive } from '@/lib/encoder/go-live-guard';
 import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
 import type { ResolvedOverlays } from '@/lib/live-studio-overlays';
@@ -60,10 +60,11 @@ import { useCameraFeeds, useRunner } from './camera-feeds';
  * May this screen's encoder run? It starts only where the show is run. Once it runs, it goes on while another screen has
  * the pictures and can't send: the line to YouTube stays open on the "no picture" card, in silence, and picture and
  * sound come back with the cameras, without a restart and without a press. Only another screen that sends stops it, and
- * not within the first second: two screens may need a moment to settle.
+ * not within the first second: two screens may need a moment to settle. A page loaded again while it was sending goes on
+ * the same way: the app still holds its line open.
  */
-function useKeepsSending(role: RunnerRole, otherSends: SendsBy): boolean {
-  const [may, setMay] = useState(role === 'runs');
+function useKeepsSending(eventId: string, role: RunnerRole, otherSends: SendsBy): boolean {
+  const [may, setMay] = useState(() => role === 'runs' || resumeShowAt(eventId) !== null);
   useEffect(() => {
     if (role === 'runs') setMay(true);
     if (role !== 'stands-by' || !otherSends) return;
@@ -77,12 +78,15 @@ export function DesktopEncoderHost({
   eventId,
   air,
   isLive,
+  airUnknown,
   streamingEnabled,
   overlays,
 }: {
   eventId: string;
   air: ProgramAirDecision;
   isLive: boolean;
+  /** The page could not find out whether the event is on air: that is no reason to stop, and none to start. */
+  airUnknown: boolean;
   streamingEnabled: boolean;
   overlays: {
     resolved: ResolvedOverlays | null;
@@ -122,11 +126,15 @@ export function DesktopEncoderHost({
   // Every render, because these come fresh from the server each time; the same values send nothing.
   useEffect(() => canvasRef.current?.update({ air, overlays }));
 
+  const wasLive = useRef<boolean | null>(null);
+  if (!airUnknown) wasLive.current = isLive;
+  const live = airUnknown ? showGoesOn(wasLive.current, resumeShowAt(eventId) !== null) : isLive;
+
   const { role, otherSends, saySends } = useRunner();
-  const mayEncode = useKeepsSending(role, otherSends);
+  const mayEncode = useKeepsSending(eventId, role, otherSends);
   const roleNow = useRef(role);
   roleNow.current = role;
-  const canEncode = isLive && streamingEnabled && isTauri();
+  const canEncode = live && streamingEnabled && isTauri();
   const shouldRun = canEncode && mayEncode;
 
   // Before this page has asked who runs the show: a reload of a page that was sending is one that sends.
@@ -134,6 +142,15 @@ export function DesktopEncoderHost({
     if (!canEncode || resumeShowAt(eventId) === null) return;
     saySends('app', true);
   }, [canEncode, eventId, saySends]);
+
+  // Taken off air while this page was being loaded: nothing here ever started, so nothing would stop what the app still
+  // holds open. The line to YouTube would stay open, and the app would count as in the middle of a show.
+  useEffect(() => {
+    if (live || resumeShowAt(eventId) === null) return;
+    forgetShow();
+    const shell = isTauri() ? tauri() : null;
+    for (const command of ['encoder_stop', 'stop_keep_awake']) void shell?.core.invoke(command, {}).catch(() => {});
+  }, [live, eventId]);
 
   useEffect(() => {
     if (!shouldRun) return;

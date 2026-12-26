@@ -150,12 +150,14 @@ export async function applyClaimAutoLink(args: {
         follower_user_id: uid,
         vendor_profile_id: args.claimedVendorProfileId,
       }));
-      await admin
+      const { error: followErr } = await admin
         .from('vendor_follows')
         .upsert(rows, {
           onConflict: 'follower_user_id,vendor_profile_id',
           ignoreDuplicates: true,
         });
+      // The claim goes on without the follow, as before; the refusal is said in the log.
+      if (followErr) console.error('[supabase-error] lib/vendor-claim-link.server.ts · from:vendor_follows.upsert', followErr);
     }
 
     // 4b. Tell the couple there is something to approve — IN THE APP, never an

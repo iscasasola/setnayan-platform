@@ -496,7 +496,7 @@ test('the card prints BOTH numbers around the changes, from the same arithmetic'
   const card = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
   const at = card.indexOf('Changes since you booked');
   assert.ok(at >= 0, 'the change section is gone — re-anchor');
-  const end = card.indexOf("{priceSource === 'manual'", at);
+  const end = card.indexOf("priceSource === 'manual'", at);
   assert.ok(end > at, 'the change section no longer sits above the manual-entry block — re-anchor');
   const section = card.slice(at, end);
   assert.ok(

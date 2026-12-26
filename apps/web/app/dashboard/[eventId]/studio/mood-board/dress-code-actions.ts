@@ -36,7 +36,7 @@ import { withSecondPicksCarried, type SecondPicks } from '@/lib/attire-rows';
 import { roleLabel } from '@/lib/entourage';
 import type { GuestRole } from '@/lib/guests';
 import { getCurrentUser } from '@/lib/auth';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { draftEventsAndReturn, draftedEventColumn, isHubDraftWrite } from '@/lib/hub-draft-store';
 import { detailsItemHref } from '@/lib/maker-details-items';
 
@@ -274,7 +274,7 @@ export async function updateDressCode(
   // The same validated config, into the couple's draft; guests keep the live
   // dress code until Apply.
   if (isHubDraftWrite(formData)) {
-    await requireHostMembership(eventId);
+    await requireActingSeat(eventId);
     // 👗 The second picks this form cannot show are carried from the config it replaces — the drafted one when
     // there is one, else live (a failed read throws: replacing what could not be read would drop them unseen).
     const drafted = await draftedEventColumn(eventId, 'dress_code_config');
@@ -359,7 +359,7 @@ export async function updateDressCodeLists(eventId: string, formData: FormData):
   const supabase = await createClient();
 
   if (isHubDraftWrite(formData)) {
-    await requireHostMembership(eventId);
+    await requireActingSeat(eventId);
     // Build on the DRAFTED config when there is one (a failed read throws —
     // building on live then would overwrite the couple's drafted dress code).
     const drafted = await draftedEventColumn(eventId, 'dress_code_config');

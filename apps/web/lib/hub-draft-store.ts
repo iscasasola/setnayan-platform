@@ -54,7 +54,7 @@ import {
  *
  * 🔑 THE COUPLE'S OWN SESSION, NOT THE ADMIN CLIENT, for every draft write. The
  * table's RLS (hosts of the event, never a guest — see the migration) is then the
- * real fence, under the writers' own `requireHostMembership*` gate.
+ * real fence, under the writers' own `requireActingSeat*` gate.
  */
 
 type SessionClient = Awaited<ReturnType<typeof createClient>>;

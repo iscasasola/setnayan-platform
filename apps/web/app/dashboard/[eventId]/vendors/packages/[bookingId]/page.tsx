@@ -33,6 +33,7 @@ import {
   snapshotChargeLines,
   snapshotChargeTotalCentavos,
 } from '@/lib/package-pricing-snapshot';
+import { bookedPackage, readAgreedPackage } from '@/lib/package-agreed-copy';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ContactShortlistVendorButton } from '../../_components/contact-shortlist-vendor-button';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
@@ -62,12 +63,21 @@ export default async function PackageBookingPage({ params }: Props) {
   if (!booking) notFound();
   const typedBooking = booking as EventVendorPackageRow;
 
-  const { data: pkgRow } = await supabase
+  // The live package, for a booking made before the copy existed. A booking with its copy reads the copy, also when the
+  // shop has taken the package offline and this read answers nothing.
+  const { data: pkgRow, error: pkgError } = await supabase
     .from('vendor_packages')
     .select(VENDOR_PACKAGE_SELECT)
     .eq('package_id', typedBooking.package_id)
     .maybeSingle();
-  if (!pkgRow) notFound();
+  if (pkgError) {
+    logQueryError(
+      'CouplePackageBookingPage.package',
+      pkgError,
+      { event_id: eventId, package_id: typedBooking.package_id },
+      'graceful_degrade',
+    );
+  }
 
   // ⚠ THIS IS A MONEY DOCUMENT AND THESE ARE ITS LINES. Supabase RESOLVES with
   // ⚠ { error } rather than throwing, so a refused read arrives as `data: null`,
@@ -99,10 +109,17 @@ export default async function PackageBookingPage({ params }: Props) {
       'graceful_degrade',
     );
   }
-  const itemsMeasured = !itemsError && itemsRows !== null;
+  const booked = bookedPackage(typedBooking, {
+    row: pkgRow as VendorPackageRow | null,
+    items: itemsRows as VendorPackageItemRow[] | null,
+  });
+  // A refused read is not "there is no such booking".
+  if (!booked && pkgError) throw new Error(pkgError.message);
+  if (!booked) notFound();
+  const itemsMeasured = readAgreedPackage(typedBooking) !== null || (!itemsError && itemsRows !== null);
 
   const pkg: VendorPackageWithItems = {
-    ...(pkgRow as VendorPackageRow),
+    ...booked,
     // FOLLOW-UPS ARE NOT PART OF THIS BOOKING'S LIST. Unlike every other
     // surface, the two lists below split on `removed_item_ids` alone and never
     // consult `is_default_included` — so a follow-up would be printed under
@@ -111,7 +128,7 @@ export default async function PackageBookingPage({ params }: Props) {
     // (`keptItems` in @/lib/vendor-packages); this keeps the receipt honest
     // about it too. A PICKED follow-up gets listed here by the renderer slice,
     // which knows which option was chosen.
-    items: ((itemsRows ?? []) as VendorPackageItemRow[]).filter(
+    items: booked.items.filter(
       (i) => i.parent_option_id == null,
     ),
   };

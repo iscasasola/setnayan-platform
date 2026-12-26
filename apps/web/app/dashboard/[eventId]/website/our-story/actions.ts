@@ -30,7 +30,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { eventHubPartActive } from '@/lib/couple-website-pro';
 import { revalidateGuestSite } from '@/lib/revalidate-site';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { draftEventsAndReturn, draftedEventColumn, isHubDraftWrite } from '@/lib/hub-draft-store';
 import { screenNewPhotoRefs } from '@/lib/love-story-screen';
 import { ourEventPhotoRefs } from './_components/our-events-read';
@@ -65,7 +65,7 @@ export async function updateOurStory(eventId: string, formData: FormData): Promi
   // couple's draft, built on what they already drafted (a moment added in the
   // scrapbook must survive a words save) — guests keep the live story until Apply.
   const drafting = isHubDraftWrite(formData);
-  if (drafting) await requireHostMembership(eventId);
+  if (drafting) await requireActingSeat(eventId);
 
   // Read the stored blob first so unedited/unknown keys survive the merge.
   const { data: current, error: currentError } = await supabase
@@ -192,7 +192,7 @@ export async function loveStoryMomentAction(eventId: string, formData: FormData)
      the first), and the cap and the photo screen below run exactly as live:
      both are the server's, whichever way the save is going. */
   const drafting = isHubDraftWrite(formData);
-  if (drafting) await requireHostMembership(eventId);
+  if (drafting) await requireActingSeat(eventId);
   const { data: current, error: readError } = await supabase
     .from('events')
     .select('love_story')

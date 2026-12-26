@@ -77,7 +77,7 @@ const ASKS: ReadonlyArray<readonly [file: string, fn: string, asks: string, befo
   ['app/vendor-dashboard/clients/[eventId]/actions.ts', 'vendorMarkServiceComplete', 'await mayChangeClient(', 'createAdminClient()'],
   ['app/vendor-dashboard/messages/[threadId]/pax-actions.ts', 'resolve', 'await mayChangeClient(', 'resolveLivePax('],
   ['app/vendor-dashboard/services/actions.ts', 'commitVendorService', "dutyMay(standing?.duty, 'shop_page')", "'save_vendor_service'"],
-  ['app/dashboard/[eventId]/actions.ts', 'setPlanningMode', 'await requireHostMembershipOrThrow(eventId)', 'createAdminClient()'],
+  ['app/dashboard/[eventId]/actions.ts', 'setPlanningMode', 'await requireActingSeatOrThrow(eventId)', 'createAdminClient()'],
   ['app/dashboard/[eventId]/date-selection/actions.ts', 'setCeremonyTypeFromFlow', 'await getHostUserId(eventId)', 'createAdminClient()'],
   ['app/dashboard/[eventId]/studio/patiktok/actions.ts', 'matchPatiktokFace', 'await viewerHostsThisEvent(input.eventId)', 'createAdminClient()'],
 ];

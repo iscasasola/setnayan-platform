@@ -9,7 +9,7 @@ import { parseSponsorTier, parseSponsorSide, sponsorGuestSide } from '@/lib/even
 import { SPONSOR_ROLE_BY_TIER, sponsorTierOfRole, takeSponsorRole } from '@/lib/sponsor-guests';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { generateEventConnections } from '@/app/dashboard/(account)/people/actions';
-import { refuseLimitedHelper, requireHostMembershipOrThrow } from '@/lib/host-gate';
+import { refuseLimitedHelper, requireActingSeatOrThrow } from '@/lib/host-gate';
 
 /**
  * Iteration · Principal + Secondary Sponsor coordination — server actions.
@@ -27,7 +27,7 @@ import { refuseLimitedHelper, requireHostMembershipOrThrow } from '@/lib/host-ga
 
 // The shared throwing host gate (lib/host-gate.ts) with this page's own words — this file carried a copy.
 const requireSponsorHost = (eventId: string): Promise<string> =>
-  requireHostMembershipOrThrow(eventId, 'Forbidden — only current hosts can manage sponsors.');
+  requireActingSeatOrThrow(eventId, 'Forbidden — only current hosts can manage sponsors.');
 
 function clean(value: FormDataEntryValue | null, max = 200): string {
   if (typeof value !== 'string') return '';

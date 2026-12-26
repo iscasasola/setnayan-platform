@@ -41,6 +41,8 @@ import type { QueuedSupplierScan, SupplierScanNote } from '@/lib/offline/supplie
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { Explain } from '@/app/_components/explain';
 import { ActionButton } from '@/components/action-button';
+import { useToast } from '@/app/_components/toast/toast-provider';
+import { formatCount } from '@/lib/format-number';
 import { NO_CAMERA_ACCESS, useLiveQrScan } from '@/lib/use-live-qr-scan';
 import { useNfcTagReader } from '@/app/_components/use-nfc-tag-reader';
 import { guestTokenFromTag, nfcReadFailureCopy } from '@/lib/nfc-tag';
@@ -128,6 +130,7 @@ export function SupplierClaimScanner({
   const [countRetrying, startCountRetry] = useTransition();
   const [answer, setAnswer] = useState<ScanAnswer | null>(initialAnswer);
   const router = useRouter();
+  const toast = useToast();
   const retryCount = () =>
     startCountRetry(() => {
       // one-render: keep (retry) — a person's Try again after the count's read failed; no server action ran before it.
@@ -267,7 +270,7 @@ export function SupplierClaimScanner({
           reply.op === 'claim' ? reply.result : { outcome: 'refused', message: 'Something stopped the scan. Try again.' },
           picked,
         );
-        setAnswer(a.outcome === 'already' || a.outcome === 'added' ? { ...a, mode: service.mode } : a);
+        setAnswer(a.outcome === 'already' || a.outcome === 'added' || a.outcome === 'no_session' ? { ...a, mode: service.mode } : a);
         // The count moves with the answer — a save never resets the screen.
         setTallies((all) => {
           const t = all[service.coverageId];
@@ -353,15 +356,48 @@ export function SupplierClaimScanner({
       const t = all[service.coverageId];
       return t ? { ...all, [service.coverageId]: { ...t, ordered: Math.max(0, t.ordered - told), ready: t.ready + told } } : all;
     });
+  /** A shot closed (Done · Next group · Finish): the count follows; an empty one gives its number back. */
+  const shotClosed = (outcome: 'done' | 'cancelled' | 'none_open') =>
+    setTallies((all) => {
+      const t = all[service.coverageId];
+      if (!t) return all;
+      if (outcome === 'cancelled') {
+        return { ...all, [service.coverageId]: { ...t, open: null, sessions: Math.max(0, t.sessions - 1), lastNumber: t.open ? t.open.number - 1 : t.lastNumber } };
+      }
+      return { ...all, [service.coverageId]: { ...t, open: null } };
+    });
+  // 📷 Roaming's Finish: close the last shot, then the camera goes. If it did not get through, the shot is still open and
+  // the page behind shows it with its own Done — never a shot quietly left behind.
+  const [finishing, setFinishing] = useState(false);
+  const [shotWorking, setShotWorking] = useState(false);
+  const finishRoaming = async () => {
+    if (!tally?.open) return;
+    setFinishing(true);
+    await supplierScan({ op: 'session_done', eventId, coverageId: service.coverageId, prints: null })
+      .then((reply) => {
+        if (reply.op !== 'session_done' || !reply.result.ok) {
+          toast.error('The last shot is still open. Close it here.');
+          return;
+        }
+        const r = reply.result;
+        shotClosed(r.outcome);
+        if (r.outcome === 'done') toast.success(`${scanNumberLabel(r.number)} · ${formatCount(r.guests)} ${r.guests === 1 ? 'guest' : 'guests'}`);
+      })
+      .catch(() => toast.error('No signal. The last shot is still open. Close it here when the signal is back.'))
+      .finally(() => setFinishing(false));
+  };
   const shot = (shotLook: 'page' | 'group' | 'roaming') =>
     isSessionMode(service.mode) && tally ? (
       <ShotPanel
+        key={`${service.coverageId}-${shotLook}`}
         roaming={service.mode === 'roaming'}
         look={shotLook}
         tally={tallyWords(service.mode, tally)}
         eventId={eventId}
         coverageId={service.coverageId}
         open={tally.open}
+        checking={busy || finishing}
+        onWorking={setShotWorking}
         onOpened={(number, guests) =>
           setTallies((all) => {
             const t = all[service.coverageId];
@@ -370,14 +406,7 @@ export function SupplierClaimScanner({
         }
         onClosed={(outcome) => {
           setAnswer(null);
-          setTallies((all) => {
-            const t = all[service.coverageId];
-            if (!t) return all;
-            if (outcome === 'cancelled') {
-              return { ...all, [service.coverageId]: { ...t, open: null, sessions: Math.max(0, t.sessions - 1), lastNumber: t.open ? t.open.number - 1 : t.lastNumber } };
-            }
-            return { ...all, [service.coverageId]: { ...t, open: null } };
-          });
+          shotClosed(outcome);
         }}
       />
     ) : null;
@@ -562,6 +591,8 @@ export function SupplierClaimScanner({
           onNoteOk={(id) => void dismissNote(id)}
           numbers={() => <NumbersList key={service.coverageId} eventId={eventId} coverageId={service.coverageId} numbers={numbers} onReady={readyMoved} />}
           session={look === 'one' ? null : shot(look)}
+          onFinish={finishRoaming}
+          finishWaits={busy || finishing || shotWorking}
           onDone={done}
         />
       ) : null}

@@ -128,7 +128,7 @@ export type ScanAnswer =
   | { outcome: 'added'; number: number; guests: number; name?: string | null; mode?: ScanMode }
   | { outcome: 'in_session'; number: number; guests: number; name?: string | null }
   | { outcome: 'picked_up'; number: number; claimed: number; of: number; name?: string | null }
-  | { outcome: 'no_session' }
+  | { outcome: 'no_session'; mode?: ScanMode }
   | { outcome: 'already'; number: number | null; name?: string | null; mode?: ScanMode }
   | { outcome: 'not_guest' }
   | { outcome: 'unreadable' }
@@ -185,7 +185,7 @@ export function scanAnswerWords(a: ScanAnswer): ScanWords {
     case 'picked_up':
       return { tone: 'ok', title: `✓ ${scanNumberLabel(a.number)} · ${formatCount(a.claimed)} of ${formatCount(a.of)} claimed`, line: a.name ?? null };
     case 'no_session':
-      return { tone: 'quiet', title: 'No shot open', line: 'Tap New shot before the photo, or wait until their number is Ready.' };
+      return { tone: 'quiet', title: 'No shot open', line: `${a.mode === 'roaming' ? 'Tap Start scanning' : 'Tap New shot'} before the photo, or wait until their number is Ready.` };
     case 'already':
       return {
         tone: 'warn',

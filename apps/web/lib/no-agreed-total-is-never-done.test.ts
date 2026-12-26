@@ -31,7 +31,8 @@ function client(c: Case) {
   };
   const answer = (data: Row[]) => {
     const q: Row = { then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok, no) };
-    for (const m of ['select', 'eq', 'in', 'is', 'not', 'gte', 'order', 'limit']) q[m] = () => q;
+    for (const m of ['select', 'eq', 'in', 'is', 'gte', 'order', 'limit']) q[m] = () => q;
+    q.not = (col: string, op: string, v: unknown) => (op === 'is' && v === null ? answer(data.filter((r) => r[col] != null)) : q);
     q.maybeSingle = async () => ({ data: data[0] ?? null, error: null });
     return q;
   };

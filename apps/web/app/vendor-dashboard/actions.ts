@@ -1,6 +1,7 @@
 'use server';
 
 import { shopSaveRefused } from '@/lib/shop-save-refused';
+import { shopWriter } from '@/lib/shop-words.server';
 import { parseVenueSize } from '@/lib/venue-size';
 import { shopPath } from '@/lib/shop-address';
 import { DEFAULT_LOGO_FRAME, formCarriesLogoFrame, logoFrameColumns, logoNeedsQrScan, readLogoFrameFromForm } from '@/lib/open-shop-logo';
@@ -1262,10 +1263,11 @@ export async function updateVendorWebsiteField(
     if (pin) return { ok: false, error: pin };
   }
 
-  const { error } = await supabase
+  const { error } = await shopWriter(supabase, patch)
     .from('vendor_profiles')
     .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('vendor_profile_id', shopId);
+    .eq('vendor_profile_id', shopId)
+    .eq('user_id', user.id);
   if (error) {
     // Surface the common slug-collision case with friendly copy.
     return { ok: false, error: shopSaveRefused(`updateVendorWebsiteField · ${field}`, error) };
@@ -1353,10 +1355,11 @@ export async function applyVendorPageDraft(
     if (pin) return { ok: false, error: `Nothing was applied. ${pin}` };
   }
 
-  const { error } = await supabase
+  const { error } = await shopWriter(supabase, patch)
     .from('vendor_profiles')
     .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('vendor_profile_id', shopId);
+    .eq('vendor_profile_id', shopId)
+    .eq('user_id', user.id);
   if (error) return { ok: false, error: 'Your page could not be updated just now. Nothing was changed — please try again.' };
 
   revalidateShopPage(shopId);

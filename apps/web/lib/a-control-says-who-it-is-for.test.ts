@@ -57,7 +57,7 @@ test('an accepted quote offers Book to a host, and tells anybody else that it wa
   assert.equal(at({ mayAnswer: false, mayBook: true }).offerLock, true, 'while a coordinator may propose a booking');
   assert.equal(at({ mayAnswer: false, handshake: 'requested' }).note, 'Accepted · the hosts asked them to confirm the booking');
   assert.match(src('app/proposals/[publicId]/page.tsx'), /lockTarget && !mayBook \?/);
-  assert.match(src('app/dashboard/[eventId]/orders/page.tsx'), /const mayOrder = member\?\.member_type === 'couple'/);
+  assert.match(src('app/dashboard/[eventId]/orders/page.tsx'), /const mayOrder = memberError != null \|\| member\?\.member_type === 'couple';/);
 });
 
 test('the sponsors and the paperwork close as the server closes them: no part opens them to a seat', () => {

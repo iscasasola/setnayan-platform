@@ -3,6 +3,7 @@ import { routes } from '@/lib/routes';
 import { redirect } from 'next/navigation';
 import { Plus, Receipt } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { getCurrentUser } from '@/lib/auth';
 import {
@@ -62,8 +63,10 @@ export default async function CoupleOrdersPage({ params, searchParams }: Props) 
    */
   const storeShell = await isStoreShellRequest();
   // Only a host orders and pays (owner 21 Nov 2026). The layout asked this same question, so this is its answer.
-  const { data: member } = await eventMemberTypeOnce(supabase, eventId, user.id);
-  const mayOrder = member?.member_type === 'couple';
+  // An answer that did not arrive takes nothing away: the button stays, and the order itself still asks.
+  const { data: member, error: memberError } = await eventMemberTypeOnce(supabase, eventId, user.id);
+  if (memberError) logQueryError('OrdersPage (event_members)', memberError, { event_id: eventId }, 'graceful_degrade');
+  const mayOrder = memberError != null || member?.member_type === 'couple';
 
   const flash =
     search.self_comp === '1'

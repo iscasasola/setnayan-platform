@@ -20,6 +20,7 @@
 import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { mayAnswerQuotes, mayProposePrice } from '@/lib/quote-answer-right';
 import { createClient } from '@/lib/supabase/client';
+import type { AskSender } from '@/lib/ask-sender';
 import { askKindOf, quoteLinesOf } from '@/lib/chat-deal';
 import { logPayment } from '@/app/dashboard/[eventId]/budget/actions';
 import { loadCatalogueExtrasForQuote } from '@/app/vendor-dashboard/messages/[threadId]/proposal-actions';
@@ -303,6 +304,8 @@ export type ChangeAskRow = {
   kind?: 'words' | 'counter' | 'plan';
   /** A coordinator without Budget & payments: the amount and plan rows are withheld ("₱ — hosts only"). */
   moneyHidden?: boolean;
+  /** Who on the hosts' side sent it (`lib/ask-sender.ts`) — said to that side only. */
+  sender?: AskSender;
 };
 
 type AskDbRow = {
@@ -320,6 +323,9 @@ type AskDbRow = {
   answer_proposal_id: string | null;
   kind?: 'words' | 'counter' | 'plan' | null;
   money_hidden?: boolean | null;
+  sender_is_you?: boolean | null;
+  sender_name?: string | null;
+  sender_seat?: AskSender['seat'];
 };
 
 function askOf(r: AskDbRow): ChangeAskRow {
@@ -338,6 +344,7 @@ function askOf(r: AskDbRow): ChangeAskRow {
     answerProposalId: r.answer_proposal_id,
     kind: askKindOf(r),
     moneyHidden: r.money_hidden === true,
+    sender: { isYou: r.sender_is_you ?? undefined, name: r.sender_name, seat: r.sender_seat },
   };
 }
 

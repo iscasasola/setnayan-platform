@@ -224,7 +224,7 @@ test('a booked package takes a new name and nothing else; a declined ask and a r
   assert.equal((await save(mine.uid, mine.shop, w.pkg, pack({ includes_setnayan_gift: true }), null)).status, 'booked');
   assert.equal((await save(mine.uid, mine.shop, w.pkg, pack({ package_name: 'New name' }), null)).status, 'ok');
   assert.deepEqual(await holds(w.pkg), { package_name: 'New name', total: 8_000_000, is_active: false, lines: MENU });
-  await run(w.couple, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1`, [w.booking]);
+  await set(`UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1`, [w.booking]);
   assert.equal(await kept(mine.uid), 0);
 
   const asked = await lock(true);
@@ -562,29 +562,22 @@ test('a supplier row that goes first leaves the booking without it, for a couple
   assert.equal((await run(w.couple, `DELETE FROM public.event_vendors WHERE vendor_id = $1 RETURNING vendor_id`, [w.anchor])).length, 1);
   const main = await id(`SELECT COALESCE(primary_event_vendor_id::text, 'none') FROM public.event_vendor_packages WHERE booking_id = $1`, [w.booking]);
   assert.equal(main, 'none');
-  assert.equal((await run(w.couple, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1 RETURNING booking_id`, [w.booking])).length, 1);
 });
 
 test('a host cannot write the agreed figures, the copy, a yes or somebody else’s line', async () => {
   const w = await lock(true);
   const x = await lock();
   const at = (sql: string, args: unknown[] = []) => run(w.couple, `UPDATE public.event_vendor_packages SET ${sql} WHERE booking_id = '${w.booking}' RETURNING booking_id`, args);
-  for (const sql of [`total_locked_centavos = 1`, `customizations_json = '{}'`, `remaining_consumable_centavos = 1`, `package_id = package_id`, `event_id = event_id`, `locked_at = now()`]) {
+  for (const sql of [`total_locked_centavos = 1`, `customizations_json = '{}'`, `remaining_consumable_centavos = 1`, `package_id = package_id`, `event_id = event_id`, `locked_at = now()`, `status = 'locked'`, `status = 'released'`, `released_at = now()`]) {
     await assert.rejects(at(sql), /permission denied/, sql);
   }
-  await assert.rejects(at(`status = 'locked'`), /package_booking_is_only_released/);
-  await assert.rejects(at(`status = 'released'`), /package_booking_is_only_released/);
-  await assert.rejects(at(`released_at = now()`), /release_date/);
   await assert.rejects(at(`primary_event_vendor_id = $1`, [x.anchor]), /main_line_is_its_own/);
   await assert.rejects(run(w.couple, `INSERT INTO public.event_vendor_packages (event_id, package_id) VALUES ($1, $2)`, [w.event, w.pkg]), /permission denied/);
   await assert.rejects(run('anon', `UPDATE public.event_vendor_packages SET status = 'released'`), /permission denied/);
   await assert.rejects(run('anon', `DELETE FROM public.event_vendor_packages`), /permission denied/);
   for (const uid of [x.couple, mine.uid]) {
-    assert.equal((await run(uid, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1 RETURNING booking_id`, [w.booking])).length, 0);
+    assert.equal((await run(uid, `UPDATE public.event_vendor_packages SET primary_event_vendor_id = NULL WHERE booking_id = $1 RETURNING booking_id`, [w.booking])).length, 0);
   }
-  await at(`status = 'released', released_at = now()`);
-  await assert.rejects(at(`status = 'considering'`), /package_booking_is_only_released/);
-  await assert.rejects(at(`released_at = now() + interval '1 day'`), /release_date/);
   assert.equal((await run(w.couple, `SELECT total_locked_centavos FROM public.event_vendor_packages WHERE booking_id = $1`, [w.booking])).length, 1, 'the couple reads their booking');
 });
 

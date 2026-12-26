@@ -26,6 +26,7 @@ import {
   Handshake,
   MessageSquareWarning,
   ShieldCheck,
+  KeyRound,
   type LucideIcon,
   Receipt,
   Copy,
@@ -88,6 +89,7 @@ export const BASE_ROWS: BaseRow[] = [
   { key: 'chat-flags', label: 'Chat flags', href: '/admin/chat-flags', icon: MessageSquareWarning, description: 'Messages flagged for taking a deal off-platform.' },
   { key: 'corrections', label: 'Profile corrections', href: '/admin/corrections', icon: Handshake, description: 'Verified shops asking to fix a locked detail.' },
   { key: 'integrity-watch', label: 'Integrity watch', href: '/admin/integrity-watch', icon: ShieldCheck, description: 'Review-fraud and ghost-listing flags awaiting a verdict.' },
+  { key: 'paid-access', label: 'Paid access', href: '/admin/integrity-watch?tab=access', icon: KeyRound, description: 'Paid features that are on with no payment, gift or free grant behind them.' },
   /* ─── ADDED 2026-11-13 · the silent queues (admin slice 4) ──────────────
      The solo-operator audit's fact 4: these filled with no badge and no digest
      line. Each counts in QUEUE_DEFS (lib/admin/queue-counts.ts) now. Pax

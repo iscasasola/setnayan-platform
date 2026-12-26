@@ -66,7 +66,7 @@ export async function ShareLinkPanel({
           .maybeSingle(),
         maySendInvitations(eventId),
       ])
-    : [{ data: null }, false];
+    : ([{ data: null }, false] as const);
   if (!membership && !maySend) {
     return (
       <div className="mt-6 rounded-xl border border-ink/10 bg-ink/[0.02] p-6 text-center text-sm text-ink/70">

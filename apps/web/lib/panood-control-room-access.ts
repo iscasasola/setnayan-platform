@@ -68,7 +68,7 @@ export async function requirePanoodControlRoomMember(
  *     (migration 20270919193341). A coordinator can already read and write the
  *     channels under their own session, so a page gate that excluded them would
  *     lock them out of rows the database hands them.
- *   • the controller's own server actions (setup/actions.ts → requireHostMembership),
+ *   • the controller's own server actions (setup/actions.ts → requireActingSeat),
  *     which have always accepted a coordinator. A page stricter than its own POST
  *     handlers means a coordinator can submit a form and then be bounced off the
  *     screen that submitted it.

@@ -105,7 +105,7 @@ test('(1) requests: the Studio’s open no longer pays 2–3 reads for other eve
   assert.ok(offer > -1, 'the action does not answer the offer');
   const before = fn.slice(0, offer);
   assert.match(before, /const user = await getCurrentUser\(\);\s*if \(!user\) redirect\('\/login'\);/);
-  assert.doesNotMatch(before, /createClient\(|\.from\(|draftedEventColumn|readHubDraft|requireHostMembership|saveHubDraft|revalidatePath|\.update\(/, 'the offer waits on a read it does not need, or writes');
+  assert.doesNotMatch(before, /createClient\(|\.from\(|draftedEventColumn|readHubDraft|requireActingSeat|saveHubDraft|revalidatePath|\.update\(/, 'the offer waits on a read it does not need, or writes');
   assert.match(actions, /const MOMENT_INTENTS = \['add', 'edit', 'delete', 'arrange', 'order', 'pick', 'offer'\] as const;/);
   // +0 exported server actions: the offer rides the one that was there.
   assert.equal((actions.match(/^export async function /gm) ?? []).length, 2);

@@ -36,7 +36,7 @@ import {
   deleteYoutubeStream,
 } from '@/lib/panood-youtube';
 import type { YoutubeStream } from '@/lib/panood-youtube';
-import { refuseLimitedHelper, requireHostMembership } from '@/lib/host-gate';
+import { refuseLimitedHelper, requireActingSeat } from '@/lib/host-gate';
 
 /**
  * Server actions for the Panood setup page's watch-URL field — the FIRST real
@@ -55,12 +55,12 @@ import { refuseLimitedHelper, requireHostMembership } from '@/lib/host-gate';
  * Data API), it writes this same column and this manual field becomes the
  * fallback.
  *
- * Auth mirrors the shipped requireHostMembership pattern (hero-photo /
+ * Auth mirrors the shipped requireActingSeat pattern (hero-photo /
  * site-editor actions): moderators OR legacy couple membership; RLS on events
  * UPDATE is the backstop.
  */
 
-// Host gate: the shared `requireHostMembership` (lib/host-gate.ts) — this file carried a byte-equal copy.
+// Host gate: the shared `requireActingSeat` (lib/host-gate.ts) — this file carried a byte-equal copy.
 
 /** L-05 (final check): a refused link write (RLS matches zero rows, no error) comes back with a failure line. Never returns. */
 function linkNotSaved(eventId: string): never {
@@ -81,7 +81,7 @@ export async function savePanoodWatchUrl(formData: FormData): Promise<void> {
     redirect(`/dashboard/${eventId}/studio/panood/setup?watch_url_error=1`);
   }
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const supabase = await createClient();
   const { data: savedRows, error: saveError } = await supabase
     .from('events')
@@ -122,7 +122,7 @@ export async function savePanoodFacebookUrl(formData: FormData): Promise<void> {
     redirect(`/dashboard/${eventId}/studio/panood/setup?facebook_url_error=1`);
   }
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const supabase = await createClient();
   const { data: savedRows, error: saveError } = await supabase
     .from('events')
@@ -142,7 +142,7 @@ export async function clearPanoodFacebookUrl(formData: FormData): Promise<void> 
   if (typeof eventIdRaw !== 'string' || eventIdRaw.length === 0) return;
   const eventId = eventIdRaw;
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const supabase = await createClient();
   const { data: savedRows, error: saveError } = await supabase
     .from('events')
@@ -183,14 +183,14 @@ export type GoLiveResult = { ok: true; notice?: string | null } | { error: strin
 
 export async function goLivePanood(eventId: string): Promise<GoLiveResult> {
   await refuseLimitedHelper(eventId, null);
-  // (a) Host-only. requireHostMembership redirects (throws) for non-hosts.
+  // (a) Host-only. requireActingSeat redirects (throws) for non-hosts.
   //     This is the ONLY gate on single-cam go-live: it's an auth scope, not a
   //     paywall. Owner model 2026-06-26 — single-cam Panood live is FREE for any
   //     host ("the tool is free; the premium layer is paid"). PANOOD_SYSTEM
   //     gates the PAID multi-camera control-room + broadcast-style overlays
   //     upgrade (built at ./broadcast), so we intentionally do NOT
   //     eventSkuActive-gate go-live.
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
 
   const supabase = await createClient();
 
@@ -470,7 +470,7 @@ export async function goLivePanood(eventId: string): Promise<GoLiveResult> {
  */
 export async function endPanoodBroadcast(eventId: string): Promise<GoLiveResult> {
   await refuseLimitedHelper(eventId, null);
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
 
   // Read the active row first (broadcast_id needed for the YouTube transition),
   // then close it in the DB so the couple can always stop even if YouTube errors.
@@ -589,7 +589,7 @@ export async function clearPanoodWatchUrl(formData: FormData): Promise<void> {
   if (typeof eventIdRaw !== 'string' || eventIdRaw.length === 0) return;
   const eventId = eventIdRaw;
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const supabase = await createClient();
   const { data: savedRows, error: saveError } = await supabase
     .from('events')

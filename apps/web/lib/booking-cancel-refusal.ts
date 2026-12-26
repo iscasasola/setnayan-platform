@@ -36,7 +36,7 @@ const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; 
   // Neither of these erases the payment, so neither says so.
   undo: {
     moved: 'Money has already moved on this booking, so it can’t be undone with a button. If something is wrong, report a problem.',
-    waiting: 'You marked a first payment to this supplier, so this booking can’t be undone yet. If that was a mistake, ask them in the chat to answer “Not received”. Then you can undo the booking. If they don’t answer, report a problem.',
+    waiting: 'You marked a first payment to this supplier, so this booking can’t be undone yet. If that was a mistake, ask them in the chat to answer “Not received”. Then you can change your pick. If they don’t answer, report a problem.',
     unread: 'We could not check this supplier’s payments, so nothing was changed. Please try again.',
     logged: (what) =>
       `You've logged ${what}, so this booking can't be undone. If it was entered by mistake, ` +

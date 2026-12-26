@@ -11,7 +11,7 @@ export function CancelRefusalNote({ eventId, vendorId, refusal }: { eventId: str
     <div className="space-y-2">
       <p className="text-sm text-ink/70">{refusal.message}</p>
       {refusal.way === 'answer' ? (
-        <ContactShortlistVendorButton eventId={eventId} vendorId={vendorId} label="Open chat" pendingLabel="Opening…" className={actionButtonClass('neutral', { quiet: true })} />
+        <ContactShortlistVendorButton eventId={eventId} vendorId={vendorId} openOnly label="Open chat" pendingLabel="Opening…" className={actionButtonClass('neutral', { quiet: true })} />
       ) : null}
       {refusal.way === 'dispute' || refusal.way === 'answer' ? <DisputeLinkButton eventId={eventId} vendorId={vendorId} /> : null}
       {refusal.way === 'budget' ? (

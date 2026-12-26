@@ -5,7 +5,7 @@ import { eventMemberTypeOnce } from '@/lib/event-membership-once';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
-/** The parts whose rows and pages follow `seat_closed_event_ids` (migration 20271403608614). */
+/** The parts whose rows and pages follow `seat_closed_event_ids` (migrations 20271403608614 · 20271403615161). */
 export type ClosablePart = 'invitations' | 'mood_board' | 'photos';
 
 export const PART_CLOSED_TITLE: Readonly<Record<ClosablePart, string>> = {

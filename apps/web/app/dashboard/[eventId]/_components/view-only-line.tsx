@@ -30,6 +30,11 @@ export function OpenedPartsLine({ parts, kind }: { parts: readonly DelegateArea[
   return <Line>{openedPartsWords(parts, kind)}</Line>;
 }
 
+/** 🔀 The hosts' one switch is Off (7 Oct 2026): said on every page, so a closed part never reads as an empty one. */
+export function SwitchedOffLine() {
+  return <Line>The hosts turned your access off. You see what they first shared, and your own booking.</Line>;
+}
+
 export function ViewOnlyLine({ editable }: { editable: readonly DelegateArea[] }) {
   return <Line>{viewOnlyWords(editable)}</Line>;
 }

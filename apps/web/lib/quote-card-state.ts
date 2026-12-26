@@ -55,6 +55,8 @@ export type QuoteCardInput = {
    * May this reader accept or decline on the hosts' side (`mayAnswerQuotes`: the hosts alone)? Absent = yes.
    */
   mayAnswer?: boolean;
+  /** May this reader press Book (a host, or anybody while a coordinator may propose a booking)? Absent = as `mayAnswer`. */
+  mayBook?: boolean;
   /** May this reader send a counter for the hosts (`mayProposePrice`)? Absent = yes. */
   mayCounter?: boolean;
 };
@@ -116,7 +118,7 @@ export type QuoteCardState = {
 const CONFIRMED_HANDSHAKE: ReadonlySet<LockRequestState> = new Set(['locked', 'requested']);
 
 export function quoteCardState(input: QuoteCardInput): QuoteCardState {
-  const { status, isLatest, viewer, handshake = null, version = null, cancelled = false, mayAnswer = true, mayCounter = true } = input;
+  const { status, isLatest, viewer, handshake = null, version = null, cancelled = false, mayAnswer = true, mayCounter = true, mayBook = mayAnswer } = input;
   const couple = viewer === 'couple';
   const updated = typeof version === 'number' && version > 1;
   const reviseLabel: QuoteCardState['reviseLabel'] = updated ? 'Update again' : 'Update this quote';
@@ -182,10 +184,14 @@ export function quoteCardState(input: QuoteCardInput): QuoteCardState {
         ? 'Accepted · booked'
         : handshake === 'requested'
           ? couple
-            ? 'Accepted · you asked them to confirm your booking'
+            ? mayAnswer
+              ? 'Accepted · you asked them to confirm your booking'
+              : 'Accepted · the hosts asked them to confirm the booking'
             : 'Accepted · the couple has asked you to lock'
           : couple
-            ? 'Accepted · not booked yet'
+            ? mayAnswer
+              ? 'Accepted · not booked yet'
+              : 'Accepted · the hosts have not booked yet'
             : 'Accepted · waiting for the couple to lock';
     return {
       primary: view,
@@ -195,7 +201,8 @@ export function quoteCardState(input: QuoteCardInput): QuoteCardState {
       // database refuses those two cases; the card stops offering first.
       offerRevise: !couple && !asked,
       // Only offered when we KNOW no lock is asked: unknown (null) stays quiet.
-      offerLock: couple && handshake === 'none',
+      // Booking is the hosts' own step, like accepting: a coordinator or helper reads that it waits for them.
+      offerLock: couple && mayBook && handshake === 'none',
       // Only on a request still OPEN — never on a booked, declined or expired
       // one, and never on an unknown (null) state.
       offerLockAnswer: !couple && handshake === 'requested',

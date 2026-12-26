@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { BackButton } from '@/app/_components/back-button';
 import { createClient } from '@/lib/supabase/server';
+import { PartControls } from '../_components/closed-controls';
 import { isDelegateWithoutArea } from '@/lib/event-viewer';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { NotSharedWithYou } from '../_components/not-shared-with-you';
@@ -272,7 +273,9 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
               {declinedCount > 0 ? ` · ${formatCount(declinedCount)} declined` : ''}
             </p>
           </div>
-          <PairTargetPicker eventId={eventId} currentTarget={targetPairs} highestUsedPair={highestUsedPair} />
+          <PartControls area={null}>
+            <PairTargetPicker eventId={eventId} currentTarget={targetPairs} highestUsedPair={highestUsedPair} />
+          </PartControls>
         </div>
 
         {/* Slot meter — visual progress */}
@@ -292,6 +295,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
         </div>
       </section>
 
+      <PartControls area={null} say className="space-y-6">
       {/* PRINCIPAL SPONSORS */}
       <section
         id="tier-principal"
@@ -401,6 +405,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
           </section>
         );
       })}
+      </PartControls>
 
       {/* 📐 DESIGN TEMPLATE (14 Nov 2026, rule 7): one line and the way to the list; the rest behind ⓘ. */}
       <div className="flex flex-wrap items-center justify-center gap-x-2 text-xs text-ink/70">
@@ -466,11 +471,11 @@ function PrincipalPairRow({
         Walk {pairIndex}
       </p>
       {groomSponsor && brideSponsor ? (
-        <p className="mb-2 text-sm text-ink/70" data-walks-with="">
+        <p className="mb-2 break-words text-sm text-ink/70" data-walks-with="">
           {groomSponsor.full_name} walks with {brideSponsor.full_name}
         </p>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
         {/* Groom's side */}
         <div className="space-y-2">
           <p className="sn-eye">

@@ -22,6 +22,7 @@
 import { useEffect, useId, useState, useTransition, type ReactNode, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Circle, Loader2, RotateCcw, Save, X } from 'lucide-react';
+import { useIsHost } from '../../_components/closed-controls';
 import { planningRowAction } from '../../checklist-actions';
 import { ScheduleSheet, SheetField, SheetFoot } from './schedule-sheet';
 import { ActionButton } from '@/components/action-button';
@@ -48,6 +49,7 @@ export function PlanningTick({
   done: boolean;
   title: string;
 }) {
+  const host = useIsHost();
   const [on, setOn] = useState(done);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -78,12 +80,12 @@ export function PlanningTick({
       <button
         type="button"
         onClick={press}
-        disabled={pending}
+        disabled={pending || !host}
         aria-pressed={on}
-        aria-label={on ? `Mark "${title}" not done` : `Mark "${title}" done`}
+        aria-label={!host ? `"${title}" is ${on ? 'done' : 'not done'}. The hosts tick this.` : on ? `Mark "${title}" not done` : `Mark "${title}" done`}
         data-planning-tick={kind}
         className={`sn-hit-2d inline-flex h-11 w-9 items-center justify-center rounded-full transition ${
-          on ? 'text-success-600' : 'text-ink/35 hover:text-success-600'
+          on ? 'text-success-600' : host ? 'text-ink/35 hover:text-success-600' : 'text-ink/35'
         }`}
       >
         {pending ? (

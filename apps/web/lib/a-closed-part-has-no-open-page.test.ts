@@ -45,6 +45,12 @@ test('the papers and the seat walkthrough say they are closed', () => {
     assert.ok(readFileSync(join(EVENT, page, 'page.tsx'), 'utf8').includes(`if (await partIsClosed(eventId, '${part}')) return <PartClosed part="${part}" />;`), page);
 });
 
+test('Home says the to-do list is closed, never that nothing is left', () => {
+  const list = readFileSync(join(EVENT, '_components/home-todo-list.tsx'), 'utf8');
+  assert.ok(list.includes("{closed ? 'The hosts’ to-do list isn’t open to you.' :"));
+  assert.match(readFileSync(join(EVENT, 'page.tsx'), 'utf8'), /const planClosed =\s+viewerMemberType !== 'couple' &&\s+everyPartIsSavedOff\(/);
+});
+
 test('a page that reads with the server’s rights asks which parts are open first', () => {
   const page = (p: string) => readFileSync(join(EVENT, p, 'page.tsx'), 'utf8');
   const before = (src: string, gate: string, where: string) => {

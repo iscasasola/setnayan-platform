@@ -262,6 +262,7 @@ export function publishPanoodCamera({
   // "connected" for some seconds after that; its transport says "closed" at once.
   let hungUp = false;
   let askedInVainAt = 0;
+  let offers = Date.now(); // asked twice in a row, it offers twice: an answer names the offer it is for, on this page
   const startOffer = async () => {
     if (closed) return;
     if (pc && pc.connectionState === 'connected' && !hungUp) {
@@ -269,6 +270,7 @@ export function publishPanoodCamera({
       return;
     }
     hungUp = false;
+    const offerNo = ++offers;
     stopHello();
     pc?.close();
     unwatch?.();
@@ -287,7 +289,7 @@ export function publishPanoodCamera({
       hungUp = true;
       if (Date.now() - askedInVainAt < ASKED_JUST_NOW_MS) void startOffer();
     });
-    send('rtc-offer', { slot, page: await pageName, sdp: { type: offer.type, sdp: offer.sdp } });
+    send('rtc-offer', { slot, page: await pageName, offerNo, sdp: { type: offer.type, sdp: offer.sdp } });
     onState('connecting');
   };
 
@@ -298,8 +300,9 @@ export function publishPanoodCamera({
       void startOffer();
     })
     .on('broadcast', { event: 'rtc-answer' }, ({ payload }) => {
-      const p = payload as { slot?: string; sdp?: Sdp };
+      const p = payload as { slot?: string; sdp?: Sdp; offerNo?: unknown };
       if (p.slot !== slot || !p.sdp || !pc) return;
+      if (p.offerNo !== undefined && p.offerNo !== offers) return;
       void pc.setRemoteDescription(new RTCSessionDescription(p.sdp)).catch(() => onState('failed'));
     })
     .on('broadcast', { event: 'rtc-ice' }, ({ payload }) => {
@@ -479,8 +482,15 @@ export function watchPanoodCameras({
   const runs = () => runner.role() === 'runs';
   const runnerTimer = setInterval(runner.tick, 1_000);
   const onPageHide = (e: PageTransitionEvent) => {
-    if (pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' }))
-      runner.leave((event, payload) => sayLast(supabase, screens, screensChannelName(eventId), event, payload));
+    if (!pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' })) return;
+    runner.leave((event, payload) => sayLast(supabase, screens, screensChannelName(eventId), event, payload));
+    // Hang up, so the phones answer the next screen at once instead of waiting for this one.
+    for (const pc of pcs.values()) pc.close();
+    setTimeout(() => {
+      if (closed) return; // …and a page that is here after all asks for its cameras back
+      for (const slot of pcs.keys()) if (returns.lost(slot)) onComingBack?.(slot, true);
+      if (returns.asking()) askTimer ??= setInterval(askBack, 1_000);
+    }, 3_000);
   };
   window.addEventListener('pagehide', onPageHide);
 
@@ -514,7 +524,7 @@ export function watchPanoodCameras({
     });
   };
 
-  const answerOffer = async (slot: string, sdp: Sdp) => {
+  const answerOffer = async (slot: string, sdp: Sdp, offerNo: unknown) => {
     if (closed || !runs() || !returns.mayAnswer(slot)) return;
     // A fresh offer for a slot replaces any previous peer (phone retried).
     pcs.get(slot)?.close();
@@ -534,7 +544,8 @@ export function watchPanoodCameras({
     await pc.setRemoteDescription(new RTCSessionDescription(sdp));
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
-    send('rtc-answer', { slot, sdp: { type: answer.type, sdp: answer.sdp } });
+    if (pcs.get(slot) !== pc) return; // a newer offer came meanwhile
+    send('rtc-answer', { slot, offerNo, sdp: { type: answer.type, sdp: answer.sdp } });
   };
 
   channel
@@ -575,11 +586,11 @@ export function watchPanoodCameras({
       if (isSlot(p?.slot)) returns.otherAsks(p.slot);
     })
     .on('broadcast', { event: 'rtc-offer' }, ({ payload }) => {
-      const p = payload as { slot?: unknown; sdp?: Sdp; page?: unknown };
+      const p = payload as { slot?: unknown; sdp?: Sdp; page?: unknown; offerNo?: unknown };
       if (!isSlot(p.slot) || !p.sdp) return;
       const slot = p.slot;
       if (returns.mayAnswer(slot)) pages.set(slot, p.page);
-      void answerOffer(slot, p.sdp).catch(() => onSlotState(slot, 'failed'));
+      void answerOffer(slot, p.sdp, p.offerNo).catch(() => onSlotState(slot, 'failed'));
     })
     .on('broadcast', { event: 'rtc-ice' }, ({ payload }) => {
       const p = payload as { slot?: unknown; side?: string; candidate?: RTCIceCandidateInit };

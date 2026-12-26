@@ -156,3 +156,15 @@ test('a phone whose screen hung up answers the next one at once, on its own conn
   assert.match(src, /connectionState === 'connected' && !hungUp\) \{\s+askedInVainAt = Date\.now\(\);\s+return;/);
   assert.match(src, /pc !== mine \|\| transport\.state !== 'closed'\) return;\s+hungUp = true;\s+if \(Date\.now\(\) - askedInVainAt < ASKED_JUST_NOW_MS\) void startOffer\(\);/);
 });
+
+test('a screen that leaves hangs up, and asks its cameras back if it is here after all', () => {
+  const src = readFileSync(new URL('./panood-webrtc.ts', import.meta.url), 'utf8');
+  assert.match(src, /for \(const pc of pcs\.values\(\)\) pc\.close\(\);\s+setTimeout\(\(\) => \{\s+if \(closed\) return;[^\n]*\s+for \(const slot of pcs\.keys\(\)\) if \(returns\.lost\(slot\)\) onComingBack/);
+});
+
+test('an answer is taken only by the offer it is for', () => {
+  const src = readFileSync(new URL('./panood-webrtc.ts', import.meta.url), 'utf8');
+  assert.match(src, /send\('rtc-offer', \{ slot, page: await pageName, offerNo, sdp/);
+  assert.match(src, /if \(p\.offerNo !== undefined && p\.offerNo !== offers\) return;/);
+  assert.match(src, /if \(pcs\.get\(slot\) !== pc\) return;[^\n]*\s+send\('rtc-answer', \{ slot, offerNo, sdp/);
+});

@@ -133,7 +133,7 @@ test('the older ways to add a shop ask for “They worked our event” first, on
     assert.ok(at > 0, `${fn} is gone`);
     const body = src.slice(at);
     const gate = body.indexOf('await workedOurEventFirst(');
-    const insert = body.search(/\.from\('event_vendors'\)\s*\.insert\(/);
+    const insert = body.search(/\.from\('event_vendors'\)\s*\.insert\(|\.rpc\('book_package'/);
     assert.ok(gate > 0 && insert > gate, fn);
   }
   // A shop they had only saved, booked after the day: the same step first, before the ask is written.

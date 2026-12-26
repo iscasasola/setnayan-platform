@@ -275,3 +275,10 @@ test('the rule itself: the agreed total stands whatever the lines add up to', ()
     assert.equal(r.pricePart + r.breakdownPart, r.basePart);
   }
 });
+
+test('the head of the supplier’s page never shows ₱0 for an amount that was not read', () => {
+  const page = readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx', 'utf8');
+  assert.match(page, /serviceNowNum > 0 \? formatPHP\(ev\.total_cost_php\) : null;/);
+  assert.match(page, /: packageHeader\?\.priceCentavos\s*\? formatCentavosPhp/);
+  assert.match(page, /headPriceFormatted \?\? '—'/);
+});

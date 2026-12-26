@@ -1,4 +1,4 @@
-/** A fee bill with a payment still being checked says so, and its big button does not ask for the same money again. */
+/** A fee bill with a payment still being checked says so and asks for nothing: no pay button, no amount to copy. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -48,21 +48,22 @@ test('nothing sent: the button stays as it is', async () => {
   assert.doesNotMatch(html, /data-fee-sent/);
 });
 
-test('a payment being checked covers the fee: it says so, and the button goes quiet', async () => {
+const ASKS = /href="\/pay\/|Send your payment|Send another payment|Amount to send|Copy/;
+
+// SABOTAGE: drop `!sent` from the bill's pay section or its payment instructions → RED.
+test('a payment being checked covers the fee: it says so, and nothing asks for money', async () => {
   const html = await bill([pay(1337.5)], { search: { logged: '1' } });
   assert.ok(html.includes(SENT));
-  assert.ok(html.indexOf(SENT) < html.indexOf('Booking fee<'), 'said first, not under the pinned button');
-  assert.doesNotMatch(html, /Amount to send/, 'nothing is left to send');
-  assert.match(button(html), /Send another payment/);
-  const look = (h: string) => /class="[^"]*"/.exec(button(h))![0];
-  assert.notEqual(look(html), look(await bill([])), 'the button looks the same as the main one');
-  assert.doesNotMatch(html, /Send your payment|Payment logged\./);
+  assert.ok(html.indexOf(SENT) < html.indexOf('Booking fee<'), 'said first');
+  assert.match(html, /₱1,337\.50/, 'the fee stays on the bill');
+  assert.doesNotMatch(html, ASKS);
+  assert.doesNotMatch(html, /Payment logged\./);
 });
 
-test('less than what is due: the button stays, and the line says how much is left', async () => {
+test('less than what is due: it says how much is left and when it can be sent', async () => {
   const html = await bill([pay(1000)]);
-  assert.match(html, /₱1,000(?:\.00)? sent\. We check it within 24 hours\. ₱337\.50 is left to send\./);
-  assert.match(button(html), /Send your payment/);
+  assert.match(html, /₱1,000(?:\.00)? sent\. We check it within 24 hours\. ₱337\.50 is left\. You can send the rest after we check this one\./);
+  assert.doesNotMatch(html, ASKS);
 });
 
 test('a rejected payment does not count, nor one we asked to be sent again, nor the bill’s own empty row', async () => {
@@ -83,25 +84,11 @@ test('a bill that is settled says nothing about sending', async () => {
   assert.doesNotMatch(await bill([pay(1337.5)], { payable: false }), /data-fee-sent|Send another payment/);
 });
 
-// SABOTAGE: say "Send your payment" on the order page whatever is waiting → RED.
+// SABOTAGE: drop `!sent` from the order page's pay section → RED.
 test('the page of any other order does the same', () => {
   const src = readFileSync('app/dashboard/[eventId]/orders/[orderId]/page.tsx', 'utf8');
   assert.match(src, /const sent = feePaymentSent\(payments, totals\.gross\);\s*const covered = sent !== null && sent\.leftPhp === 0;/);
-  assert.match(src, /\{covered \? 'Send another payment' : 'Send your payment'\}/);
-  assert.match(src, /covered \? 'button-secondary' : 'button-primary'/);
+  assert.match(src, /totals\.remaining > 0 && !sent && order\.status !== 'cancelled'/);
+  assert.match(src, /is left\. You can send the rest after we check this one\./);
   assert.match(src, /sent && !covered \? null : ' Nothing more is needed from you\.'/, 'a part payment is told nothing more is needed');
-});
-
-test('after a part payment, the amount shown and copied is what is left', async () => {
-  const html = await bill([pay(1000)]);
-  assert.equal((html.match(/Amount to send/g) ?? []).length, 2);
-  assert.match(html, /Booking fee: ₱1,337\.50/);
-  assert.equal((html.match(/₱1,337\.50/g) ?? []).length, 1, 'the full fee is asked for somewhere');
-  const source = readFileSync('app/vendor-dashboard/booking-fees/[orderId]/fee-body.tsx', 'utf8');
-  assert.match(source, /toSendPhp = sent && !covered \? sent\.leftPhp : totals\.headlineTotal/);
-  assert.match(source, /CopyButton value=\{toSendPhp\.toFixed\(2\)\}/);
-  assert.ok(!/CopyButton value=\{totals\.headlineTotal/.test(source), 'the full fee can still be copied');
-  assert.match(source, /data-fee-full=""/, 'the fee itself left the bill');
-  const order = readFileSync('app/dashboard/[eventId]/orders/[orderId]/page.tsx', 'utf8');
-  assert.match(order, /formatPhp\(sent \? sent\.leftPhp : totals\.remaining\)/);
 });

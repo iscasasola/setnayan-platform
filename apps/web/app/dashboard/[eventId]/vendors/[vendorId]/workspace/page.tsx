@@ -1311,10 +1311,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     ? 'No agreed total yet'
     : vendorBudgetSummary && !coveredByPackage && (vendorBudgetSummary.itemizedTotal !== 0 || !packageHeader)
       ? formatPHP(vendorBudgetSummary.itemizedTotal)
-      : packageHeader?.priceCentavos != null
+      : packageHeader?.priceCentavos
         ? formatCentavosPhp(packageHeader.priceCentavos + Math.round(changesSinceLockNum * 100))
-        : // The summary read failed, so no change lines were loaded to add.
-          formatPHP(ev.total_cost_php);
+        : // The summary read failed, so no change lines were loaded to add. An amount that was not read is a dash, never ₱0.
+          serviceNowNum > 0 ? formatPHP(ev.total_cost_php) : null;
 
   // Conversation deep-link target
   const conversationHref = chatThread

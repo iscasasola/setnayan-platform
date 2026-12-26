@@ -256,15 +256,9 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               <span className="font-semibold">
                 {latestPayment.reference_number}
               </span>
-              . If that doesn&rsquo;t match your receipt, log the payment again below with
-              the right one &mdash; no need to create a new order.
+              .
             </p>
-          ) : (
-            <p className="text-xs text-warn-900/85">
-              Adding the reference number from your receipt below helps us confirm it
-              faster.
-            </p>
-          )}
+          ) : null}
         </div>
       ) : null}
 
@@ -296,9 +290,9 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           />
           <Stat label="Total to pay" value={formatPhp(totals.gross)} tone="good" />
           <Stat
-            label={sent ? 'Left to send' : 'Remaining'}
-            value={formatPhp(sent ? sent.leftPhp : totals.remaining)}
-            tone={(sent ? sent.leftPhp : totals.remaining) > 0 ? 'warn' : 'good'}
+            label="Remaining"
+            value={formatPhp(totals.remaining)}
+            tone={totals.remaining > 0 ? 'warn' : 'good'}
           />
         </dl>
         <p className="text-xs text-ink/70">
@@ -373,7 +367,16 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           This page keeps everything that is a RECORD rather than a till: what
           they were charged, the admin's note when we ask for a better picture,
           the receipt, cancelling, and the payment log below. */}
-      {totals.remaining > 0 && order.status !== 'cancelled' ? (
+      {/* While a payment is being checked there is nothing to press: the payment page is closed until it is answered. Sent
+          in full is said by "Verifying your payment" above when that shows. */}
+      {sent && order.status !== 'cancelled' && !(covered && awaitingVerification) ? (
+        <p role="status" className="py-2 text-sm font-semibold text-ink" data-fee-sent={covered ? 'covers' : 'part'}>
+          {covered
+            ? 'Payment sent. We check it within 24 hours.'
+            : `${formatPhp(sent.sentPhp)} sent. We check it within 24 hours. ${formatPhp(sent.leftPhp)} is left. You can send the rest after we check this one.`}
+        </p>
+      ) : null}
+      {totals.remaining > 0 && !sent && order.status !== 'cancelled' ? (
         <section className="py-2 space-y-3">
           <h2 className="sn-eye">Paying for this</h2>
           {/* 🔑 NOT A SENTENCE TYPED HERE. What the code on /pay actually
@@ -382,16 +385,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               answer. Written by hand, it said "already has the amount in it"
               on a day the payment page was showing a static code — see
               lib/qr-amount-truth.ts. */}
-          {/* Sent in full is said once: by "Verifying your payment" above when that shows. */}
-          {sent && !(covered && awaitingVerification) ? (
-            <p role="status" className="text-sm font-semibold text-ink" data-fee-sent={covered ? 'covers' : 'part'}>
-              {covered
-                ? 'Payment sent. We check it within 24 hours.'
-                : `${formatPhp(sent.sentPhp)} sent. We check it within 24 hours. ${formatPhp(sent.leftPhp)} is left to send.`}
-            </p>
-          ) : null}
-          {/* It names the full amount, so it is not said once a payment is waiting. */}
-          {sent ? null : <p className="text-sm text-ink/70">
+          <p className="text-sm text-ink/70">
             {formatPhp(totals.remaining)} still to send.{' '}
             {qrWords(
               everyOpenRailCarriesAmount({
@@ -401,13 +395,13 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
               }),
               payAmount(totals.remaining),
             ).pointer}
-          </p>}
+          </p>
           <Link
             href={payPath(order.reference_code)}
-            className={`${covered ? 'button-secondary' : 'button-primary'} inline-flex items-center gap-2`}
+            className="button-primary inline-flex items-center gap-2"
           >
             <Send aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            {covered ? 'Send another payment' : 'Send your payment'}
+            Send your payment
           </Link>
         </section>
       ) : null}

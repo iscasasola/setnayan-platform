@@ -257,7 +257,7 @@ function SupplierView({
         <div>
           <div className={styles.k}>Owed</div>
           <div className={`${styles.v} ${styles.vWine} ${styles.num}`}>
-            {supplier.noAgreedTotal ? '—' : <Peso value={supplier.owedPhp} />}
+            {supplier.noAgreedTotal ? 'Nothing' : <Peso value={supplier.owedPhp} />}
           </div>
         </div>
       </div>

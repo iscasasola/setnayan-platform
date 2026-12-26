@@ -44,6 +44,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { isClientModule } from '@/lib/opens-with-directive';
 import { stripComments } from '@/lib/strip-comments';
 
 const WEB = resolve(__dirname, '../../../../..');
@@ -62,7 +63,6 @@ const HEAVY = /^(?:three(?:\/.*)?|@react-three\/.+|opentype\.js|fabric(?:\/.*)?)
 
 const rel = (p: string) => relative(WEB, p);
 const read = (p: string) => readFileSync(p, 'utf8');
-const isClient = (src: string) => /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use client['"]/.test(src);
 
 function resolveSpec(from: string, spec: string): string | null {
   const base = spec.startsWith('@/') ? join(WEB, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
@@ -102,7 +102,7 @@ function serverGraph(entry: string) {
     const [f, via] = stack.pop()!;
     if (server.has(f) || boundaries.has(f)) continue;
     const src = read(f);
-    if (isClient(src)) {
+    if (isClientModule(src)) {
       boundaries.set(f, via);
       continue;
     }
@@ -156,8 +156,8 @@ test('the detectors can fire — a static import, a type import, a dynamic impor
   assert.deepEqual(staticImports(`import { A } from './a';\nimport type { B } from './b';\nexport { C } from './c';\nexport type { D } from './d';\nimport './e';`), ['./a', './c', './e']);
   assert.deepEqual(staticImports(`/* import { X } from './x'; */\n// import { Y } from './y';\nconst Z = dynamic(() => import('./z'));`), []);
   assert.deepEqual(dynamicImports(`const Z = dynamic(() => import('./z').then((m) => m.Z));`), ['./z']);
-  assert.equal(isClient(`/** doc */\n'use client';\nexport function A() {}`), true);
-  assert.equal(isClient(`import 'server-only';\n'use client';`), false);
+  assert.equal(isClientModule(`/** doc */\n'use client';\nexport function A() {}`), true);
+  assert.equal(isClientModule(`import 'server-only';\n'use client';`), false);
 });
 
 test('floors — the walk reaches Details, the Mood Board and the Schedule, and the stand-ins are its boundaries', () => {
@@ -188,7 +188,7 @@ test('1 · no piece a stand-in loads is a first-load boundary of the Maker', () 
 test('2 · every stand-in export is a dynamic() of its piece, and no stand-in imports a piece statically', () => {
   for (const s of STAND_INS) {
     const src = stripComments(read(join(WEB, s)));
-    assert.ok(isClient(read(join(WEB, s))), `${s} is not 'use client' — a server file would import its pieces' code`);
+    assert.ok(isClientModule(read(join(WEB, s))), `${s} is not 'use client' — a server file would import its pieces' code`);
     for (const m of src.matchAll(/export\s+const\s+(\w+)\s*=\s*([\s\S]{0,40})/g)) {
       assert.match(m[2]!, /^dynamic\(\s*\(\)\s*=>\s*import\(/, `${s}: ${m[1]} is not a dynamic(() => import(…)) stand-in`);
     }
@@ -229,7 +229,7 @@ test('4 · the dress-code form body is never on the server side of the Maker; it
   const cfg = join(WEB, `${D}dress-code-config.ts`);
   const clientImports = staticImports(read(cfg))
     .map((spec) => resolveSpec(cfg, spec))
-    .filter((r): r is string => r !== null && isClient(read(r)));
+    .filter((r): r is string => r !== null && isClientModule(read(r)));
   assert.deepEqual(clientImports.map(rel), [], 'dress-code-config.ts imports a client module — every Maker server file reading the dress code would carry it');
   assert.ok([...lazyPieces.keys()].map(rel).includes('app/dashboard/[eventId]/website/editor/_components/dress-code-panel.tsx'), 'the Dress code panel is no longer a lazy piece');
 });
@@ -264,6 +264,6 @@ test('6 · the main background is read through main-ground-picture.ts — its dr
   const pic = join(WEB, `${S}_lib/main-ground-picture.ts`);
   const draws = staticImports(read(pic))
     .map((spec) => resolveSpec(pic, spec))
-    .filter((r): r is string => r !== null && (r.endsWith('.tsx') || isClient(read(r))));
+    .filter((r): r is string => r !== null && (r.endsWith('.tsx') || isClientModule(read(r))));
   assert.deepEqual(draws.map(rel), [], 'main-ground-picture.ts imports a component file — everything reading the main background would carry it');
 });

@@ -1,9 +1,9 @@
 name: main-checks
 
-# The full checks on main (ci.yml, e2e.yml) run every two hours, not on every merge. scripts/main-checks.mjs decides,
+# The full checks on main (ci.yml) run every two hours, not on every merge. scripts/main-checks.mjs decides,
 # in seconds, on each merge; it also goes red when one of those runs failed. Every pull request is still checked in full.
 #
-#   Check main now:  gh workflow run ci.yml --ref main && gh workflow run e2e.yml --ref main
+#   Check main now:  gh workflow run ci.yml --ref main
 
 on:
   push:

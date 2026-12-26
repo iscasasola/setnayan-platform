@@ -3,7 +3,7 @@
  * main-checks — runs the full checks on main every two hours instead of on every merge (owner, 2026-12-25).
  *
  * Runs on every push to main, takes seconds, and does two things:
- *   1. Starts ci.yml and e2e.yml on main when the last run of each began two hours ago or more.
+ *   1. Starts ci.yml on main when its last run began two hours ago or more.
  *   2. Goes red, once, for each full run on main that failed since it last looked. A run started by a workflow belongs
  *      to github-actions[bot], so GitHub emails nobody when it fails. This job belongs to whoever merged.
  *
@@ -14,7 +14,7 @@
  */
 import { pathToFileURL } from 'node:url';
 
-export const WORKFLOWS = ['ci.yml', 'e2e.yml'];
+export const WORKFLOWS = ['ci.yml'];
 export const EVERY_MS = 2 * 60 * 60 * 1000;
 
 /** Runs that checked main. A cancelled run checked nothing, so it neither resets the clock nor counts as a failure. */

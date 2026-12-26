@@ -6,7 +6,7 @@
  *
  * Written 2026-10-27 because "the e2e job is slow" had been diagnosed twice from
  * the dot reporter, and both times the suite was not where the time went (the
- * apt download was — see .github/workflows/e2e.yml). This prints, for the run it
+ * apt download was — see .github/workflows/ci.yml). This prints, for the run it
  * is given: the wall time, the summed test time per spec file (every attempt,
  * retries included — a retry is time the job really spent), the slowest single
  * tests, and how many tests were flaky (passed only on a retry).

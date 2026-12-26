@@ -345,12 +345,14 @@ function CandidateCard({
             sub={c.meaningful[1]}
           />
         ) : null}
-        <ProRow
-          icon={CalendarCheck2}
-          label="Why this date"
-          value={c.why[0] ?? c.seasonNote}
-          sub={c.why[1] ?? c.monthNote}
-        />
+        {(c.why[0] ?? c.seasonNote) ? (
+          <ProRow
+            icon={CalendarCheck2}
+            label="Why this date"
+            value={c.why[0] ?? c.seasonNote}
+            sub={c.why[1] ?? c.monthNote}
+          />
+        ) : null}
         {c.holiday ? (
           <ProRow icon={PartyPopper} label="Guest travel" value={c.holiday} />
         ) : null}
@@ -405,6 +407,8 @@ type Props = {
   /** A locked vendor conflicts with EVERY candidate date — nothing survives the
    *  intersection, so we show the full list with a warning. */
   lockConflict?: boolean;
+  /** A solemn event (a wake): no "best", and no page of suggestions to offer. */
+  solemn?: boolean;
 };
 
 export function CandidateDatePicker({
@@ -413,6 +417,7 @@ export function CandidateDatePicker({
   displayName,
   narrowedByLocks = false,
   lockConflict = false,
+  solemn = false,
 }: Props) {
   const [pinned, setPinned] = useState<string | null>(null);
 
@@ -447,7 +452,7 @@ export function CandidateDatePicker({
     <section className="space-y-6">
       <header className="space-y-2">
         <h1 className="text-[22px] leading-tight text-ink sm:text-[22px] font-semibold">
-          {displayName} — here are your best dates
+          {displayName} — {solemn ? 'your dates' : 'here are your best dates'}
         </h1>
         <p className="max-w-prose text-base text-ink/65">
           Based on the dates you had in mind, your shortlisted suppliers, and the Setnayan
@@ -555,14 +560,19 @@ export function CandidateDatePicker({
           className="font-medium text-terracotta-700 underline underline-offset-2"
         >
           Pick a different date
-        </a>{' '}
-        or{' '}
-        <a
-          href={`/dashboard/${eventId}/date-selection?path=guided`}
-          className="font-medium text-terracotta-700 underline underline-offset-2"
-        >
-          get a meaningful suggestion
         </a>
+        {solemn ? null : (
+          <>
+            {' '}
+            or{' '}
+            <a
+              href={`/dashboard/${eventId}/date-selection?path=guided`}
+              className="font-medium text-terracotta-700 underline underline-offset-2"
+            >
+              get a meaningful suggestion
+            </a>
+          </>
+        )}
         .
       </p>
     </section>

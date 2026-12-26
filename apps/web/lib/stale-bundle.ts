@@ -275,12 +275,67 @@ export function reloadForStaleBundle(
   storage: Pick<Storage, 'getItem' | 'setItem'>,
   reload: () => void,
   build: string = LOADED_BUILD_VERSION,
+  page: { path: string; signal: boolean; whenSignal: (go: () => void) => void } = pageNow(),
 ): boolean {
-  if (reloadBudgetSpent(storage, build)) return false;
-  spendReloadBudget(storage, build);
-  reload();
+  const spent = () => reloadBudgetSpent(storage, build) || storage.getItem(pageReloadKey(page.path)) === (build || '1');
+  if (spent()) return false;
+  const once = () => {
+    if (spent()) return;
+    spendReloadBudget(storage, build);
+    storage.setItem(pageReloadKey(page.path), build || '1');
+    reload();
+  };
+  // 📶 A FILE THAT IS NOT ON THE PHONE CANNOT BE FETCHED WITHOUT A SIGNAL: a reload would open the same saved page, miss
+  // the same file and reload again (seen in the lab, 27 Dec 2026: about nine times a second). It waits for the signal.
+  if (page.signal) once();
+  else page.whenSignal(once);
   return true;
 }
+
+/**
+ * 🔂 ONE RELOAD PER PAGE AND BUILD, FOR THE WHOLE VISIT (27 Dec 2026). `STALE_RELOAD_KEY` is cleared once a page has drawn,
+ * so that a LATER deploy gets its own reload — but a page can draw, clear it, and only then miss a file it asks for late.
+ * This mark is never cleared: a page that missed a file, reloaded and missed it again says so and offers a button.
+ */
+const pageReloadKey = (path: string) => `${STALE_RELOAD_KEY}:${path}`;
+
+function pageNow() {
+  return {
+    path: typeof window === 'undefined' ? '' : (window.location?.pathname ?? ''),
+    signal: !noSignalNow(),
+    whenSignal: (go: () => void) => window.addEventListener('online', go, { once: true }),
+  };
+}
+
+/** No signal here and now: the browser says so, or the page on screen is the saved copy the worker opened without one. */
+export function noSignalNow(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return typeof document !== 'undefined' && Boolean(document.documentElement?.dataset?.snSavedCopy);
+}
+
+/**
+ * What an error screen says about a page that missed one of its files: `'no-signal'` (it opens by itself when the signal is
+ * back), `'load-again'` (the one automatic reload is under way or spent — a button), or null for any other failure.
+ */
+export function missingFileState(error: unknown): 'no-signal' | 'load-again' | null {
+  if (!isStaleBundleError(error) && !isInterruptedRequestError(error)) return null;
+  return noSignalNow() ? 'no-signal' : 'load-again';
+}
+
+/** The error screens' words for it — said the same way wherever it happens. The button loads the page again. */
+export const MISSING_FILE_WORDS = {
+  'no-signal': {
+    title: 'No signal right now.',
+    body: 'This part needs a signal to open. It opens by itself when the signal is back.',
+    button: 'Try again',
+  },
+  'load-again': {
+    title: 'This page didn’t load fully.',
+    body: 'Check your signal, then load the page again.',
+    button: 'Load again',
+  },
+} as const;
 
 /**
  * ── THE BUDGET IS ONE RELOAD PER BUILD, NOT PER SESSION (22 Nov 2026) ─────────

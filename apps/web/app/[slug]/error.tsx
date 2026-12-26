@@ -3,7 +3,7 @@
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { AUTO_RETRY_DELAY_MS, claimAutoRetry } from '@/lib/invitation-retry';
-import { recoverStaleTab } from '@/lib/stale-bundle';
+import { MISSING_FILE_WORDS, missingFileState, recoverStaleTab } from '@/lib/stale-bundle';
 import { CopyButton } from '@/app/_components/copy-button';
 
 // Guest-site error boundary (2026-08-05).
@@ -58,6 +58,8 @@ export default function InvitationError({ error, reset }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [opening, setOpening] = useState(false);
+  // 📶 One of the page's own files did not arrive: asking the server again cannot bring it, so nothing retries by itself.
+  const missing = missingFileState(error);
   // Read through a ref so the timer below always reaches the current router/reset.
   const latest = useRef({ router, reset });
   latest.current = { router, reset };
@@ -103,6 +105,7 @@ export default function InvitationError({ error, reset }: Props) {
   useEffect(() => {
     if (autoDecided.current) return;
     autoDecided.current = true;
+    if (missing) return;
     if (!claimAutoRetry(sessionStore(), pathname || window.location.pathname, Date.now())) return;
     setOpening(true);
     const timer = window.setTimeout(() => {
@@ -113,7 +116,28 @@ export default function InvitationError({ error, reset }: Props) {
       });
     }, AUTO_RETRY_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [pathname]);
+  }, [pathname, missing]);
+
+  if (missing) {
+    const words = MISSING_FILE_WORDS[missing];
+    return (
+      <main data-missing-file={missing} className="flex min-h-screen items-center justify-center bg-cream px-6 py-16 text-ink">
+        <div className="w-full max-w-md text-center">
+          <h1 className="mb-5 font-display text-3xl italic leading-tight text-ink sm:text-4xl">{words.title}</h1>
+          <p role="status" className="mx-auto mb-9 max-w-sm font-sans text-base leading-relaxed text-ink/70">
+            {words.body}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center justify-center rounded-sm bg-mulberry px-6 py-3 font-sans text-sm font-medium tracking-wide text-cream transition-colors hover:bg-mulberry-600"
+          >
+            {words.button}
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-cream px-6 py-16 text-ink">

@@ -8,9 +8,23 @@
 
 import dynamic from 'next/dynamic';
 import type { VenueScene } from './guest-venue-3d';
+import { whenItLoads } from '@/lib/when-it-loads';
 import { useLiveScene } from './use-live-scene';
 
-const GuestVenue3D = dynamic(() => import('./guest-venue-3d'), {
+/** 📶 The room's own code is large, so a saved page does not carry it: opened with no signal, its place says so. */
+function RoomNeedsASignal() {
+  return (
+    <div
+      className="flex h-[82vh] w-full items-center justify-center rounded-2xl border border-white/10 bg-[#0c0e14] px-6 text-center text-sm text-white/80"
+      role="status"
+      data-room-needs-a-signal=""
+    >
+      The 3D room needs a signal.
+    </div>
+  );
+}
+
+const GuestVenue3D = dynamic(() => whenItLoads(() => import('./guest-venue-3d').then((m) => m.default), { instead: RoomNeedsASignal }), {
   ssr: false,
   loading: () => (
     <div

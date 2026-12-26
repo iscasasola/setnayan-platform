@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 
 import {
+  MISSING_FILE_WORDS,
   isDeploymentSkewError,
   isInterruptedRequestError,
   isStaleBundleError,
+  missingFileState,
   reloadForDeploymentSkew,
   reloadForInterruptedRequest,
   reloadForStaleBundle,
@@ -85,33 +87,38 @@ export default function RootError({ error, reset }: Props) {
     return <Reconnecting reset={reset} onGiveUp={() => setReconnectSpent(true)} />;
   }
 
+  // 📶 One of the page's own files did not arrive: said plainly, and the button loads the page again.
+  const missing = missingFileState(error);
+  const words = missing ? MISSING_FILE_WORDS[missing] : null;
+
   return (
-    <main className="min-h-screen bg-page text-ink flex items-center justify-center px-6 py-16">
+    <main data-missing-file={missing ?? undefined} className="min-h-screen bg-page text-ink flex items-center justify-center px-6 py-16">
       <div className="max-w-xl w-full text-center">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-ink/40 mb-6">
           Setnayan
         </p>
         <h1 className="font-display italic text-4xl sm:text-5xl leading-tight text-ink mb-6">
-          Something on our end didn&rsquo;t work.
+          {words ? words.title : <>Something on our end didn&rsquo;t work.</>}
         </h1>
         <p className="font-sans text-base sm:text-lg text-ink/70 leading-relaxed mb-10 max-w-md mx-auto">
-          We&rsquo;ve logged the issue and our team will look at it. Please try
-          again in a moment.
+          {words ? words.body : <>We&rsquo;ve logged the issue and our team will look at it. Please try again in a moment.</>}
         </p>
         <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center justify-center">
           <button
             type="button"
-            onClick={() => reset()}
+            onClick={() => (words ? window.location.reload() : reset())}
             className="inline-flex items-center justify-center px-6 py-3 bg-mulberry text-cream font-sans text-sm font-medium tracking-wide hover:bg-mulberry-600 transition-colors rounded-sm"
           >
-            Try again
+            {words ? words.button : 'Try again'}
           </button>
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center px-6 py-3 border border-ink/20 text-ink font-sans text-sm font-medium tracking-wide hover:bg-ink/5 transition-colors rounded-sm"
-          >
-            Take me home
-          </Link>
+          {words ? null : (
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center px-6 py-3 border border-ink/20 text-ink font-sans text-sm font-medium tracking-wide hover:bg-ink/5 transition-colors rounded-sm"
+            >
+              Take me home
+            </Link>
+          )}
         </div>
         {error?.digest && (
           <div className="mt-10 flex flex-col items-center gap-2">

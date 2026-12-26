@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { whenItLoads } from '@/lib/when-it-loads';
 import type { UploadContext } from '@/lib/papic-upload/replayer';
 
 /* The line and the uploader load only on a phone that holds shots for this event — never in every hub page's bundle. */
-const PapicSendLine = dynamic(() => import('./papic-send-line').then((m) => m.PapicSendLine), { ssr: false });
+const PapicSendLine = dynamic(() => whenItLoads(() => import('./papic-send-line').then((m) => m.PapicSendLine)), { ssr: false });
 
 /** How often a sender whose identity read failed asks again while the page is open. */
 const ASK_AGAIN_MS = 30_000;

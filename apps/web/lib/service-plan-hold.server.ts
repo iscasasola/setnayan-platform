@@ -2,6 +2,8 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { createAdminClient } from '@/lib/supabase/admin';
+import { readOwnAsk } from '@/lib/own-ask';
 import { getCoverageTaxonomy } from '@/lib/vendor-coverages';
 import { parentsOfKind } from '@/lib/vendor-category-parents';
 import { buildLeafIndex, EMPTY_LEAF_INDEX, type LeafIndex } from '@/lib/service-card-kind';
@@ -187,18 +189,14 @@ export async function readPlanHolds(
 export async function heldServiceOfAsk(
   supabase: SupabaseClient,
   eventVendorId: string,
+  admin: SupabaseClient = createAdminClient(),
 ): Promise<string | null> {
   try {
-    const { data: ev, error } = await supabase
-      .from('event_vendors')
-      .select('marketplace_vendor_id,service_id,requested_service_ids')
-      .eq('vendor_id', eventVendorId)
-      .maybeSingle();
-    if (error || !ev) return null;
-    const row = ev as { marketplace_vendor_id: string | null; service_id: string | null; requested_service_ids: string[] | null };
+    const row = await readOwnAsk(supabase, eventVendorId, admin);
+    if (!row) return null;
     const ids = [row.service_id, ...(row.requested_service_ids ?? [])].filter((x): x is string => typeof x === 'string');
-    if (!row.marketplace_vendor_id || ids.length === 0) return null;
-    const { data: held, error: heldErr } = await supabase
+    if (ids.length === 0) return null;
+    const { data: held, error: heldErr } = await admin
       .from('vendor_services')
       .select('vendor_service_id,title,category')
       .eq('vendor_profile_id', row.marketplace_vendor_id)

@@ -26,6 +26,7 @@ import {
 } from '@/lib/vendor-packages';
 import { VENDOR_CATEGORY_LABEL } from '@/lib/vendors';
 import { releasePackage } from '../actions';
+import { PackageBookingPill } from './_components/package-booking-pill';
 import { PackageItemSwipe } from './_components/package-item-swipe';
 import { receiptSections } from './receipt-sections';
 import {
@@ -33,7 +34,10 @@ import {
   snapshotChargeLines,
   snapshotChargeTotalCentavos,
 } from '@/lib/package-pricing-snapshot';
+import { resolveAgreedTotal, splitVendorLines, sumAmountPhp } from '@/lib/agreed-total-and-its-changes';
 import { bookedPackage, readAgreedPackage } from '@/lib/package-agreed-copy';
+import { formatPhp } from '@/lib/php';
+import { readOneBookingMoney } from '@/lib/event-vendor-money';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ContactShortlistVendorButton } from '../../_components/contact-shortlist-vendor-button';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
@@ -43,6 +47,31 @@ export const dynamic = 'force-dynamic';
 type Props = {
   params: Promise<{ eventId: string; bookingId: string }>;
 };
+
+type ChangeLine = { line_item_id: string; label: string; amount_php: number | string; is_change_delta: boolean; created_at: string };
+
+async function readAgreedAndChanges(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, bookingId: string) {
+  try {
+    const { data, error } = await supabase
+      .from('event_vendors')
+      .select('vendor_id, lines:event_vendor_line_items!event_vendor_line_items_vendor_id_fkey(line_item_id, label, amount_php, is_change_delta, created_at)')
+      .eq('event_id', eventId)
+      .eq('event_vendor_package_id', bookingId)
+      .eq('package_role', 'anchor')
+      .is('archived_at', null)
+      .maybeSingle();
+    if (error) throw error;
+    const row = data as unknown as { vendor_id: string; lines: ChangeLine[] | null } | null;
+    if (!row) return null;
+    const { total_cost_php: headline } = await readOneBookingMoney(supabase, eventId, row.vendor_id);
+    if (headline == null) return null;
+    const changes = splitVendorLines(row.lines ?? []).changes.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return { total: resolveAgreedTotal({ headline, catalogue: 0, breakdown: 0, changes: sumAmountPhp(changes), isPackageAnchor: true }), changes };
+  } catch (error) {
+    logQueryError('CouplePackageBookingPage.money', error, { event_id: eventId, booking_id: bookingId }, 'graceful_degrade');
+    return null;
+  }
+}
 
 export default async function PackageBookingPage({ params }: Props) {
   const { eventId, bookingId } = await params;
@@ -181,7 +210,13 @@ export default async function PackageBookingPage({ params }: Props) {
   } = receiptSections(pkg, removedItemIds);
 
   const isLocked = typedBooking.status === 'locked';
-  const isReleased = typedBooking.status === 'released';
+
+  // THE AGREED TOTAL AND ITS CHANGES, from the one rule Budget and the supplier's page use, off the row that carries the
+  // package's money. A booking that was let go has no such row, and one that could not be read says so in the log: both
+  // show the booking's own total and no change beside it, because that total already has them.
+  const agreed = isLocked ? await readAgreedAndChanges(supabase, eventId, typedBooking.booking_id) : null;
+  const totalPhp = agreed?.total.agreed ?? Number(typedBooking.total_locked_centavos ?? 0) / 100;
+  const changeLines = agreed?.changes ?? [];
 
   // 🔑 KEEPS THE SHARED SHELL (owner, 2026-08-18: "all should keep our shell").
   // This was a second <main> INSIDE the event layout's own `<main class="sn-vt-page">`
@@ -235,30 +270,32 @@ export default async function PackageBookingPage({ params }: Props) {
 
       {/* Status pill */}
       <div className="mt-4 flex items-center gap-2">
-        {isLocked ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-success-100 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-success-800">
-            <BookmarkCheck aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-            Booked
-          </span>
-        ) : isReleased ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ink/60">
-            Released
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-100 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-warn-900">
-            Considering
-          </span>
-        )}
+        <PackageBookingPill status={typedBooking.status} />
       </div>
 
       {/* Totals */}
       <section className="mt-5 bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-5">
         <dl className="space-y-2 text-sm">
-          <div className="flex items-center justify-between">
-            <dt className="text-ink/70">Total booked</dt>
-            <dd className="font-mono text-base text-ink">
-              {formatCentavosPhp(typedBooking.total_locked_centavos)}
-            </dd>
+          {changeLines.length > 0 ? (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-ink/70">Agreed price before changes</dt>
+                <dd className="font-mono text-base text-ink/70">{formatPhp(agreed?.total.basePart)}</dd>
+              </div>
+              {changeLines.map((line) => (
+                <div key={line.line_item_id} className="flex items-center justify-between gap-3">
+                  <dt className="min-w-0 text-ink/70">{line.label}</dt>
+                  <dd className="shrink-0 font-mono text-base text-ink">
+                    {Number(line.amount_php) < 0 ? '−' : '+'}
+                    {formatPhp(Math.abs(Number(line.amount_php)))}
+                  </dd>
+                </div>
+              ))}
+            </>
+          ) : null}
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-ink/70">{changeLines.length > 0 ? 'Agreed total now' : 'Total booked'}</dt>
+            <dd className="font-mono text-base text-ink">{formatPhp(totalPhp)}</dd>
           </div>
           {pkg.is_consumable_flexible &&
           (pkg.consumable_budget_centavos > 0 ||

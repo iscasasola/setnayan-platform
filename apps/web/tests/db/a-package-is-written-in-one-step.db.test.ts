@@ -495,7 +495,7 @@ test('the release of the app live before this one walks, and one that stopped ha
 });
 
 test('a supplier row that goes first leaves the booking without it, for a couple’s own session', async () => {
-  const w = await lock();
+  const w = await lock(true);
   assert.equal((await run(w.couple, `DELETE FROM public.event_vendors WHERE vendor_id = $1 RETURNING vendor_id`, [w.anchor])).length, 1);
   const main = await id(`SELECT COALESCE(primary_event_vendor_id::text, 'none') FROM public.event_vendor_packages WHERE booking_id = $1`, [w.booking]);
   assert.equal(main, 'none');
@@ -529,4 +529,103 @@ test('an event with a package booking can still be deleted by the server', async
   const w = await lock();
   await set(`DELETE FROM public.events WHERE event_id = $1`, [w.event]);
   assert.equal(await standing(w).then((s) => s.status), undefined);
+});
+
+/* ── 5 · a line leaves with its price change, or with the package ─────────── */
+
+const lineOf = (w: World, role: 'covered' | 'anchor' = 'covered') => id(`SELECT vendor_id FROM public.event_vendors WHERE event_vendor_package_id = $1 AND package_role = $2`, [w.booking, role]);
+const dropRow = (uid: string | null, vendorId: string) => run(uid, `DELETE FROM public.event_vendors WHERE vendor_id = $1 RETURNING vendor_id`, [vendorId]);
+const IN_WORDS = /booked as part of a package\. Open “See the package” to release/;
+
+test('while the package is booked, a person’s own session deletes none of its rows and takes none out of the package first', async () => {
+  const w = await lock();
+  const was = await standing(w);
+  for (const role of ['covered', 'anchor'] as const) {
+    const row = await lineOf(w, role);
+    await assert.rejects(dropRow(w.couple, row), IN_WORDS, role);
+    for (const change of [`event_vendor_package_id = NULL`, `package_item_id = NULL`]) {
+      await assert.rejects(run(w.couple, `UPDATE public.event_vendors SET ${change} WHERE vendor_id = $1`, [row]), IN_WORDS, `${role}: ${change}`);
+    }
+    await assert.rejects(run(w.couple, `UPDATE public.event_vendors SET package_role = NULL WHERE vendor_id = $1`, [row]), /package_role_is_immutable/, role);
+    // Everything else on the row is still theirs to write.
+    assert.equal((await run(w.couple, `UPDATE public.event_vendors SET notes = 'Ask about the cake stand' WHERE vendor_id = $1 RETURNING vendor_id`, [row])).length, 1);
+  }
+  assert.deepEqual(await standing(w), was);
+});
+
+test('a booking from before its rows had roles is kept whole too, and Release ends it', async () => {
+  const w = await lock();
+  // One row for each shop, as the index over a shop's picks allowed then.
+  await set(`DELETE FROM public.event_vendors WHERE event_vendor_package_id = $1 AND package_role = 'covered'`, [w.booking]);
+  await db.exec(`SET session_replication_role = replica`);
+  await set(`UPDATE public.event_vendors SET package_role = NULL, package_item_id = NULL WHERE event_vendor_package_id = $1`, [w.booking]);
+  await db.exec(`SET session_replication_role = DEFAULT`);
+  await assert.rejects(dropRow(w.couple, w.anchor), IN_WORDS);
+  assert.equal((await run<{ r: Row }>(null, `SELECT public.release_package($1, $2, $3) AS r`, [w.couple, w.event, w.booking]))[0]!.r.status, 'released');
+  assert.equal((await dropRow(w.couple, w.anchor)).length, 1);
+});
+
+test('the one step still takes a line out, and an admin still can', async () => {
+  const w = await lock();
+  assert.equal((await takeOut(w, w.items[1]!, 79_000)).status, 'removed');
+  assert.deepEqual((await standing(w)).rows, ['anchor:contracted']);
+  const a = await lock();
+  const admin = await user('admin@one-step.test');
+  await set(`UPDATE public.users SET account_type = 'admin' WHERE user_id = $1`, [admin]);
+  await set(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple')`, [a.event, admin]);
+  assert.equal((await dropRow(admin, await lineOf(a))).length, 1);
+});
+
+test('a package that is only asked for, one that was let go, and a supplier booked on their own are deleted as before', async () => {
+  const asked = await lock(true);
+  assert.equal((await dropRow(asked.couple, await lineOf(asked))).length, 1);
+  const gone = await lock();
+  await run(null, `SELECT public.release_package($1, $2, $3)`, [gone.couple, gone.event, gone.booking]);
+  assert.equal((await dropRow(gone.couple, await lineOf(gone))).length, 1);
+  const alone = await run<{ vendor_id: string }>(gone.couple, `INSERT INTO public.event_vendors (event_id, vendor_name, category, status) VALUES ($1, 'Own cook', 'catering', 'contracted') RETURNING vendor_id`, [gone.event]);
+  assert.equal((await dropRow(gone.couple, alone[0]!.vendor_id)).length, 1);
+});
+
+test('a deleted event takes its booked package with it', async () => {
+  const w = await lock();
+  await run(null, `DELETE FROM public.events WHERE event_id = $1`, [w.event]);
+  assert.equal((await set(`SELECT 1 FROM public.event_vendors WHERE event_id = $1`, [w.event])).length, 0);
+});
+
+test('what a cancel of a single supplier does beside the delete, a release does too: the open fee ends and the shop’s day is free', async () => {
+  const FEES = ['none', 'pending', 'paid', 'waived_free5', 'waived_import', 'waived_promo', 'waived_launch'];
+  /** What is left after the booking ended: the fee's state, the shop's day. */
+  const after = async (fee: string, end: 'cancel' | 'release', day: string) => {
+    const w = await lock();
+    await set(`UPDATE public.events SET event_date = $2 WHERE event_id = $1`, [w.event, day]);
+    // A single supplier's row is the same row without its package.
+    if (end === 'cancel') {
+      await set(`DELETE FROM public.event_vendors WHERE event_vendor_package_id = $1 AND package_role = 'covered'`, [w.booking]);
+      await db.exec(`SET session_replication_role = replica`);
+      await set(`UPDATE public.event_vendors SET package_role = NULL, event_vendor_package_id = NULL WHERE vendor_id = $1`, [w.anchor]);
+      await db.exec(`SET session_replication_role = DEFAULT`);
+    }
+    let charge: string | null = null;
+    if (fee !== 'none') {
+      const ledger = await id(`INSERT INTO public.booking_fee_ledger (event_id, vendor_profile_id) VALUES ($1, $2) RETURNING ledger_id`, [w.event, mine.shop]);
+      charge = await id(
+        `INSERT INTO public.booking_fee_charges (ledger_id, event_id, vendor_profile_id, event_vendor_id, kind, source, status, proposal_amount_centavos, computed_fee_centavos, amount_charged_centavos, schedule_version)
+         VALUES ($1, $2, $3, $4, 'primary', 'lock', $5, 8000000, 400000, $6, 'test') RETURNING charge_id`,
+        [ledger, w.event, mine.shop, w.anchor, fee, fee.startsWith('waived') ? 0 : 400_000],
+      );
+    }
+    if (fee !== 'none' && fee !== 'pending') await set(`SELECT public.vendor_block_booked_date($1, $2::date)`, [mine.shop, day]);
+    await run(null, end === 'cancel' ? `DELETE FROM public.event_vendors WHERE vendor_id = $1` : `SELECT public.release_package($2, $3, $4) WHERE $1::uuid IS NOT NULL`, end === 'cancel' ? [w.anchor] : [w.anchor, w.couple, w.event, w.booking]);
+    const left = charge ? (await set<{ status: string }>(`SELECT status FROM public.booking_fee_charges WHERE charge_id = $1`, [charge]))[0]?.status ?? 'gone' : null;
+    const held = (await set(`SELECT 1 FROM public.vendor_calendar_blocks WHERE vendor_profile_id = $1 AND (blocked_at AT TIME ZONE 'Asia/Manila')::date = $2::date`, [mine.shop, day])).length;
+    return { left, held };
+  };
+  for (const [i, fee] of FEES.entries()) {
+    const day = (month: string) => `2099-${month}-${String(i + 1).padStart(2, '0')}`;
+    const cancel = await after(fee, 'cancel', day('03'));
+    const release = await after(fee, 'release', day('04'));
+    // The row stays after a release, and so does the note that its fee was waived; a cancel takes both away.
+    assert.deepEqual(release, { ...cancel, left: cancel.left === 'gone' ? fee : cancel.left }, fee);
+    assert.equal(release.held, 0, fee);
+  }
 });

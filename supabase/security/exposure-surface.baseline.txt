@@ -9,13 +9,13 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 8961
+# facts: 8964
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     702
 #   col       6379
-#   policy    1401
+#   policy    1404
 #   view      9
 #   func      466
 #
@@ -8284,7 +8284,10 @@ policy	public.vendor_lines|vendor_lines_owner_all	mode=PERMISSIVE cmd=ALL roles=
 policy	public.vendor_lock_proposals|lh_ro_del_vendor_lock_proposals	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('vendors'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) check=NULL
 policy	public.vendor_lock_proposals|lh_ro_ins_vendor_lock_proposals	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('vendors'::text) l(event_id, level) WHERE (l.level = 'edit'::text))))
 policy	public.vendor_lock_proposals|lh_ro_upd_vendor_lock_proposals	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=((NOT is_limited_helper(event_id)) OR (event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('vendors'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))) check=NULL
+policy	public.vendor_lock_proposals|pt_del_vendor_lock_proposals	mode=RESTRICTIVE cmd=DELETE roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids))) check=NULL
+policy	public.vendor_lock_proposals|pt_ins_vendor_lock_proposals	mode=RESTRICTIVE cmd=INSERT roles=authenticated using=NULL check=(NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids)))
 policy	public.vendor_lock_proposals|pt_read_vendor_lock_proposals	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids))) check=NULL
+policy	public.vendor_lock_proposals|pt_upd_vendor_lock_proposals	mode=RESTRICTIVE cmd=UPDATE roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids))) check=NULL
 policy	public.vendor_lock_proposals|vendor_lock_proposals_couple_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin))
 policy	public.vendor_lock_proposals|vendor_lock_proposals_host_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) AND (proposed_by_user_id = ( SELECT auth.uid() AS uid)))
 policy	public.vendor_lock_proposals|vendor_lock_proposals_host_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL

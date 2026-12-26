@@ -170,6 +170,13 @@ test('a guest’s gift is kept by the server as before, and no guest writes one 
   }
 });
 
+test('a coordinator’s proposal to lock a supplier is raised by a seat that reads Suppliers', async () => {
+  const all = `SELECT count(*) AS v FROM public.vendor_lock_proposals WHERE event_id = '${event}'`;
+  const line = await one<string>(`SELECT vendor_id AS v FROM public.event_vendors WHERE event_id = $1 AND marketplace_vendor_id = $2`, [event, id.shop]);
+  for (const [who, n] of [['host', 1], ['coordinator', 1], ['family helper', 1], ['family helper, Suppliers Off', 0], ['limited coordinator', 0], ['helper', 0], ['guest', 0]] as const)
+    assert.equal(await after_(who, `INSERT INTO public.vendor_lock_proposals (event_id, event_vendor_id, proposed_by_user_id) VALUES ('${event}', '${line}', '${uid[who]}')`, all), n, who);
+});
+
 test('a shop keeps its own lines, also when its owner helps the hosts', async () => {
   for (const x of SUPPLIERS.slice(2)) assert.deepEqual((await does('owner', x)).slice(-2), ['change', 'change all'], x.t);
   await db.exec('SAVEPOINT s');

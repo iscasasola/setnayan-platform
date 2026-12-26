@@ -48,6 +48,7 @@ BEGIN
     SELECT * FROM (VALUES
       ('event_manual_vendors',       FALSE, TRUE),
       ('event_category_decisions',   FALSE, TRUE),
+      ('vendor_lock_proposals',      FALSE, TRUE),
       ('event_appointments',         TRUE,  FALSE),
       ('proposal_amendments',        TRUE,  FALSE),
       ('proposal_amendment_items',   TRUE,  FALSE)

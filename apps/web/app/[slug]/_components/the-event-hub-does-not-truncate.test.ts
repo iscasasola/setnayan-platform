@@ -59,8 +59,9 @@ test('ScheduleWidget still supports `compact` for callers that still want it', (
 
 test('the Event Hub entourage never passes `previewHref` to EntourageSection', () => {
   const src = read('site-body.tsx');
+  // 🔁 RE-AIMED 2026-12-26: 2 → 3 — the host's day walk on their Welcome, either/or with its place under Details.
   const mounts = [...src.matchAll(/<EntourageSection\b[^>]*>/g)].map((m) => m[0]);
-  assert.equal(mounts.length, 2, `expected 2 EntourageSection mounts, found ${mounts.length}`);
+  assert.equal(mounts.length, 3, `expected 3 EntourageSection mounts, found ${mounts.length}`);
   for (const mount of mounts) {
     assert.doesNotMatch(
       mount,

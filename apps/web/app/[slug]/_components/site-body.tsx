@@ -2099,8 +2099,6 @@ export async function SiteBody({
     });
     /** The walking order is the host's Details on the day, as it is a guest's — so it is not drawn a second time below. */
     const hostMarchOnWelcome = dayWelcome.includes('march');
-    /** This tree's ONE entourage: on the day's Welcome when the walk is there, else under Details (the 24 px gap is that place's). */
-    const pageEntourage = entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} gapAbove={!hostMarchOnWelcome} /> : null;
     const findSeatShown = Boolean(
       insideAllowed && !seatFinderOver && doorwayFacts?.seatingSurfaceEnabled && doorwayFacts?.seatingPublished,
     );
@@ -2766,7 +2764,7 @@ export async function SiteBody({
                   mark={giftsBlockMark}
                   giftWishes={doorways.wishes}
                   giftContent={giftPage}
-                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}{pageEntourage}</> : null}
+                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}<EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={sampleViewer === null ? hostOwnGuestId : null} /></> : null}
                   venue={<DayDirections venues={dayVenues} />}
                 />
               </div>
@@ -2822,7 +2820,7 @@ export async function SiteBody({
             {/* 📏 A4-B05 (c), approved drawing § 01: 24 px between the block above (the venue) and "The entourage" eyebrow —
                 it sat flush. On the section itself (`gapAbove`; `group()` drops its own wrapper when the tabs are off), so
                 nothing is drawn when the entourage is empty; the guest tree's own wrapper already pads it, so this tree only. */}
-            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{pageEntourage}</>)}
+            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} gapAbove /> : null}</>)}
             {stagesPages ? scenesByPage(stagesAround.after, 'mt-8') : detailsAround.after.length > 0 ? group(scenesTab, <div className="sn-hub-cards mt-8 space-y-4">{sceneNodes(detailsAround.after)}</div>) : null}
 
             {makerDayStandIns('last')}

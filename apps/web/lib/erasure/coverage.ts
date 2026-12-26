@@ -650,6 +650,17 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: 'The vendor who accepted an invitation. SET NULL ⇒ a stamp on the STORE’s invite; the store keeps its record when a staff member leaves.',
   },
 
+  {
+    table: 'vendor_team_invites',
+    column: 'invited_by',
+    why: 'Who asked. A stamp on the SHOP’s invite. Their seat goes with the erasure, and that ends every invite they left waiting (vendor_team_seat_change_ends_invites, migration 20271407231904).',
+  },
+  {
+    table: 'vendor_team_invites',
+    column: 'answered_by',
+    why: 'Who said yes or no. purge.ts deletes the invites the subject answered before this runs, so nothing is left to null; listed because the column is SET NULL.',
+  },
+
   // ── batch 4, settled 2026-08-02 ──
   {
     table: 'event_journey_steps',
@@ -1754,6 +1765,10 @@ export const OWN_ROW_DELETES_BY_EMAIL: ReadonlyArray<{ table: string; why: strin
   {
     table: 'couple_wedding_type_notify_signups',
     why: 'Notify-me capture holding the ceremony type, region and expected wedding date against an email; user_id is nullable here too.',
+  },
+  {
+    table: 'vendor_team_invites',
+    why: 'A shop asked this email to join its team (migration 20271407231904). The address is the only thing that names the person until they answer. purge.ts also deletes the ones they answered, and every invite of their own shop. An invite they SENT for another shop ends with their seat. Everybody else’s address goes 30 days after the invite ends (vendor_team_invites_forget_old).',
   },
 ];
 

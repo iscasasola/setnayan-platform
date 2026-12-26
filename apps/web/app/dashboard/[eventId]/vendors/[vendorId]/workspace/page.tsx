@@ -2128,7 +2128,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             })}
           </ol>
           {stage === null ? (
-            <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet. Log a payment above as money moves.</p>
+            <p className={TEMPLATE_SUBLINE}>No payment progress recorded yet.{isHost ? ' Log a payment above as money moves.' : null}</p>
           ) : null}
         </TemplateSection>
         )}

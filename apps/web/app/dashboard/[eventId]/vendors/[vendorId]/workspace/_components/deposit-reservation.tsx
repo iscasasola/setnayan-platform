@@ -389,7 +389,7 @@ export function DepositReservation({
       {notBookedYet ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]" data-nothing-owed-yet="">
           <b className="block text-[15px] font-semibold text-ink">Nothing owed yet</b>
-          Your first payment starts once {vendorName} confirms the booking.
+          {readOnly ? 'The' : 'Your'} first payment starts once {vendorName} confirms the booking.
         </p>
       ) : recorded ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">

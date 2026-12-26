@@ -128,6 +128,10 @@ export type EncoderHealthInput = {
   cannot?: 'picture' | 'sound' | null;
   /** `blocked`: the browser waits for a press before it starts any sound. `none`: the camera on air sends none. */
   sound?: 'on' | 'blocked' | 'none';
+  /** The app refused to start because it holds no stream key. */
+  noKey?: boolean;
+  /** Pictures the line to YouTube had no room for in the last ten seconds. */
+  refused?: number;
   /** Pictures left out in the last ten seconds because the encoder could not keep up. */
   leftOut?: number;
   /** Pictures that came out of the encoder more than a second late in the last ten seconds. They are sent. */
@@ -236,6 +240,7 @@ const DEGRADED_SENTENCE =
 const RECEIVING_SENTENCE = 'Receiving video from your encoder.';
 const OWN_CHANNEL_NO_YOUTUBE_NOTE =
   " Setnayan can't check your YouTube status directly on your own channel.";
+const ENCODER_STOPPED_SENTENCE = 'This app stopped sending the show. Viewers see nothing from it.';
 const ENCODER_IDLE_SENTENCE = 'This app has not started sending the show yet.';
 /** What to do when the desktop app sends nothing. The program window is not promised inside the desktop app. */
 export const NOTHING_SENT_SENTENCE =
@@ -245,6 +250,7 @@ const CANNOT_SENTENCE = {
   sound: 'This computer can’t make the sound this app sends. On a Mac, install the Safari 26 update and open the app again. ',
 } as const;
 const HOW_TO_SEND = NOTHING_SENT_SENTENCE.slice(NOTHING_SENT_SENTENCE.indexOf('Open this'));
+const NO_KEY_NOTE = ' This app has no stream key. Add it under “Stream key” on this page.';
 const SOUND_BLOCKED_NOTE = ' The sound is off: press anywhere on this page to turn it on.';
 const NO_SOUND_NOTE = ' The camera on air sends no sound.';
 const YOUTUBE_GETS_NOTHING_SENTENCE = `YouTube receives nothing. ${NOTHING_SENT_SENTENCE}`;
@@ -269,6 +275,10 @@ function withWhatViewersMiss(
     state = 'degraded';
     sentence += ` This computer is too slow for the show: ${slow} of the last 300 pictures were left out or late. Close other programs.`;
   }
+  if ((encoder.refused ?? 0) >= TOO_SLOW_PICTURES) {
+    state = 'degraded';
+    sentence += ` The internet is too slow for the show: ${encoder.refused} of the last 300 pictures were not sent.`;
+  }
   if (encoder.sound === 'blocked') {
     state = 'degraded';
     sentence += SOUND_BLOCKED_NOTE;
@@ -288,11 +298,13 @@ function decideFromEncoderOnly(
   encoder: EncoderHealthInput,
   ownChannelNote: string,
 ): Omit<IngestHealthDecision, 'transportNote'> {
+  const keyNote = encoder.noKey ? NO_KEY_NOTE : '';
   if (encoder.cannot) return { state: 'encoder_down', sentence: CANNOT_SENTENCE[encoder.cannot] + HOW_TO_SEND + ownChannelNote };
-  if (sendsNothing(encoder)) return { state: 'encoder_down', sentence: NOTHING_SENT_SENTENCE + ownChannelNote };
+  if (sendsNothing(encoder)) return { state: 'encoder_down', sentence: NOTHING_SENT_SENTENCE + keyNote + ownChannelNote };
   switch (encoder.rtmp) {
     case 'idle':
-      return { state: 'waiting_for_encoder', sentence: ENCODER_IDLE_SENTENCE + ownChannelNote };
+      if (encoder.accepted) return { state: 'encoder_down', sentence: ENCODER_STOPPED_SENTENCE + keyNote + ownChannelNote };
+      return { state: 'waiting_for_encoder', sentence: ENCODER_IDLE_SENTENCE + keyNote + ownChannelNote };
     case 'connecting':
       return { state: 'waiting_for_encoder', sentence: ENCODER_CONNECTING_SENTENCE + ownChannelNote };
     case 'publishing':
@@ -365,7 +377,7 @@ export function decideIngestHealth(input: IngestHealthInput): IngestHealthDecisi
     }
     if (encoder && sendsNothing(encoder)) {
       const sentence = youtube.sentence === NOT_SENDING_SENTENCE ? YOUTUBE_GETS_NOTHING_SENTENCE : NOTHING_SENT_SENTENCE;
-      return { state: 'no_data', sentence, transportNote };
+      return { state: 'no_data', sentence: sentence + (encoder.noKey ? NO_KEY_NOTE : ''), transportNote };
     }
     return { ...youtube, transportNote };
   }
@@ -373,7 +385,7 @@ export function decideIngestHealth(input: IngestHealthInput): IngestHealthDecisi
   // This app was sending and has stopped: YouTube's last answer can be minutes old. An app that never sent says
   // nothing here, because YouTube has just confirmed that somebody else does (OBS on the same broadcast).
   if (encoder.accepted && sendsNothing(encoder)) {
-    return { state: 'encoder_down', sentence: NOTHING_SENT_SENTENCE, transportNote };
+    return { state: 'encoder_down', sentence: NOTHING_SENT_SENTENCE + (encoder.noKey ? NO_KEY_NOTE : ''), transportNote };
   }
 
   // PRECEDENCE 2 — local reconnecting/down pre-empts an otherwise-fine

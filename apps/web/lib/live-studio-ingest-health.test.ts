@@ -424,6 +424,20 @@ test('what this computer can’t make is said at once, before ten silent seconds
   }
 });
 
+test('a missing key is said, before the ten seconds and after them', () => {
+  for (const silentForMs of [1_000, NOTHING_SENT_AFTER_MS]) {
+    const said = decideIngestHealth({ ...OWN, encoder: encoder({ rtmp: 'idle', accepted: false, silentForMs, noKey: true }) });
+    assert.match(said.sentence, /This app has no stream key\. Add it under “Stream key” on this page\./);
+    assert.notEqual(said.state, 'receiving');
+  }
+});
+
+test('an app that was sending and has no session any more is red at once', () => {
+  const said = decideIngestHealth({ ...OWN, encoder: encoder({ rtmp: 'idle', accepted: true, silentForMs: 2_000, noKey: true }) });
+  assert.equal(said.state, 'encoder_down');
+  assert.match(said.sentence, /^This app stopped sending the show\. .*no stream key/);
+});
+
 test('sent, but without sound or too slowly: said after the line, and never in green when the host can do something', () => {
   const on = { rtmp: 'publishing', accepted: true, silentForMs: 0 } as const;
   const say = (more: Partial<EncoderHealthInput>) => decideIngestHealth({ ...OWN, encoder: encoder({ ...on, ...more }) });
@@ -433,13 +447,15 @@ test('sent, but without sound or too slowly: said after the line, and never in g
   assert.equal(say({ sound: 'none' }).state, 'receiving', 'a phone that keeps its microphone is no fault');
   assert.match(say({ sound: 'none' }).sentence, /The camera on air sends no sound/);
   assert.equal(say({ leftOut: TOO_SLOW_PICTURES }).state, 'degraded');
+  assert.match(say({ refused: 90 }).sentence, /internet is too slow for the show: 90 of the last 300/);
   assert.match(say({ late: 200 }).sentence, /too slow for the show: 200 of the last 300/);
   assert.doesNotMatch(say({ accepted: false, sound: 'blocked' }).sentence, /press anywhere/, 'nothing is sent yet: that comes first');
 });
 
 test('the desktop host counts the seconds itself: an encoder that sends nothing reports nothing', () => {
   const host = read('app/panood/control/[eventId]/_components/desktop-encoder-host.tsx');
-  assert.match(host, /setInterval\(emitHealth, 1_000\)/);
+  assert.match(host, /everySecond = setInterval\(\(\) => \{\s*emitHealth\(\);/);
+  assert.match(host, /\}, 1_000\);/);
   assert.match(host, /clearInterval\(everySecond\)/);
   assert.match(host, /pictureAcceptedAt\(\)/);
 });

@@ -6,6 +6,8 @@ import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
 import { UndoToastHost } from '@/app/dashboard/[eventId]/guests/_components/undo-toast';
 import { removeItemFromPackage } from '../../actions';
 
+const toMiddle = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
+
 /**
  * 👈 AN ITEM OFF A BOOKED PACKAGE IS THE ROW'S SWIPE (owner 2026-11-03, DECISION_LOG "SWIPE LEFT TO DELETE ON EVERY LIST
  * ROW — NO VISIBLE ✕ ON ROWS"). The Included row carried a "Remove" form button; now the row is wrapped in THE ONE
@@ -70,7 +72,8 @@ export function PackageItemSwipe({
       </SwipeToDelete>
       {refusal ? (
         <li>
-          <p role="alert" className="text-sm text-danger-900">
+          {/* Brought to the middle of the screen: under the last row it would stand behind the bottom bar. */}
+          <p role="alert" ref={toMiddle} className="text-sm text-danger-900">
             {refusal}
           </p>
         </li>

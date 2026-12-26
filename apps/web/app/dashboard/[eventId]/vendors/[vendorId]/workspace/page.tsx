@@ -131,6 +131,7 @@ import {
   snapshotChargeLines,
   type SnapshotChargeLine,
 } from '@/lib/package-pricing-snapshot';
+import { bookedPackage } from '@/lib/package-agreed-copy';
 import { DepositReservation } from './_components/deposit-reservation';
 import {
   TEMPLATE_MONEY,
@@ -1138,7 +1139,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         logQueryError('VendorWorkspacePage.itemsRaw', itemsRawError, { event_id: eventId }, 'graceful_degrade');
       }
 
-      const pkg = pkgRowRaw as VendorPackageRow | null;
+      // As agreed: the copy kept with the booking, else the live package (a booking made before the copy).
+      const pkg = bookedPackage(booking, {
+        row: pkgRowRaw as VendorPackageRow | null,
+        items: itemsRaw as VendorPackageItemRow[] | null,
+      });
 
       if (pkg) {
         const lockedTotal =
@@ -1158,7 +1163,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         // unguarded filter would leak "which style of lechon?" detached from
         // the lechon), but the filter stays here too: it is what makes the
         // object handed over already free of them.
-        const lines = ((itemsRaw ?? []) as VendorPackageItemRow[]).filter(
+        const lines = pkg.items.filter(
           (it) => it.parent_option_id == null,
         );
         const removedItemIds = parseRemovedItemIds(booking.customizations_json);
@@ -2675,7 +2680,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
 
           {changesSinceLockNum !== 0 ? (
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-ink/65">Changes you both agreed after the booking</span>
+              <span className="text-ink/65">Changes since you booked</span>
               <span className="font-medium text-ink">
                 {changesSinceLockNum < 0 ? '−' : '+'}
                 {formatPHP(Math.abs(changesSinceLockNum))}

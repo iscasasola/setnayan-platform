@@ -24,6 +24,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readOwnAsk } from './own-ask';
 
 export type PoolAcquireResult =
   | { status: 'ok'; poolIds: string[]; bookedDate: string }
@@ -333,14 +334,9 @@ export async function fullSchedulesOfAsk(
   eventVendorId: string,
   admin: SupabaseClient,
 ): Promise<string[]> {
-  const { data, error } = await supabase
-    .from('event_vendors')
-    .select('marketplace_vendor_id, service_id, category')
-    .eq('vendor_id', eventVendorId)
-    .maybeSingle();
-  if (error) console.error('[fullSchedulesOfAsk] the ask could not be read — not refused here', eventVendorId, error.message);
-  if (error || !data) return [];
-  const poolIds = await poolIdsOfBooking(admin, data as { marketplace_vendor_id: string | null; service_id: string | null; category: string | null });
+  const ask = await readOwnAsk(supabase, eventVendorId, admin);
+  if (!ask) return [];
+  const poolIds = await poolIdsOfBooking(admin, ask);
   if (poolIds.length === 0) return [];
   const { data: on, error: onErr } = await supabase.rpc('vendor_card_schedules_on', {
     p_event_vendor_id: eventVendorId,

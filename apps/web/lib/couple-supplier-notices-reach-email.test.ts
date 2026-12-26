@@ -687,7 +687,8 @@ test('8 · the four change-order notices left the in-app-only register, and the 
   // times or pressed Confirm my times, told to the hosts IN THE APP ONLY by owner ruling (DECISION_LOG 16 Nov
   // "SCHEDULE MODEL", rule 3), which is exactly what this register is.
   assert.equal(rest.length, 7, 'a schedule/meeting/handover notice moved or a new one appeared — schedule_suggestion had seven sites (six + the supplier-times notice)');
-  assert.equal(sitesOf('change_order_proposed').length + sitesOf('change_order_answered').length, 4);
+  // The four, and a line the couple took out of a booked package (`removeItemFromPackage`): a change in what is owed.
+  assert.equal(sitesOf('change_order_proposed').length + sitesOf('change_order_answered').length, 5);
 });
 
 /* ═══ 9 · A RELEASED SUPPLIER READS THE OWNER'S APPROVED SENTENCE ═══════════ */

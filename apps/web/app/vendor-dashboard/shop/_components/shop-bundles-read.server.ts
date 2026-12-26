@@ -48,7 +48,7 @@ export async function readShopBundles(supabase: SupabaseClient, vendorId: string
       // 🔒 Open bookings per bundle — the card row refuses Offline and Delete while any is open (11 Nov). One count
       // each (bundles are few); an unread count stays null and the row says so, never reads as "none".
       const admin = createAdminClient();
-      const open = await Promise.all(rows.map((p) => countActiveBookings(supabase, admin, vendorId, p.package_id)));
+      const open = await Promise.all(rows.map((p) => countActiveBookings(supabase, admin, vendorId, p.package_id, 'online')));
       // 🎞 A bundle's cover plays its services' photos (owner 12 Nov) — each card's cover + showcase, resolved the way
       // this page resolves every photo, all at once; one bad ref only drops that photo.
       const photosOf = await Promise.all(

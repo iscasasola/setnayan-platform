@@ -247,7 +247,7 @@ export function VendorItemizationCard({
               ? 'Overpaid by'
               : 'Remaining'
           }
-          value={balance.state === 'unknown' || balance.state === 'no_total' ? '—' : formatPhp(balance.amountPhp)}
+          value={balance.state === 'no_total' ? '—' : balance.state === 'unknown' ? '—' : formatPhp(balance.amountPhp)}
           tone={
             balance.state === 'owing' || balance.state === 'overpaid' ? 'warn' : balance.state === 'no_total' ? 'muted' : 'good'
           }

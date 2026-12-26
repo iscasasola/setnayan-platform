@@ -30,9 +30,14 @@
  *   rtc-offer    {slot, sdp}                phone → viewer
  *   rtc-answer   {slot, sdp}                viewer → phone
  *   rtc-ice      {slot, side, candidate}    trickle ICE, both directions
+ *   cam-bye      {slot}                    the phone left on purpose: nobody asks it back
+ *   cam-held     {slot}                    a viewer has this camera now: the others stop asking for it
+ * A viewer that HAD a camera and lost its connection says `viewer-hello {slot}` again until it is back
+ * (lib/panood-camera-returns.ts). A phone answers a hello without a slot, or with its own.
  */
 
 import { createClient } from '@/lib/supabase/client';
+import { cameraReturns } from '@/lib/panood-camera-returns';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 export type PeerConnectionState =
@@ -219,7 +224,9 @@ export function publishPanoodCamera({
   };
 
   channel
-    .on('broadcast', { event: 'viewer-hello' }, () => {
+    .on('broadcast', { event: 'viewer-hello' }, ({ payload }) => {
+      const asked = (payload as { slot?: unknown } | undefined)?.slot;
+      if (isSlot(asked) && asked !== slot) return; // another camera is asked back
       void startOffer();
     })
     .on('broadcast', { event: 'rtc-answer' }, ({ payload }) => {
@@ -259,8 +266,20 @@ export function publishPanoodCamera({
     });
   });
 
+  // Leaving on purpose is said, so no screen keeps asking for a camera that went home. A locked phone or a lost
+  // network says nothing, and is asked back.
+  const sayGoodbye = () => {
+    if (!closed && channel.state === 'joined') send('cam-bye', { slot });
+  };
+  const onPageHide = (e: PageTransitionEvent) => {
+    if (!e.persisted) sayGoodbye();
+  };
+  window.addEventListener('pagehide', onPageHide);
+
   return {
     close: () => {
+      window.removeEventListener('pagehide', onPageHide);
+      sayGoodbye();
       closed = true;
       stopHello();
       unwatch?.();
@@ -271,7 +290,11 @@ export function publishPanoodCamera({
   };
 }
 
-export type ControlRoomViewer = { close: () => void };
+export type ControlRoomViewer = {
+  close: () => void;
+  /** The cameras the event has now. One that is no longer among them is not asked back. */
+  listCameras: (slots: readonly string[]) => void;
+};
 
 /**
  * Desktop/control-room side: receive every publishing camera on this event.
@@ -284,12 +307,15 @@ export function watchPanoodCameras({
   eventId,
   onTrack,
   onSlotState,
+  onComingBack,
   onSignalRefused,
   iceServers = DEFAULT_ICE_SERVERS,
 }: {
   eventId: string;
   onTrack: (slot: string, stream: MediaStream) => void;
   onSlotState: (slot: string, state: PeerConnectionState) => void;
+  /** A camera this screen had lost its connection and is being asked back (true), or that is over (false). */
+  onComingBack?: (slot: string, comingBack: boolean) => void;
   /** The signalling channel refused outright — no camera can reach this viewer. */
   onSignalRefused?: (status: string) => void;
   /** STUN + (ideally) a minted TURN relay from `getPanoodIceServers`; STUN-only if omitted. */
@@ -298,6 +324,9 @@ export function watchPanoodCameras({
   const supabase = createClient();
   const pcs = new Map<string, RTCPeerConnection>();
   const unwatchers = new Map<string, () => void>();
+  const startedAt = new Map<string, number>();
+  const returns = cameraReturns();
+  let askTimer: ReturnType<typeof setInterval> | null = null;
   let closed = false;
 
   const channel: RealtimeChannel = supabase.channel(
@@ -309,13 +338,60 @@ export function watchPanoodCameras({
     void channel.send({ type: 'broadcast', event, payload });
   };
 
+  const stopAsking = () => {
+    if (askTimer) clearInterval(askTimer);
+    askTimer = null;
+  };
+
+  const askBack = () => {
+    if (!returns.asking()) return stopAsking();
+    if (channel.state !== 'joined') return; // this screen is offline itself; it asks once it is back
+    const settingUp = (slot: string) => {
+      const state = pcs.get(slot)?.connectionState;
+      return state === 'new' || state === 'connecting' ? (startedAt.get(slot) ?? null) : null;
+    };
+    for (const slot of returns.due(settingUp)) send('viewer-hello', { slot });
+  };
+
+  /** Close this camera's connection and forget it: it left, or another screen has it. */
+  const letGo = (slot: string) => {
+    returns.letGo(slot);
+    unwatchers.get(slot)?.();
+    unwatchers.delete(slot);
+    pcs.get(slot)?.close();
+    pcs.delete(slot);
+    onComingBack?.(slot, false);
+    onSlotState(slot, 'failed');
+  };
+
+  /** Follow one connection for as long as it is this camera's own: held, shaky, or over. */
+  const followConnection = (slot: string, pc: RTCPeerConnection) => {
+    pc.addEventListener('connectionstatechange', () => {
+      if (closed || pcs.get(slot) !== pc) return;
+      if (pc.connectionState === 'connected') {
+        returns.connected(slot);
+        send('cam-held', { slot });
+        onComingBack?.(slot, false);
+      } else if (pc.connectionState === 'disconnected') {
+        if (returns.had(slot)) onComingBack?.(slot, true); // it may still recover by itself: told, not yet asked
+      } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+        if (!returns.lost(slot)) return;
+        onComingBack?.(slot, true);
+        askBack();
+        askTimer ??= setInterval(askBack, 1_000);
+      }
+    });
+  };
+
   const answerOffer = async (slot: string, sdp: Sdp) => {
-    if (closed) return;
+    if (closed || !returns.mayAnswer(slot)) return;
     // A fresh offer for a slot replaces any previous peer (phone retried).
     pcs.get(slot)?.close();
     unwatchers.get(slot)?.();
     const pc = new RTCPeerConnection({ iceServers });
     pcs.set(slot, pc);
+    startedAt.set(slot, Date.now());
+    followConnection(slot, pc);
     unwatchers.set(slot, watchConnectionState(pc, (state) => onSlotState(slot, state)));
     pc.onicecandidate = (e) => {
       if (e.candidate) send('rtc-ice', { slot, side: 'viewer', candidate: e.candidate.toJSON() });
@@ -333,7 +409,14 @@ export function watchPanoodCameras({
   channel
     .on('broadcast', { event: 'cam-hello' }, ({ payload }) => {
       const p = payload as { slot?: unknown };
-      if (!isSlot(p.slot)) return;
+      if (!isSlot(p.slot) || !returns.mayAnswer(p.slot)) return;
+      // A phone says hello only while it has no connection. If this screen had it, what stands here is a leftover
+      // (the page was reloaded, the connection just broke): ask it back at once, by name.
+      if (returns.had(p.slot)) {
+        onComingBack?.(p.slot, true);
+        send('viewer-hello', { slot: p.slot });
+        return;
+      }
       // Ack so the phone stops hello-ing and sends (or re-sends) its offer — but
       // only nudge a slot that isn't already connected. Surfacing 'connecting'
       // here (before any offer lands) lets the control room flip that camera tile
@@ -342,6 +425,18 @@ export function watchPanoodCameras({
         onSlotState(p.slot, 'connecting');
         send('viewer-hello', {});
       }
+    })
+    .on('broadcast', { event: 'cam-bye' }, ({ payload }) => {
+      const p = payload as { slot?: unknown };
+      if (isSlot(p.slot)) letGo(p.slot);
+    })
+    .on('broadcast', { event: 'cam-held' }, ({ payload }) => {
+      const p = payload as { slot?: unknown };
+      if (isSlot(p.slot) && pcs.has(p.slot)) letGo(p.slot); // a phone sends to one screen: it is there now
+    })
+    .on('broadcast', { event: 'viewer-hello' }, ({ payload }) => {
+      const p = payload as { slot?: unknown } | undefined;
+      if (isSlot(p?.slot)) returns.otherAsks(p.slot);
     })
     .on('broadcast', { event: 'rtc-offer' }, ({ payload }) => {
       const p = payload as { slot?: unknown; sdp?: Sdp };
@@ -371,8 +466,10 @@ export function watchPanoodCameras({
   });
 
   return {
+    listCameras: returns.list,
     close: () => {
       closed = true;
+      stopAsking();
       for (const [slot, pc] of pcs) {
         unwatchers.get(slot)?.();
         pc.close();

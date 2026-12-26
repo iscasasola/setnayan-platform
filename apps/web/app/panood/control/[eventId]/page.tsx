@@ -528,6 +528,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   // phone has joined it. Null means there is genuinely nothing to show, and the
   // honest placeholder stays.
   const programSlot = mainStageZone?.camera?.slot ?? null;
+  const cameraSlots = zones.flatMap((z) => (z.camera && !z.camera.revoked ? [z.camera.slot] : []));
   // Real media only flows when the owner has flipped streaming on (the
   // couple's-unrepeatable-day gate). OFF → no peer connection, no picture, and the
   // placeholder says so rather than a black rectangle pretending to be a feed.
@@ -1027,7 +1028,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
           transport is one-publisher-→-one-viewer per slot, so the CH 1 monitor and
           every tile must subscribe to the SAME connection — two viewers would
           fight and one of them would go black. See _components/camera-feeds.tsx. */}
-      <CameraFeedsProvider eventId={eventId} streamingEnabled={streamingOn}>
+      <CameraFeedsProvider eventId={eventId} streamingEnabled={streamingOn} slots={cameraSlots}>
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pt-2 lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-stretch lg:gap-3 lg:px-3">
         {/* ── LEFT · CH 1 monitor + transport. Never scrolls. ───────────────── */}
         <div data-lsc-left

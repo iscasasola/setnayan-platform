@@ -50,7 +50,7 @@
  */
 
 /**
- * `837.5` → `"₱837.50"` · `2499` → `"₱2,499"` · absent → `"—"`.
+ * `837.5` → `"₱837.50"` · `2499` → `"₱2,499"` · `-2000` → `"−₱2,000"` · absent → `"—"`.
  *
  * THE DEFAULT MONEY FORMATTER. Real money owed, asked for, paid, received or
  * refunded — and every total derived from any of those — is printed with this.
@@ -70,15 +70,15 @@ export function formatPhp(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return '—';
   const n = Number(amount);
   if (!Number.isFinite(n)) return '—';
-  const exact = n.toFixed(2);
+  const exact = Math.abs(n).toFixed(2);
   const dot = exact.lastIndexOf('.');
-  // `whole` keeps its own sign, so a negative renders exactly as it always did.
   const whole = exact.slice(0, dot);
   const centavos = exact.slice(dot + 1);
   const grouped = Number(whole).toLocaleString('en-PH', {
     maximumFractionDigits: 0,
   });
-  return `₱${grouped}${centavos === '00' ? '' : `.${centavos}`}`;
+  // A real minus, before the ₱ — and none on a figure that rounds to nothing.
+  return `${n < 0 && Number(exact) !== 0 ? '−' : ''}₱${grouped}${centavos === '00' ? '' : `.${centavos}`}`;
 }
 
 /**
@@ -127,10 +127,11 @@ export function formatPhpRounded(amount: number | null | undefined): string {
   if (amount === null || amount === undefined) return '—';
   const n = Number(amount);
   if (!Number.isFinite(n)) return '—';
-  return `₱${n.toLocaleString('en-PH', {
+  const whole = Math.abs(n).toLocaleString('en-PH', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  })}`;
+  });
+  return `${n < 0 && whole !== '0' ? '−' : ''}₱${whole}`;
 }
 
 /**
@@ -148,7 +149,7 @@ export function formatPhpCompact(amount: number | null | undefined): string {
   const n = Number(amount);
   if (!Number.isFinite(n)) return '—';
   const abs = Math.abs(n);
-  const sign = n < 0 ? '-' : '';
+  const sign = n < 0 ? '−' : '';
   const trim = (v: number, digits: number) => v.toFixed(digits).replace(/\.?0+$/, '');
   if (abs >= 1_000_000) return `${sign}₱${trim(abs / 1_000_000, 2)}M`;
   if (abs >= 1_000) return `${sign}₱${trim(abs / 1_000, 1)}K`;

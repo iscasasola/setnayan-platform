@@ -141,6 +141,9 @@ const PURGED_WITHOUT_SUBJECT_COLUMN: ReadonlySet<string> = new Set([
   // Keyed by (vendor_profile_id, event_id) — the shop's crew QR (2026-10-29). Its one person column is `created_by`
   // (the issuing admin, nulled as an actor stamp in AUTHOR_UUID_NULLS), which the `*_user_id` detector cannot see.
   'vendor_crew_codes',
+  // Keyed by (vendor_profile_id, email) — a shop's team invite (2026-12-26). The person asked has no user column until
+  // they answer; erasure deletes it by their email. `invited_by` / `answered_by` are nulled as actor stamps.
+  'vendor_team_invites',
   // Keyed by vendor_profile_id. Its ONLY *_user_id column is `admin_user_id` —
   // the reviewing staff member, which the detector correctly treats as a staff
   // actor and skips. So the table holding vendors' government IDs / DTI / BIR

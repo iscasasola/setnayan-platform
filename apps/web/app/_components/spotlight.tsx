@@ -20,6 +20,7 @@ export async function Spotlight({
   replay = false,
   name = null,
   inMaker = false,
+  mayStart,
 }: {
   tourKey: TourKey;
   /** The person's display name — a welcome step says "Welcome, {name}". */
@@ -35,6 +36,8 @@ export async function Spotlight({
   replay?: boolean | 'page';
   /** Drawn inside the Maker — the engine's Maker pause is not for this one (`lib/host-page-tours.ts`). */
   inMaker?: boolean;
+  /** Whether it may start on its own for this person — asked only while the tour is unseen. "Show me around" is not asked. */
+  mayStart?: () => Promise<boolean>;
 }) {
   const script = TOURS[tourKey]?.spotlight;
   if (!script) return null;
@@ -43,6 +46,8 @@ export async function Spotlight({
   if (after && !seen.includes(after)) return null;
   // Done, and nothing here can replay it: draw nothing, so the page carries none of its words.
   if (seen.includes(tourKey) && !replay) return null;
+  const waits = mayStart !== undefined && !seen.includes(tourKey) && !(await mayStart());
+  if (waits && !replay) return null;
   return (
     <SpotlightMount
       tourKey={tourKey}
@@ -52,6 +57,7 @@ export async function Spotlight({
       name={name}
       inMaker={inMaker}
       after={after}
+      waits={waits}
       completeAction={completeTour}
     />
   );

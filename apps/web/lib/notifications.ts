@@ -301,6 +301,9 @@ export type NotificationType =
   /* 🤝 THEY WORKED OUR EVENT (Dec 2026): a host credits a shop that worked their event → the shop; the shop answers → the
      host who asked. A credit, not a booking. ⚠ IN-APP ONLY: NOT on EMAIL_ENABLED_TYPES. ⚠ ENUM value in 20271407514620. */
   | 'work_credit'
+  /* 🧑‍🤝‍🧑 A shop asks this account to join its team (Dec 2026, migration 20271407231904). They join only by their own yes on
+     `/claim/team/[inviteId]`. ⚠ NOT on EMAIL_ENABLED_TYPES: the invite's own email goes to the address, account or not. */
+  | 'shop_team_invite'
   // Added 2026-06-30 (Phase 3b delivery polish · migration
   // 20270327434080_vendor_feature_suggested_notification_type.sql). Fired
   // (COUPLE-recipient) from
@@ -759,6 +762,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   client_refund_recorded: 'Refund recorded',
   guest_gift_told: 'A guest says they sent a gift',
   work_credit: 'They worked our event',
+  shop_team_invite: 'A shop asks you to join its team',
   waitlist_picked: 'Your date is being held',
   vendor_credit_expiring: 'Your credit is about to expire',
   vendor_plan_gift_ending: 'Your plan gift is ending',
@@ -973,6 +977,7 @@ export const NOTIFICATION_TYPE_TONE: Record<NotificationType, string> = {
   // A guest saying they sent a gift = information, nothing to do here → sky.
   guest_gift_told: 'bg-sky-100 text-sky-800',
   work_credit: 'bg-sky-100 text-sky-800',
+  shop_team_invite: 'bg-warn-100 text-warn-900', // a yes or no is waited on
   // Being chosen is good news the couple must ACT on before somebody else is
   // picked — amber, the action-needed register, not the celebratory one.
   waitlist_picked: 'bg-warn-100 text-warn-900',
@@ -1348,6 +1353,7 @@ export const NOTIFICATION_TYPE_SHORT_LABEL: Partial<Record<NotificationType, str
   client_refund_recorded: 'Payment',
   guest_gift_told: 'Gift',
   work_credit: 'Supplier',
+  shop_team_invite: 'Team',
   guest_claim_pending: 'Guest request',
   guest_claim_rejected: 'Guest request',
   event_auto_surfaced: 'Added',
@@ -1467,6 +1473,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   gift: 'gift',
   guest_gift_told: 'gift',
   work_credit: 'user-plus',
+  shop_team_invite: 'user-plus',
   couple_photo_shared: 'image',
   couple_photo_answered: 'image',
   access_more_asked: 'user-plus',

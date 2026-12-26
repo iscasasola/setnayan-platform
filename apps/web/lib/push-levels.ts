@@ -166,6 +166,7 @@ export const PUSH_LEVEL: Record<NotificationType, PushLevel> = {
   showcase_featured: 'low',
   gift: 'low',
   work_credit: 'normal', // a host credits a shop that worked their event, and the shop answers — somebody waits on it
+  shop_team_invite: 'normal', // a shop asks them to join its team — somebody waits on the answer
   guest_gift_told: 'low', // a guest told the couple they sent a gift — the bell carries it
   kwento_flagged: 'low',
   kwento_story_batch: 'low',

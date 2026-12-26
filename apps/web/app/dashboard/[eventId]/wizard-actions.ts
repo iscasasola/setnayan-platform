@@ -53,6 +53,7 @@
 // (event name, primary flag, etc.) from silent staleness — the flag is
 // harmless when an action doesn't touch layout data, and load-bearing
 // when it does.
+import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { eventDateFloorRefusal } from '@/lib/event-date-floor';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import { updateJsonColumn, type JsonColumnClient } from '@/lib/update-json-column';
@@ -329,7 +330,7 @@ async function completeSetWeddingDateTask(
     note: (r.note as string | null) ?? null,
   }));
 
-  const reasons = computeAuspiciousReasons(
+  const reasons = !(await keepsDateReasons(eventIdRaw)) ? [] : computeAuspiciousReasons(
     composed,
     ceremonyType,
     meaningfulDates,

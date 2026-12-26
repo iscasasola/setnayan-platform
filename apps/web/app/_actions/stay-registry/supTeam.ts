@@ -12,6 +12,7 @@ import {
   updateVendorTeamMember,
   voteAdminMotion,
 } from '@/app/vendor-dashboard/team/actions';
+import { INVITE_SENT_WORDS } from '@/lib/team-invites';
 import { kind, type Door } from './_door';
 
 /**
@@ -24,7 +25,7 @@ import { kind, type Door } from './_door';
 const SUP_TEAM_WORDS: StayWords = {
   within: [supplierScreen('team'), supplierScreen('shop'), ...SHOP_GEAR_SCREENS.map(supplierScreen)],
   refuse: (q) => q.get('error'),
-  note: (q) => (q.get('saved') === '1' ? 'Saved.' : null),
+  note: (q) => (q.get('saved') === '1' ? 'Saved.' : q.get('invited') === '1' ? INVITE_SENT_WORDS : null),
 };
 const supTeam = kind(SUP_TEAM_WORDS, false);
 /**

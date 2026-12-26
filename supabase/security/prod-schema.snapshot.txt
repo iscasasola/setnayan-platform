@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2178
-# tables: 594
-# columns: 7067
-# notnull: 4248
+# ledger: 2191
+# tables: 598
+# columns: 7110
+# notnull: 4266
 [ledger]
 20260512000000
 20260513000000
@@ -2184,12 +2184,25 @@
 20271403615161
 20271403650233
 20271403913278
+20271404008570
 20271404454332
 20271404611873
 20271405118263
+20271405302741
 20271405388127
 20271406046089
 20271406271849
+20271406574265
+20271406933718
+20271406978189
+20271407231904
+20271407312786
+20271407405318
+20271407498237
+20271407514620
+20271407538216
+20271408058269
+20271408214673
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2500,6 +2513,7 @@ booking_fee_charges.source
 booking_fee_charges.status
 booking_fee_charges.updated_at
 booking_fee_charges.vendor_profile_id
+booking_fee_charges.work_credit_id
 booking_fee_disputes.charge_id
 booking_fee_disputes.created_at
 booking_fee_disputes.decided_at
@@ -4339,6 +4353,7 @@ event_vendors.updated_at
 event_vendors.vendor_id
 event_vendors.vendor_name
 event_vendors.voided_by_fraud
+event_vendors.work_credit_id
 event_vendors.workspace_status
 event_walkthrough_zones.created_at
 event_walkthrough_zones.duration_seconds
@@ -4366,6 +4381,34 @@ event_wish_items.public_id
 event_wish_items.sort_order
 event_wish_items.updated_at
 event_wish_items.wish_item_id
+event_work_credit_bookings.booked_at
+event_work_credit_bookings.credit_id
+event_work_credit_bookings.event_vendor_id
+event_work_credit_bookings.gift_codes
+event_work_credit_bookings.held_up
+event_work_credit_bookings.met_at
+event_work_credit_bookings.met_by
+event_work_credit_bookings.pay_by
+event_work_credit_bookings.price_centavos
+event_work_credit_bookings.price_confirmed_at
+event_work_credit_bookings.price_confirmed_by
+event_work_credit_bookings.price_doubt_at
+event_work_credit_bookings.price_doubt_note
+event_work_credit_bookings.price_from
+event_work_credit_bookings.price_set_at
+event_work_credit_bookings.yes_at
+event_work_credit_bookings.yes_by
+event_work_credit_looks.credit_id
+event_work_credit_looks.looked_at
+event_work_credits.answered_at
+event_work_credits.answered_by
+event_work_credits.asked_at
+event_work_credits.asked_by
+event_work_credits.credit_id
+event_work_credits.event_id
+event_work_credits.review_opened_at
+event_work_credits.status
+event_work_credits.vendor_profile_id
 events.adaptive_pricing_mode
 events.anchor_date
 events.anchor_kind
@@ -9032,6 +9075,19 @@ vendor_subscriptions.sku_code
 vendor_subscriptions.status
 vendor_subscriptions.tier
 vendor_subscriptions.vendor_id
+vendor_team_invites.answered_at
+vendor_team_invites.answered_by
+vendor_team_invites.branch_id
+vendor_team_invites.created_at
+vendor_team_invites.duty
+vendor_team_invites.email
+vendor_team_invites.expires_at
+vendor_team_invites.invite_id
+vendor_team_invites.invited_by
+vendor_team_invites.sent_at
+vendor_team_invites.status
+vendor_team_invites.team_label
+vendor_team_invites.vendor_profile_id
 vendor_team_members.branch_id
 vendor_team_members.created_at
 vendor_team_members.deactivated_at
@@ -10555,6 +10611,16 @@ event_wish_items.public_id
 event_wish_items.sort_order
 event_wish_items.updated_at
 event_wish_items.wish_item_id
+event_work_credit_bookings.credit_id
+event_work_credit_bookings.met_at
+event_work_credit_bookings.met_by
+event_work_credit_looks.credit_id
+event_work_credit_looks.looked_at
+event_work_credits.asked_at
+event_work_credits.credit_id
+event_work_credits.event_id
+event_work_credits.status
+event_work_credits.vendor_profile_id
 events.adaptive_pricing_mode
 events.archived
 events.auspicious_reasons
@@ -13374,6 +13440,14 @@ vendor_subscriptions.sku_code
 vendor_subscriptions.status
 vendor_subscriptions.tier
 vendor_subscriptions.vendor_id
+vendor_team_invites.created_at
+vendor_team_invites.duty
+vendor_team_invites.email
+vendor_team_invites.expires_at
+vendor_team_invites.invite_id
+vendor_team_invites.sent_at
+vendor_team_invites.status
+vendor_team_invites.vendor_profile_id
 vendor_team_members.created_at
 vendor_team_members.duty
 vendor_team_members.public_id

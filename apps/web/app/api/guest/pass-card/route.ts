@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import { getHostUserId } from '@/lib/host-gate';
+import { maySendInvitations } from '@/lib/host-gate';
 import { readGuestSessionForPassRoute } from '@/lib/guest-one-path.server';
 import { PASS_CARD_REFUSED, PASS_CARD_WORDS, decidePassCardAccess } from '@/lib/pass-card';
 import { REQUEST_WORDS } from '@/lib/request-key';
@@ -60,9 +60,9 @@ async function callerIsHost(eventId: string): Promise<boolean> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  // getHostUserId redirects when nobody is signed in — ask first.
+  // The gate redirects when nobody is signed in — ask first.
   if (!user) return false;
-  return (await getHostUserId(eventId)) !== null;
+  return maySendInvitations(eventId);
 }
 
 export async function GET(req: Request) {

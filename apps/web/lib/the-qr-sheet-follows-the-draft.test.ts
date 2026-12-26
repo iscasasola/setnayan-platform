@@ -86,7 +86,7 @@ const STUBS: Record<string, unknown> = {
     createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'host-user' } } }) } }),
   },
   '@/lib/supabase/admin': { createAdminClient: () => ({ stub: 'admin' }) },
-  '@/lib/host-gate': { getHostUserId: async () => (isHost ? 'host-user' : null), maySendInvitations: async () => isHost, INVITATIONS_SENT_BY: '' },
+  '@/lib/host-gate': { getHostUserId: async () => (isHost ? 'host-user' : null), maySendInvitations: async () => isHost, mayLookAtPart: async () => isHost, mayChangePart: async () => isHost, INVITATIONS_SENT_BY: '' },
   '@/lib/hub-draft-store': {
     readHubDraft: async () => {
       draftReads += 1;

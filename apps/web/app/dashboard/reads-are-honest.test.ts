@@ -760,7 +760,7 @@ test('a refused read never renders as a count of zero or an emptied money docume
   );
   assert.match(
     pkg,
-    /itemsMeasured\s*=\s*!itemsError\s*&&\s*itemsRows\s*!==\s*null/,
+    /itemsMeasured\s*=\s*readAgreedPackage\(typedBooking\) !== null \|\| \(!itemsError\s*&&\s*itemsRows\s*!==\s*null\)/,
     'The booking receipt must know whether its lines were read at all.',
   );
 

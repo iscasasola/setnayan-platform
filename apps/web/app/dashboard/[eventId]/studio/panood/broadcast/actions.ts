@@ -40,7 +40,7 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
  * routing hiccup never 500s the control room. No secret is ever returned to the
  * client — the actions return a small {ok}|{error} result the console surfaces.
  *
- * Auth mirrors the shipped requireHostMembership pattern (the sibling
+ * Auth mirrors the shipped requireActingSeat pattern (the sibling
  * ../setup/actions.ts + the hero-photo / site-editor actions): event_moderators
  * (accepted, not removed — covers the couple AND a coordinator added as a
  * moderator) OR legacy event_members.member_type='couple'. RLS on the

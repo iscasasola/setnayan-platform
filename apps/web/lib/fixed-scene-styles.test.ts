@@ -134,7 +134,7 @@ test('4 · ONE exported server action, and the pick is written only by Apply, th
   const applyAt = src.indexOf('const live = await readHubLiveState(');
   const writeAt = src.indexOf('writeStylePreferenceKey(');
   assert.ok(applyAt > 0 && writeAt > applyAt, 'the pick is written after Apply starts — never in save');
-  assert.ok(src.indexOf('requireHostMembershipOrThrow(') < writeAt, 'the host check runs first');
+  assert.ok(src.indexOf('requireActingSeatOrThrow(') < writeAt, 'the host check runs first');
   assert.match(src, /writeStylePreferenceKey\(createAdminClient\(\), eventId, SCENE_STYLES_PREF_KEY,/);
   const qr = stripComments(readFileSync(join(WEB, 'app/dashboard/[eventId]/launch/qr-look-actions.ts'), 'utf8'));
   /* The QR look is DRAFTED on main (2026-09-29): its pick goes to the draft and

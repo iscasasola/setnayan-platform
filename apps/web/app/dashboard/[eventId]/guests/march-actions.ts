@@ -41,7 +41,7 @@
  */
 
 import { createClient } from '@/lib/supabase/server';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import {
   MARCH_READ_FAILED,
   pinLineOrder,
@@ -165,7 +165,7 @@ export async function setMarchWalking(eventId: string, guestId: string, walks: b
  *
  * The order is one per-event value, `events.entourage_section_order`, read by
  * the invitation through `orderedGroupKeys`. It is written with the admin
- * client after `requireHostMembership` — the column has no session UPDATE
+ * client after `requireActingSeat` — the column has no session UPDATE
  * grant on purpose (see its migration).
  */
 
@@ -175,7 +175,7 @@ export async function moveEntourageSection(
   direction: 'up' | 'down',
 ): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const read = await readAllGroups(eventId);
   if (!read.ok) return read;
   const next = nextSectionOrder(read.full, read.visible, groupKey, direction);
@@ -186,6 +186,6 @@ export async function moveEntourageSection(
 
 export async function resetEntourageSections(eventId: string): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   return writeSectionOrder(eventId, null);
 }

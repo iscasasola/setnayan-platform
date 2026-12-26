@@ -319,7 +319,7 @@ const CLOSED_IN_BATCH_6 = [
  * policy admits anon · none is a base of the three security_invoker views · no
  * anon-executable SECURITY INVOKER function names them (scan proved able to
  * match) · every query site runs on the admin client or inside the login-gated
- * trees whose actions establish the caller first (requireHostMembershipOrThrow,
+ * trees whose actions establish the caller first (requireActingSeatOrThrow,
  * auth.getUser, vendor-profile resolution — each hit file read, not pattern-
  * matched: the first grep for auth guards missed the host-gate helper and
  * reported the widgets actions unguarded; the FILE was right and the CHECK was

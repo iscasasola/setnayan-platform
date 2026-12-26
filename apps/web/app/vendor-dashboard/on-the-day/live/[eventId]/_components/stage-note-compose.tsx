@@ -21,11 +21,16 @@ import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-f
  */
 export async function StageNoteCompose({ eventId }: { eventId: string }) {
   const supabase = await createClient();
-  // The service-category half is read with the service-role client: this
-  // console is already gated to the booked coordinator, and `vendor_services`
-  // is only readable under RLS for PUBLISHED shops — which would drop a booked
-  // supplier from the answer with no error at all. See fetchEmceeRecipients.
-  const hosts = await fetchEmceeRecipients(supabase, eventId, createAdminClient());
+  const admin = createAdminClient();
+  // The bookings admit this session only when the host shared Suppliers with it, and answer nothing, with no error, when
+  // not. The note itself asks for the booked coordinator and no share (`event_stage_notes_event_insert`), so the same
+  // question decides here: the booked coordinator's box is read by the server, anyone else's with their own session.
+  const { data: coordinated, error } = await supabase.rpc('current_coordinator_booked_event_ids');
+  if (error) console.error('[supabase-error] stage-note-compose.tsx · rpc:current_coordinator_booked_event_ids', error);
+  const theirs = Array.isArray(coordinated) && (coordinated as unknown[]).includes(eventId);
+  // The service-category half is read with the service-role client: `vendor_services` is only readable under RLS for
+  // PUBLISHED shops, which would drop a booked supplier from the answer. See fetchEmceeRecipients.
+  const hosts = await fetchEmceeRecipients(theirs ? admin : supabase, eventId, admin);
   if (hosts.length === 0) return null;
 
   return (

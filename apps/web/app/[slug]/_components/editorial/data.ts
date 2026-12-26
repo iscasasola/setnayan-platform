@@ -1670,6 +1670,8 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
         .select('r2_object_key, display_r2_key, thumb_r2_key, full_res_dropped_at, photo_type, moderation_state')
         .eq('photo_id', heroPhotoId)
         .eq('event_id', eventId)
+        // Taken down after it was picked: the page falls back to the event's own cover, as `resolveStoryCover` does.
+        .is('hidden_at', null)
         .eq('moderation_state', PUBLIC_SAFE_MODERATION_STATE)
         .maybeSingle();
       const pr = photoRow as Record<string, unknown> | null;

@@ -187,6 +187,8 @@ export default async function AlaalaPage({ params }: Props) {
               .from('papic_guest_captures')
               .select('thumb_r2_key, display_r2_key, r2_object_key, full_res_dropped_at')
               .eq('capture_id', row.photoId)
+              // A photo its guest deleted leaves no picture; the words on it stay.
+              .is('guest_deleted_at', null)
               // 🛡 screened only — an unscreened shot is unseen, not safe
               // (review 2026-10-23); the card keeps its badge, no thumbnail.
               .eq('moderation_state', 'clean')

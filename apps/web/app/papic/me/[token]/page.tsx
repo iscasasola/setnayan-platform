@@ -4,6 +4,7 @@ import { ArrowRight, Camera, CircleAlert, Clock, Share, Images, Sparkles } from 
 import { LinkNotActive } from '@/app/_components/door/link-not-active';
 import { DoorShell } from '@/app/_components/door/door-shell';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readGuestSession } from '@/lib/guest-session';
 import { resolveGuestCamera } from '@/lib/papic-limited';
 import { eventPapicGuestAccess } from '@/lib/papic-guest';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
@@ -353,6 +354,8 @@ export default async function PapicMyCameraPage({ params }: Props) {
             <div className="mt-6 text-left">
               <YourShotsGallery
                 shots={await getGuestOwnShots(guest.event_id, guest.guest_id, OWN_SHOTS_SHOWN)}
+                /* Memory lane and Delete answer the guest's own session, not the link alone: drawn when this phone holds it. */
+                wallEventId={(await readGuestSession())?.guest_id === guest.guest_id ? guest.event_id : null}
                 qrToken={cleanToken!}
                 cameraOn={false}
                 everyoneHref={null}

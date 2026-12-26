@@ -53,6 +53,7 @@ import {
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
+import { releaseForcedDate } from '@/lib/release-forced-date';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { demoBookingRefusal } from '@/lib/demo-scope';
 import { workedOurEventFirst } from '@/lib/work-credits.server';
@@ -778,7 +779,7 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
 
   const { data: booking, error: bookingReadErr } = await supabase
     .from('event_vendor_packages')
-    .select('booking_id, status, package_id, customizations_json')
+    .select('booking_id, status, package_id, customizations_json, primary_event_vendor_id')
     .eq('booking_id', bookingId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -804,6 +805,9 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
     if (!now) console.error('[supabase-error] releasePackage · rpc:release_package', error ?? said);
     return { status: 'error', message: now?.message ?? NOT_RELEASED };
   }
+
+  // A day this shop's yes had set goes back, as in a cancel (only if no other supplier is booked and no guest was told).
+  if (booking.primary_event_vendor_id) await releaseForcedDate(supabase, { eventId, vendorId: booking.primary_event_vendor_id });
 
   // The shop is told, as when a single supplier is cancelled.
   const shopId = said.status === 'released' ? said.vendor_profile_id : null;

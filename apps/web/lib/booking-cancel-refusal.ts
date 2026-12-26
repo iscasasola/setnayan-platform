@@ -36,7 +36,7 @@ const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; 
   // Neither of these erases the payment, so neither says so.
   undo: {
     moved: 'Money has already moved on this booking, so it can’t be undone with a button. If something is wrong, report a problem.',
-    waiting: 'You marked a first payment to this supplier, so this booking can’t be undone yet. If that was a mistake, ask them in the chat to answer “Not received”. Then you can undo the booking. If they don’t answer, report a problem.',
+    waiting: 'You marked a first payment to this supplier, so this booking can’t be undone yet. If that was a mistake, ask them in the chat to answer “Not received”. Then you can change your pick. If they don’t answer, report a problem.',
     unread: 'We could not check this supplier’s payments, so nothing was changed. Please try again.',
     logged: (what) =>
       `You've logged ${what}, so this booking can't be undone. If it was entered by mistake, ` +
@@ -109,6 +109,13 @@ export async function whyNotTakenBack(supabase: SupabaseClient, rows: readonly B
 type Row = Omit<BookingRow, BookingMoneyColumn> & { event_vendor_package_id: string | null };
 const COLUMNS = 'vendor_id, status, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, event_vendor_package_id';
 
+/** A package only a host may read answers `false` to anybody else: its line is then still answered for as a line. */
+async function wasLetGo(supabase: SupabaseClient, packageBookingId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('event_vendor_packages').select('status').eq('booking_id', packageBookingId).maybeSingle();
+  if (error) throw error;
+  return data?.status === 'released';
+}
+
 /** The question for a booking the caller names: one supplier, or every supplier row of a package. */
 export async function whyBookingNotTakenBack(
   supabase: SupabaseClient,
@@ -121,9 +128,10 @@ export async function whyBookingNotTakenBack(
     const { data, error } = await supabase.from('event_vendors').select(COLUMNS).eq('event_id', eventId).eq(column, id);
     if (error) throw error;
     const rows = (data ?? []) as Row[];
-    // One line of a package is answered for the whole package: its money is on the main line.
+    // One line of a package is answered for the whole package: its money is on the main line. A row keeps its link after
+    // the package was let go, so a supplier booked again on their own answers for themselves.
     const packageOf = 'vendorId' in of ? rows[0]?.event_vendor_package_id : null;
-    if (packageOf) return await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: packageOf }, does);
+    if (packageOf && !(await wasLetGo(supabase, packageOf))) return await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: packageOf }, does);
     return await whyNotTakenBack(supabase, await withBookingMoney(supabase, eventId, rows), does);
   } catch (error) {
     console.error('[supabase-error] lib/booking-cancel-refusal.ts · the booking', error, { event_id: eventId });

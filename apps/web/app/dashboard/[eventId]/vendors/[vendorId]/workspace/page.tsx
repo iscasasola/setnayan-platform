@@ -69,6 +69,7 @@ import {
   type AcceptedQuoteTerms,
 } from '@/lib/accepted-quote-terms';
 import Link from 'next/link';
+import { routes } from '@/lib/routes';
 import { shopInitials } from '@/lib/shop-initials';
 import { notFound, redirect } from 'next/navigation';
 import {
@@ -240,6 +241,10 @@ import {
 // vendor_profiles id (ev.marketplace_vendor_id), never the event_vendors PK.
 import { TrustedCircleBadge } from '../../_components/trusted-circle-badge';
 import { ContactShortlistVendorButton } from '../../_components/contact-shortlist-vendor-button';
+import { actionButtonClass } from '@/components/action-button-class';
+import { ChangePickButton } from '../../_components/accordion-lock';
+import { CancelRefusalNote } from '../../_components/cancel-refusal-note';
+import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
   deriveBookingContractState,
@@ -1097,6 +1102,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // throws. (A swallowed select error shipped a destructive bug in this repo
   // on 2026-07-27; the same shape, one table over.)
   // --------------------------------------------------------------------------
+  // A row keeps its link after the package was let go; the booking says whether it is still part of one.
+  let inPackage = Boolean(ev.event_vendor_package_id);
+  let packageBooked = false;
   let packageHeader: {
     name: string;
     description: string | null;
@@ -1126,6 +1134,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       total_locked_centavos: number | string | null;
       customizations_json: unknown;
     } | null;
+
+    if (booking?.status === 'released') inPackage = false;
+    packageBooked = booking?.status === 'locked';
 
     if (booking && booking.status === 'locked' && booking.package_id) {
       const [{ data: pkgRowRaw, error: pkgRowRawError }, { data: itemsRaw, error: itemsRawError }] = await Promise.all([
@@ -1586,6 +1597,13 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       </Link>
   );
 
+  // THE WAY BACK, once money is marked on it: Undo's own question (`lib/booking-cancel-refusal.ts`). `null` = the shop
+  // answered "Not received", so the booking can go back and keep its record. A line of a package goes back with its
+  // package, on the package's page.
+  const moneyMoved = bookingMoneyMoved(ev);
+  const hasWayBack = isHost && moneyMoved && (ev.status === 'contracted' || ev.status === 'deposit_paid') && Boolean(shopId) && !inPackage;
+  const wayBack = hasWayBack ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo') : null;
+
   const heroSection = (
       <section
         aria-labelledby="vendor-workspace-header"
@@ -1706,6 +1724,15 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           >
             All services
           </Link>
+          {/* The package's page is the hosts' own: what is in it, its total, and taking it back. */}
+          {isHost && packageBooked && ev.event_vendor_package_id ? (
+            <Link
+              href={routes.dashboard.vendors.packages.detail(eventId, ev.event_vendor_package_id)}
+              className={actionButtonClass('neutral', { quiet: true })}
+            >
+              See the package
+            </Link>
+          ) : null}
           {/* Cancel / dispute. The `!isSetnayanService &&` guard that used to
               wrap this was dropped 2026-07-26: it existed to hide "cancel this
               booking" / "raise a dispute" on a service Setnayan itself provided
@@ -1716,10 +1743,20 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             // The SAME helper cancelBookingAsHost gates on — so a recorded
             // deposit (deposit_recorded_at, no deposit_paid_php) offers the
             // dispute, never a "Cancel booking" the server can only refuse.
-            if (bookingMoneyMoved(ev)) {
-              return isHost ? <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" /> : null;
+            if (moneyMoved) {
+              // The way back and the report are the hosts' own; anybody else reads the page.
+              if (!isHost) return null;
+              const report = <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
+              if (wayBack?.way === 'answer' || wayBack?.way === 'budget') return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={wayBack} />;
+              if (!hasWayBack || wayBack) return report;
+              return (
+                <ChangePickButton eventId={eventId} vendorId={vendorId} className={actionButtonClass('neutral', { quiet: true })}>
+                  {report}
+                </ChangePickButton>
+              );
             }
-            if (ev.status === 'contracted' && !reads) {
+            // A line of a booked package goes with its package: "See the package" stands above.
+            if (ev.status === 'contracted' && !reads && !inPackage) {
               return (
                 <CancelBookingButton
                   eventId={eventId}

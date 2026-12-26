@@ -28,6 +28,7 @@ import { profileSetup, resolveProfileByEvent } from '@/lib/event-type-profile';
 
 import { getCurrentUser } from '@/lib/auth';
 import { startRead } from '@/lib/start-read';
+import { readBookedPackages } from '@/lib/booked-packages';
 import { readServiceLabels } from '@/lib/service-labels';
 import { getIapGate, isStoreShellRequest } from '@/lib/request-platform';
 import { setnayanAiTierInApp } from '@/lib/iap/setnayan-ai-in-app.server';
@@ -498,6 +499,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // ⚠ ADD A NEW INDEPENDENT READ HERE AS ANOTHER STARTED PROMISE — a plain
   // `await` further down puts a whole database trip back in front of the page
   // (`suppliers-opens-fast.test.ts`).
+  // The packages booked now. Their rows are not cancelled one by one, whoever looks; "See the package" is for a host,
+  // whose own page it is.
+  const bookedPackagesRead = startRead(readBookedPackages(createAdminClient(), eventId));
   const paywallRead = startRead(resolveSetnayanAiPaywallEnabled());
   const storeShellRead = startRead(isStoreShellRequest());
   // 🍎 Apple sells Setnayan AI in this app (`getIapGate().iap`, owner 2026-10-23) — false everywhere else.
@@ -2172,7 +2176,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // below was already resolved above for the bench, Picks or Payments, and the
   // one derivation that turns them into a row is lib/your-team-rows.ts.
   // What the Booked body needs beside a row (`lib/booked-rows.ts`) — filled in
-  // the same pass, from the same maps. No read of its own.
+  // the same pass, from the same maps. Its one read, the packages booked now, was started at the top.
+  const bookedPackages = await bookedPackagesRead;
   const bookedFacts: BookedFacts[] = [];
   const teamRowList = (() => {
     const replanOn = isExploreReplanEnabled();
@@ -2246,6 +2251,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         // groups whose chapters the host changed (owner 2026-11-01, `lib/supplier-where.ts`).
         covered: (ext?.linked_services ?? []).map((c) => ({ key: coveredKeyOf(c), label: c.label })),
         coveredWhere: row.covered_where ?? null,
+        packageBookingId: viewer.isCouple ? (bookedPackages.get(row.vendor_id) ?? null) : null,
+        inPackage: bookedPackages.has(row.vendor_id),
         corrections: revealFor(claimRevealByRow, row.vendor_id, row.marketplace_vendor_id)?.corrections ?? null,
       });
       return {

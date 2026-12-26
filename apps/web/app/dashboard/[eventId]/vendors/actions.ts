@@ -14,6 +14,7 @@ import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import { whyBookingNotTakenBack, whyNotTakenBack, type CancelRefusal } from '@/lib/booking-cancel-refusal';
+import { whyPackageLineStays } from '@/lib/booked-packages';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
 import {
   ACCEPTED_QUOTE_SELECT,
@@ -546,7 +547,7 @@ async function updateVendorStatus(formData: FormData) {
   revalidatePath(`/dashboard/${eventId}/vendors`, 'layout');
 }
 
-export async function deleteVendor(formData: FormData) {
+export async function deleteVendor(formData: FormData): Promise<void | { status: 'error'; message: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -569,6 +570,10 @@ export async function deleteVendor(formData: FormData) {
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
+
+  // A line of a booked package goes with its package. Answered, not thrown: production replaces the words of a thrown one.
+  const held = await whyPackageLineStays(supabase, createAdminClient(), eventId, vendorId);
+  if (held) return { status: 'error', message: held };
 
   // Booked rows (deposit_paid+) can't be hard-deleted from the tracker —
   // money has moved and the row holds live schedule-pool reservations.
@@ -1332,7 +1337,15 @@ export async function finalizeVendor(
       .eq('vendor_id', existingLocked.vendor_id)
       .eq('event_id', eventId);
     if (revertErr) {
-      return { status: 'error', message: revertErr.message };
+      // Refused after the question above said yes: a payment may have been confirmed in between, so it is asked again.
+      console.error('[supabase-error] finalizeVendor · switch from:event_vendors.update', revertErr);
+      const since = await whyBookingNotTakenBack(supabase, eventId, { vendorId: existingLocked.vendor_id }, 'undo');
+      return {
+        status: 'error',
+        message: since
+          ? `${existingLocked.vendor_name} is already booked for this. ${since.message}`
+          : `We couldn’t switch from ${existingLocked.vendor_name}, so nothing was changed. Try again.`,
+      };
     }
   }
 
@@ -3217,7 +3230,7 @@ export async function revertVendorToConsidering(
 
   const { data: current, error: readErr } = await supabase
     .from('event_vendors')
-    .select('status, marketplace_vendor_id, category, lock_request_state')
+    .select('status, marketplace_vendor_id, category, lock_request_state, deposit_declined_at')
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -3301,7 +3314,10 @@ export async function revertVendorToConsidering(
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId);
   if (revertErr) {
-    return { status: 'error', message: revertErr.message };
+    // As in Switch: refused after the question said yes, so it is asked again.
+    console.error('[supabase-error] revertVendorToConsidering · from:event_vendors.update', revertErr);
+    const since = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
+    return since ? { status: 'refused', refusal: since } : { status: 'error', message: 'We couldn’t undo this booking, so it stands. Try again.' };
   }
 
   // A booking the shop had AGREED to is now cancelled: its accepted quote is retired with it (owner, 25 Dec 2026).
@@ -3311,6 +3327,13 @@ export async function revertVendorToConsidering(
       vendorProfileId: (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id ?? null,
       cancelled: true,
     });
+  }
+
+  // The place it held goes back to the shop's calendar, and a shop that had answered this booking is told, as in a cancel.
+  await releaseSchedulePools(supabase, vendorId, 'host_cancelled');
+  const answeredBy = (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id;
+  if (answeredBy && (current.lock_request_state === 'agreed' || current.deposit_declined_at)) {
+    await tellShopBookingCancelled(createAdminClient(), { eventId, vendorProfileId: answeredBy, hostUserId: user.id });
   }
 
   // ── UN-ARCHIVE the picks THIS lock displaced ─────────────────────────────
@@ -4551,6 +4574,10 @@ export async function cancelBookingAsHost(
     marketplace_vendor_id: string | null;
     event_id: string;
   };
+
+  // A line of a booked package goes with its package.
+  const held = await whyPackageLineStays(supabase, createAdminClient(), eventIdRaw, vendorIdRaw);
+  if (held) return { status: 'error', message: held };
 
   // MAY IT BE CANCELLED BY A BUTTON? The one shared question (`lib/booking-cancel-refusal.ts`): the statuses past
   // `contracted`, a typed deposit, the couple's own "Record deposit" (`deposit_recorded_at`), and ANY row in the payment

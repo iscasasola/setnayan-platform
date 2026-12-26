@@ -5,7 +5,8 @@ import { manilaMidnightIso } from '@/lib/supplier-today-v2.server';
 import { readChecklistDoneSince } from '@/lib/checklist';
 import type { EventTodayDone } from '@/lib/event-today';
 import { paymentWaitsForConfirm } from '@/lib/paid-to-vendor';
-import { fetchVendorBudgetSummary } from '@/lib/budget';
+import { describeSupplierBalance, fetchVendorBudgetSummary, type SupplierBalance, type VendorBudgetSummary } from '@/lib/budget';
+import { formatPhp } from '@/lib/php';
 
 /**
  * lib/event-today-done.server.ts — WHAT THIS EVENT FINISHED TODAY, for the greyed rows at the end of Today's list
@@ -18,7 +19,7 @@ import { fetchVendorBudgetSummary } from '@/lib/budget';
  *   · a plan task ticked   — `event_checklist_items.completed_at` (the trigger stamps it on the tick);
  *   · a hand-added step    — `event_preparation_items.completed_at`;
  *   · a payment recorded   — `event_vendor_payments.created_at`, not refused (`payment_refused_at` null). The row names
- *     the supplier only: an AMOUNT is read through `event_vendor_money_read` alone, so the done row never prints one.
+ *     the supplier and, to somebody who may see amounts (`money_shown`), what is left to pay by Budget's own answer.
  *
  * Every read is the viewer's own (RLS decides what they may see). Any refusal → `null`: the list then SAYS it could not
  * read what was finished, and never claims "You're done for today" over a read that did not happen.
@@ -41,7 +42,7 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
   let names = new Map<string, string>();
   const shopConfirms = new Set<string>();
   const refusedFirst = new Set<string>();
-  const totals = new Map<string, 'agreed' | 'none' | 'unread'>();
+  const balances = new Map<string, SupplierBalance>();
   if (payRows.length > 0) {
     const ids = [...new Set(payRows.map((p) => p.vendor_id))];
     const vendors = await supabase.from('event_vendors').select('vendor_id, vendor_name, marketplace_vendor_id, deposit_declined_at').in('vendor_id', ids);
@@ -55,24 +56,12 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
     }
     names = new Map(((vendors.data ?? []) as Array<{ vendor_id: string; vendor_name: string | null }>).map((v) => [v.vendor_id, v.vendor_name?.trim() || 'your supplier']));
   }
-  // "Done" needs a total to be measured against: Budget's own answer for each supplier paid today, asked only of a
-  // payment that would say it.
+  // Budget's own answer for each supplier paid today, asked only of a payment that is not waiting for the shop.
   await Promise.all(
     [...new Set(payRows.filter((p) => !paymentWaitsForConfirm(p, shopConfirms.has(p.vendor_id))).map((p) => p.vendor_id))].map(async (id) => {
-      const s = await fetchVendorBudgetSummary(supabase, eventId, id).catch(() => null);
-      const v = s?.vendor as { money_shown?: boolean; package_role?: string | null } | undefined;
-      if (!s || v?.money_shown !== true || !s.lineItemsMeasured) totals.set(id, 'unread');
-      // A part of a package has its total on the package.
-      else totals.set(id, s.noAgreedTotal || (s.itemizedTotal <= 0 && v.package_role !== 'covered') ? 'none' : 'agreed');
+      balances.set(id, balanceToSay(await fetchVendorBudgetSummary(supabase, eventId, id).catch(() => null)));
     }),
   );
-  // The row is struck through, so without a total to measure against it names what was finished: recording a payment.
-  const paidRow = (vendorId: string, who: string, waits: boolean) => {
-    if (waits) return { title: `Pay ${who}`, line: 'Recorded · waiting for them to confirm' };
-    const total = totals.get(vendorId) ?? 'unread';
-    if (total === 'agreed') return { title: `Pay ${who}`, line: 'Paid · Done' };
-    return { title: `Record a payment to ${who}`, line: total === 'none' ? 'Recorded · no agreed total yet' : 'Recorded' };
-  };
   return [
     // A first payment the shop said never came is not done (its "no" sits on the booking, not on the row); one it has not
     // answered yet is recorded, not paid: Budget beside this read ₱0 paid (couple walk, 24 Dec 2026).
@@ -80,9 +69,40 @@ export async function readEventDoneToday(supabase: SupabaseClient, eventId: stri
       .filter((p) => !(p.is_deposit_record && refusedFirst.has(p.vendor_id)))
       .map((p) => ({
         key: `done:pay:${p.payment_id}`,
-        ...paidRow(p.vendor_id, names.get(p.vendor_id) ?? 'your supplier', paymentWaitsForConfirm(p, shopConfirms.has(p.vendor_id))),
+        ...finishedPayment(names.get(p.vendor_id) ?? 'your supplier', paymentWaitsForConfirm(p, shopConfirms.has(p.vendor_id)) ? 'waits' : balances.get(p.vendor_id)),
       })),
     ...tasks.map((t) => ({ key: `done:task:${t.item_id}`, title: t.title?.trim() || 'A plan task', line: 'Done' })),
     ...((steps.data ?? []) as Array<{ item_id: string; label: string | null }>).map((t) => ({ key: `done:step:${t.item_id}`, title: t.label?.trim() || 'A plan step', line: 'Done' })),
   ];
+}
+
+/** Budget's balance for this supplier, or `unknown` where the viewer may not see amounts or a read did not answer. */
+function balanceToSay(s: VendorBudgetSummary | null): SupplierBalance {
+  const v = s?.vendor as { money_shown?: boolean; package_role?: string | null } | undefined;
+  if (!s || v?.money_shown !== true) return { state: 'unknown' };
+  const balance = describeSupplierBalance(s);
+  if (balance.state !== 'settled' && balance.state !== 'overpaid') return balance;
+  if (s.itemizedTotal > 0) return balance;
+  // Nothing agreed to measure against. A part of a package has its total on the package.
+  return { state: v.package_role === 'covered' ? 'unknown' : 'no_total' };
+}
+
+/**
+ * The row is struck through, so it says "Pay …" only when nothing is left to pay. Otherwise it names what was finished:
+ * recording a payment.
+ */
+export function finishedPayment(who: string, balance: SupplierBalance | 'waits' | undefined): { title: string; line: string } {
+  if (balance === 'waits') return { title: `Pay ${who}`, line: 'Recorded · waiting for them to confirm' };
+  const recorded = (line: string) => ({ title: `Record a payment to ${who}`, line });
+  switch (balance?.state) {
+    case 'settled':
+    case 'overpaid':
+      return { title: `Pay ${who}`, line: 'Paid · Done' };
+    case 'owing':
+      return recorded(`Recorded · ${formatPhp(balance.amountPhp)} left`);
+    case 'no_total':
+      return recorded('Recorded · no agreed total yet');
+    default:
+      return recorded('Recorded'); // hidden, unread, or a booking whose payments are not tracked
+  }
 }

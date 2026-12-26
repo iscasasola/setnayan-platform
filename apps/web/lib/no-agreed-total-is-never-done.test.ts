@@ -51,13 +51,27 @@ async function done(c: Case) {
 
 // SABOTAGE: say "Paid · Done" whatever the total → RED.
 test('Home says a payment is done only where there is a total to measure it against', async () => {
-  assert.equal(await done({ total: 50_000 }), 'Pay Lab Kusina / Paid · Done');
+  assert.equal(await done({ total: 20_000 }), 'Pay Lab Kusina / Paid · Done');
   const none = 'Record a payment to Lab Kusina / Recorded · no agreed total yet';
   assert.equal(await done({}), none);
   assert.equal(await done({ total: 0 }), none);
   const byHand = { marketplace_vendor_id: null, manual_vendor_id: 'm1' };
   assert.equal(await done({ vendor: byHand }), none);
-  assert.equal(await done({ vendor: byHand, lines: [{ amount_php: 60_000 }] }), 'Pay Lab Kusina / Paid · Done');
+  assert.equal(await done({ vendor: byHand, lines: [{ amount_php: 20_000 }] }), 'Pay Lab Kusina / Paid · Done');
+});
+
+// SABOTAGE: say "Paid · Done" while something is owed → RED.
+test('…and only when nothing is left; otherwise it says what is', async () => {
+  assert.equal(await done({ total: 50_000 }), 'Record a payment to Lab Kusina / Recorded · ₱30,000 left');
+  assert.equal(await done({ total: 20_000.5 }), 'Record a payment to Lab Kusina / Recorded · ₱0.50 left');
+  assert.equal(await done({ total: 15_000 }), 'Pay Lab Kusina / Paid · Done');
+  assert.equal(await done({ total: 20_000, lines: [{ amount_php: 5_000, is_change_delta: true }] }), 'Record a payment to Lab Kusina / Recorded · ₱5,000 left');
+  assert.equal(await done({ vendor: { package_role: 'covered' } }), 'Record a payment to Lab Kusina / Recorded');
+});
+
+test('…a booking whose payments are not tracked says only that it was recorded', async () => {
+  const { finishedPayment } = await import('./event-today-done.server');
+  assert.deepEqual(finishedPayment('Lab Kusina', { state: 'untracked' } as never), { title: 'Record a payment to Lab Kusina', line: 'Recorded' });
 });
 
 test('…a payment still waiting for the shop says so, and hidden amounts claim nothing', async () => {

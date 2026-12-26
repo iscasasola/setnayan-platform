@@ -482,18 +482,6 @@ test('the shop’s yes books the package', async () => {
   assert.deepEqual([(await standing(w)).status, (await standing(w)).rows], ['locked', ['anchor:contracted', 'covered:contracted']]);
 });
 
-test('the release of the app live before this one walks, and one that stopped half way is finished by the next press', async () => {
-  const w = await lock();
-  const lines = () => run(w.couple, `UPDATE public.event_vendors SET status = 'considering' WHERE event_id = $1 AND event_vendor_package_id = $2 RETURNING vendor_id`, [w.event, w.booking]);
-  const row = () => run(w.couple, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1 RETURNING booking_id`, [w.booking]);
-  assert.equal((await lines()).length, 2);
-  await breaking('event_vendor_packages', `UPDATE ON public.event_vendor_packages`, row);
-  assert.equal((await standing(w)).status, 'locked');
-  assert.equal((await lines()).length, 2);
-  assert.equal((await row()).length, 1);
-  assert.deepEqual([(await standing(w)).status, (await standing(w)).total], ['released', 80_000]);
-});
-
 test('a supplier row that goes first leaves the booking without it, for a couple’s own session', async () => {
   const w = await lock(true);
   assert.equal((await run(w.couple, `DELETE FROM public.event_vendors WHERE vendor_id = $1 RETURNING vendor_id`, [w.anchor])).length, 1);
@@ -628,4 +616,34 @@ test('what a cancel of a single supplier does beside the delete, a release does 
     assert.deepEqual(release, { ...cancel, left: cancel.left === 'gone' ? fee : cancel.left }, fee);
     assert.equal(release.held, 0, fee);
   }
+});
+
+test('while the package is booked, no row goes back to the shortlist or into the archive by a person’s session; its next steps still do', async () => {
+  const w = await lock();
+  const was = await standing(w);
+  const write = (row: string, change: string) => run(w.couple, `UPDATE public.event_vendors SET ${change} WHERE vendor_id = $1 RETURNING vendor_id`, [row]);
+  for (const role of ['covered', 'anchor'] as const) {
+    const row = await lineOf(w, role);
+    for (const change of [`status = 'considering'`, `status = 'shortlisted'`, `archived_at = now()`, `status = 'considering', archived_at = now()`]) {
+      await assert.rejects(write(row, change), IN_WORDS, `${role}: ${change}`);
+    }
+  }
+  assert.deepEqual(await standing(w), was);
+  await assert.rejects(run(w.couple, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1`, [w.booking]), /permission denied/);
+  // The way on: Release, and then every row is theirs again.
+  const covered = await lineOf(w);
+  assert.equal((await run<{ r: Row }>(null, `SELECT public.release_package($1, $2, $3) AS r`, [w.couple, w.event, w.booking]))[0]!.r.status, 'released');
+  for (const row of [w.anchor, covered]) assert.equal((await write(row, `archived_at = now()`)).length, 1);
+  // Not booked yet, and booked on their own: as before.
+  const asked = await lock(true);
+  assert.equal((await run(asked.couple, `UPDATE public.event_vendors SET archived_at = now() WHERE event_id = $1 AND package_role = 'covered' RETURNING vendor_id`, [asked.event])).length, 1);
+  const alone = await run<{ vendor_id: string }>(asked.couple, `INSERT INTO public.event_vendors (event_id, vendor_name, category, status) VALUES ($1, 'Own cook', 'catering', 'contracted') RETURNING vendor_id`, [asked.event]);
+  assert.equal((await run(asked.couple, `UPDATE public.event_vendors SET status = 'considering' WHERE vendor_id = $1 RETURNING vendor_id`, [alone[0]!.vendor_id])).length, 1);
+});
+
+test('a row of a booked package that was archived before comes back with the others', async () => {
+  const w = await lock();
+  const row = await lineOf(w);
+  await set(`UPDATE public.event_vendors SET archived_at = now() WHERE vendor_id = $1`, [row]);
+  assert.equal((await run(w.couple, `UPDATE public.event_vendors SET archived_at = NULL WHERE vendor_id = $1 RETURNING vendor_id`, [row])).length, 1);
 });

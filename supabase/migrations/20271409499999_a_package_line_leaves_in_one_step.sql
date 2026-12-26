@@ -1,7 +1,7 @@
 -- A booked package ends in one step, and a line leaves it in one step.
 --
 -- For a person's own session only: while the package is booked, none of its supplier rows is deleted by itself, the main
--- line included, and none is first taken out of the package. (package_role is written once already:
+-- line included, none is first taken out of the package, and none goes back to the shortlist or into the archive. (package_role is written once already:
 -- guard_package_anchor_price.) release_package lets the whole package go; take_package_line_out takes one line out with
 -- the price change beside it.
 --
@@ -46,3 +46,19 @@ CREATE TRIGGER event_vendors_package_line_stays_a_line
         AND (OLD.event_vendor_package_id IS DISTINCT FROM NEW.event_vendor_package_id
              OR OLD.package_item_id IS DISTINCT FROM NEW.package_item_id))
   EXECUTE FUNCTION public.guard_package_line_leaves_in_one_step();
+
+-- A booked row's way back or into the archive. Its next steps (paid, delivered, finished) and a way out of the archive
+-- are not touched.
+DROP TRIGGER IF EXISTS event_vendors_package_line_stays_booked ON public.event_vendors;
+CREATE TRIGGER event_vendors_package_line_stays_booked
+  BEFORE UPDATE OF status, archived_at ON public.event_vendors
+  FOR EACH ROW
+  WHEN (CURRENT_USER IN ('authenticated', 'anon')
+        AND OLD.event_vendor_package_id IS NOT NULL
+        AND OLD.archived_at IS NULL
+        AND OLD.status IN ('contracted', 'deposit_paid', 'delivered', 'complete')
+        AND (NEW.archived_at IS NOT NULL OR NEW.status NOT IN ('contracted', 'deposit_paid', 'delivered', 'complete')))
+  EXECUTE FUNCTION public.guard_package_line_leaves_in_one_step();
+
+-- The booking itself is released by the server (release_package). A host's session writes only which line is its main one.
+REVOKE UPDATE (status, released_at) ON public.event_vendor_packages FROM authenticated;

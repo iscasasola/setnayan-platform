@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PACKAGE_LINE_WORDS, readBookedPackages, whyPackageLineStays } from './booked-packages';
+import { readBookedPackages } from './booked-packages';
 import { bookedView, type BookedFacts } from './booked-rows';
 import { buildBudgetList } from './budget-page-view';
 import { computeEventMoney } from './budget-truth';
@@ -82,20 +82,6 @@ test('both places draw one plain link, and the supplier page keeps it to a host'
   assert.match(code('[vendorId]', 'workspace', 'page.tsx'), /isHost && packageBooked && ev\.event_vendor_package_id \? \( <Link href=\{routes\.dashboard\.vendors\.packages\.detail\(/);
 });
 
-const PACKAGE = { data: { status: 'locked' } as unknown as unknown[], error: null };
-const row = (link: string | null) => ({ data: { event_vendor_package_id: link } as unknown as unknown[], error: null });
-const NONE: Answer = { data: null, error: null };
-
-test('a line of a booked package is answered for in words, by who is asking', async () => {
-  const why = (mine: Answer, stands: Answer, link: string | null = 'b1') =>
-    whyPackageLineStays(session({ event_vendors: row(link), event_vendor_packages: mine }), session({ event_vendor_packages: stands }), 'e1', 'v1');
-  assert.equal(await why(PACKAGE, PACKAGE), PACKAGE_LINE_WORDS.host);
-  assert.equal(await why(NONE, PACKAGE), PACKAGE_LINE_WORDS.helper, 'somebody who cannot open the package is sent there');
-  assert.equal(await why(NONE, { data: null, error: { message: 'refused' } }), PACKAGE_LINE_WORDS.unread);
-  for (const status of ['released', 'considering']) assert.equal(await why(PACKAGE, { data: { status } as unknown as unknown[], error: null }), null, status);
-  assert.equal(await why(NONE, NONE, null), null, 'a supplier booked on their own');
-});
-
 test('a line of a booked package offers no Cancel; one that holds a payment keeps the report', () => {
   const keys = (inPackage: boolean, moneyMoved = false) => rowWith('b1', { inPackage, moneyMoved })?.verbs.map((v) => v.key) ?? [];
   assert.ok(!keys(true).includes('cancel') && !keys(true).includes('dispute'));
@@ -104,13 +90,16 @@ test('a line of a booked package offers no Cancel; one that holds a payment keep
   assert.match(code('[vendorId]', 'workspace', 'page.tsx'), /ev\.status === 'contracted' && !reads && !inPackage\)/);
 });
 
-test('both ways of taking a supplier off ask before they write, and a release gives back a day it had set', () => {
+test('every way of taking a line off asks the shared question before it writes, and a release gives back a day it had set', () => {
   const actions = code('actions.ts');
-  for (const name of ['deleteVendor', 'cancelBookingAsHost']) {
+  const writes = { deleteVendor: '.delete()', cancelBookingAsHost: '.delete()', revertVendorToConsidering: "status: 'considering'", finalizeVendor: "status: 'considering'" };
+  for (const [name, write] of Object.entries(writes)) {
     const body = actions.slice(actions.indexOf(`export async function ${name}(`));
-    const asked = body.indexOf('whyPackageLineStays(');
-    assert.ok(asked > 0 && asked < body.indexOf('.delete()'), name);
+    const asked = body.indexOf('whyBookingNotTakenBack(');
+    assert.ok(asked > 0 && asked < body.indexOf(write), name);
   }
+  assert.match(code('_components', 'cancel-refusal-note.tsx'), /refusal\.way === 'package' && refusal\.packageBookingId \? \( <Link href=\{routes\.dashboard\.vendors\.packages\.detail\(eventId, refusal\.packageBookingId\)\}/);
+  assert.match(code('_components', 'accordion-lock.tsx'), /<CancelRefusalNote eventId=\{eventId\} vendorId=\{state\.held\.vendorId\} refusal=\{state\.held\.refusal\} \/>/, 'Switch says it before its question');
   const release = code('packages', 'actions.ts');
   assert.ok(release.indexOf('releaseForcedDate(supabase') > release.indexOf("rpc('release_package'"));
 });

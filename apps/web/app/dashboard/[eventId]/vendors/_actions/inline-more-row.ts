@@ -55,7 +55,8 @@ import { searchCategoryVendors, type CategoryVendorResult } from './category-sea
 import { readSupplierSheet } from '@/lib/supplier-sheet-read';
 import type { SupplierSheetData } from '@/lib/supplier-sheet';
 import { after } from 'next/server';
-import { recordVendorProfileView } from '@/lib/record-vendor-view';
+import { recordShopViewWith } from '@/lib/shop-view-count';
+import { readShopViewContext } from '@/lib/shop-view-context';
 import { FIND_SHEET_VIEW_SOURCE } from '@/lib/booking-fee-gate';
 
 export type InlineMoreRowResult = {
@@ -155,8 +156,9 @@ export async function fetchInlineMoreRow(input: {
       if (sheet) {
         const { data: ownEvent } = await supabase.from('events').select('event_id').eq('event_id', eventId).maybeSingle();
         if (ownEvent) {
+          const viewCtx = await readShopViewContext();
           after(() =>
-            recordVendorProfileView({ vendorProfileId: sheetFor, eventId, source: FIND_SHEET_VIEW_SOURCE }),
+            recordShopViewWith(createAdminClient(), { vendorProfileId: sheetFor, eventId, source: FIND_SHEET_VIEW_SOURCE }, viewCtx),
           );
         }
       }

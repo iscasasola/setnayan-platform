@@ -8,7 +8,7 @@ import { Heart } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { VENDOR_CATEGORIES, type VendorCategory } from '@/lib/vendors';
-import { resolveClaimContextForService } from '@/lib/vendor-invite-actions';
+import { resolveClaimContextForService } from '@/lib/vendor-claim-link.server';
 import { buildCanvasInitialFromCoupleCard } from '@/lib/vendor-card-from-couple';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getGiftLimitPct } from '@/lib/gift-limit-settings.server';

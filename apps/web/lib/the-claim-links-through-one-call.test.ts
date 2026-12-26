@@ -30,7 +30,7 @@ import { stripComments } from './strip-comments';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
 const read = (p: string) => stripComments(readFileSync(join(WEB, p), 'utf8'));
-const SRC = read('lib/vendor-invite-actions.ts');
+const LINK = read('lib/vendor-claim-link.server.ts');
 
 function body(src: string, head: string): string {
   const start = src.indexOf(head);
@@ -40,7 +40,7 @@ function body(src: string, head: string): string {
 }
 
 test('1 · the claim raises the ask and writes no bond', () => {
-  const claim = body(SRC, 'export async function applyClaimAutoLink(');
+  const claim = body(LINK, 'export async function applyClaimAutoLink(');
   assert.match(claim, /\.rpc\('claim_ask_for_access'/, "the claim no longer raises the couple's approval");
   assert.doesNotMatch(claim, /claim_link_record_to_shop/, 'the claim bonds the record to the shop before the couple approved');
   assert.doesNotMatch(claim, /marketplace_vendor_id\s*:/, 'the claim writes marketplace_vendor_id — that is the access itself');
@@ -85,7 +85,7 @@ test('4 · the link is spent ONCE, by a conditional write, before the ask is rai
   // Supplier-invite walk, 12 Dec 2026: the pending check is a read, and the old mark-claimed write was unconditional,
   // so two people opening a forwarded link together both passed and the last write won `claimed_by_user_id` — the
   // couple's Approve then refused. Only a row still 'pending' may flip, and nobody may ask before winning it.
-  const claim = body(SRC, 'export async function applyClaimAutoLink(');
+  const claim = body(LINK, 'export async function applyClaimAutoLink(');
   const spendAt = claim.search(/status: 'claimed',[\s\S]*?\.eq\('status', 'pending'\)/);
   const askAt = claim.indexOf(".rpc('claim_ask_for_access'");
   assert.ok(spendAt > 0, "the claim's write no longer requires the link to still be pending");

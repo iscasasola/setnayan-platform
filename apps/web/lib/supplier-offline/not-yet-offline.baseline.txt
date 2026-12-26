@@ -41,7 +41,6 @@ app/vendor-dashboard/calendar/actions.ts › setServiceHalls
 app/vendor-dashboard/calendar/actions.ts › updatePoolCapacity
 app/vendor-dashboard/calendar/actions.ts › updateWaitlistSettings
 app/vendor-dashboard/clients/[eventId]/actions.ts › createVendorChallengeAction
-app/vendor-dashboard/clients/[eventId]/actions.ts › resolveOwnBookingId
 app/vendor-dashboard/clients/[eventId]/actions.ts › suggestScheduleChange
 app/vendor-dashboard/clients/[eventId]/actions.ts › vendorAgreeToDeletion
 app/vendor-dashboard/clients/[eventId]/actions.ts › vendorAnswerDateChange

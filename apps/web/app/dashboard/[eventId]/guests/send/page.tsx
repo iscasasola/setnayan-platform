@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { isUuid } from '@/lib/is-uuid';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { fetchGuestsByEventMeasured, guestDisplayName, guestNameAsGiven } from '@/lib/guests';
 import { InvitationsAreSentBy } from '../../_components/invitations-are-sent-by';
 import { NotSharedWithYou } from '../../_components/not-shared-with-you';
@@ -59,10 +60,11 @@ export default async function SendInvitesPage({ params, searchParams }: Props) {
   // 🔗 Every guest's own link is on this page: it opens for who may mark an invitation sent, before any link is read.
   if (!viewer.isCouple && !(await maySendInvitations(eventId))) return <InvitationsAreSentBy />;
 
-  const [{ rows, measured }, setup, roleNames, oneQr] = await Promise.all([
+  const [{ rows, measured: listed }, codes, setup, roleNames, oneQr] = await Promise.all([
     // The ACCEPTED, living list — requests wait for Keep/Link, and nothing is
     // ever sent to a guest marked Passed away.
     fetchGuestsByEventMeasured(supabase, eventId),
+    readGuestCodes(supabase, eventId),
     loadInviteSetup(supabase, eventId),
     loadRoleNames(supabase, eventId, 'SendRun.roleNames'),
     // 🔗 ONE LINK FOR EVERYONE (owner 2026-10-27, "THE SEND RUN ALSO SERVES A ONE-QR EVENT"): the same run walks the
@@ -77,6 +79,7 @@ export default async function SendInvitesPage({ params, searchParams }: Props) {
         return !r.error && readGuestsGetIn((r.data as { rsvp_ask_config?: unknown } | null)?.rsvp_ask_config ?? null) === 'one_qr';
       }),
   ]);
+  const measured = listed && codes !== null;
   const [invitationBase, eventLink] = await Promise.all([
     fetchInvitationBase(eventId, setup.slug),
     oneQr ? readOneLink(supabase, eventId) : Promise.resolve(null),
@@ -98,7 +101,7 @@ export default async function SendInvitesPage({ params, searchParams }: Props) {
       formalName: guestNameAsGiven(g, setup.facts.nameStyle),
       firstName: g.first_name,
       fullName: guestDisplayName(g),
-      inviteUrl: invitationBase && g.qr_token ? invitationLinkOn(invitationBase, g.qr_token) : null,
+      inviteUrl: invitationBase && codes?.get(g.guest_id) ? invitationLinkOn(invitationBase, codes.get(g.guest_id)!) : null,
       sentAt: g.invitation_sent_at,
       // 💬 Answered already (Attending · Can't come · Maybe) → not "to invite": never queued, never counted.
       replied: hasReplied(g),

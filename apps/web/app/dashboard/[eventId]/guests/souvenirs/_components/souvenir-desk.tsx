@@ -6,6 +6,7 @@ import { Camera, CameraOff, Check, Gift, Search, Undo2 } from 'lucide-react';
 import { arrivalsAmongComing, parseGuestQrPayload, guestInitials } from '@/lib/checkin';
 import { markSouvenirReceived, undoSouvenirReceived } from '../actions';
 import { formatCount } from '@/lib/format-number';
+import { PartControls, useClosedReason } from '../../../_components/closed-controls';
 import { ActionButton } from '@/components/action-button';
 import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
 
@@ -24,7 +25,8 @@ export type DeskGuest = {
   photoUrl: string | null;
   /** Who they bring, by name — every named seat (`companionNames`); `[]` when none is named. */
   plusOneNames: readonly string[];
-  qrToken: string;
+  /** Their own code, for matching a scan — null for somebody who may look but not work this desk. */
+  qrToken: string | null;
   tableLabel: string | null;
 };
 
@@ -36,11 +38,14 @@ function timeLabel(iso: string): string {
 
 export function SouvenirDesk({
   eventId,
+  mayScan,
   guests,
   initialClaims,
   expected,
 }: {
   eventId: string;
+  /** The guests' codes are here to match a scan against. False: this person may only look, or the codes were not read. */
+  mayScan: boolean;
   guests: DeskGuest[];
   initialClaims: DeskClaim[];
   /** Guests expected at the door (attending), from `headcountForBasis(computeGuestStats(…), 'attending')`. */
@@ -52,6 +57,7 @@ export function SouvenirDesk({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
+  const closedWhy = useClosedReason('guest_list');
   const [notice, setNotice] = useState<string | null>(null);
 
   // ---- scanner ------------------------------------------------------------
@@ -66,7 +72,7 @@ export function SouvenirDesk({
 
   const guestByToken = useMemo(() => {
     const m = new Map<string, DeskGuest>();
-    for (const g of guests) m.set(g.qrToken, g);
+    for (const g of guests) if (g.qrToken) m.set(g.qrToken, g);
     return m;
   }, [guests]);
   const guestById = useMemo(() => {
@@ -259,7 +265,11 @@ export function SouvenirDesk({
 
       {/* Scanner */}
       <section aria-label="QR scanner" className="overflow-hidden rounded-2xl">
-        {scanning ? (
+        {closedWhy || !mayScan ? (
+          <p role="status" data-desk-looks-only className="py-2 text-sm text-ink/70">
+            {closedWhy ?? 'Scanning isn’t ready just now. Find the guest by name, or reload.'}
+          </p>
+        ) : scanning ? (
           <div className="relative bg-ink">
             <video
               ref={videoRef}
@@ -358,7 +368,7 @@ export function SouvenirDesk({
             </div>
           </div>
 
-          <div className="mt-4">
+          <PartControls area="guest_list" className="mt-4">
             {selectedClaimedAt ? (
               <div className="flex flex-wrap items-center gap-3">
                 <p className="inline-flex items-center gap-1.5 text-sm text-success-700">
@@ -378,7 +388,7 @@ export function SouvenirDesk({
                 className="w-full"
               />
             )}
-          </div>
+          </PartControls>
         </div>
       ) : null}
     </div>

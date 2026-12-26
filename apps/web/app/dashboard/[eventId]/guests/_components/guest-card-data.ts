@@ -30,6 +30,8 @@ import type { GuestAccessState } from '@/lib/guest-access';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { readSeatAccount } from '@/lib/seat-unlink';
+import { readGuestCodes } from '@/lib/guest-codes.server';
+import { maySendInvitations } from '@/lib/host-gate';
 import { accountNamesByGuest } from '@/lib/linked-profile-names';
 import { withProfileName } from '@/lib/formal-name';
 import { offersThisIsMe } from '@/lib/creator-couple-row';
@@ -290,7 +292,13 @@ export async function loadGuestCard(
     inviteChapterRead,
     chairs,
   ] = await Promise.all([
-    fetchGuestById(supabase, eventId, guestId),
+    // 🔗 With the guest's own code only for who may send invitations: the link, the tag and the ticket hang on it.
+    Promise.all([
+      fetchGuestById(supabase, eventId, guestId),
+      maySendInvitations(eventId)
+        .then((may) => (may ? readGuestCodes(supabase, eventId, [guestId]) : null))
+        .catch(() => null),
+    ]).then(([row, codes]) => (row ? { ...row, qr_token: codes?.get(guestId) ?? null } : null)),
     // 👤 Linked to an account with a formal name → the card wears the profile's
     // name, exactly as the list does (lib/linked-profile-names.ts).
     accountNamesByGuest(supabase, eventId),

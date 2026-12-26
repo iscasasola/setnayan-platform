@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { limitedHelperRefusal } from '@/lib/host-gate';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { fetchGuestsByEvent, guestDisplayName } from '@/lib/guests';
 import type { BoothGuest, BoothTable } from '../_components/tag-sheet';
 import {
@@ -130,7 +132,11 @@ export default async function PatiktokBoothDashboard({
 
   // Guest + table lists power the booth tag sheet (pick-from-list / scan place
   // card / scan table QR). Resolved server-side, client-side matched by token.
-  const guestRows = await fetchGuestsByEvent(supabase, eventId);
+  // 🔗 A place card is matched by its code, which only somebody who may work a desk is handed (as at check-in).
+  const [guestRows, codes] = await Promise.all([
+    fetchGuestsByEvent(supabase, eventId),
+    limitedHelperRefusal(eventId, 'guest_list').then((no) => (no ? null : readGuestCodes(supabase, eventId))),
+  ]);
   // ⚠ RESOLVE THE REF — see the note in the check-in desk. A raw `r2://` in an
   // <img src> is a broken-image glyph, and this sheet is used at the booth, on a
   // phone, by somebody trying to identify a guest by their face.
@@ -138,7 +144,7 @@ export default async function PatiktokBoothDashboard({
   const guests: BoothGuest[] = guestRows.map((g) => ({
     guestId: g.guest_id,
     name: guestDisplayName(g),
-    qrToken: g.qr_token,
+    qrToken: codes?.get(g.guest_id) ?? null,
     photoUrl: g.photo_url ? photoDisplayUrls[g.photo_url] ?? null : null,
   }));
   const [{ data: tableRows, error: tableRowsError }, shownNames] = await Promise.all([

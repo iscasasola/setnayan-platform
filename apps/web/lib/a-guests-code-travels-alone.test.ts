@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import Module from 'node:module';
+
+// `server-only` throws outside a server bundle; the reader itself is what is under test.
+const Mod = Module as unknown as { _load: (request: string, ...rest: unknown[]) => unknown };
+const load = Mod._load;
+Mod._load = (request, ...rest) => (request === 'server-only' ? {} : load(request, ...rest));
+
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const D = 'app/dashboard/[eventId]';
+
+test('the guest list and the card read names, tables and replies, never the codes', () => {
+  const src = read('lib/guests.ts');
+  for (const name of ['GUEST_FIELDS', 'GUEST_CARD_FIELDS']) {
+    const columns = src.match(new RegExp(`const ${name} =\\s*'([^']+)'`))?.[1];
+    assert.ok(columns && columns.includes('rsvp_status'), name);
+    assert.doesNotMatch(columns, /qr_token/, name);
+  }
+});
+
+test('the two desks read the codes on their own, only for somebody who may work them', () => {
+  for (const desk of ['checkin', 'souvenirs']) {
+    const src = read(`${D}/guests/${desk}/page.tsx`);
+    assert.match(src, /const mayWork = viewer\.isCouple \|\| \(await limitedHelperRefusal\(eventId, 'guest_list'\)\) === null;/, desk);
+    assert.match(src, /mayWork \? readGuestCodes\(supabase, eventId\) : Promise\.resolve\(null\)/, desk);
+    assert.doesNotMatch(src, /qr_token/, desk);
+  }
+  for (const c of ['checkin/_components/checkin-desk', 'souvenirs/_components/souvenir-desk'])
+    assert.match(read(`${D}/guests/${c}.tsx`), /data-desk-looks-only/, `${c} still offers a scan it cannot match`);
+});
+
+test('a link to one guest is made only for somebody who may send it', () => {
+  assert.match(read(`${D}/guests/_components/guest-card-data.ts`), /maySendInvitations\(eventId\)\s+\.then\(\(may\) => \(may \? readGuestCodes\(/);
+  assert.match(read(`${D}/website/widgets/page.tsx`), /await maySendInvitations\(eventId\)\)\s+\? \(await readGuestCodes\(/);
+  for (const p of ['guests/send/page.tsx', 'invitation/page.tsx', 'invitation/print/page.tsx']) {
+    const src = read(`${D}/${p}`);
+    assert.ok(src.indexOf('maySendInvitations(eventId)') < src.indexOf('readGuestCodes(supabase') && src.includes('maySendInvitations(eventId)'), p);
+  }
+});
+
+test('a place card holds the finished picture: nothing in the file is named after a code', () => {
+  const src = read(`${D}/seating/print/route.ts`);
+  assert.doesNotMatch(src, /qr_token/);
+  assert.match(src, /qrRef: `g-\$\{g\.guest_id\}`/);
+});
+
+test('codes that were not read are said, not left out', async () => {
+  const { readGuestCodes } = await import('./guest-codes.server');
+  const answer = (res: unknown) => {
+    const q: Record<string, unknown> = { then: (f: (v: unknown) => unknown) => Promise.resolve(res).then(f) };
+    for (const k of ['from', 'select', 'eq', 'is', 'in']) q[k] = () => q;
+    return q as never;
+  };
+  assert.equal(await readGuestCodes(answer({ data: null, error: { message: 'no' } }), 'e'), null);
+  assert.deepEqual([...(await readGuestCodes(answer({ data: [{ guest_id: 'g', qr_token: 'c' }], error: null }), 'e'))!], [['g', 'c']]);
+});

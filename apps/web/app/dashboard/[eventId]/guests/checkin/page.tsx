@@ -19,6 +19,8 @@ import { LiveRefresher } from '@/app/_components/live-refresher';
 import { guestPhotoDisplayUrls } from '@/lib/uploads';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 import { companionNames } from '@/lib/extra-seats';
+import { limitedHelperRefusal } from '@/lib/host-gate';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { DeskSavedMark } from '@/app/_components/offline-ready/desk-saved-mark';
 import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
 import { EVENT_CLOCK_COLUMNS, theDayInstantsOf } from '@/lib/event-clock';
@@ -49,7 +51,6 @@ type GuestRow = {
   rsvp_status: 'pending' | 'attending' | 'declined' | 'maybe';
   photo_url: string | null;
   plus_one_name: string | null;
-  qr_token: string;
   plus_one_allowed: boolean | null;
   plus_one_of_guest_id: string | null;
   plus_one_name_confirmed_at: string | null;
@@ -87,7 +88,12 @@ export default async function CheckinDeskPage({ params }: Props) {
     return <NotSharedWithYou title="Check-in desk" thing="guest list" />;
   }
 
+  // 🔗 The codes a scan is matched against (also with no signal), only for somebody who may work this desk — the same
+  // question its buttons ask. Anybody else sees the names and the states.
+  const mayWork = viewer.isCouple || (await limitedHelperRefusal(eventId, 'guest_list')) === null;
+
   const [
+    codes,
     { data: guestsRaw, error: guestsRawError },
     { data: assignmentsRaw, error: assignmentsRawError },
     { data: tablesRaw, error: tablesRawError },
@@ -101,11 +107,12 @@ export default async function CheckinDeskPage({ params }: Props) {
     { data: seatsRaw, error: seatsRawError },
     { data: couplesRaw, error: couplesRawError },
   ] = await Promise.all([
+    mayWork ? readGuestCodes(supabase, eventId) : Promise.resolve(null),
     supabase
       .from('guests')
       .select(
         // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
-        'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, qr_token, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
+        'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
       )
       .eq('event_id', eventId)
       .is('deleted_at', null)
@@ -176,7 +183,7 @@ export default async function CheckinDeskPage({ params }: Props) {
   // morning after the LAST day, at the venue. This desk used to say "the event day" only when the event date equalled
   // TODAY IN MANILA, so it flipped at midnight while the reception was still checking guests in.
   const clock = eventClockOf(eventRow);
-  const somethingRefused = Boolean(guestsRawError) || Boolean(assignmentsRawError) || Boolean(tablesRawError) || Boolean(checkinsRawError);
+  const somethingRefused = (mayWork && codes === null) || Boolean(guestsRawError) || Boolean(assignmentsRawError) || Boolean(tablesRawError) || Boolean(checkinsRawError);
   for (const [what, e] of [
     ['souvenirs', souvenirsRawError],
     ['supplierStatus', statusRawError],
@@ -225,7 +232,7 @@ export default async function CheckinDeskPage({ params }: Props) {
     photoUrl: g.photo_url ? photoDisplayUrls[g.photo_url] ?? null : null,
     // 🪑 Every named seat, from the rows — never the one-name mirror alone (lib/extra-seats.ts `companionNames`).
     plusOneNames: companionNames(g, roster),
-    qrToken: g.qr_token,
+    qrToken: codes?.get(g.guest_id) ?? null,
     tableLabel: tableByGuestId.get(g.guest_id) ?? null,
   }));
 

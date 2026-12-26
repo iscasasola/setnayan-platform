@@ -14,6 +14,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
 import { plusOneOfWords, plusOneSeatIndexes } from '@/lib/plus-one-of';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { fetchGuestsByEventMeasured, guestDisplayName, guestNameAsGiven, guestRoleLabel, RSVP_LABELS } from '@/lib/guests';
 import { loadRoleNames } from '@/lib/role-names.server';
 import { buildInvitationUrl, renderInvitationQrSvg } from '@/lib/qr';
@@ -107,21 +108,22 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
   }
   if (!event) redirect(`/dashboard/${eventId}`);
 
-  const [guestsRead, inviteSetup] = await Promise.all([
+  const [guestsRead, codes, inviteSetup] = await Promise.all([
     fetchGuestsByEventMeasured(supabase, eventId),
+    readGuestCodes(supabase, eventId),
     /* The ONE message builder's inputs — the event's words and the couple's own
        wording — shared with the guest list's Send invite (2026-09-29). */
     loadInviteSetup(supabase, eventId),
   ]);
   // 🔌 A refused guest read is never a page of nobody (reads-are-honest, 2026-11-02 audit #14).
-  if (!guestsRead.measured) {
+  if (!guestsRead.measured || !codes) {
     return (
       <section className="mx-auto w-full max-w-3xl tab:max-w-3xl px-4 py-6">
         <ReadRefusedNotice what="your guest list" />
       </section>
     );
   }
-  const guests = guestsRead.rows;
+  const guests = guestsRead.rows.map((g) => ({ ...g, qr_token: codes.get(g.guest_id) ?? '' })).filter((g) => g.qr_token);
   /* Counted from the rows already in hand — no second query for a number the
      page has already read. */
   const invitationsMarked = guests.filter((g) => g.invitation_sent_at !== null).length;

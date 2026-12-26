@@ -51,7 +51,8 @@ export type DeskGuest = {
   photoUrl: string | null;
   /** Who they bring, by name — every named seat (`companionNames`); `[]` when none is named. */
   plusOneNames: readonly string[];
-  qrToken: string;
+  /** Their own code, for matching a scan — null for somebody who may look but not work this desk. */
+  qrToken: string | null;
   tableLabel: string | null;
 };
 
@@ -101,7 +102,8 @@ export function CheckinDesk({
   const [selectedVia, setSelectedVia] = useState<CheckinMethod>('manual_search');
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
-  const closed = useClosedReason('guest_list') !== null;
+  const closedWhy = useClosedReason('guest_list');
+  const closed = closedWhy !== null;
   const [notice, setNotice] = useState<string | null>(null);
   // 🎟 The door's LIVE answer for the last scanned code (frames H1–H3) — asked
   // of the server at the moment of scanning, never of the list loaded earlier.
@@ -140,7 +142,7 @@ export function CheckinDesk({
 
   const guestByToken = useMemo(() => {
     const m = new Map<string, DeskGuest>();
-    for (const g of guests) m.set(g.qrToken, g);
+    for (const g of guests) if (g.qrToken) m.set(g.qrToken, g);
     return m;
   }, [guests]);
   const guestById = useMemo(() => {
@@ -635,7 +637,9 @@ export function CheckinDesk({
 
       {/* scanner */}
       <section aria-label="QR scanner" className="overflow-hidden rounded-2xl">
-        {scanning ? (
+        {closed ? (
+          <p role="status" data-desk-looks-only className="py-2 text-sm text-ink/70">{closedWhy}</p>
+        ) : scanning ? (
           <div className="relative bg-ink">
             {/* eslint-disable-next-line jsx-a11y/media-has-caption -- silent camera viewfinder */}
             <video ref={videoRef} playsInline muted className="aspect-[4/3] w-full object-cover" />
@@ -661,7 +665,7 @@ export function CheckinDesk({
       </section>
 
       {/* NFC tag reader — shown only where this device can read tags */}
-      {nfcDesk && nfc.supported ? (
+      {nfcDesk && nfc.supported && !closed ? (
         <section aria-label="NFC tag reader" className="border-y border-ink/10">
           {nfc.listening ? (
             <div className="flex min-h-14 items-center justify-between gap-3 py-2">
@@ -851,7 +855,7 @@ export function CheckinDesk({
             </div>
           </div>
 
-          <PartControls area="guest_list" say className="mt-4">
+          <PartControls area="guest_list" className="mt-4">
             {selectedCheckin ? (
               <div className="flex items-center justify-between gap-3 rounded-xl bg-success-50 px-4 py-3">
                 <p className="inline-flex items-center gap-2 text-sm font-medium text-success-800">

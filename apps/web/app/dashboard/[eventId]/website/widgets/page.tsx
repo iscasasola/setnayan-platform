@@ -9,6 +9,8 @@ import { notFound, redirect } from 'next/navigation';
 import { ArrowDown, ArrowUp, Check, ExternalLink, Eye, EyeOff, GripVertical, Lock, Pencil, Sparkles, Wand2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { maySendInvitations } from '@/lib/host-gate';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { getCurrentUser } from '@/lib/auth';
 import { eventNoun } from '@/lib/event-noun';
 import {
@@ -178,10 +180,9 @@ export default async function WidgetsEditorPage({
   // button is disabled with a tooltip pointing at the guest list.
   const { data: previewGuest, error: previewGuestError } = await supabase
     .from('guests')
-    .select('guest_id, first_name, last_name, display_name, qr_token')
+    .select('guest_id, first_name, last_name, display_name')
     .eq('event_id', eventId)
     .is('deleted_at', null)
-    .not('qr_token', 'is', null)
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -199,8 +200,13 @@ export default async function WidgetsEditorPage({
         `${previewGuest.first_name} ${previewGuest.last_name}`.trim() ||
         null)
     : null;
-  const previewUrl = previewGuest?.qr_token && event.slug
-    ? `${publicEventPath(event.slug)}?invite=${encodeURIComponent(previewGuest.qr_token)}`
+  // 🔗 Their link opens the event as that guest: only for somebody who may send it.
+  const previewCode =
+    previewGuest && (await maySendInvitations(eventId))
+      ? (await readGuestCodes(supabase, eventId, [previewGuest.guest_id]))?.get(previewGuest.guest_id)
+      : null;
+  const previewUrl = previewCode && event.slug
+    ? `${publicEventPath(event.slug)}?invite=${encodeURIComponent(previewCode)}`
     : null;
 
   // Per-widget content presence — the SAME signals the guest site reads (see
@@ -286,7 +292,7 @@ export default async function WidgetsEditorPage({
                 <ExternalLink aria-hidden className="h-4 w-4" strokeWidth={1.75} />
                 Preview as {previewGuestName}
               </a>
-            ) : (
+            ) : previewGuestName && event.slug ? null : (
               <div className="space-y-1.5 text-right">
                 <button
                   type="button"

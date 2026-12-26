@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { guestListNotGivenResponse, guestListUnreadResponse } from '@/lib/guest-list-unread-response';
 import { GUEST_NAMES_NOT_GIVEN, NAMES_NOT_SHOWN_CELL, guestNamesWithheld } from '@/lib/guest-names-not-given';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { fetchGuestsByEventMeasured, guestPrintName, type GuestRow } from '@/lib/guests';
 import { readNoSeatGuestIds } from '@/lib/guest-chapter-invites';
 import { fetchAssignments, fetchFloorPlanMeasured, fetchTables, roomBoxM } from '@/lib/seating';
@@ -316,7 +317,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // seated guests per unit by name.
   type Unit = SeatedUnit<(typeof tables)[number], (typeof guests)[number]>;
   const units = seatingUnits(tables, assignments, guests);
-  const unitGuests = (u: Unit) => u.guests.map((g) => ({ name: guestPrintName(g), qr_token: g.qr_token }));
+  const unitGuests = (u: Unit) => u.guests.map((g) => ({ name: guestPrintName(g), guestId: g.guest_id }));
 
   const eventWords = await eventWordsForEvent(eventId).catch(() => null);
   // The sign says the event's own word — "our wedding", "our birthday",
@@ -377,7 +378,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       guests: u.guests
         .filter((g) => oneGuest === null || g.guest_id === oneGuest)
         .filter((g) => picked === null || picked.has(g.guest_id.toLowerCase()))
-        .map((g) => ({ name: guestPrintName(g), qrRef: `g-${g.qr_token}` })),
+        .map((g) => ({ name: guestPrintName(g), qrRef: `g-${g.guest_id}` })),
     }));
     if (oneGuest !== null && !packUnits.some((u) => u.guests.length > 0)) {
       return new NextResponse('That guest has no seat yet — a place card prints once a guest is seated in your seat plan.', { status: 404 });
@@ -399,10 +400,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       });
     }
     const images: PrintImages = { ...previewImages };
+    // 🔗 The guests' codes, for the pictures alone: nothing in the file or the preview is named after one.
+    const codes = await readGuestCodes(supabase, eventId);
+    if (!codes) return guestListUnreadResponse();
     const png = async (text: string) => new Uint8Array(await renderStyledUrlQrPng(text, look, 600));
     if (!cardsOnly) for (const u of units) images[`t-${u.key}`] = { bytes: await png(`${site}?t=${u.lead.public_id}`), mime: 'image/png' };
     for (const pu of packUnits) {
-      for (const g of pu.guests) images[g.qrRef] = { bytes: await png(`${site}?g=${g.qrRef.slice(2)}`), mime: 'image/png' };
+      for (const g of pu.guests) images[g.qrRef] = { bytes: await png(`${site}?g=${codes.get(g.qrRef.slice(2)) ?? ''}`), mime: 'image/png' };
     }
     const bytes = await renderPrintPdf(docs, images, { mode: 'plain', title: `${coupleNameEarly} — seating pack`, subject: `${units.length} tables` });
     /* 📤 Streamed — the same bytes, no Content-Length (`lib/stream-file.ts`). */
@@ -425,10 +429,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     ),
   );
   const placeCards = units.flatMap((u) => unitGuests(u).map((g) => ({ ...g, tableLabel: u.label })));
+  const codes = await readGuestCodes(supabase, eventId);
+  if (!codes) return guestListUnreadResponse();
   const placeQr = new Map<string, string>(
     await Promise.all(
       placeCards.map(
-        async (g) => [g.qr_token, svgDataUrl(await renderStyledUrlQrSvg(`${site}?g=${g.qr_token}`, look))] as const,
+        async (g) => [g.guestId, svgDataUrl(await renderStyledUrlQrSvg(`${site}?g=${codes.get(g.guestId) ?? ''}`, look))] as const,
       ),
     ),
   );
@@ -475,7 +481,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       <div class="card">
         <div class="card-name">${esc(g.name)}</div>
         <div class="card-table">${esc(g.tableLabel)}</div>
-        <img class="card-qr" src="${placeQr.get(g.qr_token)}" alt="" />
+        <img class="card-qr" src="${placeQr.get(g.guestId)}" alt="" />
       </div>`,
     )
     .join('');

@@ -41,6 +41,7 @@
 import { NotYetVerifiedThreadLine } from '@/app/_components/chat/not-yet-verified-line';
 import { useContext, useRef, useState, useTransition, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
@@ -57,6 +58,7 @@ import {
 import { ActionButton, actionButtonClass, useFitRow } from '@/components/action-button';
 import { useIsDesktop } from '@/lib/use-responsive';
 import { formatPhp } from '@/lib/php';
+import { routes } from '@/lib/routes';
 import { BOOKED_PRICE_STAYS_COUPLE } from '@/lib/booked-price-words';
 import { shortDate } from '@/lib/budget-page-view';
 import { DOT } from '@/lib/dot';
@@ -714,6 +716,14 @@ function BookedFold({ eventId, row, counts = null }: { eventId: string; row: Boo
       {row.invite ? <ClaimDoor eventId={eventId} vendorId={row.vendorId} vendorName={row.name} /> : null}
       {row.updated ? <UpdatedLine updated={row.updated} /> : null}
       {row.plan ? <PlanRows plan={row.plan} own={row.own} /> : null}
+      {row.packageBookingId ? (
+        <Link
+          href={routes.dashboard.vendors.packages.detail(eventId, row.packageBookingId)}
+          className="inline-flex min-h-[44px] w-fit items-center text-ink underline underline-offset-2"
+        >
+          See the package
+        </Link>
+      ) : null}
       {/* 🔒 WHAT YOU BOOK IS YOUR PRICE (DECISION_LOG 2026-11-10) — a supplier on Setnayan the couple booked at a price:
           a later change to their card never reaches this booking unless the couple accepts it. Not for a supplier the
           couple added themselves (they set that price). */}

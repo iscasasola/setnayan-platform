@@ -258,11 +258,42 @@ BEGIN
   -- The other lines were only there for the package and go with its ask, unless somebody wrote something on one of them.
   DELETE FROM public.event_vendors l
    WHERE l.event_vendor_package_id = NEW.event_vendor_package_id AND l.package_role = 'covered' AND l.status = 'considering'
-     AND NOT EXISTS (SELECT 1 FROM public.event_vendor_payments x WHERE x.vendor_id = l.vendor_id)
-     AND NOT EXISTS (SELECT 1 FROM public.event_vendor_line_items x WHERE x.vendor_id = l.vendor_id)
-     AND NOT EXISTS (SELECT 1 FROM public.event_vendor_working_notes x WHERE x.event_vendor_id = l.vendor_id)
-     AND NOT EXISTS (SELECT 1 FROM public.event_schedule_tasks x WHERE x.vendor_id = l.vendor_id)
-     AND NOT EXISTS (SELECT 1 FROM public.vendor_contracts x WHERE x.event_vendor_id = l.vendor_id);
+     AND NOT EXISTS (
+       SELECT 1 FROM public.event_vendor_payments x WHERE x.vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_vendor_line_items x WHERE x.vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_schedule_tasks x WHERE x.vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.papic_missions x WHERE x.vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_colour_grants x WHERE x.vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_colour_changes x WHERE x.vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.moodboard_part_finalizations x WHERE x.vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.vendor_invites x WHERE x.vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_vendor_working_notes x WHERE x.event_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.vendor_contracts x WHERE x.event_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.guest_groups x WHERE x.event_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_floor_booths x WHERE x.event_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.guest_not_counted_for x WHERE x.event_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_vendor_count_rules x WHERE x.event_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_vendor_guest_follow x WHERE x.event_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.editorial_vendor_media x WHERE x.event_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_schedule_blocks x WHERE x.hours_vendor_id = l.vendor_id
+       UNION ALL
+       SELECT 1 FROM public.event_schedule_suggestions x WHERE x.where_vendor_id = l.vendor_id);
   PERFORM set_config('setnayan.package_credit_rpc', 'on', true);
   UPDATE public.event_vendors
      SET event_vendor_package_id = NULL, package_role = NULL, package_item_id = NULL,

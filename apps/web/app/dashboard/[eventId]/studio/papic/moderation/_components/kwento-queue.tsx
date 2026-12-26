@@ -110,6 +110,8 @@ export async function KwentoQueue({ eventId }: { eventId: string }) {
             'capture_id, r2_object_key, display_r2_key, thumb_r2_key, poster_r2_key, media_type, full_res_dropped_at',
           )
           .in('capture_id', guestCapIds)
+          // A photo its guest deleted leaves no picture; the words on it stay.
+          .is('guest_deleted_at', null)
       : Promise.resolve({ data: [] as GuestCapAnchor[], error: null }),
     seatIds.length
       ? admin
@@ -118,6 +120,7 @@ export async function KwentoQueue({ eventId }: { eventId: string }) {
             'photo_id, r2_object_key, display_r2_key, thumb_r2_key, poster_r2_key, photo_type, full_res_dropped_at',
           )
           .in('photo_id', seatIds)
+          .is('guest_deleted_at', null)
       : Promise.resolve({ data: [] as SeatAnchor[], error: null }),
   ]);
   if (capsError) {

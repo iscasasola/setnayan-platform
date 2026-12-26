@@ -4,12 +4,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { closedChatsWords } from '@/lib/closed-chats';
 import type { ModeratorPermissions } from '@/lib/delegate-areas';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { readOwnSupplierSeat } from '@/lib/supplier-seat.server';
+import { readSupplierSeatKind } from '@/lib/supplier-seat.server';
 
 /** Why the event's supplier chats are closed to this person, in words; null = they are not (or it could not be read). */
 export async function readClosedChatsWords(supabase: SupabaseClient, eventId: string, userId: string): Promise<string | null> {
   const [supplierSeat, seat] = await Promise.all([
-    readOwnSupplierSeat(eventId, userId),
+    readSupplierSeatKind(eventId, userId),
     supabase
       .from('event_moderators')
       .select('role_subtype, permissions_json')

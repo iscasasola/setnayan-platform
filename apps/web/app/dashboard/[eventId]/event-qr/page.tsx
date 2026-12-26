@@ -40,6 +40,8 @@
  * dropped — the Invite-page link (2026-07-15) is now its findable home.
  */
 
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { InfoTip } from '@/app/_components/info-tip';
 import { redirect } from 'next/navigation';
 import { renderUrlQrSvg } from '@/lib/qr';
@@ -56,6 +58,7 @@ type Props = { params: Promise<{ eventId: string }>; searchParams?: Promise<{ qr
 
 export default async function EventQrPage({ params, searchParams }: Props) {
   const { eventId } = await params;
+  if (await partIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   // I-05 (final check): Regenerate threw its result away. It now comes back with `?qr=new` or `?qr=failed`.
   const qrFlag = (await searchParams)?.qr;
 

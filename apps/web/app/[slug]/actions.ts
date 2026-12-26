@@ -8,7 +8,7 @@ import { lockLinkedSeatNames, planSeatNames, readSeatNames, seatNamePartColumns,
 import { A_PLUS_ONE_BRINGS_NO_ONE, isAPlusOne, plusOneSeats } from '@/lib/guests';
 import { SEAT_NAME_DID_NOT_SAVE, SEAT_NAME_MISSING, SEAT_NAME_NOT_TICKED } from '@/lib/seat-name-words';
 import { after } from 'next/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 
 import { everyCopyIsNowStale } from '@/lib/a-withdrawal-reaches-every-copy.server';
 import { insertFaultLog } from '@/lib/telemetry/fault-log';
@@ -24,6 +24,8 @@ import { createClient } from '@/lib/supabase/server';
 import { readGuestSession, setGuestSession } from '@/lib/guest-session';
 import { inviteEnterPath, inviteReplyPath, isInviteReturn } from '@/lib/invite-arrival';
 import { takePhotoOffTheWall, putPhotoBackOnTheWall } from '@/lib/guest-wall-unpost';
+import { liveDayTag } from '@/lib/live-day-cache';
+import { deleteOwnShot } from '@/lib/guest-deletes-own-shot.server';
 import { applyReconcileForEvent } from '@/lib/seating-reconcile';
 import { emitNotification } from '@/lib/notification-emit';
 import { deleteSupplierPageCopy } from '@/lib/supplier-page-notice.server';
@@ -1741,6 +1743,13 @@ export async function removeMyTag(
   await everyCopyIsNowStale(eventId);
 }
 
+/** Why a guest's own delete was refused, in words. */
+const DELETE_REFUSED = {
+  not_yours: 'You can delete only photos and videos you sent yourself.',
+  held: 'This one is being checked, so it can’t be deleted right now.',
+  unreadable: 'We couldn’t delete that just now. Please try again.',
+} as const;
+
 export type TakedownResult =
   | { ok: true; alreadyAsked: boolean }
   | { ok: false; message: string };
@@ -1806,6 +1815,24 @@ export async function askToTakeMyPhotoDown(
     };
   }
   if (!sourceId) return { ok: false, message: 'Which photo?' };
+
+  /*
+    🗑 THEIR OWN PHOTO IS NOT A REQUEST (owner 25 Dec 2026: guests may "delete photos they sent themselves"). The docblock
+    above is about a photograph somebody ELSE took. One THIS guest took or sent is deleted now, files and all, and
+    nobody has to read anything. Whether it is theirs is asked in `deleteOwnShot` and again by the database.
+  */
+  if (formData.get('mine') === 'delete') {
+    if (sourceTable === 'vendor_papic_portfolio_photos') return { ok: false, message: DELETE_REFUSED.not_yours };
+    const gone = await deleteOwnShot(createAdminClient(), { eventId, guestId: session.guest_id, sourceTable, sourceId });
+    if (!gone.ok) return { ok: false, message: DELETE_REFUSED[gone.reason] };
+    await revalidateEventSlug(eventId);
+    // Other guests' kept copies of the event page, or they would name a file that is gone until their minute is up.
+    revalidateTag(liveDayTag(eventId));
+    revalidatePath(`/dashboard/${eventId}`);
+    revalidatePath(`/dashboard/${eventId}/live`);
+    revalidatePath(`/dashboard/${eventId}/memories`);
+    return { ok: true, alreadyAsked: false };
+  }
 
   /*
     📣 A SUPPLIER'S PHOTO COMES OFF THE SUPPLIER'S PAGE NOW, NOT AFTER A MODERATOR (owner 2026-10-03, "A SUPPLIER'S

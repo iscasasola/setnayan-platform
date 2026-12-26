@@ -249,8 +249,8 @@ test('a user CANNOT INSERT a fresh vendor profile that already carries an add-on
   await assert.rejects(
     () =>
       db.query(
-        `INSERT INTO public.vendor_profiles (user_id, business_name, booth_addon_expires_at)
-         VALUES ($1, 'Sneaky', '2099-01-01T00:00:00Z')`,
+        `INSERT INTO public.vendor_profiles (user_id, booth_addon_expires_at)
+         VALUES ($1, '2099-01-01T00:00:00Z')`,
         [uid],
       ),
     /self-grant blocked/,
@@ -258,16 +258,16 @@ test('a user CANNOT INSERT a fresh vendor profile that already carries an add-on
 
   // …while the same INSERT WITHOUT the pre-granted window is fine.
   await db.query(
-    `INSERT INTO public.vendor_profiles (user_id, business_name) VALUES ($1, 'Honest Shop')`,
+    `INSERT INTO public.vendor_profiles (user_id, location_city) VALUES ($1, 'Honest City')`,
     [uid],
   );
   await reset();
   const r = await db.query<{ n: string; b: string | null }>(
-    `SELECT business_name AS n, booth_addon_expires_at AS b
+    `SELECT location_city AS n, booth_addon_expires_at AS b
        FROM public.vendor_profiles WHERE user_id = $1`,
     [uid],
   );
-  assert.equal(r.rows[0]!.n, 'Honest Shop');
+  assert.equal(r.rows[0]!.n, 'Honest City');
   assert.equal(r.rows[0]!.b, null);
 });
 
@@ -301,13 +301,13 @@ test('an ordinary profile edit by the vendor is UNAFFECTED', async () => {
   const { uid, vendorProfileId } = await newVendor('ordinary-edit@guard.test');
   await asVendor(uid);
   await db.query(
-    `UPDATE public.vendor_profiles SET business_name = 'Renamed Studio'
+    `UPDATE public.vendor_profiles SET tagline = 'Renamed Studio'
       WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   await reset();
   const r = await db.query<{ n: string }>(
-    `SELECT business_name AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
+    `SELECT tagline AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   assert.equal(r.rows[0]!.n, 'Renamed Studio');
@@ -327,14 +327,14 @@ test('an edit that RE-STATES an add-on column at its current value is allowed', 
   await asVendor(uid);
   await db.query(
     `UPDATE public.vendor_profiles
-        SET business_name = 'Echo Studio',
+        SET tagline = 'Echo Studio',
             booth_addon_expires_at = '2099-01-01T00:00:00Z'
       WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   await reset();
   const r = await db.query<{ n: string }>(
-    `SELECT business_name AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
+    `SELECT tagline AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   assert.equal(r.rows[0]!.n, 'Echo Studio');
@@ -434,7 +434,7 @@ test('ordinary vendor REGISTRATION still succeeds (the INSERT branch defaults)',
   const uid = u.rows[0]!.id;
   await asVendor(uid);
   await db.query(
-    `INSERT INTO public.vendor_profiles (user_id, business_name) VALUES ($1, 'Honest Shop')`,
+    `INSERT INTO public.vendor_profiles (user_id, location_city) VALUES ($1, 'Honest City')`,
     [uid],
   );
   await reset();
@@ -501,8 +501,8 @@ test('a user CANNOT INSERT a fresh vendor profile already labelled self-serve', 
   await assert.rejects(
     () =>
       db.query(
-        `INSERT INTO public.vendor_profiles (user_id, business_name, tier_source)
-         VALUES ($1, 'Born Paid Studio', 'self_serve')`,
+        `INSERT INTO public.vendor_profiles (user_id, tier_source)
+         VALUES ($1, 'self_serve')`,
         [uid],
       ),
     /not writable by the vendor|insufficient_privilege/i,
@@ -537,13 +537,13 @@ test('an ordinary vendor edit that RE-STATES tier_source is still allowed', asyn
   await asVendor(uid);
   await db.query(
     `UPDATE public.vendor_profiles
-        SET business_name = 'Echoed Source', tier_source = 'admin_comp'
+        SET tagline = 'Echoed Source', tier_source = 'admin_comp'
       WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   await reset();
   const r = await db.query<{ n: string }>(
-    `SELECT business_name AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
+    `SELECT tagline AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   assert.equal(r.rows[0]!.n, 'Echoed Source');

@@ -69,7 +69,6 @@ app/api/oauth/youtube/callback/route.ts	discarded	from:live_studio_channel_oauth
 app/api/oauth/youtube/callback/route.ts	discarded	from:oauth_state.delete	1
 app/api/oauth/youtube/disconnect/route.ts	discarded	from:oauth_grants.update	1
 app/api/papic/kwento/route.ts	discarded-in-try	from:events.update	2
-app/api/papic/kwento/route.ts	discarded-in-try	rpc:wall_approve_caption	1
 app/api/photo-delivery/disconnect/route.ts	discarded	from:events.update	1
 app/api/photo-delivery/disconnect/route.ts	discarded	from:oauth_grants.update	1
 app/api/tiktok/auth/callback/route.ts	discarded	from:patiktok_oauth_grants.update	1

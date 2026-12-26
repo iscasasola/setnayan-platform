@@ -22,12 +22,15 @@ export function openedParts(permissions: ModeratorPermissions | null, kind: Supp
 }
 
 /** The seat plan is drawn with the guests' names, so Seats alone opens nothing to look at — said wherever it is so. */
-export const SEATS_NEED_GUESTS = 'Seats opens together with Guests.';
+export const SEATS_WAIT_LINE = 'Seats opens together with Guests.';
 export const seatsWaitOnGuests = (parts: readonly DelegateArea[]): boolean => parts.includes('seat_plan') && !parts.includes('guest_list');
+
+/** Every booked supplier has the board on their own client page; Off closes the event's own Mood Board to them. */
+export const BOARD_ON_THEIR_PAGE_LINE = 'They still see the board on their own client page, as every booked supplier does.';
 
 /** The one line the supplier reads on every page of the event. */
 export function openedPartsWords(parts: readonly DelegateArea[], kind: SupplierSeatKind): string {
-  const opened = `Opened to you: ${parts.map((a) => DELEGATE_AREA_LABEL[a]).join(', ') || 'nothing yet'}.${seatsWaitOnGuests(parts) ? ` ${SEATS_NEED_GUESTS}` : ''}`;
+  const opened = `Opened to you: ${parts.map((a) => DELEGATE_AREA_LABEL[a]).join(', ') || 'nothing yet'}.${seatsWaitOnGuests(parts) ? ` ${SEATS_WAIT_LINE}` : ''}`;
   return kind === 'coordination'
     ? `${opened} The rest opens once the hosts book you.`
     : `${opened} To change something, propose it from your client page.`;

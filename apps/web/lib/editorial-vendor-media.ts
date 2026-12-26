@@ -8,6 +8,9 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import type { createAdminClient } from '@/lib/supabase/admin';
 import { isReviewable } from '@/lib/completion-handshake';
 import { withSupplierPart } from '@/lib/supplier-took-part';
+import { AFTER_THE_DAY_ADD_COLUMNS, afterTheDayAdds, type AfterTheDayAdds } from '@/lib/after-the-day-adds';
+import { isBookedStatus } from '@/lib/booked-status';
+import { storyAdds, type StoryAdds } from '@/lib/story-photo-adds';
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -54,8 +57,8 @@ export type SubmitMediaItem = {
 type EventVendorGateRow = {
   vendor_id: string;
   service_id: string | null;
-  // Completion-handshake fields — the Stage-10 gate (editorial opens only AFTER
-  // the couple confirms the vendor's service is complete).
+  // Completion-handshake fields — the Stage-10 gate (before the event is over, the Story opens only AFTER the
+  // couple confirms the vendor's service is complete; after it, see lib/story-photo-adds.ts).
   status: string | null;
   completion_status: string | null;
   service_marked_complete_at: string | null;
@@ -70,7 +73,8 @@ type EventVendorGateRow = {
  *     (selection_match_rank = 1) for some category on the event.
  *   • completionConfirmed — that booking's service is confirmed complete
  *     (Stage-10 gate; see isReviewable below).
- *   • eligible — both of the above; the only state where editorial may be added.
+ *   • eligible — both of the above. The gallery's import of photos already added asks this one.
+ *   • adds — may photos and clips be ADDED today (lib/story-photo-adds.ts), counted by `gate`.
  *   • eventVendorId — the event_vendors.vendor_id of the matched booking
  *     (present whenever isRecommendedPick, even pre-completion).
  *   • isDisputed — the matched booking is in a non-delivery dispute (editorial
@@ -81,6 +85,8 @@ export type EditorialEligibility = {
   completionConfirmed: boolean;
   isDisputed: boolean;
   eligible: boolean;
+  adds: StoryAdds;
+  gate: AfterTheDayAdds;
   eventVendorId: string | null;
   /** 🧾 A6-54: a read behind the answer was refused — "couldn't read", never "not available for this event". */
   unread?: boolean;
@@ -103,6 +109,8 @@ export async function getEditorialEligibility(
     completionConfirmed: false,
     isDisputed: false,
     eligible: false,
+    adds: 'early',
+    gate: { state: 'no_date', lastDay: null, closesDay: null },
     eventVendorId: null,
   };
 
@@ -145,50 +153,34 @@ export async function getEditorialEligibility(
   if (!match) return none;
 
   // Stage-10 completion gate. event_date drives the N=30d vendor-auto-complete
-  // fallback inside isReviewable — fetch it once for the matched booking. A
-  // null/missing date just disables that one fallback path.
-  const { data: eventRow } = await admin
+  // fallback inside isReviewable, and the days after the event count from it — fetch it once for the matched booking.
+  const { data: eventRow, error: eventError } = await admin
     .from('events')
-    .select('event_date')
+    .select(AFTER_THE_DAY_ADD_COLUMNS)
     .eq('event_id', eventId)
     .maybeSingle();
-  const eventDate = (eventRow as { event_date: string | null } | null)?.event_date ?? null;
+  if (eventError || !eventRow) {
+    if (eventError) logQueryError('getEditorialEligibility.event', eventError, { eventId }, 'graceful_degrade');
+    return { ...none, unread: true };
+  }
+  const event = eventRow as { event_date: string | null; event_end_date: string | null; archived: boolean | null };
+  const eventDate = event.event_date;
 
   // No database gate sits behind this one, so a refused read answers "couldn't read", never "confirmed".
   const { rows: withPart, unread } = await withSupplierPart(admin, [match], () => eventDate);
   if (unread) return { ...none, unread: true };
   const completionConfirmed = isReviewable(withPart[0]!, eventDate);
 
+  const isDisputed = match.completion_status === 'disputed';
+  const gate = afterTheDayAdds({ eventDate, eventEndDate: event.event_end_date, archived: event.archived });
+
   return {
     isRecommendedPick: true,
     completionConfirmed,
-    isDisputed: match.completion_status === 'disputed',
+    isDisputed,
     eligible: completionConfirmed,
+    adds: storyAdds({ gate, booked: isBookedStatus(match.status), confirmed: completionConfirmed, disputed: isDisputed }),
+    gate,
     eventVendorId: match.vendor_id,
   };
-}
-
-/**
- * The event_vendors row id (vendor_id) where this vendor is the couple's
- * RECOMMENDED pick (selection_match_rank = 1) AND the booking's completion is
- * confirmed (Stage-10 gate). Returns null when this vendor is not the
- * recommended pick for any category on the event, OR when its service hasn't
- * been confirmed complete yet. This is the hard gate enforced server-side in
- * BOTH the submit action and the page.
- *
- * BOTH conditions must hold:
- *   1. selection_match_rank = 1 (the couple's recommended pick for a category)
- *   2. completion confirmed — reuses isReviewable() from completion-handshake.ts,
- *      i.e. completion_status IN ('confirmed','auto_confirmed') OR the legacy
- *      event_vendors.status IN ('delivered','complete') OR the read-side
- *      M/N auto-confirm windows have elapsed. A 'disputed' booking is NOT
- *      reviewable, so a non-delivery freezes editorial too.
- */
-export async function findRecommendedEventVendorId(
-  admin: Admin,
-  eventId: string,
-  vendorProfileId: string,
-): Promise<string | null> {
-  const e = await getEditorialEligibility(admin, eventId, vendorProfileId);
-  return e.eligible ? e.eventVendorId : null;
 }

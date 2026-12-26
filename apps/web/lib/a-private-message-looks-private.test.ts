@@ -142,7 +142,7 @@ test('4 · the server is the net: words only, no auto-reply, only the one person
   // One person → the shipped column; several → the list (owner, 12 Nov).
   assert.match(core, /privateTo\.length === 1 \? \{ \[CHAT_PRIVATE_RECIPIENT_COLUMN\]: privateTo\[0\] \} : \{ \[CHAT_PRIVATE_RECIPIENTS_COLUMN\]: privateTo \}/);
   assert.match(core, /senderRole === 'couple' && !privateTo && vendorAutoReplyEnabled\(\)/, 'a private message wakes the auto-reply');
-  const notify = read('lib/chat-actions.ts');
+  const notify = read('lib/chat-notify.server.ts');
   const fn = notify.slice(notify.indexOf('export async function notifyOtherParty('));
   const priv = fn.slice(fn.indexOf('if (args.privateTo) {'));
   assert.ok(fn.indexOf('if (args.privateTo) {') > 0 && fn.indexOf('if (args.privateTo) {') < fn.indexOf("if (args.senderRole === 'couple')"), 'the private branch is not first');

@@ -114,7 +114,7 @@ test('the coordinator is ONE switch on the same per-area grant — YES by defaul
   const off = coordinatorSwitchWrites(fresh, false);
   assert.deepEqual(
     off.map((w) => `${w.area}:${w.choice}`),
-    ['guest_list:off', 'seat_plan:off', 'schedule:off', 'vendors:off', 'mood_board:view', 'budget:off', 'payments:off'],
+    ['guest_list:off', 'seat_plan:off', 'schedule:off', 'vendors:off', 'mood_board:view', 'budget:off', 'payments:off', 'photos:off'],
   );
   const allOff = fresh.map((c) => {
     const lowest = c.choices ? (c.choices.includes('off') ? ('off' as const) : ('view' as const)) : c.choice;

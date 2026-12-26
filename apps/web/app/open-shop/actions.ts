@@ -875,7 +875,7 @@ export async function becomeVendor(formData: FormData): Promise<void> {
     fd.set('refinement_keys', Object.keys(fields).join(','));
     for (const [key, values] of Object.entries(fields))
       for (const v of values) fd.append(`${ATTRIBUTE_FIELD_NAME_PREFIX}${key}`, v);
-    const err = await mergeServiceRefinements(admin, vendorProfileId as string, svc, fd).catch((e: unknown) =>
+    const err = await mergeServiceRefinements(admin, vendorProfileId as string, svc, fd, admin).catch((e: unknown) =>
       e instanceof Error ? e.message : String(e),
     );
     if (err) console.error('[supabase-error] app/open-shop/actions.ts · from:vendor_service_attributes.upsert', err);

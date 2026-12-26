@@ -93,11 +93,16 @@ export function PortfolioUploadBody({
   files,
   coverPick = false,
   onSaved,
+  saveWhenUploaded = false,
+  onBusy,
 }: {
   facts: PortfolioUploadFacts;
   files: File[];
   coverPick?: boolean;
   onSaved?: () => void;
+  /** Both are `PortfolioForm`'s: save the photo as it lands, and say while it is on its way. */
+  saveWhenUploaded?: boolean;
+  onBusy?: (busy: boolean) => void;
 }) {
   const toast = useToast();
   const [picked, setPicked] = useState(false);
@@ -111,6 +116,8 @@ export function PortfolioUploadBody({
         toast={toast}
         addOnly
         pickedFiles={files}
+        saveWhenUploaded={saveWhenUploaded}
+        onBusy={onBusy}
         onSaved={(added) => {
           if (coverPick && added[0]) setPicked(pickCoverInDraft(facts.vendorProfileId, added[0]));
           onSaved?.();

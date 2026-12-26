@@ -252,8 +252,8 @@ test('BEHAVIOURAL: a self-created profile cannot arrive pre-stamped', async () =
   const born = u.rows[0]!.id;
   const msg = await asVendorTry(
     born,
-    `INSERT INTO public.vendor_profiles (user_id, business_name, experience_verified_at)
-     VALUES ($1, 'Born Verified Studio', now())`,
+    `INSERT INTO public.vendor_profiles (user_id, experience_verified_at)
+     VALUES ($1, now())`,
     [born],
   );
   assert.ok(msg, 'a profile was created already carrying the experience stamp');
@@ -305,7 +305,7 @@ test('BEHAVIOURAL: changing the year CLEARS the stamp even when the vendor never
 test('BEHAVIOURAL: an ordinary profile edit is untouched', async () => {
   const msg = await asVendorTry(
     F.uid,
-    `UPDATE public.vendor_profiles SET business_name = 'Renamed Studio' WHERE vendor_profile_id = $1`,
+    `UPDATE public.vendor_profiles SET tagline = 'Quiet weddings' WHERE vendor_profile_id = $1`,
     [F.vid],
   );
   assert.equal(msg, null, `an ordinary vendor edit was refused: ${msg}`);

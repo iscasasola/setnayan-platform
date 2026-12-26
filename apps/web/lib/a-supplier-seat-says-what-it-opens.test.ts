@@ -87,3 +87,9 @@ test('a booked supplier proposes: Edit is not offered, and a saved Edit reads as
   assert.equal(cells.find((c) => c.area === 'schedule')!.choice, 'view');
   assert.ok(supplierCells(perms({ schedule: 'edit' }), 'coordination').some((c) => c.choices?.includes('edit')));
 });
+
+test('a failed read of the supplier seats is said, never drawn as a coordinator with the switch', () => {
+  const read = readFileSync(join(process.cwd(), 'lib/supplier-seat.server.ts'), 'utf8');
+  assert.match(read, /error\.code !== 'PGRST202'\) \{[\s\S]*?return null;/, 'only a database without the function yet answers "nobody"');
+  assert.match(readFileSync(join(process.cwd(), 'lib/people-with-access.server.ts'), 'utf8'), /if \(supplierSeats === null\) return \{ measured: false \};/);
+});

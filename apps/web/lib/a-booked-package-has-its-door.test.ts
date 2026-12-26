@@ -47,7 +47,7 @@ type Answer = { data: unknown[] | null; error: { message: string } | null };
 /** A session that answers each table once, whatever is asked of it. */
 const session = (tables: Record<string, Answer>) => {
   const from = (table: string) => {
-    const q: Record<string, unknown> = { then: (ok: (a: Answer) => unknown) => Promise.resolve(tables[table]).then(ok) };
+    const q: Record<string, unknown> = { then: (ok: (a: Answer) => unknown) => Promise.resolve(tables[table]!).then(ok) };
     for (const step of ['select', 'eq', 'not']) q[step] = () => q;
     return q;
   };

@@ -1388,7 +1388,7 @@ export function computeAuspiciousReasons(
  *      weekday quiet days for Civil, Fridays for Muslim, Sundays for
  *      Christian, etc.
  *   3. Ensure all candidates are in the future (not in the past).
- *   4. Avoid any "avoid"-flagged date OR same-month-as-avoid by default
+ *   4. Never offer an "avoid"-flagged day, in any year; days of that month come last
  *      (the host can still pick anything in the calendar step).
  *
  * Returns suggestions sorted by reason-count desc (most resonant first).
@@ -1409,9 +1409,9 @@ export function suggestMeaningfulDates(
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  // Set of YYYY-MM-DD strings to skip (exact avoid dates).
-  const avoidExact = new Set(
-    meaningfulDates.filter((m) => m.kind === 'avoid').map((m) => m.date),
+  // The days to skip, MM-DD: a day to avoid comes back every year (a birth or a death is written with its own year).
+  const avoidDays = new Set(
+    meaningfulDates.filter((m) => m.kind === 'avoid').map((m) => m.date.slice(5)),
   );
   // Set of MM strings to penalize (avoid months) — soft avoidance.
   const avoidMonths = new Set(
@@ -1424,7 +1424,7 @@ export function suggestMeaningfulDates(
   function pushIfValid(date: Date) {
     if (date.getTime() < today.getTime()) return;
     const ymd = formatYMD(date);
-    if (avoidExact.has(ymd)) return;
+    if (avoidDays.has(ymd.slice(5))) return;
     if (suggestions.some((s) => s.date === ymd)) return; // dedupe by date
 
     const reasons = computeAuspiciousReasons(date, ceremonyType, meaningfulDates, chineseTradition);

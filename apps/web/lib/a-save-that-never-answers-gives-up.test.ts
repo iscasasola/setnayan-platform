@@ -72,7 +72,9 @@ test('3 · giving up is said with Try again and nothing is marked saved', () => 
 
 test('4 · the call given up on is never sent twice', () => {
   const send = between('const sendWaiting = async', 'const saveAll =');
-  assert.match(send, /hungSave\.current = \{ id: c\.id, at: i, answer: asked \}/, 'the unanswered call is kept');
+  assert.match(send, /hungSave\.current = \{ id: c\.id, at: i, answer: asked, calls: JSON\.stringify\(c\.calls\) \}/, 'the unanswered call is kept');
+  // 26 Dec 2026: a table deleted since rewrites the change (lib/seat-plan-settle.ts); its calls are then not the ones that hung.
+  assert.match(send, /held && held\.id === c\.id && held\.calls === JSON\.stringify\(c\.calls\) \? held : null/, 'a change rewritten since resumes at a call it no longer makes');
   assert.match(send, /resume && i === resume\.at \? resume\.answer\.catch\(send\) : send\(\)/, 'its answer is read first; only a failure sends again');
   assert.match(send, /if \(resume && i < resume\.at\) continue;/, 'calls answered before it are not sent again');
 });

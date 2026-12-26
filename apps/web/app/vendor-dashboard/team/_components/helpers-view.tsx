@@ -21,6 +21,7 @@ import {
   BRANCH_MANAGER_MAY_GIVE,
   VENDOR_DUTIES,
   dutyOfRank,
+  dutyWorksAtABranch,
   isVendorDuty,
   roleNameOf,
   roleOptionLabel,
@@ -31,6 +32,9 @@ import {
 import { StayConfirmForm, StayForm } from '@/app/_components/stay-form';
 import { AgentServiceAssignment } from './who-works-what-services';
 import { keyOfBranchId, whoWorksWhatLine, type BranchScope, type ScopedService } from '@/lib/branch-copy';
+import { INVITE_SENT_WORDS, type ShopInvite } from '@/lib/team-invites';
+import { monthDay } from '@/lib/format-date';
+import { manilaDayKey } from '@/lib/manila-clock';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
@@ -96,6 +100,7 @@ export function HelpersView({
   search,
   actions,
   embedded = false,
+  invites = [],
   manager = { duty: 'shop_manager', branchId: null },
   roleNames = {},
 }: {
@@ -103,6 +108,8 @@ export function HelpersView({
   manager?: { duty: 'shop_manager' | 'branch_manager'; branchId: string | null };
   /** The shop's own name for each role (Team › Roles); empty = the fixed names. */
   roleNames?: VendorRoleNames;
+  /** Invites with no yes yet (`shopInvites`). `null` = the read was refused, and the screen says so. */
+  invites?: readonly ShopInvite[] | null;
   userId: string;
   /** 🏢 Whole branch (owner 2026-11-14, item 9) — the shop's locations and who holds which in full. Omitted = one location. */
   branchScope?: BranchScope;
@@ -178,7 +185,7 @@ export function HelpersView({
         ) : null}
         {search.invited ? (
           <ShopNotice tone="success" role="status">
-            They are on your team. They see it the next time they open Setnayan.
+            {INVITE_SENT_WORDS}
           </ShopNotice>
         ) : null}
         {search.motion ? (
@@ -271,6 +278,51 @@ export function HelpersView({
           })
         )}
       </div>
+
+      {/* ── ASKED, NOT ON THE TEAM YET — the same line whoever the email belongs to ── */}
+      {invites === null ? (
+        <div className="mt-4">
+          <DatesRow data="team-invites-unread" wrap title="Invites" line="We couldn’t load your invites just now. Reload to try again." />
+        </div>
+      ) : invites.length > 0 ? (
+        <div className="mt-4 border-t border-ink/10" data-team-invites="">
+          {invites.map((i) => (
+            <div key={i.id} className="border-t border-ink/10 first:border-t-0">
+              <DatesRow
+                data={`team-invite-${i.state}`}
+                wrap
+                title={<span className="block whitespace-normal [overflow-wrap:anywhere]">{i.email}</span>}
+                line={`${roleOptionLabel(roleNames, i.duty)}${allLocations.length >= 2 && dutyWorksAtABranch(i.duty) ? ` · ${labelOfKey.get(keyOfBranchId(i.branchId)) ?? 'Branch'}` : ''}${
+                  i.state === 'waiting' ? ` · ends ${monthDay(manilaDayKey(i.until))}` : i.state === 'no_answer' ? ' · you can invite them again' : ''
+                }`}
+                badge={i.state === 'waiting' ? null : { tone: 'quiet', word: i.state === 'said_no' ? 'Said no' : 'No answer' }}
+              />
+              {/* A waiting invite has a button too: beside the address it left a phone no room to read it. */}
+              {i.state === 'waiting' ? (
+                <div className="flex items-center justify-between gap-3 pb-3">
+                  <Badge tone="wait">Waiting</Badge>
+                  <StayConfirmForm
+                    door="supTeam.inviteVendorTeamMember"
+                    action={actions.invite}
+                    title="Take this invite back?"
+                    message="The link stops working at once. You can invite them again."
+                    confirmLabel="Take back"
+                  >
+                    <input type="hidden" name="step" value="take_back" />
+                    <input type="hidden" name="invite_id" value={i.id} />
+                    <SupplierSubmit
+                      tone="neutral"
+                      icon={<X aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />}
+                      label="Take back"
+                      pendingLabel="Taking back…"
+                    />
+                  </StayConfirmForm>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {/* ── THE PLAN, THE EDGES ── */}
       <div className="mt-5 border-t border-ink/10" data-helpers-rows="">

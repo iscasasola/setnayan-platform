@@ -194,7 +194,7 @@ export function areaIsSavedOff(perms: ModeratorPermissions | null | undefined, a
   return Boolean(perms?.hosts_off?.includes(area)) && !perms!.areas?.[area];
 }
 
-/** The hosts pressed Off on EVERY part: what belongs to no part (the to-do list, the papers) is closed too (20271406915963). */
+/** The hosts pressed Off on EVERY part: what belongs to no part (the to-do list, the papers) is closed too (20271407312786). */
 export function everyPartIsSavedOff(perms: ModeratorPermissions | null | undefined): boolean {
   return DELEGATE_AREAS.every((area) => areaIsSavedOff(perms, area));
 }

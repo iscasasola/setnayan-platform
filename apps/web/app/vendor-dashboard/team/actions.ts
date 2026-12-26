@@ -3,6 +3,7 @@
 import { TEAM_ROLES_HREF } from '@/lib/team-sections';
 import { revalidatePath } from 'next/cache';
 import { gearReturn } from '@/lib/gear-return.server';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { payPath } from '@/lib/pay-path';
 import { railForNewOrder } from '@/lib/rail-for-new-order';
@@ -46,6 +47,9 @@ import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { MAIN_BRANCH_KEY, keyOfBranchId } from '@/lib/branch-copy';
 import { manilaTodayISO } from '@/lib/event-board';
+import { ACTIVE_SHOP_COOKIE } from '@/lib/active-shop';
+import { teamInvitePath } from '@/lib/team-invites';
+import { isInviteId, readTeamInvite, sendTeamInvite, takeBackTeamInvite } from '@/lib/team-invites.server';
 
 const ROLE_SET: ReadonlySet<string> = new Set(VENDOR_TEAM_ROLES);
 
@@ -169,113 +173,175 @@ async function readSeatMembers(
 }
 
 /**
- * V1 invite: only existing users by email. Looks up the user via the admin
- * client (RLS on public.users is per-user), then inserts a vendor_team_members
- * row. Any admin may add a member at admin / agent / viewer.
+ * May this shop seat one more person in this role on its plan? Null = yes; else the words to say. Asked when an invite
+ * is sent and again when it is answered, because the seats may have filled in between.
+ */
+async function inviteSeatRefusal(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ctx: { tierState: string | null; vendorProfileId: string; founderUserId: string },
+  duty: VendorDuty,
+): Promise<{ words: string; full: boolean } | { members: number }> {
+  const role: VendorTeamRole = VENDOR_DUTY_RANK[duty];
+  // Tier seat cap (Vendor_Tier_Capability_Matrix): every member beyond the founding admin counts against the plan's
+  // allowance plus any paid extra seats. A plan with 0 seats is a PAYWALL, so it goes through the one flag-aware allowance.
+  //
+  // 🧑‍🤝‍🧑 ONE FREE HELPER (owner 2026-10-14): up to FREE_HELPER_SEATS members in the Helper role ride free on every
+  // plan — `canSeat` (lib/vendor-free-helper.ts) is the one rule.
+  const seatCap = await seatCapFor(supabase, ctx);
+  const members = await readSeatMembers(supabase, ctx.vendorProfileId);
+  if (members === null) return { full: false, words: 'We couldn’t check your team’s seats just now. Please try again.' };
+  if (seatCap === Infinity || canSeat({ members, founderUserId: ctx.founderUserId, cap: seatCap, change: { kind: 'invite', role, duty } })) {
+    return { members: members.length };
+  }
+  // The fee is the live catalogue price (`vendor_extra_seat`), read the same
+  // way the buy-a-seat action and the Team page read it — never typed here.
+  const seatFee = canBuyExtraSeats(ctx.tierState) ? await fetchSeatFeePhp(supabase) : null;
+  const moreHint = canBuyExtraSeats(ctx.tierState)
+    ? seatFee !== null
+      ? `Add a seat (${formatPhp(seatFee)} ${PLAN_PERIOD.slash}) for more.`
+      : 'Add a seat for more.'
+    : 'Upgrade for more.';
+  const helperHint =
+    duty !== 'helper' && FREE_HELPER_SEATS > 0
+      ? ' A Helper (sees the schedule) is free on every plan.'
+      : '';
+  return {
+    full: true,
+    words:
+      seatCap === 0
+        ? `Team seats are part of the paid plans. Pick one on the Plans page to add team members.${helperHint}`
+        : `You've reached your plan's limit of ${seatCap} team seat${seatCap === 1 ? '' : 's'}. ${moreHint}${helperHint}`,
+  };
+}
+
+/**
+ * A TEAM INVITE, END TO END. One action, told apart by `step`:
+ *   · none        the shop sends an invite (a Shop Manager, or a Branch Manager for their branch);
+ *   · take_back   the shop takes a waiting invite back;
+ *   · yes · no    the invited person answers, on `/claim/team/[inviteId]`.
+ * Nobody is added here by the shop: a seat is written only by the person's own yes (migration 20271407231904).
  */
 export async function inviteVendorTeamMember(formData: FormData) {
-  const { supabase, ctx } = await ensureManager();
+  const step = formData.get('step');
+  if (step === 'yes' || step === 'no') return answerTeamInvite(formData, step === 'yes');
+
+  const { supabase, ctx, currentUserId } = await ensureManager();
+
+  if (step === 'take_back') {
+    const inviteId = formData.get('invite_id');
+    if (!isInviteId(inviteId)) return err('This invite is no longer here.');
+    const refused = await takeBackTeamInvite(ctx.vendorProfileId, currentUserId, inviteId);
+    if (refused) return err(refused);
+    revalidatePath(TEAM);
+    return back('saved=1');
+  }
 
   // When invoked from the My Shop inline Team panel, stay on My Shop instead of
   // bouncing to the Team page (owner rule 2026-07 — no navigation off My Shop
-  // except Profile). A local `err` shadows the module helper so every early
-  // return here honours the same destination.
+  // except Profile).
   const shopBack = formData.get('returnTo') === 'shop' ? '/vendor-dashboard/shop' : null;
-  const err = (msg: string): Promise<never> =>
+  const refuse = (msg: string): Promise<never> =>
     shopBack ? Promise.resolve(redirect(`${shopBack}?error=${encodeURIComponent(msg)}`)) : back(`error=${encodeURIComponent(msg)}`);
 
-  const emailRaw = formData.get('email');
-  const labelRaw = formData.get('team_label');
   let duty: VendorDuty;
   try {
     duty = parseDuty(formData);
   } catch (e) {
-    return err((e as Error).message);
+    return refuse((e as Error).message);
   }
-  const role: VendorTeamRole = VENDOR_DUTY_RANK[duty];
-  const branch_id = parseBranch(formData, duty);
-  const refusal = branchManagerRefusal(ctx, duty, branch_id);
-  if (refusal) return err(refusal);
-  if (typeof emailRaw !== 'string' || emailRaw.trim().length === 0) {
-    return err('Email is required');
-  }
-  const email = emailRaw.trim().toLowerCase();
-  const team_label = nullIfBlank(labelRaw);
+  const branchId = parseBranch(formData, duty);
+  const refusal = branchManagerRefusal(ctx, duty, branchId);
+  if (refusal) return refuse(refusal);
+  const emailRaw = formData.get('email');
+  if (typeof emailRaw !== 'string' || emailRaw.trim().length === 0) return refuse('Email is required');
 
+  const seat = await inviteSeatRefusal(supabase, ctx, duty);
+  if ('words' in seat) return refuse(seat.words);
 
-  // Tier seat cap (Vendor_Tier_Capability_Matrix): count every member beyond
-  // the founding admin (vendor_profiles.user_id) against the plan's seat
-  // allowance — additional admins consume a seat just like agents do. Effective
-  // cap = the tier's base agentAccounts + any paid extra seats (Ultra
-  // ₱250/28d add-on, owner 2026-07-02; 0 for every other tier).
-  // A plan with 0 seats is a PAYWALL, so it goes through the one flag-aware
-  // allowance — while VENDOR_TIER_FEATURE_GATE is off, the entry plan's seats.
-  //
-  // 🧑‍🤝‍🧑 ONE FREE HELPER (owner 2026-10-14): up to FREE_HELPER_SEATS members in
-  // the Helper role ride free on every plan — `canSeat` (lib/vendor-free-helper.ts)
-  // is the one rule; the read below names the role so it can be applied (the
-  // same one request the head-count used to be).
-  const seatCap = await seatCapFor(supabase, ctx);
-  if (seatCap !== Infinity) {
-    const members = await readSeatMembers(supabase, ctx.vendorProfileId);
-    if (members === null) return err('We couldn’t check your team’s seats just now. Please try again.');
-    if (!canSeat({ members, founderUserId: ctx.founderUserId, cap: seatCap, change: { kind: 'invite', role, duty } })) {
-      // The fee is the live catalogue price (`vendor_extra_seat`), read the same
-      // way the buy-a-seat action and the Team page read it — never typed here.
-      const seatFee = canBuyExtraSeats(ctx.tierState) ? await fetchSeatFeePhp(supabase) : null;
-      const moreHint = canBuyExtraSeats(ctx.tierState)
-        ? seatFee !== null
-          ? `Add a seat (${formatPhp(seatFee)} ${PLAN_PERIOD.slash}) for more.`
-          : 'Add a seat for more.'
-        : 'Upgrade for more.';
-      const helperHint =
-        duty !== 'helper' && FREE_HELPER_SEATS > 0
-          ? ' A Helper (sees the schedule) is free on every plan.'
-          : '';
-      return err(
-        seatCap === 0
-          ? `Team seats are part of the paid plans. Pick one on the Plans page to add team members.${helperHint}`
-          : `You've reached your plan's limit of ${seatCap} team seat${seatCap === 1 ? '' : 's'}. ${moreHint}${helperHint}`,
-      );
-    }
-  }
-
-  // Look up the target user by email via the admin client.
-  const admin = createAdminClient();
-  const { data: existing, error: lookupError } = await admin
-    .from('users')
-    .select('user_id')
-    .eq('email', email)
-    .maybeSingle();
-  if (lookupError) {
-    return err(lookupError.message);
-  }
-  if (!existing) {
-    return err('No Setnayan account with that email. Ask them to sign up first.');
-  }
-
-  const { error } = await supabase.from('vendor_team_members').insert({
-    vendor_profile_id: ctx.vendorProfileId,
-    user_id: existing.user_id,
-    role,
+  const refused = await sendTeamInvite({
+    shopId: ctx.vendorProfileId,
+    byUserId: currentUserId,
+    email: emailRaw,
     duty,
-    branch_id,
-    team_label,
+    branchId,
+    teamLabel: nullIfBlank(formData.get('team_label')),
   });
-  if (error) {
-    return err(
-      error.code === '23505'
-        ? 'That user is already on your team.'
-        : (error.message ?? '').includes('VENDOR_TEAM_BRANCH_NOT_THIS_SHOP')
-          ? 'That branch isn’t one of your shop’s. Pick a branch from the list.'
-          : error.message,
-    );
-  }
+  if (refused) return refuse(refused);
 
-  revalidateShopPage(ctx.vendorProfileId);
   revalidatePath(shopBack ?? TEAM);
   if (shopBack) redirect(`${shopBack}?invited=1`);
   return back('invited=1');
+}
+
+/** The invited person's yes or no. The database holds who may answer; this counts the shop's seats for a yes. */
+async function answerTeamInvite(formData: FormData, yes: boolean): Promise<never> {
+  const inviteId = formData.get('invite_id');
+  if (!isInviteId(inviteId)) redirect('/');
+  const page = teamInvitePath(inviteId);
+  const said = (word: string): never => redirect(`${page}?said=${word}`);
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(page)}`);
+
+  const invite = await readTeamInvite(inviteId);
+  if (invite === 'unread') return said('failed');
+  if (!invite) return said('over');
+
+  const admin = createAdminClient();
+  let answer = '';
+  // The team may change between the count and the yes; the database then asks for one more count.
+  for (let round = 0; round < 3; round += 1) {
+    let membersSeen = 0;
+    // The seats are counted only for the invited person themselves; anyone else is refused before they learn of them.
+    if (yes && user.email?.toLowerCase() === invite.email) {
+      const { data: shop, error: shopErr } = await admin
+        .from('vendor_profiles')
+        .select('user_id, tier_state')
+        .eq('vendor_profile_id', invite.shopId)
+        .maybeSingle();
+      if (shopErr || !shop) {
+        if (shopErr) logQueryError('answerTeamInvite: shop', shopErr, { shop: invite.shopId });
+        return said('failed');
+      }
+      const seat = await inviteSeatRefusal(
+        admin as unknown as Awaited<ReturnType<typeof createClient>>,
+        { vendorProfileId: invite.shopId, founderUserId: shop.user_id as string, tierState: (shop.tier_state as string | null) ?? null },
+        invite.duty,
+      );
+      if ('words' in seat) return said(seat.full ? 'full' : 'failed');
+      membersSeen = seat.members;
+    }
+    const seenBranch = formData.get('seen_branch');
+    const { data, error } = await admin.rpc('vendor_team_invite_answer', {
+      p_invite_id: inviteId,
+      p_user: user.id,
+      p_yes: yes,
+      p_seen_duty: String(formData.get('seen_duty') ?? ''),
+      p_seen_branch: typeof seenBranch === 'string' && isInviteId(seenBranch) ? seenBranch : null,
+      p_members_seen: membersSeen,
+    });
+    if (error) {
+      logQueryError('answerTeamInvite', error, { shop: invite.shopId });
+      return said('failed');
+    }
+    answer = String(data);
+    if (answer !== 'count_again') break;
+  }
+  if (answer === 'joined' || answer === 'already_on_team') {
+    revalidateShopPage(invite.shopId);
+    // Their supplier pages open on this shop (`switch-shop/route.ts` writes the same cookie; every read checks the seat).
+    (await cookies()).set(ACTIVE_SHOP_COOKIE, invite.shopId, {
+      path: '/',
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+  return said(answer === 'count_again' || !answer ? 'failed' : answer);
 }
 
 /**

@@ -535,7 +535,7 @@ test('both host policies carry exactly the E-Gifts ways-to-give predicate', asyn
   // limited-seat refusal (migration 20271302707661: a Limited coordinator or a limited helper changes nothing), and, to read,
   // the seat of a supplier (migration 20271403505218: gifts belong to no part the hosts open to one), and a helper whose
   // Budget the hosts turned off, for the gift records (20271404008570). How a gift is sent stays open to a helper with
-  // every part Off (20271406915963).
+  // every part Off (20271407312786).
   const pol = { rows: all.rows.filter((p) => p.permissive === 'PERMISSIVE') };
   const NOT_A_SUPPLIERS_SEAT = /^\s*\(?NOT \(event_id IN \( SELECT seat_closed_event_ids\(NULL::text\) AS seat_closed_event_ids\)\)\)?\s*$/i;
   const BUDGET_IS_OFF = /^\s*\(?NOT \(event_id IN \( SELECT helper_off_event_ids\('budget'::text\) AS helper_off_event_ids\)\)\)?\s*$/i;

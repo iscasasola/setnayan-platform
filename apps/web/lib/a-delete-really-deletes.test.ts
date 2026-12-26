@@ -203,6 +203,14 @@ test('the host’s delete asks before any file goes, and a failed question delet
   assert.equal((body.match(/executeCleanupDelete\(/g) ?? []).length, 1, 'a second place deletes files');
 });
 
+test('the photo comes off the Our Day poster after its files and before its row; a failure keeps the row', () => {
+  const body = read(ACTIONS).slice(read(ACTIONS).indexOf('export async function deletePhotoForever'));
+  const at = ['await executeCleanupDelete(target)', 'filesFailed > 0 || plan.refused > 0', 'if (!still)', "admin.rpc('papic_day_poster_lets_go'", 'if (posterError)', '.delete()'].map((x) => body.indexOf(x));
+  assert.ok(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1]!)), at.join());
+  assert.match(body, /p_files: mine\.map\(/, 'a file that is kept must keep its place on the poster');
+  assert.match(body.slice(at[4]), /^if \(posterError\) \{[\s\S]{0,160}if \(bulk\) \{ out\.failed \+= 1; continue; \}\s*redirect\(`\$\{home\}\?error=delete_failed`\)/);
+});
+
 // ─── What the action does with the plan ─────────────────────────────────────
 
 test('the action deletes the OBJECTS before the ROW', () => {

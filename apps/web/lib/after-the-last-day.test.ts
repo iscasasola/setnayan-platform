@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eventDateCompletes, lastDayIsBefore } from './completion-handshake';
 import { passedPlanDaysLine } from './accepted-quote-terms';
+import { resolveSchedule } from './proposal-payment-schedule';
 import { stripComments } from './strip-comments';
 
 const src = (p: string) => stripComments(readFileSync(p, 'utf8'));
@@ -52,6 +53,28 @@ test('a plan whose payment day has passed says so to the shop that makes it', ()
   for (const card of ['make-quote-card', 'quote-step-card']) {
     assert.match(src(`app/_components/chat/cards/${card}.tsx`), /<ReceiptPlanRow [^>]*eventDate=\{eventDate\} today=\{today\} \/>/);
   }
+});
+
+test('the full quote form says the same line, from the plan as it resolves', () => {
+  const said = (total: number) =>
+    passedPlanDaysLine(
+      resolveSchedule({
+        manual: [{ label: 'Booking', kind: 'fixed', amountPhp: 1_000, percent: 0, due: 'on_lock', offsetDays: 0 }],
+        autoBalance: { label: 'Final balance', due: 'before_event', offsetDays: 30 },
+        baseCentavos: total,
+        creditCentavos: 0,
+      })
+        .installments.filter((r) => r.amount_centavos > 0)
+        .map((r) => ({ due: r.due, offsetDays: r.offset_days })),
+      '2026-12-31',
+      '2026-12-26',
+    );
+  assert.equal(said(500_000), 'The plan has a payment due 30 days before the event (Dec 1, 2026). That day has already passed.');
+  // Nothing is left for the last payment, so its day is not named.
+  assert.equal(said(100_000), null);
+  const form = src('app/_components/proposal-maker.tsx');
+  assert.match(form, /passedPlanDaysLine\(\s*schedule\.installments\.filter\(\(r\) => r\.amount_centavos > 0\)/);
+  assert.match(form, /data-quote-plan-passed="">\s*\{passedPlanDays\}/);
 });
 
 test('a payment asked "by" a day that has passed is refused, and each door has the words', () => {

@@ -34,9 +34,10 @@ import { cache } from 'react';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
 import { resolveAlbumDoor } from './album-door.server';
-import { HOST_MEMBER_TYPES } from './host-scope';
+import { opensTheHostsPages, standingOnEvent } from '@/lib/events';
 import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { noteEventStamp, rememberedEventRead } from '@/lib/event-shared-reads';
 import { startAhead } from '@/lib/start-ahead';
 import { askedOnce } from '@/lib/request-once';
@@ -542,28 +543,19 @@ export const loadCoupleMembership = cache(
   },
 );
 
-export const loadHostMembership = cache(
-  async (admin: AdminClient, eventId: string, userId: string): Promise<boolean> => {
-    const [{ data: memberRow }, { data: moderatorRow }] = await Promise.all([
-      admin
-        .from('event_members')
-        .select('member_type')
-        .eq('event_id', eventId)
-        .eq('user_id', userId)
-        .in('member_type', [...HOST_MEMBER_TYPES])
-        .maybeSingle(),
-      admin
-        .from('event_moderators')
-        .select('moderator_id')
-        .eq('event_id', eventId)
-        .eq('user_id', userId)
-        .not('accepted_at', 'is', null)
-        .is('removed_at', null)
-        .maybeSingle(),
-    ]);
-    return Boolean(memberRow) || Boolean(moderatorRow);
-  },
-);
+/** One read of the person's standing per request (`standingOnEvent`, lib/events.ts), whoever asks. */
+const loadStanding = cache((admin: AdminClient, eventId: string, userId: string) => standingOnEvent(admin, userId, eventId));
+
+/**
+ * The hosts' own look at their page: a host, or a seat whose Event Hub part is open. `userId` is the signed-in person;
+ * the part is asked as them, so this one is not `cache()`d (the hard rule above) — a host never reaches that question.
+ */
+export const loadHostMembership = async (admin: AdminClient, eventId: string, userId: string): Promise<boolean> =>
+  opensTheHostsPages(createClient, eventId, await loadStanding(admin, eventId, userId));
+
+/** On the event's team at all, whatever their seat opens: their own looks are not visitors, and they never leave as a guest. */
+export const loadTeamMembership = async (admin: AdminClient, eventId: string, userId: string): Promise<boolean> =>
+  (await loadStanding(admin, eventId, userId)) !== null;
 
 /**
  * 💾 THE HOST'S DRAFT — for the Event Hub Maker's own preview, never a guest's.
@@ -577,12 +569,10 @@ export const loadHostMembership = cache(
  * readers share are never mutated). Every guest request skips this entirely, so
  * guest HTML is unchanged byte-for-byte.
  */
-export const loadHostPreviewDraft = cache(
-  async (admin: AdminClient, eventId: string, userId: string): Promise<HubDraft | null> => {
-    if (!(await loadHostMembership(admin, eventId, userId))) return null;
-    return readHubDraftForHostPreview(admin, eventId);
-  },
-);
+export const loadHostPreviewDraft = async (admin: AdminClient, eventId: string, userId: string): Promise<HubDraft | null> =>
+  (await loadHostMembership(admin, eventId, userId)) ? loadDraftOnce(admin, eventId) : null;
+
+const loadDraftOnce = cache((admin: AdminClient, eventId: string) => readHubDraftForHostPreview(admin, eventId));
 
 /**
  * ⛔ `loadVendorBooking` USED TO LIVE HERE AND HAS MOVED to

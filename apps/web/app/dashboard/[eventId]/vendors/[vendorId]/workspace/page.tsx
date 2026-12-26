@@ -69,6 +69,7 @@ import {
   type AcceptedQuoteTerms,
 } from '@/lib/accepted-quote-terms';
 import Link from 'next/link';
+import { routes } from '@/lib/routes';
 import { shopInitials } from '@/lib/shop-initials';
 import { notFound, redirect } from 'next/navigation';
 import {
@@ -1717,6 +1718,15 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           >
             All services
           </Link>
+          {/* The package's page is the hosts' own: what is in it, its total, and taking it back. */}
+          {isHost && packageHeader && ev.event_vendor_package_id ? (
+            <Link
+              href={routes.dashboard.vendors.packages.detail(eventId, ev.event_vendor_package_id)}
+              className={actionButtonClass('neutral', { quiet: true })}
+            >
+              See the package
+            </Link>
+          ) : null}
           {/* Cancel / dispute. The `!isSetnayanService &&` guard that used to
               wrap this was dropped 2026-07-26: it existed to hide "cancel this
               booking" / "raise a dispute" on a service Setnayan itself provided

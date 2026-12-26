@@ -515,6 +515,8 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     timezone: str('timezone'),
     guests: { stats: guestStats, measured: guestsMeasured, noReply: homeRoster.none, coming: homeRoster.yes },
     money: moneyNow,
+    // 🕯 A wake names its day, never "N days to go" (`solemnDay`) — keyed on the type's register, not its key.
+    solemnWord: raw.profile.terminology?.register === 'solemn' ? raw.profile.terminology.eventWord : null,
   });
 
   const aiActiveNow =

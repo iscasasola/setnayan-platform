@@ -4,6 +4,7 @@ import { EventHubHeaderBrand, EventSetnayanMarkLine } from '../_components/event
 import { loadRoomLinks } from '../_lib/room-links.server';
 import { partDoorHidden } from '../_lib/part-door.server';
 import type { RoomLink } from '../_lib/room-links';
+import { cache } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { DoorOpen, MapPin, Users } from 'lucide-react';
@@ -106,7 +107,11 @@ type Props = {
   searchParams: Promise<{ t?: string }>;
 };
 
+/** When this render began — the page takes it before its first read, the shell hands it to the refresher. */
+const renderBegan = cache(() => new Date().toISOString());
+
 export default async function SeatPassPage({ params, searchParams }: Props) {
+  renderBegan();
   const { slug } = await params;
   const { t } = await searchParams;
   if (!slug) notFound();
@@ -812,7 +817,7 @@ function SeatPassShell({
     <main className="min-h-dvh bg-cream text-ink">
       {/* Day-of: when a coordinator reseats a guest during the reception, poll for
           the new table so the Seat Pass matches find-my-table (renders null). */}
-      <PulsedLiveRefresher slug={slug} eventDate={eventDate} guest={pulseGuest} />
+      <PulsedLiveRefresher slug={slug} eventDate={eventDate} guest={pulseGuest} renderedAt={renderBegan()} />
       <header className="border-b border-ink/10 bg-cream/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-3 sm:px-6">
           <Link href={`/${slug}`} className="flex min-h-[44px] items-center gap-2 text-ink">

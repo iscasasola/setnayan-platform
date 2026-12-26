@@ -220,6 +220,8 @@ const STORE: Record<string, Row[]> = {
 };
 
 let sent: number[] = [];
+/** When the first read of the answer being drawn left (ms) — see `began`. */
+let firstReadAt = 0;
 /** Was one guest's seat, or one table's, asked for? (The pulse reads the whole plan, for its stamp alone.) */
 let seatAsked = false;
 /** Tables that answer with an error just now — a scenario's one read that fails alone. */
@@ -248,6 +250,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url);
   const step = known(executionAsyncId()) + 1;
   sent.push(step);
+  firstReadAt ||= Date.now();
   if (url.pathname.endsWith('/event_seat_assignments') && (url.searchParams.has('guest_id') || url.searchParams.has('table_id'))) seatAsked = true;
   await new Promise((r) => setTimeout(r, LAT + Math.random() * JITTER));
   learn(executionAsyncId(), step); // the Response this returns carries its depth to whoever awaits it
@@ -469,6 +472,7 @@ async function main() {
       viewMemo = new Map();
       change();
       seatAsked = false;
+      firstReadAt = 0;
       refused = new Set(refusedTables);
       let page: unknown;
       let threw: string | null = null;
@@ -479,9 +483,12 @@ async function main() {
       }
       await new Promise((r) => setTimeout(r, 5 * LAT + JITTER)); // a read started ahead may still be answering
       const tree = JSON.stringify(plain(page));
+      const baseline = propIn(page, 'pulse') as { renderedAt: string } | undefined;
       return {
         outcome: threw ? `threw ${threw}` : outcomeOf(page),
         said: words(page).replace(/\s+/g, ' ').trim(),
+        /* Does the refresher count from the page's start (true), or from later (false)? null — none is mounted. */
+        began: baseline ? Date.parse(baseline.renderedAt) <= firstReadAt : null,
         seatAsked,
         seatInTree: SEAT_WORDS.filter((w) => (tree ?? '').includes(w)),
         seatInLog: SEAT_WORDS.filter((w) => logged.join('\n').includes(w)),

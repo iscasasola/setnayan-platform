@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { RunnerRole } from '@/lib/panood-one-runner';
 import { watchPanoodCameras, type PeerConnectionState } from '@/lib/panood-webrtc';
 import { getPanoodIceServers } from '@/app/panood/actions';
 
@@ -38,9 +39,9 @@ import { getPanoodIceServers } from '@/app/panood/actions';
  * The same constraint is why the OBS program pop-out reaches through
  * `window.opener` instead of connecting itself (lib/panood-program-bridge.ts).
  *
- * ⚠ COROLLARY, worth knowing before opening two tabs: this controller and the
- * legacy control room are two viewers on one event. Whichever answered last holds
- * the cameras. Don't run both during a real event.
+ * COROLLARY for two open control rooms (or two tabs): one of them runs the show and
+ * has the cameras, the others stand by and say so (`lib/panood-one-runner.ts`,
+ * `run-here.tsx`).
  *
  * ── NOTHING IS FAKED ───────────────────────────────────────────────────────
  * When `streamingEnabled` is false (the prod default —
@@ -150,6 +151,7 @@ export function CameraFeedsProvider({
   }, [slotsKey]);
 
   useEffect(() => {
+    setRole(streamingEnabled ? 'asking' : 'runs');
     if (!streamingEnabled) return;
     let viewer: ReturnType<typeof watchPanoodCameras> | null = null;
     let cancelled = false;

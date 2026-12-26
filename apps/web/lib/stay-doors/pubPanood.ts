@@ -54,6 +54,12 @@ export const PANOOD_REFUSAL = {
   write: 'That did not go through. Check the screen and try again.',
 } as const;
 
+/** A press in the setup sheet that landed, in one word, where its refusal would stand: the list it added to can be out
+ *  of sight. Drawn only by a form that asks for it (`StayForm sayNote`). */
+export function panoodSaved(q: URLSearchParams): string | null {
+  return q.get('zone_added') || q.get('film_saved') || q.get('highlight') === 'marked' ? 'Saved' : null;
+}
+
 /** The refusal a controller redirect carries, in its own words — `null` when it is not a refusal. */
 export function panoodRefusal(q: URLSearchParams): string | null {
   if (q.get('watch_url_error')) return PANOOD_REFUSAL.watchUrl;

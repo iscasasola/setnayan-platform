@@ -172,3 +172,12 @@ test('only the screen that runs the show answers a phone, and standing by it hol
   assert.match(src, /if \(!isSlot\(p\.slot\) \|\| !runs\(\) \|\| !returns\.mayAnswer\(p\.slot\)\) return;/);
   assert.match(src, /role === 'stands-by'\) \{[\s\S]{0,260}pc\.close\(\);\s+pcs\.clear\(\);/);
 });
+
+test('a screen that stands by says so, offers "Run it here", and its desktop encoder is silent', () => {
+  const at = (p: string) => readFileSync(new URL(`../app/${p}`, import.meta.url), 'utf8');
+  const C = 'panood/control/[eventId]';
+  assert.match(at(`${C}/_components/run-here.tsx`), /role !== 'stands-by'\) return null;[\s\S]*The show is run on another screen\.[\s\S]*label="Run it here"/);
+  assert.match(at(`${C}/page.tsx`), /<RunHere \/>/);
+  assert.match(at('dashboard/[eventId]/studio/panood/broadcast/control-room.tsx'), /<RunHereNotice role=\{role\}/);
+  assert.match(at(`${C}/_components/desktop-encoder-host.tsx`), /role === 'runs' && isTauri\(\)/);
+});

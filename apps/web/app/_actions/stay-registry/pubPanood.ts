@@ -1,5 +1,5 @@
 import 'server-only';
-import { panoodRefusal, type PubPanoodStayDoor } from '@/lib/stay-doors/pubPanood';
+import { panoodRefusal, panoodSaved, type PubPanoodStayDoor } from '@/lib/stay-doors/pubPanood';
 import type { StayWords } from '@/lib/save-in-place';
 import {
   addEventFilm,
@@ -36,7 +36,7 @@ import { kind, type Door } from './_door';
  * buy page, signed out → `/login`. Hosts only: the door refuses a limited helper (`null`), as the setup page's own
  * Panood actions already do (`studio/panood/setup/actions.ts`).
  */
-const PUB_PANOOD_WORDS: StayWords = { within: [/^\/panood\/control\/[^/]+$/], refuse: (q) => panoodRefusal(q) };
+const PUB_PANOOD_WORDS: StayWords = { within: [/^\/panood\/control\/[^/]+$/], refuse: (q) => panoodRefusal(q), note: (q) => panoodSaved(q) };
 const pubPanood = kind(PUB_PANOOD_WORDS, false);
 
 export const PUB_PANOOD: Readonly<Record<PubPanoodStayDoor, Door>> = {

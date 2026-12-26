@@ -30,6 +30,8 @@ import {
 } from './actions';
 import type { PanoodMomentRow } from '@/lib/panood-moments';
 import type { PanoodControlState } from '@/lib/panood-control';
+import { RunHereNotice } from '@/app/panood/control/[eventId]/_components/run-here';
+import type { RunnerRole } from '@/lib/panood-one-runner';
 import { watchPanoodCameras, type PeerConnectionState } from '@/lib/panood-webrtc';
 import { getPanoodIceServers } from '@/app/panood/actions';
 import { panoodStreamingEnabled } from '@/lib/panood-camera-seats-pure';
@@ -288,6 +290,8 @@ export function PanoodControlRoom({
     });
     setSlotStates((prev) => ({ ...prev, [slot]: 'failed' }));
   }, []);
+  const viewerRef = useRef<ReturnType<typeof watchPanoodCameras> | null>(null);
+  const [role, setRole] = useState<RunnerRole>('runs');
   useEffect(() => {
     if (!streamingOn) return;
     let viewer: ReturnType<typeof watchPanoodCameras> | null = null;
@@ -314,6 +318,12 @@ export function PanoodControlRoom({
               track.onmute = () => dropSlot(slot);
             }
           },
+          onRole: (next) => {
+            setRole(next);
+            if (next !== 'stands-by') return;
+            setCamStreams({}); // the pictures are on the other screen now
+            setSlotStates({});
+          },
           onSlotState: (slot, state) => {
             setSlotStates((prev) => (prev[slot] === state ? prev : { ...prev, [slot]: state }));
             // A failed peer must LOSE its picture. Leaving the stream in place is what made a
@@ -322,9 +332,11 @@ export function PanoodControlRoom({
             if (state === 'failed') dropSlot(slot);
           },
         });
+        viewerRef.current = viewer;
       });
     return () => {
       cancelled = true;
+      viewerRef.current = null;
       viewer?.close();
     };
   }, [eventId, streamingOn]);
@@ -501,6 +513,7 @@ export function PanoodControlRoom({
       style={fitHeight ? { height: `${fitHeight}px` } : undefined}
     >
       {dialog}
+      <RunHereNotice role={role} runHere={() => viewerRef.current?.runHere()} />
       {/* ── STATUS STRIP · 44px ────────────────────────────────────────────────────────────
           Everything the page header used to spend ~150px saying, in one row that is also useful
           during a show. 44px and not 32 because `globals.css` puts `min-height:44px` on every

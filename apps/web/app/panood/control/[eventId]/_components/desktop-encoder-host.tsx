@@ -14,6 +14,7 @@ const HEALTH_EVENT = 'encoder://health';
 import { publishEncoderHealth } from '@/lib/encoder/encoder-health-bus';
 import { readStreamKeyHandoffs, subscribeStreamKeyHeld } from '@/lib/encoder/encoder-key-bus';
 import { shouldAttemptStart } from '@/lib/encoder/encoder-start-attempt';
+import { useRunner } from './camera-feeds';
 
 /**
  * S18 · THE CALL SITE. This is the component whose absence was the finding.
@@ -45,6 +46,8 @@ import { shouldAttemptStart } from '@/lib/encoder/encoder-start-attempt';
  * · `isLive` — encoding into a broadcast that does not exist burns the
  *   couple's laptop battery to send bytes nowhere.
  * · `streamingEnabled` — the existing flag the rest of the controller obeys.
+ * · this screen runs the show — a control room that stands by has no camera, and
+ *   would send an empty picture beside the one that has them.
  * · `air` — passed straight through to the canvas, never re-derived here. The
  *   paywall decision is the server's, exactly as `ProgramBridgeHost` documents
  *   at length; this component must not become a second place that decides it.
@@ -70,7 +73,8 @@ export function DesktopEncoderHost({
   const sessionRef = useRef<EncoderSession | null>(null);
   const [, setTick] = useState(0);
 
-  const shouldRun = isLive && streamingEnabled && isTauri();
+  const { role } = useRunner();
+  const shouldRun = isLive && streamingEnabled && role === 'runs' && isTauri();
 
   useEffect(() => {
     if (!shouldRun) return;

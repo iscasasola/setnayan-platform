@@ -58,7 +58,7 @@ import { readQuoteWhere } from '@/lib/booked-call-times.server';
 import { BookedWhere, QuoteWhereFact } from '@/app/dashboard/[eventId]/vendors/_components/booked-where';
 import { StayForm } from '@/app/_components/stay-form';
 import { formatRecordedAt } from '@/lib/recorded-at';
-import { ProposalUnreadable, gateProposal } from './gate';
+import { ProposalRefused, gateProposal } from './gate';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export const metadata = { title: 'Quote' };
@@ -145,7 +145,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
   const search = await searchParams;
   // Sign-in and "not yours" were decided by ./layout.tsx before streaming (same request, same answer — ./gate.tsx).
   const gate = await gateProposal(publicId);
-  if (gate.refused) return <ProposalUnreadable />;
+  if (gate.refused) return <ProposalRefused why={gate.refused} />;
   const { supabase, user } = gate;
   // ⏳ Expiry wins (N9): the quote page says "Expired" past its date, as the chat and the Quotes panel do.
   const raw = gate.data as ProposalRow & { valid_until_legacy: boolean | null };
@@ -421,6 +421,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     picked (through the admin client, as the rest of their copy of this page reads the couple's side). A shop not on the
     couple's list for the event yet has nothing to pick on — no row is drawn.
   */
+  // The database keeps picking them to the hosts: anybody else on the event reads what was picked.
+  const picksWhere = !isVendorSide && proposal.event_id ? await mayAnswerQuotes(supabase, proposal.event_id) : false;
   const quoteWhere = proposal.event_id
     ? await readQuoteWhere(isVendorSide ? createAdminClient() : supabase, proposal.event_id, proposal.vendor_profile_id)
     : null;
@@ -538,7 +540,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
         <section data-quote-where={quoteWhere.kind} aria-label="Where">
           {quoteWhere.kind === 'unread' ? (
             <QuoteWhereFact where={{ kind: 'unread' }} />
-          ) : isVendorSide ? (
+          ) : !picksWhere ? (
             <QuoteWhereFact where={quoteWhere.where} />
           ) : (
             <BookedWhere eventId={proposal.event_id} vendorId={quoteWhere.vendorId} where={quoteWhere.where} booked={quoteWhere.booked} />

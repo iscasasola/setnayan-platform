@@ -2563,7 +2563,8 @@ export function ChatMessageStream({
                             wrapperClassName=""
                           />
                         ) : null}
-                        <Link
+                        {/* 🔒 Without Budget & payments the quote's own page does not open, so its door is not drawn. */}
+                        {moneyHidden ? null : <Link
                           href={`/proposals/${card.publicId}`}
                           className={
                             quoteState.primary.kind === 'review_accept' && !quoteState.offerAcceptUpdate
@@ -2574,7 +2575,7 @@ export function ChatMessageStream({
                           }
                         >
                           {quoteState.primary.label}
-                        </Link>
+                        </Link>}
                         {/*
                           4 Nov 2026 · "Accept the update" — the couple, the LIVE pending update only
                           (`quoteState.offerAcceptUpdate`). The SAME `respondToProposal` the full

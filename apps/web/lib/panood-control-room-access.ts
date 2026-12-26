@@ -1,6 +1,19 @@
 import { createClient } from '@/lib/supabase/server';
 
 /**
+ * Does the database keep this event's control room shut for the signed-in seat (`seat_closed_event_ids(NULL)`, the rule
+ * its own tables ask)? Both gates below stand in front of server-role reads, so an unread answer counts as shut.
+ */
+async function controlRoomIsShut(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('seat_closed_event_ids', { p_area: null });
+  if (error) {
+    console.error('[supabase-error] lib/panood-control-room-access.ts · rpc:seat_closed_event_ids', error);
+    return true;
+  }
+  return ((data ?? []) as string[]).includes(eventId);
+}
+
+/**
  * Authorization boundary for the Live Studio control room and every surface that
  * mirrors its video (today: the OBS program-output pop-out).
  *
@@ -17,6 +30,7 @@ export async function requirePanoodControlRoomMember(
   userId: string,
 ): Promise<boolean> {
   const supabase = await createClient();
+  if (await controlRoomIsShut(supabase, eventId)) return false;
 
   const { data: moderator } = await supabase
     .from('event_moderators')
@@ -66,6 +80,7 @@ export async function isLiveStudioSetupHost(
   userId: string,
 ): Promise<boolean> {
   const supabase = await createClient();
+  if (await controlRoomIsShut(supabase, eventId)) return false;
 
   const { data: moderator } = await supabase
     .from('event_moderators')

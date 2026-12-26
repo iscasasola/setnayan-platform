@@ -1632,7 +1632,7 @@ export const loadGuestContext = cache(
     const guestCameraAhead =
       guest.rsvp_status !== 'declined' ? startAhead(resolveGuestCamera(admin, event.event_id, guest.guest_id)) : null;
     const liveGalleryAhead = galleryWindowAhead ? startAhead(getGuestLiveGallery(event.event_id, guest.guest_id)) : null;
-    const ownShotsAhead = galleryWindowAhead ? startAhead(getGuestOwnShots(event.event_id, guest.guest_id)) : null;
+    const ownShotsAhead = galleryWindowAhead ? startAhead(getGuestOwnShots(event.event_id, guest.guest_id, OWN_SHOTS_SHOWN)) : null;
     const faceTaggingAhead = startAhead(resolveFaceTagging(admin, event.event_id));
     // Their answer about tagging rode in with their row; read on its own only when it could not.
     const faceWishAhead = ownAnswers
@@ -1894,7 +1894,7 @@ export const loadGuestContext = cache(
         ? [await getGuestOwnShots(event.event_id, guest.guest_id, OWN_SHOTS_SHOWN), false]
         : galleryWindow
         ? await Promise.all([
-            ownShotsAhead ?? getGuestOwnShots(event.event_id, guest.guest_id),
+            ownShotsAhead ?? getGuestOwnShots(event.event_id, guest.guest_id, OWN_SHOTS_SHOWN),
             (async () => {
               if (!(await papicPoolGalleryActive())) return false;
               const { data: poolRow, error: poolErr } = await eventRowOnce(admin, event.event_id, 'pool_gallery_open', () =>

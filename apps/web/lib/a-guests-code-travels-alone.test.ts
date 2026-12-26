@@ -39,7 +39,7 @@ test('what a press at the souvenir table said stays while the code is still in v
 });
 
 test('a link to one guest is made only for somebody who may send it', () => {
-  assert.match(read(`${D}/guests/_components/guest-card-data.ts`), /if \(!\(await maySendInvitations\(eventId\)\)\) return \{ code: null, closed: INVITATIONS_SENT_BY \};\s+const codes = await readGuestCodes\(/);
+  assert.match(read(`${D}/guests/_components/guest-card-data.ts`), /if \(!isCouple && !\(await maySendInvitations\(eventId\)\)\) return \{ code: null, closed: INVITATIONS_SENT_BY \};\s+return codes \? \{ code: codes\.get/);
   assert.match(read(`${D}/guests/_components/guest-card-body.tsx`), /SendInvite && !inviteClosed &&/, 'the card still offers to send');
   assert.match(read(`${D}/website/widgets/page.tsx`), /await maySendInvitations\(eventId\)\)\s+\? \(await readGuestCodes\(/);
   for (const p of ['guests/send/page.tsx', 'invitation/page.tsx', 'invitation/print/page.tsx']) {

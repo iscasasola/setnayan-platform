@@ -9,6 +9,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -95,4 +96,10 @@ test('a job is named in words, not in camelCase', () => {
   assert.equal(phraseFor('setNpcFilingTask'), 'set npc filing task');
   const camel = ADMIN_JOBS.filter((j) => /[A-Z]/.test(j.phrase)).map((j) => j.phrase);
   assert.deepEqual(camel, [], 'a job phrase kept its camelCase');
+});
+
+test('a generated list changes only when what it lists does — no commit, no date in it', () => {
+  for (const f of ['scripts/gen-admin-jobs.ts', 'scripts/gen-admin-map.ts']) {
+    assert.doesNotMatch(readFileSync(join(WEB, f), 'utf8'), /rev-parse|new Date|Date\.now/, f);
+  }
 });

@@ -97,11 +97,9 @@ const Mod = Module as unknown as { _load: (request: string, ...rest: unknown[]) 
 const load = Mod._load;
 Mod._load = (request, ...rest) => (request in stubs ? stubs[request] : load(request, ...rest));
 
-/* eslint-disable @typescript-eslint/no-require-imports */
 const { userHostsEvent, resolvePrimaryHostEvent } = require('./events') as typeof import('./events');
 const { saveVendorToPicks } = require('../app/(shell)/explore/actions') as typeof import('../app/(shell)/explore/actions');
 const { GET } = require('../app/api/pabuya/qr/[publicId]/route') as typeof import('../app/api/pabuya/qr/[publicId]/route');
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 const PLANNER = 'wedding_planner_external';
 const HOSTS: Array<[string, World]> = [

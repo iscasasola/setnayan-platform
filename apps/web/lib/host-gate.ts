@@ -78,6 +78,9 @@ export async function maySendInvitations(eventId: string): Promise<boolean> {
   return (await limitedHelperRefusal(eventId, 'invitations')) === null;
 }
 
+/** What somebody who may not send invitations is told where every guest's own link would be. */
+export const INVITATIONS_SENT_BY = 'The hosts send the invitations, and anyone they gave the Event Hub to edit.';
+
 /** The session client as the gate reads it: the two SQL questions, and the caller's own seat's recorded level. */
 async function gateClient(): Promise<LimitedHelperRpcClient> {
   const supabase = await createClient();

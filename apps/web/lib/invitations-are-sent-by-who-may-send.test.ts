@@ -27,6 +27,16 @@ test('the pages with every guest’s link ask before they read one', () => {
   }
 });
 
+test('the files with every guest’s code ask it too', () => {
+  const print = code('app/api/hub-print/[piece]/route.ts');
+  const get = print.slice(print.indexOf('export async function GET('));
+  const ask = get.search(/if \(holdsGuestCodes && !\(await maySendInvitations\(eventId\)\)\) return new NextResponse\(INVITATIONS_SENT_BY, \{ status: 403 \}\)/);
+  assert.ok(ask > 0 && ask < get.indexOf('freeSheet(') && ask < get.indexOf('loadGuestPasses('));
+  assert.match(get, /holdsGuestCodes = wantsEverything \|\| piece === 'passes' \|\| piece === 'qr-codes' \|\| url\.searchParams\.has\('pass_guest'\)/);
+  const zip = code('app/api/guest/pass-card/all/route.ts');
+  assert.ok(zip.indexOf('await maySendInvitations(eventId)') > 0 && zip.indexOf('await maySendInvitations(eventId)') < zip.indexOf('eligiblePassCardGuests(admin'));
+});
+
 test('it is the question the "mark sent" actions ask', () => {
   assert.match(code('lib/host-gate.ts'), /maySendInvitations\(eventId: string\): Promise<boolean> \{\s*return \(await limitedHelperRefusal\(eventId, 'invitations'\)\) === null;/);
   const actions = code(`${E}/invitation/actions.ts`);

@@ -1,4 +1,5 @@
-import { STORE_GRAPHS, type CardKey } from '@/lib/supplier-store';
+import type { CardKey } from '@/app/vendor-dashboard/performance/_components/analytics-cards';
+import { STORE_GRAPHS } from '@/lib/supplier-store';
 
 /** The two graphs that compare the shop with others: each needs enough similar shops before it has anything to draw. */
 export type WaitingGraph = 'bench' | 'price';

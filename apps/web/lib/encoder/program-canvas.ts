@@ -111,7 +111,13 @@ export type ProgramCanvas = {
    * back until it has.
    */
   onConfig(fn: (config: ProgramConfig) => void): () => void;
+  /** Give the worker its end of the sound. After `start()`; the port is transferred. */
+  linkAudio(port: MessagePort): void;
+  /** What this browser can encode, once. */
+  onSupport(fn: (support: ProgramSupport) => void): () => void;
 };
+
+export type ProgramSupport = { picture: 'hardware' | 'browser' | null; sound: boolean };
 
 /** One tick's worth of drained chunks. `data` arrived transferred, not copied. */
 export type ProgramMedia = {
@@ -153,6 +159,7 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
   const errorListeners = new Set<(where: string, message: string) => void>();
   const mediaListeners = new Set<(m: ProgramMedia) => void>();
   const configListeners = new Set<(c: ProgramConfig) => void>();
+  const supportListeners = new Set<(s: ProgramSupport) => void>();
 
   let worker: ProgramWorkerLike | null = null;
   let bound: ProgramBridge | null = null;
@@ -228,6 +235,7 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
         const msg = ev.data;
         if (msg.type === 'stats') for (const fn of statsListeners) fn(msg.stats);
         else if (msg.type === 'error') for (const fn of errorListeners) fn(msg.where, msg.message);
+        else if (msg.type === 'support') for (const fn of supportListeners) fn({ picture: msg.picture, sound: msg.sound });
         else if (msg.type === 'media')
           for (const fn of mediaListeners) fn({ video: msg.video, audio: msg.audio });
         else if (msg.type === 'video-config')
@@ -289,6 +297,13 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
     onConfig(fn) {
       configListeners.add(fn);
       return () => configListeners.delete(fn);
+    },
+    linkAudio(port) {
+      post({ type: 'audio-link', port }, [port]);
+    },
+    onSupport(fn) {
+      supportListeners.add(fn);
+      return () => supportListeners.delete(fn);
     },
   };
 }

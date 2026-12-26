@@ -18,8 +18,8 @@
  *                                                                ├─→ Gain(0) → ctx.destination
  *                                                                └─→ MediaStreamAudioDestination  (B-remux only)
  *
- * · ONE `AudioContext({ sampleRate: 48000 })`, built on the go-live click because a context
- *   created without a user gesture starts `suspended` and every timestamp after it is a lie.
+ * · ONE `AudioContext({ sampleRate: 48000 })`. Created without a press on the page it stands still until one comes;
+ *   the picture does not wait for it (programme-timeline.ts).
  * · EVERY camera that has an audio track keeps a live source node at gain 0. A cut is a 5 ms
  *   `linearRampToValueAtTime` on gains, NOT a rewiring: building a source node at cut time
  *   costs a click and a settling delay, and worse, it would make the on-air audio arrive with
@@ -114,11 +114,18 @@ export type AudioMixerStats = {
   sampleRate: number;
   /** Cuts applied since `start()` — the number the evidence run counts against. */
   cuts: number;
+  /** Does the camera on air send sound? */
+  onAirHasSound: boolean;
 };
 
 export type AudioMixer = {
-  /** Create the context, load the worklet, build the graph. Call it INSIDE the click handler. */
+  /**
+   * Create the context, load the worklet, build the graph. A browser may hold the sound back until somebody presses
+   * something on the page: the graph is built all the same, and `resume()` from any press starts it.
+   */
   start(): Promise<void>;
+  /** Start the sound if it stands still, or if `start()` failed. Never throws. */
+  resume(): Promise<void>;
   /**
    * Register (or, with `null`, drop) one camera's stream. A stream with no audio track is
    * remembered but contributes no node — it is a camera that will be silent when cut to, and
@@ -169,8 +176,24 @@ function browserDeps(): AudioMixerDeps {
         audioWorklet: ctx.audioWorklet,
         createGain: () => ctx.createGain() as unknown as GainNodeLike,
         createConstantSource: () => ctx.createConstantSource() as unknown as ConstantSourceNodeLike,
-        createMediaStreamSource: (stream) =>
-          ctx.createMediaStreamSource(stream as unknown as MediaStream) as unknown as AudioNodeLike,
+        createMediaStreamSource: (stream) => {
+          // Chromium gives a phone's sound to Web Audio only while the stream also plays somewhere. A muted element
+          // of our own, so it does not depend on which tiles the page happens to show.
+          const player = new Audio();
+          player.muted = true;
+          player.srcObject = stream as unknown as MediaStream;
+          void player.play().catch(() => {});
+          const node = ctx.createMediaStreamSource(stream as unknown as MediaStream);
+          const disconnect = node.disconnect.bind(node);
+          return {
+            connect: (to: AudioNodeLike) => node.connect(to as unknown as AudioNode),
+            disconnect: () => {
+              disconnect();
+              player.pause();
+              player.srcObject = null;
+            },
+          };
+        },
         createMediaStreamDestination: () =>
           ctx.createMediaStreamDestination() as unknown as MediaStreamDestinationLike,
         createWorkletNode: (name) =>
@@ -195,6 +218,8 @@ type Camera = { stream: MediaStreamLike; source: AudioNodeLike | null; gain: Gai
 export function createAudioMixer(options: { deps?: Partial<AudioMixerDeps> } = {}): AudioMixer {
   let deps: AudioMixerDeps | null = null;
   let ctx: AudioContextLike | null = null;
+  /** Between `start()` and `stop()`. */
+  let wanted = false;
   let tap: AudioWorkletNodeLike | null = null;
   let silence: ConstantSourceNodeLike | null = null;
   let mute: GainNodeLike | null = null;
@@ -233,12 +258,22 @@ export function createAudioMixer(options: { deps?: Partial<AudioMixerDeps> } = {
 
   return {
     async start(): Promise<void> {
+      wanted = true;
       if (ctx) return;
       deps = { ...browserDeps(), ...options.deps };
       const context = deps.createContext();
       ctx = context;
-      await context.audioWorklet.addModule(deps.workletUrl);
-      await context.resume();
+      try {
+        await context.audioWorklet.addModule(deps.workletUrl);
+      } catch (error) {
+        // Not left half built: the next press tries again.
+        if (ctx === context) ctx = null;
+        void context.close().catch(() => {});
+        throw error;
+      }
+      if (ctx !== context) return; // stopped meanwhile
+      // Not awaited: without a press it stays pending, and nothing below would ever be built.
+      void context.resume().catch(() => {});
 
       const node = context.createWorkletNode(AUDIO_TAP_PROCESSOR);
       tap = node;
@@ -280,11 +315,13 @@ export function createAudioMixer(options: { deps?: Partial<AudioMixerDeps> } = {
         return;
       }
       if (existing) {
-        if (existing.stream === stream) return;
+        // The same stream can gain its sound later than its picture.
+        const soundCameLater = tap !== null && existing.source === null && stream.getAudioTracks().length > 0;
+        if (existing.stream === stream && !soundCameLater) return;
         if (ctx) detach(existing);
       }
-      // Before start() there is no graph to attach to; the stream is held and wired in start().
-      cameras.set(key, ctx ? attach(key, stream) : { stream, source: null, gain: null });
+      // Until start() has built the graph there is nothing to attach to; the stream is held and wired in start().
+      cameras.set(key, tap ? attach(key, stream) : { stream, source: null, gain: null });
     },
 
     cut(key: string | null): void {
@@ -300,6 +337,12 @@ export function createAudioMixer(options: { deps?: Partial<AudioMixerDeps> } = {
       else pendingPort = port;
     },
 
+    async resume(): Promise<void> {
+      if (!wanted) return;
+      if (!ctx) await this.start().catch(() => {});
+      else if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+    },
+
     remuxDestination: () => remux?.stream ?? null,
 
     stats(): AudioMixerStats {
@@ -312,10 +355,12 @@ export function createAudioMixer(options: { deps?: Partial<AudioMixerDeps> } = {
         contextState: ctx?.state ?? 'closed',
         sampleRate: ctx?.sampleRate ?? 0,
         cuts,
+        onAirHasSound: Boolean(onAir !== null && cameras.get(onAir)?.source),
       };
     },
 
     async stop(): Promise<void> {
+      wanted = false;
       for (const camera of cameras.values()) if (ctx) detach(camera);
       cameras.clear();
       silence?.stop();

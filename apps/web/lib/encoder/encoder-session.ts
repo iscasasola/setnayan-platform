@@ -204,6 +204,8 @@ export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
     acceptConfig(config) {
       if (config.kind === 'video') held.avcC = new Uint8Array(config.description);
       else held.asc = new Uint8Array(config.description);
+      // The encoder was replaced while sending: its pictures need the new half before them.
+      if (sending && configComplete(held)) push('encoder_config', buildConfigChunk(held));
       releaseIfReady();
     },
 

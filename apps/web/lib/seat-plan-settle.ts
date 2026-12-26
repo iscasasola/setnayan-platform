@@ -89,13 +89,14 @@ function plainWrites(eventId: string, before: readonly SeatFacts[], after: reado
   }
   for (const [tableId, seats] of byTable) {
     for (const [first, ...along] of chunks(seats)) {
+      const chair = first!.seat_number; // a form field, from 0 as the action reads it — never words
       calls.push({
         call: 'assignGuest',
         fields: [
           ['event_id', eventId],
           ['table_id', tableId],
           ['guest_id', first!.guest_id],
-          ['seat_number', String(first!.seat_number)],
+          ['seat_number', String(chair)],
           ...(along.length ? [['along', JSON.stringify(along.map((g) => ({ guest_id: g.guest_id, seat_number: g.seat_number })))] as [string, string]] : []),
         ],
       });

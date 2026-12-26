@@ -239,6 +239,8 @@ export function forYourServicePages(input: {
   shopServices: readonly string[] | null;
   /** The tiles this event asked the shop for — narrows a many-service shop to what it does HERE. */
   eventTiles: readonly string[] | null;
+  /** Is the shop on this event's list of suppliers? The mood board opens only then; a booked shop always is. */
+  onTheirList?: boolean;
 }): EventLineDoor[] {
   const booked = input.stage === 'booked' || input.stage === 'done';
   const families = familiesForServices(input.shopServices, input.eventTiles);
@@ -246,7 +248,7 @@ export function forYourServicePages(input: {
   for (const f of families) for (const p of FAMILY_PAGES[f]) want.add(p);
   const id = input.eventId;
   const out: EventLineDoor[] = [];
-  if (want.has('mood')) {
+  if (want.has('mood') && (booked || input.onTheirList === true)) {
     const href = `/vendor-dashboard/clients/${id}/mood-board`;
     out.push({ key: 'mood', label: 'Mood board', line: 'Their palette and saved looks · view only', href });
   }

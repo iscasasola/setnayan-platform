@@ -831,7 +831,7 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
   'lib/budget.ts': {
     what: 'budget card (draws the breakdown) — resolveAgreedTotal, twice',
     needles: [[/\bresolveAgreedTotal\s*\(/, 2]],
-    column: 2,
+    column: 3,
   },
   'lib/budget-truth.ts': {
     what: 'budget resolver (draws the breakdown) — resolveAgreedTotal',

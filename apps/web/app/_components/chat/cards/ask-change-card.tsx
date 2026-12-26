@@ -158,7 +158,7 @@ function AskSteps({
           <p className="text-[13px] text-ink/60" data-ask-part-attached={part.subject}>
             About · {askPartWords(part)}
           </p>
-          <TypedRow name="Note" long value={note} empty="Add" placeholder="A short note" maxLength={900} openAsk={1} onType={setNote} onKeep={(v) => setNote(v)} />
+          <TypedRow name="Note" long value={note} empty="Add" placeholder="A short note" maxLength={900} openNow onType={setNote} onKeep={(v) => setNote(v)} />
           <Problem text={problem} />
         </div>
       ),

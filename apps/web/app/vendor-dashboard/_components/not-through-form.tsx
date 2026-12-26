@@ -55,11 +55,13 @@ export function NotThroughForm({
   children,
   ref,
   saidInBar = false,
+  savedWords,
   ...rest
-}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean }) {
+}: Omit<ComponentPropsWithoutRef<'form'>, 'action'> & { action: FormAction; ref?: Ref<HTMLFormElement>; saidInBar?: boolean; /** Said under the button once the action answered without a refusal, until the next press or change. */ savedWords?: string }) {
   const own = useRef<HTMLFormElement | null>(null);
   const [lost, setLost] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   /* The line is the form's last row, under the button just pressed: with that button at the screen's foot the press read
      as nothing ("Agree and book", walk, 24 Dec 2026). `nearest` moves nothing that already shows it. */
   useEffect(() => {
@@ -67,18 +69,24 @@ export function NotThroughForm({
   }, [lost, refused]);
   const guarded = useCallback(
     (formData: FormData) => {
+      let landed = true;
+      setSaved(false);
       setLost(false);
       setRefused(null);
       return guardFormAction(action, () => {
         keepWhatWasTyped(own.current);
         setLost(true);
         showItsRowAgain(own.current);
+        landed = false;
       }, (words) => {
         // The action answered no, with its reason: it stays here, under the button, until the next press.
+        landed = false;
         keepWhatWasTyped(own.current);
         setRefused(words);
         showItsRowAgain(own.current);
-      })(formData);
+      })(formData).then(() => {
+        if (landed) setSaved(true);
+      });
     },
     [action],
   );
@@ -93,12 +101,17 @@ export function NotThroughForm({
   return (
     // A form that is itself a row (a button beside a field) wraps while it holds the line, so the sentence sits under
     // the row instead of squeezing the button; in a grid form it spans every column. On a block form neither does anything.
-    <form {...rest} style={lost || refused ? { ...rest.style, flexWrap: 'wrap' } : rest.style} ref={setRef} action={guarded}>
+    <form {...rest} style={lost || refused ? { ...rest.style, flexWrap: 'wrap' } : rest.style} onChange={(e) => { setSaved(false); rest.onChange?.(e); }} ref={setRef} action={guarded}>
       <LostContext.Provider value={lost}>{children}</LostContext.Provider>
       <NotThroughLine said={lost && !saidInBar ? NOT_THROUGH : null} className="col-span-full mt-2 basis-full text-left" />
       {refused ? (
         <p role="alert" data-form-refused="" className="col-span-full mt-2 basis-full text-left text-sn-base font-semibold text-danger-700">
           {refused}
+        </p>
+      ) : null}
+      {savedWords ? (
+        <p role="status" data-form-saved="" className={saved ? 'mt-2 text-sn-base text-ink/70' : 'sr-only'}>
+          {saved ? savedWords : ''}
         </p>
       ) : null}
     </form>

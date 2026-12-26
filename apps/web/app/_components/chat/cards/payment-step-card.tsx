@@ -122,7 +122,7 @@ function PaymentSteps({
     },
     {
       title: 'How much?',
-      body: <TypedRow name="Amount" amount value={amount} empty="₱" openAsk={1} onType={setAmount} onKeep={(v) => setAmount(v)} />,
+      body: <TypedRow name="Amount" amount value={amount} empty="₱" openNow onType={setAmount} onKeep={(v) => setAmount(v)} />,
       ok: amountPhp > 0,
     },
     {

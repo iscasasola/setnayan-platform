@@ -21,6 +21,7 @@ import {
   acceptedQuoteTerms,
   decideDepositAmount,
   firstPaymentSentence,
+  pesoFromCentavos,
   lineItemsPanelLead,
   manualCostingEditorShown,
   paymentScheduleSource,
@@ -65,6 +66,26 @@ test('the live quote yields ₱3,350 on lock, then ₱13,400 fourteen days befor
     t.lines.map((l) => [l.label, l.amountCentavos]),
     [['Cover Songs', 1500000], ['Crew meal', 175000]],
   );
+});
+
+test('a counter and a discount keep their minus, so the lines add up to the total', () => {
+  const quote = (total: number, ...off: Array<[string, number]>) =>
+    acceptedQuoteTerms([
+      {
+        ...LIVE,
+        total_centavos: total,
+        line_items: [{ label: 'Buffet for 100', detail: null, amount_centavos: 6_500_000 }, ...off.map(([label, amount_centavos]) => ({ label, detail: null, amount_centavos }))],
+      },
+    ])!;
+  const sum = (t: ReturnType<typeof quote>) => t.lines.reduce((n, l) => n + l.amountCentavos, 0);
+  const counter = quote(6_300_000, ['Counter accepted', -200_000]);
+  assert.equal(counter.lines[1]!.amountCentavos, -200_000);
+  assert.equal(sum(counter), counter.totalCentavos);
+  const both = quote(6_050_000, ['Discount', -250_000], ['Counter accepted', -200_000]);
+  assert.deepEqual(both.lines.slice(1).map((l) => pesoFromCentavos(l.amountCentavos)), ['−₱2,500', '−₱2,000']);
+  assert.equal(sum(both), both.totalCentavos);
+  assert.equal(pesoFromCentavos(0), '₱0');
+  assert.equal(pesoFromCentavos(-150), '−₱1.50');
 });
 
 test('only an ACCEPTED quote states terms — offers and history do not', () => {

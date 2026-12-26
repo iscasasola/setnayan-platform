@@ -126,7 +126,7 @@ import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server'
 import type { WeddingFolder } from '@/lib/taxonomy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PlanBudgetAccordion, type VendorReviewStatus } from './_components/plan-budget-accordion';
-import { reviewState } from '@/lib/completion-handshake';
+import { lastDayIsBefore, reviewState } from '@/lib/completion-handshake';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { FindInspirationStrip, InspirationBoardSheet } from './_components/find-inspiration';
 import { findBoardHref } from '@/lib/find-inspiration';
@@ -3164,7 +3164,7 @@ async function sweepRipeReviewRequests(
           The alias mirrors ghosting.ts so the FILTER below names `event.`,
           the shape already proven in this codebase.
         */
-        'vendor_id, vendor_name, event:events!event_vendors_event_id_fkey!inner(event_date)',
+        'vendor_id, vendor_name, event:events!event_vendors_event_id_fkey!inner(event_date, event_end_date)',
       )
       .eq('event_id', eventId)
       .in('status', ['contracted', 'deposit_paid'])
@@ -3174,10 +3174,12 @@ async function sweepRipeReviewRequests(
     if (ripeError) {
       logQueryError('CoupleVendorsPage.ripe', ripeError, { eventId }, 'graceful_degrade');
     }
-    const rows = (ripe ?? []) as Array<{
+    // 🕰 An event of several days: the month counts from its LAST day, so nothing is flipped early.
+    const rows = ((ripe ?? []) as unknown as Array<{
       vendor_id: string;
       vendor_name: string | null;
-    }>;
+      event: { event_date: string | null; event_end_date: string | null } | null;
+    }>).filter((r) => lastDayIsBefore(r.event, cutoffIso));
     for (const v of rows) {
       const { data: updated, error: updErr } = await admin
         .from('event_vendors')

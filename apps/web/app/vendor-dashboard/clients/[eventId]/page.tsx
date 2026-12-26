@@ -3725,12 +3725,14 @@ function OverviewTab(props: {
               ))}
             </ul>
           )}
-          <Link
-            href={`/vendor-dashboard/clients/${eventId}/mood-board`}
-            className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-mulberry hover:underline"
-          >
-            Open mood board →
-          </Link>
+          {isBooked || eventVendorId ? (
+            <Link
+              href={`/vendor-dashboard/clients/${eventId}/mood-board`}
+              className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-mulberry hover:underline"
+            >
+              Open mood board →
+            </Link>
+          ) : null}
         </Card>
 
         {/* 🧾 YOUR BOOKING (owner 21 Nov 2026 — "the quotation, payment plan, status"): where "Budget" stood, the

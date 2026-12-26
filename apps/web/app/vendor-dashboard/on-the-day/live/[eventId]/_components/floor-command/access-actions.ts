@@ -13,6 +13,7 @@
 
 import { revalidatePath } from 'next/cache';
 
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
@@ -94,7 +95,7 @@ export async function askHostForAccess(
     if (error.code === '23505') {
       return { ok: false, error: 'You already have a request waiting with the host or the coordinator.' };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: shopRefusal('askHostForAccess', error) };
   }
 
   // 🔗 THE CHAT SAYS SO (chat gaps, 8 Nov — the (+)'s "Ask for access" and this page's ask are the same ask). One plain

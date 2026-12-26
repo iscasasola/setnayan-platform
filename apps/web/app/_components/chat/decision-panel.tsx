@@ -126,7 +126,7 @@ export function DecisionPanel({
         name="Topic"
         value={title}
         maxLength={DECISION_TITLE_MAX}
-        openAsk={1}
+        openNow
         onKeep={async (text) => {
           const out = await renameDecision(createClient(), topicId, text);
           if (out === 'ok' || out === 'unchanged') {

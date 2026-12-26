@@ -150,8 +150,7 @@ export function resolveAgreedTotal(args: {
    */
   listingEstimate?: boolean;
   /**
-   * A booked shop with an agreed total and only a listed starting price beside it (`buildVendorPricingLookup` says so).
-   * The headline IS the total; the couple's lines draw part of it and never replace or extend it, which is also what
+   * A shop on Setnayan, booked with an agreed total and no package (`buildVendorPricingLookup` says so). The headline IS the total; the couple's lines draw part of it and never replace or extend it, which is also what
    * `agreedTotalNow` answers for the same booking.
    */
   agreedTotalStands?: boolean;

@@ -7,9 +7,22 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import React, { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { agreedTotalNow, resolveAgreedTotal } from './agreed-total-and-its-changes';
 import { fetchBudgetSnapshot, fetchVendorBudgetSummary } from './budget';
 import { resolveEventMoney } from './budget-truth';
+
+// The card's own imports reach server-only modules; drawn here, those are empty.
+(globalThis as unknown as { React: unknown }).React = React;
+{
+  const Mod = createRequire(import.meta.url)('node:module');
+  const load = Mod._load;
+  Mod._load = function (request: string, ...rest: unknown[]) {
+    return request === 'server-only' ? {} : load.call(this, request, ...rest);
+  };
+}
 
 type Row = Record<string, unknown>;
 type Case = { vendor?: Row; total?: number | null; lines?: Row[]; payments?: Row[]; listed?: number | null; tables?: Record<string, Row[]> };
@@ -101,6 +114,44 @@ test('…with breakdown lines, the lines draw the total and never change it', as
   assert.deepEqual(part.ledger.lines.map((l) => l.amountPhp).sort(), [2_000, 48_000]);
   const over = await read({ lines: [{ amount_php: 60_000 }] });
   assert.deepEqual(over.agreed, three(50_000));
+});
+
+test('booked with an agreed total and no listed price: one small line does not become the whole price', async () => {
+  const r = await read({ listed: null, lines: [{ amount_php: 2_000 }] });
+  assert.deepEqual(r.agreed, three(50_000));
+  assert.equal(r.page.agreedTotalStands, true);
+  assert.deepEqual((await read({ listed: null })).agreed, three(50_000));
+});
+
+test('a supplier the hosts typed by hand: their own lines are still the price', async () => {
+  const r = await read({ vendor: { marketplace_vendor_id: null, manual_vendor_id: 'm1' }, lines: [{ amount_php: 60_000 }] });
+  assert.deepEqual(r.agreed, three(60_000));
+  assert.ok(!r.page.agreedTotalStands);
+});
+
+test('the card says what a line does: it breaks the agreed total down, and says when the lines pass it', async () => {
+  const card = async (c: Case) => {
+    const { VendorItemizationCard } = await import('@/app/dashboard/[eventId]/_components/vendor-itemization-card');
+    const summary = (await fetchVendorBudgetSummary(client(c), 'e1', 'v1'))!;
+    const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
+    const { ToastProvider } = await import('@/app/_components/toast/toast-provider');
+    const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as never;
+    const drawn = createElement(VendorItemizationCard, { summary, eventId: 'e1' } as never);
+    return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, createElement(ToastProvider, null, drawn))).replace(/<!-- -->/g, '');
+  };
+  const LINE = 'Lines show what the agreed total covers. If the price changed, agree on it with the supplier in chat.';
+  for (const listed of [35_000, null]) {
+    const html = await card({ listed, lines: [{ amount_php: 2_000 }] });
+    assert.ok(html.includes('Break down this price') && html.includes(LINE));
+    assert.doesNotMatch(html, /Add an extra|Add extra|shared pricing yet|Awaiting pricing|add up to/);
+  }
+  const over = await card({ lines: [{ amount_php: 60_000 }] });
+  assert.match(over, /Your lines add up to ₱60,000(\.00)?, more than the agreed total of ₱50,000(\.00)?\./);
+  // A shop still being considered keeps the words it had, and so does a supplier the hosts typed.
+  const considering = await card({ vendor: { status: 'considering' }, total: null });
+  assert.match(considering, /Add an extra not on the supplier/);
+  assert.doesNotMatch(considering, /Break down this price/);
+  assert.match(await card({ vendor: { marketplace_vendor_id: null } }), /Add line item/);
 });
 
 test('a supplier still being considered keeps the listed price, as an estimate', async () => {

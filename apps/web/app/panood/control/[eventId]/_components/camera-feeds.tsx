@@ -93,6 +93,11 @@ export function useCameraFeed(slot: string | null): CameraFeed {
   return feeds[slot] ?? EMPTY_FEED;
 }
 
+/** Every camera this screen has, for the one place that needs them all: the show's sound. */
+export function useCameraFeeds(): Readonly<Record<string, CameraFeed>> {
+  return useContext(CameraFeedsContext);
+}
+
 export function CameraFeedsProvider({
   eventId,
   streamingEnabled,

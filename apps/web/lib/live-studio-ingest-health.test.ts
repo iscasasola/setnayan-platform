@@ -23,6 +23,7 @@ import {
   LOCAL_PREEMPT_MS,
   NOTHING_SENT_AFTER_MS,
   NOTHING_SENT_SENTENCE,
+  TOO_SLOW_PICTURES,
   type EncoderHealthInput,
 } from '@/lib/live-studio-ingest-health';
 
@@ -413,6 +414,27 @@ test('our broadcast: when YouTube receives nothing, a desktop app that sends not
 test('our broadcast: an app that stopped sending is not green on YouTube’s last answer; one that never sent leaves OBS its green', () => {
   assert.equal(decideIngestHealth({ ...YT_ACTIVE, encoder: encoder({ silentForMs: NOTHING_SENT_AFTER_MS }) }).state, 'encoder_down');
   assert.equal(decideIngestHealth({ ...YT_ACTIVE, encoder: encoder({ accepted: false, silentForMs: 60_000 }) }).state, 'receiving');
+});
+
+test('what this computer can’t make is said at once, before ten silent seconds, with the way that sends', () => {
+  for (const [cannot, word] of [['picture', 'video'], ['sound', 'sound']] as const) {
+    const own = decideIngestHealth({ ...OWN, encoder: encoder({ rtmp: 'connecting', accepted: false, silentForMs: 1_000, cannot }) });
+    assert.equal(own.state, 'encoder_down');
+    assert.match(own.sentence, new RegExp(`can’t make the ${word}.*Open this control room in Chrome or Edge`));
+  }
+});
+
+test('sent, but without sound or too slowly: said after the line, and never in green when the host can do something', () => {
+  const on = { rtmp: 'publishing', accepted: true, silentForMs: 0 } as const;
+  const say = (more: Partial<EncoderHealthInput>) => decideIngestHealth({ ...OWN, encoder: encoder({ ...on, ...more }) });
+  assert.equal(say({ sound: 'on', leftOut: TOO_SLOW_PICTURES - 1 }).state, 'receiving');
+  assert.equal(say({ sound: 'blocked' }).state, 'degraded');
+  assert.match(say({ sound: 'blocked' }).sentence, /press anywhere on this page/);
+  assert.equal(say({ sound: 'none' }).state, 'receiving', 'a phone that keeps its microphone is no fault');
+  assert.match(say({ sound: 'none' }).sentence, /The camera on air sends no sound/);
+  assert.equal(say({ leftOut: TOO_SLOW_PICTURES }).state, 'degraded');
+  assert.match(say({ late: 200 }).sentence, /too slow for the show: 200 of the last 300/);
+  assert.doesNotMatch(say({ accepted: false, sound: 'blocked' }).sentence, /press anywhere/, 'nothing is sent yet: that comes first');
 });
 
 test('the desktop host counts the seconds itself: an encoder that sends nothing reports nothing', () => {

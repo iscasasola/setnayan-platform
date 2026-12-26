@@ -124,6 +124,9 @@ export const FACE_RESCAN_GAP_MS = 5 * 60 * 1000;
  */
 export const PAPIC_UPLOAD_SWEEP_GAP_MS = 60 * 60 * 1000;
 
+/** Files of a photo its own guest deleted, tried again (`lib/guest-deletes-own-shot.server.ts`). */
+export const GUEST_DELETED_SHOT_SWEEP_GAP_MS = 60 * 60 * 1000;
+
 /**
  * Live Watch venue-check test uploads (lib/venue-check-sweep.ts). A finished or cancelled check deletes its
  * own upload at once; this hourly sweep removes the ones whose phone left mid-run. Fired from admin traffic
@@ -500,6 +503,15 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
     kind: 'operational',
     gapMs: PAPIC_UPLOAD_SWEEP_GAP_MS,
     what: 'Removal of Papic uploads that were never recorded',
+    reportsCount: true,
+  },
+  {
+    // 2026-12-25 — owner: a guest may delete a photo they sent. The files go as they press; this deletes any that
+    // would not go then, or that arrived after (lib/guest-deletes-own-shot.server.ts).
+    key: 'guest-deleted-shot-sweep',
+    kind: 'retention',
+    gapMs: GUEST_DELETED_SHOT_SWEEP_GAP_MS,
+    what: 'Files of photos and videos a guest deleted themselves, when one was left behind',
     reportsCount: true,
   },
   {

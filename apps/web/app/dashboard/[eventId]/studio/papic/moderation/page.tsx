@@ -120,6 +120,8 @@ export default async function PapicModerationPage({
       .from('papic_guest_captures')
       .select('capture_id, guest_id, r2_object_key, captured_at, hidden_at')
       .eq('event_id', eventId)
+      // One its own guest deleted is gone for the hosts too (owner 25 Dec 2026): there is nothing left to un-hide.
+      .is('guest_deleted_at', null)
       .order('captured_at', { ascending: false })
       .limit(200),
     admin
@@ -154,6 +156,7 @@ export default async function PapicModerationPage({
       .from('papic_photos')
       .select('photo_id, r2_object_key, captured_at, photo_type, hidden_at')
       .eq('event_id', eventId)
+      .is('guest_deleted_at', null)
       .order('captured_at', { ascending: false })
       .limit(200),
   ]);

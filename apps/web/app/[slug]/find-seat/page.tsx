@@ -150,6 +150,10 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   const viewerAndLookAhead = startAhead(
     Promise.all([readGuestViewerForEvent(event.event_id), loadGuestLook(slug).catch(() => null)]),
   );
+  /* ⚡ The pulse this page hands its phone leaves here too, when seats are shown (every such page carries it). It is
+     remembered for a few seconds only, so most guests ask it anew: awaited last, that was two more round trips at the
+     very end. Read before the seats, never after: a change in between makes the phone ask again, it is never missed. */
+  let pulseAhead = published ? startAhead(pulseBaseline(slug, null, renderedAt)) : null;
 
   // The published room — tables, entrance, its real shape, how the couple chose guests see their seat, the booths — for
   // the map. Never read for a draft: a draft plan reveals nothing (the RPC's and `/seat`'s own rule). The one reader
@@ -194,7 +198,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
             tables={tables}
             entrance={entrance}
             room={roomShape}
-            pulse={await pulseBaseline(slug, null, renderedAt)}
+            pulse={pulseAhead ? await pulseAhead : null}
           />
         ) : (
           <NotPostedYet slug={slug} backHref={backHref} eventDate={event.event_date as string | null} />
@@ -204,6 +208,8 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   }
 
   // ── A · SOMEBODY WE KNOW ─────────────────────────────────────────────────
+  // Seats not shown yet: only somebody we know gets a page that updates by itself, so it is asked from here.
+  pulseAhead ??= startAhead(pulseBaseline(slug, null, renderedAt));
   const guestId = viewer.session.guest_id;
   const linkedAhead = linkedProfileNamesForEvent(admin, event.event_id);
   const [{ data: guestAsTyped, error: guestErr }, { data: assignment, error: assignmentErr }, { data: seatRowsAsTyped, error: seatRowsErr }] = await Promise.all([
@@ -391,7 +397,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
       <LiveRefresher
         eventDate={theDayFor(event)}
         slug={slug}
-        pulse={await pulseBaseline(slug, null, renderedAt)}
+        pulse={await pulseAhead}
       />
       <RefreshOnReturn />
       {/* 🪑 ONE WAITING STATE, FOR EVERY VIEWER (owner 2026-10-11; the tester's walk as a named guest): before seats

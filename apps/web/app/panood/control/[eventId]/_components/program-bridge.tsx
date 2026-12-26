@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { ExternalLink, MonitorPlay } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ExternalLink, MonitorPlay, VolumeX } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
-import { installProgramBridge } from '@/lib/panood-program-bridge';
+import { isTauri } from '@/lib/desktop-shell';
+import { EMPTY_FRAME, installProgramBridge } from '@/lib/panood-program-bridge';
 import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
 import { useCameraFeed } from './camera-feeds';
 
@@ -96,8 +97,12 @@ export function ProgramBridgeHost({
   const bridgeRef = useRef<ReturnType<typeof installProgramBridge> | null>(null);
   const popoutRef = useRef<Window | null>(null);
 
+  const [silent, setSilent] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => setDesktop(isTauri()), []);
+
   useEffect(() => {
-    bridgeRef.current = installProgramBridge();
+    bridgeRef.current = installProgramBridge(EMPTY_FRAME, setSilent);
     return () => {
       bridgeRef.current?.dispose();
       bridgeRef.current = null;
@@ -172,6 +177,19 @@ export function ProgramBridgeHost({
         Opens a clean window with nothing but Channel 1 on it. Add it in OBS as a{' '}
         <span className="font-medium text-ink/80">Window Capture</span> and stream that to
         YouTube — keep this tab open, it is what feeds the window.
+        <span className="mt-1 block">
+          Take its sound too: a Window Capture can be silent. Add an Application Audio Capture for this browser
+          (on a Mac, macOS Audio Capture).
+        </span>
+        <span className="mt-1 block">
+          Then speak near the camera: the sound bar in OBS must move. Don’t reload the program window. Close it and
+          open it again.
+        </span>
+        {desktop ? (
+          <span className="mt-1 block font-medium text-ink/80">
+            For this, open the control room in Chrome or Edge, not in this app.
+          </span>
+        ) : null}
         {!streamingEnabled ? (
           <span className="mt-1 block text-ink/50">
             The window will be empty for now — live camera video arrives with the streaming
@@ -186,6 +204,12 @@ export function ProgramBridgeHost({
         onClick={openProgramPopout}
         className="shrink-0"
       />
+      {silent ? (
+        <p role="alert" data-program-silent className="flex w-full items-start gap-2 text-xs leading-snug text-danger-900">
+          <VolumeX aria-hidden className="mt-px h-4 w-4 shrink-0" strokeWidth={1.75} />
+          The program window plays without sound. Close that window and open it again.
+        </p>
+      ) : null}
     </div>
   );
 }

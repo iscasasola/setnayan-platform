@@ -1574,6 +1574,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
         passGuests: (await passGuestsP) ?? undefined,
         qrGuests: await qrGuestsP,
         seatedGuests: await seatedGuestsP,
+        seatsNotGiven: isDelegateWithoutArea(viewer, 'seat_plan'),
         /* 🏕 The seating pack's remembered Fold ▾ (`print_details.seating_fold`) — the same stored value, no read added. */
         seatingFold: stored.seatingFold ?? 'flat',
         vipTables: await vipTablesP,

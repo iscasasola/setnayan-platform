@@ -1728,7 +1728,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           {isHost && packageBooked && ev.event_vendor_package_id ? (
             <Link
               href={routes.dashboard.vendors.packages.detail(eventId, ev.event_vendor_package_id)}
-              className={actionButtonClass('neutral', { quiet: true })}
+              className={`${actionButtonClass('neutral', { quiet: true })} !h-11`}
             >
               See the package
             </Link>

@@ -97,11 +97,11 @@ test('the lock writes the copy in the booking’s own insert, with the server’
   const src = code('app/dashboard/[eventId]/vendors/packages/actions.ts');
   const lock = src.slice(src.indexOf('export async function lockPackage'), src.indexOf('export async function releasePackage'));
   const refuses = lock.indexOf('if (!agreedPackage)');
-  const insert = lock.indexOf("status: handshakeAsk ? 'considering' : 'locked'");
+  const insert = lock.indexOf("rpc('book_package'");
   assert.ok(refuses > 0 && refuses < insert, 'a booking can be written without its copy');
   const spread = lock.indexOf('...customizations,');
   assert.ok(spread > 0 && spread < lock.indexOf('agreed_package: agreedPackage'), 'the browser’s copy can win');
-  assert.match(lock, /await createMoneyWriterClient\(\)\s*\.from\('event_vendor_packages'\)\s*\.insert\(\{[\s\S]{0,300}customizations_json: persistedCustomizations/);
+  assert.match(lock, /await createMoneyWriterClient\(\)\.rpc\('book_package', \{[\s\S]{0,200}customizations_json: persistedCustomizations/);
   const member = lock.indexOf("if (!membership) return { status: 'forbidden' }");
   assert.ok(member > 0 && member < insert, 'the server writes before the couple’s place on the event is proven');
 });

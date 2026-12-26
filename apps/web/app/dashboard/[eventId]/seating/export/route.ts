@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveEventQrLook } from '@/lib/qr-look.server';
-import { guestListUnreadResponse } from '@/lib/guest-list-unread-response';
-import { guestNamesWithheld } from '@/lib/guest-names-not-given';
+import { guestListUnreadResponse, seatPlanNotGivenResponse } from '@/lib/guest-list-unread-response';
+import { guestNamesWithheld, seatPlanWithheld } from '@/lib/guest-names-not-given';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { fetchGuestsByEventMeasured, guestPrintName } from '@/lib/guests';
 import { fetchAssignments, fetchBooths, fetchFloorPlan, fetchSigns, fetchTables } from '@/lib/seating';
@@ -55,10 +55,14 @@ export async function GET(
     return new NextResponse('Event not found', { status: 404 });
   }
 
+  // 🪑 A helper the host did not give the seat plan is told that, never handed an empty room.
+  const viewer = await fetchEventViewer(supabase, eventId, user.id);
+  if (seatPlanWithheld(viewer)) return seatPlanNotGivenResponse(new URL(req.url).searchParams.get('format') === 'preview');
+
   // 🪑 The A3 seat plan (owner 2026-10-01): the SAME layout as the 2D and 3D
   // plan — every placed element (booths and signs included), every table with
   // its chairs, who sits where, and who still needs a seat.
-  const [tablesRead, assignments, nameGroups, guestsRead, floorPlan, booths, signs, roleSet, viewer] = await Promise.all([
+  const [tablesRead, assignments, nameGroups, guestsRead, floorPlan, booths, signs, roleSet] = await Promise.all([
     fetchTables(supabase, eventId),
     fetchAssignments(supabase, eventId),
     readTableNameGroups(supabase, eventId),
@@ -67,7 +71,6 @@ export async function GET(
     fetchBooths(supabase, eventId, { brandedReader: createAdminClient() }),
     fetchSigns(supabase, eventId),
     resolveRoleSetForEvent(eventId),
-    fetchEventViewer(supabase, eventId, user.id),
   ]);
   // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
   const tables = withDisplayNames(tablesRead, shownNamesFrom(nameGroups, tablesRead, assignments));

@@ -48,7 +48,7 @@ type Answer = { data: unknown[] | null; error: { message: string } | null };
 const session = (tables: Record<string, Answer>) => {
   const from = (table: string) => {
     const q: Record<string, unknown> = { then: (ok: (a: Answer) => unknown) => Promise.resolve(tables[table]!).then(ok) };
-    for (const step of ['select', 'eq', 'not', 'maybeSingle']) q[step] = () => q;
+    for (const step of ['select', 'eq', 'not']) q[step] = () => q;
     return q;
   };
   return { from } as unknown as Parameters<typeof readBookedPackages>[0];

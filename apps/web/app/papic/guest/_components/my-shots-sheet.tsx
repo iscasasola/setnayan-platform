@@ -417,7 +417,7 @@ export function MyShotsSheet({
 
         {viewing ? (
           <div className="absolute inset-0 z-10 flex flex-col rounded-t-2xl bg-page dark:bg-raised">
-            <div className="flex items-center justify-between gap-2 p-2">
+            <div className="flex items-start justify-between gap-2 p-2">
               {/* 💾 Long-press save is gone (owner 27 Nov 2026, R1): the guest's own shot is saved with a button. */}
               {/* A video with no copy here yet has only its still: no button that would save a picture named as a video
                   ("Save to Photos" above takes the video the phone still holds). */}
@@ -442,7 +442,7 @@ export function MyShotsSheet({
                 type="button"
                 onClick={() => setViewing(null)}
                 aria-label="Back to my shots"
-                className="ml-auto flex h-11 w-11 items-center justify-center rounded-full bg-raised text-ink"
+                className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-raised text-ink"
               >
                 <X aria-hidden className="h-4 w-4" strokeWidth={2} />
               </button>

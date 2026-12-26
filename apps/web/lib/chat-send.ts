@@ -22,7 +22,7 @@ import { runVendorAutoReply } from '@/lib/vendor-autoreply/inbox-hook';
 import { chatContactFilterEnabled } from '@/lib/chat-contact-filter-flag';
 import { evaluateMessage, CONTACT_BLOCK_MESSAGE } from '@/lib/chat-contact-filter';
 import { fetchThreadById, countCoupleMessages, countCoordinatorMessages } from './chat';
-import { notifyOtherParty } from './chat-actions';
+import { notifyOtherParty } from './chat-notify.server';
 import { readShopChatPeople, readThreadHostPeople } from './chat-shop-people.server';
 import {
   CHAT_WHISPER_SIDE_COLUMN,

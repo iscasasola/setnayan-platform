@@ -33,7 +33,7 @@ test('the Event Hub address is shown, not typed, to a seat that may not change i
     React.createElement(AddressField, { eventId: 'E1', slug: 'maria-and-juan', saveAction, owns: true, renamed: false, pricePhp: null, storeShell: false, drafted: null, compact: true }),
   ];
   for (const field of fields) {
-    const paint = (seat: { editable: []; proposes: boolean } | null) => renderToStaticMarkup(React.createElement(SeatMayChangeProvider, { seat, children: field }));
+    const paint = (seat: { editable: []; proposes: boolean } | null) => renderToStaticMarkup(React.createElement(SeatMayChangeProvider, { seat } as React.ComponentProps<typeof SeatMayChangeProvider>, field));
     assert.match(paint(null), /<input/, 'a host types');
     const closed = paint({ editable: [], proposes: false });
     assert.doesNotMatch(closed, /<input|type="submit"/);

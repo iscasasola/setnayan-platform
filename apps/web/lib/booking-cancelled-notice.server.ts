@@ -11,6 +11,8 @@ import { supplierChatHref } from '@/lib/upcoming-schedule-door';
  * app-only: owner 2026-10-11, "we manage without emails"). One place for a single supplier and for a package. Called
  * after the booking is gone, and best-effort: nothing here may undo the cancel.
  *
+ * “Confirmed” and not “made”: a booking whose first payment the shop answered “Not received” ends here too.
+ *
  * With no name on file it is the event's own name, never a piece of the host's email address: the reader is a shop.
  */
 export async function tellShopBookingCancelled(
@@ -21,7 +23,7 @@ export async function tellShopBookingCancelled(
   await postThreadSystemLine(admin, {
     eventId,
     vendorProfileId,
-    body: packageName ? `Package released by the hosts: ${packageName} · no payment was recorded` : 'Booking cancelled by the hosts · no payment was recorded',
+    body: packageName ? `Package released by the hosts: ${packageName} · no payment was confirmed` : 'Booking cancelled by the hosts · no payment was confirmed',
   });
   try {
     const [{ data: host }, { data: event }, { data: thread }, { data: shop }] = await Promise.all([
@@ -43,7 +45,7 @@ export async function tellShopBookingCancelled(
       userId,
       type: 'booking_cancelled',
       title: `${who} cancelled their ${what}`,
-      body: `${who} cancelled their ${what} for ${ev?.display_name ?? 'their event'}${day}. This happened before any payment was made — your soft hold has been released and the date is open on your calendar again.`,
+      body: `${who} cancelled their ${what} for ${ev?.display_name ?? 'their event'}${day}. This happened before any payment was confirmed — your soft hold has been released and the date is open on your calendar again.`,
       relatedUrl: threadId ? supplierChatHref(eventId, threadId) : '/vendor-dashboard',
       eventId,
     });

@@ -263,5 +263,7 @@ test('every button that takes a booking back asks before it writes', () => {
   assert.ok(release.indexOf('tellShopBookingCancelled(') > release.lastIndexOf('.update('), 'the shop is told before the package is released');
   assert.ok(release.indexOf('retireQuoteOfCancelledBooking(') > release.lastIndexOf('.update('), 'the accepted quote is retired before the package is released');
   const page = read(`${D}packages/[bookingId]/page.tsx`);
+  const contact = read(`${D}_actions/contact-shortlist-vendor.ts`);
+  assert.match(contact, /if \(!resolved\) \{[\s\S]*?if \(open\) return \{ status: 'ok', eventId, threadId: open\.thread_id,[\s\S]*?no services to inquire/, 'the chat the words point to opens');
   assert.match(page, /refusal && refusalAbout \? \(\s*<CancelRefusalNote[\s\S]*\) : isLocked \? \(\s*<SafeForm action=\{releasePackage\}>/);
 });

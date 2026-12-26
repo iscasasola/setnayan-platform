@@ -7,6 +7,7 @@ import { canUse, papersProgress } from '@/lib/locks';
 import { countActiveBookings } from '@/lib/package-draft-loader';
 import { packageAuthoringEnabled } from '@/lib/package-authoring-flag';
 import { interleaveServicePhotos } from '@/lib/service-cover-show';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { countCompleteRequiredSlots, fetchLatestApplication, REQUIRED_DOC_COUNT, type DocUploadMap } from '@/lib/vendor-verification';
@@ -46,7 +47,8 @@ export async function readShopBundles(supabase: SupabaseClient, vendorId: string
       const rows = (data ?? []) as unknown as Array<{ package_id: string; package_name: string | null; total_price_centavos: number | null; is_active: boolean | null; vendor_package_items?: Line[] | null }>;
       // 🔒 Open bookings per bundle — the card row refuses Offline and Delete while any is open (11 Nov). One count
       // each (bundles are few); an unread count stays null and the row says so, never reads as "none".
-      const open = await Promise.all(rows.map((p) => countActiveBookings(supabase, p.package_id)));
+      const admin = createAdminClient();
+      const open = await Promise.all(rows.map((p) => countActiveBookings(supabase, admin, vendorId, p.package_id)));
       // 🎞 A bundle's cover plays its services' photos (owner 12 Nov) — each card's cover + showcase, resolved the way
       // this page resolves every photo, all at once; one bad ref only drops that photo.
       const photosOf = await Promise.all(

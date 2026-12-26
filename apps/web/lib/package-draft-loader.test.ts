@@ -244,26 +244,21 @@ test('a package that genuinely does not exist is not_found', async () => {
 
 /* ── the booking count is the same fail-open shape, one level out ───────────*/
 
+const OWN = healthy({ vendor_packages: { data: { package_id: 'pkg-1' }, error: null } });
+const BOOKED = { data: [{ booking_id: 'b-1', status: 'locked' }], error: null };
+
 test('an unreadable booking count is NULL, never 0 — 0 unfreezes a booked package', async () => {
-  // `?? 0` here is what let a BOOKED package open in structural-edit mode, and
-  // the `full` scope it unlocks is the branch that deletes every item row.
-  const failed = await countActiveBookings(
-    healthy({
-      event_vendor_packages: { data: null, error: { message: 'statement timeout' }, count: null },
-    }),
-    'pkg-1',
-  );
-  assert.equal(failed, null);
+  // Read as zero, a BOOKED package opens in structural-edit mode, and the
+  // `full` scope it unlocks is the branch that replaces every item row.
+  const failure = { data: null, error: { message: 'statement timeout' } };
+  const count = (session: Parameters<typeof countActiveBookings>[0], admin: Parameters<typeof countActiveBookings>[1]) => countActiveBookings(session, admin, 'vendor-1', 'pkg-1');
 
-  const missingCount = await countActiveBookings(
-    healthy({ event_vendor_packages: { data: null, error: null, count: null } }),
-    'pkg-1',
-  );
-  assert.equal(missingCount, null, 'a null count is unknown, not zero');
+  assert.equal(await count(OWN, healthy({ event_vendor_packages: failure })), null, 'the bookings did not answer');
+  assert.equal(await count(OWN, healthy({ event_vendor_packages: { data: null, error: null } })), null, 'no answer is unknown, not zero');
+  assert.equal(await count(OWN, healthy({ event_vendor_packages: BOOKED, event_vendors: failure })), null, 'the booking’s line did not answer');
+  assert.equal(await count(healthy({ vendor_packages: failure }), healthy({ event_vendor_packages: BOOKED })), null, 'the shop’s package did not answer');
+  assert.equal(await count(healthy({ vendor_packages: { data: null, error: null } }), healthy({ event_vendor_packages: BOOKED })), null, 'a package of another shop is never counted');
 
-  const real = await countActiveBookings(
-    healthy({ event_vendor_packages: { data: null, error: null, count: 3 } }),
-    'pkg-1',
-  );
-  assert.equal(real, 3, 'a real count still comes through — the guard is not vacuous');
+  const real = await count(OWN, healthy({ event_vendor_packages: BOOKED, event_vendors: { data: [], error: null } }));
+  assert.equal(real, 1, 'a real count still comes through — the guard is not vacuous');
 });

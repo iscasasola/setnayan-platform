@@ -336,7 +336,7 @@ export function PackageEditor({
         return;
       }
       if (res.status === 'frozen') {
-        setServerError(`Someone has already booked this bundle, so its contents are locked. Changed: ${res.changed.join(', ')}. Make a new bundle instead.`);
+        setServerError('A couple has booked this bundle, so its contents and price stay as agreed. Nothing was saved. You can still change its name, or make a new bundle.');
         return;
       }
       if (res.status === 'invalid') {

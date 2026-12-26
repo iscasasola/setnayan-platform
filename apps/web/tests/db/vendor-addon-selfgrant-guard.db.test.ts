@@ -301,13 +301,13 @@ test('an ordinary profile edit by the vendor is UNAFFECTED', async () => {
   const { uid, vendorProfileId } = await newVendor('ordinary-edit@guard.test');
   await asVendor(uid);
   await db.query(
-    `UPDATE public.vendor_profiles SET tagline = 'Renamed Studio'
+    `UPDATE public.vendor_profiles SET business_owner_name = 'Renamed Studio'
       WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   await reset();
   const r = await db.query<{ n: string }>(
-    `SELECT tagline AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
+    `SELECT business_owner_name AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   assert.equal(r.rows[0]!.n, 'Renamed Studio');
@@ -327,14 +327,14 @@ test('an edit that RE-STATES an add-on column at its current value is allowed', 
   await asVendor(uid);
   await db.query(
     `UPDATE public.vendor_profiles
-        SET tagline = 'Echo Studio',
+        SET business_owner_name = 'Echo Studio',
             booth_addon_expires_at = '2099-01-01T00:00:00Z'
       WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   await reset();
   const r = await db.query<{ n: string }>(
-    `SELECT tagline AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
+    `SELECT business_owner_name AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   assert.equal(r.rows[0]!.n, 'Echo Studio');
@@ -537,13 +537,13 @@ test('an ordinary vendor edit that RE-STATES tier_source is still allowed', asyn
   await asVendor(uid);
   await db.query(
     `UPDATE public.vendor_profiles
-        SET tagline = 'Echoed Source', tier_source = 'admin_comp'
+        SET business_owner_name = 'Echoed Source', tier_source = 'admin_comp'
       WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   await reset();
   const r = await db.query<{ n: string }>(
-    `SELECT tagline AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
+    `SELECT business_owner_name AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
     [vendorProfileId],
   );
   assert.equal(r.rows[0]!.n, 'Echoed Source');

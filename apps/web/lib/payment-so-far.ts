@@ -12,19 +12,19 @@ export type PaymentSoFar = {
 
 /**
  * What was already paid towards one bill, so it never asks for the same money twice. `null` = nothing was sent or
- * received, and the bill is drawn as it always was. A rejected payment, one we asked to be sent again, and the bill's
- * own placeholder row (`paymentWasLogged`) do not count. Display only. PURE.
+ * received, and the bill is drawn as it always was. A matched payment is money received, with or without a reference; a
+ * pending one counts only with evidence, since the bill's own placeholder row is pending too (`paymentWasLogged`). A
+ * rejected one, and one we asked to be sent again, never count. A refund leaves the payment matched and closes the
+ * ORDER, so ask only about an order that still takes payments. Display only. PURE.
  */
 export function paymentSoFar(
   payments: ReadonlyArray<PaymentEvidence & { amount_php: number | string }>,
   duePhp: number,
 ): PaymentSoFar | null {
-  const centavos = (status: string) =>
-    payments
-      .filter((p) => p.status === status && paymentWasLogged(p))
-      .reduce((n, p) => n + Math.round(Number(p.amount_php) * 100), 0);
-  const sent = centavos('pending');
-  const received = centavos('matched');
+  const centavos = (rows: ReadonlyArray<{ amount_php: number | string }>) =>
+    rows.reduce((n, p) => n + Math.round(Number(p.amount_php) * 100), 0);
+  const sent = centavos(payments.filter((p) => p.status === 'pending' && paymentWasLogged(p)));
+  const received = centavos(payments.filter((p) => p.status === 'matched'));
   if (sent <= 0 && received <= 0) return null;
   return { sentPhp: sent / 100, receivedPhp: received / 100, leftPhp: Math.max(0, Math.round(duePhp * 100) - received - sent) / 100 };
 }
@@ -43,4 +43,5 @@ export function paymentSoFarWords({ sentPhp, receivedPhp, leftPhp }: PaymentSoFa
 }
 
 /** Said in place of the pay button once a part was received: the payment page cannot take the rest. */
-export const REST_WORDS = 'Put the reference code in the note. We mark it paid once we see the rest.';
+export const REST_WORDS =
+  'Send it to the same account as before, and put the reference code in the note. We mark it paid once we see the rest.';

@@ -8,6 +8,7 @@ import { FileUpload } from '@/app/_components/file-upload';
 import { CopyButton } from '@/app/_components/copy-button';
 import { createClient } from '@/lib/supabase/server';
 import { payPath } from '@/lib/pay-path';
+import { canLogPaymentAgainstOrder } from '@/lib/order-promotion-rule';
 import { paymentSoFar, paymentSoFarWords, REST_WORDS } from '@/lib/payment-so-far';
 import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
 import { paymentProofPolicy } from '@/lib/r2-client-ref';
@@ -70,7 +71,8 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   ]);
   const totals = computeOrderTotals(order, payments);
   // What was sent or received already: the page says so, and stops asking for the same money.
-  const soFar = paymentSoFar(payments, totals.gross);
+  // Not on a closed order: a refund leaves its payment matched.
+  const soFar = canLogPaymentAgainstOrder(order.status) ? paymentSoFar(payments, totals.gross) : null;
   const covered = soFar !== null && soFar.leftPhp === 0;
 
   // Whose name will the buyer actually see on the transfer screen? Take it from
@@ -369,7 +371,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           the receipt, cancelling, and the payment log below. */}
       {/* The payment page is closed while a payment is checked, and cannot take the rest of a part we received, so neither
           has a button. Sent in full is said by "Verifying your payment" above when that shows. */}
-      {soFar && order.status !== 'cancelled' && (soFar.sentPhp > 0 ? !(covered && awaitingVerification) : !covered) ? (
+      {soFar && (soFar.sentPhp > 0 ? !(covered && awaitingVerification) : !covered) ? (
         <section className="py-2 space-y-3" data-paid-so-far={covered ? 'covers' : soFar.sentPhp > 0 ? 'sent' : 'received'}>
           <p role="status" className="text-sm font-semibold text-ink">
             {paymentSoFarWords(soFar)}

@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
+import { canLogPaymentAgainstOrder } from '@/lib/order-promotion-rule';
+import { paymentRowFor } from '@/lib/order-mint-identity';
+import { isFeeOrderPayable } from '@/lib/vendor-booking-fees';
 import { paymentSoFar, paymentSoFarWords, REST_WORDS } from '@/lib/payment-so-far';
 
 (globalThis as unknown as { React: unknown }).React = React;
@@ -82,6 +85,27 @@ test('a part was received: the bill asks for the rest only, and has no button to
   assert.doesNotMatch(all, ASKS);
 });
 
+// SABOTAGE: count a matched row only with evidence → RED. The bill would ask for the full amount again.
+test('a payment Admin recorded with no reference counts as received', async () => {
+  // The row `recordPaymentReceived` writes, through the same helper, then matched by the approval.
+  const row = paymentRowFor(
+    { userId: 'u1', verifiedOrderId: 'o1' },
+    { amount_php: 1000, channel: 'gcash', reference_number: null, paid_at: '2026-12-26', client_idempotency_key: null },
+  );
+  const recorded = { payment_id: 'p1', screenshot_url: null, reviewed_at: null, ...row, status: 'matched' as const };
+  assert.deepEqual(paymentSoFar([recorded], 1337.5), { sentPhp: 0, receivedPhp: 1000, leftPhp: 337.5 });
+  assert.deepEqual(paymentSoFar([{ amount_php: 1000, status: 'matched' }], 1337.5)?.receivedPhp, 1000);
+  assert.match(await bill([recorded]), /₱337\.50 is left\.</);
+});
+
+test('a refund closes the order, so its matched payment is not said to be received', async () => {
+  for (const status of ['refunded', 'cancelled', 'lapsed'] as const) {
+    assert.equal(canLogPaymentAgainstOrder(status), false, status);
+    assert.equal(isFeeOrderPayable(status), false, status);
+  }
+  assert.doesNotMatch(await bill([pay(1000, 'matched')], { payable: false }), /data-paid-so-far/);
+});
+
 test('a rejected payment does not count, nor one we asked to be sent again, nor the bill’s own empty row', async () => {
   for (const p of [pay(1337.5, 'rejected'), pay(1337.5, 'resubmit_requested'), pay(1337.5, 'pending', { reference_number: null })]) {
     const html = await bill([p]);
@@ -106,7 +130,7 @@ test('a bill that is settled says nothing about sending', async () => {
 // SABOTAGE: drop `!sent` from the order page's pay section → RED.
 test('the page of any other order does the same', () => {
   const src = readFileSync('app/dashboard/[eventId]/orders/[orderId]/page.tsx', 'utf8');
-  assert.match(src, /const soFar = paymentSoFar\(payments, totals\.gross\);\s*const covered = soFar !== null && soFar\.leftPhp === 0;/);
+  assert.match(src, /const soFar = canLogPaymentAgainstOrder\(order\.status\) \? paymentSoFar\(payments, totals\.gross\) : null;\s*const covered = soFar !== null && soFar\.leftPhp === 0;/);
   assert.match(src, /totals\.remaining > 0 && !soFar && order\.status !== 'cancelled'/);
   assert.match(src, /label: 'Amount to send', shown: formatPhp\(soFar\.leftPhp\), value: soFar\.leftPhp\.toFixed\(2\)/);
   assert.match(src, /\{REST_WORDS\}/);

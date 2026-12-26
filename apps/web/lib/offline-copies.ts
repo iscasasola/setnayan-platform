@@ -386,10 +386,11 @@ export type OfflineRegistry = {
   /** `versions`: the copy version each kept page's HTML carried (only pages that carry one — `COPY_VERSION_ATTR`).
    *  `absent`: 📶 R18 — a hub page this viewer cannot open (the server answered with a forward to another page of the
    *  event, or a 404), and when that was last asked. Nothing is kept for it, and it is not missing from the copy.
-   *  `builds`: 🧩 the build each kept page is from — the worker saves it again after an update, however fresh. */
+   *  `builds`: 🧩 the build each kept page is from — the worker saves it again after an update, however fresh.
+   *  `late`: the code files that arrived after the page — kept to the last when the phone's store is full. */
   events: Record<
     string,
-    { until: number; pages: Record<string, number>; versions?: Record<string, string>; absent?: Record<string, number>; builds?: Record<string, string> }
+    { until: number; pages: Record<string, number>; versions?: Record<string, string>; absent?: Record<string, number>; builds?: Record<string, string>; late?: { build: string | null; files: string[] } }
   >;
 };
 

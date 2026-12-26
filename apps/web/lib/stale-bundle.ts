@@ -80,6 +80,7 @@
 
 import { unstable_isUnrecognizedActionError } from 'next/navigation';
 import { LOADED_BUILD_VERSION } from '@/lib/build-version';
+import { onSignalBack } from '@/lib/signal-back';
 
 /** Error shapes a browser produces when the JS it wants is no longer deployed. */
 const STALE_PATTERNS = [
@@ -303,7 +304,7 @@ function pageNow() {
   return {
     path: typeof window === 'undefined' ? '' : (window.location?.pathname ?? ''),
     signal: !noSignalNow(),
-    whenSignal: (go: () => void) => window.addEventListener('online', go, { once: true }),
+    whenSignal: (go: () => void) => void onSignalBack(go),
   };
 }
 
@@ -480,8 +481,7 @@ export function recoverStaleTab(error: unknown): boolean {
     if (isDeploymentSkewError(error)) return reloadForDeploymentSkew(storage, reload, error);
     if (isStaleBundleError(error)) return reloadForStaleBundle(storage, reload);
     if (isInterruptedRequestError(error)) {
-      const whenOnline = (go: () => void) => window.addEventListener('online', go, { once: true });
-      return reloadForInterruptedRequest(storage, reload, navigator.onLine !== false, whenOnline);
+      return reloadForInterruptedRequest(storage, reload, !noSignalNow(), (go) => void onSignalBack(go));
     }
   } catch {
     // Storage refused outright: no marker means no safe one-shot, so no reload — the card shows as before.

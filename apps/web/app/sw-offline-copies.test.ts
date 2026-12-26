@@ -1173,11 +1173,11 @@ test('M7 · the page says "Saved" on the early note only after Cache Storage hol
   // On the note, the registry (this version) AND each page's own entry are read before the mark moves.
   assert.match(
     hook,
-    /const kept = await readKept\(viewer, eventId, firstPaths, version\);\s*if \(kept\.savedAt === null \|\| !\(await keepLoadedCode\(\)\)\?\.ok\) return;\s*if \(kept\.savedAt === null \|\| kept\.stale \|\| !\(await pagesHeld\(firstPaths\)\) \|\| settled\) return;\s*setSavedAt\(kept\.savedAt\);\s*setStale\(false\);\s*setNow\(Date\.now\(\)\);\s*setPhase\('saved'\);/,
+    /const kept = await readKept\(viewer, eventId, firstPaths, version\);\s*if \(kept\.savedAt === null \|\| !\(await keepLoadedCode\(viewer, eventId\)\)\?\.ok\) return;\s*if \(kept\.savedAt === null \|\| kept\.stale \|\| !\(await pagesHeld\(firstPaths\)\) \|\| settled\) return;\s*setSavedAt\(kept\.savedAt\);\s*setStale\(false\);\s*setNow\(Date\.now\(\)\);\s*setPhase\('saved'\);/,
   );
   assert.match(hook, /await cache\.match\(new URL\(p, window\.location\.origin\)\.href\)/, 'pagesHeld no longer reads each page’s entry');
   // A note landing after the final answer never overrides it.
-  assert.match(hook, /const code = answer\?\.ok \? await keepLoadedCode\(\) : null;\s*settled = true;\s*const kept = await readKept\(viewer, eventId, key\.split\('\|'\), version\);/);
+  assert.match(hook, /const code = answer\?\.ok \? await keepLoadedCode\(viewer, eventId\) : null;\s*settled = true;\s*const kept = await readKept\(viewer, eventId, key\.split\('\|'\), version\);/);
   assert.match(hook, /\.\.\.\(firstPaths\.length \? \{ first: firstPaths \} : \{\}\)/);
   const mark = readFileSync(path.join(import.meta.dirname, '_components', 'offline-ready', 'hub-saved-mark.tsx'), 'utf8');
   assert.match(mark, /first: guestHubFirstPaths\(base\),/, 'the guest’s hub mark no longer names the pages it is on');
@@ -1299,6 +1299,43 @@ test('🧩 a page from before an update cannot call the newer copy saved — and
   await hubSave(w, HUB_PAGES, { build: runtimeOf('B1') });
   assert.equal(w.server.sent.filter((u) => !u.startsWith('/_next/')).length, 0, 'every page was rendered again for an old tab');
   assert.equal((await hubSave(w, HUB_PAGES, { build: runtimeOf('B2') }))?.ok, true);
+});
+
+test('🧩 a list too long to keep is never cut and called saved', async () => {
+  const w = guestWorker();
+  const many = Array.from({ length: 1001 }, (_, i) => `/_next/static/chunks/${i}-0123456789.js`);
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: many }))?.ok, false);
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: many.slice(1) }))?.ok, true);
+  assert.ok(codeKept(w).includes('/_next/static/chunks/1000-0123456789.js'));
+  assert.match(readFileSync(SW_FILE, 'utf8'), /const OFFLINE_WARM_MAX = 1000;/);
+});
+
+test('🔒 browsing on after a save never throws away what the saved pages need — with a full store it goes last', async () => {
+  const w = guestWorker();
+  const script = (p: string) => w.dispatch('fetch', { request: { method: 'GET', url: `${ORIGIN}${p}`, destination: 'script', mode: 'no-cors', referrer: '', headers: new Headers() } });
+  await hubSave(w);
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', viewer: GUEST, eventId: SLUG, code: [LATE] }))?.ok, true);
+  // A store with room for 50 files (the real one: 1,500 files and 100 MB; a saved Hub is ~106 files and ~4 MB).
+  vm.runInContext('IMMUTABLE_LIMITS.maxEntries = 50', w.context());
+  for (let i = 0; i < 200; i += 1) {
+    w.clock.now += 1000;
+    await script(`/_next/static/chunks/other${i}-0123456789.js`);
+  }
+  const left = codeKept(w).filter((p) => p.startsWith('/_next/'));
+  assert.ok(left.length <= 50, `the store grew to ${left.length}`);
+  assert.ok(left.includes(appCode('B1')) && left.includes(LATE), 'a saved page lost its code to pages opened after it');
+  assert.ok(left.includes('/_next/static/chunks/other199-0123456789.js') && !left.includes('/_next/static/chunks/other0-0123456789.js'));
+  w.server.down = true;
+  assert.ok((await w.nav(BASE)).copy);
+  assert.equal(await (await script(LATE)).response?.text(), `code ${LATE}`);
+  // The event is over: nothing holds them any more.
+  w.server.down = false;
+  w.clock.now += 11 * 24 * HOUR;
+  for (let i = 200; i < 260; i += 1) {
+    w.clock.now += 1000;
+    await script(`/_next/static/chunks/other${i}-0123456789.js`);
+  }
+  assert.ok(!codeKept(w).includes(LATE));
 });
 
 test('🧩 every saved mark hands on why a save did not land, and a desk keeps what its Scan needs', () => {

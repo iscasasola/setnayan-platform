@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { loadedCode, rememberEveryLoadScript } from './loaded-code';
 import { MISSING_FILE_WORDS, STALE_RELOAD_KEY, missingFileState, recoverStaleTab, reloadForStaleBundle } from './stale-bundle';
 import { stripComments } from './strip-comments';
 import { whenItLoads } from './when-it-loads';
@@ -23,29 +24,46 @@ const read = (f: string) => stripComments(readFileSync(join(import.meta.dirname,
 /** A phone: its storage, whether it has a signal, whether the page on screen is the saved copy. */
 function phone(o: { online?: boolean; copy?: boolean } = {}) {
   const store = new Map<string, string>();
-  const online: Array<() => void> = [];
+  const heard = new Map<string, Set<() => void>>();
+  const on = (t: string, fn: () => void) => void (heard.get(t) ?? heard.set(t, new Set()).get(t)!).add(fn);
+  const off = (t: string, fn: () => void) => void heard.get(t)?.delete(fn);
+  const asked: string[] = [];
+  const net = { through: false };
   let reloads = 0;
   const g = globalThis as unknown as Record<string, unknown>;
-  const before = { window: g.window, document: g.document, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  const before = { window: g.window, document: g.document, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), fetch: globalThis.fetch, random: Math.random };
+  Math.random = () => 0;
+  g.fetch = async (u: string) => {
+    asked.push(u);
+    if (!net.through) throw new TypeError('Failed to fetch');
+    return new Response(JSON.stringify({ ok: true }));
+  };
   const nav = { onLine: o.online ?? true };
   const dataset: Record<string, string> = o.copy ? { snSavedCopy: '1' } : {};
   g.window = {
     sessionStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
     location: { pathname: '/ana-ben/seat', reload: () => void (reloads += 1) },
-    addEventListener: (t: string, fn: () => void) => void (t === 'online' && online.push(fn)),
+    addEventListener: on,
+    removeEventListener: off,
   };
-  g.document = { documentElement: { dataset } };
+  g.document = { documentElement: { dataset }, visibilityState: 'visible', addEventListener: on, removeEventListener: off };
   Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true });
   return {
     store,
     reloads: () => reloads,
-    signalBack: () => {
-      nav.onLine = true;
-      for (const fn of online.splice(0)) fn();
+    asked,
+    /** The phone says something happened (`online`, or the page came to the front); `through`: requests really get out. */
+    event: async (t: 'online' | 'visibilitychange', through: boolean) => {
+      net.through = through;
+      if (t === 'online') nav.onLine = true;
+      for (const fn of [...(heard.get(t) ?? [])]) fn();
+      await new Promise((r) => setTimeout(r, 15));
     },
     /** What `DeferredObservability` does each time a page has drawn. */
     drawn: () => store.delete(STALE_RELOAD_KEY),
     done: () => {
+      Math.random = before.random;
+      g.fetch = before.fetch;
       g.window = before.window;
       g.document = before.document;
       if (before.navigator) Object.defineProperty(globalThis, 'navigator', before.navigator);
@@ -54,7 +72,7 @@ function phone(o: { online?: boolean; copy?: boolean } = {}) {
   };
 }
 
-test('no signal: never reloaded, however often the page draws and fails — one reload when the signal is back', () => {
+test('no signal: never reloaded, however often the page draws and fails — one reload when the signal is back', async () => {
   const p = phone({ online: false, copy: true });
   try {
     for (let i = 0; i < 20; i += 1) {
@@ -63,22 +81,83 @@ test('no signal: never reloaded, however often the page draws and fails — one 
     }
     assert.equal(p.reloads(), 0);
     assert.equal(missingFileState(chunk()), 'no-signal');
-    p.signalBack();
+    await p.event('online', false);
+    assert.equal(p.reloads(), 0, 'joining a network with nothing behind it is not a signal');
+    await p.event('visibilitychange', true);
     assert.equal(p.reloads(), 1, 'twenty failures waited: one reload');
+    assert.deepEqual(p.asked, ['/health', '/health'], 'twenty waiting, one watch');
+    await p.event('online', true);
+    assert.equal(p.asked.length, 2, 'nothing waits any more: nothing is asked');
   } finally {
     p.done();
   }
 });
 
-test('the saved copy opened on a dead network that still says "connected" is no signal too', () => {
+test('the saved copy opened on a dead network that still says "connected" is no signal too — and it opens by itself without any "online"', async () => {
   const p = phone({ online: true, copy: true });
   try {
     recoverStaleTab(chunk());
     assert.equal(p.reloads(), 0);
     assert.equal(missingFileState(chunk()), 'no-signal');
+    await p.event('visibilitychange', true);
+    assert.equal(p.reloads(), 1);
   } finally {
     p.done();
   }
+});
+
+test('a venue’s sign-in page is not our answer, and the asking is gentle and spread', async () => {
+  const src = read('lib/signal-back.ts');
+  assert.match(src, /EVERY_MS = 25_000;[\s\S]*SPREAD_MS = 10_000;[\s\S]*SOON_SPREAD_MS = 4_000;/);
+  assert.equal((src.match(/Math\.random\(\)/g) ?? []).length, 3, 'every wait is spread');
+  assert.match(src, /visibilityState === 'hidden'\) return;/, 'asked while nobody is looking');
+  const p = phone({ online: true, copy: true });
+  try {
+    (globalThis as unknown as Record<string, unknown>).fetch = async () => new Response('<html>Welcome to Hotel Wi-Fi</html>');
+    recoverStaleTab(chunk());
+    await p.event('visibilitychange', true);
+    assert.equal(p.reloads(), 0);
+    (globalThis as unknown as Record<string, unknown>).fetch = async () => new Response('{"ok":true}');
+    await p.event('visibilitychange', true);
+    assert.equal(p.reloads(), 1);
+  } finally {
+    p.done();
+  }
+  // The worker leaves it to the network, and no sign-in or address rule answers it.
+  assert.match(read('public/sw.js'), /url\.pathname === '\/health' \|\|/);
+  assert.match(read('app/health/route.ts'), /ok: true/);
+});
+
+/** A document with `n` pictures loaded before the late file. */
+function loads(n: number, remember: boolean) {
+  const g = globalThis as unknown as Record<string, unknown>;
+  let limit = 250;
+  const list: Array<{ name: string }> = [];
+  const add = (name: string) => void (list.length < limit && list.push({ name }));
+  const before = { window: g.window, document: g.document, performance: Object.getOwnPropertyDescriptor(globalThis, 'performance') };
+  const win: Record<string, unknown> = { location: { href: 'https://www.setnayan.com/ana-ben', origin: 'https://www.setnayan.com' } };
+  const performance = { getEntriesByType: () => list, setResourceTimingBufferSize: (x: number) => void (limit = x) };
+  g.window = win;
+  g.document = { scripts: [{ src: 'https://www.setnayan.com/_next/static/chunks/webpack-0a1b2c3d.js' }], querySelectorAll: () => [] };
+  Object.defineProperty(globalThis, 'performance', { value: performance, configurable: true });
+  if (remember) new Function('window', 'performance', rememberEveryLoadScript)(win, performance);
+  for (let i = 0; i < n; i += 1) add(`https://img.setnayan.com/${i}.webp`);
+  add('https://www.setnayan.com/_next/static/chunks/97254-5c97ffa0.js?dpl=x');
+  const got = loadedCode();
+  g.window = before.window;
+  g.document = before.document;
+  Object.defineProperty(globalThis, 'performance', before.performance!);
+  return got;
+}
+
+test('300 pictures on the page: the late file is still on the list — and a full list is never taken for a whole one', () => {
+  assert.ok(loads(300, true)?.includes('/_next/static/chunks/97254-5c97ffa0.js?dpl=x'));
+  assert.equal(loads(300, false), null, 'the browser stopped remembering at 250 and the list said it was whole');
+  assert.ok(loads(20, false)?.length === 2);
+  assert.equal(loads(6000, true), null);
+  // First in <head>, before any file is asked for.
+  assert.match(read('app/layout.tsx'), /<head>\s*(?:\{\s*\}\s*)?<script dangerouslySetInnerHTML=\{\{ __html: rememberEveryLoadScript \}\} \/>/);
+  assert.match(read('app/_components/offline-ready/use-offline-copy.ts'), /const code = loadedCode\(\);\s*if \(!code\) return null;/);
 });
 
 test('with signal: one reload for this page and build, though the page draws in between — then the words and a button', () => {

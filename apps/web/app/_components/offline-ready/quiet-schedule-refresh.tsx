@@ -62,7 +62,7 @@ export function QuietScheduleRefresh({ viewer, copies }: { viewer: string; copie
         // One message; the worker saves a first copy or re-renders one older than 30 min, refuses an unread page.
         const build = loadedBuild();
         void askWorker({ type: 'OFFLINE_SAVE', viewer, eventId: c.eventKey, until, paths: [c.path], force: false, ...(build ? { build } : {}) }).then((a) =>
-          a?.ok ? keepLoadedCode() : null,
+          a?.ok ? keepLoadedCode(viewer, c.eventKey) : null,
         );
       }
     }, QUIET_AFTER_MS);

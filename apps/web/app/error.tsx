@@ -8,10 +8,12 @@ import {
   isInterruptedRequestError,
   isStaleBundleError,
   missingFileState,
+  noSignalNow,
   reloadForDeploymentSkew,
   reloadForInterruptedRequest,
   reloadForStaleBundle,
 } from '@/lib/stale-bundle';
+import { onSignalBack } from '@/lib/signal-back';
 import Link from 'next/link';
 import { CopyButton } from '@/app/_components/copy-button';
 import { isSchemaBlip } from '@/lib/read-retry';
@@ -65,8 +67,7 @@ export default function RootError({ error, reset }: Props) {
         // A request the phone cut off (lib/stale-bundle.ts's fourth shape — "Load failed",
         // 2026-10-06): one reload, and never into an offline page.
         const reload = () => window.location.reload();
-        const whenOnline = (go: () => void) => window.addEventListener('online', go, { once: true });
-        if (reloadForInterruptedRequest(window.sessionStorage, reload, navigator.onLine !== false, whenOnline)) return;
+        if (reloadForInterruptedRequest(window.sessionStorage, reload, !noSignalNow(), (go) => void onSignalBack(go))) return;
       }
     }
     // Sentry SDK auto-captures via the global handler. The `digest` is the

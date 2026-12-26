@@ -1,0 +1,81 @@
+/**
+ * 📶 WHEN THE SIGNAL IS REALLY BACK (27 Dec 2026).
+ *
+ * The browser's `online` event only says the phone joined a network. On a venue's Wi-Fi with nothing behind it the phone
+ * says "connected" the whole time, so that event never comes when the internet does. This asks: one tiny request to
+ * `/health`, which the worker (`public/sw.js`) leaves to the network and no cache answers. It is asked when the browser
+ * says `online`, when the page comes to the front, and about every 30 seconds while the page is in view.
+ *
+ * Spread on purpose: the moments differ per phone, so a room of guests does not ask in the same second. One watch serves
+ * everything on the page that waits, and it runs only while something does.
+ */
+const EVERY_MS = 25_000;
+const SPREAD_MS = 10_000;
+/** After `online` or coming to the front: not at once, and not all together. */
+const SOON_SPREAD_MS = 4_000;
+const GIVE_UP_MS = 8_000;
+
+const waiting = new Set<() => void>();
+let timer: ReturnType<typeof setTimeout> | null = null;
+let asking = false;
+
+/** Calls `go` once, when a request really gets through. Returns the way to stop waiting. */
+export function onSignalBack(go: () => void): () => void {
+  if (waiting.size === 0) {
+    window.addEventListener('online', askSoon);
+    document.addEventListener('visibilitychange', askSoon);
+    askIn(EVERY_MS + Math.random() * SPREAD_MS);
+  }
+  waiting.add(go);
+  return () => {
+    waiting.delete(go);
+    if (waiting.size === 0) rest();
+  };
+}
+
+function rest(): void {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  window.removeEventListener('online', askSoon);
+  document.removeEventListener('visibilitychange', askSoon);
+}
+
+function askIn(ms: number): void {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => void ask(), ms);
+}
+
+function askSoon(): void {
+  if (waiting.size > 0 && document.visibilityState !== 'hidden') askIn(Math.random() * SOON_SPREAD_MS);
+}
+
+async function ask(): Promise<void> {
+  // Out of sight nothing is asked: coming back to the front asks again (`askSoon`).
+  if (asking || waiting.size === 0 || document.visibilityState === 'hidden') return;
+  asking = true;
+  const back = await answers();
+  asking = false;
+  if (waiting.size === 0) return;
+  if (!back) {
+    askIn(EVERY_MS + Math.random() * SPREAD_MS);
+    return;
+  }
+  const all = [...waiting];
+  waiting.clear();
+  rest();
+  for (const go of all) go();
+}
+
+/** Our own server answered — not a venue's sign-in page, which answers anything with a page of its own. */
+async function answers(): Promise<boolean> {
+  const stop = new AbortController();
+  const late = setTimeout(() => stop.abort(), GIVE_UP_MS);
+  try {
+    const res = await fetch('/health', { cache: 'no-store', signal: stop.signal });
+    return res.ok && ((await res.json()) as { ok?: unknown }).ok === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(late);
+  }
+}

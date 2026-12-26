@@ -127,10 +127,11 @@ function immutableKey(url) {
 
 // Sized from a production build (2026-10-02): the host app + the Maker + the
 // supplier app (/dashboard + /site-editor + /vendor-dashboard, with every lazy
-// chunk) is ~570 files / ~11 MB; the WHOLE build is 1,181 files / ~20 MB. So
+// chunk) is ~570 files / ~11 MB; the WHOLE build is 1,181 files / ~20 MB (26 Dec 2026: 1,769 files / 44 MB, fonts and
+// styles included; a guest's saved Hub is ~106 files / ~4 MB, so two builds of it are under a tenth of either cap). So
 // 1,500 entries / 100 MB holds every page of the app plus a few deploys' worth
 // of replaced files. Evicted least-recently-requested first when EITHER cap is
-// passed; anything not requested for 30 days is pruned regardless.
+// passed, and what a saved page needs last of all; anything else not requested for 30 days is pruned regardless.
 const IMMUTABLE_LIMITS = {
   maxEntries: 1500,
   maxBytes: 100 * 1024 * 1024,
@@ -586,11 +587,17 @@ async function enforceImmutableLimits() {
   const now = Date.now();
   const victims = [];
   const kept = [];
+  const total = [...index.values()].reduce((sum, e) => sum + e.size, 0);
+  const something = index.size > IMMUTABLE_LIMITS.maxEntries || total > IMMUTABLE_LIMITS.maxBytes ||
+    [...index.values()].some((e) => now - e.at > IMMUTABLE_LIMITS.maxAgeMs);
+  if (!something) return 0;
+  const needed = await codeOfKeptCopies();
   for (const [key, e] of index) {
-    if (now - e.at > IMMUTABLE_LIMITS.maxAgeMs) victims.push(key);
+    if (now - e.at > IMMUTABLE_LIMITS.maxAgeMs && !needed.has(key)) victims.push(key);
     else kept.push([key, e]);
   }
-  kept.sort((a, b) => a[1].at - b[1].at);
+  // What a saved page needs goes last; the rest, least recently asked for first.
+  kept.sort((a, b) => Number(needed.has(a[0])) - Number(needed.has(b[0])) || a[1].at - b[1].at);
   let count = kept.length;
   let bytes = kept.reduce((sum, [, e]) => sum + e.size, 0);
   let i = 0;
@@ -867,7 +874,9 @@ const OFFLINE_MAX_PAGES = 13;
 const OFFLINE_AUTO_REFRESH_MS = 30 * 60 * 1000;
 // A save may not keep a copy for longer than this from now — `until` is the day after the event, at most ~3 days on.
 const OFFLINE_MAX_KEEP_MS = 10 * 24 * 60 * 60 * 1000;
-const OFFLINE_WARM_MAX = 250;
+// The most code files one page may name. Measured on the build of 26 Dec 2026: the largest page starts with 62 scripts, a
+// guest's Hub has loaded 95 files in all once it has settled. A list longer than this is never cut and called saved.
+const OFFLINE_WARM_MAX = 1000;
 
 function isOfflineCopyPath(path) {
   return offlineCopyEventId(path) !== undefined;
@@ -1252,7 +1261,7 @@ function pageCodeIn(html) {
   const seen = new Map();
   const re = /\/_next\/static\/(?:chunks|css|media)\/[^"'\s<>()\\]+/g;
   let m;
-  while ((m = re.exec(html)) && seen.size < OFFLINE_WARM_MAX) {
+  while ((m = re.exec(html))) {
     const address = m[0].replace(/&amp;.*$/, '');
     const pathOnly = address.split('?')[0];
     if (IMMUTABLE_PATH.test(pathOnly) && PAGE_CODE_FILE.test(pathOnly) && !seen.has(pathOnly)) seen.set(pathOnly, address);
@@ -1269,6 +1278,7 @@ function pageBuildIn(html) {
 // Puts these code files in IMMUTABLE_CACHE and says whether every one is REALLY there afterwards — read back from the
 // cache, never assumed: a file that could not be fetched, or that the phone had no room for, is a copy that will not open.
 async function keepCode(addresses) {
+  if (addresses.length > OFFLINE_WARM_MAX) return false;
   const after = [];
   const urls = [];
   for (const address of addresses) {
@@ -1296,18 +1306,57 @@ async function keepCode(addresses) {
   }
 }
 
+// Which late files this event's copy needs, beside those its pages name (`codeOfKeptCopies`). One list per build.
+async function rememberLateCode(data, addresses) {
+  const reg = await loadOfflineRegistry();
+  const ev = reg.viewer === data.viewer ? reg.events[data.eventId] : null;
+  if (!ev) return;
+  const files = addresses.map((a) => a.split('?')[0]);
+  const build = files.find((f) => pageBuildIn(f) === f) || null;
+  const before = ev.late && ev.late.build === build && Array.isArray(ev.late.files) ? ev.late.files : [];
+  const all = new Set([...before, ...files]);
+  if (all.size === before.length || all.size > 4 * OFFLINE_WARM_MAX) return;
+  ev.late = { build, files: [...all] };
+  await writeOfflineRegistry();
+}
+
+// 🔒 Every code file a kept page needs — the last to be thrown away when the store is full (`enforceImmutableLimits`).
+// Read off the kept pages themselves, so it cannot disagree with them. Only asked when something must go.
+async function codeOfKeptCopies() {
+  const keys = new Set();
+  const add = (path) => keys.add(self.location.origin + path);
+  try {
+    const reg = await loadOfflineRegistry();
+    const cache = await caches.open(OFFLINE_PAGES_CACHE);
+    const now = Date.now();
+    for (const id of Object.keys(reg.events)) {
+      const ev = reg.events[id];
+      if (!ev || !(ev.until > now)) continue;
+      for (const f of (ev.late && ev.late.files) || []) add(f);
+      for (const p of Object.keys(ev.pages || {})) {
+        const kept = await cache.match(offlinePageKey(p));
+        if (kept) for (const a of pageCodeIn(await kept.text())) add(a.split('?')[0]);
+      }
+    }
+  } catch {
+    // The copies could not be read: least recently asked for goes first, as for everything else.
+  }
+  return keys;
+}
+
 // `OFFLINE_CODE` — 🧩 THE FILES THAT ARRIVE AFTER THE PAGE (27 Dec 2026). A page's HTML names only the code it starts with;
 // small pieces are asked for once it has drawn, and on a phone's first visit that is before this worker answers for the
 // page. The page therefore names every code file it has loaded, and "Saved for offline" waits for this answer.
-async function keepLoadedCode(data) {
+async function keepLoadedCode(data, after) {
   const asked = Array.isArray(data.code) ? data.code : [];
   const addresses = [];
   for (const a of asked) {
     if (typeof a !== 'string' || !a.startsWith('/_next/static/')) continue;
-    if (IMMUTABLE_PATH.test(a.split('?')[0]) && addresses.length < OFFLINE_WARM_MAX) addresses.push(a);
+    if (IMMUTABLE_PATH.test(a.split('?')[0])) addresses.push(a);
   }
   const refusedBefore = refusedSpace;
   const ok = addresses.length > 0 && (await keepCode(addresses));
+  if (ok) after(() => rememberLateCode(data, addresses));
   return { ok, full: !ok && refusedSpace > refusedBefore, savedAt: null, failed: [] };
 }
 
@@ -2066,7 +2115,8 @@ self.addEventListener('message', (event) => {
     }
     if (data.type === 'OFFLINE_CODE') {
       // Not behind the copies' lock: the first pages say "Saved" while the rest are still being asked for (M7).
-      event.waitUntil(keepLoadedCode(data).then(reply, () => reply({ ok: false, savedAt: null, failed: [] })));
+      const after = (work) => event.waitUntil(withOfflineLock(work).catch(() => undefined));
+      event.waitUntil(keepLoadedCode(data, after).then(reply, () => reply({ ok: false, savedAt: null, failed: [] })));
       return;
     }
     // 🎟 The page says whose it is (its viewer is drawn by the server: the seal's own rule) — its ticket may be opened to it.

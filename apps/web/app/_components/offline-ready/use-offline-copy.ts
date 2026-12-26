@@ -126,8 +126,10 @@ export async function askWorker(
  * 🧩 The code this page has loaded so far, kept too — the late pieces no page's HTML names (`lib/loaded-code.ts`). Asked
  * twice at most: right after an update the older worker may still be the one listening, and it does not know the question.
  */
-export async function keepLoadedCode(): Promise<SaveAnswer | null> {
-  const ask = () => askWorker({ type: 'OFFLINE_CODE', code: loadedCode() }, null, CODE_TIMEOUT_MS);
+export async function keepLoadedCode(viewer: string, eventId: string): Promise<SaveAnswer | null> {
+  const code = loadedCode();
+  if (!code) return null;
+  const ask = () => askWorker({ type: 'OFFLINE_CODE', viewer, eventId, code }, null, CODE_TIMEOUT_MS);
   return (await ask()) ?? (await ask());
 }
 
@@ -216,7 +218,7 @@ export function useOfflineCopy({
       const onFirst = firstPaths.length
         ? async () => {
             const kept = await readKept(viewer, eventId, firstPaths, version);
-            if (kept.savedAt === null || !(await keepLoadedCode())?.ok) return;
+            if (kept.savedAt === null || !(await keepLoadedCode(viewer, eventId))?.ok) return;
             // Never "Saved" on the worker's word alone: the registry must name these pages (of this version) AND each
             // page's own entry must be in Cache Storage.
             if (kept.savedAt === null || kept.stale || !(await pagesHeld(firstPaths)) || settled) return;
@@ -245,7 +247,7 @@ export function useOfflineCopy({
           onFirst ? () => void onFirst() : null,
         );
         // 🧩 The files that arrived after the page: listed now, when they have.
-        const code = answer?.ok ? await keepLoadedCode() : null;
+        const code = answer?.ok ? await keepLoadedCode(viewer, eventId) : null;
         settled = true;
         const kept = await readKept(viewer, eventId, key.split('|'), version);
         setSavedAt(kept.savedAt);

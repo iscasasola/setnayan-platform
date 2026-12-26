@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import { onSignalBack } from '@/lib/signal-back';
 import { isStaleBundleError, noSignalNow } from '@/lib/stale-bundle';
 
 /**
@@ -41,5 +42,5 @@ function Nothing(): null {
 }
 
 function nextSignal(): Promise<void> {
-  return new Promise((resolve) => window.addEventListener('online', () => resolve(), { once: true }));
+  return new Promise((resolve) => void onSignalBack(resolve));
 }

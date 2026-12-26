@@ -8,10 +8,12 @@ import {
   isInterruptedRequestError,
   isStaleBundleError,
   missingFileState,
+  noSignalNow,
   reloadForDeploymentSkew,
   reloadForInterruptedRequest,
   reloadForStaleBundle,
 } from '@/lib/stale-bundle';
+import { onSignalBack } from '@/lib/signal-back';
 
 // Global error boundary — Next.js mounts this when the root layout itself
 // throws (the only error class root error.tsx can't catch, because it lives
@@ -55,8 +57,7 @@ export default function GlobalError({ error, reset }: Props) {
         // A request the phone cut off (lib/stale-bundle.ts's fourth shape — "Load failed",
         // 2026-10-06): one reload, and never into an offline page.
         const reload = () => window.location.reload();
-        const whenOnline = (go: () => void) => window.addEventListener('online', go, { once: true });
-        if (reloadForInterruptedRequest(window.sessionStorage, reload, navigator.onLine !== false, whenOnline)) return;
+        if (reloadForInterruptedRequest(window.sessionStorage, reload, !noSignalNow(), (go) => void onSignalBack(go))) return;
       }
     }
     if (process.env.NODE_ENV === 'development') {
@@ -184,11 +185,9 @@ export default function GlobalError({ error, reset }: Props) {
               {words ? words.button : 'Try again'}
             </button>
             {words ? null : (
-              // eslint-disable-next-line @next/next/no-html-link-for-pages --
-              // global-error mounts when the root layout itself has crashed.
-              // The Next.js router context may not be available, so a raw <a>
-              // with full-page navigation is the safe fallback. <Link> would
-              // depend on the same machinery that just died.
+              // global-error mounts when the root layout itself has crashed. The Next.js router context may not be available, so a
+              // raw <a> with full-page navigation is the safe fallback. <Link> would depend on the same machinery that just died.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a
                 href="/"
                 style={{

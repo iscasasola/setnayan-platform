@@ -35,7 +35,7 @@
  *                                          the same phone, can end it
  *   cam-held     {slot}                    a viewer has this camera now: the others stop asking for it
  *   runner-*     {id, …}                   which of several open control rooms runs the show (lib/panood-one-runner.ts);
- *                                          only that one answers a phone
+ *                                          only that one answers a phone. On a channel of the control rooms' own
  * A viewer that HAD a camera and lost its connection says `viewer-hello {slot}` again until it is back
  * (lib/panood-camera-returns.ts). A phone answers a hello without a slot, or with its own.
  */
@@ -103,6 +103,12 @@ function signalChannelName(eventId: string): string {
   return `panood-rtc:${eventId}`;
 }
 
+/** Where the control rooms settle who runs the show (`runner-*`). The hosts and their team join it; a camera phone does
+ *  not (migration `the_control_rooms_have_a_channel`). */
+function screensChannelName(eventId: string): string {
+  return `panood-rtc:${eventId}:screens`;
+}
+
 /**
  * Channel options for the signaling topic.
  *
@@ -133,7 +139,7 @@ function signalChannelConfig() {
 function sayLast(
   supabase: ReturnType<typeof createClient>,
   channel: RealtimeChannel,
-  eventId: string,
+  topic: string,
   event: string,
   payload: Record<string, unknown>,
 ): void {
@@ -146,7 +152,7 @@ function sayLast(
         apikey: supabase.realtime.apiKey ?? '',
         Authorization: `Bearer ${supabase.realtime.accessTokenValue ?? ''}`,
       },
-      body: JSON.stringify({ messages: [{ topic: signalChannelName(eventId), event, payload, private: true }] }),
+      body: JSON.stringify({ messages: [{ topic, event, payload, private: true }] }),
     }).catch(() => {});
   } catch {
     // Not said: the screen goes on asking for a while, which harms nothing.
@@ -315,7 +321,7 @@ export function publishPanoodCamera({
   let saidGoodbye = false;
   const onPageHide = (e: PageTransitionEvent) => {
     if (!pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' })) return;
-    if (!closed) sayLast(supabase, channel, eventId, 'cam-bye', { slot, key });
+    if (!closed) sayLast(supabase, channel, signalChannelName(eventId), 'cam-bye', { slot, key });
     saidGoodbye = true;
   };
   const onPageBack = () => {
@@ -415,18 +421,31 @@ export function watchPanoodCameras({
     for (const slot of returns.due(settingUp)) send('viewer-hello', { slot });
   };
 
+  const screens: RealtimeChannel = supabase.channel(screensChannelName(eventId), signalChannelConfig());
+  let screensOpened = false;
+
   let listed: readonly string[] = [];
+  let toCall = false; // it runs the show, and has not called the cameras since
+  const callCameras = () => {
+    if (!toCall || closed || channel.state !== 'joined') return;
+    toCall = false;
+    send('viewer-hello', {});
+    returns.expect(listed);
+    askTimer ??= setInterval(askBack, 1_000);
+  };
   const runner = oneRunner({
     id: crypto.randomUUID(),
-    send,
+    send: (event, payload) => {
+      if (screens.state === 'joined') void screens.send({ type: 'broadcast', event, payload });
+    },
     hasPictures: () => [...pcs.values()].some((pc) => pc.connectionState === 'connected'),
     onRole: (role) => {
       if (closed) return;
       if (role === 'runs') {
-        send('viewer-hello', {});
-        returns.expect(listed);
-        askTimer ??= setInterval(askBack, 1_000);
+        toCall = true;
+        callCameras();
       } else if (role === 'stands-by') {
+        toCall = false;
         stopAsking();
         returns.forget();
         for (const off of unwatchers.values()) off();
@@ -441,7 +460,7 @@ export function watchPanoodCameras({
   const runnerTimer = setInterval(runner.tick, 1_000);
   const onPageHide = (e: PageTransitionEvent) => {
     if (pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' }))
-      runner.leave((event, payload) => sayLast(supabase, channel, eventId, event, payload));
+      runner.leave((event, payload) => sayLast(supabase, screens, screensChannelName(eventId), event, payload));
   };
   window.addEventListener('pagehide', onPageHide);
 
@@ -535,10 +554,6 @@ export function watchPanoodCameras({
       const p = payload as { slot?: unknown } | undefined;
       if (isSlot(p?.slot)) returns.otherAsks(p.slot);
     })
-    .on('broadcast', { event: 'runner-ask' }, ({ payload }) => runner.heard('runner-ask', payload))
-    .on('broadcast', { event: 'runner-here' }, ({ payload }) => runner.heard('runner-here', payload))
-    .on('broadcast', { event: 'runner-take' }, ({ payload }) => runner.heard('runner-take', payload))
-    .on('broadcast', { event: 'runner-bye' }, ({ payload }) => runner.heard('runner-bye', payload))
     .on('broadcast', { event: 'rtc-offer' }, ({ payload }) => {
       const p = payload as { slot?: unknown; sdp?: Sdp; page?: unknown };
       if (!isSlot(p.slot) || !p.sdp) return;
@@ -553,14 +568,29 @@ export function watchPanoodCameras({
     })
     ;
 
+  screens
+    .on('broadcast', { event: 'runner-ask' }, ({ payload }) => runner.heard('runner-ask', payload))
+    .on('broadcast', { event: 'runner-here' }, ({ payload }) => runner.heard('runner-here', payload))
+    .on('broadcast', { event: 'runner-take' }, ({ payload }) => runner.heard('runner-take', payload))
+    .on('broadcast', { event: 'runner-bye' }, ({ payload }) => runner.heard('runner-bye', payload));
+
   void primeRealtimeAuth(supabase).then(() => {
     if (closed) return;
+    screens.subscribe((status) => {
+      if (closed) return;
+      if (status === 'SUBSCRIBED') {
+        screensOpened = true;
+        runner.joined();
+      } else {
+        runner.lost();
+        if (!screensOpened) runner.alone();
+      }
+    });
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED' && !closed) {
-        runner.joined();
+        callCameras();
         return;
       }
-      if (!closed) runner.lost();
       if (isSignalFailureStatus(status) && !closed) {
         console.error(`[panood-rtc] viewer subscribe ${status} on ${signalChannelName(eventId)}`);
         onSignalRefused?.(status);
@@ -587,6 +617,7 @@ export function watchPanoodCameras({
       pcs.clear();
       unwatchers.clear();
       void supabase.removeChannel(channel);
+      void supabase.removeChannel(screens);
     },
   };
 }

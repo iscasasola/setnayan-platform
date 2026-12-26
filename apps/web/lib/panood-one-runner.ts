@@ -12,6 +12,7 @@
  *   · a screen that was offline or asleep asks again before it goes on.
  * Being here is only ever an ANSWER, never a timer of the running screen: a tab in the background has slowed timers but
  * hears a question at once, so a healthy show is not taken away.
+ * The screens speak on a channel of their own, which no phone joins. A screen it refuses runs the show, as if alone.
  * Two that run at the same time settle it by `goesFirst`, the same on both sides.
  */
 
@@ -89,6 +90,10 @@ export function oneRunner({
       took = 0;
       ask();
       if (role === 'runs') send('runner-here', claim());
+    },
+    /** The screens' own channel does not let this screen in, and never did: it runs the show without asking. */
+    alone: () => {
+      if (askedAt === null && role === 'asking' && leftAt === null) become('runs');
     },
     /** The channel is gone for now: nothing may be decided until it is back. */
     lost: () => {

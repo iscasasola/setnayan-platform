@@ -166,6 +166,34 @@ test('two that run at once settle it the same way on both sides', () => {
   order.forEach((a, i) => order.forEach((b, j) => i !== j && assert.equal(goesFirst(a, b), i < j)));
 });
 
+test('a screen the screens’ channel refuses runs the show, as before there was one', () => {
+  const roles: RunnerRole[] = [];
+  const said: string[] = [];
+  const s = oneRunner({ id: 'a', send: (e) => said.push(e), hasPictures: () => false, onRole: (r) => roles.push(r) });
+  s.alone();
+  assert.deepEqual([s.role(), roles, said], ['runs', ['runs'], []]);
+});
+
+test('a screen that was on the channel is never "alone" because it dropped', () => {
+  const v = venue();
+  v.open('a');
+  v.pass(3);
+  const b = v.open('b');
+  v.offline(b);
+  b.alone();
+  assert.equal(b.role(), 'stands-by');
+});
+
+test('no phone hears or says who runs the show: that goes on the control rooms’ own channel', () => {
+  const src = readFileSync(new URL('./panood-webrtc.ts', import.meta.url), 'utf8');
+  assert.match(src, /return `panood-rtc:\$\{eventId\}:screens`;/);
+  const phone = src.slice(src.indexOf('export function publishPanoodCamera'), src.indexOf('export function watchPanoodCameras'));
+  assert.ok(phone.length > 1000);
+  assert.doesNotMatch(phone, /screensChannelName|runner-/);
+  assert.match(src, /screens\s+\.on\('broadcast', \{ event: 'runner-ask' \}/);
+  assert.match(src, /if \(!screensOpened\) runner\.alone\(\);/);
+});
+
 test('only the screen that runs the show answers a phone, and standing by it holds no camera', () => {
   const src = readFileSync(new URL('./panood-webrtc.ts', import.meta.url), 'utf8');
   assert.match(src, /if \(closed \|\| !runs\(\) \|\| !returns\.mayAnswer\(slot\)\) return;/);

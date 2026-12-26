@@ -16,6 +16,8 @@ type Props = {
  * row of 5 buttons; each click sets a hidden input the parent `<form>` posts
  * to the server action. Keyboard users get standard tab-stop behavior — the
  * stars are real buttons, not just icons.
+ *
+ * 📱 On a narrow phone the five 44px stars and a long label do not fit one line: the stars go under the label.
  */
 export function StarRatingInput({ name, label, defaultValue = 0, required = false }: Props) {
   const [value, setValue] = useState<number>(defaultValue);
@@ -23,7 +25,7 @@ export function StarRatingInput({ name, label, defaultValue = 0, required = fals
   const active = hover > 0 ? hover : value;
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-3">
       <label className="text-sm font-medium text-ink/80" htmlFor={`${name}_input`}>
         {label}
       </label>

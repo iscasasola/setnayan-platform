@@ -164,6 +164,9 @@ function coerceCategory(services: ReadonlyArray<string>, tax: CoarseCategorySour
   return 'misc';
 }
 
+/** Said on the screen, so never the database's own words. */
+const SAVE_FAILED = 'We couldn’t save this supplier just now. Please try again.';
+
 export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorResult> {
   const vendorProfileId = String(formData.get('vendor_profile_id') ?? '').trim();
   if (!vendorProfileId) {
@@ -236,8 +239,8 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
         (named as { display_name?: string | null } | null)?.display_name ?? null,
     };
   } catch (e) {
-    const message = e instanceof Error ? e.message : 'Unknown resolution error';
-    return { status: 'error', message };
+    console.error('[saveVendorToPicks] could not resolve the event:', e instanceof Error ? e.message : e);
+    return { status: 'error', message: SAVE_FAILED };
   }
 
   // 2. Load the vendor profile (name + services for category mapping +
@@ -248,7 +251,8 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
     .eq('vendor_profile_id', vendorProfileId)
     .maybeSingle();
   if (vError) {
-    return { status: 'error', message: vError.message };
+    console.error('[saveVendorToPicks] could not read the shop:', vError.message);
+    return { status: 'error', message: SAVE_FAILED };
   }
   if (!vendor) {
     return { status: 'vendor_not_found' };
@@ -360,7 +364,8 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
     .select('vendor_id')
     .single();
   if (iError || !inserted) {
-    return { status: 'error', message: demoRefusalFromDbError(iError) ?? iError?.message ?? 'Insert failed' };
+    console.error('[saveVendorToPicks] could not add the shop:', iError?.message);
+    return { status: 'error', message: demoRefusalFromDbError(iError) ?? SAVE_FAILED };
   }
 
   // 5. Re-anchor "ground 0" — the reception venue every other vendor's

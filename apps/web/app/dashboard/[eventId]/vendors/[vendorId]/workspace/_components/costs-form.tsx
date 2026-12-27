@@ -13,6 +13,7 @@ import { createContext, useContext, useState, useTransition, type FormEvent, typ
 import { unstable_rethrow } from 'next/navigation';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { SubmitButton } from '@/app/_components/submit-button';
+import { refusalWords } from '@/lib/safe-form';
 import { updateVendorCosts } from '../../../actions';
 
 export const COSTS_NOT_SAVED = 'That did not save. Nothing changed — please try again.';
@@ -21,21 +22,21 @@ export const COSTS_NOT_SAVED = 'That did not save. Nothing changed — please tr
 export const CostsFormPending = createContext(false);
 
 export function CostsForm({ className, children }: { className?: string; children: ReactNode }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const readOnly = useChatReadOnly();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    setFailed(false);
+    setFailed(null);
     start(async () => {
       try {
         // ⚡ No refresh: `updateVendorCosts` revalidates the workspace, and an action that revalidates answers WITH the
         // page's new render (lib/a-save-renders-once.test.ts). A refresh here would draw the page twice.
-        await updateVendorCosts(formData);
+        setFailed(refusalWords(await updateVendorCosts(formData)));
       } catch (err) {
         unstable_rethrow(err);
-        setFailed(true);
+        setFailed(COSTS_NOT_SAVED);
       }
     });
   };
@@ -46,7 +47,7 @@ export function CostsForm({ className, children }: { className?: string; childre
       <CostsFormPending.Provider value={pending}>{children}</CostsFormPending.Provider>
       {failed ? (
         <p role="alert" className="text-sm font-medium text-ink" data-costs-not-saved="">
-          {COSTS_NOT_SAVED}
+          {failed}
         </p>
       ) : null}
     </form>

@@ -1,6 +1,6 @@
 'use server';
 
-import { agree } from '@/lib/client-words';
+import { agree, wantsToBookWords } from '@/lib/client-words';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -625,7 +625,7 @@ export async function lockPackage(
         await emitNotification({
           userId: vendorUserId,
           type: 'lock_request_received',
-          title: `${who} ${agree(who, 'wants', 'want')} to book your ${pkg.package_name}`,
+          title: wantsToBookWords(who, pkg.package_name),
           body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,
           relatedUrl: routes.vendorDashboard.index(),
           eventId,

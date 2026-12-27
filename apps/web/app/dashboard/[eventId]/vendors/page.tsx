@@ -28,7 +28,7 @@ import { profileSetup, resolveProfileByEvent } from '@/lib/event-type-profile';
 
 import { getCurrentUser } from '@/lib/auth';
 import { startRead } from '@/lib/start-read';
-import { readBookedPackages } from '@/lib/booked-packages';
+import { readAskedPackages, readBookedPackages } from '@/lib/booked-packages';
 import { readServiceLabels } from '@/lib/service-labels';
 import { getIapGate, isStoreShellRequest } from '@/lib/request-platform';
 import { setnayanAiTierInApp } from '@/lib/iap/setnayan-ai-in-app.server';
@@ -502,6 +502,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // The packages booked now. Their rows are not cancelled one by one, whoever looks; "See the package" is for a host,
   // whose own page it is.
   const bookedPackagesRead = startRead(readBookedPackages(createAdminClient(), eventId));
+  const askedPackagesRead = startRead(readAskedPackages(createAdminClient(), { eventId }));
   const paywallRead = startRead(resolveSetnayanAiPaywallEnabled());
   const storeShellRead = startRead(isStoreShellRequest());
   // 🍎 Apple sells Setnayan AI in this app (`getIapGate().iap`, owner 2026-10-23) — false everywhere else.
@@ -2752,6 +2753,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // A self-added supplier's claim link: sent · opened · declined · ran out · joined (owner 2026-10-10).
       inviteStatusByVendorId: inviteStatusRead ? await inviteStatusRead : undefined,
       ownCardVendorIds: new Set(Object.keys(photoMaps.serviceCardByVendorId ?? {})),
+      askedPackages: await askedPackagesRead,
     });
     // ⫿ S8 · Compare in a category — what each supplier on My list is compared on, every figure read above.
     const compareReads = await compareFactsRead;

@@ -12,6 +12,7 @@ import {
 import { readR2Object, uploadFileToDrive } from '@/lib/drive-upload';
 import { emitNotification } from '@/lib/notification-emit';
 import { formatCount } from '@/lib/format-number';
+import { readAllPages } from '@/lib/read-all-pages';
 import { pointsAtAPreview } from '@/lib/papic-upload/tiers';
 import { routes } from '@/lib/routes';
 
@@ -39,6 +40,29 @@ import { routes } from '@/lib/routes';
 
 const MAX_ATTEMPTS = 5;
 const TOKEN_REFRESH_THRESHOLD_MS = 5 * 60 * 1000; // refresh within 5 min of expiry
+
+type Row = Record<string, unknown>;
+
+/**
+ * A list read to its end, or an error — never the first 1,000 rows as if they were all. Each page starts after the last id
+ * of the one before, so a row that comes or goes while it is read cannot push another one out of sight.
+ */
+async function toTheEnd(
+  key: string,
+  page: (after: string | null, size: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null; count: number | null }>,
+): Promise<{ rows: Row[]; error: string | null }> {
+  let after: string | null = null;
+  const { rows, error, complete } = await readAllPages(async (from, to) => {
+    const { data, error: pageErr, count } = await page(after, to - from + 1);
+    after = ((data?.at(-1) as Row | undefined)?.[key] as string | undefined) ?? after;
+    // `count` is what is left from here on, this page included.
+    return { rows: data, error: pageErr?.message ?? null, total: typeof count === 'number' ? from + count : null };
+  });
+  return { rows: rows as Row[], error: error ?? (complete ? null : 'not_read_to_the_end') };
+}
+
+/** How many files one request writes down. */
+const ARTIFACTS_PER_REQUEST = 500;
 
 type EnqueueResult =
   | { ok: true; jobId: string; totalFiles: number; alreadyComplete: boolean }
@@ -78,33 +102,44 @@ export async function enqueueRelease(input: {
   //    row whose r2_object_key still names its phone-made THUMBNAIL (or tile) is
   //    not a deliverable yet — its display copy / original has not arrived. It
   //    is skipped, not released as a 320 px file; the next release picks it up.
-  const [seatRes, guestRes] = await Promise.all([
-    admin
-      .from('papic_photos')
-      .select('photo_id, r2_object_key, size_bytes, thumb_r2_key')
-      .eq('event_id', input.eventId)
-      .eq('moderation_state', 'clean')
-      .is('hidden_at', null),
-    admin
-      .from('papic_guest_captures')
-      .select('capture_id, r2_object_key, orig_bytes, thumb_r2_key, tile_r2_key')
-      .eq('event_id', input.eventId)
-      .eq('moderation_state', 'clean')
-      .is('hidden_at', null)
-      .not('r2_object_key', 'is', null),
+  const [seatRes, guestRes, copiedRes] = await Promise.all([
+    toTheEnd('photo_id', (after, size) => {
+      const q = admin
+        .from('papic_photos')
+        .select('photo_id, r2_object_key, size_bytes, thumb_r2_key', { count: 'exact' })
+        .eq('event_id', input.eventId)
+        .eq('moderation_state', 'clean')
+        .is('hidden_at', null);
+      return (after ? q.gt('photo_id', after) : q).order('photo_id', { ascending: true }).limit(size);
+    }),
+    toTheEnd('capture_id', (after, size) => {
+      const q = admin
+        .from('papic_guest_captures')
+        .select('capture_id, r2_object_key, orig_bytes, thumb_r2_key, tile_r2_key', { count: 'exact' })
+        .eq('event_id', input.eventId)
+        .eq('moderation_state', 'clean')
+        .is('hidden_at', null)
+        .not('r2_object_key', 'is', null);
+      return (after ? q.gt('capture_id', after) : q).order('capture_id', { ascending: true }).limit(size);
+    }),
+    // Phase 2 dedup: skip media the Drive-copy auto-sync feeder already copied
+    // (both write to the same events.photo_delivery_folder_id), so a manual
+    // "Release to Drive" never produces a duplicate file. Match on r2_object_key.
+    // 🔒 Not read, or not to its end, NOTHING is sent: a file it does not name
+    // could be in the couple's Drive already.
+    toTheEnd('artifact_id', (after, size) => {
+      const q = admin
+        .from('drive_copy_artifacts')
+        .select('artifact_id, r2_object_key', { count: 'exact' })
+        .eq('event_id', input.eventId)
+        .not('drive_file_id', 'is', null);
+      return (after ? q.gt('artifact_id', after) : q).order('artifact_id', { ascending: true }).limit(size);
+    }),
   ]);
-  if (seatRes.error) return { ok: false, reason: `papic_photos_query:${seatRes.error.message.slice(0, 64)}` };
-  if (guestRes.error) return { ok: false, reason: `papic_guest_captures_query:${guestRes.error.message.slice(0, 64)}` };
-
-  // Phase 2 dedup: skip media the Drive-copy auto-sync feeder already copied
-  // (both write to the same events.photo_delivery_folder_id), so a manual
-  // "Release to Drive" never produces a duplicate file. Match on r2_object_key.
-  const { data: copiedRows } = await admin
-    .from('drive_copy_artifacts')
-    .select('r2_object_key')
-    .eq('event_id', input.eventId)
-    .not('drive_file_id', 'is', null);
-  const copiedKeys = new Set((copiedRows ?? []).map((r) => r.r2_object_key as string));
+  if (seatRes.error) return { ok: false, reason: `papic_photos_query:${seatRes.error.slice(0, 64)}` };
+  if (guestRes.error) return { ok: false, reason: `papic_guest_captures_query:${guestRes.error.slice(0, 64)}` };
+  if (copiedRes.error) return { ok: false, reason: `drive_copy_artifacts_query:${copiedRes.error.slice(0, 64)}` };
+  const copiedKeys = new Set(copiedRes.rows.map((r) => r.r2_object_key as string));
 
   // Unified deliverable list — one shape across both source tables. source_table
   // + source_id key the join row so seat and guest rows for the same event never
@@ -116,7 +151,7 @@ export async function enqueueRelease(input: {
     sizeBytes: number | null;
   };
   const deliverables: Deliverable[] = [
-    ...((seatRes.data ?? [])
+    ...(seatRes.rows
       .filter((p) => !copiedKeys.has(p.r2_object_key as string))
       .filter((p) => !pointsAtAPreview(p.r2_object_key, [p.thumb_r2_key]))
       .map((p) => ({
@@ -125,7 +160,7 @@ export async function enqueueRelease(input: {
         r2Key: p.r2_object_key as string,
         sizeBytes: (p.size_bytes as number | null) ?? null,
       }))),
-    ...((guestRes.data ?? [])
+    ...(guestRes.rows
       .filter((p) => !copiedKeys.has(p.r2_object_key as string))
       .filter((p) => !pointsAtAPreview(p.r2_object_key, [p.thumb_r2_key, p.tile_r2_key]))
       .map((p) => ({
@@ -182,14 +217,19 @@ export async function enqueueRelease(input: {
     r2_object_key: p.r2Key,
     size_bytes: p.sizeBytes,
   }));
-  const { error: artErr } = await admin
-    .from('photo_delivery_artifacts')
-    .upsert(artifactRows, {
-      onConflict: 'event_id,source_table,source_photo_id',
-      ignoreDuplicates: false,
-    });
-  if (artErr) {
-    return { ok: false, reason: `artifact_upsert:${artErr.message.slice(0, 64)}` };
+  for (let i = 0; i < artifactRows.length; i += ARTIFACTS_PER_REQUEST) {
+    const { error: artErr } = await admin
+      .from('photo_delivery_artifacts')
+      .upsert(artifactRows.slice(i, i + ARTIFACTS_PER_REQUEST), {
+        onConflict: 'event_id,source_table,source_photo_id',
+        ignoreDuplicates: false,
+      });
+    if (artErr) {
+      // Part of the list is not a release: this one is closed, and pressing again writes the whole list.
+      const { error: closeErr } = await admin.from('photo_delivery_jobs').update({ status: 'failed' }).eq('job_id', jobId);
+      if (closeErr) console.error('[supabase-error] lib/photo-delivery-release.ts · from:photo_delivery_jobs.update', closeErr);
+      return { ok: false, reason: `artifact_upsert:${artErr.message.slice(0, 64)}` };
+    }
   }
 
   // 6. Flip event status + stamp release.

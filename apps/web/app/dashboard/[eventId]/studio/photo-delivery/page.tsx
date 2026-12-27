@@ -139,7 +139,10 @@ export default async function PhotoDeliveryPage({ params, searchParams }: Props)
 
   const releaseStartedFlash = search.release_started === '1';
   const alreadyCompleteFlash = search.already_complete === '1';
-  const releaseErrorMsg = search.release_error ?? null;
+  // A list we could not read to its end: said in words, since nothing went to the Drive and pressing again is the way on.
+  const releaseErrorMsg = search.release_error?.includes('_query:')
+    ? 'we couldn’t read the whole list of photos just now, so nothing was sent. Please try again.'
+    : (search.release_error ?? null);
   const disconnectedFlash = search.disconnected === '1';
   const disconnectFailed = search.disconnect_error === '1';
   // getPhotoDeliveryOAuthConfig is now async (DB-first) — resolve before render.

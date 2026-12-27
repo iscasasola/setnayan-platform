@@ -78,7 +78,7 @@ test('Drive receives only a screened shot', () => {
 
 test('"Release to Drive" sends only screened shots, and never a row still pointing at its thumbnail', () => {
   const rel = read('lib/photo-delivery-release.ts');
-  const listing = between(rel, "const [seatRes, guestRes] = await Promise.all([", ']);');
+  const listing = between(rel, "const [seatRes, guestRes, copiedRes] = await Promise.all([", ']);');
   assert.equal((listing.match(/\.eq\('moderation_state', 'clean'\)/g) ?? []).length, 2, 'a release leg is unscreened');
   assert.match(rel, /\.filter\(\(p\) => !pointsAtAPreview\(p\.r2_object_key, \[p\.thumb_r2_key\]\)\)/);
   assert.match(rel, /\.filter\(\(p\) => !pointsAtAPreview\(p\.r2_object_key, \[p\.thumb_r2_key, p\.tile_r2_key\]\)\)/);

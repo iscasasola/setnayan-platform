@@ -127,7 +127,8 @@ test('1 · a box in sight that refuses says its own reason at the box, not the b
   const form = read('app/[slug]/_components/reply-form.tsx');
   // The number's own line stands under its box; the browser's line is only cancelled where one of ours is drawn.
   assert.match(form, /setMobileNeeded\(isMobile \? 'none' : false\);\s*setMobileAt\(isMobile \? box\.parentElement : null\);/);
-  assert.match(form, /if \(!own && !isMobile\) return;\s*e\.preventDefault\(\);\s*box\.focus/);
+  assert.match(form, /if \(ours\) e\.preventDefault\(\);\s*if \(box\.getClientRects/, 'the browser’s own line covers ours');
+  assert.match(form, /if \(!own && !isMobile\) return;\s*ours = true;\s*e\.preventDefault\(\);\s*box\.focus/);
   assert.match(form, /sayAt\(\s*needed\.at,/);
   // The Terms and the +1's tick each name their place.
   for (const f of ['terms-tick', 'rsvp-plus-ones']) assert.match(read(`app/[slug]/_components/${f}.tsx`), /data-needed-at=""/);

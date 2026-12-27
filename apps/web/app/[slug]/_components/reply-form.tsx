@@ -211,16 +211,23 @@ export function ReplyForm({
   useEffect(() => {
     const form = formEl.current;
     if (!form) return;
+    /* One press asks every open box, and more than once (the button looks first, then the browser): the first box
+       speaks, and while its line is ours the browser's is cancelled for all of them, or it would cover ours. */
     let first = true;
+    let ours = false;
     const onInvalid = (e: Event) => {
       const box = e.target as HTMLInputElement;
+      if (ours) e.preventDefault();
       if (box.getClientRects().length === 0) {
         if (!box.closest('[data-rsvp-away]')) setUnseen(true);
         return;
       }
       if (form.querySelector('[data-rsvp-needed-say]') || !first) return;
       first = false;
-      window.setTimeout(() => (first = true), 0);
+      window.setTimeout(() => {
+        first = true;
+        ours = false;
+      }, 0);
       const own = neededWordsOf(box);
       const isMobile = box.name === 'contact_mobile';
       setMobileNeeded(isMobile ? 'none' : false);
@@ -228,6 +235,7 @@ export function ReplyForm({
       setNeeded(own && !isMobile ? { box, ...own } : null);
       if (!own && !isMobile) return;
       // Cancelling the browser's line cancels its walk to the box too, so that is done here.
+      ours = true;
       e.preventDefault();
       box.focus({ preventScroll: true });
       box.scrollIntoView({ block: 'center' });

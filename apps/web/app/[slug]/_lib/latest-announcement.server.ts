@@ -1,5 +1,6 @@
 import 'server-only';
 import { cookies } from 'next/headers';
+import { readWhole } from '@/lib/read-whole';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
   guestSessionTokenStillCurrent,
@@ -63,11 +64,9 @@ async function sealOf(guestId: string, qrToken: string): Promise<string> {
 /** Seals (never the tokens) of every current pass of the event — remembered per event; a failed read is not. */
 async function currentPassSeals(eventId: string): Promise<ReadonlySet<string>> {
   const seals = await rememberedLiveRead<string[]>(`pass-seals-v1:${eventId}`, eventId, async () => {
-    const { data, error } = await createAdminClient()
-      .from('guests')
-      .select('guest_id, qr_token')
-      .eq('event_id', eventId)
-      .is('deleted_at', null);
+    const { data, error } = await readWhole(() =>
+      createAdminClient().from('guests').select('guest_id, qr_token', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('id'),
+    );
     if (error) return notRemembered<string[]>([]);
     const rows = (data ?? []) as Array<{ guest_id: string; qr_token: string | null }>;
     return Promise.all(rows.filter((r) => r.qr_token).map((r) => sealOf(r.guest_id, r.qr_token!)));

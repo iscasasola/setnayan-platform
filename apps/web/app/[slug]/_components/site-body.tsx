@@ -3433,6 +3433,7 @@ export async function SiteBody({
                   timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
                   sceneStyle={fixedStyle('photos_of_you')}
                   selfieLine={guest.photo_source === 'selfie' ? SELFIE_LIFETIME_LINE : null}
+                  qrToken={guest.qr_token || null}
                 />
                 </>
               ) : null}

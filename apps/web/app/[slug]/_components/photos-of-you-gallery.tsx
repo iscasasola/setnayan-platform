@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { X } from 'lucide-react';
 import type { GuestLiveGallery } from '@/lib/guest-live-gallery';
 import { askToTakeMyPhotoDown, removeMyTag, takeMyPhotoOffTheWall, putMyPhotoBackOnTheWall } from '../actions';
@@ -9,6 +9,9 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { GalleryCredit } from '@/app/_components/gallery/gallery-credit';
 import { GalleryLightbox } from '@/app/_components/gallery/gallery-lightbox';
 import { LightboxSaveButton } from '@/app/_components/gallery/lightbox-save-button';
+import { useAsksAgain } from '@/app/_components/gallery/use-asks-again';
+import { ownShotSaveUrl } from './own-shot-save-url';
+import { freshShotUrl } from './fresh-shot-url';
 import { PhotosOfYouLead, PhotosOfYouPolaroids } from './photos-of-you-styles';
 import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 
@@ -49,7 +52,11 @@ export function PhotosOfYouGallery({
   timeZone,
   sceneStyle = null,
   selfieLine = null,
+  qrToken = null,
 }: {
+  /** The guest's own key: Save goes through their own route (`/papic/me/[token]/photo`), which never ends after an hour.
+   *  Null: Save fetches the picture as it is drawn. */
+  qrToken?: string | null;
   /** 🧽 The approved design's line under "Photos of you" (owner 2026-09-30):
    *  when the selfie is erased, and that tags stay. Handed in as TEXT by the
    *  server (only for a guest who holds a face-tagging selfie), so this client
@@ -102,9 +109,7 @@ export function PhotosOfYouGallery({
         aria-label="Open this photo"
         className="block h-full w-full"
       >
-        {/* Presigned URL — raw <img> (the optimizer would cache expiry). */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <TilePicture url={p.url} fresh={freshShotUrl(eventId, p)} />
       </button>
       {/*
         IS IT ON THE SCREEN IN THIS ROOM RIGHT NOW? A one-word answer, on
@@ -205,9 +210,10 @@ export function PhotosOfYouGallery({
       ) : null}
 
       {opened ? (
-        <GalleryLightbox
-          src={opened.url}
-          kind="photo"
+        <OpenedPhoto
+          key={opened.id}
+          url={opened.url}
+          fresh={freshShotUrl(eventId, opened)}
           capturedByName={opened.capturedBy}
           capturedAt={opened.capturedAt}
           timeZone={timeZone}
@@ -216,7 +222,7 @@ export function PhotosOfYouGallery({
             <>
               {/* Saved from HERE — never "Open full size" in a new tab, which in the app left a bare picture with
                   no way back (owner 2026-10-24). */}
-              <LightboxSaveButton url={opened.url} filename={`setnayan-photo-${opened.id}.jpg`} />
+              <LightboxSaveButton url={qrToken ? ownShotSaveUrl(qrToken, opened) : opened.url} filename={`setnayan-photo-${opened.id}.jpg`} />
               {/*
                 TWO DIFFERENT WISHES, TWO CONTROLS — and until 2026-08-28 there was
                 one, which could not act on either.
@@ -261,6 +267,20 @@ export function PhotosOfYouGallery({
       ) : null}
     </section>
   );
+}
+
+/** The square's picture. Its address ends after an hour; one that fails asks for a fresh one, once. */
+function TilePicture({ url, fresh }: { url: string; fresh: string }) {
+  const picture = useAsksAgain(url, fresh);
+  // Presigned URL — raw <img> (the optimizer would cache expiry).
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img {...picture} alt="" loading="lazy" className="h-full w-full object-cover" />;
+}
+
+/** The viewer, over the same rule. */
+function OpenedPhoto({ url, fresh, ...viewer }: { url: string; fresh: string } & Omit<ComponentProps<typeof GalleryLightbox>, 'src' | 'kind' | 'onBroken'>) {
+  const { src, onError } = useAsksAgain(url, fresh);
+  return <GalleryLightbox {...viewer} kind="photo" src={src} onBroken={onError} />;
 }
 
 /** 👁 She opened it: said once, in the background. A failure changes nothing on her screen. */

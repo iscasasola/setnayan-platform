@@ -258,7 +258,9 @@ test('2 · the rules are the Event Hub’s own: both gates, a timed Build in wai
   /* The two facts the rule leans on: the gallery draws its opened photo INSIDE its root, and that photo's card says
      it is modal. (Moved out of the root, or no longer modal: the rule matches nothing — re-walk it.) */
   const GALLERY = src('app/[slug]/_components/photos-of-you-gallery.tsx');
-  assert.match(GALLERY, /<section aria-label="Memories of you" className="sn-gal p-5 sm:p-6">[\s\S]*?\{opened \? \(\s*<GalleryLightbox[\s\S]*?\) : null\}\s*<\/section>\s*\);\s*\}/, 'the opened photo is no longer drawn inside the gallery’s root');
+  assert.match(GALLERY, /<section aria-label="Memories of you" className="sn-gal p-5 sm:p-6">[\s\S]*?\{opened \? \(\s*<OpenedPhoto[\s\S]*?\) : null\}\s*<\/section>\s*\);\s*\}/, 'the opened photo is no longer drawn inside the gallery’s root');
+  // …and that is the shared viewer, handed on as it is (it only adds the fresh address of a photo that failed).
+  assert.match(GALLERY, /function OpenedPhoto\([\s\S]*?return <GalleryLightbox \{\.\.\.viewer\}[^>]*\/>;\s*\}/);
   assert.match(src('app/_components/gallery/gallery-lightbox.tsx'), /className="sn-gal-scrim fixed inset-0 [^"]*"[\s\S]{0,200}role="dialog"\s+aria-modal="true"/, 'the lightbox is no longer a fixed, modal card');
   /* No other block's rules are changed by this (none opens anything inside itself).
      🔁 RE-AIMED 2026-10-12: but the Live hub's wall does — the same lightbox, inside its root (held below). */

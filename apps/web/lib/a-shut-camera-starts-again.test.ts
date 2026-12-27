@@ -86,7 +86,7 @@ test('3 · whose camera it is comes from the session, never from the address', (
   const route = read('app/api/papic/event-look/route.ts');
   assert.match(route, /guestId = session\.guest_id;/);
   assert.match(route, /readCameraAgain\(admin, eventId, guestId, shut\)/);
-  assert.equal(route.match(/asked\.get\(/g)!.length, 2, 'the address says only the seat and why the camera is shut');
+  assert.equal(route.match(/asked\.get\(/g)!.length, 3, 'the address says only the seat, why the camera is shut, and that the decorator asks if it is open');
 });
 
 test('4 · the camera asks when online again, on a press and by itself, and sends what waits when it starts', () => {

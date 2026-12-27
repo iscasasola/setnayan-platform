@@ -6,6 +6,7 @@ import { CHANGE_OPS, type ChangeArea, type ChangeOp, type ChangeStatus } from '@
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { guestDisplayName } from '@/lib/guests';
 import { shownTableRows } from '@/lib/table-auto-name.server';
+import { someoneStillAsks } from '@/lib/let-in-first';
 
 /**
  * ✍️ THE READS BEHIND A SUPPLIER'S PROPOSED CHANGES (owner 8 Nov 2026) — all through the caller's OWN session, so RLS
@@ -131,7 +132,7 @@ export async function readProposeTargets(supabase: SupabaseClient, eventId: stri
   const wantsGuests = areas.has('guest_list') || areas.has('seat_plan');
   const [guests, tables, suppliers] = await Promise.all([
     wantsGuests
-      ? supabase.from('guests').select(ENTOURAGE_COLUMNS).eq('event_id', eventId).is('deleted_at', null).order('last_name').limit(1000)
+      ? supabase.from('guests').select(`${ENTOURAGE_COLUMNS}, entry_source`).eq('event_id', eventId).is('deleted_at', null).order('last_name').limit(1000)
       : Promise.resolve({ data: [], error: null }),
     // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
     areas.has('seat_plan') ? shownTableRows(supabase, eventId) : Promise.resolve({ data: [], error: null }),
@@ -143,7 +144,7 @@ export async function readProposeTargets(supabase: SupabaseClient, eventId: stri
   if (refused) logQueryError('readProposeTargets', refused as { message: string }, { eventId }, 'graceful_degrade');
   return {
     measured: !refused,
-    guests: ((guests.data ?? []) as { guest_id: string; display_name: string | null; first_name: string | null; last_name: string | null }[]).map((g) => ({
+    guests: ((guests.data ?? []) as unknown as { guest_id: string; display_name: string | null; first_name: string | null; last_name: string | null; entry_source: string | null }[]).filter((g) => !someoneStillAsks([g])).map((g) => ({
       id: g.guest_id,
       name: guestDisplayName(g as Parameters<typeof guestDisplayName>[0]) || 'Unnamed guest',
     })),

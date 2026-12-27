@@ -26,6 +26,7 @@ import { limitedHelperRefusal } from '@/lib/host-gate';
 import { isHonoreeRole } from '@/lib/role-groups';
 import { checkExtraSeats } from '@/lib/extra-seats-sync';
 import { MOST_PLUS_ONES } from '@/lib/guest-role-drop';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 // Iteration 0053 P2: the valid role set is per event type — each action below
 // resolves it via resolveRoleSetForEvent(eventId) (wedding → the 24-role set;
@@ -363,6 +364,8 @@ export async function addRoleToGuest(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Your session expired — sign in again.' };
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
 
   const { data: g, error: readErr } = await supabase
     .from('guests')
@@ -449,6 +452,8 @@ export async function setGuestPrimaryRole(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Your session expired — sign in again.' };
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId, ask && 'broughtBy' in ask ? ask.broughtBy : null]);
+  if (asking) return { ok: false, error: asking };
 
   const { data: g, error: readErr } = await supabase
     .from('guests')

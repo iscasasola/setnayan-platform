@@ -53,6 +53,7 @@ import {
 import { MARCH_ROLES } from '@/lib/entourage';
 import { joinVerdict, nextSectionOrder, swapVerdict } from '@/lib/march-moves';
 import type { MarchResult } from '@/lib/march-result';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 /** Someone takes the empty place beside `anchorId`. */
 export async function joinEntourageLine(
@@ -65,6 +66,8 @@ export async function joinEntourageLine(
   const read = await readMarchLines(eventId, groupKey);
   if (!read.ok) return read;
   const { supabase, lines } = read;
+  const asking = await letInFirstRefusal(supabase, eventId, [anchorId, joinerId]);
+  if (asking) return { ok: false, reason: asking };
 
   const verdict = joinVerdict(lines, groupKey, anchorId, joinerId);
   if (!verdict.ok) return { ok: false, reason: verdict.reason };
@@ -94,6 +97,8 @@ export async function swapEntouragePlaces(
   const read = await readMarchLines(eventId, groupKey);
   if (!read.ok) return read;
   const { supabase, lines } = read;
+  const asking = await letInFirstRefusal(supabase, eventId, [aId, bId]);
+  if (asking) return { ok: false, reason: asking };
 
   const verdict = swapVerdict(lines, groupKey, aId, bId);
   if (!verdict.ok) return { ok: false, reason: verdict.reason };
@@ -127,6 +132,8 @@ export async function swapEntouragePlaces(
 export async function setMarchWalking(eventId: string, guestId: string, walks: boolean): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, reason: asking };
   const { data, error } = await supabase
     .from('guests')
     .select('role, extra_roles')

@@ -20,6 +20,8 @@ import {
 } from './schedule-chapters';
 import { fetchGuestGroupsByEventMeasured, fetchGuestsByEventMeasured, guestDisplayName, guestRoleLabel } from './guests';
 import { crewLines, forPickOf, type ForPick } from './moment-for';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 /**
  * 📖 CHAPTERS AND TASKS — the server half (migration 20271300072429; the pure half is lib/schedule-chapters.ts).
@@ -270,6 +272,10 @@ export async function runMomentOp(
   if (parsed.input.who.kind === 'supplier' && eventId) {
     const linked = await setMomentFor(supabase, eventId, blockId, { kind: 'supplier', vendorId: parsed.input.who.vendorId }, true, userId);
     if (!linked.ok) return linked;
+  }
+  if (parsed.input.who.kind === 'guest') {
+    const asking = await letInFirstRefusal(createAdminClient(), eventId, [parsed.input.who.guestId], 'give them a part');
+    if (asking) return { ok: false, error: asking };
   }
   if (op === 'task_add') return addMomentTask(supabase, blockId, parsed.input, userId);
   const taskId = fd.get('task_id');

@@ -10,6 +10,7 @@ export const SPONSOR_ERROR_COPY = {
   name_required: 'Full name is required.',
   email_invalid: 'Email looks invalid.',
   not_found: 'That sponsor isn’t on your list any more.',
+  still_asking: 'Couldn’t save that — somebody who is still asking to join is let in first. Nothing was changed.',
   save_failed: 'Couldn’t save that — nothing was changed. Try again.',
 } as const;
 

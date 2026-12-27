@@ -89,6 +89,8 @@ export function guestCameraRefusal(code: string): string {
   switch (code) {
     case 'not_a_couple':
       return 'Only the couple can set a guest’s camera.';
+    case 'still_asking':
+      return 'Somebody here is still asking to join, or the list could not be checked. Let them in first — nothing was changed.';
     case 'unknown_guest':
       return 'That guest is no longer on this event — refresh and try again.';
     case 'bad_number':

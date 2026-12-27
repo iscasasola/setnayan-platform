@@ -42,6 +42,7 @@ import {
   uploadsClaimWords,
   type UploadsClaimCode,
 } from '@/lib/uploads-seat-claim';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 // Iteration 0012 Papic — couple-side server actions.
 //
@@ -1770,6 +1771,11 @@ export async function setGuestAllotment(formData: FormData): Promise<void | { ok
   // from the release. None of it is re-implemented here. Deriving the same
   // arithmetic twice is how a screen and a ledger come to disagree.
   const admin = createAdminClient();
+  // Naming somebody gives them something; clearing it takes it away and stays open.
+  if (points !== null && (await letInFirstRefusal(admin, eventId, guestIds))) {
+    if (quiet) return { refused: 'still_asking', set: 0 };
+    fail('still_asking');
+  }
   let set = 0;
   for (const guestId of guestIds) {
     const { error } = await admin.rpc(ALLOTMENT_RPC.setOne, {

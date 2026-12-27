@@ -382,6 +382,8 @@ function StatusBanners({
             ? 'The least anybody gets cannot be more than the limit you set for everyone — that would promise your guests more than you allow them to take.'
             : allotmentError === 'bad_number'
             ? 'That needs to be a whole number of credits, or empty to let it work itself out.'
+            : allotmentError === 'still_asking'
+              ? 'They are still asking to join, or the list could not be checked. Let them in first — nothing changed.'
             : allotmentError === 'unknown_guest'
               ? 'We could not find that guest on your list.'
               : 'We could not save that. Nothing changed — please try again.'}

@@ -26,6 +26,7 @@ import type { ReleasedSeat } from '@/lib/guest-optimistic';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { placedByCouple } from '@/lib/seat-why';
 import { lockedSeatGuests } from '@/lib/seat-lock.server';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 // Side enum values — owner directive 2026-05-23 added bulk Side
 // assignment to the SelectionBar. Mirrors the existing per-guest side
@@ -195,6 +196,8 @@ export async function bulkApplyRoleAndGroup(
   }
 
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, guestIds);
+  if (asking) redirect(backToList(eventId, { error: encodeURIComponent(asking) }));
   let didRole = false;
   let didGroup = false;
   let didSide = false;
@@ -329,6 +332,8 @@ export async function createGuestGroup(
   }
 
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, guestIds);
+  if (asking) redirect(backToList(eventId, { error: encodeURIComponent(asking) }));
   // 👥 One name, one group (2026-10-21): a name already in this side's list IS that group — the preselected guests join
   // it instead of a twin being made (`makeGuestGroupOnce`, the one place an own group is written).
   const made = await makeGuestGroupOnce(supabase, eventId, label, teamSide);

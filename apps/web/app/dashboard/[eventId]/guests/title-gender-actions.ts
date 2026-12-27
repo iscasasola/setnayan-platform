@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { parseTitleKey } from '@/lib/guest-title';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 export type TitleGenderResult = { ok: true } | { ok: false; error: string };
 
@@ -25,6 +26,8 @@ export async function setGuestTitleGender(eventId: string, guestId: string, key:
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Your session expired — sign in again.' };
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
   const { data, error } = await supabase
     .from('guests')
     .update({ gender })

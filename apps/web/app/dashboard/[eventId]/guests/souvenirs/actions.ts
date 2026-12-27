@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 // Souvenir-table actions (owner 2026-06-28). Mirror the check-in desk exactly —
 // the same couple+coordinator actor pair runs the giveaway table, scanning the
@@ -62,6 +63,8 @@ export async function markSouvenirReceived(
   }
 
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
 
   const { data: guest } = await supabase
     .from('guests')

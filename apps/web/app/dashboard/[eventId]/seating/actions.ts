@@ -108,6 +108,7 @@ import { placedByAuto, placedByCouple } from '@/lib/seat-why';
 import { SEAT_WRITE_MAX } from '@/lib/seat-check';
 import { planSeatAll } from '@/lib/seat-list-drop';
 import { SEAT_LOCKED_REFUSAL, declinedWithNoSeat, lockedSeatGuests, tablesHoldLockedSeats, tablesWithLockedSeats, type SeatLockedRefusal } from '@/lib/seat-lock.server';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 function clampPct(v: unknown): number | null {
   if (typeof v !== 'string' || v.length === 0) return null;
@@ -299,6 +300,9 @@ export async function createTable(formData: FormData) {
       seatIds = [];
     }
   }
+  // Whoever takes no chair is left out before the first one is given (`declinedWithNoSeat`).
+  const noChair = await declinedWithNoSeat(supabase, eventId, seatIds);
+  seatIds = seatIds.filter((id) => !noChair.has(id));
   if (created && seatIds.length > 0) {
     const { error: seatErr } = await supabase.from('event_seat_assignments').upsert(
       seatIds.map((guestId, i) => ({ event_id: eventId, table_id: created.table_id, guest_id: guestId, seat_number: i, ...placedByCouple() })),
@@ -585,7 +589,8 @@ async function undoVenueLayoutBack(
   const chairBack = new Map(reseats.map((r) => [r.guest_id, r.was]));
   const seatsAfter = seatsNow.map((a) => ({ ...a, seat_number: chairBack.get(a.guest_id) ?? a.seat_number }));
   const standing = new Set(tablesNow.map((t) => t.table_id));
-  const seatsBack = restorableSeats(undo.seats.filter((r) => standing.has(r.table_id)), seatsAfter);
+  const noChair = await declinedWithNoSeat(supabase, eventId, undo.seats.map((r) => r.guest_id));
+  const seatsBack = restorableSeats(undo.seats.filter((r) => standing.has(r.table_id) && !noChair.has(r.guest_id)), seatsAfter);
   if (seatsBack.length > 0) {
     const { error } = await supabase.from('event_seat_assignments').insert(seatsBack.map((r) => ({ event_id: eventId, ...r })));
     if (error) throw new Error(error.message);
@@ -3199,6 +3204,8 @@ export async function setGuestSeatingPriority(formData: FormData) {
   if (!user) redirect('/login');
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) throw new Error(asking);
 
   const { error } = await supabase
     .from('guests')
@@ -3291,7 +3298,8 @@ async function undoAutoArrange(eventId: string, formData: FormData): Promise<Aut
   // chair has been taken since (lib/seat-plan-scope.ts › restorableSeats).
   const restore = parseRestoreSeats(undo.restore);
   if (restore.length > 0) {
-    const back = restorableSeats(restore, await fetchAssignments(supabase, eventId));
+    const noChair = await declinedWithNoSeat(supabase, eventId, restore.map((r) => r.guest_id));
+    const back = restorableSeats(restore.filter((r) => !noChair.has(r.guest_id)), await fetchAssignments(supabase, eventId));
     if (back.length > 0) {
       const { error } = await supabase.from('event_seat_assignments').insert(back.map((r) => ({ event_id: eventId, ...r })));
       if (error) throw new Error(error.message);

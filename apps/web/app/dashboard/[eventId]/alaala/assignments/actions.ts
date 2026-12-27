@@ -11,6 +11,7 @@ import { renderBrandedEmail } from '@/lib/email-template';
 import type { KwentoMomentKey } from '@/lib/kwento-moments';
 import { KWENTO_MOMENT_BY_KEY } from '@/lib/kwento-moments';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 const MAX_NUDGES = 3;
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/+$/, '');
@@ -57,6 +58,8 @@ export async function createAssignment(
   if (!auth.ok) return auth;
 
   const admin = createAdminClient();
+  const asking = await letInFirstRefusal(admin, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
   const { error } = await admin.from('kwento_assignments').insert({
     event_id: eventId,
     moment_key: momentKey,

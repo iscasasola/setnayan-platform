@@ -57,6 +57,7 @@ import {
   type FreshBefore,
   type FreshSeatBefore,
 } from '@/lib/guest-fresh-reset';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 // Mirrors the closed sets in `[guestId]/actions.ts` — do not widen.
 const SIDE_VALUES: GuestSide[] = ['bride', 'groom', 'both'];
@@ -82,6 +83,8 @@ async function setGuestSide(
   if (!SIDE_VALUES.includes(side)) return { ok: false, error: 'Pick a valid side.' };
 
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
   const { error } = await supabase
     .from('guests')
     .update({ side, updated_at: new Date().toISOString() })
@@ -151,6 +154,8 @@ export async function setGuestRsvp(
   }
 
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, ids);
+  if (asking) return { ok: false, error: asking };
   const { data: rows, error: readErr } = await supabase
     .from('guests')
     .select('guest_id, role, rsvp_status, rsvp_responded_at, rsvp_set_by')
@@ -273,6 +278,8 @@ export async function restoreGuestRsvpAndSeat(
     return { ok: false, error: 'Couldn’t undo that.' };
   }
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, prior.map((b) => b.guest_id));
+  if (asking) return { ok: false, error: asking };
 
   // Gate every guest to THIS event before writing. RLS scopes `event_seat_assignments` only by `event_id`, and the
   // `guest_id` FK resolves against the GLOBAL `guests` table, so a bare `guest_id` from the payload could otherwise
@@ -346,6 +353,8 @@ export async function restoreGuestRsvpAndSeat(
  */
 async function resetGuestToFresh(eventId: string, guestId: string): Promise<SetRsvpResult> {
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
   const empty = { removedIds: [] as string[], releasedSeats: [] as ReleasedSeat[] };
   const { data: g, error: gErr } = await supabase
     .from('guests')
@@ -468,6 +477,8 @@ async function restoreGuestFresh(eventId: string, fresh: FreshBefore): Promise<I
   const guestId = fresh?.guest?.guest_id;
   if (typeof guestId !== 'string' || !freshBeforeIsValid(fresh, guestId)) return { ok: false, error: 'Couldn’t undo that.' };
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
   const now = new Date().toISOString();
   const { data: wrote, error } = await supabase
     .from('guests')
@@ -554,6 +565,8 @@ export async function setGuestPlusOneCount(
     return { ok: false, error: 'Pick none, or +1 to +4.' };
   }
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
   // A finalized list is refused BEFORE saving, so a refused change leaves
   // nothing half-written. Going below the NAMED seats is allowed (owner
   // 2026-09-29 — the host decides): the named people stay, and the row says
@@ -594,6 +607,8 @@ export async function addGuestToGroup(
   if (!gid) return { ok: false, error: 'Pick a group.' };
 
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  if (asking) return { ok: false, error: asking };
   // Gate BOTH sides on this event before writing the membership. RLS on
   // guest_group_memberships (couple_writes_membership) only scopes group_id, and
   // the table has no event_id column, so a bare guest_id from the payload would

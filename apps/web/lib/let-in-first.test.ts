@@ -6,6 +6,7 @@
  * Executed: `letInFirstRefusal` (lib/let-in-first.server.ts), `declinedWithNoSeat` (lib/seat-lock.server.ts) and
  * `passIsOnTheList` (lib/guest-session.ts), over a small table. Read: every action that must ask.
  */
+import { stripComments } from './strip-comments';
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -143,11 +144,11 @@ const MUST_ASK: Record<string, string[]> = {
 
 test('7 · every action that gives somebody something asks first, before its first write', () => {
   for (const [file, names] of Object.entries(MUST_ASK)) {
-    const src = read(file);
+    const src = stripComments(read(file));
     for (const name of names) {
       const at = src.search(new RegExp(`function ${name}\\(`));
       assert.ok(at >= 0, `${file} › ${name} is gone`);
-      const body = src.slice(at, src.indexOf('\n}\n', at)).replace(/^\s*\/\/.*$/gm, '');
+      const body = src.slice(at, src.indexOf('\n}\n', at));
       const asks = body.search(/letInFirstRefusal\(|whoStillAsks\(/);
       assert.ok(asks > 0, `${file} › ${name} gives without asking`);
       // These two have other jobs above (propose, withdraw; the remove of a tag): their ask is read, not its place.

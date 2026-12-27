@@ -35,6 +35,8 @@
  * against every shape the two ids arrive in.
  */
 
+import { somethingIsSending } from './page-holds';
+
 /** What the client bundle was built from. Inlined at build time — see next.config.ts. */
 export const LOADED_BUILD_VERSION = process.env.NEXT_PUBLIC_BUILD_VERSION ?? '';
 
@@ -70,6 +72,27 @@ export function shouldOfferReload(
   if (a === 'dev' || b === 'dev') return false;
   return a !== b;
 }
+
+/**
+ * 📡 A PAGE THAT CARRIES SOMETHING LIVE IS NEVER RELOADED FOR A NEW VERSION. The control room while the event is on air,
+ * the program window an encoder films, a camera phone that is sending, the venue screen and the wall: each draws an
+ * element with this attribute, and the new version waits. So does every page while a file is on its way
+ * (`lib/page-holds.ts`). The control room says that a version waits (`NEWER_VERSION_WAITS`); the others stay silent,
+ * because people watch them.
+ *
+ * `="day"`: kept for the day it was opened on. A screen that somebody forgot takes the new version when it is touched.
+ */
+export const KEEPS_PAGE = 'data-keeps-page';
+export const NEWER_VERSION_WAITS = 'setnayan:newer-version-waits';
+const A_DAY_MS = 24 * 60 * 60 * 1000;
+
+export function pageIsKept(doc: Pick<Document, 'querySelectorAll'>, openForMs: number = performance.now()): boolean {
+  if (somethingIsSending()) return true;
+  return Array.from(doc.querySelectorAll(`[${KEEPS_PAGE}]`)).some((el) => el.getAttribute(KEEPS_PAGE) !== 'day' || openForMs < A_DAY_MS);
+}
+
+/** Exactly which build a page or an answer comes from. Two builds of one commit differ in the second half. */
+export const THIS_BUILD = `${LOADED_BUILD_VERSION}/${process.env.NEXT_DEPLOYMENT_ID || ''}`;
 
 /** The shape `/api/health` answers with, narrowed to the one field we read. */
 export function servingVersionFrom(payload: unknown): string | null {
@@ -169,8 +192,11 @@ export function staleTabAction(input: {
   serving: unknown;
   typing: boolean;
   selfUpdateUsed: boolean;
-}): 'none' | 'update' | 'notice' {
+  /** Something live runs in this page (`pageIsKept`): it neither reloads nor shows the notice. */
+  kept?: boolean;
+}): 'none' | 'update' | 'notice' | 'wait' {
   if (!shouldOfferReload(input.loaded, input.serving)) return 'none';
+  if (input.kept) return 'wait';
   if (input.typing || input.selfUpdateUsed) return 'notice';
   return 'update';
 }

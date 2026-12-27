@@ -66,6 +66,10 @@ export const LIVE_SCREEN_CODE_TTL_MS = 24 * 60 * 60 * 1000;
  */
 export const LIVE_SCREEN_POLL_MS = 5_000;
 export const LIVE_SCREEN_STALE_MS = 30_000;
+/** An ask that takes longer than this got no answer. */
+export const LIVE_SCREEN_ANSWER_MS = 10_000;
+/** The whole page is drawn again at least this often, whatever the light answer says. */
+export const LIVE_SCREEN_REDRAW_MS = 5 * 60_000;
 
 /**
  * Write `last_seen_at` at most this often. The screen polls every 5 s; a write

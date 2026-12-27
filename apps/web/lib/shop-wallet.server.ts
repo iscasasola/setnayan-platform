@@ -26,7 +26,9 @@ import { SHOP_PAPIC_PACK_KEY_PREFIX, VENDOR_PAPIC_PORTFOLIO_PACK_SKU_CODE } from
 import { fetchVendorPapicPortfolioCredits } from '@/lib/vendor-papic-grants';
 import {
   SHOP_WALLET_KINDS,
+  walletToolName,
   type EventPotLine,
+  type WalletOrderMeta,
   type ShopWallet,
   type ShopWalletEntry,
   type ShopWalletKind,
@@ -161,13 +163,13 @@ async function fetchPendingPack(
 export async function fetchShopWalletPackMeta(
   client: SupabaseClient,
   orderIds: readonly string[],
-): Promise<Map<string, { amountPhp: number | null; rail: string | null }>> {
-  const out = new Map<string, { amountPhp: number | null; rail: string | null }>();
+): Promise<Map<string, WalletOrderMeta>> {
+  const out = new Map<string, WalletOrderMeta>();
   if (orderIds.length === 0) return out;
   try {
     const { data, error } = await client
       .from('orders')
-      .select('order_id, requested_total_php, payments(channel, status)')
+      .select('order_id, service_key, requested_total_php, payments(channel, status)')
       .in('order_id', [...orderIds]);
     if (error) {
       // The ₱ / rail beside each pack is a courtesy — the credits still show; say why the money words are missing.
@@ -176,6 +178,7 @@ export async function fetchShopWalletPackMeta(
     }
     for (const r of (data ?? []) as {
       order_id: string;
+      service_key: string | null;
       requested_total_php: number | string | null;
       payments: { channel: string | null; status: string | null }[] | null;
     }[]) {
@@ -185,6 +188,7 @@ export async function fetchShopWalletPackMeta(
       out.set(r.order_id, {
         amountPhp: Number.isFinite(amount) ? amount : null,
         rail: ch === 'gcash' ? 'GCash' : ch === 'bdo' ? 'BDO' : ch,
+        tool: walletToolName(r.service_key),
       });
     }
   } catch {

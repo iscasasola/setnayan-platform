@@ -36,6 +36,8 @@ export function shotFields(shot: QueuedShot): Record<string, unknown> {
   if (shot.ownerTag) base.owner_tag = shot.ownerTag;
   // 📷 The chapter the camera showed at the shutter — every op, so sign and record judge the same shot the same way.
   if (shot.chapterId) base.chapter_id = shot.chapterId;
+  // 📸 The supplier's shot (service + number) it was taken for — every op, so a background send carries it too.
+  if (shot.lane === 'seat' && shot.scan) base.scan = { coverageId: shot.scan.coverageId, number: shot.scan.number };
   // 📲 Added from the phone's gallery — priced at the upload price, held to the event day (guest upload v2).
   if (shot.source === 'phone') base.source = 'phone';
   if (shot.lane === 'vendor') base.consent = shot.consent === true;

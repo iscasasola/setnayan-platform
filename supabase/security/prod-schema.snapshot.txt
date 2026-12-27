@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2197
-# tables: 599
-# columns: 7115
-# notnull: 4267
+# ledger: 2207
+# tables: 601
+# columns: 7128
+# notnull: 4277
 [ledger]
 20260512000000
 20260513000000
@@ -2209,6 +2209,16 @@
 20271408419736
 20271408436528
 20271409359487
+20271409412067
+20271409478336
+20271409491853
+20271409498217
+20271409903936
+20271410195659
+20271410361071
+20271410469023
+20271410869045
+20271411420454
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -4192,6 +4202,7 @@ event_vendor_packages.created_at
 event_vendor_packages.customizations_json
 event_vendor_packages.event_id
 event_vendor_packages.locked_at
+event_vendor_packages.main_line_before
 event_vendor_packages.package_id
 event_vendor_packages.primary_event_vendor_id
 event_vendor_packages.released_at
@@ -6333,6 +6344,7 @@ photo_tags.guest_id
 photo_tags.id
 photo_tags.removed_at
 photo_tags.removed_by
+photo_tags.seen_at
 photo_tags.source
 photo_tags.source_id
 photo_tags.source_table
@@ -7268,6 +7280,16 @@ supplier_scan_settings.stub_line
 supplier_scan_settings.updated_at
 supplier_scan_settings.updated_by_user_id
 supplier_scan_settings.vendor_profile_id
+supplier_shot_cameras.created_at
+supplier_shot_cameras.event_id
+supplier_shot_cameras.seat_id
+supplier_shot_cameras.user_id
+supplier_shot_cameras.vendor_profile_id
+supplier_shot_photos.created_at
+supplier_shot_photos.event_id
+supplier_shot_photos.photo_id
+supplier_shot_photos.session_id
+supplier_shot_photos.vendor_profile_id
 supplier_storage_records.chat_bytes
 supplier_storage_records.measured_at
 supplier_storage_records.records_bytes
@@ -7590,6 +7612,7 @@ vendor_bag_makers.vendor_profile_id
 vendor_billing_catalog.created_at
 vendor_billing_catalog.description
 vendor_billing_catalog.display_order
+vendor_billing_catalog.included_papic_credits
 vendor_billing_catalog.is_active
 vendor_billing_catalog.max_categories
 vendor_billing_catalog.max_sub_seats
@@ -12348,6 +12371,16 @@ supplier_scan_settings.enabled
 supplier_scan_settings.mode
 supplier_scan_settings.updated_at
 supplier_scan_settings.vendor_profile_id
+supplier_shot_cameras.created_at
+supplier_shot_cameras.event_id
+supplier_shot_cameras.seat_id
+supplier_shot_cameras.user_id
+supplier_shot_cameras.vendor_profile_id
+supplier_shot_photos.created_at
+supplier_shot_photos.event_id
+supplier_shot_photos.photo_id
+supplier_shot_photos.session_id
+supplier_shot_photos.vendor_profile_id
 supplier_storage_records.chat_bytes
 supplier_storage_records.measured_at
 supplier_storage_records.records_bytes

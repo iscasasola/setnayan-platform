@@ -300,11 +300,11 @@ test('the booking fee follows: a pending one is billed on the new total, a paid 
 
 test('the main line sits on the supplier’s own row, with the agreed total: a removal never deletes that row', async () => {
   const w = await booked();
-  // What the removal did to it while no payment was logged: the couple may delete a supplier.
+  // The database keeps this row itself while the package is booked.
   await as(w.couple);
-  await db.query(`DELETE FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor]);
+  await assert.rejects(db.query(`DELETE FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor]), /booked as part of a package/);
   await as(null);
-  assert.equal(Number(await id(`SELECT count(*) FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor])), 0, 'the database now keeps this row itself: this rule can be read again');
+  assert.equal(Number(await id(`SELECT count(*) FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor])), 1);
 
   const src = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/packages/actions.ts'), 'utf8');
   const removal = src.slice(src.indexOf('export async function removeItemFromPackage'));

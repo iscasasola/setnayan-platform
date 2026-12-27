@@ -11,6 +11,7 @@ import { isOffPlatformSupplier } from '@/lib/supplier-invite-eligibility';
  *   dispute   money has moved (`bookingMoneyMoved`), or the supplier confirmed a logged payment → "Report a problem"
  *   answer    the host marked a first payment and the shop has not answered yet → ask it for "Not received"
  *   budget    a payment is logged that nobody confirmed → the Budget page, where the host can delete it
+ *   package   one line of a booked package → its package is released, on the package's own page
  *   unread    the answer could not be read → refused: an absence here would authorise the step
  *
  * `null` = nothing stands in the way.
@@ -19,7 +20,16 @@ import { isOffPlatformSupplier } from '@/lib/supplier-invite-eligibility';
  * them. Removing takes the row and its record away, so there it still counts (owner 2026-08-27: "they keep their
  * record"). A supplier with no shop on Setnayan can neither answer nor be reported to: only a logged payment counts.
  */
-export type CancelRefusal = { way: 'dispute' | 'answer' | 'budget' | 'unread'; message: string };
+export type CancelRefusal =
+  | { way: 'dispute' | 'answer' | 'budget' | 'unread'; message: string }
+  /** `packageBookingId` = the package's page, for a host. Nobody else can open it, so nobody else is sent there. */
+  | { way: 'package'; message: string; packageBookingId: string | null };
+
+export const PACKAGE_LINE_WORDS = {
+  host: 'This is booked as part of a package. Release the package first.',
+  helper: 'This is booked as part of a package, so only a host can take it back.',
+} as const;
+const BOOKED = new Set(['contracted', ...MONEY_MOVED_STATUSES]);
 
 /** What the button does: take the supplier off, walk the booking back to the shortlist, or release a package. */
 export type TakeBack = 'remove' | 'undo' | 'release';
@@ -97,7 +107,7 @@ async function readPayments(supabase: SupabaseClient, vendorIds: readonly string
 }
 
 /** The question over rows the caller has already read. */
-export async function whyNotTakenBack(supabase: SupabaseClient, rows: readonly BookingRow[], does: TakeBack): Promise<CancelRefusal | null> {
+async function whyNotTakenBack(supabase: SupabaseClient, rows: readonly BookingRow[], does: TakeBack): Promise<CancelRefusal | null> {
   try {
     return cancelRefusalOf(rows, await readPayments(supabase, rows.map((r) => r.vendor_id)), does);
   } catch (error) {
@@ -108,6 +118,13 @@ export async function whyNotTakenBack(supabase: SupabaseClient, rows: readonly B
 
 type Row = Omit<BookingRow, BookingMoneyColumn> & { event_vendor_package_id: string | null };
 const COLUMNS = 'vendor_id, status, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, event_vendor_package_id';
+
+/** Where the package stands. Only a host may read it: `null` = it is not theirs to open. */
+async function packageStanding(supabase: SupabaseClient, packageBookingId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('event_vendor_packages').select('status').eq('booking_id', packageBookingId).maybeSingle();
+  if (error) throw error;
+  return (data as { status: string } | null)?.status ?? null;
+}
 
 /** The question for a booking the caller names: one supplier, or every supplier row of a package. */
 export async function whyBookingNotTakenBack(
@@ -121,9 +138,19 @@ export async function whyBookingNotTakenBack(
     const { data, error } = await supabase.from('event_vendors').select(COLUMNS).eq('event_id', eventId).eq(column, id);
     if (error) throw error;
     const rows = (data ?? []) as Row[];
-    // One line of a package is answered for the whole package: its money is on the main line.
+    // One line of a package is answered for the whole package: its money is on the main line. A row keeps its link after
+    // the package was let go, so a supplier booked again on their own answers for themselves.
     const packageOf = 'vendorId' in of ? rows[0]?.event_vendor_package_id : null;
-    if (packageOf) return await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: packageOf }, does);
+    if (packageOf) {
+      const stands = await packageStanding(supabase, packageOf);
+      // Booked: it goes with its package, so the words are the release's own; where a release would work, they lead there.
+      if (stands === 'locked') {
+        const release = await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: packageOf }, 'release');
+        return release ?? { way: 'package', message: PACKAGE_LINE_WORDS.host, packageBookingId: packageOf };
+      }
+      if (stands === null && BOOKED.has(rows[0]?.status ?? '')) return { way: 'package', message: PACKAGE_LINE_WORDS.helper, packageBookingId: null };
+      if (stands !== 'released') return await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: packageOf }, does);
+    }
     return await whyNotTakenBack(supabase, await withBookingMoney(supabase, eventId, rows), does);
   } catch (error) {
     console.error('[supabase-error] lib/booking-cancel-refusal.ts · the booking', error, { event_id: eventId });

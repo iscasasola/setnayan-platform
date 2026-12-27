@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import dynamic from 'next/dynamic';
+import { whenItLoads } from '@/lib/when-it-loads';
 import type { UploadContext } from '@/lib/papic-upload/replayer';
 
 /* The line and the uploader load only on a phone that holds shots for this event — never in every hub page's bundle. */
-const PapicSendLine = dynamic(() => import('./papic-send-line').then((m) => m.PapicSendLine), { ssr: false });
+const PapicSendLine = dynamic(() => whenItLoads(() => import('./papic-send-line').then((m) => m.PapicSendLine)), { ssr: false });
 
 /** How often a sender whose identity read failed asks again while the page is open. */
 const ASK_AGAIN_MS = 30_000;
@@ -22,9 +23,22 @@ const ASK_AGAIN_MS = 30_000;
  * own two identities) and register them with the ONE uploader as a sender, not a camera (`camera: false`): the hub
  * sends and makes the small copies, it never loads the face reader or MediaPipe. iOS has no background sync; this is
  * the page-side sender, nothing else.
+ *
+ * ⏳ AND NO PHOTO WAITS OR GOES IN SILENCE (27 Dec 2026): while shots wait and nobody has answered whose they are (no
+ * signal), the page says how many and that they are only here; what was deleted from the phone is said once; and a
+ * sign-out asks first while some still wait (`papic-waiting.tsx`, `lib/papic-upload/waiting.ts`). That piece is loaded
+ * with the page, so it is on the phone with no signal too.
  */
 export function PapicSender({ eventId }: { eventId: string }) {
   const [on, setOn] = useState(false);
+  const [Notes, setNotes] = useState<ComponentType<{ eventId: string; sending: boolean }> | null>(null);
+  useEffect(() => {
+    let here = true;
+    void import('./papic-waiting').then((m) => here && setNotes(() => m.PapicWaiting)).catch(() => {});
+    return () => {
+      here = false;
+    };
+  }, []);
   useEffect(() => {
     let cancelled = false;
     let retry: number | null = null;
@@ -33,8 +47,7 @@ export function PapicSender({ eventId }: { eventId: string }) {
       retry = null;
       let waiting = false;
       try {
-        const store = await import('@/lib/papic-upload/store');
-        waiting = (await store.loadShots()).some((s) => s.eventId === eventId);
+        waiting = (await (await import('@/lib/papic-upload/waiting')).loadShots()).some((s) => s.eventId === eventId);
       } catch {
         waiting = false; // no queue on this phone (no IndexedDB): nothing waits here
       }
@@ -72,5 +85,10 @@ export function PapicSender({ eventId }: { eventId: string }) {
       for (const off of unregister) off();
     };
   }, [eventId]);
-  return on ? <PapicSendLine eventId={eventId} /> : null;
+  return (
+    <>
+      {on ? <PapicSendLine eventId={eventId} /> : null}
+      {Notes ? <Notes eventId={eventId} sending={on} /> : null}
+    </>
+  );
 }

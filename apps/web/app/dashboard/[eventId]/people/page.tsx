@@ -182,6 +182,7 @@ export default async function EventPeoplePage({ params }: Props) {
           .from('paparazzi_seats')
           .select('seat_id', { count: 'exact', head: true })
           .eq('event_id', eventId)
+          .gte('seat_index', 0) // a supplier's own camera sits below zero: never the couple's
           .not('claimer_user_id', 'is', null)
           .is('revoked_at', null);
         if (error) {

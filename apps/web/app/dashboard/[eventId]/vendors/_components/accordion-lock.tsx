@@ -147,7 +147,7 @@ type LockState =
       confirmDateLock: boolean;
       acknowledgeReservationTerms: boolean;
     }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; held?: { vendorId: string; refusal: CancelRefusal } }
   // PR-H · the press was an ASK (handshake on, marketplace supplier): nothing
   // is booked, the supplier has 48 hours to agree. Until 2026-09-19 this
   // result fell through the switch with no case, so the button sat idle and
@@ -456,7 +456,7 @@ export function AccordionLockButton({
           });
           return;
         case 'error':
-          setState({ kind: 'error', message: result.message });
+          setState({ kind: 'error', message: result.message, held: result.held });
           return;
         case 'proposed':
           // Coordinator can't lock directly (money-adjacent) — a proposal was
@@ -556,7 +556,12 @@ export function AccordionLockButton({
 
       {refused ? <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={refused} /> : null}
 
-      {state.kind === 'error' ? (
+      {state.kind === 'error' && state.held ? (
+        // The supplier booked here now can't be switched from: why, and the way on.
+        <div role="alert" className="mt-2">
+          <CancelRefusalNote eventId={eventId} vendorId={state.held.vendorId} refusal={state.held.refusal} />
+        </div>
+      ) : state.kind === 'error' ? (
         <p role="alert" className="mt-2 text-xs text-[rgb(var(--color-danger))]">
           {state.message}
         </p>

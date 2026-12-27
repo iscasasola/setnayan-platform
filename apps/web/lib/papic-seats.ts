@@ -132,6 +132,7 @@ export async function eventPapicActive(
     .from('paparazzi_seats')
     .select('seat_id')
     .eq('event_id', eventId)
+    .gte('seat_index', 0) // a supplier's own camera sits below zero: never the couple's
     .is('revoked_at', null)
     .limit(1);
   if (!seatErr && (seats?.length ?? 0) > 0) return true;
@@ -180,6 +181,7 @@ export async function fetchPapicSeats(
     .from('paparazzi_seats')
     .select('seat_id, seat_index, claim_qr_token, claimer_user_id, claimed_at, revoked_at')
     .eq('event_id', eventId)
+    .gte('seat_index', 0) // a supplier's own camera sits below zero: never the couple's
     .order('seat_index', { ascending: true });
 
   if (error) {

@@ -2,8 +2,8 @@ import { MAX_ROAM_ZONES } from '@/lib/live-studio-roam-zones';
 import { VENUE_SCREENS_LOCKED_MESSAGE } from '@/lib/live-screens';
 
 /** Panood › the live controller `/panood/control/<ev>` — its channels, join QRs, moments, links, films, Channel 1 and
- *  the venue screens (`panood/control/[eventId]/actions.ts`, `screens-actions.ts`). The five switches Home's Live card
- *  also posts (cut · monogram · lower third · event QR · guest-pick) are not doors yet. */
+ *  the venue screens (`panood/control/[eventId]/actions.ts`, `screens-actions.ts`), and the five switches Home's Live card
+ *  also posts. A press on a running show never leaves the room, so none of them is a plain form. */
 export const PUB_PANOOD_STAY_DOORS = [
   'pubPanood.addRoamZone',
   'pubPanood.renameRoamZone',
@@ -28,6 +28,11 @@ export const PUB_PANOOD_STAY_DOORS = [
   'pubPanood.setLiveScreenMode',
   'pubPanood.setAllLiveScreensMode',
   'pubPanood.reissueLiveScreenCode',
+  'pubPanood.cutToMainStage',
+  'pubPanood.setMonogramOverlay',
+  'pubPanood.setLowerThird',
+  'pubPanood.setEventQrOverlay',
+  'pubPanood.setGuestPick',
 ] as const;
 export type PubPanoodStayDoor = (typeof PUB_PANOOD_STAY_DOORS)[number];
 
@@ -53,6 +58,12 @@ export const PANOOD_REFUSAL = {
   /** L-01 (final check): any controller write that failed or matched no row (`write_error`). */
   write: 'That did not go through. Check the screen and try again.',
 } as const;
+
+/** A press in the setup sheet that landed, in one word, where its refusal would stand: the list it added to can be out
+ *  of sight. Drawn only by a form that asks for it (`StayForm sayNote`). */
+export function panoodSaved(q: URLSearchParams): string | null {
+  return q.get('zone_added') || q.get('film_saved') || q.get('highlight') === 'marked' ? 'Saved' : null;
+}
 
 /** The refusal a controller redirect carries, in its own words — `null` when it is not a refusal. */
 export function panoodRefusal(q: URLSearchParams): string | null {

@@ -367,6 +367,7 @@ function SiteMenuBarAt({ slots, onePage = false, tabParam }: SiteMenuBarProps & 
            is marked. `the-camera-is-lit-only-when-current.test.ts`. */
         <a
           href={cameraHrefWithBack(slot.href, activeKey)}
+          data-ni-tab=""
           aria-current={currentOf(slot.key)}
           className={`${SLOT} ${slot.key === activeKey ? 'text-mulberry' : 'text-ink/65 hover:text-ink'}`}
         >
@@ -413,6 +414,7 @@ function SiteMenuBarAt({ slots, onePage = false, tabParam }: SiteMenuBarProps & 
         ) : (
           <a
             href={isCamera ? cameraHrefWithBack(slot.href, activeKey) : slot.href}
+            data-ni-tab={isCamera ? '' : undefined}
             aria-current={currentOf(slot.key)}
             onClick={isCamera ? undefined : (e) => press(e, slot)}
             className={`${RAIL_SLOT} ${

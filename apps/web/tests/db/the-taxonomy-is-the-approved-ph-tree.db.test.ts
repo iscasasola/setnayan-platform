@@ -35,7 +35,7 @@ const SPEC_CATEGORIES: Record<string, readonly string[]> = {
   documentary: ['Photo & Video'],
   look: [
     'Gowns & Couturiers', 'Barong & Suits', 'Entourage & Sponsors', 'Hair & Make-up (HMUA)', 'Jewellers & Accessories',
-    'Ceremony Essentials', 'Shoes', 'Bridal Spa',
+    'Ceremony Essentials', 'Shoes', 'Spa & Wellness', // "Bridal Spa" in the spec — renamed by the owner 2026-12-27 (20271410361071)
   ],
   design: ['Stylist / Decorator', 'Florist', 'Lights & Sounds', 'LED Wall', 'Rentals & Special Effects'],
   program: [

@@ -101,6 +101,7 @@ export const stylesheetRecoveryScript = `(function(){try{
     b.setAttribute('style','padding:6px 14px;border:0;border-radius:6px;background:#fff;color:#1f1a17;font:inherit;font-weight:600;cursor:pointer');
     b.onclick=function(){location.reload();};d.appendChild(b);(document.body||document.documentElement).appendChild(d);}
   function recover(l){if(done)return;done=true;var s;
+    if(navigator.onLine===false||document.documentElement.hasAttribute('data-sn-saved-copy')){bar();return;}
     try{s=window.sessionStorage;s.setItem(FK,JSON.stringify({href:l.href,sw:!!(navigator.serviceWorker&&navigator.serviceWorker.controller),at:new Date().toISOString(),path:location.pathname,retried:!!s.getItem(RK)}));
       if(s.getItem(RK)){bar();return;}s.setItem(RK,'1');}
     catch(e){bar();return;}

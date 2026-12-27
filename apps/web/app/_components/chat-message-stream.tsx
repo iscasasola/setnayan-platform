@@ -2404,7 +2404,7 @@ export function ChatMessageStream({
       {earlier !== 'none' ? (
         <li className="text-center" data-chat-earlier={earlier}>
           {earlier === 'failed' ? (
-            <p role="alert" className="text-[13px] text-[color:var(--m-slate-2)]">
+            <p role="alert" className="text-sn-md text-[color:var(--m-slate-2)]">
               Earlier messages didn&rsquo;t load.
             </p>
           ) : null}
@@ -2412,7 +2412,7 @@ export function ChatMessageStream({
             type="button"
             onClick={() => void showEarlier()}
             disabled={earlier === 'reading'}
-            className="sn-press min-h-11 px-4 text-[13px] font-semibold text-ink underline underline-offset-4 disabled:no-underline disabled:opacity-60"
+            className="sn-press min-h-11 px-4 text-sn-md font-semibold text-ink underline underline-offset-4 disabled:no-underline disabled:opacity-60"
           >
             {earlier === 'reading' ? 'Loading…' : earlier === 'failed' ? 'Try again' : 'Show earlier messages'}
           </button>

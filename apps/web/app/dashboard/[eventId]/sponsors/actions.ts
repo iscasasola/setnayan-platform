@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { SPONSOR_ERROR_COPY, sponsorErrorKey } from './sponsor-error-copy';
+import { parseWalk } from '@/lib/sponsor-walks';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseSponsorTier, parseSponsorSide, sponsorGuestSide } from '@/lib/event-sponsors';
 import { SPONSOR_ROLE_BY_TIER, sponsorTierOfRole, takeSponsorRole } from '@/lib/sponsor-guests';
@@ -136,6 +137,27 @@ export async function updateSponsor(formData: FormData): Promise<void> {
   if (!guestId) redirect(`/dashboard/${eventId}/sponsors`);
   try {
     await requireSponsorHost(eventId);
+
+    // The card's walk picker posts the walk alone: only that changes. Nobody else is moved — a place taken in the
+    // meantime leaves this sponsor under the walks, still in sight.
+    const posted = formData.get('walk');
+    if (posted !== null) {
+      const walk = parseWalk(posted);
+      if (walk === undefined) throw new Error('not a walk');
+      const { data: moved, error: moveErr } = await createAdminClient()
+        .from('guests')
+        .update({ entourage_order: walk })
+        .eq('guest_id', guestId)
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        .select('guest_id');
+      if (moveErr || !moved?.length) {
+        if (moveErr) logQueryError('updateSponsor (walk)', moveErr, { event_id: eventId });
+        throw new Error('update refused');
+      }
+      revalidateSponsors(eventId);
+      back(eventId, 'updated=1');
+    }
 
     const fullName = clean(formData.get('full_name'), 200);
     if (fullName.length === 0) throw new Error(SPONSOR_ERROR_COPY.name_required);

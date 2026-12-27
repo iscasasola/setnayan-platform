@@ -20,6 +20,11 @@ export const QUOTE_PRICE_IS_THE_HOSTS = 'The hosts change the price or the payme
 /** The `?notice=` code the answer action comes back with when the press was not theirs. */
 export const QUOTE_IS_THE_HOSTS_NOTICE = 'quote_hosts_answer';
 
+/** Accept refused (`PACKAGE_PRICE_STANDS`): the shop's package is on the event. Booked, it takes a change order; only asked for, it can be taken back. */
+export const PACKAGE_PRICE_NOTICE = 'quote_package_price';
+export const PACKAGE_PRICE_STANDS =
+  'You already have a package with this shop, and its price stays. To add or change something, send a change order from the shop’s page.';
+
 type RightClient = {
   rpc: (fn: string, args: Record<string, string>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
 };
@@ -39,3 +44,10 @@ export const mayAnswerQuotes = (client: unknown, eventId: string) => may(client,
 /** Send a counter or a payment plan: the hosts, or somebody they let change Suppliers and see the amounts. */
 export const mayProposePrice = (client: unknown, eventId: string, vendorProfileId: string) =>
   may(client, 'may_propose_price', { p_event_id: eventId, p_vendor_profile_id: vendorProfileId });
+export const PACKAGE_ASKED_NOTICE = 'quote_package_asked';
+export const PACKAGE_ASKED_WAITS =
+  'You asked this shop to book its package, and it hasn’t answered yet. To accept this quote instead, take the package back first. The quote stays here.';
+
+/** What the host reads for either notice; null for any other. */
+export const packageRefusalWords = (notice: string | null | undefined): string | null =>
+  notice === PACKAGE_PRICE_NOTICE ? PACKAGE_PRICE_STANDS : notice === PACKAGE_ASKED_NOTICE ? PACKAGE_ASKED_WAITS : null;

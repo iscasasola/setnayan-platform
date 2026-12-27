@@ -52,6 +52,7 @@ export type HomeHubEventRow = {
   slug: string | null;
   landing_page_visibility: string | null;
   event_date: string | null;
+  event_date_precision: string | null;
   event_end_date: string | null;
   cleared_at: string | null;
   timezone: string | null;

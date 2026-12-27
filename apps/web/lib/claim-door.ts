@@ -143,7 +143,7 @@ export function claimCardServiceFields(card: { price: number | null; pricing?: C
     if (p.extraHour) out.push(['extra_hour_php', String(p.extraHour)]);
   } else {
     if (!card.price) return null;
-    out.push(['pricing_basis', 'fixed'], ['starting_price_php', String(card.price)]);
+    out.push(['pricing_basis', 'fixed'], ['starting_price_php', String(Math.round(card.price))]);
   }
   const extras = (p?.extras ?? []).filter((x) => x.name.trim()).slice(0, CLAIM_EXTRAS_MAX);
   if (extras.length) {
@@ -273,6 +273,11 @@ const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : typedPesos(String(v ?? ''));
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 };
+/** The price of the booking, to the centavo: what the couple recorded is never rounded on its way through. */
+const agreed = (v: unknown) => {
+  const n = typeof v === 'number' ? v : typedPesos(String(v ?? ''));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+};
 const lines = (v: unknown) =>
   (Array.isArray(v) ? v : []).map((x) => str(x, 80)).filter(Boolean).slice(0, 40);
 
@@ -324,7 +329,7 @@ export function parseClaimDoorAnswers(raw: unknown): ClaimDoorAnswers | null {
         name: str(o.name, 80),
         category,
         leaf,
-        price: num(o.price),
+        price: agreed(o.price),
         inclusions: lines(o.inclusions),
         bundled: o.bundled === true,
         fromRecord: o.fromRecord === true,
@@ -360,7 +365,7 @@ export function parseClaimDoorAnswers(raw: unknown): ClaimDoorAnswers | null {
     cards,
     bundle: b && typeof b === 'object' ? { name: str(b.name, 120), extras: lines(b.extras) } : null,
     specialties,
-    price: num(d.price),
+    price: agreed(d.price),
     ...(payWays.length ? { payWays } : {}),
     ...(d.firstCard === 'approve' || d.firstCard === 'edit' || d.firstCard === 'skip' ? { firstCard: d.firstCard } : {}),
   };

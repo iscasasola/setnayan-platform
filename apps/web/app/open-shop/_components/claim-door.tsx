@@ -51,7 +51,8 @@ import type { SpecialtyField } from './service-cards';
 import { finishClaimDoor } from '../claim-actions';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 import { PesosInput } from '@/app/_components/pesos-input';
-import { typedPesos, wholePesosText } from '@/lib/read-pesos';
+import { formatPhp } from '@/lib/php';
+import { typedPesos } from '@/lib/read-pesos';
 
 /**
  * 🔗 THE CLAIM DOOR — `/open-shop?claim=<token>` (controller A6, 7 Nov). A supplier the couple added by hand joins
@@ -134,10 +135,7 @@ type Draft = {
   firstCard?: FirstCardChoice | null;
 };
 
-const peso = (n: number | string | null | undefined) =>
-  `₱${formatCount(typeof n === 'number' ? Math.round(n) : whole(n ?? ''))}`;
-/** The whole pesos an amount box holds; 0 for none. */
-const whole = (s: string | undefined) => Number(wholePesosText(s ?? '')) || 0;
+const peso = (n: number | string | null | undefined) => formatPhp(typeof n === 'number' ? n : typedPesos(n ?? ''));
 const digits = (s: string) => s.replace(/[^\d]/g, '');
 const words = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
@@ -349,7 +347,7 @@ export function ClaimDoor({
       name: c.name.trim() || d.services[i]?.label || '',
       category: d.services[i]?.category ?? '',
       leaf: d.services[i]?.leaf ?? null,
-      price: whole(c.price) || null,
+      price: typedPesos(c.price) || null,
       inclusions: c.inclusions.map((l) => l.trim()).filter(Boolean),
       bundled: c.bundled && d.services[i]?.fromRecord === true,
       fromRecord: d.services[i]?.fromRecord === true,
@@ -374,7 +372,7 @@ export function ClaimDoor({
       }),
     ),
     // The details slide's bundle price — a change here is a change to what the couple bought (sent to them to approve).
-    price: whole(d.price) || null,
+    price: typedPesos(d.price) || null,
     ...(d.firstCard ? { firstCard: d.firstCard } : {}),
   };
 
@@ -638,7 +636,7 @@ export function ClaimDoor({
               fact: 'package' as const,
               sheet: 'package' as Screen,
               value: d.price ? `${peso(d.price)} package` : d.inclusions.length ? words(d.inclusions.length, 'line', 'lines') : null,
-              changed: !!record.price && whole(d.price) !== record.price,
+              changed: !!record.price && typedPesos(d.price) !== record.price,
             },
           ]
         : []),
@@ -742,7 +740,7 @@ export function ClaimDoor({
           <span className="text-sm" style={{ color: 'var(--m-slate)' }}>
             ₱
           </span>
-          <PesosInput className="input-field" value={d.price} onValue={(price) => set({ price })} />
+          <PesosInput centavos className="input-field" value={d.price} onValue={(price) => set({ price })} />
         </span>,
         fromHint(team ? ' · one bundle price' : ' · one bundle price · a new price goes to them to approve'),
       );
@@ -765,7 +763,7 @@ export function ClaimDoor({
           {d.plan.map((p, j) => (
             <div key={j} className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
               <Box value={p.label} aria-label={`Payment ${j + 1}`} onChange={(e) => set({ plan: d.plan.map((x, m) => (m === j ? { ...x, label: e.target.value } : x)) })} />
-              <PesosInput className="input-field" value={p.amount} aria-label="Amount" onValue={(amount) => set({ plan: d.plan.map((x, m) => (m === j ? { ...x, amount } : x)) })} />
+              <PesosInput centavos className="input-field" value={p.amount} aria-label="Amount" onValue={(amount) => set({ plan: d.plan.map((x, m) => (m === j ? { ...x, amount } : x)) })} />
             </div>
           ))}
           {fromHint()}
@@ -843,7 +841,7 @@ export function ClaimDoor({
         cards: d.cards.map((x, m) => (m === i ? { ...x, ...patch } : x)),
         ...(pricesTheBooking && patch.price !== undefined ? { price: patch.price } : {}),
       });
-    const priceChanged = pricesTheBooking && whole(c.price) !== record.price;
+    const priceChanged = pricesTheBooking && typedPesos(c.price) !== record.price;
     // 🚪 19 Nov: the first card (Approve · Edit · Skip), drafted from the couple's category, the service they booked
     // and the price they logged.
     title = i === 0 ? ONBOARDING_HEADS.card[0] : c.name || s?.label || 'Service card';
@@ -851,7 +849,7 @@ export function ClaimDoor({
     // from what <couple> recorded" — the same piece Door B's PB4 draws (`FirstCardDraft`). Its lines are changed in the
     // Card Maker (Edit), not here. The Setnayan team's door and a service the supplier added are not drawn this way.
     const drafted = i === 0 && !team && !added && !inBundle;
-    const cardPriceNum = whole(c.price) || 0;
+    const cardPriceNum = typedPesos(c.price) || 0;
     line = drafted
       ? cardPriceNum
         ? `We drafted it. ${FIRST_CARD_PRICED_LINE}`
@@ -881,7 +879,7 @@ export function ClaimDoor({
           <span className="text-sm" style={{ color: 'var(--m-slate)' }}>
             ₱
           </span>
-          <PesosInput className="input-field" value={c.price} onValue={(price) => setCard({ price })} />
+          <PesosInput centavos={pricesTheBooking} className="input-field" value={c.price} onValue={(price) => setCard({ price })} />
         </span>,
         undefined,
         drafted ? undefined : 'shown as “from”',
@@ -948,7 +946,7 @@ export function ClaimDoor({
         <FirstCardDraft
           category={s?.label ?? 'Your service'}
           name={c.name.trim() || s?.label || 'Your service'}
-          price={cardPriceNum || null}
+          price={Math.round(cardPriceNum) || null}
           lines={c.inclusions.map((l) => l.trim()).filter(Boolean)}
           sourceHead={`Built from what ${record.inviterName} recorded`}
           sources={[
@@ -1018,7 +1016,7 @@ export function ClaimDoor({
     };
     const choose = (way: FirstCardChoice) => {
       if (way === 'approve') {
-        if (!inBundle && !c.basis && !whole(c.price)) {
+        if (!inBundle && !c.basis && !typedPesos(c.price)) {
           setCardErr('Type a price to approve this card — or Edit it, or Skip.');
           return;
         }
@@ -1591,7 +1589,7 @@ function CardPricing({
   onChange: (patch: Partial<Card>) => void;
 }) {
   const basis = c.basis ?? 'fixed';
-  const total = whole(c.price) || null;
+  const total = typedPesos(c.price) || null;
   const extras = c.extras && c.extras.length ? c.extras : [{ name: '', price: '' }];
   const num = (v: string | undefined) => (v ? formatCount(Number(digits(v))) : '');
   const amountBox = (value: string | undefined, onValue: (v: string) => void, placeholder: string, label: string, bad = false) => (

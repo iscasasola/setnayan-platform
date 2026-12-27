@@ -97,3 +97,17 @@ test('nowhere in the app is one row of a shop on an event taken without saying w
   );
   assert.deepEqual(found, [], 'use readShopsMainLine (lib/shops-main-line.ts)');
 });
+
+test('a door that adds the shop to an event writes nothing when it could not read whether it is there', () => {
+  const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8').replace(/\s+/g, ' ');
+  const stops: [string, RegExp][] = [
+    ['app/(shell)/explore/actions.ts', /if \(existingError\) \{[^}]*return \{ status: 'error', message: 'We couldn’t check your suppliers/],
+    ['lib/vendor-couple-invite.ts', /if \(existingError\) \{[^}]*return \{ status: 'unread' \}/],
+    ['app/vendor-invite/[slug]/actions.ts', /if \(result\.status === 'unread'\) backToInvite\(slug, 'unread', scope\)/],
+    ['app/vendor-invite/[slug]/page.tsx', /unread: 'We couldn’t check your suppliers/],
+    ['lib/reusable-bookings.server.ts', /if \(dupError\) return couldNotCheck\(/],
+    ['lib/reusable-bookings.server.ts', /if \(existingError\) return couldNotCheck\(/],
+    ['app/v/[slug]/inquiry-actions.ts', /if \(evRowError\) \{[^}]*reportEventVendorFault\('read', evRowError, null\); \} else if \(evRow\?\.vendor_id\)/],
+  ];
+  for (const [f, stop] of stops) assert.match(src(f), stop, f);
+});

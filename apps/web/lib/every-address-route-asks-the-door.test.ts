@@ -78,6 +78,9 @@ const world = {
   event: { data: null as Record<string, unknown> | null, error: null as { code: string; message: string } | null },
   pass: null as { payload: { event_id: string; guest_id: string; qr_token: string }; expiresAtSeconds: number } | null,
   listed: 'yes' as 'yes' | 'no' | 'unread',
+  /** This event's own pass, on a phone whose active pass is another event's. */
+  book: null as { event_id: string; guest_id: string; qr_token: string } | null,
+  askedAs: [] as string[],
   may: false,
   cookies: [] as { name: string; value: string }[],
   user: { data: { user: null as { id: string } | null }, error: null as { name: string; status?: number } | null },
@@ -97,8 +100,8 @@ const stubs: Record<string, unknown> = {
     }),
   },
   '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => world.user } }) },
-  '@/lib/guest-session': { verifyActivePass: async () => world.pass, passIsOnTheList: async () => world.listed },
-  '@/lib/slug-access': { canViewSlugEvent: async () => world.may },
+  '@/lib/guest-session': { verifyActivePass: async () => world.pass, passIsOnTheList: async () => world.listed, readGuestSession: async () => world.book },
+  '@/lib/slug-access': { canViewSlugEvent: async (_e: string, v: string) => (world.askedAs.push(v), world.may) },
   '@/lib/live-day-cache': {
     rememberedLiveRead: async (_k: string, _e: string, load: () => Promise<unknown>) => {
       try {
@@ -123,8 +126,8 @@ M._load = realLoad;
 const SOON = Date.now() / 1000 + 3600;
 function set(visibility: string | null, over: Partial<typeof world> = {}) {
   Object.assign(world, {
-    event: { data: visibility ? { event_id: 'e1', landing_page_visibility: visibility, scheduled_launch_at: null } : null, error: null },
-    pass: null, listed: 'yes', may: false, cookies: [], user: { data: { user: null }, error: null }, readsFail: false,
+    event: { data: visibility ? { event_id: 'e1', landing_page_visibility: visibility, scheduled_launch_at: null, live_media_public: false } : null, error: null },
+    book: null, askedAs: [], pass: null, listed: 'yes', may: false, cookies: [], user: { data: { user: null }, error: null }, readsFail: false,
   }, over);
 }
 const passOf = (event_id: string, expiresAtSeconds = SOON) => ({ payload: { event_id, guest_id: 'g1', qr_token: 'q1' }, expiresAtSeconds });
@@ -186,6 +189,32 @@ test('2 · a read that did not come back is "unread", never "no"', async () => {
   assert.deepEqual(await ask(), { kind: 'no' });
 });
 
+test('2 · a phone with several passes is asked for this event’s own', async () => {
+  set('private', { pass: passOf('e2'), book: { event_id: 'e1', guest_id: 'g1', qr_token: 'q1' } });
+  assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
+  set('private', { pass: passOf('e2'), book: { event_id: 'e1', guest_id: 'g1', qr_token: 'q1' }, listed: 'no' });
+  assert.deepEqual(await ask(), { kind: 'no' });
+});
+
+test('2 · a block answers whom it is drawn for: on an open event, the wall is never a stranger’s and the stream only when opened', async () => {
+  const wall = () => askTheEventsDoor('Maria-And-Juan', 'wall');
+  const stream = () => askTheEventsDoor('Maria-And-Juan', 'stream');
+  for (const v of ['public', 'unlisted']) {
+    set(v);
+    assert.deepEqual([await wall(), await stream()], [{ kind: 'no' }, { kind: 'no' }]);
+    assert.deepEqual(world.askedAs, ['private', 'private'], 'whoever is more than a stranger is asked by the closed event’s question');
+    world.event.data!.live_media_public = true;
+    assert.deepEqual([await wall(), await stream()], [{ kind: 'no' }, { kind: 'in', eventId: 'e1', open: true }]);
+    for (const known of [{ pass: passOf('e1') }, { may: true }]) {
+      set(v, known);
+      assert.deepEqual([await wall(), await stream()], [{ kind: 'in', eventId: 'e1', open: false }, { kind: 'in', eventId: 'e1', open: false }]);
+    }
+  }
+  set('private');
+  world.event.data!.live_media_public = true;
+  assert.deepEqual([await wall(), await stream()], [{ kind: 'no' }, { kind: 'no' }], 'a closed event stays closed');
+});
+
 // ── 3 · the screens ──────────────────────────────────────────────────────────
 
 const SCREENS = ['app/[slug]/live-wall/route.ts', 'app/api/live/[slug]/watch/route.ts', 'app/api/seat-lookup/[slug]/route.ts', 'app/api/venue-scene/[slug]/route.ts'];
@@ -194,7 +223,7 @@ test('3 · each screen asks before it reads, and says 503 when the door could no
   for (const f of SCREENS) {
     const src = read(f);
     const get = src.slice(src.indexOf('export async function GET'));
-    const at = get.indexOf('await askTheEventsDoor(slug)');
+    const at = get.indexOf('await askTheEventsDoor(slug');
     assert.ok(at > 0, `${f} does not ask`);
     for (const later of ['createAdminClient()', 'rememberedLiveRead(']) {
       const n = get.indexOf(later);
@@ -212,6 +241,18 @@ test('3 · a shared answer is remembered by the event the door named, and kept a
     assert.equal((src.match(/\? EDGE/g) ?? []).length, 1);
     assert.match(src, /headers: door\.open && [^,]*\? EDGE : NOT_HELD/);
   }
+});
+
+test('3 · the wall and the stream name their block, and the page’s own rule says who sees it', () => {
+  assert.match(read(SCREENS[0]!), /await askTheEventsDoor\(slug, 'wall'\)/);
+  assert.match(read(SCREENS[1]!), /await askTheEventsDoor\(slug, 'stream'\)/);
+  assert.match(read('app/[slug]/_lib/event-door.server.ts'), /block !== 'stream' \|\| liveMediaVisibleTo\('anonymous', liveMediaPublic\)/);
+  assert.match(read('lib/site-body-plan.ts'), /liveMediaVisible: liveMediaVisibleTo\(identity, liveMediaPublic\),/);
+  // The page: a visitor without a pass meets the wall only from inside (a host, a coordinator, a booked shop).
+  const body = read('app/[slug]/_components/site-body.tsx');
+  assert.match(body, /const insideAllowed = viewerIsHost \|\| vendorCapability !== null;/);
+  assert.match(body, /\{insideAllowed && dayOfPhase === 'live' && plan\.liveMediaVisible && liveWall \? \(/);
+  assert.match(body, /\{plan\.liveMediaVisible && watchLive \? \(/);
 });
 
 test('3 · a refused phone stops asking for the stream; an outage is asked again', () => {

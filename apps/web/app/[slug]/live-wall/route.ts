@@ -37,8 +37,8 @@ export const dynamic = 'force-dynamic';
   asking is settled at the door, per phone, and never inside it (the snapshot is read with `null` for the viewer). It used to be ~10 database reads PER PHONE PER POLL.
   The whole answer is now remembered for the event for `LIVE_DAY_SECONDS` (`lib/live-day-cache.ts`), so the database
   is asked once per event per window however many guests are watching; and a remembered answer is also handed to the
-  CDN for a few seconds (`liveEdgeHeaders`), so most polls never reach a function at all — for an event open to
-  strangers only: a closed event's answer is never held where the door is not asked.
+  CDN for a few seconds (`liveEdgeHeaders`), where a stranger's page draws
+  the block; today the wall is drawn for nobody without a pass or a seat, so it is never held there.
 
   ⛔ ONLY AN OPEN WALL IS REMEMBERED. A "closed" answer (404) is never stored and never cached at the edge: the block
   STOPS POLLING FOR GOOD on a 404 (it is a refusal — see live-wall-block.tsx), and `guestWallMirrorActive` and the
@@ -93,7 +93,7 @@ export async function GET(
   const { slug } = await params;
   if (!slug) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
-  const door = await askTheEventsDoor(slug);
+  const door = await askTheEventsDoor(slug, 'wall');
   if (door.kind === 'unread') return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NOT_HELD });
   if (door.kind === 'no') return NextResponse.json(NOT_FOUND.body, { status: 404, headers: NOT_HELD });
 

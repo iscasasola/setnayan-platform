@@ -89,7 +89,7 @@ export async function GET(
     return NextResponse.json({ error: 'slug required' }, { status: 400 });
   }
 
-  const door = await askTheEventsDoor(slug);
+  const door = await askTheEventsDoor(slug, 'stream');
   if (door.kind === 'unread') return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NOT_HELD });
   if (door.kind === 'no') return NextResponse.json({ error: 'not found' }, { status: 404, headers: NOT_HELD });
 

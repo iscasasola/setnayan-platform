@@ -29,9 +29,8 @@
  *
  * ⚠ ANON-CALLABLE IS NOT AUTOMATICALLY A BUG. This product deliberately gates
  * guests on secret tokens rather than sessions — a guest has no account, and an
- * unguessable QR/claim token IS the credential. `public_seat_lookup` SHOULD be
- * anon-callable. The baseline exists to record which ones are deliberate, not
- * to drive the count to zero.
+ * unguessable QR/claim token IS the credential. The baseline exists to record
+ * which ones are deliberate, not to drive the count to zero.
  *
  * Run: pnpm --filter @setnayan/web test:db
  */

@@ -37,6 +37,7 @@ import { PlusOneDoor } from './_components/plus-one-door';
 import { displayPersonName } from '@/lib/person-name-case';
 import { accountStandingOnEvent } from '@/lib/link-guest-account';
 import { seatDisplayName } from '@/lib/seat-binding';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const metadata = { title: 'Welcome' };
 export const dynamic = 'force-dynamic';
@@ -94,7 +95,7 @@ export default async function WelcomePage({ params, searchParams }: Props) {
         // + the clock's own columns: after the day this door asks no meal and promises no door (round 3, 20 Dec 2026).
         `event_id, display_name, slug, event_type, rsvp_ask_config, guest_count_locked_at, guest_list_edit_deadline, ${EVENT_CLOCK_COLUMNS}, ${QR_LOOK_COLUMNS}`,
       )
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
   if (!event) notFound();

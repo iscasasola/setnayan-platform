@@ -765,9 +765,41 @@ const MESSAGE_SELECT =
 /** ✏️ Unichat H1's three markers on a message (migration 20271354347259) — one string, so both readers ask alike. */
 const CHAT_MESSAGE_EXTRAS_SELECT = 'edited_at,unsent_at,voice_seconds';
 
+/** How many messages one read of a chat brings: the most one answer carries. A chat shorter than this is one request. */
+export const CHAT_PAGE = 1000;
+
+type MessagePage = PromiseLike<{ data: unknown[] | null; error: { message: string; code?: string } | null }>;
+type MessageQuery = {
+  lte: (column: string, value: string) => MessageQuery;
+  order: (column: string, o: { ascending: boolean }) => { limit: (n: number) => MessagePage };
+};
+
+/** The NEWEST page of a chat, or the newest up to `before` (the time of the first message already on screen; messages
+ *  of that same moment come again and `withEarlier` drops them, so none is lost between two pages). */
+function onePage(query: unknown, before?: string): MessagePage {
+  const q = query as MessageQuery;
+  return (before ? q.lte('created_at', before) : q).order('created_at', { ascending: false }).limit(CHAT_PAGE);
+}
+const oldestFirst = (rows: unknown[] | null): ChatMessageRow[] => ((rows ?? []) as ChatMessageRow[]).slice().reverse();
+
+/** Earlier messages in front of the ones on screen, each once. */
+export function withEarlier(earlier: ChatMessageRow[], shown: ChatMessageRow[]): ChatMessageRow[] {
+  const have = new Set(shown.map((m) => m.message_id));
+  return [...earlier.filter((m) => !have.has(m.message_id)), ...shown];
+}
+
+/** A fresh read of a chat's newest page keeps the earlier messages the reader had opened above it. */
+export function withFreshPage(shown: ChatMessageRow[], fresh: ChatMessageRow[]): ChatMessageRow[] {
+  const first = fresh[0];
+  if (!first || fresh.length < CHAT_PAGE) return fresh;
+  const from = Date.parse(first.created_at);
+  return withEarlier(shown.filter((m) => Date.parse(m.created_at) <= from), fresh);
+}
+
 export async function fetchMessages(
   supabase: SupabaseClient,
   threadId: string,
+  before?: string,
 ): Promise<ChatMessageRow[]> {
   // Bot-label-aware select first (is_bot · migration 20270822679405, vendor
   // autoreply Phase 1; appointment_id · migration 20270920827160, negotiation
@@ -782,63 +814,77 @@ export async function fetchMessages(
   // ✏️🤫 Both the message extras (Unichat H1, migration 20271354347259: edited · unsent · a voice note's length) and
   // the whisper's side (Unichat E, migration 20271354185201) ride first of all; until both are live, each select
   // below carries only one of them, and the one before them all answers last.
-  const withExtrasAndWhisper = await supabase
-    .from('chat_messages')
-    .select(
-      `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN},${CHAT_PRIVATE_RECIPIENTS_COLUMN},file_removed_at,vendor_offer_id,offer_good_until,${CHAT_MESSAGE_EXTRAS_SELECT},${CHAT_WHISPER_SIDE_COLUMN}`,
-    )
-    .eq('thread_id', threadId)
-    .order('created_at', { ascending: true });
-  if (!withExtrasAndWhisper.error) return (withExtrasAndWhisper.data ?? []) as unknown as ChatMessageRow[];
-  const withExtras = await supabase
-    .from('chat_messages')
-    .select(
-      `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN},${CHAT_PRIVATE_RECIPIENTS_COLUMN},file_removed_at,vendor_offer_id,offer_good_until,${CHAT_MESSAGE_EXTRAS_SELECT}`,
-    )
-    .eq('thread_id', threadId)
-    .order('created_at', { ascending: true });
-  if (!withExtras.error) return (withExtras.data ?? []) as unknown as ChatMessageRow[];
-  const withWhisper = await supabase
-    .from('chat_messages')
-    .select(
-      `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN},${CHAT_PRIVATE_RECIPIENTS_COLUMN},file_removed_at,vendor_offer_id,offer_good_until,${CHAT_WHISPER_SIDE_COLUMN}`,
-    )
-    .eq('thread_id', threadId)
-    .order('created_at', { ascending: true });
-  if (!withWhisper.error) return (withWhisper.data ?? []) as unknown as ChatMessageRow[];
-  const withSeveral = await supabase
-    .from('chat_messages')
-    .select(
-      `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN},${CHAT_PRIVATE_RECIPIENTS_COLUMN},file_removed_at,vendor_offer_id,offer_good_until`,
-    )
-    .eq('thread_id', threadId)
-    .order('created_at', { ascending: true });
-  if (!withSeveral.error) return (withSeveral.data ?? []) as unknown as ChatMessageRow[];
-  const withPrivate = await supabase
-    .from('chat_messages')
-    .select(`${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN}`)
-    .eq('thread_id', threadId)
-    .order('created_at', { ascending: true });
-  if (!withPrivate.error) return (withPrivate.data ?? []) as unknown as ChatMessageRow[];
-  const withBot = await supabase
-    .from('chat_messages')
-    .select(`${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id`)
-    .eq('thread_id', threadId)
-    .order('created_at', { ascending: true });
-  if (!withBot.error) return (withBot.data ?? []) as ChatMessageRow[];
+  const withExtrasAndWhisper = await onePage(
+    supabase
+      .from('chat_messages')
+      .select(
+        `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN},${CHAT_PRIVATE_RECIPIENTS_COLUMN},file_removed_at,vendor_offer_id,offer_good_until,${CHAT_MESSAGE_EXTRAS_SELECT},${CHAT_WHISPER_SIDE_COLUMN}`,
+      )
+      .eq('thread_id', threadId),
+    before,
+  );
+  if (!withExtrasAndWhisper.error) return oldestFirst(withExtrasAndWhisper.data);
+  const withExtras = await onePage(
+    supabase
+      .from('chat_messages')
+      .select(
+        `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN},${CHAT_PRIVATE_RECIPIENTS_COLUMN},file_removed_at,vendor_offer_id,offer_good_until,${CHAT_MESSAGE_EXTRAS_SELECT}`,
+      )
+      .eq('thread_id', threadId),
+    before,
+  );
+  if (!withExtras.error) return oldestFirst(withExtras.data);
+  const withWhisper = await onePage(
+    supabase
+      .from('chat_messages')
+      .select(
+        `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN},${CHAT_PRIVATE_RECIPIENTS_COLUMN},file_removed_at,vendor_offer_id,offer_good_until,${CHAT_WHISPER_SIDE_COLUMN}`,
+      )
+      .eq('thread_id', threadId),
+    before,
+  );
+  if (!withWhisper.error) return oldestFirst(withWhisper.data);
+  const withSeveral = await onePage(
+    supabase
+      .from('chat_messages')
+      .select(
+        `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN},${CHAT_PRIVATE_RECIPIENTS_COLUMN},file_removed_at,vendor_offer_id,offer_good_until`,
+      )
+      .eq('thread_id', threadId),
+    before,
+  );
+  if (!withSeveral.error) return oldestFirst(withSeveral.data);
+  const withPrivate = await onePage(
+    supabase
+      .from('chat_messages')
+      .select(`${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,${CHAT_PRIVATE_RECIPIENT_COLUMN}`)
+      .eq('thread_id', threadId),
+    before,
+  );
+  if (!withPrivate.error) return oldestFirst(withPrivate.data);
+  const withBot = await onePage(
+    supabase
+      .from('chat_messages')
+      .select(`${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id`)
+      .eq('thread_id', threadId),
+    before,
+  );
+  if (!withBot.error) return oldestFirst(withBot.data);
   logQueryError(
     'fetchMessages (is_bot/appointment_id select)',
     withBot.error,
     { thread_id: threadId, missing_relation: isMissingRelationError(withBot.error) },
     'graceful_degrade',
   );
-  const { data, error } = await supabase
-    .from('chat_messages')
-    .select(MESSAGE_SELECT)
-    .eq('thread_id', threadId)
-    .order('created_at', { ascending: true });
+  const { data, error } = await onePage(
+    supabase
+      .from('chat_messages')
+      .select(MESSAGE_SELECT)
+      .eq('thread_id', threadId),
+    before,
+  );
   if (error) throw new Error(`fetchMessages failed: ${error.message}`);
-  return (data ?? []) as ChatMessageRow[];
+  return oldestFirst(data);
 }
 
 /**
@@ -846,14 +892,17 @@ export async function fetchMessages(
  * `chat_thread_messages_read()` (migration 20271333348826) — the caller's own RLS, every peso figure in a body already
  * "₱ — hosts only" when it leaves the database. Same columns as `fetchMessages`; a refusal throws the same way.
  */
-export async function fetchMessagesMasked(supabase: SupabaseClient, threadId: string): Promise<ChatMessageRow[]> {
+export async function fetchMessagesMasked(supabase: SupabaseClient, threadId: string, before?: string): Promise<ChatMessageRow[]> {
   const base = `${MESSAGE_SELECT},is_bot,appointment_id,change_order_id,amendment_id,offered_service_id,file_removed_at`;
   // ✏️ The message extras ride first; before their migration is live the read as it was answers.
-  const withExtras = await supabase.rpc('chat_thread_messages_read', { p_thread_id: threadId }).select(`${base},${CHAT_MESSAGE_EXTRAS_SELECT}`);
-  if (!withExtras.error) return (withExtras.data ?? []) as unknown as ChatMessageRow[];
-  const { data, error } = await supabase.rpc('chat_thread_messages_read', { p_thread_id: threadId }).select(base);
+  const withExtras = await onePage(
+    supabase.rpc('chat_thread_messages_read', { p_thread_id: threadId }).select(`${base},${CHAT_MESSAGE_EXTRAS_SELECT}`),
+    before,
+  );
+  if (!withExtras.error) return oldestFirst(withExtras.data);
+  const { data, error } = await onePage(supabase.rpc('chat_thread_messages_read', { p_thread_id: threadId }).select(base), before);
   if (error) throw new Error(`fetchMessagesMasked failed: ${error.message}`);
-  return (data ?? []) as ChatMessageRow[];
+  return oldestFirst(data);
 }
 
 /**

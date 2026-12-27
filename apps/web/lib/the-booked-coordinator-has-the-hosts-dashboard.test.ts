@@ -152,7 +152,7 @@ test('6 · Suppliers: no Book / Pay / Cancel for the coordinator, and the page s
     /payHrefByVendorId:\s*viewer\.isCouple\s*\?/.test(listCall) || /useViewerBooks\(\)/.test(listView),
     'My list offers a coordinator the Pay link — only a host books or pays',
   );
-  assert.match(code('app/dashboard/[eventId]/vendors/_components/booked-row.tsx'), /if \(!viewerBooks && \(v\.key === 'pay' \|\| v\.key === 'payments' \|\| v\.key === 'cancel'\)\) return null;/);
+  assert.match(code('app/dashboard/[eventId]/vendors/_components/booked-row.tsx'), /if \(!viewerBooks && \(v\.key === 'pay' \|\| v\.key === 'payments' \|\| v\.key === 'cancel' \|\| v\.key === 'dispute'\)\) return null;/);
   // "Book this build" left with the Build tab (PR 2): a set books nothing, so there is no Book to hold back there.
   assert.ok(!existsSync(join(WEB, 'app/dashboard/[eventId]/vendors/_components/book-this-build.tsx')), 'a Book door is back on the set');
   const page = code('app/dashboard/[eventId]/vendors/page.tsx');

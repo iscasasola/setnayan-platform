@@ -5,7 +5,9 @@ import { Play } from 'lucide-react';
 import { GalleryLightbox } from '@/app/_components/gallery/gallery-lightbox';
 import { LightboxSaveButton } from '@/app/_components/gallery/lightbox-save-button';
 import type { WallTileState } from '@/lib/guest-wall-unpost';
+import { useAsksAgain } from '@/app/_components/gallery/use-asks-again';
 import { DeleteMyShot } from './delete-my-shot';
+import { freshShotUrl } from './fresh-shot-url';
 import { WallControl } from './photos-of-you-gallery';
 
 /**
@@ -42,6 +44,11 @@ export function YourShotTile({
   const [wallSaid, setWallSaid] = useState<WallTileState | null>(null);
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState(false);
+  // The addresses end after an hour; a picture or video that fails asks for a fresh one, once. Only the pass's own page can.
+  const shot = wall ? { id, sourceTable: wall.sourceTable } : null;
+  const picture = useAsksAgain(previewUrl, shot && wall ? freshShotUrl(wall.eventId, shot) : null);
+  const freshClip = shot && wall ? freshShotUrl(wall.eventId, shot, true) : null;
+  const video = useAsksAgain(clipUrl ?? '', freshClip);
   // Deleted: the empty square stays until the page's own list comes round, so nothing jumps under a finger.
   if (gone) return <span data-your-shot-deleted="" role="status" className="flex h-full w-full items-center justify-center p-2 text-center text-xs text-ink/70">Deleted</span>;
   return (
@@ -57,7 +64,7 @@ export function YourShotTile({
       >
         {/* Presigned URL — raw <img> (the optimizer would cache the expiry). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={previewUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <img {...picture} alt="" loading="lazy" className="h-full w-full object-cover" />
         {clipUrl ? (
           <span aria-hidden className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/60 text-page">
             <Play className="h-3 w-3" fill="currentColor" strokeWidth={0} />
@@ -66,14 +73,15 @@ export function YourShotTile({
       </button>
       {open ? (
         <GalleryLightbox
-          src={clipUrl ?? previewUrl}
-          posterSrc={clipUrl ? previewUrl : null}
+          src={clipUrl ? video.src : picture.src}
+          onBroken={clipUrl ? video.onError : picture.onError}
+          posterSrc={clipUrl ? picture.src : null}
           kind={clipUrl ? 'clip' : 'photo'}
           label="Your shot"
           onClose={() => setOpen(false)}
           actions={
             <>
-              <LightboxSaveButton url={clipUrl ?? saveUrl} filename={clipUrl ? `setnayan-video-${id}.mp4` : `setnayan-photo-${id}.jpg`} />
+              <LightboxSaveButton url={clipUrl ? (freshClip ?? clipUrl) : saveUrl} filename={clipUrl ? `setnayan-video-${id}.mp4` : `setnayan-photo-${id}.jpg`} />
               {wall ? (
                 <WallControl
                   eventId={wall.eventId}

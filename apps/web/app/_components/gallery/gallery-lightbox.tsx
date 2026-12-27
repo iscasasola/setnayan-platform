@@ -87,6 +87,7 @@ export function GalleryLightbox({
   onPrev,
   onNext,
   screen,
+  onBroken,
 }: {
   /** The full image, or the playable video for a clip. */
   src: string;
@@ -113,6 +114,8 @@ export function GalleryLightbox({
   onNext?: () => void;
   /** The template's whole-screen layout (see `GalleryScreen`) — absent = the card, as every other surface draws it. */
   screen?: GalleryScreen;
+  /** The picture or video did not load: the caller may hand a fresh `src`. */
+  onBroken?: () => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState(false);
@@ -378,6 +381,7 @@ export function GalleryLightbox({
           // eslint-disable-next-line jsx-a11y/media-has-caption
           <video
             src={src}
+            onError={onBroken}
             poster={posterSrc ?? undefined}
             controls
             autoPlay
@@ -395,7 +399,7 @@ export function GalleryLightbox({
             </div>
           ) : (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={src} alt="" className="max-h-[70vh] w-full bg-black object-contain" />
+            <img src={src} onError={onBroken} alt="" className="max-h-[70vh] w-full bg-black object-contain" />
           )
         )}
 

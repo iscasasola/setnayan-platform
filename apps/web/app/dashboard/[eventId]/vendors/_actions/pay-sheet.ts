@@ -29,6 +29,8 @@ import { readPayWaysForRecord } from '@/lib/self-added-pay-ways.server';
 import { lastPlanReplot } from '@/lib/plan-replot';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { depositStepHref } from '@/lib/deposit-pay-step';
+import { mayAnswerQuotes } from '@/lib/quote-answer-right';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readBookedMoney } from '@/lib/booked-money-step.server';
 import { readPublishedMethodsForCouple } from '@/lib/vendor-payment-methods.server';
@@ -104,6 +106,9 @@ export async function loadPaySheet(input: {
   // The booking row could not be read: the card would have nothing true to say.
   if (!money.deposit) return { status: 'error' };
 
+  const main = money.step.kind === 'part_of_package' ? money.step.part.main : null;
+  const mainLineHref = main && (await mayAnswerQuotes(supabase, eventId)) ? depositStepHref(eventId, main.vendorId) : null;
+
   // ONE schedule per booking — the rule the workspace's Payments tab follows
   // (`paymentScheduleSource`): a real plan wins; an estimated one yields to the
   // quote the couple accepted.
@@ -122,6 +127,7 @@ export async function loadPaySheet(input: {
     status: 'ok',
     data: {
       own,
+      mainLineHref,
       plan,
       scheduleSource,
       quoteSchedule:

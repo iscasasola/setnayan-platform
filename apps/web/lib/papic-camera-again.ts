@@ -30,7 +30,8 @@ export async function readCameraAgain(admin: SupabaseClient, eventId: string, gu
       if (limit.data <= 0) return { again: false };
       const spent = await admin.rpc('papic_guest_ceiling_spend', { p_guest_id: guestId });
       if (spent.error || typeof spent.data !== 'number') return unread('papic_guest_ceiling_spend', spent.error, guestId);
-      if (spent.data >= limit.data) return { again: false };
+      // Opened, and this guest has used it all already: the camera says that, not "not opened yet".
+      if (spent.data >= limit.data) return { again: false, usedUp: limit.data };
     }
   }
   const q = await fetchGuestQuota(admin, eventId, guestId);

@@ -7,6 +7,7 @@
  * A refused or failed read returns `{ ok: false }` and the card says "Couldn't load" — never an empty card, never ₱0.
  * The one write (the hosts confirming a handover) is the SHIPPED `acknowledgeHandover` action.
  */
+import { MAIN_LINE_FACTS, mainLineOf } from '@/lib/package-part';
 import { createClient } from '@/lib/supabase/client';
 import { TASK_COLUMNS } from '@/lib/schedule-chapters';
 import { acknowledgeHandover } from '@/app/dashboard/[eventId]/vendors/actions';
@@ -30,13 +31,13 @@ async function bookingOf(supabase: Client, threadId: string, where: string): Pro
   const t = thread as { event_id: string; vendor_profile_id: string };
   const { data, error } = await supabase
     .from('event_vendors')
-    .select('vendor_id, vendor_name')
+    .select(`vendor_id, vendor_name, ${MAIN_LINE_FACTS}`)
     .eq('event_id', t.event_id)
     .eq('marketplace_vendor_id', t.vendor_profile_id)
-    .limit(1)
-    .maybeSingle();
+    .order('package_role', { ascending: true, nullsFirst: true })
+    .limit(50);
   if (error) return refused(`${where} · booking`, error);
-  const r = data as { vendor_id: string; vendor_name: string | null } | null;
+  const r = mainLineOf(data) as { vendor_id: string; vendor_name: string | null } | null;
   return { eventId: t.event_id, shopId: t.vendor_profile_id, vendorId: r?.vendor_id ?? null, supplierName: r?.vendor_name ?? null };
 }
 

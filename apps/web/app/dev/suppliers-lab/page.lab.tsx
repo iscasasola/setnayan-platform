@@ -35,6 +35,8 @@
  *   &type=wake          …a wake's list ("The service" has no photo in the seed → its text row)
  *   &type=birthday|gender_reveal|christening|debut|corporate|gala_night|grand_opening
  *                       …that type's list: its own scope and its own "Popular for …" (the real `buildFindList`)
+ *   ?type=<type>        the MAIN page as that type: Find's grid, chips and sheet list only what its scope reaches
+ *                       (`category-scope.ts`, measured from the migrations); fixture suppliers outside it are dropped
  *   ?tab=budget         open on My list — Sets ▾ is the REAL `SetsControl` on fixtures (`lab-sets.tsx`)
  *   &build=garden       …with "Garden build" open · &build=none (nothing yet)
  *                       · &build=unread (the saved sets could not be read)
@@ -79,6 +81,7 @@
  * behind that flag, and a client bundle reads it at build time.
  */
 import { labEventType, labTypeProfile } from '../home-lab/lab-event-type';
+import { labScopedTaxonomy, labTileReaches } from './category-scope';
 import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { notFound } from 'next/navigation';
 import { DatePlaceLine } from '@/app/dashboard/[eventId]/vendors/_components/date-place-line';
@@ -86,7 +89,7 @@ import { buildShortlistFolders, categoryKeyForAdd } from '@/lib/shortlist-taxono
 import { LAB_SHOE_SERVICE_LABELS, labShoesTaxonomy } from './info-fixtures';
 import { WEDDING_TILES_BY_PARENT } from '@/lib/taxonomy';
 import { findCategoryModelOf, fitsLineOf } from '@/lib/find-categories';
-import { buildFindList, FIND_GROUP_OF_TILE, pickFindHeaderPhotos, popularTilesFor } from '@/lib/supplier-find';
+import { buildFindList, pickFindHeaderPhotos, popularTilesFor } from '@/lib/supplier-find';
 import { Search } from 'lucide-react';
 import { LAB_SEED_CATEGORY_PHOTOS } from './seed-photos';
 import { FindCategoryList } from '@/app/dashboard/[eventId]/vendors/_components/find-category-list';
@@ -156,16 +159,12 @@ export default async function SuppliersLabPage({
     // event of that type (`home-lab/lab-event-type.ts`): its own scope (`buildShortlistFolders`), its own "Popular for …"
     // (`buildFindList`) and its profile's register. Absent: a wedding, as before.
     const typed = labEventType(one('type') ?? undefined);
-    const wake = typed === 'wake';
     const eventType = typed ?? 'wedding';
     const solemn = typed ? eventWordsFromProfile(labTypeProfile(typed)).solemn : false;
     const bookedTiles = one('findfail') === '1' ? null : new Set(['reception', 'photo_video']);
     const list = buildFindList({
-      // No database: no Admin › Scope categories — a wedding drops a wake's own services the way its scope does.
-      folders: buildShortlistFolders({ vendorRows: [], eventType, faithSet: new Set(), eventId: LAB_EVENT }).map((f) => ({
-        ...f,
-        tiles: wake ? f.tiles : f.tiles.filter((t) => (FIND_GROUP_OF_TILE as Record<string, string>)[t.tile] !== 'farewell'),
-      })),
+      // No database: the scope the migrations write stands in for Admin › Event type › Scope categories (`category-scope.ts`).
+      folders: buildShortlistFolders({ vendorRows: [], eventType, faithSet: new Set(), taxonomy: labScopedTaxonomy(), eventId: LAB_EVENT }),
       eventType,
       solemn,
       booked: bookedTiles,
@@ -197,6 +196,12 @@ export default async function SuppliersLabPage({
     );
   }
   const empty = one('empty') === '1';
+  /* 🎂 `&type=…` on the main page too (owner 2026-12-27, "Fix the lab") — Find's grid, chips and category sheet list what
+     that type's scope reaches (`category-scope.ts`), its own "Popular for …", and its register. The fixture suppliers are
+     a wedding's, so a category outside the type's scope is dropped with them. Absent: a wedding, as before. */
+  const mainTyped = labEventType(one('type') ?? undefined);
+  const mainType = mainTyped ?? 'wedding';
+  const mainSolemn = mainTyped ? eventWordsFromProfile(labTypeProfile(mainTyped)).solemn : false;
   const dunkin =
     one('dunkin') === 'before' || one('dunkin') === 'after' || one('dunkin') === 'moved'
       ? (one('dunkin') as 'before' | 'after' | 'moved')
@@ -244,8 +249,8 @@ export default async function SuppliersLabPage({
   const sheetParam = one('sheet');
   // `&shoes=1|written` — a category the owner added in Admin that no code map knows (info-fixtures.ts).
   const shoes = one('shoes') === '1' || one('shoes') === 'written' ? one('shoes') : null;
-  const folders = buildShortlistFolders({
-    taxonomy: shoes ? labShoesTaxonomy(shoes === 'written') : undefined,
+  const scopedFolders = buildShortlistFolders({
+    taxonomy: shoes ? labShoesTaxonomy(shoes === 'written') : labScopedTaxonomy(),
     serviceLabels: shoes ? LAB_SHOE_SERVICE_LABELS : undefined,
     vendorRows: rows,
     enrichmentByVendorId: mallReal ? mallReal.enrichment : LAB_ENRICHMENT,
@@ -256,12 +261,16 @@ export default async function SuppliersLabPage({
       ['v-lola', 'free'],
       ['v-lumina', factOptions.notSet ? 'not_set' : 'free'],
     ]),
-    eventType: 'wedding',
+    eventType: mainType,
     faithSet: new Set(),
     eventId: LAB_EVENT,
     lockHandshakeEnabled: true,
     plannedTiles: one('planned') === '1' ? new Set(['hmua', 'florist']) : shoes ? new Set(['shoes']) : undefined,
   });
+  // A category holding a fixture supplier is kept by the real scope (a pick is never dropped); a typed lab drops it.
+  const folders = mainTyped
+    ? scopedFolders.map((f) => ({ ...f, tiles: f.tiles.filter((t) => labTileReaches(t.tile, mainType)) })).filter((f) => f.tiles.length > 0)
+    : scopedFolders;
 
   // The Booked body — its own fixtures, through the real derivations.
   const bookedFail = one('fail');
@@ -296,7 +305,7 @@ export default async function SuppliersLabPage({
   const groups = new Map<string, typeof vendors>();
   for (const v of vendors) if (v.planGroupId) groups.set(v.planGroupId, [...(groups.get(v.planGroupId) ?? []), v]);
   const ringTiles = folders.flatMap((f) => f.tiles.map((t) => ({ tile: t.tile, planned: t.planned, vendorCount: t.vendors.length, lockedCount: t.vendors.filter((v) => v.status === 'locked').length })));
-  const ring = resolveBenchRing({ tiles: ringTiles, excludedTiles: [], pinnedTile: one('open'), starterTiles: [...popularTilesFor('wedding')], listedOnly: true });
+  const ring = resolveBenchRing({ tiles: ringTiles, excludedTiles: [], pinnedTile: one('open'), starterTiles: [...popularTilesFor(mainType)], listedOnly: true });
   const liveTally: LiveTallyBase = {
     children: [...groups].map(([groupId, vs]) => ({
       groupId,
@@ -317,14 +326,13 @@ export default async function SuppliersLabPage({
     ? null
     : findCategoryModelOf({
         list: buildFindList({
-          // No database: a wedding drops a wake's own services the way its scope does.
-          folders: folders.map((f) => ({ ...f, tiles: f.tiles.filter((t) => (FIND_GROUP_OF_TILE as Record<string, string>)[t.tile] !== 'farewell') })),
-          eventType: 'wedding',
-          solemn: false,
+          folders,
+          eventType: mainType,
+          solemn: mainSolemn,
           booked: new Set(folders.flatMap((f) => f.tiles.filter((t) => t.vendors.some((v) => v.status === 'locked')).map((t) => t.tile as string))),
           counts: LAB_FIND_COUNTS,
         }),
-        usual: [...popularTilesFor('wedding')],
+        usual: [...popularTilesFor(mainType)],
         wordsByTile: new Map([
           ['florist', ['bulaklak', 'flowers']],
           ['catering', ['lechon', 'food']],
@@ -332,7 +340,7 @@ export default async function SuppliersLabPage({
           ['live_band', ['kanta', 'band']],
         ]),
         bookedMeasured: true,
-        fits: fitsLineOf({ eventType: 'wedding', ceremonyType: 'catholic', typeLabel: null }),
+        fits: fitsLineOf({ eventType: mainType, ceremonyType: mainTyped ? null : 'catholic', typeLabel: mainTyped ? eventWordsFromProfile(labTypeProfile(mainTyped)).eventWord : null }),
       });
   const findTile = (() => {
     const want = one('c') ?? one('open');

@@ -755,6 +755,7 @@ export function StorySpine({
           anchors={anchors}
           windowMs={windowMs}
           eventId={eventId}
+          eventName={data.displayName}
           occasion={watchLiveOccasion(words.occasion)}
           host={words.host}
           storyCard={storyCard}

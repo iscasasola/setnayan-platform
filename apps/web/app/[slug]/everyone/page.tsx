@@ -171,7 +171,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
       .or(
         `role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`,
       )
-      .order('id'),
+      .order('guest_id'),
   ));
   if (castError) throw new GuestReadError('everyone (entourage)', castError);
   // Same section order the invitation prints — the couple's, when they set one.

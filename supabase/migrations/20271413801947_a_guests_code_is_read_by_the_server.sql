@@ -16,17 +16,17 @@ DECLARE
   what text;
   others text;
 BEGIN
-  SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) INTO others
-    FROM pg_attribute
-   WHERE attrelid = 'public.guests'::regclass AND attnum > 0 AND NOT attisdropped AND attname <> 'qr_token';
-
   FOREACH who IN ARRAY ARRAY['authenticated', 'anon'] LOOP
     FOREACH what IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE'] LOOP
-      -- Only what the role holds now is given back, column by column.
-      CONTINUE WHEN NOT has_any_column_privilege(who, 'public.guests', what);
+      -- Only the columns the role holds now are given back, so nothing is widened.
+      SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) INTO others
+        FROM pg_attribute
+       WHERE attrelid = 'public.guests'::regclass AND attnum > 0 AND NOT attisdropped AND attname <> 'qr_token'
+         AND has_column_privilege(who, attrelid, attnum, what);
       EXECUTE format('REVOKE %s ON public.guests FROM %I', what, who);
-      EXECUTE format('GRANT %s (%s) ON public.guests TO %I', what, others, who);
-      EXECUTE format('REVOKE %s (qr_token) ON public.guests FROM %I', what, who);
+      IF others IS NOT NULL THEN
+        EXECUTE format('GRANT %s (%s) ON public.guests TO %I', what, others, who);
+      END IF;
     END LOOP;
   END LOOP;
 

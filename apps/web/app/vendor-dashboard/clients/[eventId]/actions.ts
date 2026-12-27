@@ -1,5 +1,6 @@
 'use server';
 
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { readRegisteredAfter } from '@/lib/registered-after';
 import { papicCardHref } from '@/lib/papic-home-href';
 import { revalidatePath } from 'next/cache';
@@ -116,12 +117,12 @@ export async function vendorMarkServiceComplete(formData: FormData) {
   }
 
   const admin = createAdminClient();
-  const { data: ev, error: evError } = await admin
-    .from('event_vendors')
-    .select('vendor_id, vendor_name, status, completion_status, service_marked_complete_at')
-    .eq('event_id', eventId)
-    .eq('marketplace_vendor_id', profile.vendor_profile_id)
-    .maybeSingle();
+  const { row: ev, error: evError } = await readShopsMainLine<{
+    vendor_id: string;
+    vendor_name: string | null;
+    completion_status: string | null;
+    service_marked_complete_at: string | null;
+  }>(admin, { eventId, vendorProfileId: profile.vendor_profile_id }, 'vendor_id, vendor_name, completion_status, service_marked_complete_at');
   // A refused read is not "no booking" — it is said as a failed save, never as "we couldn't find your booking".
   if (evError) {
     console.error(`[vendorMarkServiceComplete] could not read the booking for event_id=${eventId}:`, evError.message);
@@ -164,6 +165,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
     // 🧾 THE MARK IS READ BACK (post-wedding walk part 2, 20 Dec 2026). Supabase resolves with `{ error }` — it does not
     // throw — and this write was not looked at: a refused mark still told the supplier "Marked complete" and told the
     // couple to confirm a delivery that was never recorded. A refusal is now said on the card, and nobody is notified.
+    // Every row of the shop here is marked: the lines of a package are finished when the package is.
     // Zero rows with no error is the second press of two (`.is(…, null)`): already marked, so nothing more to send.
     const { data: marked, error: markError } = await admin
       .from('event_vendors')

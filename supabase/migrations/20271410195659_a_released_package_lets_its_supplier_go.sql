@@ -5,6 +5,7 @@
 --
 --   1. `release_package`: the package's main line goes on as a supplier on their own. It has no package and no agreed
 --      total. The released booking keeps its record (total, copy of the package, main line).
+--      A first payment that was "Not received" stays in the list of payments, and the next booking starts without its marks.
 --   2. `vendor_agree_to_lock`: the other lines follow a yes only while the package is booked or being asked for.
 --
 --   3. Once: the main line of a package that was let go before this is set the same way, and only while nothing stands on
@@ -88,6 +89,27 @@ BEGIN
          lock_request_cancelled_at = CASE WHEN lock_request_state = 'agreed' THEN now() ELSE lock_request_cancelled_at END,
          updated_at = now()
    WHERE vendor_id = ANY (v_rows);
+  -- A first payment that was "Not received" stays in the list, as any other payment that was not received, with its reason
+  -- and any ruling on it. The next booking of this supplier has a first payment, an answer and a gift of its own: the same
+  -- step as in `book_package`.
+  UPDATE public.event_vendor_payments p
+     SET is_deposit_record = FALSE, payment_refused_at = ev.deposit_declined_at,
+         payment_refusal_reason = left(ev.deposit_decline_reason, 240), payment_refused_by_user_id = ev.deposit_declined_by_user_id,
+         payment_dispute_settled_at = ev.deposit_dispute_settled_at, payment_dispute_outcome = ev.deposit_dispute_outcome,
+         payment_dispute_note = left(ev.deposit_dispute_note, 500), payment_dispute_settled_by_user_id = ev.deposit_dispute_settled_by_user_id,
+         proof_r2_key = COALESCE(p.proof_r2_key, ev.deposit_proof_url)
+    FROM public.event_vendors ev
+   WHERE ev.vendor_id = p.vendor_id AND p.vendor_id = ANY (v_rows) AND p.is_deposit_record
+     AND ev.deposit_declined_at IS NOT NULL AND ev.deposit_acknowledged_at IS NULL;
+  UPDATE public.event_vendors
+     SET deposit_recorded_at = NULL, deposit_paid_php = NULL, deposit_proof_url = NULL, deposit_method_id = NULL, deposit_method_label = NULL,
+         deposit_declined_at = NULL, deposit_decline_reason = NULL, deposit_declined_by_user_id = NULL,
+         deposit_dispute_settled_at = NULL, deposit_dispute_outcome = NULL, deposit_dispute_note = NULL, deposit_dispute_settled_by_user_id = NULL
+   WHERE vendor_id = ANY (v_rows) AND deposit_declined_at IS NOT NULL AND deposit_acknowledged_at IS NULL;
+  UPDATE public.event_vendors
+     SET setnayan_gift_locked_at = NULL, setnayan_gift_offered_at_lock = NULL, setnayan_gift_credits_at_lock = NULL,
+         setnayan_gift_centavos_at_lock = NULL, setnayan_gift_fee_basis_centavos = NULL
+   WHERE vendor_id = ANY (v_rows) AND setnayan_gift_confirmed_at IS NULL AND setnayan_gift_locked_at IS NOT NULL;
   -- The main line goes on as a supplier on their own: no package, and no agreed total until the supplier gives one. The
   -- booking keeps its own total, its own copy of the package and which line was its main one.
   -- A change agreed for this booking is already in that total, and is no part of a next one.

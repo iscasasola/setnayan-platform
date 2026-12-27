@@ -34,7 +34,8 @@ import {
 } from '@/lib/shortlist-taxonomy';
 import type { TaxonomySnapshot } from '@/lib/taxonomy-db';
 import { fetchVendorCountsByService, getCanonicalBuckets, rollUpCountsToTile } from '@/lib/vendor-counts';
-import { buildFindList, findHeaderPhotosFor, pickFindHeaderPhotos, type FindList } from '@/lib/supplier-find';
+import { buildFindList, pickFindHeaderPhotos, type FindList } from '@/lib/supplier-find';
+import { findHeaderPhotosFor } from '@/lib/wedding-scene-photos';
 import { displayUrlForCatalogueArt } from '@/lib/uploads';
 
 /** tile → the words of every service under it, so the one search finds

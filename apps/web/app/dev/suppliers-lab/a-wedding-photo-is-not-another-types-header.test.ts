@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildShortlistFolders } from '@/lib/shortlist-taxonomy';
-import { WEDDING_SCENE_CATEGORY_PHOTOS, buildFindList, findGroupLabel, findHeaderPhotosFor, pickFindHeaderPhotos } from '@/lib/supplier-find';
+import { buildFindList, findGroupLabel, pickFindHeaderPhotos } from '@/lib/supplier-find';
+import { WEDDING_SCENE_CATEGORY_PHOTOS, findHeaderPhotosFor } from '@/lib/wedding-scene-photos';
 import { LAB_SEED_CATEGORY_PHOTOS } from './seed-photos';
 import { labScopedTaxonomy } from './category-scope';
 

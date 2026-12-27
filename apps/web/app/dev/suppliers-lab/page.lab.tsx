@@ -89,7 +89,8 @@ import { buildShortlistFolders, categoryKeyForAdd } from '@/lib/shortlist-taxono
 import { LAB_SHOE_SERVICE_LABELS, labShoesTaxonomy } from './info-fixtures';
 import { WEDDING_TILES_BY_PARENT } from '@/lib/taxonomy';
 import { findCategoryModelOf, fitsLineOf } from '@/lib/find-categories';
-import { buildFindList, findHeaderPhotosFor, pickFindHeaderPhotos, popularTilesFor } from '@/lib/supplier-find';
+import { buildFindList, pickFindHeaderPhotos, popularTilesFor } from '@/lib/supplier-find';
+import { findHeaderPhotosFor } from '@/lib/wedding-scene-photos';
 import { Search } from 'lucide-react';
 import { LAB_SEED_CATEGORY_PHOTOS } from './seed-photos';
 import { FindCategoryList } from '@/app/dashboard/[eventId]/vendors/_components/find-category-list';

@@ -13,6 +13,7 @@ import { eventClockOf } from '@/lib/event-clock.server';
 import { SUPPLIER_SEAT_ROLE } from '@/lib/supplier-seat';
 import { readSupplierSeatKind } from '@/lib/supplier-seat.server';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
+import { limitedHelperRefusal } from '@/lib/host-gate';
 import { seatAccessWord } from '@/lib/guest-access';
 import { ROLE_SUBTYPE_LABEL, isRoleSubtype } from '@/lib/event-moderators';
 import { COLOUR_DOMAIN_LABEL, isColourDomain, type ColourDomain } from '@/lib/colour-access';
@@ -36,13 +37,12 @@ import { CoordinatorGrantChips } from '../_components/coordinator-seat-controls'
  *
  * So an old link, a bookmark or an old Guest list Hosts part link
  * (`?gview=hosts`, which the Guest list redirects here since F2) lands on the
- * Guest list for anybody who can see it.
+ * Guest list for the couple and their coordinator.
  *
- * 🔑 ONE VIEWER STAYS: a helper the couple never shared the guest list with
- * (`isDelegateWithoutArea(viewer, 'guest_list')`). The guest list would only
- * tell them it isn't theirs to see, so they get what this page can still
- * honestly show them — their OWN access, read-only — never a 404 and never a
- * bounce into a refusal.
+ * 🔑 ONE VIEWER STAYS: a helper with a seat of their own. Setting access is not
+ * theirs, so they get what this page can still honestly show them — their OWN
+ * access, read-only — never a 404, never a bounce into a refusal or, without a
+ * word, to another page.
  */
 
 export const metadata = { title: 'Your access' };
@@ -70,12 +70,24 @@ export default async function EventHostsPage({ params }: Props) {
   if (!user) redirect('/login');
 
   const viewer = await fetchEventViewer(supabase, eventId, user.id);
-  // Neither the couple nor a delegate inside their access window.
-  if (!viewer.isCouple && viewer.delegatePermissions === null) redirect('/dashboard');
-  // The couple, and every helper who holds the guest list: Hosts IS the guest list now.
-  if (!isDelegateWithoutArea(viewer, 'guest_list')) redirect(`/dashboard/${eventId}/guests`);
+  // Neither the couple nor a delegate inside their access window (a read that failed looks the same, so the line says both).
+  if (!viewer.isCouple && viewer.delegatePermissions === null) {
+    return (
+      <section className="sn-col space-y-6">
+        <PageMasthead title="Your access" />
+        <p role="status" className="text-sm text-ink/70">
+          Your access to this event has ended, or couldn&rsquo;t be read just now. Ask the hosts if you still need it.
+        </p>
+      </section>
+    );
+  }
+  // The couple, and the coordinator who works for them: Hosts IS the guest list now. A helper with a seat of their own
+  // reads what they hold, whether or not the guest list is in it, never a page they did not ask for.
+  if (viewer.isCouple || (!isDelegateWithoutArea(viewer, 'guest_list') && (await limitedHelperRefusal(eventId, null)) === null)) {
+    redirect(`/dashboard/${eventId}/guests`);
+  }
 
-  // ── a helper without the guest list: their own access, read-only ──────────
+  // ── a helper: their own access, read-only ─────────────────────────────────
   const admin = createAdminClient();
   const [supplierSeat, { data: eventRow, error: eventRowError }, { data: seat, error: seatError }, { data: colourRows, error: colourError }] =
     await Promise.all([

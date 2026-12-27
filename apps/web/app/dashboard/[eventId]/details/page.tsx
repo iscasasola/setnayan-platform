@@ -19,6 +19,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { isDelegateWithoutArea } from '@/lib/event-viewer';
+import { everyPartIsSavedOff } from '@/lib/delegate-areas';
+import { NotSharedWithYou } from '../_components/not-shared-with-you';
 import { profileSetup, resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import {
   LOGO_QUESTION,
@@ -201,6 +203,10 @@ export default async function EventDetailsPage({
   ]);
   // 🚪 A non-host gets the layout's own answer, never a crash — the entitlement client's own host rule (`viewer.hostsEvent`).
   if (!viewer.hostsEvent) notFound();
+  // Every part saved Off is Off here too: this page is a summary of the parts.
+  if (!viewer.isCouple && everyPartIsSavedOff(viewer.delegatePermissions)) {
+    return <NotSharedWithYou title="Event Details" thing="event’s record" />;
+  }
   /*
     ⚙ THE COUPLE'S EVENT DETAILS IS HOME'S ⚙ EVENT SETTINGS NOW (owner 2026-10-30, verbatim: *"no. that shoud be
     inside home settings"* → *"move them all in the event settings"* → *"it was already supposed to be gone because the

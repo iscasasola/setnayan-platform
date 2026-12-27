@@ -16,7 +16,7 @@ import {
 import { uploadDetail, usePapicUploads } from '@/app/papic/_components/upload-chip';
 import { papicUploader } from '@/lib/papic-upload/browser';
 import { ORIGINAL_EXPIRED, chipLabel, shotLandedForTheChip } from '@/lib/papic-upload/schedule';
-import { notAdded, notAddedTitle, waitingWhere } from '@/lib/papic-upload/waiting';
+import { notAdded, notAddedTitle, onlyHere, waitingWhere } from '@/lib/papic-upload/waiting';
 import { PapicNotAdded } from './papic-not-added';
 
 /**
@@ -45,6 +45,8 @@ export function PapicSendLine({ eventId }: { eventId: string }) {
   // where this page speaks for whoever took them — someone else's photos on a shared phone are never offered.
   const refused = waiting.filter((s) => notAdded(s) && papicUploader().canSend(s));
   if (refused.length > 0 && refused.length === waiting.length) return <PapicNotAdded shots={refused} />;
+  // None of them is for this page to send: the count and the place, with no word on whose they are or why.
+  const notOurs = waiting.length > 0 && kind === 'kept' && !waiting.some((s) => s.adopted || papicUploader().canSend(s)) ? onlyHere(waiting) : null;
   const going = waiting.filter((s) => !notAdded(s));
   const where = going.length > 0 ? waitingWhere(going, Date.now()) : null;
   if (kind === 'saved') {
@@ -69,11 +71,16 @@ export function PapicSendLine({ eventId }: { eventId: string }) {
         {/* The ⓘ is drawn for a light ground; on the failure's dark red it wears the pill's own words colour (as the
             camera's chip does over the camera). */}
         <span className={`${PEEK_TOAST_WORDS_ALL}${quiet ? '' : ' [&_button]:border-current [&_button]:text-current'}`}>
-          <InfoTip label={label} align="center">
-            {uploadDetail(snap.chip)}
-          </InfoTip>
+          {notOurs ? (
+            notOurs.head
+          ) : (
+            <InfoTip label={label} align="center">
+              {uploadDetail(snap.chip)}
+            </InfoTip>
+          )}
           {/* While it is really sending, only a day that is near is worth the line. */}
-          {where && (kind !== 'sending' || where.day) ? (
+          {notOurs && !where?.day ? <span className="block text-xs font-normal">{notOurs.line}</span> : null}
+          {where && (where.day || (kind !== 'sending' && !notOurs)) ? (
             <span data-papic-only-here="" className="block text-xs font-normal">
               {where.words}
             </span>

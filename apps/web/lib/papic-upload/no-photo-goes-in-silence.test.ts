@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { asksBeforeLeaving, go } from '@/app/papic/_components/papic-waiting';
 import { forgetLost, noteLost, readLost } from './lost';
 import { KEPT_REFUSALS, SHOT_TTL_MS, type QueuedShot } from './schedule';
-import { firstDeletedAt, leaveQuestion, lostWords, notAdded, notAddedTitle, notAddedWhy, waitingLabel, waitingWhere } from './waiting';
+import { SAVE_NEEDS_SIGNAL, firstDeletedAt, leaveQuestion, lostWords, notAdded, notAddedTitle, notAddedWhy, onlyHere, waitingLabel, waitingWhere } from './waiting';
 
 const read = (f: string) => readFileSync(join(import.meta.dirname, '../..', f), 'utf8');
 const DAY = 24 * 60 * 60 * 1000;
@@ -66,7 +66,14 @@ test('Save and Remove are offered only where the page speaks for whoever took th
   const line = read('app/papic/_components/papic-send-line.tsx');
   assert.match(line, /waiting\.filter\(\(s\) => notAdded\(s\) && papicUploader\(\)\.canSend\(s\)\)/);
   assert.match(line, /refused\.length === waiting\.length\) return <PapicNotAdded shots=\{refused\} \/>/);
-  assert.doesNotMatch(read('app/papic/_components/papic-waiting.tsx'), /PapicNotAdded|removeKept/);
+  const quiet = read('app/papic/_components/papic-waiting.tsx');
+  assert.doesNotMatch(quiet, /PapicNotAdded|removeKept/);
+  // No signal: no buttons, and the page says when saving comes back.
+  assert.match(quiet, /notAddedWhy\(refused\)\} \$\{SAVE_NEEDS_SIGNAL\}/);
+  assert.match(SAVE_NEEDS_SIGNAL, /With signal/);
+  // Not this page's to send: how many and where, and not a word on whose or why.
+  assert.deepEqual(onlyHere([shot({ keptReason: 'invalid_guest' }), shot()]), { head: '2 photos', line: 'Only on this phone' });
+  assert.match(line, /\{notOurs \? \(\s*notOurs\.head\s*\) : \(\s*<InfoTip/);
   const panel = read('app/papic/_components/papic-not-added.tsx');
   assert.match(panel, /onClick=\{\(\) => setAsking\(true\)\}[^>]*>\s*Remove/);
   assert.equal(panel.split('removeKeptShots(').length, 2, 'a second way to remove them');

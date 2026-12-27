@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homeCoverWords } from './home-cover-words';
-import { findDateClashes, isFinishedEvent, isHappeningNow, soloEventId } from './event-board';
+import { findDateClashes, isFinishedEvent, isHappeningNow } from './event-board';
 import { storyGate } from './story-opens-when-untold';
 import { registryDate } from './print-guest-registry';
 import { invitationWordsDraft } from './invitation-words-draft';

@@ -387,6 +387,7 @@ async function UnihomeHome({
             isCouple: false,
             eventDate: e.event_date,
             eventEndDate: e.event_end_date ?? null,
+            precision: e.event_date_precision ?? null,
             now: new Date(),
           }),
         });

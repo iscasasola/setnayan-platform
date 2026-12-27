@@ -65,7 +65,7 @@ test('the list readers read the ACCEPTED list by default; only the roster opts i
 /** Every reader that COUNTS or SEATS or PRINTS, and how many guest reads in it take the rule. */
 const SWEEP: Array<[file: string, reads: number, what: string]> = [
   ['lib/pax.ts', 1, 'the live headcount → final pax and every supplier price'],
-  ['lib/papic-limited.ts', 2, 'the Papic Limited per-guest price and its camera hand-out'],
+  ['lib/papic-limited.ts', 3, 'the Papic Limited per-guest price, its camera hand-out, and the second look before a camera goes off'],
   ['lib/print-set.server.ts', 1, 'printed passes'],
   ['app/dashboard/[eventId]/guests/checkin/page.tsx', 1, 'the door list'],
   ['app/dashboard/[eventId]/guests/souvenirs/page.tsx', 1, 'the souvenir table'],

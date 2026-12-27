@@ -35,6 +35,8 @@ import type { PGlite } from '@electric-sql/pglite';
 export type PgResult<T = Record<string, unknown>> = {
   data: T[] | null;
   error: { message: string } | null;
+  /** Only when it was asked for (`{ count: 'exact' }`). */
+  count?: number;
 };
 type SingleResult<T = Record<string, unknown>> = {
   data: T | null;
@@ -119,6 +121,7 @@ function whereClause(
 class Builder implements PromiseLike<PgResult> {
   private filters: Filter[] = [];
   private orderBy: string | null = null;
+  private window: { from: number; to: number } | null = null;
   private returning: string | null = null;
 
   constructor(
@@ -130,6 +133,8 @@ class Builder implements PromiseLike<PgResult> {
     private payload: Record<string, unknown> | null = null,
     /** Records every statement for the harness's own meta-tests. */
     private log: string[] = [],
+    /** `{ count: 'exact' }` — the true total comes beside the rows, whatever the window. */
+    private counted = false,
   ) {}
 
   eq(column: string, value: unknown): this {
@@ -175,7 +180,15 @@ class Builder implements PromiseLike<PgResult> {
       this.op === 'select' && /^[a-z_][a-z0-9_]*$/.test(column),
       `.order('${column}') — only a plain column on a select is modelled`,
     );
-    this.orderBy = `"${column}" ${opts.ascending === false ? 'DESC' : 'ASC'}`;
+    const next = `"${column}" ${opts.ascending === false ? 'DESC' : 'ASC'}`;
+    this.orderBy = this.orderBy ? `${this.orderBy}, ${next}` : next;
+    return this;
+  }
+
+  /** `.range(from, to)` — select only, both ends included: how a list is read to its end (lib/read-whole.ts). */
+  range(from: number, to: number): this {
+    assertSupported(this.op === 'select' && from >= 0 && to >= from, `.range(${from}, ${to})`);
+    this.window = { from, to };
     return this;
   }
 
@@ -214,6 +227,7 @@ class Builder implements PromiseLike<PgResult> {
               .join(', ');
       sql = `SELECT ${cols} FROM public."${this.table}"${whereClause(this.types, this.table, this.filters, params)}`;
       if (this.orderBy) sql += ` ORDER BY ${this.orderBy}`;
+      if (this.window) sql += ` LIMIT ${this.window.to - this.window.from + 1} OFFSET ${this.window.from}`;
     } else if (this.op === 'update') {
       const entries = Object.entries(this.payload ?? {});
       assertSupported(entries.length > 0, `.update({}) on ${this.table} — empty payload`);
@@ -229,7 +243,14 @@ class Builder implements PromiseLike<PgResult> {
     this.log.push(sql);
     try {
       const res = await this.db.query(sql, params);
-      return { data: (res.rows ?? []) as Record<string, unknown>[], error: null };
+      const data = (res.rows ?? []) as Record<string, unknown>[];
+      if (!this.counted) return { data, error: null };
+      const own: unknown[] = [];
+      const total = await this.db.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM public."${this.table}"${whereClause(this.types, this.table, this.filters, own)}`,
+        own,
+      );
+      return { data, error: null, count: total.rows[0]!.n };
     } catch (e) {
       // PostgREST shape: the error is DATA, not an exception. See the docblock —
       // this is the behaviour that let three phantom columns hide in production.
@@ -259,7 +280,7 @@ export type AuthUpdateCall = { userId: string; attrs: Record<string, unknown> };
 
 export type PgliteRestClient = {
   from(table: string): {
-    select(cols?: string): Builder;
+    select(cols?: string, opts?: { count?: 'exact' }): Builder;
     update(payload: Record<string, unknown>): Builder;
     delete(): Builder;
     insert(payload: Record<string, unknown>): PromiseLike<PgResult>;
@@ -294,7 +315,8 @@ export async function createPgliteRestClient(db: PGlite): Promise<PgliteRestClie
   return {
     from(table: string) {
       return {
-        select: (cols = '*') => new Builder(db, types, table, 'select', cols, null, statements),
+        select: (cols = '*', opts: { count?: 'exact' } = {}) =>
+          new Builder(db, types, table, 'select', cols, null, statements, opts.count === 'exact'),
         update: (payload: Record<string, unknown>) =>
           new Builder(db, types, table, 'update', '*', payload, statements),
         delete: () => new Builder(db, types, table, 'delete', '*', null, statements),

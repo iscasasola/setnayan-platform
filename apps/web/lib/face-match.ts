@@ -1,5 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readInChunks } from '@/lib/read-all-pages';
+import { readWhole } from '@/lib/read-whole';
 import { planAutoTags, type EnrollmentVec } from '@/lib/face-match-core';
 import { accountSeedsForEvent } from '@/lib/account-face-profile';
 import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
@@ -64,11 +66,9 @@ export async function autoTagCapture(params: {
     // There is no per-photo tag count to fill any more (owner 2026-08-06).
     // 🔒 AN UNREAD TAG LIST IS NOT AN EMPTY ONE (2026-10-31): a failed read used to fall through as "nobody is
     // tagged here yet", so every tombstone on the photo stopped excluding its guest. It now writes nothing.
-    const { data: existing, error: existingErr } = await admin
-      .from('photo_tags')
-      .select('guest_id')
-      .eq('source_table', sourceTable)
-      .eq('source_id', photoId);
+    const { data: existing, error: existingErr } = await readWhole(() =>
+      admin.from('photo_tags').select('guest_id', { count: 'exact' }).eq('source_table', sourceTable).eq('source_id', photoId).order('id'),
+    );
     if (existingErr) console.error('[supabase-error] lib/face-match.ts · from:photo_tags.select(existing)', existingErr);
     if (existingErr || !existing) return { autoTagged: 0 };
     const alreadyTaggedGuestIds = (existing as Array<{ guest_id: string }>).map((r) => r.guest_id);
@@ -107,13 +107,16 @@ export async function autoTagCapture(params: {
  */
 export async function searchedEnrollments(admin: Admin, eventId: string): Promise<EnrollmentVec[]> {
   // This event's consented, non-revoked enrollments that actually have a vector.
-  const { data: enr, error } = await admin
-    .from('guest_face_enrollments')
-    .select('guest_id, face_vector')
-    .eq('event_id', eventId)
-    .is('revoked_at', null)
-    .not('consent_at', 'is', null)
-    .not('face_vector', 'is', null);
+  const { data: enr, error } = await readWhole(() =>
+    admin
+      .from('guest_face_enrollments')
+      .select('guest_id, face_vector', { count: 'exact' })
+      .eq('event_id', eventId)
+      .is('revoked_at', null)
+      .not('consent_at', 'is', null)
+      .not('face_vector', 'is', null)
+      .order('id'),
+  );
   if (error) console.error('[supabase-error] lib/face-match.ts · from:guest_face_enrollments.select', error);
   if (error || !enr || enr.length === 0) return [];
 
@@ -146,14 +149,11 @@ export async function searchedEnrollments(admin: Admin, eventId: string): Promis
   // An enrollment written before the question existed, or by a path that did
   // not ask it, carries no Yes — it is left out. A failed read matches nobody.
   const candidateIds = Array.from(new Set(enrollments.map((e) => e.guestId)));
-  const { data: wanting, error: wantErr } = await admin
-    .from('guests')
-    .select('guest_id')
-    .eq('event_id', eventId)
-    .in('guest_id', candidateIds)
-    .eq('face_tagging_wanted', true);
+  const { rows: wanting, error: wantErr } = await readInChunks<{ guest_id: string }>(candidateIds, (part) =>
+    admin.from('guests').select('guest_id').eq('event_id', eventId).in('guest_id', part).eq('face_tagging_wanted', true),
+  );
   if (wantErr) console.error('[supabase-error] lib/face-match.ts · from:guests.select(face_tagging_wanted)', wantErr);
-  if (wantErr || !wanting) return [];
-  const wants = new Set((wanting as Array<{ guest_id: string }>).map((g) => g.guest_id));
+  if (wantErr) return [];
+  const wants = new Set(wanting.map((g) => g.guest_id));
   return enrollments.filter((e) => wants.has(e.guestId));
 }

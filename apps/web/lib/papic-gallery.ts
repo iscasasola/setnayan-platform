@@ -19,10 +19,7 @@ import { isHostCameraSeatIndex } from '@/lib/papic-cameras';
 // What's filtered OUT: NSFW-blocked (moderation_state), couple-hidden (hidden_at),
 // and any photo past its expires_at (a vestigial column — no capture path sets
 // it any more, so this filter is a no-op kept for safety).
-// "Untagged-still-delivered" is honoured — a
-// missing tag never drops a photo, it just shows as untagged.
-
-export type GalleryTagSource = 'auto_face' | 'qr' | 'manual' | 'untagged';
+// Tags are not read here: a photo is delivered whether or not anybody is tagged in it.
 
 export type GalleryPhoto = {
   id: string;
@@ -60,8 +57,6 @@ export type GalleryPhoto = {
   // papic_guest_captures. (Photos never carry a showcase gate.) 'vendor' = a
   // vendor's own documentation capture (photo or clip) compiled into the gallery.
   source: 'seat' | 'guest' | 'vendor';
-  tagged: boolean;
-  tagSource: GalleryTagSource;
   capturedAt: string;
   /**
    * 📅 When it was TAKEN (owner 13 Dec 2026, migration 20271387412785): the shutter for a camera's shot, the file's own
@@ -136,13 +131,6 @@ function ids(values: (string | null | undefined)[]): string[] {
   return [...out];
 }
 
-function mapTagSource(source: string | undefined): GalleryTagSource {
-  if (!source) return 'untagged';
-  if (source === 'auto_face') return 'auto_face';
-  if (source === 'manual_pick') return 'manual';
-  return 'qr'; // individual_qr | table_qr
-}
-
 export async function fetchPapicGallery(
   supabase: SupabaseClient,
   eventId: string,
@@ -175,10 +163,10 @@ export async function fetchPapicGallery(
   const compressedOnly = opts.compressedOnly === true;
   const includeHeld = compressedOnly && opts.includeHeld === true;
 
-  /* ⚡ ONE ROUND TRIP, NOT THREE (Memories speed pass, 2 Dec 2026): the hidden-suppliers read and the tags read ask
-     nothing of the capture rows, so they ride in the same Promise.all instead of waiting their turn after it. Same
-     queries, same error handling below — only the order of waiting changed. */
-  const [seatRes, guestRes, vendorRes, hiddenVendorRes, tagsRes] = await Promise.all([
+  /* ⚡ ONE ROUND TRIP (Memories speed pass, 2 Dec 2026): the hidden-suppliers read asks
+     nothing of the capture rows, so it rides in the same Promise.all. (Every tag of the event was read here too, for a
+     dot no screen draws any more.) */
+  const [seatRes, guestRes, vendorRes, hiddenVendorRes] = await Promise.all([
     supabase
       .from('papic_photos')
       .select(
@@ -217,14 +205,6 @@ export async function fetchPapicGallery(
       .eq('event_id', eventId)
       .eq('papic_captures_hidden', true)
       .not('linked_vendor_profile_id', 'is', null),
-    // Tags — best-effort (read in the block below): a refusal or a throw leaves every photo untagged.
-    Promise.resolve(
-      supabase
-        .from('photo_tags')
-        .select('source_table, source_id, source')
-        .eq('event_id', eventId)
-        .is('removed_at', null), // a guest's "not me" tombstone stops colouring the dot
-    ).catch(() => ({ data: null })),
   ]);
 
   // Which suppliers has the couple taken out of their own gallery? One read,
@@ -286,23 +266,6 @@ export async function fetchPapicGallery(
       // would render a blank tile). Photos have no poster requirement.
       (r.media_type !== 'clip' || r.poster_r2_key),
   );
-
-  // Tags — best-effort. If photo_tags isn't couple-readable / absent, every photo
-  // simply shows as untagged (still delivered).
-  const tagSourceByKey = new Map<string, string>();
-  try {
-    const tags = tagsRes.data as { source_table: unknown; source_id: unknown; source: unknown }[] | null;
-    for (const t of tags ?? []) {
-      const key = `${t.source_table as string}:${t.source_id as string}`;
-      const existing = tagSourceByKey.get(key);
-      // Prefer a QR/manual human tag over an auto_face guess for the dot colour.
-      if (!existing || (existing === 'auto_face' && t.source !== 'auto_face')) {
-        tagSourceByKey.set(key, t.source as string);
-      }
-    }
-  } catch {
-    /* untagged fallback */
-  }
 
   type Pre = Omit<GalleryPhoto, 'url' | 'playUrl' | 'saveUrl' | 'viewUrl' | 'largeUrl' | 'downloadUrl'> & {
     ref: string | null;
@@ -403,7 +366,6 @@ export async function fetchPapicGallery(
 
   const seatPhotos: Pre[] = visibleSeat.map((r) => {
     const isClip = r.photo_type === 'clip';
-    const tagSrc = tagSourceByKey.get(`papic_photos:${r.photo_id as string}`);
     return squeeze(r as Record<string, unknown>, {
       id: r.photo_id as string,
       // Prefer the cheap thumb derivative for the tile, then display, then the
@@ -439,8 +401,6 @@ export async function fetchPapicGallery(
       preserved: !!r.preserved_at && !r.full_res_dropped_at,
       alreadyCompressed: Boolean(r.full_res_dropped_at),
       source: 'seat',
-      tagged: Boolean(tagSrc),
-      tagSource: mapTagSource(tagSrc),
       capturedAt: r.captured_at as string,
       takenAt: (r.taken_at as string | null | undefined) ?? (r.captured_at as string),
       // Showcase gates ride only on real clips (the orb plays clips). Coerce to
@@ -467,7 +427,6 @@ export async function fetchPapicGallery(
     // thumbnail; photos show the object itself. The showcase gates ride on guest
     // clips just like seat clips — the GUEST sets consent at capture time.
     const isClip = (r.media_type as string | undefined) === 'clip';
-    const tagSrc = tagSourceByKey.get(`papic_guest_captures:${r.capture_id as string}`);
     return squeeze(r as Record<string, unknown>, {
       id: r.capture_id as string,
       // Prefer the cheap thumb derivative for the tile, then display, then the
@@ -495,8 +454,6 @@ export async function fetchPapicGallery(
       preserved: !!r.preserved_at && !r.full_res_dropped_at,
       alreadyCompressed: Boolean(r.full_res_dropped_at),
       source: 'guest',
-      tagged: Boolean(tagSrc),
-      tagSource: mapTagSource(tagSrc),
       capturedAt: r.captured_at as string,
       takenAt: (r.taken_at as string | null | undefined) ?? (r.captured_at as string),
       showcaseApproved: isClip ? Boolean(r.couple_approved_for_showcase) : undefined,
@@ -530,8 +487,6 @@ export async function fetchPapicGallery(
       videoRef: isClip ? (r.r2_object_key as string | null) : null,
       kind: isClip ? ('clip' as const) : ('photo' as const),
       source: 'vendor' as const,
-      tagged: false,
-      tagSource: 'untagged' as GalleryTagSource,
       capturedAt: r.captured_at as string,
       takenAt: (r.taken_at as string | null | undefined) ?? (r.captured_at as string),
       showcaseApproved: undefined,

@@ -58,8 +58,6 @@ const NOT_A_GUEST_READ: Record<string, string> = {
     "writes when a guest opened a photo already on their screen (photo_tags.seen_at): reads no row and no key",
   'app/dashboard/[eventId]/memories/photo-tag-actions.ts':
     "the host's and coordinator's own tag editor (memoriesManagerRole proved first): reads photo_tags rows and guest names, never a capture's image or key",
-  'lib/papic-gallery.ts':
-    "the COUPLE's own studio gallery — ruling 1 keeps the couple's album unblurred",
   'lib/life-story-moment-graph.ts':
     "own celebrations only (event_members.member_type = 'couple'); attended events are Phase 1.5",
   'lib/alaala-wall-data.ts':

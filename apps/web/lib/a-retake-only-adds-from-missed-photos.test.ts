@@ -72,6 +72,7 @@ function fakeDb(tables: Record<string, Row[]>, failTable?: string) {
       not: (c: string, _op: string, v: unknown) => (preds.push((r) => (r[c] ?? null) !== v), b),
       order: () => b,
       limit: () => b,
+      range: () => b,
       maybeSingle: () => {
         const res = run();
         return Promise.resolve({ data: res.data?.[0] ?? null, error: res.error ?? null });

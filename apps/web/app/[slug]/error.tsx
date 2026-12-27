@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { AUTO_RETRY_DELAY_MS, claimAutoRetry } from '@/lib/invitation-retry';
 import { MISSING_FILE_WORDS, missingFileState, recoverStaleTab } from '@/lib/stale-bundle';
@@ -121,67 +121,72 @@ export default function InvitationError({ error, reset }: Props) {
   if (missing) {
     const words = MISSING_FILE_WORDS[missing];
     return (
-      <main data-missing-file={missing} className="flex min-h-screen items-center justify-center bg-cream px-6 py-16 text-ink">
-        <div className="w-full max-w-md text-center">
-          <h1 className="mb-5 font-display text-3xl italic leading-tight text-ink sm:text-4xl">{words.title}</h1>
-          <p role="status" className="mx-auto mb-9 max-w-sm font-sans text-base leading-relaxed text-ink/70">
-            {words.body}
-          </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="inline-flex items-center justify-center rounded-sm bg-mulberry px-6 py-3 font-sans text-sm font-medium tracking-wide text-cream transition-colors hover:bg-mulberry-600"
-          >
-            {words.button}
-          </button>
-        </div>
-      </main>
+      <OneColumn missing={missing}>
+        <h1 className="mb-5 font-display text-3xl italic leading-tight text-ink sm:text-4xl">{words.title}</h1>
+        <p role="status" className="mx-auto mb-9 max-w-sm font-sans text-base leading-relaxed text-ink/70">
+          {words.body}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="inline-flex items-center justify-center rounded-sm bg-mulberry px-6 py-3 font-sans text-sm font-medium tracking-wide text-cream transition-colors hover:bg-mulberry-600"
+        >
+          {words.button}
+        </button>
+      </OneColumn>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-cream px-6 py-16 text-ink">
-      <div className="w-full max-w-md text-center">
-        <p className="mb-6 font-mono text-xs uppercase tracking-[0.2em] text-ink/70">
-          Setnayan
-        </p>
-        {/* No alarm while it is still trying: a stall is usually over in seconds. */}
-        <h1 className="mb-5 font-display text-3xl italic leading-tight text-ink sm:text-4xl">
-          {opening ? <>Still opening your invitation&hellip;</> : <>This invitation didn&rsquo;t load.</>}
-        </h1>
-        {/* The one thing worth saying when it failed: it is not their link. That
-            is precisely what the page used to tell them by mistake. */}
-        <p
-          role="status"
-          aria-live="polite"
-          className="mx-auto mb-9 max-w-sm font-sans text-base leading-relaxed text-ink/70"
-        >
-          {opening
-            ? 'This is taking a little longer than usual. One moment.'
-            : 'Your link is fine — something on our end is having trouble. Give it a moment and try again.'}
-        </p>
-        <button
-          type="button"
-          onClick={openAgain}
-          disabled={opening}
-          aria-busy={opening}
-          className="inline-flex items-center justify-center rounded-sm bg-mulberry px-6 py-3 font-sans text-sm font-medium tracking-wide text-cream transition-colors hover:bg-mulberry-600 disabled:opacity-70"
-        >
-          {opening ? 'Opening…' : 'Try again'}
-        </button>
-        {error?.digest && (
-          // 12px, not the root boundary's 10px: this screen is read by a guest,
-          // often an older one at a venue, and the reference is the thing they
-          // would be asked to read out to whoever they call for help.
-          <div className="mt-10 flex flex-col items-center gap-2">
-            <p className="font-mono text-xs uppercase tracking-[0.15em] text-ink/70">
-              Reference: {error.digest}
-            </p>
-            {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the reference is copied with a button. */}
-            <CopyButton value={error.digest} label="Copy reference" />
-          </div>
-        )}
-      </div>
+    <OneColumn>
+      <p className="mb-6 font-mono text-xs uppercase tracking-[0.2em] text-ink/70">
+        Setnayan
+      </p>
+      {/* No alarm while it is still trying: a stall is usually over in seconds. */}
+      <h1 className="mb-5 font-display text-3xl italic leading-tight text-ink sm:text-4xl">
+        {opening ? <>Still opening your invitation&hellip;</> : <>This invitation didn&rsquo;t load.</>}
+      </h1>
+      {/* The one thing worth saying when it failed: it is not their link. That
+          is precisely what the page used to tell them by mistake. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className="mx-auto mb-9 max-w-sm font-sans text-base leading-relaxed text-ink/70"
+      >
+        {opening
+          ? 'This is taking a little longer than usual. One moment.'
+          : 'Your link is fine — something on our end is having trouble. Give it a moment and try again.'}
+      </p>
+      <button
+        type="button"
+        onClick={openAgain}
+        disabled={opening}
+        aria-busy={opening}
+        className="inline-flex items-center justify-center rounded-sm bg-mulberry px-6 py-3 font-sans text-sm font-medium tracking-wide text-cream transition-colors hover:bg-mulberry-600 disabled:opacity-70"
+      >
+        {opening ? 'Opening…' : 'Try again'}
+      </button>
+      {error?.digest && (
+        // 12px, not the root boundary's 10px: this screen is read by a guest,
+        // often an older one at a venue, and the reference is the thing they
+        // would be asked to read out to whoever they call for help.
+        <div className="mt-10 flex flex-col items-center gap-2">
+          <p className="font-mono text-xs uppercase tracking-[0.15em] text-ink/70">
+            Reference: {error.digest}
+          </p>
+          {/* 📋 Text is not selectable (owner 27 Nov 2026, R1): the reference is copied with a button. */}
+          <CopyButton value={error.digest} label="Copy reference" />
+        </div>
+      )}
+    </OneColumn>
+  );
+}
+
+/** The one column both of this boundary's screens stand in. */
+function OneColumn({ missing, children }: { missing?: string; children: ReactNode }) {
+  return (
+    <main data-missing-file={missing} className="flex min-h-screen items-center justify-center bg-cream px-6 py-16 text-ink">
+      <div className="w-full max-w-md text-center">{children}</div>
     </main>
   );
 }

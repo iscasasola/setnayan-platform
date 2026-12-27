@@ -4,6 +4,8 @@ import { Sparkles } from 'lucide-react';
 import { DoorShell } from '@/app/_components/door/door-shell';
 import { readGuestSession } from '@/lib/guest-session';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
+import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { eventPapicGuestAccess } from '@/lib/papic-guest';
 import { eventKwentoEnabled } from '@/lib/kwento-access';
 import { sanitizeRolePalette } from '@/lib/mood-board';
@@ -79,7 +81,7 @@ export default async function PapicDecoratePage() {
   const [{ data: ev }, canKwento] = await Promise.all([
     admin
       .from('events')
-      .select('display_name, role_palette')
+      .select(`display_name, role_palette, ${GUEST_CAPTURE_GATE_COLUMNS}`)
       .eq('event_id', session.event_id)
       .maybeSingle(),
     // Kwento (the caption step) is a paid unlock — mirror the server gate so the
@@ -87,6 +89,35 @@ export default async function PapicDecoratePage() {
     eventKwentoEnabled(admin, session.event_id),
   ]);
   const eventName = (ev?.display_name as string | null) || 'the event';
+
+  /* 🚪 ASKED BEFORE ANY WORK IS DONE (guest walk after the event, 27 Dec 2026): a decorated photo is sent as a shot taken now,
+     and the camera's gate refuses it once the cameras are closed. The same gate, the camera page's own words. */
+  const gate = guestCaptureGate({
+    earlyAllowed: ev?.papic_guest_capture_early,
+    eventDate: ev?.event_date,
+    windowStart: ev?.papic_window_start,
+    windowEnd: ev?.papic_window_end,
+  });
+  if (gate.state !== 'open') {
+    const words = guestGateWords(gate.state, gate.eventDay, eventName, gate.opensDay);
+    return (
+      <DoorShell
+        tone="dead_end"
+        eyebrow={
+          <>
+            <Sparkles aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Photo decorating
+          </>
+        }
+        title={words.title}
+        sub={words.sub}
+      >
+        <Link href={myPhotosHref} className="button-secondary">
+          Back to my photos
+        </Link>
+      </DoorShell>
+    );
+  }
 
   // The couple's mood-board colours → offered as text swatches in the decorator
   // (reception dominant/supporting/accent + bride + groom, deduped, capped).

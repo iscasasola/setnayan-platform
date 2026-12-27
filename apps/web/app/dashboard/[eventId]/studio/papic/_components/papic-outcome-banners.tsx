@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle2, Info, Unlink2 } from 'lucide-react';
+import { SELFIES_LEFT_LINE } from './selfies-left';
 import { uploadPhotoCostWords } from '../_lib/upload-credits';
 import { PAPIC_CAPTURE_MONTHS_BEFORE } from '@/lib/papic-window';
 import { PAPIC_CAMERA_SALE_REFUSED, PAPIC_CAMERA_SALE_REFUSED_WORDS } from '@/lib/papic-sells-only-credits';
@@ -252,7 +253,9 @@ function StatusBanners({
         ) : (
           <p className={ok}>
             <CheckCircle2 aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            {faceTagging === 'off'
+            {faceTagging === 'erasing'
+              ? SELFIES_LEFT_LINE
+              : faceTagging === 'off'
               ? 'Face matching is off for your event. Guests can still be tagged by scanning a QR.'
               : 'Face matching is on. Guests who add a selfie get their photos found for them.'}
           </p>

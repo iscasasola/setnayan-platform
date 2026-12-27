@@ -77,6 +77,9 @@ const SAID_BY_THE_NOTICE: ReadonlySet<string> = new Set([
 import type { MemoriesManagerRole } from '@/lib/memories-rules';
 import '@/app/papic/guest/_components/papic-challenges.css';
 
+// "Turn off" on the face tagging row erases selfies for up to 15 s before it answers (lib/face-selfie-erase.ts).
+export const maxDuration = 300;
+
 export const metadata = { title: 'Memories' };
 
 type Props = { params: Promise<{ eventId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };

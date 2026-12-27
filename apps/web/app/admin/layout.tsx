@@ -77,6 +77,9 @@ import { formatCount } from '@/lib/format-number';
 /* 🏷 F-A-20 (admin walk, round 2): every admin tab reads "X · Admin". The admin pages name themselves "X · Admin", and
    the site's own template then added "· Setnayan" ("Work · Admin · Setnayan"), while a page with no title read
    "Setnayan HQ · Setnayan". Under the console the template is the page's own words, and a page with none reads "Admin". */
+// The selfie clean-up works for up to 40 s behind the answer (lib/face-selfie-erase.ts), and it is not the only job there.
+export const maxDuration = 300;
+
 export const metadata = { title: { absolute: 'Admin', template: '%s' } };
 
 /**

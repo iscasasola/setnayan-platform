@@ -6,6 +6,7 @@
  * 🔒 lib/a-guests-save-all-is-what-it-says.test.ts.
  */
 import { formatCount } from './format-number';
+import { SAVE_BATCH_FILES } from './papic-save-to-photos';
 
 /** One file "Save all" hands over: a photo of them, or a photo or video they took. */
 export type OwnSave = {
@@ -71,7 +72,12 @@ export function saveAllLabel(items: readonly OwnSave[], round: SaveRound): strin
   const next = nextToSave(items, round);
   if (next.length === 0) return 'Saved';
   if (round.saved.size === 0 && round.missed.size === 0) return next.length === 1 ? `Save ${whatIsSaved(next)}` : `Save all · ${whatIsSaved(next)}`;
-  return next.every((i) => round.missed.has(i.key)) ? `Try ${formatCount(next.length)} again` : `Save the next ${formatCount(next.length)}`;
+  return next.every((i) => round.missed.has(i.key)) ? `Try ${formatCount(next.length)} again` : `Save the rest · ${whatIsSaved(next)}`;
+}
+
+/** Said before a press that cannot take all of them at once: a phone's own sheet takes so many files. */
+export function saveAllAtATime(items: readonly OwnSave[], round: SaveRound): string | null {
+  return nextToSave(items, round).length > SAVE_BATCH_FILES ? `They are saved up to ${formatCount(SAVE_BATCH_FILES)} at a time.` : null;
 }
 
 /** "7 of 9 saved. 2 didn't load." Null before the first press. */

@@ -1,4 +1,5 @@
 import { publicEventPath } from '@/lib/public-event-url';
+import type { WaitingRequest } from '@/lib/waiting-request.server';
 import type { SetnayanMark } from '@/lib/setnayan-mark-by-plan';
 import Link from 'next/link';
 import { Lock } from 'lucide-react';
@@ -28,6 +29,7 @@ export async function PrivateLanding({
   bespokeSvg,
   proWatermarkHidden,
   setnayanMark = null,
+  waitingRequest = null,
 }: {
   event: EventRow;
   monogram: MonogramConfig;
@@ -43,6 +45,8 @@ export async function PrivateLanding({
   proWatermarkHidden: boolean;
   /** 🏷 The event plan's Setnayan mark (Build 6 Lane L). Absent → read from `proWatermarkHidden`. */
   setnayanMark?: SetnayanMark | null;
+  /** ⏳ This signed-in account already asked to join (`lib/waiting-request.server.ts`). Only THAT it waits is known here. */
+  waitingRequest?: WaitingRequest;
 }) {
   // This screen is the FIRST thing anyone sees on a private event, and it told
   // a movie night it was a wedding: "This wedding's page is private · Only the
@@ -101,9 +105,18 @@ export async function PrivateLanding({
               One string has no seam to space. 🛡 `app/[slug]/the-private-page-line-is-one-string.test.ts`. */}
           <h2 className="font-serif text-2xl italic tracking-tight">{privatePageLine(words.eventWord)}</h2>
           <p className="text-sm text-ink/70">
-            Only {words.theOrganizerPossessive} guests and moderators can view it. If you should
-            have access, please ask your hosts to add you to the guest list.
+            Only {words.theOrganizerPossessive} guests and moderators can view it.{' '}
+            {waitingRequest
+              ? 'A request for you to join is waiting for the hosts. This page opens for you once they let you in.'
+              : 'If you should have access, please ask your hosts to add you to the guest list.'}
           </p>
+          {waitingRequest?.here && event.slug ? (
+            <p className="text-sm">
+              <Link href={`/${event.slug}/request`} className="font-medium text-link underline-offset-2 hover:underline">
+                See my request
+              </Link>
+            </p>
+          ) : null}
         </div>
 
         <p className="text-xs text-ink/70">
@@ -114,7 +127,7 @@ export async function PrivateLanding({
             Their account's seat opens this page once they are signed in (the gate
             above admits a seat-holder), but nothing on this screen said so — it
             only asked for a link or a QR they may not have with them. */}
-        {event.slug ? (
+        {event.slug && !waitingRequest ? (
           <p className="text-sm text-ink/70">
             Kept this invitation in your Setnayan account?{' '}
             <Link

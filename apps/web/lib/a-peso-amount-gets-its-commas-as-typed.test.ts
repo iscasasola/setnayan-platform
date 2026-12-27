@@ -4,6 +4,8 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { formatPesoTyping, pesoTypedNumber } from './peso-as-you-type';
 import { buildCouplePaymentPlan, planAmountNumber, planPesosNumber, planPesosUnclear, planPreviewTotal } from './self-added-payment-plan';
 import { PESOS_UNCLEAR, amountTyped } from './read-pesos';
@@ -36,6 +38,11 @@ describe('typed key by key is the same as pasted: an amount that could mean two 
       const r = amountTyped(type(keys).text, '', true);
       assert.equal(r.kind === 'wrong' ? r.words : r.kind, PESOS_UNCLEAR, keys);
     }
+  });
+  it('the budget sheets ask in the same words, before their own', () => {
+    const src = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/budget/_components/budget-sheets.tsx'), 'utf8');
+    assert.equal([...src.matchAll(/unclearPesos\([^)]*\) \?\?/g)].length, 4);
+    assert.doesNotMatch(src, /setRefused\('(?:Type|Paid)/);
   });
   it('a digit back, and it is an amount again', () => assert.equal(type('12500.505<').text, '12,500.50'));
   it('centavos are typed as before', () => assert.equal(type('2500.50').text, '2,500.50'));

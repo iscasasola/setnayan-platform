@@ -250,7 +250,7 @@ test('a press that navigates is handed back to the router, never said as a faile
   const form = stripComments(readFileSync(join(WEB, 'app/_components/stay-form.tsx'), 'utf8'));
   assert.match(
     form,
-    /await save\(door, fd\)\.catch\(\(e: unknown\) => \{\s*leaving = true;\s*unstable_rethrow\(e\);\s*leaving = false;\s*return \{ ok: false as const, error: COULD_NOT_SAVE \};/,
+    /await save\(door, fd\)\.catch\(\(e: unknown\) => \{\s*leaving = true;\s*unstable_rethrow\(e\);\s*leaving = false;\s*return \{ ok: false as const, error: thrownWords\(e, COULD_NOT_SAVE\) \};/,
     'the redirect is rethrown before the failure is said',
   );
   assert.match(form, /if \(!leaving\) inFlight\.current = false;/, 'a press that is leaving stays spent');

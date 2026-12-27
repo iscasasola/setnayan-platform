@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import type { RunnerRole, SendsBy } from '@/lib/panood-one-runner';
+import { useLastKnown } from '@/lib/use-last-known';
 import { watchPanoodCameras, type PeerConnectionState } from '@/lib/panood-webrtc';
 import { getPanoodIceServers } from '@/app/panood/actions';
 
@@ -119,12 +120,15 @@ export function useCameraFeeds(): Readonly<Record<string, CameraFeed>> {
 export function CameraFeedsProvider({
   eventId,
   streamingEnabled,
-  slots,
+  slots: slotsNow,
+  slotsUnread,
   children,
 }: {
   eventId: string;
   /** The cameras the event has now. One that was taken off the list is not asked back. */
   slots: readonly string[];
+  /** The list could not be read this time: the last one stands. */
+  slotsUnread: boolean;
   /**
    * NEXT_PUBLIC_PANOOD_STREAMING_ENABLED, resolved server-side and handed down —
    * the same flag the joining phone reads, so the two halves of the transport can
@@ -133,6 +137,7 @@ export function CameraFeedsProvider({
   streamingEnabled: boolean;
   children: React.ReactNode;
 }) {
+  const slots = useLastKnown(slotsNow, slotsUnread);
   const [feeds, setFeeds] = useState<FeedMap>({});
   const [role, setRole] = useState<RunnerRole>(streamingEnabled ? 'asking' : 'runs');
 

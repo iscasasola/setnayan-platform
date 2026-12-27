@@ -49,6 +49,8 @@
  * a throw as healthy and would have missed exactly the failure it exists for.
  * Our hrefs are same-origin, where a healthy sheet never throws, so a throw on
  * one of OUR sheets counts as failed.
+ * A sheet switched off, or fetched in the background, is not a sheet the page is
+ * waiting for (`lib/sheet-order.ts`) and never counts.
  * Checked twice: at `load` for the sheets the server sent, and on each `error`
  * event for sheets a client-side navigation adds later. With storage disabled
  * there is no way to prove "once", so it never reloads — it shows the bar.
@@ -93,7 +95,7 @@ export function standDownLoadBar(win: { [k: string]: unknown; document?: { getEl
 export const stylesheetRecoveryScript = `(function(){try{
   var RK=${JSON.stringify(STYLESHEET_RELOAD_KEY)},FK=${JSON.stringify(STYLESHEET_FAILURE_KEY)},P=${JSON.stringify(APP_STYLESHEET_PATH)},ES=${JSON.stringify(ERROR_SCREEN_FLAG)},BAR=${JSON.stringify(LOAD_BAR_ID)};
   var done=false;
-  function ours(l){return !!(l&&l.tagName==='LINK'&&/(^|\\s)stylesheet(\\s|$)/i.test(l.rel||'')&&(l.href||'').indexOf(P)!==-1);}
+  function ours(l){return !!(l&&l.tagName==='LINK'&&!l.disabled&&!l.snBackground&&/(^|\\s)stylesheet(\\s|$)/i.test(l.rel||'')&&(l.href||'').indexOf(P)!==-1);}
   function failed(l){var s=l.sheet;if(!s)return true;try{return !s.cssRules||s.cssRules.length===0;}catch(e){return true;}}
   function bar(){if(window[ES]||document.getElementById(BAR))return;var d=document.createElement('div');d.id=BAR;d.setAttribute('role','alert');
     d.setAttribute('style','position:fixed;left:0;right:0;top:0;z-index:2147483647;padding:12px 16px;background:#1f1a17;color:#fff;font:15px/1.4 system-ui,sans-serif;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap');

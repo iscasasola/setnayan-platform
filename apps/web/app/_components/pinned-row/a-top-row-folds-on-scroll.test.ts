@@ -49,9 +49,9 @@ test('2 · the hook writes attributes; Customers carries every hook', () => {
 });
 
 test('3 · one stylesheet draws the fold, one the glide; both loaded once; reduced motion stills them', () => {
-  const root = read('app/layout.tsx');
-  assert.match(root, /import '\.\/_components\/pinned-row\/pin-glide\.css';/);
-  assert.match(root, /import '\.\/_components\/pinned-row\/pin-fold\.css';/);
+  const root = read('app/_base-styles/after-main.ts');
+  assert.match(root, /import '\.\.\/_components\/pinned-row\/pin-glide\.css';/);
+  assert.match(root, /import '\.\.\/_components\/pinned-row\/pin-fold\.css';/);
   const glide = read('app/_components/pinned-row/pin-glide.css');
   assert.match(glide, /@keyframes sn-pin-rise \{\s*from \{\s*opacity: 0;\s*transform: translateY\(6px\);/);
   assert.match(glide, /@keyframes sn-pin-drop \{\s*from \{\s*opacity: 0;\s*transform: translateY\(-6px\);/);

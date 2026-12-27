@@ -79,14 +79,12 @@ test('WAVE 8 — it follows the /panood/program precedent, not a second mechanis
 });
 
 test('WAVE 8 — no route group or layout was added under /panood that could re-introduce chrome', () => {
-  // A layout.tsx anywhere on the way down would wrap the controller again. The
-  // root layout is the only ancestor it may have.
-  for (const rel of ['app/panood', 'app/panood/control']) {
-    assert.ok(
-      !existsSync(resolve(WEB, rel, 'layout.tsx')),
-      `${rel}/layout.tsx exists — the controller is no longer chrome-less`,
-    );
-  }
+  // A layout.tsx on the way down that draws anything would wrap the controller again. `/panood`'s only loads the main
+  // stylesheet (`app/_base-styles/full`, 2026-12-28) and hands back its children.
+  assert.ok(!existsSync(resolve(WEB, 'app/panood/control/layout.tsx')), 'app/panood/control/layout.tsx exists — the controller is no longer chrome-less');
+  const area = stripComments(readFileSync(resolve(WEB, 'app/panood/layout.tsx'), 'utf8'));
+  assert.doesNotMatch(area, /<[A-Za-z]|<>/, 'app/panood/layout.tsx draws markup — the controller is no longer chrome-less');
+  assert.match(area, /return children;/);
   // The controller's OWN segment has one layout, and it draws nothing: it only decides the 404 / redirects before
   // `loading.tsx` streams (app/_components/a-route-decides-before-it-streams.test.ts), then hands back `children` — or
   // the page's own "couldn't open the control room" screen, never a frame around it.

@@ -133,11 +133,11 @@ test('🚨 the shell and the stylesheet agree where the drawer ends', () => {
 // That only means anything while the rail is INLINE; below that the rail is a
 // drawer and the body is one column. So its floor must be the drawer's ceiling —
 // the same agreement as above, from the other side.
-// It lives in globals.css — which the root layout loads — never in a `.css`
+// It lives in globals.css — which every area loads (`app/_base-styles`) — never in a `.css`
 // import beside a component: the unit runner loads components under node, where
 // a stylesheet import is a SyntaxError (#5961, first push).
 const FOLD = readFileSync(join(HERE, '..', '..', 'globals.css'), 'utf8');
-const ROOT_LAYOUT = stripTs(readFileSync(join(HERE, '..', '..', 'layout.tsx'), 'utf8'));
+const MAIN_SHEET = stripTs(readFileSync(join(HERE, '..', '..', '_base-styles', 'full.ts'), 'utf8'));
 
 test('🚨 a spanned phone puts the content on one screen — from exactly where the rail becomes inline', () => {
   const m =
@@ -155,9 +155,9 @@ test('🚨 a spanned phone puts the content on one screen — from exactly where
     `the hinge rule starts at ${floor}px but the rail stays a drawer up to ${cssMax}px`,
   );
   assert.match(
-    ROOT_LAYOUT,
-    /import\s+'\.\/globals\.css'/,
-    'the root layout no longer loads globals.css — the hinge rule exists and reaches nothing',
+    MAIN_SHEET,
+    /import\s+'\.\.\/globals\.css'/,
+    'the main stylesheet no longer loads globals.css — the hinge rule exists and reaches nothing',
   );
 });
 

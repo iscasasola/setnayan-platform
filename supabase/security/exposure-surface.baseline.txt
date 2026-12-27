@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9052
+# facts: 9045
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6392
 #   policy    1473
 #   view      9
-#   func      470
+#   func      463
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8603,7 +8603,6 @@ view	public.vendor_review_stats	type=matview owner=postgres honours_rls=NO selec
 view	public.vendor_trusted_review_stats	type=matview owner=postgres honours_rls=NO select=anon,authenticated
 func	public._clamp_into_cocktail(p_event_id uuid, p_x numeric, p_y numeric)	secdef=yes exec=anon,authenticated search_path=public
 func	public._cocktail_vendor_caps(p_event_id uuid)	secdef=yes exec=anon,authenticated search_path=public
-func	public._resolve_vendor_admin_motion(p_motion_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.accept_change_order(p_change_order_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.acknowledge_handover(p_handover_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.acknowledge_vendor_deposit(p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public
@@ -8717,7 +8716,6 @@ func	public.chat_thread_messages_read(p_thread_id uuid)	secdef=no exec=authentic
 func	public.chat_thread_money_hidden(p_thread_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_thread_my_left_note(p_thread_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.chat_whisper_my_side(p_thread_id uuid)	secdef=yes exec=authenticated search_path=public
-func	public.claim_anon_mint_slot(p_ip_hash text, p_max integer, p_window_seconds integer)	secdef=yes exec=anon,authenticated search_path=pg_catalog, public
 func	public.claim_manpower_gig(p_gig_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.claim_my_couple_row(p_event_id uuid, p_guest_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.claim_my_due_chat_reminders()	secdef=yes exec=authenticated search_path=public
@@ -8793,13 +8791,11 @@ func	public.event_vendor_money_read(p_event_id uuid)	secdef=yes exec=authenticat
 func	public.execute_manpower_telemetry_reward(p_vendor_id uuid, p_event_id uuid, p_service_code text)	secdef=no exec=anon,authenticated search_path=UNPINNED
 func	public.expire_lapsed_quotes(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.file_supplier_page_notice(p_photo_id uuid, p_page_ref text)	secdef=yes exec=authenticated search_path=public, pg_temp
-func	public.finalize_guest_claim(p_claim_id uuid, p_guest_id uuid, p_reviewer uuid)	secdef=yes exec=anon search_path=public
 func	public.follow_people_names(p_user_ids uuid[])	secdef=yes exec=authenticated search_path=public
 func	public.funnel_benchmark_for_vendor(p_vendor_profile_id uuid, p_category text)	secdef=yes exec=anon,authenticated search_path=public
 func	public.generate_event_connections(p_event_id uuid, p_creator uuid)	secdef=yes exec=authenticated search_path=public, extensions
 func	public.generate_event_join_token()	secdef=no exec=anon,authenticated search_path=UNPINNED
 func	public.generate_public_id(type_letter character)	secdef=no exec=anon,authenticated search_path=UNPINNED
-func	public.generate_screen_name_for_vendor(p_vendor_profile_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.get_event_service_counts(p_event_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.get_lead_trust_flags(p_vendor_profile_id uuid, p_event_ids uuid[])	secdef=yes exec=anon,authenticated search_path=public
 func	public.get_returning_client_flags(p_vendor_profile_id uuid, p_event_ids uuid[])	secdef=yes exec=anon,authenticated search_path=UNPINNED
@@ -8817,9 +8813,7 @@ func	public.gift_moments_for_event(p_event_id uuid)	secdef=yes exec=authenticate
 func	public.gift_moments_for_shop(p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.gift_points_for_price(p_price numeric)	secdef=no exec=anon,authenticated search_path=public
 func	public.godchildren_with_birthday_soon(p_today date, p_within integer)	secdef=no exec=anon,authenticated search_path=UNPINNED
-func	public.guest_link_capture(p_guest_id uuid, p_source_table text, p_source_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.guest_pool_gallery(p_guest_id uuid, p_before timestamp with time zone, p_limit integer)	secdef=yes exec=anon,authenticated search_path=public
-func	public.guest_unlink_capture(p_guest_id uuid, p_source_table text, p_source_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.helper_may_change(p_event_id uuid, p_area text)	secdef=yes exec=authenticated search_path=public
 func	public.helper_off_event_ids(p_area text)	secdef=yes exec=authenticated search_path=public
 func	public.helper_seat_event_ids()	secdef=yes exec=authenticated search_path=public
@@ -8897,7 +8891,6 @@ func	public.recompute_market_funnel_bands()	secdef=yes exec=anon,authenticated s
 func	public.recompute_market_price_bands()	secdef=yes exec=authenticated search_path=public
 func	public.record_specialized_tool_use(p_event_id uuid, p_tool_key text, p_kind text, p_template_key text, p_scanner_mode text, p_category text)	secdef=yes exec=authenticated search_path=public
 func	public.refresh_demand_radar_rollups()	secdef=yes exec=anon,authenticated search_path=public
-func	public.refresh_identity_clusters()	secdef=yes exec=anon,authenticated search_path=public, extensions
 func	public.refresh_seating_editor_lock(p_lock_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.refund_displaced_inquiry_unlock(p_vendor_profile_id uuid, p_event_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.refuse_vendor_payment(p_payment_id uuid, p_reason text)	secdef=yes exec=authenticated search_path=public
@@ -8982,7 +8975,7 @@ func	public.swap_entourage_places(p_event_id uuid, p_a uuid, p_b uuid)	secdef=no
 func	public.swap_seat_assignments(p_event_id uuid, p_guest_a uuid, p_guest_b uuid)	secdef=no exec=anon,authenticated search_path=public
 func	public.swap_seat_unit_assignments(p_event_id uuid, p_guests_a uuid[], p_guests_b uuid[])	secdef=no exec=authenticated search_path=public
 func	public.swap_table_assignments(p_event_id uuid, p_table_a uuid, p_table_b uuid)	secdef=no exec=anon,authenticated search_path=public
-func	public.sweep_vendor_tier_expiry(p_vendor_id uuid)	secdef=yes exec=anon,authenticated search_path=UNPINNED
+func	public.sweep_vendor_tier_expiry(p_vendor_id uuid)	secdef=yes exec=authenticated search_path=UNPINNED
 func	public.switched_off_event_ids()	secdef=yes exec=authenticated search_path=public
 func	public.touch_part_editor_lock(p_lock_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.trusted_circle_vendor_signal(p_event_id uuid, p_vendor_profile_id uuid)	secdef=yes exec=anon,authenticated search_path=public

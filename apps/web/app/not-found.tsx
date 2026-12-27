@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import { NotFoundLinks } from './not-found-links';
 
 // Root 404 — brand-voice per feedback_setnayan_no_dev_text_post_launch lock.

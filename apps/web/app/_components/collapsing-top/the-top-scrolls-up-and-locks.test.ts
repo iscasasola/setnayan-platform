@@ -87,7 +87,7 @@ test('it writes attributes and CSS variables only — one capture scroll listene
   assert.match(CSS, /\.sn-ct-full \{\s*opacity: calc\(1 - var\(--q, 0\)\);/);
   assert.match(CSS, /\.sn-ct-row \{[^}]*opacity: var\(--q, 0\);[^}]*pointer-events: none;/);
   assert.match(CSS, /\.sn-ct\[data-pinned\] > \.sn-ct-row \{\s*pointer-events: auto;/);
-  assert.match(read('app/layout.tsx'), /import '\.\/_components\/collapsing-top\/collapsing-top\.css';/, 'the drawing is not loaded once by the root layout');
+  assert.match(read('app/_base-styles/after-main.ts'), /import '\.\.\/_components\/collapsing-top\/collapsing-top\.css';/, 'the drawing is not loaded once by the root layout');
 });
 
 test('server render: the full content, then the row — the row inert until pinned; reduced motion steps 0 → 1', async () => {

@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import { getUserRow } from '@/lib/user-row';
 import { loadFacesEarly } from '@/app/_fonts/early-faces';
 import { redirect } from 'next/navigation';

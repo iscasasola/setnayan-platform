@@ -19,6 +19,7 @@ import { EVENT_CLOCK_COLUMNS, theDayIsOverAt } from '@/lib/event-clock';
 import { theDayFor } from '@/lib/event-clock.server';
 import { withYourTableName } from '@/lib/venue-your-table';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
+import { wholeSlug } from '@/lib/whole-slug';
 
 // Guest-facing 3D venue explorer (owner 2026-06-26, Sims-style). Public, no
 // session: a guest opens this from their invite (the `?t=` personal token
@@ -41,7 +42,7 @@ export default async function VenuePage({
 
   const admin = createAdminClient();
   const [{ data, error }, paletteRow] = await Promise.all([
-    admin.rpc('public_venue_scene', { p_slug: slug, p_token: token }),
+    admin.rpc('public_venue_scene', { p_slug: wholeSlug(slug), p_token: token }),
     // `.ilike` like the main page and the other guest sub-routes — `.eq` made
     // `/Cale-Ice/venue` a dead end while `/Cale-Ice` opened fine.
     admin
@@ -52,7 +53,7 @@ export default async function VenuePage({
       // 🕯 + the clock's own columns (`EVENT_CLOCK_COLUMNS`: `event_date`, the LAST day, the venue's coordinates): the
       // "no room plan" plate asks whether The Day has closed, and a several-day event closes after its last day.
       .select(`event_id, event_type, role_palette, event_date_precision, slug, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   ]);
   // THE ONE CHECK THIS PAGE NEVER MADE: DOES THE EVENT EXIST?

@@ -58,6 +58,15 @@ export function boothFrameOf(key: string | null | undefined, fallback: BoothFram
   return BOOTH_FRAMES.find((f) => f.key === key) ?? BOOTH_FRAMES.find((f) => f.key === fallback)!;
 }
 
+/**
+ * A plugged-in camera shoots standing and lying down. A lying photo in a standing frame would lose more than half of
+ * itself, so a single-photo frame gives way to the one that lies the same way as the photo. A strip stays a strip.
+ */
+export function frameForPhoto(f: BoothFrame, w: number, h: number): BoothFrame {
+  if (f.poses !== 1 || w === h || (w > h) === (f.width > f.height)) return f;
+  return boothFrameOf(w > h ? 'garden' : 'evening');
+}
+
 /** "Strip · 3 poses" · "4×6 · 1 pose" — the frame picker's second line. */
 export function boothFrameLine(f: Pick<BoothFrame, 'size' | 'poses'>): string {
   return `${f.size === '2x6' ? 'Strip' : '4×6'} · ${f.poses === 1 ? '1 pose' : `${f.poses} poses`}`;

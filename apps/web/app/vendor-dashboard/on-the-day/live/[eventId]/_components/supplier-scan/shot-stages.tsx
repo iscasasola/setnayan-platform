@@ -5,14 +5,16 @@
  *   PoseStage     the booth's pose: thin corners round what the frame keeps, the poses, the shutter, the look
  *   ProofStage    the real print before it is sent, and a tap on a pose to take it again
  *   RoamingShoot  the photoman's shutter row: the last photo, the shutter, the look
+ *   CableStrip · PluggedShot  a camera on the cable: its name and state, and the last photo in its frame
  * The camera's own pieces (`.pc-*`, the aperture shutter), never a second set. The live picture stays the scanner's.
  */
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Check, ChevronDown, RotateCcw, RotateCw, TriangleAlert } from 'lucide-react';
+import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Check, ChevronDown, Frame, RotateCcw, RotateCw, TriangleAlert, Usb } from 'lucide-react';
 import { ShutterIris, type ShutterIrisHandle } from '@/app/papic/guest/_components/shutter-iris';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { PickSheetContext } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
 import { cssPreviewFilter, papicPickerStyles, papicStyleMeta } from '@/lib/papic-photo-styles';
+import { CABLE_SETTINGS, cableWords } from '@/lib/camera-cable';
 import { boothFrameLine } from '@/lib/booth-frames/frames';
 import { formatCount } from '@/lib/format-number';
 import { scanNumberLabel } from '@/lib/supplier-scan';
@@ -85,9 +87,11 @@ export function PoseStage({ shots, videoRef }: { shots: ShotPhotos; videoRef: Vi
   const guide = poseGuide(size, shots.frame.poseAspect);
   const many = shots.frame.poses > 1;
   const last = shots.poses.findLast((p) => p !== null) ?? null;
+  // 📷 A camera on the cable takes the pose: its own viewfinder frames it, so no corners and no shutter here.
+  const plugged = shots.cable.connected;
   return (
     <div ref={ref} className="pc-stage" data-shot-stage="pose">
-      {size.w > 0 ? (
+      {size.w > 0 && !plugged ? (
         <div className="pc-guide" aria-hidden style={{ left: guide.x, top: guide.y, width: guide.w, height: guide.h }}>
           <i />
           <i />
@@ -114,7 +118,7 @@ export function PoseStage({ shots, videoRef }: { shots: ShotPhotos; videoRef: Vi
               </span>
             </span>
           ) : null}
-          <Shutter label={many ? `Take pose ${formatCount(shots.at + 1)} of ${formatCount(shots.frame.poses)}` : 'Take the photo'} onShoot={() => void shots.pose(videoRef.current, size, guide)} />
+          {plugged ? null : <Shutter label={many ? `Take pose ${formatCount(shots.at + 1)} of ${formatCount(shots.frame.poses)}` : 'Take the photo'} onShoot={() => void shots.pose(videoRef.current, size, guide)} />}
           <LookPick shots={shots} />
         </div>
       </div>
@@ -200,6 +204,94 @@ export function RoamingShoot({ shots, videoRef, open }: { shots: ShotPhotos; vid
         ) : null}
       </ScanSheet>
     </div>
+  );
+}
+
+/**
+ * 📷 THE CAMERA ON THE CABLE (approved 27 Dec 2026, "With a plugged-in camera"): its name and one line, under the
+ * service pill. Nothing is drawn until a camera is plugged in.
+ */
+export function CableStrip({ shots }: { shots: ShotPhotos }) {
+  const words = cableWords(shots.cable.camera);
+  if (!shots.ready || !words) return null;
+  const Icon = words.tone === 'warn' ? TriangleAlert : Usb;
+  return (
+    <div className="pc-plug" data-tone={words.tone} role="status" data-shot-cable={shots.cable.camera.state}>
+      <Icon aria-hidden strokeWidth={2} />
+      <p>
+        <b>{words.title}</b>
+        <span>{words.line}</span>
+      </p>
+    </div>
+  );
+}
+
+/** 📷 The last photo as guests get it, over the phone's picture. Tap it for the next photo's frame and look. */
+export function PluggedShot({ shots }: { shots: ShotPhotos }) {
+  const [sheet, setSheet] = useState(false);
+  const last = shots.roll.at(-1) ?? null;
+  const count = shots.roll.length;
+  return (
+    <div className="pc-stage pc-lastshot" data-shot-stage="plugged">
+      {last ? (
+        <button type="button" aria-label={`${formatCount(count)} ${count === 1 ? 'photo' : 'photos'} in this shot. Change the frame or the look`} aria-haspopup="dialog" onClick={() => setSheet(true)} data-shot-roll={count}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the photo held on this phone (blob URL) */}
+          <img src={last.url} alt="The last photo, in its frame" />
+        </button>
+      ) : (
+        <button type="button" className="pc-glassbtn" aria-haspopup="dialog" onClick={() => setSheet(true)} data-shot-setup="">
+          <Frame aria-hidden strokeWidth={2} />
+          Frame and look
+        </button>
+      )}
+      <ScanSheet open={sheet} onClose={() => setSheet(false)} title="Frame and look" line="For the next photos" data="photo">
+        <FrameRow shots={shots} />
+        <div className="mt-3 flex items-center gap-3 border-t border-[color:var(--m-line)] pt-3">
+          <span className="min-w-0 flex-1 text-sm font-medium text-ink">Look</span>
+          <PickSheetContext.Provider value={serviceSheet}>
+            <PickMenu label="Look" value={shots.style} options={papicPickerStyles(shots.style).map((s) => ({ key: s.id, label: s.label }))} onPick={shots.setStyle} dataAttr="data-shot-look-pick" />
+          </PickSheetContext.Provider>
+        </div>
+      </ScanSheet>
+    </div>
+  );
+}
+
+/** 📷 In the scanner's ⓘ: how to plug a camera in. Only where this phone's app can read one. */
+export function CableAbout({ shots }: { shots: ShotPhotos }) {
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  if (!shots.ready || !shots.cable.can) return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(await shots.cable.report());
+      setCopied('yes');
+    } catch {
+      setCopied('no');
+    }
+  };
+  return (
+    <section data-shot-cable-about="">
+      <h4 className="mb-2 mt-4 text-sn-lg font-bold text-ink">Plug in your camera</h4>
+      <p className="text-sn-base leading-relaxed text-ink-soft">
+        Use a USB-C cable that carries data, then shoot with the camera. Each photo arrives here in its frame. Your card keeps the originals.
+      </p>
+      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sn-base">
+        {CABLE_SETTINGS.map((s) => (
+          <Fragment key={s.brand}>
+            <dt className="font-semibold text-ink">{s.brand}</dt>
+            <dd className="text-ink-soft">{s.setting}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <button type="button" className="mt-2 min-h-11 text-sn-base font-semibold text-ink underline underline-offset-4" onClick={() => void copy()} data-shot-cable-report="">
+        Copy camera report
+      </button>
+      {copied ? (
+        <p role="status" className="text-sn-sm text-ink-soft">
+          {copied === 'yes' ? 'Copied. Paste it in a message to us.' : 'Couldn’t copy it. Try again.'}
+        </p>
+      ) : null}
+    </section>
   );
 }
 

@@ -43,7 +43,7 @@
 
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
-import { CalendarCheck, FileText, Loader2, X } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck, FileText, Loader2, X } from 'lucide-react';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
@@ -108,6 +108,8 @@ type Props = {
    * first-payment card it always was.
    */
   step?: MoneyStep | null;
+  /** 📦 Where a line of a booked package is paid. Null for anybody who isn't a host. */
+  mainLineHref?: string | null;
   /**
    * WHAT HAS ALREADY BEEN PAID (`readBookedMoney().history`). A refused ledger
    * read arrives as `{ state: 'unreadable' }` and says so — it is NEVER shown
@@ -148,6 +150,7 @@ export function DepositReservation({
   requestedFirstPaymentSentence = null,
   requestedTermsUnreadable = false,
   step = null,
+  mainLineHref = null,
   history = null,
   compact = false,
   logInSheet = false,
@@ -341,6 +344,24 @@ export function DepositReservation({
             {stepLine}
           </p>
         )}
+        <PaymentHistoryList history={history} />
+      </div>
+    );
+  }
+
+  // 📦 A line of a booked package: one sentence and the way to the main line. No amount and no form; what was logged
+  // here before stays in the list below.
+  if (step?.kind === 'part_of_package') {
+    return (
+      <div id={DEPOSIT_ANCHOR_ID} className={compact ? 'space-y-2 pt-1' : 'scroll-mt-24 space-y-3 rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4'}>
+        {compact ? null : (
+          <p className="text-sn-lg font-semibold text-ink" data-paid-on-main-line="">
+            {stepLine}
+          </p>
+        )}
+        {mainLineHref ? (
+          <ActionButton tone="neutral" icon={ArrowUpRight} label="Open the main line" href={mainLineHref} />
+        ) : null}
         <PaymentHistoryList history={history} />
       </div>
     );

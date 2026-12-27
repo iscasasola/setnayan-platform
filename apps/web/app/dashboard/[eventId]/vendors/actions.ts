@@ -36,6 +36,7 @@ import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
+import { packageLinePaymentRefusal } from '@/lib/package-part.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
@@ -1634,6 +1635,8 @@ export async function finalizeVendor(
     };
   };
   if (dpWantGate && dpProvided) {
+    const onMainLine = await packageLinePaymentRefusal(createAdminClient(), vendorId);
+    if (onMainLine) return { status: 'error', message: onMainLine };
     const methods = await getDpMethods();
     dpChosen = methods.find((m) => m.payment_method_id === dpMethodIdRaw) ?? null;
     if (!dpChosen) {
@@ -4751,6 +4754,10 @@ export async function recordDeposit(
   // supplier had said any yes. Server-side, so no screen can skip it.
   const notYet = await coupleMoneyNotYet(createAdminClient(), vendorId, isLockHandshakeEnabled());
   if (notYet) return { status: 'error', message: notYet };
+
+  // 📦 A line of a booked package is paid on the package's main line (`lib/package-part.ts`).
+  const onMainLine = await packageLinePaymentRefusal(createAdminClient(), vendorId);
+  if (onMainLine) return { status: 'error', message: onMainLine };
 
   // 🧪 A REAL COUPLE NEVER PAYS A DEMO SHOP (owner 2026-11-06, lib/demo-scope.ts) — not even on a booking that
   // pre-dates the rule. Refused before anything is written.

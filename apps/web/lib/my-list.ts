@@ -206,6 +206,8 @@ export function buildMyList(args: {
   /** 🔢 Bookings with money still owed, from the ONE money reader (`owedVendorIdsOf`, `lib/event-to-pay.server.ts`):
    *  every payment due, not only a reservation fee (owner 6 Dec 2026). Absent → only the Pay links mark a row. */
   owedVendorIds?: ReadonlySet<string>;
+  /** 📦 Lines of a booked package → "part of <package>" (`lib/package-part.ts`). */
+  partOfByVendorId?: Readonly<Record<string, string>>;
   /** 🤝 Bookings registered after the event → their review page, or null once it is written (`teamRows`' own answer). */
   registeredAfter?: Readonly<Record<string, string | null>>;
   /** The ★ picks (`event_build_picks`). */
@@ -238,6 +240,7 @@ export function buildMyList(args: {
         const locked = state === 'booked' || state === 'to_pay';
         const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
         const inAsk = state === 'asked' ? pack : undefined;
+        const partOf = state === 'booked' ? args.partOfByVendorId?.[v.vendorId] : undefined;
         const row: ListRow = {
           vendorId: v.vendorId,
           name: v.name,
@@ -248,6 +251,7 @@ export function buildMyList(args: {
           line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing), v.inquiryStatus),
           // The main row says how the booking ask stands; the package's other lines say whose ask they are in.
           ...(inAsk && v.lockRequestState !== 'requested' ? { line: LIST_WORDS.askedInPackage(inAsk.name) } : {}),
+          ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,

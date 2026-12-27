@@ -43,6 +43,7 @@ import type { AutoBalanceMeta, InstallmentDraft } from '@/lib/proposal-payment-s
 import { openDecision } from '@/lib/chat-decisions';
 import { formsAction } from '@/app/vendor-dashboard/forms/actions';
 import type { MakeQuoteCardOption } from '@/lib/make-a-quote';
+import { noNewQuoteOf, type NoNewQuote } from '@/lib/no-new-quote-words';
 import { isAvailabilityStyle, type AvailabilityStyle } from '@/lib/availability-styles';
 import type { ProposalLineItem } from '@/lib/vendor-proposals';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
@@ -119,7 +120,11 @@ const readMoneyHidden = (supabase: ReturnType<typeof createClient>, eventId: str
   supabase.rpc('chat_money_hidden', { p_event_id: eventId, p_vendor_profile_id: shop });
 
 /** The supplier's live quote in this chat, shaped for the step-by-step Change quote card. */
-export type QuoteRead = { ok: true; quote: QuoteForCard | null } | Fail;
+export type QuoteRead =
+  | { ok: true; quote: QuoteForCard; refused?: undefined }
+  /** No live quote. `refused` = the booking takes no new one either (a package keeps its own price and has no quote). */
+  | { ok: true; quote: null; refused: { why: NoNewQuote; eventId: string } | null }
+  | Fail;
 
 export async function loadQuoteForCard(threadId: string): Promise<QuoteRead> {
   const supabase = createClient();
@@ -143,7 +148,8 @@ export async function loadQuoteForCard(threadId: string): Promise<QuoteRead> {
   // Only the shop changes a quote and its own amounts are never withheld: anything but a plain "no" here is not a quote to price.
   if (hidden.error || hidden.data !== false) return refused('quote · amounts', hidden.error);
   // No live quote in this chat: an honest empty, never a refusal.
-  if (!q) return { ok: true, quote: null };
+  const why = noNewQuoteOf(gate.data);
+  if (!q) return { ok: true, quote: null, refused: why ? { why, eventId: t.event_id } : null };
   const row = q as Record<string, unknown>;
   const paid = await readQuotePlanMoney(supabase, t.event_id, t.vendor_profile_id, row.payment_schedule);
   if (!paid) return { ok: false };
@@ -180,7 +186,7 @@ export async function loadQuoteForCard(threadId: string): Promise<QuoteRead> {
       };
     }),
     pax,
-    requote: gate.data === 'deal_locked' ? 'deal_locked' : gate.data === 'lock_requested' ? 'lock_requested' : 'ok',
+    requote: why ?? 'ok',
     eventId: t.event_id,
     },
   };

@@ -228,6 +228,7 @@ const HELD_ELSEWHERE: Record<string, string> = {
   'app/_components/stale-tab-notice-lift.tsx': 'root notice; lifts only while a layer already covers a settled page',
   'app/dashboard/[eventId]/guests/send/_components/send-run.tsx': 'IS the page (the send run, full screen) — hiding it for the entrance would blank the page',
   'app/_components/quote-pinned-bar.tsx': 'shows only once the quote form has scrolled out of view, never at arrival',
+  'app/[slug]/_components/sign-out-holds.tsx': 'guest Event Hub: comes only after a pressed sign-out that found no signal, and takes the page\'s place',
   'app/[slug]/_components/when-yes-celebration.tsx': 'guest Event Hub: no shell entrance to wait for; plays on ?rsvp=ok',
 };
 const STARTED_BY: Record<string, string> = {

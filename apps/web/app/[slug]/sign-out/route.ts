@@ -19,7 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const eventId = await eventIdForSlug(slug).catch(() => null);
   // 🪪 Only the pass's OWN holder's press erases the selfie (lib/pass-account-rule.ts): a pass the signed-in account
   // outranked ("Remove it from this browser") and a host's "Open as <name>" preview are not that guest signing out.
-  const { session, standing } = await readGuestPassStanding({ eventId }).catch(() => ({ session: null, standing: null }));
+  const { session, standing } = await readGuestPassStanding({ eventId, leaving: true }).catch(() => ({ session: null, standing: null }));
   if (standing !== 'host_preview' && session?.event_id && session.guest_id && (!eventId || session.event_id === eventId)) {
     await eraseFaceTaggingSelfie(createAdminClient(), session.event_id, session.guest_id).catch(() => null);
   }

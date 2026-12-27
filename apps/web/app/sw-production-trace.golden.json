@@ -2,7 +2,7 @@
   "install": {
     "ops": [
       "open setnayan-v4",
-      "addAll setnayan-v4 4"
+      "addAll setnayan-v4 5"
     ],
     "skipWaiting": 1
   },

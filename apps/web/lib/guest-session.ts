@@ -14,6 +14,7 @@ import {
   type PassAccountFacts,
   type PassStanding,
 } from '@/lib/pass-account-rule';
+import { PASS_LEFT_SECONDS, passHereName, passHereValue, passLeftName } from '@/lib/guest-pass-here';
 import {
   GUEST_PASS_BOOK_COOKIE_NAME,
   bookEntryForPath,
@@ -474,11 +475,14 @@ export async function signGuestSession(payload: GuestSessionPayload): Promise<st
 export async function signGuestSessionUntil(
   payload: GuestSessionPayload,
   expSeconds: number,
+  /** Sealed as having a companion (lib/guest-pass-here.ts): the caller writes it on the same response. */
+  withCompanion = false,
 ): Promise<string> {
   return await new SignJWT({
     guest_id: payload.guest_id,
     event_id: payload.event_id,
     qr_token: payload.qr_token,
+    ...(withCompanion ? { h: 1 } : {}),
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -522,7 +526,7 @@ export type SetAsidePass = { pass: GuestSessionPayload; standing: PassStanding }
  * returned for an honoured pass ('own' · 'claimant' · 'host_preview' · 'signed_out').
  */
 export async function readGuestPassStanding(
-  opts?: { eventId?: string | null },
+  opts?: { eventId?: string | null; leaving?: boolean },
 ): Promise<{ session: GuestSessionPayload | null; standing: PassStanding | null; setAside: SetAsidePass | null }> {
   const held = await readHeldPass(opts);
   if (!held) return { session: null, standing: null, setAside: null };
@@ -536,17 +540,20 @@ export async function readGuestPassStanding(
  * raw: for clearing (sign-out everywhere) and for the account rule itself.
  */
 async function readHeldPass(
-  opts?: { eventId?: string | null },
+  /** `leaving`: a sign-out reads the pass it is about to clear, its companion already gone or not. */
+  opts?: { eventId?: string | null; leaving?: boolean },
 ): Promise<GuestSessionPayload | null> {
   // 🗄 THE CACHED EVENT HUB (lib/hub-request.ts): the pass its address names, already checked against the guest's
   // CURRENT QR token by the route (the same `sessionTokenMatchesDb` question `checkedSession` asks) — or none.
   const hub = cachedHubViewer();
   if (hub) return hub.pass;
   const cookieStore = await cookies();
-  const cookie = cookieStore.get(COOKIE_NAME);
+  const raw = jarOf((name) => cookieStore.get(name)?.value);
+  const jar = opts?.leaving ? raw : (await standingPasses(raw)).jar;
+  const token = jar.active;
   const wanted = opts?.eventId ?? null;
-  const bookToken = wanted ? cookieStore.get(GUEST_PASS_BOOK_COOKIE_NAME)?.value : undefined;
-  if (!cookie?.value && !bookToken) return null;
+  const bookToken = wanted ? jar.book : undefined;
+  if (!token && !bookToken) return null;
 
   // Resolve the seal OUTSIDE the catch-all below. A misconfigured seal and a
   // forged cookie both end in "signed out", but they are not the same event and
@@ -558,7 +565,7 @@ async function readHeldPass(
   const verifiers = resolveGuestSessionVerifiers();
   if (!resolution.ok || !verifiers.ok) return null; // fail closed, but now it is on the record
 
-  const active = cookie?.value ? await sessionFromToken(cookie.value, verifiers.seals) : null;
+  const active = token ? await sessionFromToken(token, verifiers.seals) : null;
   if (!wanted || active?.event_id === wanted || !bookToken) return active;
 
   // This event's pass, from the book — verified by the same seal, DB-checked the same way.
@@ -718,6 +725,8 @@ export type VerifiedGuestSessionToken = {
    * dedicated key.
    */
   legacySeal: boolean;
+  /** Sealed as having a companion on this phone (lib/guest-pass-here.ts). */
+  withCompanion: boolean;
 };
 
 /**
@@ -755,6 +764,7 @@ export async function verifyGuestSessionToken(
       },
       expiresAtSeconds: payload.exp,
       legacySeal: verified.legacy,
+      withCompanion: payload.h === 1,
     };
   } catch {
     return null;
@@ -787,8 +797,8 @@ const PASS_COOKIE = { httpOnly: true, secure: true, sameSite: 'lax' as const, pa
 export type PassCookieWrite = { value: string; maxAge: number } | null;
 
 /** The pass book's own token: a distinct claim (`pb`), so it can never pass for a pass. */
-export async function signGuestPassBook(entries: readonly GuestPassBookEntry[]): Promise<string> {
-  return await new SignJWT({ pb: bookToWire(entries) })
+export async function signGuestPassBook(entries: readonly GuestPassBookEntry[], withCompanions = false): Promise<string> {
+  return await new SignJWT({ pb: bookToWire(entries), ...(withCompanions ? { h: 1 } : {}) })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(Math.floor(bookExp(entries)))
@@ -805,31 +815,95 @@ export async function verifyGuestPassBook(
 /** The same, saying whether only the LEGACY seal accepted the book (→ re-seal it). */
 async function verifyGuestPassBookSealed(
   token: string | null | undefined,
-): Promise<{ entries: GuestPassBookEntry[]; legacySeal: boolean }> {
-  if (!token) return { entries: [], legacySeal: false };
+): Promise<{ entries: GuestPassBookEntry[]; legacySeal: boolean; withCompanions: boolean }> {
+  const none = { entries: [], legacySeal: false, withCompanions: false };
+  if (!token) return none;
   const resolution = resolveGuestSessionSecret();
   warnOnce(resolution);
   const verifiers = resolveGuestSessionVerifiers();
-  if (!resolution.ok || !verifiers.ok) return { entries: [], legacySeal: false };
+  if (!resolution.ok || !verifiers.ok) return none;
   try {
     const verified = await verifyUnderSeals(token, verifiers.seals);
-    if (!verified) return { entries: [], legacySeal: false };
-    return { entries: bookFromWire(verified.payload.pb), legacySeal: verified.legacy };
+    if (!verified) return none;
+    return { entries: bookFromWire(verified.payload.pb), legacySeal: verified.legacy, withCompanions: verified.payload.h === 1 };
   } catch {
-    return { entries: [], legacySeal: false };
+    return none;
   }
 }
 
 async function bookWrite(entries: readonly GuestPassBookEntry[], nowSeconds: number): Promise<PassCookieWrite> {
   if (entries.length === 0) return null;
   return {
-    value: await signGuestPassBook(entries),
+    value: await signGuestPassBook(entries, true),
     maxAge: Math.max(1, Math.floor(bookExp(entries) - nowSeconds)),
   };
 }
 
-/** A browser's two pass cookies, as the request carries them. */
-export type PassJar = { active?: string | null; book?: string | null };
+/** A browser's two pass cookies, as the request carries them — and its companions, when the caller can read them. */
+export type PassJar = { active?: string | null; book?: string | null; here?: (eventId: string) => string | undefined; left?: (eventId: string) => string | undefined };
+
+/** The jar a request carries, whatever holds its cookies. */
+export function jarOf(read: (name: string) => string | undefined): PassJar {
+  return { active: read(COOKIE_NAME), book: read(GUEST_PASS_BOOK_COOKIE_NAME), here: (eventId) => read(passHereName(eventId)), left: (eventId) => read(passLeftName(eventId)) };
+}
+
+/** A pass's companion, written on the same response as the pass (lib/guest-pass-here.ts). Scripts may remove it. */
+export type PassHereWrite = { name: string; value: string; maxAge: number };
+export const PASS_HERE_COOKIE = { httpOnly: false, secure: true, sameSite: 'lax' as const, path: '/' };
+
+async function companionsOf(passes: ReadonlyArray<GuestSessionPayload & { exp: number }>, nowSeconds: number): Promise<PassHereWrite[]> {
+  return await Promise.all(
+    passes.map(async (p) => ({ name: passHereName(p.event_id), value: await passHereValue(p), maxAge: Math.max(1, Math.floor(p.exp - nowSeconds)) })),
+  );
+}
+
+/**
+ * 🔖 THE PASSES THAT STILL STAND — the jar without any pass that a sign-out ended. The pass itself says which kind it is: one
+ * sealed WITH a companion (`h`, inside the signature) is over when the companion is missing or another's; one sealed
+ * before companions existed says nothing and stands. Either kind is over while it is noted as just left. When the active pass goes and the
+ * book still holds another event's, the newest of those becomes the active one (`clearedPassCookies`' own rule). A pass
+ * sealed before companions existed stands as it always did. `jar` is the same object when nothing went.
+ */
+export async function standingPasses(
+  jar: PassJar,
+  nowMs: number = Date.now(),
+): Promise<{ jar: PassJar; ended: Array<GuestSessionPayload & { slug: string | null; exp: number }> }> {
+  const here = jar.here;
+  if (!here || (!jar.active && !jar.book)) return { jar, ended: [] };
+  const nowSeconds = Math.floor(nowMs / 1000);
+  const [active, book] = await Promise.all([jar.active ? verifyGuestSessionToken(jar.active) : null, verifyGuestPassBookSealed(jar.book)]);
+  const gone = async (p: GuestSessionPayload, withCompanion: boolean) => {
+    const value = await passHereValue(p);
+    return (withCompanion && here(p.event_id) !== value) || jar.left?.(p.event_id) === value;
+  };
+  const activeGone = Boolean(active && (await gone(active.payload, active.withCompanion)));
+  const over = (e: GuestSessionPayload) => activeGone && e.event_id === active?.payload.event_id && e.guest_id === active.payload.guest_id;
+  const stands = await Promise.all(book.entries.map(async (e) => !over(e) && !(await gone(e, book.withCompanions))));
+  if (!activeGone && !stands.includes(false)) return { jar, ended: [] };
+
+  const ended = book.entries.filter((_, i) => !stands[i]).map((e) => ({ ...e }));
+  if (activeGone && active && !ended.some((e) => e.event_id === active.payload.event_id && e.guest_id === active.payload.guest_id)) {
+    const slug = book.entries.find((e) => e.event_id === active.payload.event_id)?.slug ?? null;
+    ended.push({ ...active.payload, slug, exp: active.expiresAtSeconds });
+  }
+  const left = mergeIntoBook([], book.entries.filter((_, i) => stands[i]), nowSeconds);
+  const heir = left[0];
+  return {
+    jar: {
+      active: !activeGone ? jar.active : heir ? await signGuestSessionUntil(heir, heir.exp, book.withCompanions) : undefined,
+      book: stands.includes(false) ? (left.length > 0 ? await signGuestPassBook(left, book.withCompanions) : undefined) : jar.book,
+      here,
+      left: jar.left,
+    },
+    ended,
+  };
+}
+
+/** The active pass by its signature alone (`verifyGuestSessionToken`), while its companion is there. */
+export async function verifyActivePass(read: (name: string) => string | undefined): Promise<VerifiedGuestSessionToken | null> {
+  const { jar } = await standingPasses(jarOf(read));
+  return jar.active ? await verifyGuestSessionToken(jar.active) : null;
+}
 
 /** Event id → slug, for the book's routing hints. A failed lookup answers what it could. */
 export type SlugLookup = (eventIds: readonly string[]) => Promise<Record<string, string>>;
@@ -844,10 +918,10 @@ export async function nextPassCookies(
   payload: GuestSessionPayload,
   lookupSlugs: SlugLookup,
   nowMs: number = Date.now(),
-): Promise<{ active: { value: string; maxAge: number }; book: PassCookieWrite }> {
+): Promise<{ active: { value: string; maxAge: number }; book: PassCookieWrite; here: PassHereWrite[] }> {
   const nowSeconds = Math.floor(nowMs / 1000);
   const exp = nowSeconds + COOKIE_MAX_AGE_SECONDS;
-  const active = { value: await signGuestSessionUntil(payload, exp), maxAge: COOKIE_MAX_AGE_SECONDS };
+  const active = { value: await signGuestSessionUntil(payload, exp, true), maxAge: COOKIE_MAX_AGE_SECONDS };
 
   const book = await verifyGuestPassBook(jar.book);
   const prior = jar.active ? await verifyGuestSessionToken(jar.active) : null;
@@ -868,7 +942,8 @@ export async function nextPassCookies(
     ...e,
     slug: (slugs[e.event_id] ?? known.get(e.event_id) ?? null)?.toLowerCase() ?? null,
   }));
-  return { active, book: await bookWrite(mergeIntoBook(book, entries, nowSeconds), nowSeconds) };
+  const merged = mergeIntoBook(book, entries, nowSeconds);
+  return { active, book: await bookWrite(merged, nowSeconds), here: await companionsOf(merged, nowSeconds) };
 }
 
 /**
@@ -888,7 +963,7 @@ export async function clearedPassCookies(
   jar: PassJar,
   scope: { eventId: string | null; slug?: string | null },
   nowMs: number = Date.now(),
-): Promise<{ active: 'keep' | 'delete' | { value: string; maxAge: number }; book: PassCookieWrite | 'keep' }> {
+): Promise<{ active: 'keep' | 'delete' | { value: string; maxAge: number }; book: PassCookieWrite | 'keep'; here: PassHereWrite[] }> {
   const nowSeconds = Math.floor(nowMs / 1000);
   const prior = jar.active ? await verifyGuestSessionToken(jar.active) : null;
   // A slug whose event could not be told clears by slug alone (and signs the active pass out).
@@ -897,18 +972,22 @@ export async function clearedPassCookies(
   const book = await verifyGuestPassBook(jar.book);
   const remaining = mergeIntoBook([], bookWithout(book, { eventId, slug: scope.slug }), nowSeconds);
   const bookNext: PassCookieWrite | 'keep' = jar.book ? await bookWrite(remaining, nowSeconds) : 'keep';
-  if (keepActive) return { active: 'keep', book: bookNext };
+  // The book left behind is sealed with companions: each of its passes gets its own on the same response.
+  const here = bookNext && bookNext !== 'keep' ? await companionsOf(remaining, nowSeconds) : [];
+  if (keepActive) return { active: 'keep', book: bookNext, here };
   const heir = remaining[0];
-  if (!heir) return { active: 'delete', book: bookNext };
+  if (!heir) return { active: 'delete', book: bookNext, here };
   return {
     active: {
       value: await signGuestSessionUntil(
         { guest_id: heir.guest_id, event_id: heir.event_id, qr_token: heir.qr_token },
         heir.exp,
+        true,
       ),
       maxAge: Math.max(1, Math.floor(heir.exp - nowSeconds)),
     },
     book: bookNext,
+    here,
   };
 }
 
@@ -924,7 +1003,8 @@ export async function passSwapForPath(input: {
 }): Promise<{ value: string; maxAge: number } | null> {
   if (!input.jar.book) return null;
   const nowSeconds = Math.floor((input.nowMs ?? Date.now()) / 1000);
-  const entry = bookEntryForPath(await verifyGuestPassBook(input.jar.book), input.pathname, nowSeconds);
+  const book = await verifyGuestPassBookSealed(input.jar.book);
+  const entry = bookEntryForPath(book.entries, input.pathname, nowSeconds);
   if (!entry) return null;
   if (input.jar.active) {
     const active = await verifyGuestSessionToken(input.jar.active);
@@ -934,6 +1014,7 @@ export async function passSwapForPath(input: {
     value: await signGuestSessionUntil(
       { guest_id: entry.guest_id, event_id: entry.event_id, qr_token: entry.qr_token },
       entry.exp,
+      book.withCompanions,
     ),
     maxAge: Math.max(1, Math.floor(entry.exp - nowSeconds)),
   };
@@ -962,43 +1043,56 @@ export async function refreshedPassBook(
  *     SAME expiry — so it migrates off the service-role key without anybody
  *     being signed out. A re-seal is logged by seal NAME, never a value.
  *
+ *   · 🔖 THE COMPANION (lib/guest-pass-here.ts): a pass, or a book, sealed before companions existed is sealed anew
+ *     with one, SAME expiry.
+ *
  * `null` / 'keep' = leave that cookie alone. An unverifiable pass is never
  * touched (a real page read signs that guest out on its own terms).
  */
 export async function guestPassRefreshFor(input: {
   jar: PassJar;
   nowMs?: number;
-}): Promise<{ active: { value: string; maxAge: number } | null; book: PassCookieWrite | 'keep' }> {
+}): Promise<{ active: { value: string; maxAge: number } | null; book: PassCookieWrite | 'keep'; here: PassHereWrite[] }> {
   const nowMs = input.nowMs ?? Date.now();
   const nowSeconds = Math.floor(nowMs / 1000);
   let active: { value: string; maxAge: number } | null = null;
   let book: PassCookieWrite | 'keep' = 'keep';
+  const here: PassHereWrite[] = [];
 
   const verified = input.jar.active ? await verifyGuestSessionToken(input.jar.active) : null;
   if (verified && shouldRefreshGuestSession(verified.expiresAtSeconds, nowMs)) {
     const exp = nowSeconds + COOKIE_MAX_AGE_SECONDS;
-    active = { value: await signGuestSessionUntil(verified.payload, exp), maxAge: COOKIE_MAX_AGE_SECONDS };
+    active = { value: await signGuestSessionUntil(verified.payload, exp, true), maxAge: COOKIE_MAX_AGE_SECONDS };
+    here.push(...(await companionsOf([{ ...verified.payload, exp }], nowSeconds)));
     book = await refreshedPassBook(input.jar.book, verified.payload, exp);
-  } else if (verified?.legacySeal) {
+  } else if (verified && (verified.legacySeal || !verified.withCompanion) && verified.expiresAtSeconds > nowSeconds) {
     active = {
-      value: await signGuestSessionUntil(verified.payload, verified.expiresAtSeconds),
+      value: await signGuestSessionUntil(verified.payload, verified.expiresAtSeconds, true),
       maxAge: Math.max(1, Math.floor(verified.expiresAtSeconds - nowSeconds)),
     };
+    here.push(...(await companionsOf([{ ...verified.payload, exp: verified.expiresAtSeconds }], nowSeconds)));
   }
   if (verified?.legacySeal) {
     console.info('[guest-session] re-sealed a guest pass: verified by SUPABASE_SERVICE_ROLE_KEY (legacy), re-signed with GUEST_SESSION_SECRET');
   }
 
   // The book re-seals on its own — it may be legacy while the active pass is not (or is absent).
-  if (book === 'keep' && input.jar.book) {
+  if (input.jar.book) {
     const sealed = await verifyGuestPassBookSealed(input.jar.book);
     const live = sealed.entries.filter((e) => e.exp > nowSeconds);
-    if (sealed.legacySeal && live.length > 0) {
+    if (book === 'keep' && (sealed.legacySeal || !sealed.withCompanions) && live.length > 0) {
       book = await bookWrite(live, nowSeconds);
-      console.info('[guest-session] re-sealed a guest pass book: verified by SUPABASE_SERVICE_ROLE_KEY (legacy), re-signed with GUEST_SESSION_SECRET');
+      if (sealed.legacySeal) {
+        console.info('[guest-session] re-sealed a guest pass book: verified by SUPABASE_SERVICE_ROLE_KEY (legacy), re-signed with GUEST_SESSION_SECRET');
+      }
+    }
+    // A book sealed with companions for the first time brings one for each pass it holds.
+    if (book !== 'keep' && !sealed.withCompanions) {
+      const first = live.filter((e) => !here.some((h) => h.name === passHereName(e.event_id)));
+      here.push(...(await companionsOf(first, nowSeconds)));
     }
   }
-  return { active, book };
+  return { active, book, here };
 }
 
 /** Event id → slug from the database (the book's routing hints). */
@@ -1045,10 +1139,7 @@ export async function setGuestSession(
   known?: { slug?: string | null },
 ): Promise<void> {
   const cookieStore = await cookies();
-  const jar: PassJar = {
-    active: cookieStore.get(COOKIE_NAME)?.value,
-    book: cookieStore.get(GUEST_PASS_BOOK_COOKIE_NAME)?.value,
-  };
+  const { jar } = await standingPasses(jarOf((name) => cookieStore.get(name)?.value));
   const knownSlug = known?.slug ?? null;
   // ⚡ One round trip fewer on the personal link (2026-12-08, walk F7): the redeem already holds this event's slug.
   const lookup: SlugLookup = knownSlug
@@ -1062,6 +1153,10 @@ export async function setGuestSession(
   if (next.book) {
     cookieStore.set({ name: GUEST_PASS_BOOK_COOKIE_NAME, value: next.book.value, ...PASS_COOKIE, maxAge: next.book.maxAge });
   }
+  for (const h of next.here) cookieStore.set({ ...h, ...PASS_HERE_COOKIE });
+  // Back with their own link: the note of an earlier sign-out goes. Another guest's stays its day.
+  const left = passLeftName(payload.event_id);
+  if (cookieStore.get(left)?.value === (await passHereValue(payload))) cookieStore.delete(left);
 }
 
 /**
@@ -1075,20 +1170,28 @@ export async function clearGuestSession(
   scope?: { slug?: string | null; eventId?: string | null },
 ): Promise<{ eventId: string | null }> {
   const cookieStore = await cookies();
-  const jar: PassJar = {
-    active: cookieStore.get(COOKIE_NAME)?.value,
-    book: cookieStore.get(GUEST_PASS_BOOK_COOKIE_NAME)?.value,
-  };
+  const raw = jarOf((name) => cookieStore.get(name)?.value);
+  const { jar } = await standingPasses(raw);
   const eventId = scope?.eventId ?? (scope?.slug ? await eventIdForSlug(scope.slug) : null);
   const next = await clearedPassCookies(jar, { eventId, slug: scope?.slug ?? null });
-  if (next.active === 'delete') cookieStore.delete(COOKIE_NAME);
-  else if (next.active !== 'keep') {
-    cookieStore.set({ name: COOKIE_NAME, value: next.active.value, ...PASS_COOKIE, maxAge: next.active.maxAge });
+  // The browser's own active pass had ended already: the one that stands takes its place.
+  const healed = next.active === 'keep' && jar.active && jar.active !== raw.active ? { value: jar.active, maxAge: COOKIE_MAX_AGE_SECONDS } : null;
+  const active = healed ?? next.active;
+  if (active === 'delete') cookieStore.delete(COOKIE_NAME);
+  else if (active !== 'keep') {
+    cookieStore.set({ name: COOKIE_NAME, value: active.value, ...PASS_COOKIE, maxAge: active.maxAge });
   }
-  if (next.book === null) cookieStore.delete(GUEST_PASS_BOOK_COOKIE_NAME);
+  if (next.book === null || (next.book === 'keep' && raw.book && !jar.book)) cookieStore.delete(GUEST_PASS_BOOK_COOKIE_NAME);
   else if (next.book !== 'keep') {
     cookieStore.set({ name: GUEST_PASS_BOOK_COOKIE_NAME, value: next.book.value, ...PASS_COOKIE, maxAge: next.book.maxAge });
   }
+  if (eventId) {
+    cookieStore.delete(passHereName(eventId));
+    const active = raw.active ? (await verifyGuestSessionToken(raw.active))?.payload : null;
+    const mine = active?.event_id === eventId ? active : (await verifyGuestPassBook(raw.book)).find((e) => e.event_id === eventId);
+    if (mine) cookieStore.set({ name: passLeftName(eventId), value: await passHereValue(mine), ...PASS_HERE_COOKIE, maxAge: PASS_LEFT_SECONDS });
+  }
+  for (const h of next.here) cookieStore.set({ ...h, ...PASS_HERE_COOKIE });
   return { eventId };
 }
 
@@ -1096,7 +1199,7 @@ export async function clearGuestSession(
 export async function readEveryGuestPass(): Promise<GuestSessionPayload[]> {
   const cookieStore = await cookies();
   // RAW, on purpose: this is for CLEARING every pass the browser holds, whoever it stands for.
-  const active = await readHeldPass();
+  const active = await readHeldPass({ leaving: true });
   const out: GuestSessionPayload[] = active ? [active] : [];
   for (const e of await verifyGuestPassBook(cookieStore.get(GUEST_PASS_BOOK_COOKIE_NAME)?.value)) {
     if (out.some((p) => p.event_id === e.event_id && p.guest_id === e.guest_id)) continue;

@@ -97,7 +97,7 @@ test('controller follow-ups on #8340 · the rejecting cases are said too', () =>
   // A1-072: a thrown follow action (a dropped connection) is a refusal.
   assert.match(read('app/u/_components/follow-button.tsx'), /\.catch\(\s*\(\) => \(\{ ok: false, following: wasFollowing \}\)/);
   // A1-005: a rejoin refused as data is a refusal.
-  assert.match(read('app/samahan/chat/actions.ts'), /if \(error \|\| \(data !== 'added' && data !== 'already'\)\) \{\s*logQueryError\('rejoinGroup/);
+  assert.match(read('app/samahan/chat/actions.ts'), /if \(error \|\| \(data !== 'rejoined' && data !== 'added' && data !== 'already'\)\) \{\s*logQueryError\('rejoinGroup/);
   // A1-008: the host check comes before the people read.
   const page = read('app/samahan/chat/new/page.tsx');
   assert.ok(page.indexOf("if (!meError && me !== 'host') notFound();") < page.indexOf('await readGroupPeople('), 'host check first');

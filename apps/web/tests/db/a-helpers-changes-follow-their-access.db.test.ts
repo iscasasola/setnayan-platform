@@ -272,7 +272,6 @@ const FUNCTION_EXCEPTIONS: Record<string, string> = {
   apply_colour_change: 'needs the hosts’ own colour grant for that person',
   ask_hosts_for_more_access: 'asks the hosts for access; it changes nothing',
   chat_blocker_shown: 'notes that a card was shown to the reader',
-  chat_group_add: 'the event’s group chats, open to the hosts and their coordinator',
   chat_group_open: 'the event’s group chats, open to the hosts and their coordinator',
   chat_group_open_role: 'the event’s group chats, open to the hosts and their coordinator',
   crew_request_schedule_move: 'a crew pass asks the hosts; nothing moves until they agree',
@@ -340,6 +339,9 @@ const CALLED_WITH_THE_PART_OFF = [
 /** The hosts alone: no seat gets past the first line (current_couple_event_ids). */
 const THE_COUPLE_ONLY = ['work_credit_host', 'work_credit_price'];
 
+/** Of no part, so no part opens it to a helper: called by each kind of helper in event-group-chats-and-a-private-line-to-several. */
+const OF_NO_PART = ['chat_group_add'];
+
 test('every function that changes something for a seat without naming a level itself is called with the part Off', async () => {
   const { rows } = await db.query<{ v: string }>(`
     SELECT DISTINCT p.proname AS v
@@ -349,7 +351,7 @@ test('every function that changes something for a seat without naming a level it
        AND b.s ~ 'event_moderators|current_moderator_event_ids|current_couple_or_coordinator_event_ids|current_event_ids|coordinator|is_event_member|helper_may_change|is_limited_helper'
        AND b.s !~ 'moderator_area_level|current_moderator_area_levels|may_answer_quotes|may_propose_price'
      ORDER BY 1`);
-  assert.deepEqual(rows.map((r) => r.v).filter((f) => !THE_COUPLE_ONLY.includes(f)).filter((f) => !(f in FUNCTION_EXCEPTIONS) || CALLED_WITH_THE_PART_OFF.includes(f)), CALLED_WITH_THE_PART_OFF);
+  assert.deepEqual(rows.map((r) => r.v).filter((f) => !THE_COUPLE_ONLY.includes(f) && !OF_NO_PART.includes(f)).filter((f) => !(f in FUNCTION_EXCEPTIONS) || CALLED_WITH_THE_PART_OFF.includes(f)), CALLED_WITH_THE_PART_OFF);
 });
 
 test('the migrations can run twice', async () => {

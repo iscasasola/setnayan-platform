@@ -29,6 +29,7 @@ import {
   readGroupPeople,
 } from '@/lib/chat-groups';
 import { GroupChatView } from './_components/group-chat-view';
+import { limitedHelperRefusal } from '@/lib/host-gate';
 import { groupChat } from '../actions';
 import { gateGroupChat } from './gate';
 
@@ -74,12 +75,16 @@ export default async function GroupChatPage({
     );
   }
 
+  // Hosts add, and the coordinator who works for them; a helper with a seat of their own reads and writes where they were put.
+  const mayAdd =
+    canAddToGroup(head.my_kind, head.is_member) &&
+    (head.my_kind === 'host' || (await limitedHelperRefusal(head.event_id, null)) === null);
   const [members, former, messages, groups, people] = await Promise.all([
     readGroupMembers(supabase, threadId),
     readGroupFormerMembers(supabase, threadId),
     fetchMessages(supabase, threadId),
     readEventGroups(supabase, head.event_id),
-    canAddToGroup(head.my_kind, head.is_member) ? readGroupPeople(supabase, head.event_id) : Promise.resolve(null),
+    mayAdd ? readGroupPeople(supabase, head.event_id) : Promise.resolve(null),
   ]);
   await markThreadRead(threadId);
 
@@ -107,7 +112,7 @@ export default async function GroupChatPage({
         }))}
         sendAction={groupChat.bind(null, 'send')}
         add={
-          canAddToGroup(head.my_kind, head.is_member) && people !== null
+          mayAdd && people !== null
             ? { candidates, add: groupChat.bind(null, 'add', threadId) }
             : null
         }

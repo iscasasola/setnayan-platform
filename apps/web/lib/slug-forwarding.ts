@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { personPath, publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { CLOSED_SHOP_SLUG_ENTITY_TYPE } from '@/lib/closed-shop-slug';
 import { isPubliclyVisible, parseVisibility } from '@/lib/vendor-visibility';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export {
   SLUG_FORWARDING_MONTHS,
@@ -93,13 +94,13 @@ async function wordIsLiveElsewhere(
   lower: string,
 ): Promise<boolean> {
   const [event, shop, person] = await Promise.all([
-    admin.from('events').select('event_id').ilike('slug', lower).maybeSingle(),
+    admin.from('events').select('event_id').ilike('slug', wholeSlug(lower)).maybeSingle(),
     admin
       .from('vendor_profiles')
       .select('vendor_profile_id')
-      .ilike('business_slug', lower)
+      .ilike('business_slug', wholeSlug(lower))
       .maybeSingle(),
-    admin.from('users').select('user_id').ilike('slug', lower).maybeSingle(),
+    admin.from('users').select('user_id').ilike('slug', wholeSlug(lower)).maybeSingle(),
   ]);
   // Fails CLOSED, opposite to the ledger read above and for the opposite
   // reason: an unreadable probe cannot prove the word is free, and forwarding

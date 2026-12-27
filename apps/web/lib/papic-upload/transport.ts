@@ -11,6 +11,7 @@
 // as they are. Without `phases` (every browser, and every build that does not
 // announce `SetnayanBackgroundSend/1`) nothing here changes.
 
+import { holdPage } from '../page-holds';
 import type { CaptureTier, CapturePhase } from './tiers';
 
 export interface PutRequest {
@@ -111,6 +112,7 @@ export interface PhaseSender {
 export const fetchTransport: PapicTransport = {
   name: 'fetch',
   async put(req) {
+    const sent = holdPage();
     try {
       const res = await fetch(req.url, {
         method: 'PUT',
@@ -123,6 +125,8 @@ export const fetchTransport: PapicTransport = {
       return res.ok ? { ok: true } : { ok: false, status: res.status };
     } catch {
       return { ok: false, status: null };
+    } finally {
+      sent();
     }
   },
 };

@@ -4676,15 +4676,9 @@ export async function recordDeposit(
   } = await supabase.auth.getUser();
   if (!user) return { status: 'not_signed_in' };
 
-  // Consent-scoped coordinator payment handling (owner 2026-07-19 #5).
-  // Recording a deposit stamps money state + holds the vendor's date. Behind
-  // NEXT_PUBLIC_COORDINATOR_CONSENT_GATE_ENABLED, a non-couple member may
-  // record a deposit only when the couple granted the 'checkout' scope at
-  // invite time (coordinator_access_consents.scopes). Flag OFF = exact
-  // current behavior (helper returns true without reading). We also resolve
-  // whether the caller is a couple member here — the ledger insert below is
-  // RLS'd couple-only (migration 20260513110000), so a consent-authorized
-  // coordinator writes it through the admin client instead.
+  // 🔒 ONLY A HOST RECORDS A PAYMENT (owner 2026-11-21, `lib/coordinator-money-scope.ts`): the invite-time scopes are
+  // retired, so whoever is not a couple member is refused here, whatever they were granted. Recording stamps money and
+  // holds the supplier's day, and everything below runs as a host.
   const { data: callerMember } = await supabase
     .from('event_members')
     .select('member_type')
@@ -4948,7 +4942,7 @@ export async function recordDeposit(
     deposit_ack refuses it, because a session clear erased the dispute from
     /admin/disputes without a trace. `resend_vendor_deposit` is server-only: it
     runs on the admin client, AFTER this action has already proven the caller is
-    the couple or a consent-authorized coordinator (above), and the database
+    a host (above), and the database
     archives the refusal and any ruling to event_vendor_deposit_refusals before
     clearing them. The caller's id goes with it, so the history says who re-sent.
     🪤 ITS OWN STATEMENT, AFTER the write above, deliberately: a couple recording
@@ -4988,10 +4982,7 @@ export async function recordDeposit(
   // second call lands NO duplicate payment row (which would overstate "paid").
   // The decision is `decideDepositRecord` (above), executed by its test.
   if (depositRecord.insertLedgerRow) {
-    // A consent-authorized coordinator (flag ON, 'checkout' scope verified
-    // above) writes the ledger through the admin client — the RLS policy is
-    // couple-only and predates consent-scoped coordinator authority. Couples
-    // (and everyone when the flag is OFF) keep the RLS-scoped write.
+    // Only a host is here (above), so this is their own session; the other arm is never taken.
     const ledgerClient =
       !callerIsCouple && (await isCoordinatorConsentGateEnabled())
         ? createAdminClient()

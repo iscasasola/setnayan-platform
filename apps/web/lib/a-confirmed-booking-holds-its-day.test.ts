@@ -138,3 +138,11 @@ test('“your date is held” is said only of a day that is', () => {
   for (const said of ACTIONS.match(/.{0,30} and the date is held/g) ?? []) assert.match(said, /dayHeld \?/);
   assert.equal(paymentNoteWords('Deposit (date held · awaiting ' + 'vendor confirmation)'), 'Reservation fee · waiting for the supplier to confirm');
 });
+
+test('only a host is offered “Record payment”: anybody else reads who can', () => {
+  const card = src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation.tsx');
+  assert.match(card, /<ChatReadOnly value=\{reads \|\| !mayPay\}>/);
+  assert.match(card, /\{readOnly && payDue \? \([\s\S]{0,160}\{ONLY_A_HOST_PAYS\}/);
+  assert.match(src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), /mayPay=\{isHost\}/);
+  assert.match(src('app/dashboard/[eventId]/vendors/_actions/pay-sheet.ts'), /\[mayPay, money,[\s\S]{0,60}\[\s*mayAnswerQuotes\(supabase, eventId\)/);
+});

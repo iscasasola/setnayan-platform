@@ -44,7 +44,8 @@
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
 import { ArrowUpRight, CalendarCheck, FileText, Loader2, X } from 'lucide-react';
-import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
+import { ChatReadOnly, useChatReadOnly } from '@/app/_components/chat/chat-read-only';
+import { ONLY_A_HOST_PAYS } from '@/lib/coordinator-money-scope';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -72,6 +73,8 @@ type Props = {
   vendorName: string;
   depositRecordedAt: string | null;
   depositAcknowledgedAt: string | null;
+  /** 🔒 Is this a host? Only a host pays or records a payment; anybody else reads where it stands. */
+  mayPay: boolean;
   /** 📅 A live seat holds the day. Only then is the date said to be held. */
   dayHeld: boolean;
   depositProofUrl: string | null;
@@ -135,7 +138,16 @@ function fmtDate(iso: string | null): string {
   return manilaDay(iso);
 }
 
-export function DepositReservation({
+export function DepositReservation({ mayPay, ...props }: Props) {
+  const reads = useChatReadOnly();
+  return (
+    <ChatReadOnly value={reads || !mayPay}>
+      <AmountToPay {...props} />
+    </ChatReadOnly>
+  );
+}
+
+function AmountToPay({
   eventId,
   vendorId,
   vendorName,
@@ -157,7 +169,7 @@ export function DepositReservation({
   history = null,
   compact = false,
   logInSheet = false,
-}: Props) {
+}: Omit<Props, 'mayPay'>) {
   const minimumPhp =
     requestedFirstPaymentCentavos && requestedFirstPaymentCentavos > 0
       ? requestedFirstPaymentCentavos / 100
@@ -449,6 +461,11 @@ export function DepositReservation({
       {/* STEP 1 · PAY THEM — the supplier's own destinations, first in the
           reading order, only while a deposit is still owed. The disclosure
           rides inside VendorDirectPay (always-on line + the sheet's locked copy). */}
+      {readOnly && payDue ? (
+        <p role="note" className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
+          {ONLY_A_HOST_PAYS}
+        </p>
+      ) : null}
       {payDue && !readOnly ? (
         <div className="space-y-2 pt-1">
           {ownWaysShown ? (

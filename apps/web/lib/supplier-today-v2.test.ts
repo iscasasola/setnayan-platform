@@ -52,10 +52,10 @@ import type { TodayNeed } from './supplier-today';
 import type { WhatsNewCard } from './vendor-overview';
 import type { DemandRadar } from './demand-radar';
 
-test('1 · five quick kinds, the rest open one screen', () => {
+test('1 · seven quick kinds, the rest open one screen', () => {
   const quick = Object.entries(TODAY_TASK_MODE).filter(([, m]) => m === 'quick').map(([k]) => k).sort();
-  assert.deepEqual(quick, ['date_change', 'lock', 'mark_complete', 'meeting', 'review']);
-  assert.equal(Object.keys(TODAY_TASK_MODE).length, 13, 'a desk kind has no mode');
+  assert.deepEqual(quick, ['change_order', 'date_change', 'later_payment', 'lock', 'mark_complete', 'meeting', 'review']);
+  assert.equal(Object.keys(TODAY_TASK_MODE).length, 15, 'a desk kind has no mode');
   assert.equal(todayBadgeTag('review', null)?.word, 'Your page');
   assert.equal(todayBadgeTag('mark_complete', '2 to go')?.word, 'Completed bookings · 2 to go');
   assert.equal(todayBadgeTag('meeting', null), null, 'a kind that moves no badge got a made-up tag');

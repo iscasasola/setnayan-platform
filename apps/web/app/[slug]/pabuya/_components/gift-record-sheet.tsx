@@ -192,11 +192,11 @@ export default function GiftRecordSheet({
   ) : (
     <div data-gift-record-foot="" className="px-5 pb-3 pt-2">
       {refused ? (
-        <p role="alert" data-gift-refused="" className="pb-2 text-[14px] text-ink">
+        <p role="alert" data-gift-refused="" className="pb-2 text-sn-base text-ink">
           {refused}
         </p>
       ) : reads !== undefined ? (
-        <p data-gift-amount-seen="" className="pb-2 text-[14px] text-ink/75">
+        <p data-gift-amount-seen="" className="pb-2 text-sn-base text-ink/75">
           {giftAmountSeen(hostName, reads)}
         </p>
       ) : null}

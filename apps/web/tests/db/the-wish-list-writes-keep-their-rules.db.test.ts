@@ -170,7 +170,7 @@ test('2 · what may not be kept is refused in words, and nothing is written', as
   await refused({ name: '   ' }, /Give it a name/);
   await refused({ name: 'x'.repeat(61) }, /60 characters/);
   await refused({ name: 'Lamp', price: 'about 4k' }, /price as a number/);
-  await refused({ name: 'Lamp', price: '0' }, /price as a number/);
+  await refused({ name: 'Lamp', price: '0' }, /above zero/);
   await refused({ name: 'Lamp', link: 'javascript:alert(1)' }, /link does not look right/);
   await refused({ name: 'Lamp', note: 'x'.repeat(121) }, /120 characters/);
   // A photo must be THIS event's own wish-list upload in the public media bucket.

@@ -160,7 +160,13 @@ test('once the shop says a payment never arrived, the host can go back; until th
       assert.match(String((await run(owner, `SELECT public.reject_vendor_deposit($1)::text AS r`, [x.main]))[0]!.r), /"ok"/);
       assert.equal(await ask(x, does), null, 'the shop said it did not arrive');
     }
-    assert.equal((await ask(w, 'remove'))?.way, 'dispute', 'removing would take the record away');
+    assert.equal((await ask(w, 'remove'))?.way, kind === 'package' ? 'package' : 'dispute', 'removing would take the record away');
+    if (kind === 'single') continue;
+    // Let go, the supplier is on their own again; the payment that did not arrive is still the couple's record.
+    const y = await booked(kind, 'first payment recorded');
+    await run(owner, `SELECT public.reject_vendor_deposit($1)`, [y.main]);
+    await release(y);
+    assert.deepEqual([await ask(y, 'undo'), (await ask(y, 'remove'))?.way], [null, 'budget']);
   }
 });
 
@@ -202,8 +208,10 @@ test('the words say what is true of each step, and a read that fails refuses', a
   const w = await booked('package', 'payment logged');
   const said = await ask(w, 'release');
   assert.equal(said?.message, "You've logged a payment to this supplier (₱20,000), so this package can't be released. If it was entered by mistake, delete the payment on your Budget page first, then release the package.");
-  assert.match((await ask(w, 'remove'))!.message, /removing them would erase that record/);
-  assert.doesNotMatch((await ask(w, 'undo'))!.message, /erase/);
+  for (const does of ['remove', 'undo'] as const) assert.equal((await ask(w, does))!.message, said!.message, 'one line of a booked package leads to its release');
+  const own = await booked('single', 'payment logged');
+  assert.match((await ask(own, 'remove'))!.message, /removing them would erase that record/);
+  assert.doesNotMatch((await ask(own, 'undo'))!.message, /erase/);
   const open = await booked('package', 'nothing paid');
   const quiet = console.error;
   console.error = () => {};
@@ -269,6 +277,11 @@ test('a supplier booked again after their package was let go answers for themsel
   await run(null, `UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [w.main]);
   await run(w.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php) VALUES ($1, $2, 20000)`, [w.event, w.second]);
   assert.equal(await ask(w, 'undo'), null, 'a line of the released package still speaks for this booking');
+  // A row that still names a package let go before.
+  await db.exec(`SET session_replication_role = replica`);
+  await run(null, `UPDATE public.event_vendors SET event_vendor_package_id = $2, package_role = 'anchor' WHERE vendor_id = $1`, [w.main, w.booking]);
+  await db.exec(`SET session_replication_role = origin`);
+  assert.equal(await ask(w, 'undo'), null);
   assert.equal((await ask(w, 'undo', 'event_vendor_packages'))?.way, 'unread', 'a refused read is not a released package');
   assert.equal((await ask(await booked('package', 'payment logged', { payOn: 'second' }), 'undo'))?.way, 'budget');
 });
@@ -305,7 +318,7 @@ test('every button that takes a booking back asks before it writes', () => {
     const wrote = src.search(write);
     assert.ok(asked > 0 && wrote > asked, name);
   };
-  before(part(vendors, 'cancelBookingAsHost'), /whyNotTakenBack\(/, /\.delete\(\)/, 'cancel');
+  before(part(vendors, 'cancelBookingAsHost'), /whyBookingNotTakenBack\([^)]*\}, 'remove'\)/, /\.delete\(\)/, 'cancel');
   before(part(vendors, 'deleteVendor'), /whyBookingNotTakenBack\(/, /\.delete\(\)/, 'delete');
   before(part(vendors, 'revertVendorToConsidering'), /whyBookingNotTakenBack\([^)]*'undo'\)/, /\.delete\(\)|status: 'considering',/, 'undo');
   before(part(vendors, 'finalizeVendor'), /whyBookingNotTakenBack\(supabase, eventId, \{ vendorId: existingLocked\.vendor_id \}/, /\.update\(\{ status: 'considering'/, 'switch');

@@ -2507,9 +2507,9 @@ col	public.event_vendor_packages.locked_at	anon=S authenticated=S
 col	public.event_vendor_packages.main_line_before	anon=S authenticated=S
 col	public.event_vendor_packages.package_id	anon=S authenticated=S
 col	public.event_vendor_packages.primary_event_vendor_id	anon=S authenticated=SU
-col	public.event_vendor_packages.released_at	anon=S authenticated=SU
+col	public.event_vendor_packages.released_at	anon=S authenticated=S
 col	public.event_vendor_packages.remaining_consumable_centavos	anon=S authenticated=S
-col	public.event_vendor_packages.status	anon=S authenticated=SU
+col	public.event_vendor_packages.status	anon=S authenticated=S
 col	public.event_vendor_packages.total_locked_centavos	anon=S authenticated=S
 col	public.event_vendor_packages.updated_at	anon=S authenticated=S
 col	public.event_vendor_payment_plan.cleared_at	anon=SIU authenticated=SIU

@@ -19,13 +19,14 @@ const need = createRequire(import.meta.url);
 type Row = Record<string, unknown>;
 let event: Row = {};
 let asked = '';
+let refused = false;
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const admin = {
   from: () => {
     const q: Record<string, unknown> = {};
     q.select = (c: string) => ((asked = c), q);
     q.eq = () => q;
-    q.maybeSingle = async () => ({ data: Object.fromEntries(asked.split(',').map((c) => [c.trim(), event[c.trim()] ?? null])), error: null });
+    q.maybeSingle = async () => (refused ? { data: null, error: { message: 'refused' } } : { data: Object.fromEntries(asked.split(',').map((c) => [c.trim(), event[c.trim()] ?? null])), error: null });
     return q;
   },
 };
@@ -66,6 +67,19 @@ test('the page opens while the cameras take shots, and says they are closed othe
   }
   const plain = (await (await look.GET(new Request('https://x.test/api/papic/event-look'))).json()) as object;
   assert.deepEqual(Object.keys(plain), ['style'], 'a camera that did not ask hears nothing more than before');
+});
+
+test('a read that failed is never "closed": the page lets them in, and the question stays unanswered', async () => {
+  event = evening(20);
+  refused = true;
+  try {
+    assert.match(renderToStaticMarkup((await page.default()) as React.ReactElement), /THE DECORATOR/);
+    const res = await look.GET(new Request('https://x.test/api/papic/event-look?open=1'));
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: 'unreadable' });
+  } finally {
+    refused = false;
+  }
 });
 
 test('no answer decides nothing; only a plain "closed" does', async () => {

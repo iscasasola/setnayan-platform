@@ -78,7 +78,7 @@ export default async function PapicDecoratePage() {
     );
   }
 
-  const [{ data: ev }, canKwento] = await Promise.all([
+  const [{ data: ev, error: evErr }, canKwento] = await Promise.all([
     admin
       .from('events')
       .select(`display_name, role_palette, ${GUEST_CAPTURE_GATE_COLUMNS}`)
@@ -88,10 +88,12 @@ export default async function PapicDecoratePage() {
     // caption composer only appears when POST /api/papic/kwento would accept it.
     eventKwentoEnabled(admin, session.event_id),
   ]);
+  if (evErr) console.error('[supabase-error] app/papic/decorate/page.tsx · from:events.select', evErr);
   const eventName = (ev?.display_name as string | null) || 'the event';
 
   /* 🚪 ASKED BEFORE ANY WORK IS DONE (guest walk after the event, 27 Dec 2026): a decorated photo is sent as a shot taken now,
-     and the camera's gate refuses it once the cameras are closed. The same gate, the camera page's own words. */
+     and the camera's gate refuses it once the cameras are closed. The same gate, the camera page's own words. A read that
+     failed is not "closed": the gate opens on missing facts, the decorator asks again, and the send judges. */
   const gate = guestCaptureGate({
     earlyAllowed: ev?.papic_guest_capture_early,
     eventDate: ev?.event_date,

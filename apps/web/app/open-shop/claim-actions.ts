@@ -280,7 +280,7 @@ export async function finishClaimDoor(formData: FormData): Promise<void> {
   if (answers.bundle?.name && total && theirs.length > 0) {
     const res = await savePackage({
       package_name: answers.bundle.name,
-      total_price_centavos: total * 100,
+      total_price_centavos: Math.round(total * 100),
       consumable_budget_centavos: 0,
       is_consumable_flexible: false,
       items: [

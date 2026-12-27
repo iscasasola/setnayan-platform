@@ -72,6 +72,7 @@ import {
   type LineState,
 } from '@/lib/service-customization-draft';
 import { formatCount } from '@/lib/format-number';
+import { PesosInput } from '@/app/_components/pesos-input';
 
 /** Client-side ref for a row that has no database id yet. */
 let seq = 0;
@@ -597,17 +598,13 @@ function AmountInput({
       >
         {AMOUNT_PREFIX}
       </span>
-      <input
+      <PesosInput
         aria-label={ariaLabel}
-        inputMode="numeric"
         disabled={disabled}
         className={`${field} pl-11 font-bold tabular-nums disabled:opacity-50`}
         value={formatAmountInput(centavos)}
         placeholder={INCLUDED_PLACEHOLDER}
-        // `parseAmountInput` strips everything that is not a digit, so the
-        // grouping commas it rendered a moment ago round-trip cleanly and a
-        // pasted "₱80,000" reads as 80,000 rather than as 80.
-        onChange={(e) => onChange(parseAmountInput(e.target.value))}
+        onValue={(text) => onChange(parseAmountInput(text))}
       />
     </span>
   );

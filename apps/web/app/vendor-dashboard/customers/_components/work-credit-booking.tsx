@@ -64,7 +64,7 @@ export function WorkCreditBooking({ credit, deal, open, busy, said, onClose, onN
             className="mt-3"
           >
             <FormRows width="short">
-              <TypedRow name="The price" value={price} amount required onType={setPrice} onKeep={(t) => setPrice(t)} data="credit-price" />
+              <TypedRow name="The price" value={price} amount centavos required onType={setPrice} onKeep={(t) => setPrice(t)} data="credit-price" />
             </FormRows>
             <p className="mt-1 text-sn-sm text-ink/70">The hosts are asked if this is right. The booking fee is worked out from it.</p>
             <div className="mt-3">

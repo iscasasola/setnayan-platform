@@ -9,6 +9,7 @@ import { useSaveLoader } from '@/components/sd-loader';
 import { MERGE_BASE_FIELD, formFieldsOf } from '@/lib/event-details-merge';
 
 import { InfoTip } from '@/app/_components/info-tip';
+import { PesosInput } from '@/app/_components/pesos-input';
 /**
  * DetailsForm — edits the governance-free basics on the Personalization page:
  * couple names + the curated match criteria (region, mood/feel, budget) the
@@ -360,15 +361,14 @@ export function DetailsForm({
           <label htmlFor="budget" className="block text-xs font-medium text-ink/70">
             Budget (₱)
           </label>
-          <input
+          <PesosInput
             id="budget"
-            type="text"
-            inputMode="numeric"
             value={budget}
-            onChange={(e) => {
-              setBudget(e.target.value.replace(/[^0-9, ]/g, ''));
+            onValue={(next) => {
+              setBudget(next);
               setSaved(false);
             }}
+            wrapClassName=""
             className={selectClass}
           />
           <p className="text-[12px] text-ink/70">A working figure — refine it anytime. Leave blank if undecided.</p>

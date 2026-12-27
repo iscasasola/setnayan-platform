@@ -26,6 +26,7 @@ import { VendorDirectPay } from './vendor-direct-pay';
 import { payWaysAsDirectPay } from '@/lib/self-added-pay-ways';
 import { PriceBasisRows } from './price-basis-rows';
 import { agreedSuffix, type SelfAddedBasis } from '@/lib/self-added-price-basis';
+import { typedPesos } from '@/lib/read-pesos';
 
 /** "How the price works ▾" — the modal owns the choice and the agreed count (the add sheet draws the same rows). */
 export type RecordBasisRows = {
@@ -46,7 +47,7 @@ export function recordLines(edit: SelfAddedSupplierPrefill | undefined, category
   if (!edit) return { contact: null, price: null, place: null, services: categoryLabel };
   const get = (k: string, fallback: string) => (fd && fd.has(k) ? String(fd.get(k) ?? '') : fallback).trim();
   const contact = [get('contact_person', edit.contactPerson), get('contact_number', edit.contactNumber)].filter(Boolean).join(' · ');
-  const priceN = Number(get('total_cost_php', edit.price).replace(/[^\d.]/g, ''));
+  const priceN = typedPesos(get('total_cost_php', edit.price));
   const inc = get('inclusions', edit.inclusions)
     .split('\n')
     .filter((x) => x.trim()).length;

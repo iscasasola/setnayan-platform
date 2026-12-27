@@ -25,7 +25,10 @@ export type PesosRead = { kind: 'empty' } | { kind: 'amount'; php: number } | { 
 /** An `integer` column of pesos holds nine digits whatever they are. */
 export const PESOS_MAX_DIGITS = 9;
 
-export function readPesos(raw: unknown, { centavos = false, maxDigits = PESOS_MAX_DIGITS }: { centavos?: boolean; maxDigits?: number } = {}): PesosRead {
+/** `centavos`: the box holds them. `zero`: nought is an answer here (a fee of ₱0). */
+export type ReadPesosOptions = { centavos?: boolean; maxDigits?: number; zero?: boolean };
+
+export function readPesos(raw: unknown, { centavos = false, maxDigits = PESOS_MAX_DIGITS, zero = false }: ReadPesosOptions = {}): PesosRead {
   const wrong = (words: string): PesosRead => ({ kind: 'wrong', words });
   const typed = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw : raw == null ? '' : null;
   if (typed === null) return wrong(PESOS_NOT_A_NUMBER);
@@ -47,5 +50,66 @@ export function readPesos(raw: unknown, { centavos = false, maxDigits = PESOS_MA
   if (cents > 0 && !centavos) return wrong(PESOS_WHOLE_ONLY);
   // Built from the text, so 2,500.50 is the number 2500.5 and never a sum of two roundings.
   const php = Number(`${whole}.${String(cents).padStart(2, '0')}`);
-  return php > 0 ? { kind: 'amount', php } : wrong(PESOS_ZERO);
+  return php > 0 || zero ? { kind: 'amount', php } : wrong(PESOS_ZERO);
+}
+
+/* ── an amount in a box that is opened, typed in and left ─────────────────── */
+
+/** An amount row sets no size of its own (what it posts to does): thirteen digits and two centavos is where a number stops being exact. */
+const BOX: ReadPesosOptions = { centavos: true, zero: true, maxDigits: 13 };
+
+/** What an amount row holds and posts: "2500", "2500.50". */
+export function plainPesos(php: number): string {
+  return Number.isInteger(php) ? String(php) : php.toFixed(2);
+}
+
+/** What a box's own value reads as, centavos and all — null when it holds none. A value of ours that carries more than
+    two decimals is told to the centavo. */
+export function boxPesos(value: string): number | null {
+  const r = readPesos(value, BOX);
+  if (r.kind === 'amount') return r.php;
+  const n = r.kind === 'empty' ? NaN : Number(String(value).trim());
+  return Number.isFinite(n) && n >= 0 ? Number(n.toFixed(2)) : null;
+}
+
+/** An amount as it stands in the open field: "2,500", "2,500.50" ('' stays ''). */
+export function pesosInField(value: string): string {
+  const php = boxPesos(value);
+  if (php === null) return String(value ?? '').trim();
+  const [whole, cents] = plainPesos(php).split('.');
+  return whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (cents ? `.${cents}` : '');
+}
+
+export type AmountTyped = { kind: 'same' } | { kind: 'amount'; text: string } | { kind: 'wrong'; words: string };
+
+/**
+ * What leaving an open amount field means. The amount it was opened on is the SAME amount however it is written, so a
+ * field that is only opened and left keeps nothing and refuses nothing — also a stored 2,500.50 in a box that takes whole
+ * pesos. Anything else is an amount to keep, or the sentence that says why not.
+ */
+export function amountTyped(typed: string, before: string, centavos: boolean): AmountTyped {
+  if (typed.trim() === pesosInField(before)) return { kind: 'same' };
+  const r = readPesos(typed, BOX);
+  if (r.kind === 'wrong') return r;
+  if (r.kind === 'empty') return before.trim() === '' ? { kind: 'same' } : { kind: 'amount', text: '' };
+  if (r.php === boxPesos(before)) return { kind: 'same' };
+  if (!centavos && !Number.isInteger(r.php)) return { kind: 'wrong', words: PESOS_WHOLE_ONLY };
+  return { kind: 'amount', text: plainPesos(r.php) };
+}
+
+/** The amount in a box while it is being typed ("2,500." is on its way to 2,500.50) — 0 while it does not read as one. */
+export function typedPesos(text: string): number {
+  const r = readPesos(String(text ?? '').replace(/\.\s*$/, ''), BOX);
+  return r.kind === 'amount' ? r.php : 0;
+}
+
+/** The same, in centavos. */
+export function typedCentavos(text: string): number {
+  return Math.round(typedPesos(text) * 100);
+}
+
+/** A box's text as the whole pesos it stands for ("2,500" → "2500"); '' when it does not stand for any. */
+export function wholePesosText(text: string): string {
+  const r = readPesos(text, { ...BOX, centavos: false });
+  return r.kind === 'amount' ? plainPesos(r.php) : '';
 }

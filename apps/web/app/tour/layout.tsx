@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import { routes } from '@/lib/routes';
 import type { ReactNode } from 'react';
 import Link from 'next/link';

@@ -1,6 +1,8 @@
+@config "../tailwind.config.ts";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+:root{--sn-main-sheet:1} /* scripts/write-sheet-order.mjs */
 
 /*
  * ── Atelier + macOS glass typography aliases (owner-locked 2026-07-12) ──

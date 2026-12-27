@@ -142,7 +142,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
     fetchShopWallet(supabase, vendorProfileId),
     // What a couple logged and this shop has not answered — the same two lists Today draws.
     readDepositsAwaitingAcknowledgement(admin, vendorProfileId, 'vendor_id, event_id'),
-    readLaterPaymentsAwaiting(admin, vendorProfileId),
+    readLaterPaymentsAwaiting(admin, vendorProfileId, profile.user_id === user.id),
   ]);
 
   // ⚠ PAGED TO THE SERVER'S EXACT COUNT. A read that did not reach the end renders as "couldn't load", never as a

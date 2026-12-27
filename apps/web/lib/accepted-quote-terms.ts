@@ -815,11 +815,13 @@ function laterStep(
       overdue: state === 'overdue',
     };
   }
+  // The sum said is the price, never more: a price lowered after its payments leaves more paid than was agreed.
+  const inFull = (paid: number, total: number): MoneyStep => ({ kind: 'paid_in_full', paidCentavos: total > 0 ? Math.min(paid, total) : paid });
   if (terms && terms.schedule.length > 0 && paidCentavos !== null) {
-    return { kind: 'paid_in_full', paidCentavos };
+    return inFull(paidCentavos, terms.totalCentavos);
   }
   // A quote with no payment days: once its whole price is paid, nothing is next.
-  if (terms && terms.totalCentavos > 0 && paidCentavos !== null && paidCentavos >= terms.totalCentavos) return { kind: 'paid_in_full', paidCentavos };
+  if (terms && terms.totalCentavos > 0 && paidCentavos !== null && paidCentavos >= terms.totalCentavos) return inFull(paidCentavos, terms.totalCentavos);
   // No schedule to read (or the ledger was refused): still a door, no prefill.
   return {
     kind: 'installment_due',

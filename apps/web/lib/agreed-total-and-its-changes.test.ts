@@ -823,7 +823,8 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
       [AGREED_NOW, 1],
       [/agreedTotalNow\(r\.total_cost_php \?\? null, \(lines \?\? \[\]\) as ChangeLineRow\[\]\)/, 1],
     ],
-    column: 3,
+    // 4: the booked price alone also leaves it, as the figure the yes is compared with (`price_seen`); it is not printed.
+    column: 4,
   },
   'lib/supplier-offline/engine.server.ts': {
     what: 'the supplier offline engine — the live agreed total a booking action made offline is re-checked against (R6: a moved amount is never applied)',

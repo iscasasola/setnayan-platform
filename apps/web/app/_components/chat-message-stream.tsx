@@ -515,6 +515,8 @@ type Props = {
    * only — the couple's page never passes it, and must never see it.
    */
   feeForecast?: FeeDisclosure | null;
+  /** The booked price the ask was drawn with, posted with the shop's yes. */
+  askBookedPhp?: number | null;
 };
 
 function statusLabelOf(status: string): string {
@@ -553,6 +555,7 @@ export function ChatMessageStream({
   paymentProofUrl = null,
   payoutReadiness = 'unreadable',
   feeForecast = null,
+  askBookedPhp,
   theirLastReadAt = null,
   senderNames = {},
   fileExpiry = null,
@@ -2726,6 +2729,7 @@ export function ChatMessageStream({
                             agreeLock={supplierReplyActions.agreeLock}
                             declineLock={supplierReplyActions.declineLock}
                             feeForecast={feeForecast}
+                            bookedPhp={askBookedPhp}
                           />
                         ) : null}
                         {/*

@@ -1,3 +1,4 @@
+import { priceNowOf } from '@/lib/ask-facts';
 import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { CopyButton } from '@/app/_components/copy-button';
 import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -660,6 +661,7 @@ type Props = {
     taken?: string;
     free?: string;
     competing?: string;
+    price_now?: string;
     /** `today` — opened from Today, so ✕ returns there (`pickedClientCloseHref`, EB-290). */
     from?: string;
     /** 🖥 The "Their event" part opened in the chat's right column on a computer (`COLUMN_PARTS`). */
@@ -1042,7 +1044,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     isBooked || lockRequest ? null : supplierAskOutcomeOf(completionRow, isLockHandshakeEnabled());
   // The answer to Agree / Decline pressed HERE lands back here (`return_to`).
   const lockNotice =
-    lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), storeShell: await isStoreShellRequest() }) ??
+    lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), priceNow: priceNowOf(search.price_now), storeShell: await isStoreShellRequest() }) ??
     lockDeclineNotice(search.lock_decline);
   // 🔒 The couple's deposit receipt is a PRIVATE file. What reaches the card is
   // a short-lived link scoped to THIS event's deposit folder — never the stored
@@ -1144,7 +1146,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       }))
     : null;
   const askTotalP = lockRequest?.event_vendor_id
-    ? startRead(feeBaseTotalPhp(admin, lockRequest.event_vendor_id).then((b) => b.totalPhp, () => null))
+    ? startRead(feeBaseTotalPhp(admin, lockRequest.event_vendor_id).catch(() => null))
     : null;
   // 🎁 An agreed booking whose gift was cleared (its store payment refused or refunded): "Needs at least 1 gift."
   const giftNeededP = startRead(fetchGiftNeeded(admin, { vendorProfileId: profile.vendor_profile_id, eventId }));
@@ -1243,7 +1245,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
   const giftBasis = giftBasisP ? await giftBasisP : null;
   const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
-  const askTotalPhp = askTotalP ? await askTotalP : null;
+  const askBase = askTotalP ? await askTotalP : null;
   const giftNeeded = await giftNeededP;
   const giftOutcome = agreeGiftOutcomeLine(typeof search.gift === 'string' ? search.gift : null);
   // Third of the three BOOKING_FEE_BILL_SURFACES — scoped to THIS event, so one
@@ -2192,7 +2194,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           carryOver={carryOver}
           giftBasis={giftBasis}
           askPieces={askPieces}
-          askTotalPhp={askTotalPhp}
+          askTotalPhp={askBase?.totalPhp ?? null}
+          askBookedPhp={askBase?.bookedPhp ?? null}
           valueBeside
         />
       ) : askOutcome ? (

@@ -1,5 +1,7 @@
 'use server';
 
+import { PRICE_SEEN_FIELD, priceSeenOf } from '@/lib/ask-facts';
+import { feeBaseTotalPhp } from '@/lib/booking-fee-disclosure.server';
 import { readShopsMainLine } from '@/lib/shops-main-line';
 import { readRegisteredAfter } from '@/lib/registered-after';
 import { papicCardHref } from '@/lib/papic-home-href';
@@ -1748,9 +1750,15 @@ export async function vendorAgreeToLock(formData: FormData) {
     }
   }
 
-  const { data, error } = await supabase.rpc('vendor_agree_to_lock', {
-    p_event_vendor_id: eventVendorId,
-  });
+  // THE YES IS TO THE PRICE THAT WAS SHOWN: the database compares it with the row it books, in the same transaction, and
+  // another price takes the whole yes back (`price_changed`). A page from before the field posts none and goes on as it did.
+  const priceSeen = priceSeenOf(formData.get(PRICE_SEEN_FIELD));
+  const { data, error } =
+    priceSeen === null
+      ? await supabase.rpc('vendor_agree_to_lock', {
+          p_event_vendor_id: eventVendorId,
+        })
+      : await supabase.rpc('vendor_agree_to_price', { p_event_vendor_id: eventVendorId, p_price_seen: priceSeen });
   const env = (data ?? {}) as { status?: string; event_id?: string; competing?: number };
   const eventId = typeof env.event_id === 'string' ? env.event_id : null;
 
@@ -1949,7 +1957,10 @@ export async function vendorAgreeToLock(formData: FormData) {
     const reference = await referenceOfTheYesBill(createAdminClient(), feeOutcome);
     if (reference) redirect(yesLandsOnPayHref(reference, back));
   }
-  redirect(`${back}?lock_agree=${flag}${competing}${feeHeld}${gift}`);
+  // What it comes to now, as the page will show it. Unread → the sentence names no amount.
+  const nowPhp = flag === 'price_changed' ? (await feeBaseTotalPhp(createAdminClient(), eventVendorId).catch(() => null))?.totalPhp : null;
+  const priceNow = nowPhp ? `&price_now=${nowPhp.toFixed(2)}` : '';
+  redirect(`${back}?lock_agree=${flag}${competing}${feeHeld}${gift}${priceNow}`);
 }
 
 /**

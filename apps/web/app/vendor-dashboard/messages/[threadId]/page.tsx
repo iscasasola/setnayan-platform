@@ -1,3 +1,4 @@
+import { priceNowOf } from '@/lib/ask-facts';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
 import Link from 'next/link';
@@ -233,6 +234,7 @@ type Props = {
     taken?: string;
     free?: string;
     competing?: string;
+    price_now?: string;
     /**
      * THE ONE BUILD (8 Nov 2026) — INTERNAL, set only by `SupplierThreadBody` (`_components/supplier-thread-body.tsx`):
      * the SAME thread, drawn inside the picked client's page instead of full screen. `chat` = the conversation
@@ -345,7 +347,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       payHref: lockAgreePayHref(sp?.ref),
       // RW-38: the live gate, so the notice claims a gate only when there is one.
       feeLocksEvent: lockAgreeFeeHeld(sp?.fee) ? await resolveFeeEnforcement() : false,
-      halls: lockAgreeHalls(sp?.taken, sp?.free), giftBuy: lockAgreeGiftBuy(sp?.gift_buy), storeShell: await isStoreShellRequest(),
+      halls: lockAgreeHalls(sp?.taken, sp?.free), giftBuy: lockAgreeGiftBuy(sp?.gift_buy), priceNow: priceNowOf(sp?.price_now), storeShell: await isStoreShellRequest(),
     }) ?? lockDeclineNotice(sp?.lock_decline);
   const giftOutcome = agreeGiftOutcomeLine(sp?.gift);
   const supabase = await createClient();
@@ -1638,6 +1640,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           askedPackage={askedPackage}
           giftBasis={askFacts?.giftBasis ?? null}
           askTotalPhp={askFacts?.totalPhp ?? null}
+          askBookedPhp={askFacts?.bookedPhp ?? null}
         />
       ) : null,
     'offer-service': <VendorOfferService threadId={threadId} options={offerOptions} />,
@@ -1731,6 +1734,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               askedPackage={askedPackage}
               giftBasis={askFacts?.giftBasis ?? null}
               askTotalPhp={askFacts?.totalPhp ?? null}
+              askBookedPhp={askFacts?.bookedPhp ?? null}
             />
           </>
         ),
@@ -2608,6 +2612,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             supplierReplyActions={decisionReplyActions}
             lockHandshake={lockHandshake}
             feeForecast={chatFeeForecast}
+            askBookedPhp={askFacts?.bookedPhp ?? null}
             bookedStep={bookedMoney.step}
             supplierFirstPaymentRowId={bookedMoney.firstPaymentRowId}
             bookedHistory={bookedMoney.history}

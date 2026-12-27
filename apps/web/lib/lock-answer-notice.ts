@@ -22,6 +22,7 @@
  * status codes, no table names.
  */
 
+import { formatPhp } from '@/lib/php';
 import { BOOKINGS_CLOSED_SUPPLIER_MESSAGE } from './bookings-open';
 import { HOLD_WORDS } from './service-plan-hold';
 import { payPath } from './pay-path';
@@ -67,6 +68,8 @@ export type LockAnswerContext = {
    * `schedule_full` reuses `taken` for the full team schedules' names (`fullSchedulesOfAsk`).
    */
   halls?: { taken: string[]; free: string[] } | null;
+  /** `price_changed` — what the booking comes to now (`priceNowOf`); unknown → the sentence names no amount. */
+  priceNow?: number | null;
   /**
    * `service_on_hold` (owner 2026-11-06, SERVICES LIFE CYCLE) — the name of the asked-for service the PLAN holds, read
    * live by the customer card (`heldServiceOfAsk`). Unknown → the sentence says "the service they asked for".
@@ -149,6 +152,11 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   already: () => ({
     tone: 'noop',
     text: 'You had already agreed to this one — nothing changed.',
+  }),
+  // The price moved between the page and the press (`vendor_agree_to_price`): nothing was booked, the ask still waits.
+  price_changed: (ctx) => ({
+    tone: 'refused',
+    text: `The price changed${ctx.priceNow ? ` to ${formatPhp(ctx.priceNow)}` : ''} since you opened this. Please check it and answer again.`,
   }),
   not_requested: () => ({
     tone: 'noop',

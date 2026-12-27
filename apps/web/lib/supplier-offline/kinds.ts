@@ -211,7 +211,7 @@ export const KIND_FIELDS: Readonly<Record<SupplierOfflineKind, readonly string[]
   'payment.ask_withdraw': ['event_id', 'ask_id'],
   'payment.confirm': ['payment_id', 'thread_id', 'vendor_id'],
   'deposit.ack': ['event_id', 'vendor_id'],
-  'booking.accept': ['event_id', 'vendor_id', 'booked_quantity', 'regift', 'gift'],
+  'booking.accept': ['event_id', 'vendor_id', 'booked_quantity', 'regift', 'gift', 'price_seen'],
 };
 
 /** Older payload versions → today's. Version 1 is the first; a later version adds its adapter here. */

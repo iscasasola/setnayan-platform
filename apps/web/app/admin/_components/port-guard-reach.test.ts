@@ -47,6 +47,7 @@ const CARRIES_NO_CONTROL = new Set([
   '_data', // 9 files · 0 destinations · 0 'use server'
   '_styles', // 0 files
   '_fonts', // 0 files
+  '_base-styles', // stylesheet imports only · 0 destinations · 0 'use server'
 ]);
 
 test('every private-folder convention on disk is either walked or explained', () => {

@@ -53,6 +53,7 @@ import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { routes } from '@/lib/routes';
 import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { pickChatBooking, type ChatBookingRow } from '@/lib/chat-booking';
 
 /**
@@ -406,7 +407,8 @@ async function respondChangeRequestFromChat(formData: FormData): Promise<void> {
         });
   if (error) {
     console.error('[negotiation] change respond failed:', error.message);
-    if (back) redirect(`${back}${back.includes('?') ? '&' : '?'}error=1`);
+    const why = floorFlagWords(floorFlagOf(error.message), 'accept', ctx.role === 'vendor' ? 'shop' : 'hosts');
+    if (back) redirect(`${back}${back.includes('?') ? '&' : '?'}error=1${why ? `&msg=${encodeURIComponent(why)}` : ''}`);
     redirect(dest);
   }
 

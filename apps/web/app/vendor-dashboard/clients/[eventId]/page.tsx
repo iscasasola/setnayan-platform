@@ -41,6 +41,8 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { startRead } from '@/lib/start-read';
+import { floorFlagWords, lowestTotalLine, type ChangeFloor } from '@/lib/change-floor';
+import { readChangeFloor } from '@/lib/change-floor-read';
 import { ServerTimer } from '@/lib/server-timing';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { mainLineOf } from '@/lib/package-part';
@@ -1200,6 +1202,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         )
         .eq('event_vendor_id', eventVendorId)
         .order('created_at', { ascending: false })) : null;
+  const changeFloorP = eventVendorId ? startRead(readChangeFloor(supabase, eventVendorId)) : null;
   const openAsksP = isBooked && eventVendorId ? startRead(readOpenPaymentAsks(supabase, eventVendorId)) : null;
   const handoversP = isBooked ? startRead(supabase
         .from('booking_handovers')
@@ -2650,6 +2653,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventVendorId={eventVendorId}
         changeOrders={changeOrders}
         changeOrdersMeasured={changeOrdersMeasured}
+        changeFloor={changeFloorP ? await changeFloorP : null}
         search={search}
         // 🗓 v113's Schedule order (owner 2026-11-08): your part (Where · Hours · Asked of you · the chapters) and then
         // Appointments, BEFORE the handover and change requests — so the meetings sit with the day, not under the paperwork.
@@ -4275,6 +4279,8 @@ function ScheduleTab(props: {
   changeOrders: VendorChangeOrderRow[];
   /** false = the change-order read was refused, so "none raised" is not a fact. */
   changeOrdersMeasured: boolean;
+  /** The lowest the agreed total may become; null = nothing to say. */
+  changeFloor: ChangeFloor | null;
   search: { suggest?: string; handover?: string; change_order?: string; change_order_resp?: string };
   /** Appointments, drawn right after the supplier's part (v113 Schedule order); null before booking. */
   appointments?: React.ReactNode;
@@ -4293,8 +4299,10 @@ function ScheduleTab(props: {
     eventVendorId,
     changeOrders,
     changeOrdersMeasured,
+    changeFloor,
     search,
   } = props;
+  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
 
   // PRE-AGREEMENT (an inquiry, a shortlist row, or an outstanding ask). The
   // run-of-show itself is theirs from first contact (owner, 2026-09-20 —
@@ -4581,9 +4589,9 @@ function ScheduleTab(props: {
               Done — the couple has been notified.
             </p>
           ) : null}
-          {search.change_order === 'error' || search.change_order_resp === 'error' ? (
+          {changeRefused || search.change_order === 'error' || search.change_order_resp === 'error' ? (
             <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900">
-              That didn&rsquo;t go through — try again.
+              {changeRefused ?? 'That didn’t go through — try again.'}
             </p>
           ) : null}
 
@@ -4632,6 +4640,7 @@ function ScheduleTab(props: {
                   />
                 </label>
               </div>
+              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor, 'shop')}</p> : null}
               <label className="block text-xs font-medium text-ink/70">
                 Due date <span className="text-ink/40">(optional)</span>
                 <input

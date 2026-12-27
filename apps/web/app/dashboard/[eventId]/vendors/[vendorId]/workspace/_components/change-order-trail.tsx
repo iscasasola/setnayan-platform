@@ -30,6 +30,7 @@ import {
   withdrawChangeOrder,
 } from '../../../actions';
 import { useSaveLoader } from '@/components/sd-loader';
+import { lowestTotalLine, removalRefusal, type ChangeFloor } from '@/lib/change-floor';
 import { formatCalendarDate } from '@/lib/event-date-words';
 
 export type ChangeOrderRow = {
@@ -52,6 +53,8 @@ type Props = {
   changeOrders: ChangeOrderRow[];
   /** 🔌 The change-order read was refused — said, never "No change orders yet." (reads-are-honest, audit #12). */
   readFailed?: boolean;
+  /** The lowest the agreed total may become; null = nothing to say (withheld or unread). */
+  floor?: ChangeFloor | null;
 };
 
 function fmtPHP(raw: number | string | null): string {
@@ -90,6 +93,7 @@ export function ChangeOrderTrail({
   vendorName,
   changeOrders,
   readFailed = false,
+  floor = null,
 }: Props) {
   // The hosts and the shop settle a change; anybody else reads the list.
   const readOnly = useChatReadOnly();
@@ -97,11 +101,16 @@ export function ChangeOrderTrail({
   const [kind, setKind] = useState<'add-on' | 'removal'>('add-on');
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const save = useSaveLoader();
 
+  // Said while it is typed, and nothing is sent: the database would refuse the same press.
+  const tooLow = kind === 'removal' ? removalRefusal(Math.round(Number(amount) * 100), floor, 'hosts') : null;
+
   function handleRaise(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (tooLow) return; // said under the amount
     setErrorMsg(null);
     const form = new FormData(e.currentTarget);
     form.set('event_id', eventId);
@@ -118,6 +127,7 @@ export function ChangeOrderTrail({
         .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the change was sent. Check the list here before proposing it again.' }));
       if (result.status === 'ok') {
         setOpen(false);
+        setAmount('');
       } else if (result.status === 'not_signed_in') {
         setErrorMsg('Please sign in again to propose a change.');
       } else {
@@ -243,6 +253,7 @@ export function ChangeOrderTrail({
                 icon={FilePlus2}
                 label={`Send to ${vendorName}`}
                 waiting={pending && busyId === null}
+                disabled={tooLow !== null}
               />
             </EqualRow>
           </div>
@@ -296,6 +307,12 @@ export function ChangeOrderTrail({
                 step="0.01"
                 required
                 inputMode="decimal"
+                value={amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setErrorMsg(null);
+                }}
+                aria-describedby={kind === 'removal' && floor ? 'co_floor' : undefined}
                 className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-[15px] text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta tabular-nums"
               />
             </div>
@@ -311,6 +328,12 @@ export function ChangeOrderTrail({
               />
             </div>
           </div>
+
+          {kind === 'removal' && floor ? (
+            <p id="co_floor" className={`text-sn-md ${tooLow ? 'font-medium text-[rgb(var(--color-danger))]' : 'text-ink/70'}`}>
+              {tooLow ?? lowestTotalLine(floor, 'hosts')}
+            </p>
+          ) : null}
 
           <div className="space-y-1">
             <label htmlFor="co_desc" className="block text-[13px] font-semibold text-ink">

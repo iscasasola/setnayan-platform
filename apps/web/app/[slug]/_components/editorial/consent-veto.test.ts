@@ -47,10 +47,10 @@ function stubClient(byTable: Record<string, Result>, rpc: Result = { data: false
   const build = (table: string) => {
     const result = byTable[table] ?? { data: null, error: null };
     const builder: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'in', 'is', 'not', 'order', 'limit', 'neq']) {
+    for (const m of ['select', 'eq', 'in', 'is', 'not', 'order', 'limit', 'neq', 'gt']) {
       builder[m] = () => builder;
     }
-    builder.then = (resolve: (r: Result) => unknown) => resolve(result);
+    builder.then = (resolve: (r: Result) => unknown) => resolve({ count: Array.isArray(result.data) ? result.data.length : null, ...result } as Result);
     return builder;
   };
   return {

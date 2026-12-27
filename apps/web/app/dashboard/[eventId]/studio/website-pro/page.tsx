@@ -1,4 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
+import { hostsOnlyPage } from '@/app/dashboard/[eventId]/_components/hosts-only-page';
+import { EVENT_SERVICES_KEPT_WHY } from '@/app/dashboard/[eventId]/_components/hosts-keep-this';
 import { viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { getCurrentUser } from '@/lib/auth';
 import { routes } from '@/lib/routes';
@@ -55,6 +57,9 @@ export default async function EventServicesPage({ params, searchParams }: Props)
      browser — and without Apple's shop (an old build, Apple off) it offers nothing: Today. */
   const gate = await getIapGate();
   if (gate.storeShell && !gate.iap) redirect(`/dashboard/${eventId}`);
+  // The order's own action takes none from a helper with a seat of their own, so the shop is not drawn for them either.
+  const kept = await hostsOnlyPage(eventId, { title: 'Event services', kicker: 'Event services', why: EVENT_SERVICES_KEPT_WHY });
+  if (kept) return kept;
   // 📸 In the app, Papic is the couple's alone (`startAppStorePurchase` refuses anyone else — a co-host is stored as
   // 'coordinator'), so the same membership read decides whether the photo buy is offered at all.
   const [read, coupleHere] = await Promise.all([readEventServices(eventId), gate.storeShell ? isCoupleOf(eventId, user.id) : Promise.resolve<boolean | null>(true)]);

@@ -59,19 +59,20 @@ test('an old route lands in its part with every param it carried', () => {
   assert.equal(partHref('/dashboard/E/guests', {}, { gview: 'hosts' }), '/dashboard/E/guests?gview=hosts');
 });
 
-test('/hosts lands on the Guest list for anybody who can see it, and keeps a helper without it', () => {
+test('/hosts lands on the Guest list for the couple and their coordinator, and shows a helper their own access', () => {
   const page = read('hosts', 'page.tsx');
   const gate = page.slice(page.indexOf('fetchEventViewer(supabase'), page.indexOf('createAdminClient()'));
   assert.match(
     gate,
-    /if \(!isDelegateWithoutArea\(viewer, 'guest_list'\)\) redirect\(`\/dashboard\/\$\{eventId\}\/guests`\);/,
-    'the couple / a guest-list holder is no longer sent to the Guest list',
+    /if \(viewer\.isCouple \|\| \(!isDelegateWithoutArea\(viewer, 'guest_list'\) && \(await limitedHelperRefusal\(eventId, null\)\) === null\)\) \{\s*redirect\(`\/dashboard\/\$\{eventId\}\/guests`\);/,
+    'the couple / their coordinator is no longer sent to the Guest list',
   );
+  const ended = gate.indexOf('Your access to this event has ended');
   assert.ok(
-    gate.indexOf("redirect('/dashboard')") < gate.indexOf('isDelegateWithoutArea'),
+    ended > 0 && ended < gate.indexOf('isDelegateWithoutArea'),
     'a stranger must be turned away before the guest-list redirect is asked',
   );
-  assert.match(page, /data-own-access/, 'a helper without the guest list lost their own access view');
+  assert.match(page, /data-own-access/, 'a helper lost their own access view');
   assert.doesNotMatch(page, /<form|action=\{/, '/hosts grew a control again — its controls moved (the Hosts fold)');
 });
 

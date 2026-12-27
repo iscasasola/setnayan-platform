@@ -275,7 +275,7 @@ export default async function WebsiteEditorPage({
         .maybeSingle(),
     ));
     const roleRowsRead = startAhead(readWhole(() =>
-      supabase.from('guests').select('role', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id'),
+      supabase.from('guests').select('role', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('id'),
     ));
     const entourageRead = startAhead(Promise.resolve(
       supabase

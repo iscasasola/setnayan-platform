@@ -568,7 +568,7 @@ export async function loadGuestCard(
             .is('deleted_at', null)
             .neq('guest_id', guestId)
             .order('first_name', { ascending: true })
-            .order('guest_id'),
+            .order('id'),
         )
       : Promise.resolve({ data: [], error: null }),
     // 🍽 "Not counted for ▾" — started with the first batch above, joined here (no wait of its own).

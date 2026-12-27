@@ -130,7 +130,7 @@ export default async function RequestsPage({ params, searchParams }: Props) {
       .eq('entry_source', 'self_added_unlisted')
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
-      .order('guest_id'),
+      .order('id'),
   );
 
   if (rowsError) {
@@ -164,7 +164,7 @@ export default async function RequestsPage({ params, searchParams }: Props) {
         .eq('entry_source', 'host_seeded')
         .is('deleted_at', null)
         .order('last_name', { ascending: true })
-        .order('guest_id'),
+        .order('id'),
     );
     if (candError) {
       logQueryError('RequestsPage.mergeCandidates', candError, { event_id: eventId }, 'graceful_degrade');

@@ -83,7 +83,7 @@ export async function readMarchLines(
   }
   const supabase = await createClient();
   const [{ data, error }, tray] = await Promise.all([
-    readWhole(() => supabase.from('guests').select(MARCH_GUEST_FIELDS, { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id')),
+    readWhole(() => supabase.from('guests').select(MARCH_GUEST_FIELDS, { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('id')),
     readNotWalking(supabase, eventId),
   ]);
   // 🚶 Unread "Not walking" is NOT "nobody is out": a move against a march that
@@ -109,7 +109,7 @@ export async function readAllGroups(
   const admin = createAdminClient();
   const [{ data: ev, error: evErr }, { data: rows, error: rowsErr }, { data: groups, error: groupsErr }] = await Promise.all([
     admin.from('events').select('entourage_section_order').eq('event_id', eventId).maybeSingle(),
-    readWhole(() => admin.from('guests').select(MARCH_GUEST_FIELDS, { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id')),
+    readWhole(() => admin.from('guests').select(MARCH_GUEST_FIELDS, { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('id')),
     admin.from('march_groups').select('group_key').eq('event_id', eventId),
   ]);
   if (evErr || rowsErr || groupsErr || !ev) return { ok: false, reason: MARCH_READ_FAILED };

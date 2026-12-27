@@ -268,7 +268,7 @@ async function readEntourage(
     .eq('event_id', eventId)
     .is('deleted_at', null)
     .or(`role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`)
-    .order('guest_id'));
+    .order('id'));
   if (error) {
     logQueryError('print-set.readEntourage', error, { event_id: eventId }, 'graceful_degrade');
     return { groups: [], passedAway: new Set() };

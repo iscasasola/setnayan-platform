@@ -87,7 +87,7 @@ export async function fetchSeatLooks(
   try {
     const { data, error } = await readWhole(() => {
       const q = (client as SeatLookReader).from('guests').select('guest_id, seat_look', { count: 'exact' }).eq('event_id', eventId);
-      return (guestId ? q.eq('guest_id', guestId) : q).order('guest_id');
+      return (guestId ? q.eq('guest_id', guestId) : q).order('id');
     });
     if (error || !Array.isArray(data)) {
       logQueryError('fetchSeatLooks', error, { event_id: eventId });

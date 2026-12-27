@@ -47,7 +47,7 @@ export default async function KwentoAssignmentsPage({ params }: Props) {
       // B-01: public.rsvp_status has no 'confirmed'; a guest who said yes is 'attending' (guard: lib/a-guest-read-filters-on-a-real-rsvp-value.test.ts).
       .eq('rsvp_status', 'attending')
       .order('first_name', { ascending: true })
-      .order('guest_id')),
+      .order('id')),
   ]);
   if (assignmentsError) {
     logQueryError('AlaalaAssignmentsPage.assignments', assignmentsError, { event_id: eventId }, 'graceful_degrade');

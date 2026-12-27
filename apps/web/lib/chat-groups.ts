@@ -245,7 +245,7 @@ export async function groupsToOpen(supabase: SupabaseClient, eventId: string): P
 /** The role groups the guest list holds, named (the caller's own session). `null` = the guest list could not be read. */
 async function roleGroupsOnTheList(supabase: SupabaseClient, eventId: string): Promise<RoleGroupChat[] | null> {
   const guests = await readWhole(() =>
-    supabase.from('guests').select('role, extra_roles', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id'),
+    supabase.from('guests').select('role, extra_roles', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('id'),
   );
   if (guests.error) {
     logQueryError('roleGroupsOnTheList (guests roles)', guests.error, { event_id: eventId }, 'graceful_degrade');

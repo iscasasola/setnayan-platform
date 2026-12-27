@@ -190,7 +190,7 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
         .select('guest_id, qr_token_rotated_at', { count: 'exact' })
         .eq('event_id', eventId)
         .not('qr_token_rotated_at', 'is', null)
-        .order('guest_id'),
+        .order('id'),
     );
     // ⚠ guests whose invite links were rotated. Refused, the page reads as though none
     // ⚠ were, which is a claim about who can still get in.

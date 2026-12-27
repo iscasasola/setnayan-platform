@@ -153,7 +153,7 @@ export async function GuestAllotmentsChoice({
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .order('first_name', { ascending: true })
-        .order('guest_id'),
+        .order('id'),
     ),
     // ⛔ RLS-on and REVOKEd from anon and authenticated — unreachable from a
     // browser. This is the server-side admin client, which service_role still

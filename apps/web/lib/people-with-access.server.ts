@@ -62,7 +62,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .order('first_name', { ascending: true })
-        .order('guest_id'),
+        .order('id'),
     ),
     admin
       .from('event_vendors')

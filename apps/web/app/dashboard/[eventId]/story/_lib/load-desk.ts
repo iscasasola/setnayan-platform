@@ -165,7 +165,7 @@ export async function loadDesk(
         .select('guest_id, display_name, first_name, last_name', { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
-        .order('guest_id'),
+        .order('id'),
     );
     if (error) {
       logQueryError('storyDesk.guestNames', error, { event_id: eventId }, 'graceful_degrade');

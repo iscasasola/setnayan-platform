@@ -155,7 +155,7 @@ export async function readEventSponsorGuests(client: SupabaseClient, eventId: st
       .is('deleted_at', null)
       .or(`role.in.(${roles}),extra_roles.ov.{${roles}}`)
       .order('created_at', { ascending: true })
-      .order('guest_id'),
+      .order('id'),
   );
   if (error) {
     logQueryError('readEventSponsorGuests', error, { event_id: eventId }, 'graceful_degrade');

@@ -105,7 +105,7 @@ export async function getPeopleYouCanInvite(
   const here = new Set<string>();
   {
     const { data, error } = await readWhole(() =>
-      supabase.from('guests').select('first_name, last_name', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id'),
+      supabase.from('guests').select('first_name, last_name', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('id'),
     );
     if (error) {
       logQueryError('getPeopleYouCanInvite.here', error, { eventId }, 'graceful_degrade');

@@ -1,6 +1,8 @@
 /** The march, the sponsors, the seat looks and the role groups see the 1,001st guest; a list that is not whole is a failed read. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const id = (n: number) => `g${String(n).padStart(5, '0')}`;
@@ -77,3 +79,39 @@ for (const [name, r] of Object.entries(reads))
       console.error = error;
     }
   });
+
+/** Sorts by the orders it is asked for, and by nothing else. */
+function sorting(rows: Record<string, unknown>[]) {
+  const by: string[] = [];
+  const q: Record<string, unknown> = {
+    order: (c: string) => (by.push(c), q),
+    then: (ok: (v: unknown) => unknown) => {
+      const num = (x: unknown, y: unknown) => (typeof x === 'number' ? x - (y as number) : String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0);
+      return Promise.resolve({ data: [...rows].sort((x, y) => by.reduce((r, c) => r || num(x[c], y[c]), 0)), error: null, count: rows.length }).then(ok);
+    },
+  };
+  for (const k of ['select', 'eq', 'is', 'or', 'range']) q[k] = () => q;
+  return { from: () => q } as unknown as SupabaseClient;
+}
+
+test('sponsors from one import stand in the order they were added', async () => {
+  const { readEventSponsorGuests } = await import('./sponsor-guests');
+  // Added A, B, C in one save; their guest ids sort C, A, B.
+  const row = (n: number, first_name: string, guest_id: string) => ({ ...GUESTS[1000]!, id: n, first_name, guest_id });
+  const drawn = await readEventSponsorGuests(sorting([row(3, 'C', 'g1'), row(1, 'A', 'g2'), row(2, 'B', 'g3')]), 'e');
+  assert.deepEqual(drawn?.map((g) => g.linked_guest_id), ['g2', 'g3', 'g1']);
+});
+
+test('every list of guests here ends its order with the running number, never a random id', () => {
+  const E = 'app/dashboard/[eventId]/';
+  let seen = 0;
+  for (const f of [`${E}alaala/assignments/page.tsx`, `${E}guests/_components/guest-card-data.ts`, `${E}guests/claims/page.tsx`, `${E}invitation/page.tsx`, `${E}story/_lib/load-desk.ts`, `${E}studio/papic/_components/guest-allotments-choice.tsx`, `${E}website/editor/page.tsx`, 'lib/chat-groups.ts', 'lib/entourage-write.ts', 'lib/people-with-access.server.ts', 'lib/people-you-can-invite.ts', 'lib/print-set.server.ts', 'lib/seat-plan-look-of-guest.ts', 'lib/sponsor-guests.ts'])
+    for (const part of readFileSync(join(process.cwd(), f), 'utf8').split('readWhole(').slice(1)) {
+      const table = /\.from\('(\w+)'\)/.exec(part.slice(0, 200))?.[1];
+      if (table !== 'guests') continue;
+      seen += 1;
+      const run = /(?:\.order\('\w+'(?:, \{[^}]*\})?\)\s*)+/.exec(part.slice(0, 1800))?.[0] ?? '';
+      assert.equal([...run.matchAll(/\.order\('(\w+)'/g)].at(-1)?.[1], 'id', f);
+    }
+  assert.ok(seen >= 14, `only ${seen} lists found`);
+});

@@ -1,6 +1,8 @@
 import { readRegisteredAfter } from './registered-after';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { paidToVendorPhp } from './paid-to-vendor';
+import { paidOnBookingCentavos } from './paid-to-vendor';
+import { countedOnMainLine, mainLinesOf, type CountedPayment, type PackageLineFacts } from './package-money';
+import { readLinePayments } from './package-line-payments';
 import { VENDOR_CATEGORY_LABEL, type EventVendorRow } from './vendors';
 import { withBookedByPayment, type PaymentFact } from './booked-by-payment';
 import { isBookedStatus } from './booked-status';
@@ -59,6 +61,12 @@ export type PaymentRow = {
   /** Set when the supplier confirms it arrived (20270202160006). Until then the hosts may remove it (3 Dec 2026). */
   vendor_confirmed_at?: string | null;
 };
+
+/** What was paid on one booking. A payment on a line of a booked package counts on its main line (`lib/package-money.ts`). */
+function paidOn(vendor: EventVendorRow, payments: readonly CountedPayment<PaymentRow>[], mainLine: string | null): Pick<VendorBudgetSummary, 'paidTotal' | 'countedOnMainLine'> {
+  if (mainLine && payments.length > 0) return { paidTotal: 0, countedOnMainLine: true };
+  return { paidTotal: paidOnBookingCentavos(payments, vendor.deposit_paid_php, vendor.marketplace_vendor_id != null) / 100 };
+}
 
 /**
  * Read-only vendor-controlled line item surfaced on the budget page when
@@ -163,7 +171,9 @@ export type VendorBudgetSummary = {
    * owner 2026-09-09, "Both, shown separately".
    */
   agreedBeforeChanges: number;
+  /** On a line of a booked package: 0 once a payment is logged there, for it counts on the main line (`countedOnMainLine`). */
   paidTotal: number;
+  countedOnMainLine?: boolean;
   remaining: number;
   /** 🤝 Registered after the event (`lib/registered-after.ts`): `remaining` is 0 and nothing here is called paid. */
   notTracked?: boolean;
@@ -635,6 +645,22 @@ export async function buildVendorPricingLookup(
   return lookup;
 }
 
+/** The main line a line of a booked package counts on; null when it is no such line, or has none. undefined = not read. */
+async function readMainLine(supabase: SupabaseClient, vendor: EventVendorRow): Promise<string | null | undefined> {
+  const line = vendor as PackagePart;
+  if (line.package_role !== 'covered' || !line.event_vendor_package_id) return null;
+  const { data, error } = await supabase
+    .from('event_vendors')
+    .select('vendor_id,status,package_role,event_vendor_package_id,archived_at,voided_by_fraud')
+    .eq('event_vendor_package_id', line.event_vendor_package_id)
+    .eq('package_role', 'anchor');
+  if (error) {
+    console.error('[supabase-error] budget: fetchVendorBudgetSummary main line', error);
+    return undefined;
+  }
+  return mainLinesOf([vendor, ...((data ?? []) as PackageLineFacts[])]).get(vendor.vendor_id) ?? null;
+}
+
 /**
  * Single-vendor variant of fetchBudgetSnapshot. Fetches ONLY this vendor's
  * row + line items + payments (+ only this vendor's pricing lookup) and
@@ -656,7 +682,7 @@ export async function fetchVendorBudgetSummary(
     supabase
       .from('event_vendors')
       .select(
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role',
+        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud',
       )
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId)
@@ -691,15 +717,21 @@ export async function fetchVendorBudgetSummary(
   if (vendorRes.error || !vendorRes.data || !money || !registered) return null;
   const vendor = mergeBookingMoney([vendorRes.data as { vendor_id: string }], money)[0] as unknown as EventVendorRow;
   const myLineItems = (lineItemsRes.data ?? []) as LineItemRow[];
-  const myPayments = (paymentsRes.data ?? []) as PaymentRow[];
+  // 📦 Two sides of one package: a main line reads what was logged on its lines, a line asks whether it has a main line.
+  const [fromLines, mainLine] = await Promise.all([
+    readLinePayments<PaymentRow>(supabase, vendor, 'payment_id,event_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at'),
+    readMainLine(supabase, vendor),
+  ]);
+  const ownPayments = (paymentsRes.data ?? []) as PaymentRow[];
+  const myPayments: CountedPayment<PaymentRow>[] = [...ownPayments, ...(fromLines ?? [])].sort((a, b) => b.paid_at.localeCompare(a.paid_at));
   // Supabase RESOLVES with `{ error }` rather than throwing, so a refused read
   // arrives here as `data: null` and `?? []` erases the difference between
   // "nothing paid" and "we could not find out".
   const lineItemsMeasured = !lineItemsRes.error;
-  const paymentsMeasured = !paymentsRes.error;
+  const paymentsMeasured = !paymentsRes.error && fromLines !== null && mainLine !== undefined;
 
   // Booked if paid, as in `fetchBudgetSnapshot`, so both ask the lookup about the same booking.
-  const pricingLookup = await buildVendorPricingLookup(supabase, eventId, withBookedByPayment([vendor], myPayments satisfies PaymentFact[]));
+  const pricingLookup = await buildVendorPricingLookup(supabase, eventId, withBookedByPayment([vendor], ownPayments satisfies PaymentFact[]));
   const pricing = pricingLookup.get(vendor.vendor_id);
   const priceSource: VendorPriceSource = pricing?.priceSource ?? 'manual';
   const vendorControlledItems = pricing?.items ?? [];
@@ -708,15 +740,15 @@ export async function fetchVendorBudgetSummary(
   // the log wins, the legacy `deposit_paid_php` counts only for a booking with
   // no logged payment. Only when the log was actually READ — a refused read
   // must stay 0 + `paymentsMeasured: false`, never a partial figure.
-  const paidTotal = paymentsMeasured ? paidToVendorPhp(myPayments, vendor.deposit_paid_php, vendor.marketplace_vendor_id != null) : 0;
+  const paid = paymentsMeasured ? paidOn(vendor, myPayments, mainLine) : { paidTotal: 0 };
 
   const notTracked = registered.has(vendor.vendor_id);
   return {
     vendor,
     lineItems: myLineItems,
     payments: myPayments,
-    paidTotal,
-    ...bookingFigures(vendor, pricing, myLineItems, paidTotal),
+    ...paid,
+    ...bookingFigures(vendor, pricing, myLineItems, paid.paidTotal),
     ...(notTracked ? { remaining: 0 } : {}), // registered after the event: it owes nothing
     notTracked,
     paymentsMeasured,
@@ -787,7 +819,7 @@ export async function fetchBudgetSnapshot(
         // lineage). Both fields are nullable + non-breaking — when the
         // column is missing in prod, Supabase returns undefined and the
         // downstream code treats it as null + falls back to 'manual'.
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role',
+        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud',
       )
       .eq('event_id', eventId)
       .order('created_at', { ascending: true }),
@@ -829,9 +861,15 @@ export async function fetchBudgetSnapshot(
   // through to 'manual' (the legacy behavior).
   const pricingLookup = await buildVendorPricingLookup(supabase, eventId, vendors);
 
+  // 📦 What was logged on a line of a booked package counts on its main line, and is listed on both.
+  const mainLines = mainLinesOf(vendors);
+  const fromLines = countedOnMainLine(payments, mainLines).filter((p) => p.logged_on);
+
   const summaries: VendorBudgetSummary[] = vendors.map((vendor) => {
     const myLineItems = lineItems.filter((li) => li.vendor_id === vendor.vendor_id);
-    const myPayments = payments.filter((p) => p.vendor_id === vendor.vendor_id);
+    const myPayments = [...payments, ...fromLines]
+      .filter((p) => p.vendor_id === vendor.vendor_id)
+      .sort((a, b) => b.paid_at.localeCompare(a.paid_at));
     const pricing = pricingLookup.get(vendor.vendor_id);
 
     // priceSource resolution order:
@@ -852,13 +890,13 @@ export async function fetchBudgetSnapshot(
       pricing?.priceSource ?? 'manual';
     const vendorControlledItems = pricing?.items ?? [];
 
-    const paidTotal = paidToVendorPhp(myPayments, vendor.deposit_paid_php, vendor.marketplace_vendor_id != null);
+    const paid = paidOn(vendor, myPayments, mainLines.get(vendor.vendor_id) ?? null);
     return {
       vendor,
       lineItems: myLineItems,
       payments: myPayments,
-      paidTotal,
-      ...bookingFigures(vendor, pricing, myLineItems, paidTotal),
+      ...paid,
+      ...bookingFigures(vendor, pricing, myLineItems, paid.paidTotal),
       ...(registered.has(vendor.vendor_id) ? { remaining: 0 } : {}),
       notTracked: registered.has(vendor.vendor_id),
       // Honest BY CONSTRUCTION, not by flag: this loader THROWS on any of the

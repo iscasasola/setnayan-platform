@@ -73,7 +73,8 @@
  * centavos column and is converted on the way in.
  */
 
-import { paidToVendorCentavos, paymentCounts } from './paid-to-vendor';
+import { countedOnMainLine, mainLinesOf, type CountedPayment } from './package-money';
+import { paidToVendorCentavos, paymentCounts, paidOnBookingCentavos } from './paid-to-vendor';
 import { withBookedByPayment } from './booked-by-payment';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -846,6 +847,8 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
   }
 
   const liveVendorIds = new Set(liveVendors.map((v) => v.vendor_id));
+  // 📦 A payment on a line of a booked package counts on the package's main line, once.
+  const mainLines = mainLinesOf(inputs.vendors);
   const lineItemsByVendor = new Map<string, LineItemMoneyRow[]>();
   for (const li of inputs.lineItems) {
     if (!liveVendorIds.has(li.vendor_id)) continue;
@@ -853,9 +856,9 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     if (arr) arr.push(li);
     else lineItemsByVendor.set(li.vendor_id, [li]);
   }
-  const paymentsByVendor = new Map<string, PaymentMoneyRow[]>();
-  for (const p of inputs.payments) {
-    if (!liveVendorIds.has(p.vendor_id)) continue;
+  const paymentsByVendor = new Map<string, CountedPayment<PaymentMoneyRow>[]>();
+  for (const p of countedOnMainLine(inputs.payments, mainLines)) {
+    if (!liveVendorIds.has(p.vendor_id) && mainLines.get(p.vendor_id) !== null) continue;
     const arr = paymentsByVendor.get(p.vendor_id);
     if (arr) arr.push(p);
     else paymentsByVendor.set(p.vendor_id, [p]);
@@ -1037,10 +1040,11 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     //    6 Dec 2026). A supplier the host added (no `marketplace_vendor_id`) has nobody to confirm: the log counts.
     const supplierConfirms = Boolean(v.marketplace_vendor_id);
     const countedPayments = myPayments.filter((p) => paymentCounts(p, supplierConfirms));
-    const paymentsC = countedPayments.reduce((acc, p) => acc + toCentavos(p.amount_php), 0);
+    const ownCount = myPayments.filter((p) => !p.logged_on).length;
+    const paymentsC = countedPayments.reduce((acc, p) => acc + (p.logged_on ? 0 : toCentavos(p.amount_php)), 0);
     const depositC = toCentavos(v.deposit_paid_php);
-    const vendorPaidC = paidToVendorCentavos(myPayments, v.deposit_paid_php, supplierConfirms);
-    if (myPayments.length > 0 && depositC > paymentsC) {
+    const vendorPaidC = paidOnBookingCentavos(myPayments, v.deposit_paid_php, supplierConfirms);
+    if (ownCount > 0 && depositC > paymentsC) {
       warnings.push({
         code: 'unreconciled_deposit',
         message:
@@ -1413,7 +1417,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     }
     // Only when the itemized log is empty does the legacy single-number field
     // stand in — never additive (see the double-count note above).
-    if (myPayments.length === 0 && depositC > 0) pool += depositC;
+    if (ownCount === 0 && depositC > 0) pool += depositC;
 
     // A payment attributed to one line can itself exceed it; spill the excess.
     for (const l of charges) {
@@ -1436,6 +1440,35 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       l.paidPhp = toPhp(l.paidC);
       l.stillOwedPhp = toPhp(l.owedC);
     }
+  }
+
+  // 📦 A line whose package has no main line here: what was paid on it is said as its own row, never dropped or guessed at.
+  for (const v of inputs.vendors) {
+    if (mainLines.get(v.vendor_id) !== null) continue;
+    const linePaidC = paidToVendorCentavos(paymentsByVendor.get(v.vendor_id) ?? [], null, Boolean(v.marketplace_vendor_id));
+    if (linePaidC <= 0) continue;
+    const bucketId = bucketForVendor(v);
+    const b = bucket(bucketId);
+    pushLine({
+      costKey: `vendor:${v.vendor_id}:paid-unbooked`,
+      label: `${v.vendor_name} — already paid`,
+      bucket: bucketId,
+      amountC: linePaidC,
+      kind: 'committed',
+      paidC: linePaidC,
+      owedC: 0,
+      creditC: 0,
+      source: 'vendor_unbooked_payment',
+      sourceRef: v.vendor_id,
+      vendorId: v.vendor_id,
+      vendorName: v.vendor_name,
+      readOnly: true,
+      dueDate: null,
+    });
+    committedC += linePaidC;
+    paidC += linePaidC;
+    b.committedC += linePaidC;
+    b.paidC += linePaidC;
   }
 
   // ── 3b · The dated ledger — what is late, and what is about to be ────────

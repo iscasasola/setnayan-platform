@@ -123,9 +123,7 @@ export default function InvitationError({ error, reset }: Props) {
     return (
       <OneColumn missing={missing}>
         <h1 className="mb-5 font-display text-3xl italic leading-tight text-ink sm:text-4xl">{words.title}</h1>
-        <p role="status" className="mx-auto mb-9 max-w-sm font-sans text-base leading-relaxed text-ink/70">
-          {words.body}
-        </p>
+        <Words>{words.body}</Words>
         <button
           type="button"
           onClick={() => window.location.reload()}
@@ -148,15 +146,11 @@ export default function InvitationError({ error, reset }: Props) {
       </h1>
       {/* The one thing worth saying when it failed: it is not their link. That
           is precisely what the page used to tell them by mistake. */}
-      <p
-        role="status"
-        aria-live="polite"
-        className="mx-auto mb-9 max-w-sm font-sans text-base leading-relaxed text-ink/70"
-      >
+      <Words>
         {opening
           ? 'This is taking a little longer than usual. One moment.'
           : 'Your link is fine — something on our end is having trouble. Give it a moment and try again.'}
-      </p>
+      </Words>
       <button
         type="button"
         onClick={openAgain}
@@ -188,5 +182,14 @@ function OneColumn({ missing, children }: { missing?: string; children: ReactNod
     <main data-missing-file={missing} className="flex min-h-screen items-center justify-center bg-cream px-6 py-16 text-ink">
       <div className="w-full max-w-md text-center">{children}</div>
     </main>
+  );
+}
+
+/** The sentence under the title, on both screens: said aloud when it changes. */
+function Words({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" aria-live="polite" className="mx-auto mb-9 max-w-sm font-sans text-base leading-relaxed text-ink/70">
+      {children}
+    </p>
   );
 }

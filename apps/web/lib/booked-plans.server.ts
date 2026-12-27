@@ -8,6 +8,7 @@ import {
   type PlanProgress,
 } from './vendor-service-payment-schedules';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from './plan-payments';
+import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from './package-money';
 
 /**
  * EVERY BOOKED SUPPLIER'S PAYMENT PLAN, IN TWO READS — for the Booked body's
@@ -45,15 +46,16 @@ export async function readBookedPlans(
       .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`)
       .eq('event_id', eventId)
       .in('vendor_id', ids),
-    supabase.from('event_vendors').select('vendor_id, deposit_declined_at').eq('event_id', eventId).in('vendor_id', ids),
+    supabase.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).in('vendor_id', ids),
   ]);
   if (plans.error || pays.error || bookings.error) {
     logQueryError('readBookedPlans', plans.error ?? pays.error ?? bookings.error, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
   const paymentsByVendor = new Map<string, PaymentSeqState[]>();
-  const declinedBy = new Map(((bookings.data ?? []) as Array<{ vendor_id: string; deposit_declined_at: string | null }>).map((b) => [b.vendor_id, b.deposit_declined_at]));
-  for (const p of (pays.data ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>) {
+  const rows = (bookings.data ?? []) as unknown as Array<PackageLineFacts & { deposit_declined_at: string | null }>;
+  const declinedBy = new Map(rows.map((b) => [b.vendor_id, b.deposit_declined_at]));
+  for (const p of countedOnMainLine((pays.data ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>, mainLinesOf(rows), declinedBy)) {
     const mine = paymentsByVendor.get(p.vendor_id) ?? [];
     mine.push(planPaymentOf(p, declinedBy.get(p.vendor_id)));
     paymentsByVendor.set(p.vendor_id, mine);

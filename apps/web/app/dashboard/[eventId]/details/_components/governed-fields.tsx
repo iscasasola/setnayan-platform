@@ -462,7 +462,11 @@ export function GovernedFields({
       fd.set('event_id', eventId);
       fd.set('vendor_id', vendorId);
       try {
-        await deleteVendor(fd);
+        const refused = await deleteVendor(fd);
+        if (refused) {
+          setError(refused.message);
+          return;
+        }
       } catch (e) {
         setError(thrownWords(e, 'Could not remove that service'));
         return;

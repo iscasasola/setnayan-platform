@@ -21,6 +21,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { Fold } from '@/app/_components/fold';
 import { SupplierSubmit } from './supplier-submit';
 import { waitingAge } from '@/lib/waiting-age';
+import { wantsToBookWords } from '@/lib/client-words';
 import { formatLongDate, monthDay } from '@/lib/format-date';
 import { lockRequestFuseLabel } from '@/lib/lock-request-state';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
@@ -744,6 +745,10 @@ export function LockRequestBody({
   // HOURS below a day: "Last day to answer" spent half a two-day fuse saying the
   // same thing at 23 hours and at 3 minutes.
   const fuse = lockRequestFuseLabel(card.expiresAt, new Date());
+  // The package they asked for, in the notice's own words, with its total.
+  const asked = card.askedPackage ?? null;
+  const asks = wantsToBookWords(card.coupleName, asked?.name ?? null);
+  const total = asked?.totalPhp != null ? `Total ${formatPhp(asked.totalPhp)}` : null;
   const detail = metaLine([
     card.eventDate ? monthDay(card.eventDate) : null,
     // waitingAge returns { label, overdue } — metaLine wants strings.
@@ -753,10 +758,15 @@ export function LockRequestBody({
   return (
     <>
       {onCard ? (
-        fuse ? <p className="mb-1 text-[13px] text-ink/70">{fuse}</p> : null
+        <>
+          {asked ? <p className="text-sm font-semibold text-ink">{asks}</p> : null}
+          {total ? <p className="mb-1 text-sm text-ink/70">{total}</p> : null}
+          {fuse ? <p className="mb-1 text-[13px] text-ink/70">{fuse}</p> : null}
+        </>
       ) : (
         <>
-          <p className="text-sm font-semibold text-ink">{card.coupleName} wants to book you</p>
+          <p className="text-sm font-semibold text-ink">{asks}</p>
+          {total ? <p className="mt-0.5 text-sm text-ink/70">{total}</p> : null}
           <p className="mt-0.5 text-sm text-ink/70">{detail}</p>
         </>
       )}

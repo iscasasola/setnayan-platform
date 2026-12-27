@@ -13,7 +13,7 @@ import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
-import { whyBookingNotTakenBack, whyNotTakenBack, type CancelRefusal } from '@/lib/booking-cancel-refusal';
+import { whyBookingNotTakenBack, type CancelRefusal } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
 import {
   ACCEPTED_QUOTE_SELECT,
@@ -546,7 +546,7 @@ async function updateVendorStatus(formData: FormData) {
   revalidatePath(`/dashboard/${eventId}/vendors`, 'layout');
 }
 
-export async function deleteVendor(formData: FormData) {
+export async function deleteVendor(formData: FormData): Promise<void | { status: 'error'; message: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -588,7 +588,8 @@ export async function deleteVendor(formData: FormData) {
   // either way (`event_vendors_refuse_delete_with_payments`); asking here is
   // what lets the couple read why instead of a constraint name.
   const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'remove');
-  if (refusal) throw new Error(refusal.message);
+  // Answered, not thrown: production replaces the words of a thrown one.
+  if (refusal) return { status: 'error', message: refusal.message };
 
   // Defensive release of any stray live pool reservations before the row
   // goes away (a hard delete would CASCADE them silently — release first
@@ -864,7 +865,8 @@ export type FinalizeVendorResult =
   | { status: 'vendor_not_verified'; vendorId: string; vendorName: string }
   /** 🚪 Bookings are closed on Setnayan (owner 2026-11-02, `lib/bookings-open.ts`, door 2). */
   | { status: 'bookings_closed'; vendorId: string }
-  | { status: 'error'; message: string };
+  /** `held` = the supplier booked here now can't be switched from: why, and the way on. */
+  | { status: 'error'; message: string; held?: { vendorId: string; refusal: CancelRefusal } };
 
 const LOCKED_STATUS: VendorStatus = 'contracted';
 
@@ -1301,7 +1303,8 @@ export async function finalizeVendor(
     // Switching takes the booked one back, so it is asked first: where that is refused, Switch is never offered.
     const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId: existingLocked.vendor_id }, 'undo');
     if (refusal) {
-      return { status: 'error', message: `${existingLocked.vendor_name} is already booked for this. ${refusal.message}` };
+      const message = `${existingLocked.vendor_name} is already booked for this. ${refusal.message}`;
+      return { status: 'error', message, held: { vendorId: existingLocked.vendor_id, refusal: { ...refusal, message } } };
     }
   }
 
@@ -4574,9 +4577,11 @@ export async function cancelBookingAsHost(
   // `contracted`, a typed deposit, the couple's own "Record deposit" (`deposit_recorded_at`), and ANY row in the payment
   // log (SUP-67: the Budget page records one without touching the status, and the delete below would cascade it away; the
   // database refuses that too). Money that moved goes to the dispute path; the rest is said in words.
-  const refusal = await whyNotTakenBack(supabase, [ev], 'remove');
+  // One line of a booked package goes with its package.
+  const refusal = await whyBookingNotTakenBack(supabase, eventIdRaw, { vendorId: ev.vendor_id }, 'remove');
   if (refusal?.way === 'dispute') return { status: 'downpaid_use_dispute_flow' };
-  if (refusal) return { status: 'has_logged_payments', message: refusal.message };
+  if (refusal?.way === 'budget') return { status: 'has_logged_payments', message: refusal.message };
+  if (refusal) return { status: 'error', message: refusal.message };
 
   // Free any stray live schedule-pool reservations with an auditable
   // reason BEFORE the row delete cascades them away. Pre-payment rows

@@ -24,5 +24,6 @@ test('My list says the ask once Ask for a quote is pressed, with no Undo; a refu
   assert.ok(ask.length > 0, 'the ask handler moved');
   assert.match(ask, /setToast\(\{ tone: 'ok', words: `Asked \$\{formatCount\(sent\)\} for a quote` \}\)/, 'the ask no longer says it was asked');
   assert.ok(!/undo/.test(ask), 'an Undo over an ask would remove the pick, not the ask');
-  assert.match(ask, /setToast\(\{ tone: 'bad', words: `Couldn't ask \$\{failed\.join\(', '\)\}\.`, retry: ask \}\)/, 'a refused ask must be said');
+  assert.match(ask, /words: \[`Couldn't ask \$\{failed\.join\(', '\)\}\.`, \.\.\.why\]\.join\(' '\), retry: ask \}\)/, 'a refused ask must be said');
+  assert.match(ask, /if \(res\.status === 'error'\) why\.add\(res\.message\);/, 'why it was refused must be said');
 });

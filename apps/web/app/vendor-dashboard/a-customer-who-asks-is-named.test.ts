@@ -33,9 +33,12 @@ const OVERVIEW = code('../../lib/vendor-overview.ts');
 const PEOPLE = code('customers/page.tsx');
 
 test('both booking-ask cards on Today name the couple, not "A couple"', () => {
-  const named = SECTIONS.match(/\{card\.coupleName\} (wants|asked) to book you/g) ?? [];
+  // The answerable card asks in the notice's own words (`wantsToBookWords`), with the package's name when there is one.
+  assert.match(SECTIONS, /const asks = wantsToBookWords\(card\.coupleName, asked\?\.name \?\? null\);/);
+  assert.match(SECTIONS, />\{asks\}<\/p>/);
+  const named = SECTIONS.match(/\{card\.coupleName\} asked to book you/g) ?? [];
   // Print what was found so a zero cannot pass as a match.
-  assert.equal(named.length, 2, `expected 2 named headlines, found ${named.length}: ${named}`);
+  assert.equal(named.length, 1, `expected the lapsed card's headline, found ${named.length}: ${named}`);
   assert.ok(
     !/>\s*A couple (wants|asked) to book you/.test(SECTIONS),
     'a Today booking-ask card is printing a hard-coded "A couple" again',

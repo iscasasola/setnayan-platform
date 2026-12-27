@@ -710,6 +710,14 @@ test('sign-out wipes it: a guest’s “Remove it from this browser” erases th
   assert.equal((await g.registry()).events[SLUG], undefined, 'the registry still lists the signed-out guest’s day');
   g.server.down = true;
   assert.equal((await g.nav(ME)).copy, null, 'the next person on the phone opened the signed-out guest’s Me');
+  // With no signal nothing goes by: the page says which event, and only a guest's own sign-out is taken.
+  const n = boot();
+  n.server.viewer = GUEST;
+  await meSave(n);
+  for (const path of ['/auth/sign-out', '/dashboard/sign-out', `/${SLUG}`, 'https://elsewhere.test/x/sign-out']) await n.post({ type: 'GUEST_SIGNED_OUT', path });
+  assert.ok(n.kept().includes(ME), 'a message that names no guest sign-out erased the copies');
+  await n.post({ type: 'GUEST_SIGNED_OUT', path: `/${SLUG}/sign-out` });
+  assert.ok(!n.kept().includes(ME), 'the guest’s Me survived a sign-out confirmed with no signal');
   // A cold worker is told the same.
   const c = boot();
   c.server.viewer = GUEST;

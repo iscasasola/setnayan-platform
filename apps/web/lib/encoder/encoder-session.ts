@@ -32,6 +32,7 @@
  * Node against a recording fake, with no Tauri, no worker and no WebCodecs.
  */
 
+import { forgetShow, otherShow } from './show-memory';
 import {
   ChunkKind,
   encodeDecoderConfigPayload,
@@ -71,6 +72,18 @@ export async function sessionStillRuns(invoke: EncoderInvoke): Promise<boolean> 
   } catch (error) {
     return !isLost(error);
   }
+}
+
+/**
+ * Another event's show that the app still holds open, after that event's page could not be loaded again. It is never ended
+ * from here: that event may be on air. Only what the app has already let go of is forgotten.
+ */
+export async function otherShowRuns(eventId: string, invoke: EncoderInvoke): Promise<string | null> {
+  const other = otherShow(eventId);
+  if (other === null) return null;
+  if (await sessionStillRuns(invoke)) return other;
+  if (otherShow(eventId) === other) forgetShow();
+  return null;
 }
 
 const isLost = (error: unknown) => String(error instanceof Error ? error.message : error).includes('not_authorized');

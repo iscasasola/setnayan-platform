@@ -419,7 +419,7 @@ export const ADMIN_MERGED_PAGES: readonly AdminMergedPage[] = [
       v('slow-loads', 'Slow loads', '/admin/app-performance?tab=slow-loads', { kindGroup: 'App health' }),
       v('browser-blocks', 'Browser blocks', '/admin/app-performance?tab=browser-blocks', { kindGroup: 'App health' }),
       v('interconnections', 'Interconnections', '/admin/app-performance?tab=interconnections', { kindGroup: 'App health' }),
-      v('offline', 'Offline daemon', '/admin/app-performance?tab=offline', { kindGroup: 'App health', match: ['/admin/app-performance?tab=offline', '/admin/offline'] }),
+      v('offline', 'Offline daemon', '/admin/app-performance?tab=offline', { kindGroup: 'App health', match: ['/admin/app-performance?tab=offline', '/admin/offline', '/admin/camera-check'] }),
       v('costs', 'Expenses & hiring', '/admin/app-performance?tab=operations', {
         kindGroup: 'Costs',
         match: ['/admin/app-performance?tab=operations', '/admin/operations-hiring'],

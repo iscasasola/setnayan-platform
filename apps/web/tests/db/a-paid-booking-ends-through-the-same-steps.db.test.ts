@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { PGlite } from '@electric-sql/pglite';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { whyBookingNotTakenBack, type TakeBack } from '@/lib/booking-cancel-refusal';
+import { PACKAGE_LINE_WORDS, whyBookingNotTakenBack, type TakeBack } from '@/lib/booking-cancel-refusal';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
 
 let db: PGlite;
@@ -107,10 +107,9 @@ const ask = (w: World, does: TakeBack, broken?: string) =>
   whyBookingNotTakenBack(client(w.couple, broken), w.event, w.booking && does === 'release' ? { packageBookingId: w.booking } : { vendorId: w.main }, does);
 const fees = async (w: World) => (await run(null, `SELECT status FROM public.booking_fee_charges WHERE event_vendor_id = $1`, [w.main])).map((r) => r.status);
 
-/** The two writes of `releasePackage`, as the couple. */
+/** The press of Release: the server's one step, for this couple. */
 async function release(w: World): Promise<void> {
-  await run(w.couple, `UPDATE public.event_vendors SET status = 'considering' WHERE event_id = $1 AND event_vendor_package_id = $2`, [w.event, w.booking]);
-  await run(w.couple, `UPDATE public.event_vendor_packages SET status = 'released', released_at = now() WHERE booking_id = $1`, [w.booking]);
+  await run(null, `SELECT public.release_package($1, $2, $3)`, [w.couple, w.event, w.booking]);
 }
 
 before(async () => {
@@ -141,7 +140,7 @@ test('the answer is the same for a single supplier and for a package, in every s
   for (const [state, remove, way] of ways) {
     const single = await booked('single', state);
     const pack = await booked('package', state);
-    assert.deepEqual([(await ask(single, 'remove'))?.way ?? null, (await ask(single, 'undo'))?.way ?? null, (await ask(pack, 'release'))?.way ?? null, (await ask(pack, 'undo'))?.way ?? null], [remove, way, way, way], state);
+    assert.deepEqual([(await ask(single, 'remove'))?.way ?? null, (await ask(single, 'undo'))?.way ?? null, (await ask(pack, 'release'))?.way ?? null, (await ask(pack, 'undo'))?.way ?? null, (await ask(pack, 'remove'))?.way ?? null], [remove, way, way, way ?? 'package', way ?? 'package'], state);
   }
 });
 
@@ -161,7 +160,13 @@ test('once the shop says a payment never arrived, the host can go back; until th
       assert.match(String((await run(owner, `SELECT public.reject_vendor_deposit($1)::text AS r`, [x.main]))[0]!.r), /"ok"/);
       assert.equal(await ask(x, does), null, 'the shop said it did not arrive');
     }
-    assert.equal((await ask(w, 'remove'))?.way, 'dispute', 'removing would take the record away');
+    assert.equal((await ask(w, 'remove'))?.way, kind === 'package' ? 'package' : 'dispute', 'removing would take the record away');
+    if (kind === 'single') continue;
+    // Let go, the supplier is on their own again; the payment that did not arrive is still the couple's record.
+    const y = await booked(kind, 'first payment recorded');
+    await run(owner, `SELECT public.reject_vendor_deposit($1)`, [y.main]);
+    await release(y);
+    assert.deepEqual([await ask(y, 'undo'), (await ask(y, 'remove'))?.way], [null, 'budget']);
   }
 });
 
@@ -203,8 +208,10 @@ test('the words say what is true of each step, and a read that fails refuses', a
   const w = await booked('package', 'payment logged');
   const said = await ask(w, 'release');
   assert.equal(said?.message, "You've logged a payment to this supplier (₱20,000), so this package can't be released. If it was entered by mistake, delete the payment on your Budget page first, then release the package.");
-  assert.match((await ask(w, 'remove'))!.message, /removing them would erase that record/);
-  assert.doesNotMatch((await ask(w, 'undo'))!.message, /erase/);
+  for (const does of ['remove', 'undo'] as const) assert.equal((await ask(w, does))!.message, said!.message, 'one line of a booked package leads to its release');
+  const own = await booked('single', 'payment logged');
+  assert.match((await ask(own, 'remove'))!.message, /removing them would erase that record/);
+  assert.doesNotMatch((await ask(own, 'undo'))!.message, /erase/);
   const open = await booked('package', 'nothing paid');
   const quiet = console.error;
   console.error = () => {};
@@ -249,8 +256,20 @@ test('Change pick after “Not received” keeps the record of what was marked a
   // The writes of revertVendorToConsidering, as the couple.
   await run(w.couple, `UPDATE public.event_vendors SET status = 'considering', selection_match_rank = NULL, linked_vendor_profile_id = NULL WHERE vendor_id = $1`, [w.main]);
   await run(w.couple, `SELECT public.release_schedule_pools($1, 'host_cancelled')`, [w.main]);
-  const left = (await run(null, `SELECT status::text, deposit_recorded_at IS NOT NULL AS marked, deposit_decline_reason AS said, (SELECT count(*)::int FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id) AS payments, (SELECT count(*)::int FROM public.vendor_schedule_pool_bookings b WHERE b.event_vendor_id = ev.vendor_id AND b.released_at IS NULL) AS held FROM public.event_vendors ev WHERE vendor_id = $1`, [w.main]))[0];
-  assert.deepEqual(left, { status: 'considering', marked: true, said: 'nothing in the account', payments: 1, held: 0 });
+  const left = (await run(null, `SELECT status::text, deposit_recorded_at IS NOT NULL AS marked, (SELECT p.payment_refusal_reason FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id) AS said, (SELECT count(*)::int FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id) AS payments, (SELECT count(*)::int FROM public.vendor_schedule_pool_bookings b WHERE b.event_vendor_id = ev.vendor_id AND b.released_at IS NULL) AS held FROM public.event_vendors ev WHERE vendor_id = $1`, [w.main]))[0];
+  // The payment keeps it; the supplier's row is free for a next booking.
+  assert.deepEqual(left, { status: 'considering', marked: false, said: 'nothing in the account', payments: 1, held: 0 });
+});
+
+test('one line of a booked package leads to the package; somebody who cannot open it is told whose it is', async () => {
+  const w = await booked('package', 'nothing paid');
+  for (const does of ['undo', 'remove'] as const) assert.deepEqual(await ask(w, does), { way: 'package', message: PACKAGE_LINE_WORDS.host, packageBookingId: w.booking }, does);
+  const helper = await user('helper@same-steps.test');
+  await run(null, `INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'coordinator')`, [w.event, helper]);
+  await run(null, `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at) VALUES ($1, $2, 'wedding_planner_external', '{"areas":{"vendors":"edit"}}', now())`, [w.event, helper]);
+  assert.deepEqual(await whyBookingNotTakenBack(client(helper), w.event, { vendorId: w.main }, 'remove'), { way: 'package', message: PACKAGE_LINE_WORDS.helper, packageBookingId: null });
+  await release(w);
+  assert.deepEqual([await ask(w, 'undo'), await whyBookingNotTakenBack(client(helper), w.event, { vendorId: w.main }, 'remove')], [null, null]);
 });
 
 test('a supplier booked again after their package was let go answers for themselves; a booked package still answers for each line', async () => {
@@ -259,6 +278,11 @@ test('a supplier booked again after their package was let go answers for themsel
   await run(null, `UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [w.main]);
   await run(w.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php) VALUES ($1, $2, 20000)`, [w.event, w.second]);
   assert.equal(await ask(w, 'undo'), null, 'a line of the released package still speaks for this booking');
+  // A row that still names a package let go before.
+  await db.exec(`SET session_replication_role = replica`);
+  await run(null, `UPDATE public.event_vendors SET event_vendor_package_id = $2, package_role = 'anchor' WHERE vendor_id = $1`, [w.main, w.booking]);
+  await db.exec(`SET session_replication_role = origin`);
+  assert.equal(await ask(w, 'undo'), null);
   assert.equal((await ask(w, 'undo', 'event_vendor_packages'))?.way, 'unread', 'a refused read is not a released package');
   assert.equal((await ask(await booked('package', 'payment logged', { payOn: 'second' }), 'undo'))?.way, 'budget');
 });
@@ -295,7 +319,7 @@ test('every button that takes a booking back asks before it writes', () => {
     const wrote = src.search(write);
     assert.ok(asked > 0 && wrote > asked, name);
   };
-  before(part(vendors, 'cancelBookingAsHost'), /whyNotTakenBack\(/, /\.delete\(\)/, 'cancel');
+  before(part(vendors, 'cancelBookingAsHost'), /whyBookingNotTakenBack\([^)]*\}, 'remove'\)/, /\.delete\(\)/, 'cancel');
   before(part(vendors, 'deleteVendor'), /whyBookingNotTakenBack\(/, /\.delete\(\)/, 'delete');
   before(part(vendors, 'revertVendorToConsidering'), /whyBookingNotTakenBack\([^)]*'undo'\)/, /\.delete\(\)|status: 'considering',/, 'undo');
   before(part(vendors, 'finalizeVendor'), /whyBookingNotTakenBack\(supabase, eventId, \{ vendorId: existingLocked\.vendor_id \}/, /\.update\(\{ status: 'considering'/, 'switch');

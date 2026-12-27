@@ -153,7 +153,7 @@ const state = {
 };
 const answers = (rows: () => unknown): unknown =>
   new Proxy(function () {}, {
-    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows(), error: null }) : answers(rows)),
+    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows(), error: null, count: [rows()].flat().length }) : answers(rows)),
     apply: () => answers(rows),
   });
 const USER_DB = {
@@ -177,7 +177,8 @@ const USER_DB = {
                   : null,
     ),
 };
-const ADMIN = { from: () => answers(() => null) };
+/** The server's own read: the guests' codes, for whoever may hand them out. */
+const ADMIN = { from: (table: string) => answers(() => (table === 'guests' ? ROWS : null)) };
 {
   const Mod = require('node:module');
   const load = Mod._load;

@@ -6,11 +6,12 @@ import { useLastKnown } from '@/lib/use-last-known';
 import { createProgramCanvas, type ProgramCanvas } from '@/lib/encoder/program-canvas';
 import { PROGRAM_FPS } from '@/lib/encoder/audio-clock';
 import { createAudioMixer, type AudioMixer } from '@/lib/encoder/audio-mixer';
-import { createEncoderSession, sessionStillRuns, type EncoderSession } from '@/lib/encoder/encoder-session';
+import { createEncoderSession, otherShowRuns, sessionStillRuns, type EncoderSession } from '@/lib/encoder/encoder-session';
 import { forgetShow, rememberShow, resumeShowAt, showGoesOn } from '@/lib/encoder/show-memory';
 import { guardGoLive } from '@/lib/encoder/go-live-guard';
 import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
 import type { ResolvedOverlays } from '@/lib/live-studio-overlays';
+import type { RunnerRole, SendsBy } from '@/lib/panood-one-runner';
 import type { EncoderHealthInput, EncoderRtmpState } from '@/lib/live-studio-ingest-health';
 
 /** Must match `HEALTH_EVENT` in `src-tauri/src/encoder_ipc.rs`. */
@@ -18,7 +19,7 @@ const HEALTH_EVENT = 'encoder://health';
 import { publishEncoderHealth } from '@/lib/encoder/encoder-health-bus';
 import { readStreamKeyHandoffs, subscribeStreamKeyHeld } from '@/lib/encoder/encoder-key-bus';
 import { retryDelayMs, shouldAttemptStart } from '@/lib/encoder/encoder-start-attempt';
-import { useCameraFeeds } from './camera-feeds';
+import { useCameraFeeds, useRunner } from './camera-feeds';
 
 /**
  * S18 · THE CALL SITE. This is the component whose absence was the finding.
@@ -50,10 +51,30 @@ import { useCameraFeeds } from './camera-feeds';
  * · `isLive` — encoding into a broadcast that does not exist burns the
  *   couple's laptop battery to send bytes nowhere.
  * · `streamingEnabled` — the existing flag the rest of the controller obeys.
+ * · this screen runs the show — a control room that stands by has no camera, and
+ *   would send an empty picture beside the one that has them.
  * · `air` — passed straight through to the canvas, never re-derived here. The
  *   paywall decision is the server's, exactly as `ProgramBridgeHost` documents
  *   at length; this component must not become a second place that decides it.
  */
+/**
+ * May this screen's encoder run? It starts only where the show is run. Once it runs, it goes on while another screen has
+ * the pictures and can't send: the line to YouTube stays open on the "no picture" card, in silence, and picture and
+ * sound come back with the cameras, without a restart and without a press. Only another screen that sends stops it, and
+ * not within the first second: two screens may need a moment to settle. A page loaded again while it was sending goes on
+ * the same way: the app still holds its line open.
+ */
+function useKeepsSending(eventId: string, role: RunnerRole, otherSends: SendsBy): boolean {
+  const [may, setMay] = useState(() => role === 'runs' || resumeShowAt(eventId) !== null);
+  useEffect(() => {
+    if (role === 'runs') setMay(true);
+    if (role !== 'stands-by' || !otherSends) return;
+    const stop = setTimeout(() => setMay(false), 1_000);
+    return () => clearTimeout(stop);
+  }, [role, otherSends]);
+  return may;
+}
+
 export function DesktopEncoderHost({
   eventId,
   air: airNow,
@@ -116,7 +137,19 @@ export function DesktopEncoderHost({
   const wasLive = useRef<boolean | null>(null);
   if (!airUnknown) wasLive.current = isLive;
   const live = airUnknown ? showGoesOn(wasLive.current, resumeShowAt(eventId) !== null) : isLive;
-  const shouldRun = live && streamingEnabled && isTauri();
+
+  const { role, otherSends, saySends } = useRunner();
+  const mayEncode = useKeepsSending(eventId, role, otherSends);
+  const roleNow = useRef(role);
+  roleNow.current = role;
+  const canEncode = live && streamingEnabled && isTauri();
+  const shouldRun = canEncode && mayEncode;
+
+  // Before this page has asked who runs the show: a reload of a page that was sending is one that sends.
+  useEffect(() => {
+    if (!canEncode || resumeShowAt(eventId) === null) return;
+    saySends('app', true);
+  }, [canEncode, eventId, saySends]);
 
   // Taken off air while this page was being loaded: nothing here ever started, so nothing would stop what the app still
   // holds open. The line to YouTube would stay open, and the app would count as in the middle of a show.
@@ -181,6 +214,7 @@ export function DesktopEncoderHost({
         late: inTenSeconds('late'),
         refused: inTenSeconds('refused'),
         noKey,
+        standsBy: roleNow.current === 'stands-by',
       };
       publishEncoderHealth(eventId, input, { transportEnvelope, guardSentence });
       if (!cancelled) setTick((n) => n + 1);
@@ -349,6 +383,14 @@ export function DesktopEncoderHost({
           return;
         }
 
+        // The app has one line. While it holds another event's show, this one waits: `OtherShowNotice` says it.
+        if (!encoding && (await otherShowRuns(eventId, invoke)) !== null) {
+          rtmp = 'idle';
+          tryAgain();
+          emitHealth();
+          return;
+        }
+
         // After a reload of this page the app may still be sending this very show: go on in it. Starting another over it
         // would cut the line, and the old one's end would take the new one with it.
         const goesOn = encoding ? null : resumeShowAt(eventId);
@@ -362,6 +404,7 @@ export function DesktopEncoderHost({
         if (cancelled) return;
         started = true;
         noKey = false;
+        saySends('app', true);
         void invoke('start_keep_awake', {}).catch(() => {});
         window.addEventListener('pagehide', letSleep);
         if (encoding) {
@@ -384,7 +427,8 @@ export function DesktopEncoderHost({
       } catch (error) {
         // No key: the paste below wakes this. Anything else (the network, the token) is tried again.
         noKey = String(error instanceof Error ? error.message : error).includes('no_stream_key');
-        if (!noKey) tryAgain();
+        if (noKey) saySends('app', false); // another screen may run the show, this one sends nothing
+        else tryAgain();
         // The refusal is the honest outcome and the strip stays at
         // `waiting_for_encoder`, which is what "we are not sending" looks like.
         // `started` stays false, so a key pasted after this wakes it and tries
@@ -421,6 +465,7 @@ export function DesktopEncoderHost({
       window.removeEventListener('pagehide', letSleep);
       letSleep();
       forgetShow();
+      saySends('app', false);
       offKeyHeld();
       unlisten?.();
       offConfig();

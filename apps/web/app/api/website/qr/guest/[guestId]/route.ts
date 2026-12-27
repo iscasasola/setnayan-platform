@@ -27,7 +27,7 @@ import { guestQrFileName } from '@/app/api/guest/qr/route';
  *   1. The guest is read via the USER-scoped Supabase client, so RLS blocks
  *      anyone who isn't a member of the guest's event (no public read). A
  *      non-member (or signed-out caller) gets no row → 404.
- *   2. The event row and the ownership read run with the admin client AFTER
+ *   2. The code, the event row and the ownership read run with the admin client AFTER
  *      that authorization — Pro is an event-level fact while `orders` RLS is
  *      purchaser-scoped, so a co-host who didn't place the order would
  *      otherwise be shown the free look.
@@ -58,7 +58,7 @@ export async function GET(
     // first_name/display_name are read ONLY so the saved file is named after
     // the guest (guestQrFileName, shared with /api/guest/qr) — the same
     // reason that route reads them.
-    .select('guest_id, event_id, qr_token, first_name, display_name')
+    .select('guest_id, event_id, first_name, display_name')
     .eq('guest_id', guestId)
     .maybeSingle();
   if (!guest) {
@@ -69,6 +69,17 @@ export async function GET(
   if (!(await mayHandOutGuestCodes(guest.event_id as string))) return new NextResponse(INVITATIONS_SENT_BY, { status: 403 });
 
   const admin = createAdminClient();
+  // The code itself is read by the server, for the guest and the event just checked.
+  const { data: own } = await admin
+    .from('guests')
+    .select('qr_token')
+    .eq('guest_id', guest.guest_id)
+    .eq('event_id', guest.event_id)
+    .maybeSingle();
+  if (!own?.qr_token) {
+    return new NextResponse('Guest not found.', { status: 404 });
+  }
+
   const { data: event } = await admin
     .from('events')
     // The CANONICAL monogram list + the look's own two columns.
@@ -94,7 +105,7 @@ export async function GET(
   const png = await renderInvitationQrPng({
     appUrl,
     slug,
-    qrToken: guest.qr_token,
+    qrToken: own.qr_token as string,
     ownerSlug,
     look,
     onMonogramError: (err) => {

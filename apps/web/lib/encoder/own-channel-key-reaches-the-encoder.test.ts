@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '../strip-comments';
-import { showGoesOn } from './show-memory';
+import { showGoesOn, otherShow, rememberShow } from './show-memory';
+import { otherShowRuns } from './encoder-session';
 
 /**
  * DSK-1 · THE WIRING GUARD — the four joins no pure test can see.
@@ -175,4 +176,32 @@ test('a page that could not ask whether the event is on air neither ends a show 
 
 test('taken off air while the page was loading: what the app still holds open is ended', () => {
   assert.match(code(HOST), /if \(live \|\| resumeShowAt\(eventId\) === null\) return;\s+forgetShow\(\);[\s\S]{0,120}\['encoder_stop', 'stop_keep_awake'\]/);
+});
+
+test('another event\u2019s show the app still holds is said and never ended from here', async () => {
+  const kept = new Map<string, string>();
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) },
+  });
+  try {
+    const asked: string[] = [];
+    const app = (answer: string) => async (command: string) => {
+      asked.push(command);
+      throw new Error(answer);
+    };
+    assert.equal(await otherShowRuns('b', app('bad_chunk')), null, 'nothing kept');
+    rememberShow('a', 5);
+    assert.equal(otherShow('a'), null, 'its own show is no other one');
+    assert.equal(await otherShowRuns('b', app('bad_chunk')), 'a');
+    assert.equal(otherShow('b'), 'a', 'still kept, so that event can go on with it');
+    assert.equal(await otherShowRuns('b', app('not_authorized')), null);
+    assert.equal(otherShow('b'), null, 'the app has let it go');
+    assert.ok(!asked.includes('encoder_stop'));
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'sessionStorage', before);
+    else delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+  }
+  assert.match(code(HOST), /await otherShowRuns\(eventId, invoke\)\) !== null\)/);
 });

@@ -31,6 +31,7 @@ import {
   type AreaChoice,
   type DelegateArea,
   type ModeratorPermissions,
+  coordinatorSwitchedOff,
 } from './delegate-areas';
 import { SUPPLIER_SEAT_ROLE, type SupplierSeat, type SupplierSeatKind } from './supplier-seat';
 import { SUPPORT_SEAT_LABEL } from './admin-help/view-as';
@@ -562,6 +563,8 @@ export type OwnAccess = {
   roleWord: string;
   /** One cell per area, as the hosts' row draws it — read-only here. */
   areas: AreaCell[];
+  /** A coordinator's one switch as the hosts set it, or null: their access is one answer, never a list of parts. */
+  coordinatorSwitch: 'on' | 'off' | null;
   /** The last day the seat opens anything (`YYYY-MM-DD`), or null (no day-precise date yet). */
   lastDay: string | null;
 };
@@ -574,6 +577,13 @@ export function accessDayLabel(iso: string): string {
 /** The words under "Your access" — the one visible line is the role (+ until when); the rest is the ⓘ. */
 export const OWN_ACCESS_TIP =
   'The hosts decide what you can open: View lets you see a part, Edit lets you change it, Off keeps it closed. Only the hosts can change this.';
+
+/** The same ⓘ for a coordinator, whose access is the hosts' one switch. */
+export const OWN_SWITCH_TIP =
+  'The hosts give you access with one switch. On, you plan with them in the parts below; Off, you see only what they first shared. Only the hosts can change this.';
+
+/** Said instead of the parts while the switch is Off. */
+export const OWN_SWITCH_OFF_LINE = 'The hosts turned your access off. You see what they first shared.';
 
 export function ownAccessOf(input: {
   roleSubtype: string | null;
@@ -594,6 +604,7 @@ export function ownAccessOf(input: {
   return {
     roleWord,
     areas: supplierSeat ? supplierCells(permissions, supplierSeat) : roleSubtype === 'viewer' ? helperCells(permissions) : areaCells(permissions),
+    coordinatorSwitch: roleSubtype === PLANNER_ROLE && !supplierSeat ? (coordinatorSwitchedOff(permissions) ? 'off' : 'on') : null,
     lastDay: delegateAccessLastDay({ isCouple: false, eventDate: w.eventDate, eventEndDate: w.eventEndDate, precision: w.precision }),
   };
 }

@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchThreadById } from './chat';
+import { refuseLimitedHelper } from './host-gate';
 import { sendChatMessageCore } from './chat-send';
 import { isChatRuleRefusal, type ChatRuleRefusal } from './chat-send-refusals';
 import { resolveCounterpartyUserIds } from './chat-block';
@@ -694,6 +695,19 @@ export async function unblockUser(formData: FormData) {
  * yet — on ANY write error we log + still redirect back (archiving must never
  * 500 the inbox before the migration lands; the thread just stays active).
  */
+/** A coordinator's or a helper's seat on this event. Not a side of the thread: reporting and blocking stay the two sides' own. */
+async function worksForTheHosts(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, userId: string): Promise<'team' | null> {
+  const { data, error } = await supabase
+    .from('event_members')
+    .select('event_id')
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .eq('member_type', 'coordinator')
+    .maybeSingle();
+  if (error) logQueryError('worksForTheHosts', error, { event_id: eventId }, 'graceful_degrade');
+  return data ? 'team' : null;
+}
+
 async function setThreadArchived(formData: FormData, archived: boolean): Promise<void> {
   const threadId = formData.get('thread_id');
   if (typeof threadId !== 'string' || threadId.length === 0) throw new Error('Invalid input');
@@ -704,8 +718,11 @@ async function setThreadArchived(formData: FormData, archived: boolean): Promise
   if (!user) redirect('/login');
   const thread = await fetchThreadById(supabase, threadId);
   if (!thread) throw new Error('Thread not found');
-  const role = await resolveThreadRole(supabase, thread, user.id);
+  // It is the reader's own list: whoever works for the hosts has one too, of the chats their session can read.
+  const role = (await resolveThreadRole(supabase, thread, user.id)) ?? (await worksForTheHosts(supabase, thread.event_id, user.id));
   if (!role) throw new Error('Not a member of this thread');
+  // The list draws Archive for whoever may change Suppliers; a chat put away before may always come back.
+  if (archived && role !== 'vendor') await refuseLimitedHelper(thread.event_id, 'vendors');
 
   const { error } = await supabase.from('chat_thread_reads').upsert(
     {

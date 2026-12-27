@@ -104,6 +104,7 @@ export function PanoodProgramSurface({
       bound = bridge;
       boundRef.current = bridge;
       bridge.saySilent?.(silentRef.current);
+      bridge.sayOpen?.(true);
       unsubscribe?.();
       setFailure(null);
       setFrame(bridge.get());
@@ -137,7 +138,10 @@ export function PanoodProgramSurface({
 
     poll();
     const timer = setInterval(poll, 2_000);
-    const closing = () => boundRef.current?.saySilent?.(false);
+    const closing = () => {
+      boundRef.current?.saySilent?.(false);
+      boundRef.current?.sayOpen?.(false);
+    };
     window.addEventListener('pagehide', closing);
     return () => {
       window.removeEventListener('pagehide', closing);

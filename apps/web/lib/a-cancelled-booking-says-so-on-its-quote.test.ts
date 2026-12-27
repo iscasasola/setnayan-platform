@@ -173,7 +173,7 @@ test('8 · every way a booking is cancelled, and every way the shop comes back, 
 
 test('9 · the button is the existing ask, and the message names no price', () => {
   const chat = read('app/_components/chat-message-stream.tsx');
-  assert.match(chat, /const askAgain = viewerRole === 'couple' && mayAskAgain\(quoteFacts\)/);
+  assert.match(chat, /const askAgain = viewerRole === 'couple' && !readOnly && mayAskAgain\(quoteFacts\)/);
   for (const file of ['app/_components/chat-message-stream.tsx', 'app/proposals/[publicId]/page.tsx'])
     assert.match(read(file), /<ContactShortlistVendorButton[\s\S]{0,400}?askAgain=\{\{/, file);
   for (const words of ASK_AGAIN_MESSAGES) assert.doesNotMatch(words, /₱|\d/);

@@ -413,7 +413,9 @@ export async function getEventDeletionImpact(
       admin
         .from('event_vendor_payments')
         .select('vendor_id')
-        .eq('event_id', trimmed),
+        .eq('event_id', trimmed)
+        // A payment that was "Not received" holds nothing, as `supplierWasPaid` says of the first payment.
+        .is('payment_refused_at', null),
       admin
         .from('events')
         .select('event_date, event_end_date')

@@ -235,14 +235,12 @@ export async function isInvitedAccount(
 async function onTheList(admin: ReturnType<typeof createAdminClient>, eventId: string, by: 'guest_id' | 'person_id', ids: string[]): Promise<boolean> {
   const { data, error } = await admin
     .from('guests')
-    .select('guest_id')
+    .select('entry_source')
     .eq('event_id', eventId)
     .in(by, ids)
-    .is('deleted_at', null)
-    .neq('entry_source', REQUEST_ENTRY_SOURCE)
-    .limit(1);
+    .is('deleted_at', null);
   if (error) console.error('[supabase-error] lib/slug-access.ts · from:guests.select', error);
-  return !error && (data?.length ?? 0) > 0;
+  return !error && (data ?? []).some((g) => g.entry_source !== REQUEST_ENTRY_SOURCE);
 }
 
 /**

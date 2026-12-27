@@ -55,7 +55,8 @@ async function decideControlRoom(eventId: string) {
     console.error('[panood/control] event read refused', eventError);
     return { refused: true as const };
   }
-  if (!event) notFound();
+  // Not on this event (somebody just taken off it reads no row): the same way out as the host check below.
+  if (!event) redirect('/dashboard');
 
   // ── WAVE 4 · HOST GATE, and it is now load-bearing.
   //

@@ -205,3 +205,9 @@ test('no press in the control room is a plain form: a failed one would take the 
   assert.match(page, /<StayForm door="pubPanood\.cutToMainStage" action=\{cutToMainStage\}>/);
   assert.match(code('app/panood/control/[eventId]/transport-row.tsx'), /\.catch\(\(err: unknown\): GoLiveResult => \{\s*unstable_rethrow\(err\);/);
 });
+
+test('somebody taken off the event is led to their own home, by the heartbeat as by a press', () => {
+  const gate = code('app/panood/control/[eventId]/gate.tsx');
+  assert.match(gate, /if \(!event\) redirect\('\/dashboard'\);/);
+  assert.match(gate, /if \(!liveStudioRoamEnabled\(\)\) notFound\(\);/);
+});

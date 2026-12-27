@@ -10,14 +10,14 @@ import { join } from 'node:path';
 
 import { asksBeforeLeaving, go } from '@/app/papic/_components/papic-waiting';
 import { forgetLost, noteLost, readLost } from './lost';
-import { SHOT_TTL_MS } from './schedule';
-import { firstDeletedAt, leaveQuestion, lostWords, waitingLabel, waitingWhere } from './waiting';
+import { KEPT_REFUSALS, SHOT_TTL_MS, type QueuedShot } from './schedule';
+import { firstDeletedAt, leaveQuestion, lostWords, notAdded, notAddedTitle, notAddedWhy, waitingLabel, waitingWhere } from './waiting';
 
 const read = (f: string) => readFileSync(join(import.meta.dirname, '../..', f), 'utf8');
 const DAY = 24 * 60 * 60 * 1000;
 /** Sunday 27 December 2026, 20:00 in Manila. */
 const TAKEN = Date.parse('2026-12-27T20:00:00+08:00');
-const shot = (o: Record<string, unknown> = {}) => ({ media: 'photo' as const, queuedAtMs: TAKEN, hold: null, keptReason: null, adopted: false, ...o });
+const shot = (o: Record<string, unknown> = {}) => ({ media: 'photo' as const, queuedAtMs: TAKEN, hold: null, keptReason: null, adopted: false, tiers: { thumb: {}, display: {} }, settled: {}, ...o }) as unknown as QueuedShot;
 
 test('how many wait, and where they are; from the fifth day the day they are deleted', () => {
   const two = [shot(), shot({ queuedAtMs: TAKEN + DAY })];
@@ -42,6 +42,35 @@ test('the day named is the day the queue really uses, and a photo that is kept i
   // Waiting for its own guest: that is forgotten when the page loads again, so its day is said.
   assert.equal(firstDeletedAt([shot({ hold: 'context' })]), TAKEN + SHOT_TTL_MS);
   assert.match(read('lib/papic-upload/replayer.ts'), /if \(!agesOut\(s\)\) continue;[\s\S]{0,260}> SHOT_TTL_MS\) void this\.drop/);
+});
+
+test('a photo the event refused does not "wait": it couldn’t be added, with the reason — one that may still go does', () => {
+  const shut = shot({ keptReason: 'guest_capture_closed' });
+  assert.equal(notAdded(shut), true);
+  assert.equal(notAddedTitle([shut, shut]), '2 photos couldn’t be added');
+  assert.equal(notAddedWhy([shut, shut]), 'They were taken outside the hours this event takes photos. They are only on this phone.');
+  assert.equal(notAddedWhy([shot({ keptReason: 'event_put_away' })]), 'The hosts have put this event away. It is only on this phone.');
+  // Two reasons are not both true of all; a guest whose pass is gone is told no reason.
+  assert.equal(notAddedWhy([shut, shot({ keptReason: 'event_put_away' })]), 'They are only on this phone.');
+  assert.equal(notAddedWhy([shot({ keptReason: 'invalid_guest' })]), 'It is only on this phone.');
+  // A tap or a payment still lets these in; and one that got in after all was added.
+  for (const r of [null, 'terms_required', 'awaiting_payment', 'event_photo_limit', 'supplier_storage_full']) assert.equal(notAdded(shot({ keptReason: r })), false, String(r));
+  assert.equal(notAdded(shot({ keptReason: 'guest_capture_closed', settled: { record: true } })), false);
+  // Every reason named is one the queue really keeps.
+  const named = [...read('lib/papic-upload/waiting.ts').match(/const NOT_ADDED[\s\S]*?\n\};/)![0].matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]!);
+  assert.ok(named.length > 10);
+  assert.deepEqual(named.filter((r) => !KEPT_REFUSALS.has(r)), []);
+});
+
+test('Save and Remove are offered only where the page speaks for whoever took them, and Remove asks first', () => {
+  const line = read('app/papic/_components/papic-send-line.tsx');
+  assert.match(line, /waiting\.filter\(\(s\) => notAdded\(s\) && papicUploader\(\)\.canSend\(s\)\)/);
+  assert.match(line, /refused\.length === waiting\.length\) return <PapicNotAdded shots=\{refused\} \/>/);
+  assert.doesNotMatch(read('app/papic/_components/papic-waiting.tsx'), /PapicNotAdded|removeKept/);
+  const panel = read('app/papic/_components/papic-not-added.tsx');
+  assert.match(panel, /onClick=\{\(\) => setAsking\(true\)\}[^>]*>\s*Remove/);
+  assert.equal(panel.split('removeKeptShots(').length, 2, 'a second way to remove them');
+  assert.match(panel, /onConfirm=\{\(\) => \{\s*setAsking\(false\);\s*void removeKeptShots\(/);
 });
 
 test('what was lost is told until it is read, with the reason — a refusal says only that it could not be added', () => {
@@ -76,9 +105,14 @@ test('what was lost is told until it is read, with the reason — a refusal says
 
 test('every sign-out of this invitation asks first while photos wait, with the number', () => {
   const q = leaveQuestion([shot(), shot()], TAKEN + DAY);
-  assert.equal(q.title, '2 photos are still waiting');
-  assert.match(q.body, /only on this phone and not sent yet\. If you go on, they can only be sent when this invitation is opened here again, until Sunday, 3 January/);
-  assert.doesNotMatch(leaveQuestion([shot({ keptReason: 'x' })], TAKEN).body, /until/);
+  assert.equal(q.title, '2 photos are only on this phone');
+  assert.match(q.body, /^They are not sent yet\. If you go on, they can only be sent when this invitation is opened here again, until Sunday, 3 January/);
+  // One the event refused is only here too: it counts, and is never said to be on its way.
+  const shut = shot({ keptReason: 'guest_capture_closed' });
+  assert.deepEqual(leaveQuestion([shut], TAKEN), { title: '1 photo is only on this phone', body: 'It couldn’t be added to this event. If you go on, it can only be saved when this invitation is opened here again.' });
+  const both = leaveQuestion([shut, shut, shot()], TAKEN);
+  assert.equal(both.title, '3 photos are only on this phone');
+  assert.match(both.body, /^1 photo is not sent yet, and 2 photos couldn’t be added\. If you go on, they can only be sent or saved /);
 
   const form = (o: { action: string; asked?: string; whose?: boolean }) =>
     ({

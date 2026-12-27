@@ -14,7 +14,7 @@ import {
 } from '@/app/_components/toast/peek-toast';
 import { LOST_EVENT, forgetLost, readLost, type Lost } from '@/lib/papic-upload/lost';
 import type { QueuedShot } from '@/lib/papic-upload/schedule';
-import { leaveQuestion, lostWords, shotsWaitingHere, waitingLabel, waitingWhere } from '@/lib/papic-upload/waiting';
+import { leaveQuestion, lostWords, notAdded, notAddedTitle, notAddedWhy, shotsWaitingHere, waitingLabel, waitingWhere } from '@/lib/papic-upload/waiting';
 
 /** How long the sender gets to answer before the page itself says what waits. */
 const SENDER_GETS_MS = 3_000;
@@ -74,7 +74,17 @@ export function PapicWaiting({ eventId, sending }: { eventId: string; sending: b
   }, [eventId]);
 
   const ask = leaving ? leaveQuestion(leaving.shots, Date.now()) : null;
-  const where = shots.length > 0 && !sending && quiet ? waitingWhere(shots, Date.now()) : null;
+  const going = shots.filter((s) => !notAdded(s));
+  const refused = shots.filter(notAdded);
+  let says: { head: string; line: string } | null = null;
+  if (!sending && quiet && shots.length > 0) {
+    // No Save or Remove here: nobody has answered whose photos these are (`papic-send-line.tsx` offers them once known).
+    if (going.length === 0) says = { head: notAddedTitle(refused), line: notAddedWhy(refused) };
+    else {
+      const where = waitingWhere(going, Date.now()).words;
+      says = { head: waitingLabel(going), line: refused.length > 0 ? `${where} · ${notAddedTitle(refused)}` : where };
+    }
+  }
   return (
     <>
       <ConfirmDialog
@@ -107,13 +117,13 @@ export function PapicWaiting({ eventId, sending }: { eventId: string; sending: b
             </button>
           </div>
         </div>
-      ) : where ? (
+      ) : says ? (
         <div data-papic-waiting="" className={PEEK_TOAST_PLACE}>
           <div role="status" aria-live="polite" className={`${PEEK_TOAST_MOTION} ${PEEK_TOAST_PILL} ${PEEK_TOAST_TONE.note}`}>
             <Smartphone aria-hidden className={PEEK_TOAST_MARK} strokeWidth={2.4} />
             <span className={PEEK_TOAST_WORDS_ALL}>
-              {waitingLabel(shots)}
-              <span className="block text-xs font-normal">{where.words}</span>
+              {says.head}
+              <span className="block text-xs font-normal">{says.line}</span>
             </span>
           </div>
         </div>

@@ -576,6 +576,24 @@ export class PapicUploader {
     }
   }
 
+  /**
+   * 🗑 The person removes shots the event would not take. Only shots with a refusal written on them, and only on a page
+   * that speaks for whoever took them (`canSend`): never one that may still go, never someone else's. Returns how many.
+   */
+  async removeKept(ids: readonly string[]): Promise<number> {
+    let n = 0;
+    for (const id of ids) {
+      const s = this.shots.get(id);
+      if (!s || !s.keptReason || !this.canSend(s)) continue;
+      this.shots.delete(id);
+      for (const p of ALL_PIECES) this.memBlobs.delete(`${id}:${p}`);
+      await this.deps.store.deleteShot(s, ALL_PIECES).catch(() => {});
+      n += 1;
+    }
+    this.notify();
+    return n;
+  }
+
   /** Wake the loop (a trigger: shot, online, visible, open). Clears back-off. */
   wake(): void {
     const nowMs = this.deps.now();

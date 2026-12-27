@@ -16,7 +16,8 @@ import {
 import { uploadDetail, usePapicUploads } from '@/app/papic/_components/upload-chip';
 import { papicUploader } from '@/lib/papic-upload/browser';
 import { ORIGINAL_EXPIRED, chipLabel, shotLandedForTheChip } from '@/lib/papic-upload/schedule';
-import { waitingWhere } from '@/lib/papic-upload/waiting';
+import { notAdded, notAddedTitle, waitingWhere } from '@/lib/papic-upload/waiting';
+import { PapicNotAdded } from './papic-not-added';
 
 /**
  * 📤 THE ONE SENDING LINE OFF THE CAMERA (the Event Hub, the couple's dashboard) (live fault 6 Dec 2026) — shown only while this phone's shots wait: "Sending 2 of
@@ -40,7 +41,12 @@ export function PapicSendLine({ eventId }: { eventId: string }) {
   // A photo that was lost is said by its own note, once and until it is read (`papic-waiting.tsx`).
   if (kind === 'refused' && snap.chip.kind === 'refused' && snap.chip.reason !== ORIGINAL_EXPIRED) return null;
   const waiting = snap.shots.filter((s) => s.eventId === eventId && !shotLandedForTheChip(s));
-  const where = waiting.length > 0 ? waitingWhere(waiting, Date.now()) : null;
+  // Ones the event refused do not "wait": alone they get their own words, Save and Remove; beside others, a line. Only
+  // where this page speaks for whoever took them — someone else's photos on a shared phone are never offered.
+  const refused = waiting.filter((s) => notAdded(s) && papicUploader().canSend(s));
+  if (refused.length > 0 && refused.length === waiting.length) return <PapicNotAdded shots={refused} />;
+  const going = waiting.filter((s) => !notAdded(s));
+  const where = going.length > 0 ? waitingWhere(going, Date.now()) : null;
   if (kind === 'saved') {
     if (savedGone) return null;
     return (
@@ -72,6 +78,7 @@ export function PapicSendLine({ eventId }: { eventId: string }) {
               {where.words}
             </span>
           ) : null}
+          {refused.length > 0 ? <span className="block text-xs font-normal">{notAddedTitle(refused)}</span> : null}
         </span>
         {kind === 'stuck' ? (
           <button

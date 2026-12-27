@@ -606,7 +606,8 @@ async function joinTheClientsScan(
   if (!importIsOwnClient(gave.facts, verified === true)) return null;
   const { row, error: rowErr } = await readShopsMainLine<{ vendor_id: string }>(ctx.admin, { eventId, vendorProfileId: ctx.shop }, 'vendor_id');
   if (rowErr) console.error('[supabase-error] supplier-offline: own client row', rowErr.message);
-  if (row) await markOwnClientRow(ctx.admin, row.vendor_id);
+  // A package's main line was not made by this invite, so it keeps where it came from.
+  if (row && row.package_role == null) await markOwnClientRow(ctx.admin, row.vendor_id);
   return null;
 }
 

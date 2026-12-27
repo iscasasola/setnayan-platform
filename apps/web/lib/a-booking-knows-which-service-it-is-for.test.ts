@@ -51,14 +51,14 @@ test('🚨 the EXISTING-ROW path sets the service link, not just the requested l
   // It must READ the column before it can know whether to fill it.
   assert.match(
     src,
-    /\.select\('vendor_id, requested_service_ids, service_id(?:, source(?:, source_via, source_utm)?)?'\)/, // RW-22 reads `source` too; 🏷 2026-11-16 the piece
+    /readShopsMainLine<[^']*'vendor_id, requested_service_ids, service_id(?:, source(?:, source_via, source_utm)?)?'\)/, // RW-22 reads `source` too; 🏷 2026-11-16 the piece
     'the existing-row lookup does not read service_id, so it cannot tell whether it is missing',
   );
 
   // …and it must WRITE it when absent.
   assert.match(
     src,
-    /if \(!evRow\.service_id && initialServiceId\) patch\.service_id = initialServiceId;/,
+    /if \(evRow\.package_role == null && !evRow\.service_id && initialServiceId\) patch\.service_id = initialServiceId;/,
     'the update branch no longer backfills service_id — bookings will go back to ' +
       'having no service card, and the Setnayan gift silently answers "no" for all of them',
   );

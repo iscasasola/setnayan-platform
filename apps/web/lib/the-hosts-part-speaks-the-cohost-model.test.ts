@@ -78,7 +78,8 @@ test('live and waiting are split on user_id wherever seats are listed', () => {
 
 test('a seat is named by its Access word, never by role_subtype’s label first', () => {
   assert.match(OVERVIEW, /m\.display_label \?\?\s*seatAccessWord\(m\.role_subtype\) \?\?/, 'the Overview says "Bride" / "Viewer (read-only)" again');
-  assert.match(HOSTS, /seatAccessWord\(s\.role_subtype\) \?\?/, 'the own-access view says the old label');
+  assert.match(HOSTS, /ownAccessOf\(\{\s*roleSubtype: s\?\.role_subtype \?\? null,/, 'the own-access view names the seat another way than Your access on Home');
+  assert.doesNotMatch(HOSTS, /ROLE_SUBTYPE_LABEL/, 'the own-access view says the old label');
 });
 
 test('grants, toggles and coordinator removal live in ONE place — People with access (2026-10-03)', () => {

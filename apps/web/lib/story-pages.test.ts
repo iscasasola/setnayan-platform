@@ -37,7 +37,7 @@ function stub(answer: (c: Call) => Reply) {
       const call: Call = { table, ops: [] };
       calls.push(call);
       const chain: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'neq', 'is', 'in', 'gte', 'lte', 'lt', 'order', 'limit', 'not', 'or']) {
+      for (const m of ['select', 'eq', 'neq', 'is', 'in', 'gt', 'gte', 'lte', 'lt', 'order', 'limit', 'not', 'or']) {
         chain[m] = (...args: unknown[]) => {
           call.ops.push([m, args]);
           return chain;
@@ -47,7 +47,16 @@ function stub(answer: (c: Call) => Reply) {
         const r = answer(call);
         return { data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data, error: r.error };
       };
-      chain.then = (resolve: (v: unknown) => unknown) => resolve(answer(call));
+      // Like the server: a list asked for behind a key (`gt`) starts after it, and a list asked for WITH a count says how
+      // many rows there are.
+      chain.then = (resolve: (v: unknown) => unknown) => {
+        const r = answer(call);
+        if (!Array.isArray(r.data)) return resolve({ ...r, count: null });
+        const after = call.ops.filter(([m]) => m === 'gt').map(([, a]) => a as [string, string]);
+        const rows = (r.data as Array<Record<string, unknown>>).filter((row) => after.every(([col, v]) => String(row[col]) > v));
+        const counted = call.ops.some(([m, a]) => m === 'select' && (a[1] as { count?: string } | undefined)?.count === 'exact');
+        return resolve({ data: rows, error: r.error, count: counted ? rows.length : null });
+      };
       return chain;
     },
     async rpc(name: string) {

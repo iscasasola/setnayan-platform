@@ -10470,13 +10470,13 @@
       ],
       "actions": [],
       "blocks": [
-        "CoordinatorGrantChips",
         "Link",
         "ListPageSkeleton",
         "ModeratorPermissions",
         "PageMasthead",
         "ReadRefusedNotice",
-        "SetDelegateAreaResult"
+        "SetDelegateAreaResult",
+        "YourAccess"
       ]
     },
     "/dashboard/[eventId]/invitation": {

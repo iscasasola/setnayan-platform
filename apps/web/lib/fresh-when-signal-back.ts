@@ -6,6 +6,7 @@
  * something she is doing: a field she typed in, an open ticket or sheet, a camera or a sending page. Then it waits for the
  * next answer. After the one time, "Update now" is there (`HubSavedMark`).
  */
+import { PASS_ANCHOR } from './arrival-action';
 import { hasUnsavedTyping, pageIsKept } from './build-version';
 import { onSignalBack } from './signal-back';
 
@@ -28,9 +29,17 @@ export function claimFresh(store: Store | null, path: string, now: number): bool
   }
 }
 
+/** 🎫 Her ticket is being shown: it stands on the Me page itself, not over it. At the door it must not blink away. */
+export function ticketOnScreen(doc: Pick<Document, 'getElementById'>, screenHeight: number): boolean {
+  const ticket = doc.getElementById(PASS_ANCHOR);
+  if (!ticket) return false;
+  const r = (ticket.querySelector('img') ?? ticket).getBoundingClientRect();
+  return r.height > 0 && Math.min(r.bottom, screenHeight) - Math.max(r.top, 0) >= r.height / 3;
+}
+
 /** Is something open over the page, or in her hands? */
 function inUse(doc: Document): boolean {
-  if (pageIsKept(doc) || hasUnsavedTyping(doc)) return true;
+  if (pageIsKept(doc) || hasUnsavedTyping(doc) || ticketOnScreen(doc, window.innerHeight)) return true;
   return Array.from(doc.querySelectorAll('[role="dialog"],[aria-modal="true"],dialog[open]')).some((el) => el.getClientRects().length > 0);
 }
 

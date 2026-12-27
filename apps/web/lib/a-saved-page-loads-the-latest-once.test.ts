@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { FRESH_AGAIN_MS, claimFresh, freshWhenSignalBack } from './fresh-when-signal-back';
+import { FRESH_AGAIN_MS, claimFresh, freshWhenSignalBack, ticketOnScreen } from './fresh-when-signal-back';
 import { stripComments } from './strip-comments';
 
 const memory = () => {
@@ -70,6 +70,22 @@ test('never over something she is doing: it waits for the next answer', () => {
   assert.equal(p.reloads(), 1);
 });
 
+test('the ticket held up at the door is something she is doing; scrolled away it is not', () => {
+  const doc = (top: number, height: number, img = true) => ({
+    getElementById: (id: string) =>
+      id === 'site-pass'
+        ? ({ querySelector: () => (img ? { getBoundingClientRect: () => ({ top, bottom: top + height, height }) } : null), getBoundingClientRect: () => ({ top, bottom: top + height, height }) } as unknown as HTMLElement)
+        : null,
+  });
+  assert.equal(ticketOnScreen(doc(90, 400), 844), true);
+  assert.equal(ticketOnScreen(doc(90, 400, false), 844), true, 'a ticket whose picture did not come still shows its code');
+  assert.equal(ticketOnScreen(doc(700, 400), 844), true);
+  assert.equal(ticketOnScreen(doc(800, 400), 844), false);
+  assert.equal(ticketOnScreen(doc(-380, 400), 844), false);
+  assert.equal(ticketOnScreen(doc(0, 0), 844), false, 'a ticket on a hidden tab');
+  assert.equal(ticketOnScreen({ getElementById: () => null }, 844), false);
+});
+
 test('a page that was left does nothing, and a storage that cannot remember gives no reload', () => {
   const left = page();
   left.stop();
@@ -87,5 +103,5 @@ test('the wiring: only on the saved copy, and its "Update now" shows whenever th
   const src = stripComments(readFileSync(join(import.meta.dirname, 'fresh-when-signal-back.ts'), 'utf8'));
   assert.match(src, /busy: \(\) => typed \|\| inUse\(document\)/);
   assert.match(src, /\[role="dialog"\]/, 'an open ticket is taken away');
-  assert.match(src, /pageIsKept\(doc\) \|\| hasUnsavedTyping\(doc\)/);
+  assert.match(src, /pageIsKept\(doc\) \|\| hasUnsavedTyping\(doc\) \|\| ticketOnScreen\(doc, window\.innerHeight\)/);
 });

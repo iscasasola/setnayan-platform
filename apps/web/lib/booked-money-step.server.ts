@@ -22,10 +22,13 @@ import {
   ACCEPTED_QUOTE_SELECT,
   acceptedQuoteTerms,
   moneyStep,
+  quoteTermsNow,
   type AcceptedQuoteRow,
   type AcceptedQuoteTerms,
   type MoneyStep,
 } from './accepted-quote-terms';
+import { agreedTotalNow } from './agreed-total-and-its-changes';
+import { readOneBookingMoney } from './event-vendor-money';
 import { paymentHistory, type PaymentHistory, type PaymentLedgerRow } from './payment-history';
 import { manilaToday } from './std-views';
 import { CONFIRMED_VENDOR_STATUSES } from './events';
@@ -140,9 +143,10 @@ export async function readBookedMoney(
 
   let terms: AcceptedQuoteTerms | null = null;
   let termsUnreadable = false;
+  const booked = CONFIRMED.has(booking.status ?? '');
   // ⚡ The accepted quote and the ledger each need only the booking — asked together (speed pass 2026-11-14; was one
   // after the other). Each keeps its own refusal branch below, unchanged.
-  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines] = await Promise.all([
+  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines, now] = await Promise.all([
     booking.marketplace_vendor_id
       ? db
           .from('vendor_proposals')
@@ -165,6 +169,7 @@ export async function readBookedMoney(
     booking.package_role === 'covered' ? readPackageParts(createAdminClient(), { vendorIds: [booking.vendor_id] }) : new Map<string, PackagePart>(),
     // 📦 What was logged on the lines its package covers counts here.
     readLinePayments<PaymentLedgerRow & { vendor_id: string }>(db, booking, 'payment_id, amount_php, paid_at, method'),
+    booked && booking.marketplace_vendor_id ? readAgreedNow(db, args.eventId, booking.vendor_id) : null,
   ]);
   if (quoteRead) {
     const { data: quoteRows, error: quoteErr } = quoteRead;
@@ -213,13 +218,20 @@ export async function readBookedMoney(
     };
   }
 
-  return {
-    // Whether it is asked for at all could not be read: nothing is asked.
-    step: registered === null || parts === null ? { kind: 'unknown' } : moneyStep({
+  // 🤝 THE TOTAL IS WHAT THEY AGREED LAST: an accepted change moves it here as it does on the Budget and in the plan.
+  // Unread, it is not said, and nothing after the first payment is called due or paid in full.
+  const totalUnread = now?.unread === true;
+  if (terms && now && !now.unread) {
+    const php = agreedTotalNow(now.pricePhp ?? terms.totalCentavos / 100, now.changes);
+    if (php !== null) terms = quoteTermsNow(terms, Math.round(php * 100), ledger?.paidCentavos ?? null);
+  }
+  const step: MoneyStep =
+    registered === null || parts === null ? { kind: 'unknown' } : moneyStep({
       notTracked: registered.has(booking.vendor_id),
       part: parts.get(booking.vendor_id) ?? null,
+      ofPackage: booking.package_role === 'anchor',
       terms,
-      booked: CONFIRMED.has(booking.status ?? ''),
+      booked,
       // TODAY IN MANILA — the one clock that decides "not due yet". Never
       // `new Date()` on a due-date string: that is midnight UTC, the day
       // before in Manila.
@@ -230,10 +242,14 @@ export async function readBookedMoney(
         declinedAt: booking.deposit_declined_at,
       },
       ledger,
-    }),
+    });
+
+  return {
+    // Whether it is asked for at all could not be read: nothing is asked.
+    step: totalUnread && terms && (step.kind === 'installment_due' || step.kind === 'installment_not_due_yet' || step.kind === 'paid_in_full') ? { kind: 'unknown' } : step,
     history: paymentHistory({
       rowsOrNull: historyRows,
-      totalCentavos: terms?.totalCentavos ?? null,
+      totalCentavos: totalUnread ? null : (terms?.totalCentavos ?? null),
       viewer,
       otherName,
       supplierConfirms: Boolean(booking.marketplace_vendor_id),
@@ -251,5 +267,26 @@ export async function readBookedMoney(
       ),
     },
     firstPaymentRowId,
+  };
+}
+
+/** The booking's price and the changes accepted on it. `pricePhp` null = this viewer is not shown it; the quote's stands. */
+async function readAgreedNow(db: SupabaseClient, eventId: string, vendorId: string) {
+  const [price, lines] = await Promise.all([
+    readOneBookingMoney(db, eventId, vendorId).catch((e: Error) => e),
+    db
+      .from('event_vendor_line_items')
+      .select('amount_php, is_change_delta')
+      .eq('vendor_id', vendorId)
+      .eq('is_change_delta', true),
+  ]);
+  if (price instanceof Error || lines.error) {
+    console.error('[readBookedMoney] agreed total read refused', price instanceof Error ? price.message : lines.error?.message, { event_id: eventId });
+    return { unread: true as const };
+  }
+  return {
+    unread: false as const,
+    pricePhp: price.total_cost_php || null,
+    changes: (lines.data ?? []) as { amount_php: number | string | null; is_change_delta: boolean | null }[],
   };
 }

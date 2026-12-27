@@ -40,7 +40,7 @@ test('🪫 every card that reads says "Couldn\'t load" on a refusal — never an
   }
   // …and the actions keep "none" and "refused" apart.
   const actions = read(`${CARDS}/card-calls.ts`);
-  assert.match(actions, /if \(!q\) return \{ ok: true, quote: null \}/);
+  assert.match(actions, /if \(!q\) return \{ ok: true, quote: null, refused: /);
   assert.match(actions, /if \(qErr \|\| floorRes\.error \|\| gate\.error\) return refused\(/, 'a refused floor (or S5 gate) read must not pass as "no floor"');
 });
 

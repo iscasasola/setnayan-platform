@@ -98,6 +98,7 @@ import { isCanonicalService, VENDOR_CATEGORY_LABEL, type VendorCategory } from '
 import { PAX_UNREAD, PAX_UNREAD_WORDS, priceablePax, resolveLivePax, fetchVendorPaxProposals } from '@/lib/pax';
 import { standingQuoteFollowsGuestList } from '@/lib/quote-pax-follow.server';
 import {
+  fetchThreadChangeOrders,
   fetchThreadPayments,
   paxProposalsToGuestCounts,
   fetchLiveQuoteTotalPhp,
@@ -109,9 +110,12 @@ import {
 } from '@/lib/vendor-service-payment-schedules.server';
 import { acceptPaxSurcharge, declinePaxSurcharge } from './pax-actions';
 import { confirmVendorPayment, refuseVendorPayment } from './pay-confirm-actions';
-import { vendorAgreeToLock, vendorDeclineLock, vendorWaitlistTheAsk } from '../../clients/[eventId]/actions';
+import { vendorAgreeToLock, vendorDeclineLock, vendorRespondChangeOrder, vendorWaitlistTheAsk } from '../../clients/[eventId]/actions';
 import { readDayCheck } from '@/lib/day-check.server';
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
+import { NO_NEW_QUOTE } from '@/lib/no-new-quote-words';
+import { readAskedPackages } from '@/lib/booked-packages';
+import { wantsToBookWords } from '@/lib/client-words';
 import {
   forecastForBooking,
   resolveBookingFeeStanding,
@@ -251,8 +255,7 @@ const PROPOSAL_NOTICE: Record<string, string> = {
     'Say yes to this inquiry first — a quote goes on an open conversation. Nothing was sent; your quote is kept on this device.',
   // S5 · a new quote would replace an ACCEPTED one that the booking already
   // rests on. Name the door that IS open instead of saying "failed".
-  proposal_deal_locked:
-    'This booking is already locked at the accepted quote — changes to it go through a change order, not a new quote.',
+  proposal_deal_locked: NO_NEW_QUOTE.deal_locked,
   proposal_gift_refused:
     'Your gifts on that quote didn’t fit — over this booking’s gift limit, or more than your stock. Check them and send again.',
   // 📅 No lifetime quotation (2026-11-09).
@@ -268,8 +271,7 @@ const PROPOSAL_NOTICE: Record<string, string> = {
   // 🪪 UNICHAT ＋ P1 — a ＋ tool needs a verified shop (lib/shop-plus-gate.ts).
   proposal_plus_unverified: `${PLUS_NEEDS_VERIFIED} Nothing was sent.`,
   proposal_plus_unknown: `${PLUS_GATE_UNKNOWN} Nothing was sent.`,
-  proposal_lock_requested:
-    'The couple has asked to lock at the quote they accepted. Agree or decline that request on your Today page first — a new quote can’t replace it while it’s open.',
+  proposal_lock_requested: NO_NEW_QUOTE.lock_requested,
   // Won & Lost Reasons capture (Wave 6) — its words live in `_lib/outcome-notice.ts`, shared with the stay door.
   ...OUTCOME_NOTICE,
 };
@@ -900,6 +902,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       eventId: thread.event_id,
       vendorProfileId: profile.vendor_profile_id,
     }),
+    fetchThreadChangeOrders({ adminClient: paxAdmin, eventId: thread.event_id, vendorProfileId: profile.vendor_profile_id }),
   ]);
 
   // Service/category of the inquiry — the first recorded interest chip (the
@@ -970,6 +973,11 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   })();
   // 🧭 …and whether the asked-for service is on PLAN hold (owner 2026-11-06, SERVICES LIFE CYCLE) — then the panel
   // offers "Pick which stay on" in place of Agree. Started beside the day read; awaited after the batch.
+  // 📦 The package they asked for, by its name and total, as the notice and Today say it.
+  const askedPackageRead = (async () => {
+    const id = (await lockHandshakeRead)?.eventVendorId;
+    return id ? (await readAskedPackages(paxAdmin, { vendorIds: [id] })).get(id) ?? null : null;
+  })();
   const heldServiceRead = (async () => {
     const lockHandshake = await lockHandshakeRead;
     return lockHandshake?.state === 'requested' && lockHandshake.eventVendorId
@@ -1233,7 +1241,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     paxProposals,
     dateDemand,
     railStage,
-    [decisionPayments, liveQuoteTotalPhp],
+    [decisionPayments, liveQuoteTotalPhp, decisionChangeOrders],
     railService,
     budgetBands,
     lockHandshake,
@@ -1283,6 +1291,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // 🤝 Registered after the event: no plan is drawn, as no payment is asked for.
   const planProgress = plansUnread || bookedMoney.step.kind === 'not_tracked' ? [] : planRead.plans;
   const heldAskService = await heldServiceRead;
+  const askedPackage = await askedPackageRead;
   const askFacts = await askFactsRead;
   const [chatPins, callTimeShown] = await Promise.all([chatPinsRead, callTimeShownRead]);
 
@@ -1626,6 +1635,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           dayCheck={dayCheck}
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldAskService}
+          askedPackage={askedPackage}
           giftBasis={askFacts?.giftBasis ?? null}
           askTotalPhp={askFacts?.totalPhp ?? null}
         />
@@ -1658,13 +1668,14 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     'log-outcome': outcomeCapture,
   });
   const toolNodes = toolNodesFor(composeMode);
+  const askTitle = askedPackage ? wantsToBookWords(coupleLabel, askedPackage.name) : 'They asked to book you';
   // 📌 The open booking ask as a pin fact (Build 3) — keyed by its own deadline, so a NEW ask is a new blocker.
   const askPin: PinFact | null =
     askOpen && lockHandshake?.eventVendorId
       ? {
           key: `booking_ask:${lockHandshake.eventVendorId}:${lockHandshake.expiresAt ?? 'open'}`,
           kind: 'booking_ask',
-          title: 'They asked to book you',
+          title: askTitle,
           answerer: 'you',
           themName: coupleLabel,
           sinceMs: 0,
@@ -1698,7 +1709,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       return {
         ...base,
         topic: 'quote' as const,
-        title: 'They asked to book you',
+        title: askTitle,
         why: 'Nothing is booked, and their date is not held for you, until you answer.',
         action: (
           <>
@@ -1717,6 +1728,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               dayCheck={dayCheck}
               waitlistAsk={vendorWaitlistTheAsk}
               heldService={heldAskService}
+              askedPackage={askedPackage}
               giftBasis={askFacts?.giftBasis ?? null}
               askTotalPhp={askFacts?.totalPhp ?? null}
             />
@@ -2006,6 +2018,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     refusePayment: refuseVendorPayment,
     applySurcharge: acceptPaxSurcharge,
     holdPrice: declinePaxSurcharge,
+    answerChange: vendorRespondChangeOrder,
     // The answer to a booking ask — the SAME two actions the Overview and the client page post (2026-09-19).
     agreeLock: vendorAgreeToLock,
     declineLock: vendorDeclineLock,
@@ -2579,6 +2592,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             eventDate={event?.event_date ?? null}
             standing={threadStanding}
             decisionPayments={decisionPayments}
+            decisionChangeOrders={decisionChangeOrders}
             decisionGuestCounts={decisionGuestCounts}
             initialView={initialView}
             // 💬 ONE CHAT THAT HOLDS EVERYTHING (owner 19 Nov 2026) — only inside the client page: the strip on top, the
@@ -2688,8 +2702,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           },
           payments: decisionPayments,
           guestCounts: decisionGuestCounts,
+          changeOrders: decisionChangeOrders ?? [],
         })}
-        partial={versions == null || decisionCards.refused}
+        partial={versions == null || decisionChangeOrders === null || decisionCards.refused}
         reply={{
           threadId,
           eventId: thread.event_id,

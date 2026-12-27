@@ -177,6 +177,7 @@ export function MoneyLab({ state, next, open, mpage, wallet: walletState }: { st
           windowHref,
           rows: paginate(picture.rows, mpage),
           openCount: picture.openCount,
+          toConfirm: 1,
           rowHref: () => '/dev/supplier-lab?s=people',
           pager: { param: 'mpage', keep: `s=${state}${next ? `&next=${next}` : ''}` },
           retryHref: base,

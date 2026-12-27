@@ -108,6 +108,8 @@ type Props = {
    * first-payment card it always was.
    */
   step?: MoneyStep | null;
+  /** The payment plan is drawn beside this card, so it never says that no amount is set. */
+  planShown?: boolean;
   /** 📦 Where a line of a booked package is paid. Null for anybody who isn't a host. */
   mainLineHref?: string | null;
   /**
@@ -150,6 +152,7 @@ export function DepositReservation({
   requestedFirstPaymentSentence = null,
   requestedTermsUnreadable = false,
   step = null,
+  planShown = false,
   mainLineHref = null,
   history = null,
   compact = false,
@@ -190,7 +193,7 @@ export function DepositReservation({
   // The one sentence for this state — `moneyStepLine`, the same helper the
   // supplier's client page and both chat cards read. In the chat card the
   // frame already prints it, so it is not printed twice.
-  const stepLine = step && !compact ? moneyStepLine(step, 'couple', vendorName) : null;
+  const stepLine = step && !compact ? moneyStepLine(step, 'couple', vendorName, { planShown }) : null;
   // Money already on the ledger with no first payment recorded: the next step
   // is the next installment (`decideDepositRecord` will not re-record it), so
   // the first-payment form must not be offered on top of it.
@@ -554,7 +557,7 @@ export function DepositReservation({
           vendorId={vendorId}
           vendorName={vendorName}
           label={later.label}
-          line={stepLine}
+          line={stepLine ?? (compact ? null : '')}
           overdue={later.overdue}
           amountCentavos={later.amountCentavos}
         />
@@ -622,7 +625,7 @@ function LaterInstallment({
   vendorId: string;
   vendorName: string;
   label: string;
-  /** The state's sentence from `moneyStepLine`; falls back to `label`. */
+  /** The state's sentence from `moneyStepLine`; null falls back to `label`, '' says nothing (the plan beside it does). */
   line?: string | null;
   amountCentavos: number | null;
   notDueYet?: boolean;
@@ -661,12 +664,12 @@ function LaterInstallment({
 
   return (
     <div className="space-y-2 border-t border-[color:var(--m-line)] pt-2">
-      <p
+      {line === '' ? null : <p
         className="text-[13px] font-medium leading-snug text-[color:var(--m-slate-2)]"
         style={overdue && !notDueYet ? { color: 'rgb(var(--color-warn))' } : undefined}
       >
         {line ?? `${label}${amountCentavos !== null ? ` · ${pesoFromCentavos(amountCentavos)}` : ''}`}
-      </p>
+      </p>}
       {readOnly ? null : <p className="sr-only">Pay {vendorName}, then record it.</p>}
       {readOnly ? null : !open ? (
         notDueYet ? (

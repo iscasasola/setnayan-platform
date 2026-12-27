@@ -43,6 +43,7 @@ import { formatCount } from '@/lib/format-number';
 import { dayMonth, formatLongDate } from '@/lib/format-date';
 import { formatCentavosPhp, formatPhp } from '@/lib/php';
 import { waitingAge } from '@/lib/waiting-age';
+import { changeOrderAmountPhrase } from '@/lib/change-order-notice';
 import { dateChangeWhen } from '@/lib/date-change';
 
 export type SupplierNextKind =
@@ -208,6 +209,22 @@ export function answerNext(card: WhatsNewCard, since: Date | null, now: number):
         body: join([card.eventDate ? formatLongDate(card.eventDate) : null, 'They logged a payment to you']) + '.',
         action: 'Check the payment',
         target: { to: 'card', eventId: card.eventId, tab: 'quote' },
+      };
+    case 'later_payment':
+      return {
+        kind: 'answer',
+        title: `Confirm ${card.coupleName}’s payment`,
+        body: join([formatPhp(card.amountPhp), 'They logged a payment to you']) + '.',
+        action: 'Check the payment',
+        target: { to: 'card', eventId: card.eventId, tab: 'payments' },
+      };
+    case 'change_order':
+      return {
+        kind: 'answer',
+        title: 'Answer a change',
+        body: join([card.coupleName, changeAskPhrase(card)]) + '.',
+        action: 'Answer',
+        target: { to: 'card', eventId: card.eventId, tab: 'schedule' },
       };
     case 'date_change':
       return {
@@ -443,6 +460,8 @@ const ANSWER_LOOK: Record<WhatsNewCard['kind'], { tone: SupplierTone; icon: Supp
   lock_request: { tone: 'brand', icon: 'check' },
   lock: { tone: 'brand', icon: 'check' },
   mark_complete: { tone: 'brand', icon: 'check' },
+  later_payment: { tone: 'brand', icon: 'check' },
+  change_order: { tone: 'brand', icon: 'check' },
   date_change: { tone: 'brand', icon: 'check' },
   // Removing an event: the Next button only OPENS the answer (its row, where "Agree to remove it" is the delete look).
   delete_request: { tone: 'brand', icon: 'forward' },
@@ -662,6 +681,8 @@ export function nextWho(next: SupplierNext, answer: WhatsNewCard | null): string
   switch (answer.kind) {
     case 'lock_request':
     case 'lock':
+    case 'later_payment':
+    case 'change_order':
     case 'date_change':
     case 'message':
     case 'meeting':
@@ -678,6 +699,11 @@ export function nextWho(next: SupplierNext, answer: WhatsNewCard | null): string
     default:
       return null;
   }
+}
+
+/** "adds ₱12,000 to the total", or the change's own name when it moves no money. */
+export function changeAskPhrase(card: { title: string | null; deltaPhp: number }): string {
+  return changeOrderAmountPhrase(card.deltaPhp) || card.title?.trim() || 'they propose a change';
 }
 
 /** The icon a row wears (the prototype's round icon, `ICON_BY`) — named as data; the component draws it. */
@@ -740,6 +766,10 @@ export function todayRowWords(card: WhatsNewCard, now: number): TodayRowWords {
       return { label: 'Agree to this booking', line: join([card.coupleName, shortDay(card.eventDate)]), icon: 'check', lineTone: 'warn' };
     case 'lock':
       return { label: 'Confirm a payment', line: join([card.coupleName, shortDay(card.eventDate), 'they logged it']), icon: 'peso', lineTone: 'warn' };
+    case 'later_payment':
+      return { label: 'Confirm a payment', line: join([card.coupleName, `they logged ${formatPhp(card.amountPhp)}`]), icon: 'peso', lineTone: 'warn' };
+    case 'change_order':
+      return { label: 'Answer a change', line: join([card.coupleName, changeAskPhrase(card)]), icon: 'file', lineTone: 'warn' };
     case 'date_change': {
       const left = daysLeft(card.dueAt, now);
       return {
@@ -922,6 +952,7 @@ export function needKindOf(kind: WhatsNewCard['kind']): TodayNeedKind {
     case 'message':
       return 'messages';
     case 'lock':
+    case 'later_payment':
       return 'payments';
     case 'meeting':
       return 'meetings';
@@ -932,6 +963,7 @@ export function needKindOf(kind: WhatsNewCard['kind']): TodayNeedKind {
       return 'reviews';
     case 'lock_request':
     case 'date_change':
+    case 'change_order':
     case 'delete_request':
     case 'mark_complete':
     case 'lock_request_lapsed':

@@ -36,7 +36,7 @@ import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
-import { packageLinePaymentRefusal } from '@/lib/package-part.server';
+import { packageLinePaymentRefusal, readPackagePrice } from '@/lib/package-part.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
@@ -112,10 +112,13 @@ import { closingCopy } from '@/lib/thread-closing-copy';
 import { freezePaymentPlanAtBooking } from '@/lib/booking-payment-plan.server';
 import {
   changeOrderAnsweredNotice,
+  changeOrderLine,
   changeOrderProposedNotice,
   type ChangeOrderForNotice,
 } from '@/lib/change-order-notice';
 import { readChangeOrderJustRaised } from '@/lib/change-order-notice.server';
+import { postThreadSystemLine } from '@/lib/chat-system-line.server';
+import { vendorClientTabHref } from '@/lib/vendor-client-return';
 import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
 import { isBudgetBuildEnabled } from '@/lib/budget-build';
 import { computeLockImpact, type LockImpact } from '@/lib/lock-impact';
@@ -292,6 +295,16 @@ export async function updateVendorCosts(formData: FormData) {
     });
   }
 
+  // 📦 A package settles the price the same way. On its main line the total stands and the rest of the form saves; on a
+  // line it covers, only the crew is written.
+  let packageSettlesPrice = false;
+  if (existingRow) {
+    const by = await readPackagePrice(createAdminClient(), vendorId);
+    if (by === null) throw new Error('We couldn’t check whether this supplier is part of a package, so nothing was saved. Please try again.');
+    packageSettlesPrice = by === 'booked' || by === 'asked';
+    if (by !== 'none') quoteSettlesPrice = by === 'covered';
+  }
+
   // Crew-meal coverage (2026-07-09): when the couple marks this vendor's crew as
   // fed by the event's crew-meal provider, its own crew-meal line
   // (food_allowance_php) is SUPERSEDED — nulled here so the budget rollup counts
@@ -324,6 +337,7 @@ export async function updateVendorCosts(formData: FormData) {
   const { payload: updatePayload, totalChanged } = bookingCostWrite({
     priceOnly,
     quoteSettlesPrice,
+    packageSettlesPrice,
     existing,
     newTotal,
     transport: parseMoney(formData.get('transport_php')),
@@ -5313,6 +5327,12 @@ export async function raiseChangeOrder(
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
+    const asked = await readChangeOrderJustRaised(createAdminClient(), { eventVendorId: vendorId, raisedByUserId: user.id });
+    await postThreadSystemLine(createAdminClient(), {
+      eventId,
+      vendorProfileId: ev.marketplace_vendor_id,
+      body: changeOrderLine('asked', asked, title),
+    });
     const { data: vp } = await createAdminClient()
       .from('vendor_profiles')
       .select('user_id')
@@ -5326,10 +5346,7 @@ export async function raiseChangeOrder(
       // the row, never taken from the form.
       const notice = changeOrderProposedNotice({
         from: 'couple',
-        row: await readChangeOrderJustRaised(createAdminClient(), {
-          eventVendorId: vendorId,
-          raisedByUserId: user.id,
-        }),
+        row: asked,
         typedTitle: title,
       });
       await emitNotification({
@@ -5337,7 +5354,7 @@ export async function raiseChangeOrder(
         type: 'change_order_proposed',
         title: notice.title,
         body: notice.body,
-        relatedUrl: routes.vendorDashboard.clients.detail(eventId),
+        relatedUrl: vendorClientTabHref(eventId, 'schedule'),
         eventId,
       });
     }
@@ -5398,6 +5415,11 @@ export async function respondChangeOrder(
       .maybeSingle();
     const vendorProfileId = (co as { vendor_profile_id?: string } | null)?.vendor_profile_id ?? null;
     if (vendorProfileId) {
+      await postThreadSystemLine(createAdminClient(), {
+        eventId,
+        vendorProfileId,
+        body: changeOrderLine(decision === 'accept' ? 'accepted' : 'declined', co as ChangeOrderForNotice),
+      });
       const { data: vp } = await createAdminClient()
         .from('vendor_profiles')
         .select('user_id')
@@ -5415,7 +5437,7 @@ export async function respondChangeOrder(
           type: 'change_order_answered',
           title: notice.title,
           body: notice.body,
-          relatedUrl: routes.vendorDashboard.clients.detail(eventId),
+          relatedUrl: vendorClientTabHref(eventId, 'schedule'),
           eventId,
         });
       }

@@ -78,6 +78,74 @@ export async function readDepositsAwaitingAcknowledgement(
   return { rows: read.rows as DepositAwaitingRow[], error: read.error, complete: read.complete };
 }
 
+export type LaterPaymentRow = {
+  payment_id: string;
+  event_id: string;
+  amount_php: number | string | null;
+  method: string | null;
+  proof_r2_key: string | null;
+  created_at: string;
+};
+
+/** Payments after the first one that a couple logged and this shop neither confirmed nor refused, oldest first. */
+export async function readLaterPaymentsAwaiting(admin: SupabaseClient, vendorProfileId: string): Promise<DeskRead<LaterPaymentRow>> {
+  const read = await readAllPages(
+    async (from, to) => {
+      const { data, error, count } = await admin
+        .from('event_vendor_payments')
+        .select(
+          'payment_id, event_id, amount_php, method, proof_r2_key, created_at, booking:event_vendors!event_vendor_payments_vendor_id_fkey!inner(marketplace_vendor_id, archived_at)',
+          { count: 'exact' },
+        )
+        .eq('booking.marketplace_vendor_id', vendorProfileId)
+        .is('booking.archived_at', null)
+        .eq('is_deposit_record', false)
+        .is('vendor_confirmed_at', null)
+        .is('payment_refused_at', null)
+        .order('created_at', { ascending: true })
+        .order('payment_id', { ascending: true })
+        .range(from, to);
+      return { rows: data ?? null, error: error ? error.message : null, total: count };
+    },
+    { pageSize: PAGE },
+  );
+  return { rows: read.rows as unknown as LaterPaymentRow[], error: read.error, complete: read.complete };
+}
+
+export type ChangeOrderAskRow = {
+  change_order_id: string;
+  event_id: string;
+  title: string | null;
+  description: string | null;
+  delta_amount_php: number | string;
+  created_at: string;
+};
+
+/** Changes a couple proposed on a booking of this shop, still waiting for its yes or no, oldest first. */
+export async function readChangeOrderAsks(admin: SupabaseClient, vendorProfileId: string): Promise<DeskRead<ChangeOrderAskRow>> {
+  const read = await readAllPages(
+    async (from, to) => {
+      const { data, error, count } = await admin
+        .from('vendor_change_orders')
+        .select(
+          'change_order_id, event_id, title, description, delta_amount_php, created_at, booking:event_vendors!vendor_change_orders_event_vendor_id_fkey!inner(marketplace_vendor_id, archived_at)',
+          { count: 'exact' },
+        )
+        .eq('booking.marketplace_vendor_id', vendorProfileId)
+        .is('booking.archived_at', null)
+        .eq('raised_by', 'couple')
+        .eq('status', 'proposed')
+        .not('event_id', 'is', null)
+        .order('created_at', { ascending: true })
+        .order('change_order_id', { ascending: true })
+        .range(from, to);
+      return { rows: data ?? null, error: error ? error.message : null, total: count };
+    },
+    { pageSize: PAGE },
+  );
+  return { rows: read.rows as unknown as ChangeOrderAskRow[], error: read.error, complete: read.complete };
+}
+
 /**
  * Claims this shop already ANSWERED with "it never arrived". Its own read (not
  * a filter on the one above) so the answered set is a separate fact; an

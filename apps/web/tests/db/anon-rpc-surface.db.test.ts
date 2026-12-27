@@ -186,3 +186,66 @@ test('the `unreviewed` escape hatch is closed — the backlog reached zero', asy
       `a secret token, an ownership lookup, a trigger-depth check — or revoke the grant.`,
   );
 });
+
+/*
+ * ✍️ THE ONES THAT WRITE — a written list that may only get shorter. The file above says why each function may be run without
+ * an account; that is a reason, not a wish for more of them. A function that WRITES is given to the roles that call it by
+ * name. A new one here means its migration did not say who runs it.
+ */
+const WRITES_AND_MAY_BE_RUN_BY_ANYONE = [
+  'acquire_seating_editor_lock',
+  'create_vendor_subscription',
+  'link_creator_offer_deliverable',
+  'offer_creator_reach_hold',
+  'panood_camera_heartbeat',
+  'panood_claim_camera',
+  'papic_claim_seat',
+  'papic_create_vendor_challenge',
+  'papic_review_vendor_challenge',
+  'papic_tag_capture',
+  'recompute_market_funnel_bands',
+  'refresh_demand_radar_rollups',
+  'refresh_seating_editor_lock',
+  'refund_displaced_inquiry_unlock',
+  'reject_vendor_subscription',
+  'release_schedule_pools',
+  'release_seating_editor_lock',
+  'resolve_schedule_pool',
+  'set_vendor_calendar_day_state',
+  'unlock_vendor_event_free',
+  'unlock_vendor_event_hold',
+  'vendor_cancel_admin_motion',
+  'vendor_claim_locked_qr',
+  'vendor_delete_cocktail_booth',
+  'vendor_delete_sign',
+  'vendor_move_cocktail_booth',
+  'vendor_move_sign',
+  'vendor_propose_admin_motion',
+  'vendor_set_booth_poster',
+  'vendor_set_booth_studio_content',
+  'vendor_upsert_cocktail_booth',
+  'vendor_upsert_sign',
+  'vendor_vote_admin_motion',
+];
+
+test('a function that writes is not given to everybody: the list only gets shorter', async () => {
+  const { rows } = await db.query<{ proname: string }>(`
+    SELECT DISTINCT p.proname
+      FROM pg_proc p
+     WHERE p.pronamespace = 'public'::regnamespace
+       AND p.prosecdef
+       AND p.prorettype <> 'trigger'::regtype
+       AND has_function_privilege('anon', p.oid, 'EXECUTE')
+       AND p.prosrc ~* '(insert\\s+into|update\\s+(only\\s+)?[a-z_."]+\\s+(as\\s+)?[a-z_]*\\s*set|delete\\s+from|truncate|refresh\\s+materialized)'
+     ORDER BY p.proname
+  `);
+  const live = rows.map((r) => r.proname);
+  assert.ok(live.length > 5, 'the search for functions that write found next to nothing — it no longer works');
+  const listed = new Set(WRITES_AND_MAY_BE_RUN_BY_ANYONE);
+  assert.deepEqual(
+    live.filter((f) => !listed.has(f)),
+    [],
+    'these write and may be run without an account. In their migration: REVOKE ALL ON FUNCTION … FROM PUBLIC, anon; then GRANT EXECUTE … TO the roles that call it. Do not add them here.',
+  );
+  assert.deepEqual(WRITES_AND_MAY_BE_RUN_BY_ANYONE.filter((f) => !live.includes(f)), [], 'closed since — take them off the list, so they stay closed');
+});

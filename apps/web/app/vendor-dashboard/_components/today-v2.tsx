@@ -3,11 +3,13 @@ import { Badge } from '@/app/_components/badge';
 import { ActionButton } from '@/components/action-button';
 import { RowIcon, TodayDoneRow, TodayEyebrow, TodayNoteRow, TodayRow, nextHref } from './supplier-today-first-screen';
 import {
+  ChangeOrderBody,
   ContractDraftBody,
   DateChangeBody,
   DeleteRequestBody,
   DisputeBody,
   InquiryBody,
+  LaterPaymentBody,
   LockBody,
   LockRequestBody,
   LockRequestLapsedBody,
@@ -53,7 +55,9 @@ import {
   vendorDeclineLock,
   vendorMarkServiceComplete,
   vendorRejectDeposit,
+  vendorRespondChangeOrder,
 } from '../clients/[eventId]/actions';
+import { confirmVendorPayment, refuseVendorPayment } from '../messages/[threadId]/pay-confirm-actions';
 import { respondAppointment } from '@/app/_components/appointments-actions';
 import { acceptInquiry, declineInquiry } from '@/lib/chat-actions';
 
@@ -87,6 +91,10 @@ function QuickBody({ card, a }: { card: WhatsNewCard; a: TodayV2Answers }) {
       return <ReviewBody card={card} postReviewReply={postVendorReply} />;
     case 'lock':
       return <LockBody card={card} confirmLock={vendorAcknowledgeDeposit} rejectLock={vendorRejectDeposit} />;
+    case 'later_payment':
+      return <LaterPaymentBody card={card} confirm={confirmVendorPayment} refuse={refuseVendorPayment} />;
+    case 'change_order':
+      return <ChangeOrderBody card={card} answer={vendorRespondChangeOrder} />;
     case 'date_change':
       return <DateChangeBody card={card} answerDateChange={vendorAnswerDateChange} />;
     case 'mark_complete': {

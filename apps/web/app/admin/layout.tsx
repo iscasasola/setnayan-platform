@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import { AdminPowersProvider } from '@/app/admin/_components/area-fence';
 import { getAdminPowersFor } from '@/lib/admin/can.server';
 import { getUserRow } from '@/lib/user-row';

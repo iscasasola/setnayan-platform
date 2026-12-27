@@ -136,6 +136,47 @@ export function guestSessionTokenStillCurrent(guestId: string, qrToken: string):
 /** TEST ONLY — forget every remembered answer. */
 export function forgetRecentGuestSessionChecksForTest(): void {
   recentYes.clear();
+  polledYes.clear();
+}
+
+/** The one read behind a pass: the guest's row as it is now. */
+function readPassRow(guestId: string) {
+  return createAdminClient().from('guests').select('qr_token, entry_source').eq('guest_id', guestId).is('deleted_at', null).maybeSingle();
+}
+
+/** A request opens nothing until it is accepted (`requestKeyState`), and nothing again when an Accept is undone. */
+function passTokenOnTheList(row: { qr_token?: unknown; entry_source?: unknown } | null): string | null {
+  return row && row.entry_source !== REQUEST_SOURCE ? ((row.qr_token as string | null | undefined) ?? null) : null;
+}
+
+/**
+ * ⏱ THE SAME ANSWER FOR A PHONE THAT ASKS EVERY HALF MINUTE (the run of show): a "yes" is good for one minute, then the
+ * list is asked again. Only a "yes" is remembered, on one server. A read that fails is `unread`, never a "yes": inside
+ * the minute the last answer still stands, after it the caller refuses.
+ */
+export const PASS_POLL_MS = 60_000;
+const polledYes = new Map<string, number>();
+
+export async function passIsOnTheList(guestId: string, qrToken: string): Promise<'yes' | 'no' | 'unread'> {
+  const key = await recentYesKey(guestId, qrToken);
+  const until = key ? polledYes.get(key) : undefined;
+  if (until !== undefined && until > Date.now()) return 'yes';
+  if (key) polledYes.delete(key);
+  try {
+    const { data, error } = await readPassRow(guestId);
+    if (error) {
+      console.error('[supabase-error] lib/guest-session.ts · from:guests.select', error);
+      return 'unread';
+    }
+    if (!guestSessionSurvivesTokenCheck({ cookieToken: qrToken, dbToken: passTokenOnTheList(data), lookupFailed: false })) return 'no';
+    if (key) {
+      polledYes.set(key, Date.now() + PASS_POLL_MS);
+      if (polledYes.size > RECENT_YES_MAX) polledYes.delete(polledYes.keys().next().value as string);
+    }
+    return 'yes';
+  } catch {
+    return 'unread';
+  }
 }
 
 const sessionTokenMatchesDb = cache(
@@ -155,13 +196,7 @@ const sessionTokenMatchesDb = cache(
       return answer;
     };
     try {
-      const admin = createAdminClient();
-      const { data, error } = await admin
-        .from('guests')
-        .select('qr_token, entry_source')
-        .eq('guest_id', guestId)
-        .is('deleted_at', null)
-        .maybeSingle();
+      const { data, error } = await readPassRow(guestId);
       // ⚠ `error` is a lookup that did not COMPLETE — fail open. A completed
       // lookup that found no row is `data === null`, which is a definitive
       // answer and revokes. The pure rule keeps those two apart.
@@ -175,8 +210,7 @@ const sessionTokenMatchesDb = cache(
       return remember(
         guestSessionSurvivesTokenCheck({
           cookieToken: qrToken,
-          // A request opens nothing until it is accepted (`requestKeyState`), and nothing again when an Accept is undone.
-          dbToken: data?.entry_source === REQUEST_SOURCE ? null : ((data?.qr_token as string | null | undefined) ?? null),
+          dbToken: passTokenOnTheList(data),
           lookupFailed: false,
         }),
         true,

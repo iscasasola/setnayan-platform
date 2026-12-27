@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { askTheEventsDoor } from '@/app/[slug]/_lib/event-door.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { displayUrlForGuestPhoto, displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveBoothStudioContent } from '@/lib/booth-studio';
@@ -123,6 +124,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   // The guest's personal token (from their invite link) authenticates "you" —
   // the only path that surfaces names. Absent → an anonymous, name-free scene.
   const token = new URL(req.url).searchParams.get('t')?.trim() || null;
+
+  // 🚪 The page's own door. "Not for you" is the answer of a room that is not up — what a missing event answers too.
+  const door = await askTheEventsDoor(slug);
+  if (door.kind === 'unread') return NextResponse.json({ error: 'unavailable' }, { status: 503 });
+  if (door.kind === 'no') return NextResponse.json({ published: false });
 
   const admin = createAdminClient();
   const [{ data, error }, eventRow] = await Promise.all([

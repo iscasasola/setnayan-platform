@@ -23,7 +23,7 @@ import { PickedNavContext } from '@/app/_components/picked/picked-nav';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { TEMPLATE_MONEY, TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
-import { PLAN_FOLD_SEEN_KEY, planFoldLine, planFoldOpensFor } from '@/lib/chat-plan-fold';
+import { PLAN_FOLD_SEEN_KEY, paymentsFoldLine, planFoldLine, planFoldOpensFor } from '@/lib/chat-plan-fold';
 import { createClient } from '@/lib/supabase/client';
 import { pauseWhileHidden } from '@/lib/tab-return';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -357,7 +357,7 @@ export function VendorPaymentLive({
     const lead = planViews[0];
     const line = lead
       ? planFoldLine(lead.rollup, lead.cleared, lead.steps.length > 0, todayIso)
-      : `${peso(pending.reduce((sum, p) => sum + p.amountPhp, 0))} to confirm`;
+      : paymentsFoldLine(pending);
     return (
       <div className="bg-cream px-3 py-0.5 sm:px-4" data-chat-plan-fold={foldOpen ? 'open' : 'closed'} data-chat-pin-open={foldOpen ? '' : undefined}>
         <button

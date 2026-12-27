@@ -8,6 +8,7 @@
  * event's vendors surface with the new booking already locked in.
  */
 
+import { packageIsOnlyAskedFor } from '@/lib/package-only-asked-for.server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -139,6 +140,11 @@ export async function claimLockedQr(formData: FormData): Promise<void> {
       if (threadId) redirect(routes.dashboard.messages.detail(eventId, threadId));
     }
     redirect(`/dashboard/${eventId}/vendors?locked=1`);
+  }
+  if (verdict === 'package_here') {
+    const { data: code } = await createAdminClient().from('vendor_locked_qr_tokens').select('vendor_profile_id').eq('token', token).maybeSingle();
+    const shop = (code as { vendor_profile_id?: string } | null)?.vendor_profile_id;
+    if (shop && (await packageIsOnlyAskedFor({ eventId, vendorProfileId: shop }))) backToLock(token, 'package_asked');
   }
   // taken | void | invalid | not_your_event | unauthenticated | date_full (A6-71: the first registered claim won the date)
   backToLock(token, verdict);

@@ -12,7 +12,7 @@
  *
  * Held by `lib/vendor-plan-rows.test.ts`.
  */
-import { planBookingFeeSentence } from './booking-fee';
+import { planBookingFeeSentence, unverifiedBookingFeeScheduleSummary } from './booking-fee';
 import { planRenewal } from './plan-renewal-words';
 import { ordinalWord, type BookingFeeStanding } from './booking-fee-disclosure';
 import { FREE_HELPER_SEATS } from './vendor-free-helper';
@@ -150,9 +150,9 @@ function chatbotLine(tier: VendorTier): string {
  * The Booking fee row — from the LIVE standing for the shop's NEXT Setnayan booking (eventId null), plus how many
  * bills are waiting. `null` = render no row (the fee system is off). An unread standing says so; it never reads as free.
  */
-/** The fee this shop pays on its next booking, in the owner's sentences: verified, or not. */
+/** The fee this shop pays on its next booking, verified or not. */
 function scheduleLine(standing: Extract<BookingFeeStanding, { schedule: unknown; unverified?: boolean }>): string {
-  return planBookingFeeSentence(standing.schedule, standing.unverified);
+  return standing.unverified ? unverifiedBookingFeeScheduleSummary(standing.schedule) : planBookingFeeSentence(standing.schedule);
 }
 
 /** The same, with a clause after it. */

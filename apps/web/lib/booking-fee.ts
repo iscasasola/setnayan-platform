@@ -292,15 +292,12 @@ export function unverifiedBookingFeeScheduleSummary(
 }
 
 /**
- * The Plan row's booking fee, as whole sentences (owner, 27 Dec 2026). When a booking is free is
+ * The Plan row's booking fee for a verified shop, as whole sentences (owner, 27 Dec 2026). When a booking is free is
  * `lib/booking-fee-who-words.ts`'s rule; every figure comes from the live schedule, so a changed setting moves them.
  */
-export function planBookingFeeSentence(schedule: BookingFeeSchedule, unverified: boolean | undefined): string {
-  const head = formatRatePct(schedule.rate);
-  const range = `The fee is at least ${formatPhpAmount(schedule.minPhp)} and at most ${formatPhpAmount(bookingFeeCapPhp(schedule))}.`;
-  return unverified
-    ? `${head} of every booking. ${range} Once you are verified, clients you bring are free.`
-    : `Free when you bring the client. Otherwise ${head} of the first ${formatPhpAmount(schedule.tier1LimitPhp)} of the booking, then ${formatRatePct(schedule.tailRate)}. ${range}`;
+export function planBookingFeeSentence(schedule: BookingFeeSchedule): string {
+  const pct = `${formatRatePct(schedule.rate)} of the first ${formatPhpAmount(schedule.tier1LimitPhp)} of the booking, then ${formatRatePct(schedule.tailRate)}`;
+  return `Free when you bring the client. Otherwise ${pct}. The fee is at least ${formatPhpAmount(schedule.minPhp)} and at most ${formatPhpAmount(bookingFeeCapPhp(schedule))}.`;
 }
 
 /**

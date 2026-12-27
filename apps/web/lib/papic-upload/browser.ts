@@ -281,3 +281,13 @@ export async function saveShot(shot: NewShot): Promise<void> {
     /* closed */
   }
 }
+
+/** Remove shots the event would not take (`PapicUploader.removeKept`) and tell other tabs. */
+export async function removeKeptShots(ids: readonly string[]): Promise<void> {
+  await papicUploader().removeKept(ids);
+  try {
+    channel?.postMessage('changed');
+  } catch {
+    /* closed */
+  }
+}

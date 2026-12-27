@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { readGuestSession } from '@/lib/guest-session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { readCameraAgain } from '@/lib/papic-camera-again';
 import { asPapicStyle } from '@/lib/papic-photo-styles';
 
-// GET /api/papic/event-look[?seat=<claim token>]
+// GET /api/papic/event-look[?seat=<claim token>][&shut=credits|host]
 //
 // 📸 The event's CURRENT Papic look, for a camera that is already open (owner ruling 13 Dec 2026: *"They can set it
 // anytime. So if in the middle of the event they changed the filter, everybody gets that filter."*). The camera asks
@@ -16,7 +17,10 @@ import { asPapicStyle } from '@/lib/papic-photo-styles';
 //     (paparazzi_seats_claimer_read) returns the row only to its claimer, exactly as the seat page reads it.
 // One tiny read of `events.papic_style` on the admin client (a guest has no RLS session). Nothing is written.
 //
-// → { style } · 401 no session · 404 no such seat · 500 a failed read (the camera keeps its last look).
+// 🔁 A camera that is shut adds why (`shut=`), and the answer says whether it may start again (lib/papic-camera-again.ts):
+// one read while nothing changed. It opens the screen only — the record step still judges every shot.
+//
+// → { style, camera? } · 401 no session · 404 no such seat · 500 a failed read (the camera keeps its last look).
 
 export const dynamic = 'force-dynamic';
 
@@ -44,8 +48,11 @@ async function seatEventId(token: string): Promise<{ eventId: string } | { statu
 }
 
 export async function GET(req: Request) {
-  const seat = new URL(req.url).searchParams.get('seat');
+  const asked = new URL(req.url).searchParams;
+  const seat = asked.get('seat');
+  const shut = asked.get('shut');
   let eventId: string;
+  let guestId: string | null = null;
   if (seat) {
     if (seat.length > 200) return json({ error: 'bad_request' }, 400);
     const who = await seatEventId(seat);
@@ -55,13 +62,14 @@ export async function GET(req: Request) {
     const session = await readGuestSession();
     if (!session) return json({ error: 'no_session' }, 401);
     eventId = session.event_id;
+    guestId = session.guest_id;
   }
 
-  const { data, error } = await createAdminClient()
-    .from('events')
-    .select('papic_style')
-    .eq('event_id', eventId)
-    .maybeSingle();
+  const admin = createAdminClient();
+  const [{ data, error }, camera] = await Promise.all([
+    admin.from('events').select('papic_style').eq('event_id', eventId).maybeSingle(),
+    shut === 'credits' || shut === 'host' ? readCameraAgain(admin, eventId, guestId, shut) : null,
+  ]);
   // 🔌 A failed read is a failure, never "ORIG": the camera keeps the look it has.
   if (error) {
     console.error('[supabase-error] app/api/papic/event-look/route.ts · events.select', error);
@@ -69,5 +77,5 @@ export async function GET(req: Request) {
   }
   if (!data) return json({ error: 'not_found' }, 404);
   // An unset look is the event's real look (ORIG), exactly as the camera page reads it at load.
-  return json({ style: asPapicStyle((data as { papic_style?: string | null }).papic_style) }, 200);
+  return json({ style: asPapicStyle((data as { papic_style?: string | null }).papic_style), ...(camera ? { camera } : {}) }, 200);
 }

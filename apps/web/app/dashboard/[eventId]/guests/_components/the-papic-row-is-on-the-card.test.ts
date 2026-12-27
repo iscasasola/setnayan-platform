@@ -256,9 +256,9 @@ test('5 · the writer: quiet answers in place, several guests one RPC each, the 
   assert.match(fn, /if \(guestIds\.length > ALLOTMENT_BATCH_MAX\) \{\s*if \(quiet\) return \{ refused: 'too_many', set: 0 \};/, 'one call can set any number of guests — no cap');
   assert.ok(fn.indexOf('ALLOTMENT_BATCH_MAX') < fn.indexOf('admin.rpc('), 'the cap is checked after the first RPC');
   assert.match(fn, /if \(quiet\) \{\s*if \(set > 0\) revalidateAllotmentReaders\(eventId\);/, 'a partial success does not refresh the pages that draw a camera');
-  assert.match(fn, /for \(const guestId of guestIds\) \{\s*const \{ error \} = await admin\.rpc\(ALLOTMENT_RPC\.setOne, \{/, 'not one RPC per guest');
+  assert.match(fn, /for \(const guestId of picked\.may\) \{\s*const \{ error \} = await admin\.rpc\(ALLOTMENT_RPC\.setOne, \{/, 'not one RPC per guest');
   assert.match(fn, /p_points: points,/, 'a guest’s figure is not the one target');
-  assert.match(fn, /if \(quiet\) \{\s*revalidateAllotmentReaders\(eventId\);\s*return \{ ok: true, set \};/);
+  assert.match(fn, /if \(quiet\) \{\s*revalidateAllotmentReaders\(eventId\);\s*return \{ ok: true, set, \.\.\.\(picked\.asking\.length > 0 \? \{ leftOut: /);
   assert.doesNotMatch(fn, /redirect\([^)]*\)\s*;\s*\}\s*if \(quiet\)/, 'a quiet save can still be redirected');
 });
 

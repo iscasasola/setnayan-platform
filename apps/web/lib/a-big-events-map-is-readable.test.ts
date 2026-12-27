@@ -3,7 +3,8 @@
  * pictures — the plain 4:3 one and the hall in its real shape:
  *  1. no table lies on another (the guest's own stands on top), and each can still be seen;
  *  2. a name is written only where it fits; the guest's own table and the entrance always are;
- *  3. an ordinary event (up to 30 tables) is drawn exactly as before.
+ *  3. up to 14 tables the plain picture is drawn exactly as before (a hall in its real shape: up to 30);
+ *  4. from 15 to 30 the plain picture's tables stand clear of each other and every one keeps its name.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,8 +60,36 @@ for (const [name, extra] of [['the plain picture', {}], ['the hall in its real s
   });
 }
 
+for (const look of ['theme', 'plain']) {
+  test(`4 · 15, 20 and 30 tables on the plain picture (${look}): none lies on another, every one keeps its name`, async () => {
+    for (const n of [15, 20, 30]) {
+      const { html, marks } = await draw(n, 't8', { look });
+      const others = marks.filter((m) => m.id !== 't8');
+      for (let i = 0; i < others.length; i++)
+        for (let j = i + 1; j < others.length; j++) {
+          const [a, b] = [others[i]!, others[j]!];
+          assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= (a.w + b.w) / 2 - 1e-6, `${n}: ${a.id} lies on ${b.id}`);
+        }
+      for (const m of others) assert.ok(m.w >= WAY_SCALE.plainLabelPx, `${n}: ${m.id} is ${m.w} px`);
+      assert.ok(marks.every((m) => m.name === `Table ${m.id.slice(1)}`), `${n}: a table lost its name`);
+      const own = marks.find((m) => m.id === 't8')!;
+      // The plain look writes "You're here" inside the guest's own table, so that one keeps its size.
+      assert.ok(look === 'plain' ? own.w === 64 : own.w >= WAY_SCALE.targetPx - 1e-6);
+      assert.doesNotMatch(html, /data-allow-zoom/);
+    }
+  });
+}
+
+test('4 · only the tables that lie on each other are drawn smaller', () => {
+  const at = (id: string, x: number): WayDrawn => ({ id, x, z: 0, w: 64, d: 64, round: true, name: id });
+  const plain = { ordinary: WAY_SCALE.plainOrdinary, gap: WAY_SCALE.plainGap };
+  const thirteen = Array.from({ length: 13 }, (_, i) => at(`far${i}`, 1000 + i * 100));
+  assert.deepEqual([...wayShrink([at('a', 0), at('b', 40), ...thirteen], null, plain).keys()], ['a', 'b']);
+  assert.equal(wayShrink([at('a', 0), at('b', 40), ...thirteen.slice(1)], null, plain).size, 0, 'fourteen: as before');
+});
+
 test('3 · an ordinary event is drawn exactly as before: nothing is sized, every table wears its name', async () => {
-  for (const n of [1, 10, 15, 20, 30]) {
+  for (const n of [1, 10, 14]) {
     const { html, marks } = await draw(n, 't1');
     assert.ok(marks.every((m) => m.w === 64 && m.name !== ''), `${n} tables`);
     assert.doesNotMatch(html, /data-allow-zoom|bg-cream\/90/);

@@ -33,8 +33,15 @@ export const WAY_SCALE = {
   gap: 0.86,
   /** A table drawn smaller for its neighbour keeps at least this on its short side: a dot that can still be seen. */
   leastPx: 10,
-  /** Up to this many tables the map is drawn as it always was; `wayShrink` is for a bigger event. */
+  /** Up to this many tables a hall in its real shape is drawn as it always was; `wayShrink` is for a bigger event. */
   ordinary: 30,
+  /**
+   * The plain 4:3 picture, whose tables are all one size: from 15 tables they start to lie on each other. Up to `ordinary`
+   * they are drawn just clear of each other (`plainGap`) and keep their names, in two short lines, down to `plainLabelPx`.
+   */
+  plainOrdinary: 14,
+  plainGap: 0.97,
+  plainLabelPx: 34,
 } as const;
 
 /** Before the map is measured (the server's first paint), it is drawn for a phone. */
@@ -82,8 +89,12 @@ export type WayDrawn = { id: string; x: number; z: number; w: number; d: number;
  * never under `targetPx` (it stands on top). A table that lies on nobody is not in the answer, and an ordinary event (up to
  * `ordinary` tables) is drawn exactly as before. The pieces of one joined set may touch.
  */
-export function wayShrink(tables: readonly WayDrawn[], targetId: string | null): Map<string, number> {
-  if (tables.length <= WAY_SCALE.ordinary) return new Map();
+export function wayShrink(
+  tables: readonly WayDrawn[],
+  targetId: string | null,
+  { ordinary, gap }: { ordinary: number; gap: number } = WAY_SCALE,
+): Map<string, number> {
+  if (tables.length <= ordinary) return new Map();
   const nearest = new Map<string, number>();
   for (let i = 0; i < tables.length; i++) {
     for (let j = i + 1; j < tables.length; j++) {
@@ -92,7 +103,7 @@ export function wayShrink(tables: readonly WayDrawn[], targetId: string | null):
       if (a.name !== '' && a.name === b.name) continue;
       const grow = roomToGrow(a, b);
       if (grow >= 1) continue;
-      for (const t of [a, b]) nearest.set(t.id, Math.min(nearest.get(t.id) ?? 1, grow * WAY_SCALE.gap));
+      for (const t of [a, b]) nearest.set(t.id, Math.min(nearest.get(t.id) ?? 1, grow * gap));
     }
   }
   const out = new Map<string, number>();

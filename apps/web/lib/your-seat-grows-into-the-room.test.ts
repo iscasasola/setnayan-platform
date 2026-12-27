@@ -187,7 +187,8 @@ test('10 · the YOU pin never sits on another table’s name; a short table’s 
   const map = read('app/_components/wayfinding-map.tsx');
   assert.match(map, /data-you-pin=\{pin\}/);
   assert.match(map, /return youPinSide\(q, others, room \? room\.w \/ room\.d : 4 \/ 3\);/);
-  assert.match(map, /\[overflow-wrap:anywhere\] \[hyphens:auto\] \$\{shape === 'sweetheart' \? 'text-\[min\(0\.625rem,10px\)\]' : MARK_TEXT\}/, '"Sweetheart" is cut to "Sweetl" again');
+  assert.match(map, /const words = shape === 'sweetheart' \|\| [^?;]+\? 'text-\[min\(0\.625rem,10px\)\]' : MARK_TEXT;/, 'the sweetheart table wears the small type');
+  assert.match(map, /\[overflow-wrap:anywhere\] \[hyphens:auto\] \$\{words\}/, '"Sweetheart" is cut to "Sweetl" again');
 });
 
 test('11 · the seat picture reads every column the map draws — the hall’s sections and the truss among them', () => {

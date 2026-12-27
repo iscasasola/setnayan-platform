@@ -76,7 +76,7 @@ const menu = () => [
   line('Dessert', 2),
 ];
 const save = async (uid: string, shop: string, packageId: string | null, row: Row, items: Row[] | null) =>
-  (await run<{ r: { status: string; package_id?: string } }>(uid, `SELECT public.save_vendor_package($1, $2, $3::jsonb, $4::jsonb) AS r`, [
+  (await run<{ r: { status: string; package_id?: string; version?: string } }>(uid, `SELECT public.save_vendor_package($1, $2, $3::jsonb, $4::jsonb) AS r`, [
     shop,
     packageId,
     JSON.stringify(row),
@@ -184,6 +184,18 @@ test('a save replaces the lines and keeps the package online; a name alone keeps
   assert.equal(await id(`SELECT (updated_at > created_at)::text FROM public.vendor_packages WHERE package_id = $1`, [p]), 'true', 'the row does not say when it was saved');
   assert.equal((await save(mine.uid, mine.shop, p, pack({ package_name: 'Hall', total_price_centavos: 7_000_000 }), null)).status, 'ok');
   assert.deepEqual((await holds(p)).lines, ['Buffet']);
+});
+
+test('an older tab does not save over a newer one; the page that saved goes on, and a save that names no version goes as before', async () => {
+  const p = await created();
+  const opened = await id(`SELECT to_jsonb(updated_at) #>> '{}' FROM public.vendor_packages WHERE package_id = $1`, [p]);
+  const from = (version: string | undefined, name: string, items: Row[] | null) => save(mine.uid, mine.shop, p, pack({ package_name: name, ...(version ? { opened_version: version } : {}) }), items);
+  const one = await from(opened, 'Tab one', menu());
+  assert.equal(one.status, 'ok');
+  for (const items of [[line('Buffet', 0)], null]) assert.deepEqual(await from(opened, 'Tab two', items), { status: 'changed_since' });
+  assert.deepEqual([(await holds(p)).package_name, (await holds(p)).lines], ['Tab one', MENU]);
+  assert.equal((await from(one.version, 'Tab one again', null)).status, 'ok');
+  assert.equal((await from(undefined, 'As before', null)).status, 'ok');
 });
 
 test('a save that fails at any step leaves the package as it was, and a new one is not there at all', async () => {

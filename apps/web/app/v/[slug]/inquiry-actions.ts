@@ -858,7 +858,7 @@ export async function startServiceInquiry(input: {
    * anything the couple typed (0035 · no PII in logs).
    */
   const reportEventVendorFault = (
-    stage: 'insert' | 'update' | 'threw',
+    stage: 'read' | 'insert' | 'update' | 'threw',
     err: unknown,
     attemptedCategory: string | null,
   ): void => {
@@ -923,7 +923,7 @@ export async function startServiceInquiry(input: {
     const threadVia = materialViaOf((threadSourceRow as { inquiry_via?: unknown } | null)?.inquiry_via);
     const threadUtm = utmOf((threadSourceRow as { inquiry_utm?: unknown } | null)?.inquiry_utm);
     // Look up the event_vendors row for this (event, marketplace_vendor) pair.
-    const { row: evRow } = await readShopsMainLine<{
+    const { row: evRow, error: evRowError } = await readShopsMainLine<{
       vendor_id: string;
       requested_service_ids: string[] | null;
       service_id: string | null;
@@ -932,7 +932,10 @@ export async function startServiceInquiry(input: {
       source_utm: string | null;
     }>(supabase, { eventId, vendorProfileId }, 'vendor_id, requested_service_ids, service_id, source, source_via, source_utm');
 
-    if (evRow?.vendor_id) {
+    if (evRowError) {
+      // Not known whether the shop is on the event: no row is written, and the answer does not say it is listed.
+      reportEventVendorFault('read', evRowError, null);
+    } else if (evRow?.vendor_id) {
       // The row is there, so the shop is on the event's Suppliers whatever the merge below does.
       listed = true;
       // Merge: union the new service IDs with any already stored. Cast through

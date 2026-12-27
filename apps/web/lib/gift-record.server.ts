@@ -13,6 +13,7 @@ import {
   GIFT_SHOT_REFUSED,
   GIFT_WISH_GONE,
   cleanGiftAmount,
+  giftAmountWrong,
   cleanGiftMessage,
   giftGiverName,
   onlyWayToGive,
@@ -196,7 +197,7 @@ export async function recordGift(
 
   /* 4 · the amount, the word, the name */
   const amountPhp = cleanGiftAmount(input.amount);
-  if (amountPhp === undefined) return { ok: false, error: GIFT_AMOUNT_NEEDED };
+  if (amountPhp === undefined) return { ok: false, error: giftAmountWrong(input.amount) ?? GIFT_AMOUNT_NEEDED };
   const message = cleanGiftMessage(input.message);
   if (message === undefined) return { ok: false, error: GIFT_MESSAGE_TOO_LONG };
   const who = giftGiverName(guestDisplayName({ display_name: guest.display_name, first_name: guest.first_name ?? '', last_name: guest.last_name ?? '' }), input.name);

@@ -28,7 +28,6 @@ import { PHONE_CLIP_MAX_MS, PHONE_CLIP_MIN_MS } from '@/lib/papic-phone-uploads'
 import { AFTER_THE_DAY_ADD_DAYS } from '@/lib/after-the-day-adds';
 import { HELP_NOT_IN_THE_APP } from './not-in-the-app';
 import type { HelpTopic } from '@/lib/help';
-import { FEE_FREE_RULE_THIRD, FEE_SCOPE_THIRD } from '@/lib/booking-fee-who-words';
 
 /**
  * The Papic shot currency, DERIVED — `papicPointCurrencyTerms()` interpolates
@@ -385,8 +384,8 @@ export const TOPICS_EXISTING: HelpTopic[] = [
       {
         slug: 'what-do-suppliers-pay-setnayan',
         title: 'What does Setnayan charge suppliers?',
-        appBody: `Couples pay you directly and Setnayan never touches that money. Setnayan bills a booking fee on clients it brings you — ${FEE_SCOPE_THIRD}. ${FEE_FREE_RULE_THIRD} The fee is never added to what a couple pays.`,
-        body: `Couples pay you directly and Setnayan never touches that money, on every tier. Setnayan bills a booking fee on clients it brings you — ${FEE_SCOPE_THIRD}. ${FEE_FREE_RULE_THIRD} The fee is never added to what a couple pays. Current rates are on setnayan.com/for-suppliers.`,
+        appBody: `Couples pay you directly and Setnayan never touches that money. Setnayan bills the supplier a booking fee when a booking is agreed. It is free every time a verified supplier brings the client. A supplier who is not verified pays it on every booking, except when the couple's own invite brought them to Setnayan for their own event. The fee is never added to what a couple pays.`,
+        body: `Couples pay you directly and Setnayan never touches that money, on every tier. Setnayan bills the supplier a booking fee when a booking is agreed. It is free every time a verified supplier brings the client. A supplier who is not verified pays it on every booking, except when the couple's own invite brought them to Setnayan for their own event. The fee is never added to what a couple pays. Current rates are on setnayan.com/for-suppliers.`,
       },
     ],
   },

@@ -623,13 +623,15 @@ export async function deleteOwnEvent(formData: FormData): Promise<DeleteResult> 
     A collection that FAILED or did not reach its end returns null, and null is
     not an empty list. Then nothing is removed, no order is cancelled and no
     reason is written: the event is still whole, and the person tries again.
+    ⚖ Ruled 27 Dec 2026, in place of the older choice to go on without the list:
+    once the rows are gone nothing can name the files. Keep the stop.
   */
   const mediaRefs = await collectEventMediaRefs(eventId);
   if (mediaRefs === null) {
     return {
       ok: false,
       code: 'failed',
-      message: 'We couldn’t remove that just now, so nothing was deleted. Please try again.',
+      message: 'We couldn’t delete it just now. Nothing was removed. Please try again.',
     };
   }
 

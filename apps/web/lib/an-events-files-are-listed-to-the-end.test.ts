@@ -50,11 +50,13 @@ const ADMIN = {
 const n5 = (i: number) => String(i).padStart(5, '0');
 const PHOTOS = Array.from({ length: 1001 }, (_, i) => ({ photo_id: `p${n5(i)}`, r2_object_key: `r2://setnayan-media/papic/event-${E}/seat-s/${n5(i)}.jpg` }));
 const SHOTS = Array.from({ length: 1001 }, (_, i) => ({ capture_id: `c${n5(i)}`, guest_id: G, r2_object_key: `r2://setnayan-media/papic/guest-${G}/${n5(i)}.jpg` }));
+let logged: string[] = [];
 async function collect() {
   asked = [];
+  logged = [];
   const { collectEventMediaRefs } = await import('./event-media-sweep');
   const { error } = console;
-  console.error = () => {};
+  console.error = (...a: unknown[]) => void logged.push(String(a[0]));
   try {
     return await collectEventMediaRefs(E);
   } finally {
@@ -84,6 +86,7 @@ test('a list that is not whole is no list: any table, refused or short', async (
       refuse = how === 'refused' ? { table, request: 2 } : null;
       short = how === 'short' ? table : null;
       assert.equal(await collect(), null, `${table} ${how}`);
+      assert.ok(logged.some((l) => l.includes(`eventFiles.${table}`)), `${table}: the log does not name it`);
     }
   }
   short = null;
@@ -103,7 +106,7 @@ test('without the whole list nothing is removed: each of the three ways stops be
     const whole = stripComments(readFileSync(join(process.cwd(), file), 'utf8'));
     const src = whole.slice(whole.indexOf(start));
     const listed = src.indexOf('await collectEventMediaRefs(');
-    const stop = src.search(/if \(mediaRefs === null\) (?:return refuse\('delete_event_unread'\);|\{\s*(?:throw new Error\(|return \{\s*ok: false,))/);
+    const stop = src.search(/if \(mediaRefs === null\) (?:return refuse\('delete_files_unread'\);|\{\s*(?:throw new Error\(|return \{\s*ok: false,))/);
     const writes = ['.insert(', '.update(', '.delete()'].map((w) => src.indexOf(w)).filter((i) => i >= 0);
     assert.ok(listed > 0 && stop > listed, `${file}: a list that is not whole does not stop it`);
     assert.ok(Math.min(...writes) > stop, `${file}: something is written before the list is known`);

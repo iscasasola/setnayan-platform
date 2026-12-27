@@ -202,6 +202,7 @@ export const EVENT_DELETE_ERROR: Record<string, string> = {
   delete_reason_missing: 'Pick why the event is being deleted. If you pick Other, write a short note. Nothing changed.',
   delete_name_mismatch: 'The typed name does not match this event’s name. Nothing changed.',
   delete_event_unread: 'Couldn’t read this event before deleting it. Nothing changed.',
+  delete_files_unread: 'We couldn’t delete it just now. Nothing was removed. Please try again. Problems names the table that did not answer.',
   delete_failed: 'The database refused the delete. Nothing changed.',
 };
 

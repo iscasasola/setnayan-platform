@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { executeCleanupDelete } from '@/lib/cleanup-delete';
 import type { PlannedDelete } from '@/lib/cleanup-delete-scope';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { readAllByKey } from '@/lib/read-all-pages';
 import { EVENT_MEDIA_KEY_SETS, planEventMediaDeletes } from '@/lib/event-media-sweep-core';
 
@@ -97,7 +98,8 @@ export async function collectEventMediaRefs(
       return q.order(key).limit(size);
     });
     if (complete) return rows;
-    console.error(`[supabase-error] lib/event-media-sweep.ts · from:${table}.select`, error ?? 'the list was not read to its end', { eventId });
+    // Named by table, on the admin's problems list too: a removal that keeps failing shows WHICH list did not answer.
+    logQueryError(`eventFiles.${table}`, error ?? { message: `${table} was not read to its end` }, { event_id: eventId, table });
     return null;
   };
 
@@ -166,7 +168,7 @@ export async function collectEventMediaRefs(
     .select([...EVENT_KEYS, ...EVENT_JSON_KEYS].join(','))
     .eq('event_id', eventId)
     .maybeSingle();
-  if (evErr) console.error('[supabase-error] lib/event-media-sweep.ts · from:events.select', evErr);
+  if (evErr) logQueryError('eventFiles.events', evErr, { event_id: eventId, table: 'events' });
   if (evErr) return null;
 
   const plan = planEventMediaDeletes({

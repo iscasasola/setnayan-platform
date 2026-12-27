@@ -123,7 +123,7 @@ export async function approveEventDeletion(formData: FormData) {
   const mediaRefs = await collectEventMediaRefs(req.event_id);
   // Not read to its end = nothing is removed; the request stays open and the press is tried again.
   if (mediaRefs === null) {
-    throw new Error('Couldn’t read this event’s files, so nothing was removed. Try again.');
+    throw new Error('We couldn’t delete it just now. Nothing was removed. Please try again. Problems names the table that did not answer.');
   }
 
   /*

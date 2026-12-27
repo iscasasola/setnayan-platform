@@ -150,7 +150,7 @@ test('every reader that PRINTS the march asks for the walks (ENTOURAGE_COLUMNS)'
   };
   for (const [who, file] of Object.entries(readers)) {
     const code = stripComments(read(file));
-    assert.match(code, /\.select\(`\$\{ENTOURAGE_COLUMNS\}[^`]*`\)/, `${who} (${file}) does not read the walks — every pair would split`);
+    assert.match(code, /\.select\(`\$\{ENTOURAGE_COLUMNS\}[^`]*`(?:, \{ count: 'exact' \})?\)/, `${who} (${file}) does not read the walks — every pair would split`);
   }
   assert.match(read('lib/entourage.ts'), /march:march_walks\(walk_no, place_in_walk\)'/);
 });

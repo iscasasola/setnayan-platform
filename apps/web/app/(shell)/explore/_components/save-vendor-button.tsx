@@ -3,10 +3,12 @@
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Bookmark, Check, AlertCircle, ChevronDown, Heart } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { pickArrowClass, pickButtonClass } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
+import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { favoriteDay } from '@/lib/favorites';
+import { thrownWords } from '@/lib/thrown-words';
 import { useSignInPanel } from '@/app/_components/auth/sign-in-here';
 import { saveVendorToPicks, type SaveVendorResult } from '../actions';
 
@@ -73,7 +75,7 @@ type LocalState =
   | { kind: 'saved'; eventName?: string | null }
   /** Signed in, but no event yet — a next step, not a failure. */
   | { kind: 'needs_event' }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: string; eventId?: string; at: number };
 
 export function SaveVendorButton({
   vendorProfileId,
@@ -113,7 +115,14 @@ export function SaveVendorButton({
     fd.set('vendor_profile_id', vendorProfileId);
     if (eventId) fd.set('event_id', eventId);
     startTransition(async () => {
-      const result: SaveVendorResult = await saveVendorToPicks(fd);
+      let result: SaveVendorResult;
+      try {
+        result = await saveVendorToPicks(fd);
+      } catch (e) {
+        unstable_rethrow(e);
+        setState({ kind: 'error', message: thrownWords(e, 'We couldn’t save this supplier just now. Please try again.'), eventId, at: Date.now() });
+        return;
+      }
       if (result.status === 'ok' || result.status === 'already_saved') {
         setState({ kind: 'saved', eventName: result.eventName });
         window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: { vendorProfileId, eventName: result.eventName ?? null } }));
@@ -143,7 +152,7 @@ export function SaveVendorButton({
         return;
       }
       if (result.status === 'vendor_not_found') {
-        setState({ kind: 'error', message: 'Supplier unavailable.' });
+        setState({ kind: 'error', message: 'This supplier can’t be saved right now.', eventId, at: Date.now() });
         return;
       }
       // `/explore` never sends an event_id, so this branch is unreachable from
@@ -151,10 +160,10 @@ export function SaveVendorButton({
       // because the next caller that DOES send one would otherwise be told
       // "Save failed" for a cause the action named precisely.
       if (result.status === 'not_your_event') {
-        setState({ kind: 'error', message: 'That is not one of your events.' });
+        setState({ kind: 'error', message: 'That is not one of your events.', eventId, at: Date.now() });
         return;
       }
-      setState({ kind: 'error', message: result.message ?? 'Save failed.' });
+      setState({ kind: 'error', message: result.message, eventId, at: Date.now() });
     });
   }
 
@@ -256,7 +265,8 @@ export function SaveVendorButton({
       onSubmit={(event) => {
         event.preventDefault();
         if (isSaved || pending) return;
-        attemptSave();
+        // Again into the event that was picked, not into the first one.
+        attemptSave(state.kind === 'error' ? state.eventId : undefined);
       }}
       className="inline-flex"
     >
@@ -317,6 +327,16 @@ export function SaveVendorButton({
       fire the save again mid-sign-in. The portal escapes the DOM; it does not
       escape the event tree.
     */}
+    {/* A phone has no tooltip: the reason is on the screen — under a button with words, on the toast for an icon. */}
+    {state.kind !== 'error' ? null : iconOnly || onPhoto ? (
+      <PeekToast key={state.at} tone="bad" data="save-supplier">
+        {state.message}
+      </PeekToast>
+    ) : (
+      <p role="alert" className="basis-full text-sm text-danger-900" data-save-supplier-failed="">
+        {state.message}
+      </p>
+    )}
     {signInPanel}
     </>
   );

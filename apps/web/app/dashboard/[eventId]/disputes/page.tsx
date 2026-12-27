@@ -41,7 +41,7 @@ export default async function CoupleDisputesPage({ params, searchParams }: Props
   const member = await eventMemberTypeOnce(supabase, eventId, user.id);
   if (member.error) return <AccessUnread title="Disputes" />;
   if ((member.data as { member_type?: string } | null)?.member_type !== 'couple') {
-    return <HostsKeepThis title="Disputes" kicker="Suppliers" why={DISPUTES_KEPT_WHY} />;
+    return <HostsKeepThis title="Disputes" kicker="Disputes" why={DISPUTES_KEPT_WHY} />;
   }
 
   // Per the no-cron lock (PR #47, 2026-05-14): every couple pageview

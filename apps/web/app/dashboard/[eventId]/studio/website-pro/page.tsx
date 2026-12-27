@@ -58,7 +58,7 @@ export default async function EventServicesPage({ params, searchParams }: Props)
   const gate = await getIapGate();
   if (gate.storeShell && !gate.iap) redirect(`/dashboard/${eventId}`);
   // The order's own action takes none from a helper with a seat of their own, so the shop is not drawn for them either.
-  const kept = await hostsOnlyPage(eventId, { title: 'Event services', kicker: 'Services', why: EVENT_SERVICES_KEPT_WHY });
+  const kept = await hostsOnlyPage(eventId, { title: 'Event services', kicker: 'Event services', why: EVENT_SERVICES_KEPT_WHY });
   if (kept) return kept;
   // 📸 In the app, Papic is the couple's alone (`startAppStorePurchase` refuses anyone else — a co-host is stored as
   // 'coordinator'), so the same membership read decides whether the photo buy is offered at all.

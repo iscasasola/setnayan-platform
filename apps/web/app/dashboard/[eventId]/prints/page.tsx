@@ -58,7 +58,7 @@ export default async function PrintsPage({ params, searchParams }: Props) {
   const viewer = await printsViewer(eventId);
   if (viewer === 'save') return <PrintsToSave eventId={eventId} />;
   if (viewer === 'unread') return <AccessUnread title={PRINTS_PAGE_LABEL} />;
-  if (viewer === 'kept') return <HostsKeepThis title={PRINTS_PAGE_LABEL} kicker="Event Hub" why={PRINTS_KEPT_WHY} />;
+  if (viewer === 'kept') return <HostsKeepThis title={PRINTS_PAGE_LABEL} kicker={PRINTS_PAGE_LABEL} why={PRINTS_KEPT_WHY} />;
   const sp = await searchParams;
   const carried = Object.fromEntries(PRINTS_PAGE_CARRY.map((k) => [k, one(sp[k])]));
   return (

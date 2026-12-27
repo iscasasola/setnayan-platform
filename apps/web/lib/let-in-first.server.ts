@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { guestDisplayName } from '@/lib/guests';
 import { LET_IN_CHECK_FAILED, letInFirstWords, someoneStillAsks } from '@/lib/let-in-first';
 
 /**
@@ -19,18 +20,31 @@ export async function letInFirstRefusal(
   guestIds: readonly (string | null | undefined)[],
   thing?: string,
 ): Promise<string | null> {
+  const picked = await whoStillAsks(db, eventId, guestIds);
+  if (!picked.ok) return picked.error;
+  return picked.asking.length > 0 ? letInFirstWords(picked.asking.length + picked.may.length, thing) : null;
+}
+
+export type PickOfMany = { ok: true; may: string[]; asking: { id: string; name: string }[] } | { ok: false; error: string };
+
+/** A pick of many, in two: whoever may be given it, and whoever still asks (named, so the host is told who was left out). */
+export async function whoStillAsks(db: SupabaseClient, eventId: string, guestIds: readonly (string | null | undefined)[]): Promise<PickOfMany> {
   const ids = [...new Set(guestIds.filter((x): x is string => typeof x === 'string' && x.length > 0))];
+  const asking: { id: string; name: string }[] = [];
   for (let i = 0; i < ids.length; i += 200) {
     const { data, error } = await db
       .from('guests')
-      .select('guest_id, entry_source')
+      .select('guest_id, entry_source, display_name, first_name, last_name')
       .eq('event_id', eventId)
       .in('guest_id', ids.slice(i, i + 200));
     if (error) {
       console.error('[supabase-error] lib/let-in-first.server.ts · from:guests.select', error);
-      return LET_IN_CHECK_FAILED;
+      return { ok: false, error: LET_IN_CHECK_FAILED };
     }
-    if (someoneStillAsks(data ?? [])) return letInFirstWords(ids.length, thing);
+    for (const g of data ?? []) {
+      if (someoneStillAsks([g])) asking.push({ id: g.guest_id as string, name: guestDisplayName({ display_name: g.display_name, first_name: g.first_name ?? '', last_name: g.last_name ?? '' }) || 'Somebody' });
+    }
   }
-  return null;
+  const out = new Set(asking.map((a) => a.id));
+  return { ok: true, may: ids.filter((id) => !out.has(id)), asking };
 }

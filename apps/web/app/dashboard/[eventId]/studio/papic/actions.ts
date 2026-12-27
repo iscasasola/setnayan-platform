@@ -42,7 +42,7 @@ import {
   uploadsClaimWords,
   type UploadsClaimCode,
 } from '@/lib/uploads-seat-claim';
-import { letInFirstRefusal } from '@/lib/let-in-first.server';
+import { whoStillAsks } from '@/lib/let-in-first.server';
 
 // Iteration 0012 Papic — couple-side server actions.
 //
@@ -1713,7 +1713,7 @@ export async function setGuestAllotments(formData: FormData) {
  *   · several `guest_id` — one RPC call per guest, the SAME target for each (never a delta), in order; the first
  *     refusal stops the run and says how many were set before it.
  */
-export async function setGuestAllotment(formData: FormData): Promise<void | { ok: true; set: number } | { refused: string; set: number }> {
+export async function setGuestAllotment(formData: FormData): Promise<void | { ok: true; set: number; leftOut?: string[] } | { refused: string; set: number }> {
   await refuseLimitedHelper(formData.get('event_id'), 'photos');
   const quiet = formData.get('quiet') === '1';
   const result = await getCoupleEventId(formData.get('event_id'));
@@ -1772,12 +1772,15 @@ export async function setGuestAllotment(formData: FormData): Promise<void | { ok
   // arithmetic twice is how a screen and a ledger come to disagree.
   const admin = createAdminClient();
   // Naming somebody gives them something; clearing it takes it away and stays open.
-  if (points !== null && (await letInFirstRefusal(admin, eventId, guestIds))) {
-    if (quiet) return { refused: 'still_asking', set: 0 };
-    fail('still_asking');
+  // One who still asks to join never stops the others.
+  const picked = points === null ? { ok: true as const, may: guestIds, asking: [] } : await whoStillAsks(admin, eventId, guestIds);
+  if (!picked.ok || picked.may.length === 0) {
+    const code = picked.ok ? 'still_asking' : 'list_unread';
+    if (quiet) return { refused: code, set: 0 };
+    return fail(code);
   }
   let set = 0;
-  for (const guestId of guestIds) {
+  for (const guestId of picked.may) {
     const { error } = await admin.rpc(ALLOTMENT_RPC.setOne, {
       p_event_id: eventId,
       p_guest_id: guestId,
@@ -1809,7 +1812,7 @@ export async function setGuestAllotment(formData: FormData): Promise<void | { ok
 
   if (quiet) {
     revalidateAllotmentReaders(eventId);
-    return { ok: true, set };
+    return { ok: true, set, ...(picked.asking.length > 0 ? { leftOut: picked.asking.map((a) => a.name) } : {}) };
   }
   revalidatePath(hrefPath(back));
   redirect(withQuery(back, `allotment_set=${points === null ? 'cleared' : points}`));

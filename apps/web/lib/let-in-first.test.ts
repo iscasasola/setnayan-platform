@@ -46,7 +46,7 @@ beforeEach(() => {
   db.guests = [
     { guest_id: 'on', event_id: EVENT, entry_source: 'host_seeded', rsvp_status: 'pending', qr_token: 'tok-on', deleted_at: null },
     { guest_id: 'no', event_id: EVENT, entry_source: 'host_seeded', rsvp_status: 'declined', qr_token: 'tok-no', deleted_at: null },
-    { guest_id: 'asks', event_id: EVENT, entry_source: 'self_added_unlisted', rsvp_status: 'attending', qr_token: 'tok-asks', deleted_at: null },
+    { guest_id: 'asks', event_id: EVENT, first_name: 'Ana', last_name: 'Lab', entry_source: 'self_added_unlisted', rsvp_status: 'attending', qr_token: 'tok-asks', deleted_at: null },
   ];
   db.event_seat_assignments = [];
 });
@@ -56,7 +56,7 @@ test('1 · somebody on the list passes; somebody still asking is refused in plai
   assert.equal(await refusal(['on']), null);
   assert.equal(await refusal(['asks'], 'give them access'), 'Let them in first, then give them access.');
   assert.equal(await refusal(['asks']), 'They are still asking to join. Let them in first.');
-  assert.match((await refusal(['on', 'asks', 'no']))!, /^Someone here is still asking to join\. Let them in first/);
+  assert.match((await refusal(['on', 'asks', 'no']))!, /^Somebody here is still asking to join\. Let them in first/);
   assert.equal(await refusal([null]), null);
   assert.equal(await refusal([]), null);
 });
@@ -68,7 +68,19 @@ test('2 · let in, they pass at once; a check that failed changes nothing and ne
   assert.match((await refusal(['on']))!, /couldn’t check the guest list/);
 });
 
-test('3 · a long pick is asked to its end', async () => {
+test('3 · a pick of many: the others go on, and whoever still asks is named', async () => {
+  const pick = async (ids: string[]) => (await import('./let-in-first.server')).whoStillAsks({ from } as never, EVENT, ids);
+  assert.deepEqual(await pick(['on', 'asks', 'no']), { ok: true, may: ['on', 'no'], asking: [{ id: 'asks', name: 'Ana Lab' }] });
+  refused = true;
+  assert.equal((await pick(['on'])).ok, false);
+  const { leftOutWords } = await import('./let-in-first');
+  assert.equal(leftOutWords([]), '');
+  assert.equal(leftOutWords(['Ana Lab']), 'Ana Lab is still asking to join, so nothing was changed for them. Let them in first.');
+  assert.match(leftOutWords(['Ana', 'Ben', 'Caz']), /^Ana, Ben and Caz are still asking to join/);
+  assert.match(leftOutWords(['Ana', 'Ben', 'Caz', 'Dan', 'Eve']), /^Ana, Ben and 3 more are still asking/);
+});
+
+test('4 · a long pick is asked to its end', async () => {
   const many = Array.from({ length: 450 }, (_, i) => `g${i}`);
   db.guests = many.map((guest_id) => ({ guest_id, event_id: EVENT, entry_source: 'host_seeded' }));
   assert.equal(await refusal(many), null);
@@ -77,14 +89,14 @@ test('3 · a long pick is asked to its end', async () => {
   assert.match((await refusal(many))!, /still asking/);
 });
 
-test('4 · a chair: somebody asking takes none, somebody who declined keeps only the one they hold', async () => {
+test('5 · a chair: somebody asking takes none, somebody who declined keeps only the one they hold', async () => {
   const none = async () => [...(await (await import('./seat-lock.server')).declinedWithNoSeat({ from } as never, EVENT, ['on', 'no', 'asks']))].sort();
   assert.deepEqual(await none(), ['asks', 'no']);
   db.event_seat_assignments = [{ event_id: EVENT, guest_id: 'no' }, { event_id: EVENT, guest_id: 'asks' }];
   assert.deepEqual(await none(), ['asks']);
 });
 
-test('5 · a pass asked for again and again: the list is asked once a minute, and a failed read is never a yes', async (t) => {
+test('6 · a pass asked for again and again: the list is asked once a minute, and a failed read is never a yes', async (t) => {
   const s = await import('./guest-session');
   s.forgetRecentGuestSessionChecksForTest();
   t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 });
@@ -129,14 +141,14 @@ const MUST_ASK: Record<string, string[]> = {
   'app/_actions/change-request-actions.ts': ['changeRequestAction'],
 };
 
-test('6 · every action that gives somebody something asks first, before its first write', () => {
+test('7 · every action that gives somebody something asks first, before its first write', () => {
   for (const [file, names] of Object.entries(MUST_ASK)) {
     const src = read(file);
     for (const name of names) {
       const at = src.search(new RegExp(`function ${name}\\(`));
       assert.ok(at >= 0, `${file} › ${name} is gone`);
       const body = src.slice(at, src.indexOf('\n}\n', at)).replace(/^\s*\/\/.*$/gm, '');
-      const asks = body.indexOf('letInFirstRefusal(');
+      const asks = body.search(/letInFirstRefusal\(|whoStillAsks\(/);
       assert.ok(asks > 0, `${file} › ${name} gives without asking`);
       // These two have other jobs above (propose, withdraw; the remove of a tag): their ask is read, not its place.
       if (name === 'changeRequestAction' || name === 'memoriesPhotoTags') continue;
@@ -156,7 +168,7 @@ test('6 · every action that gives somebody something asks first, before its fir
   }
 });
 
-test('7 · the pickers and the reminder leave out whoever still asks', () => {
+test('8 · the pickers and the reminder leave out whoever still asks', () => {
   for (const file of [
     'lib/people-with-access.server.ts',
     'lib/change-requests.server.ts',

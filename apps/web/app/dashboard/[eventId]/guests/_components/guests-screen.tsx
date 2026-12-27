@@ -1237,7 +1237,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       const done = res;
       const n = done.changed.length;
       pushUndo({
-        label: `${formatCount(n)} marked ${RSVP_ROW_WORDS[rsvp].toLowerCase()}`,
+        label: [`${formatCount(n)} marked ${RSVP_ROW_WORDS[rsvp].toLowerCase()}`, done.leftOut].filter(Boolean).join('. '),
         undo: async () => {
           const r = await restoreGuestRsvpAndSeat(eventId, done.changed, done.seats);
           if (r.ok) clearAll();

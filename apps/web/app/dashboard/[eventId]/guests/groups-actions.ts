@@ -26,7 +26,8 @@ import type { ReleasedSeat } from '@/lib/guest-optimistic';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { placedByCouple } from '@/lib/seat-why';
 import { lockedSeatGuests } from '@/lib/seat-lock.server';
-import { letInFirstRefusal } from '@/lib/let-in-first.server';
+import { letInFirstWords } from '@/lib/let-in-first';
+import { whoStillAsks } from '@/lib/let-in-first.server';
 
 // Side enum values — owner directive 2026-05-23 added bulk Side
 // assignment to the SelectionBar. Mirrors the existing per-guest side
@@ -66,6 +67,11 @@ function parseGuestIds(formData: FormData): string[] {
     }
   }
   return Array.from(collected);
+}
+
+/** Who was left out, by id: the list prints the names it holds itself, never the address bar's text. */
+function leftOutParam(asking: readonly { id: string }[]): Record<string, string> {
+  return asking.length > 0 ? { left_out: asking.map((a) => a.id).slice(0, 50).join(',') } : {};
 }
 
 function backToList(eventId: string, params: Record<string, string>): string {
@@ -175,14 +181,14 @@ export async function bulkApplyRoleAndGroup(
   // Set table ▾ (owner 2026-09-30, the Fable rows' bulk bar): a table id, or
   // `none` for "No table". Rides this one action (+0 server actions).
   const rawTable = clean(formData.get('table'));
-  const guestIds = parseGuestIds(formData);
+  const askedIds = parseGuestIds(formData);
 
-  if (guestIds.length === 0) {
+  if (askedIds.length === 0) {
     redirect(backToList(eventId, { error: 'no_selection' }));
   }
   if (rawTable) {
     const supabase = await createClient();
-    const res = await setTableForGuests(supabase, eventId, guestIds, rawTable === 'none' ? null : rawTable);
+    const res = await setTableForGuests(supabase, eventId, askedIds, rawTable === 'none' ? null : rawTable);
     if (!res.ok) redirect(backToList(eventId, { error: encodeURIComponent(res.error) }));
     revalidatePath(`/dashboard/${eventId}/guests`);
     revalidatePath(`/dashboard/${eventId}/seating`);
@@ -196,8 +202,11 @@ export async function bulkApplyRoleAndGroup(
   }
 
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, guestIds);
-  if (asking) redirect(backToList(eventId, { error: encodeURIComponent(asking) }));
+  // One who still asks to join never stops the others: they are left as they are, and the list names them.
+  const picked = await whoStillAsks(supabase, eventId, askedIds);
+  if (!picked.ok) redirect(backToList(eventId, { error: encodeURIComponent(picked.error) }));
+  if (picked.may.length === 0) redirect(backToList(eventId, { error: encodeURIComponent(letInFirstWords(askedIds.length)) }));
+  const guestIds = picked.may;
   let didRole = false;
   let didGroup = false;
   let didSide = false;
@@ -304,6 +313,7 @@ export async function bulkApplyRoleAndGroup(
       ...(didRole ? { bulk_assigned: String(guestIds.length) } : {}),
       ...(didGroup ? { bulk_grouped: String(guestIds.length) } : {}),
       ...(didSide ? { bulk_sided: String(guestIds.length) } : {}),
+      ...leftOutParam(picked.asking),
     }),
   );
 }
@@ -325,15 +335,17 @@ export async function createGuestGroup(
       ? teamSideRaw
       : 'both'
   ) as GuestGroupTeamSide;
-  const guestIds = parseGuestIds(formData);
+  const askedIds = parseGuestIds(formData);
 
   if (!label || label.length > 64) {
     redirect(backToList(eventId, { error: 'invalid_group_label' }));
   }
 
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, guestIds);
-  if (asking) redirect(backToList(eventId, { error: encodeURIComponent(asking) }));
+  // One who still asks to join never stops the others: they are left as they are, and the list names them.
+  const picked = await whoStillAsks(supabase, eventId, askedIds);
+  if (!picked.ok) redirect(backToList(eventId, { error: encodeURIComponent(picked.error) }));
+  const guestIds = picked.may;
   // 👥 One name, one group (2026-10-21): a name already in this side's list IS that group — the preselected guests join
   // it instead of a twin being made (`makeGuestGroupOnce`, the one place an own group is written).
   const made = await makeGuestGroupOnce(supabase, eventId, label, teamSide);
@@ -362,6 +374,7 @@ export async function createGuestGroup(
     backToList(eventId, {
       group: inserted.group_id,
       group_created: '1',
+      ...leftOutParam(picked.asking),
     }),
   );
 }

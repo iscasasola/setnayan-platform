@@ -57,7 +57,8 @@ import {
   type FreshBefore,
   type FreshSeatBefore,
 } from '@/lib/guest-fresh-reset';
-import { letInFirstRefusal } from '@/lib/let-in-first.server';
+import { leftOutWords, letInFirstWords } from '@/lib/let-in-first';
+import { letInFirstRefusal, whoStillAsks } from '@/lib/let-in-first.server';
 
 // Mirrors the closed sets in `[guestId]/actions.ts` — do not widen.
 const SIDE_VALUES: GuestSide[] = ['bride', 'groom', 'both'];
@@ -120,6 +121,8 @@ export type SetRsvpResult =
       seats: { removedIds: string[]; releasedSeats: ReleasedSeat[] };
       /** 🔄 Reset (`{ fresh: true }`): everything it cleared, as it was — the Undo's payload. Null = nothing to clear. */
       fresh?: FreshBefore | null;
+      /** Whoever still asks to join, named — nothing was changed for them. */
+      leftOut?: string;
     }
   | { ok: false; error: string };
 
@@ -154,22 +157,25 @@ export async function setGuestRsvp(
   }
 
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, ids);
-  if (asking) return { ok: false, error: asking };
+  // One who still asks to join never stops the others: they are left as they are, and named.
+  const picked = await whoStillAsks(supabase, eventId, ids);
+  if (!picked.ok) return picked;
+  if (picked.may.length === 0) return { ok: false, error: picked.asking.length > 1 ? leftOutWords(picked.asking.map((a) => a.name)) : letInFirstWords(1) };
+  const leftOut = leftOutWords(picked.asking.map((a) => a.name));
   const { data: rows, error: readErr } = await supabase
     .from('guests')
     .select('guest_id, role, rsvp_status, rsvp_responded_at, rsvp_set_by')
     .eq('event_id', eventId)
-    .in('guest_id', ids)
+    .in('guest_id', picked.may)
     .is('deleted_at', null);
   if (readErr) return { ok: false, error: readErr.message };
   if (!rows || rows.length === 0) return { ok: false, error: 'Couldn’t find those guests.' };
 
   // The couple and the honoree are always attending — never moved by a host's pick.
   const movable = rows.filter((r) => hostMaySetReply({ role: r.role as GuestRole }) && r.rsvp_status !== rsvp);
-  const skipped = ids.length - movable.length;
+  const skipped = picked.may.length - movable.length;
   const empty = { removedIds: [] as string[], releasedSeats: [] as ReleasedSeat[] };
-  if (movable.length === 0) return { ok: true, changed: [], skipped, seats: empty };
+  if (movable.length === 0) return { ok: true, changed: [], skipped, seats: empty, ...(leftOut ? { leftOut } : {}) };
   const moving = movable.map((r) => r.guest_id as string);
 
   // Capture the chairs the impending decline will free (the trigger fires on the rsvp→declined edge, so they are
@@ -272,14 +278,18 @@ export async function restoreGuestRsvpAndSeat(
   const helperRefusal = await limitedHelperRefusal(eventId, 'guest_list');
   if (helperRefusal) return { ok: false, error: helperRefusal };
   if (fresh) return restoreGuestFresh(eventId, fresh);
-  const prior = [...(before ?? [])];
+  let prior = [...(before ?? [])];
   if (prior.some((b) => !RSVP_VALUES.includes(b.rsvp_status))) return { ok: false, error: 'Pick a valid RSVP.' };
   if (prior.some((b) => b.rsvp_set_by !== null && b.rsvp_set_by !== 'guest' && b.rsvp_set_by !== 'host')) {
     return { ok: false, error: 'Couldn’t undo that.' };
   }
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, prior.map((b) => b.guest_id));
-  if (asking) return { ok: false, error: asking };
+  // Taken back to "asking to join" since: their reply stays as it is, everybody else's goes back.
+  const picked = await whoStillAsks(supabase, eventId, prior.map((b) => b.guest_id));
+  if (!picked.ok) return picked;
+  const stillAsk = new Set(picked.asking.map((a) => a.id));
+  if (prior.length > 0 && picked.may.length === 0) return { ok: false, error: letInFirstWords(prior.length) };
+  prior = prior.filter((b) => !stillAsk.has(b.guest_id));
 
   // Gate every guest to THIS event before writing. RLS scopes `event_seat_assignments` only by `event_id`, and the
   // `guest_id` FK resolves against the GLOBAL `guests` table, so a bare `guest_id` from the payload could otherwise

@@ -383,7 +383,9 @@ function StatusBanners({
             : allotmentError === 'bad_number'
             ? 'That needs to be a whole number of credits, or empty to let it work itself out.'
             : allotmentError === 'still_asking'
-              ? 'They are still asking to join, or the list could not be checked. Let them in first — nothing changed.'
+              ? 'They are still asking to join. Let them in first, then set their camera.'
+            : allotmentError === 'list_unread'
+              ? 'We couldn’t check the guest list just now — nothing changed. Please try again.'
             : allotmentError === 'unknown_guest'
               ? 'We could not find that guest on your list.'
               : 'We could not save that. Nothing changed — please try again.'}

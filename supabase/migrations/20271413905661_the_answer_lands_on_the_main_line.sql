@@ -5,8 +5,8 @@
 -- line inside a package a price is refused by the table (event_vendors_covered_rows_carry_no_money), so accepting a quote
 -- or scanning a shop's code failed there with an error nobody can read; a contract or a challenge was put on the line.
 --
--- Each now takes the main line, in a fixed order. A package keeps its price: a quote for the same total is accepted and
--- changes nothing on it, any other total is refused by name. No price that stands on a row today is changed.
+-- Each now takes the main line, in a fixed order. A package keeps its price and its payments: beside one that is asked
+-- for or booked, a quote and a booked code are refused by name and stay as they are. No row that stands today is changed.
 
 CREATE OR REPLACE FUNCTION public.respond_vendor_proposal(p_proposal_id uuid, p_response text, p_coarse_category text DEFAULT NULL::text)
  RETURNS void
@@ -24,7 +24,6 @@ DECLARE
   v_existing_id       UUID;
   v_existing_status   public.vendor_status;
   v_existing_role     TEXT;
-  v_existing_total    NUMERIC;
   v_vendor_name       TEXT;
   v_category          public.vendor_category;
 BEGIN
@@ -69,8 +68,8 @@ BEGIN
 
   IF p_response = 'accepted' THEN
     -- The shop's own row on this event. A line inside a package never is, nor is a package that was let go.
-    SELECT vendor_id, status, package_role, total_cost_php
-      INTO v_existing_id, v_existing_status, v_existing_role, v_existing_total
+    SELECT vendor_id, status, package_role
+      INTO v_existing_id, v_existing_status, v_existing_role
     FROM public.event_vendors
     WHERE event_id = v_event_id
       AND marketplace_vendor_id = v_vendor_profile_id
@@ -80,11 +79,10 @@ BEGIN
     FOR UPDATE;
 
     IF v_existing_role = 'anchor' THEN
-      -- The main line of a package, asked for or booked. A quote for the same total stands beside it and changes nothing
-      -- there; any other total is a change to the package, which a change order carries, as on every booked deal.
-      IF v_existing_total IS DISTINCT FROM v_total_centavos::numeric / 100.0 THEN
-        RAISE EXCEPTION 'PACKAGE_PRICE_STANDS' USING ERRCODE = '22023';
-      END IF;
+      -- The main line of a package, asked for or booked. Its price and its payments are the package's own, and an
+      -- accepted quote would bring a second set of both (book_package retires the shop's quotes for the same reason). A
+      -- change goes through a change order, as on every booked deal.
+      RAISE EXCEPTION 'PACKAGE_PRICE_STANDS' USING ERRCODE = '22023';
     ELSIF v_existing_id IS NOT NULL THEN
       UPDATE public.event_vendors
       SET total_cost_php = v_total_centavos::numeric / 100.0,

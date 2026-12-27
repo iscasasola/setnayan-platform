@@ -20,7 +20,7 @@ export const QUOTE_PRICE_IS_THE_HOSTS = 'The hosts change the price or the payme
 /** The `?notice=` code the answer action comes back with when the press was not theirs. */
 export const QUOTE_IS_THE_HOSTS_NOTICE = 'quote_hosts_answer';
 
-/** Accept refused (`PACKAGE_PRICE_STANDS`): the shop's package is on the event, and this quote is for another total. */
+/** Accept refused (`PACKAGE_PRICE_STANDS`): the shop's package is on the event, asked for or booked. */
 export const PACKAGE_PRICE_NOTICE = 'quote_package_price';
 export const PACKAGE_PRICE_STANDS =
   'You already have a package with this shop, and its price stays. To add or change something, send a change order from the shop’s page.';

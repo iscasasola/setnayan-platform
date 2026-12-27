@@ -1,6 +1,6 @@
 /**
  * The shop's booking on an event is its main line: accepting a quote, scanning a booked code, a contract and a challenge
- * land there and never on a line inside the package. A package keeps its price.
+ * land there and never on a line inside the package. A package keeps its price and its payments.
  *
  * Run from apps/web: npx tsx --test tests/db/the-answer-lands-on-the-main-line.db.test.ts
  */
@@ -86,21 +86,15 @@ const bookedPackage = async ({ yes = true } = {}) => {
 };
 
 for (const yes of [true, false]) {
-  test(`a quote for the total of the package ${yes ? 'they booked' : 'they asked for'} is accepted, and no supplier row changes`, async () => {
-    const { w } = await bookedPackage({ yes });
-    const [before, q] = [await rows(w), await quote(w, 8_000_000)];
-    await accept(w, q);
-    assert.equal(await quoteIs(q), 'accepted');
-    assert.deepEqual(await rows(w), before);
-  });
-
-  test(`…and one for another total is refused by name: the quote stays open and the package keeps its price`, async () => {
-    const { w } = await bookedPackage({ yes });
-    const [before, q] = [await rows(w), await quote(w, 1_200_000)];
-    await assert.rejects(accept(w, q), /PACKAGE_PRICE_STANDS/);
-    assert.equal(await quoteIs(q), 'sent');
-    assert.deepEqual(await rows(w), before);
-  });
+  for (const centavos of [8_000_000, 1_200_000]) {
+    test(`beside a package they ${yes ? 'booked' : 'asked for'}, a quote for ${centavos === 8_000_000 ? 'its total' : 'another total'} is refused by name, stays open and changes nothing`, async () => {
+      const { w } = await bookedPackage({ yes });
+      const [before, q] = [await rows(w), await quote(w, centavos)];
+      await assert.rejects(accept(w, q), /PACKAGE_PRICE_STANDS/);
+      assert.equal(await quoteIs(q), 'sent');
+      assert.deepEqual(await rows(w), before);
+    });
+  }
 }
 
 test('a shop with no package: the accepted quote prices its row, or adds one, as before', async () => {

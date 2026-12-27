@@ -1000,7 +1000,12 @@ export function LaterPaymentBody({
   confirm: (formData: FormData) => void | Promise<void>;
   refuse: (formData: FormData) => void | Promise<void>;
 }) {
-  const id = <input type="hidden" name="payment_id" value={card.paymentId} />;
+  const id = (
+    <>
+      <input type="hidden" name="payment_id" value={card.paymentId} />
+      {YES_TO_TODAY}
+    </>
+  );
   return (
     <>
       <p className="text-sm font-semibold text-ink">{card.coupleName}</p>

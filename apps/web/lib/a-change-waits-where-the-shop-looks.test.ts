@@ -12,6 +12,7 @@ import { changeOrderLine } from './change-order-notice';
 import { chatKindOf } from './chat-kinds';
 import { changeAnswerReturnTo } from './vendor-client-return';
 import { isTodayNeed } from './supplier-today-v2';
+import { shopWasAskedAbout } from './vendor-overview-desk-reads';
 
 const WEB = join(import.meta.dirname, '..');
 const code = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8'));
@@ -86,4 +87,35 @@ test('the notices open where the change is answered', () => {
   const couple = code('app/dashboard/[eventId]/vendors/actions.ts');
   assert.equal(couple.split("relatedUrl: vendorClientTabHref(eventId, 'schedule')").length, 3);
   assert.match(code('app/vendor-dashboard/clients/[eventId]/actions.ts'), /type: 'change_order_proposed',[\s\S]{0,160}\?tab=payments/);
+});
+
+test('nothing waits that the shop was never asked, or can no longer answer', () => {
+  const none = { lock_agreed_at: null, deposit_acknowledged_at: null, source: 'manual', created_at: '2026-11-01T00:00:00Z' };
+  const yes = '2026-12-01T00:00:00Z';
+  assert.equal(shopWasAskedAbout('2026-12-05T00:00:00Z', { ...none, lock_agreed_at: yes }), true);
+  assert.equal(shopWasAskedAbout('2026-11-20T00:00:00Z', { ...none, lock_agreed_at: yes }), false, 'typed on the host’s own list before the shop joined');
+  assert.equal(shopWasAskedAbout('2026-12-05T00:00:00Z', none), false, 'a claimed row: nobody asked the shop');
+  assert.equal(shopWasAskedAbout('2026-12-05T00:00:00Z', { ...none, deposit_acknowledged_at: yes }), true, 'it already answered a first payment here');
+  assert.equal(shopWasAskedAbout('2026-12-05T00:00:00Z', { ...none, source: 'vendor_locked_qr' }), true, 'its own booking code');
+
+  const reads = code('lib/vendor-overview-desk-reads.ts');
+  for (const name of ['readLaterPaymentsAwaiting', 'readChangeOrderAsks']) {
+    const fn = reads.slice(reads.indexOf(`function ${name}`)).split('\nexport ')[0]!;
+    assert.match(fn, /\.in\('booking\.status', \[\.\.\.BOOKED_EVENT_VENDOR_STATUSES\]\)/, `${name}: a cancelled booking still asks`);
+    assert.match(fn, /\.is\('booking\.archived_at', null\)/, name);
+  }
+  assert.match(code('lib/thread-decision-sources.server.ts'), /r\.status !== 'proposed' \|\| \(r\.booking\.archived_at === null && isBookedStatus\(r\.booking\.status\)\)/);
+});
+
+test('an answer to a later payment on Today draws the list again, and says when it did not go through', () => {
+  const actions = code('app/vendor-dashboard/messages/[threadId]/pay-confirm-actions.ts');
+  assert.equal(actions.split("backToToday(formData.get('return_to'), true)").length, 3);
+  assert.equal(actions.split("backToToday(formData.get('return_to'), false)").length, 3);
+  const body = code('app/vendor-dashboard/_components/overview-sections.tsx').split('export function LaterPaymentBody')[1]!.split('\nexport ')[0]!;
+  assert.match(body, /YES_TO_TODAY/);
+});
+
+test('near the day a change opens its answer in place: no page draws a full screen for it', () => {
+  assert.match(code('app/_components/chat/chat-pins.tsx'), /tone === 'blocker' && onBlocker && \(f\.key === blockerKey \|\| !body\)/);
+  assert.match(code('app/_components/chat-message-stream.tsx'), /blockerKey=\{blocker\?\.pinKey \?\? null\}/);
 });

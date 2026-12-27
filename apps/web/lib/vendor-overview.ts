@@ -491,6 +491,8 @@ export async function fetchVendorOverviewData(
   supabase: SupabaseClient,
   vendorProfileId: string,
   services: string[],
+  /** The shop's own login is looking (not a helper): it can confirm a later payment. */
+  ownLogin = true,
 ): Promise<VendorOverviewData> {
 
   /*
@@ -554,7 +556,7 @@ export async function fetchVendorOverviewData(
     // 🗓 A couple's clashing date, asked of this shop (Move · Unlock). Here
     // with the others so its event ids reach `fetchEventMeta` (who is asking).
     readDateChangeAsks(admin, vendorProfileId),
-    readLaterPaymentsAwaiting(admin, vendorProfileId),
+    readLaterPaymentsAwaiting(admin, vendorProfileId, ownLogin),
     readChangeOrderAsks(admin, vendorProfileId),
   ]);
 

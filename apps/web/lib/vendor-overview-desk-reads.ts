@@ -87,18 +87,40 @@ export type LaterPaymentRow = {
   created_at: string;
 };
 
-/** Payments after the first one that a couple logged and this shop neither confirmed nor refused, oldest first. */
-export async function readLaterPaymentsAwaiting(admin: SupabaseClient, vendorProfileId: string): Promise<DeskRead<LaterPaymentRow>> {
+type LaterPaymentBooking = { lock_agreed_at: string | null; deposit_acknowledged_at: string | null; source: string | null; created_at: string };
+
+/**
+ * Was the shop asked about this payment? Only one logged after it took the booking: its yes, its confirming of the first
+ * payment, or the code it made itself. What a host typed on their own list before the shop claimed it was never a
+ * question to the shop, and a claimed row carries none of the three.
+ */
+export function shopWasAskedAbout(paymentLoggedAt: string, booking: LaterPaymentBooking): boolean {
+  const joined = booking.lock_agreed_at ?? booking.deposit_acknowledged_at ?? (booking.source === 'vendor_locked_qr' ? booking.created_at : null);
+  return joined !== null && Date.parse(paymentLoggedAt) >= Date.parse(joined);
+}
+
+/**
+ * Payments after the first one that a couple logged and this shop neither confirmed nor refused, oldest first. Only on a
+ * booking that still stands: after a cancel the row goes back to the couple's list, and nobody is waiting for an answer.
+ */
+export async function readLaterPaymentsAwaiting(
+  admin: SupabaseClient,
+  vendorProfileId: string,
+  /** Only the shop's own login can confirm a payment (`confirm_vendor_payment`); a helper is not asked what they cannot answer. */
+  mayConfirm: boolean,
+): Promise<DeskRead<LaterPaymentRow>> {
+  if (!mayConfirm) return { rows: [], error: null, complete: true };
   const read = await readAllPages(
     async (from, to) => {
       const { data, error, count } = await admin
         .from('event_vendor_payments')
         .select(
-          'payment_id, event_id, amount_php, method, proof_r2_key, created_at, booking:event_vendors!event_vendor_payments_vendor_id_fkey!inner(marketplace_vendor_id, archived_at)',
+          'payment_id, event_id, amount_php, method, proof_r2_key, created_at, booking:event_vendors!event_vendor_payments_vendor_id_fkey!inner(marketplace_vendor_id, archived_at, status, lock_agreed_at, deposit_acknowledged_at, source, created_at)',
           { count: 'exact' },
         )
         .eq('booking.marketplace_vendor_id', vendorProfileId)
         .is('booking.archived_at', null)
+        .in('booking.status', [...BOOKED_EVENT_VENDOR_STATUSES])
         .eq('is_deposit_record', false)
         .is('vendor_confirmed_at', null)
         .is('payment_refused_at', null)
@@ -109,7 +131,8 @@ export async function readLaterPaymentsAwaiting(admin: SupabaseClient, vendorPro
     },
     { pageSize: PAGE },
   );
-  return { rows: read.rows as unknown as LaterPaymentRow[], error: read.error, complete: read.complete };
+  const rows = (read.rows as unknown as Array<LaterPaymentRow & { booking: LaterPaymentBooking }>).filter((r) => shopWasAskedAbout(r.created_at, r.booking));
+  return { rows, error: read.error, complete: read.complete };
 }
 
 export type ChangeOrderAskRow = {
@@ -121,18 +144,19 @@ export type ChangeOrderAskRow = {
   created_at: string;
 };
 
-/** Changes a couple proposed on a booking of this shop, still waiting for its yes or no, oldest first. */
+/** Changes a couple proposed on a standing booking of this shop, still waiting for its yes or no, oldest first. */
 export async function readChangeOrderAsks(admin: SupabaseClient, vendorProfileId: string): Promise<DeskRead<ChangeOrderAskRow>> {
   const read = await readAllPages(
     async (from, to) => {
       const { data, error, count } = await admin
         .from('vendor_change_orders')
         .select(
-          'change_order_id, event_id, title, description, delta_amount_php, created_at, booking:event_vendors!vendor_change_orders_event_vendor_id_fkey!inner(marketplace_vendor_id, archived_at)',
+          'change_order_id, event_id, title, description, delta_amount_php, created_at, booking:event_vendors!vendor_change_orders_event_vendor_id_fkey!inner(marketplace_vendor_id, archived_at, status)',
           { count: 'exact' },
         )
         .eq('booking.marketplace_vendor_id', vendorProfileId)
         .is('booking.archived_at', null)
+        .in('booking.status', [...BOOKED_EVENT_VENDOR_STATUSES])
         .eq('raised_by', 'couple')
         .eq('status', 'proposed')
         .not('event_id', 'is', null)

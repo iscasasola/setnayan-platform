@@ -6,6 +6,7 @@ import {
   CHANGE_LINES_EMBED,
   type ChangeLineRow,
 } from '@/lib/agreed-total-and-its-changes';
+import { isBookedStatus } from '@/lib/booked-status';
 import type { ChangeOrderFact, GuestCountFact, PaymentFact } from '@/lib/thread-decisions';
 import {
   DEPOSIT_DISPUTE_COLUMNS,
@@ -140,7 +141,8 @@ export async function fetchThreadPayments(opts: {
 }
 
 /**
- * Every change either side asked for on this shop's agreed bookings, answered or not. Null = the read was refused, so
+ * Every change either side asked for on this shop's agreed bookings, answered or not. An open one on a booking that was
+ * cancelled since is left out: there is nothing left to change, so nobody is asked. Null = the read was refused, so
  * the caller says it doesn't know instead of "none open". Read to its end: a cut list would hide an ask.
  */
 export async function fetchThreadChangeOrders(opts: {
@@ -148,7 +150,7 @@ export async function fetchThreadChangeOrders(opts: {
   eventId: string;
   vendorProfileId: string;
 }): Promise<ChangeOrderFact[] | null> {
-  const read = await readWhole<{
+  type Row = {
     change_order_id: string;
     event_vendor_id: string;
     raised_by: 'couple' | 'vendor';
@@ -157,14 +159,18 @@ export async function fetchThreadChangeOrders(opts: {
     status: string;
     acknowledged_at: string | null;
     created_at: string;
-  }>(() =>
+    booking: { status: string; archived_at: string | null };
+  };
+  const read = await readWhole<Row>(() =>
     opts.adminClient
       .from('vendor_change_orders')
-      .select('change_order_id, event_vendor_id, raised_by, title, delta_amount_php, status, acknowledged_at, created_at', { count: 'exact' })
+      .select('change_order_id, event_vendor_id, raised_by, title, delta_amount_php, status, acknowledged_at, created_at, booking:event_vendors!vendor_change_orders_event_vendor_id_fkey!inner(status, archived_at)', { count: 'exact' })
       .eq('event_id', opts.eventId)
       .eq('vendor_profile_id', opts.vendorProfileId)
       .order('created_at', { ascending: true })
-      .order('change_order_id', { ascending: true }),
+      .order('change_order_id', { ascending: true })
+      // One booking per change: the database answers an object, the generated type says a list.
+      .returns<Row[]>(),
   );
   if (!read.data) {
     logQueryError('[decisions] thread change orders', read.error, { event_id: opts.eventId }, 'graceful_degrade');
@@ -174,7 +180,9 @@ export async function fetchThreadChangeOrders(opts: {
     const t = iso ? Date.parse(iso) : NaN;
     return Number.isFinite(t) ? t : null;
   };
-  return read.data.map((r) => ({
+  return read.data
+    .filter((r) => r.status !== 'proposed' || (r.booking.archived_at === null && isBookedStatus(r.booking.status)))
+    .map((r) => ({
     changeOrderId: r.change_order_id,
     eventVendorId: r.event_vendor_id,
     askedAtMs: ms(r.created_at) ?? 0,

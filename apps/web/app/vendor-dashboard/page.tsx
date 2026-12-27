@@ -322,7 +322,7 @@ export default async function VendorOverviewPage({
   let schedules: TodaySchedules;
   try {
     [data, shopRow, schedules] = await timer.track('overview-data', () =>
-      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? []), shopRowP, schedulesP]),
+      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? [], profile.user_id === user.id), shopRowP, schedulesP]),
     );
   } catch (err) {
     // eslint-disable-next-line no-console

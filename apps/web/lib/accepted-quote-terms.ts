@@ -818,6 +818,8 @@ function laterStep(
   if (terms && terms.schedule.length > 0 && paidCentavos !== null) {
     return { kind: 'paid_in_full', paidCentavos };
   }
+  // A quote with no payment days: once its whole price is paid, nothing is next.
+  if (terms && terms.totalCentavos > 0 && paidCentavos !== null && paidCentavos >= terms.totalCentavos) return { kind: 'paid_in_full', paidCentavos };
   // No schedule to read (or the ledger was refused): still a door, no prefill.
   return {
     kind: 'installment_due',

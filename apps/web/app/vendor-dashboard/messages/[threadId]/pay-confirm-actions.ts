@@ -17,6 +17,7 @@
 
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { routes } from '@/lib/routes';
+import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { quotedWords } from '@/lib/quoted-words';
 import { createClient } from '@/lib/supabase/server';
@@ -49,6 +50,13 @@ import {
 function payConfirmReturnTo(raw: FormDataEntryValue | null): string | null {
   const to = lockAnswerReturnTo(raw);
   return to.startsWith('/vendor-dashboard/clients/') ? to : null;
+}
+
+/** Answered on Today: its list is drawn again, and an answer that did not go through is said there, never silent. */
+function backToToday(raw: FormDataEntryValue | null, went: boolean): void {
+  if (raw !== '/vendor-dashboard') return;
+  revalidatePath('/vendor-dashboard');
+  if (!went) redirect('/vendor-dashboard?deposit_answer=error');
 }
 
 /**
@@ -100,6 +108,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<void> {
   });
   if (error) {
     console.error('[pay-confirm] confirm_vendor_payment failed:', error.message);
+    backToToday(formData.get('return_to'), false);
     return;
   }
 
@@ -152,6 +161,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<void> {
   revalidatePath('/vendor-dashboard/messages');
   const card = payConfirmReturnTo(formData.get('return_to'));
   if (card) revalidatePath(card);
+  backToToday(formData.get('return_to'), true);
   // ✅ The confirm (or the refusal) is what turns a logged payment Paid (owner 6 Dec 2026), so every host page that
   //    reads the one money reader — Today's "to pay", the Suppliers tab, Budget, the booking — reads it again.
   revalidatePath(routes.dashboard.detail(pay.event_id), 'layout');
@@ -205,6 +215,7 @@ export async function refuseVendorPayment(formData: FormData): Promise<void> {
   });
   if (error) {
     console.error('[pay-refuse] refuse_vendor_payment failed:', error.message);
+    backToToday(formData.get('return_to'), false);
     return;
   }
   const env = (data ?? {}) as { status?: string; routed?: string };
@@ -248,6 +259,7 @@ export async function refuseVendorPayment(formData: FormData): Promise<void> {
   revalidatePath('/vendor-dashboard/messages');
   const card = payConfirmReturnTo(formData.get('return_to'));
   if (card) revalidatePath(card);
+  backToToday(formData.get('return_to'), true);
   // ✅ The confirm (or the refusal) is what turns a logged payment Paid (owner 6 Dec 2026), so every host page that
   //    reads the one money reader — Today's "to pay", the Suppliers tab, Budget, the booking — reads it again.
   revalidatePath(routes.dashboard.detail(pay.event_id), 'layout');

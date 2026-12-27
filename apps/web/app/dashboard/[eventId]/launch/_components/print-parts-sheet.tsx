@@ -17,10 +17,10 @@ export function PrintPartsSheet({ parts, href, file }: { parts: readonly PrintPa
     <div data-print-parts-layer="" className="relative z-[96]">
       <Sheet open onClose={() => setOpen(false)} labelledById={headId}>
         <div data-print-parts="" className="flex max-h-[80dvh] min-h-0 flex-col">
-          <h2 id={headId} className="px-5 pt-4 font-display text-[19px] text-ink">
+          <h2 id={headId} className="pl-5 pr-16 pt-4 font-display text-[19px] text-ink">
             Save in {formatCount(parts.length)} parts
           </h2>
-          <p className="px-5 pb-2 pt-1 text-sm text-ink/70">Your list is too long for one file. Save each part; together they hold everyone.</p>
+          <p className="pb-2 pl-5 pr-16 pt-1 text-sm text-ink/70">Your list is too long for one file. Save each part; together they hold everyone.</p>
           <ul className="min-h-0 flex-1 divide-y divide-ink/10 overflow-y-auto overscroll-contain px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             {parts.map((part, i) => {
               const one = partFile({ href, file }, part, i, parts.length);

@@ -1196,7 +1196,7 @@ export async function loadGuestPasses(
      * holds, or a part that no longer starts where it did, is answered with `instead` and nothing is drawn. `tag` is the part's own
      * ending for the file's name. Never with picked guests: their file is the pick.
      */
-    part?: { params: URLSearchParams; many: string };
+    part?: { params: URLSearchParams; many: string; most: number };
   },
 ): Promise<{ passes: PrintPass[]; images: PrintImages; measured: boolean; refused?: string[]; instead?: Response; tag?: string }> {
   const admin = createAdminClient();
@@ -1206,8 +1206,8 @@ export async function loadGuestPasses(
   const all = read.rows;
   const pick = pickGuestRows(all, opts.onlyGuests ?? null);
   if (!pick.ok) return { passes: [], images: {}, measured: true, refused: pick.unknown };
-  const cut = opts.part && !opts.onlyGuests ? askedPart(all, opts.part.params) : null;
-  if (cut && cut.k !== 'rows') return { passes: [], images: {}, measured: true, instead: cut.k === 'parts' ? partsResponse(printParts(all, opts.part!.many)) : partMovedResponse() };
+  const cut = opts.part && !opts.onlyGuests ? askedPart(all, opts.part.params, opts.part.most) : null;
+  if (cut && cut.k !== 'rows') return { passes: [], images: {}, measured: true, instead: cut.k === 'parts' ? partsResponse(printParts(all, opts.part!.many, undefined, opts.part!.most)) : partMovedResponse() };
   const guests = opts.onlyGuest ? all.filter((g) => g.guest_id === opts.onlyGuest) : opts.limit ? all.slice(0, opts.limit) : cut ? cut.rows : pick.rows;
   /** Each guest's place in the whole list — the serial every file prints (`Nº 0007`). */
   const place = new Map(all.map((g, i) => [g.guest_id, i + 1]));

@@ -8,8 +8,13 @@
  */
 import { formatCount } from '@/lib/format-number';
 
-/** The most guests one file is drawn for. Measured, see `long-prints-come-in-parts.test.ts`. */
-export const PRINT_PART_GUESTS = 300;
+/**
+ * The most passes one file is drawn for. What runs out is time, not room: a route has 300 seconds, and a pass takes a tenth of
+ * one in a plain look and up to a third in the heaviest (long names outlined, a logo, every extra on), measured on one core.
+ */
+export const PRINT_PART_GUESTS = 400;
+/** The most QR codes, or place cards, in one file: drawn from far less than a pass, so far more fit. */
+export const PRINT_PART_LIGHT = 1200;
 
 /** The header that carries the parts, URI-encoded JSON (a surname is not ASCII). */
 export const PRINT_PARTS_HEADER = 'x-print-parts';

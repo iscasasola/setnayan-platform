@@ -6,7 +6,7 @@ import { isStoreShellRequest } from '@/lib/request-platform';
 import { loadGuestPasses, loadPrintSet, passGuestRows, printInputsVersion, printOwnsPro, printThemeFor, readPrintEvent, type LoadedPrintSet } from '@/lib/print-set.server';
 import type { DelegateArea } from '@/lib/delegate-areas';
 import { PRINT_VERSION_HEADER } from '@/lib/printed-stamp';
-import { PRINT_PART_GUESTS, partsOf } from '@/lib/print-parts';
+import { PRINT_PART_GUESTS, PRINT_PART_LIGHT, partsOf } from '@/lib/print-parts';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests } from '@/lib/print-picked-guests';
 import { bytesStream } from '@/lib/stream-file';
 import { qrLookForHostDraft, resolveEventQrLook } from '@/lib/qr-look.server';
@@ -234,7 +234,7 @@ async function freeSheet(
     };
     /* 📄 The thumbnail draws ONE page's twelve codes (page 1 unless `?page=N`), the sheet still laid out whole. */
     const askedPage = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
-    const loaded = await loadGuestPasses(set, { width: thumb ? 160 : 420, ...(thumb ? { drawOnly: { from: (askedPage - 1) * 12, count: 12 } } : {}), onlyGuests: picked, ...(thumb ? {} : { part: { params: url.searchParams, many: 'QR codes' } }) });
+    const loaded = await loadGuestPasses(set, { width: thumb ? 160 : 420, ...(thumb ? { drawOnly: { from: (askedPage - 1) * 12, count: 12 } } : {}), onlyGuests: picked, ...(thumb ? {} : { part: { params: url.searchParams, many: 'QR codes', most: PRINT_PART_LIGHT } }) });
     if (loaded.instead) return { ok: false, res: loaded.instead };
     if (!loaded.measured) return { ok: false, res: new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 }) };
     // 🎟 A picked guest who is not on this event's list refuses the sheet — never dropped, never included (`pickGuestRows`).
@@ -508,7 +508,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
 
     if (piece === 'passes') {
       // 🎟 Printed tickets only for who is coming (owner 2026-09-29, OWNER ANSWERS (9)).
-      const { passes, images, measured, refused, instead, tag = '' } = await loadGuestPasses(set, { width: 600, ticketsOnly: true, onlyGuests: picked, part: { params: url.searchParams, many: 'Passes' } });
+      const { passes, images, measured, refused, instead, tag = '' } = await loadGuestPasses(set, { width: 600, ticketsOnly: true, onlyGuests: picked, part: { params: url.searchParams, many: 'Passes', most: PRINT_PART_GUESTS } });
       if (instead) return instead;
       if (!measured) return new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 });
       // 🎟 A picked guest who is not on this event's list (or has no pass) refuses the file — never dropped, never included.

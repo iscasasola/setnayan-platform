@@ -47,7 +47,7 @@ import { formatCount } from '@/lib/format-number';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { PAPER_HOW, previewPage, printPaperHeader } from '@/lib/print-paper';
 import { loadPrintSet, printThemeFor } from '@/lib/print-set.server';
-import { askedPart, partMovedResponse, partsResponse, printParts } from '@/lib/print-parts';
+import { PRINT_PART_LIGHT, askedPart, partMovedResponse, partsResponse, printParts } from '@/lib/print-parts';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests, pickGuestRows } from '@/lib/print-picked-guests';
 
 export const dynamic = 'force-dynamic';
@@ -371,12 +371,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     /* A pack with more cards than one file holds: the directory and signs are its first part, then the cards, in table order. */
     const seated = seatedGuestsOf(units);
     const signsOnly = format === 'pdf' && !withheld && params.get('part') === 'signs';
-    const cut = format === 'pdf' && !withheld && !picked && oneGuest === null && !signsOnly ? askedPart(seated, params) : null;
+    const cut = format === 'pdf' && !withheld && !picked && oneGuest === null && !signsOnly ? askedPart(seated, params, PRINT_PART_LIGHT) : null;
     if (cut?.k === 'parts') {
       const tableOf = new Map(units.flatMap((u) => u.guests.map((g) => [g.guest_id, u.label] as const)));
       return partsResponse([
         { label: 'Table list and signs', names: null, query: 'part=signs' },
-        ...printParts(seated, 'Place cards', (g) => tableOf.get(g.guest_id) ?? ''),
+        ...printParts(seated, 'Place cards', (g) => tableOf.get(g.guest_id) ?? '', PRINT_PART_LIGHT),
       ]);
     }
     if (cut?.k === 'moved') return partMovedResponse();

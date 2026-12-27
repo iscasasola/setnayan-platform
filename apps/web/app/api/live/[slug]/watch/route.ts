@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { askTheEventsDoor } from '@/app/[slug]/_lib/event-door.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readEventWatchUrls, resolveWatchLinks } from '@/lib/watch-live-links';
 import { getLatestPanoodBroadcastStatus } from '@/lib/panood-broadcast';
@@ -10,7 +11,8 @@ import { liveEdgeHeaders, NOT_HELD, notRemembered, rememberedLiveRead } from '@/
  * watch-live-block.tsx's link (and embed) pointed at whatever broadcast is
  * actually running, instead of the one that was live when the page rendered.
  *
- * PUBLIC, no session — guests hold this page open for hours and this is the
+ * Asks the event's own door first (`askTheEventsDoor`, the one its pages ask).
+ * Guests hold this page open for hours and this is the
  * only thing keeping their copy of the watch link honest. Reads exactly what
  * the story page already reads for `watchLive`
  * (app/[slug]/_lib/loaders.ts → readEventWatchUrls + resolveWatchLinks), so
@@ -41,40 +43,31 @@ export const dynamic = 'force-dynamic';
 const EDGE = liveEdgeHeaders(10, 20);
 
 type WatchAnswer = {
-  status: 200 | 404;
+  status: 200 | 404 | 503;
   body: { watchUrl: string | null; state: GuestWatchState } | { error: string };
 };
 
-async function watchAnswer(slug: string): Promise<WatchAnswer> {
+async function watchAnswer(eventId: string): Promise<WatchAnswer> {
   const admin = createAdminClient();
 
   // ONE read: the event and both links. A schema without the Facebook column (42703) falls back to the old path.
   const { data: eventRow, error: eventError } = await admin
     .from('events')
     .select('event_id, panood_watch_url, panood_watch_url_facebook')
-    .ilike('slug', slug)
+    .eq('event_id', eventId)
     .maybeSingle();
-  let eventId: string | null = null;
   let watchUrls: { youtubeWatchUrl: string | null; facebookWatchUrl: string | null } | null = null;
   if (!eventError && eventRow) {
-    const row = eventRow as { event_id: string; panood_watch_url: string | null; panood_watch_url_facebook: string | null };
-    eventId = row.event_id;
+    const row = eventRow as { panood_watch_url: string | null; panood_watch_url_facebook: string | null };
     watchUrls = { youtubeWatchUrl: row.panood_watch_url ?? null, facebookWatchUrl: row.panood_watch_url_facebook ?? null };
   } else if (eventError) {
     // Said, not swallowed: the one-read path failed (a schema without the Facebook column is the expected case).
     console.error('[supabase-error] app/api/live/[slug]/watch/route.ts · from:events.select', eventError);
-    const { data: idRow, error: idError } = await admin
-      .from('events')
-      .select('event_id')
-      .ilike('slug', slug)
-      .maybeSingle();
-    if (idError) console.error('[supabase-error] app/api/live/[slug]/watch/route.ts · from:events.select (fallback)', idError);
-    if (!idError && idRow) {
-      eventId = (idRow as { event_id: string }).event_id;
-      watchUrls = await readEventWatchUrls(admin, eventId);
-    }
+    const unread = { yes: false };
+    watchUrls = await readEventWatchUrls(admin, eventId, { onUnreadable: () => void (unread.yes = true) });
+    if (unread.yes) return notRemembered<WatchAnswer>({ status: 503, body: { error: 'unavailable' } });
   }
-  if (!eventId || !watchUrls) {
+  if (!watchUrls) {
     return notRemembered<WatchAnswer>({ status: 404, body: { error: 'not found' } });
   }
 
@@ -96,11 +89,15 @@ export async function GET(
     return NextResponse.json({ error: 'slug required' }, { status: 400 });
   }
 
-  const key = slug.toLowerCase();
-  const answer = await rememberedLiveRead(`live-watch-v1:${key}`, key, () => watchAnswer(key));
+  const door = await askTheEventsDoor(slug);
+  if (door.kind === 'unread') return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NOT_HELD });
+  if (door.kind === 'no') return NextResponse.json({ error: 'not found' }, { status: 404, headers: NOT_HELD });
+
+  const { eventId } = door;
+  const answer = await rememberedLiveRead(`live-watch-v2:${eventId}`, eventId, () => watchAnswer(eventId));
   const definite = answer.status === 200 && 'state' in answer.body && answer.body.state !== 'unknown';
   return NextResponse.json(answer.body, {
     status: answer.status,
-    headers: definite ? EDGE : NOT_HELD,
+    headers: door.open && definite ? EDGE : NOT_HELD,
   });
 }

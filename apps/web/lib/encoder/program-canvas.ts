@@ -15,6 +15,7 @@
  * Node against a fake worker and a fake bridge.
  */
 
+import { REFERENCE_LAYOUT } from './encoder-layout';
 import {
   resolveLocalProgramBridge,
   type ProgramBridge,
@@ -51,27 +52,30 @@ export type ProgramCanvasDeps = {
   trackProcessor: TrackProcessorCtor | null;
   setInterval: (fn: () => void, ms: number) => unknown;
   clearInterval: (handle: unknown) => void;
+  /** The couple's own mark as a PNG. A worker can't decode an SVG; a page can. Null: it can't be drawn. */
+  drawMark: (dataUri: string) => Promise<string | null>;
 };
+
+export type ProgramOverlays = {
+  resolved: ResolvedOverlays | null;
+  /** The same-origin QR route the page already builds (`/api/website/qr/<slug>`),
+   *  or null for a slug-less event. Resolved to an ABSOLUTE url before crossing
+   *  into the worker — a relative fetch there would resolve against the WORKER's
+   *  own script URL, not this page's. */
+  qrSrc: string | null;
+  /** The couple's monogram text — the DOM's `lowerThirdFallback` prop, unchanged. */
+  lowerThirdFallback: string;
+} | null;
 
 export type ProgramCanvasOptions = {
   /** Server-resolved program-output entitlement, as the controller page already holds it. */
   air?: Pick<ProgramAirDecision, 'enforced' | 'permittedSlots'> | null;
   /**
    * S2 · the ₱0 broadcast extras, as the controller page already holds them
-   * (`airOverlays` — `resolveOverlays({ owned, ... })`). Passed once, exactly like
-   * `air` above: this page never re-derives `owned` and never calls `resolveOverlays`
+   * (`airOverlays` — `resolveOverlays({ owned, ... })`). Exactly like `air` above, this page never re-derives `owned` and never calls `resolveOverlays`
    * itself, it only forwards the already-resolved decision to the worker.
    */
-  overlays?: {
-    resolved: ResolvedOverlays | null;
-    /** The same-origin QR route the page already builds (`/api/website/qr/<slug>`),
-     *  or null for a slug-less event. Resolved to an ABSOLUTE url before crossing
-     *  into the worker — a relative fetch there would resolve against the WORKER's
-     *  own script URL, not this page's. */
-    qrSrc: string | null;
-    /** The couple's monogram text — the DOM's `lowerThirdFallback` prop, unchanged. */
-    lowerThirdFallback: string;
-  } | null;
+  overlays?: ProgramOverlays;
   deps?: Partial<ProgramCanvasDeps>;
 };
 
@@ -89,6 +93,8 @@ export function resolveQrUrl(qrSrc: string | null): string | null {
 export type ProgramCanvas = {
   start(): void;
   stop(): void;
+  /** The host's plan, or what the event may broadcast, changed while the show runs. The same values again send nothing. */
+  update(next: Pick<ProgramCanvasOptions, 'air' | 'overlays'>): void;
   /** Called about once a second with the worker's counters while running. */
   onFrameCount(fn: (stats: ProgramCanvasStats) => void): () => void;
   onError(fn: (where: string, message: string) => void): () => void;
@@ -111,7 +117,13 @@ export type ProgramCanvas = {
    * back until it has.
    */
   onConfig(fn: (config: ProgramConfig) => void): () => void;
+  /** Give the worker its end of the sound. After `start()`; the port is transferred. */
+  linkAudio(port: MessagePort): void;
+  /** What this browser can encode, once. */
+  onSupport(fn: (support: ProgramSupport) => void): () => void;
 };
+
+export type ProgramSupport = { picture: 'hardware' | 'browser' | null; sound: boolean };
 
 /** One tick's worth of drained chunks. `data` arrived transferred, not copied. */
 export type ProgramMedia = {
@@ -131,6 +143,22 @@ export function chooseTrackTransport(hasPageProcessor: boolean): 'readable' | 't
 /** The pop-out's cadence for noticing a remounted controller. */
 export const BRIDGE_REPOLL_MS = 2_000;
 
+/** Twice its size on the picture: drawn down it stays sharp. */
+async function drawMark(dataUri: string): Promise<string | null> {
+  try {
+    const img = new Image();
+    img.src = dataUri;
+    await img.decode();
+    const side = REFERENCE_LAYOUT.monogramMarkSize * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = side;
+    canvas.getContext('2d')?.drawImage(img, 0, 0, side, side);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
+}
+
 function browserDeps(): ProgramCanvasDeps {
   return {
     createWorker: () =>
@@ -144,6 +172,7 @@ function browserDeps(): ProgramCanvasDeps {
         .MediaStreamTrackProcessor ?? null,
     setInterval: (fn, ms) => setInterval(fn, ms),
     clearInterval: (h) => clearInterval(h as ReturnType<typeof setInterval>),
+    drawMark,
   };
 }
 
@@ -153,6 +182,7 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
   const errorListeners = new Set<(where: string, message: string) => void>();
   const mediaListeners = new Set<(m: ProgramMedia) => void>();
   const configListeners = new Set<(c: ProgramConfig) => void>();
+  const supportListeners = new Set<(s: ProgramSupport) => void>();
 
   let worker: ProgramWorkerLike | null = null;
   let bound: ProgramBridge | null = null;
@@ -165,6 +195,42 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
 
   function post(message: ProgramCanvasInbound, transfer?: Transferable[]): void {
     worker?.postMessage(message, transfer);
+  }
+
+  let now: Pick<ProgramCanvasOptions, 'air' | 'overlays'> = { air: options.air, overlays: options.overlays };
+  const posted = { air: '', overlays: '' };
+  let overlaysTurn = 0;
+
+  function postAir(): void {
+    const air = now.air ?? null;
+    const same = JSON.stringify(air);
+    if (same === posted.air) return;
+    posted.air = same;
+    post({ type: 'air', air });
+  }
+
+  function postOverlays(): void {
+    const next = now.overlays;
+    const same = JSON.stringify(next ?? null);
+    if (same === posted.overlays) return;
+    posted.overlays = same;
+    overlaysTurn += 1;
+    const turn = overlaysTurn;
+    const send = (overlays: ResolvedOverlays | null) =>
+      post({
+        type: 'overlays',
+        overlays,
+        qrSrc: resolveQrUrl(next?.qrSrc ?? null),
+        lowerThirdFallback: next?.lowerThirdFallback ?? '',
+      });
+    const resolved = next?.resolved ?? null;
+    const mark = resolved?.monogram?.markDataUri;
+    if (!resolved?.monogram || !mark) return send(resolved);
+    const { monogram } = resolved;
+    void deps.drawMark(mark).then((png) => {
+      // The initials stand in for a mark that can't be drawn, as they do for a couple without one.
+      if (turn === overlaysTurn) send({ ...resolved, monogram: { ...monogram, markDataUri: png } });
+    });
   }
 
   function sendTrack(slot: VideoSlot, stream: MediaStream | null): void {
@@ -228,6 +294,7 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
         const msg = ev.data;
         if (msg.type === 'stats') for (const fn of statsListeners) fn(msg.stats);
         else if (msg.type === 'error') for (const fn of errorListeners) fn(msg.where, msg.message);
+        else if (msg.type === 'support') for (const fn of supportListeners) fn({ picture: msg.picture, sound: msg.sound });
         else if (msg.type === 'media')
           for (const fn of mediaListeners) fn({ video: msg.video, audio: msg.audio });
         else if (msg.type === 'video-config')
@@ -248,13 +315,9 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
               numberOfChannels: msg.numberOfChannels,
             });
       });
-      post({ type: 'air', air: options.air ?? null });
-      post({
-        type: 'overlays',
-        overlays: options.overlays?.resolved ?? null,
-        qrSrc: resolveQrUrl(options.overlays?.qrSrc ?? null),
-        lowerThirdFallback: options.overlays?.lowerThirdFallback ?? '',
-      });
+      posted.air = posted.overlays = '';
+      postAir();
+      postOverlays();
       post({ type: 'start' });
       poll();
       repoll = deps.setInterval(poll, BRIDGE_REPOLL_MS);
@@ -274,6 +337,12 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
       worker?.terminate();
       worker = null;
     },
+    update(next) {
+      now = next;
+      if (!worker) return;
+      postAir();
+      postOverlays();
+    },
     onFrameCount(fn) {
       statsListeners.add(fn);
       return () => statsListeners.delete(fn);
@@ -289,6 +358,13 @@ export function createProgramCanvas(options: ProgramCanvasOptions = {}): Program
     onConfig(fn) {
       configListeners.add(fn);
       return () => configListeners.delete(fn);
+    },
+    linkAudio(port) {
+      post({ type: 'audio-link', port }, [port]);
+    },
+    onSupport(fn) {
+      supportListeners.add(fn);
+      return () => supportListeners.delete(fn);
     },
   };
 }

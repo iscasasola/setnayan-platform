@@ -123,7 +123,7 @@ const FAQ = [
     // only inside the YouTube answer further down, which is not where somebody deciding
     // whether this product fits them will look.
     q: 'What do I need on the day?',
-    a: 'Your guests’ phones are the cameras — they join by scanning your QR, with nothing to install. You will also need one Windows or Mac laptop at the venue, running free streaming software (OBS) next to the Live Watch control room: that laptop is what actually sends the picture to YouTube. A phone or tablet on its own cannot do it, and neither can a web browser. Most couples hand the laptop to a friend or a coordinator, not a paid crew.',
+    a: 'Your guests’ phones are the cameras — they join by scanning your QR, with nothing to install. You will also need one Windows or Mac laptop at the venue, running free streaming software (OBS) next to the Live Watch control room: it captures the program window and its sound, and that laptop is what actually sends them to YouTube. A phone or tablet on its own cannot do it, and neither can a web browser. Most couples hand the laptop to a friend or a coordinator, not a paid crew.',
   },
   {
     // 🎵 SECOND, immediately after the laptop, because it is the same KIND of fact —
@@ -158,7 +158,7 @@ const FAQ = [
   },
   {
     q: 'How does the stream actually work?',
-    a: 'Live Watch broadcasts through YouTube. Setnayan sets the broadcast up and embeds it on your Event Hub, always unlisted — it never appears in YouTube search, and only people with your Event Hub or the link can watch. It runs on your own YouTube channel when you connect one, or on a Setnayan channel where we supply it. Your own streaming software, like OBS, sends the video to YouTube; Setnayan does not carry the video itself. How we handle the Google data involved is set out at setnayan.com/privacy.',
+    a: 'Live Watch broadcasts through YouTube. Setnayan sets the broadcast up and embeds it on your Event Hub, always unlisted — it never appears in YouTube search, and only people with your Event Hub or the link can watch. It runs on your own YouTube channel when you connect one, or on a Setnayan channel where we supply it. Your own streaming software, like OBS, captures the program window and its sound and sends them to YouTube; Setnayan does not carry the video itself. How we handle the Google data involved is set out at setnayan.com/privacy.',
   },
 ];
 

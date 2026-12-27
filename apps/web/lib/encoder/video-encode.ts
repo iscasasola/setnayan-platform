@@ -19,13 +19,11 @@
  * KEYFRAME CADENCE. Every 60 ticks = 2 s at the locked 30 fps (`PROGRAM_FPS` in audio-clock.ts) —
  * YouTube's own GOP target for live ingest.
  *
- * THE DRIFT GUARD. `videoPTS` and `audioPTS` both come off audio-clock.ts's ONE frame counter
- * (see that file's docblock), so in steady state they cannot drift — the only way `|Δ| > 100 ms`
- * happens is a chunk arriving very late (a stalled worker tick, a backpressured encoder). The
- * fix is to DROP that chunk, never to re-timestamp it: the timestamp is the one thing on this
- * pipeline that is never wrong, because it was never computed from wall time in the first place
- * (audio-clock.ts's docblock). Re-stamping a late chunk to "catch up" would be inventing a PTS
- * that S3's whole design exists to avoid needing.
+ * A LATE PICTURE IS KEPT. `videoPTS` and `audioPTS` both come off audio-clock.ts's ONE frame counter,
+ * so a picture that leaves the encoder late still carries the right time, and RTMP orders each track by itself. Dropping
+ * it (as this file did past 100 ms) broke every picture that refers to it, until the next keyframe: on a slow laptop, all
+ * of them. What a slow laptop needs is fewer pictures BEFORE the encoder (`ENCODE_QUEUE_LIMIT`): one that was never
+ * encoded breaks nothing. Late ones are counted (`isLate`) and shown.
  *
  * THE RING. A bounded, non-blocking store of encoded chunks. "S5 defines the drop policy" (S4
  * prompt) — this ring's drop-oldest-on-overflow is a placeholder so producer and counters exist;
@@ -68,6 +66,32 @@ export const VIDEO_ENCODER_CONFIG: VideoEncoderConfig = {
   avc: { format: 'avc' },
 };
 
+/**
+ * What the encoder is asked for, best first. Chromium answers "no" to `prefer-hardware` on a computer without a hardware
+ * H.264 encoder, so the second one lets the browser choose. Everything else is the same picture.
+ */
+export const VIDEO_ENCODER_CONFIGS: readonly VideoEncoderConfig[] = [
+  VIDEO_ENCODER_CONFIG,
+  { ...VIDEO_ENCODER_CONFIG, hardwareAcceleration: 'no-preference' },
+];
+
+/** The first one from `from` on that this browser supports; -1: none. A refusal by exception counts as a no. */
+export async function firstSupportedConfig(
+  isSupported: (config: VideoEncoderConfig) => Promise<boolean>,
+  from = 0,
+): Promise<number> {
+  for (let i = from; i < VIDEO_ENCODER_CONFIGS.length; i += 1) {
+    if (await isSupported(VIDEO_ENCODER_CONFIGS[i]!).catch(() => false)) return i;
+  }
+  return -1;
+}
+
+/**
+ * Pictures waiting in the encoder. At this many (one second, about 40 MB of them) the next one is left out. Fewer would
+ * lose pictures whenever the page is busy for a moment, which the encoder catches up with by itself.
+ */
+export const ENCODE_QUEUE_LIMIT = 30;
+
 /** YouTube's 2 s GOP at 30 fps. */
 export const KEYFRAME_INTERVAL_TICKS = 60;
 
@@ -76,21 +100,11 @@ export function isKeyframeTick(tickIndex: number): boolean {
   return tickIndex % KEYFRAME_INTERVAL_TICKS === 0;
 }
 
-/** The mux-point drift guard's threshold (S4 prompt). */
-export const DRIFT_THRESHOLD_MS = 100;
+/** A picture that leaves the encoder this far behind the sound counts as late. An encoder's own delay is far below it. */
+export const LATE_AFTER_MS = 1_000;
 
-export type DriftEvent = {
-  type: 'drift';
-  deltaMs: number;
-  videoTsMicros: number;
-  audioTsMicros: number;
-};
-
-/** `null` when in sync; a `DriftEvent` when `|videoTs - audioTs|` exceeds the guard. */
-export function checkDrift(videoTsMicros: number, audioTsMicros: number): DriftEvent | null {
-  const deltaMs = Math.abs(videoTsMicros - audioTsMicros) / 1000;
-  if (deltaMs <= DRIFT_THRESHOLD_MS) return null;
-  return { type: 'drift', deltaMs, videoTsMicros, audioTsMicros };
+export function isLate(videoTsMicros: number, audioTsMicros: number): boolean {
+  return audioTsMicros - videoTsMicros > LATE_AFTER_MS * 1_000;
 }
 
 /* ── config capture (the AVCDecoderConfigurationRecord) ────────────────────────────────── */
@@ -253,34 +267,5 @@ export function drainToWire(
     // EVERY buffer, or the ones left out are structured-cloned instead —
     // silently, at 30 frames a second.
     transfer: [...videoWire, ...audioWire].map((chunk) => chunk.data),
-  };
-}
-
-/* ── drift-guarded ring push ────────────────────────────────────────────────────────────── */
-
-export type DriftGuardedRing = {
-  /** Checks `entry` against the last known audio PTS before it ever reaches the ring. */
-  push(entry: RingEntry, lastAudioTsMicros: number): void;
-  stats(): { driftEvents: number; droppedForDrift: number };
-};
-
-export function createDriftGuardedRing(
-  ring: Pick<ChunkRing, 'push'>,
-  onDrift: (event: DriftEvent) => void,
-): DriftGuardedRing {
-  let driftEvents = 0;
-  let droppedForDrift = 0;
-  return {
-    push(entry, lastAudioTsMicros) {
-      const event = checkDrift(entry.timestampMicros, lastAudioTsMicros);
-      if (event) {
-        driftEvents += 1;
-        droppedForDrift += 1;
-        onDrift(event);
-        return; // dropped — never re-timestamped, see file docblock
-      }
-      ring.push(entry);
-    },
-    stats: () => ({ driftEvents, droppedForDrift }),
   };
 }

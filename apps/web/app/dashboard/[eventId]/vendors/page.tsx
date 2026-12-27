@@ -501,8 +501,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // (`suppliers-opens-fast.test.ts`).
   // The packages booked now. Their rows are not cancelled one by one, whoever looks; "See the package" is for a host,
   // whose own page it is.
-  const bookedPackagesRead = startRead(readBookedPackages(createAdminClient(), eventId));
-  const askedPackagesRead = startRead(readAskedPackages(createAdminClient(), { eventId }));
+  // Both start only once this viewer is one of the event's own: a host, or somebody the host gave a seat.
+  const bookedPackagesRead = startRead(viewer.hostsEvent ? readBookedPackages(createAdminClient(), eventId) : Promise.resolve(new Map<string, string>()));
+  const askedPackagesRead = startRead(viewer.hostsEvent ? readAskedPackages(createAdminClient(), { eventId }) : Promise.resolve(undefined));
   const paywallRead = startRead(resolveSetnayanAiPaywallEnabled());
   const storeShellRead = startRead(isStoreShellRequest());
   // 🍎 Apple sells Setnayan AI in this app (`getIapGate().iap`, owner 2026-10-23) — false everywhere else.

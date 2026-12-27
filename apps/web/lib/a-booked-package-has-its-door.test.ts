@@ -78,6 +78,13 @@ test('the Suppliers page gives the door to a host only', () => {
   assert.match(code('page.tsx'), /packageBookingId: viewer\.isCouple \? \(bookedPackages\.get\(row\.vendor_id\) \?\? null\) : null, inPackage: bookedPackages\.has\(row\.vendor_id\)/);
 });
 
+test('the Suppliers page reads the packages only for a host or somebody the host gave a seat', () => {
+  const page = code('page.tsx');
+  assert.match(page, /viewer\.hostsEvent \? readBookedPackages\(/);
+  assert.match(page, /viewer\.hostsEvent \? readAskedPackages\(/);
+  assert.ok(page.indexOf('const viewer = await viewerRead;') < page.indexOf('readBookedPackages(createAdminClient()'));
+});
+
 test('both places draw one plain link, and the supplier page keeps it to a host', () => {
   assert.match(code('_components', 'booked-row.tsx'), /row\.packageBookingId \? \( <Link href=\{routes\.dashboard\.vendors\.packages\.detail\(eventId, row\.packageBookingId\)\}/);
   assert.match(code('[vendorId]', 'workspace', 'page.tsx'), /isHost && packageBooked && ev\.event_vendor_package_id \? \( <Link href=\{routes\.dashboard\.vendors\.packages\.detail\(/);

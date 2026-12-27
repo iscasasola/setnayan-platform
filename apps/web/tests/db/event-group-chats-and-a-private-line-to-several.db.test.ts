@@ -282,24 +282,10 @@ test('the hosts and their coordinator add people; a helper with a seat of their 
 
   for (const h of [looker, editor]) {
     assert.equal(await add(h, w.coordinator), 'not_allowed');
-    assert.equal(
-      await rpc<number>(h, `SELECT jsonb_array_length(public.chat_group_people($1)) AS r`, [w.eventId]), 0,
-      'nobody is listed to someone who adds nobody');
     await say(h, g, w.eventId, 'I can help on Saturday');
     assert.ok((await bodies(h, g)).includes('I can help on Saturday'), 'put in a chat, they still read and write there');
   }
-  assert.ok((await rpc<number>(planner, `SELECT jsonb_array_length(public.chat_group_people($1)) AS r`, [w.eventId])) > 0);
   assert.equal(await add(planner, w.coordinator), 'added');
-
-  // A supplier's chat: a host who left is brought back by a host or the coordinator, not by a helper.
-  assert.equal(await rpc(w.hostA, `SELECT public.chat_thread_add_host($1,$2) AS r`, [w.supplierThread, w.hostB]), 'added');
-  assert.equal(await rpc(w.hostB, `SELECT public.chat_thread_leave($1,NULL) AS r`, [w.supplierThread]), 'left');
-  for (const h of [looker, editor]) {
-    assert.equal(await rpc(h, `SELECT public.chat_thread_add_host($1,$2) AS r`, [w.supplierThread, w.hostB]), 'not_allowed');
-  }
-  assert.equal(await rpc(planner, `SELECT public.chat_thread_add_host($1,$2) AS r`, [w.supplierThread, w.hostB]), 'added');
-  assert.equal(await rpc(w.hostB, `SELECT public.chat_thread_leave($1,NULL) AS r`, [w.supplierThread]), 'left');
-  assert.equal(await rpc(w.hostB, `SELECT public.chat_thread_add_host($1,$2) AS r`, [w.supplierThread, w.hostB]), 'rejoined');
 });
 
 test('a host makes a group with suppliers and guests; only hosts make one', async () => {

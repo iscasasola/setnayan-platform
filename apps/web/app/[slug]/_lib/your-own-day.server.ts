@@ -40,7 +40,7 @@ import { readGuestSession } from '@/lib/guest-session';
 import { PUBLIC_SAFE_MODERATION_STATE } from '@/lib/public-media-visibility';
 import { getGuestLiveGallery } from '@/lib/guest-live-gallery';
 import { readOwnSaveAll } from '@/lib/guest-save-all.server';
-import type { OwnSave } from '@/lib/guest-save-all';
+import type { OwnSaves } from '@/lib/guest-save-all';
 
 /** One thing of theirs, and the minute it happened. */
 export type OwnDayItem = {
@@ -81,7 +81,7 @@ export type YourOwnDay = {
    */
   tableLabel: string | null;
   /** 📸 What "Save all" saves, and the only count of it: the photos of them and everything they took (`readOwnSaveAll`). */
-  saves?: OwnSave[];
+  saves?: OwnSaves;
   /**
    * 🫵 Their own guest id, from the same signed session — so the entourage can mark their name (owner 2026-10-17,
    * `entourage-you.tsx`). Shown back only to them, like their table. Absent / null for everyone else.
@@ -140,7 +140,7 @@ export async function loadYourOwnDay(eventId: string): Promise<YourOwnDay> {
     shot: shot ?? [],
     said: said ?? [],
     tableLabel,
-    saves: saves ?? [],
+    saves: saves ?? undefined,
     guestId,
     unread: appearsIn === null || shot === null || said === null || saves === null,
   };

@@ -27,6 +27,7 @@ import type { IndexAnchor } from '@/lib/story-index';
 import type { YourOwnDay } from '../../_lib/your-own-day.server';
 import { YourOwnConsent } from './your-own-consent';
 import { SaveAllOwnPhotos } from './save-all-own-photos';
+import { formatCount } from '@/lib/format-number';
 import { saveSizeWords } from '@/lib/guest-save-all';
 import { eventFileSlug } from '@/lib/papic-save-to-photos';
 import { TryAgain } from '@/app/vendor-dashboard/_components/set-two/try-again';
@@ -94,7 +95,7 @@ export function WereYouThere({
   const rows = [...byMinute.values()].sort((x, y) => x.a.atMs - y.a.atMs);
 
   /* 📸 Save all and "things you shot" count from ONE list, the files a press saves. */
-  const saves = own.saves ?? [];
+  const { items: saves, more } = own.saves ?? { items: [], more: false };
   const taken = saves.filter((i) => i.mine).length;
   const sizeWords = saveSizeWords(saves, keptUntil);
 
@@ -147,6 +148,11 @@ export function WereYouThere({
                 </p>
               ) : null}
               <SaveAllOwnPhotos items={saves} baseName={eventFileSlug(eventName)} />
+              {more ? (
+                <span className="basis-full text-xs leading-snug text-ink/70" data-older-ones="">
+                  These are your newest {formatCount(saves.length)}. Older ones are under Me, in your photos.
+                </span>
+              ) : null}
               {keptUntil && saves.some((i) => i.full) ? (
                 <span className="text-xs leading-snug text-ink/70">After that date, the smaller copies stay.</span>
               ) : null}
@@ -206,7 +212,7 @@ export function WereYouThere({
             {taken >= SMALL_COUNTS_ARE_A_VERDICT ? (
               <div>
                 <dd className="font-condensed text-3xl font-extrabold leading-none tabular-nums">
-                  {taken.toLocaleString('en-PH')}
+                  {taken.toLocaleString('en-PH')}{more ? '+' : ''}
                 </dd>
                 <dt className="mt-1 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-ink/70">
                   {taken === 1 ? 'thing you shot' : 'things you shot'}

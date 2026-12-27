@@ -76,7 +76,8 @@ function set(lane: Lane, rows: Row[], tags: Row[] = []) {
     [lane]: rows,
   };
 }
-const list = () => readOwnSaveAll('ev-1', ME, TOKEN);
+const read = () => readOwnSaveAll('ev-1', ME, TOKEN);
+const list = async () => (await read())?.items;
 /** What the address hands over: 'full', 'smaller', or nothing. */
 async function handed(lane: Lane, id: string) {
   served = [];
@@ -123,6 +124,14 @@ test('a shot I took and am in is one file; every tagged photo counts, not the fi
   assert.deepEqual(got.filter((i) => i.mine).map((i) => i.key), ['papic_guest_captures:s-1']);
 });
 
+test('more than the list holds: the newest, and it says there are older ones', async () => {
+  const many = Array.from({ length: 502 }, (_, i) => row(`m-${String(i).padStart(3, '0')}`, { captured_at: `2026-12-06T10:${String(i % 60).padStart(2, '0')}:00+00:00` }));
+  set('papic_guest_captures', many.slice(0, 500));
+  assert.deepEqual([(await read())!.items.length, (await read())!.more], [500, false]);
+  set('papic_guest_captures', many);
+  assert.deepEqual([(await read())!.items.length, (await read())!.more], [500, true]);
+});
+
 test('a video of mine is the web copy; one without it, or that needs a blur, is not counted', async () => {
   const clip = { photo_type: 'clip', media_type: 'clip', clip_web_r2_key: 'web copy' };
   for (const lane of LANES) {
@@ -138,7 +147,7 @@ test('a read that is refused is no list at all, never a short one', async () => 
   for (const what of ['papic_guest_captures', 'papic_photos', 'photo_tags', 'blur']) {
     set('papic_guest_captures', [row('s-1')], [{ source_id: 's-1' }]);
     refused = new Set([what]);
-    assert.equal(await list(), null, what);
+    assert.equal(await read(), null, what);
   }
 });
 
@@ -181,13 +190,17 @@ test('the page: the number of things shot, the button and the size come from the
         anchors: [], windowMs: 0, eventId: 'ev-1', eventName: 'Ligaya & Dante', occasion: 'wedding', host: 'couple', storyCard: null, keptUntil: 'Mar 8, 2027',
       }),
     );
-  const html = draw({ saves });
+  const html = draw({ saves: { items: saves, more: false } });
   assert.match(html, /data-save-all-own="10"/);
   assert.match(html, /Save all · 9 photos and 1 video/);
   assert.match(html, />9<\/dd><dt[^>]*>things you shot/);
   assert.match(html, /Full size until Mar 8, 2027/);
-  assert.match(draw({ saves: saves.filter((s) => s.mine) }), /data-save-all-own="9"/, 'a guest who only took photos has the button too');
-  const late = draw({ saves: saves.map((s) => ({ ...s, full: false })) });
+  assert.match(draw({ saves: { items: saves.filter((s) => s.mine), more: false } }), /data-save-all-own="9"/, 'a guest who only took photos has the button too');
+  assert.doesNotMatch(html, /data-older-ones/);
+  const older = draw({ saves: { items: saves, more: true } });
+  assert.match(older, /These are your newest 10\. Older ones are under Me, in your photos\./);
+  assert.match(older, />9\+<\/dd>/);
+  const late = draw({ saves: { items: saves.map((s) => ({ ...s, full: false })), more: false } });
   assert.match(late, /saved as the smaller copies/);
   assert.doesNotMatch(late, /[Ff]ull size|After that date/);
 });

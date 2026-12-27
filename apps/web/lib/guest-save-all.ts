@@ -20,6 +20,9 @@ export type OwnSave = {
   url: string;
 };
 
+/** The list, and whether they have older ones that it does not hold. */
+export type OwnSaves = { items: OwnSave[]; more: boolean };
+
 const photosOf = (items: readonly OwnSave[]) => items.filter((i) => i.media === 'photo');
 
 /** "3 photos", "1 video", "3 photos and 1 video". */

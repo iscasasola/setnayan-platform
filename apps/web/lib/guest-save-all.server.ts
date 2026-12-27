@@ -2,7 +2,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ownShotSaveUrl } from '@/app/[slug]/_components/own-shot-save-url';
 import { blurGateKey, guestSafeKeyForCapture, loadGuestBlurGate, type CaptureSourceTable } from '@/lib/papic-guest-blur-gate';
-import type { OwnSave } from '@/lib/guest-save-all';
+import type { OwnSave, OwnSaves } from '@/lib/guest-save-all';
 
 /** The most one list holds, as the "Download my photos" zip. */
 export const SAVE_ALL_READ = 500;
@@ -55,9 +55,10 @@ const PHOTO = 'photo_id, kind:photo_type, r2_object_key, display_r2_key, clip_we
  *   · one that needs a blur is saved as its blurred copy, or left out when there is none (a video always) — their own too;
  *   · a photo is full size while its original is kept; a video is the web copy they watch, and waits until it has one.
  *
+ * `more`: there are older ones than the list holds, and the page says so.
  * No address of a file is made here: only which ones, and in what size. `null`: a read failed. Never a short list.
  */
-export async function readOwnSaveAll(eventId: string, guestId: string, qrToken: string): Promise<OwnSave[] | null> {
+export async function readOwnSaveAll(eventId: string, guestId: string, qrToken: string): Promise<OwnSaves | null> {
   try {
     const admin = createAdminClient();
     const refused = (what: string, error: unknown) => {
@@ -73,7 +74,7 @@ export async function readOwnSaveAll(eventId: string, guestId: string, qrToken: 
         .eq('moderation_state', 'clean')
         .is('hidden_at', null)
         .order('captured_at', { ascending: false })
-        .limit(SAVE_ALL_READ),
+        .limit(SAVE_ALL_READ + 1),
       admin
         .from('papic_photos')
         .select(`${PHOTO}, paparazzi_seats!inner(guest_id)`)
@@ -82,7 +83,7 @@ export async function readOwnSaveAll(eventId: string, guestId: string, qrToken: 
         .eq('moderation_state', 'clean')
         .is('hidden_at', null)
         .order('captured_at', { ascending: false })
-        .limit(SAVE_ALL_READ),
+        .limit(SAVE_ALL_READ + 1),
       admin
         .from('photo_tags')
         .select('source_table, source_id')
@@ -90,7 +91,7 @@ export async function readOwnSaveAll(eventId: string, guestId: string, qrToken: 
         .eq('guest_id', guestId)
         .is('removed_at', null)
         .order('created_at', { ascending: false })
-        .limit(SAVE_ALL_READ),
+        .limit(SAVE_ALL_READ + 1),
     ]);
     if (captures.error) return refused('from:papic_guest_captures.select (own)', captures.error);
     if (seat.error) return refused('from:papic_photos.select (own)', seat.error);
@@ -123,12 +124,13 @@ export async function readOwnSaveAll(eventId: string, guestId: string, qrToken: 
       for (const row of (r.data ?? []) as unknown as Raw[]) add(rowOf(row, r.table, false));
     }
 
-    const list = [...rows.values()].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')).slice(0, SAVE_ALL_READ);
-    if (list.length === 0) return [];
+    const all = [...rows.values()].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+    const list = all.slice(0, SAVE_ALL_READ);
+    if (list.length === 0) return { items: [], more: false };
     const blurGate = await loadGuestBlurGate(admin, eventId, list.map((r) => ({ sourceTable: r.sourceTable, sourceId: r.id })));
     if (blurGate.failed) return null;
 
-    return list.flatMap((r): OwnSave[] => {
+    const items = list.flatMap((r): OwnSave[] => {
       const which = { sourceTable: r.sourceTable, sourceId: r.id };
       const full = !r.isClip && Boolean(r.orig) && !r.dropped;
       const stored = r.isClip ? r.clipWeb : full ? r.orig : r.display;
@@ -139,6 +141,7 @@ export async function readOwnSaveAll(eventId: string, guestId: string, qrToken: 
         : ownShotSaveUrl(qrToken, { id: r.id, sourceTable: r.sourceTable });
       return [{ key: blurGateKey(r.sourceTable, r.id), media: r.isClip ? 'clip' : 'photo', mine: r.mine, full: full && given === stored, url }];
     });
+    return { items, more: all.length > list.length || (tags.data ?? []).length > SAVE_ALL_READ };
   } catch {
     return null;
   }

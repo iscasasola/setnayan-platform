@@ -3,6 +3,7 @@ import { partDoorHidden } from '../_lib/part-door.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getWallSnapshot, guestWallMirrorActive } from '@/lib/live-wall';
 import { liveEdgeHeaders, NOT_HELD, notRemembered, rememberedLiveRead } from '@/lib/live-day-cache';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * GET /[slug]/live-wall — the freshness feed for the guest-page LiveWallBlock
@@ -54,7 +55,7 @@ async function wallAnswer(slug: string): Promise<WallAnswer> {
   const { data: event, error } = await admin
     .from('events')
     .select('event_id')
-    .ilike('slug', slug)
+    .ilike('slug', wholeSlug(slug))
     .maybeSingle();
   if (error) return notRemembered<WallAnswer>({ status: 503, body: { error: 'unavailable' } });
   if (!event) return notRemembered(NOT_FOUND);

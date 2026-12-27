@@ -6,6 +6,7 @@ import {
   RETIRED_SLUG_HOLD_MONTHS,
 } from './closed-shop-slug';
 import { slugForwardingLabel } from './slug-forwarding-window';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * ONE availability answer for the ONE top-level namespace.
@@ -134,7 +135,7 @@ export async function findSlugConflict(
   const event = await admin
     .from('events')
     .select('event_id')
-    .ilike('slug', lower)
+    .ilike('slug', wholeSlug(lower))
     .maybeSingle();
   if (event.error) console.error('[supabase-error] lib/slug-availability.ts · from:events.select', event.error);
   if (event.error) return 'unverified';
@@ -144,14 +145,14 @@ export async function findSlugConflict(
   const shop = await admin
     .from('vendor_profiles')
     .select('vendor_profile_id')
-    .ilike('business_slug', lower)
+    .ilike('business_slug', wholeSlug(lower))
     .maybeSingle();
   if (shop.error) console.error('[supabase-error] lib/slug-availability.ts · from:vendor_profiles.select', shop.error);
   if (shop.error) return 'unverified';
   const shopId = (shop.data as { vendor_profile_id?: string } | null)?.vendor_profile_id ?? null;
   if (shopId && !sameId(exclusions.vendorProfileId, shopId)) return 'taken_by_shop';
 
-  const person = await admin.from('users').select('user_id').ilike('slug', lower).maybeSingle();
+  const person = await admin.from('users').select('user_id').ilike('slug', wholeSlug(lower)).maybeSingle();
   if (person.error) console.error('[supabase-error] lib/slug-availability.ts · from:users.select', person.error);
   if (person.error) return 'unverified';
   const personId = (person.data as { user_id?: string } | null)?.user_id ?? null;

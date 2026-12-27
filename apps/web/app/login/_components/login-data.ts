@@ -26,6 +26,7 @@ import { eventSlugFromNext } from '@/lib/sign-in-for-a-guest';
 import { nextOpensSupplierView } from '@/lib/discover-suppliers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { doorLandingHref, doorOpenShopHref, parseDoor, type Door } from '@/lib/doors';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export type LoginSearchParams = {
   error?: string;
@@ -88,7 +89,7 @@ async function nextOpensAnEvent(next: string): Promise<boolean> {
     const { data } = await createAdminClient()
       .from('events')
       .select('event_id')
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .limit(1)
       .maybeSingle();
     return Boolean(data);

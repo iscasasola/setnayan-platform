@@ -27,6 +27,7 @@ import {
   mergeIntoBook,
   type GuestPassBookEntry,
 } from '@/lib/guest-pass-book';
+import { wholeSlug } from '@/lib/whole-slug';
 
 const COOKIE_NAME = 'setnayan_guest_session';
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 60; // 60 days — covers up-to-30-day post-event window
@@ -1128,7 +1129,7 @@ export async function eventIdForSlug(slug: string): Promise<string | null> {
   const { data, error } = await createAdminClient()
     .from('events')
     .select('event_id')
-    .ilike('slug', s)
+    .ilike('slug', wholeSlug(s))
     .maybeSingle();
   if (error) {
     console.error('[supabase-error] lib/guest-session.ts · from:events.select (sign-out event)', error);

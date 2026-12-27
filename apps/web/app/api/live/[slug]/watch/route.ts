@@ -4,6 +4,7 @@ import { readEventWatchUrls, resolveWatchLinks } from '@/lib/watch-live-links';
 import { getLatestPanoodBroadcastStatus } from '@/lib/panood-broadcast';
 import { decideGuestWatchState, type GuestWatchState } from '@/lib/live-watch-state';
 import { liveEdgeHeaders, NOT_HELD, notRemembered, rememberedLiveRead } from '@/lib/live-day-cache';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * GET /api/live/[slug]/watch — W1: the guest-facing poll that keeps
@@ -52,7 +53,7 @@ async function watchAnswer(slug: string): Promise<WatchAnswer> {
   const { data: eventRow, error: eventError } = await admin
     .from('events')
     .select('event_id, panood_watch_url, panood_watch_url_facebook')
-    .ilike('slug', slug)
+    .ilike('slug', wholeSlug(slug))
     .maybeSingle();
   let eventId: string | null = null;
   let watchUrls: { youtubeWatchUrl: string | null; facebookWatchUrl: string | null } | null = null;
@@ -66,7 +67,7 @@ async function watchAnswer(slug: string): Promise<WatchAnswer> {
     const { data: idRow, error: idError } = await admin
       .from('events')
       .select('event_id')
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle();
     if (idError) console.error('[supabase-error] app/api/live/[slug]/watch/route.ts · from:events.select (fallback)', idError);
     if (!idError && idRow) {

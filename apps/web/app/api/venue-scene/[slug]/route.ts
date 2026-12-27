@@ -7,6 +7,7 @@ import type { VenueSceneTable } from '@/lib/seating-3d';
 import { sanitizeRolePalette } from '@/lib/mood-board';
 import { withBoothShopFacts, withSerpentineSides, withVenueParts } from '@/app/[slug]/venue/_lib/venue-scene-joins.server';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
+import { wholeSlug } from '@/lib/whole-slug';
 
 // Guest photos in the payload (present only for a token holder + a host setting
 // that returns them) arrive as RAW stored refs (r2:// or bare URL). A client
@@ -125,9 +126,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
 
   const admin = createAdminClient();
   const [{ data, error }, eventRow] = await Promise.all([
-    admin.rpc('public_venue_scene', { p_slug: slug, p_token: token }),
+    admin.rpc('public_venue_scene', { p_slug: wholeSlug(slug), p_token: token }),
     // A7-01: the couple's colours and the event id for the booth join — the same row the page reads (`.ilike`).
-    admin.from('events').select('event_id, role_palette').ilike('slug', slug).maybeSingle(),
+    admin.from('events').select('event_id, role_palette').ilike('slug', wholeSlug(slug)).maybeSingle(),
   ]);
   // A7-01: a failed read is NOT "taken down" — the walk's live refresh keeps the last good scene on a non-2xx answer,
   // while `{published:false}` tells it the couple took the room down.

@@ -31,6 +31,7 @@ import {
 import { EntourageSection } from '../_components/entourage-section';
 import { withDayNote } from '../_lib/day-words';
 import { RoomSavedMark } from '../_components/room-saved-mark';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const metadata = {
   // (No tense: the same tab title before and after the day.)
@@ -72,7 +73,7 @@ const fetchEvent = cache(async (slug: string) => {
       .from('events')
       // + the clock's own columns (the LAST day, the venue's coordinates): after the day the page speaks in the past.
       .select(`event_id, slug, display_name, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
   return data as {

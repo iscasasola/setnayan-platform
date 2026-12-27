@@ -16,8 +16,11 @@ import {
   buildConfigChunk,
   configComplete,
   createEncoderSession,
+  sessionStillRuns,
   toEncodedChunk,
 } from './encoder-session';
+import { retryDelayMs } from './encoder-start-attempt';
+import { RESUME_MARGIN_MS, forgetShow, rememberShow, resumeShowAt } from './show-memory';
 import { ChunkKind, decodeDecoderConfigPayload, type EncodedChunk } from './ipc-contract';
 import { chunkFromBase64 } from './ipc-envelope';
 import type { MediaChunkWire } from './program-canvas.worker';
@@ -204,7 +207,7 @@ test('a picture counts as sent when the desktop app accepted it, not when it was
   let t = 1_000;
   const session = createEncoderSession({
     invoke: async (command) => {
-      if (command === 'encoder_push' && refuse) throw new Error('not_authorized');
+      if (command === 'encoder_push' && refuse) throw new Error('channel_full_or_closed');
       return null;
     },
     mintToken: async () => 'a-token',
@@ -223,4 +226,113 @@ test('a picture counts as sent when the desktop app accepted it, not when it was
   session.acceptMedia({ video: [wire(2, true)], audio: [] });
   await settled();
   assert.equal(session.pictureAcceptedAt(), 5_000);
+});
+
+// ── AFTER A RELOAD, AND AFTER THE APP LOST ITS SESSION ───────────────────────
+
+/** The desktop app as its commands behave: one session, `not_authorized` without one, a chunk judged only with one. */
+function app() {
+  let alive = false;
+  let full = false;
+  const got: Call[] = [];
+  const starts: number[] = [];
+  return {
+    got,
+    starts,
+    end: () => (alive = false),
+    fill: (yes: boolean) => (full = yes),
+    invoke: async (command: string, args: Record<string, unknown>) => {
+      if (command === 'encoder_start') {
+        alive = true;
+        starts.push(got.length);
+        return { authorized: true };
+      }
+      if (!alive) throw 'not_authorized'; // Tauri rejects with the bare string
+      if (command === 'encoder_stop') return null;
+      const chunk = chunkFromBase64(String(args.chunk));
+      if (full) throw 'channel_full_or_closed';
+      got.push({ command, chunk });
+      return null;
+    },
+  };
+}
+const settled = () => new Promise((r) => setImmediate(r));
+
+test('a reloaded page finds the session the app still holds, and goes on in it later on the same timeline', async () => {
+  const rust = app();
+  assert.equal(await sessionStillRuns(rust.invoke), false);
+  const before = createEncoderSession({ invoke: rust.invoke, mintToken: async () => 't' });
+  await startAndConfigure({ calls: [], session: before });
+  before.acceptMedia({ video: [wire(0, true, 9_000_000)], audio: [] });
+  await settled();
+  assert.equal(before.sentTo(), 9_000_000);
+
+  assert.equal(await sessionStillRuns(rust.invoke), true);
+  assert.equal(rust.got.length, 2, 'asking sent nothing');
+  const after = createEncoderSession({ invoke: rust.invoke, mintToken: () => assert.fail('no new session') });
+  after.continueAt(14_000_000);
+  after.adopt();
+  after.acceptConfig({ kind: 'video', description: new Uint8Array([1]).buffer, codec: 'x', width: 1, height: 1 });
+  after.acceptConfig({ kind: 'audio', description: new Uint8Array([2]).buffer, sampleRate: 48_000, numberOfChannels: 2 });
+  after.acceptMedia({ video: [wire(0, true, 0)], audio: [wire(0, true, 21_333)] });
+  await settled();
+  assert.deepEqual(rust.starts, [0], 'one start in all');
+  assert.equal(at(rust.got, 2).command, 'encoder_config');
+  assert.equal(at(rust.got, 3).chunk.header.tsUs, 14_000_000n);
+  assert.equal(at(rust.got, 4).chunk.header.tsUs, 14_021_333n, 'picture and sound are moved alike');
+});
+
+test('a session the app ended is reported once, and the next start sends the config again', async () => {
+  const rust = app();
+  let lost = 0;
+  const session = createEncoderSession({ invoke: rust.invoke, mintToken: async () => 't', onLost: () => (lost += 1) });
+  await startAndConfigure({ calls: [], session });
+  rust.end();
+  session.acceptMedia({ video: [wire(0, true), wire(1), wire(2)], audio: [wire(3)] });
+  await settled();
+  assert.equal(lost, 1);
+  assert.equal(session.isSending(), false);
+  await session.start('S89EV-TEST');
+  const from = rust.got.length - 1;
+  assert.equal(at(rust.got, from).command, 'encoder_config');
+  session.acceptMedia({ video: [wire(60, true)], audio: [] });
+  await settled();
+  assert.equal(at(rust.got, from + 1).chunk.header.keyframe, true);
+});
+
+test('after a picture the line had no room for, pictures wait for one that stands alone; the sound goes on', async () => {
+  const rust = app();
+  const session = createEncoderSession({ invoke: rust.invoke, mintToken: async () => 't' });
+  await startAndConfigure({ calls: [], session });
+  rust.fill(true);
+  session.acceptMedia({ video: [wire(0, true)], audio: [] });
+  await settled();
+  rust.fill(false);
+  session.acceptMedia({ video: [wire(1), wire(2)], audio: [wire(5)] });
+  session.acceptMedia({ video: [wire(60, true), wire(61)], audio: [] });
+  await settled();
+  assert.deepEqual(rust.got.slice(1).map((c) => c.chunk.header.seq), [5, 60, 61]);
+  assert.equal(session.picturesRefused(), 3);
+});
+
+test('the place in the show is kept for the same event only, and time goes on while the page loads', () => {
+  const kept = new Map<string, string>();
+  const at = {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  };
+  assert.equal(resumeShowAt('one', 0, at), null);
+  rememberShow('one', 60_000_000, 1_000, at);
+  assert.equal(resumeShowAt('one', 5_000, at), 64_000_000 + RESUME_MARGIN_MS * 1_000);
+  assert.equal(resumeShowAt('two', 5_000, at), null);
+  assert.ok(resumeShowAt('one', 0, at)! > 60_000_000, 'a clock set back does not go back in the show');
+  forgetShow(at);
+  assert.equal(resumeShowAt('one', 5_000, at), null);
+  kept.set('setnayan.show-timeline', 'not json');
+  assert.equal(resumeShowAt('one', 5_000, at), null);
+});
+
+test('the attempts slow down to one every half minute and never stop', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 500].map(retryDelayMs), [3_000, 5_000, 10_000, 20_000, 30_000, 30_000]);
 });

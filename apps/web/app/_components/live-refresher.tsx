@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useDayOfLiveTick } from '@/lib/use-day-of-live-refresh';
 import { useEventPulse } from '@/lib/use-event-pulse';
+import { useWithSignal } from '@/lib/use-with-signal';
 import type { PulseBaseline } from '@/lib/event-pulse';
 import type { TheDayWhen } from '@/lib/event-clock';
 
@@ -42,6 +43,7 @@ export function LiveRefresher({
   // one-render: keep (realtime) — the event pulse says something changed elsewhere; nothing was pressed here.
   useEventPulse(slug, eventDate, pulse, () => router.refresh());
   // one-render: keep (realtime) — the day-of cadence while no pulse is wired; nothing was pressed here.
-  useDayOfLiveTick(pulsed ? null : eventDate, () => router.refresh(), { intervalMs });
+  const redraw = useWithSignal(() => router.refresh());
+  useDayOfLiveTick(pulsed ? null : eventDate, redraw, { intervalMs });
   return null;
 }

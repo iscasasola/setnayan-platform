@@ -88,6 +88,7 @@ export function HubSavedMark({
           eventDay: offlineEventDay(eventDate, copy.now, eventEndDate),
           onCopy: copy.onCopy,
           stale: copy.stale,
+          problem: copy.problem,
         })
       : null;
   const retry = mark !== null && copy.online && copy.onCopy === null && copy.phase === 'failed';

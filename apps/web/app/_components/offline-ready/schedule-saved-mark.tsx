@@ -48,6 +48,7 @@ export function ScheduleSavedMark({
         eventDay: offlineEventDay(eventDate, copy.now, eventEndDate),
         onCopy: copy.onCopy,
         stale: copy.stale,
+        problem: copy.problem,
       })
     : null;
   return <ScheduleSavedMarkView mark={mark} busy={copy.phase === 'saving'} version={version} className={className} />;

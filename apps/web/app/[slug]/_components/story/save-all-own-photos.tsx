@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Share } from 'lucide-react';
 import { shareFilesOrDownload } from '@/lib/save-to-device';
-import { fitsInBatch, saveFileName } from '@/lib/papic-save-to-photos';
+import { fillBatch, saveFileName } from '@/lib/papic-save-to-photos';
 import { NEW_ROUND, afterBatch, nextToSave, saveAllAtATime, saveAllLabel, savedSoFar, type OwnSave } from '@/lib/guest-save-all';
 
 type Batch = { files: File[]; ids: string[]; missed: string[]; gone: string[] };
@@ -54,22 +54,17 @@ export function SaveAllOwnPhotos({ items, baseName }: { items: readonly OwnSave[
 
   async function gather(from: readonly OwnSave[]): Promise<Batch> {
     const batch: Batch = { files: [], ids: [], missed: [], gone: [] };
-    let bytes = 0;
-    for (const item of from) {
-      if (!live.current || (batch.files.length > 0 && !fitsInBatch(batch.files.length, bytes, 0))) break;
-      const blob = await readFile(item.url);
-      if (blob === 'gone') batch.gone.push(item.key);
-      else if (!blob) batch.missed.push(item.key);
+    const answers = await fillBatch(from, (item) => (live.current ? readFile(item.url) : Promise.resolve(null)), setLoaded);
+    for (const { item, answer } of answers) {
+      if (answer === 'gone') batch.gone.push(item.key);
+      else if (!answer) batch.missed.push(item.key);
       else {
-        if (!fitsInBatch(batch.files.length, bytes, blob.size)) break;
-        const type = blob.type || (item.media === 'clip' ? 'video/mp4' : 'image/jpeg');
+        const type = answer.type || (item.media === 'clip' ? 'video/mp4' : 'image/jpeg');
         // Numbered from the oldest, so a new shot never renames the ones before it.
         const n = items.length - items.indexOf(item);
-        batch.files.push(new File([blob], saveFileName(baseName, n, type, item.media), { type }));
+        batch.files.push(new File([answer], saveFileName(baseName, n, type, item.media), { type }));
         batch.ids.push(item.key);
-        bytes += blob.size;
       }
-      setLoaded(batch.files.length);
     }
     return batch;
   }

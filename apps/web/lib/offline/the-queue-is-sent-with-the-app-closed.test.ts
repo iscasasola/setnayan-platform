@@ -143,7 +143,7 @@ function boot(opts: { stores: Record<string, Map<string, Row>> | null; answers?:
     indexedDB: idb.indexedDB,
     caches: { open: async () => emptyCache, keys: async () => [], delete: async () => true, match: async () => undefined },
     fetch: async (url: string, init: RequestInit) => {
-      const body = JSON.parse(String(init.body)) as { v: number; op: string; fields: { item: string } };
+      const body = JSON.parse(String(init.body ?? '{}')) as { v: number; op: string; fields: { item: string } };
       sent.push({ url, init, body });
       let a = answers.shift();
       if (typeof a === 'function') a = a(body);
@@ -347,6 +347,18 @@ test('nothing is created: a phone with no saved work gets no database — from t
   const signOut = { url: `${ORIGIN}/auth/sign-out`, method: 'GET', mode: 'navigate', destination: 'document', headers: new Headers() };
   await w.dispatch('fetch', { request: signOut });
   assert.equal(w.idb.state.created, 0, 'the sign-out wipe');
+});
+
+test('a sign-out that never reached us keeps the work; one that did erases it', async () => {
+  const goesBy = { url: `${ORIGIN}/auth/sign-out`, method: 'POST', mode: 'navigate', destination: 'document', headers: new Headers() };
+  const kept = async (answer: Response | 'no-signal') => {
+    const w = boot({ stores: stores(queued('A', '2026-11-24T06:00:00.000Z')), answers: [answer] });
+    await w.dispatch('fetch', { request: goesBy });
+    return w.idb.state.stores!.supplier_queue!.size;
+  };
+  assert.equal(await kept('no-signal'), 1, 'work was lost to a sign-out that did not happen');
+  assert.equal(await kept(new Response('<html>Welcome to the venue Wi-Fi</html>')), 1);
+  assert.equal(await kept(new Response(JSON.stringify({ ok: true }))), 0, 'a real sign-out left it on the phone');
 });
 
 test('a malformed answer the worker filed is shown as one it can’t show — never dropped, never drawn as something else', async () => {

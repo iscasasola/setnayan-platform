@@ -70,8 +70,8 @@ function bodyOf(src: string, signature: string): string {
 
 test('cancelBookingAsHost asks the one shared question, reading deposit_recorded_at', () => {
   const body = bodyOf(read(ACTIONS), 'export async function cancelBookingAsHost(');
-  assert.equal(body.match(/whyNotTakenBack\(/g)?.length, 1);
-  assert.ok(body.indexOf('whyNotTakenBack(') < body.indexOf('.delete()'));
+  assert.equal(body.match(/whyBookingNotTakenBack\(/g)?.length, 1);
+  assert.ok(body.indexOf('whyBookingNotTakenBack(') < body.indexOf('.delete()'));
   assert.match(body, /deposit_recorded_at/);
   assert.match(read('lib/booking-cancel-refusal.ts'), /does === 'remove'\) \{\s*if \(rows\.some\(\(r\) => \(shop \? bookingMoneyMoved\(r\)/);
 });

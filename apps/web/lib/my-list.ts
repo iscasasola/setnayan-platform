@@ -99,6 +99,8 @@ export const LIST_WORDS = {
   asked: 'Asked · waiting',
   /** ✍ Live walk M13 (9 Dec 2026): the supplier ACCEPTED the inquiry (`chat_threads.inquiry_status`) — their answer
    *  is said, never "Asked · waiting" as if they had not. */
+  /** A line of a package that was asked for: the ask is the package's. */
+  askedInPackage: (name: string) => `${name} · Asked`,
   askAccepted: 'Said yes · waiting for their quote',
   quoteIn: 'Quote in',
   toPay: 'Pay the reservation fee',
@@ -134,9 +136,12 @@ export function listStateOf(args: {
   v: Pick<ShortlistVendor, 'status' | 'threadId'>;
   standing: SupplierStanding | null | undefined;
   payDue: boolean;
+  /** Part of a package that was asked for and not answered: the ask outranks an older quote. */
+  inAskedPackage?: boolean;
 }): ListState {
   if (args.payDue) return 'to_pay';
   if (isBookedView(args.v)) return 'booked';
+  if (args.inAskedPackage) return 'asked';
   if (quotedIn(args.standing)) return 'quote_in';
   if (args.v.threadId) return 'asked';
   return 'not_asked';
@@ -214,6 +219,8 @@ export function buildMyList(args: {
   /** Suppliers whose own service card is up (`serviceCardByVendorId`) — "Now on Setnayan — their own card" is only
    *  true once it exists. */
   ownCardVendorIds?: ReadonlySet<string>;
+  /** Rows of a package that was asked for and not answered (`readAskedPackages`). */
+  askedPackages?: ReadonlyMap<string, { bookingId: string; name: string }>;
 }): MyListView {
   const groups: ListGroup[] = [];
   const booked: ListRow[] = [];
@@ -226,9 +233,11 @@ export function buildMyList(args: {
         seen.add(v.vendorId);
         const standing = args.standings[v.vendorId];
         const payHref = args.payHrefByVendorId[v.vendorId] ?? null;
-        const state = listStateOf({ v, standing, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) });
+        const pack = args.askedPackages?.get(v.vendorId);
+        const state = listStateOf({ v, standing, inAskedPackage: pack !== undefined, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) });
         const locked = state === 'booked' || state === 'to_pay';
         const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
+        const inAsk = state === 'asked' ? pack : undefined;
         const row: ListRow = {
           vendorId: v.vendorId,
           name: v.name,
@@ -237,10 +246,12 @@ export function buildMyList(args: {
           planGroupId: v.planGroupId,
           state,
           line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing), v.inquiryStatus),
+          // The main row says how the booking ask stands; the package's other lines say whose ask they are in.
+          ...(inAsk && v.lockRequestState !== 'requested' ? { line: LIST_WORDS.askedInPackage(inAsk.name) } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,
-          href: review ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
+          href: review ?? (inAsk ? routes.dashboard.vendors.packages.detail(args.eventId, inAsk.bookingId) : null) ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
           marketplaceVendorId: v.marketplaceVendorId,
           threadId: v.threadId,
           chatHref: v.threadId ? routes.dashboard.messages.detail(args.eventId, v.threadId) : null,

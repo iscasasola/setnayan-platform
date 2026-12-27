@@ -448,6 +448,8 @@ test('sent, but without sound or too slowly: said after the line, and never in g
   assert.match(say({ sound: 'none' }).sentence, /The camera on air sends no sound/);
   assert.equal(say({ leftOut: TOO_SLOW_PICTURES }).state, 'degraded');
   assert.match(say({ refused: 90 }).sentence, /internet is too slow for the show: 90 of the last 300/);
+  assert.equal(say({ standsBy: true }).state, 'degraded', 'the line is open, and still nobody sees the show');
+  assert.match(say({ standsBy: true, sound: 'none' }).sentence, /see no picture and hear nothing, because another screen runs the show\.$/);
   assert.match(say({ late: 200 }).sentence, /too slow for the show: 200 of the last 300/);
   assert.doesNotMatch(say({ accepted: false, sound: 'blocked' }).sentence, /press anywhere/, 'nothing is sent yet: that comes first');
 });

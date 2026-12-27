@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { ControlRoomUnreadable, gateControlRoom } from './gate';
+import { gateControlRoom } from './gate';
 
 /** Decides the flag / sign-in / "not your event" / host / app-ownership answers before `loading.tsx` streams — see `./gate.tsx`. */
 export default async function ControlRoomLayout({ children, params }: { children: ReactNode; params: Promise<{ eventId: string }> }) {
-  const gate = await gateControlRoom((await params).eventId);
-  if (gate.refused) return <ControlRoomUnreadable />;
+  // "Not checked" is the page's to answer: here it would take a running show's room away (`KeepRoom`).
+  await gateControlRoom((await params).eventId);
   return children;
 }

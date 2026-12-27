@@ -37,11 +37,13 @@ const BROADCAST_CAPTURE_PREFIXES = ['/panood/program/'] as const;
  * code) is an ordinary page — a human is there.
  */
 const ROOM_DISPLAY_PATHS: ReadonlySet<string> = new Set(['/live/screen']);
+/** The live photo wall on a hall's screen (`/wall/<event>`), one address per event. */
+const ROOM_DISPLAY_PREFIXES = ['/wall/'] as const;
 
-/** True on a surface a ROOM is watching (a paired venue screen). */
+/** True on a surface a ROOM is watching (a paired venue screen, the photo wall). */
 export function isRoomDisplayRoute(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
-  return ROOM_DISPLAY_PATHS.has(pathname);
+  return ROOM_DISPLAY_PATHS.has(pathname) || matchesPrefix(pathname, ROOM_DISPLAY_PREFIXES);
 }
 
 function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {

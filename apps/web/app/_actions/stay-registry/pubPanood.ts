@@ -9,6 +9,7 @@ import {
   clearControlWatchUrl,
   clearMainStage,
   createChannelJoinLink,
+  cutToMainStage,
   deleteHighlight,
   deleteRoamZone,
   markHighlight,
@@ -18,7 +19,11 @@ import {
   saveControlFacebookUrl,
   saveControlWatchUrl,
   setControlManualAir,
+  setEventQrOverlay,
   setFeaturedRoamZone,
+  setGuestPick,
+  setLowerThird,
+  setMonogramOverlay,
 } from '@/app/panood/control/[eventId]/actions';
 import {
   addLiveScreen,
@@ -36,7 +41,8 @@ import { kind, type Door } from './_door';
  * buy page, signed out → `/login`. Hosts only: the door refuses a limited helper (`null`), as the setup page's own
  * Panood actions already do (`studio/panood/setup/actions.ts`).
  */
-const PUB_PANOOD_WORDS: StayWords = { within: [/^\/panood\/control\/[^/]+$/], refuse: (q) => panoodRefusal(q) };
+/* The event's Home is within: its Live card posts the five switches with `return_to=home`. */
+const PUB_PANOOD_WORDS: StayWords = { within: [/^\/panood\/control\/[^/]+$/, /^\/dashboard\/[^/]+$/], refuse: (q) => panoodRefusal(q) };
 const pubPanood = kind(PUB_PANOOD_WORDS, false);
 
 export const PUB_PANOOD: Readonly<Record<PubPanoodStayDoor, Door>> = {
@@ -63,4 +69,9 @@ export const PUB_PANOOD: Readonly<Record<PubPanoodStayDoor, Door>> = {
   'pubPanood.setLiveScreenMode': pubPanood(setLiveScreenMode),
   'pubPanood.setAllLiveScreensMode': pubPanood(setAllLiveScreensMode),
   'pubPanood.reissueLiveScreenCode': pubPanood(reissueLiveScreenCode),
+  'pubPanood.cutToMainStage': pubPanood(cutToMainStage),
+  'pubPanood.setMonogramOverlay': pubPanood(setMonogramOverlay),
+  'pubPanood.setLowerThird': pubPanood(setLowerThird),
+  'pubPanood.setEventQrOverlay': pubPanood(setEventQrOverlay),
+  'pubPanood.setGuestPick': pubPanood(setGuestPick),
 };

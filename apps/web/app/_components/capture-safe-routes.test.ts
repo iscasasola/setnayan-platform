@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { isBroadcastCaptureRoute, isRoomDisplayRoute } from './capture-safe-routes';
 
@@ -42,4 +44,16 @@ test('DAY-12: the /live pairing page is not a room display — a person is there
 
 test('DAY-12: the venue screen is not an encoder-capture surface — the two reasons stay separate', () => {
   assert.equal(isBroadcastCaptureRoute('/live/screen'), false);
+});
+
+test('the photo wall is a room display too, and only its own address', () => {
+  assert.equal(isRoomDisplayRoute('/wall/00000000-0000-4000-8000-0000000000e1'), true);
+  assert.equal(isRoomDisplayRoute('/wall'), false);
+  assert.equal(isRoomDisplayRoute('/wallet/x'), false);
+  assert.equal(isBroadcastCaptureRoute('/wall/00000000-0000-4000-8000-0000000000e1'), false);
+});
+
+test('the offline bar is drawn on none of them', () => {
+  const src = readFileSync(join(import.meta.dirname, 'offline-bar.tsx'), 'utf8');
+  assert.match(src, /if \(phase === 'hidden' \|\| isBroadcastCaptureRoute\(pathname\) \|\| isRoomDisplayRoute\(pathname\)\) return null;/);
 });

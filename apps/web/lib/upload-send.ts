@@ -19,6 +19,7 @@
  *
  * No React. No state. Nothing here decides what a failure LOOKS like — only that it is always reported.
  */
+import { holdPage } from './page-holds';
 import { createStallWatchdog, type WatchdogTimers } from './stall-watchdog';
 
 export type UploadJob = {
@@ -119,6 +120,7 @@ export const sendToStorage: UploadSend = (job, hooks, env = {}) => {
         }
       : { bucket: job.bucket, pathPrefix: job.pathPrefix, filename: file.name, contentType, sizeBytes: file.size };
 
+  const release = holdPage();
   let settled = false;
   let settle!: (out: UploadOutcome) => void;
   let markSent!: () => void;
@@ -133,6 +135,7 @@ export const sendToStorage: UploadSend = (job, hooks, env = {}) => {
   const finish = (out: UploadOutcome) => {
     if (settled) return;
     settled = true;
+    release();
     clock?.settle();
     settle(out);
     markSent();

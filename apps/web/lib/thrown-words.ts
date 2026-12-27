@@ -8,15 +8,20 @@
  *   · the server threw: production replaces the words with "An error occurred in the Server Components render…" and
  *     adds a `digest` → the screen's own sentence;
  *   · the browser's own fault (a TypeError) → the screen's own sentence.
+ *   · the press belongs to an older version of the site → the page is old, reload it.
  * Anything else was thrown by our code with words written for the person, and is said as it is.
  * 🔒 lib/a-caught-error-is-said-in-plain-words.test.ts
  */
-import { isInterruptedRequestError } from '@/lib/stale-bundle';
+import { isDeploymentSkewError, isInterruptedRequestError } from '@/lib/stale-bundle';
 
 export const NO_SIGNAL = 'Couldn’t reach Setnayan. Check your signal and try again.';
 
+/** The page is from a version the server no longer knows: only a reload helps, and nothing was saved. */
+export const OLD_PAGE = 'This page is older than the site now, so that wasn’t saved. Reload the page and press again.';
+
 export function thrownWords(err: unknown, fallback: string): string {
   if (isInterruptedRequestError(err)) return NO_SIGNAL;
+  if (isDeploymentSkewError(err)) return OLD_PAGE;
   if (!(err instanceof Error) || err instanceof TypeError) return fallback;
   if ('digest' in err || /Server Components render/i.test(err.message)) return fallback;
   return err.message.trim() || fallback;

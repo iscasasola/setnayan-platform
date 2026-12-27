@@ -1,5 +1,6 @@
 'use server';
 
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { revalidatePath } from 'next/cache';
 import { answersInPlace } from '@/lib/answer-in-place';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -295,17 +296,22 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
   if (demoRefusal) return { status: 'error', message: demoRefusal };
 
   // 3. Already saved? Return idempotently.
-  const { data: existing } = await admin
-    .from('event_vendors')
-    .select('vendor_id, category, service_id')
-    .eq('event_id', primaryEvent.event_id)
-    .eq('marketplace_vendor_id', vendorProfileId)
-    .maybeSingle();
-  if (existing?.vendor_id) {
+  const { row: existing, error: existingError } = await readShopsMainLine<{ vendor_id: string; category: string | null; service_id: string | null }>(
+    admin,
+    { eventId: primaryEvent.event_id, vendorProfileId },
+    'vendor_id, category, service_id',
+  );
+  // Not known whether the shop is already there: nothing is written, and the person is told to try again.
+  if (existingError) {
+    console.error('[saveVendorToPicks] could not read the shop’s row:', existingError.message);
+    return { status: 'error', message: 'We couldn’t check your suppliers just now, so nothing was saved. Please try again.' };
+  }
+  if (existing) {
     // A row saved before cards were recorded gets its card now — but only when
     // the card agrees with where the row already sits, so a re-save never
     // MOVES a pick between tiles behind the couple's back.
-    if (tileCard && existing.service_id == null && tileCategory && existing.category === tileCategory) {
+    // A package's main line stands for the package, not for one card.
+    if (tileCard && existing.package_role == null && existing.service_id == null && tileCategory && existing.category === tileCategory) {
       await admin
         .from('event_vendors')
         .update({ service_id: tileCard.vendor_service_id })

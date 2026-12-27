@@ -45,8 +45,17 @@ export function planTables(tables: readonly RoomTable[], ownId: string | null, b
     ownId,
     { ordinary: WAY_SCALE.plainOrdinary, gap: WAY_SCALE.plainGap },
   );
-  return sized.map(({ t, w, h, square }) => {
-    const k = smaller.get(t.id) ?? 1;
+  const at = (t: RoomTable) => [(t.xPct / 100) * box.w, (t.yPct / 100) * box.h] as const;
+  /** The reader's own table is kept larger than the rest, but only until it would cover the number of the one beside it. */
+  const ownRoom = (own: (typeof sized)[number]) => {
+    const [x, y] = at(own.t);
+    const beside = sized.filter((o) => o !== own).map((o) => Math.hypot(at(o.t)[0] - x, at(o.t)[1] - y) - markPx(tableMark(o.t.label)) / 2);
+    return Math.max(markPx(tableMark(own.t.label)), Math.min(...beside) * 2) / Math.max(own.w, own.h);
+  };
+  return sized.map((s) => {
+    const { t, w, h, square } = s;
+    const shrunk = smaller.get(t.id) ?? 1;
+    const k = t.id === ownId && smaller.size > 0 ? Math.min(shrunk, ownRoom(s)) : shrunk;
     const mark = tableMark(t.label);
     return { ...t, mark, w: Math.round(w * k * 10) / 10, h: Math.round(h * k * 10) / 10, shapeClass: square ? 'rounded-md' : 'rounded-full', marked: t.id === ownId || (w * k >= markPx(mark) && h * k >= 18) };
   });

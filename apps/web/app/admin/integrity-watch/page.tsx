@@ -10,6 +10,7 @@ import {
   EyeOff,
   X,
   Check,
+  KeyRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -44,6 +45,10 @@ import { TemplateEmpty, TemplateSection } from '@/app/_components/template-rows'
 import { actionButtonClass } from '@/components/action-button-class';
 
 import { requireAdmin } from '@/lib/admin/require-admin';
+import { PAID_ACCESS_PARTS, paidAccessCount } from '@/lib/paid-access-watch';
+import { countPaidAccessForBadge, paidAccessReport } from '@/lib/paid-access-watch.server';
+import { PaidAccessTab, partsInWords } from './_components/paid-access-tab';
+import { PickedTabInView } from './_components/picked-tab-in-view';
 export const metadata = { title: 'Integrity watch · Admin' };
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +63,10 @@ export const dynamic = 'force-dynamic';
  *   · Listings — vendor_profiles rows scored by lib/ghost-listing-detector.ts
  *     (no logo · no active services · never answered · long dormant · duplicate
  *     identity). Populated by the "Rescan listings" action.
+ *   · Paid access — paid features that are on with nothing real behind them, and
+ *     paid orders whose confirmed payments come up short. Worked out live from
+ *     the orders themselves (lib/paid-access-watch.ts), so it keeps no flag rows
+ *     and has nothing to rescan or dismiss. Look only.
  *
  * Detect-and-review ONLY: resolving a flag records a verdict; the only action
  * that touches a subject is "Pause shop" (takes a confirmed ghost off every list),
@@ -93,7 +102,7 @@ const INQUIRY_CONCENTRATION_REASON_LABEL: Record<string, string> = {
   sock_puppet_concentration: 'Linked accounts targeting one supplier',
 };
 
-type Tab = 'reviews' | 'listings' | 'inquiries' | 'prices';
+type Tab = 'reviews' | 'listings' | 'inquiries' | 'prices' | 'access';
 type StatusFilter = 'open' | 'confirmed' | 'dismissed' | 'all';
 
 const STATUS_LABEL: Record<FlagStatus, string> = {
@@ -122,6 +131,7 @@ function normalizeTab(raw: string | undefined, pricesEnabled: boolean): Tab {
   // 'prices' only resolves when the scanner flag is on — while dark the tab is
   // unreachable and the page behaves exactly as before.
   if (raw === 'prices' && pricesEnabled) return 'prices';
+  if (raw === 'access') return 'access';
   return 'reviews';
 }
 function normalizeStatus(raw: string | undefined): StatusFilter {
@@ -235,12 +245,14 @@ export default async function AdminIntegrityWatchPage({
   // says "—", which is not the same as no badge (= none open).
   const openCount = (kind: string) =>
     admin.from('integrity_flags').select('id', { count: 'exact', head: true }).eq('kind', kind).eq('status', 'open');
-  const [revRes, lisRes, inqRes, priRes] = await Promise.all([
+  // Paid access is worked out live only on its own tab; the others show the number the Work badge remembers.
+  const [revRes, lisRes, inqRes, priRes, openAccess] = await Promise.all([
     openCount('review_fraud'),
     openCount('ghost_listing'),
     openCount('inquiry_concentration'),
     // Only counted when the scanner is enabled (dark otherwise).
     pricesEnabled ? openCount('price_underdeclaration') : Promise.resolve({ count: 0, error: null }),
+    search.tab === 'access' ? paidAccessReport().then(paidAccessCount) : countPaidAccessForBadge(),
   ]);
   const countOrNull = (r: { count: number | null; error: unknown }) => (r.error ? null : r.count);
   const openReviews = countOrNull(revRes);
@@ -257,6 +269,7 @@ export default async function AdminIntegrityWatchPage({
       ['listings', openListings],
       ['inquiries', openInquiries],
       ['prices', openPrices],
+      ['access', openAccess],
     ] as const
   ).find(([, n]) => n === null || n > 0)?.[0];
   const tab = search.tab ? normalizeTab(search.tab, pricesEnabled) : normalizeTab(waitingTab, pricesEnabled);
@@ -284,7 +297,9 @@ export default async function AdminIntegrityWatchPage({
   else if (status === 'confirmed')
     listQuery = listQuery.in('status', ['confirmed_fraud', 'listing_hidden']);
 
-  const { data: listData, error: listError } = await listQuery;
+  // Paid access has no flag rows: it draws its own report.
+  const accessReport = tab === 'access' ? await paidAccessReport() : null;
+  const { data: listData, error: listError } = accessReport ? { data: null, error: null } : await listQuery;
   if (listError) logQueryError('AdminIntegrityWatchPage (integrity_flags)', listError);
   const rows = (listData ?? []) as FlagRow[];
 
@@ -306,7 +321,7 @@ export default async function AdminIntegrityWatchPage({
 
   // Inquiries have no rescan — they're raised by the cron-free fraud-cluster
   // sweep, not an on-demand backfill.
-  const hasRescan = tab !== 'inquiries';
+  const hasRescan = tab !== 'inquiries' && tab !== 'access';
   const rescanAction =
     tab === 'reviews'
       ? rescanReviewsForFraud
@@ -341,7 +356,10 @@ export default async function AdminIntegrityWatchPage({
           flags placeholder / abandoned / duplicate marketplace listings;{' '}
           <span className="font-medium">Inquiries</span> flags a linked identity-cluster
           spraying one supplier with fake inquiries (the supplier is the victim —
-          never penalized). Detect-and-review only — resolving records a verdict; a
+          never penalized);{' '}
+          <span className="font-medium">Paid access</span> checks {partsInWords(PAID_ACCESS_PARTS)}, and lists
+          what is on with no payment, gift or free grant behind it. Credits recorded as given by the team are taken at
+          their word, and any other paid item is not checked here. Detect-and-review only — resolving records a verdict; a
           review flag never auto-deletes the review, and a shop is only paused
           on an explicit click. Demo suppliers are excluded.
           </InfoTip>
@@ -372,28 +390,36 @@ export default async function AdminIntegrityWatchPage({
 
       {/* Tabs — the app's ONE pill selector (owner 2026-10-08: "adjust all pill selectors to this"). Still links to
           the same addresses; the picked one now says `aria-current="page"` (it said nothing), which is how the
-          sliding thumb finds it. */}
-      <PillTrack className="mb-4" data-integrity-tabs="">
-        <PillLink on={tab === 'reviews'} href="/admin/integrity-watch?tab=reviews" aria-current={tab === 'reviews' ? 'page' : undefined} className="gap-1.5 px-3">
-          <Star aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Reviews
+          sliding thumb finds it. On a phone the icons step aside and the row scrolls, so nothing pushes the page wide. */}
+      <PillTrack className="mb-4 max-w-full overflow-x-auto [scrollbar-width:none]" data-integrity-tabs="">
+        <PillLink on={tab === 'reviews'} href="/admin/integrity-watch?tab=reviews" aria-current={tab === 'reviews' ? 'page' : undefined} className="flex-none gap-1.5 px-2 tab:px-3">
+          <Star aria-hidden className="hidden h-3.5 w-3.5 tab:block" strokeWidth={2} /> Reviews
           {openReviews === null ? ' · —' : openReviews ? ` · ${openReviews}` : ''}
         </PillLink>
-        <PillLink on={tab === 'listings'} href="/admin/integrity-watch?tab=listings" aria-current={tab === 'listings' ? 'page' : undefined} className="gap-1.5 px-3">
-          <Store aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Listings
+        <PillLink on={tab === 'listings'} href="/admin/integrity-watch?tab=listings" aria-current={tab === 'listings' ? 'page' : undefined} className="flex-none gap-1.5 px-2 tab:px-3">
+          <Store aria-hidden className="hidden h-3.5 w-3.5 tab:block" strokeWidth={2} /> Listings
           {openListings === null ? ' · —' : openListings ? ` · ${openListings}` : ''}
         </PillLink>
-        <PillLink on={tab === 'inquiries'} href="/admin/integrity-watch?tab=inquiries" aria-current={tab === 'inquiries' ? 'page' : undefined} className="gap-1.5 px-3">
-          <Users aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Inquiries
+        <PillLink on={tab === 'inquiries'} href="/admin/integrity-watch?tab=inquiries" aria-current={tab === 'inquiries' ? 'page' : undefined} className="flex-none gap-1.5 px-2 tab:px-3">
+          <Users aria-hidden className="hidden h-3.5 w-3.5 tab:block" strokeWidth={2} /> Inquiries
           {openInquiries === null ? ' · —' : openInquiries ? ` · ${openInquiries}` : ''}
         </PillLink>
         {pricesEnabled && (
-          <PillLink on={tab === 'prices'} href="/admin/integrity-watch?tab=prices" aria-current={tab === 'prices' ? 'page' : undefined} className="gap-1.5 px-3">
-            <Coins aria-hidden className="h-3.5 w-3.5" strokeWidth={2} /> Prices
+          <PillLink on={tab === 'prices'} href="/admin/integrity-watch?tab=prices" aria-current={tab === 'prices' ? 'page' : undefined} className="flex-none gap-1.5 px-2 tab:px-3">
+            <Coins aria-hidden className="hidden h-3.5 w-3.5 tab:block" strokeWidth={2} /> Prices
             {openPrices === null ? ' · —' : openPrices ? ` · ${openPrices}` : ''}
           </PillLink>
         )}
+        <PillLink on={tab === 'access'} href="/admin/integrity-watch?tab=access" aria-current={tab === 'access' ? 'page' : undefined} className="flex-none gap-1.5 px-2 tab:px-3">
+          <KeyRound aria-hidden className="hidden h-3.5 w-3.5 tab:block" strokeWidth={2} /> Paid access
+          {openAccess === null ? ' · —' : openAccess ? ` · ${openAccess}` : ''}
+        </PillLink>
       </PillTrack>
+      <PickedTabInView picked={tab} />
 
+      {accessReport ? (
+        <PaidAccessTab report={accessReport} />
+      ) : (
       <TemplateSection
         label="Flags"
         data="integrity-flags"
@@ -546,6 +572,7 @@ export default async function AdminIntegrityWatchPage({
       )}
 
       </TemplateSection>
+      )}
     </div>
   );
 }

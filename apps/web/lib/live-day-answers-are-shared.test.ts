@@ -189,11 +189,11 @@ test('2 · the wall feed answers through the per-event cache, keyed by the event
   const route = read('app/[slug]/live-wall/route.ts');
   assert.match(
     route,
-    /rememberedLiveRead\(`live-wall-v\d+:\$\{key\}`, key, \(\) => wallAnswer\(key\)\)/,
+    /rememberedLiveRead\(`live-wall-v\d+:\$\{eventId\}`, eventId, \(\) => wallAnswer\(eventId\)\)/,
     'the wall feed is read per phone again — it must answer through rememberedLiveRead, keyed by the event',
   );
   // The answer must not depend on the asker: the snapshot is read with no viewer, and no cookie is touched.
-  assert.match(route, /getWallSnapshot\(event\.event_id, null,/);
+  assert.match(route, /getWallSnapshot\(eventId, null,/);
   assert.doesNotMatch(route, /cookies\(|readGuestSession\(|createClient\(\)/, 'a per-viewer read inside a shared answer');
 });
 
@@ -201,15 +201,18 @@ test('2 · only an OPEN wall is remembered or cached at the edge — a closed an
   const route = read('app/[slug]/live-wall/route.ts');
   const body = route.slice(route.indexOf('async function wallAnswer'), route.indexOf('export async function GET'));
   // Every 404/503 path in the answer is notRemembered.
-  const closings = body.match(/return [^;]*(NOT_FOUND|status: 503)[^;]*;/g) ?? [];
-  assert.ok(closings.length >= 4, `expected the four closing paths, saw ${closings.length}`);
+  const closings = body.match(/return [^;]*(NOT_FOUND|UNREAD)[^;]*;/g) ?? [];
+  assert.ok(closings.length >= 2, `expected both closing paths, saw ${closings.length}`);
   for (const c of closings) {
     assert.match(c, /notRemembered/, `a closing answer is remembered for every phone: ${c}`);
   }
-  // A failed event read is an OUTAGE (the block retries), never a refusal (the block stops for good).
-  assert.match(body, /if \(error\) return notRemembered<WallAnswer>\(\{ status: 503/);
-  // The edge only ever holds an open, fully measured wall.
-  assert.match(route, /headers: answer\.status === 200 && answer\.body\.challengeMeasured !== false \? EDGE : NOT_HELD,/);
+  // A failed read is an OUTAGE (the block retries), never a refusal (the block stops for good).
+  assert.match(body, /onUnread: \(\) => void \(choice\.unread = true\)/);
+  assert.match(body, /return notRemembered\(choice\.unread \? UNREAD : NOT_FOUND\);/);
+  assert.match(body, /return notRemembered\(hidden === 'unread' \? UNREAD : NOT_FOUND\);/);
+  assert.match(route, /if \(door\.kind === 'unread'\) return NextResponse\.json\([^;]*status: 503, headers: NOT_HELD/);
+  // The edge only ever holds an open, fully measured wall of an event open to strangers.
+  assert.match(route, /headers: door\.open && answer\.status === 200 && answer\.body\.challengeMeasured !== false \? EDGE : NOT_HELD,/);
   assert.match(route, /const EDGE = liveEdgeHeaders\(\d+, \d+\);/);
 });
 
@@ -224,7 +227,7 @@ test('2 · the wall block spaces its polls (± 20 %) and still stops on a refusa
 
 test('4 · the watch poll answers through the per-event cache, with ONE event read', () => {
   const route = read('app/api/live/[slug]/watch/route.ts');
-  assert.match(route, /rememberedLiveRead\(`live-watch-v\d+:\$\{key\}`, key, \(\) => watchAnswer\(key\)\)/);
+  assert.match(route, /rememberedLiveRead\(`live-watch-v\d+:\$\{eventId\}`, eventId, \(\) => watchAnswer\(eventId\)\)/);
   const answer = route.slice(route.indexOf('async function watchAnswer'), route.indexOf('export async function GET'));
   // The slug read carries both links — no second events read on the ordinary path.
   assert.match(answer, /\.select\('event_id, panood_watch_url, panood_watch_url_facebook'\)/);
@@ -239,7 +242,7 @@ test('4 · an unreadable status or a missing event is never shared — and never
   assert.match(route, /return state === 'unknown' \? notRemembered\(answer\) : answer;/, "'unknown' was remembered for every phone");
   assert.match(route, /return notRemembered<WatchAnswer>\(\{ status: 404/, 'a missing event was remembered');
   assert.match(route, /answer\.body\.state !== 'unknown'/);
-  assert.match(route, /headers: definite \? EDGE : NOT_HELD,/);
+  assert.match(route, /headers: door\.open && definite \? EDGE : NOT_HELD,/);
   assert.match(route, /const EDGE = liveEdgeHeaders\(\d+, \d+\);/);
   assert.doesNotMatch(route, /'public, max-age=15'/, 'the browser-only cache is back — it never reached the CDN');
 });

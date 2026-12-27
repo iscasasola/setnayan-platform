@@ -34,7 +34,7 @@
  * Money is edited in PESOS and stored in CENTAVOS; the conversion happens once, at the input boundary.
  */
 
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2, Lock, ChevronDown, Check, Send, Settings, AlertCircle, Info } from 'lucide-react';
 
@@ -137,6 +137,7 @@ const cardsFirst = (items: DraftItem[]) => [...items.filter(isCardLine), ...item
 export function PackageEditor({
   packageId,
   initial,
+  version,
   frozen,
   canonicalServices,
   cards,
@@ -147,6 +148,8 @@ export function PackageEditor({
 }: {
   packageId?: string;
   initial: DraftPackage;
+  /** The saved version `initial` is. */
+  version?: string;
   /** True when a live booking exists — structure is locked, metadata is not. */
   frozen: boolean;
   canonicalServices: { value: string; label: string }[];
@@ -182,6 +185,8 @@ export function PackageEditor({
   const [pending, start] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // What this page opened, then what it saved itself. A redraw brings a newer one but keeps the draft, so it is not read again.
+  const openedVersion = useRef(version);
   const [moreOpen, setMoreOpen] = useState(initial.consumable_budget_centavos > 0 || initial.is_consumable_flexible);
 
   const cardById = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards]);
@@ -327,15 +332,21 @@ export function PackageEditor({
         extra_discount_centavos: sums.extraPhp * 100,
         plan: planTouched ? plan : null,
         packageId,
+        openedVersion: openedVersion.current,
       }).catch(notThroughWith<SavePackageResult>({ status: 'error', message: NOT_THROUGH }));
       if (res.status === 'ok') {
         setSaved(true);
+        openedVersion.current = res.version;
         // ⚡ `savePackage` revalidates: its answer redraws this page, and a new bundle's replace reads a fresh one.
         if (!packageId) router.replace(`/vendor-dashboard/packages/${res.packageId}${window.location.search}`); // keeps ?from= (A5-G6-04)
         return;
       }
       if (res.status === 'locked') {
         setServerError('The Bundle Maker opens once your shop is Verified. Tap Get verified on Shop › Bundles.');
+        return;
+      }
+      if (res.status === 'changed_since') {
+        setServerError('This bundle was saved again after you opened it here, so this change was not saved. What you typed is still on this page: copy what you need, then reload to see the bundle as it is now.');
         return;
       }
       if (res.status === 'frozen') {

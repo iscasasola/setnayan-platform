@@ -2,6 +2,7 @@ import { paymentStillWaiting } from '@/lib/payment-logged';
 import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { countPaidAccessForBadge } from '@/lib/paid-access-watch.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
   completionStuckReason,
@@ -735,6 +736,18 @@ const QUEUE_DEFS: QueueDef[] = [
     lane: 'trust',
     slaHours: 72,
     filter: (q) => q.eq('status', 'open'),
+  },
+  // Paid access — paid features that are on with nothing real behind them, and paid orders whose confirmed payments
+  // come up short (Integrity watch › Paid access). It is worked out from whole tables, not one status column, so the
+  // count comes from `digest`: remembered for ten minutes, and null ("couldn't count") when any part was not read.
+  // No clock: a promise time is the owner's call. No `digestLine`: the morning email gains no new line.
+  {
+    key: 'paid-access',
+    table: 'orders',
+    lane: 'money',
+    slaHours: null,
+    filter: (q) => q.in('status', ['paid', 'fulfilled']),
+    digest: async () => ({ count: await countPaidAccessForBadge(), oldestAt: null }),
   },
   /* ─── ADDED 2026-11-13 · THE SILENT QUEUES (admin slice 4) ────────────────
      The solo-operator audit (Setnayan-specs prototypes/admin_five_tabs_2026-11-13/

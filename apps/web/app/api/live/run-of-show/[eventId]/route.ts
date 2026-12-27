@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { verifyActivePass } from '@/lib/guest-session';
+import { passIsOnTheList, verifyActivePass } from '@/lib/guest-session';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { openToStrangers } from '@/lib/event-visibility';
 import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
@@ -33,7 +33,7 @@ import type { RunOfShowBlock, RunState } from '@/lib/run-of-show';
  * session being allowed to read a place.
  *
  * 🔒 A CLOSED EVENT ASKS THE SAME DOOR ITS PAGES ASK — `live-pulse/route.ts`'s rule: this event's guest pass
- * (signature-checked) or `canViewSlugEvent`. Refused → 404, never cached. A refused read → 503 (the header keeps what it
+ * (signature-checked, and its guest still on the list, asked once a minute) or `canViewSlugEvent`. Refused → 404, never cached. A refused read → 503 (the header keeps what it
  * shows and asks again later).
  */
 
@@ -42,10 +42,12 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EDGE = liveEdgeHeaders(5, 10);
 
-async function holdsThisEventsPass(eventId: string): Promise<boolean> {
+/** This event's pass, and is its guest still on the list? The list is asked at most once a minute (`passIsOnTheList`). */
+async function holdsThisEventsPass(eventId: string): Promise<'yes' | 'no' | 'unread'> {
   const jar = await cookies();
   const verified = await verifyActivePass((name) => jar.get(name)?.value);
-  return verified?.payload.event_id === eventId && verified.expiresAtSeconds > Date.now() / 1000;
+  if (verified?.payload.event_id !== eventId || verified.expiresAtSeconds <= Date.now() / 1000) return 'no';
+  return passIsOnTheList(verified.payload.guest_id, verified.payload.qr_token);
 }
 
 /** The guests' lines, read as a cookie-only guest reads them (the anonymous client — no session, no cookies). */
@@ -93,8 +95,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ eventId
   if (!event) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NOT_HELD });
   const visibility = resolveEffectiveVisibility(event as Parameters<typeof resolveEffectiveVisibility>[0]);
   const open = openToStrangers(visibility);
-  if (!open && !(await holdsThisEventsPass(eventId)) && !(await canViewSlugEvent(eventId, visibility))) {
-    return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NOT_HELD });
+  if (!open) {
+    const pass = await holdsThisEventsPass(eventId);
+    if (pass === 'unread') return NextResponse.json({ error: 'unavailable' }, { status: 503, headers: NOT_HELD });
+    if (pass === 'no' && !(await canViewSlugEvent(eventId, visibility))) {
+      return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NOT_HELD });
+    }
   }
   try {
     const blocks = await rememberedLiveRead(`run-of-show-guests-v1:${eventId}`, eventId, () => guestLines(eventId));

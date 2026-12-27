@@ -27,6 +27,7 @@ import {
 } from '@/lib/patiktok-booth-templates';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
+import { someoneStillAsks } from '@/lib/let-in-first';
 
 // Iteration 0017 Phase 2 — Patiktok render-job submission.
 //
@@ -189,11 +190,11 @@ export async function recordPatiktokClip(input: {
   if (typeof input.guestId === 'string' && input.guestId.length > 0) {
     const { data: g } = await supabase
       .from('guests')
-      .select('guest_id')
+      .select('guest_id, entry_source')
       .eq('guest_id', input.guestId)
       .eq('event_id', input.eventId)
       .maybeSingle();
-    guestId = g ? (g.guest_id as string) : null;
+    guestId = g && !someoneStillAsks([g]) ? (g.guest_id as string) : null;
   }
   let tableId: string | null = null;
   if (typeof input.tableId === 'string' && input.tableId.length > 0) {

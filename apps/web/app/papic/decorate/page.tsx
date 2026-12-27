@@ -1,9 +1,11 @@
 import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
-import Link from 'next/link';
-import { Sparkles } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import { DoorShell } from '@/app/_components/door/door-shell';
+import { ActionButton } from '@/components/action-button';
 import { readGuestSession } from '@/lib/guest-session';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
+import { guestGateWords } from '@/lib/papic-guest-gate-words';
 import { eventPapicGuestAccess } from '@/lib/papic-guest';
 import { eventKwentoEnabled } from '@/lib/kwento-access';
 import { sanitizeRolePalette } from '@/lib/mood-board';
@@ -69,24 +71,51 @@ export default async function PapicDecoratePage() {
             : 'Guest cameras aren’t on for this event yet, so there’s nothing to decorate. Enjoy the event!'
         }
       >
-        <Link href={myPhotosHref} className="button-secondary">
-          Back to my photos
-        </Link>
+        <ActionButton tone="neutral" icon={<ArrowLeft aria-hidden strokeWidth={1.75} />} label="Back to my photos" href={myPhotosHref} />
       </DoorShell>
     );
   }
 
-  const [{ data: ev }, canKwento] = await Promise.all([
+  const [{ data: ev, error: evErr }, canKwento] = await Promise.all([
     admin
       .from('events')
-      .select('display_name, role_palette')
+      .select(`display_name, role_palette, ${GUEST_CAPTURE_GATE_COLUMNS}`)
       .eq('event_id', session.event_id)
       .maybeSingle(),
     // Kwento (the caption step) is a paid unlock — mirror the server gate so the
     // caption composer only appears when POST /api/papic/kwento would accept it.
     eventKwentoEnabled(admin, session.event_id),
   ]);
+  if (evErr) console.error('[supabase-error] app/papic/decorate/page.tsx · from:events.select', evErr);
   const eventName = (ev?.display_name as string | null) || 'the event';
+
+  /* 🚪 ASKED BEFORE ANY WORK IS DONE (guest walk after the event, 27 Dec 2026): a decorated photo is sent as a shot taken now,
+     and the camera's gate refuses it once the cameras are closed. The same gate, the camera page's own words. A read that
+     failed is not "closed": the gate opens on missing facts, the decorator asks again, and the send judges. */
+  const gate = guestCaptureGate({
+    earlyAllowed: ev?.papic_guest_capture_early,
+    eventDate: ev?.event_date,
+    windowStart: ev?.papic_window_start,
+    windowEnd: ev?.papic_window_end,
+  });
+  if (gate.state !== 'open') {
+    const words = guestGateWords(gate.state, gate.eventDay, eventName, gate.opensDay);
+    return (
+      <DoorShell
+        tone="dead_end"
+        eyebrow={
+          <>
+            <Sparkles aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Photo decorating
+          </>
+        }
+        title={words.title}
+        sub={words.sub}
+      >
+        <ActionButton tone="neutral" icon={<ArrowLeft aria-hidden strokeWidth={1.75} />} label="Back to my photos" href={myPhotosHref} />
+      </DoorShell>
+    );
+  }
 
   // The couple's mood-board colours → offered as text swatches in the decorator
   // (reception dominant/supporting/accent + bride + groom, deduped, capped).

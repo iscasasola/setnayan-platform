@@ -37,7 +37,12 @@ test('a big event: no table lies on another, and each wears its number while it 
           const apart = Math.hypot(((a.xPct - b.xPct) / 100) * box.w, ((a.yPct - b.yPct) / 100) * box.h);
           assert.ok(apart + 0.2 >= (a.w + b.w) / 2, `${n} tables: ${a.label} lies on ${b.label}`);
         }
-      assert.ok(plan.at(-1)!.w >= 44 && plan.at(-1)!.marked, 'their own table is never a dot');
+      const mine = plan.at(-1)!;
+      assert.ok(mine.marked && mine.w >= mine.mark.length * 6.5 && mine.w <= 48, 'their own table is never a dot');
+      for (const t of plan.slice(0, -1)) {
+        const apart = Math.hypot(((t.xPct - mine.xPct) / 100) * box.w, ((t.yPct - mine.yPct) / 100) * box.h);
+        if (t.marked) assert.ok(apart >= mine.w / 2 + t.mark.length * 3.25, `${n} tables: their own covers the number of ${t.label}`);
+      }
     }
   assert.ok(planTables(hall(60, 8), null, PLAN_BOX).every((t) => t.marked), 'sixty tables all wear their number on a phone');
 });

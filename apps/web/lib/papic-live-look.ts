@@ -152,6 +152,24 @@ export function eventLookUrl(seatToken: string | null, shutFor: CameraShutFor | 
   return `/api/papic/event-look${q ? `?${q}` : ''}`;
 }
 
+/**
+ * May this guest's camera take a shot now? The decorator asks before the guest starts and again before it sends. `null`:
+ * no answer in time (no signal), and then nothing is decided: the photo is kept on the phone and judged when it is sent.
+ */
+export async function cameraTakesShotsNow(waitMs = 3000): Promise<boolean | null> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), waitMs);
+  try {
+    const res = await fetch('/api/papic/event-look?open=1', { cache: 'no-store', credentials: 'same-origin', signal: ctl.signal });
+    const { open } = res.ok ? ((await res.json()) as { open?: string }) : {};
+    return open ? open === 'open' : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 /** Browser read: the look id, or a throw on any failure. `onAgain` hears a shut camera's answer. */
 export async function fetchEventLook(seatToken: string | null, shutFor: CameraShutFor | null = null, onAgain?: (answer: CameraAgain) => void): Promise<unknown> {
   const res = await fetch(eventLookUrl(seatToken, shutFor), { cache: 'no-store', credentials: 'same-origin' });

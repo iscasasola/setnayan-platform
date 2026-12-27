@@ -5,3 +5,5 @@
 - **"See your photos"** stays once photos can no longer be added; only the add button leaves.
 - **The guest's link** is called a ticket at the door only until the day is over.
 - **The story's captures list**, when empty, says "No shared photos yet." or "No photos yet."
+- From day 2 there is one way to the photos, "See your photos": the box that pointed to the same place leaves.
+- The memento speaks of "any photos of you", so it is true for a guest who has none.

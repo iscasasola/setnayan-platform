@@ -3649,7 +3649,7 @@ export async function SiteBody({
     <HideableWidgetRender
       key={widget.widget_id}
       widget={widget}
-      photosHere={isPost && !partsOff.has('photosofyou')}
+      photosHere={(isPost && !partsOff.has('photosofyou')) || seesOwnPhotosLater}
       /* 👗 DRESS WITH US SHOWS ONLY THE GUEST'S OWN ROLE (owner 2026-10-19): every role only for the couple / a host
          reading their own Event Hub as themselves — never a host who pressed "Open as <name>" (their guest is not
          their own row, `lib/pass-account-rule.ts`), never a See as sample. */

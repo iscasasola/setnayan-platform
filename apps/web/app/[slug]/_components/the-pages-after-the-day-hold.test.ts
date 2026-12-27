@@ -5,7 +5,7 @@
  * data) found the hub offering that for ONE day of the thirty, and three more faults on the same page:
  *
  *   A  the phone-photo door stands on the hub until the one gate closes it, not only while the galleries are drawn
- *   B  the memento stops saying "Your photos from the day are on this page" once they have left the page
+ *   B  the memento stops saying the photos "are on this page" once they have left the page
  *   C  "Your photos" is readable (light words had been put on the card's white paper) and makes no promise about a day
  *      that has passed
  *   D  where the photos go is said only over photos that are there

@@ -302,7 +302,7 @@ function HideableWidgetBody({
       return <PhotoMomentsWidget words={words} config={event.photo_moments_config} hideWhenEmpty={guestView} bare={bare} sceneStyle={sceneStyle} />;
 
     case 'your_photos':
-      // The day after, their photos stand on this page: a box saying they are somewhere else would be untrue.
+      // The day after, their photos stand on this page, and later "See your photos" does: this box would be a second door.
       if (guestView && photosHere) return null;
       return (
         <YourPhotosWidget words={words}

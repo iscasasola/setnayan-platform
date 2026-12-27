@@ -47,8 +47,8 @@ test('the day after: where the photos go, and the real date of the full size', (
   assert.match(body, /photosHere=\{isLive \|\| isPost\}/, 'Me draws its door once the photos have left the page');
 });
 
-test('the box that points to Me is not drawn while the photos are on the page', () => {
-  assert.match(src('_components/site-body.tsx'), /widget=\{widget\}\s+photosHere=\{isPost && !partsOff\.has\('photosofyou'\)\}/);
+test('the box that points to Me is not drawn while the photos, or the one door to them, are on the page', () => {
+  assert.match(src('_components/site-body.tsx'), /widget=\{widget\}\s+photosHere=\{\(isPost && !partsOff\.has\('photosofyou'\)\) \|\| seesOwnPhotosLater\}/);
   assert.match(src('_components/hideable-widget-render.tsx'), /case 'your_photos':\s+if \(guestView && photosHere\) return null;/);
 });
 

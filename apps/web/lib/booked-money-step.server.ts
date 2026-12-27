@@ -169,7 +169,13 @@ export async function readBookedMoney(
     // 📦 What was logged on the lines its package covers counts here.
     readLinePayments<PaymentLedgerRow & { vendor_id: string }>(db, booking, 'payment_id, amount_php, paid_at, method'),
     // The booking above is already this reader's own; a coordinator's session reads no seats.
-    booking.deposit_recorded_at ? bookingDayHeld(createAdminClient(), { eventId: args.eventId, eventVendorId: booking.vendor_id, packageBookingId: booking.event_vendor_package_id }) : false,
+    booking.deposit_recorded_at
+      ? (async () => bookingDayHeld(createAdminClient(), { eventId: args.eventId, eventVendorId: booking.vendor_id, packageBookingId: booking.event_vendor_package_id }))().catch((e) => {
+          // Whether the day is held is one word on this page: it never takes the payments away with it.
+          console.error('[readBookedMoney] the day could not be asked', booking.vendor_id, e);
+          return false;
+        })
+      : false,
   ]);
   if (quoteRead) {
     const { data: quoteRows, error: quoteErr } = quoteRead;

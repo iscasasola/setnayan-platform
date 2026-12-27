@@ -38,6 +38,7 @@ import {
   currentPhase,
   jobKey,
   nextJobs,
+  waitingForTheLine,
   ORIGINAL_EXPIRED,
   shotFinished,
   tiersInPhase,
@@ -268,6 +269,8 @@ export class PapicUploader {
   private shots = new Map<string, QueuedShot>();
   private inFlight = new Set<string>();
   private doneThisVisit = 0;
+  /** When a phase of any shot last landed (see `stuckReason`). */
+  private landedAtMs = 0;
   private refused: { count: number; reason: string } | null = null;
   private listeners = new Set<(s: UploaderSnapshot) => void>();
   private eventListeners = new Set<(e: UploaderEvent) => void>();
@@ -440,6 +443,7 @@ export class PapicUploader {
         canSend: (s) => this.canSend(s),
         nowMs: this.deps.now(),
         sender: this.sender,
+        landedAtMs: this.landedAtMs,
         inFlight: (s) => [...this.inFlight].some((k) => k.includes(`:${s.id}:`) || k.endsWith(`:${s.id}`)),
       }),
     };
@@ -1105,6 +1109,10 @@ export class PapicUploader {
     shot.attempts = 0;
     shot.lastError = null;
     this.netFailedAt = 0;
+    this.landedAtMs = this.deps.now();
+    // 📶 The line works: the next few that waited for it go now, not at the end of their pause.
+    const few = { nowMs: this.landedAtMs, few: PARALLEL_PUTS, canSend: (s: QueuedShot) => this.canSend(s) };
+    for (const s of waitingForTheLine([...this.shots.values()], few)) s.nextAttemptAtMs = 0;
     for (const t of tiers) await this.dropBlob(shot.id, t);
     this.emit({ type: 'settled', shot, phase });
     if (phase === 'record') {

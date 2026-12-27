@@ -657,3 +657,33 @@ test('🧊 a camera that never goes quiet costs the tag, never the shot', async 
   assert.equal(faces, 0);
   assert.equal(server.st.rowsCreated, 1, 'the shot waited for a face pass past its budget');
 });
+
+// ── a line that comes back (28 Dec 2026) ────────────────────────────────────
+
+test('📶 when the line is back the waiting shots go one after another, not at the end of their long pauses', async () => {
+  const { u, server, advance, runTimers } = harness({}, { timers: true });
+  server.st.online = true;
+  for (let i = 1; i <= 8; i++) await u.addShot(photo(i));
+  // Every shot is prepared and has failed the line many times: minutes to wait, except the first, whose turn comes now.
+  for (let k = 0; k < 10; k++) { advance(3_000); await runTimers(); }
+  const shots = (u as unknown as { shots: Map<string, QueuedShot> }).shots;
+  assert.equal(shots.size, 0, 'a good line sends all of them (positive control)');
+  server.st.online = false;
+  for (let i = 11; i <= 18; i++) await u.addShot(photo(i));
+  for (let k = 0; k < 10; k++) { advance(3_000); await runTimers(); }
+  assert.equal(shots.size, 8);
+  for (const s of shots.values()) Object.assign(s, { attempts: 9, lastError: 'network', nextAttemptAtMs: Number.MAX_SAFE_INTEGER });
+  const stays = shots.get(CCID(18))!;
+  Object.assign(stays, { lastError: 'record_failed' });
+  server.st.online = true;
+  shots.get(CCID(11))!.nextAttemptAtMs = 0;
+  u.kick();
+  // No clock moves here: whatever goes, goes because another shot landed.
+  for (let k = 0; k < 40; k++) await runTimers();
+  const landed = [...shots.values()].filter((s) => s.settled.display).map((s) => s.id);
+  assert.deepEqual(landed, [11, 12, 13, 14, 15, 16, 17].map(CCID));
+  assert.equal(stays.settled.record, undefined, 'a server fault keeps its own pause');
+  assert.equal(u.snapshot().chip.kind, 'sending');
+  advance(21_000);
+  assert.equal(u.snapshot().chip.kind, 'stuck');
+});

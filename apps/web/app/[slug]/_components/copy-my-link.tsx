@@ -98,6 +98,8 @@ export function shownLink(link: string): string {
 
 export const COPY_MY_LINK_NOTE =
   'Paste it in Messenger to yourself, or in your notes — it’s just for you, and it’s your ticket at the door too.';
+/** After the day no door is left to show it at. */
+export const COPY_MY_LINK_NOTE_AFTER = 'Paste it in Messenger to yourself, or in your notes — it’s just for you.';
 
 export function CopyMyLink({
   link,

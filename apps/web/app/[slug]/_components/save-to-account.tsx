@@ -16,7 +16,7 @@ import {
 import { INVITE_RETURN } from '@/lib/invite-arrival';
 import { COUPLE_SEAT_REFUSED, SEAT_HELD_ELSEWHERE, hostViewingLine, seatConfirmLine } from '@/lib/seat-binding';
 import { startAccountSaveAction, linkThisSeatAction } from '../actions';
-import { CopyMyLink, OpenInBrowser } from './copy-my-link';
+import { COPY_MY_LINK_NOTE, COPY_MY_LINK_NOTE_AFTER, CopyMyLink, OpenInBrowser } from './copy-my-link';
 import { ProviderStall } from './provider-stall';
 import { NativeSaveForm } from './native-save-form';
 import { AppleOnTouch } from './apple-on-touch';
@@ -98,7 +98,10 @@ export function SaveToAccount({
   through,
   headless = false,
   ticketNames = null,
+  dayOver = false,
 }: {
+  /** The day is behind them: the link is no ticket at the door any more. */
+  dayOver?: boolean;
   /** 🪪 Me's "Keep this invitation" (owner 2026-10-24) draws its OWN head — the title is the ONE heading there, so the
    *  offer draws none of its own (option A, 2026-10-25). */
   headless?: boolean;
@@ -211,7 +214,7 @@ export function SaveToAccount({
     const nativeField = native ? <input type="hidden" name={NATIVE_SAVE_FIELD} value="1" /> : null;
     const handOver =
       !signsIn && personalLink ? (
-        method === 'browser' ? <OpenInBrowser link={personalLink} /> : <CopyMyLink link={personalLink} />
+        method === 'browser' ? <OpenInBrowser link={personalLink} /> : <CopyMyLink link={personalLink} note={dayOver ? COPY_MY_LINK_NOTE_AFTER : COPY_MY_LINK_NOTE} />
       ) : null;
     const termsTick = <TermsTick />;
     /* 🎟 OPTION A (owner 2026-10-25, "this was supposed to be built already"): the head says the BENEFIT — "Keep your

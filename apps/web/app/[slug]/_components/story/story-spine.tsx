@@ -685,6 +685,7 @@ export function StorySpine({
       )
       .map((f) => ({ value: f.n.toLocaleString('en-PH'), label: f.label, note: null })),
     captureCount: countForLayer(data.metrics.photos, guestOpen),
+    photosExist: guestOpen ? data.photosExist : null,
     words: { host: words.host, occasion: watchLiveOccasion(words.occasion) },
   });
 

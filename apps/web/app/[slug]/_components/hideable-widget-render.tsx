@@ -100,6 +100,8 @@ type HideableWidgetProps = {
    * absent = the SEC-6 gate, and a guest sees the clip's still.
    */
   ownClipPlays?: boolean;
+  /** The guest's own photos ("Memories of you") are drawn on this page, and the day is over. */
+  photosHere?: boolean;
   /** The guest's invitation is linked to their account — only then may the
    *  "plan your own" pitch show (lib/guest-one-path.ts `hostPitchShows`). */
   hostPitch?: boolean;
@@ -139,6 +141,7 @@ function HideableWidgetBody({
   words,
   canvasMediaUrls,
   ownClipPlays = false,
+  photosHere = false,
   hostPitch = false,
   guestView = false,
   marchPlace = null,
@@ -299,6 +302,8 @@ function HideableWidgetBody({
       return <PhotoMomentsWidget words={words} config={event.photo_moments_config} hideWhenEmpty={guestView} bare={bare} sceneStyle={sceneStyle} />;
 
     case 'your_photos':
+      // The day after, their photos stand on this page: a box saying they are somewhere else would be untrue.
+      if (guestView && photosHere) return null;
       return (
         <YourPhotosWidget words={words}
           limited={isLimitedPlusOne}

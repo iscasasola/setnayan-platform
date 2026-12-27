@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
 import { partIsClosed } from '@/lib/part-closed.server';
 import Link from 'next/link';
@@ -74,7 +75,7 @@ export default async function PaperworkPage({ params }: Props) {
     supabase
       .from('events')
       .select(
-        'event_id, display_name, event_date, ceremony_type, secondary_ceremony_type, event_type',
+        'event_id, display_name, event_date, event_date_precision, ceremony_type, secondary_ceremony_type, event_type',
       )
       .eq('event_id', eventId)
       .maybeSingle(),
@@ -232,7 +233,7 @@ export default async function PaperworkPage({ params }: Props) {
         {!event.event_date ? (
           <NoDatePrompt eventId={eventId} />
         ) : (
-          <DeadlineHint eventDate={event.event_date} />
+          <DeadlineHint eventDate={event.event_date} precision={event.event_date_precision} />
         )}
       </div>
 
@@ -447,10 +448,12 @@ function NoDatePrompt({ eventId }: { eventId: string }) {
   );
 }
 
-function DeadlineHint({ eventDate }: { eventDate: string }) {
+function DeadlineHint({ eventDate, precision }: { eventDate: string; precision: string | null }) {
+  // Only a month or a year picked: the dates below are counted from its first day, and the line says so.
+  const from = knownEventDay(eventDate, precision) ? formatLongDate(eventDate) : `the start of ${eventDateWords(eventDate, precision)}`;
   return (
     <p className="text-xs uppercase tracking-[0.06em] text-ink/70">
-      Dates count back from {formatLongDate(eventDate)}
+      Dates count back from {from}
     </p>
   );
 }

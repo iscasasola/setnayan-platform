@@ -65,6 +65,7 @@ test('the pages ask the one place', () => {
   assert.match(read(`${D}/studio/save-the-date/page.tsx`), /const dateOptions: string\[\] = knownDay\s*\? \[knownDay\]/, 'a stand-in is offered as the film’s date');
   assert.match(read(`${D}/studio/save-the-date/page.tsx`), /dateIso=\{knownDay\}/);
   assert.match(read(`${D}/schedule/page.tsx`), /const daysLeft = knownDay \? daysToGoCount\(knownDay,/);
+  assert.match(read(`${D}/paperwork/page.tsx`), /knownEventDay\(eventDate, precision\) \? formatLongDate\(eventDate\) : `the start of \$\{eventDateWords\(eventDate, precision\)\}`/);
   assert.doesNotMatch(read(`${D}/page.tsx`), /eventDate=\{event\.event_date/, 'Home starts something from the stored day');
   for (const f of ['seating/print/route.ts', 'seating/caterer/route.ts']) assert.doesNotMatch(read(`${D}/${f}`), /new Date\(event\.event_date/, f);
 });

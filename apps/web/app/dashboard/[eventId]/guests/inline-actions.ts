@@ -487,7 +487,7 @@ async function restoreGuestFresh(eventId: string, fresh: FreshBefore): Promise<I
   const guestId = fresh?.guest?.guest_id;
   if (typeof guestId !== 'string' || !freshBeforeIsValid(fresh, guestId)) return { ok: false, error: 'Couldn’t undo that.' };
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'set who they bring');
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
   if (asking) return { ok: false, error: asking };
   const now = new Date().toISOString();
   const { data: wrote, error } = await supabase
@@ -575,7 +575,7 @@ export async function setGuestPlusOneCount(
     return { ok: false, error: 'Pick none, or +1 to +4.' };
   }
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'add them to a group');
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'set who they bring');
   if (asking) return { ok: false, error: asking };
   // A finalized list is refused BEFORE saving, so a refused change leaves
   // nothing half-written. Going below the NAMED seats is allowed (owner
@@ -617,7 +617,7 @@ export async function addGuestToGroup(
   if (!gid) return { ok: false, error: 'Pick a group.' };
 
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'add them to a group');
   if (asking) return { ok: false, error: asking };
   // Gate BOTH sides on this event before writing the membership. RLS on
   // guest_group_memberships (couple_writes_membership) only scopes group_id, and

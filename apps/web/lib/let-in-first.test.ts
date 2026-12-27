@@ -169,7 +169,49 @@ test('7 · every action that gives somebody something asks first, before its fir
   }
 });
 
-test('8 · the pickers and the reminder leave out whoever still asks', () => {
+test('8 · each action says its own words: what to do first, and then what', () => {
+  const D = 'app/dashboard/[eventId]/';
+  /** null = the plain sentence: an undo, a pair of people, or an answer about somebody else's press. */
+  const SAYS: Record<string, string | null> = {
+    [`${D}guests/inline-actions.ts › setGuestSide`]: 'set their side',
+    [`${D}guests/inline-actions.ts › resetGuestToFresh`]: 'start their invitation again',
+    [`${D}guests/inline-actions.ts › restoreGuestFresh`]: null,
+    [`${D}guests/inline-actions.ts › setGuestPlusOneCount`]: 'set who they bring',
+    [`${D}guests/inline-actions.ts › addGuestToGroup`]: 'add them to a group',
+    [`${D}guests/march-group-step.ts › regroupWalker`]: 'move them in the march',
+    [`${D}guests/march-actions.ts › joinEntourageLine`]: null,
+    [`${D}guests/march-actions.ts › swapEntouragePlaces`]: null,
+    [`${D}guests/march-actions.ts › setMarchWalking`]: 'say whether they walk',
+    [`${D}guests/proxy-actions.ts › setGuestProxy`]: null,
+    [`${D}guests/quick-add-actions.ts › addRoleToGuest`]: 'give them a role',
+    [`${D}guests/quick-add-actions.ts › setGuestPrimaryRole`]: null,
+    [`${D}guests/title-gender-actions.ts › setGuestTitleGender`]: 'change their details',
+    [`${D}guests/souvenirs/actions.ts › markSouvenirReceived`]: 'mark their souvenir',
+    [`${D}guests/[guestId]/access-actions.ts › setGuestAccess`]: 'give them access',
+    [`${D}guests/[guestId]/actions.ts › inviteGuestByEmailAction`]: 'send them the link',
+    [`${D}guests/[guestId]/actions.ts › updateGuest`]: 'change their details',
+    [`${D}guests/[guestId]/actions.ts › releaseGuestClaim`]: null,
+    [`${D}invitation/actions.ts › reissueGuestToken`]: 'give them a new code',
+    [`${D}invitation/actions.ts › writeGuestInvitationSent`]: 'mark their invitation as sent',
+    [`${D}seating/actions.ts › setGuestSeatingPriority`]: 'set where they sit',
+    [`${D}sponsors/actions.ts › onTheListAlready`]: null,
+    [`${D}alaala/assignments/actions.ts › createAssignment`]: 'give them this',
+    [`${D}memories/photo-tag-actions.ts › memoriesPhotoTags`]: 'tag them',
+    ['app/_actions/change-request-actions.ts › changeRequestAction']: null,
+    ['lib/schedule-chapters.server.ts › runMomentOp']: 'give them a part',
+  };
+  const said: Record<string, string | null> = {};
+  for (const file of new Set(Object.keys(SAYS).map((k) => k.split(' › ')[0]!))) {
+    let name = '';
+    for (const line of stripComments(read(file)).split('\n')) {
+      name = /^(?:export )?(?:async )?function (\w+)/.exec(line)?.[1] ?? name;
+      if (/[^.]letInFirstRefusal\(/.test(line)) said[`${file} › ${name}`] = /\], '([^']+)'\)/.exec(line)?.[1] ?? null;
+    }
+  }
+  assert.deepEqual(said, SAYS);
+});
+
+test('9 · the pickers and the reminder leave out whoever still asks', () => {
   for (const file of [
     'lib/people-with-access.server.ts',
     'lib/change-requests.server.ts',

@@ -27,7 +27,7 @@ import { saveSizeWords } from '@/lib/guest-save-all';
 import {
   SAVE_BATCH_FILES,
   eventFileSlug,
-  fitsInBatch,
+  fillBatch,
   saveButtonLabel,
   saveFileName,
   savedWords,
@@ -95,30 +95,35 @@ async function sizeWordsOf(pending: readonly MyShot[], served: Served): Promise<
 /** The next batch: the shots not yet saved, oldest-numbered names, best copy each, within the batch caps. `served` null:
  *  only what this phone holds, and no batch at all when one of them would have to be fetched. */
 async function gatherBatch(pending: readonly MyShot[], all: readonly MyShot[], slug: string, served: (() => Promise<Served | null>) | null): Promise<Batch | null> {
-  const ids: string[] = [];
-  const files: File[] = [];
-  let bytes = 0;
-  let missed = 0;
-  for (const shot of pending) {
-    if (files.length > 0 && !fitsInBatch(files.length, bytes, 0)) break;
+  let mustFetch = false;
+  const answers = await fillBatch(pending, async (shot): Promise<Blob | null> => {
+    if (mustFetch) return null;
     const local = await papicUploader().localOriginal(shot.id);
-    if (!local && !served) return null;
+    if (local) return local;
+    if (!served) {
+      mustFetch = true;
+      return null;
+    }
     // A video's `url` is its still: the copy to save is the one it plays. A list that did not load is no reason to save a
     // small picture unsaid: that shot is counted as missed and offered again.
-    const copies = local || !served ? null : await served();
+    const copies = await served();
     const src = copies ? servedSourceOf(copies.get(shot.id)?.url, shot.media === 'clip' ? shot.playUrl : shot.url) : null;
-    const blob = local ?? (src ? await fetchBlob(src) : null);
+    return src ? fetchBlob(src) : null;
+  });
+  if (mustFetch) return null;
+  const ids: string[] = [];
+  const files: File[] = [];
+  let missed = 0;
+  for (const { item: shot, answer: blob } of answers) {
     if (!blob) {
       // Counted, never pretended: no copy of this one is in reach right now. It stays for the next press.
       missed += 1;
       continue;
     }
-    if (!fitsInBatch(files.length, bytes, blob.size)) break;
     const n = shotNumber(all.findIndex((s) => s.id === shot.id), all.length);
     const type = blob.type || (shot.media === 'clip' ? 'video/mp4' : 'image/jpeg');
     files.push(new File([blob], saveFileName(slug, n, type, shot.media), { type }));
     ids.push(shot.id);
-    bytes += blob.size;
   }
   return { ids, files, missed };
 }

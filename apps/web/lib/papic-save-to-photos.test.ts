@@ -190,7 +190,7 @@ test('My shots draws the one Save to Photos button; it prefers the phone’s ori
   // press only, never for looking at My shots.
   assert.match(btn, /if \(shotsRef\.current\.length > 0\) void warm\(\)/);
   assert.match(btn, /const warm = useCallback\(async \(\) => \{[\s\S]*?gatherBatch\(pending, all, slug, null\)/);
-  assert.match(btn, /if \(!local && !served\) return null;/);
+  assert.match(btn, /if \(!served\) \{\s*mustFetch = true;/);
   assert.equal(btn.match(/prepare\(\)/g)!.length, 1, 'only the press gathers what must be fetched');
   // What did not load is offered again, not counted as saved.
   assert.doesNotMatch(btn, /if \(!blob\) \{[^}]*ids\.push/);

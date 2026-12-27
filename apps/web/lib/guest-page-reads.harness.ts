@@ -169,7 +169,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const code = (JSON.parse(String(init?.body ?? '{}')) as { p_service_code?: string }).p_service_code;
     body = STATE.basket.filter((b) => b.service_code === code).map((b) => ({ order_id: b.order_id, status: b.status }));
   } else if (table.startsWith('rpc/')) body = /skus|granting/.test(table) ? [] : false;
-  return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  // Like PostgREST: how many rows there are, when the reader asks.
+  if (Array.isArray(body) && new Headers(init?.headers).get('prefer')?.includes('count=exact')) headers['content-range'] = `${body.length ? `0-${body.length - 1}` : '*'}/${body.length}`;
+  return new Response(JSON.stringify(body), { status: 200, headers });
 }) as typeof fetch;
 
 type ViewReport = {

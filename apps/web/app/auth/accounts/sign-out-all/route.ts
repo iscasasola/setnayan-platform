@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ACCOUNTS_LIST_COOKIE, decodeJar, jarCookieOptions, jarNamesIn, listCookieOptions } from '@/lib/account-jars';
 import { revokeParked } from '@/lib/account-routes.server';
+import { endAccountAlertsAt } from '@/lib/account-alerts-here.server';
+import { ALERTS_HERE_FIELD } from '@/lib/account-sign-out-press';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
  * SIGN OUT OF ALL ACCOUNTS — every parked account's session is revoked at Supabase and its jar expired, the list
@@ -10,6 +13,10 @@ import { revokeParked } from '@/lib/account-routes.server';
 export async function POST(request: NextRequest) {
   const secure = process.env.NODE_ENV === 'production';
   const names = jarNamesIn(request.cookies.getAll().map((c) => c.name));
+  // 🔕 The parked accounts' alerts on this device end too; the active one's go at `/auth/sign-out`, which gets the same form.
+  const address = (await request.formData().catch(() => null))?.get(ALERTS_HERE_FIELD);
+  const parked = names.flatMap((n) => decodeJar(request.cookies.get(n)?.value)?.uid ?? []);
+  if (address && parked.length > 0) await endAccountAlertsAt(createAdminClient(), address, parked);
   await Promise.all(
     names.map(async (n) => {
       const jar = decodeJar(request.cookies.get(n)?.value);

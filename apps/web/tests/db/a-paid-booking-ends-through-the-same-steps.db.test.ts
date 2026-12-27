@@ -256,8 +256,9 @@ test('Change pick after “Not received” keeps the record of what was marked a
   // The writes of revertVendorToConsidering, as the couple.
   await run(w.couple, `UPDATE public.event_vendors SET status = 'considering', selection_match_rank = NULL, linked_vendor_profile_id = NULL WHERE vendor_id = $1`, [w.main]);
   await run(w.couple, `SELECT public.release_schedule_pools($1, 'host_cancelled')`, [w.main]);
-  const left = (await run(null, `SELECT status::text, deposit_recorded_at IS NOT NULL AS marked, deposit_decline_reason AS said, (SELECT count(*)::int FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id) AS payments, (SELECT count(*)::int FROM public.vendor_schedule_pool_bookings b WHERE b.event_vendor_id = ev.vendor_id AND b.released_at IS NULL) AS held FROM public.event_vendors ev WHERE vendor_id = $1`, [w.main]))[0];
-  assert.deepEqual(left, { status: 'considering', marked: true, said: 'nothing in the account', payments: 1, held: 0 });
+  const left = (await run(null, `SELECT status::text, deposit_recorded_at IS NOT NULL AS marked, (SELECT p.payment_refusal_reason FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id) AS said, (SELECT count(*)::int FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id) AS payments, (SELECT count(*)::int FROM public.vendor_schedule_pool_bookings b WHERE b.event_vendor_id = ev.vendor_id AND b.released_at IS NULL) AS held FROM public.event_vendors ev WHERE vendor_id = $1`, [w.main]))[0];
+  // The payment keeps it; the supplier's row is free for a next booking.
+  assert.deepEqual(left, { status: 'considering', marked: false, said: 'nothing in the account', payments: 1, held: 0 });
 });
 
 test('one line of a booked package leads to the package; somebody who cannot open it is told whose it is', async () => {

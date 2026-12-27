@@ -34,12 +34,15 @@
  *                                          its offer named (`goodbyeIsFrom`): no other phone, and no earlier page of
  *                                          the same phone, can end it
  *   cam-held     {slot}                    a viewer has this camera now: the others stop asking for it
+ *   runner-*     {id, …}                   which of several open control rooms runs the show (lib/panood-one-runner.ts);
+ *                                          only that one answers a phone. On a channel of the control rooms' own
  * A viewer that HAD a camera and lost its connection says `viewer-hello {slot}` again until it is back
  * (lib/panood-camera-returns.ts). A phone answers a hello without a slot, or with its own.
  */
 
 import { createClient } from '@/lib/supabase/client';
 import { cameraReturns, goodbyeIsFrom, pageLeavesOnPurpose, pageNameFor } from '@/lib/panood-camera-returns';
+import { NOBODY_ANSWERS_MS, oneRunner, type RunnerRole, type SendsBy } from '@/lib/panood-one-runner';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 export type PeerConnectionState =
@@ -100,6 +103,12 @@ function signalChannelName(eventId: string): string {
   return `panood-rtc:${eventId}`;
 }
 
+/** Where the control rooms settle who runs the show (`runner-*`). The hosts and their team join it; a camera phone does
+ *  not (migration `the_control_rooms_have_a_channel`). */
+function screensChannelName(eventId: string): string {
+  return `panood-rtc:${eventId}:screens`;
+}
+
 /**
  * Channel options for the signaling topic.
  *
@@ -130,7 +139,7 @@ function signalChannelConfig() {
 function sayLast(
   supabase: ReturnType<typeof createClient>,
   channel: RealtimeChannel,
-  eventId: string,
+  topic: string,
   event: string,
   payload: Record<string, unknown>,
 ): void {
@@ -143,12 +152,15 @@ function sayLast(
         apikey: supabase.realtime.apiKey ?? '',
         Authorization: `Bearer ${supabase.realtime.accessTokenValue ?? ''}`,
       },
-      body: JSON.stringify({ messages: [{ topic: signalChannelName(eventId), event, payload, private: true }] }),
+      body: JSON.stringify({ messages: [{ topic, event, payload, private: true }] }),
     }).catch(() => {});
   } catch {
     // Not said: the screen goes on asking for a while, which harms nothing.
   }
 }
+
+/** A screen that asked this short a time before the other one hung up is the one that takes over. */
+const ASKED_JUST_NOW_MS = 3_000;
 
 type Sdp = { type: RTCSdpType; sdp: string };
 
@@ -246,8 +258,19 @@ export function publishPanoodCamera({
     }, HELLO_RETRY_MS);
   };
 
+  // "Run it here" on another screen: the old one hangs up and the new one asks, in either order. The connection still says
+  // "connected" for some seconds after that; its transport says "closed" at once.
+  let hungUp = false;
+  let askedInVainAt = 0;
+  let offers = Date.now(); // asked twice in a row, it offers twice: an answer names the offer it is for, on this page
   const startOffer = async () => {
-    if (closed || (pc && pc.connectionState === 'connected')) return;
+    if (closed) return;
+    if (pc && pc.connectionState === 'connected' && !hungUp) {
+      askedInVainAt = Date.now();
+      return;
+    }
+    hungUp = false;
+    const offerNo = ++offers;
     stopHello();
     pc?.close();
     unwatch?.();
@@ -259,7 +282,14 @@ export function publishPanoodCamera({
     };
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    send('rtc-offer', { slot, page: await pageName, sdp: { type: offer.type, sdp: offer.sdp } });
+    const mine = pc;
+    const transport = mine.getSenders()[0]?.transport;
+    transport?.addEventListener('statechange', () => {
+      if (closed || pc !== mine || transport.state !== 'closed') return;
+      hungUp = true;
+      if (Date.now() - askedInVainAt < ASKED_JUST_NOW_MS) void startOffer();
+    });
+    send('rtc-offer', { slot, page: await pageName, offerNo, sdp: { type: offer.type, sdp: offer.sdp } });
     onState('connecting');
   };
 
@@ -270,8 +300,9 @@ export function publishPanoodCamera({
       void startOffer();
     })
     .on('broadcast', { event: 'rtc-answer' }, ({ payload }) => {
-      const p = payload as { slot?: string; sdp?: Sdp };
+      const p = payload as { slot?: string; sdp?: Sdp; offerNo?: unknown };
       if (p.slot !== slot || !p.sdp || !pc) return;
+      if (p.offerNo !== undefined && p.offerNo !== offers) return;
       void pc.setRemoteDescription(new RTCSessionDescription(p.sdp)).catch(() => onState('failed'));
     })
     .on('broadcast', { event: 'rtc-ice' }, ({ payload }) => {
@@ -312,7 +343,7 @@ export function publishPanoodCamera({
   let saidGoodbye = false;
   const onPageHide = (e: PageTransitionEvent) => {
     if (!pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' })) return;
-    if (!closed) sayLast(supabase, channel, eventId, 'cam-bye', { slot, key });
+    if (!closed) sayLast(supabase, channel, signalChannelName(eventId), 'cam-bye', { slot, key });
     saidGoodbye = true;
   };
   const onPageBack = () => {
@@ -347,6 +378,10 @@ export type ControlRoomViewer = {
   close: () => void;
   /** The cameras the event has now. One that is no longer among them is not asked back. */
   listCameras: (slots: readonly string[]) => void;
+  /** Run the show on this screen; the one that ran it stands by. */
+  runHere: () => void;
+  /** `sends` answers differently now. */
+  sendsChanged: () => void;
 };
 
 /**
@@ -361,6 +396,9 @@ export function watchPanoodCameras({
   onTrack,
   onSlotState,
   onComingBack,
+  onRole,
+  sends,
+  onOther,
   onSignalRefused,
   iceServers = DEFAULT_ICE_SERVERS,
 }: {
@@ -369,6 +407,12 @@ export function watchPanoodCameras({
   onSlotState: (slot: string, state: PeerConnectionState) => void;
   /** A camera this screen had lost its connection and is being asked back (true), or that is over (false). */
   onComingBack?: (slot: string, comingBack: boolean) => void;
+  /** Whether this screen runs the show, stands by for another one, or still asks. Standing by, it has no camera. */
+  onRole?: (role: RunnerRole) => void;
+  /** Does this screen send the show to the viewers, or would it if it ran the show? */
+  sends?: () => SendsBy;
+  /** Standing by: how the screen that runs the show sends it to the viewers, if it does. */
+  onOther?: (sends: SendsBy) => void;
   /** The signalling channel refused outright — no camera can reach this viewer. */
   onSignalRefused?: (status: string) => void;
   /** STUN + (ideally) a minted TURN relay from `getPanoodIceServers`; STUN-only if omitted. */
@@ -407,6 +451,59 @@ export function watchPanoodCameras({
     for (const slot of returns.due(settingUp)) send('viewer-hello', { slot });
   };
 
+  const screens: RealtimeChannel = supabase.channel(screensChannelName(eventId), signalChannelConfig());
+  let screensOpened = false;
+  let aloneTimer: ReturnType<typeof setTimeout> | null = null;
+
+  let listed: readonly string[] = [];
+  let toCall = false; // it runs the show, and has not called the cameras since
+  const callCameras = () => {
+    if (!toCall || closed || channel.state !== 'joined') return;
+    toCall = false;
+    send('viewer-hello', {});
+    returns.expect(listed);
+    askTimer ??= setInterval(askBack, 1_000);
+  };
+  const runner = oneRunner({
+    id: crypto.randomUUID(),
+    send: (event, payload) => {
+      if (screens.state === 'joined') void screens.send({ type: 'broadcast', event, payload });
+    },
+    hasPictures: () => [...pcs.values()].some((pc) => pc.connectionState === 'connected'),
+    sends,
+    onOther,
+    onRole: (role) => {
+      if (closed) return;
+      if (role === 'runs') {
+        toCall = true;
+        callCameras();
+      } else if (role === 'stands-by') {
+        toCall = false;
+        stopAsking();
+        returns.forget();
+        for (const off of unwatchers.values()) off();
+        unwatchers.clear();
+        for (const pc of pcs.values()) pc.close();
+        pcs.clear();
+      }
+      onRole?.(role);
+    },
+  });
+  const runs = () => runner.role() === 'runs';
+  const runnerTimer = setInterval(runner.tick, 1_000);
+  const onPageHide = (e: PageTransitionEvent) => {
+    if (!pageLeavesOnPurpose({ kept: e.persisted, inFront: document.visibilityState === 'visible' })) return;
+    runner.leave((event, payload) => sayLast(supabase, screens, screensChannelName(eventId), event, payload));
+    // Hang up, so the phones answer the next screen at once instead of waiting for this one.
+    for (const pc of pcs.values()) pc.close();
+    setTimeout(() => {
+      if (closed) return; // …and a page that is here after all asks for its cameras back
+      for (const slot of pcs.keys()) if (returns.lost(slot)) onComingBack?.(slot, true);
+      if (returns.asking()) askTimer ??= setInterval(askBack, 1_000);
+    }, 3_000);
+  };
+  window.addEventListener('pagehide', onPageHide);
+
   /** Close this camera's connection and forget it: it left, or another screen has it. */
   const letGo = (slot: string) => {
     returns.letGo(slot);
@@ -437,8 +534,8 @@ export function watchPanoodCameras({
     });
   };
 
-  const answerOffer = async (slot: string, sdp: Sdp) => {
-    if (closed || !returns.mayAnswer(slot)) return;
+  const answerOffer = async (slot: string, sdp: Sdp, offerNo: unknown) => {
+    if (closed || !runs() || !returns.mayAnswer(slot)) return;
     // A fresh offer for a slot replaces any previous peer (phone retried).
     pcs.get(slot)?.close();
     unwatchers.get(slot)?.();
@@ -457,13 +554,14 @@ export function watchPanoodCameras({
     await pc.setRemoteDescription(new RTCSessionDescription(sdp));
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
-    send('rtc-answer', { slot, sdp: { type: answer.type, sdp: answer.sdp } });
+    if (pcs.get(slot) !== pc) return; // a newer offer came meanwhile
+    send('rtc-answer', { slot, offerNo, sdp: { type: answer.type, sdp: answer.sdp } });
   };
 
   channel
     .on('broadcast', { event: 'cam-hello' }, ({ payload }) => {
       const p = payload as { slot?: unknown };
-      if (!isSlot(p.slot) || !returns.mayAnswer(p.slot)) return;
+      if (!isSlot(p.slot) || !runs() || !returns.mayAnswer(p.slot)) return;
       // A phone says hello only while it has no connection. If this screen had it, what stands here is a leftover
       // (the page was reloaded, the connection just broke): ask it back at once, by name.
       if (returns.had(p.slot)) {
@@ -498,11 +596,11 @@ export function watchPanoodCameras({
       if (isSlot(p?.slot)) returns.otherAsks(p.slot);
     })
     .on('broadcast', { event: 'rtc-offer' }, ({ payload }) => {
-      const p = payload as { slot?: unknown; sdp?: Sdp; page?: unknown };
+      const p = payload as { slot?: unknown; sdp?: Sdp; page?: unknown; offerNo?: unknown };
       if (!isSlot(p.slot) || !p.sdp) return;
       const slot = p.slot;
       if (returns.mayAnswer(slot)) pages.set(slot, p.page);
-      void answerOffer(slot, p.sdp).catch(() => onSlotState(slot, 'failed'));
+      void answerOffer(slot, p.sdp, p.offerNo).catch(() => onSlotState(slot, 'failed'));
     })
     .on('broadcast', { event: 'rtc-ice' }, ({ payload }) => {
       const p = payload as { slot?: unknown; side?: string; candidate?: RTCIceCandidateInit };
@@ -511,11 +609,31 @@ export function watchPanoodCameras({
     })
     ;
 
+  screens
+    .on('broadcast', { event: 'runner-ask' }, ({ payload }) => runner.heard('runner-ask', payload))
+    .on('broadcast', { event: 'runner-here' }, ({ payload }) => runner.heard('runner-here', payload))
+    .on('broadcast', { event: 'runner-take' }, ({ payload }) => runner.heard('runner-take', payload))
+    .on('broadcast', { event: 'runner-bye' }, ({ payload }) => runner.heard('runner-bye', payload));
+
   void primeRealtimeAuth(supabase).then(() => {
     if (closed) return;
+    screens.subscribe((status) => {
+      if (closed) return;
+      if (status === 'SUBSCRIBED') {
+        screensOpened = true;
+        runner.joined();
+      } else {
+        runner.lost();
+        if (!screensOpened) runner.alone();
+      }
+    });
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED' && !closed) {
-        send('viewer-hello', {});
+        callCameras();
+        // The cameras never wait for the screens' channel: not open by now, this screen runs the show, and asks later.
+        aloneTimer ??= setTimeout(() => {
+          if (!closed && !screensOpened) runner.alone();
+        }, NOBODY_ANSWERS_MS);
         return;
       }
       if (isSignalFailureStatus(status) && !closed) {
@@ -526,9 +644,18 @@ export function watchPanoodCameras({
   });
 
   return {
-    listCameras: returns.list,
+    listCameras: (slots) => {
+      listed = slots;
+      returns.list(slots);
+    },
+    runHere: runner.take,
+    sendsChanged: runner.sendsChanged,
     close: () => {
+      runner.leave();
       closed = true;
+      clearInterval(runnerTimer);
+      if (aloneTimer) clearTimeout(aloneTimer);
+      window.removeEventListener('pagehide', onPageHide);
       stopAsking();
       for (const [slot, pc] of pcs) {
         unwatchers.get(slot)?.();
@@ -537,6 +664,7 @@ export function watchPanoodCameras({
       pcs.clear();
       unwatchers.clear();
       void supabase.removeChannel(channel);
+      void supabase.removeChannel(screens);
     },
   };
 }

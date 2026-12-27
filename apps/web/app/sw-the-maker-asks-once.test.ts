@@ -63,7 +63,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
@@ -301,6 +301,23 @@ test('no sender can have a host canvas address kept', async () => {
     source: { url: `${ORIGIN}/${SLUG}`, frameType: 'top-level' },
   });
   assert.deepEqual(w.sent.map((x) => x.url), ['/icons/a.png'], 'a host canvas address was fetched for the offline cache');
+});
+
+test('with no signal the header’s mark is there from the install on; a picture never kept still fails', async () => {
+  const w = boot();
+  await w.dispatch('install');
+  w.net.down = true;
+  const img = (p: string) =>
+    w.dispatch('fetch', { request: { method: 'GET', url: `${ORIGIN}${p}`, destination: 'image', mode: 'no-cors', referrer: `${ORIGIN}/${SLUG}`, headers: new Headers() } });
+  const mark = '/brand/setnayan-mark.svg';
+  assert.equal(await (await img(mark)).response!.text(), `shell ${mark}`);
+  await assert.rejects(img('/photos/never-kept.png'), /Failed to fetch/);
+  // The install keeps all or nothing, so every address it names must be a file of ours.
+  const listed = /const SHELL_ASSETS = \[([\s\S]*?)\];/.exec(readFileSync(path.join(import.meta.dirname, '..', 'public', 'sw.js'), 'utf8'))![1]!;
+  const files = [...listed.matchAll(/^\s*'(\/[^']+)',/gm)].map((m) => m[1]!);
+  assert.ok(files.includes(mark));
+  for (const f of files) assert.ok(existsSync(path.join(import.meta.dirname, '..', 'public', f)), `${f} is not a file`);
+  assert.match(readFileSync(path.join(import.meta.dirname, '_components', 'logo.tsx'), 'utf8') + readFileSync(path.join(import.meta.dirname, '_components', 'setnayan-mark-icon.tsx'), 'utf8'), /\/brand\/setnayan-mark\.svg/);
 });
 
 test('the Maker’s code, images and fonts are cached as before', async () => {

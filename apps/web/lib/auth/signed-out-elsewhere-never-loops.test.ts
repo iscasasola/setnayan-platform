@@ -1,7 +1,7 @@
 /**
  * 🔁 A SESSION SIGNED OUT ON ANOTHER DEVICE NEVER LOOPS (review 3 of #8896 › B1, F1, F3).
  *
- * `signOut()` is global by default: signing out on the phone ends the laptop's session at the auth server, but the
+ * a session ended from elsewhere ("Sign out other devices", a password reset, an admin) is gone at the auth server, but the
  * laptop's access token still verifies LOCALLY (`getClaims`, ES256) for up to an hour. Before this fix the gate read
  * the auth server's "session_not_found" as "could not check" → owed → `/login/code` → no user → `/login` → gated →
  * "too many redirects", for everyone, flag or no flag.

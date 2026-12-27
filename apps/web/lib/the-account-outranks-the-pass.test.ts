@@ -293,7 +293,7 @@ const MAY_TOUCH_THE_PASS_COOKIES: Record<string, string> = {
   'app/[slug]/invite/enter/page.tsx': 'Problems-log evidence: whether a pass cookie is PRESENT (a boolean, never an identity)',
   'lib/guest-one-path.server.ts': 'Problems-log evidence: whether a pass cookie is PRESENT (a boolean, never an identity)',
 };
-const RAW_PASS = /\bGUEST_SESSION_COOKIE_NAME\b|\bGUEST_PASS_BOOK_COOKIE_NAME\b|\bverifyGuestSessionToken\b|\bverifyGuestPassBook\b|['"`]setnayan_guest_(?:session|passes)['"`]/;
+const RAW_PASS = /\bGUEST_SESSION_COOKIE_NAME\b|\bGUEST_PASS_BOOK_COOKIE_NAME\b|\bverifyGuestSessionToken\b|\bverifyGuestPassBook\b|\bverifyActivePass\b|\bstandingPasses\b|['"`]setnayan_guest_(?:session|passes)['"`]/;
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

@@ -1055,6 +1055,11 @@ export function PapicGuestCapture({
       heardRef.current = answer.again ? 'again' : 'still';
       setChecked((was) => (was === 'unheard' ? 'still' : was)); // it answers again: the signal is back
       if (answer.again) startAgain(answer.count);
+      else if (answer.usedUp) {
+        // Their own limit, and it is all used: "That's all …", never "not opened yet". It goes on checking: the host can raise it.
+        setLimit({ total: answer.usedUp, capApplies: true });
+        setRemaining(0);
+      }
     };
     if (!shutFor) return;
     const onOnline = () => void lookRef.current?.refresh();

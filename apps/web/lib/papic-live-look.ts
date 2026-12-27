@@ -141,7 +141,7 @@ export type CameraShutFor = 'credits' | 'host';
 /** What this guest may still shoot, as the page reads it at open. */
 export type CameraCount = { remaining: number; total: number; capApplies: boolean; poolLow: boolean; poolEmpty: boolean; countUnread: boolean };
 /** A shut camera's answer (`lib/papic-camera-again.ts`). A seat's camera has no count of its own. */
-export type CameraAgain = { again: false } | { again: true; count?: CameraCount };
+export type CameraAgain = { again: false; /** The host's limit for this guest, all of it used. */ usedUp?: number } | { again: true; count?: CameraCount };
 
 /**
  * The address of the one reader: the guest's session cookie, or `?seat=<claim token>` for a seat camera. A camera that

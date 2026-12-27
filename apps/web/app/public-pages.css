@@ -1,0 +1,2 @@
+/* The public pages' main sheet. Written at build time by lib/public-pages-sheet.loader.cjs: every rule of globals.css,
+   with Tailwind reading only the code the public pages reach. Do not add rules here — put them in globals.css. */

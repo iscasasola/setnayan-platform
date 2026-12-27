@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 // 🎨 The Event Hub themes' page blocks (the 23 Nov redraw) — a theme is worn on the guest Event Hub.
 import '@/app/hub-themes.css';
 import { type AnnouncementStage } from '@/lib/coordinator-broadcasts';

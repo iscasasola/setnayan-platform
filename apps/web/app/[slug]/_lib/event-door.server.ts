@@ -7,13 +7,13 @@ import { isAuthCookieName } from '@/lib/hub-view-key';
 import { PASS_POLL_MS, passIsOnTheList, readGuestSession, verifyActivePass } from '@/lib/guest-session';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { openToStrangers, type EventVisibility } from '@/lib/event-visibility';
+import { wholeSlug } from '@/lib/whole-slug';
 import { liveMediaVisibleTo } from '@/lib/site-body-plan';
 import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
 import { notRemembered, rememberedLiveRead } from '@/lib/live-day-cache';
 
 /**
- * 🚪 THE EVENT'S OWN DOOR, FOR A ROUTE THAT TAKES ITS ADDRESS — the rule of `live-pulse` and the run of show, in one
- * place: an event open to strangers (public / unlisted) answers everyone; a closed one answers a guest's pass whose
+ * 🚪 THE EVENT'S OWN DOOR, FOR A ROUTE THAT TAKES ITS ADDRESS (and the run of show, which takes its id), in one place: an event open to strangers (public / unlisted) answers everyone; a closed one answers a guest's pass whose
  * guest is still on the list (`passIsOnTheList`, asked once a minute), or whoever `canViewSlugEvent` lets onto its pages.
  *
  * 🧱 A BLOCK ANSWERS WHOM IT IS DRAWN FOR. A route behind one block of the page names it (`EventBlock`): on an event open
@@ -39,16 +39,16 @@ export type EventDoor = { kind: 'in'; eventId: string; open: boolean } | { kind:
 
 export type EventBlock = 'wall' | 'stream';
 
-type DoorFacts = { eventId: string; visibility: EventVisibility; liveMediaPublic: boolean } | null;
+type DoorFacts = { eventId: string; visibility: EventVisibility; liveMediaPublic: boolean };
 
-async function doorFacts(key: string): Promise<DoorFacts> {
+async function doorFacts(key: string): Promise<DoorFacts | null> {
   const { data, error } = await createAdminClient()
     .from('events')
     .select('event_id, landing_page_visibility, scheduled_launch_at, live_media_public')
-    .ilike('slug', key)
+    .ilike('slug', wholeSlug(key))
     .maybeSingle();
   if (error) throw new Error(`event door: the event did not answer (${error.code ?? ''} ${error.message})`);
-  if (!data) return notRemembered<DoorFacts>(null);
+  if (!data) return notRemembered<DoorFacts | null>(null);
   return {
     eventId: data.event_id as string,
     visibility: resolveEffectiveVisibility(data as Parameters<typeof resolveEffectiveVisibility>[0]),
@@ -106,8 +106,16 @@ export async function askTheEventsDoor(slug: string, block?: EventBlock): Promis
   const key = slug.toLowerCase();
   try {
     const facts = await rememberedLiveRead(`event-door-v2:${key}`, key, () => doorFacts(key));
-    if (!facts) return { kind: 'no' };
-    const { eventId, visibility, liveMediaPublic } = facts;
+    return facts ? await askTheDoorOf(facts, block) : { kind: 'no' };
+  } catch (error) {
+    console.error('[event door] the event did not answer', error);
+    return { kind: 'unread' };
+  }
+}
+
+/** The same door for a route that already holds the event (the run of show takes its id). */
+export async function askTheDoorOf({ eventId, visibility, liveMediaPublic }: DoorFacts, block?: EventBlock): Promise<EventDoor> {
+  try {
     const open = openToStrangers(visibility);
     if (open && drawnForStrangers(block, liveMediaPublic)) return { kind: 'in', eventId, open: true };
 

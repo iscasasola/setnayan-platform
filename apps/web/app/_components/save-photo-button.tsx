@@ -1,13 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Share, Loader2, Check } from 'lucide-react';
+import { Share, Loader2, Check, CircleAlert } from 'lucide-react';
 import { saveImageToDevice } from '@/lib/save-to-device';
 
 // "Save to phone" overlay control for a gallery/wall tile. On mobile the native
 // share sheet ("Save to Photos" / "Save image") drops it in the camera roll;
 // elsewhere it falls back to a download. Best-effort; a brief check-mark on
-// success. Shared by the couple's Papic gallery + the guest day-of wall.
+// success, "Not saved" when it did not land. Shared by the couple's Papic gallery + the guest day-of wall.
 //
 // 🚨 IT USED TO SIT ON TOP OF THE PICTURE (fixed 2026-08-10, found by the owner
 // looking at his own gallery). It was a pill anchored `left-1.5 top-1.5` — and
@@ -24,8 +24,8 @@ import { saveImageToDevice } from '@/lib/save-to-device';
 // Photos are framed centre and upper-middle; the bottom strip is the one place
 // a control costs nothing.
 export function SavePhotoButton({ url, filename }: { url: string; filename: string }) {
-  const [state, setState] = useState<'idle' | 'saving' | 'done'>('idle');
-  const label = state === 'saving' ? 'Saving…' : state === 'done' ? 'Saved' : 'Save';
+  const [state, setState] = useState<'idle' | 'saving' | 'done' | 'failed'>('idle');
+  const label = state === 'saving' ? 'Saving…' : state === 'done' ? 'Saved' : state === 'failed' ? 'Not saved' : 'Save';
   return (
     <button
       type="button"
@@ -35,8 +35,9 @@ export function SavePhotoButton({ url, filename }: { url: string; filename: stri
         if (state === 'saving') return;
         setState('saving');
         const r = await saveImageToDevice(url, filename);
-        setState(r === 'failed' ? 'idle' : 'done');
-        if (r !== 'failed') setTimeout(() => setState('idle'), 1500);
+        setState(r === 'failed' ? 'failed' : 'done');
+        // A failure stays long enough to be read — unless the button was pressed again meanwhile.
+        setTimeout(() => setState((s) => (s === 'saving' ? s : 'idle')), r === 'failed' ? 4000 : 1500);
       }}
       className="absolute inset-x-0 bottom-0 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 bg-gradient-to-t from-black/75 via-black/55 to-transparent px-3 pb-1.5 pt-3 text-sm font-semibold text-cream transition active:bg-black/70"
     >
@@ -44,10 +45,17 @@ export function SavePhotoButton({ url, filename }: { url: string; filename: stri
         <Loader2 aria-hidden className="h-4 w-4 animate-spin" strokeWidth={2} />
       ) : state === 'done' ? (
         <Check aria-hidden className="h-4 w-4" strokeWidth={2.5} />
+      ) : state === 'failed' ? (
+        <CircleAlert aria-hidden className="h-4 w-4" strokeWidth={2.2} />
       ) : (
         <Share aria-hidden className="h-4 w-4" strokeWidth={2} />
       )}
       <span>{label}</span>
+      {state === 'failed' ? (
+        <span role="alert" className="sr-only">
+          Not saved. Try again.
+        </span>
+      ) : null}
     </button>
   );
 }

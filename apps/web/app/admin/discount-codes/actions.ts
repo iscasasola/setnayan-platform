@@ -42,6 +42,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { datetimeLocalToIso } from '@/lib/schedule';
+import { rowsAtAddress, theOnly } from '@/lib/same-address';
 
 const CODE_PATTERN = /^[A-Z0-9]{8}$/;
 
@@ -662,12 +663,9 @@ export async function addEligibleUser(formData: FormData) {
   const admin = createAdminClient();
 
   // Look up the user. Match the canonical pattern from /admin/users actions.
-  const { data: user, error: lookupErr } = await admin
-    .from('users')
-    .select('user_id, email')
-    .ilike('email', email)
-    .maybeSingle();
+  const { rows, error: lookupErr } = await rowsAtAddress(admin.from('users').select('user_id, email'), 'email', email);
   if (lookupErr) throw new Error(`User lookup failed: ${lookupErr.message}`);
+  const user = theOnly(rows);
   if (!user) {
     throw new Error(
       `No Setnayan account found with email "${email}". They need to sign up first.`,

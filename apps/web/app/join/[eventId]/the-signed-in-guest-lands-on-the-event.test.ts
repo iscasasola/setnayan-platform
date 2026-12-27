@@ -144,7 +144,7 @@ test('the one bind left is the EMAIL the couple recorded — onto a row they put
   const at = body.indexOf('bindMemberToSeed(');
   assert.ok(at > -1, 'the email bind is gone');
   const before = body.slice(0, at);
-  assert.match(before, /\.eq\('entry_source', 'host_seeded'\)[\s\S]*\.ilike\('email', accountEmail\)/, 'the email bind can reach a request row');
+  assert.match(before, /rowsAtAddress\([\s\S]*\.eq\('entry_source', 'host_seeded'\)[\s\S]*'email',\s*accountEmail,?\s*\)/, 'the email bind can reach a request row');
   assert.match(before, /emailMayBindRow\(/, 'the email bind skips the one rule that keeps requests out');
   assert.equal(count(ACTIONS, /bindMemberToSeed\(/g), 2, 'a second bind site appeared (definition + the email bind only)');
 });

@@ -21,6 +21,8 @@ export type BookingCostWriteInput = {
   priceOnly: boolean;
   /** An accepted marketplace quote already settles the price — the price columns are not this form's to write. */
   quoteSettlesPrice: boolean;
+  /** 📦 A package settles the price: the total is not this form's to write, and everything else on it still saves. */
+  packageSettlesPrice?: boolean;
   /**
    * What this caller read of the booking's amounts through `event_vendor_money_read`; null when the row itself
    * did not read (behaviour unchanged from before #5936).
@@ -56,6 +58,8 @@ export function bookingCostWrite(i: BookingCostWriteInput): BookingCostWrite {
         crew_meal_covered: i.crewMealCovered,
       };
 
+  if (i.packageSettlesPrice) delete payload.total_cost_php;
+
   if (moneyHidden) {
     for (const col of BOOKING_MONEY_COLUMNS) delete payload[col];
     return { payload, totalChanged: false };
@@ -63,6 +67,7 @@ export function bookingCostWrite(i: BookingCostWriteInput): BookingCostWrite {
 
   const totalChanged =
     !i.quoteSettlesPrice &&
+    !i.packageSettlesPrice &&
     i.existing != null &&
     Number(i.existing.total_cost_php ?? 0) !== Number(i.newTotal ?? 0);
 

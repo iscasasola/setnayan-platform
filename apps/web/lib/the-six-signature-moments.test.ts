@@ -281,7 +281,7 @@ test('⑥ Capiz light — opacity only · a still window when reduced · once, w
 test('what the six share — loaded once, one stagger, each on its shipped screen, no server write', () => {
   assert.deepEqual([...SIGNATURE_MOMENTS], ['tie', 'foil', 'live', 'reply', 'day', 'capiz']);
   assert.equal(KEYFRAMES.filter((k) => !SIGNATURE_MOMENTS.some((m) => k.name.startsWith(`sn-sig-${m}-`))).length, 0, 'a keyframe in signature-moments.css belongs to no moment — no guard reads it');
-  assert.match(read('app/layout.tsx'), /import '\.\/signature-moments\.css';/);
+  assert.match(read('app/_base-styles/after-main.ts'), /import '\.\.\/signature-moments\.css';/);
   const token = /--sn-m-sig-step:\s*(\d+)ms;/.exec(read('app/globals.css'));
   assert.equal(Number(token?.[1]), MOTION_TABLE.sigPaneStepMs, '--sn-m-sig-step and MOTION_TABLE.sigPaneStepMs disagree');
   // claimOnce is the one "once": first true, then never.

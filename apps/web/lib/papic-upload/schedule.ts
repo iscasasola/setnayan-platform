@@ -55,6 +55,8 @@ export interface QueuedShot {
   deviceModel?: string;
   /** 📷 The chapter the camera showed at the shutter (owner 2026-11-01) — the server re-asks if it may go in. */
   chapterId?: string | null;
+  /** 🏆 Guest lane: the challenge this shot plays — kept with it, so it counts from whichever page sends it. */
+  missionId?: string | null;
   /** 📸 Seat lane, a supplier's camera: the shot it was taken for — kept with the photo, so it lands on its own number. */
   scan?: ShotScanRef | null;
   /**
@@ -365,6 +367,27 @@ export type ChipState =
 
 /** A saved shot that has waited this long with nothing on its way is not "Sending" any more. */
 export const STUCK_AFTER_MS = 20_000;
+/**
+ * Failures of the LINE, not of the server or the shot. A shot waiting one of these out may go as soon as another shot
+ * gets through (`waitingForTheLine`); a server's fault or "too fast" keeps its full pause.
+ */
+export const LINE_FAILURES: ReadonlySet<string> = new Set(['network', 'timeout', 'put_network', 'put_timeout']);
+
+/**
+ * 📶 A shot just landed, so the line is back: the next few shots that wait only because the line had failed them, oldest
+ * first. A few at a time and never all at once: each one that lands lets the next few go, and a room of phones that get
+ * their line back in the same minute stays inside what each phone may send at once anyway.
+ */
+export function waitingForTheLine(
+  shots: readonly QueuedShot[],
+  opts: { nowMs: number; few: number; canSend: (shot: QueuedShot) => boolean },
+): QueuedShot[] {
+  return shots
+    .filter((s) => !s.hold && s.nextAttemptAtMs > opts.nowMs && LINE_FAILURES.has(s.lastError ?? '') && opts.canSend(s))
+    .sort((a, b) => a.capturedAtMs - b.capturedAtMs)
+    .slice(0, opts.few);
+}
+
 /** Failed sends in a row (signal fine, the answer a fault) before the chip names the reason. */
 export const STUCK_AFTER_ATTEMPTS = 2;
 
@@ -389,6 +412,10 @@ export function chipState(input: {
   sender?: boolean;
   /** Is a piece of this shot on its way right now? */
   inFlight?: (shot: QueuedShot) => boolean;
+  /** When a shot (any of them) last landed at the event. Absent or 0: none did. */
+  landedAtMs?: number;
+  /** When the line came back with these shots waiting (`stuckReason` gives them their wait once). */
+  lineBackAtMs?: number;
 }): ChipState {
   const { online, refused } = input;
   /* 📸 SAVED MEANS ON SETNAYAN (walk M4, 9 Dec 2026): a shot whose record and display copies have landed is in the
@@ -429,13 +456,21 @@ export function shotLandedForTheChip(shot: QueuedShot): boolean {
  */
 export function stuckReason(
   active: readonly QueuedShot[],
-  input: { nowMs?: number; sender?: boolean; inFlight?: (shot: QueuedShot) => boolean },
+  input: { nowMs?: number; sender?: boolean; inFlight?: (shot: QueuedShot) => boolean; landedAtMs?: number; lineBackAtMs?: number },
 ): string | null {
   if (active.length === 0) return null;
+  // 📶 On a poor line some shots fail while others land: that IS sending, and one struggling shot does not speak for all
+  // of them. Only what LANDED counts, and only for as long as a waiting shot is given.
+  if (input.nowMs !== undefined && input.landedAtMs && input.nowMs - input.landedAtMs <= STUCK_AFTER_MS) return null;
+  // 📶 The line came back just now: what failed while it was down says nothing about this one. The same wait, once; a
+  // server's own refusal is still named at once.
+  const lineIsNew = input.nowMs !== undefined && !!input.lineBackAtMs && input.nowMs - input.lineBackAtMs <= STUCK_AFTER_MS;
   // Sends that keep failing name their own reason, at once — no clock needed.
-  const failing = active.find((s) => s.attempts >= STUCK_AFTER_ATTEMPTS && !!s.lastError);
+  const failing = active.find(
+    (s) => s.attempts >= STUCK_AFTER_ATTEMPTS && !!s.lastError && !(lineIsNew && LINE_FAILURES.has(s.lastError)),
+  );
   if (failing) return failing.lastError!;
-  if (input.nowMs === undefined) return null;
+  if (input.nowMs === undefined || lineIsNew) return null;
   const nowMs = input.nowMs;
   const inFlight = input.inFlight ?? (() => false);
   const waitedTooLong = (s: QueuedShot) => nowMs - s.queuedAtMs > STUCK_AFTER_MS;

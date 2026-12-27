@@ -157,12 +157,14 @@ export const FIND_GROUP_OF_TILE: Readonly<Record<WeddingTile, FindGroupId>> = {
  * The folder's name, in everyday words (drawing S13). A wake reads its own words where the folder's would jar
  * ("The service", "Flowers & setting", "Music & prayers").
  */
-export function findGroupLabel(id: FindGroupId, ctx: { solemn: boolean }): string {
+export function findGroupLabel(id: FindGroupId, ctx: { solemn: boolean; church?: boolean }): string {
   switch (id) {
     case 'farewell':
       return 'The service';
     case 'venue_church':
-      return 'Venue & church';
+      /* ⛪ "& church" only when the group holds a church (Ceremony Venues) — a birthday's venues are just venues (owner
+         2026-12-27, "fix the wedding-looking photos on non-wedding tiles"). Absent = as before. */
+      return ctx.church === false ? 'Venues' : 'Venue & church';
     case 'food_drinks':
       return 'Food & drinks';
     case 'photos_video':
@@ -378,7 +380,7 @@ export function buildFindList(args: {
     if (!categories || categories.length === 0) continue;
     groups.push({
       id,
-      label: findGroupLabel(id, { solemn: args.solemn }),
+      label: findGroupLabel(id, { solemn: args.solemn, church: categories.some((c) => c.tile === 'ceremony_venue') }),
       categories,
       bookedCount: booked ? categories.filter((c) => c.booked).length : null,
     });

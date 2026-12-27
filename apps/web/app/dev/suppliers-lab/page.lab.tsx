@@ -90,6 +90,7 @@ import { LAB_SHOE_SERVICE_LABELS, labShoesTaxonomy } from './info-fixtures';
 import { WEDDING_TILES_BY_PARENT } from '@/lib/taxonomy';
 import { findCategoryModelOf, fitsLineOf } from '@/lib/find-categories';
 import { buildFindList, pickFindHeaderPhotos, popularTilesFor } from '@/lib/supplier-find';
+import { findHeaderPhotosFor } from '@/lib/wedding-scene-photos';
 import { Search } from 'lucide-react';
 import { LAB_SEED_CATEGORY_PHOTOS } from './seed-photos';
 import { FindCategoryList } from '@/app/dashboard/[eventId]/vendors/_components/find-category-list';
@@ -171,7 +172,7 @@ export default async function SuppliersLabPage({
       counts: LAB_FIND_COUNTS,
     });
     // /public paths are used verbatim by the read's resolver (`displayUrlForCatalogueArt`), so the refs ARE the URLs.
-    const refs = pickFindHeaderPhotos(list, one('nophotos') === '1' ? {} : LAB_SEED_CATEGORY_PHOTOS);
+    const refs = pickFindHeaderPhotos(list, one('nophotos') === '1' ? {} : findHeaderPhotosFor(eventType, LAB_SEED_CATEGORY_PHOTOS));
     const withPhotos = { ...list, popularPhotoUrl: refs.popular, groups: list.groups.map((g) => ({ ...g, photoUrl: refs.groups[g.id] ?? null })) };
     return (
       <LabShell eventId={LAB_EVENT}>

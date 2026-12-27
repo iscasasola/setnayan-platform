@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import { Suspense } from 'react';
 import { Arriving } from '@/components/page-enter';
 import { getUserRow } from '@/lib/user-row';

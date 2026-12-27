@@ -30,7 +30,7 @@ test('the shared fold pins its OPEN head on the pin line, one slim line deeper p
 });
 
 test('the slim look and the glide are drawn once, loaded once, still under reduced motion', () => {
-  assert.match(read('app/layout.tsx'), /import '\.\/_components\/fold\.css';/);
+  assert.match(read('app/_base-styles/after-main.ts'), /import '\.\.\/_components\/fold\.css';/);
   const css = read('app/_components/fold.css');
   assert.match(css, /\[data-fold-pin\] \{\s*position: sticky;/);
   assert.match(css, /\[data-fold-pin\]\[data-slim\] \[data-fold-head\] \{\s*min-height: 40px;/);

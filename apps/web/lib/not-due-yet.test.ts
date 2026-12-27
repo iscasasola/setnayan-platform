@@ -290,7 +290,7 @@ test('MOUNTS · the history renders on the couple\'s end and the supplier\'s', (
   // Both ends name the SAME state from the SAME helper.
   assert.match(clients, /supplierMoney\.step\.kind === 'installment_not_due_yet'/);
   assert.match(clients, /moneyStepLine\(supplierMoney\.step, 'vendor', 'the couple'\)/);
-  assert.match(card, /moneyStepLine\(step, 'couple', vendorName\)/);
+  assert.match(card, /moneyStepLine\(step, 'couple', vendorName, \{ planShown \}\)/);
   // ONE shape, both ends: the component reads the shared history type, and
   // neither end re-derives money from raw ledger rows.
   const comp = src('app/_components/payment-history-list.tsx');

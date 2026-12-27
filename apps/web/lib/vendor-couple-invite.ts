@@ -186,6 +186,8 @@ export type ImportResult =
   | { status: 'vendor_not_found' }
   /** ⏸ The shop is paused (owner 2026-11-16, answer 4 to PR #7890): the Shortlist QR adds nothing. */
   | { status: 'paused' }
+  /** Whether the shop is already on the event could not be read. Nothing was written. */
+  | { status: 'unread' }
   | { status: 'error'; message: string };
 
 /**
@@ -226,7 +228,11 @@ export async function importVendorToEventShortlist(
   // the QR page says "This shop is paused" instead. Refused here, at the one writer, so no other door can add it.
   if (isShopPaused(vendor)) return { status: 'paused' };
 
-  const { row: existing } = await readShopsMainLine<{ vendor_id: string }>(admin, input, 'vendor_id');
+  const { row: existing, error: existingError } = await readShopsMainLine<{ vendor_id: string }>(admin, input, 'vendor_id');
+  if (existingError) {
+    console.error('[importVendorToEventShortlist] could not read the shop’s row:', existingError.message);
+    return { status: 'unread' };
+  }
   if (existing) {
     return { status: 'already_saved', eventVendorId: existing.vendor_id };
   }

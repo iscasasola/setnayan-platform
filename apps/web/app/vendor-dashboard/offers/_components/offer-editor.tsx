@@ -74,6 +74,7 @@ import {
 import type { OfferMakerData } from '@/lib/offer-maker.server';
 import { offerMaker } from '../actions';
 import { bestOn } from './offer-maker';
+import { typedPesos } from '@/lib/read-pesos';
 
 export type EditorStart = { part?: OfferPart; who?: OfferWho; seasonFrom?: string; seasonTo?: string; card?: string };
 
@@ -84,8 +85,7 @@ const rectOf = (el: HTMLElement | null): RiseRect | null => {
   return r.width > 0 && r.height > 0 ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
 };
 const numOrNull = (s: string) => {
-  const n = Number(s.replace(/[^0-9.]/g, ''));
-  return s.trim() && Number.isFinite(n) && n > 0 ? n : null;
+  return typedPesos(s) || null;
 };
 
 /** The short verdict for the compact row, and the full sentence for the opened card (prototype `faceNote` · `offerShort`). */

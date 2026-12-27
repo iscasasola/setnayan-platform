@@ -19,7 +19,7 @@
 // body, #8C6932 / #A9834B gold, #1B1A17 mulberry, #FBF8F1 / #FBF6EA creams).
 // ============================================================================
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -41,6 +41,8 @@ import {
 import { computeBudgetOverspend } from '@/lib/budget-overspend';
 import type { PlannerLeafInput } from '@/lib/budget-allocation-data';
 import { formatPhpRounded } from '@/lib/php';
+import { PesosInput } from '@/app/_components/pesos-input';
+import { wholePesosText } from '@/lib/read-pesos';
 
 type Props = {
   budgetPhp: number | null;
@@ -348,7 +350,8 @@ function TiltEditor({
 }) {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const [draft, setDraft] = useState<string>(formatPlain(leaf.amountPhp));
+  /** The press on Done found an amount in the box that does not read as one. */
+  const stay = useRef(false);
 
   // Mounts only while a leaf is open, so mount = open. The shared hook handles
   // focus trap + restore + Esc-to-close + body-scroll-lock; the close button
@@ -360,16 +363,8 @@ function TiltEditor({
     initialFocusRef: closeBtnRef,
   });
 
-  useEffect(() => {
-    setDraft(formatPlain(leaf.amountPhp));
-  }, [leaf.canonicalService, leaf.amountPhp]);
-
   const splurgeAmt = roundToThousand(recommendedAmountPhp * 1.25);
   const saveAmt = roundToThousand(recommendedAmountPhp * 0.8);
-
-  function commitDraft(raw: string) {
-    onSetAmount(parsePlain(raw));
-  }
 
   const isStandard = !leaf.pinned;
   const tiltKey: 'save' | 'standard' | 'splurge' | null = isStandard
@@ -428,12 +423,10 @@ function TiltEditor({
             onPick={(key) => {
               if (key === 'standard') {
                 onReset();
-                setDraft(formatPlain(recommendedAmountPhp));
                 return;
               }
               const amt = key === 'save' ? saveAmt : splurgeAmt;
               onSetAmount(amt);
-              setDraft(formatPlain(amt));
             }}
             className="border border-ink/15"
           />
@@ -445,23 +438,21 @@ function TiltEditor({
           </label>
           <div className="flex items-center gap-2">
             <span className="text-lg text-[#5F5E5A]">₱</span>
-            <input
+            <PesosInput
               id="tour-tilt-amount"
-              type="text"
-              inputMode="numeric"
               autoComplete="off"
-              value={draft}
-              onChange={(e) => setDraft(reformatPlain(e.target.value))}
-              onBlur={(e) => commitDraft(e.target.value)}
+              value={leaf.amountPhp > 0 ? String(Math.round(leaf.amountPhp)) : ''}
+              onLeave={(v) => onSetAmount(Number(v) || 0)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  commitDraft((e.target as HTMLInputElement).value);
-                  onClose();
+                  const reads = readsAsAmount(e.currentTarget.value);
+                  e.currentTarget.blur();
+                  if (reads) onClose();
                 }
               }}
               placeholder={formatPlain(recommendedAmountPhp)}
-              className="h-12 flex-1 rounded-lg border border-[#1B1A17]/15 bg-white px-3 text-xl tabular-nums text-[#1B1A17] outline-none focus:border-[#8C6932] focus:ring-2 focus:ring-[#8C6932]/30"
+              className="h-12 w-full rounded-lg border border-[#1B1A17]/15 bg-white px-3 text-xl tabular-nums text-[#1B1A17] outline-none focus:border-[#8C6932] focus:ring-2 focus:ring-[#8C6932]/30"
             />
           </div>
           {leaf.belowFloor ? (
@@ -477,7 +468,6 @@ function TiltEditor({
             type="button"
             onClick={() => {
               onReset();
-              setDraft(formatPlain(recommendedAmountPhp));
             }}
             className="inline-flex items-center justify-center gap-1.5 text-sm font-medium text-[#5F5E5A] transition-colors hover:text-[#1B1A17]"
           >
@@ -486,9 +476,14 @@ function TiltEditor({
           </button>
           <button
             type="button"
+            // Leaving the box keeps the amount; one it refuses is said under the box, so the sheet stays open for it.
+            onPointerDown={() => {
+              const box = document.activeElement;
+              stay.current = box instanceof HTMLInputElement && box.id === 'tour-tilt-amount' && !readsAsAmount(box.value);
+            }}
             onClick={() => {
-              commitDraft(draft);
-              onClose();
+              if (!stay.current) onClose();
+              stay.current = false;
             }}
             className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#1B1A17] px-5 py-2 text-sm font-semibold text-[#FBFBFA] transition-opacity hover:opacity-90"
           >
@@ -500,6 +495,11 @@ function TiltEditor({
   );
 }
 
+/** One amount, or the box left empty. */
+function readsAsAmount(text: string): boolean {
+  return text.trim() === '' || wholePesosText(text) !== '';
+}
+
 // ── Plain-number input helpers (peso, thousands-separated, no decimals) ───────
 
 function formatPlain(value: number): string {
@@ -507,17 +507,4 @@ function formatPlain(value: number): string {
   return Math.round(value)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
-function reformatPlain(raw: string): string {
-  const cleaned = raw.replace(/[₱\s,]/g, '').replace(/[^0-9]/g, '');
-  if (cleaned.length === 0) return '';
-  return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
-function parsePlain(raw: string): number {
-  const cleaned = raw.replace(/[^0-9]/g, '');
-  if (cleaned.length === 0) return 0;
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : 0;
 }

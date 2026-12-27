@@ -131,7 +131,8 @@ test('(5) the Form row’s `onType`: the words as they are typed, once more what
   assert.match(src, /const setText = \(next: string\) => \{\s*setTextNow\(next\);\s*onType\?\.\(next\);\s*\};/);
   assert.equal(count(src, /onChange=\{\(e\) => setText\(e\.target\.value\)\}/g), 2, 'a field (the line or the long box) does not tell what is typed');
   // When it closes: what the row is left holding — the kept words, or what it held before on ✕ / Esc / nothing changed.
-  assert.match(src, /onType\?\.\(out\.kind === 'send' \|\| out\.kind === 'wrong' \? out\.text : shown\);/, 'a preview drawn while typing is not put back when the field is left as it was');
+  // An amount that does not read as one is not held: there the row is left holding the amount it had.
+  assert.match(src, /onType\?\.\(out\.kind === 'send' \|\| \(out\.kind === 'wrong' && !amount\) \? out\.text : shown\);/, 'a preview drawn while typing is not put back when the field is left as it was');
   // Never the save: keeping is `onKeep`, in `send`, once.
   assert.equal(count(src, /\bonKeep\(/g), 1);
   assert.doesNotMatch(src, /onType\?\.\([^)]*\)[^;]*onKeep|onType=\{onKeep\}/, '`onType` is wired to the save');

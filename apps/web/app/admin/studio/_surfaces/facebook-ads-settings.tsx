@@ -54,7 +54,7 @@ export function AdsSettingsForm({ initial }: { initial: SettingsValues }) {
           onKeep={(t) => set({ ad_account_id: t.trim() })}
           data="ads-account"
         />
-        <TypedRow name="Monthly cap" value={v.monthly_cap_php} amount required fieldName="monthly_cap_php" onKeep={(t) => set({ monthly_cap_php: t })} data="ads-cap" />
+        <TypedRow name="Monthly cap" value={v.monthly_cap_php} amount centavos required fieldName="monthly_cap_php" onKeep={(t) => set({ monthly_cap_php: t })} data="ads-cap" />
         <TypedRow
           name="VAT added to Meta's spend (%)"
           value={v.vat_pct}
@@ -84,6 +84,7 @@ export function AdsSettingsForm({ initial }: { initial: SettingsValues }) {
           name="Each auto ad, per day"
           value={v.auto_daily_budget_php}
           amount
+          centavos
           empty="You decide"
           fieldName="auto_daily_budget_php"
           onKeep={(t) => set({ auto_daily_budget_php: t })}

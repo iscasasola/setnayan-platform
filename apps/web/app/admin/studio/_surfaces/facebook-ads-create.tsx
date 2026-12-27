@@ -15,6 +15,7 @@ import { createAdAction } from '@/app/admin/social-queue/ads-actions';
 import { budgetFor, capVerdict, peso, type AdBucket } from '@/lib/social/meta-ads/money';
 import { AD_GOALS, BUCKET_LABEL, GOAL_LABEL, audienceProblem, postBucket, type AdAudience, type AdGoal } from '@/lib/social/meta-ads/plan';
 import { AudiencePicker, EMPTY_AUDIENCE } from './facebook-ads-audience';
+import { typedPesos } from '@/lib/read-pesos';
 
 export type PickablePost = {
   post_id: string;
@@ -69,7 +70,7 @@ export function CreateAdSheet({
   const [test, setTest] = useState(false);
   const [bMessage, setBMessage] = useState('');
 
-  const dailyN = Number(daily);
+  const dailyN = typedPesos(daily);
   const daysN = Math.trunc(Number(days));
   const wantsTest = test && bMessage.trim().length > 0;
   const testDays = wantsTest ? money.testDays : 0;
@@ -245,7 +246,7 @@ export function CreateAdSheet({
         <input type="hidden" name="daily_budget_php" value={daily} />
         <input type="hidden" name="run_days" value={days} />
         <FormRows width="wide">
-          <TypedRow name="Per day, before VAT" value={daily} amount onType={setDaily} onKeep={(t) => setDaily(t)} data="ad-daily" />
+          <TypedRow name="Per day, before VAT" value={daily} amount centavos onType={setDaily} onKeep={(t) => setDaily(t)} data="ad-daily" />
           <TypedRow name="Days" value={days} inputMode="numeric" note="1 to 30" clean={(t) => t.replace(/[^0-9]/g, '')} onType={setDays} onKeep={(t) => setDays(t)} data="ad-days" />
         </FormRows>
         <label className="inline-flex min-h-11 items-center gap-2 text-sm">

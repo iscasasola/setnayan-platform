@@ -7,7 +7,7 @@
  *
  * Held here:
  *   1. the ONE keeper (`keepPesoTyping`, lib/peso-as-you-type.ts) — run, not read: letters and stray marks never
- *      survive it, the commas are put in, whole pesos drop a point, centavos keep two;
+ *      survive it, the commas are put in, a point keeps two centavo digits, a paste that is not one amount stays as pasted;
  *   2. EVERY number-pad `<input>` on the Budget page (`inputMode` numeric / decimal) calls it from its `onInput`;
  *   3. the shared Form row's amount calls the same keeper (one way, not two).
  *
@@ -36,19 +36,25 @@ function field(value: string, caret = value.length) {
 }
 
 test('the keeper drops what is not money', () => {
-  for (const [typed, decimals, kept] of [
-    ['2,250,000abc', 0, '2,250,000'],
-    ['abc', 0, ''],
-    ['2250000', 0, '2,250,000'],
-    ['₱1,500.75x', 2, '1,500.75'],
-    ['1500.5', 0, '15,005'],
-    ['12e3', 2, '123'],
+  for (const [typed, kept] of [
+    ['2,250,000abc', '2,250,000'],
+    ['abc', ''],
+    ['2250000', '2,250,000'],
+    ['₱1,500.75x', '1,500.75'],
+    ['1500.5', '1,500.5'],
+    ['12e3', '123'],
   ] as const) {
     const el = field(typed);
-    assert.equal(keepPesoTyping(el, decimals), kept, `"${typed}"`);
+    assert.equal(keepPesoTyping(el), kept, `"${typed}"`);
     assert.equal(el.value, kept, `"${typed}" is left in the field`);
     assert.doesNotMatch(el.value, /[^\d,.]/, `"${typed}" keeps a mark that is not money`);
   }
+});
+
+test('a paste that reads as one amount gets its commas; one that does not stays to be refused', () => {
+  const paste = (value: string) => keepPesoTyping(field(value), { inputType: 'insertFromPaste' });
+  assert.equal(paste('₱2 500.50'), '2,500.50');
+  for (const t of ['2.500', '2,50', '-500', '1.2.3']) assert.equal(paste(t), t);
 });
 
 test('every number-pad <input> on the Budget page goes through the keeper', () => {
@@ -69,5 +75,5 @@ test('every number-pad <input> on the Budget page goes through the keeper', () =
 
 test('the shared Form row amount uses the same keeper', () => {
   const row = stripComments(readFileSync(join(HERE, '..', '..', '..', '_components', 'form-row.tsx'), 'utf8'));
-  assert.match(row, /onInput=\{mark \? \(e\) => void keepPesoTyping\(e\.currentTarget, 0\) : undefined\}/);
+  assert.match(row, /onInput=\{mark \? \(e\) => void keepPesoTyping\(e\.currentTarget, e\.nativeEvent\) : undefined\}/);
 });

@@ -16,6 +16,7 @@ import { SelfieNoThanksConfirm } from './selfie-no-thanks-confirm';
 import {
   FACE_TAGGING_FIELD,
   FACE_TAGGING_NO,
+  FACE_TAGGING_UNREAD,
   FACE_TAGGING_QUESTION,
   FACE_TAGGING_YES,
   faceTaggingHint,
@@ -450,6 +451,11 @@ export function RsvpWidget({
       <fieldset data-rsvp-step data-face-tagging-choice className="space-y-2">
         <legend className={RSVP_STEP_QUESTION_CLASS}>{FACE_TAGGING_QUESTION}</legend>
         <p className="pb-1 text-xs text-ink/70">{faceTaggingHint(faceMode, words.theOrganizer, { onTheDay: true })}</p>
+        {guest.face_tagging_unread ? (
+          <p role="status" data-face-tagging-unread="" className="pb-1 text-sm text-ink/70">
+            {FACE_TAGGING_UNREAD}
+          </p>
+        ) : null}
         <div className={RSVP_ANSWERS_ROW_CLASS[answerStyle]}>
           {(
             [

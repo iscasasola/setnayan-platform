@@ -1,3 +1,4 @@
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import { shopHrefForEvent } from '@/lib/shop-back';
@@ -210,17 +211,14 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
     // A supplier typed by hand speaks for a shop only when the event has no booking WITH that shop
     // (`host_review_booking_is_complete`). When it has one, that booking's own page is where the review is written.
     if (vendorProfile && !eventVendor.marketplace_vendor_id) {
-      const { data: shopBooking, error: shopBookingError } = await supabase
-        .from('event_vendors')
-        .select('vendor_id')
-        .eq('event_id', eventId)
-        .eq('marketplace_vendor_id', vendorProfile.vendor_profile_id)
-        .limit(1)
-        .maybeSingle();
+      const { row: own, error: shopBookingError } = await readShopsMainLine<{ vendor_id: string }>(
+        supabase,
+        { eventId, vendorProfileId: vendorProfile.vendor_profile_id },
+        'vendor_id',
+      );
       if (shopBookingError) {
         logQueryError('VendorReviewPage.shopBooking', shopBookingError, { event_id: eventId, vendor_id: vendorId }, 'graceful_degrade');
       }
-      const own = shopBooking as { vendor_id: string } | null;
       if (own) redirect(`/dashboard/${eventId}/vendors/${own.vendor_id}/review`);
     }
   }

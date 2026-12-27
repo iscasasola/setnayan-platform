@@ -46,6 +46,7 @@ import { LowestRow, UnderLowestLine } from './lowest-price';
 import { QuoteReceipt, ReceiptPlanRow, receiptPlanProblem, receiptSchedule } from './quote-receipt';
 import type { JewelSetQuoteGroup } from '@/lib/jewel-set';
 import { heardOrLeft } from '@/lib/heard';
+import { typedCentavos } from '@/lib/read-pesos';
 
 export const MAKE_A_QUOTE_TITLE = 'Make a quote';
 
@@ -217,7 +218,7 @@ function MakeQuoteForm({
   // 🧾 Itemised: the receipt is the quote. Null = the one-price card, exactly as it was.
   const [draft, setDraft] = useState<ReceiptDraft | null>(() => (startItemised ? receiptFromCards(cards.filter((c) => (startPicked ?? []).includes(c.id))) : null));
   const receipt = useMemo(() => (draft ? receiptMoney(draft) : null), [draft]);
-  const offerC = receipt ? receipt.net : typed == null ? makeQuoteOfferStart(chosen) : Math.round(Number(typed.replace(/[^\d.]/g, '')) * 100) || 0;
+  const offerC = receipt ? receipt.net : typed == null ? makeQuoteOfferStart(chosen) : typedCentavos(typed);
   const [validUntil, setValidUntil] = useState<string | null>(() => makeQuoteGoodUntil(today, eventDate));
   const [opening] = useState(() => openingQuoteNote(startNote));
   const [note, setNote] = useState(opening.note);
@@ -315,6 +316,7 @@ function MakeQuoteForm({
           <TypedRow
             name="Your offer"
             amount
+            centavos
             value={typed ?? (offerC > 0 ? String(offerC / 100) : '')}
             empty="₱"
             onType={(v) => setTyped(v)}

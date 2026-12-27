@@ -32,6 +32,7 @@
  * format on both ends of the wire.
  */
 
+import { wholePesosText } from '@/lib/read-pesos';
 import type { DraftItem, DraftOption, DraftPackage } from './package-authoring';
 import { autoName } from './service-text-integrity';
 import { PACKAGE_CANONICAL_TO_VENDOR_CATEGORY } from './vendor-packages';
@@ -478,14 +479,10 @@ export function groupThousands(digits: string): string {
   return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** What the vendor typed → centavos. Non-digits are dropped, never guessed at. */
+/** What the vendor typed → centavos. Whole pesos, read by the one reader; 0 while it does not read as an amount (the box
+    says why, and keeps the price it had). */
 export function parseAmountInput(raw: string): number {
-  const clean = raw.replace(/\D/g, '');
-  if (clean.length === 0) return 0;
-  // Cap at a value that cannot overflow BIGINT centavos through any plausible
-  // paste. 10 digits of pesos is ₱9,999,999,999 — orders above any real event.
-  const pesos = Number(clean.slice(0, 10));
-  return Number.isFinite(pesos) ? pesos * 100 : 0;
+  return Number(wholePesosText(raw.replace(/^\s*\+/, ''))) * 100;
 }
 
 /** True when this amount reads as "included" rather than as a number. */

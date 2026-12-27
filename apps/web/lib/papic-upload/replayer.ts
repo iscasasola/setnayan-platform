@@ -249,6 +249,8 @@ export interface NewShot {
   adopted?: boolean;
   /** 📷 The chapter the camera showed at the shutter (see QueuedShot.chapterId). */
   chapterId?: string | null;
+  /** 🏆 The challenge this shot plays (see QueuedShot.missionId). */
+  missionId?: string | null;
   /** 📸 The supplier's shot this photo is for (see QueuedShot.scan). */
   scan?: QueuedShot['scan'];
   /** 📲 Added from the phone's gallery (see QueuedShot.source). */
@@ -513,6 +515,7 @@ export class PapicUploader {
       adopted: input.adopted === true && !input.ownerTag,
       mark: input.mark ?? null,
       chapterId: input.chapterId ?? null,
+      ...(input.lane === 'guest' && input.missionId ? { missionId: input.missionId } : {}),
       source: input.source === 'phone' ? 'phone' : null,
       ...(input.lane === 'seat' && input.geo ? { geo: input.geo } : {}),
       ...(input.lane === 'seat' && input.scan ? { scan: input.scan } : {}),

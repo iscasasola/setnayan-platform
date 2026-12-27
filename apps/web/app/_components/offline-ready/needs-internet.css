@@ -29,3 +29,45 @@ html[data-sn-offline] [data-sn-ni-block][data-sn-ni-word]::before {
   font-size: var(--sn-fs-md);
   font-weight: 600;
 }
+/* 📷 The Camera's tab has no room beside its word: the reason takes the word's place under the icon (the word stays for a
+   screen reader), and the shots waiting on this phone are a number on the icon. */
+html[data-sn-offline] [data-ni-tab][data-sn-ni-grey] {
+  position: relative;
+  opacity: 1;
+  color: rgb(var(--color-ink) / 0.7);
+}
+html[data-sn-offline] [data-ni-tab][data-sn-ni-word] > span,
+[data-ni-tab][data-sn-ni-asking] > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+html[data-sn-offline] [data-ni-tab][data-sn-ni-word]::after {
+  content: 'Needs internet';
+  white-space: normal;
+  line-height: 1.05;
+}
+html[data-sn-offline] [data-ni-tab][data-sn-ni-waiting]::before {
+  content: attr(data-sn-ni-waiting);
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 4px);
+  min-width: 18px;
+  padding: 3px 5px;
+  border-radius: var(--m-r-full);
+  background: rgb(var(--color-ink));
+  color: rgb(var(--color-cream));
+  line-height: 1;
+}
+/* A pressed door while our server is asked: pressed like any working button, and it names its step (no spinner). */
+[data-sn-ni-asking]:not([data-ni-tab])::after {
+  content: '\00a0·\00a0One moment…';
+}
+[data-ni-tab][data-sn-ni-asking]:not([data-sn-ni-word])::after,
+html [data-ni-tab][data-sn-ni-asking][data-sn-ni-word]::after {
+  content: 'One moment…';
+  white-space: normal;
+  line-height: 1.05;
+}

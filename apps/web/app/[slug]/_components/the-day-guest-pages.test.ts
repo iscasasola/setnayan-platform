@@ -76,6 +76,9 @@ test('Welcome draws "Your table · Table 7", the plan (pinch to zoom) and the wa
   assert.match(out, /Pinch to zoom/);
   assert.match(out, /data-you=""/, 'the plan arrived on the page');
   assert.match(out, /href="\?tab=me"[^>]*>It(’|&#x27;|&rsquo;|')s on your ticket in Me/);
+  // Drawn on Me itself, it does not point at the page it is on.
+  assert.doesNotMatch(html(h(YourSeatBlock, { tableLabel: 'Table 7', venueName: null, plan, arrived: false, onMe: true })), /ticket in Me/);
+  assert.match(BODY(), /<YourSeatBlock[\s\S]{0,500}onMe=\{seatOnMe\}/);
   // Replace means remove: the wayfinding map's path line is gone.
   assert.doesNotMatch(out, /dotted path/);
   // The venue is Welcome's own part, further down — not repeated at the table.

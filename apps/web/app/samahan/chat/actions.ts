@@ -13,6 +13,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { CHAT_PRIVATE_FIELD, CHAT_PRIVATE_RECIPIENT_COLUMN, CHAT_PRIVATE_RECIPIENTS_COLUMN, PRIVATE_WORDS_ONLY_MESSAGE, privateToListFromForm } from '@/lib/chat-private';
 import { CONTACT_BLOCK_MESSAGE, evaluateMessage } from '@/lib/chat-contact-filter';
 import { GROUP_FILES_NOT_YET, groupChatHref } from '@/lib/chat-groups';
+import { refuseLimitedHelper } from '@/lib/host-gate';
 
 async function groupEventId(supabase: Awaited<ReturnType<typeof createClient>>, threadId: string): Promise<string | null> {
   const { data, error } = await supabase.rpc('chat_group_head', { p_thread_id: threadId });
@@ -64,6 +65,8 @@ async function sendGroupMessage(formData: FormData): Promise<void> {
 /** (＋) on the strip — hosts and the coordinator, from inside the group. */
 async function addToGroup(threadId: string, userIds: string[]): Promise<void> {
   const supabase = await createClient();
+  // A helper with a seat of their own adds nobody (the database says so too); a supplier and a guest are refused below.
+  await refuseLimitedHelper(await groupEventId(supabase, threadId), null);
   const { data, error } = await supabase.rpc('chat_group_add', { p_thread_id: threadId, p_people: userIds });
   // 🔒 A refusal is loud (final check A1-005): it used to log and refresh, so the press looked like it worked. The
   // strip catches the throw and says so in plain words with a way to try again.
@@ -102,7 +105,7 @@ async function rejoinGroup(threadId: string): Promise<void> {
   if (!user) redirect('/login');
   const { data, error } = await supabase.rpc('chat_group_add', { p_thread_id: threadId, p_people: [user.id] });
   // A refusal returned as data (`not_found`, `unauthenticated`, …) is a refusal too, as in `addToGroup`.
-  if (error || (data !== 'added' && data !== 'already')) {
+  if (error || (data !== 'rejoined' && data !== 'added' && data !== 'already')) {
     logQueryError('rejoinGroup (chat_group_add)', error ?? { message: String(data) }, { thread_id: threadId }, 'graceful_degrade');
     // The page says it (final check A1-005), instead of reloading the same question.
     redirect(`${groupChatHref(threadId)}?error=rejoin`);

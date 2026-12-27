@@ -50,6 +50,10 @@ function table(name: Table) {
   const filters: ((r: Row) => boolean)[] = [];
   let op: { kind: 'select' } | { kind: 'update'; patch: Row } | { kind: 'delete' } | { kind: 'upsert'; rows: Row[] } = { kind: 'select' };
   let returning = false;
+  // Like the server: a read may ask for the count beside its rows, an order, and one page.
+  let counted = false;
+  let sortBy: string | null = null;
+  let page: [number, number?] = [0];
   const rows = () => DB[name];
   const run = () => {
     if (op.kind === 'upsert') {
@@ -62,7 +66,8 @@ function table(name: Table) {
     }
     const hit = rows().filter((r) => filters.every((f) => f(r)));
     if (op.kind === 'select') {
-      const out = { data: hit.map((r) => ({ ...r })), error: null };
+      if (sortBy) hit.sort((x, y) => String(x[sortBy!] ?? '').localeCompare(String(y[sortBy!] ?? '')));
+      const out = { data: hit.slice(...page).map((r) => ({ ...r })), error: null, count: counted ? hit.length : null };
       if (name === 'guests' && DB.afterFirstGuestRead) {
         const hook = DB.afterFirstGuestRead;
         DB.afterFirstGuestRead = null;
@@ -86,7 +91,9 @@ function table(name: Table) {
     return { data: returning ? hit.map((r) => ({ ...r })) : null, error: null };
   };
   const b: Record<string, unknown> = {
-    select: () => ((op.kind === 'select' ? null : (returning = true)), b),
+    select: (_columns?: string, options?: { count?: string }) => ((counted = options?.count === 'exact'), op.kind === 'select' ? null : (returning = true), b),
+    order: (c: string) => ((sortBy ??= c), b),
+    range: (from: number, to: number) => ((page = [from, to + 1]), b),
     eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
     neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), b),
     in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), b),

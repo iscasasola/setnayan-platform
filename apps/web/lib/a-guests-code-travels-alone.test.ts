@@ -63,8 +63,17 @@ test('a place card holds the finished picture: nothing in the file is named afte
 
 test('codes that were not read are said, not left out', async () => {
   const { readGuestCodes } = await import('./guest-codes.server');
-  const answer = (res: unknown) => {
-    const q: Record<string, unknown> = { then: (f: (v: unknown) => unknown) => Promise.resolve(res).then(f) };
+  // Answers as the server does: at most 1,000 rows at a time, and the true total beside them.
+  const answer = (res: { data: unknown[] | null; error: unknown }) => {
+    let [from, to] = [0, 999];
+    const q: Record<string, unknown> = {
+      range: (a: number, b: number) => {
+        [from, to] = [a, Math.min(b, a + 999)];
+        return q;
+      },
+      then: (f: (v: unknown) => unknown) =>
+        Promise.resolve({ ...res, data: res.data?.slice(from, to + 1) ?? null, count: res.data?.length ?? null }).then(f),
+    };
     for (const k of ['from', 'select', 'eq', 'is', 'in', 'order']) q[k] = () => q;
     return q as never;
   };
@@ -79,4 +88,9 @@ test('codes that were not read are said, not left out', async () => {
   assert.equal(await ask(seen(), failed()), null);
   assert.deepEqual([...(await ask(seen(), all()))!], [['g', 'c']], 'only for guests the reader sees');
   assert.deepEqual([...(await ask(answer({ data: [], error: null }), all()))!], []);
+  // The 1,001st guest has a code too.
+  const many = Array.from({ length: 1001 }, (_, i) => ({ guest_id: `g${i}`, qr_token: `c${i}` }));
+  const codes = await ask(answer({ data: many, error: null }), answer({ data: many, error: null }));
+  assert.equal(codes?.size, 1001);
+  assert.equal(codes?.get('g1000'), 'c1000');
 });

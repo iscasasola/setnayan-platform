@@ -306,6 +306,7 @@ function HostedChannelConnect({ eventId }: { eventId: string }) {
       // state, so it can't linger on screen or in a React DevTools snapshot
       // any longer than this one async call needs it.
       await claimHostedStreamKey(claimToken);
+      announceStreamKeyHeld(eventId);
       setStatus('connected');
     } catch {
       setStatus('error');

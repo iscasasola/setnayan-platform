@@ -167,15 +167,18 @@ function readsOf(file: string): Read[] {
     const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
 
     // `guestRead('…', () => chain)` — thrown.  `withSchemaRetry(() => chain)` — look at what binds IT.
+    // `readWhole(() => chain)` — the same: its `error` is also said when the list did not come whole.
     let expr: ts.Node = unwrap(top);
-    const arrow = expr.parent;
-    if (arrow && ts.isArrowFunction(arrow) && arrow.body === expr && ts.isCallExpression(arrow.parent) && ts.isIdentifier(arrow.parent.expression)) {
+    for (;;) {
+      const arrow = expr.parent;
+      if (!(arrow && ts.isArrowFunction(arrow) && arrow.body === expr && ts.isCallExpression(arrow.parent) && ts.isIdentifier(arrow.parent.expression))) break;
       const callee = arrow.parent.expression.text;
       if (callee === 'guestRead') {
         out.push({ file, table, line, bound: 'guestRead', verdict: 'thrown' });
         return;
       }
-      if (callee === 'withSchemaRetry') expr = unwrap(arrow.parent);
+      if (callee !== 'withSchemaRetry' && callee !== 'readWhole') break;
+      expr = unwrap(arrow.parent);
     }
 
     /* ⚡ Started ahead (`lib/start-ahead.ts`): `const x = cond ? startAhead(Promise.resolve(chain)) : null` — the read is

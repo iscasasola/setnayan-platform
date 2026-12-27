@@ -258,7 +258,7 @@ test('8 · sign-out wipes the queue, the codes and the answers', () => {
   const at = sw.indexOf(": data.type === 'OFFLINE_FORGET'");
   const forget = sw.slice(at, sw.indexOf('withOfflineLock(async () =>', at));
   assert.doesNotMatch(forget, /forgetSupplierOffline\(\)/, 'a LOST session (no cookie) wipes the supplier’s unsent work — only a deliberate sign-out may (review #2 item 2)');
-  assert.match(sw, /forget === '\*' \? forgetSupplierOffline\(\)/, 'a deliberate sign-out leaves the supplier’s work on the phone');
+  assert.match(sw, /forget === '\*' \? ourServerIsThere\(\)\.then\(\(there\) => there && forgetSupplierOffline\(\)\)/, 'a deliberate sign-out leaves the supplier’s work on the phone');
   assert.match(fn, /'supplier_queue', 'supplier_keys', 'supplier_outcomes'/, 'the sign-out wipe misses the answers');
   const copies = read('lib/offline-copies.ts');
   const wipeScript = copies.slice(copies.indexOf('export const OFFLINE_COPIES_WIPE_SCRIPT'), copies.indexOf(';', copies.indexOf('export const OFFLINE_COPIES_WIPE_SCRIPT')));
@@ -268,7 +268,7 @@ test('8 · sign-out wipes the queue, the codes and the answers', () => {
   assert.match(read('lib/offline/supplier-keys.ts'), /\[storeNameForService\('supplier'\), SUPPLIER_KEYS_STORE, SUPPLIER_OUTCOMES_STORE\]/, 'the queue, keys and answers are not wiped together');
   const route = read('app/auth/sign-out/route.ts');
   assert.match(route, /stopOfflineDevicesOnSignOut\(admin, leaving\.id, request\.cookies\.get\(OFFLINE_DEVICES_COOKIE\)/, 'signing out leaves this phone’s QR key rows active');
-  assert.ok(route.indexOf('stopOfflineDevicesOnSignOut(') < route.indexOf('supabase.auth.signOut()'), 'the key rows are stopped after the session that names them is gone');
+  assert.ok(route.indexOf('stopOfflineDevicesOnSignOut(') < route.indexOf('supabase.auth.signOut('), 'the key rows are stopped after the session that names them is gone');
   const stop = read('lib/supplier-offline/sign-out.server.ts');
   assert.match(stop, /\.eq\('member_user_id', userId\)/, 'signing out could stop another person’s phone');
   assert.match(stop, /OFFLINE_DEVICES_COOKIE = 'sn_offline_devices'/);
@@ -396,7 +396,7 @@ test('13 · a held day is said: as a closed day to the couple at every door, as 
   const doors: [string, RegExp][] = [
     ['app/dashboard/[eventId]/vendors/actions.ts', /return \{ status: 'error', message: couplesWordsForBookingRefusal\(lockErr\.message\) \};/],
     ['app/dashboard/[eventId]/vendors/actions.ts', /throw new Error\(couplesWordsForBookingRefusal\(error\.message\)\);/],
-    ['app/dashboard/[eventId]/vendors/packages/actions.ts', /return \{ status: 'error', message: couplesWordsForBookingRefusal\(cascadeErr\.message\) \};/],
+    ['app/dashboard/[eventId]/vendors/packages/actions.ts', /return \{ status: 'error', message: couplesWordsForBookingRefusal\(bookErr\.message\) \};/],
     ['app/dashboard/[eventId]/wizard-actions.ts', /if \(insertErr\) throw new Error\(couplesWordsForBookingRefusal\(insertErr\.message\)\);/],
     ['lib/chat-lock-booking.server.ts', /if \(isDateHeldRefusal\(error\.message\)\) return \{ status: 'date_closed' \};/],
   ];

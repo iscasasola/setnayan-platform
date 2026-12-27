@@ -9,8 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ASK_AGAIN_MESSAGE, cancelledQuoteIds, mayAskAgain, quoteWasCancelled } from './cancelled-quote';
-import { retireQuoteOfCancelledBooking as retire } from './cancelled-quote.server';
+import { ASK_AGAIN_MESSAGE, ASK_AGAIN_MESSAGES, ASK_AGAIN_NO_BOOKING_MESSAGE, cancelledQuoteIds, mayAskAgain, quoteWasCancelled } from './cancelled-quote';
+import { askAgainMessage, retireQuoteOfCancelledBooking as retire } from './cancelled-quote.server';
 import { quoteCardState } from './quote-card-state';
 import { acceptedQuoteTerms } from './accepted-quote-terms';
 import { proposalPaperStatus, proposalStatusWord } from './vendor-proposals';
@@ -84,6 +84,7 @@ function fake(tables: Record<string, Row[]>) {
         update: (p: Row) => ((patch = p), q),
         eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
         lt: (k: string, v: string) => (filters.push((r) => r[k] != null && String(r[k]) < v), q),
+        limit: () => q,
         is: (k: string, v: unknown) => (filters.push((r) => (r[k] ?? null) === v), q),
         then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) => Promise.resolve().then(run).then(ok, no),
       };
@@ -172,8 +173,19 @@ test('8 · every way a booking is cancelled, and every way the shop comes back, 
 
 test('9 · the button is the existing ask, and the message names no price', () => {
   const chat = read('app/_components/chat-message-stream.tsx');
-  assert.match(chat, /const askAgain = viewerRole === 'couple' && mayAskAgain\(quoteFacts\)/);
+  assert.match(chat, /const askAgain = viewerRole === 'couple' && !readOnly && mayAskAgain\(quoteFacts\)/);
   for (const file of ['app/_components/chat-message-stream.tsx', 'app/proposals/[publicId]/page.tsx'])
     assert.match(read(file), /<ContactShortlistVendorButton[\s\S]{0,400}?askAgain=\{\{/, file);
-  assert.doesNotMatch(ASK_AGAIN_MESSAGE, /₱|\d/);
+  for (const words of ASK_AGAIN_MESSAGES) assert.doesNotMatch(words, /₱|\d/);
+});
+
+test('10 · asking again says "we cancelled" only where a booking was cancelled', async () => {
+  const says = (picks: Row[], released: Row[] = []) =>
+    askAgainMessage(fake({ event_vendors: picks, event_vendor_packages: released }) as never, { eventId: 'e', vendorProfileId: 'v' });
+  assert.equal(await says([pick()]), ASK_AGAIN_MESSAGE);
+  assert.equal(await says([pick({ lock_agreed_at: null })]), ASK_AGAIN_NO_BOOKING_MESSAGE, 'an ask that was taken back was no booking');
+  assert.equal(await says([]), ASK_AGAIN_NO_BOOKING_MESSAGE);
+  const booking = (status: string, shop = 'v') => ({ event_id: 'e', status, 'vendor_packages.vendor_profile_id': shop });
+  assert.equal(await says([], [booking('released')]), ASK_AGAIN_MESSAGE);
+  assert.equal(await says([], [booking('considering'), booking('released', 'other')]), ASK_AGAIN_NO_BOOKING_MESSAGE);
 });

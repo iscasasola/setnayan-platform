@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readInChunks } from '@/lib/read-all-pages';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { readAllPages } from '@/lib/read-all-pages';
+import { readNewestLineFromOthers } from '@/lib/newest-line-from-others';
 import { bookedEventIdsOf } from '@/lib/new-inquiry';
 import { clientsUnreadOf, type ClientsUnread, type UnreadMessageRow, type UnreadThreadRow } from './clients-unread';
 
@@ -12,7 +12,7 @@ import { clientsUnreadOf, type ClientsUnread, type UnreadMessageRow, type Unread
  * 🔑 THE NAV'S RULE, NOT A SECOND ONE. The nav badge counts `count_unread_message_threads()` (the RPC): a thread is
  * unread when a message from SOMEONE ELSE, sent to me or to everyone, is newer than my `chat_thread_reads.last_read_at`
  * (never opened = the epoch). This read asks exactly that of the shop's own threads, in two batched reads — the read
- * markers, and the newest messages from others — so the group's rows and the Clients cell's number answer one question.
+ * markers, and each thread's newest message from others — so the group's rows and the Clients cell's number answer one question.
  * Opening a chat writes the marker (`markThreadRead`), so a read client leaves the group on the next visit.
  *
  * ⚠ The `notifications`-based `readUnreadChatCountsByThread` is NOT used here: a notification is never marked read
@@ -34,17 +34,8 @@ export async function readClientsUnread(
     readInChunks(ids, (part) =>
       supabase.from('chat_thread_reads').select('thread_id, last_read_at').eq('user_id', userId).in('thread_id', part),
     ),
-    readInChunks(ids, (part) =>
-      supabase
-        .from('chat_messages')
-        .select('thread_id, sender_user_id, body, created_at')
-        .in('thread_id', part)
-        .not('sender_user_id', 'is', null)
-        .neq('sender_user_id', userId)
-        .order('created_at', { ascending: false })
-        // The newest few hundred per chunk: the reducer keeps each thread's FIRST (newest) row it may see.
-        .limit(600),
-    ),
+    // One line per chat, so a busy chat never hides a quiet one.
+    readNewestLineFromOthers(supabase, userId, ids),
     // "Booked" is the badge's own: `current_vendor_booked_event_ids()`. A refused read only widens the new inquiries
     // back to "pending and unanswered" — the badge's own fallback, never a missed inquiry.
     Promise.resolve(supabase.rpc('current_vendor_booked_event_ids'))
@@ -60,33 +51,7 @@ export async function readClientsUnread(
   return clientsUnreadOf(
     userId,
     (reads.rows ?? []) as { thread_id: string; last_read_at: string | null }[],
-    (messages.rows ?? []) as UnreadMessageRow[],
+    messages.rows satisfies UnreadMessageRow[],
     { threads: shopThreads, bookedEventIds: booked },
   );
-}
-
-/**
- * The same reader for a caller that has not read the shop's threads (the nav's Clients cell): reads them, then asks
- * `readClientsUnread`. `clientsUnreadCount(await readClientsUnreadForShop(…))` IS the Unread group's row count.
- * A refused or short threads read is `measured: false` — the cell then shows no number, never a short one.
- */
-export async function readClientsUnreadForShop(
-  supabase: SupabaseClient,
-  userId: string,
-  vendorProfileId: string,
-): Promise<ClientsUnread> {
-  const read = await readAllPages(async (from, to) => {
-    const { data, error } = await supabase
-      .from('chat_threads')
-      .select('thread_id, event_id, inquiry_status, vendor_first_reply_at, created_at')
-      .eq('vendor_profile_id', vendorProfileId)
-      .order('created_at', { ascending: false })
-      .range(from, to);
-    return { rows: data, error: error?.message ?? null };
-  });
-  if (read.error || !read.complete) {
-    logQueryError('readClientsUnreadForShop.threads', { message: read.error ?? 'incomplete' }, { userId }, 'graceful_degrade');
-    return { measured: false, threads: new Map() };
-  }
-  return readClientsUnread(supabase, userId, read.rows as UnreadThreadRow[]);
 }

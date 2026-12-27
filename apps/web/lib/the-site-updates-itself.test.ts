@@ -12,11 +12,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
+import { holdPage } from './page-holds';
 import {
   SELF_UPDATE_KEY_PREFIX,
   claimSelfUpdate,
   fieldIsDirty,
   hasUnsavedTyping,
+  pageIsKept,
   staleTabAction,
 } from './build-version';
 
@@ -105,4 +107,35 @@ test('no double reload: one self-update per served version; storage that cannot 
   assert.equal(claimSelfUpdate(throwing, NEW), false);
   const forgetful = { getItem: () => null, setItem: () => undefined };
   assert.equal(claimSelfUpdate(forgetful, NEW), false, 'a write that does not stick cannot promise once');
+});
+
+/* ── 4 · something live runs in the page → it is left alone ── */
+
+test('a page that carries something live neither reloads nor shows the notice, typed in or not', () => {
+  for (const typing of [false, true])
+    for (const selfUpdateUsed of [false, true]) assert.equal(staleTabAction({ loaded: OLD, serving: NEW, typing, selfUpdateUsed, kept: true }), 'wait');
+  assert.equal(staleTabAction({ loaded: NEW, serving: NEW, typing: false, selfUpdateUsed: false, kept: true }), 'none');
+  const drawn = (...values: string[]) => ({ querySelectorAll: (q: string) => (q === '[data-keeps-page]' ? values.map((v) => ({ getAttribute: () => v })) : []) }) as never;
+  const HOUR = 3_600_000;
+  assert.equal(pageIsKept(drawn(), HOUR), false);
+  assert.equal(pageIsKept(drawn(''), 50 * HOUR), true, 'a show is kept for as long as it runs');
+  assert.equal(pageIsKept(drawn('day'), 23 * HOUR), true);
+  assert.equal(pageIsKept(drawn('day'), 25 * HOUR), false, 'a forgotten screen takes the new version');
+  const one = holdPage();
+  const two = holdPage();
+  one();
+  one();
+  assert.equal(pageIsKept(drawn(), HOUR), true, 'a file is still on its way');
+  two();
+  assert.equal(pageIsKept(drawn(), HOUR), false);
+  const src = (...p: string[]) => stripComments(readFileSync(join(__dirname, '..', 'app', ...p), 'utf8'));
+  const notice = src('_components', 'stale-tab-notice.tsx');
+  assert.match(notice, /kept: pageIsKept\(document\)/);
+  assert.match(notice, /if \(!serving \|\| pageIsKept\(document\)\) return;/, 'a link press armed before the show began');
+  // The three pages that carry a show: the control room on air, the window an encoder films, a camera phone that sends.
+  assert.match(src('panood', 'control', '[eventId]', '_components', 'keep-room.tsx'), /onAir \? \{ \[KEEPS_PAGE\]: '' \} : \{\}/);
+  assert.match(src('panood', 'program', '[eventId]', 'program-surface.tsx'), /<div data-keeps-page=""/);
+  assert.equal(src('wall', '[eventId]', '_components', 'wall-projection.tsx').match(/<main data-keeps-page="day"/g)?.length, 2);
+  assert.match(src('live', 'screen', 'screen-stage.tsx'), /<main data-keeps-page="day"/);
+  assert.match(src('panood', 'cam', '[token]', '_components', 'panood-camera-publish.tsx'), /data-keeps-page=\{state === 'live' \? '' : undefined\}/);
 });

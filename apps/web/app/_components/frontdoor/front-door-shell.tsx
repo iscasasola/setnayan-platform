@@ -84,6 +84,7 @@ import type { AccountSubRows, AccountTabLabels } from './account-rail-tabs';
 /* ⚡ Only My Home draws the account tabs; loaded on its own so the event and shop layouts' first load does not carry
    them (the Maker's ceiling, `scripts/check-maker-js-budget.mjs`, 2 Dec 2026). Server-rendered, so no flash. */
 const AccountRailTabsLive = dynamic(() => import('./account-rail-tabs').then((m) => m.AccountRailTabsLive));
+import { useSignOutPress } from '@/app/_components/account-sign-out';
 import { RailHomeCreate } from './rail-home-create';
 import type { EventMenuIconName } from '@/lib/customer-menu';
 /*
@@ -1911,6 +1912,7 @@ function SearchBox() {
  * carries this page.
  */
 function AccountMenu({ account }: { account: FrontDoorAccount }) {
+  const signOut = useSignOutPress();
   return (
     <div className="fd-acctmenu" role="menu">
       <Link href="/dashboard" role="menuitem" className="fd-row">
@@ -1934,11 +1936,12 @@ function AccountMenu({ account }: { account: FrontDoorAccount }) {
         forbids. It would also be prefetchable, i.e. a row that can sign you out
         by being NEAR the pointer.
       */}
-      <form action="/auth/sign-out" method="post">
+      <form action="/auth/sign-out" method="post" onSubmit={signOut.onSubmit}>
         <button type="submit" role="menuitem" className="fd-row">
-          Sign out
+          {signOut.words('Sign out')}
         </button>
       </form>
+      {signOut.question}
     </div>
   );
 }

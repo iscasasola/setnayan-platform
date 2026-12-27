@@ -76,6 +76,10 @@ export type BookedFacts = {
    * DECISION_LOG 2026-11-07). Present only for the inviting couple; absent = nothing to mark.
    */
   corrections?: SupplierCorrections | null;
+  /** The package they were booked with. Given to a host only: the package's page is the hosts' own. */
+  packageBookingId?: string | null;
+  /** One line of a package that is booked now: it goes with its package, never by itself. */
+  inPackage?: boolean;
 };
 
 type VerbTone = ReturnType<typeof cardVerbWords>['tone'];
@@ -210,6 +214,8 @@ export type BookedRow = {
   suggestWhere: string[];
   verbs: BookedVerb[];
   threadId: string | null;
+  /** Set = the row says "See the package". Null for a supplier booked on their own, and for anybody but a host. */
+  packageBookingId: string | null;
   /**
    * 🔗 Not on Setnayan yet (`canInviteSupplier`: no shop, `marketplace_vendor_id` null) — the Team row is the ONE door to
    * their claim link (plan "Sync: … Move its door to the Team row. Until they join, the host enters their times.").
@@ -369,13 +375,15 @@ function bookedVerbs(args: {
   priced: boolean;
   thread: boolean;
   moneyMoved: boolean;
+  inPackage: boolean;
 }): BookedVerb[] {
   const out: BookedVerb[] = [args.main];
   if (args.own && args.priced) out.push(verb('record'));
   if (args.thread) out.push(verb('chat'));
   out.push(verb('workspace'));
   // Hard delete only before a payment; after one the shipped door is the dispute.
-  out.push(verb(args.moneyMoved ? 'dispute' : 'cancel'));
+  // A line of a booked package has "See the package" instead: the package is released on its own page.
+  if (args.moneyMoved || !args.inPackage) out.push(verb(args.moneyMoved ? 'dispute' : 'cancel'));
   return out;
 }
 
@@ -439,6 +447,7 @@ function bookedRowOf(
           }),
     suggestWhere: extra.chapters ? suggestedChapters(extra.chapters, keysForGroup(f.groupId, extra.tradeChapters)) : [],
     threadId: f.threadId,
+    packageBookingId: f.packageBookingId ?? null,
     invite: canInviteSupplier({ marketplace_vendor_id: f.shopId }),
   };
   const withVerbs = (next: BookedNext, main: BookedVerb): BookedRow => ({
@@ -451,6 +460,7 @@ function bookedRowOf(
       priced,
       thread,
       moneyMoved: f.moneyMoved || (money !== null && money.paidPhp > 0),
+      inPackage: f.inPackage ?? false,
     }),
   });
   const said = (text: string, needsYou: boolean): BookedNext => ({ kind: 'said', text, needsYou });

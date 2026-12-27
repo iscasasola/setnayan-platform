@@ -1,5 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readWhole } from '@/lib/read-whole';
 import { runClaimedJob } from '@/lib/periodic-jobs';
 import { FACE_RESCAN_GAP_MS } from '@/lib/periodic-job-registry';
 import { faceRescanWindowOpen } from '@/lib/face-selfie-lifetime';
@@ -277,7 +278,9 @@ export async function runFaceRescan(
         // guest with any row on a photo is never looked for in it again. One read per page; a failed read stops here.
         const ids = rows.map((r) => r[idKey]).filter((x): x is string => typeof x === 'string');
         const { data: tagData, error: tagErr } = ids.length
-          ? await admin.from('photo_tags').select('source_id, guest_id').eq('event_id', eventId).eq('source_table', source).in('source_id', ids)
+          ? await readWhole(() =>
+              admin.from('photo_tags').select('source_id, guest_id', { count: 'exact' }).eq('event_id', eventId).eq('source_table', source).in('source_id', ids).order('id'),
+            )
           : { data: [], error: null };
         if (tagErr) {
           console.error('[supabase-error] lib/face-rescan.ts · from:photo_tags.select', tagErr);

@@ -145,6 +145,8 @@ export async function deleteEvent(formData: FormData) {
     error message.
   */
   const mediaRefs = await collectEventMediaRefs(eventId);
+  // Not read to its end = nothing is removed; the press is tried again.
+  if (mediaRefs === null) return refuse('delete_files_unread');
 
   const { data: deleted, error } = await admin.from('events').delete().eq('event_id', eventId).select('event_id');
   // The home page remembers this for 60 s — forget it now (lib/home-shelf-clear.ts).
@@ -155,8 +157,8 @@ export async function deleteEvent(formData: FormData) {
   }
   if (!deleted || deleted.length === 0) refuse('delete_event_unread');
 
-  let media = { collected: mediaRefs?.length ?? 0, swept: 0, failed: 0 };
-  if (mediaRefs && mediaRefs.length > 0) {
+  let media = { collected: mediaRefs.length, swept: 0, failed: 0 };
+  if (mediaRefs.length > 0) {
     const swept = await sweepEventMedia(mediaRefs);
     media = { collected: mediaRefs.length, swept: swept.deleted, failed: swept.failed };
     if (swept.failed > 0) {

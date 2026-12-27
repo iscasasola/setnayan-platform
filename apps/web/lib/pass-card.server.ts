@@ -1,5 +1,7 @@
 import 'server-only';
 import { shownTableRows } from '@/lib/table-auto-name.server';
+import { readInChunks } from '@/lib/read-all-pages';
+import { readWhole } from '@/lib/read-whole';
 
 import { eventSetnayanMark } from '@/lib/setnayan-mark-by-plan.server';
 import { effectiveRoleOf } from '@/lib/guest-proxy';
@@ -100,17 +102,17 @@ export function passCardGuestName(
  */
 export async function wearTheirStandInRoles<T extends { guest_id: string; role: string | null }>(admin: SupabaseClient, rows: T[]): Promise<T[]> {
   if (rows.length === 0) return rows;
-  const { data, error } = await admin
-    .from('guests')
-    .select('represented_by_guest_id, role, extra_roles')
-    .in('represented_by_guest_id', rows.map((r) => r.guest_id))
-    .is('deleted_at', null);
+  // In parts: one address does not carry a long list of ids.
+  const { rows: data, error } = await readInChunks<{ represented_by_guest_id: string; role: GuestRole; extra_roles: GuestRole[] | null }>(
+    rows.map((r) => r.guest_id),
+    (part) => admin.from('guests').select('represented_by_guest_id, role, extra_roles').in('represented_by_guest_id', part).is('deleted_at', null),
+  );
   if (error) {
     logQueryError('pass-card.standIn', error, { rows: rows.length }, 'graceful_degrade');
     return rows;
   }
   const roleOf = new Map<string, GuestRole>();
-  for (const h of (data ?? []) as { represented_by_guest_id: string; role: GuestRole; extra_roles: GuestRole[] | null }[]) {
+  for (const h of data) {
     roleOf.set(h.represented_by_guest_id, effectiveRoleOf({ role: 'guest' }, { role: h.role, extra_roles: h.extra_roles ?? [] }));
   }
   return roleOf.size === 0 ? rows : rows.map((r) => (roleOf.has(r.guest_id) ? { ...r, role: roleOf.get(r.guest_id)! } : r));
@@ -261,7 +263,7 @@ export async function readTicketSeats(admin: SupabaseClient, eventId: string): P
   const out = new Map<string, TicketSeat>();
   if (!(await guestsMaySeeSeatsFor(admin, eventId, { ticket: true }))) return out;
   const [{ data: seats, error }, { data: tables, error: tErr }, chairs] = await Promise.all([
-    admin.from('event_seat_assignments').select('guest_id, table_id, seat_number').eq('event_id', eventId),
+    readWhole(() => admin.from('event_seat_assignments').select('guest_id, table_id, seat_number', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
     // 🪑 The name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
     shownTableRows(admin, eventId),
     // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`): a serpentine's pieces are
@@ -313,14 +315,15 @@ async function readArriveLabel(admin: SupabaseClient, eventId: string, out: { at
  */
 async function readPartyCounts(admin: SupabaseClient, eventId: string, bringerIds?: string[]): Promise<Map<string, number> | null> {
   const out = new Map<string, number>();
-  let q = admin
-    .from('guests')
-    .select('guest_id, first_name, plus_one_of_guest_id, plus_one_name_confirmed_at, rsvp_status')
-    .eq('event_id', eventId)
-    .is('deleted_at', null)
-    .not('plus_one_of_guest_id', 'is', null);
-  if (bringerIds && bringerIds.length > 0 && bringerIds.length <= 50) q = q.in('plus_one_of_guest_id', bringerIds);
-  const { data, error } = await q;
+  const { data, error } = await readWhole(() => {
+    const q = admin
+      .from('guests')
+      .select('guest_id, first_name, plus_one_of_guest_id, plus_one_name_confirmed_at, rsvp_status', { count: 'exact' })
+      .eq('event_id', eventId)
+      .is('deleted_at', null)
+      .not('plus_one_of_guest_id', 'is', null);
+    return (bringerIds && bringerIds.length > 0 && bringerIds.length <= 50 ? q.in('plus_one_of_guest_id', bringerIds) : q).order('guest_id');
+  });
   if (error) {
     // Omitted, never guessed — a card without "and 1 guest" is true of nobody wrongly.
     logQueryError('pass-card.party', error, { event_id: eventId }, 'graceful_degrade');
@@ -480,15 +483,18 @@ export async function eligiblePassCardGuests(
   admin: SupabaseClient,
   eventId: string,
 ): Promise<{ guests: PassCardGuest[]; measured: boolean }> {
-  const { data, error } = await admin
-    .from('guests')
-    .select(PASS_CARD_GUEST_COLUMNS)
-    .eq('event_id', eventId)
-    .is('deleted_at', null)
-    // Cheap pre-filter; `passCardEligibility` below is the rule.
-    .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-    .order('last_name', { ascending: true })
-    .order('first_name', { ascending: true });
+  const { data, error } = await readWhole(() =>
+    admin
+      .from('guests')
+      .select(PASS_CARD_GUEST_COLUMNS, { count: 'exact' })
+      .eq('event_id', eventId)
+      .is('deleted_at', null)
+      // Cheap pre-filter; `passCardEligibility` below is the rule.
+      .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
+      .order('last_name', { ascending: true })
+      .order('first_name', { ascending: true })
+      .order('id'),
+  );
   if (error) {
     logQueryError('pass-card.eligible', error, { event_id: eventId }, 'graceful_degrade');
     return { guests: [], measured: false };

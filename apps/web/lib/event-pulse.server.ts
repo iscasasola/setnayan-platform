@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { cache } from 'react';
+import { readWhole } from '@/lib/read-whole';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eventClockOf } from '@/lib/event-clock.server';
@@ -75,7 +76,7 @@ async function readPulse(slug: string): Promise<EventPulse | null> {
   const [blocks, seats, tables, seatsShown, hero, arrivals, tags] = await Promise.all([
     // 🔒 The guests' fence — the stamp moves only for lines a guest may see (lib/schedule.ts).
     onlyWhatGuestsMaySee(admin.from('event_schedule_blocks').select('*').eq('event_id', eventId)),
-    admin.from('event_seat_assignments').select('*').eq('event_id', eventId),
+    readWhole(() => admin.from('event_seat_assignments').select('*', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
     admin.from('event_tables').select('*').eq('event_id', eventId),
     // 🪑 The ONE seat rule, not the floor plan's flag by hand (lib/guests-may-see-seats.ts) — a refused read throws.
     guestsMaySeeSeatsFor(admin, eventId, { throwOnReadError: true }),

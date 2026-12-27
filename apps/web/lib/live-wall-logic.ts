@@ -231,3 +231,13 @@ export function wallMosaicColumns(count: number, wide: number): number {
   if (count <= 0) return wide;
   return Math.ceil(count / Math.ceil(count / wide));
 }
+
+/**
+ * Did OUR server say this screen may no longer show the wall? Only the feed's own 401 (`revoked`, or `unauthorized` when
+ * the pairing is gone). Any other refusal — a failed read (5xx), a hotel's sign-in page answering in our place — is
+ * unread, never "no": the last collage stays.
+ */
+export function wallSaysNo(status: number, body: unknown): boolean {
+  const error = (body as { error?: unknown } | null)?.error;
+  return status === 401 && (error === 'revoked' || error === 'unauthorized');
+}

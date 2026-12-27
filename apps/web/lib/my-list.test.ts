@@ -202,3 +202,22 @@ test('an ask that ended says so in the same words as Build (owner 2026-10-10)', 
   assert.equal(askAwareLineOf('asked', null, null), listLineOf('asked', null));
   assert.match(stripComments(readFileSync(join(process.cwd(), 'lib/my-list.ts'), 'utf8')), /line: askAwareLineOf\(state, v\.lockRequestState,/);
 });
+
+test('📦 a package that was asked for is one ask: its other lines say so, are not counted as not asked, and are not asked for a quote', () => {
+  const ask = { bookingId: 'b1', name: 'Garden table' };
+  const view = buildMyList({
+    eventId: 'e1',
+    folders: folders({ catering: [v('main', { lockRequestState: 'requested' }), v('flowers'), v('other')] }),
+    standings: { flowers: quoted(9_000) },
+    payHrefByVendorId: {},
+    starredVendorIds: new Set(),
+    askedPackages: new Map([['main', ask], ['flowers', ask]]),
+  });
+  const rows = new Map(view.groups.flatMap((g) => g.rows).map((r) => [r.vendorId, r]));
+  assert.equal(rows.get('main')?.line, askLine('requested', 'couple'));
+  assert.equal(rows.get('flowers')?.line, 'Garden table · Asked');
+  assert.equal(rows.get('flowers')?.state, 'asked', 'an older quote does not outrank the ask');
+  assert.equal(rows.get('flowers')?.href, '/dashboard/e1/vendors/packages/b1');
+  assert.equal(rows.get('other')?.line, LIST_WORDS.notAsked);
+  assert.deepEqual(view.askTargets.map((r) => r.vendorId), ['other']);
+});

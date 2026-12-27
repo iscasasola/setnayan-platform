@@ -127,10 +127,11 @@ function immutableKey(url) {
 
 // Sized from a production build (2026-10-02): the host app + the Maker + the
 // supplier app (/dashboard + /site-editor + /vendor-dashboard, with every lazy
-// chunk) is ~570 files / ~11 MB; the WHOLE build is 1,181 files / ~20 MB. So
+// chunk) is ~570 files / ~11 MB; the WHOLE build is 1,181 files / ~20 MB (26 Dec 2026: 1,769 files / 44 MB, fonts and
+// styles included; a guest's saved Hub is ~106 files / ~4 MB, so two builds of it are under a tenth of either cap). So
 // 1,500 entries / 100 MB holds every page of the app plus a few deploys' worth
 // of replaced files. Evicted least-recently-requested first when EITHER cap is
-// passed; anything not requested for 30 days is pruned regardless.
+// passed, and what a saved page needs last of all; anything else not requested for 30 days is pruned regardless.
 const IMMUTABLE_LIMITS = {
   maxEntries: 1500,
   maxBytes: 100 * 1024 * 1024,
@@ -146,6 +147,8 @@ const SHELL_ASSETS = [
   '/manifest.json',
   '/icon-192.svg',
   '/icon-512.svg',
+  // The mark in every page's header. A page kept for no signal may be opened before the picture itself was kept.
+  '/brand/setnayan-mark.svg',
   '/offline.html',
 ];
 
@@ -436,7 +439,15 @@ async function cacheFirst(cacheName, request) {
     recordAccess(cacheName, request.url);
     return cached;
   }
-  const response = await fetch(request);
+  let response;
+  try {
+    response = await fetch(request);
+  } catch (err) {
+    // No signal: a file kept since the install (SHELL_ASSETS — the header's mark) answers. Nothing kept: as before.
+    const shell = await caches.match(request);
+    if (shell) return shell;
+    throw err;
+  }
   if (response && response.ok) {
     cache.put(request, response.clone()).then(() => {
       recordAccess(cacheName, request.url);
@@ -586,11 +597,17 @@ async function enforceImmutableLimits() {
   const now = Date.now();
   const victims = [];
   const kept = [];
+  const total = [...index.values()].reduce((sum, e) => sum + e.size, 0);
+  const something = index.size > IMMUTABLE_LIMITS.maxEntries || total > IMMUTABLE_LIMITS.maxBytes ||
+    [...index.values()].some((e) => now - e.at > IMMUTABLE_LIMITS.maxAgeMs);
+  if (!something) return 0;
+  const needed = await codeOfKeptCopies();
   for (const [key, e] of index) {
-    if (now - e.at > IMMUTABLE_LIMITS.maxAgeMs) victims.push(key);
+    if (now - e.at > IMMUTABLE_LIMITS.maxAgeMs && !needed.has(key)) victims.push(key);
     else kept.push([key, e]);
   }
-  kept.sort((a, b) => a[1].at - b[1].at);
+  // What a saved page needs goes last; the rest, least recently asked for first.
+  kept.sort((a, b) => Number(needed.has(a[0])) - Number(needed.has(b[0])) || a[1].at - b[1].at);
   let count = kept.length;
   let bytes = kept.reduce((sum, [, e]) => sum + e.size, 0);
   let i = 0;
@@ -659,10 +676,19 @@ async function immutableCacheFirst(request, url, after) {
         index.set(key, { at: Date.now(), size });
         await enforceImmutableLimits();
         after.push(scheduleImmutableIndexFlush());
-      }).catch(() => undefined),
+      }).catch(noteRefusedSpace),
     );
   }
   return response;
+}
+
+// 💾 The phone refused the space (storage quota). A save that asked for it says so (`full`), instead of "couldn't save".
+let refusedSpace = 0;
+function isNoSpace(err) {
+  return Boolean(err) && (err.name === 'QuotaExceededError' || err.code === 22);
+}
+function noteRefusedSpace(err) {
+  if (isNoSpace(err)) refusedSpace += 1;
 }
 
 function serveImmutable(event, url) {
@@ -861,7 +887,9 @@ const OFFLINE_MAX_PAGES = 13;
 const OFFLINE_AUTO_REFRESH_MS = 30 * 60 * 1000;
 // A save may not keep a copy for longer than this from now — `until` is the day after the event, at most ~3 days on.
 const OFFLINE_MAX_KEEP_MS = 10 * 24 * 60 * 60 * 1000;
-const OFFLINE_WARM_MAX = 250;
+// The most code files one page may name. Measured on the build of 26 Dec 2026: the largest page starts with 62 scripts, a
+// guest's Hub has loaded 95 files in all once it has settled. A list longer than this is never cut and called saved.
+const OFFLINE_WARM_MAX = 1000;
 
 function isOfflineCopyPath(path) {
   return offlineCopyEventId(path) !== undefined;
@@ -1036,6 +1064,16 @@ async function forgetOfflineCopies() {
   }
 }
 
+// Our own server answers — not a venue's sign-in page, which answers anything.
+async function ourServerIsThere() {
+  try {
+    const res = await fetch('/health', { cache: 'no-store' });
+    return res.ok && (await res.json()).ok === true;
+  } catch {
+    return false;
+  }
+}
+
 // 📶 SIGN-OUT ERASES THE SUPPLIER'S OFFLINE WORK ON THIS PHONE (owner 2026-11-24, "signing out wipes the phone's offline
 // copy and unused codes"): the queued supplier actions and the phone's QR signing keys, in the daemon's own database
 // (`lib/offline/db.ts` · `supplier_queue` + `supplier_keys`). Opened with no version, so it never upgrades or creates
@@ -1162,6 +1200,17 @@ function signOutForget(request, url) {
   return null;
 }
 
+// The erasing itself, for one event's key or `'*'`: the same whether the sign-out was sent or only confirmed (no signal).
+function eraseForSignOut(forget) {
+  return Promise.all([
+    withOfflineLock(() => (forget === '*' ? forgetOfflineCopies() : forgetOfflineEvent(forget))).catch(() => undefined),
+    forgetGuestPages(forget === '*' ? null : forget).catch(() => undefined),
+    // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers — once our
+    // server is really there to sign them out: with no answer the sign-out never happened, and the work stays.
+    forget === '*' ? ourServerIsThere().then((there) => there && forgetSupplierOffline()) : Promise.resolve(false),
+  ]);
+}
+
 // When the copy of `path` was saved, if a live (not yet erased) event of the CURRENT viewer keeps it; else null.
 function offlineCopySavedAt(reg, path, now) {
   if (!reg || !reg.viewer) return null;
@@ -1239,22 +1288,40 @@ function isKeepablePage(response) {
   return (response.headers.get('Content-Type') || '').toLowerCase().includes('text/html');
 }
 
-// The content-hashed code a kept page asks for, put in IMMUTABLE_CACHE now, so the copy opens whole with no signal.
-async function warmPageCode(html) {
-  const seen = new Set();
+// The content-hashed code a kept page asks for (its address as the page names it, `?dpl=` included — the deploy that has
+// the file; the cache's key is the path alone, `immutableKey`).
+const PAGE_CODE_FILE = /\.(?:js|css|woff2|ttf|otf|png|jpe?g|svg|webp|avif|gif|ico)$/i;
+function pageCodeIn(html) {
+  const seen = new Map();
   const re = /\/_next\/static\/(?:chunks|css|media)\/[^"'\s<>()\\]+/g;
   let m;
-  while ((m = re.exec(html)) && seen.size < OFFLINE_WARM_MAX) {
-    const pathOnly = m[0].replace(/&amp;.*$/, '').split('?')[0];
-    if (IMMUTABLE_PATH.test(pathOnly)) seen.add(pathOnly);
+  while ((m = re.exec(html))) {
+    const address = m[0].replace(/&amp;.*$/, '');
+    const pathOnly = address.split('?')[0];
+    if (IMMUTABLE_PATH.test(pathOnly) && PAGE_CODE_FILE.test(pathOnly) && !seen.has(pathOnly)) seen.set(pathOnly, address);
   }
+  return [...seen.values()];
+}
+
+// 🧩 Which build a page is from: the webpack runtime's own file (its name changes whenever any code file does), or null.
+function pageBuildIn(html) {
+  const m = /\/_next\/static\/chunks\/webpack-[0-9a-f]+\.js/i.exec(html);
+  return m ? m[0] : null;
+}
+
+// Puts these code files in IMMUTABLE_CACHE and says whether every one is REALLY there afterwards — read back from the
+// cache, never assumed: a file that could not be fetched, or that the phone had no room for, is a copy that will not open.
+async function keepCode(addresses) {
+  if (addresses.length > OFFLINE_WARM_MAX) return false;
   const after = [];
-  for (const path of seen) {
-    const url = new URL(path, self.location.origin);
+  const urls = [];
+  for (const address of addresses) {
+    const url = new URL(address, self.location.origin);
+    urls.push(url);
     try {
       await immutableCacheFirst(new Request(url.href), url, after);
     } catch {
-      // A file that cannot be fetched now is fetched the next time — the copy is still kept.
+      break; // No signal for this one: the rest would wait for the same nothing.
     }
   }
   let seenAfter = 0;
@@ -1263,6 +1330,68 @@ async function warmPageCode(html) {
     seenAfter = after.length;
     await Promise.allSettled(batch);
   }
+  if (urls.length < addresses.length) return false;
+  try {
+    const cache = await caches.open(IMMUTABLE_CACHE);
+    for (const url of urls) if (!(await cache.match(immutableKey(url)))) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Which late files this event's copy needs, beside those its pages name (`codeOfKeptCopies`). One list per build.
+async function rememberLateCode(data, addresses) {
+  const reg = await loadOfflineRegistry();
+  const ev = reg.viewer === data.viewer ? reg.events[data.eventId] : null;
+  if (!ev) return;
+  const files = addresses.map((a) => a.split('?')[0]);
+  const build = files.find((f) => pageBuildIn(f) === f) || null;
+  const before = ev.late && ev.late.build === build && Array.isArray(ev.late.files) ? ev.late.files : [];
+  const all = new Set([...before, ...files]);
+  if (all.size === before.length || all.size > 4 * OFFLINE_WARM_MAX) return;
+  ev.late = { build, files: [...all] };
+  await writeOfflineRegistry();
+}
+
+// 🔒 Every code file a kept page needs — the last to be thrown away when the store is full (`enforceImmutableLimits`).
+// Read off the kept pages themselves, so it cannot disagree with them. Only asked when something must go.
+async function codeOfKeptCopies() {
+  const keys = new Set();
+  const add = (path) => keys.add(self.location.origin + path);
+  try {
+    const reg = await loadOfflineRegistry();
+    const cache = await caches.open(OFFLINE_PAGES_CACHE);
+    const now = Date.now();
+    for (const id of Object.keys(reg.events)) {
+      const ev = reg.events[id];
+      if (!ev || !(ev.until > now)) continue;
+      for (const f of (ev.late && ev.late.files) || []) add(f);
+      for (const p of Object.keys(ev.pages || {})) {
+        const kept = await cache.match(offlinePageKey(p));
+        if (kept) for (const a of pageCodeIn(await kept.text())) add(a.split('?')[0]);
+      }
+    }
+  } catch {
+    // The copies could not be read: least recently asked for goes first, as for everything else.
+  }
+  return keys;
+}
+
+// `OFFLINE_CODE` — 🧩 THE FILES THAT ARRIVE AFTER THE PAGE (27 Dec 2026). A page's HTML names only the code it starts with;
+// small pieces are asked for once it has drawn, and on a phone's first visit that is before this worker answers for the
+// page. The page therefore names every code file it has loaded, and "Saved for offline" waits for this answer.
+async function keepLoadedCode(data, after) {
+  const asked = Array.isArray(data.code) ? data.code : [];
+  const addresses = [];
+  for (const a of asked) {
+    if (typeof a !== 'string' || !a.startsWith('/_next/static/')) continue;
+    if (IMMUTABLE_PATH.test(a.split('?')[0])) addresses.push(a);
+  }
+  const refusedBefore = refusedSpace;
+  const ok = addresses.length > 0 && (await keepCode(addresses));
+  if (ok) after(() => rememberLateCode(data, addresses));
+  return { ok, full: !ok && refusedSpace > refusedBefore, savedAt: null, failed: [] };
 }
 
 // 📶 What the network said about one of a guest's Event Hub pages (asked with `redirect: 'follow'`, so a page the address
@@ -1316,17 +1445,14 @@ async function keepOfflinePage(path, response, now, seal = null) {
   if (seal && copyViewerIn(html) !== seal) return 'unsealed';
   const version = copyVersionIn(html);
   if (version === OFFLINE_COPY_UNREAD) return false;
+  // 🧩 ITS CODE FIRST, THEN THE PAGE. A page whose code did not all arrive is not a copy: the older one, whole, stays.
+  if (!(await keepCode(pageCodeIn(html)))) return false;
   const cache = await caches.open(OFFLINE_PAGES_CACHE);
   const headers = new Headers(response.headers);
   headers.set('X-Setnayan-Saved-Copy', String(now));
   await cache.put(offlinePageKey(path), new Response(html, { status: 200, headers }));
-  try {
-    await warmPageCode(html);
-  } catch {
-    // Best-effort.
-  }
   // 🎟 A SEALED page (drawn for this viewer) names the tickets it draws — the only addresses a ticket is kept for.
-  return { version, passes: seal ? guestPassAddressesIn(html) : [] };
+  return { version, build: pageBuildIn(html), passes: seal ? guestPassAddressesIn(html) : [] };
 }
 
 // 🎟 What the network said about the viewer's ticket: 'keep' (its picture), 'refused' (401/403/404 — not theirs now),
@@ -1359,6 +1485,10 @@ function recordOfflinePage(ev, path, at, kept) {
   if (!ev.versions || typeof ev.versions !== 'object') ev.versions = {};
   if (kept && kept.version) ev.versions[path] = kept.version;
   else delete ev.versions[path];
+  // 🧩 The build it is from (`pageBuildIn`): after an update, a copy of the older build is due again however fresh.
+  if (!ev.builds || typeof ev.builds !== 'object') ev.builds = {};
+  if (kept && kept.build) ev.builds[path] = kept.build;
+  else delete ev.builds[path];
 }
 
 // 📶 Records a hub page this viewer cannot open (`guestAnswerOf` → 'absent'): when it was asked, and no copy of it.
@@ -1367,6 +1497,7 @@ function recordAbsentPage(ev, path, at) {
   ev.absent[path] = at;
   delete ev.pages[path];
   if (ev.versions) delete ev.versions[path];
+  if (ev.builds) delete ev.builds[path];
 }
 
 // `OFFLINE_SAVE` — keep (or refresh) this viewer's copies of one event's pages. Returns what the page's mark says.
@@ -1432,6 +1563,14 @@ async function saveOfflineCopies(data, onFirst = null) {
   ev.until = until;
   // 🧾 The version the asking page was rendered with: a copy of another version is stale however fresh its clock.
   const version = OFFLINE_COPY_VERSION.test(String(data.version || '')) ? String(data.version) : null;
+  // 🧩 The build the asking page runs. A copy from another build — or from before builds were recorded — is due again: its
+  // late files were never kept (`keepLoadedCode`). Unless the asking page is itself the older one (`ev.behind`).
+  const build = typeof data.build === 'string' && pageBuildIn(data.build) === data.build ? data.build : null;
+  const wholeFor = (key) =>
+    build === null || ev.behind === build || typeof ev.pages[key] !== 'number' || key.endsWith(`/${GUEST_HUB_ANSWER}`) ||
+    Boolean(ev.builds && ev.builds[key] === build);
+  const behindNow = (keys) => build !== null && keys.some((k) => ev.builds && ev.builds[k] && ev.builds[k] !== build);
+  const refusedBefore = refusedSpace;
   const failed = [];
   const absent = [];
   let unsealed = false;
@@ -1448,7 +1587,7 @@ async function saveOfflineCopies(data, onFirst = null) {
     for (const { key } of asked.slice(0, nFirst)) {
       const at = ev.pages[key];
       const sameVersion = version === null || (ev.versions && ev.versions[key] === version);
-      if (typeof at !== 'number' || !sameVersion) return;
+      if (typeof at !== 'number' || !sameVersion || behindNow([key])) return;
       firstAt = Math.min(firstAt, at);
     }
     reg2.events[eventId] = ev;
@@ -1464,7 +1603,7 @@ async function saveOfflineCopies(data, onFirst = null) {
     const { path, key, guest } = asked[i];
     const had = typeof ev.pages[key] === 'number' ? ev.pages[key] : ev.absent && ev.absent[key];
     const sameVersion = version === null || (ev.versions && ev.versions[key] === version);
-    const fresh = sameVersion && typeof had === 'number' && now - had < OFFLINE_AUTO_REFRESH_MS;
+    const fresh = sameVersion && wholeFor(key) && typeof had === 'number' && now - had < OFFLINE_AUTO_REFRESH_MS;
     if (!data.force && fresh && !(passDue && isGuestHubPage(guest))) continue;
     try {
       // A guest page follows a forward (the address move's `/<event>` → `/{username}/<event>`); `guestAnswerOf` keeps
@@ -1507,7 +1646,8 @@ async function saveOfflineCopies(data, onFirst = null) {
         sealedNow = true;
         for (const a of kept.passes || []) passesSeen.add(a);
       }
-    } catch {
+    } catch (err) {
+      noteRefusedSpace(err);
       failed.push(path);
     }
   }
@@ -1559,6 +1699,9 @@ async function saveOfflineCopies(data, onFirst = null) {
   } catch {
     // Best-effort: the registry no longer lists it, so it is never opened.
   }
+  const behind = behindNow(asked.map((x) => x.key));
+  if (behind) ev.behind = build;
+  else if (build !== null) delete ev.behind;
   await writeOfflineRegistry();
   // The mark speaks for every page asked (the OLDEST); a page this viewer cannot open counts at the time it was asked.
   let savedAt = Infinity;
@@ -1573,7 +1716,15 @@ async function saveOfflineCopies(data, onFirst = null) {
     savedAt = Math.min(savedAt, at);
   }
   if (!keptAny) savedAt = null;
-  return { ok: failed.length === 0 && savedAt !== null, savedAt: savedAt === Infinity ? null : savedAt, failed, absent };
+  return {
+    ok: failed.length === 0 && savedAt !== null && !behind,
+    savedAt: savedAt === Infinity ? null : savedAt,
+    failed,
+    absent,
+    // 💾 Why it did not land, when the phone knows: no room left, or this page is from before the last update.
+    ...(failed.length > 0 && refusedSpace > refusedBefore ? { full: true } : {}),
+    ...(behind ? { behind: true } : {}),
+  };
 }
 
 // The copy of `path` the current viewer keeps, or null. It is marked on its <html> element
@@ -1981,8 +2132,18 @@ self.addEventListener('message', (event) => {
     return;
   }
 
+  // 🧹 A guest's sign-out confirmed with no signal: nothing goes by, so the page says which one (`sign-out-holds.tsx`).
+  if (data.type === 'GUEST_SIGNED_OUT') {
+    const port = event.ports && event.ports[0];
+    const at = typeof data.path === 'string' ? sameOriginUrl(data.path) : null;
+    const forget = !DEV_HOST && at ? signOutForget({ mode: 'navigate' }, at) : null;
+    const done = () => port && port.postMessage({ ok: true });
+    event.waitUntil((forget && forget !== '*' ? eraseForSignOut(forget) : Promise.resolve()).then(done, done));
+    return;
+  }
+
   // 📶 THE SAVED COPY (see "THE SAVED COPY FOR A NO-SIGNAL VENUE"). Each answers on the message's port, if it sent one.
-  if (data.type === 'OFFLINE_SAVE' || data.type === 'OFFLINE_VIEWER' || data.type === 'OFFLINE_FORGET') {
+  if (data.type === 'OFFLINE_SAVE' || data.type === 'OFFLINE_CODE' || data.type === 'OFFLINE_VIEWER' || data.type === 'OFFLINE_FORGET') {
     const port = event.ports && event.ports[0];
     const reply = (result) => {
       try {
@@ -1994,6 +2155,14 @@ self.addEventListener('message', (event) => {
     if (DEV_HOST) {
       // A development host keeps nothing (see "A DEVELOPMENT HOST" above) — and says so.
       reply({ ok: false, dev: true, savedAt: null, failed: [] });
+      return;
+    }
+    // 💾 On a phone with no room at all even the list of what is kept cannot be written: that is said too.
+    const broke = (err) => reply({ ok: false, savedAt: null, failed: [], ...(isNoSpace(err) ? { full: true } : {}) });
+    if (data.type === 'OFFLINE_CODE') {
+      // Not behind the copies' lock: the first pages say "Saved" while the rest are still being asked for (M7).
+      const after = (work) => event.waitUntil(withOfflineLock(work).catch(() => undefined));
+      event.waitUntil(keepLoadedCode(data, after).then(reply, broke));
       return;
     }
     // 🎟 The page says whose it is (its viewer is drawn by the server: the seal's own rule) — its ticket may be opened to it.
@@ -2027,7 +2196,7 @@ self.addEventListener('message', (event) => {
               }
               return { ok: true };
             });
-    event.waitUntil(work.then(reply, () => reply({ ok: false, savedAt: null, failed: [] })));
+    event.waitUntil(work.then(reply, broke));
     return;
   }
 
@@ -2085,16 +2254,7 @@ self.addEventListener('fetch', (event) => {
 
   // 🧹 A sign-out goes by (any method — the guest's is a POST): erase what it signs out of. Never answered here.
   const forget = signOutForget(request, url);
-  if (forget) {
-    event.waitUntil(
-      Promise.all([
-        withOfflineLock(() => (forget === '*' ? forgetOfflineCopies() : forgetOfflineEvent(forget))).catch(() => undefined),
-        forgetGuestPages(forget === '*' ? null : forget).catch(() => undefined),
-        // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers.
-        forget === '*' ? forgetSupplierOffline() : Promise.resolve(false),
-      ]),
-    );
-  }
+  if (forget) event.waitUntil(eraseForSignOut(forget));
 
   if (request.method !== 'GET') return;
 

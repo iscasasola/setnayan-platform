@@ -14,6 +14,7 @@
  * 🔒 lib/event-group-chats.test.ts · tests/db/event-group-chats-and-a-private-line-to-several.db.test.ts
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readWhole } from '@/lib/read-whole';
 import { ROLE_LABELS, type GuestRole } from './guests';
 import { ROLE_GROUP_LABELS, roleGroupLabel, roleGroupOf, type RoleGroup } from './role-groups';
 import type { RoleNames } from './role-names';
@@ -243,7 +244,9 @@ export async function groupsToOpen(supabase: SupabaseClient, eventId: string): P
 
 /** The role groups the guest list holds, named (the caller's own session). `null` = the guest list could not be read. */
 async function roleGroupsOnTheList(supabase: SupabaseClient, eventId: string): Promise<RoleGroupChat[] | null> {
-  const guests = await supabase.from('guests').select('role, extra_roles').eq('event_id', eventId).is('deleted_at', null);
+  const guests = await readWhole(() =>
+    supabase.from('guests').select('role, extra_roles', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('id'),
+  );
   if (guests.error) {
     logQueryError('roleGroupsOnTheList (guests roles)', guests.error, { event_id: eventId }, 'graceful_degrade');
     return null;

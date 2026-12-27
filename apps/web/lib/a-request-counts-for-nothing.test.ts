@@ -46,7 +46,7 @@ test('computeGuestStats leaves requests out of every number', () => {
 test('the list readers read the ACCEPTED list by default; only the roster opts in', () => {
   const guests = read('lib/guests.ts');
   const fetch = guests.slice(guests.indexOf('export async function fetchGuestsByEventMeasured'));
-  assert.match(fetch.slice(0, 900), /if \(!opts\.includeRequests\) q = q\.neq\('entry_source', REQUEST_ENTRY_SOURCE\);/);
+  assert.match(fetch.slice(0, 1500), /if \(!opts\.includeRequests\) q = q\.neq\('entry_source', REQUEST_ENTRY_SOURCE\);/);
   const count = guests.slice(guests.indexOf('export async function countGuestsByEvent'));
   assert.match(count.slice(0, 700), /\.neq\('entry_source', REQUEST_ENTRY_SOURCE\)/, 'the guest total counts requests');
   // Exactly one caller opts in: the roster, which draws requests as their own rows.
@@ -65,7 +65,7 @@ test('the list readers read the ACCEPTED list by default; only the roster opts i
 /** Every reader that COUNTS or SEATS or PRINTS, and how many guest reads in it take the rule. */
 const SWEEP: Array<[file: string, reads: number, what: string]> = [
   ['lib/pax.ts', 1, 'the live headcount → final pax and every supplier price'],
-  ['lib/papic-limited.ts', 2, 'the Papic Limited per-guest price and its camera hand-out'],
+  ['lib/papic-limited.ts', 3, 'the Papic Limited per-guest price, its camera hand-out, and the second look before a camera goes off'],
   ['lib/print-set.server.ts', 1, 'printed passes'],
   ['app/dashboard/[eventId]/guests/checkin/page.tsx', 1, 'the door list'],
   ['app/dashboard/[eventId]/guests/souvenirs/page.tsx', 1, 'the souvenir table'],

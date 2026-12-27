@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { loadLiveScreen } from '../_lib/load-screen';
 import { forgetLiveScreen } from '../actions';
+import { screenStamp } from '../_lib/screen-stamp';
 import { ScreenStage } from './screen-stage';
 
 /**
@@ -36,5 +37,5 @@ export default async function LiveScreenPage() {
     );
   }
 
-  return <ScreenStage loaded={loaded} />;
+  return <ScreenStage loaded={loaded} stamp={screenStamp(loaded)} />;
 }

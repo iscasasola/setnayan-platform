@@ -29,6 +29,8 @@
 
 import type { PapicMark } from '../papic-photo-mark';
 import {
+  SHOT_TTL_MS,
+  agesOut,
   backoffMs,
   chipState,
   classifyAnswer,
@@ -49,8 +51,7 @@ import type { LocalPiece } from './store';
 import type { LaneAnswer } from './lanes';
 import { isPhasePending, isPhaseRefused, putTimeoutMs, type PapicTransport, type PhaseResult, type PhaseSender } from './transport';
 
-/** How long a saved shot may wait before the phone gives up on it (= the old queue's TTL). */
-export const SHOT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export { SHOT_TTL_MS };
 export const PARALLEL_PUTS = 2;
 /**
  * The small pieces are made only after the camera has been quiet this long, so
@@ -181,6 +182,8 @@ export interface UploaderDeps {
   outcomes?: {
     note: (shotId: string, outcome: ShotOutcome) => void;
     read: (shotId: string) => ShotOutcome | null;
+    /** A PHOTO left this phone without reaching the event: the page says so once (lib/papic-upload/lost.ts). */
+    lost?: (shot: QueuedShot, code: string) => void;
   };
   /** "Try again" on a page that is not the elected sender: take the send over from the tab holding it. */
   takeOver?: () => void;
@@ -246,6 +249,8 @@ export interface NewShot {
   adopted?: boolean;
   /** 📷 The chapter the camera showed at the shutter (see QueuedShot.chapterId). */
   chapterId?: string | null;
+  /** 📸 The supplier's shot this photo is for (see QueuedShot.scan). */
+  scan?: QueuedShot['scan'];
   /** 📲 Added from the phone's gallery (see QueuedShot.source). */
   source?: 'phone' | null;
   /** 📍 Seat lane: the location at the shutter (see QueuedShot.geo). */
@@ -510,6 +515,7 @@ export class PapicUploader {
       chapterId: input.chapterId ?? null,
       source: input.source === 'phone' ? 'phone' : null,
       ...(input.lane === 'seat' && input.geo ? { geo: input.geo } : {}),
+      ...(input.lane === 'seat' && input.scan ? { scan: input.scan } : {}),
     };
     const type = input.primary.type || (input.media === 'clip' ? 'video/mp4' : 'image/jpeg');
     const kept = this.memBlobs.size;
@@ -571,6 +577,24 @@ export class PapicUploader {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * 🗑 The person removes shots the event would not take. Only shots with a refusal written on them, and only on a page
+   * that speaks for whoever took them (`canSend`): never one that may still go, never someone else's. Returns how many.
+   */
+  async removeKept(ids: readonly string[]): Promise<number> {
+    let n = 0;
+    for (const id of ids) {
+      const s = this.shots.get(id);
+      if (!s || !s.keptReason || !this.canSend(s)) continue;
+      this.shots.delete(id);
+      for (const p of ALL_PIECES) this.memBlobs.delete(`${id}:${p}`);
+      await this.deps.store.deleteShot(s, ALL_PIECES).catch(() => {});
+      n += 1;
+    }
+    this.notify();
+    return n;
   }
 
   /** Wake the loop (a trigger: shot, online, visible, open). Clears back-off. */
@@ -817,9 +841,7 @@ export class PapicUploader {
   private expireOld(): void {
     const nowMs = this.deps.now();
     for (const s of [...this.shots.values()]) {
-      // A shot KEPT for a refusal (the window, put-away) or waiting for its own
-      // camera is never aged out — "kept on this phone" means kept.
-      if (s.hold === 'kept' || s.hold === 'context' || s.keptReason || s.adopted) continue;
+      if (!agesOut(s)) continue;
       // Only the original left: the photo itself reached the event, so say just that the original was not sent.
       if (nowMs - s.queuedAtMs > SHOT_TTL_MS) void this.drop(s, currentPhase(s) === 'full' ? ORIGINAL_EXPIRED : 'expired', null);
     }
@@ -1194,6 +1216,8 @@ export class PapicUploader {
     this.shots.delete(shot.id);
     this.refused = { count: (this.refused?.count ?? 0) + 1, reason: worseRefusal(this.refused?.reason ?? null, code) };
     this.deps.outcomes?.note(shot.id, { kind: 'refused', code });
+    // Only its original was left: the photo itself is at the event, nothing is lost.
+    if (code !== ORIGINAL_EXPIRED) this.deps.outcomes?.lost?.(shot, code);
     for (const p of ALL_PIECES) this.memBlobs.delete(`${shot.id}:${p}`);
     await this.deps.store.deleteShot(shot, ALL_PIECES).catch(() => {});
     this.emit({ type: 'refused', shot, code, body });

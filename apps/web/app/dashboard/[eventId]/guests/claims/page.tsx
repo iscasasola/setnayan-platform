@@ -1,4 +1,5 @@
 import { eventRowOnce } from '@/lib/event-row-once';
+import { readWhole } from '@/lib/read-whole';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
@@ -121,13 +122,16 @@ export default async function RequestsPage({ params, searchParams }: Props) {
   // ⚠ `data: null`, `?? []` turns it into an empty list, and that sentence
   // ⚠ would be printed to a couple who has people waiting — who then never get
   // ⚠ an answer. Bind the error and gate the claim on whether the read happened.
-  const { data: rowsRaw, error: rowsError } = await supabase
-    .from('guests')
-    .select(`${ENTOURAGE_COLUMNS}, email, mobile, rsvp_status, notes, created_at`)
-    .eq('event_id', eventId)
-    .eq('entry_source', 'self_added_unlisted')
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false });
+  const { data: rowsRaw, error: rowsError } = await readWhole(() =>
+    supabase
+      .from('guests')
+      .select(`${ENTOURAGE_COLUMNS}, email, mobile, rsvp_status, notes, created_at`, { count: 'exact' })
+      .eq('event_id', eventId)
+      .eq('entry_source', 'self_added_unlisted')
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .order('id'),
+  );
 
   if (rowsError) {
     logQueryError('RequestsPage.requests', rowsError, { event_id: eventId }, 'graceful_degrade');
@@ -152,14 +156,16 @@ export default async function RequestsPage({ params, searchParams }: Props) {
   let candidates: Candidate[] = [];
   let candidatesMeasured = true;
   if (rows.length > 0) {
-    const { data: candRaw, error: candError } = await supabase
-      .from('guests')
-      .select('guest_id, first_name, last_name, display_name, role, extra_roles, middle_name, name_suffix')
-      .eq('event_id', eventId)
-      .eq('entry_source', 'host_seeded')
-      .is('deleted_at', null)
-      .order('last_name', { ascending: true })
-      .limit(500);
+    const { data: candRaw, error: candError } = await readWhole(() =>
+      supabase
+        .from('guests')
+        .select('guest_id, first_name, last_name, display_name, role, extra_roles, middle_name, name_suffix', { count: 'exact' })
+        .eq('event_id', eventId)
+        .eq('entry_source', 'host_seeded')
+        .is('deleted_at', null)
+        .order('last_name', { ascending: true })
+        .order('id'),
+    );
     if (candError) {
       logQueryError('RequestsPage.mergeCandidates', candError, { event_id: eventId }, 'graceful_degrade');
     }
@@ -168,11 +174,9 @@ export default async function RequestsPage({ params, searchParams }: Props) {
 
     // Read with the admin client — the couple's own session may not see other
     // people's memberships — AFTER the couple check above.
-    const { data: boundRaw, error: boundError } = await createAdminClient()
-      .from('event_members')
-      .select('guest_id')
-      .eq('event_id', eventId)
-      .not('guest_id', 'is', null);
+    const { data: boundRaw, error: boundError } = await readWhole(() =>
+      createAdminClient().from('event_members').select('guest_id', { count: 'exact' }).eq('event_id', eventId).not('guest_id', 'is', null).order('id'),
+    );
     if (boundError) {
       logQueryError('RequestsPage.linked', boundError, { event_id: eventId }, 'graceful_degrade');
       candidatesMeasured = false;

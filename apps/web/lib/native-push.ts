@@ -62,8 +62,8 @@ async function listen(cap: CapacitorGlobal, event: string, cb: (d: unknown) => v
   return await add(event, cb);
 }
 
-/** Register with APNs and save the token. Resolves 'on' only once the server holds the row. */
-async function registerAndSave(cap: CapacitorGlobal): Promise<'on' | 'off'> {
+/** Register with APNs and hand its token on (`save`: by default the row is saved). 'on' only once the server answered yes. */
+async function registerAndSave(cap: CapacitorGlobal, save: (token: string) => Promise<{ ok: boolean }> = (token) => savePushSubscription({ apnsToken: token })): Promise<'on' | 'off'> {
   let done: (v: 'on' | 'off') => void = () => {};
   const result = new Promise<'on' | 'off'>((resolve) => {
     done = resolve;
@@ -71,7 +71,7 @@ async function registerAndSave(cap: CapacitorGlobal): Promise<'on' | 'off'> {
   const handles = await Promise.all([
     listen(cap, 'registration', (d) => {
       const token = (d as { value?: string } | null)?.value ?? '';
-      void savePushSubscription({ apnsToken: token }).then((r) => done(r.ok ? 'on' : 'off'), () => done('off'));
+      void save(token).then((r) => done(r.ok ? 'on' : 'off'), () => done('off'));
     }),
     listen(cap, 'registrationError', () => done('off')),
   ]);
@@ -106,6 +106,18 @@ export async function refreshNativePushToken(): Promise<void> {
   if (!cap) return;
   if ((await nativePushPermission()) !== 'granted') return;
   await registerAndSave(cap).catch(() => 'off');
+}
+
+/** This iPhone's address for alerts, as it is saved — or null where they are not allowed. Saves nothing, never prompts. */
+export async function nativePushAddress(): Promise<string | null> {
+  const cap = capacitor();
+  if (!cap || (await nativePushPermission()) !== 'granted') return null;
+  let address: string | null = null;
+  await registerAndSave(cap, async (token) => {
+    address = token.toLowerCase() || null;
+    return { ok: true };
+  });
+  return address;
 }
 
 /** A tapped notification → its own screen (the template's `url`, same-origin paths only). */

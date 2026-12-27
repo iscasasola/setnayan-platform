@@ -94,7 +94,7 @@ const NOTHING: unknown = new Proxy(function () {}, {
 /** A read chain that answers `rows` however it is narrowed (the loader's `.select().eq().is().neq().eq().order()`). */
 const answers = (rows: unknown): unknown =>
   new Proxy(function () {}, {
-    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows, error: null }) : answers(rows)),
+    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows, error: null, count: [rows].flat().length }) : answers(rows)),
     apply: () => answers(rows),
   });
 const ADMIN = new Proxy(

@@ -84,7 +84,7 @@ const MUST_HAVE_A_DOOR: { segment: string; whatIsLost: string }[] = [
   },
   {
     segment: 'hosts',
-    whatIsLost: 'a helper without the guest list cannot see what they may do (everyone else lands on the guest list)',
+    whatIsLost: 'a helper cannot see what they may do (the couple and their coordinator land on the guest list)',
   },
   {
     segment: 'refer',
@@ -100,8 +100,8 @@ const MUST_HAVE_A_DOOR: { segment: string; whatIsLost: string }[] = [
  * a page that is not a row must PROVE its door in a mounted surface instead:
  *
  *   hosts → since the Hosts fold (owner 2026-09-30) `/hosts` is REDIRECT-ONLY:
- *           anyone holding the guest list lands on it (a rail row), and the
- *           one viewer it still draws for — a helper without the guest list —
+ *           the couple and their coordinator land on the guest list (a rail row),
+ *           and the one viewer it still draws for — a helper with a seat of their own —
  *           reaches it from the People roster's "Running the day with you";
  *   refer → inside Help (owner 7 Nov 2026: the Refer a couple tile, "NO NEED";
  *           spec S3: its destination "stays reachable inside Help"): the event
@@ -145,7 +145,7 @@ const MOVED_DOOR: Record<string, (railHrefs: string[]) => boolean> = {
   hosts: (railHrefs) =>
     railHrefs.includes('/dashboard/EVT123/guests') &&
     read('app/dashboard/[eventId]/hosts/page.tsx').includes(
-      "if (!isDelegateWithoutArea(viewer, 'guest_list')) redirect(`/dashboard/${eventId}/guests`);",
+      "if (viewer.isCouple || (!isDelegateWithoutArea(viewer, 'guest_list') && (await limitedHelperRefusal(eventId, null)) === null)) {",
     ) &&
     PEOPLE_GROUP_COPY.hosts.path === 'hosts',
   refer: () =>

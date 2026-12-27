@@ -25,6 +25,7 @@ import 'server-only';
  */
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readWhole } from '@/lib/read-whole';
 import { startAhead } from '@/lib/start-ahead';
 import {
   storyDayWindow,
@@ -954,14 +955,17 @@ async function loadTableHeat(
   };
   const shots: Shot[] = [];
   try {
-    const { data, error } = await admin
-      .from('papic_photos')
-      .select('photo_id, r2_object_key, captured_at, paparazzi_seat_id, captured_by_person_id')
-      .eq('event_id', args.eventId)
-      .eq('photo_type', 'photo')
-      .is('hidden_at', null)
-      .eq('moderation_state', 'clean')
-      .or(clause);
+    const { data, error } = await readWhole(() =>
+      admin
+        .from('papic_photos')
+        .select('photo_id, r2_object_key, captured_at, paparazzi_seat_id, captured_by_person_id', { count: 'exact' })
+        .eq('event_id', args.eventId)
+        .eq('photo_type', 'photo')
+        .is('hidden_at', null)
+        .eq('moderation_state', 'clean')
+        .or(clause)
+        .order('photo_id'),
+    );
     if (error) console.error('[supabase-error] app/[slug]/_components/story/spine-data.ts · from:papic_photos.select', error);
     if (error) return [];
     for (const r of (data ?? []) as Array<Record<string, unknown>>) {

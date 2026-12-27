@@ -122,8 +122,6 @@ function labPhoto(i: number): GalleryPhoto {
     kind: i % 11 === 4 ? 'clip' : 'photo',
     playUrl: null,
     source: i % 9 === 3 || i % 9 === 8 ? 'vendor' : 'guest',
-    tagged: false,
-    tagSource: 'untagged',
     capturedAt: new Date(Date.UTC(2026, 11, 12, 12, 0) - i * 240_000).toISOString(),
     // 📅 Taken across three days (owner 13 Dec 2026, the album by day): older photos added by hand, the shower, the wedding.
     takenAt: new Date(

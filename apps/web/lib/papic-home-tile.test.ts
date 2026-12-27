@@ -58,6 +58,7 @@ function makeDb(counts: Counts) {
     const chain: Record<string, unknown> = {
       select: () => chain,
       eq: () => chain,
+      gte: () => chain,
       is: () => chain,
       // The event row (the Papic answer) — read with `.maybeSingle()`.
       maybeSingle: () =>

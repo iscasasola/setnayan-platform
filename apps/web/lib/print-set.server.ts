@@ -997,16 +997,18 @@ export async function passGuestRows(eventId: string, ticketsOnly: boolean): Prom
   /* ⚡ ONE read per render (speed pass 2026-11-14): the pass list and the QR list ask the SAME query — `ticketsOnly`
      only filters afterwards — so both share one answer (`askedOnce`; a failure is handed to both, each still logs). */
   const { data, error } = await askedOnce(admin, 'print-set.passGuestRows', [eventId], () =>
-    Promise.resolve(
+    readWhole(() =>
       admin
         .from('guests')
         // The canonical entourage columns (the dup-rule guard's reference list) + the QR token.
-        .select(`${ENTOURAGE_COLUMNS}, qr_token, event_id, rsvp_status, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, passed_away, deleted_at, side, group_category`)
+        .select(`${ENTOURAGE_COLUMNS}, qr_token, event_id, rsvp_status, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, passed_away, deleted_at, side, group_category`, { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
         // 🛂 No pass for a request until Keep or Link.
         .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-        .order('last_name', { ascending: true }),
+        .order('last_name', { ascending: true })
+        // Within one surname: as they were added.
+        .order('id'),
     ),
   );
   if (error) {

@@ -12,6 +12,7 @@ import {
 import { readR2Object, uploadFileToDrive } from '@/lib/drive-upload';
 import { emitNotification } from '@/lib/notification-emit';
 import { formatCount } from '@/lib/format-number';
+import { readAllPages } from '@/lib/read-all-pages';
 import { pointsAtAPreview } from '@/lib/papic-upload/tiers';
 import { routes } from '@/lib/routes';
 
@@ -39,6 +40,81 @@ import { routes } from '@/lib/routes';
 
 const MAX_ATTEMPTS = 5;
 const TOKEN_REFRESH_THRESHOLD_MS = 5 * 60 * 1000; // refresh within 5 min of expiry
+
+type Row = Record<string, unknown>;
+
+/**
+ * A list read to its end, or an error — never the first 1,000 rows as if they were all. Each page starts after the last id
+ * of the one before, so a row that comes or goes while it is read cannot push another one out of sight.
+ */
+async function toTheEnd(
+  key: string,
+  page: (after: string | null, size: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null; count: number | null }>,
+): Promise<{ rows: Row[]; error: string | null }> {
+  let after: string | null = null;
+  const { rows, error, complete } = await readAllPages(async (from, to) => {
+    const { data, error: pageErr, count } = await page(after, to - from + 1);
+    after = ((data?.at(-1) as Row | undefined)?.[key] as string | undefined) ?? after;
+    // `count` is what is left from here on, this page included.
+    return { rows: data, error: pageErr?.message ?? null, total: typeof count === 'number' ? from + count : null };
+  });
+  return { rows: rows as Row[], error: error ?? (complete ? null : 'not_read_to_the_end') };
+}
+
+type Admin = ReturnType<typeof createAdminClient>;
+
+/**
+ * 🛡 WHICH PHOTOS MAY GO TO THE COUPLE'S DRIVE — one rule, asked twice: when the release is written down, and again just
+ * before each photo is copied (`stillMayGo`). Screened and not taken back; and its file has arrived.
+ */
+const seatPhotosThatMayGo = (admin: Admin, eventId: string) =>
+  admin
+    .from('papic_photos')
+    .select('photo_id, r2_object_key, size_bytes, thumb_r2_key', { count: 'exact' })
+    .eq('event_id', eventId)
+    .eq('moderation_state', 'clean')
+    .is('hidden_at', null);
+const guestPhotosThatMayGo = (admin: Admin, eventId: string) =>
+  admin
+    .from('papic_guest_captures')
+    .select('capture_id, r2_object_key, orig_bytes, thumb_r2_key, tile_r2_key', { count: 'exact' })
+    .eq('event_id', eventId)
+    .eq('moderation_state', 'clean')
+    .is('hidden_at', null)
+    .not('r2_object_key', 'is', null);
+const seatFileArrived = (p: Row) => !pointsAtAPreview(p.r2_object_key, [p.thumb_r2_key]);
+const guestFileArrived = (p: Row) => !pointsAtAPreview(p.r2_object_key, [p.thumb_r2_key, p.tile_r2_key]);
+
+/** The same rule for one photo, now. `null`: we could not read it — it is not sent, and asked again next time. */
+async function stillMayGo(admin: Admin, eventId: string, sourceTable: string, sourceId: string): Promise<boolean | null> {
+  const seat = sourceTable === 'papic_photos';
+  const { data, error } = seat
+    ? await seatPhotosThatMayGo(admin, eventId).eq('photo_id', sourceId).maybeSingle()
+    : await guestPhotosThatMayGo(admin, eventId).eq('capture_id', sourceId).maybeSingle();
+  if (error) {
+    console.error('[supabase-error] lib/photo-delivery-release.ts · the photo before it is copied', error);
+    return null;
+  }
+  return data !== null && (seat ? seatFileArrived : guestFileArrived)(data);
+}
+
+/** On a file of a release that was no longer to be sent when its turn came. Never why, never whose. */
+const LEFT_OUT = 'left_out';
+
+/** How many files of one release were left out. `null`: not read. */
+export async function filesLeftOut(admin: Admin, jobId: string): Promise<number | null> {
+  const { count, error } = await admin
+    .from('photo_delivery_artifacts')
+    .select('artifact_id', { count: 'exact', head: true })
+    .eq('job_id', jobId)
+    .is('drive_file_id', null)
+    .eq('last_error_text', LEFT_OUT);
+  if (error) console.error('[supabase-error] lib/photo-delivery-release.ts · files left out', error);
+  return error ? null : (count ?? 0);
+}
+
+/** How many files one request writes down. */
+const ARTIFACTS_PER_REQUEST = 500;
 
 type EnqueueResult =
   | { ok: true; jobId: string; totalFiles: number; alreadyComplete: boolean }
@@ -78,33 +154,44 @@ export async function enqueueRelease(input: {
   //    row whose r2_object_key still names its phone-made THUMBNAIL (or tile) is
   //    not a deliverable yet — its display copy / original has not arrived. It
   //    is skipped, not released as a 320 px file; the next release picks it up.
-  const [seatRes, guestRes] = await Promise.all([
-    admin
-      .from('papic_photos')
-      .select('photo_id, r2_object_key, size_bytes, thumb_r2_key')
-      .eq('event_id', input.eventId)
-      .eq('moderation_state', 'clean')
-      .is('hidden_at', null),
-    admin
-      .from('papic_guest_captures')
-      .select('capture_id, r2_object_key, orig_bytes, thumb_r2_key, tile_r2_key')
-      .eq('event_id', input.eventId)
-      .eq('moderation_state', 'clean')
-      .is('hidden_at', null)
-      .not('r2_object_key', 'is', null),
+  const [seatRes, guestRes, copiedRes, arrivedRes] = await Promise.all([
+    toTheEnd('photo_id', (after, size) => {
+      const q = seatPhotosThatMayGo(admin, input.eventId);
+      return (after ? q.gt('photo_id', after) : q).order('photo_id', { ascending: true }).limit(size);
+    }),
+    toTheEnd('capture_id', (after, size) => {
+      const q = guestPhotosThatMayGo(admin, input.eventId);
+      return (after ? q.gt('capture_id', after) : q).order('capture_id', { ascending: true }).limit(size);
+    }),
+    // Phase 2 dedup: skip media the Drive-copy auto-sync feeder already copied
+    // (both write to the same events.photo_delivery_folder_id), so a manual
+    // "Release to Drive" never produces a duplicate file. Match on r2_object_key.
+    // 🔒 Not read, or not to its end, NOTHING is sent: a file it does not name
+    // could be in the couple's Drive already.
+    toTheEnd('artifact_id', (after, size) => {
+      const q = admin
+        .from('drive_copy_artifacts')
+        .select('artifact_id, r2_object_key', { count: 'exact' })
+        .eq('event_id', input.eventId)
+        .not('drive_file_id', 'is', null);
+      return (after ? q.gt('artifact_id', after) : q).order('artifact_id', { ascending: true }).limit(size);
+    }),
+    // What an earlier release sent already is no part of this one: its counts are of the files it sends itself.
+    toTheEnd('artifact_id', (after, size) => {
+      const q = admin
+        .from('photo_delivery_artifacts')
+        .select('artifact_id, source_table, source_photo_id', { count: 'exact' })
+        .eq('event_id', input.eventId)
+        .not('drive_file_id', 'is', null);
+      return (after ? q.gt('artifact_id', after) : q).order('artifact_id', { ascending: true }).limit(size);
+    }),
   ]);
-  if (seatRes.error) return { ok: false, reason: `papic_photos_query:${seatRes.error.message.slice(0, 64)}` };
-  if (guestRes.error) return { ok: false, reason: `papic_guest_captures_query:${guestRes.error.message.slice(0, 64)}` };
-
-  // Phase 2 dedup: skip media the Drive-copy auto-sync feeder already copied
-  // (both write to the same events.photo_delivery_folder_id), so a manual
-  // "Release to Drive" never produces a duplicate file. Match on r2_object_key.
-  const { data: copiedRows } = await admin
-    .from('drive_copy_artifacts')
-    .select('r2_object_key')
-    .eq('event_id', input.eventId)
-    .not('drive_file_id', 'is', null);
-  const copiedKeys = new Set((copiedRows ?? []).map((r) => r.r2_object_key as string));
+  if (seatRes.error) return { ok: false, reason: `papic_photos_query:${seatRes.error.slice(0, 64)}` };
+  if (guestRes.error) return { ok: false, reason: `papic_guest_captures_query:${guestRes.error.slice(0, 64)}` };
+  if (copiedRes.error) return { ok: false, reason: `drive_copy_artifacts_query:${copiedRes.error.slice(0, 64)}` };
+  if (arrivedRes.error) return { ok: false, reason: `photo_delivery_artifacts_query:${arrivedRes.error.slice(0, 64)}` };
+  const arrived = new Set(arrivedRes.rows.map((r) => `${r.source_table as string}:${r.source_photo_id as string}`));
+  const copiedKeys = new Set(copiedRes.rows.map((r) => r.r2_object_key as string));
 
   // Unified deliverable list — one shape across both source tables. source_table
   // + source_id key the join row so seat and guest rows for the same event never
@@ -116,25 +203,25 @@ export async function enqueueRelease(input: {
     sizeBytes: number | null;
   };
   const deliverables: Deliverable[] = [
-    ...((seatRes.data ?? [])
+    ...(seatRes.rows
       .filter((p) => !copiedKeys.has(p.r2_object_key as string))
-      .filter((p) => !pointsAtAPreview(p.r2_object_key, [p.thumb_r2_key]))
+      .filter(seatFileArrived)
       .map((p) => ({
         sourceTable: 'papic_photos' as const,
         sourceId: p.photo_id as string,
         r2Key: p.r2_object_key as string,
         sizeBytes: (p.size_bytes as number | null) ?? null,
       }))),
-    ...((guestRes.data ?? [])
+    ...(guestRes.rows
       .filter((p) => !copiedKeys.has(p.r2_object_key as string))
-      .filter((p) => !pointsAtAPreview(p.r2_object_key, [p.thumb_r2_key, p.tile_r2_key]))
+      .filter(guestFileArrived)
       .map((p) => ({
         sourceTable: 'papic_guest_captures' as const,
         sourceId: p.capture_id as string,
         r2Key: p.r2_object_key as string,
         sizeBytes: (p.orig_bytes as number | null) ?? null,
       }))),
-  ];
+  ].filter((d) => !arrived.has(`${d.sourceTable}:${d.sourceId}`));
 
   const totalFiles = deliverables.length;
   const totalBytes = deliverables.reduce((acc, p) => acc + (Number(p.sizeBytes) || 0), 0);
@@ -181,15 +268,23 @@ export async function enqueueRelease(input: {
     source_photo_id: p.sourceId,
     r2_object_key: p.r2Key,
     size_bytes: p.sizeBytes,
+    // A new release tries every file again, one that failed or was left out before too.
+    attempt_count: 0,
+    last_error_text: null,
   }));
-  const { error: artErr } = await admin
-    .from('photo_delivery_artifacts')
-    .upsert(artifactRows, {
-      onConflict: 'event_id,source_table,source_photo_id',
-      ignoreDuplicates: false,
-    });
-  if (artErr) {
-    return { ok: false, reason: `artifact_upsert:${artErr.message.slice(0, 64)}` };
+  for (let i = 0; i < artifactRows.length; i += ARTIFACTS_PER_REQUEST) {
+    const { error: artErr } = await admin
+      .from('photo_delivery_artifacts')
+      .upsert(artifactRows.slice(i, i + ARTIFACTS_PER_REQUEST), {
+        onConflict: 'event_id,source_table,source_photo_id',
+        ignoreDuplicates: false,
+      });
+    if (artErr) {
+      // Part of the list is not a release: this one is closed, and pressing again writes the whole list.
+      const { error: closeErr } = await admin.from('photo_delivery_jobs').update({ status: 'failed' }).eq('job_id', jobId);
+      if (closeErr) console.error('[supabase-error] lib/photo-delivery-release.ts · from:photo_delivery_jobs.update', closeErr);
+      return { ok: false, reason: `artifact_upsert:${artErr.message.slice(0, 64)}` };
+    }
   }
 
   // 6. Flip event status + stamp release.
@@ -236,7 +331,7 @@ export async function processBatchForEvent(input: {
   // 2. Pull pending artifacts (drive_file_id IS NULL AND attempt_count < cap).
   const { data: artifacts } = await admin
     .from('photo_delivery_artifacts')
-    .select('artifact_id, source_photo_id, r2_object_key, size_bytes, attempt_count')
+    .select('artifact_id, source_table, source_photo_id, r2_object_key, size_bytes, attempt_count')
     .eq('event_id', input.eventId)
     .is('drive_file_id', null)
     .lt('attempt_count', MAX_ATTEMPTS)
@@ -286,11 +381,28 @@ export async function processBatchForEvent(input: {
   //    photo sizes; can revisit once we measure real-world batch latency.)
   let uploaded = 0;
   let failed = 0;
+  // Files given up on in this batch, not tries: the couple reads this number.
+  let gaveUp = 0;
   let uploadedBytesDelta = 0;
+  let unread = false;
 
   for (const art of artifacts) {
     const r2Key = art.r2_object_key as string;
     const sourcePhotoId = art.source_photo_id as string;
+    // 🛡 Its state now, not at the press: taken back or held back since, it does not go.
+    const go = await stillMayGo(admin, input.eventId, art.source_table as string, sourcePhotoId);
+    if (go === null) {
+      unread = true;
+      break;
+    }
+    if (!go) {
+      const { error: outErr } = await admin
+        .from('photo_delivery_artifacts')
+        .update({ attempt_count: MAX_ATTEMPTS, last_error_text: LEFT_OUT, last_error_at: new Date().toISOString() })
+        .eq('artifact_id', art.artifact_id);
+      if (outErr) console.error('[supabase-error] lib/photo-delivery-release.ts · from:photo_delivery_artifacts.update', outErr);
+      continue;
+    }
     try {
       const bytes = await readR2Object(r2Key);
       const driveFileId = await uploadFileToDrive({
@@ -310,6 +422,7 @@ export async function processBatchForEvent(input: {
       uploadedBytesDelta += bytes.byteLength;
     } catch (e) {
       failed++;
+      if ((art.attempt_count as number) + 1 >= MAX_ATTEMPTS) gaveUp++;
       const msg = (e as Error).message.slice(0, 500);
       await admin
         .from('photo_delivery_artifacts')
@@ -324,7 +437,7 @@ export async function processBatchForEvent(input: {
 
   // 7. Roll job counters + event progress.
   const newUploadedFiles = (job.uploaded_files as number) + uploaded;
-  const newFailedFiles = (job.failed_files as number) + failed;
+  const newFailedFiles = (job.failed_files as number) + gaveUp;
   const newUploadedBytes = (job.uploaded_bytes as number) + uploadedBytesDelta;
   const total = (job.total_files as number) || 1;
   const progressPct = Math.min(100, Math.floor((newUploadedFiles / total) * 100));
@@ -346,6 +459,9 @@ export async function processBatchForEvent(input: {
       photo_delivery_failed_count: newFailedFiles,
     })
     .eq('event_id', input.eventId);
+
+  // A photo's state could not be read: nothing more now. The release stays open and the next run goes on.
+  if (unread) return { eventId: input.eventId, uploaded, failed, remaining: artifacts.length, status: 'idle' };
 
   // 8. If the batch was smaller than batchSize, we're at the tail —
   //    finalize to either 'complete' or 'failed' depending on residual.
@@ -391,7 +507,16 @@ async function finalizeJob(input: {
     .is('drive_file_id', null)
     .gte('attempt_count', MAX_ATTEMPTS);
 
-  const status: 'complete' | 'failed' = (terminalFails ?? 0) > 0 ? 'failed' : 'complete';
+  // A file left out is not a failure; one of an earlier release is counted there.
+  const { count: leftOutHere } = await admin
+    .from('photo_delivery_artifacts')
+    .select('artifact_id', { count: 'exact', head: true })
+    .eq('event_id', input.eventId)
+    .is('drive_file_id', null)
+    .eq('last_error_text', LEFT_OUT);
+  const failedFiles = Math.max(0, (terminalFails ?? 0) - (leftOutHere ?? 0));
+
+  const status: 'complete' | 'failed' = failedFiles > 0 ? 'failed' : 'complete';
   const nowIso = new Date().toISOString();
   await admin
     .from('photo_delivery_jobs')
@@ -402,6 +527,7 @@ async function finalizeJob(input: {
     .update({
       photo_delivery_status: status,
       photo_delivery_completed_at: nowIso,
+      photo_delivery_failed_count: failedFiles,
       ...(status === 'complete' ? { photo_delivery_progress_pct: 100 } : {}),
     })
     .eq('event_id', input.eventId);
@@ -409,10 +535,13 @@ async function finalizeJob(input: {
   // Fire couple-side notifications + emails once per job. notification_sent_at
   // is the idempotency guard — repeated finalizeJob calls (e.g. on every
   // empty-batch tick after a job already finalized) won't fan out again.
-  await fanOutFinalizationNotice({ eventId: input.eventId, jobId: input.jobId, finalStatus: status, failedCount: terminalFails ?? 0 });
+  await fanOutFinalizationNotice({ eventId: input.eventId, jobId: input.jobId, finalStatus: status, failedCount: failedFiles });
 
   return { eventId: input.eventId, uploaded: 0, failed: 0, remaining: 0, status };
 }
+
+/** "2 were left out. " — the count alone; nothing when none were. */
+export const leftOutWords = (n: number) => (n > 0 ? `${formatCount(n)} ${n === 1 ? 'was' : 'were'} left out. ` : '');
 
 async function fanOutFinalizationNotice(input: {
   eventId: string;
@@ -462,7 +591,9 @@ async function fanOutFinalizationNotice(input: {
     const body =
       `${formatCount(uploaded)} of ${formatCount(total)} photo${total === 1 ? '' : 's'} uploaded to ` +
       (folderName ? `“${folderName}” in ` : '') +
-      `your Drive. Open the panel to see the folder link or push a re-delivery if more photos come in.`;
+      `your Drive. ` +
+      leftOutWords((await filesLeftOut(admin, input.jobId)) ?? 0) +
+      `Open the panel to see the folder link or push a re-delivery if more photos come in.`;
     for (const userId of recipients) {
       await emitNotification({
         userId,
@@ -476,6 +607,7 @@ async function fanOutFinalizationNotice(input: {
     const title = 'Photo delivery hit a snag';
     const body =
       `${formatCount(input.failedCount)} photo${input.failedCount === 1 ? '' : 's'} couldn’t be uploaded for ${displayName} after 5 retries. ` +
+      leftOutWords((await filesLeftOut(admin, input.jobId)) ?? 0) +
       `Open the panel to review the failures, redeliver, or disconnect and reconnect Drive.`;
     for (const userId of recipients) {
       await emitNotification({

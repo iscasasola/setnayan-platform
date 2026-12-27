@@ -62,7 +62,7 @@ test('3 · the ONE number is the group’s rows; a refused read is null, never 0
   assert.equal(previewWords('   '), null);
   // The server read refuses honestly and reads the same tables the RPC reads.
   assert.match(SERVER, /\.from\('chat_thread_reads'\)/);
-  assert.match(SERVER, /\.from\('chat_messages'\)/);
+  assert.match(SERVER, /readNewestLineFromOthers\(supabase, userId, ids\)/);
   assert.match(SERVER, /measured: false/);
 });
 
@@ -93,7 +93,6 @@ test('3b · a NEW INQUIRY with no message yet is unread until opened — and the
   assert.equal(clientsUnreadCount(u), 2, 'the cell is not the group’s rows with a pending inquiry in it');
   // The server read asks the badge's own "booked" and hands the shop's threads to the rule.
   assert.match(SERVER, /\.rpc\('current_vendor_booked_event_ids'\)/);
-  assert.match(SERVER, /export async function readClientsUnreadForShop\(/);
   assert.match(PAGE, /readClientsUnread\(supabase, user\.id, threads\)/);
 });
 

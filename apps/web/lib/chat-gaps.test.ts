@@ -108,7 +108,10 @@ test('1 · only the Chat view marks: the picked client keeps ONE MarkReadWhenSho
 
 test('1 · the browser’s own unread mirror drops NULL senders too', () => {
   const inbox = read('lib/couple-inbox.ts');
-  assert.equal((inbox.match(/\.not\('sender_user_id', 'is', null\)\s*\.neq\('sender_user_id', userId\)/g) ?? []).length, 2);
+  assert.equal((inbox.match(/\.not\('sender_user_id', 'is', null\)\s*\.neq\('sender_user_id', userId\)/g) ?? []).length, 1);
+  // The lists' half asks through the one shared reader (lib/newest-line-from-others.ts), which drops NULL itself.
+  assert.match(inbox, /readNewestLineFromOthers\(supabase, userId, threadIds\)/);
+  assert.match(read('lib/newest-line-from-others.ts'), /\.not\('lines\.sender_user_id', 'is', null\)\s*\.neq\('lines\.sender_user_id', userId\)/);
   assert.doesNotMatch(inbox, /sender_user_id\.is\.null/, 'a NULL sender is counted as unread again');
 });
 

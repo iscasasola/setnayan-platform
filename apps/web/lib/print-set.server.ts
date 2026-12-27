@@ -1,5 +1,6 @@
 import 'server-only';
 import { readTableNameGroups, shownNamesFrom, shownTableRows } from '@/lib/table-auto-name.server';
+import { readWhole } from '@/lib/read-whole';
 import { withDisplayNames } from '@/lib/table-auto-name';
 
 import { eventSetnayanMark } from '@/lib/setnayan-mark-by-plan.server';
@@ -1206,7 +1207,7 @@ export async function loadGuestPasses(
   // (`ticketShowsTable`), never the couple's "show early" switch.
   if (await guestsMaySeeSeatsFor(admin, eventId, { ticket: true })) {
     const [{ data: seats }, { data: tables }, chairs] = await Promise.all([
-      admin.from('event_seat_assignments').select('guest_id, table_id, seat_number').eq('event_id', eventId),
+      readWhole(() => admin.from('event_seat_assignments').select('guest_id, table_id, seat_number', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
       // 🪑 The name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
       shownTableRows(admin, eventId),
       // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`); a refused read prints none.

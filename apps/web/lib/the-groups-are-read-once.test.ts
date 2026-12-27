@@ -22,9 +22,13 @@ function client(results: Record<string, { data: unknown; error: unknown }>) {
       b.select = (s: string) => (q.push(`select=${s.replace(/\s+/g, '')}`), b);
       b.eq = (k: string, v: unknown) => (q.push(`${k}=${String(v)}`), b);
       b.order = () => b;
+      b.range = () => b;
       b.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => {
         asked.push(q.join('&'));
-        return Promise.resolve(results[table] ?? { data: [], error: null }).then(res, rej);
+        return Promise.resolve(results[table] ?? { data: [], error: null })
+          // Like the server, a list comes with how many rows there are.
+          .then((r) => ({ ...(r as object), count: ((r as { data?: unknown[] | null }).data ?? null)?.length ?? null }))
+          .then(res, rej);
       };
       return b;
     },

@@ -1,5 +1,6 @@
 import 'server-only';
 import { shownTableRows } from '@/lib/table-auto-name.server';
+import { readWhole } from '@/lib/read-whole';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { wearTheirStandInRoles } from '@/lib/pass-card.server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -232,8 +233,8 @@ async function remindOneEvent(
     fetchPublicScheduleBlocks(admin, ev.event_id, true),
     loadVenueBookings(admin, ev.event_id),
     resolveEventOwnerSlug(admin, ev.event_id),
-    admin.from('guest_checklist_ticks').select('guest_id, ticks').eq('event_id', ev.event_id),
-    admin.from('event_seat_assignments').select('guest_id, table_id').eq('event_id', ev.event_id),
+    readWhole(() => admin.from('guest_checklist_ticks').select('guest_id, ticks', { count: 'exact' }).eq('event_id', ev.event_id).order('guest_id')),
+    readWhole(() => admin.from('event_seat_assignments').select('guest_id, table_id', { count: 'exact' }).eq('event_id', ev.event_id).order('assignment_id')),
     // 🪑 The one seat rule — a reminder names the table only when guests may
     // see their seats (on the day, or early by the couple's switch).
     guestsMaySeeSeatsFor(admin, ev.event_id),

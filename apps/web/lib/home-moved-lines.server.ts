@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readWhole } from '@/lib/read-whole';
 import { logQueryError } from './supabase/error-detect';
 import { unseatedCount, type SeatPlanAssignment, type SeatPlanPerson, type SeatPlanTable } from './print-entrance-chart';
 import { readFindInspiration } from './find-inspiration.server';
@@ -23,7 +24,7 @@ export type HomeSeatRows = { tables: SeatPlanTable[]; assignments: SeatPlanAssig
 export async function readHomeSeatRows(supabase: SupabaseClient, eventId: string): Promise<HomeSeatRows> {
   const [t, a] = await Promise.all([
     supabase.from('event_tables').select('table_id').eq('event_id', eventId),
-    supabase.from('event_seat_assignments').select('table_id, guest_id').eq('event_id', eventId),
+    readWhole(() => supabase.from('event_seat_assignments').select('table_id, guest_id', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
   ]);
   if (t.error || a.error) {
     logQueryError('readHomeSeatRows', (t.error ?? a.error)!, { event_id: eventId }, 'graceful_degrade');

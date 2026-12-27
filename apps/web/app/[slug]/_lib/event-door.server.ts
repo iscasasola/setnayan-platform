@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { isAuthCookieName } from '@/lib/hub-view-key';
-import { passIsOnTheList, verifyActivePass } from '@/lib/guest-session';
+import { passIsOnTheList, readGuestSession, verifyActivePass } from '@/lib/guest-session';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { openToStrangers, type EventVisibility } from '@/lib/event-visibility';
 import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
@@ -18,6 +18,10 @@ import { notRemembered, rememberedLiveRead } from '@/lib/live-day-cache';
  *   · `in`     — with `open`: may the answer be kept in the shared edge cache? Only for an event open to strangers.
  *   · `no`     — no such event, or not for this person. The caller answers both alike.
  *   · `unread` — a read did not come back. The caller answers 503, so a phone asks again; never a refusal.
+ *
+ * 🪪 THE ACCOUNT OUTRANKS THE PASS, here as on the page: somebody SIGNED IN goes through `readGuestSession`, so a pass that
+ * is another person's is set aside. Signed out, the pass's signature and its guest's row are the whole rule, and a phone
+ * holding several events' passes is asked for this event's own.
  *
  * 🧯 The event's half (which event, how open) is remembered per address like every live answer, so a hall of phones is
  * one read per window. WHO IS ASKING is never remembered with it.
@@ -70,14 +74,16 @@ export async function askTheEventsDoor(slug: string): Promise<EventDoor> {
     if (openToStrangers(visibility)) return { kind: 'in', eventId, open: true };
 
     const jar = await cookies();
-    const pass = await verifyActivePass((name) => jar.get(name)?.value);
-    if (pass?.payload.event_id === eventId && pass.expiresAtSeconds > Date.now() / 1000) {
-      const listed = await passIsOnTheList(pass.payload.guest_id, pass.payload.qr_token);
+    const signedIn = jar.getAll().some((c) => isAuthCookieName(c.name));
+    const active = signedIn ? null : await verifyActivePass((name) => jar.get(name)?.value);
+    const pass = active?.payload.event_id === eventId && active.expiresAtSeconds > Date.now() / 1000 ? active.payload : await readGuestSession({ eventId });
+    if (pass?.event_id === eventId) {
+      const listed = await passIsOnTheList(pass.guest_id, pass.qr_token);
       if (listed === 'unread') return { kind: 'unread' };
       if (listed === 'yes') return { kind: 'in', eventId, open: false };
     }
     if (await canViewSlugEvent(eventId, visibility)) return { kind: 'in', eventId, open: false };
-    if (!jar.getAll().some((c) => isAuthCookieName(c.name))) return { kind: 'no' };
+    if (!signedIn) return { kind: 'no' };
     return { kind: (await refusalIsCertain(eventId)) ? 'no' : 'unread' };
   } catch (error) {
     console.error('[event door] the door did not answer', error);

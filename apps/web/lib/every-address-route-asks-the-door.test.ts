@@ -78,6 +78,8 @@ const world = {
   event: { data: null as Record<string, unknown> | null, error: null as { code: string; message: string } | null },
   pass: null as { payload: { event_id: string; guest_id: string; qr_token: string }; expiresAtSeconds: number } | null,
   listed: 'yes' as 'yes' | 'no' | 'unread',
+  /** What the pass resolver answers for this event (`readGuestSession`: the account rule, and the pass book). */
+  resolved: null as { event_id: string; guest_id: string; qr_token: string } | null,
   may: false,
   cookies: [] as { name: string; value: string }[],
   user: { data: { user: null as { id: string } | null }, error: null as { name: string; status?: number } | null },
@@ -97,7 +99,7 @@ const stubs: Record<string, unknown> = {
     }),
   },
   '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => world.user } }) },
-  '@/lib/guest-session': { verifyActivePass: async () => world.pass, passIsOnTheList: async () => world.listed },
+  '@/lib/guest-session': { verifyActivePass: async () => world.pass, passIsOnTheList: async () => world.listed, readGuestSession: async () => world.resolved },
   '@/lib/slug-access': { canViewSlugEvent: async () => world.may },
   '@/lib/live-day-cache': {
     rememberedLiveRead: async (_k: string, _e: string, load: () => Promise<unknown>) => {
@@ -124,7 +126,7 @@ const SOON = Date.now() / 1000 + 3600;
 function set(visibility: string | null, over: Partial<typeof world> = {}) {
   Object.assign(world, {
     event: { data: visibility ? { event_id: 'e1', landing_page_visibility: visibility, scheduled_launch_at: null } : null, error: null },
-    pass: null, listed: 'yes', may: false, cookies: [], user: { data: { user: null }, error: null }, readsFail: false,
+    resolved: null, pass: null, listed: 'yes', may: false, cookies: [], user: { data: { user: null }, error: null }, readsFail: false,
   }, over);
 }
 const passOf = (event_id: string, expiresAtSeconds = SOON) => ({ payload: { event_id, guest_id: 'g1', qr_token: 'q1' }, expiresAtSeconds });
@@ -157,6 +159,20 @@ test('2 · another event’s pass, an old pass and a guest no longer on the list
   set('private', { pass: passOf('e1', 1) });
   assert.deepEqual(await ask(), { kind: 'no' });
   set('private', { pass: passOf('e1'), listed: 'no' });
+  assert.deepEqual(await ask(), { kind: 'no' });
+});
+
+test('2 · signed in, the account outranks the pass: another person’s pass opens nothing, one’s own does', async () => {
+  set('private', { ...signedIn, pass: passOf('e1') });
+  assert.deepEqual(await ask(), { kind: 'no' }, 'the resolver set the pass aside, as on the page');
+  set('private', { ...signedIn, pass: passOf('e1'), resolved: passOf('e1').payload });
+  assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
+});
+
+test('2 · a phone with several passes is asked for this event’s own', async () => {
+  set('private', { pass: passOf('e2'), resolved: passOf('e1').payload });
+  assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
+  set('private', { pass: passOf('e2'), resolved: passOf('e1').payload, listed: 'no' });
   assert.deepEqual(await ask(), { kind: 'no' });
 });
 

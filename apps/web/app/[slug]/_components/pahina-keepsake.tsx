@@ -151,8 +151,8 @@ export function PahinaKeepsake({
         {variant === 'accepted'
           ? 'Keep this page — it’s your invitation, your seat, and your QR on the day.'
           : photosHere
-            ? 'Thank you for being there. Your photos from the day are on this page.'
-            : 'Thank you for being there. Your photos from the day are under Me.'}
+            ? 'Thank you for being there. Any photos of you from the day are on this page.'
+            : 'Thank you for being there. Any photos of you from the day are under Me.'}
       </p>
     </section>
   );

@@ -17,6 +17,8 @@ import {
   SAVE_BATCH_BYTES,
   SAVE_BATCH_FILES,
   eventFileSlug,
+  SAVE_AT_ONCE,
+  fillBatch,
   fitsInBatch,
   saveButtonLabel,
   saveFileName,
@@ -152,6 +154,30 @@ test('a sheet’s own blob: thumbnail is never a save source; the served copy wi
   assert.match(savedWords('shared', 2), /^Saved · 2 couldn’t load/);
 });
 
+test('a batch is fetched a few at a time, in order, and never past its limits', async () => {
+  const MB = 1024 * 1024;
+  const run = async (sizes: Array<number | null>) => {
+    let now = 0;
+    let most = 0;
+    const asked: number[] = [];
+    const out = await fillBatch(sizes.map((size, i) => ({ size, i })), async ({ size, i }) => {
+      asked.push(i);
+      most = Math.max(most, ++now);
+      await new Promise((r) => setTimeout(r, (i * 7) % 5));
+      now -= 1;
+      return size === null ? null : Object.defineProperty(new Blob(['x']), 'size', { value: size });
+    });
+    return { order: out.map((o) => o.item.i), files: out.filter((o) => o.answer).length, most, asked: asked.length };
+  };
+  const many = await run(Array.from({ length: 47 }, () => 3 * MB));
+  assert.deepEqual([many.order, many.files, many.most, many.asked], [Array.from({ length: SAVE_BATCH_FILES }, (_, i) => i), SAVE_BATCH_FILES, SAVE_AT_ONCE, SAVE_BATCH_FILES]);
+  const big = await run(Array.from({ length: 10 }, () => 30 * MB));
+  assert.deepEqual([big.files, big.asked], [3, 4], '90 MB, and one asked for that did not fit');
+  const gaps = await run([MB, null, MB, null, null, MB]);
+  assert.deepEqual([gaps.order, gaps.files], [[0, 1, 2, 3, 4, 5], 3]);
+  assert.equal((await run([300 * MB, MB])).files, 1, 'a file larger than the limit goes alone');
+});
+
 test('My shots draws the one Save to Photos button; it prefers the phone’s original and shares inside the tap', () => {
   const sheet = read('app/papic/guest/_components/my-shots-sheet.tsx');
   assert.match(sheet, /<SaveToPhotos open=\{open\} shots=\{shots\}/);
@@ -160,8 +186,15 @@ test('My shots draws the one Save to Photos button; it prefers the phone’s ori
   assert.match(btn, /localOriginal\(shot\.id\)/, 'the shot as taken, while the phone still holds it');
   assert.match(btn, /\/api\/papic\/my-shots-save/, 'else its served copy');
   assert.match(btn, /shareFilesOrDownload\(batch\.files\)/);
-  // The batch is gathered as the sheet opens, so the tap only hands it over.
-  assert.match(btn, /if \(shotsRef\.current\.length > 0\) void prepare\(\)/);
+  // What the phone holds is gathered as the sheet opens, so the tap only hands it over; a full-size file is fetched on the
+  // press only, never for looking at My shots.
+  assert.match(btn, /if \(shotsRef\.current\.length > 0\) void warm\(\)/);
+  assert.match(btn, /const warm = useCallback\(async \(\) => \{[\s\S]*?gatherBatch\(pending, all, slug, null\)/);
+  assert.match(btn, /if \(!served\) \{\s*mustFetch = true;/);
+  assert.equal(btn.match(/prepare\(\)/g)!.length, 1, 'only the press gathers what must be fetched');
+  // What did not load is offered again, not counted as saved.
+  assert.doesNotMatch(btn, /if \(!blob\) \{[^}]*ids\.push/);
+  assert.match(btn, /if \(!blob\) \{[^}]*missed \+= 1;\s*continue;/);
   assert.match(btn, /if \(r === 'dismissed'\) return;/, 'a closed share sheet is silent');
   const replayer = read('lib/papic-upload/replayer.ts');
   assert.match(replayer, /async localOriginal\(shotId: string\): Promise<Blob \| null>/);
@@ -169,7 +202,6 @@ test('My shots draws the one Save to Photos button; it prefers the phone’s ori
   assert.match(route, /readGuestSession\(\{ eventId \}\)/, 'the guest pass for this event only');
   const read_ = read('lib/papic-own-save-copies.ts');
   const body = read_.slice(read_.indexOf('export async function readOwnSaveCopies'));
-  assert.match(body, /\.eq\('moderation_state', 'clean'\)/);
-  assert.match(body, /\.is\('hidden_at', null\)/);
-  assert.match(body, /loadGuestBlurGate\(/);
+  // Clean, not hidden, blur-gated: the story's own list (run in lib/a-guests-save-all-is-what-it-says.test.ts).
+  assert.match(body, /await readOwnSaveAll\(eventId, guestId, token\)/);
 });

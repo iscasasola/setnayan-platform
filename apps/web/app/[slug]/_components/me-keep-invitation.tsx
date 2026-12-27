@@ -45,6 +45,8 @@ export function MeKeepInvitation(props: {
   termsMissing?: boolean;
   /** The couple's names (`events.display_name`), written on the little ticket. */
   ticketNames?: string | null;
+  /** The day is behind them. */
+  dayOver?: boolean;
 }) {
   const { state } = props;
   if (state.kind === 'host_viewing') return <HostSavePreview userAgent={props.userAgent} names={props.ticketNames ?? null} />;

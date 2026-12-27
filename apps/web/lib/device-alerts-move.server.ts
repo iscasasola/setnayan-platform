@@ -1,12 +1,12 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import { ACCOUNTS_LIST_COOKIE, decodeParkedList } from '@/lib/account-jars';
+import { ACCOUNTS_LIST_COOKIE, decodeParkedList, encodeParkedList, isUid } from '@/lib/account-jars';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 type Admin = ReturnType<typeof createAdminClient>;
 type BrowserAddress = { kind: 'web'; endpoint: string; p256dh: string; auth: string };
 export type DeviceAddress = BrowserAddress | { kind: 'apns'; endpoint: string };
-type On = { admin?: Admin; here?: string[] };
+type On = { admin?: Admin; parked?: string[] | null };
 
 /**
  * 📱 A DEVICE'S ALERTS GO TO THE PEOPLE WHO ARE ON IT (27 Dec 2026). `push_subscriptions` keeps one row per device
@@ -22,10 +22,11 @@ const failed = (what: string, error: { code?: string } | null) => {
   if (error) console.error(`[supabase-error] lib/device-alerts-move.server.ts · from:${what}`, error.code);
 };
 
-/** The accounts on this device: the signed-in one and those parked beside it. The cookie can only ever KEEP a row. */
-async function accountsHere(userId: string): Promise<string[]> {
-  const list = decodeParkedList((await cookies()).get(ACCOUNTS_LIST_COOKIE)?.value);
-  return [...new Set([userId, ...list.map((a) => a.uid)])];
+/** The accounts parked on this device, or null when its cookie does not read back whole: then nobody is known to be gone. */
+export function parkedHere(cookie: string | undefined): string[] | null {
+  if (!cookie) return [];
+  const list = decodeParkedList(cookie);
+  return encodeParkedList(list) === cookie ? list.map((a) => a.uid) : null;
 }
 
 const notOf = (ids: readonly string[]) => `(${ids.join(',')})`;
@@ -64,6 +65,7 @@ async function endShopsOfThoseGone(admin: Admin, a: BrowserAddress, here: readon
 
 /** Before a person's save is asked again: the address is theirs alone (the newest one who turned alerts on has them). */
 export async function freeAddressFor(address: DeviceAddress, userId: string, on: On = {}): Promise<void> {
+  if (!isUid(userId)) return;
   await freeAddress(on.admin ?? createAdminClient(), address, [userId]);
 }
 
@@ -72,7 +74,9 @@ export async function endAlertsOfThoseGone(saved: DeviceAddress | string, userId
   const address = typeof saved === 'string' ? browserAddressIn(saved) : saved;
   if (address?.kind !== 'web') return;
   try {
-    const here = on.here ?? (await accountsHere(userId));
+    const parked = on.parked === undefined ? parkedHere((await cookies()).get(ACCOUNTS_LIST_COOKIE)?.value) : on.parked;
+    const here = [userId, ...(parked ?? [])];
+    if (!parked || !here.every(isUid)) return;
     const admin = on.admin ?? createAdminClient();
     if (typeof saved === 'string') await freeAddress(admin, address, here);
     await endShopsOfThoseGone(admin, address, here);

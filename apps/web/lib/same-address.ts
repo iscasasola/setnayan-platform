@@ -8,6 +8,11 @@
  *
  * 🔑 Put `rowsAtAddress` LAST: every other filter first, and no `.limit()` or `.maybeSingle()` — those would count rows
  * before they are compared. The address's own column must be in the select, or nothing can be compared (the type asks).
+ *
+ * 📏 One answer carries at most 1,000 rows. The pattern matches the address in any capitals, and for one holding `*` its
+ * one-letter neighbours too, so a full answer may have cut the right row off: it is handed back as a read that failed,
+ * never as "nobody" and never as "only one".
+ *
  * 🛡 `lib/an-address-is-compared-whole.test.ts`.
  */
 
@@ -27,6 +32,8 @@ export function addressPattern(address: string): string {
   return addressKey(address).replace(/[\\%_]/g, '\\$&').replace(/\*/g, '_');
 }
 
+const FULL_ANSWER = 1_000;
+
 /** Only the rows that carry exactly this address. A refused read hands back its error, and no rows. */
 export async function rowsAtAddress<C extends string, Row extends Record<C, string | null>, E>(
   query: { ilike(column: string, pattern: string): PromiseLike<{ data: Row[] | null; error: E | null }> },
@@ -35,6 +42,7 @@ export async function rowsAtAddress<C extends string, Row extends Record<C, stri
 ): Promise<{ rows: Row[]; error: E | null }> {
   if (addressKey(address) === '') return { rows: [], error: null };
   const { data, error } = await query.ilike(column, addressPattern(address));
+  if (!error && (data ?? []).length >= FULL_ANSWER) return { rows: [], error: { message: 'too many rows near this address to tell' } as E };
   return { rows: (data ?? []).filter((row) => sameAddress(row[column], address)), error };
 }
 

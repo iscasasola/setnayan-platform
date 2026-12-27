@@ -39,3 +39,8 @@ test('the page about a shop’s codes says who the free booking is for, in both 
     if (/hindi kailanman|Walang booking fee/.test(l)) assert.match(l, /Para lang sa verified na shops\./);
   }
 });
+
+test('the reason of a card in the list stands over the other cards', () => {
+  const button = read('app/(shell)/explore/_components/save-vendor-button.tsx');
+  assert.match(button, /createPortal\(\s*<PeekToast[^>]*data="save-supplier">[\s\S]{0,80}<\/PeekToast>,\s*document\.body,\s*\)/);
+});

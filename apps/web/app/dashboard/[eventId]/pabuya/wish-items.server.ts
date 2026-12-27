@@ -15,7 +15,7 @@ import {
 } from '@/lib/wish-list';
 import { publicBucketServeRef } from '@/lib/site-media-ref';
 import { publicUrlForStoredAsset } from '@/lib/uploads';
-import { cleanWishPrice, studioWishKeptFrom, type StudioWishKept } from '@/lib/wish-list-studio';
+import { cleanWishPrice, studioWishKeptFrom, wishPriceWrong, type StudioWishKept } from '@/lib/wish-list-studio';
 import { giftOpOf, giftRecordWrite, type GiftWriteResult } from './gift-records.server';
 
 /**
@@ -129,7 +129,7 @@ export async function saveWishItem(
   if (name.length > WISH_NAME_MAX) return { ok: false, error: `Keep the name to ${WISH_NAME_MAX} characters.` };
 
   const price = cleanWishPrice(formData.get('price') ?? '');
-  if (price === undefined) return { ok: false, error: 'Type the price as a number, or leave it empty for any amount.' };
+  if (price === undefined) return { ok: false, error: wishPriceWrong(formData.get('price') ?? '') ?? 'Type the price as a number, or leave it empty for any amount.' };
 
   /* A shop link pasted without its scheme is still a link. */
   const linkRaw = str(formData, 'link');

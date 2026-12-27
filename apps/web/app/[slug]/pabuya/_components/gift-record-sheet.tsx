@@ -5,7 +5,6 @@ import { Check, Heart, ImagePlus, Send, X } from 'lucide-react';
 import { Sheet } from '@/app/_components/sheet';
 import { GIFT_GIVER_NAME_MAX, GIFT_MESSAGE_MAX, leftToReach } from '@/lib/wish-list';
 import {
-  GIFT_AMOUNT_NEEDED,
   GIFT_FROM_INVITATION,
   GIFT_NAME_NEEDED,
   GIFT_NAME_PLACEHOLDER,
@@ -15,6 +14,8 @@ import {
   GIFT_SHOT_LABEL,
   GIFT_SHOT_REFUSED,
   cleanGiftAmount,
+  giftAmountSeen,
+  giftAmountWrong,
   giftSendLabel,
   giftSheetLead,
   giftSheetTitle,
@@ -92,6 +93,10 @@ export default function GiftRecordSheet({
   const [refused, setRefused] = useState<string | null>(null);
   const [kept, setKept] = useState<Kept | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const amountBox = useRef<HTMLInputElement>(null);
+  const nameBox = useRef<HTMLInputElement>(null);
+  /** The amount as it will be told — null while what is typed does not read as one. */
+  const reads = cleanGiftAmount(amount);
   /* 🔁 ONE id for this sheet's Send, re-sent by every retry — a Send whose answer was lost on bad
      signal is kept ONCE and counted once toward its wish (event-day L1·4). A new gift is a new sheet. */
   const sendRef = useRef<string>(typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '');
@@ -138,12 +143,15 @@ export default function GiftRecordSheet({
   };
 
   const send = async () => {
-    if (cleanGiftAmount(amount) === undefined) {
-      setRefused(GIFT_AMOUNT_NEEDED);
+    const wrong = giftAmountWrong(amount);
+    if (wrong) {
+      setRefused(wrong);
+      amountBox.current?.focus();
       return;
     }
     if (ownName === '' && name.trim() === '') {
       setRefused(GIFT_NAME_NEEDED);
+      nameBox.current?.focus();
       return;
     }
     setRefused(null);
@@ -166,10 +174,49 @@ export default function GiftRecordSheet({
     }
   };
 
+  /* The buttons and what a press answers stand in the sheet's own foot, so neither can be scrolled out of sight. */
+  const foot = kept ? (
+    <div className="flex px-5 pb-3 pt-2">
+      <button type="button" data-gift-back="" onClick={onClose} className={`${FOOT_BUTTON} bg-mulberry text-cream`}>
+        <Check aria-hidden className="h-4 w-4" strokeWidth={2.2} />
+        Back to the list
+      </button>
+    </div>
+  ) : !recognised ? (
+    <div className="flex px-5 pb-3 pt-2">
+      <button type="button" onClick={onClose} className={`${FOOT_BUTTON} text-ink/75 ring-1 ring-inset ring-ink/15`}>
+        <X aria-hidden className="h-4 w-4" strokeWidth={2.2} />
+        Close
+      </button>
+    </div>
+  ) : (
+    <div data-gift-record-foot="" className="px-5 pb-3 pt-2">
+      {refused ? (
+        <p role="alert" data-gift-refused="" className="pb-2 text-sn-base text-ink">
+          {refused}
+        </p>
+      ) : reads !== undefined ? (
+        <p data-gift-amount-seen="" className="pb-2 text-sn-base text-ink/75">
+          {giftAmountSeen(hostName, reads)}
+        </p>
+      ) : null}
+      <div className="flex gap-2">
+        <button type="button" data-gift-not-now="" onClick={onClose} className={`${FOOT_BUTTON} text-ink/75 ring-1 ring-inset ring-ink/15`}>
+          <X aria-hidden className="h-4 w-4" strokeWidth={2.2} />
+          Not now
+        </button>
+        <button type="button" data-gift-send="" disabled={sending || adding} onClick={() => void send()} className={`${FOOT_BUTTON} bg-mulberry text-cream disabled:opacity-60`}>
+          <Send aria-hidden className="h-4 w-4" strokeWidth={2} />
+          {sending ? 'Sending…' : giftSendLabel(hostName)}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div data-gift-record="" className="relative z-[70] text-left">
-      <Sheet open onClose={onClose} labelledById="gift-record-title" wide rise>
-        <div className="px-5 pt-5">
+      <Sheet open onClose={onClose} labelledById="gift-record-title" wide rise foot={foot}>
+        <div className="px-5 pb-4 pt-5">
           {kept ? (
             <div data-gift-thanks="" className="pb-2 pt-4 text-center">
               <span className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-ink/5 text-ink">
@@ -179,12 +226,6 @@ export default function GiftRecordSheet({
                 {giftThanksTitle(kept.giverName)}
               </h2>
               <p className="mt-1.5 text-[14px] leading-relaxed text-ink/70">{giftThanksLine({ hostName, ...kept })}</p>
-              <div className="sn-glass-row sticky bottom-0 -mx-5 mt-5 flex px-5 py-3">
-                <button type="button" data-gift-back="" onClick={onClose} className={`${FOOT_BUTTON} bg-mulberry text-cream`}>
-                  <Check aria-hidden className="h-4 w-4" strokeWidth={2.2} />
-                  Back to the list
-                </button>
-              </div>
             </div>
           ) : !recognised ? (
             <div data-gift-not-recognised="">
@@ -194,12 +235,6 @@ export default function GiftRecordSheet({
               <p role="status" className="mt-2 text-[14px] leading-relaxed text-ink/75">
                 {GIFT_NOT_RECOGNISED}
               </p>
-              <div className="sn-glass-row sticky bottom-0 -mx-5 mt-5 flex px-5 py-3">
-                <button type="button" onClick={onClose} className={`${FOOT_BUTTON} text-ink/75 ring-1 ring-inset ring-ink/15`}>
-                  <X aria-hidden className="h-4 w-4" strokeWidth={2.2} />
-                  Close
-                </button>
-              </div>
             </div>
           ) : (
             <>
@@ -253,10 +288,18 @@ export default function GiftRecordSheet({
                     ₱
                   </span>
                   <input
+                    ref={amountBox}
                     data-gift-amount=""
                     inputMode="numeric"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
+                    onChange={(e) => {
+                      /* What was typed stays as typed: nothing is dropped from it, `giftAmountWrong` says what is wrong. */
+                      setAmount(e.target.value);
+                      setRefused(null);
+                    }}
+                    onBlur={() => {
+                      if (amount.trim() !== '') setRefused(giftAmountWrong(amount));
+                    }}
                     placeholder="what you sent"
                     className={`${FIELD} pl-8`}
                   />
@@ -287,25 +330,9 @@ export default function GiftRecordSheet({
               ) : (
                 <label data-gift-from="typed" className="mt-3 block border-t border-ink/10 pt-3">
                   <span className={LABEL}>Your name</span>
-                  <input autoComplete="name" data-gift-name="" value={name} onChange={(e) => setName(e.target.value)} maxLength={GIFT_GIVER_NAME_MAX} placeholder={GIFT_NAME_PLACEHOLDER} className={FIELD} />
+                  <input ref={nameBox} autoComplete="name" data-gift-name="" value={name} onChange={(e) => { setName(e.target.value); setRefused(null); }} maxLength={GIFT_GIVER_NAME_MAX} placeholder={GIFT_NAME_PLACEHOLDER} className={FIELD} />
                 </label>
               )}
-
-              {refused ? (
-                <p role="alert" data-gift-refused="" className="pt-3 text-[14px] text-ink">
-                  {refused}
-                </p>
-              ) : null}
-              <div data-gift-record-foot="" className="sn-glass-row sticky bottom-0 -mx-5 mt-5 flex gap-2 px-5 py-3">
-                <button type="button" data-gift-not-now="" onClick={onClose} className={`${FOOT_BUTTON} text-ink/75 ring-1 ring-inset ring-ink/15`}>
-                  <X aria-hidden className="h-4 w-4" strokeWidth={2.2} />
-                  Not now
-                </button>
-                <button type="button" data-gift-send="" disabled={sending || adding} onClick={() => void send()} className={`${FOOT_BUTTON} bg-mulberry text-cream disabled:opacity-60`}>
-                  <Send aria-hidden className="h-4 w-4" strokeWidth={2} />
-                  {sending ? 'Sending…' : giftSendLabel(hostName)}
-                </button>
-              </div>
             </>
           )}
         </div>

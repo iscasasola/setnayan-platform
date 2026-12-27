@@ -83,7 +83,7 @@ test('"Release to Drive" sends only screened shots, and never a row still pointi
   assert.equal((rule.match(/\.eq\('moderation_state', 'clean'\)\s*\.is\('hidden_at', null\)/g) ?? []).length, 2, 'a release leg is unscreened');
   assert.match(rule, /const seatFileArrived = \(p: Row\) => !pointsAtAPreview\(p\.r2_object_key, \[p\.thumb_r2_key\]\);/);
   assert.match(rule, /const guestFileArrived = \(p: Row\) => !pointsAtAPreview\(p\.r2_object_key, \[p\.thumb_r2_key, p\.tile_r2_key\]\);/);
-  const listing = between(rel, 'const [seatRes, guestRes, copiedRes] = await Promise.all([', ']);');
+  const listing = between(rel, 'const [seatRes, guestRes, copiedRes, arrivedRes] = await Promise.all([', ']);');
   const again = between(rel, 'async function stillMayGo(', 'const LEFT_OUT');
   for (const x of ['seatPhotosThatMayGo(admin', 'guestPhotosThatMayGo(admin']) for (const at of [listing, again]) assert.ok(at.includes(x), x);
   for (const x of ['seatFileArrived', 'guestFileArrived']) assert.ok(rel.includes(`.filter(${x})`) && again.includes(x), x);

@@ -85,6 +85,7 @@ const id = (i: number) => `p-${String(i).padStart(5, '0')}`;
 const photo = (i: number, over: Row = {}): Row => ({ photo_id: id(i), event_id: 'ev', moderation_state: 'clean', hidden_at: null, r2_object_key: `seat/${id(i)}`, size_bytes: 1, thumb_r2_key: null, ...over });
 const capture = (i: number, over: Row = {}): Row => ({ capture_id: id(i), event_id: 'ev', moderation_state: 'clean', hidden_at: null, r2_object_key: `guest/${id(i)}`, orig_bytes: 1, thumb_r2_key: null, tile_r2_key: null, ...over });
 const copied = (i: number, over: Row = {}): Row => ({ artifact_id: id(i), event_id: 'ev', r2_object_key: `seat/${id(i)}`, drive_file_id: `drive-${i}`, ...over });
+const arrivedRow = (i: number): Row => ({ artifact_id: id(i), event_id: 'ev', source_table: 'papic_photos', source_photo_id: id(i), r2_object_key: `seat/${id(i)}`, drive_file_id: `drive-${i}`, attempt_count: 0 });
 const many = (n: number, make: (i: number) => Row) => Array.from({ length: n }, (_, i) => make(i));
 const release = () => enqueueRelease({ eventId: 'ev', userId: 'u' });
 const sent = () => (db.photo_delivery_artifacts ?? []).map((r) => r.r2_object_key as string);
@@ -113,12 +114,14 @@ test('1,001 files already in the Drive: none is sent a second time', async () =>
 
 test('a list that is not whole sends nothing and writes no release', async () => {
   db.drive_copy_artifacts = many(1001, copied);
-  for (const table of ['papic_photos', 'papic_guest_captures', 'drive_copy_artifacts']) {
+  for (const table of ['papic_photos', 'papic_guest_captures', 'drive_copy_artifacts', 'photo_delivery_artifacts']) {
+    db.photo_delivery_artifacts = table === 'photo_delivery_artifacts' ? many(1001, (i) => arrivedRow(i)) : [];
+    const before = sent().length;
     for (const page of [1, 2]) {
       asked = {};
       refuse = (t, v, n) => t === table && v === 'select' && n === page;
       assert.deepEqual(await release(), { ok: false, reason: `${table}_query:refused` });
-      assert.deepEqual([sent(), db.photo_delivery_jobs ?? []], [[], []]);
+      assert.deepEqual([sent().length, db.photo_delivery_jobs ?? []], [before, []]);
     }
   }
 });
@@ -217,4 +220,31 @@ test('back again, or failed before: a new release sends it', async () => {
   assert.ok((await release()).ok);
   assert.equal((await run()).status, 'complete');
   assert.deepEqual(inDrive.sort(), [id(1), id(2)]);
+});
+
+test('what an earlier release sent is no part of the next one, also past 1,000', async () => {
+  db.photo_delivery_artifacts = many(1001, arrivedRow);
+  assert.deepEqual(await release(), { ok: true, jobId: 'job', totalFiles: 1001, alreadyComplete: false });
+  db = { events: db.events!, papic_photos: many(3, photo), papic_guest_captures: [], drive_copy_artifacts: [], photo_delivery_artifacts: many(3, arrivedRow) };
+  db.events![0]!.photo_delivery_status = 'complete';
+  assert.deepEqual(await release(), { ok: true, jobId: 'job', totalFiles: 0, alreadyComplete: true });
+});
+
+test('one file that never arrives is one file, not five; then a retry sends it and says 1 of 1', async () => {
+  await pressed();
+  let down = true;
+  beforeCopy = (k) => {
+    if (k === `seat/${id(0)}`) db.papic_photos![2]!.hidden_at = 'x';
+    if (down && k === `seat/${id(1)}`) throw new Error('no answer');
+  };
+  for (let i = 0; i < 9 && (await run()).status === 'running'; i++);
+  assert.deepEqual([db.events![0]!.photo_delivery_status, db.events![0]!.photo_delivery_failed_count, db.photo_delivery_jobs![0]!.failed_files], ['failed', 1, 1]);
+  assert.match(told[0]!.body, /^1 photo couldn’t be uploaded .*1 was left out\./);
+  down = false;
+  db.photo_delivery_jobs = [];
+  const again = await release();
+  assert.ok(again.ok && again.totalFiles === 1);
+  assert.equal((await run()).status, 'complete');
+  assert.match(told[1]!.body, /^1 of 1 photo uploaded/);
+  assert.equal(db.events![0]!.photo_delivery_failed_count, 0);
 });

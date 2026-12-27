@@ -154,7 +154,7 @@ export async function enqueueRelease(input: {
   //    row whose r2_object_key still names its phone-made THUMBNAIL (or tile) is
   //    not a deliverable yet — its display copy / original has not arrived. It
   //    is skipped, not released as a 320 px file; the next release picks it up.
-  const [seatRes, guestRes, copiedRes] = await Promise.all([
+  const [seatRes, guestRes, copiedRes, arrivedRes] = await Promise.all([
     toTheEnd('photo_id', (after, size) => {
       const q = seatPhotosThatMayGo(admin, input.eventId);
       return (after ? q.gt('photo_id', after) : q).order('photo_id', { ascending: true }).limit(size);
@@ -176,10 +176,21 @@ export async function enqueueRelease(input: {
         .not('drive_file_id', 'is', null);
       return (after ? q.gt('artifact_id', after) : q).order('artifact_id', { ascending: true }).limit(size);
     }),
+    // What an earlier release sent already is no part of this one: its counts are of the files it sends itself.
+    toTheEnd('artifact_id', (after, size) => {
+      const q = admin
+        .from('photo_delivery_artifacts')
+        .select('artifact_id, source_table, source_photo_id', { count: 'exact' })
+        .eq('event_id', input.eventId)
+        .not('drive_file_id', 'is', null);
+      return (after ? q.gt('artifact_id', after) : q).order('artifact_id', { ascending: true }).limit(size);
+    }),
   ]);
   if (seatRes.error) return { ok: false, reason: `papic_photos_query:${seatRes.error.slice(0, 64)}` };
   if (guestRes.error) return { ok: false, reason: `papic_guest_captures_query:${guestRes.error.slice(0, 64)}` };
   if (copiedRes.error) return { ok: false, reason: `drive_copy_artifacts_query:${copiedRes.error.slice(0, 64)}` };
+  if (arrivedRes.error) return { ok: false, reason: `photo_delivery_artifacts_query:${arrivedRes.error.slice(0, 64)}` };
+  const arrived = new Set(arrivedRes.rows.map((r) => `${r.source_table as string}:${r.source_photo_id as string}`));
   const copiedKeys = new Set(copiedRes.rows.map((r) => r.r2_object_key as string));
 
   // Unified deliverable list — one shape across both source tables. source_table
@@ -210,7 +221,7 @@ export async function enqueueRelease(input: {
         r2Key: p.r2_object_key as string,
         sizeBytes: (p.orig_bytes as number | null) ?? null,
       }))),
-  ];
+  ].filter((d) => !arrived.has(`${d.sourceTable}:${d.sourceId}`));
 
   const totalFiles = deliverables.length;
   const totalBytes = deliverables.reduce((acc, p) => acc + (Number(p.sizeBytes) || 0), 0);
@@ -370,6 +381,8 @@ export async function processBatchForEvent(input: {
   //    photo sizes; can revisit once we measure real-world batch latency.)
   let uploaded = 0;
   let failed = 0;
+  // Files given up on in this batch, not tries: the couple reads this number.
+  let gaveUp = 0;
   let uploadedBytesDelta = 0;
   let unread = false;
 
@@ -409,6 +422,7 @@ export async function processBatchForEvent(input: {
       uploadedBytesDelta += bytes.byteLength;
     } catch (e) {
       failed++;
+      if ((art.attempt_count as number) + 1 >= MAX_ATTEMPTS) gaveUp++;
       const msg = (e as Error).message.slice(0, 500);
       await admin
         .from('photo_delivery_artifacts')
@@ -423,7 +437,7 @@ export async function processBatchForEvent(input: {
 
   // 7. Roll job counters + event progress.
   const newUploadedFiles = (job.uploaded_files as number) + uploaded;
-  const newFailedFiles = (job.failed_files as number) + failed;
+  const newFailedFiles = (job.failed_files as number) + gaveUp;
   const newUploadedBytes = (job.uploaded_bytes as number) + uploadedBytesDelta;
   const total = (job.total_files as number) || 1;
   const progressPct = Math.min(100, Math.floor((newUploadedFiles / total) * 100));
@@ -513,6 +527,7 @@ async function finalizeJob(input: {
     .update({
       photo_delivery_status: status,
       photo_delivery_completed_at: nowIso,
+      photo_delivery_failed_count: failedFiles,
       ...(status === 'complete' ? { photo_delivery_progress_pct: 100 } : {}),
     })
     .eq('event_id', input.eventId);
@@ -592,6 +607,7 @@ async function fanOutFinalizationNotice(input: {
     const title = 'Photo delivery hit a snag';
     const body =
       `${formatCount(input.failedCount)} photo${input.failedCount === 1 ? '' : 's'} couldn’t be uploaded for ${displayName} after 5 retries. ` +
+      leftOutWords((await filesLeftOut(admin, input.jobId)) ?? 0) +
       `Open the panel to review the failures, redeliver, or disconnect and reconnect Drive.`;
     for (const userId of recipients) {
       await emitNotification({

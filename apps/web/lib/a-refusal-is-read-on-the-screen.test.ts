@@ -2,6 +2,7 @@
  * A refusal is read on the screen. Production replaces the words of anything a server action throws, and a phone has no
  * tooltip, so a reason is returned and drawn.
  */
+import { inquireSendOutcome } from '@/lib/shop-inquire';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -43,4 +44,14 @@ test('the page about a shop’s codes says who the free booking is for, in both 
 test('the reason of a card in the list stands over the other cards', () => {
   const button = read('app/(shell)/explore/_components/save-vendor-button.tsx');
   assert.match(button, /createPortal\(\s*<PeekToast[^>]*data="save-supplier">[\s\S]{0,80}<\/PeekToast>,\s*document\.body,\s*\)/);
+});
+
+test('asked, but the suppliers list could not be read: one line says so, only when the message went', () => {
+  const ok = { status: 'ok' as const, threadId: 't', eventId: 'e', listed: false };
+  assert.equal((inquireSendOutcome({ ...ok, posted: true, listUnread: true }, '') as { listUnread?: true }).listUnread, true);
+  assert.equal('listUnread' in inquireSendOutcome({ ...ok, posted: false, listUnread: true }, ''), false);
+  assert.equal('listUnread' in inquireSendOutcome({ ...ok, posted: true }, ''), false);
+  for (const f of ['_components/inquire-sheet.tsx', 'dates/_components/check-a-date-calendar.tsx']) {
+    assert.match(read(`app/v/[slug]/${f}`), /sent\?\.listUnread \? `? ?\$?\{?LIST_NOT_CHECKED/);
+  }
 });

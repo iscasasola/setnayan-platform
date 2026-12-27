@@ -95,7 +95,7 @@ test('a page mark that is not one of ours reaches no query', () => {
 
 test('the older pages answer this guest’s own pass only, and a bad mark or a failed read says so', () => {
   const route = read('app/api/papic/my-shots-save/route.ts');
-  const at = ["if (!UUID.test(eventId) || (mark !== null && !after))", 'await readGuestSession({ eventId })', 'if (!session || session.event_id !== eventId)', 'getGuestOwnShots(eventId, session.guest_id, OWN_SHOTS_SHOWN, after)', "if (!page) return NextResponse.json({ error: 'unreadable' }, { status: 503"].map((x) => route.indexOf(x));
+  const at = ["if (!UUID.test(eventId) || !freshOk || (mark !== null && !after))", 'await readGuestSession({ eventId })', 'if (!session || session.event_id !== eventId)', 'getGuestOwnShots(eventId, session.guest_id, OWN_SHOTS_SHOWN, after)', "if (!page) return NextResponse.json({ error: 'unreadable' }, { status: 503"].map((x) => route.indexOf(x));
   assert.ok(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1]!)), at.join());
 });
 

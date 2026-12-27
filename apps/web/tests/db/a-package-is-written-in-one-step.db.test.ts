@@ -559,6 +559,7 @@ test('packages let go before this: only a main line on which nothing stands is s
     return w;
   };
   const free = await before();
+  await set(`INSERT INTO public.event_vendor_line_items (event_id, vendor_id, label, amount_php, is_change_delta) VALUES ($1, $2, 'More chairs', 5000, true)`, [free.event, free.anchor]);
   const stand = [
     await before(`lock_request_state = 'pending', lock_requested_at = now()`),
     await before(`status = 'contracted'`),
@@ -573,10 +574,11 @@ test('packages let go before this: only a main line on which nothing stands is s
   for (const _ of [1, 2]) await db.exec(sql.slice(sql.indexOf('DO $once$')));
   assert.deepEqual(await own(free), { status: 'considering', package_role: null, package: null, item: null, total: null });
   assert.deepEqual(await Promise.all(stand.map(own)), were);
-  const kept = (await set<{ k: Row }>(`SELECT to_jsonb(l) AS k FROM public.package_main_lines_let_go l WHERE booking_id = $1`, [free.booking]))[0]!.k;
-  assert.equal((await set(`SELECT 1 FROM public.package_main_lines_let_go`)).length, 1);
-  await assert.rejects(run(free.couple, `SELECT 1 FROM public.package_main_lines_let_go`), /permission denied/);
-  assert.deepEqual([kept.event_vendor_id, kept.total_cost_php, kept.package_item_id], [free.anchor, 80_000, free.items[0]]);
+  const kept = (await set<{ b: string; k: Row }>(`SELECT booking_id AS b, main_line_before -> 'let_go_later' AS k FROM public.event_vendor_packages WHERE main_line_before ? 'let_go_later'`));
+  assert.deepEqual(kept.map((x) => x.b), [free.booking], 'the count of the rows it changed');
+  const { vendor_id, total_cost_php, package_item_id, agreed_changes, kept_at } = kept[0]!.k;
+  assert.deepEqual([vendor_id, total_cost_php, package_item_id, (agreed_changes as Row[]).map((c) => c.label)], [free.anchor, 80_000, free.items[0], ['More chairs']]);
+  assert.ok(kept_at);
 });
 
 test('a row that still names a package released before is answered for by itself', async () => {

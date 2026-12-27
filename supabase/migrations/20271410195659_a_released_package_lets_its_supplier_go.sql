@@ -9,8 +9,9 @@
 --   2. `vendor_agree_to_lock`: the other lines follow a yes only while the package is booked or being asked for.
 --
 --   3. Once: the main line of a package that was let go before this is set the same way, and only while nothing stands on
---      it: still considered, not asked, no payment marked or logged. What it said is kept first in
---      `package_main_lines_let_go`, which only the server reads, so the rows and their count can be read there afterwards.
+--      it: still considered, not asked, no payment marked or logged. What it said is kept first with
+--      the booking's own record, in `event_vendor_packages.main_line_before` under `let_go_later`; how many there were is a
+--      count over that key. Nothing puts it back: `package_ask_ended` reads the column of a package that is only asked for.
 --
 -- Each function is the one that runs today with the change named above; nothing else in them moved. The app that runs
 -- today reads both the same way: it takes the released booking's supplier from the booking.
@@ -532,19 +533,8 @@ $function$;
 
 -- ── once: packages that were let go before this ─────────────────────────────
 
-CREATE TABLE IF NOT EXISTS public.package_main_lines_let_go (
-  booking_id      UUID PRIMARY KEY REFERENCES public.event_vendor_packages(booking_id) ON DELETE CASCADE,
-  event_vendor_id UUID NOT NULL,
-  package_item_id UUID,
-  total_cost_php  NUMERIC,
-  agreed_changes  JSONB NOT NULL DEFAULT '[]'::jsonb,
-  kept_at         TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE public.package_main_lines_let_go ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.package_main_lines_let_go FROM PUBLIC, anon, authenticated;
-GRANT ALL ON TABLE public.package_main_lines_let_go TO service_role;
-COMMENT ON TABLE public.package_main_lines_let_go IS
-  'What the main line of a package that was let go said before it became a supplier on their own. Written once, by the migration that made it. Server only.';
+COMMENT ON COLUMN public.event_vendor_packages.main_line_before IS
+  'What the main line''s row said before a step of its package changed it. Before it was taken in: written by book_package, put back by package_ask_ended while the package is only asked for. Kept as a record once the package is let go: changes_of_this_booking (release_package), let_go_later (one time, for packages let go before 20271410195659).';
 
 DO $once$
 DECLARE
@@ -560,13 +550,15 @@ BEGIN
              AND NOT EXISTS (SELECT 1 FROM public.event_vendor_payments p WHERE p.vendor_id = ev.vendor_id)
              FOR UPDATE OF ev, b) held;
 
-  INSERT INTO public.package_main_lines_let_go (booking_id, event_vendor_id, package_item_id, total_cost_php, agreed_changes)
-  SELECT ev.event_vendor_package_id, ev.vendor_id, ev.package_item_id, ev.total_cost_php,
-         (SELECT COALESCE(jsonb_agg(to_jsonb(li)), '[]'::jsonb) FROM public.event_vendor_line_items li
-           WHERE li.vendor_id = ev.vendor_id AND li.is_change_delta)
+  -- Kept first, with the rest of the booking's record.
+  UPDATE public.event_vendor_packages b
+     SET main_line_before = COALESCE(b.main_line_before, '{}'::jsonb) || jsonb_build_object('let_go_later', jsonb_build_object(
+           'vendor_id', ev.vendor_id, 'package_item_id', ev.package_item_id, 'total_cost_php', ev.total_cost_php,
+           'agreed_changes', (SELECT COALESCE(jsonb_agg(to_jsonb(li) ORDER BY li.created_at), '[]'::jsonb) FROM public.event_vendor_line_items li
+                               WHERE li.vendor_id = ev.vendor_id AND li.is_change_delta),
+           'kept_at', now()))
     FROM public.event_vendors ev
-   WHERE ev.vendor_id = ANY (v_rows)
-  ON CONFLICT (booking_id) DO NOTHING;
+   WHERE ev.vendor_id = ANY (v_rows) AND b.booking_id = ev.event_vendor_package_id;
   DELETE FROM public.event_vendor_line_items WHERE vendor_id = ANY (v_rows) AND is_change_delta;
   PERFORM set_config('setnayan.package_credit_rpc', 'on', true);
   UPDATE public.event_vendors

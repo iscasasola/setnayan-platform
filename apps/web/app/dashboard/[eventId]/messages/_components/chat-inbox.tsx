@@ -258,9 +258,10 @@ export function ChatInbox({
       ) : (
         line
       )}
-      {/* The shipped per-row archive form — the swipe's Archive submits it; no always-on icon beside the row. */}
+      {/* The shipped per-row archive form — the swipe's Archive submits it; no always-on icon beside the row. Only the FORM
+          is out of sight: a press that was refused says so on the line under it. */}
       {r.archive ? (
-        <div hidden data-row-archive={r.threadId}>
+        <div className="px-1 [&>form]:hidden [&>p]:py-1" data-row-archive={r.threadId}>
           {r.archive}
         </div>
       ) : null}

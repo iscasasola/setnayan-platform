@@ -23,5 +23,5 @@ test('the inbox row is the ONE swipe, and its remove is the row’s own archive 
   assert.equal((s.match(/<SwipeToDelete\b/g) ?? []).length, 1, 'a chat row is not the one swipe');
   assert.match(s, /word=\{r\.archived \? 'Unarchive' : 'Archive'\}/);
   assert.match(s, /querySelector<HTMLFormElement>\(`\[data-row-archive="\$\{r\.threadId\}"\] form`\)\?\.requestSubmit\(\)/, 'the swipe does not archive');
-  assert.match(s, /<div hidden data-row-archive=\{r\.threadId\}>\s*\{r\.archive\}\s*<\/div>/, 'the archive icon is drawn beside the row again');
+  assert.match(s, /<div className="[^"]*\[&>form\]:hidden[^"]*" data-row-archive=\{r\.threadId\}>\s*\{r\.archive\}\s*<\/div>/, 'the archive icon is drawn beside the row again');
 });

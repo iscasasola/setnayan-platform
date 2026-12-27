@@ -48,6 +48,7 @@
 import { OfflineDiagnosticLoader } from '@/app/admin/offline/_components/offline-diagnostic-loader';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { Note } from '../_components/insights-parts';
+import { CAMERA_CHECK } from '@/lib/admin/camera-check';
 
 // IndexedDB is client-only (lives on `window`), so the diagnostic panel
 // loads via `next/dynamic({ ssr: false })`. Next.js 15 forbids that call
@@ -64,6 +65,13 @@ export function OfflineSurface() {
       <PageMasthead title="Offline daemon" className="mb-0" />
 
       <OfflineDiagnosticLoader />
+
+      {/* 📷 For one check on an iPhone, then removed (`lib/admin/camera-check.ts`). A plain link: it leaves the app's pages. */}
+      <p className="mt-4 text-sm">
+        <a href={CAMERA_CHECK} className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-4">
+          iPhone camera check
+        </a>
+      </p>
 
       <Note label="Scaffolded for pilot">
         Offline daemon is scaffolded for pilot. Service-specific sync handlers ship with the next refresh.

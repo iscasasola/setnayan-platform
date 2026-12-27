@@ -136,15 +136,27 @@ export function watchLook(
   };
 }
 
-/** The address of the one reader: the guest's session cookie, or `?seat=<claim token>` for a seat camera. */
-export function eventLookUrl(seatToken: string | null): string {
-  return seatToken ? `/api/papic/event-look?seat=${encodeURIComponent(seatToken)}` : '/api/papic/event-look';
+/** Why this camera is shut: the event's shared credits ran out, or the host's limit for this guest. */
+export type CameraShutFor = 'credits' | 'host';
+/** What this guest may still shoot, as the page reads it at open. */
+export type CameraCount = { remaining: number; total: number; capApplies: boolean; poolLow: boolean; poolEmpty: boolean; countUnread: boolean };
+/** A shut camera's answer (`lib/papic-camera-again.ts`). A seat's camera has no count of its own. */
+export type CameraAgain = { again: false } | { again: true; count?: CameraCount };
+
+/**
+ * The address of the one reader: the guest's session cookie, or `?seat=<claim token>` for a seat camera. A camera that
+ * is shut asks in the SAME request whether it may start again (`shut=`) — no second poll.
+ */
+export function eventLookUrl(seatToken: string | null, shutFor: CameraShutFor | null = null): string {
+  const q = [seatToken ? `seat=${encodeURIComponent(seatToken)}` : '', shutFor ? `shut=${shutFor}` : ''].filter(Boolean).join('&');
+  return `/api/papic/event-look${q ? `?${q}` : ''}`;
 }
 
-/** Browser read: the look id, or a throw on any failure. */
-export async function fetchEventLook(seatToken: string | null): Promise<unknown> {
-  const res = await fetch(eventLookUrl(seatToken), { cache: 'no-store', credentials: 'same-origin' });
+/** Browser read: the look id, or a throw on any failure. `onAgain` hears a shut camera's answer. */
+export async function fetchEventLook(seatToken: string | null, shutFor: CameraShutFor | null = null, onAgain?: (answer: CameraAgain) => void): Promise<unknown> {
+  const res = await fetch(eventLookUrl(seatToken, shutFor), { cache: 'no-store', credentials: 'same-origin' });
   if (!res.ok) throw new Error(`event-look ${res.status}`);
-  const body = (await res.json()) as { style?: unknown };
+  const body = (await res.json()) as { style?: unknown; camera?: CameraAgain | null };
+  if (shutFor && body.camera) onAgain?.(body.camera);
   return body.style;
 }

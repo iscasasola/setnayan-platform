@@ -4169,6 +4169,16 @@ export const UGAT_JOINTS: UgatJoint[] = [
       // ⭐ Slice 5: a guest's optional review after "received" is written into the ONE guest-review store
       // (vendor_guest_reviews, owner 2026-11-06); the scanner keeps only its "Not now" — one row per event · guest · shop.
       { kind: 'table', table: 'supplier_scan_review_skips' },
+      // 📸 A shot holds its photos (27 Dec 2026): a supplier's own camera per person per event, and which shot a photo is
+      // of. ONE writer, supplier_shot_record: shop wallet spend + papic_photos row + this link + the guests' tags, or none.
+      { kind: 'table', table: 'supplier_shot_cameras' },
+      { kind: 'fk', table: 'supplier_shot_cameras', column: 'seat_id', references: 'paparazzi_seats' },
+      { kind: 'fk', table: 'supplier_shot_cameras', column: 'vendor_profile_id', references: 'vendor_profiles' },
+      { kind: 'table', table: 'supplier_shot_photos' },
+      { kind: 'fk', table: 'supplier_shot_photos', column: 'photo_id', references: 'papic_photos' },
+      { kind: 'fk', table: 'supplier_shot_photos', column: 'session_id', references: 'supplier_scan_sessions' },
+      // Sent · Seen: the guests' tags on those photos, and when each guest first opened it in Memories of you.
+      { kind: 'column', table: 'photo_tags', column: 'seen_at' },
       { kind: 'fk', table: 'supplier_scan_review_skips', column: 'vendor_profile_id', references: 'vendor_profiles' },
     ],
     chain: 22,

@@ -30,6 +30,8 @@ import { isDataPrivacyControlActive } from '@/lib/data-privacy-controls';
 import { buildPapicGeoFields, type PapicGeoInput } from '@/lib/papic-geo';
 import { capturedAtIso } from '@/lib/papic-capture-minute';
 import { papicSeatAnonEnabled } from '@/lib/papic-seats';
+import { readBoothToolOpen } from '@/lib/booth-tool.server';
+import { SUPPLIER_CAMERA_SKU, type ShotScanRef } from '@/lib/supplier-shot-photos';
 import {
   papicPerCameraTier,
   isPaidCameraTier,
@@ -224,6 +226,39 @@ export type RecordSeatCaptureResult =
     }
   | { ok: false; error: string };
 
+/** 📸 Why a supplier's camera may not record this right now, in the uploader's words. Null = it may. */
+async function supplierCameraRefusal(
+  seatId: string,
+  eventId: string,
+  userId: string,
+  kind: 'photo' | 'clip',
+  scan: ShotScanRef | null,
+): Promise<string | null> {
+  if (!scan) return 'no_shot';
+  if (kind !== 'photo') return 'missing_input';
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from('supplier_shot_cameras')
+      .select('vendor_profile_id')
+      .eq('seat_id', seatId)
+      .eq('event_id', eventId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) {
+      logQueryError('recordSeatCapture.supplierCamera', error, { seat_id: seatId }, 'graceful_degrade');
+      return 'lookup_failed';
+    }
+    const vendorProfileId = (data as { vendor_profile_id: string } | null)?.vendor_profile_id;
+    if (!vendorProfileId) return 'not_your_seat';
+    const open = await readBoothToolOpen(admin, { vendorProfileId, userId, eventId });
+    if (open.status !== 'ok') return 'lookup_failed';
+    return open.data ? null : 'not_owned';
+  } catch {
+    return 'lookup_failed';
+  }
+}
+
 /**
  * Record one captured photo for a claimed seat. The bytes are already in R2
  * (the client PUT them via /api/upload); this weighs the capture and then
@@ -286,6 +321,9 @@ export async function recordSeatCapture(
    *  Owner 13 Dec 2026: the album is grouped by the day a photo was taken. Judged here (`judgedTakenAtClaim`); used only
    *  for a hand-added file on a host camera's seat. Optional and last. */
   takenAt?: unknown,
+  /** 📸 A SUPPLIER's camera only: the shot it was taken for (the shop's service + number). Checked by the database
+   *  (`supplier_shot_record`); a supplier's camera records nothing without it, any other camera ignores it. */
+  scan?: ShotScanRef | null,
 ): Promise<RecordSeatCaptureResult> {
   // RAW-ONLY record path (Papic storage PR-1): this writes the raw clip/photo row
   // with NULL clip_web columns. The small H.264 web copy is a separate, off-drain
@@ -418,7 +456,15 @@ export async function recordSeatCapture(
   // seat shot UNMETERED (cost 0) while its event owned PAPIC_SEATS; nobody owns
   // it now, so such a seat is refused outright — the same 'not_owned' it already
   // got from every event that did not hold the pack. Never a free shot.
-  if (!cameraTier) return { ok: false, error: 'not_owned' };
+  //
+  // 📸 A SUPPLIER'S CAMERA (Photobooth / Photoman, 27 Dec 2026) is neither: it is the shop's own, paid from the SHOP
+  // WALLET, and it takes a photo only for one of its shots, while the shop may use the tool. The couple can write a
+  // seat's `sku_code`, so the proof is `supplier_shot_cameras`, asked here and again in the database.
+  const supplierCamera = seat.sku_code === SUPPLIER_CAMERA_SKU;
+  if (supplierCamera) {
+    const refused = await supplierCameraRefusal(seat.seat_id as string, seat.event_id as string, claimerId, kind, scan ?? null);
+    if (refused) return { ok: false, error: refused };
+  } else if (!cameraTier) return { ok: false, error: 'not_owned' };
 
   // ── Per-CAMERA enforcement (per-camera model · PR3) ─────────────────────
   // Every seat that reaches here is a per-camera seat (the retired pack was
@@ -716,7 +762,34 @@ export async function recordSeatCapture(
     service-role client. That guard is about money safety and outranks a
     convenience retry.
   */
-  {
+  if (supplierCamera) {
+    // 📸 The shop wallet's spend, the photo, its shot and its guests' tags: one transaction, or none of it.
+    const { data: shot, error: shotError } = await writer.rpc('supplier_shot_record', {
+      p_seat_id: seat.seat_id,
+      p_event_id: seat.event_id,
+      p_user_id: claimerId,
+      p_coverage_id: scan!.coverageId,
+      p_scan_number: scan!.number,
+      p_r2_object_key: cleanKey,
+      p_cost: papicCaptureCost('photo', undefined, 'camera'),
+      p_captured_at: capturedAtIso(capturedAtMs),
+    });
+    if (shotError) {
+      logQueryError('recordSeatCapture.supplierShot', shotError, { seat_id: seat.seat_id }, 'will_throw');
+      return { ok: false, error: 'record_failed' };
+    }
+    const answer = (shot ?? {}) as { status?: string; photo_id?: string | null };
+    if (answer.status !== 'ok' || !answer.photo_id) {
+      const said: Record<string, string> = {
+        insufficient: 'shop_credits_out',
+        no_shot: 'no_shot',
+        not_your_seat: 'not_your_seat',
+        revoked: 'revoked',
+      };
+      return { ok: false, error: said[answer.status ?? ''] ?? 'record_failed' };
+    }
+    insertedPhotoId = answer.photo_id;
+  } else {
     const { data: recorded, error: recordError } = await writer.rpc(
       'papic_record_seat_capture',
       {

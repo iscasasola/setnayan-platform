@@ -28,6 +28,7 @@
  * compressors. C1's composer calls it; nothing here draws a pixel.
  */
 
+import { whileSending } from './page-holds';
 import {
   CHAT_ATTACHMENT_MIME,
   chatAttachmentLimit,
@@ -163,7 +164,7 @@ export async function uploadPreparedChatFile(args: {
     if (!res.ok || !j.uploadUrl || !j.r2Ref) {
       return { ok: false, message: j.error || CHAT_FILE_UPLOAD_FAILED };
     }
-    const put = await f(j.uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file });
+    const put = await whileSending(f(j.uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file }));
     if (!put.ok) return { ok: false, message: CHAT_FILE_UPLOAD_FAILED };
     return { ok: true, ref: j.r2Ref, name: file.name };
   } catch {

@@ -44,6 +44,7 @@ import {
   LAYER_OVER_THE_PAGE,
   LOADED_BUILD_VERSION,
   MODAL_LAYER,
+  NEWER_VERSION_WAITS,
   SEND_RUN_LAYER,
   SELF_UPDATE_KEY_PREFIX,
   THREAD_HEAD,
@@ -52,6 +53,7 @@ import {
   type UpdateCardPlace,
   claimSelfUpdate,
   hasUnsavedTyping,
+  pageIsKept,
   servingVersionFrom,
   staleTabAction,
 } from '@/lib/build-version';
@@ -158,7 +160,14 @@ export function StaleTabNotice() {
           serving,
           typing: typing(),
           selfUpdateUsed: selfUpdateUsed(serving),
+          kept: pageIsKept(document),
         });
+        if (action === 'wait') {
+          armed.current = null;
+          setStale(false);
+          window.dispatchEvent(new Event(NEWER_VERSION_WAITS));
+          return;
+        }
         if (action === 'none') {
           armed.current = null;
           setStale(false);
@@ -189,7 +198,7 @@ export function StaleTabNotice() {
     };
     const onClick = (e: MouseEvent) => {
       const serving = armed.current;
-      if (!serving) return;
+      if (!serving || pageIsKept(document)) return;
       const href = inAppLinkHref(e);
       if (!href) return;
       if (typing()) {

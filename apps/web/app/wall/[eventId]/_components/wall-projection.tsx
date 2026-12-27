@@ -153,7 +153,7 @@ export function WallProjection({
   // Teaser modes — the wall isn't live yet.
   if (mode === 'coming_soon' || mode === 'pre_event') {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-ink px-8 text-center text-cream">
+      <main data-keeps-page="day" className="flex min-h-screen flex-col items-center justify-center bg-ink px-8 text-center text-cream">
         <p className="text-terracotta text-xs font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">Setnayan · Papic</p>
         {/* The couple's mark — the branded standby before the collage goes live.
             `plate` backs the otherwise-bare lockup/framed marks so they read on
@@ -185,7 +185,7 @@ export function WallProjection({
   const visible = tiles.slice(-Math.min(photoCount, MAX_DOM_TILES));
 
   return (
-    <main className="min-h-screen bg-ink text-cream">
+    <main data-keeps-page="day" className="min-h-screen bg-ink text-cream">
       <header className="flex items-center justify-between px-6 py-4">
         <p className="text-cream/70 text-xs font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">
           {initial.displayName ?? 'Setnayan'} <span className="text-terracotta">· live</span>

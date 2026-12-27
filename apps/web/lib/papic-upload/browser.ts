@@ -8,6 +8,7 @@
 
 import { PapicUploader, type UploaderDeps, type NewShot, type ShotOutcome } from './replayer';
 import * as store from './store';
+import { noteLost } from './lost';
 import { attachBody, callLane, recordBody, signBody } from './lanes';
 import { papicTransport } from './transport';
 import { installNativeBackgroundSend } from './native-send';
@@ -51,7 +52,7 @@ function makeDeps(): UploaderDeps {
     online: () => navigator.onLine !== false,
     setTimer: (fn, ms) => window.setTimeout(fn, ms),
     clearTimer: (t) => window.clearTimeout(t as number),
-    outcomes: { note: noteOutcome, read: readOutcome },
+    outcomes: { note: noteOutcome, read: readOutcome, lost: noteLost },
     takeOver: takeOverSending,
   };
 }
@@ -274,6 +275,16 @@ export function papicUploader(): PapicUploader {
 export async function saveShot(shot: NewShot): Promise<void> {
   const u = papicUploader();
   await u.addShot(shot);
+  try {
+    channel?.postMessage('changed');
+  } catch {
+    /* closed */
+  }
+}
+
+/** Remove shots the event would not take (`PapicUploader.removeKept`) and tell other tabs. */
+export async function removeKeptShots(ids: readonly string[]): Promise<void> {
+  await papicUploader().removeKept(ids);
   try {
     channel?.postMessage('changed');
   } catch {

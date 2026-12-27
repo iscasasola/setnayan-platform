@@ -19,6 +19,8 @@ import { inviteEnterPath } from '@/lib/invite-arrival';
 import { eventWordsFor } from '../../_lib/event-words';
 import type { GuestRow } from '../../_lib/types';
 import { RsvpWidget } from '../../_components/rsvp-widget';
+import { DayMessageDoor } from '../../_components/day-doors';
+import { dayMessageDoorFor, type DayMessageEvent } from '../../_lib/day-message-door.server';
 import { NotYouSwitch } from '../../_components/not-you-switch';
 import { HeldPassLine } from '../../_components/held-pass-line';
 import { WhosePage } from '../../_components/whose-page';
@@ -46,7 +48,7 @@ import { eventAnimatedMonogramActive } from '@/lib/animated-monogram';
 import { markAnimationSwitchedOff } from '@/lib/monogram-studio-shared';
 import { plusOneSeatsFor } from '../../_lib/plus-one-seats.server';
 import { EDITOR_CANVAS_HIDES_APP_CHROME, asksForHostCanvas } from '../../_lib/editor-canvas';
-import { linkedNamesOnce, loadEventShell, loadGuestLook, loadHostMembership, loadHostPreviewDraft, loadWidgets } from '../../_lib/loaders';
+import { linkedNamesOnce, loadEventShell, loadGuestLook, loadHostMembership, loadHostPreviewDraft, loadWidgets, readPublicSchedule } from '../../_lib/loaders';
 import { wearProfileNames } from '@/lib/formal-name';
 import { ArrivalLoading } from '../_components/arrival-loading';
 import { wearTheHub } from '../_lib/wear-the-hub';
@@ -293,6 +295,8 @@ async function inviteReplyPage({ params, searchParams }: Props) {
         replyFaceOf(await resolveProfile(event.event_type as string)),
       );
   const repliesShut = replyWindowWords(replies, words.theOrganizer);
+  // 💬 On the day a guest whose plans changed can still tell someone.
+  const messageTo = replies.reason === 'the_day' ? await dayMessageDoorFor(admin, event as unknown as DayMessageEvent, guest.guest_id as string, { schedule: readPublicSchedule }) : null;
   const ask = resolveRsvpAsk(event.rsvp_ask_config);
   const gate = canvas ? ({ kind: 'inside', didntReply: false } as const) : rsvpGate({
     rsvpStatus: guest.rsvp_status as string | null,
@@ -496,7 +500,12 @@ async function inviteReplyPage({ params, searchParams }: Props) {
 
         {repliesShut ? (
           /* 📬 Shut: the window's words, no form (and the refusal above them when a Send was refused). */
-          <ReplyWindowNote window={replies} organizer={words.theOrganizer} refused={search.rsvp === 'window'} />
+          <ReplyWindowNote
+            window={replies}
+            organizer={words.theOrganizer}
+            refused={search.rsvp === 'window'}
+            message={messageTo ? <DayMessageDoor to={messageTo} eventId={event.event_id as string} id="reply-day-message" onTheHub={false} /> : null}
+          />
         ) : (
         <RsvpWidget
           words={words}

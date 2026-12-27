@@ -52,10 +52,22 @@ function show() {
     position: () => position,
     elapsed: () => now - 1_000,
     hold: () => (held = []),
-    release: () => {
-      const waiting = held ?? [];
-      held = null;
+    /** Hands over what waited, or the first part of it. */
+    release: (part = 1) => {
+      const waiting = (held ?? []).splice(0, Math.ceil((held ?? []).length * part));
+      if (!held?.length) held = null;
       for (const f of waiting) line.quantum(f, LOUD, now);
+    },
+    /** The worker takes the sound in order, but slower than it comes: the rest waits. */
+    trickle: (forMs: number, speed: number) => {
+      held ??= [];
+      let take = 0;
+      for (let t = 0; t < forMs; t += IDLE_EVERY_MS) {
+        pass(IDLE_EVERY_MS, true, false);
+        take += (speed * IDLE_EVERY_MS * AUDIO_SAMPLE_RATE) / 1000 / Q;
+        for (; take >= 1; take -= 1) line.quantum(held.shift()!, LOUD, now);
+        line.idle(now);
+      }
     },
     sleep: (forMs: number) => (now += forMs),
   };
@@ -163,4 +175,53 @@ test('four hours: the audio thread is the clock while it runs, however far the w
   assert.equal(position, quanta * Q);
   assert.equal(line.filledMs(), 0);
   assert.equal(line.lostMs(), 0);
+});
+
+test('several overloads in a row, their sound handed over late: the show is level with the event after each', () => {
+  const s = show();
+  s.pass(5_000, true);
+  for (const [away, twoParts] of [[1_900, false], [2_400, true], [1_300, false], [5_000, true], [1_900, false]] as const) {
+    s.hold();
+    s.pass(away, true, false); // the worker gets nothing, its timer included
+    s.pass(1_200, true); // the timer again, the sound still waits: silence is written up to the event
+    s.release(twoParts ? 0.5 : 1);
+    s.pass(60, true);
+    if (twoParts) s.release();
+    s.pass(2_000, true);
+    assert.ok(Math.abs(ms(s.position()) - s.elapsed()) < 100, `${away}: ${ms(s.position())} of ${s.elapsed()}`);
+    const from = s.written.length;
+    s.pass(20_000, true);
+    assert.ok(s.written.slice(from).every((w) => w.loud), 'the sound is whole again');
+  }
+});
+
+test('lost time counted, then its sound comes after all: it is not added behind the silence', () => {
+  const s = show();
+  s.pass(5_000, true);
+  // A trickle keeps the sound alive while most of it waits: that is lost time, not a stop.
+  s.trickle(4_000, 0.4);
+  const lost = s.line.lostMs();
+  assert.ok(lost > 1_000, `${lost}`);
+  const before = ms(s.position()) - s.elapsed();
+  s.release();
+  assert.ok(ms(s.position()) - s.elapsed() < 100, `${before} then ${ms(s.position()) - s.elapsed()}`);
+  s.pass(1_000, true);
+  const from = s.written.length;
+  s.pass(60_000, true);
+  assert.ok(Math.abs(ms(s.position()) - s.elapsed()) < 100, `${ms(s.position())} of ${s.elapsed()}`);
+  assert.ok(s.written.slice(from).every((w) => w.loud));
+  assert.equal(s.line.lostMs(), lost, 'nothing more is counted');
+});
+
+test('sound in uneven steps on a healthy computer is never dropped', () => {
+  const s = show();
+  for (let i = 0; i < 200; i += 1) {
+    s.hold();
+    s.pass(20 * (1 + (i % 10)), true, i % 3 !== 0);
+    s.release();
+    s.pass(40, true);
+  }
+  assert.ok(s.written.every((w) => w.loud));
+  assert.ok(Math.abs(ms(s.position()) - s.elapsed()) < 5);
+  assert.equal(s.line.lostMs(), 0);
 });

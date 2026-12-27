@@ -373,18 +373,20 @@ export function SupplierClaimScanner({
   const finishRoaming = async () => {
     if (!tally?.open) return;
     setFinishing(true);
-    await supplierScan({ op: 'session_done', eventId, coverageId: service.coverageId, prints: null })
-      .then((reply) => {
-        if (reply.op !== 'session_done' || !reply.result.ok) {
-          toast.error('The last shot is still open. Close it here.');
-          return;
-        }
-        const r = reply.result;
-        shotClosed(r.outcome);
-        if (r.outcome === 'done') toast.success(`${scanNumberLabel(r.number)} · ${formatCount(r.guests)} ${r.guests === 1 ? 'guest' : 'guests'}`);
-      })
-      .catch(() => toast.error('No signal. The last shot is still open. Close it here when the signal is back.'))
-      .finally(() => setFinishing(false));
+    try {
+      const reply = await supplierScan({ op: 'session_done', eventId, coverageId: service.coverageId, prints: null });
+      if (reply.op !== 'session_done' || !reply.result.ok) {
+        toast.error('The last shot is still open. Close it here.');
+        return;
+      }
+      const r = reply.result;
+      shotClosed(r.outcome);
+      if (r.outcome === 'done') toast.success(`${scanNumberLabel(r.number)} · ${formatCount(r.guests)} ${r.guests === 1 ? 'guest' : 'guests'}`);
+    } catch {
+      toast.error('No signal. The last shot is still open. Close it here when the signal is back.');
+    } finally {
+      setFinishing(false);
+    }
   };
   const shot = (shotLook: 'page' | 'group' | 'roaming') =>
     isSessionMode(service.mode) && tally ? (

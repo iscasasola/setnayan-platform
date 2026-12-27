@@ -101,10 +101,14 @@ export function ShotPanel({
   const goNext = () => {
     setLine(null);
     start(async () => {
-      const r = await nextGroup(supplierScan, eventId, coverageId);
-      if (r.closed) onClosed(r.closed);
-      if (r.opened) onOpened(r.opened.number, r.opened.guests);
-      setLine(r.line);
+      try {
+        const r = await nextGroup(supplierScan, eventId, coverageId);
+        if (r.closed) onClosed(r.closed);
+        if (r.opened) onOpened(r.opened.number, r.opened.guests);
+        setLine(r.line);
+      } catch {
+        setLine('No signal. Tap Next group again when the signal is back.');
+      }
     });
   };
 

@@ -62,7 +62,7 @@ test('3 · the ONE number is the group’s rows; a refused read is null, never 0
   assert.equal(previewWords('   '), null);
   // The server read refuses honestly and reads the same tables the RPC reads.
   assert.match(SERVER, /\.from\('chat_thread_reads'\)/);
-  assert.match(SERVER, /\.from\('chat_messages'\)/);
+  assert.match(SERVER, /readNewestLineFromOthers\(supabase, userId, ids\)/);
   assert.match(SERVER, /measured: false/);
 });
 

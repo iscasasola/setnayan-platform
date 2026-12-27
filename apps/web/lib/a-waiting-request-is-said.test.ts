@@ -39,7 +39,7 @@ const db = {
       select: (c: string) => (picked.push(`${table}:${c}`), q),
       eq: (c: string, v: unknown) => (asks.push((r) => r[c] === v), q),
       is: (c: string, v: unknown) => (asks.push((r) => (r[c] ?? null) === v), q),
-      ilike: (c: string, v: string) => (asks.push((r) => String(r[c] ?? '').toLowerCase() === v.replace(/\\(.)/g, '$1').toLowerCase()), q),
+      ilike: (c: string, v: string) => (asks.push((r) => String(r[c] ?? '').toLowerCase() === v.replace(/\\(.)/g, '$1').toLowerCase()), q.limit()),
       limit: async () => (failing === table ? { data: null, error: { message: 'refused' } } : { data: (rows[table] ?? []).filter((r) => asks.every((a) => a(r))), error: null }),
     };
     return q;
@@ -52,7 +52,7 @@ const ana = { id: 'u1', email: 'Ana_Lab@join.test', email_confirmed_at: '2026-12
 test('1 · the account whose address is on a waiting request is told that one waits — and only that', async () => {
   rows = { guests: [request] };
   assert.deepEqual(await ask(ana), { here: false });
-  assert.deepEqual(picked, ['guest_claims:target_guest_id', 'guests:guest_id'], 'nothing the asker wrote is read');
+  assert.deepEqual(picked, ['guest_claims:target_guest_id', 'guests:guest_id, email'], 'nothing the asker wrote is read but the address that is compared');
   assert.equal(await ask({ ...ana, email_confirmed_at: null }), null, 'an address nobody confirmed');
   assert.equal(await ask({ id: 'u2', email: 'anaxlab@join.test', email_confirmed_at: '2026-12-01' }), null, 'an underscore is a letter, not a wildcard');
   assert.equal(await ask({ id: 'u2' }), null, 'an account without an address');

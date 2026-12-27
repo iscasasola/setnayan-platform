@@ -2,6 +2,7 @@ import 'server-only';
 
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { REQUEST_ENTRY_SOURCE } from '@/lib/guests';
+import { rowsAtAddress } from '@/lib/same-address';
 import { readRememberedRequest } from '@/lib/request-key.server';
 import { findSeatToConnect } from '@/lib/event-account-link';
 import type { createAdminClient } from '@/lib/supabase/admin';
@@ -38,10 +39,15 @@ export async function waitingRequestOf(
   const email = user.email && user.email_confirmed_at ? user.email.trim() : '';
   if (!asked && !email) return null;
 
-  const base = admin.from('guests').select('guest_id').eq('event_id', eventId).eq('entry_source', REQUEST_ENTRY_SOURCE).is('deleted_at', null);
-  const row = await (asked ? base.eq('guest_id', asked) : base.ilike('email', email.replace(/[\\%_]/g, '\\$&'))).limit(1);
-  if (row.error) logQueryError('waitingRequestOf.request', row.error, { event_id: eventId }, 'graceful_degrade');
-  return row.data && row.data.length > 0 ? { here: false } : null;
+  const base = admin.from('guests').select('guest_id, email').eq('event_id', eventId).eq('entry_source', REQUEST_ENTRY_SOURCE).is('deleted_at', null);
+  const read = async () => {
+    if (!asked) return rowsAtAddress(base, 'email', email);
+    const { data, error } = await base.eq('guest_id', asked).limit(1);
+    return { rows: data ?? [], error };
+  };
+  const { rows, error } = await read();
+  if (error) logQueryError('waitingRequestOf.request', error, { event_id: eventId }, 'graceful_degrade');
+  return rows.length > 0 ? { here: false } : null;
 }
 
 /**

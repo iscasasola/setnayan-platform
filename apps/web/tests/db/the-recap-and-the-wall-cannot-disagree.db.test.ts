@@ -63,21 +63,31 @@ const F = {
  * quietly-empty result is indistinguishable from "nothing needs blurring",
  * which is the exact failure this whole file is about.
  */
+/** The most rows one answer carries here. The real server has a limit as well; a low one makes every list below page. */
+const SERVER_CAP = 2;
+
 function pgliteAdmin(): AdminClient {
   type Filter = { sql: string; params: unknown[] };
 
   const build = (table: string) => {
     let columns = '*';
     const wheres: Filter[] = [];
-    let limit: number | null = null;
+    let limit: number = SERVER_CAP;
+    let orderBy: string | null = null;
+    let counted = false;
 
     const builder: Record<string, unknown> = {
-      select(cols: string) {
+      select(cols: string, o?: { count?: string }) {
         columns = cols;
+        counted = o?.count === 'exact';
         return builder;
       },
       eq(col: string, v: unknown) {
         wheres.push({ sql: `${col} = ?`, params: [v] });
+        return builder;
+      },
+      gt(col: string, v: unknown) {
+        wheres.push({ sql: `${col} > ?`, params: [v] });
         return builder;
       },
       is(col: string, v: unknown) {
@@ -96,13 +106,14 @@ function pgliteAdmin(): AdminClient {
         return builder;
       },
       limit(n: number) {
-        limit = n;
+        limit = Math.min(n, SERVER_CAP);
         return builder;
       },
-      order() {
+      order(col: string) {
+        orderBy = col;
         return builder;
       },
-      async then(resolve: (r: { data: unknown; error: unknown }) => unknown) {
+      async then(resolve: (r: { data: unknown; error: unknown; count: number | null }) => unknown) {
         try {
           const params: unknown[] = [];
           const clauses = wheres.map((w) => {
@@ -113,14 +124,15 @@ function pgliteAdmin(): AdminClient {
             }
             return sql;
           });
-          const q =
-            `SELECT ${columns} FROM public.${table}` +
-            (clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '') +
-            (limit === null ? '' : ` LIMIT ${limit}`);
-          const r = await db.query<Record<string, unknown>>(q, params);
-          return resolve({ data: r.rows, error: null });
+          const from = `FROM public.${table}` + (clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '');
+          const r = await db.query<Record<string, unknown>>(
+            `SELECT ${columns} ${from}` + (orderBy ? ` ORDER BY ${orderBy}` : '') + ` LIMIT ${limit}`,
+            params,
+          );
+          const n = counted ? await db.query<{ n: number }>(`SELECT count(*)::int AS n ${from}`, params) : null;
+          return resolve({ data: r.rows, error: null, count: n ? n.rows[0]!.n : null });
         } catch (e) {
-          return resolve({ data: null, error: e });
+          return resolve({ data: null, error: e, count: null });
         }
       },
     };

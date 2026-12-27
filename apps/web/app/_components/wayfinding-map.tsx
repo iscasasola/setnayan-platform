@@ -436,19 +436,21 @@ function TableMarker({
   const shown = nameFits ? label : '';
   // Same dimension hints as the editor's TableShape so the read-only map
   // matches the couple's arrangement visually.
+  // 🔎 In px, not in the reader's text size: the map is as wide as the phone, so tables that grew with large text covered
+  // each other. Their names grow a little (`MARK_TEXT`); the table's name stands large above the map.
   const dimensions = sized
     ? `h-full w-full ${SHAPE_ROUND[shape]}`
     : shape === 'circle'
-      ? 'h-16 w-16 rounded-full'
+      ? 'h-[64px] w-[64px] rounded-full'
       : shape === 'square'
-        ? 'h-14 w-14 rounded-md'
+        ? 'h-[56px] w-[56px] rounded-md'
       : shape === 'long_banquet'
-        ? 'h-10 w-28 rounded-md'
+        ? 'h-[40px] w-[112px] rounded-md'
         : shape === 'family_head'
-          ? 'h-12 w-36 rounded-md'
+          ? 'h-[48px] w-[144px] rounded-md'
           : shape === 'sweetheart'
-            ? 'h-12 w-12 rounded-full'
-            : 'h-14 w-28 rounded-tr-[2rem] rounded-br-[2rem] rounded-tl-md rounded-bl-md';
+            ? 'h-[48px] w-[48px] rounded-full'
+            : 'h-[56px] w-[112px] rounded-tr-[2rem] rounded-br-[2rem] rounded-tl-md rounded-bl-md';
 
   if (themed) {
     // The theme's own ink for "you", never the app's emerald: the accent fill
@@ -475,9 +477,9 @@ function TableMarker({
           </span>
         ) : null}
         <div
-          className={`flex items-center justify-center border px-1.5 text-center ${dimensions} ${themedTone}`}
+          className={`flex items-center justify-center border px-[6px] text-center ${dimensions} ${themedTone}`}
         >
-          <span lang="en" className={`line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere] [hyphens:auto] ${shape === 'sweetheart' ? 'text-[0.625rem]' : 'text-xs'} ${isTarget ? 'font-bold' : ''}`}>
+          <span lang="en" className={`line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere] [hyphens:auto] ${shape === 'sweetheart' ? 'text-[min(0.625rem,10px)]' : MARK_TEXT} ${isTarget ? 'font-bold' : ''}`}>
             {shown}
           </span>
           {isTarget ? <span className="sr-only">, your table</span> : null}
@@ -504,17 +506,17 @@ function TableMarker({
         </span>
       ) : null}
       <div
-        className={`flex flex-col items-center justify-center gap-0.5 border-2 px-1.5 text-center shadow-sm ${dimensions} ${tone}`}
+        className={`flex flex-col items-center justify-center gap-0.5 border-2 px-[6px] text-center shadow-sm ${dimensions} ${tone}`}
       >
         <span
           className={`line-clamp-2 max-w-full font-semibold leading-tight [overflow-wrap:anywhere] ${
-            isTarget ? 'text-xs text-success-900' : 'text-xs text-ink/60'
+            isTarget ? `${MARK_TEXT} text-success-900` : `${MARK_TEXT} text-ink/60`
           }`}
         >
           {shown}
         </span>
         {isTarget && !hereOutside ? (
-          <span className="text-xs font-bold leading-tight text-success-700">
+          <span className={`${MARK_TEXT} font-bold leading-tight text-success-700`}>
             You&rsquo;re here
           </span>
         ) : null}
@@ -522,6 +524,9 @@ function TableMarker({
     </div>
   );
 }
+
+/** A name inside a table on the map: the usual small size, a sixth larger at most. */
+const MARK_TEXT = 'text-[min(0.75rem,14px)]';
 
 /** 📏 Each shape's corners when it is drawn to scale (its size comes from the map, not a fixed class). */
 const SHAPE_ROUND: Record<ReturnType<typeof wayfindingShapeFor>, string> = {

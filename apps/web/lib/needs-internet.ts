@@ -27,6 +27,7 @@
  * child of a React-drawn element — and removes only what it wrote. The look is `needs-internet.css` beside the guard.
  * Held by `lib/needs-internet.test.ts`, which runs this file against a document with the network off and on.
  */
+import { formatCount } from './format-number';
 
 export const NEEDS_INTERNET_ATTR = 'data-needs-internet';
 export const NEEDS_INTERNET_WORD = 'Needs internet';
@@ -103,7 +104,7 @@ export function photosAddedLater(days: EventDaysSpan | null | undefined, today: 
   return !!days && today >= days.first && today <= days.last;
 }
 
-const waitingWords = (n: number) => (n === 1 ? '1 photo is waiting on this phone' : `${n} photos are waiting on this phone`);
+const waitingWords = (n: number) => (n === 1 ? '1 photo is waiting on this phone' : `${formatCount(n)} photos are waiting on this phone`);
 
 /** What a press on a camera's door says when our server does not answer. */
 export function cameraDoorWords(o: { addLater: boolean; waiting: number }): string {
@@ -185,7 +186,7 @@ export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (w
       }
     }
     if (waiting > 0 && CAMERA_DOOR.test(papicDoor(el) ?? '')) {
-      label.setAttribute(NI_WORD_ATTR, `${NEEDS_INTERNET_WORD} · ${waiting} waiting`);
+      label.setAttribute(NI_WORD_ATTR, `${NEEDS_INTERNET_WORD} · ${formatCount(waiting)} waiting`);
       el.setAttribute(NI_WAITING_ATTR, String(waiting));
     }
   };

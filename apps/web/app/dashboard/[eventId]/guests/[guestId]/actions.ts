@@ -576,7 +576,7 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
     : [];
 
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'change their details');
   if (asking) return refuse(asking);
   // A finalized list refuses a seat change BEFORE anything on this form is
   // saved (owner 2026-09-21). Below the NAMED seats is allowed since 2026-09-29

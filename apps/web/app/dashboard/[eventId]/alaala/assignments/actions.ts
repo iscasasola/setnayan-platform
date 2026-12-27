@@ -58,7 +58,7 @@ export async function createAssignment(
   if (!auth.ok) return auth;
 
   const admin = createAdminClient();
-  const asking = await letInFirstRefusal(admin, eventId, [guestId]);
+  const asking = await letInFirstRefusal(admin, eventId, [guestId], 'give them this');
   if (asking) return { ok: false, error: asking };
   const { error } = await admin.from('kwento_assignments').insert({
     event_id: eventId,

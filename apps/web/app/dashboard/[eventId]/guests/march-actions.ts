@@ -132,7 +132,7 @@ export async function swapEntouragePlaces(
 export async function setMarchWalking(eventId: string, guestId: string, walks: boolean): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'say whether they walk');
   if (asking) return { ok: false, reason: asking };
   const { data, error } = await supabase
     .from('guests')

@@ -7,7 +7,7 @@ export const LET_IN_CHECK_FAILED = 'We couldn’t check the guest list just now 
 
 /** `thing` finishes the sentence ("give them access"); without it the sentence says why. */
 export function letInFirstWords(howMany: number, thing?: string): string {
-  if (howMany > 1) return 'Somebody here is still asking to join. Let them in first — nothing was changed.';
+  if (howMany > 1) return 'They are all still asking to join. Let them in first — nothing was changed.';
   return thing ? `Let them in first, then ${thing}.` : 'They are still asking to join. Let them in first.';
 }
 

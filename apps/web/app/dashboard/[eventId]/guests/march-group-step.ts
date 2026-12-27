@@ -102,7 +102,7 @@ export async function dropMarchGroup(eventId: string, key: string): Promise<Marc
 export async function regroupWalker(eventId: string, section: string, guestId: string): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'move them in the march');
   if (asking) return { ok: false, reason: asking };
   const { data: g, error } = await supabase
     .from('guests')

@@ -63,7 +63,7 @@ export async function markSouvenirReceived(
   }
 
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'mark their souvenir');
   if (asking) return { ok: false, error: asking };
 
   const { data: guest } = await supabase

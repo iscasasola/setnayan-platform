@@ -22,7 +22,10 @@ export async function letInFirstRefusal(
 ): Promise<string | null> {
   const picked = await whoStillAsks(db, eventId, guestIds);
   if (!picked.ok) return picked.error;
-  return picked.asking.length > 0 ? letInFirstWords(picked.asking.length + picked.may.length, thing) : null;
+  if (picked.asking.length === 0) return null;
+  // Two people, one of them asking: say which.
+  if (picked.may.length > 0) return `${picked.asking[0]!.name} is still asking to join. Let them in first — nothing was changed.`;
+  return letInFirstWords(picked.asking.length, thing);
 }
 
 export type PickOfMany = { ok: true; may: string[]; asking: { id: string; name: string }[] } | { ok: false; error: string };

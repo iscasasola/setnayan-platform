@@ -26,7 +26,7 @@ export async function setGuestTitleGender(eventId: string, guestId: string, key:
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Your session expired — sign in again.' };
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'change their details');
   if (asking) return { ok: false, error: asking };
   const { data, error } = await supabase
     .from('guests')

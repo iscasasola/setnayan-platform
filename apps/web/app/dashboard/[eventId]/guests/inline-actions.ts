@@ -84,7 +84,7 @@ async function setGuestSide(
   if (!SIDE_VALUES.includes(side)) return { ok: false, error: 'Pick a valid side.' };
 
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'set their side');
   if (asking) return { ok: false, error: asking };
   const { error } = await supabase
     .from('guests')
@@ -363,7 +363,7 @@ export async function restoreGuestRsvpAndSeat(
  */
 async function resetGuestToFresh(eventId: string, guestId: string): Promise<SetRsvpResult> {
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'start their invitation again');
   if (asking) return { ok: false, error: asking };
   const empty = { removedIds: [] as string[], releasedSeats: [] as ReleasedSeat[] };
   const { data: g, error: gErr } = await supabase
@@ -487,7 +487,7 @@ async function restoreGuestFresh(eventId: string, fresh: FreshBefore): Promise<I
   const guestId = fresh?.guest?.guest_id;
   if (typeof guestId !== 'string' || !freshBeforeIsValid(fresh, guestId)) return { ok: false, error: 'Couldn’t undo that.' };
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'set who they bring');
   if (asking) return { ok: false, error: asking };
   const now = new Date().toISOString();
   const { data: wrote, error } = await supabase
@@ -575,7 +575,7 @@ export async function setGuestPlusOneCount(
     return { ok: false, error: 'Pick none, or +1 to +4.' };
   }
   const supabase = await createClient();
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'add them to a group');
   if (asking) return { ok: false, error: asking };
   // A finalized list is refused BEFORE saving, so a refused change leaves
   // nothing half-written. Going below the NAMED seats is allowed (owner

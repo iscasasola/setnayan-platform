@@ -56,7 +56,7 @@ test('1 · somebody on the list passes; somebody still asking is refused in plai
   assert.equal(await refusal(['on']), null);
   assert.equal(await refusal(['asks'], 'give them access'), 'Let them in first, then give them access.');
   assert.equal(await refusal(['asks']), 'They are still asking to join. Let them in first.');
-  assert.match((await refusal(['on', 'asks', 'no']))!, /^Somebody here is still asking to join\. Let them in first/);
+  assert.match((await refusal(['on', 'asks', 'no']))!, /^Ana Lab is still asking to join\. Let them in first/);
   assert.equal(await refusal([null]), null);
   assert.equal(await refusal([]), null);
 });

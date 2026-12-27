@@ -364,7 +364,7 @@ export async function addRoleToGuest(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Your session expired — sign in again.' };
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'give them a role');
   if (asking) return { ok: false, error: asking };
 
   const { data: g, error: readErr } = await supabase

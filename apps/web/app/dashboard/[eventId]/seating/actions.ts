@@ -3204,7 +3204,7 @@ export async function setGuestSeatingPriority(formData: FormData) {
   if (!user) redirect('/login');
 
   await assertSeatingLockHeld(supabase, eventId, lockIdFrom(formData));
-  const asking = await letInFirstRefusal(supabase, eventId, [guestId]);
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'set where they sit');
   if (asking) throw new Error(asking);
 
   const { error } = await supabase

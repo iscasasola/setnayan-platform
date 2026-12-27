@@ -504,7 +504,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
             window={replies}
             organizer={words.theOrganizer}
             refused={search.rsvp === 'window'}
-            message={messageTo ? <DayMessageDoor to={messageTo} eventId={event.event_id as string} id="reply-day-message" /> : null}
+            message={messageTo ? <DayMessageDoor to={messageTo} eventId={event.event_id as string} id="reply-day-message" onTheHub={false} /> : null}
           />
         ) : (
         <RsvpWidget

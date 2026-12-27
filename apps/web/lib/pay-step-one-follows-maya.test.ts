@@ -41,3 +41,10 @@ test('step 1 is the BDO route’s alone; the Maya words live on the page back fr
   assert.doesNotMatch(src, /<Step n=\{2\}>Upload the screenshot/, 'the upload line is not typed into the page any more');
   assert.doesNotMatch(src, /\{words\.note\}/, 'the transfer note is drawn only through payNextSteps');
 });
+
+test('a booking fee switches nothing on, so the page never says it does', () => {
+  assert.equal(payNextSteps({ maya: true, isVendorPlan: false, isBookingFee: true, bdo }).steps[2], MAYA_NEXT_STEPS.feePaid);
+  const page = readFileSync(join(process.cwd(), 'app/pay/[reference]/page.tsx'), 'utf8');
+  assert.match(page, /const activates = payable\.isBookingFee\s*\? 'We tell you as soon as our team confirms the payment\.'/);
+  assert.match(page, /isBookingFee: payable\.isBookingFee,/);
+});

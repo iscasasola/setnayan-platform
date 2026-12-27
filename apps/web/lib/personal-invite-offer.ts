@@ -196,8 +196,8 @@ export function offerFromInvite(row: StoredInviteOffer): PersonalInviteOffer {
 }
 
 /** The short fee line on the door's offer rows. The free first booking is retired (DECISION_LOG 20 Nov "BILLING MUST FOLLOW
- * THE RETIRED COPY"); the only free booking is the one you bring first (16 Nov import rule). */
-export const DOOR_FEE_LINE = 'No fee when you bring the event first';
+ * THE RETIRED COPY"); a booking is free every time a verified shop brings the client (9 Dec). */
+export const DOOR_FEE_LINE = 'No fee when you bring the client. Verified shops only.';
 
 /**
  * The door's **Your offer** rows (frame B1), or null when the invite carries no offer. The note under them is said

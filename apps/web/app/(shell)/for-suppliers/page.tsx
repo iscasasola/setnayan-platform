@@ -87,12 +87,12 @@ export async function generateMetadata() {
   const perBlock = tierPriceCopy(p, all, PLAN_PERIOD.slash);
   return {
     title,
-    description: `Your clients, quotes and dates. One free place. No card needed. ${supplierCommissionShort(fee)} — your booking is free when you bring the event first.${perBlock ? ` ${perBlock}.` : ''}`,
+    description: `Your clients, quotes and dates. One free place. No card needed. ${supplierCommissionShort(fee)} — your booking is free when you bring your own client.${perBlock ? ` ${perBlock}.` : ''}`,
     alternates: { canonical: '/for-suppliers' },
     openGraph: {
       images: BRAND_OG_IMAGES,
       title,
-      description: `Your clients, quotes and dates. One free place · ${supplierCommissionShort(fee)} · free when you bring the event first.${perBlock ? ` ${perBlock}.` : ''}`,
+      description: `Your clients, quotes and dates. One free place · ${supplierCommissionShort(fee)} · free when you bring your own client.${perBlock ? ` ${perBlock}.` : ''}`,
       url: '/for-suppliers',
       type: 'website',
       siteName: 'Setnayan',

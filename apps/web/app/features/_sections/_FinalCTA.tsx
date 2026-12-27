@@ -17,7 +17,7 @@ const COPY: Record<
   en: {
     eyebrow: 'Set na ’yan. · it’s all set.',
     heading: 'Start free. Add only what your event needs.',
-    body: 'Hosts plan for free and pay only for the show. Suppliers open a shop for free and pay only when we bring the client.',
+    body: 'Hosts plan for free and pay only for the show. Suppliers open a shop for free. A booking fee comes only when a booking is agreed, and it is free when a verified supplier brings the client.',
     ctaPrimary: 'Start planning · free',
     ctaSecondary: 'Open a shop · free',
     storytellers: 'For storytellers',

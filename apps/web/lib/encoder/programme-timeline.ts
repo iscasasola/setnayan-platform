@@ -15,6 +15,10 @@
  * seconds of sound for fifteen of the event. YouTube would run dry. So the timeline is also held to the wall clock, up to
  * what two good clocks differ by; what is missing is written as silence and counted (`lostMs`), and the screen says it.
  *
+ * THE SAME SOUND, AFTER ALL. What was written as lost can still come: an overloaded computer hands it over a second or
+ * two later, in one burst. Its place is taken, so it is dropped until the show is level with the event again. Without
+ * that every overload would leave the show further ahead of the clock, for good.
+ *
  * Pure. The worker owns the timer that calls `idle`, and everything `write` and `skip` lead to.
  */
 
@@ -29,6 +33,10 @@ export const MAX_FILL_MS = 2_000;
 /** Behind the wall clock by this much, for this long: time was lost. */
 export const LOST_MS = 250;
 export const LOST_FOR_MS = 1_000;
+/** Ahead of the event by this much: sound came whose place was already taken. */
+export const AHEAD_MS = 250;
+/** After lost time was written as silence: its sound may still come, so less is enough. */
+export const LATE_MS = 60;
 /** Two healthy clocks differ by far less than one in a thousand. */
 const CLOCKS_DIFFER = 0.001;
 /** How often the worker calls `idle`. */
@@ -71,14 +79,23 @@ export function createProgrammeTimeline({
   let quiet = 0;
   let filled = 0;
   let lost = 0;
-  /** Where the timeline was last level with the wall clock. */
+  /** Where the show should be: it goes with the wall clock, and follows the sound by what two good clocks differ. */
   let level = { at: startedAtMs, position: 0 };
   let lostSince: number | null = null;
+  /** Silence written for lost sound that may still come. */
+  let mayStillCome = 0;
+  let dropping = false;
+
+  const levelAt = (nowMs: number): number => {
+    const wentBy = (Math.max(0, nowMs - level.at) * AUDIO_SAMPLE_RATE) / 1000;
+    const slow = level.position + wentBy * (1 - CLOCKS_DIFFER);
+    const fast = level.position + wentBy * (1 + CLOCKS_DIFFER);
+    level = { at: Math.max(level.at, nowMs), position: Math.min(fast, Math.max(slow, position)) };
+    return level.position;
+  };
 
   const catchUp = (nowMs: number) => {
-    const wentBy = ((nowMs - level.at) * (1 - CLOCKS_DIFFER) * AUDIO_SAMPLE_RATE) / 1000;
-    const behind = wentBy - (position - level.position);
-    if (behind <= 0) level = { at: nowMs, position };
+    const behind = levelAt(nowMs) - position;
     if (behind < framesIn(LOST_MS)) {
       lostSince = null;
       return;
@@ -88,10 +105,18 @@ export function createProgrammeTimeline({
     lostSince = null;
     const missing = Math.floor(behind / AUDIO_QUANTUM_FRAMES) * AUDIO_QUANTUM_FRAMES;
     lost += missing;
+    mayStillCome += missing;
     fillTo(position + missing);
     if (offset !== null) offset -= missing; // the next quantum goes on from here
-    level = { at: nowMs, position };
-    anchor = level;
+    anchor = { at: nowMs, position };
+  };
+
+  /** Has this quantum's place been taken, with the show ahead of the event? Once dropping, until it is level again. */
+  const tooLate = (at: number, nowMs: number): boolean => {
+    const ahead = at + AUDIO_QUANTUM_FRAMES - levelAt(nowMs);
+    dropping = ahead > (dropping ? 0 : framesIn(mayStillCome > 0 ? LATE_MS : AHEAD_MS));
+    if (dropping) mayStillCome = Math.max(0, mayStillCome - AUDIO_QUANTUM_FRAMES);
+    return dropping;
   };
 
   const put = (planar: Float32Array) => {
@@ -122,6 +147,10 @@ export function createProgrammeTimeline({
         at = position;
       }
       behindSince = null;
+      if (tooLate(at, nowMs)) {
+        offset = currentFrame + AUDIO_QUANTUM_FRAMES - position; // the next one takes this one's place
+        return;
+      }
       if (at > position) fillTo(at);
       if (at !== position) offset = currentFrame - position;
       put(planar);

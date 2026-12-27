@@ -156,6 +156,7 @@ import {
 import { readDayCheck } from '@/lib/day-check.server';
 import { piecesAskOf, type PiecesAsk } from '@/lib/pieces-ask.server';
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
+import { readAskedPackages } from '@/lib/booked-packages';
 import { BookingAskOutcomeLine, LockAnswerLine, LockRequestAnswer } from './_components/booking-ask-panel';
 import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
@@ -1130,6 +1131,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         piecesAskOf(supabase, lockRequest.event_vendor_id),
       ]))
     : null;
+  // 📦 The package they asked for, by its name and total, as the notice and Today say it.
+  const askedPackageP = lockRequest?.event_vendor_id ? startRead(readAskedPackages(admin, { vendorIds: [lockRequest.event_vendor_id] })) : null;
   // 🎁 GIFT FOR SERVICES (owner 2026-11-15): the picker above Agree — read beside the forecast, null when no bill.
   const giftBasisP = lockRequest?.event_vendor_id
     ? startRead(fetchAgreeGiftBasis(admin, {
@@ -1233,6 +1236,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     : [null, null, null, null];
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
   const giftBasis = giftBasisP ? await giftBasisP : null;
+  const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
   const giftNeeded = await giftNeededP;
   const giftOutcome = agreeGiftOutcomeLine(typeof search.gift === 'string' ? search.gift : null);
   // Third of the three BOOKING_FEE_BILL_SURFACES — scoped to THIS event, so one
@@ -2173,6 +2177,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           dayCheck={dayCheck}
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldService}
+          askedPackage={askedPackage}
           carryOver={carryOver}
           giftBasis={giftBasis}
           askPieces={askPieces}

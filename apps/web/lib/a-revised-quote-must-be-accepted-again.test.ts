@@ -309,8 +309,8 @@ test('both send paths ask whether the supplier may re-quote BEFORE writing, and 
   assert.ok(insertAt > 0, 'no insert found — window slid');
   assert.ok(gateAt < insertAt, 'the pre-check runs AFTER the first insert');
   assert.equal(count(s, /rpc\('vendor_may_requote'/g), 1, 'the gate is asked once, in the shared gate');
-  assert.match(s, /code: 'deal_locked'/);
-  assert.match(s, /code: 'lock_requested'/);
+  // both answers, by `noNewQuoteOf` (lib/no-new-quote-words.ts)
+  assert.match(s, /const why = noNewQuoteOf\(blocker\);\n    if \(why\) return \{ ok: false, code: why, message: NO_NEW_QUOTE\[why\] \};/);
   assert.match(s, /const \{ error: supersedeErr \} = await supabase\.rpc\('supersede_prior_vendor_proposals'/, 'the supersede error is swallowed');
   assert.match(s, /replacesAccepted/, 'the card does not say the acceptance no longer stands');
   assert.match(s, /please review and accept again/, 'the couple is not told to accept again');

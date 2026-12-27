@@ -678,6 +678,7 @@ test('🏆 a challenge played with no signal travels with its shot: the Event Hu
   // The camera page is gone; only the hub's sender is there, reading the phone's queue.
   const bodies: Record<string, unknown>[] = [];
   const hub = harness({}, { camera: false, store: cam.store, sees: (b) => bodies.push(b) });
+  hub.server.st.online = true;
   await hub.u.load();
   assert.equal(hub.u.pending(), 2);
   await hub.settle();

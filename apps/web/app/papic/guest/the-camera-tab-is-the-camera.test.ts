@@ -139,7 +139,7 @@ test('4 · the Challenges pill sits in the top bar and opens the board; a live c
   assert.match(panel, /consentToShare: false/, 'a completion no longer resets sharing to private');
   assert.match(panel, /Share this photo with \$\{vendor\}\?/);
   assert.match(panel, /Private by default\. The host gets your photos either way\./);
-  assert.match(panel, /You earned a Story/);
+  assert.match(read('app/papic/guest/_components/story-door.tsx'), /You earned a Story/);
   assert.match(panel, /Pick one\. Your next shot plays it\./);
 });
 

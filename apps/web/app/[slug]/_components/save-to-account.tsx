@@ -100,7 +100,7 @@ export function SaveToAccount({
   ticketNames = null,
   dayOver = false,
 }: {
-  /** The day is behind them: the link is no ticket at the door any more. */
+  /** The day is behind them, or they said no: the link is no ticket at the door any more. */
   dayOver?: boolean;
   /** 🪪 Me's "Keep this invitation" (owner 2026-10-24) draws its OWN head — the title is the ONE heading there, so the
    *  offer draws none of its own (option A, 2026-10-25). */
@@ -422,7 +422,10 @@ export function SaveOfferHead({
   tipLabel = 'About keeping your ticket',
   as = 'h2',
   names = null,
+  art = true,
 }: {
+  /** The little ticket beside the words; off for a guest who has none. */
+  art?: boolean;
   title?: string;
   line?: string;
   tip?: string;
@@ -433,7 +436,7 @@ export function SaveOfferHead({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3.5 text-left" data-save-heading="">
-      <KeepTicketArt names={names} />
+      {art ? <KeepTicketArt names={names} /> : null}
       {/* 🔎 In the reader's own text size: with large text the words take a line of their own under the picture. */}
       <div className="min-w-0 flex-[1_1_9rem]">
         <InfoTip label={title} labelAs={as} align="end" labelClassName="font-pahina text-xl leading-tight text-ink" ariaLabel={tipLabel}>

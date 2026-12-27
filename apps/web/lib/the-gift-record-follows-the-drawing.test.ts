@@ -91,13 +91,26 @@ test('1 · the sheet is the drawing: screenshot, amount, a word, From — ✕ No
       'A word for {hostName}',
       'data-gift-message=""',
       'data-gift-from=',
+    ],
+    'the form',
+  );
+  // The foot: what a press answers, or the amount written out, then the two buttons. It is the sheet's own foot, so it
+  // stays in sight whatever the form is scrolled to.
+  assert.match(s, /<Sheet open [^>]*foot=\{foot\}>/);
+  assert.doesNotMatch(s, /sticky/);
+  const foot = s.slice(s.indexOf('const foot = kept'), s.indexOf('<div data-gift-record=""'));
+  inOrder(
+    foot,
+    [
       'data-gift-refused=""',
+      'data-gift-amount-seen=""',
+      '{giftAmountSeen(hostName, reads)}',
       'data-gift-not-now=""',
       'Not now',
       'data-gift-send=""',
       'giftSendLabel(hostName)',
     ],
-    'the form',
+    'the foot',
   );
   // The screenshot is asked for first and never demanded: nothing refuses a record for want of one.
   assert.match(form, /accept="image\/jpeg,image\/png,image\/webp"/);
@@ -122,10 +135,13 @@ test('2 · From is the invitation’s own name — only a nameless invitation ty
 
 test('3 · 🔴 every refusal is said in place — and a reader the event does not know gets no form', () => {
   const s = flat(SHEET);
-  const start = s.indexOf(') : !recognised ? (');
+  // Asked twice, in the same order: once for the sheet's foot, once for its body. Neither gives a stranger a form.
+  const footStart = s.indexOf(') : !recognised ? (');
+  const start = s.lastIndexOf(') : !recognised ? (');
+  assert.ok(footStart > 0 && footStart < start, 'the foot asks who is reading too');
   const end = s.indexOf(') : ( <> <h2 id="gift-record-title"');
   assert.ok(start > 0 && end > start, 'the three states (thanks · not recognised · form) are no longer in that order');
-  const stranger = s.slice(start, end);
+  const stranger = s.slice(footStart, s.indexOf('data-gift-record-foot=""')) + s.slice(start, end);
   assert.match(stranger, /data-gift-not-recognised=""/);
   assert.match(stranger, /<p role="status"[^>]*> \{GIFT_NOT_RECOGNISED\} <\/p>/);
   for (const part of ['data-gift-send', 'data-gift-amount', 'data-gift-shot', '<input', '<textarea']) {
@@ -136,7 +152,7 @@ test('3 · 🔴 every refusal is said in place — and a reader the event does n
   assert.match(GIFT_NOT_RECOGNISED, /QR/);
 
   // A refusal is drawn where the guest is looking, as an alert.
-  assert.match(s, /\{refused \? \( <p role="alert" data-gift-refused=""[^>]*> \{refused\} <\/p> \) : null\}/);
+  assert.match(s, /\{refused \? \( <p role="alert" data-gift-refused=""[^>]*> \{refused\} <\/p> \) : reads !== undefined \?/);
   // Every way the two requests can fail ends in words: each `catch` and each not-ok branch sets one.
   const catches = [...s.matchAll(/catch \{ ([^}]*) \}/g)].map((m) => m[1]!);
   assert.equal(catches.length, 2, 'the sheet’s two requests each have one catch');

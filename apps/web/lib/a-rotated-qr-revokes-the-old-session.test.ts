@@ -129,8 +129,8 @@ test('the decision comes from the shared pure rule, not a re-derivation', () => 
   const calls = (src.match(/guestSessionSurvivesTokenCheck\(/g) ?? []).length;
   assert.equal(
     calls,
-    3,
-    `expected the rule on all 3 paths (ok / error / throw), found ${calls}`,
+    4,
+    `expected the rule on all 4 paths (ok / error / throw, and the run of show's own ask), found ${calls}`,
   );
   assert.ok(
     !/return data\?\.qr_token === qrToken/.test(src),

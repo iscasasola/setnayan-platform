@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import {
@@ -17,10 +17,9 @@ import {
 } from '@/lib/deposit-refusal-history';
 
 const WEB = join(import.meta.dirname, '..');
-const MIGRATION = readFileSync(
-  join(WEB, '../../supabase/migrations/20271394998510_a_first_payment_sent_again_is_counted_once.sql'),
-  'utf8',
-);
+const DIR = join(WEB, '../../supabase/migrations');
+// The migration that set the list of endings last.
+const MIGRATION = readFileSync(join(DIR, readdirSync(DIR).find((f) => f.endsWith('_an_old_first_payment_stays_its_own.sql'))!), 'utf8');
 
 test('every closure the database may write has words, and nothing else does', () => {
   const check = /closed_by IN \(([^)]*)\)/.exec(MIGRATION);

@@ -88,7 +88,7 @@ function fakeDb(tables: Record<string, Row[]>) {
         tables[table] = [...(tables[table] ?? []), ...added];
         return { data: added, error: null };
       }
-      return { data: hit.map((r) => ({ ...r })), error: null };
+      return { data: hit.map((r) => ({ ...r })), error: null, count: hit.length };
     };
     const b: Record<string, unknown> = {
       select: () => b,
@@ -107,6 +107,7 @@ function fakeDb(tables: Record<string, Row[]>) {
       ),
       order: () => b,
       limit: () => b,
+      range: () => b,
       maybeSingle: () => {
         const res = run();
         return Promise.resolve({ data: res.data[0] ?? null, error: null });

@@ -10,14 +10,12 @@ import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-re
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { eventNoun } from '@/lib/event-noun';
 import { eventClockOf } from '@/lib/event-clock.server';
-import { SUPPLIER_SEAT_ROLE } from '@/lib/supplier-seat';
 import { readSupplierSeatKind } from '@/lib/supplier-seat.server';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { limitedHelperRefusal } from '@/lib/host-gate';
-import { seatAccessWord } from '@/lib/guest-access';
-import { ROLE_SUBTYPE_LABEL, isRoleSubtype } from '@/lib/event-moderators';
+import { ownAccessOf } from '@/lib/people-with-access';
 import { COLOUR_DOMAIN_LABEL, isColourDomain, type ColourDomain } from '@/lib/colour-access';
-import { CoordinatorGrantChips } from '../_components/coordinator-seat-controls';
+import { YourAccess } from '../details/_components/your-access';
 
 /**
  * /hosts — REDIRECT-ONLY, except for one viewer (the Hosts fold, owner
@@ -94,7 +92,7 @@ export default async function EventHostsPage({ params }: Props) {
       readSupplierSeatKind(eventId, user.id).catch(() => null),
       admin
         .from('events')
-        .select(`display_name, event_type, timezone, ${EVENT_CLOCK_COLUMNS}`)
+        .select(`display_name, event_type, timezone, event_date_precision, ${EVENT_CLOCK_COLUMNS}`)
         .eq('event_id', eventId)
         .maybeSingle(),
       supabase
@@ -123,6 +121,7 @@ export default async function EventHostsPage({ params }: Props) {
     event_type: string | null;
     event_date: string | null;
     event_end_date: string | null;
+    event_date_precision: string | null;
     cleared_at: string | null;
     timezone: string | null;
   } | null;
@@ -134,11 +133,13 @@ export default async function EventHostsPage({ params }: Props) {
     eventClockOf(ev).menu === 'after';
 
   const s = seat as { role_subtype: string; display_label: string | null } | null;
-  // The guest list's word for the seat (Limited helper); the hired planner keeps its label.
-  // A supplier's seat is called what it is, never a planner's.
-  const accessWord = supplierSeat ? SUPPLIER_SEAT_ROLE[supplierSeat] : s
-    ? (seatAccessWord(s.role_subtype) ?? (isRoleSubtype(s.role_subtype) ? ROLE_SUBTYPE_LABEL[s.role_subtype] : 'Helper'))
-    : 'Helper';
+  // The same rows as Home's ⚙ Event settings › Your access: one builder, one list, every part.
+  const access = ownAccessOf({
+    roleSubtype: s?.role_subtype ?? null,
+    permissions: viewer.delegatePermissions,
+    supplierSeat,
+    window: { eventDate: ev?.event_date ?? null, eventEndDate: ev?.event_end_date ?? null, precision: ev?.event_date_precision ?? null },
+  });
   const colours = ((colourRows ?? []) as { domain: string }[])
     .map((r) => r.domain)
     .filter((d): d is ColourDomain => isColourDomain(d));
@@ -174,18 +175,12 @@ export default async function EventHostsPage({ params }: Props) {
       />
 
       <section className="sn-tile space-y-3 p-5" data-own-access>
-        <p className="sn-eye">
-          {accessWord}
-          {s?.display_label ? ` · ${s.display_label}` : ''}
-        </p>
-        <CoordinatorGrantChips permissions={viewer.delegatePermissions} />
+        {s?.display_label ? <p className="sn-eye">{s.display_label}</p> : null}
+        <YourAccess access={access} eventId={eventId} />
         <p className="text-xs text-ink/55">
           {colours.length > 0
             ? `Colours you can adjust: ${colours.map((d) => COLOUR_DOMAIN_LABEL[d]).join(' · ')}.`
             : 'No colour access.'}
-        </p>
-        <p className="text-sm text-ink/65">
-          The couple sets what you can do. Ask them if you need something that isn&apos;t here.
         </p>
       </section>
     </section>

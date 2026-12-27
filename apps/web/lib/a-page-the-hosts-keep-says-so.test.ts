@@ -34,4 +34,7 @@ test('an address of the hosts’ page answers a helper with their own access, ne
   const page = read('hosts/page.tsx');
   assert.doesNotMatch(page, /redirect\('\/dashboard'\)/);
   assert.match(page, /if \(viewer\.isCouple \|\| \(!isDelegateWithoutArea\(viewer, 'guest_list'\) && \(await limitedHelperRefusal\(eventId, null\)\) === null\)\) \{\s*redirect\(`\/dashboard\/\$\{eventId\}\/guests`\);/);
+  // The same list as the sheet on Home, every part, from the same builder.
+  assert.match(page, /const access = ownAccessOf\(\{/);
+  assert.match(page, /<YourAccess access=\{access\} eventId=\{eventId\} \/>/);
 });

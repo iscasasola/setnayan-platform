@@ -1,6 +1,8 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { executeCleanupDelete } from '@/lib/cleanup-delete';
 import type { PlannedDelete } from '@/lib/cleanup-delete-scope';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import { readAllByKey } from '@/lib/read-all-pages';
 import { EVENT_MEDIA_KEY_SETS, planEventMediaDeletes } from '@/lib/event-media-sweep-core';
 
 const {
@@ -60,101 +62,124 @@ const {
  * planner did not prove. Refusals are counted and logged.
  */
 
+/** The rest of a query on one event's rows: after a key, in the key's order, a page at a time. */
+type EventRows = {
+  gt: (column: string, value: string) => EventRows;
+  order: (column: string) => {
+    limit: (n: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null; count: number | null }>;
+  };
+};
+
 /** One object this celebration is proven to own — see planEventMediaDeletes. */
 export type MediaRef = PlannedDelete;
 
 /**
  * Collect every file this celebration owns. MUST be called BEFORE the delete.
  *
- * Returns `null` when a read FAILED — distinct from an empty array, which means
- * "we looked and there is nothing". A caller must not report "no files to
- * remove" from a refused read; it swept nothing and should say so.
+ * Returns `null` when a read FAILED or did not reach its end — distinct from an
+ * empty array, which means "we looked and there is nothing". On `null` the
+ * caller removes NOTHING and says so: the person tries again.
  */
 export async function collectEventMediaRefs(
   eventId: string,
 ): Promise<MediaRef[] | null> {
   const admin = createAdminClient();
 
-  const { data: photos, error: photoErr } = await admin
-    .from('papic_photos')
-    .select(PAPIC_KEYS.join(','))
-    .eq('event_id', eventId);
-  if (photoErr) console.error('[supabase-error] lib/event-media-sweep.ts · from:papic_photos.select', photoErr);
-  if (photoErr) return null;
+  /* Each list to its END: one answer carries at most 1,000 rows and says nothing about the rest, and a list that is not
+     whole is a FAILED read here. Page by page behind the row's own id, so a row that goes meanwhile hides no other. */
+  const readAll = async (
+    table: string,
+    key: string,
+    list: () => unknown,
+  ): Promise<Record<string, unknown>[] | null> => {
+    const { rows, error, complete } = await readAllByKey<Record<string, unknown>>(key, (after, size) => {
+      let q = list() as EventRows;
+      if (after) q = q.gt(key, after);
+      return q.order(key).limit(size);
+    });
+    if (complete) return rows;
+    // Named by table, on the admin's problems list too: a removal that keeps failing shows WHICH list did not answer.
+    logQueryError(`eventFiles.${table}`, error ?? { message: `${table} was not read to its end` }, { event_id: eventId, table });
+    return null;
+  };
+
+  const photos = await readAll('papic_photos', 'photo_id', () =>
+    admin
+      .from('papic_photos')
+      .select(['photo_id', ...PAPIC_KEYS].join(','), { count: 'exact' })
+      .eq('event_id', eventId),
+  );
+  if (photos === null) return null;
 
   // A guest's own uploads at this celebration. Same cascade, same reason their
   // keys must be read NOW — and `guest_id` is the tenant the planner pins them
   // to, because the writer files them under the guest's folder, not the event's.
-  const { data: guestCaptures, error: guestErr } = await admin
-    .from('papic_guest_captures')
-    .select(['guest_id', ...GUEST_CAPTURE_KEYS].join(','))
-    .eq('event_id', eventId);
-  if (guestErr) console.error('[supabase-error] lib/event-media-sweep.ts · from:papic_guest_captures.select', guestErr);
-  if (guestErr) return null;
+  const guestCaptures = await readAll('papic_guest_captures', 'capture_id', () =>
+    admin
+      .from('papic_guest_captures')
+      .select(['guest_id', ...GUEST_CAPTURE_KEYS, 'capture_id'].join(','), { count: 'exact' })
+      .eq('event_id', eventId),
+  );
+  if (guestCaptures === null) return null;
 
   // A supplier's own captures at this celebration — the FK cascade takes the
   // rows, so their keys must be read now. `vendor_profile_id` is half the
   // tenant the planner pins them to.
-  const { data: captures, error: captureErr } = await admin
-    .from('vendor_papic_captures')
-    .select(['vendor_profile_id', ...VENDOR_CAPTURE_KEYS].join(','))
-    .eq('event_id', eventId);
-  if (captureErr) console.error('[supabase-error] lib/event-media-sweep.ts · from:vendor_papic_captures.select', captureErr);
-  if (captureErr) return null;
+  const captures = await readAll('vendor_papic_captures', 'capture_id', () =>
+    admin
+      .from('vendor_papic_captures')
+      .select(['vendor_profile_id', ...VENDOR_CAPTURE_KEYS, 'capture_id'].join(','), { count: 'exact' })
+      .eq('event_id', eventId),
+  );
+  if (captures === null) return null;
 
   /* The couple's gift QRs. The FK cascade takes these rows with the event, so
-     their keys must be read NOW — before the row that names them is gone. This
-     read was simply absent: "Remove for good" deleted the celebration and left
-     every payment QR as a live object, while /privacy told the couple in
-     writing that they are "deleted with your event". */
-  const { data: egiftMethods, error: egiftErr } = await admin
-    .from('event_egift_methods')
-    .select(EGIFT_KEYS.join(','))
-    .eq('event_id', eventId);
-  if (egiftErr) {
-    console.error('[supabase-error] event-media-sweep: event_egift_methods', egiftErr, { eventId });
-    return null;
-  }
+     their keys must be read NOW — before the row that names them is gone. */
+  const egiftMethods = await readAll('event_egift_methods', 'egift_method_id', () =>
+    admin
+      .from('event_egift_methods')
+      .select(['egift_method_id', ...EGIFT_KEYS].join(','), { count: 'exact' })
+      .eq('event_id', eventId),
+  );
+  if (egiftMethods === null) return null;
 
   /* The wish list's photos (E-Gifts › Wish list, 2026-10-08). Same cascade, same
      reason: the rows that name them go with the event. */
-  const { data: wishItems, error: wishErr } = await admin
-    .from('event_wish_items')
-    .select(WISH_KEYS.join(','))
-    .eq('event_id', eventId);
-  if (wishErr) {
-    console.error('[supabase-error] event-media-sweep: event_wish_items', wishErr, { eventId });
-    return null;
-  }
+  const wishItems = await readAll('event_wish_items', 'wish_item_id', () =>
+    admin
+      .from('event_wish_items')
+      .select(['wish_item_id', ...WISH_KEYS].join(','), { count: 'exact' })
+      .eq('event_id', eventId),
+  );
+  if (wishItems === null) return null;
 
   /* Guests' screenshots on the gift records (wish list 4/5) — every record, removed
      ones included: a soft Remove keeps the row, so its file is still ours to delete. */
-  const { data: giftRecords, error: giftErr } = await admin
-    .from('event_gift_records')
-    .select(GIFT_SHOT_KEYS.join(','))
-    .eq('event_id', eventId);
-  if (giftErr) {
-    console.error('[supabase-error] event-media-sweep: event_gift_records', giftErr, { eventId });
-    return null;
-  }
+  const giftRecords = await readAll('event_gift_records', 'gift_record_id', () =>
+    admin
+      .from('event_gift_records')
+      .select(['gift_record_id', ...GIFT_SHOT_KEYS].join(','), { count: 'exact' })
+      .eq('event_id', eventId),
+  );
+  if (giftRecords === null) return null;
 
   const { data: ev, error: evErr } = await admin
     .from('events')
     .select([...EVENT_KEYS, ...EVENT_JSON_KEYS].join(','))
     .eq('event_id', eventId)
     .maybeSingle();
-  if (evErr) console.error('[supabase-error] lib/event-media-sweep.ts · from:events.select', evErr);
+  if (evErr) logQueryError('eventFiles.events', evErr, { event_id: eventId, table: 'events' });
   if (evErr) return null;
 
   const plan = planEventMediaDeletes({
     eventId,
-    photos: (photos ?? []) as unknown as Record<string, unknown>[],
-    guestCaptures: (guestCaptures ?? []) as unknown as Record<string, unknown>[],
-    captures: (captures ?? []) as unknown as Record<string, unknown>[],
+    photos,
+    guestCaptures,
+    captures,
     event: (ev as unknown as Record<string, unknown> | null) ?? null,
-    egiftMethods: (egiftMethods ?? []) as unknown as Record<string, unknown>[],
-    wishItems: (wishItems ?? []) as unknown as Record<string, unknown>[],
-    giftRecords: (giftRecords ?? []) as unknown as Record<string, unknown>[],
+    egiftMethods,
+    wishItems,
+    giftRecords,
   });
 
   // A refusal nobody can see is indistinguishable from a delete that happened.

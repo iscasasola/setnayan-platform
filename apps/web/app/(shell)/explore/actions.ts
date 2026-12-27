@@ -301,7 +301,11 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
     { eventId: primaryEvent.event_id, vendorProfileId },
     'vendor_id, category, service_id',
   );
-  if (existingError) console.error('[saveVendorToPicks] could not read the shop’s row:', existingError.message);
+  // Not known whether the shop is already there: nothing is written, and the person is told to try again.
+  if (existingError) {
+    console.error('[saveVendorToPicks] could not read the shop’s row:', existingError.message);
+    return { status: 'error', message: 'We couldn’t check your suppliers just now, so nothing was saved. Please try again.' };
+  }
   if (existing) {
     // A row saved before cards were recorded gets its card now — but only when
     // the card agrees with where the row already sits, so a re-save never

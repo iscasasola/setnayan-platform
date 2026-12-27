@@ -1,4 +1,5 @@
 import 'server-only';
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -7,7 +8,7 @@ import { centreLogoOnItsInk } from '@/lib/logo-layers';
 import { bespokeSvgToDataUri } from '@/lib/bespoke-monogram-shared';
 import type { AreaLevel, DelegateArea } from '@/lib/delegate-areas';
 import { theirEventRows, type TheirEventRow } from '@/lib/their-event';
-import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { isBookedStatus } from '@/lib/booked-status';
 
 /** One guest of the booking group, as `supplier_booking_group` hands it. */
 export type GroupGuest = { name: string; rsvp: string | null; diet: string | null };
@@ -72,18 +73,12 @@ export async function readTheirEvent(
 ): Promise<{ rows: TheirEventRow[]; group: BookingGroupRead }> {
   const admin = createAdminClient();
   const [rowRes, group] = await Promise.all([
-    admin
-      .from('event_vendors')
-      .select('category')
-      .eq('event_id', i.eventId)
-      .eq('marketplace_vendor_id', i.vendorProfileId)
-      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
-      .limit(1)
-      .maybeSingle(),
+    readShopsMainLine<{ category: string | null }>(admin, { eventId: i.eventId, vendorProfileId: i.vendorProfileId }, 'category'),
     readBookingGroup(supabase, i.eventId),
   ]);
   if (rowRes.error) logQueryError('readTheirEvent.category', rowRes.error, { event_id: i.eventId }, 'graceful_degrade');
-  const category = (rowRes.data as { category: string | null } | null)?.category ?? null;
+  // Only a booking has a category here; `readShopsMainLine` takes a booked row before one that is only listed.
+  const category = isBookedStatus(rowRes.row?.status ?? '') ? (rowRes.row?.category ?? null) : null;
   const rows = theirEventRows({
     eventId: i.eventId,
     category,

@@ -49,6 +49,7 @@ const STATUS_COPY: Record<string, string> = {
   not_your_event: 'That event isn’t one you host — pick one of yours.',
   not_found: 'This supplier link is no longer available.',
   paused: SHOP_PAUSED_LINE,
+  unread: 'We couldn’t check your suppliers just now, so nothing was added. Please try again.',
   error: 'Something went wrong adding the supplier. Please try again.',
   // 🔳 An offline client QR's date that could not be saved (owner 2026-11-24 — said to the client too, never silent).
   ...OFFLINE_QR_STATUS_COPY,

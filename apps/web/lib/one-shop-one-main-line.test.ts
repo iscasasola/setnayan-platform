@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readShopsMainLine } from './shops-main-line';
 
@@ -57,10 +57,15 @@ const READERS: Record<string, number> = {
   'lib/supplier-offline/engine.server.ts': 1,
   'lib/vendor-couple-invite.ts': 1,
   'lib/vendor-thread-stage.ts': 1,
+  'app/_components/chat/cards/deal-end-calls.ts': 1,
+  'app/dashboard/[eventId]/vendors/[vendorId]/review/page.tsx': 1,
+  'app/vendor-dashboard/messages/[threadId]/questions-actions.ts': 1,
+  'lib/vendor-forms-on-booking.server.ts': 1,
+  'lib/their-event.server.ts': 1,
 };
-/** `.from('event_vendors')` … by event and by shop … `.maybeSingle()` or `.single()`, within one statement. */
+/** `.from('event_vendors')` … by event and by shop … `.maybeSingle()` or `.single()`, within one chain of calls. */
 const singleRowReads = (src: string) =>
-  [...src.matchAll(/\.from\('event_vendors'\)([^;]*?)\.(?:maybeSingle|single)\(\)/g)].filter(
+  [...src.matchAll(/\.from\('event_vendors'\)((?:(?!\.from\(|;)[^])*?)\.(?:maybeSingle|single)\(\)/g)].filter(
     (m) => /\.eq\('event_id'/.test(m[1]!) && /\.eq\('marketplace_vendor_id'/.test(m[1]!) && !/\.insert\(/.test(m[1]!),
   );
 
@@ -76,3 +81,33 @@ for (const [file, count] of Object.entries(READERS)) {
     assert.equal(singleRowReads(src).length, 0, 'a single row is asked of the table by event and shop');
   });
 }
+
+/** Where a read says which of the shop's rows it means: by the package role, by the card, or by the category. */
+const saysWhich = (chain: string) => /\.(?:or|eq|order)\('package_role|\.eq\('(?:category|service_id)'/.test(chain);
+
+test('nowhere in the app is one row of a shop on an event taken without saying which', () => {
+  const files = ['app', 'lib'].flatMap((dir) =>
+    (readdirSync(join(process.cwd(), dir), { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+      .map((f) => join(dir, f)),
+  );
+  assert.ok(files.length > 1000, 'the app was not read');
+  const found = files.flatMap((f) =>
+    singleRowReads(readFileSync(join(process.cwd(), f), 'utf8')).filter((m) => !saysWhich(m[1]!)).map(() => f),
+  );
+  assert.deepEqual(found, [], 'use readShopsMainLine (lib/shops-main-line.ts)');
+});
+
+test('a door that adds the shop to an event writes nothing when it could not read whether it is there', () => {
+  const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8').replace(/\s+/g, ' ');
+  const stops: [string, RegExp][] = [
+    ['app/(shell)/explore/actions.ts', /if \(existingError\) \{[^}]*return \{ status: 'error', message: 'We couldn’t check your suppliers/],
+    ['lib/vendor-couple-invite.ts', /if \(existingError\) \{[^}]*return \{ status: 'unread' \}/],
+    ['app/vendor-invite/[slug]/actions.ts', /if \(result\.status === 'unread'\) backToInvite\(slug, 'unread', scope\)/],
+    ['app/vendor-invite/[slug]/page.tsx', /unread: 'We couldn’t check your suppliers/],
+    ['lib/reusable-bookings.server.ts', /if \(dupError\) return couldNotCheck\(/],
+    ['lib/reusable-bookings.server.ts', /if \(existingError\) return couldNotCheck\(/],
+    ['app/v/[slug]/inquiry-actions.ts', /if \(evRowError\) \{[^}]*reportEventVendorFault\('read', evRowError, null\); \} else if \(evRow\?\.vendor_id\)/],
+  ];
+  for (const [f, stop] of stops) assert.match(src(f), stop, f);
+});

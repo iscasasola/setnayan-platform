@@ -175,8 +175,6 @@ export async function readEventMemories(
         largeUrl: url,
         kind: 'photo' as const,
         source: 'seat' as const,
-        tagged: false,
-        tagSource: 'untagged' as const,
         capturedAt: '',
         capturedBy: use,
         memSource: 'hub' as const,

@@ -24,6 +24,8 @@
 
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readInChunks } from '@/lib/read-all-pages';
+import { readWhole } from '@/lib/read-whole';
 
 /**
  * The single source of truth for the account-face-profile feature flag. Both
@@ -77,12 +79,15 @@ export async function accountSeedsForEvent(
     // Users who are guests AT THIS EVENT (and have a guest row). The (user_id,
     // guest_id) pair is the only bridge between an account profile and an
     // event-scoped tag — and we only ever cross it for the user's OWN event.
-    const { data: members, error: memErr } = await admin
-      .from('event_members')
-      .select('user_id, guest_id')
-      .eq('event_id', eventId)
-      .not('user_id', 'is', null)
-      .not('guest_id', 'is', null);
+    const { data: members, error: memErr } = await readWhole(() =>
+      admin
+        .from('event_members')
+        .select('user_id, guest_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .not('user_id', 'is', null)
+        .not('guest_id', 'is', null)
+        .order('id'),
+    );
     if (memErr) console.error('[supabase-error] lib/account-face-profile.ts · from:event_members.select', memErr);
     if (memErr || !members || members.length === 0) return [];
 
@@ -100,16 +105,18 @@ export async function accountSeedsForEvent(
     // this event: only a profile whose owner listed THIS event in
     // `reuse_event_ids` seeds the matcher here. "Allowing one event never
     // allows another."
-    const { data: profiles, error: profErr } = await admin
-      .from('user_face_profiles')
-      .select('user_id, face_vector, vectors')
-      .in('user_id', userIds)
-      .is('revoked_at', null)
-      .not('consent_granted_at', 'is', null)
-      .not('face_vector', 'is', null)
-      .contains('reuse_event_ids', [eventId]);
+    const { rows: profiles, error: profErr } = await readInChunks<{ user_id: string; face_vector: unknown; vectors: unknown }>(userIds, (part) =>
+      admin
+        .from('user_face_profiles')
+        .select('user_id, face_vector, vectors')
+        .in('user_id', part)
+        .is('revoked_at', null)
+        .not('consent_granted_at', 'is', null)
+        .not('face_vector', 'is', null)
+        .contains('reuse_event_ids', [eventId]),
+    );
     if (profErr) console.error('[supabase-error] lib/account-face-profile.ts · from:user_face_profiles.select', profErr);
-    if (profErr || !profiles || profiles.length === 0) return [];
+    if (profErr || profiles.length === 0) return [];
 
     const seeds: AccountFaceSeed[] = [];
     for (const p of profiles) {

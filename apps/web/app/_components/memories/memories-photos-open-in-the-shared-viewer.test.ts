@@ -41,8 +41,6 @@ function item(over: Partial<MemoriesItem> = {}): MemoriesItem {
     ...SCREEN,
     kind: 'photo',
     source: 'guest',
-    tagged: false,
-    tagSource: 'untagged',
     capturedAt: '2026-12-12T12:00:00Z',
     memSource: 'papic',
     look: 'ok',

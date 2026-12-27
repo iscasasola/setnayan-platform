@@ -24,7 +24,8 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readOwnAsk } from './own-ask';
+import { ASK_UNREAD, readOwnAsk } from './own-ask';
+import { readTwice } from './read-twice';
 
 export type PoolAcquireResult =
   | { status: 'ok'; poolIds: string[]; bookedDate: string }
@@ -50,18 +51,32 @@ export function namedCalendarsEnabled(): boolean {
 }
 
 /**
+ * 📅 A DAY THAT COULD NOT BE CHECKED IS NOT BOOKED. The resolvers below answer `null` when a read failed, and `[]` only
+ * when the service truly has no calendar: the first refuses with these words, the second goes on as it always did.
+ */
+export const DATE_NOT_CHECKED_NOTHING_RECORDED =
+  "We couldn't check the date just now, so nothing was recorded. Please try again.";
+
+/** A pool read that failed: said in the log, and the whole answer is `null`. */
+function unread(read: string, error: unknown): null {
+  console.error(`[supabase-error] lib/schedule-pools.ts · ${read}`, error);
+  return null;
+}
+
+/**
  * Resolve every pool a booked service spans: its halls (all of them — a joined hall locks each), or else its own
  * schedule / leaf category, plus
  * each linked "comes with" category (bundles lock both schedules — owner
  * verbatim 2026-06-12). Merged categories resolve to the same pool_id, so
  * the result is deduped. Degrades to [] on any missing data (unpublished
- * service, off-platform vendor) — callers treat [] as "no pool gate".
+ * service, off-platform vendor) — callers treat [] as "no pool gate". A read
+ * that FAILED is `null`, never []: the caller refuses.
  */
 export async function resolvePoolIdsForService(
   supabase: SupabaseClient,
   marketplaceVendorId: string,
   serviceId: string,
-): Promise<string[]> {
+): Promise<string[] | null> {
   // Named Calendars rework (owner 2026-06-20): a service's OWN pool comes from
   // its named-calendar membership (service-level) instead of its category. Bundle
   // "comes with" legs stay CATEGORY-resolved so a bundle's lock footprint never
@@ -76,33 +91,41 @@ export async function resolvePoolIdsForService(
   // Read side by side: the card's category, and its HALLS (owner 2026-10-14 🏛 — a venue card may use one or more
   // halls; this LIFTS the 2026-06-20 one-card-one-schedule lock for halls). A card on halls is on EXACTLY its halls:
   // never also its named schedule or category pool, or two cards on different halls would collide on that pool.
-  const [{ data: svc }, { data: hallRows, error: hallErr }] = await Promise.all([
-    supabase.from('vendor_services').select('category').eq('vendor_service_id', serviceId).maybeSingle(),
-    supabase.from('vendor_service_halls').select('pool_id').eq('vendor_service_id', serviceId),
+  const [{ data: svc, error: svcErr }, { data: hallRows, error: hallErr }] = await Promise.all([
+    readTwice(() => supabase.from('vendor_services').select('category').eq('vendor_service_id', serviceId).maybeSingle()),
+    readTwice(() => supabase.from('vendor_service_halls').select('pool_id').eq('vendor_service_id', serviceId)),
   ]);
-  if (hallErr) console.error('[supabase-error] lib/schedule-pools.ts · from:vendor_service_halls.select', hallErr);
+  if (svcErr) return unread('from:vendor_services.select', svcErr);
+  if (hallErr) return unread('from:vendor_service_halls.select', hallErr);
   const primary = (svc as { category?: string | null } | null)?.category ?? null;
   const halls = ((hallRows ?? []) as { pool_id: string | null }[]).map((r) => r.pool_id).filter((p): p is string => Boolean(p));
 
-  const resolveCategory = async (categoryKey: string) => {
-    const { data } = await supabase.rpc('resolve_schedule_pool', {
-      p_vendor_profile_id: marketplaceVendorId,
-      p_category_key: categoryKey,
-    });
+  /** False = the calendar could not be read. */
+  const resolveCategory = async (categoryKey: string): Promise<boolean> => {
+    const { data, error } = await readTwice(() =>
+      supabase.rpc('resolve_schedule_pool', {
+        p_vendor_profile_id: marketplaceVendorId,
+        p_category_key: categoryKey,
+      }),
+    );
+    if (error) {
+      unread('rpc:resolve_schedule_pool', error);
+      return false;
+    }
     // NULL = category outside the vendor's catalog (resolver's junk-pool
     // guard) — skip rather than fail.
     if (typeof data === 'string' && data.length > 0) poolIds.add(data);
+    return true;
   };
 
   // ── The service's OWN pool(s) ───────────────────────────────────────────
   if (halls.length > 0) {
     for (const h of halls) poolIds.add(h);
   } else if (namedCalendars) {
-    const { data: membership } = await supabase
-      .from('vendor_schedule_calendar_services')
-      .select('pool_id')
-      .eq('vendor_service_id', serviceId)
-      .maybeSingle();
+    const { data: membership, error: membershipErr } = await readTwice(() =>
+      supabase.from('vendor_schedule_calendar_services').select('pool_id').eq('vendor_service_id', serviceId).maybeSingle(),
+    );
+    if (membershipErr) return unread('from:vendor_schedule_calendar_services.select', membershipErr);
     const calendarPoolId =
       (membership as { pool_id?: string | null } | null)?.pool_id ?? null;
     if (calendarPoolId) {
@@ -110,26 +133,26 @@ export async function resolvePoolIdsForService(
     } else if (primary) {
       // Owner decision 2026-06-20: an unassigned service stays bookable via its
       // category pool — never silently un-gated. Log so mis-seeding is visible.
-      await resolveCategory(primary);
+      if (!(await resolveCategory(primary))) return null;
       console.warn(
         `[named-calendars] service ${serviceId} has no calendar membership; fell back to its category pool`,
       );
     }
   } else if (primary) {
-    await resolveCategory(primary);
+    if (!(await resolveCategory(primary))) return null;
   }
 
   // ── Bundle "comes with" legs (always category-resolved) ─────────────────
-  const { data: links } = await supabase
-    .from('vendor_service_links')
-    .select('linked_canonical_service')
-    .eq('vendor_service_id', serviceId);
+  const { data: links, error: linksErr } = await readTwice(() =>
+    supabase.from('vendor_service_links').select('linked_canonical_service').eq('vendor_service_id', serviceId),
+  );
+  if (linksErr) return unread('from:vendor_service_links.select', linksErr);
   const linkedCategories = new Set<string>();
   for (const row of (links ?? []) as { linked_canonical_service: string | null }[]) {
     if (row.linked_canonical_service) linkedCategories.add(row.linked_canonical_service);
   }
   for (const categoryKey of linkedCategories) {
-    await resolveCategory(categoryKey);
+    if (!(await resolveCategory(categoryKey))) return null;
   }
 
   return [...poolIds];
@@ -152,18 +175,21 @@ export async function resolvePoolIdsForService(
  * (resolve_schedule_pool is the shared category resolver; named-calendar
  * membership keys on service_id, which a package row doesn't have). Returns []
  * when the category has no pool (resolver's junk-pool guard) — degrade open,
- * same as any unpooled / off-platform booking.
+ * same as any unpooled / off-platform booking. `null` when it could not be read.
  */
 export async function resolvePoolIdsForCategory(
   supabase: SupabaseClient,
   marketplaceVendorId: string,
   category: string | null | undefined,
-): Promise<string[]> {
+): Promise<string[] | null> {
   if (!category) return [];
-  const { data } = await supabase.rpc('resolve_schedule_pool', {
-    p_vendor_profile_id: marketplaceVendorId,
-    p_category_key: category,
-  });
+  const { data, error } = await readTwice(() =>
+    supabase.rpc('resolve_schedule_pool', {
+      p_vendor_profile_id: marketplaceVendorId,
+      p_category_key: category,
+    }),
+  );
+  if (error) return unread('rpc:resolve_schedule_pool', error);
   return typeof data === 'string' && data.length > 0 ? [data] : [];
 }
 
@@ -179,11 +205,14 @@ export async function acquireSchedulePools(
   poolIds: string[],
 ): Promise<PoolAcquireResult> {
   if (poolIds.length === 0) return { status: 'no_pools' };
-  const { data, error } = await supabase.rpc('acquire_schedule_pools', {
-    p_event_id: eventId,
-    p_event_vendor_id: eventVendorId,
-    p_pool_ids: poolIds,
-  });
+  // Asking twice holds one seat: the same booking on the same schedule is a no-op (`ON CONFLICT … DO NOTHING`).
+  const { data, error } = await readTwice(() =>
+    supabase.rpc('acquire_schedule_pools', {
+      p_event_id: eventId,
+      p_event_vendor_id: eventVendorId,
+      p_pool_ids: poolIds,
+    }),
+  );
   if (error) return { status: 'error', message: error.message };
   const env = (data ?? {}) as {
     status?: string;
@@ -272,7 +301,7 @@ export async function releaseSchedulePools(
  * carry a `category` and NO `service_id`, so the category branch is the one
  * that fires for them.
  *
- * Degrades OPEN and never throws: a booking with no marketplace link, no
+ * Never throws, and degrades OPEN: a booking with no marketplace link, no
  * service/category, or no pools is not a scheduling participant.
  *
  * @param admin service-role client — the row read crosses the couple/vendor RLS
@@ -284,13 +313,12 @@ export async function acquireSchedulePoolsForBooking(
   eventId: string,
   eventVendorId: string,
 ): Promise<PoolAcquireResult> {
-  const { data, error } = await admin
-    .from('event_vendors')
-    .select('marketplace_vendor_id, service_id, category')
-    .eq('vendor_id', eventVendorId)
-    .maybeSingle();
+  const { data, error } = await readTwice(() =>
+    admin.from('event_vendors').select('marketplace_vendor_id, service_id, category').eq('vendor_id', eventVendorId).maybeSingle(),
+  );
   if (error) console.error('[supabase-error] lib/schedule-pools.ts · from:event_vendors.select', error);
-  if (error || !data) return { status: 'no_pools' };
+  if (error) return { status: 'error', message: 'the booking could not be read' };
+  if (!data) return { status: 'no_pools' };
 
   const row = data as {
     marketplace_vendor_id: string | null;
@@ -300,6 +328,7 @@ export async function acquireSchedulePoolsForBooking(
   if (!row.marketplace_vendor_id) return { status: 'no_pools' };
 
   const poolIds = await poolIdsOfBooking(admin, row);
+  if (!poolIds) return { status: 'error', message: 'its schedules could not be read' };
   if (poolIds.length === 0) return { status: 'no_pools' };
 
   return acquireSchedulePools(admin, eventId, eventVendorId, poolIds);
@@ -313,7 +342,7 @@ export async function acquireSchedulePoolsForBooking(
 export async function poolIdsOfBooking(
   admin: SupabaseClient,
   row: { marketplace_vendor_id: string | null; service_id: string | null; category: string | null },
-): Promise<string[]> {
+): Promise<string[] | null> {
   if (!row.marketplace_vendor_id) return [];
   return row.service_id
     ? resolvePoolIdsForService(admin, row.marketplace_vendor_id, row.service_id)
@@ -327,24 +356,28 @@ export async function poolIdsOfBooking(
  *
  * The ask is read through the supplier's OWN session (RLS: a stranger's id reads nothing, so is refused nothing here —
  * the RPC refuses it); the pools are resolved on the service role by the one resolver, and never leave this function.
- * ⚖ Fails OPEN, logged, like the hall and closed-day checks: the deposit gate still refuses a full schedule after.
+ * ⚖ A read that FAILED is `null`, never "none is full": the yes books and makes the fee, so it waits for an answer.
  */
 export async function fullSchedulesOfAsk(
   supabase: SupabaseClient,
   eventVendorId: string,
   admin: SupabaseClient,
-): Promise<string[]> {
+): Promise<string[] | null> {
   const ask = await readOwnAsk(supabase, eventVendorId, admin);
+  if (ask === ASK_UNREAD) return null;
   if (!ask) return [];
   const poolIds = await poolIdsOfBooking(admin, ask);
+  if (!poolIds) return null;
   if (poolIds.length === 0) return [];
-  const { data: on, error: onErr } = await supabase.rpc('vendor_card_schedules_on', {
-    p_event_vendor_id: eventVendorId,
-    p_pool_ids: poolIds,
-  });
+  const { data: on, error: onErr } = await readTwice(() =>
+    supabase.rpc('vendor_card_schedules_on', {
+      p_event_vendor_id: eventVendorId,
+      p_pool_ids: poolIds,
+    }),
+  );
   if (onErr) {
-    console.error('[fullSchedulesOfAsk] the schedules could not be read — not refused here', eventVendorId, onErr.message);
-    return [];
+    console.error('[fullSchedulesOfAsk] the schedules could not be read', eventVendorId, onErr.message);
+    return null;
   }
   const r = (on ?? {}) as { status?: string; full?: unknown };
   if (r.status !== 'schedule_full' || !Array.isArray(r.full)) return [];

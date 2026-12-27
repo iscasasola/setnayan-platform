@@ -73,9 +73,12 @@ ${STEPS.map((w) => `  @media (min-width: ${w}px) { .keepsake-sheet, .k4-page { z
   }
 }
 @media screen and (max-width: 640px) {
-  .keepsake-toolbar { flex-wrap: wrap; gap: 4px 16px; padding: 6px 12px 10px; }
-  .keepsake-toolbar-actions { flex-wrap: wrap; gap: 4px 16px; width: 100%; justify-content: space-between; }
-  .keepsake-toolbar-hint { order: 1; width: 100%; }
+  /* Two lines: the two links, then Print. It scrolls away with the page: on a phone it would cover the paper. */
+  .keepsake-toolbar { position: static; flex-wrap: wrap; gap: 0 12px; padding: 4px 12px 10px; }
+  .keepsake-toolbar-actions { display: contents; }
+  .keepsake-toolbar-link { font-size: 12px; }
+  .keepsake-toolbar-print { order: 1; width: 100%; justify-content: center; }
+  .keepsake-toolbar-hint { order: 2; width: 100%; padding-top: 8px; text-align: center; }
   .keepsake-toolbar-link, .keepsake-toolbar-print { min-height: 44px; white-space: nowrap; }
 }
 `;

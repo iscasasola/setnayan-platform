@@ -1,5 +1,6 @@
 import '@/app/_base-styles/full';
 import { getUserRow } from '@/lib/user-row';
+import { loadFacesEarly } from '@/app/_fonts/early-faces';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -49,6 +50,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  loadFacesEarly('cormorant');
   const user = await getCurrentUser();
   if (!user) {
     redirect(loginRedirectPath('/dashboard'));

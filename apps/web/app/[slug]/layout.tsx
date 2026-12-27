@@ -17,6 +17,7 @@ import '@/app/papic/guest/_components/papic-challenges.css';
 // 🎟 The claim stubs as tickets (owner 2026-12-08) — the Hub's own sheet, house tokens only.
 import './_components/claim-stubs.css';
 import './_components/hub-bars-in-app.css';
+import { loadFacesEarly } from '@/app/_fonts/early-faces';
 import { eventDaysOf, type EventDays } from '@/lib/papic-phone-uploads';
 import { PapicSender } from '@/app/papic/_components/papic-sender';
 
@@ -117,6 +118,7 @@ import { PapicSender } from '@/app/papic/_components/papic-sender';
  * go down on the day because an announcement could not be read.
  */
 export default async function GuestTreeLayout(props: GuestTreeLayoutProps) {
+  loadFacesEarly('cormorant', 'frauncesItalic');
   // ⏱ The layout's reads carry the bounded wait too (`lib/read-limit.ts`) — the
   // QUIET form: this layout never throws (see above), so a read that did not
   // answer is recorded for the request and the PAGE says the honest words.

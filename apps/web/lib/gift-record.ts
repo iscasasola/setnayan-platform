@@ -16,6 +16,7 @@
  * nothing here speaks of taking money back.
  */
 import { formatPhp } from '@/lib/php';
+import { readPesos } from '@/lib/read-pesos';
 import { GIFT_GIVER_NAME_MAX, GIFT_MESSAGE_MAX } from '@/lib/wish-list';
 
 /* ── what a refusal says (each is said to the guest, in place) ───────────── */
@@ -40,14 +41,23 @@ export const GIFT_NOT_KEPT = 'That did not go through — nothing was kept. Plea
  *
  * ⚠ NO CAP IS INVENTED HERE. No rule in this product sets a largest gift, so
  * the only bounds are the column's own: a whole number of pesos, more than
- * zero, at most nine digits (it must fit the integer column).
+ * zero, at most nine digits (it must fit the integer column). The reading itself is the shared one (`readPesos`):
+ * centavos and an amount that could mean two things are refused, never dropped or guessed.
  */
 export function cleanGiftAmount(raw: unknown): number | undefined {
-  const text = typeof raw === 'number' ? String(raw) : typeof raw === 'string' ? raw : '';
-  const digits = text.replace(/[\s,₱]/g, '');
-  if (!/^\d{1,9}$/.test(digits)) return undefined;
-  const n = Number(digits);
-  return n > 0 ? n : undefined;
+  const read = readPesos(raw);
+  return read.kind === 'amount' ? read.php : undefined;
+}
+
+/** What is wrong with the amount as typed, in plain words; null when it reads as an amount. */
+export function giftAmountWrong(raw: unknown): string | null {
+  const read = readPesos(raw);
+  return read.kind === 'amount' ? null : read.kind === 'empty' ? GIFT_AMOUNT_NEEDED : read.words;
+}
+
+/** The amount written out, shown before Send, so a slip of a digit is seen first. */
+export function giftAmountSeen(hostName: string, amountPhp: number): string {
+  return `${hostName} will see that you sent ${formatPhp(amountPhp)}.`;
 }
 
 /** Their word for the couple → trimmed, `null` for none, `undefined` when it is too long (said, never cut). */
@@ -102,7 +112,8 @@ export const GIFT_SHOT_HINT = 'from GCash, Maya or your bank';
 export const GIFT_FROM_INVITATION = 'from your invitation';
 export const GIFT_NAME_PLACEHOLDER = 'So they know who it’s from';
 /** "Send to Maria & Jose" */
-export const giftSendLabel = (hostName: string) => `Send to ${hostName}`;
+/** The name has room for two short lines in half the sheet's foot; a longer one is said in the line above the button. */
+export const giftSendLabel = (hostName: string) => (hostName.length > 20 ? 'Send' : `Send to ${hostName}`);
 /** "Sent a gift? Show Maria & Jose" — under the ways to give, for a gift toward no wish. */
 export const giftTellLabel = (hostName: string) => `Sent a gift? Show ${hostName}`;
 export const GIFT_TELL_LINE = 'Your screenshot, the amount and a word — for them only.';

@@ -53,6 +53,7 @@ const ENUMERATIONS: Record<string, { count: number; why: string }> = {
   'app/open-shop/page.tsx': { count: 1, why: 'the open-shop wizard resumes the shop this login OWNS.' },
   'lib/viewer-has-shop.ts': { count: 1, why: '/for-suppliers: does this login OWN ANY named shop (the /open-shop rule) — it picks the page\'s words ("Go to your shop"), never which shop.' },
   'lib/claim-account-gate.server.ts': { count: 2, why: 'the claim gate: does this login own OR help in ANY shop — supplier intent, so a couple account cannot spend a supplier link (lib/claim-account-gate.ts). One reader since A6, shared by finalize and the claim door’s finish.' },
+  'app/[slug]/_lib/event-door.server.ts': { count: 1, why: 'is the read answering at all, before a refusal is final: whether ANY of the account\'s shops could be asked — the rows are not looked at.' },
   'lib/booked-supplier.ts': { count: 2, why: 'is this account booked on THIS event through ANY of its shops (owner ruling 2026-08-27).' },
   'lib/booking-fee-mint.server.ts': { count: 1, why: 'catch-up sweep over EVERY shop the account owns.' },
   'lib/deposit-acknowledged-effects.server.ts': { count: 1, why: 'catch-up sweep over EVERY shop the account owns.' },

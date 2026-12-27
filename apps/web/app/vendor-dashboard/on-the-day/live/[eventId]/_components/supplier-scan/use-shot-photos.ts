@@ -15,9 +15,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { newClientCaptureId } from '@/lib/papic-client-capture-id';
 import { DEFAULT_PAPIC_STYLE, asPapicStyle, type PapicStyle } from '@/lib/papic-photo-styles';
-import { BOOTH_FRAMES, DEFAULT_BOOTH_FRAME, DEFAULT_ROAMING_FRAME, boothFrameOf, type BoothFrame, type BoothFrameKey, type Box } from '@/lib/booth-frames/frames';
+import { BOOTH_FRAMES, DEFAULT_BOOTH_FRAME, DEFAULT_ROAMING_FRAME, boothFrameOf, frameForPhoto, poseCrop, type BoothFrame, type BoothFrameKey, type Box } from '@/lib/booth-frames/frames';
+import type { CablePhoto, CameraCable } from '@/lib/camera-cable';
 import { shotCreditsLine, type ShotSetup } from '@/lib/supplier-shot-photos';
 import { printablePart, toVideo } from './shot-geometry';
+import { useCameraCable } from './use-camera-cable';
 
 export type ShotStage = 'scan' | 'pose' | 'review';
 type Size = { w: number; h: number };
@@ -66,6 +68,17 @@ function cut(from: HTMLCanvasElement, box: Box, maxEdge = Infinity): HTMLCanvasE
   return c;
 }
 
+/** A camera's photo, upright (the app already turned it). */
+async function pictureOf(blob: Blob): Promise<HTMLCanvasElement> {
+  const bitmap = await createImageBitmap(blob);
+  const c = document.createElement('canvas');
+  c.width = bitmap.width;
+  c.height = bitmap.height;
+  c.getContext('2d')?.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return c;
+}
+
 /** The look on a copy (the pose itself stays clean), then the part the frame keeps. */
 async function developed(pose: Pick<Pose, 'photo' | 'keep'>, style: PapicStyle): Promise<HTMLCanvasElement> {
   const { w, h } = { w: pose.photo.width, h: pose.photo.height };
@@ -83,6 +96,7 @@ export function useShotPhotos({
   roaming,
   wanted,
   open,
+  cameraOpen = false,
   lab = null,
 }: {
   eventId: string;
@@ -91,6 +105,8 @@ export function useShotPhotos({
   /** A session service (Group session · Roaming): only those have photos. */
   wanted: boolean;
   open: { number: number; guests: number } | null;
+  /** The scanner's camera is up: a camera on the cable is listened to only then. */
+  cameraOpen?: boolean;
   /** The dev lab's setup — no server behind it, nothing is saved. */
   lab?: ShotSetup | null;
 }) {
@@ -233,7 +249,7 @@ export function useShotPhotos({
     };
   }, [stage, poses, frame, compose, ready]);
 
-  const save = async (blob: Blob, forNumber: number, capturedAtMs: number) => {
+  const save = async (blob: Blob, forNumber: number, capturedAtMs: number, forCoverage = coverageId) => {
     if (lab) return;
     const { saveShot } = await import('@/lib/papic-upload/browser');
     await saveShot({
@@ -245,12 +261,133 @@ export function useShotPhotos({
       deviceModel: navigator.userAgent.slice(0, 120),
       primary: blob,
       ownerTag,
-      scan: { coverageId, number: forNumber },
+      scan: { coverageId: forCoverage, number: forNumber },
     });
   };
 
+  // The pose that lands now goes here: read at the moment, so three quick shots from a camera fill three places.
+  const posesNow = useRef(poses);
+  posesNow.current = poses;
+  const atNow = useRef(at);
+  atNow.current = at;
+  const stageNow = useRef(stage);
+  stageNow.current = stage;
+  const place = (photo: HTMLCanvasElement, keep: Box, i: number) => {
+    const thumb = cut(photo, keep, THUMB_EDGE).toDataURL('image/jpeg', 0.8);
+    const next = Array.from({ length: frame.poses }, (_, n) => (n === i ? { photo, keep, thumb } : (posesNow.current[n] ?? null)));
+    posesNow.current = next;
+    setPoses(next);
+    const empty = next.findIndex((p) => !p);
+    if (empty >= 0) {
+      atNow.current = empty;
+      setAt(empty);
+    }
+    stageNow.current = empty < 0 ? 'review' : 'pose';
+    setStage(stageNow.current);
+  };
+
+  // 📷 A camera on the cable. A photo belongs to the number that was open when the camera saved it, even if its bytes
+  // land after Next group; with no number open it waits here for the next one.
+  const openNow = useRef(open);
+  openNow.current = open;
+  type Belongs = { number: number | null; coverageId: number };
+  const belongs = useRef(new Map<string, Belongs>());
+  const early = useRef<{ cable: CameraCable; photo: CablePhoto }[]>([]);
+
+  const land = async (cable: CameraCable, p: CablePhoto, to: { number: number; coverageId: number }) => {
+    try {
+      const photo = await pictureOf(await cable.read(p.id));
+      const whole = { w: photo.width, h: photo.height };
+      if (!roaming) {
+        if (openNow.current?.number !== to.number) {
+          cable.drop(p.id);
+          return;
+        }
+        if (openNow.current.guests === 0) {
+          setNote('Scan everyone first, then take the photo again.');
+          cable.drop(p.id);
+          return;
+        }
+        const i = stageNow.current === 'pose' ? atNow.current : Array.from({ length: frame.poses }, (_, n) => posesNow.current[n]).findIndex((x) => !x);
+        if (i < 0) setNote('That photo isn’t in this print. Tap a pose to take it again.');
+        else {
+          setNote(null);
+          place(photo, poseCrop(whole.w, whole.h, frame.poseAspect), i);
+        }
+        cable.drop(p.id);
+        return;
+      }
+      const fits = frameForPhoto(frame, whole.w, whole.h);
+      const blob = await toBlob(await compose([{ photo, keep: poseCrop(whole.w, whole.h, fits.poseAspect) }], fits.key));
+      if (!blob) throw new Error('no print');
+      await save(blob, to.number, p.takenAtMs, to.coverageId);
+      cable.drop(p.id);
+      setRoll((r) => [...r, { number: to.number, url: keepUrl(blob) }]);
+    } catch (e) {
+      console.error('[camera cable] the photo could not be kept', e);
+      setNote('A photo from the camera wasn’t sent. It’s still on the camera’s card.');
+    } finally {
+      setMaking((n) => n - 1);
+    }
+  };
+  const landNow = useRef(land);
+  landNow.current = land;
+  // One at a time: a burst is many full photos, more than an older phone gives a page at once.
+  const taken = useRef(new Set<string>());
+  const line = useRef<Promise<void>>(Promise.resolve());
+  const queue = (cable: CameraCable, p: CablePhoto, to: { number: number; coverageId: number }) => {
+    taken.current.add(p.id);
+    setMaking((n) => n + 1);
+    line.current = line.current.then(() => landNow.current(cable, p, to)).finally(() => taken.current.delete(p.id));
+  };
+
+  const hear = (cable: CameraCable, p: CablePhoto) => {
+    // The app says an untaken photo again when the scanner reopens: one already waiting or landing here is not a new one.
+    if (taken.current.has(p.id) || early.current.some((w) => w.photo.id === p.id)) return;
+    const had = belongs.current.get(p.id);
+    if (p.stage === 'coming') {
+      if (had) return;
+      belongs.current.set(p.id, { number: openNow.current?.number ?? null, coverageId });
+      setMaking((n) => n + 1);
+      return;
+    }
+    if (had) setMaking((n) => n - 1);
+    if (p.stage === 'failed') {
+      belongs.current.delete(p.id);
+      setNote('A photo didn’t come over. It’s still on the camera’s card.');
+      return;
+    }
+    // Said again after a reload: it goes to the number on screen now.
+    const to = had ?? { number: openNow.current?.number ?? null, coverageId };
+    belongs.current.delete(p.id);
+    if (to.number !== null) queue(cable, p, { number: to.number, coverageId: to.coverageId });
+    else {
+      early.current.push({ cable, photo: p });
+      setNote('A photo is waiting for the next number.');
+    }
+  };
+  // While a photo is on its way the camera stays held, even if the screen has closed.
+  const cable = useCameraCable({ on: ready !== null && (cameraOpen || making > 0), hear });
+  useEffect(() => {
+    if (number === null || early.current.length === 0) return;
+    const waiting = early.current;
+    early.current = [];
+    setNote(null);
+    for (const w of waiting) queue(w.cable, w.photo, { number, coverageId });
+    // `queue` reads the latest screen itself; only a new number opens the gate.
+  }, [number, coverageId]);
+  // A camera brings both shapes: the other frame's art is fetched when it connects, not at the photo.
+  useEffect(() => {
+    if (!ready || !cable.connected) return;
+    void import('@/lib/booth-frames/compose')
+      .then((m) => Promise.all((['garden', 'evening'] as const).map((k) => m.warmBoothFrame(k, ready.look))))
+      .catch(() => undefined);
+  }, [ready, cable.connected]);
+
   return {
     ready,
+    /** 📷 The camera on the cable: its state, and whether the shutter is the camera's. */
+    cable,
     /** The setup could not be read: the scanner still works, and Try again asks once more. */
     failed: wanted && failed,
     retry: () => setAsked((n) => n + 1),
@@ -296,12 +433,7 @@ export function useShotPhotos({
       const photo = grab(video);
       if (!photo) return false;
       const keep = toVideo(guide, vf, { w: photo.width, h: photo.height });
-      const thumb = cut(photo, keep, THUMB_EDGE).toDataURL('image/jpeg', 0.8);
-      const next = Array.from({ length: frame.poses }, (_, i) => (i === at ? { photo, keep, thumb } : (poses[i] ?? null)));
-      setPoses(next);
-      const empty = next.findIndex((p) => !p);
-      if (empty < 0) setStage('review');
-      else setAt(empty);
+      place(photo, keep, at);
       return true;
     },
     /** Send: on this phone first (once per number), then the uploader takes it from there. Throws when it can't be kept. */

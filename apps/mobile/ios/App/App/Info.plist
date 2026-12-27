@@ -40,7 +40,7 @@
 	<key>NFCReaderUsageDescription</key>
 	<string>Setnayan writes your event and shop links onto NFC stickers so guests and couples can tap to open them, and reads a guest’s tag at the check-in desk or a supplier’s scanner.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Setnayan uses your camera so you can capture photos and short clips at the event and add them to the shared event gallery.</string>
+	<string>Setnayan uses your camera, or a camera you plug in, so you can capture photos and short clips at the event and add them to the shared event gallery.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Setnayan uses your microphone to record sound with the short video clips you capture at the event.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

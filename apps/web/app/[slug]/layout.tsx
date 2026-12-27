@@ -18,6 +18,7 @@ import './_components/claim-stubs.css';
 import './_components/hub-bars-in-app.css';
 import { eventDaysOf, type EventDays } from '@/lib/papic-phone-uploads';
 import { PapicSender } from '@/app/papic/_components/papic-sender';
+import { EndAlertsLater } from './_components/end-alerts-later';
 
 /**
  * /[slug] guest-tree layout — the editorial-typography scope, the ONE place the
@@ -209,6 +210,8 @@ async function guestTreeLayout({ children, params }: GuestTreeLayoutProps) {
       {/* 📤 The phone's Papic shots keep sending here after the camera's ✕ (live fault 6 Dec 2026). Reads nothing from
           the request: it peeks at this phone's queue, and asks whose shots they are only when some wait. */}
       {eventId ? <PapicSender eventId={eventId} /> : null}
+      {/* 🔕 A sign-out ends this phone's alerts, also one pressed with no signal. */}
+      {eventId ? <EndAlertsLater eventId={eventId} /> : null}
       {children}
     </GuestLookScope>
   );

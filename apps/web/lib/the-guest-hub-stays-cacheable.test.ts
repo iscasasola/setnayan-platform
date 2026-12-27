@@ -72,6 +72,7 @@ const NEVER_ON_THE_CACHED_HUB: Record<string, string> = {
     'reads the host-preview cookie only for a SIGNED-IN account, and `signedInAccountId` answers null on the cached hub first',
   'lib/guest-session.ts :: setGuestSession': 'a WRITER — the redeem / seat claim route handlers and actions; no render calls it',
   'lib/guest-session.ts :: clearGuestSession': 'a WRITER — sign-out and leave; no render calls it',
+  'lib/guest-alerts-here.server.ts :: rememberAlertsHere': 'a WRITER — the "turn on alerts" action; no render calls it',
   'lib/guest-session.ts :: readEveryGuestPass': '"sign out everywhere" — an action; no render calls it',
   'lib/guest-session.ts :: guestPassBookSize': 'only through `guestPassEvidence` (the redeem / reply doors); the hub render never calls it',
   'lib/guest-one-path.server.ts :: guestPassEvidence': 'the redeem / reply doors only; the hub render never calls it',

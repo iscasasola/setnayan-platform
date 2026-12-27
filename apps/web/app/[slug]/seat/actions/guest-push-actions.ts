@@ -2,6 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readGuestSession } from '@/lib/guest-session';
+import { endAlertsHere, rememberAlertsHere } from '@/lib/guest-alerts-here.server';
 
 /**
  * Server action backing the guest-facing push-notification ask on the Seat
@@ -25,8 +26,10 @@ type SaveArgs = {
 export type GuestPushActionResult = { ok: true } | { ok: false; error: string };
 
 export async function saveGuestPushSubscription(
-  sub: SaveArgs,
+  sub: SaveArgs | { end: string },
 ): Promise<GuestPushActionResult> {
+  // 🔕 A sign-out pressed here with no signal, finished now: only the row this browser holds, whoever is signed in.
+  if ('end' in sub) return (await endAlertsHere({ eventId: String(sub.end) })) ? { ok: true } : { ok: false, error: 'end_failed' };
   if (!sub?.endpoint || !sub?.p256dh || !sub?.auth) {
     return { ok: false, error: 'incomplete_subscription' };
   }
@@ -66,5 +69,6 @@ export async function saveGuestPushSubscription(
     console.error('[guest-push] saveGuestPushSubscription failed:', error.message);
     return { ok: false, error: 'save_failed' };
   }
+  await rememberAlertsHere({ eventId: guest.event_id, guestId: guest.guest_id, endpoint: sub.endpoint });
   return { ok: true };
 }

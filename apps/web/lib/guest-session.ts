@@ -4,6 +4,7 @@ import { insideRender } from '@/lib/request-once';
 import { cachedHubViewer, onTheCachedHub } from '@/lib/hub-request';
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
 import { cookies } from 'next/headers';
+import { endAlertsHere } from '@/lib/guest-alerts-here.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient as createSessionClient } from '@/lib/supabase/server';
 import {
@@ -1157,6 +1158,8 @@ export async function setGuestSession(
   // Back with their own link: the note of an earlier sign-out goes. Another guest's stays its day.
   const left = passLeftName(payload.event_id);
   if (cookieStore.get(left)?.value === (await passHereValue(payload))) cookieStore.delete(left);
+  // 🔕 Another guest of the same event now holds this browser: the first one's alerts end here.
+  await endAlertsHere({ eventId: payload.event_id, keepFor: payload.guest_id });
 }
 
 /**
@@ -1173,6 +1176,7 @@ export async function clearGuestSession(
   const raw = jarOf((name) => cookieStore.get(name)?.value);
   const { jar } = await standingPasses(raw);
   const eventId = scope?.eventId ?? (scope?.slug ? await eventIdForSlug(scope.slug) : null);
+  await endAlertsHere({ eventId });
   const next = await clearedPassCookies(jar, { eventId, slug: scope?.slug ?? null });
   // The browser's own active pass had ended already: the one that stands takes its place.
   const healed = next.active === 'keep' && jar.active && jar.active !== raw.active ? { value: jar.active, maxAge: COOKIE_MAX_AGE_SECONDS } : null;

@@ -122,7 +122,10 @@ test('A4-52 · the alerts ask is hidden while nothing sends table-change alerts'
   walk(join(WEB, 'lib'));
   const writer = join(HERE, 'actions', 'guest-push-actions.ts');
   assert.ok(readers.includes(writer), 'anti-vacuity: the scan no longer finds the writer');
-  const sender = readers.filter((f) => f !== writer);
+  // The sign-out's own delete reads nothing and sends nothing (lib/guest-alerts-here.server.ts).
+  const ender = join(WEB, 'lib', 'guest-alerts-here.server.ts');
+  assert.deepEqual(read(ender).match(/from\('guest_push_subscriptions'\)\.\w+/g), ["from('guest_push_subscriptions').delete"]);
+  const sender = readers.filter((f) => f !== writer && f !== ender);
   const flag = read(join(WEB, 'lib', 'table-change-alerts.ts'));
   if (sender.length === 0) {
     assert.match(flag, /export const TABLE_CHANGE_ALERTS_SEND = false;/, 'the ask is shown while nothing reads guest_push_subscriptions to send an alert');

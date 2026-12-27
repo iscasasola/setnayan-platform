@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { GUEST_PASS_BOOK_COOKIE_NAME, GUEST_SESSION_COOKIE_NAME, readEveryGuestPass } from '@/lib/guest-session';
 import { PASS_HERE_PREFIX } from '@/lib/guest-pass-here';
+import { endAlertsHere } from '@/lib/guest-alerts-here.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eraseFaceTaggingSelfie, eraseFaceTaggingSelfiesForUser } from '@/lib/face-selfie-erase';
 import { RSVP_TERMS_COOKIE } from '@/lib/terms-agreement';
@@ -35,6 +36,9 @@ export async function POST(request: NextRequest) {
       await eraseFaceTaggingSelfie(admin, pass.event_id, pass.guest_id).catch(() => null);
     }
   }
+
+  // 🔕 Every pass goes, so whatever guest alerts this browser holds go too.
+  await endAlertsHere();
 
   await supabase.auth.signOut();
 

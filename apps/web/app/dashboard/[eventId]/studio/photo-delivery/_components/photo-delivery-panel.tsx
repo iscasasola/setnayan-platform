@@ -168,6 +168,12 @@ export function PhotoDeliveryPanel({
   );
 }
 
+/** "3 sent. 1 left out." — the counts alone: never why, never whose. */
+function leftOutSentence(job: JobRollup): string {
+  if (job.left_out === null) return 'We couldn’t check whether any files were left out. Refresh the page to look again.';
+  return `${formatCount(job.uploaded_files)} sent. ${formatCount(job.left_out)} left out.`;
+}
+
 function buildFolderNamePreview(
   eventName: string | null,
   eventDate: string | null,
@@ -312,14 +318,7 @@ function ConnectedState({
   const isFailed = status === 'failed';
   const isConnectedIdle = status === 'connected' || status === 'paused';
 
-  const leftOutLine =
-    job && job.left_out !== 0 ? (
-      <p className="text-sm text-ink/70" data-files-left-out="">
-        {job.left_out === null
-          ? 'We couldn’t check whether any files were left out. Refresh the page to look again.'
-          : `${formatCount(job.uploaded_files)} sent. ${formatCount(job.left_out)} left out.`}
-      </p>
-    ) : null;
+  const leftOutLine = job && job.left_out !== 0 ? <p className="text-sm" data-files-left-out="">{leftOutSentence(job)}</p> : null;
 
   const driveFolderUrl = folderId
     ? `https://drive.google.com/drive/folders/${folderId}`

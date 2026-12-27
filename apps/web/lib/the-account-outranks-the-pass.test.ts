@@ -286,6 +286,8 @@ const MAY_TOUCH_THE_PASS_COOKIES: Record<string, string> = {
     "a closed event's run-of-show door, live-pulse's rule — the lines every guest sees alike, nothing about who asks (EV1)",
   'app/[slug]/_lib/latest-announcement.server.ts':
     "the announcement's door: is this a CURRENT pass for this event (signature + seal set, else the DB check); a signed-in viewer goes through readGuestSession itself (EV1)",
+  'app/[slug]/_lib/event-door.server.ts':
+    "the day's screens' door: SIGNED OUT only — the active pass's signature, then its guest's row (`passIsOnTheList`); a signed-in viewer goes through readGuestSession itself, so another person's pass is set aside as on the page",
   'lib/hub-view-route.ts':
     'names the cached Event Hub copy by a SEAL of the pass; never decides who is looking — the route re-checks the seal against the DB, and a signed-in viewer never reaches it (EV1)',
   'app/auth/sign-out/route.ts': 'sign out everywhere: deletes every pass cookie',

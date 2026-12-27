@@ -28,6 +28,7 @@ import {
   type MergePayload,
   type PersonOp,
 } from './person';
+import { rowsAtAddress } from '@/lib/same-address';
 
 /**
  * The person ops of `adminFindAndHelp` (see `./ops.ts`; the pure half is `./person.ts`). Every op re-checks its own
@@ -163,14 +164,13 @@ async function changeEmail(ctx: Ctx, formData: FormData): Promise<HelpOpResult> 
   if (oldEmail.toLowerCase() === newEmail) return fail('email_same');
 
   // Another account on that address would make the change fail at confirm time — say so now.
-  const { data: taken, error: takenErr } = await admin
-    .from('users')
-    .select('user_id')
-    .ilike('email', newEmail)
-    .neq('user_id', person.user_id)
-    .limit(1);
+  const { rows: taken, error: takenErr } = await rowsAtAddress(
+    admin.from('users').select('user_id, email').neq('user_id', person.user_id),
+    'email',
+    newEmail,
+  );
   if (takenErr) return fail('account_unread');
-  if ((taken ?? []).length > 0) return fail('email_taken');
+  if (taken.length > 0) return fail('email_taken');
 
   // GoTrue records the pending change and hands back the NEW address's token; it sends no mail itself.
   const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
@@ -352,11 +352,15 @@ async function requestMerge(ctx: Ctx, formData: FormData): Promise<HelpOpResult>
   const target = parseMergeTarget(formData.get('other_account'));
   if (!target) return fail('merge_target_invalid');
 
-  const q = admin.from('users').select(PERSON_COLUMNS).limit(2);
-  const { data: found, error } =
-    target.by === 'public_id' ? await q.eq('public_id', target.value) : await q.ilike('email', target.value);
+  const q = admin.from('users').select(PERSON_COLUMNS);
+  const read = async () => {
+    if (target.by === 'email') return rowsAtAddress(q, 'email', target.value);
+    const { data, error } = await q.eq('public_id', target.value).limit(2);
+    return { rows: data ?? [], error };
+  };
+  const { rows: found, error } = await read();
   if (error) return fail('account_unread');
-  const rows = (found ?? []) as Person[];
+  const rows = found as Person[];
   if (rows.length !== 1) return fail('merge_target_missing');
   const dup = rows[0] as Person;
   if (dup.user_id === keeper.user_id) return fail('merge_same');

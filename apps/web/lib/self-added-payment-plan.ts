@@ -32,6 +32,7 @@
  * `self-added-payment-plan.test.ts` rather than grepped.
  */
 
+import { boxPesos, plainPesos } from '@/lib/read-pesos';
 import { formatPhp } from '@/lib/php';
 import {
   MAX_SCHEDULE_ITEMS,
@@ -474,18 +475,12 @@ export function partialSaveSentence(
 }
 
 /**
- * The price the record sheet starts from, as the whole-peso digits its amount
- * field holds. `String(Number('80000.50'))` is "80000.5", and stripping every
- * non-digit from THAT glued the centavos on — ₱800,005, a hundred times the
- * price, written back by the next save. The field takes whole pesos, so it
- * starts from the whole pesos.
+ * The price the record sheet starts from, as the plain number its amount row holds — centavos and all, so a sheet that is
+ * only opened and saved posts back the price it was given.
  */
 export function priceDigitsForSheet(price: string | null | undefined): string {
-  const t = String(price ?? '').replace(/,/g, '').trim();
-  if (t.length === 0) return '';
-  const n = Number(t);
-  if (!Number.isFinite(n) || n <= 0) return t.replace(/[^\d]/g, '');
-  return String(Math.trunc(n));
+  const php = boxPesos(String(price ?? ''));
+  return php ? plainPesos(php) : '';
 }
 
 /**

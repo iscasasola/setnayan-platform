@@ -51,9 +51,9 @@ test('A4-06 · only a row the couple put on the list may be bound by email — o
   assert.equal(emailMayBindRow('self_added_unlisted'), false);
   assert.equal(emailMayBindRow(null), false);
   const lib = code('lib/event-account-link.ts');
-  const emailBranch = lib.slice(lib.indexOf(".ilike('email', userEmail)"), lib.indexOf("return await shape(row, 'email');"));
+  const emailBranch = lib.slice(lib.indexOf('const found = await rowsAtAddress('), lib.indexOf("return await shape(row, 'email');"));
   assert.match(emailBranch, /if \(!emailMayBindRow\(/, 'findSeatToConnect binds a request row by email');
-  assert.match(lib, /\.select\(`\$\{COLUMNS\}, entry_source`\)/);
+  assert.match(lib, /\.select\(`\$\{COLUMNS\}, email, entry_source`\)/);
 });
 
 test('A4-08 / A4-16 / A4-B06 · venue-screen doors use the event’s own word, never "the couple"', () => {

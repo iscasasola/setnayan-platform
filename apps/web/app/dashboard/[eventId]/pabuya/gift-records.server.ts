@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cleanGiftAmount } from '@/lib/gift-record';
+import { cleanGiftAmount, giftAmountWrong } from '@/lib/gift-record';
 import { GIFT_SUM_FIELDS, gotAfterGifts, sumSent, type GiftSumRow, type WishGotBy } from '@/lib/wish-list';
 import { GIFT_AMOUNT_NOT_A_NUMBER, GIFT_SHOT_UNREAD } from '@/lib/wish-list-studio';
 import { readGiftShotUrl } from '@/lib/wish-list.server';
@@ -143,7 +143,7 @@ export async function giftRecordWrite(supabase: SupabaseClient, eventId: string,
 
   if (op === 'gift-amount') {
     const amount = cleanGiftAmount(formData.get('amount'));
-    if (amount === undefined) return { ok: false, error: GIFT_AMOUNT_NOT_A_NUMBER };
+    if (amount === undefined) return { ok: false, error: giftAmountWrong(formData.get('amount')) ?? GIFT_AMOUNT_NOT_A_NUMBER };
     patch = { amount_php: amount };
   } else if (op === 'gift-move') {
     const to = str(formData, 'wish_item_id');

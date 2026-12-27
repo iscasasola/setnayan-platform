@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import { AppPreload } from '@/app/_components/app-preload';
 import { appPreloadPlan, hostedEventOf } from '@/lib/app-preload-sets';
 import { hubDrawsTheShell } from '@/lib/hub-shell';

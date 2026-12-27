@@ -29,6 +29,7 @@ import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
+import { invitationWaitsFor, waitingRequestOf } from '@/lib/waiting-request.server';
 import { ServerTimer } from '@/lib/server-timing';
 import { Suspense } from 'react';
 import { resolveProfile, resolveRoleSetForEvent, surfaceEnabled } from '@/lib/event-type-profile';
@@ -136,6 +137,7 @@ import { stdOpeningsActiveCached } from './_components/reveal/reveal-overlay-ser
 import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { storedStdLead, type StdLead } from '@/lib/stage-scenes';
 import { GuestTicket } from './_components/guest-ticket';
+import { guestCalendarFile } from '@/lib/guest-calendar';
 import { MeKeepInvitation } from './_components/me-keep-invitation';
 import { SpatialBackdrop } from '@/app/_components/spatial-backdrop';
 import {
@@ -1337,6 +1339,8 @@ async function invitationBody({
       if (seatReadRefused) {
         throw new Error(`EventPage: could not read the signed-in viewer's seat on ${event.event_id}`);
       }
+      const asker = await getCurrentUser();
+      const invited = asker ? await invitationWaitsFor(admin, event.event_id, asker) : false;
       return (
         <PrivateLanding
           event={event}
@@ -1345,6 +1349,8 @@ async function invitationBody({
           bespokeSvg={bespokeSvg}
           proWatermarkHidden={proWatermarkHidden}
           setnayanMark={setnayanMark}
+          invited={invited}
+          waitingRequest={asker && !invited ? await waitingRequestOf(admin, event.event_id, asker) : null}
         />
       );
     }
@@ -2679,6 +2685,7 @@ async function invitationBody({
       termsMissing={search.keep === 'terms'}
       ticketNames={event.display_name}
       dayOver={eventIsPast}
+      saidNo={guest.rsvp_status === 'declined'}
     />
   );
   /* 🎟 THE STUBS' STRIP UNDER ME'S TICKET (owner 2026-12-08, tickets drawing frame E): the page's ONE stubs read
@@ -2762,6 +2769,15 @@ async function invitationBody({
           qrSrc={passRouteForEvent(GUEST_QR_ROUTE, event.event_id)}
           replyHref={me.inMe ? null : replyHref}
           appleWallet={meAppleWallet}
+          calendar={guestCalendarFile({
+            displayName: event.display_name,
+            dateIso: event.event_date,
+            datePrecision: event.event_date_precision,
+            venueName: event.venue_name,
+            publicId: event.public_id,
+            rsvpStatus: guest.rsvp_status,
+            dayOver: eventIsPast,
+          })}
           replyChangeable={repliesNow.state === 'open'}
           keep={keepOnTicket ? keepNode : null}
           stubs={meStubStrip ? { strip: meStubStrip, href: `#${STUB_YOUR_STUBS_ID}` } : null}

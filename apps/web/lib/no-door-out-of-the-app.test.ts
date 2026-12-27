@@ -346,6 +346,14 @@ const BOOKED_HANDOFF_BILL: ReadonlyMap<string, { count: number; why: string; gat
 
 const SHOP_CONTACT_READ_BILL: ReadonlyMap<string, { count: number; why: string }> = new Map([
   [
+    'app/dashboard/[eventId]/vendors/[vendorId]/review/page.tsx',
+    { count: 1, why: 'server: `rowsAtAddress` compares it whole with the address on the couple’s own record; the page keeps the shop’s id, name and page address' },
+  ],
+  [
+    'lib/vendor-invites.ts',
+    { count: 2, why: 'server: `rowsAtAddress` compares it whole with the invited address; both answers carry the shop’s id and name, never the email' },
+  ],
+  [
     'lib/admin-help/supplier.server.ts',
     {
       count: 2,

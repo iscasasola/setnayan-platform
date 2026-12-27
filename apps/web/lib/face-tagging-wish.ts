@@ -29,6 +29,8 @@ export const FACE_TAGGING_FIELD = 'face_tagging';
 export const FACE_TAGGING_QUESTION = 'Want to be tagged in the photos?';
 export const FACE_TAGGING_YES = 'Yes, tag me';
 export const FACE_TAGGING_NO = 'No thanks';
+/** Said instead of an answer the card could not read. Leaving the question alone keeps what is stored. */
+export const FACE_TAGGING_UNREAD = 'We could not read your earlier answer just now. Leave this alone and it stays as it is.';
 
 /**
  * The one line under the question: what "Yes" costs, in the event's own words.

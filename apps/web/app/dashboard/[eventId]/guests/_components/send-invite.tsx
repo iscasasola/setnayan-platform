@@ -300,7 +300,7 @@ export function SendInviteActions({
       } else {
         setSaid({
           kind: 'error',
-          text: sent
+          text: res.error ? res.error : sent
             ? 'We couldn’t save that it was sent. Try “Mark as sent” again.'
             : 'We couldn’t undo that just now. Try again.',
         });

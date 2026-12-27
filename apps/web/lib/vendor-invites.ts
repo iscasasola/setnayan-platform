@@ -2,8 +2,8 @@ import 'server-only';
 import { claimDoorHref } from './claim-door';
 import { randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { escapeLikeQuery } from './people-search-query';
 import { inviterFirstNames } from './claim-invite-words';
+import { rowsAtAddress } from '@/lib/same-address';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -386,12 +386,13 @@ export async function fetchClaimLandingByToken(
   // own branch in the claim page.
   let existingVendor: { vendor_profile_id: string; business_name: string } | null = null;
   if (resolvedInvite.email) {
-    const { data: row } = await admin
-      .from('vendor_profiles')
-      .select('vendor_profile_id,business_name')
-      .ilike('contact_email', resolvedInvite.email)
-      .limit(1)
-      .maybeSingle();
+    const { rows, error } = await rowsAtAddress(
+      admin.from('vendor_profiles').select('vendor_profile_id,business_name,contact_email'),
+      'contact_email',
+      resolvedInvite.email,
+    );
+    if (error) console.error('[claim] shop on this email not read:', error.message);
+    const row = rows[0];
     if (row) {
       existingVendor = {
         vendor_profile_id: row.vendor_profile_id as string,
@@ -663,14 +664,15 @@ export async function lookupExistingVendorByEmail(
 ): Promise<{ vendor_profile_id: string; business_name: string } | null> {
   const wanted = email.trim();
   if (!wanted) return null;
-  const { data, error } = await admin
-    .from('vendor_profiles')
-    .select('vendor_profile_id,business_name')
-    .ilike('contact_email', escapeLikeQuery(wanted))
-    .eq('public_visibility', 'verified')
-    .eq('verification_state', 'verified')
-    .limit(1)
-    .maybeSingle();
+  const { rows, error } = await rowsAtAddress(
+    admin
+      .from('vendor_profiles')
+      .select('vendor_profile_id,business_name,contact_email')
+      .eq('public_visibility', 'verified')
+      .eq('verification_state', 'verified'),
+    'contact_email',
+    wanted,
+  );
   if (error) {
     // Checked, not swallowed: a refused read here used to look exactly like
     // "no such shop". Callers treat null as "not on Setnayan", which is the
@@ -679,10 +681,11 @@ export async function lookupExistingVendorByEmail(
     console.error('[lookupExistingVendorByEmail] read failed', { code: error.code, message: error.message });
     return null;
   }
-  if (!data) return null;
+  const shop = rows[0];
+  if (!shop) return null;
   return {
-    vendor_profile_id: data.vendor_profile_id as string,
-    business_name: data.business_name as string,
+    vendor_profile_id: shop.vendor_profile_id as string,
+    business_name: shop.business_name as string,
   };
 }
 

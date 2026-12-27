@@ -161,9 +161,9 @@ export function MyList({
                         <span className="truncate text-sn-base font-semibold text-ink">{r.name}</span>
                         <ListUnread n={cardUnread(benchUnread, r.threadId)} />
                       </span>
-                      <span className={`flex items-center gap-1 truncate text-sn-sm ${TONE_CLASS[LIST_STATE_TONE[r.state]]}`}>
-                        {r.state === 'to_pay' ? <Lock className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> : r.state === 'asked' ? <Clock className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> : null}
-                        {r.line}
+                      <span className={`flex items-start gap-1 text-sn-sm ${TONE_CLASS[LIST_STATE_TONE[r.state]]}`}>
+                        {r.state === 'to_pay' ? <Lock className="mt-1 h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> : r.state === 'asked' ? <Clock className="mt-1 h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> : null}
+                        <span className="min-w-0 break-words">{r.line}</span>
                       </span>
                       {r.ownRecord ? (
                         <span className="block truncate text-sn-sm text-ink/60" data-own-record="">

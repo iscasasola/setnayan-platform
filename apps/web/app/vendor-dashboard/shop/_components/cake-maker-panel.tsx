@@ -28,7 +28,7 @@ import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { pushUndo } from '@/app/dashboard/[eventId]/guests/_components/undo-store';
 import { hexForColorName } from '@/lib/color-names';
 import { countNoun, formatCount } from '@/lib/format-number';
-import { groupThousands, parseAmountInput } from '@/lib/service-customization-draft';
+import { formatAmountInput, parseAmountInput } from '@/lib/service-customization-draft';
 import {
   CAKE_ACCENTS,
   CAKE_ARRANGEMENTS,
@@ -61,6 +61,7 @@ import { routes } from '@/lib/routes';
 import { CakeFigure } from '@/app/_components/plan3d/kit/cake-figure';
 import { cakeAction } from '@/app/_components/cake-maker/cake-call';
 import styles from './cake-maker-panel.module.css';
+import { PesosInput } from '@/app/_components/pesos-input';
 
 type Load = { s: 'loading' } | { s: 'failed'; message: string } | { s: 'ok'; options: CakeShopOptions; saved: boolean; locked: boolean };
 
@@ -759,12 +760,12 @@ function Amount({ label, centavos, onChange }: { label: string; centavos: number
   return (
     <label className={styles.amt}>
       <span aria-hidden>+ ₱</span>
-      <input // field-ok: the inline "+ ₱" extra beside a pick — a number box inside its chip row, not a form field
-        inputMode="numeric"
+      <PesosInput
+        wrapClassName=""
         aria-label={label}
-        value={centavos > 0 ? groupThousands(String(Math.round(centavos / 100))) : ''}
+        value={formatAmountInput(centavos)}
         placeholder="0"
-        onChange={(e) => onChange(parseAmountInput(e.target.value))}
+        onValue={(text) => onChange(parseAmountInput(text))}
       />
     </label>
   );

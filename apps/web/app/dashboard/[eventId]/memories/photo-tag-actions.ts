@@ -13,6 +13,8 @@ import { isTaggableTable } from '@/lib/memories-viewer';
 import type { BulkTagState, PhotoTagInput, PhotoTagResult, PhotoTagState } from '@/lib/memories-photo-tags';
 import { chapterRefusalWords } from '@/lib/memories-chapters';
 import { readMemoriesChapters } from '@/lib/memories-chapters.server';
+import { letInFirstRefusal, whoStillAsks } from '@/lib/let-in-first.server';
+import { letInFirstWords, someoneStillAsks } from '@/lib/let-in-first';
 
 /**
  * 🏷 WHO IS IN THIS PHOTO — the Memories viewer's Tag (owner 2026-10-30: "Share, Hide, Delete, Tag, Add to Chapter").
@@ -98,6 +100,8 @@ export async function memoriesPhotoTags(eventId: string, input: PhotoTagInput): 
     if (!guestId) return { ok: false, error: 'Pick a person first.' };
     const { data: guest, error: guestErr } = await admin.from('guests').select('guest_id').eq('guest_id', guestId).eq('event_id', clean).maybeSingle();
     if (guestErr || !guest) return { ok: false, error: 'That guest isn’t on this event’s list.' };
+    const asking = input.op === 'add' ? await letInFirstRefusal(admin, clean, [guestId], 'tag them') : null;
+    if (asking) return { ok: false, error: asking };
     const [done] = await writeTags(admin, clean, [{ table: input.table, photoId: input.photoId, guestId }], input.op);
     if (done === 'read_failed') return { ok: false, error: 'We couldn’t read this photo’s tags — nothing changed.' };
     if (done === 'not_me') return { ok: false, error: 'They said this photo isn’t them — only they can add it back.' };
@@ -261,6 +265,7 @@ async function manyPhotos(
   let done = 0;
   let notMe = 0;
   let failed = 0;
+  let leftOut: string[] = [];
   if (input.op === 'add' || input.op === 'remove') {
     const wanted = input.op === 'add' ? [...new Set((input.guestIds ?? []).filter((g) => typeof g === 'string' && g))] : typeof input.guestId === 'string' && input.guestId ? [input.guestId] : [];
     if (wanted.length === 0) return { ok: false, error: 'Pick a person first.' };
@@ -268,7 +273,12 @@ async function manyPhotos(
     if (guestErr) return { ok: false, error: 'We couldn’t check your guest list just now — nothing changed.' };
     const onList = ((guests ?? []) as { guest_id: string }[]).map((g) => g.guest_id);
     if (onList.length === 0) return { ok: false, error: 'That guest isn’t on this event’s list.' };
-    const pairs = found.flatMap((photo) => onList.map((guestId) => ({ table: photo.table, photoId: photo.photoId, guestId })));
+    // One who still asks to join never stops the others.
+    const picked = input.op === 'add' ? await whoStillAsks(admin, eventId, onList) : { ok: true as const, may: onList, asking: [] };
+    if (!picked.ok) return picked;
+    if (picked.may.length === 0) return { ok: false, error: letInFirstWords(onList.length, 'tag them') };
+    leftOut = picked.asking.map((a) => a.name);
+    const pairs = found.flatMap((photo) => picked.may.map((guestId) => ({ table: photo.table, photoId: photo.photoId, guestId })));
     for (const r of await writeTags(admin, eventId, pairs, input.op)) {
       if (r === 'done') done += 1;
       else if (r === 'not_me') notMe += 1;
@@ -278,7 +288,7 @@ async function manyPhotos(
 
   const state = await readBulkTagState(admin, eventId, found);
   if (!state && input.op === 'read') return { ok: false, error: 'We couldn’t load who is tagged just now.' };
-  return { ok: true, state: null, bulk: { state, done, skipped, notMe, failed } };
+  return { ok: true, state: null, bulk: { state, done, skipped, notMe, failed, ...(leftOut.length > 0 ? { leftOut } : {}) } };
 }
 
 /** The event's guests by name — one paged read, said as a refusal when refused. */
@@ -286,7 +296,7 @@ async function readGuestNames(admin: Admin, eventId: string): Promise<{ names: M
   const guestsRes = await readAllPages(async (from, to) => {
     const r = await admin
       .from('guests')
-      .select('guest_id, display_name, first_name, last_name', { count: 'exact' })
+      .select('guest_id, display_name, first_name, last_name, entry_source', { count: 'exact' })
       .eq('event_id', eventId)
       .is('deleted_at', null)
       .order('first_name', { ascending: true })
@@ -298,7 +308,8 @@ async function readGuestNames(admin: Admin, eventId: string): Promise<{ names: M
     return null;
   }
   const names = new Map(
-    (guestsRes.rows as { guest_id: string; display_name: string | null; first_name: string | null; last_name: string | null }[]).map((g) => [
+    // Whoever still asks to join is not on the list to be tagged.
+    (guestsRes.rows as { guest_id: string; display_name: string | null; first_name: string | null; last_name: string | null; entry_source: string | null }[]).filter((g) => !someoneStillAsks([g])).map((g) => [
       g.guest_id,
       guestDisplayName({ display_name: g.display_name, first_name: g.first_name ?? '', last_name: g.last_name ?? '' }) || 'A guest',
     ]),
@@ -361,7 +372,7 @@ async function readTagState(
     readAllPages(async (from, to) => {
       const r = await admin
         .from('guests')
-        .select('guest_id, display_name, first_name, last_name', { count: 'exact' })
+        .select('guest_id, display_name, first_name, last_name, entry_source', { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .order('first_name', { ascending: true })
@@ -374,7 +385,8 @@ async function readTagState(
     return null;
   }
   const names = new Map(
-    (guestsRes.rows as { guest_id: string; display_name: string | null; first_name: string | null; last_name: string | null }[]).map((g) => [
+    // Whoever still asks to join is not on the list to be tagged.
+    (guestsRes.rows as { guest_id: string; display_name: string | null; first_name: string | null; last_name: string | null; entry_source: string | null }[]).filter((g) => !someoneStillAsks([g])).map((g) => [
       g.guest_id,
       guestDisplayName({ display_name: g.display_name, first_name: g.first_name ?? '', last_name: g.last_name ?? '' }) || 'A guest',
     ]),

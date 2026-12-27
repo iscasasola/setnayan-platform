@@ -36,7 +36,7 @@ import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
-import { packageLinePaymentRefusal } from '@/lib/package-part.server';
+import { packageLinePaymentRefusal, readPackagePrice } from '@/lib/package-part.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
@@ -292,6 +292,16 @@ export async function updateVendorCosts(formData: FormData) {
     });
   }
 
+  // 📦 A package settles the price the same way. On its main line the total stands and the rest of the form saves; on a
+  // line it covers, only the crew is written.
+  let packageSettlesPrice = false;
+  if (existingRow) {
+    const by = await readPackagePrice(createAdminClient(), vendorId);
+    if (by === null) throw new Error('We couldn’t check whether this supplier is part of a package, so nothing was saved. Please try again.');
+    packageSettlesPrice = by === 'booked' || by === 'asked';
+    if (by !== 'none') quoteSettlesPrice = by === 'covered';
+  }
+
   // Crew-meal coverage (2026-07-09): when the couple marks this vendor's crew as
   // fed by the event's crew-meal provider, its own crew-meal line
   // (food_allowance_php) is SUPERSEDED — nulled here so the budget rollup counts
@@ -324,6 +334,7 @@ export async function updateVendorCosts(formData: FormData) {
   const { payload: updatePayload, totalChanged } = bookingCostWrite({
     priceOnly,
     quoteSettlesPrice,
+    packageSettlesPrice,
     existing,
     newTotal,
     transport: parseMoney(formData.get('transport_php')),
@@ -5665,7 +5676,7 @@ export async function addManualSupplier(
       const costFd = new FormData();
       costFd.set('event_id', eventId);
       costFd.set('vendor_id', eventVendorId);
-      costFd.set('total_cost_php', String(Math.round(priceNum)));
+      costFd.set('total_cost_php', String(Math.round(priceNum * 100) / 100));
       // Price only — the sheet carries no transport, food or crew, and must not
       // reset them (see the price-only note in updateVendorCosts).
       costFd.set('price_only', '1');

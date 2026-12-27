@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import type { ReactNode } from 'react';
 import { OpenShopLayer } from './_components/open-shop-layer';
 import '@/app/vendor-dashboard/_components/supplier-look.css';

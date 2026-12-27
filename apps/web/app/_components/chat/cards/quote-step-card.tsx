@@ -38,9 +38,8 @@ import { CouldNotLoad, EditorShell, EmptyLine, Loading, Problem, type EditorFram
 import { UnderLowestLine } from './lowest-price';
 import { QuoteReceipt, ReceiptPlanRow, receiptPlanProblem, receiptSchedule } from './quote-receipt';
 import { heardOrLeft } from '@/lib/heard';
+import { NO_NEW_QUOTE, type NoNewQuote } from '@/lib/no-new-quote-words';
 
-/** The locked-quote sentence (CHAT-19) — drawn with its door to the change orders. */
-const DEAL_LOCKED_LINE = 'This booking is already locked at the accepted quote — a change now goes through a change order.';
 /** Why the Discount moved when the receipt opens at a price agreed in the chat (the drawing's words). */
 const AGREED_WHY = 'As discussed';
 
@@ -58,15 +57,19 @@ export function QuoteStepCard({
   onClose?: () => void;
   onSent?: () => void;
   /** Labs only — a quote to draw without a read. */
-  seed?: { quote: QuoteForCard | null; validUntil?: string; target?: number };
+  seed?: { quote: QuoteForCard | null; refused?: { why: NoNewQuote; eventId: string }; validUntil?: string; target?: number };
   /** The total agreed in the chat, in centavos: the receipt opens at it. Null = opens as the quote stands. */
   target?: number | null;
   frame?: EditorFrame;
 }) {
   const [read, setRead] = useState<Read<QuoteForCard | null>>(seed ? { at: 'ok', data: seed.quote } : { at: 'loading' });
+  const [noQuote, setNoQuote] = useState(seed?.refused ?? null);
   const load = useCallback(() => {
     setRead({ at: 'loading' });
-    void loadQuoteForCard(threadId).then((r) => setRead(r.ok ? { at: 'ok', data: r.quote } : { at: 'failed' }));
+    void loadQuoteForCard(threadId).then((r) => {
+      setNoQuote((r.ok && r.refused) || null);
+      setRead(r.ok ? { at: 'ok', data: r.quote } : { at: 'failed' });
+    });
   }, [threadId]);
   useEffect(() => {
     if (!seed) load();
@@ -80,18 +83,21 @@ export function QuoteStepCard({
   if (read.at === 'loading') return shell(<Loading />);
   if (read.at === 'failed') return shell(<CouldNotLoad what="your quote" onRetry={load} />);
   const q = read.data;
+  // 🔒 CHAT-19 (walk 16 Nov): the sentence named a change order with no way to one — it now opens the shipped
+  // Change orders ("Propose a change", the picked client's Schedule). Said before a quote is written, never after.
+  const refused = (why: NoNewQuote, eventId: string) =>
+    shell(
+      <EmptyLine line={NO_NEW_QUOTE[why]}>
+        {why === 'deal_locked' ? (
+          <ActionButton tone="brand" main icon={FilePlus2} label="Propose a change order" href={supplierChangeOrderHref(eventId)} onClick={onClose} />
+        ) : null}
+      </EmptyLine>,
+    );
+  if (!q && noQuote) return refused(noQuote.why, noQuote.eventId);
   // 🧾 No quote out yet (cut 7, 2026-11-14): the short Make a quote card, never a dead "No quote in this chat yet".
   if (!q) return <MakeQuoteCard threadId={threadId} eventDate={eventDate} onClose={onClose} onSent={onSent} frame={frame} />;
   if (q.locks.quote) return shell(<EmptyLine line="Your quotation is final — unlock it in Details to change it." />);
-  // 🔒 CHAT-19 (walk 16 Nov): the sentence named a change order with no way to one — it now opens the shipped
-  // Change orders ("Propose a change", the picked client's Schedule).
-  if (q.requote === 'deal_locked')
-    return shell(
-      <EmptyLine line={DEAL_LOCKED_LINE}>
-        <ActionButton tone="brand" main icon={FilePlus2} label="Propose a change order" href={supplierChangeOrderHref(q.eventId)} onClick={onClose} />
-      </EmptyLine>,
-    );
-  if (q.requote === 'lock_requested') return shell(<EmptyLine line="They asked to lock at the quote they accepted. Answer that first." />);
+  if (q.requote !== 'ok') return refused(q.requote, q.eventId);
   return shell(
     <QuoteReceiptForm q={q} threadId={threadId} eventDate={eventDate} onClose={onClose} onSent={onSent} target={seed?.target ?? target} startValidUntil={seed?.validUntil} lab={!!seed} />,
   );

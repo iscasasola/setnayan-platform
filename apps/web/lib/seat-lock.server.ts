@@ -13,6 +13,7 @@
  * 🔒 lib/every-seat-write-asks-the-lock.test.ts lists every action that writes a seat.
  */
 import type { createClient } from '@/lib/supabase/server';
+import { someoneStillAsks } from '@/lib/let-in-first';
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -42,17 +43,19 @@ export async function declinedWithNoSeat(supabase: Db, eventId: string, guestIds
   if (guestIds.length === 0) return new Set();
   const { data, error } = await supabase
     .from('guests')
-    .select('guest_id')
+    .select('guest_id, rsvp_status, entry_source')
     .eq('event_id', eventId)
-    .eq('rsvp_status', 'declined')
     .in('guest_id', [...guestIds]);
   if (error) throw new Error(error.message);
-  const out = new Set((data ?? []).map((r) => (r as { guest_id: string }).guest_id));
-  if (out.size === 0) return out;
+  const rows = (data ?? []) as { guest_id: string; rsvp_status: string | null; entry_source: string | null }[];
+  // Somebody still asking to join takes no chair at all; somebody who declined keeps the one they hold.
+  const asking = rows.filter((r) => someoneStillAsks([r])).map((r) => r.guest_id);
+  const out = new Set(rows.filter((r) => r.rsvp_status === 'declined').map((r) => r.guest_id));
+  if (out.size === 0) return new Set(asking);
   const seats = await supabase.from('event_seat_assignments').select('guest_id').eq('event_id', eventId).in('guest_id', [...out]);
   if (seats.error) throw new Error(seats.error.message);
   for (const r of seats.data ?? []) out.delete((r as { guest_id: string }).guest_id);
-  return out;
+  return new Set([...out, ...asking]);
 }
 
 /** Does any of these tables hold a locked seat? A failed read throws. */

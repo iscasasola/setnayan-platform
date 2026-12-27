@@ -14,7 +14,7 @@ export function CreditPriceForm({ creditId, pesos }: { creditId: string; pesos: 
     <form action={act} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="price_credit_id" value={creditId} />
       <FormRows width="short">
-        <TypedRow name="Price" value={price} amount required fieldName="price" onKeep={(t) => setPrice(t)} data="credit-price" />
+        <TypedRow name="Price" value={price} amount centavos required fieldName="price" onKeep={(t) => setPrice(t)} data="credit-price" />
       </FormRows>
       <ActionButton tone="ok" icon={Check} label="Set the price" type="submit" disabled={pending} />
       {state.message && !state.ok ? (

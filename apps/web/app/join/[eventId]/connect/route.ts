@@ -5,6 +5,7 @@ import { connectEventForUser, findSeatToConnect, seatHeldElsewhere } from '@/lib
 import { CONNECT_THEN_REPLY, connectQuery, inviteReplyPath } from '@/lib/invite-arrival';
 import { readGuestSession } from '@/lib/guest-session';
 import { emailMayBindRow } from '@/lib/guest-requests';
+import { rowsAtAddress } from '@/lib/same-address';
 
 /**
  * Post-magic-link destination (Invite/Join v2). The email sign-in link lands on
@@ -205,12 +206,11 @@ async function onlyARequestHoldsThisEmail(
   if (member) return false;
   const session = await readGuestSession();
   if (session && session.event_id === eventId) return false;
-  const { data: rows } = await admin
-    .from('guests')
-    .select('entry_source')
-    .eq('event_id', eventId)
-    .ilike('email', address)
-    .is('deleted_at', null);
-  const list = rows ?? [];
+  const { rows: list, error } = await rowsAtAddress(
+    admin.from('guests').select('email, entry_source').eq('event_id', eventId).is('deleted_at', null),
+    'email',
+    address,
+  );
+  if (error) console.error('[supabase-error] app/join/[eventId]/connect/route.ts · from:guests.select', error);
   return list.length > 0 && !list.some((r) => emailMayBindRow(r.entry_source as string | null));
 }

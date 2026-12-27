@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { bookingUndoneAt } from './cancelled-quote';
+import { ASK_AGAIN_MESSAGE, ASK_AGAIN_NO_BOOKING_MESSAGE, bookingUndoneAt } from './cancelled-quote';
 import { lockRequestStateOf } from './lock-request-state';
 
 type PickRow = {
@@ -76,4 +76,19 @@ export async function retireQuoteOfCancelledBooking(
     console.error('[cancelled-quote] the old accepted quote was not retired', { eventId, vendorProfileId, error: e instanceof Error ? e.message : String(e) });
     return 'failed';
   }
+}
+
+/**
+ * The couple's words when they ask a shop again. "We cancelled our booking with you" only where the event shows one: an
+ * agreed booking that was undone, or a package that was let go. Otherwise, and when it cannot be read, the words that are
+ * true either way.
+ */
+export async function askAgainMessage(admin: SupabaseClient, { eventId, vendorProfileId }: { eventId: string; vendorProfileId: string }): Promise<string> {
+  const [picks, packages] = await Promise.all([
+    admin.from('event_vendors').select('lock_request_state, lock_agreed_at, lock_request_cancelled_at').eq('event_id', eventId).eq('marketplace_vendor_id', vendorProfileId),
+    admin.from('event_vendor_packages').select('booking_id, vendor_packages!inner(vendor_profile_id)').eq('event_id', eventId).eq('status', 'released').eq('vendor_packages.vendor_profile_id', vendorProfileId).limit(1),
+  ]);
+  for (const { error } of [picks, packages]) if (error) console.error('[supabase-error] askAgainMessage', { eventId, vendorProfileId, error: error.message });
+  const undone = ((picks.data ?? []) as Parameters<typeof bookingUndoneAt>[0][]).some((r) => bookingUndoneAt(r));
+  return undone || (packages.data ?? []).length > 0 ? ASK_AGAIN_MESSAGE : ASK_AGAIN_NO_BOOKING_MESSAGE;
 }

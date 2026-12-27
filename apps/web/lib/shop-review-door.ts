@@ -4,6 +4,7 @@ import { withSupplierPart } from '@/lib/supplier-took-part';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { myPagePath, OWN_LINK_SRC } from '@/lib/supplier-qr-codes';
 import { materialViaOf, VIA_PARAM } from '@/lib/material-tags';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * ⭐ THE PRINTED REVIEWS CODE OPENS "LEAVE A REVIEW" (owner 2026-11-06, verbatim pick: "Write a review (Recommended)").
@@ -115,7 +116,7 @@ export async function readReviewDoor(
     const { data: shop, error: shopError } = await admin
       .from('vendor_profiles')
       .select('vendor_profile_id, business_slug')
-      .ilike('business_slug', clean)
+      .ilike('business_slug', wholeSlug(clean))
       .maybeSingle();
     if (shopError) {
       logQueryError('shopReviewDoor.shop', shopError, { slug: clean });

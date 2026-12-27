@@ -57,6 +57,7 @@ import { KEEPSAKE_A4_CSS } from './keepsake-a4.css';
 import { PrintSheet } from './print-sheet';
 import { A4Sheet } from './a4-sheet';
 import { PrintToolbar } from './print-toolbar';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /** The two printable formats this route serves. `?format=a4` selects the
  *  one-minute-per-page booklet; anything else (including no param) is the
@@ -80,7 +81,7 @@ const fetchEvent = cache(async (slug: string) => {
     .select(
       `event_id, slug, display_name, event_type, event_date, event_end_date, timezone, venue_latitude, venue_longitude, landing_page_visibility, ${HERO_MONOGRAM_COLUMNS}, role_palette, logo_wanted, style_preferences, qr_shown`,
     )
-    .ilike('slug', slug)
+    .ilike('slug', wholeSlug(slug))
     .maybeSingle();
   // 🔌 A4-45: a failed read is not "no such event" (a 404 for an event that exists) — it throws (the guest boundary).
   if (error) throw new Error(`print: could not read the event for "${slug}": ${error.message}`);

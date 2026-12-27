@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventGroupMemberships } from '@/lib/guests';
 import { readWhole } from '@/lib/read-whole';
 import { tableDisplayNames, withDisplayNames, type NameGroups, type NameSeat, type NameTable } from '@/lib/table-auto-name';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * 🪑 The server half of the ONE table-name reader (`tableDisplayNames`, lib/table-auto-name.ts): the event's groups,
@@ -110,11 +111,10 @@ export async function guestTablesWithShownNames<T extends NameTable>(
  * (a slug names one event; the RPC's own gate decides whether it answers at all). Throws on a refused read.
  */
 export async function shownLabelsForSlug(supabase: SupabaseClient, slug: string): Promise<Map<string, string>> {
-  const pattern = slug.replace(/[\\%_]/g, (c) => `\\${c}`);
   const { data: ev, error: evErr } = await supabase
     .from('events')
     .select('event_id')
-    .ilike('slug', pattern)
+    .ilike('slug', wholeSlug(slug))
     .limit(1)
     .maybeSingle();
   if (evErr) throw new Error(`shownLabelsForSlug (event) failed: ${evErr.message}`);

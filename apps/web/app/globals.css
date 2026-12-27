@@ -2477,7 +2477,8 @@ html.dark {
  * focus-zoom. The seat-plan editor canvas runs its own pointer-event pan/pinch on a
  * `touch-none` element and cancels WebKit's gesture itself (lib/plan-pinch.ts —
  * let through, iOS's page zoom took the plan's pinch over and sprang back).
- * Only a guest's read-only floor plan keeps the browser's pinch ([data-allow-zoom]).
+ * A guest's printed floor plan zooms itself the same way (pinch-picture.tsx); only a guest's crowded table map lets
+ * iOS's own pinch through ([data-allow-zoom]).
  * ⚠ This trades away WCAG 1.4.4 browser pinch-zoom by owner decision;
  * OS-level Accessibility → Zoom remains the user fallback.
  * ------------------------------------------------------------------------- */

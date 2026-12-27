@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9045
+# facts: 9043
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6392
 #   policy    1473
 #   view      9
-#   func      463
+#   func      461
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8885,8 +8885,6 @@ func	public.part_editor_lock_state(p_event_id uuid, p_part text)	secdef=yes exec
 func	public.part_lock_area(p_part text)	secdef=no exec=authenticated search_path=public
 func	public.partners_you_served_with(p_vendor uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.price_band_pax_bucket(p_pax integer)	secdef=no exec=anon,authenticated search_path=UNPINNED
-func	public.public_seat_lookup(p_slug text, p_query text)	secdef=yes exec=anon,authenticated search_path=public
-func	public.public_venue_scene(p_slug text, p_token text)	secdef=yes exec=anon,authenticated search_path=public
 func	public.recompute_market_funnel_bands()	secdef=yes exec=anon,authenticated search_path=public
 func	public.recompute_market_price_bands()	secdef=yes exec=authenticated search_path=public
 func	public.record_specialized_tool_use(p_event_id uuid, p_tool_key text, p_kind text, p_template_key text, p_scanner_mode text, p_category text)	secdef=yes exec=authenticated search_path=public

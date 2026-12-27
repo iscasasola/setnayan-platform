@@ -101,7 +101,7 @@ export type OverlayAssets = {
 type ImageCacheEntry =
   | { status: 'loading' }
   | { status: 'ready'; bitmap: ImageBitmapLike }
-  | { status: 'error' };
+  | { status: 'error'; at?: number };
 
 /** `ImageBitmap` in a browser/worker; tests hand in an opaque marker object instead. */
 export type ImageBitmapLike = unknown;
@@ -118,16 +118,18 @@ async function loadImage(url: string, cache: OverlayImageCache): Promise<void> {
     const bitmap = await createImageBitmap(blob);
     cache.set(url, { status: 'ready', bitmap });
   } catch {
-    cache.set(url, { status: 'error' });
+    cache.set(url, { status: 'error', at: performance.now() });
   }
 }
 
 const defaultImageCache: OverlayImageCache = new Map();
 
+const IMAGE_RETRY_MS = 10_000;
 function getImage(url: string, cache: OverlayImageCache): ImageBitmapLike | null {
   const entry = cache.get(url);
   if (entry?.status === 'ready') return entry.bitmap;
-  if (!entry) {
+  // One lost request must not cost the whole show its code: asked again after a while.
+  if (!entry || (entry.status === 'error' && performance.now() - (entry.at ?? 0) > IMAGE_RETRY_MS)) {
     cache.set(url, { status: 'loading' });
     void loadImage(url, cache);
   }

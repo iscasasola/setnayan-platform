@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '../strip-comments';
+import { showGoesOn } from './show-memory';
 
 /**
  * DSK-1 · THE WIRING GUARD — the four joins no pure test can see.
@@ -161,4 +162,17 @@ test('the retry is scoped to THIS event, not woken by another wedding', () => {
     /readStreamKeyHandoffs\(eventId\) === 0\) return;/,
     'the key-held listener must ignore handoffs belonging to another event',
   );
+});
+
+test('a page that could not ask whether the event is on air neither ends a show nor begins one', () => {
+  assert.equal(showGoesOn(true, false), true, 'it was sending');
+  assert.equal(showGoesOn(null, true), true, 'loaded again while sending');
+  assert.equal(showGoesOn(null, false), false);
+  assert.equal(showGoesOn(false, true), false, 'it was off air when last asked');
+  assert.match(code(HOST), /const live = airUnknown \? showGoesOn\(wasLive\.current, resumeShowAt\(eventId\) !== null\) : isLive;/);
+  assert.match(code(join(WEB, 'app/panood/control/[eventId]/page.tsx')), /airUnknown=\{airUnknown\}/);
+});
+
+test('taken off air while the page was loading: what the app still holds open is ended', () => {
+  assert.match(code(HOST), /if \(live \|\| resumeShowAt\(eventId\) === null\) return;\s+forgetShow\(\);[\s\S]{0,120}\['encoder_stop', 'stop_keep_awake'\]/);
 });

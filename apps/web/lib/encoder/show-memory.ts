@@ -50,3 +50,8 @@ export function resumeShowAt(eventId: string, now = Date.now(), at: Store | null
     return null;
   }
 }
+
+/** When nobody can say whether the event is on air: as it last was on this page, or after a reload as remembered. */
+export function showGoesOn(wasLive: boolean | null, remembered: boolean): boolean {
+  return wasLive ?? remembered;
+}

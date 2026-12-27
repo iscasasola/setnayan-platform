@@ -1560,6 +1560,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
             eventId={eventId}
             air={air}
             isLive={isLive}
+            airUnknown={airUnknown}
             streamingEnabled={streamingOn}
             overlays={{
               resolved: airOverlays,

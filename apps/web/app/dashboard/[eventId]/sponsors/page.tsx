@@ -28,6 +28,7 @@ import { PairTargetPicker } from './_components/pair-target-picker';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { addSponsor } from './actions';
 import { readEventSponsorGuests } from '@/lib/sponsor-guests';
+import { placeSponsors, walksFor, type SponsorWalks } from '@/lib/sponsor-walks';
 import { formatCount } from '@/lib/format-number';
 import { InfoTip } from '@/app/_components/info-tip';
 import { sponsorErrorWords } from './sponsor-error-copy';
@@ -171,21 +172,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
 
   // Bucket sponsors by tier for rendering.
   const principalSponsors = sponsors.filter((s) => s.sponsor_tier === 'principal');
-  const principalByPair: Map<number, { groom: SponsorRow | null; bride: SponsorRow | null; neutral: SponsorRow[] }> =
-    new Map();
-  for (let i = 1; i <= targetPairs; i += 1) {
-    principalByPair.set(i, { groom: null, bride: null, neutral: [] });
-  }
-  for (const s of principalSponsors) {
-    if (s.pair_index === null) continue;
-    if (!principalByPair.has(s.pair_index)) {
-      principalByPair.set(s.pair_index, { groom: null, bride: null, neutral: [] });
-    }
-    const slot = principalByPair.get(s.pair_index)!;
-    if (s.side === 'groom' && !slot.groom) slot.groom = s;
-    else if (s.side === 'bride' && !slot.bride) slot.bride = s;
-    else slot.neutral.push(s);
-  }
+  const { walks, waiting } = placeSponsors(principalSponsors, targetPairs);
 
   const secondaryByTier: Map<SponsorTier, SponsorRow[]> = new Map();
   for (const tier of SECONDARY_TIERS) {
@@ -194,7 +181,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
 
   // Aggregate progress counters.
   const totalSlotsTarget = targetPairs * 2 + SECONDARY_TIERS.length * SECONDARY_SLOTS_PER_TIER;
-  const filledCount = sponsors.length;
+  const filledCount = sponsors.length - waiting.length;
   const acceptedCount = sponsors.filter((s) => s.invitation_status === 'accepted').length;
   const declinedCount = sponsors.filter((s) => s.invitation_status === 'declined').length;
   const pendingCount = sponsors.filter((s) => s.invitation_status === 'pending').length;
@@ -267,7 +254,8 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
               Sponsor list progress
             </p>
             <p className="text-sm text-ink/65">
-              {formatCount(filledCount)} of {formatCount(totalSlotsTarget)} slots filled · {formatCount(acceptedCount)} accepted
+              {formatCount(filledCount)} of {formatCount(totalSlotsTarget)} slots filled
+              {waiting.length > 0 ? ` · ${formatCount(waiting.length)} not in a walk` : ''} · {formatCount(acceptedCount)} accepted
               {invitedCount > 0 ? ` · ${formatCount(invitedCount)} awaiting response` : ''}
               {pendingCount > 0 ? ` · ${formatCount(pendingCount)} not yet invited` : ''}
               {declinedCount > 0 ? ` · ${formatCount(declinedCount)} declined` : ''}
@@ -315,11 +303,7 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
         <div className="space-y-4">
           {Array.from({ length: targetPairs }).map((_, idx) => {
             const pairIdx = idx + 1;
-            const slot = principalByPair.get(pairIdx) ?? {
-              groom: null,
-              bride: null,
-              neutral: [],
-            };
+            const slot = walks.get(pairIdx) ?? { groom: null, bride: null };
             return (
               <PrincipalPairRow
                 key={pairIdx}
@@ -329,10 +313,23 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
                 brideSponsor={slot.bride}
                 event={event}
                 coupleNames={coupleNames}
+                walks={walks}
               />
             );
           })}
         </div>
+
+        {waiting.length > 0 ? (
+          <div className="space-y-2 pt-2" data-sponsors-waiting="">
+            <h3 className="text-sm font-semibold text-ink">Not in a walk · {formatCount(waiting.length)}</h3>
+            <p className="text-sm text-ink/70">Pick a walk for each. If no walk has a place on their side, raise “Pairs to invite” above.</p>
+            <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
+              {waiting.map((s) => (
+                <SponsorCard key={s.id} sponsor={s} eventId={eventId} event={event} coupleNames={coupleNames} walk={{ now: null, open: walksFor(s, walks) }} />
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {/* SECONDARY SPONSORS */}
@@ -453,6 +450,7 @@ function PrincipalPairRow({
   brideSponsor,
   event,
   coupleNames,
+  walks,
 }: {
   eventId: string;
   pairIndex: number;
@@ -460,6 +458,7 @@ function PrincipalPairRow({
   brideSponsor: SponsorRow | null;
   event: EventMini;
   coupleNames: string;
+  walks: SponsorWalks<SponsorRow>['walks'];
 }) {
   /* ⚖ OWNER 2026-10-01 (DECISION_LOG "THE GUEST LIST IS ONE PERSON PER ROW" +
      "A WALK AND A COUPLE ARE INDEPENDENT"): a principal pair here is two people
@@ -479,7 +478,7 @@ function PrincipalPairRow({
         {/* Groom's side */}
         <div className="space-y-2">
           <p className="sn-eye">
-            {SPONSOR_SIDE_LABEL.groom} · {sponsorRoleHonorific('principal', 'groom')}
+            {SPONSOR_SIDE_LABEL[groomSponsor?.side ?? 'groom']} · {sponsorRoleHonorific('principal', 'groom')}
           </p>
           {groomSponsor ? (
             <SponsorCard
@@ -487,6 +486,7 @@ function PrincipalPairRow({
               eventId={eventId}
               event={event}
               coupleNames={coupleNames}
+              walk={{ now: pairIndex, open: walksFor(groomSponsor, walks) }}
             />
           ) : (
             <AddSponsorModal
@@ -503,7 +503,7 @@ function PrincipalPairRow({
         {/* Bride's side */}
         <div className="space-y-2">
           <p className="sn-eye">
-            {SPONSOR_SIDE_LABEL.bride} · {sponsorRoleHonorific('principal', 'bride')}
+            {SPONSOR_SIDE_LABEL[brideSponsor?.side ?? 'bride']} · {sponsorRoleHonorific('principal', 'bride')}
           </p>
           {brideSponsor ? (
             <SponsorCard
@@ -511,6 +511,7 @@ function PrincipalPairRow({
               eventId={eventId}
               event={event}
               coupleNames={coupleNames}
+              walk={{ now: pairIndex, open: walksFor(brideSponsor, walks) }}
             />
           ) : (
             <AddSponsorModal

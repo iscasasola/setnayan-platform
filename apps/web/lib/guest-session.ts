@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { REQUEST_SOURCE } from '@/lib/request-key';
 import { guestSessionSurvivesTokenCheck } from '@/lib/guest-session-token-rule';
 import { insideRender } from '@/lib/request-once';
 import { cachedHubViewer, onTheCachedHub } from '@/lib/hub-request';
@@ -156,7 +157,7 @@ const sessionTokenMatchesDb = cache(
       const admin = createAdminClient();
       const { data, error } = await admin
         .from('guests')
-        .select('qr_token')
+        .select('qr_token, entry_source')
         .eq('guest_id', guestId)
         .is('deleted_at', null)
         .maybeSingle();
@@ -173,7 +174,8 @@ const sessionTokenMatchesDb = cache(
       return remember(
         guestSessionSurvivesTokenCheck({
           cookieToken: qrToken,
-          dbToken: (data?.qr_token as string | null | undefined) ?? null,
+          // A request opens nothing until it is accepted (`requestKeyState`), and nothing again when an Accept is undone.
+          dbToken: data?.entry_source === REQUEST_SOURCE ? null : ((data?.qr_token as string | null | undefined) ?? null),
           lookupFailed: false,
         }),
         true,

@@ -59,3 +59,10 @@ test('the shared box refuses through the shared rule and gives the held amount b
   assert.match(src, /if \(r\.kind === 'wrong'\) \{\s*setWrong\(r\.words\);\s*tell\(start\.current\);/);
   assert.match(src, /else if \(r\.kind === 'amount'\) onLeave\?\.\(r\.text\)/);
 });
+
+test('the tour’s Done keeps the sheet open when the box refuses its amount, and closes it otherwise', () => {
+  const src = readFileSync(join(process.cwd(), 'app/tour/budget/_components/tour-budget-planner.tsx'), 'utf8');
+  assert.match(src, /stay\.current = box instanceof HTMLInputElement && box\.id === 'tour-tilt-amount' && !readsAsAmount\(box\.value\);/);
+  assert.match(src, /if \(!stay\.current\) onClose\(\);\s*stay\.current = false;/);
+  assert.doesNotMatch(src, /commitDraft/);
+});

@@ -350,6 +350,8 @@ function TiltEditor({
 }) {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  /** The press on Done found an amount in the box that does not read as one. */
+  const stay = useRef(false);
 
   // Mounts only while a leaf is open, so mount = open. The shared hook handles
   // focus trap + restore + Esc-to-close + body-scroll-lock; the close button
@@ -444,7 +446,7 @@ function TiltEditor({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  const reads = wholePesosText(e.currentTarget.value) !== '' || e.currentTarget.value.trim() === '';
+                  const reads = readsAsAmount(e.currentTarget.value);
                   e.currentTarget.blur();
                   if (reads) onClose();
                 }
@@ -474,9 +476,14 @@ function TiltEditor({
           </button>
           <button
             type="button"
+            // Leaving the box keeps the amount; one it refuses is said under the box, so the sheet stays open for it.
+            onPointerDown={() => {
+              const box = document.activeElement;
+              stay.current = box instanceof HTMLInputElement && box.id === 'tour-tilt-amount' && !readsAsAmount(box.value);
+            }}
             onClick={() => {
-              commitDraft(draft);
-              onClose();
+              if (!stay.current) onClose();
+              stay.current = false;
             }}
             className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#1B1A17] px-5 py-2 text-sm font-semibold text-[#FBFBFA] transition-opacity hover:opacity-90"
           >
@@ -486,6 +493,11 @@ function TiltEditor({
       </div>
     </div>
   );
+}
+
+/** One amount, or the box left empty. */
+function readsAsAmount(text: string): boolean {
+  return text.trim() === '' || wholePesosText(text) !== '';
 }
 
 // ── Plain-number input helpers (peso, thousands-separated, no decimals) ───────

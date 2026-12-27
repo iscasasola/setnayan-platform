@@ -28,6 +28,7 @@
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { rowsAtAddress, theOnly } from '../lib/same-address';
 
 const PROD_PROJECT_REF = process.env.DEMO_VENDORS_PROD_REF ?? 'njrupjnvkjkitfctetvi';
 
@@ -77,14 +78,10 @@ async function resolveUser(
     return { userId: row.user_id, email: row.email };
   }
   if (args.toEmail) {
-    const { data, error } = await admin
-      .from('users')
-      .select('user_id, email')
-      .ilike('email', args.toEmail)
-      .maybeSingle();
+    const { rows, error } = await rowsAtAddress(admin.from('users').select('user_id, email'), 'email', args.toEmail);
     if (error) throw new Error(`user lookup failed: ${error.message}`);
-    if (!data) throw new Error(`No user with email=${args.toEmail}`);
-    const row = data as { user_id: string; email: string };
+    const row = theOnly(rows) as { user_id: string; email: string } | null;
+    if (!row) throw new Error(`No user with email=${args.toEmail}`);
     return { userId: row.user_id, email: row.email };
   }
   throw new Error('Pass --to-email=<email> or --to=<userId> to identify the vendor user.');

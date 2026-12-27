@@ -40,6 +40,7 @@ import { VENDOR_PHOTO_CHALLENGE_SKU_CODE } from '@/lib/vendor-photo-challenge';
 import { revalidateShopPage } from '@/lib/shop-page-cache';
 import { sendSetnayanShopGift } from '@/lib/setnayan-shop-gift.server';
 import { GIFTS_RETURN_TARGET } from './apply-sku-comp.server';
+import { rowsAtAddress } from '@/lib/same-address';
 
 async function requireAdmin() {
   const supabase = await createClient();
@@ -235,15 +236,13 @@ export async function createAdminVendorInvite(
   // surfacing a Postgres duplicate-key message. An invite with no email has
   // nothing to collide on.
   if (contact.email) {
-    const { data: existing, error: existingErr } = await admin
-      .from('vendor_invites')
-      .select('invite_id')
-      .ilike('email', contact.email)
-      .eq('source', 'admin')
-      .eq('status', 'pending')
-      .maybeSingle();
+    const { rows: existing, error: existingErr } = await rowsAtAddress(
+      admin.from('vendor_invites').select('invite_id, email').eq('source', 'admin').eq('status', 'pending'),
+      'email',
+      contact.email,
+    );
     if (existingErr) return { status: 'error', message: 'Couldn’t check for an earlier invite. Nothing was made — try again.' };
-    if (existing) return { status: 'duplicate_pending' };
+    if (existing.length > 0) return { status: 'duplicate_pending' };
   }
 
   // ──────────────────────────────────────────────────────────────────

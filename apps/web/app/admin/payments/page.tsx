@@ -57,6 +57,7 @@ import SubscriptionsPage from '../subscriptions/page';
 import { mountView, type SearchParamsRecord } from '@/app/admin/_components/merged-view';
 import { isMayaPayment } from '@/lib/maya-checkout';
 import { readMayaReversalLive } from '@/lib/maya-reversal.server';
+import { sameAddress } from '@/lib/same-address';
 
 export const metadata = { title: 'Payments · Admin' };
 
@@ -731,12 +732,13 @@ async function fetchRecordTarget(
     .from('orders')
     .select('order_id, public_id, reference_code, description, requested_total_php, confirmed_total_php, status')
     .or(`public_id.ilike.${q},reference_code.ilike.${q}`)
-    .limit(2);
+    .limit(20); // `_` in the search is any one letter to the database, so what is counted is compared below
   if (error) {
     logQueryError('admin/payments: record target', error, { q });
     return { kind: 'readFailed' };
   }
-  const rows = (data ?? []) as Array<{
+  const named = (data ?? []).filter((o) => sameAddress(o.public_id, q) || sameAddress(o.reference_code, q));
+  const rows = named as Array<{
     order_id: string;
     public_id: string | null;
     reference_code: string | null;

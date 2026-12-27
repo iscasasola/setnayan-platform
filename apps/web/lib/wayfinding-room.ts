@@ -31,6 +31,10 @@ export const WAY_SCALE = {
   targetPx: 44,
   /** Tables keep this share of the gap between them free when grown (1 = they may touch). */
   gap: 0.86,
+  /** A table drawn smaller for its neighbour keeps at least this on its short side: a dot that can still be seen. */
+  leastPx: 10,
+  /** Up to this many tables the map is drawn as it always was; `wayShrink` is for a bigger event. */
+  ordinary: 30,
 } as const;
 
 /** Before the map is measured (the server's first paint), it is drawn for a phone. */
@@ -47,9 +51,11 @@ export type WayScale = {
   /** Every table — the guest's included — drawn big enough to wear its name. */
   labels: boolean;
   boxes: Map<string, WayMarkerBox>;
+  /** Some tables would lie on their neighbour in this hall and were drawn smaller (`wayShrink`). */
+  shrunk: boolean;
 };
 
-type Top = { id: string; x: number; z: number; w: number; d: number; round: boolean };
+type Top = Omit<WayDrawn, 'name'>;
 
 /** A table's real top in metres (`tableGeometry` at the one scale) — what is drawn, before the factor. */
 function topOf(t: WayTableIn, room: { w: number; d: number }): Top {
@@ -65,6 +71,38 @@ function roomToGrow(a: Top, b: Top): number {
   if (a.round && b.round) return Math.hypot(dx, dz) / ((a.w + b.w) / 2);
   // Two boxes stay apart while either axis keeps them apart.
   return Math.max(dx / ((a.w + b.w) / 2), dz / ((a.d + b.d) / 2));
+}
+
+/** One table as a map would draw it, in CSS px of that map. `name` joins the pieces of one set. */
+export type WayDrawn = { id: string; x: number; z: number; w: number; d: number; round: boolean; name: string };
+
+/**
+ * 🔴 NO CIRCLE LIES ON ANOTHER (27 Dec 2026: 101 tables on a phone were one tangle of rings). A table that would lie on
+ * its neighbour is drawn as small as the distance to the nearest one asks, never under `leastPx`; the guest's own table
+ * never under `targetPx` (it stands on top). A table that lies on nobody is not in the answer, and an ordinary event (up to
+ * `ordinary` tables) is drawn exactly as before. The pieces of one joined set may touch.
+ */
+export function wayShrink(tables: readonly WayDrawn[], targetId: string | null): Map<string, number> {
+  if (tables.length <= WAY_SCALE.ordinary) return new Map();
+  const nearest = new Map<string, number>();
+  for (let i = 0; i < tables.length; i++) {
+    for (let j = i + 1; j < tables.length; j++) {
+      const a = tables[i]!;
+      const b = tables[j]!;
+      if (a.name !== '' && a.name === b.name) continue;
+      const grow = roomToGrow(a, b);
+      if (grow >= 1) continue;
+      for (const t of [a, b]) nearest.set(t.id, Math.min(nearest.get(t.id) ?? 1, grow * WAY_SCALE.gap));
+    }
+  }
+  const out = new Map<string, number>();
+  for (const t of tables) {
+    const k = nearest.get(t.id);
+    if (k === undefined) continue;
+    const least = t.id === targetId ? WAY_SCALE.targetPx / Math.max(t.w, t.d) : WAY_SCALE.leastPx / Math.min(t.w, t.d);
+    out.set(t.id, Math.min(1, Math.max(k, least)));
+  }
+  return out;
 }
 
 /**
@@ -90,7 +128,7 @@ export function wayScale(
       if (nameOf(a.id) !== '' && nameOf(a.id) === nameOf(b.id)) continue; // one joined set
       const grow = roomToGrow(a, b);
       // A pair that already overlaps in the saved plan (older plans can hold one; the editor's own mount audit expects
-      // them) is drawn overlapping, honestly; it must not shrink every other table on the map to nothing.
+      // them) must not shrink every other table on the map to nothing: only those two are drawn smaller (`wayShrink`).
       if (grow < 1) continue;
       room2grow = Math.min(room2grow, grow);
     }
@@ -106,7 +144,14 @@ export function wayScale(
     boxes.set(t.id, { w: ((t.w * k) / room.w) * 100, h: ((t.d * k) / room.d) * 100, px: Math.max(t.w, t.d) * k * pxPerM });
   }
   const labels = others.every((t) => (boxes.get(t.id)?.px ?? 0) >= WAY_SCALE.labelPx);
-  return { factor, labels, boxes };
+  const drawn = tops.map((t) => ({ ...t, w: t.w * factor * pxPerM, d: t.d * factor * pxPerM, x: t.x * pxPerM, z: t.z * pxPerM, name: nameOf(t.id) }));
+  const smaller = wayShrink(drawn, targetId);
+  for (const [id, k] of smaller) {
+    const t = drawn.find((x) => x.id === id)!;
+    if (id === targetId && Math.max(t.w, t.d) <= WAY_SCALE.targetPx) continue; // already raised to a readable size
+    boxes.set(id, { w: ((t.w * k) / (room.w * pxPerM)) * 100, h: ((t.d * k) / (room.d * pxPerM)) * 100, px: Math.max(t.w, t.d) * k });
+  }
+  return { factor, labels, boxes, shrunk: smaller.size > 0 };
 }
 
 /**

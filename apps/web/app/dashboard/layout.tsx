@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import { getUserRow } from '@/lib/user-row';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';

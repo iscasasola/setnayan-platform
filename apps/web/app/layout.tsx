@@ -10,17 +10,7 @@ import localFont from 'next/font/local';
 // Every OTHER face we ship, as a Maker font choice — none preloaded (see the file).
 import { HUB_CHOICE_FACES_CLASS } from './_fonts/choice-faces';
 import Script from 'next/script';
-import './globals.css';
-/* 📌 The app-wide pin motion + the open fold's slim head + a top row folded on scroll (owner 2026-10-29) — global, so the
-   components that write the attributes stay free of style imports (their unit tests load them under plain Node). */
-import './_components/pinned-row/pin-glide.css';
-import './_components/pinned-row/pin-fold.css';
-import './_components/collapsing-top/collapsing-top.css';
-import './_components/fold.css';
-import './_components/panels/panel-body.css';
-import './service-icons.css';
-import './signature-moments.css';
-import './_components/chat-tools.css';
+// 🎨 No main stylesheet here: each area loads its own, `app/_base-styles/full` or `/public` (2026-12-28).
 import { ClientTypeDetector } from './_components/client-type-detector';
 import { StoreShellLinkGuard } from './_components/store-shell-link-guard';
 import { NativeBridge } from './_components/native-bridge';
@@ -50,6 +40,7 @@ import { themeBootstrapScript } from './_components/theme-bootstrap-script';
 import { THEME_COLOR } from '@/lib/appearance';
 import { rememberEveryLoadScript } from '@/lib/loaded-code';
 import { stylesheetRecoveryScript } from '@/lib/stylesheet-recovery';
+import { SHEET_ORDER_SRC } from '@/lib/sheet-order';
 import { storeShellMarkScript } from '@/lib/store-shell';
 import { appTextSizeScript } from '@/lib/app-text-size';
 import {
@@ -682,6 +673,8 @@ export default async function RootLayout({
           2026-09-18). See lib/stylesheet-recovery.ts.
         */}
         <script dangerouslySetInnerHTML={{ __html: stylesheetRecoveryScript }} />
+        {/* Keeps the two main stylesheets in order when a person moves between areas (lib/sheet-order.ts). */}
+        {SHEET_ORDER_SRC ? <script async src={SHEET_ORDER_SRC} /> : null}
         {/*
           App cold-start splash gate — sets data-sn-boot before first paint on
           the first app-route / native-shell load of a session. See

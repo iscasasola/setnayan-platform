@@ -11,6 +11,7 @@ import { readGuestSession } from '@/lib/guest-session';
 import { findGuestSeatForUser } from '@/lib/guest-membership-session';
 import { viewerIsBookedSupplier } from '@/lib/booked-supplier';
 import { closedEventAdmits, type ClosedEventFacts } from '@/lib/closed-event-admission';
+import { REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 import { opensTheHostsPages, standingOnEvent } from '@/lib/events';
 
 /**
@@ -196,7 +197,7 @@ export async function isInvitedAccount(
   // A — bound to a seat on this event.
   const { data: bound, error: boundErr } = await admin
     .from('event_members')
-    .select('id')
+    .select('guest_id')
     .eq('event_id', eventId)
     .eq('user_id', userId)
     .eq('member_type', 'guest')
@@ -208,7 +209,8 @@ export async function isInvitedAccount(
   // invited". Here that direction is the safe one, so we fall through to B
   // rather than refusing outright; a hard refusal on a transient error would
   // lock out a legitimate guest mid-event.
-  if (!boundErr && (bound?.length ?? 0) > 0) return true;
+  const boundTo = boundErr ? null : ((bound?.[0]?.guest_id as string | undefined) ?? null);
+  if (boundTo && (await onTheList(admin, eventId, 'guest_id', [boundTo]))) return true;
 
   // B — owns a person who is on the guest list.
   const { data: mine, error: mineErr } = await admin
@@ -221,19 +223,25 @@ export async function isInvitedAccount(
 
   const personIds = mine.map((p) => (p as { person_id: string }).person_id);
 
-  const { data: seat, error: seatErr } = await admin
+  return onTheList(admin, eventId, 'person_id', personIds);
+}
+
+/**
+ * Is one of these a live guest ON THE LIST? A request is not, until it is accepted (`REQUEST_ENTRY_SOURCE`, lib/guests.ts:
+ * "a request counts for nothing until kept"), however its row came to carry an account. Asked of both claims above.
+ * Fails CLOSED: this decides who sees somebody's celebration.
+ */
+async function onTheList(admin: ReturnType<typeof createAdminClient>, eventId: string, by: 'guest_id' | 'person_id', ids: string[]): Promise<boolean> {
+  const { data, error } = await admin
     .from('guests')
     .select('guest_id')
     .eq('event_id', eventId)
-    .in('person_id', personIds)
+    .in(by, ids)
     .is('deleted_at', null)
+    .neq('entry_source', REQUEST_ENTRY_SOURCE)
     .limit(1);
-  if (seatErr) console.error('[supabase-error] lib/slug-access.ts · from:guests.select', seatErr);
-  // Fail CLOSED on the final read: by here nothing else can admit them, and
-  // this decides who sees somebody's celebration.
-  if (seatErr) return false;
-
-  return (seat?.length ?? 0) > 0;
+  if (error) console.error('[supabase-error] lib/slug-access.ts · from:guests.select', error);
+  return !error && (data?.length ?? 0) > 0;
 }
 
 /**

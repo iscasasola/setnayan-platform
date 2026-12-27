@@ -120,7 +120,7 @@ for (const [how, letGo] of roads) {
     assert.equal(await status(w), 'considering');
     assert.equal(await marksLeft(w), 0);
     assert.deepEqual(await pays(w), [OLD]);
-    assert.deepEqual(await closedBy(w), ['cleared_by_service: Nothing arrived']);
+    assert.deepEqual(await closedBy(w), ['set_aside: Nothing arrived']);
     assert.doesNotMatch((await chat(w)).slice(said.length).join('\n'), /payment|received/i, 'the bookkeeping is said in the chat');
     await nextBooking(w, how);
   });

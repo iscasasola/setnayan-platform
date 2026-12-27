@@ -211,6 +211,14 @@ export function manilaTodayIso(now: Date = new Date()): string {
   return now.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 }
 
+/**
+ * A payment the hosts logged that this shop has not answered yet. With no plan, `vendor_payday_installments()` numbers
+ * the logged payments from 1001 and what is left ("Balance") 9999; a plan's own payments count from 1.
+ */
+export function awaitsConfirmation(r: Pick<PaydayInstallmentRow, 'seq' | 'confirmed'>): boolean {
+  return !r.confirmed && r.seq > 1000 && r.seq < 9999;
+}
+
 /** One booking's money, as the supplier's customer page prints it. */
 export type BookingMoney = {
   rows: PaydayInstallmentRow[];

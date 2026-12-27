@@ -25,3 +25,14 @@ test('the .sn-tip rule declares a wrapping white-space of its own', () => {
   assert.ok(ws.length > 0, '`.sn-tip` sets no white-space — it inherits its trigger’s (a nowrap heading makes it one endless line)');
   for (const v of ws) assert.ok(['normal', 'pre-wrap', 'pre-line', 'break-spaces'].includes(v), `.sn-tip white-space: ${v} does not wrap`);
 });
+
+/** 26 Dec 2026, Admin › Fees owed: the note under "PAID FEES" read in capitals, with the page's words showing through. */
+test('the note never takes its heading’s capitals, and nothing shows through it', () => {
+  const rule = (sel: string) => [...CSS.matchAll(new RegExp(`(?:^|\\})\\s*\\${sel}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1] ?? '').join('\n');
+  assert.match(rule('.sn-tip'), /text-transform:\s*none/);
+  assert.match(rule('.sn-tip'), /letter-spacing:\s*normal/);
+  assert.match(rule('.sn-tip-body'), /background:\s*rgb\(var\(--color-raised\)\);/);
+  // The note's markup also wears `.sn-glass-bare` (86 %): the solid rule has to come after it to win.
+  const glass = CSS.indexOf('.sn-glass-bare {');
+  assert.ok(glass > 0 && CSS.indexOf('.sn-tip-body {') > glass, 'the glass rule now beats the solid one');
+});

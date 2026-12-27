@@ -3,7 +3,8 @@
  *
  * One answer carries at most 1,000 rows, with no error and no word about the rest. So a read of these tables either asks
  * for a count (`{ count: 'exact' }`, what `readWhole` / `readAllPages` / `readAllByKey` page by), or says how much it
- * wants (`limit`, `range`, one row), or asks about one person, one table or a list of ids it was given.
+ * wants (`limit`, `range`, one row), or asks about one person, one table or a list of ids it was given, or for the rows at
+ * one email address (`rowsAtAddress`, lib/same-address.ts, which hands a full answer back as a failed read).
  *
  * `REST` is what still does none of that, by file. It may only shrink: a new read is written the right way, and a read
  * that was put right leaves the list.
@@ -58,6 +59,7 @@ function openReads(text: string, name = 'x.tsx'): string[] {
     if (ends || !selects) return false;
     // A query kept in a variable goes on wherever that variable is used.
     let holder: ts.Node = top.parent;
+    if (ts.isCallExpression(holder) && holder.expression.getText() === 'rowsAtAddress') return false;
     while (ts.isAsExpression(holder) || ts.isConditionalExpression(holder) || ts.isParenthesizedExpression(holder)) holder = holder.parent;
     if (!ts.isVariableDeclaration(holder) || !ts.isIdentifier(holder.name)) return true;
     const kept = holder.name.text;
@@ -77,7 +79,6 @@ function openReads(text: string, name = 'x.tsx'): string[] {
 
 const REST: Record<string, number> = {
   'lib/capture-credit.ts': 1, // asks for the people it was given, by id
-  'app/join/[eventId]/connect/route.ts': 1, // the rows of one email
   'app/_actions/plan3d-demo-actions.ts': 1, // the sample event
   'app/tour/seating/page.tsx': 1, // the sample event
   'lib/interconnect/probes.ts': 1, // the admin's check: it compares only the events that came
@@ -103,6 +104,7 @@ test('the rule itself: what passes and what does not', () => {
     `await db.from('guests').update({ role }).eq('event_id', e).select('guest_id')`,
     `let q = db.from('guests').select('role'); q = q.eq('event_id', e); await q.order('id').limit(5);`,
     `await db.from('events').select('role')`,
+    `await rowsAtAddress(db.from('guests').select('email').eq('event_id', e), 'email', a)`,
   ])
     assert.equal(read(fine), 0, fine);
 });

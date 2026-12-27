@@ -3252,24 +3252,6 @@ export async function revertVendorToConsidering(
   const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
   if (refusal) return { status: 'refused', refusal };
 
-  // Explore Replan slice A: undoing a lock reopens the category — clear any
-  // 'complete' decision (the auto hard-single one or a toast-answered one).
-  // Deliberately NOT flag-gated: rows written while the flag was on must stay
-  // clearable; deleting an absent row is a no-op.
-  {
-    const revertGroup = planGroupForCategory(current.category as VendorCategory);
-    if (revertGroup) {
-      await supabase
-        .from('event_category_decisions')
-        .delete()
-        .eq('event_id', eventId)
-        .eq('plan_group_id', revertGroup)
-        .eq('decision', 'complete')
-        // Absent is the goal: RLS's DELETE and SELECT doors are the same here (current_event_ids).
-        .setHeader(ABSENT_IS_FINE_HEADER, '1');
-    }
-  }
-
   // Un-picking a vendor must also drop the #1-pick flag + the marketplace
   // editorial credit (QA fix 2026-06-19). finalizeVendor stamps both
   // selection_match_rank=1 and linked_vendor_profile_id on lock; reverting to
@@ -3316,6 +3298,24 @@ export async function revertVendorToConsidering(
     console.error('[supabase-error] revertVendorToConsidering · from:event_vendors.update', revertErr);
     const since = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
     return since ? { status: 'refused', refusal: since } : { status: 'error', message: 'We couldn’t undo this booking, so it stands. Try again.' };
+  }
+
+  // Explore Replan slice A: undoing a lock reopens the category — clear any
+  // 'complete' decision (the auto hard-single one or a toast-answered one).
+  // Deliberately NOT flag-gated: rows written while the flag was on must stay
+  // clearable; deleting an absent row is a no-op.
+  {
+    const revertGroup = planGroupForCategory(current.category as VendorCategory);
+    if (revertGroup) {
+      await supabase
+        .from('event_category_decisions')
+        .delete()
+        .eq('event_id', eventId)
+        .eq('plan_group_id', revertGroup)
+        .eq('decision', 'complete')
+        // Absent is the goal: RLS's DELETE and SELECT doors are the same here (current_event_ids).
+        .setHeader(ABSENT_IS_FINE_HEADER, '1');
+    }
   }
 
   // A booking the shop had AGREED to is now cancelled: its accepted quote is retired with it (owner, 25 Dec 2026).

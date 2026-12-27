@@ -6,7 +6,12 @@ import Module from 'node:module';
 // `server-only` throws outside a server bundle; the reader itself is what is under test.
 const Mod = Module as unknown as { _load: (request: string, ...rest: unknown[]) => unknown };
 const load = Mod._load;
-Mod._load = (request, ...rest) => (request === 'server-only' ? {} : load(request, ...rest));
+let serverReads: unknown = null;
+Mod._load = (request, ...rest) => {
+  if (request === 'server-only') return {};
+  if (/supabase\/admin(\.ts)?$/.test(request)) return { createAdminClient: () => serverReads };
+  return load(request, ...rest);
+};
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const D = 'app/dashboard/[eventId]';
@@ -60,9 +65,18 @@ test('codes that were not read are said, not left out', async () => {
   const { readGuestCodes } = await import('./guest-codes.server');
   const answer = (res: unknown) => {
     const q: Record<string, unknown> = { then: (f: (v: unknown) => unknown) => Promise.resolve(res).then(f) };
-    for (const k of ['from', 'select', 'eq', 'is', 'in']) q[k] = () => q;
+    for (const k of ['from', 'select', 'eq', 'is', 'in', 'order']) q[k] = () => q;
     return q as never;
   };
-  assert.equal(await readGuestCodes(answer({ data: null, error: { message: 'no' } }), 'e'), null);
-  assert.deepEqual([...(await readGuestCodes(answer({ data: [{ guest_id: 'g', qr_token: 'c' }], error: null }), 'e'))!], [['g', 'c']]);
+  const failed = () => answer({ data: null, error: { message: 'no' } });
+  const seen = () => answer({ data: [{ guest_id: 'g' }], error: null });
+  const all = () => answer({ data: [{ guest_id: 'g', qr_token: 'c' }, { guest_id: 'h', qr_token: 'd' }], error: null });
+  const ask = (session: never, server: never) => {
+    serverReads = server;
+    return readGuestCodes(session, 'e');
+  };
+  assert.equal(await ask(failed(), all()), null);
+  assert.equal(await ask(seen(), failed()), null);
+  assert.deepEqual([...(await ask(seen(), all()))!], [['g', 'c']], 'only for guests the reader sees');
+  assert.deepEqual([...(await ask(answer({ data: [], error: null }), all()))!], []);
 });

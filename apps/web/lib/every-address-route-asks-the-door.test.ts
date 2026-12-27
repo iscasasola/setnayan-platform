@@ -100,7 +100,7 @@ const stubs: Record<string, unknown> = {
     }),
   },
   '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => world.user } }) },
-  '@/lib/guest-session': { verifyActivePass: async () => world.pass, passIsOnTheList: async () => world.listed, readGuestSession: async () => world.book },
+  '@/lib/guest-session': { PASS_POLL_MS: 60_000, verifyActivePass: async () => world.pass, passIsOnTheList: async () => world.listed, readGuestSession: async () => world.book },
   '@/lib/slug-access': { canViewSlugEvent: async (_e: string, v: string) => (world.askedAs.push(v), world.may) },
   '@/lib/live-day-cache': {
     rememberedLiveRead: async (_k: string, _e: string, load: () => Promise<unknown>) => {
@@ -194,6 +194,29 @@ test('2 · a phone with several passes is asked for this event’s own', async (
   assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
   set('private', { pass: passOf('e2'), book: { event_id: 'e1', guest_id: 'g1', qr_token: 'q1' }, listed: 'no' });
   assert.deepEqual(await ask(), { kind: 'no' });
+});
+
+test('2 · a "yes" to a signed-in phone stands for a minute, for that sign-in and that event only; a "no" is asked again', async () => {
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    const phone = (value: string) => ({ cookies: [{ name: 'sb-lab-auth-token', value }], user: signedIn.user });
+    set('private', { ...phone('minute-a'), may: true });
+    for (let i = 0; i < 3; i++) assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
+    assert.equal(world.askedAs.length, 1, 'three polls inside the minute are one question');
+    world.may = false;
+    world.cookies = phone('minute-b').cookies;
+    assert.deepEqual(await ask(), { kind: 'no' }, 'another sign-in is asked for itself');
+    world.cookies = phone('minute-a').cookies;
+    now += 61_000;
+    assert.deepEqual([await ask(), await ask()], [{ kind: 'no' }, { kind: 'no' }]);
+    assert.equal(world.askedAs.length, 4, 'after the minute it is asked again, and a "no" every time');
+    world.may = true;
+    assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('2 · a block answers whom it is drawn for: on an open event, the wall is never a stranger’s and the stream only when opened', async () => {

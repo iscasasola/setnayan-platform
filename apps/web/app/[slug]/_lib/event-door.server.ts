@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { isAuthCookieName } from '@/lib/hub-view-key';
-import { passIsOnTheList, readGuestSession, verifyActivePass } from '@/lib/guest-session';
+import { PASS_POLL_MS, passIsOnTheList, readGuestSession, verifyActivePass } from '@/lib/guest-session';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { openToStrangers, type EventVisibility } from '@/lib/event-visibility';
 import { liveMediaVisibleTo } from '@/lib/site-body-plan';
@@ -71,6 +71,27 @@ async function refusalIsCertain(eventId: string): Promise<boolean> {
   return reads.every((r) => !r.error);
 }
 
+/**
+ * ⏱ A "YES" TO A SIGNED-IN PHONE STANDS FOR ONE MINUTE, like a pass's (`PASS_POLL_MS`): `canViewSlugEvent` asks several
+ * tables, and a phone on the wall asks every 25 seconds. Remembered on one server for the exact sign-in cookies that were
+ * checked, this event and this question. Never a "no", never a read that failed; signing out or in again asks anew.
+ */
+const signedInYes = new Map<string, number>();
+const SIGNED_IN_YES_MAX = 5_000;
+
+async function signedInKey(cookiesNow: { name: string; value: string }[], eventId: string, visibility: EventVisibility): Promise<string | null> {
+  const signIn = cookiesNow.filter((c) => isAuthCookieName(c.name)).map((c) => `${c.name}=${c.value}`).sort().join(';');
+  if (!signIn) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(signIn));
+  return `${eventId}:${visibility}:${Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function rememberSignedInYes(key: string): void {
+  signedInYes.delete(key);
+  signedInYes.set(key, Date.now() + PASS_POLL_MS);
+  if (signedInYes.size > SIGNED_IN_YES_MAX) signedInYes.delete(signedInYes.keys().next().value as string);
+}
+
 /** Does a stranger's page draw this block, on an event open to strangers? */
 function drawnForStrangers(block: EventBlock | undefined, liveMediaPublic: boolean): boolean {
   if (block === 'wall') return false;
@@ -88,17 +109,23 @@ export async function askTheEventsDoor(slug: string, block?: EventBlock): Promis
 
     const jar = await cookies();
     const active = await verifyActivePass((name) => jar.get(name)?.value);
+    const activeIsHere = active?.payload.event_id === eventId && active.expiresAtSeconds > Date.now() / 1000;
+    /** Whoever the event's pages let in without being a stranger: the closed event's own question. */
+    const asked: EventVisibility = open ? 'private' : visibility;
+    const signedIn = await signedInKey(jar.getAll(), eventId, asked);
+    if (!activeIsHere && signedIn && (signedInYes.get(signedIn) ?? 0) > Date.now()) return { kind: 'in', eventId, open: false };
     // A phone that holds more than one event's pass: this event's own, as its page reads it.
-    const pass =
-      active?.payload.event_id === eventId && active.expiresAtSeconds > Date.now() / 1000 ? active.payload : await readGuestSession({ eventId });
+    const pass = activeIsHere ? active.payload : await readGuestSession({ eventId });
     if (pass?.event_id === eventId) {
       const listed = await passIsOnTheList(pass.guest_id, pass.qr_token);
       if (listed === 'unread') return { kind: 'unread' };
       if (listed === 'yes') return { kind: 'in', eventId, open: false };
     }
-    // Whoever the event's pages let in without being a stranger: the closed event's own question.
-    if (await canViewSlugEvent(eventId, open ? 'private' : visibility)) return { kind: 'in', eventId, open: false };
-    if (!jar.getAll().some((c) => isAuthCookieName(c.name))) return { kind: 'no' };
+    if (await canViewSlugEvent(eventId, asked)) {
+      if (signedIn) rememberSignedInYes(signedIn);
+      return { kind: 'in', eventId, open: false };
+    }
+    if (!signedIn) return { kind: 'no' };
     return { kind: (await refusalIsCertain(eventId)) ? 'no' : 'unread' };
   } catch (error) {
     console.error('[event door] the door did not answer', error);

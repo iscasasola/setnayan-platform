@@ -112,7 +112,8 @@ export const GIFT_SHOT_HINT = 'from GCash, Maya or your bank';
 export const GIFT_FROM_INVITATION = 'from your invitation';
 export const GIFT_NAME_PLACEHOLDER = 'So they know who it’s from';
 /** "Send to Maria & Jose" */
-export const giftSendLabel = (hostName: string) => `Send to ${hostName}`;
+/** The name has room for two short lines in half the sheet's foot; a longer one is said in the line above the button. */
+export const giftSendLabel = (hostName: string) => (hostName.length > 20 ? 'Send' : `Send to ${hostName}`);
 /** "Sent a gift? Show Maria & Jose" — under the ways to give, for a gift toward no wish. */
 export const giftTellLabel = (hostName: string) => `Sent a gift? Show ${hostName}`;
 export const GIFT_TELL_LINE = 'Your screenshot, the amount and a word — for them only.';

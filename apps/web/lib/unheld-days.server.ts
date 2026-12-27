@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { CONFIRMED_VENDOR_STATUSES } from '@/lib/vendors';
+import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { manilaDayKey } from '@/lib/manila-clock';
 import { acquireSchedulePoolsForBooking } from '@/lib/schedule-pools';
 import { unheldBookings, unheldDayWords, type ConfirmedBookingRow, type UnheldBooking } from '@/lib/unheld-days';

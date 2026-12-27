@@ -164,3 +164,45 @@ test('a handover that did not move the booking on keeps the receipt, and is logg
   const ack = body('acknowledgeHandover');
   assert.match(ack, /await updateVendorStatus\(fd\);\s*\} catch \(e\) \{\s*console\.error\('[^']+', eventVendorId, e\);\s*\}/);
 });
+
+test('the visit asks for the confirmed bookings once, holds what was never held, and says why one could not be', async () => {
+  const asked: unknown[][] = [];
+  const booking = (vendor_id: string, seats: { released_at: string | null }[]) => ({
+    ...LINE, vendor_id, event_vendor_package_id: null, events: { event_date: '2099-06-02', event_date_precision: 'day' }, vendor_schedule_pool_bookings: seats,
+  });
+  const rows = [booking('never', []), booking('given', [{ released_at: 'x' }]), booking('held', [{ released_at: null }])];
+  let holds = lab({ event_vendors: [{ ...LINE, vendor_id: 'never', event_vendor_package_id: null }] }, { acquire_schedule_pools: { status: 'full' } });
+  let listReads = 0;
+  const admin = {
+    from(table: string) {
+      let list = false;
+      const q: Row = {};
+      const plain = holds.c.from(table as never) as unknown as Row;
+      q.select = (cols: string) => ((list = cols.includes('vendor_schedule_pool_bookings')), list ? ((listReads += 1), q) : plain);
+      for (const m of ['eq', 'is', 'not', 'in', 'gte', 'order', 'limit']) q[m] = (...a: unknown[]) => (asked.push([m, ...a]), q);
+      q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(ok);
+      return q;
+    },
+    rpc: (name: string, args: Row) => (holds.c.rpc as unknown as (n: string, a: Row) => unknown)(name, args),
+  };
+  const Mod = require('node:module');
+  const load = Mod._load;
+  const stubs: Record<string, unknown> = { 'server-only': {}, '@/lib/supabase/admin': { createAdminClient: () => admin } };
+  Mod._load = function (request: string, ...rest: unknown[]) {
+    return request in stubs ? stubs[request] : load.call(this, request, ...rest);
+  };
+  try {
+    const { holdUnheldDays } = await import('./unheld-days.server');
+    const { value: lines } = await quietly(() => holdUnheldDays('shop'));
+    assert.deepEqual(lines.map((l) => [l.eventVendorId, l.text]), [['never', unheldDayWords('full')], ['given', unheldDayWords('given_back')]]);
+    assert.deepEqual(holds.asked('acquire_schedule_pools').map((a) => a.p_event_vendor_id), ['never'], 'only the one never held is tried');
+    assert.equal(listReads, 1);
+    const statuses = asked.find((a) => a[0] === 'in')?.[2] as string[];
+    assert.ok(statuses.includes('contracted') && statuses.includes('deposit_paid') && !statuses.includes('shortlisted'), String(statuses));
+    assert.ok(asked.some((a) => a[0] === 'eq' && a[1] === 'marketplace_vendor_id' && a[2] === 'shop') && asked.some((a) => a[0] === 'limit'));
+    holds = lab({ event_vendors: [{ ...LINE, vendor_id: 'never', event_vendor_package_id: null }] });
+    assert.deepEqual((await holdUnheldDays('shop')).map((l) => l.eventVendorId), ['given'], 'held now: nothing to say');
+  } finally {
+    Mod._load = load;
+  }
+});

@@ -221,10 +221,16 @@ export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (w
   const count = async () => {
     waiting = server ? await server.waiting().catch(() => 0) : 0;
   };
+  const countAgain = () => void count().then(() => silent && !stopped && apply());
+  /** Back from the camera (its own tab, or the browser's button): more may wait by now. */
+  const onFront = () => {
+    if (silent && doc.visibilityState !== 'hidden') countAgain();
+  };
+  doc.addEventListener('visibilitychange', onFront);
   const watch = server?.watch((now) => {
     silent = now;
     apply();
-    if (now) void count().then(() => silent && apply());
+    if (now) countAgain();
   });
   if (server?.onCopy()) watch?.check();
 
@@ -310,6 +316,7 @@ export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (w
   return () => {
     stopped = true;
     watch?.stop();
+    doc.removeEventListener('visibilitychange', onFront);
     doc.removeEventListener('click', onClick, true);
     doc.removeEventListener('submit', onSubmit, true);
     win.removeEventListener('online', apply);

@@ -152,6 +152,9 @@ function page(server?: FakeServer) {
     win.navigator.onLine = type === 'online';
     for (const fn of listeners[`win:${type}`] ?? []) fn(new FakeEvent(type, html));
   };
+  const front = () => {
+    for (const fn of listeners['doc:visibilitychange'] ?? []) fn(new FakeEvent('visibilitychange', html));
+  };
   const press = (el: El) => {
     const ev = new FakeEvent('click', el);
     for (const fn of listeners['doc:click'] ?? []) fn(ev);
@@ -162,7 +165,7 @@ function page(server?: FakeServer) {
     for (const fn of listeners['doc:submit'] ?? []) fn(ev);
     return ev;
   };
-  return { html, live, reply, nestedReply, gallery, walk, table, maps, maker, lbl, watch, play, hide, waiting, form, submit, fire, press, send, said, stop, went };
+  return { html, live, reply, nestedReply, gallery, walk, table, maps, maker, lbl, watch, play, hide, waiting, form, submit, fire, front, press, send, said, stop, went };
 }
 
 /** Our server and this phone, as the guard asks them. */
@@ -299,6 +302,11 @@ test('the camera’s doors grey only when our server was asked and gave no answe
     assert.equal(d.getAttribute('data-sn-ni-word'), 'Needs internet · 2 waiting');
   }
   assert.equal(s.d.pool.hasAttribute('data-sn-ni-waiting'), false);
+  // Photos taken meanwhile in the camera's own tab: counted again when this page comes back to the front.
+  s.state.waiting = 5;
+  p.front();
+  await settle();
+  assert.equal(s.d.camera.getAttribute('data-sn-ni-word'), 'Needs internet · 5 waiting');
   await s.silence(false);
   for (const d of doors) {
     assert.equal(greyed(d), false);

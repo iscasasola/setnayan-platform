@@ -694,6 +694,8 @@ export type MoneyStepInput = {
   notTracked?: boolean;
   /** 📦 The booked package this row is a line of (`lib/package-part.ts`). */
   part?: PackagePart | null;
+  /** 📦 This row is the main line of a package. */
+  ofPackage?: boolean;
   terms: AcceptedQuoteTerms | null;
   /** The booking is locked (a CONFIRMED status). Before that nothing is owed. */
   booked: boolean;
@@ -746,6 +748,8 @@ export type MoneyStep =
       dueOn: string | null;
       /** Its date has passed and it is unpaid. A plain statement — no consequence. */
       overdue: boolean;
+      /** 📦 The booking is a package and there is no schedule to read: the sentence names the package. */
+      ofPackage?: true;
     }
   /**
    * A later installment whose due date has NOT arrived. Nothing is owed today.
@@ -780,6 +784,7 @@ function laterStep(
   paidCentavos: number | null,
   firstConfirmed: boolean,
   today: string | null,
+  ofPackage = false,
 ): MoneyStep {
   const next = nextQuoteInstallment(terms, paidCentavos);
   if (next) {
@@ -823,6 +828,7 @@ function laterStep(
     firstConfirmed,
     dueOn: null,
     overdue: false,
+    ...(ofPackage && !terms ? { ofPackage: true as const } : {}),
   };
 }
 
@@ -834,7 +840,7 @@ export function moneyStep(input: MoneyStepInput): MoneyStep {
   if (dep === undefined) return { kind: 'unknown' };
   const today = input.today ?? null;
   const paid = input.ledger ? input.ledger.paidCentavos : null;
-  if (dep.acknowledgedAt) return laterStep(input.terms, paid, true, today);
+  if (dep.acknowledgedAt) return laterStep(input.terms, paid, true, today, input.ofPackage);
   if (dep.recordedAt && dep.declinedAt) {
     return {
       kind: 'first_payment_due',
@@ -852,7 +858,7 @@ export function moneyStep(input: MoneyStepInput): MoneyStep {
   // Money already logged with no deposit recorded (older rows, or the Budget
   // page's "already paid"): `decideDepositRecord` will not record it again, so
   // the next step is the next installment after it.
-  if (input.ledger.count > 0) return laterStep(input.terms, paid, false, today);
+  if (input.ledger.count > 0) return laterStep(input.terms, paid, false, today, input.ofPackage);
   return {
     kind: 'first_payment_due',
     action: 'record_deposit',
@@ -871,6 +877,8 @@ export function moneyStepLine(
   step: MoneyStep,
   viewer: 'couple' | 'vendor',
   otherName: string,
+  /** `planShown`: the payment plan is drawn beside the sentence, so it does not say that no amount is set. */
+  beside: { planShown?: boolean } = {},
 ): string | null {
   const amt = (c: number | null) => (c === null ? 'the payment' : pesoFromCentavos(c));
   const couple = viewer === 'couple';
@@ -916,6 +924,13 @@ export function moneyStepLine(
       // A7-33: no schedule to read (or the ledger was refused) — never "Amount to pay: Next payment", a label with no
       // peso that reads like a broken figure. Say what is true: there is no amount set to show.
       if (step.amountCentavos === null && step.dueOn === null) {
+        if (beside.planShown) return lead.trim() || null;
+        // 📦 A package can be booked with no payment dates: say that, and what each side can do.
+        if (step.ofPackage) {
+          return couple
+            ? `${lead}This package has no payment dates yet. Record each payment as you make it, or ask ${otherName} when payments are due.`
+            : `${lead}This package has no payment dates yet. You can ask for a payment when one is due.`;
+        }
         return couple
           ? `${lead}No payment amount is set yet. Record each payment as you make it.`
           : `${lead}No payment amount is set yet for the couple.`;

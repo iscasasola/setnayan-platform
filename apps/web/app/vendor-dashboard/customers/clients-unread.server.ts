@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readInChunks } from '@/lib/read-all-pages';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { readAllPages } from '@/lib/read-all-pages';
 import { readNewestLineFromOthers } from '@/lib/newest-line-from-others';
 import { bookedEventIdsOf } from '@/lib/new-inquiry';
 import { clientsUnreadOf, type ClientsUnread, type UnreadMessageRow, type UnreadThreadRow } from './clients-unread';
@@ -55,31 +54,4 @@ export async function readClientsUnread(
     messages.rows satisfies UnreadMessageRow[],
     { threads: shopThreads, bookedEventIds: booked },
   );
-}
-
-/**
- * The same reader for a caller that has not read the shop's threads (the nav's Clients cell): reads them, then asks
- * `readClientsUnread`. `clientsUnreadCount(await readClientsUnreadForShop(…))` IS the Unread group's row count.
- * A refused or short threads read is `measured: false` — the cell then shows no number, never a short one.
- */
-export async function readClientsUnreadForShop(
-  supabase: SupabaseClient,
-  userId: string,
-  vendorProfileId: string,
-): Promise<ClientsUnread> {
-  const read = await readAllPages(async (from, to) => {
-    const { data, error, count } = await supabase
-      .from('chat_threads')
-      .select('thread_id, event_id, inquiry_status, vendor_first_reply_at, created_at', { count: 'exact' })
-      .eq('vendor_profile_id', vendorProfileId)
-      .order('created_at', { ascending: false })
-      .order('thread_id')
-      .range(from, to);
-    return { rows: data, error: error?.message ?? null, total: count };
-  });
-  if (read.error || !read.complete) {
-    logQueryError('readClientsUnreadForShop.threads', { message: read.error ?? 'incomplete' }, { userId }, 'graceful_degrade');
-    return { measured: false, threads: new Map() };
-  }
-  return readClientsUnread(supabase, userId, read.rows as UnreadThreadRow[]);
 }

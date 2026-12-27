@@ -23,6 +23,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllPages, readInChunks } from '@/lib/read-all-pages';
 import type { PaydayInstallmentRow } from '@/lib/vendor-cashflow';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
+import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
 import { settleInstallments } from '@/lib/vendor-service-payment-schedules';
 
 export type PaydayRead = {
@@ -72,13 +73,21 @@ export async function readVendorPaydayInstallments(
  * becomes two rows, what came in and what is still to come, so the totals and the list agree.
  */
 export function paydayRowsSettled(
-  rows: readonly PaydayInstallmentRow[],
-  ledger: { planned: ReadonlySet<string>; payments: readonly (PlanPaymentRow & { vendor_id: string })[]; declinedAt: ReadonlyMap<string, string | null> },
+  read: readonly PaydayInstallmentRow[],
+  ledger: {
+    planned: ReadonlySet<string>;
+    payments: readonly (PlanPaymentRow & { vendor_id: string })[];
+    declinedAt: ReadonlyMap<string, string | null>;
+    /** `mainLinesOf` the shop's bookings. */
+    mainLines?: ReadonlyMap<string, string | null>;
+  },
 ): PaydayInstallmentRow[] {
+  const mainLines = ledger.mainLines ?? new Map<string, string | null>();
+  const rows = onTheirMainLine(read, mainLines, ledger.planned);
   const byBooking = new Map<string, PaydayInstallmentRow[]>();
   for (const r of rows) byBooking.set(r.event_vendor_id, [...(byBooking.get(r.event_vendor_id) ?? []), r]);
   const paid = new Map<string, (PlanPaymentRow & { vendor_id: string })[]>();
-  for (const p of ledger.payments) paid.set(p.vendor_id, [...(paid.get(p.vendor_id) ?? []), p]);
+  for (const p of countedOnMainLine(ledger.payments, mainLines, ledger.declinedAt)) paid.set(p.vendor_id, [...(paid.get(p.vendor_id) ?? []), p]);
   return [...byBooking].flatMap(([id, mine]) => {
     if (!ledger.planned.has(id)) return mine;
     const settled = settleInstallments(mine, (paid.get(id) ?? []).map((p) => planPaymentOf(p, ledger.declinedAt.get(id))));
@@ -95,14 +104,46 @@ export function paydayRowsSettled(
   });
 }
 
+const BALANCE_SEQ = 9999;
+/** Ahead of the balance, behind the main line's own payments: (booking, seq) stays unique. */
+const LINE_SEQ = 5000;
+
+/**
+ * 📦 A payment logged on a line of a booked package is a payment of the package: it takes the main line's place in the
+ * list, and the main line's balance is that much smaller. Where the main line has a plan, the plan's own rows say it.
+ */
+function onTheirMainLine(
+  rows: readonly PaydayInstallmentRow[],
+  mainLines: ReadonlyMap<string, string | null>,
+  planned: ReadonlySet<string>,
+): PaydayInstallmentRow[] {
+  const has = new Set(rows.map((r) => r.event_vendor_id));
+  const taken = new Map<string, { count: number; php: number }>();
+  const placed = rows.flatMap((r): PaydayInstallmentRow[] => {
+    const main = mainLines.get(r.event_vendor_id);
+    if (!main || !has.has(main) || planned.has(r.event_vendor_id) || r.seq >= BALANCE_SEQ) return [r];
+    if (planned.has(main)) return [];
+    const t = taken.get(main) ?? { count: 0, php: 0 };
+    taken.set(main, { count: t.count + 1, php: t.php + (Number(r.amount_php) || 0) });
+    return [{ ...r, event_vendor_id: main, seq: LINE_SEQ + t.count }];
+  });
+  if (taken.size === 0) return placed;
+  return placed.flatMap((r) => {
+    const t = r.seq === BALANCE_SEQ ? taken.get(r.event_vendor_id) : undefined;
+    if (!t || r.amount_php === null) return [r];
+    const left = Math.round((Number(r.amount_php) - t.php) * 100) / 100;
+    return left > 0 ? [{ ...r, amount_php: left }] : [];
+  });
+}
+
 async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentRow[]): Promise<PaydayRead> {
   const ids = [...new Set(rows.map((r) => r.event_vendor_id))];
   const [plans, bookings, payments] = await Promise.all([
     readInChunks<{ event_vendor_id: string; instances_json: unknown }>(ids, (part) =>
       ledger.from('event_vendor_payment_plan').select('event_vendor_id, instances_json').in('event_vendor_id', part),
     ),
-    readInChunks<{ vendor_id: string; deposit_declined_at: string | null }>(ids, (part) =>
-      ledger.from('event_vendors').select('vendor_id, deposit_declined_at').in('vendor_id', part),
+    readInChunks<PackageLineFacts & { deposit_declined_at: string | null }>(ids, (part) =>
+      ledger.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).in('vendor_id', part),
     ),
     readInChunks<PlanPaymentRow & { vendor_id: string }>(ids, async (part) => {
       const chunk = await readAllPages(
@@ -131,6 +172,7 @@ async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentR
       planned: new Set(plans.rows.filter((p) => Array.isArray(p.instances_json) && p.instances_json.length > 0).map((p) => p.event_vendor_id)),
       payments: payments.rows,
       declinedAt: new Map(bookings.rows.map((b) => [b.vendor_id, b.deposit_declined_at])),
+      mainLines: mainLinesOf(bookings.rows),
     }),
     error: null,
     complete: true,

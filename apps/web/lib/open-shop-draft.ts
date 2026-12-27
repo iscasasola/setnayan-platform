@@ -34,6 +34,7 @@
  * word instead of typing four steps again. A submit that succeeded leaves the dashboard, and
  * the parked note is dropped unread the next time the wizard opens without an error.
  */
+import { wholePesosText } from '@/lib/read-pesos';
 
 export const OPEN_SHOP_DRAFT_KEY = 'setnayan.open-shop.draft.v1';
 /** One hour: long enough for a slow OAuth consent, short enough to be a DRAFT. */
@@ -223,7 +224,7 @@ function roomOf(v: unknown): NonNullable<OpenShopDraft['room']> | null {
 function cardOf(v: unknown): NonNullable<OpenShopDraft['card']> {
   const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const choice = r.choice === 'approve' || r.choice === 'edit' || r.choice === 'skip' ? r.choice : '';
-  return { title: str(r.title, 80), price: str(r.price, 16).replace(/[^\d]/g, ''), choice };
+  return { title: str(r.title, 80), price: wholePesosText(str(r.price, 16)), choice };
 }
 
 /**

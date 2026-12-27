@@ -17,6 +17,7 @@
  * carries the offer, which the shipped `claim_ready_the_invited_shop` applies on the finish.
  */
 
+import { typedPesos } from '@/lib/read-pesos';
 import { PAY_WAY_PROVIDERS } from './self-added-pay-ways';
 import type { SelfAddedBasis } from './self-added-price-basis';
 
@@ -269,7 +270,7 @@ export type ClaimDoorAnswers = {
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const num = (v: unknown) => {
-  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.]/g, ''));
+  const n = typeof v === 'number' ? v : typedPesos(String(v ?? ''));
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 };
 const lines = (v: unknown) =>

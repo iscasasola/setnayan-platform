@@ -148,6 +148,7 @@ import { SHEET_LABEL } from '@/app/_components/sheet-label';
 import { NOT_THROUGH, notThroughAction, notThroughWith } from '@/lib/not-through';
 import type { AddCoverageForCardResult } from '@/lib/vendor-coverage-write';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
+import { typedPesos } from '@/lib/read-pesos';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -941,7 +942,7 @@ export function CanvasMaker({
   const [livePricePhp, setLivePricePhp] = useState<number | null>(null);
   useEffect(() => {
     const v = formRef.current ? new FormData(formRef.current).get('starting_price_php') : null;
-    const n = typeof v === 'string' && v.trim() !== '' ? Number(v.replace(/[^0-9.]/g, '')) : Number.NaN;
+    const n = typeof v === 'string' && v.trim() !== '' ? typedPesos(v) : Number.NaN;
     setLivePricePhp(Number.isFinite(n) && n > 0 ? n : null);
   }, [snap]);
   const priceWaits = priceWaitsFor({ fromCoupleLink: Boolean(claimToken), ...priceFacts });

@@ -16,6 +16,7 @@ import { formatCount } from '@/lib/format-number';
 import { clearLockedQrDraft, draftStore, lockedQrInitialFromDraft, saveLockedQrDraft, takeLockedQrDraft } from '@/lib/locked-qr-draft';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 import { manilaDayKey } from '@/lib/manila-clock';
+import { PesosInput } from '@/app/_components/pesos-input';
 
 type Opt = { value: string; label: string };
 
@@ -617,13 +618,13 @@ function LockedQrForm({
           <label htmlFor="total_php" className="block text-sm font-medium text-ink">
             Total value (₱)
           </label>
-          <input
+          <PesosInput
             id="total_php"
-            type="text"
-            inputMode="decimal"
+            centavos
+            wrapClassName=""
             className="input-field w-full"
-            value={withThousands(total)}
-            onChange={(e) => setTotal(cleanNumeric(e.target.value))}
+            value={total}
+            onValue={setTotal}
             readOnly={lines.length > 0}
             aria-describedby={lines.length > 0 ? 'total_from_quote' : undefined}
           />
@@ -637,13 +638,13 @@ function LockedQrForm({
           <label htmlFor="initial_paid_php" className="block text-sm font-medium text-ink">
             Initial paid / first payment (₱)
           </label>
-          <input
+          <PesosInput
             id="initial_paid_php"
-            type="text"
-            inputMode="decimal"
+            centavos
+            wrapClassName=""
             className={`input-field w-full ${overpaid ? 'border-terracotta' : ''}`}
-            value={withThousands(initialPaid)}
-            onChange={(e) => setInitialPaid(cleanNumeric(e.target.value))}
+            value={initialPaid}
+            onValue={setInitialPaid}
           />
           {overpaid && (
             <p className="text-xs text-terracotta-700">
@@ -754,14 +755,14 @@ function LockedQrForm({
                   value={l.label}
                   onChange={(e) => setLines((prev) => prev.map((x) => (x.key === l.key ? { ...x, label: e.target.value } : x)))}
                 />
-                <input // field-ok: the ₱ cell of the same quotation line — typed as text + inputMode decimal (the §6 number exception)
-                  type="text"
-                  inputMode="decimal"
-                  className="input-field w-28 text-right tabular-nums"
+                <PesosInput
+                  centavos
+                  wrapClassName="w-28"
+                  className="input-field w-full text-right tabular-nums"
                   aria-label={`Price of ${l.label || 'this line'}`}
                   placeholder="₱"
-                  value={withThousands(l.amount)}
-                  onChange={(e) => setLines((prev) => prev.map((x) => (x.key === l.key ? { ...x, amount: cleanNumeric(e.target.value) } : x)))}
+                  value={l.amount}
+                  onValue={(amount) => setLines((prev) => prev.map((x) => (x.key === l.key ? { ...x, amount } : x)))}
                 />
                 {/* A field inside an editor keeps its small ✕ (house rule 3 Nov) — not a list row. */}
                 <button
@@ -857,14 +858,14 @@ function LockedQrForm({
                     <label className="block text-xs font-medium uppercase tracking-wide text-[color:var(--m-slate-2)]">
                       Amount (₱)
                     </label>
-                    <input
+                    <PesosInput
+                      centavos
+                      wrapClassName=""
                       aria-label="Payment amount"
                       className="input-field w-full disabled:bg-ink/[0.03] disabled:text-ink/60"
-                      type="text"
-                      inputMode="decimal"
-                      value={isDownpayment ? withThousands(initialPaid) : withThousands(r.amount)}
+                      value={isDownpayment ? initialPaid : r.amount}
                       disabled={isDownpayment}
-                      onChange={(e) => patch(i, { amount: cleanNumeric(e.target.value) })}
+                      onValue={(amount) => patch(i, { amount })}
                       placeholder={remaining > 0 ? withThousands(String(remaining)) : '0'}
                     />
                   </div>

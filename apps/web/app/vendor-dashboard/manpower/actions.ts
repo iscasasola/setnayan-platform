@@ -41,6 +41,7 @@ import { redirect } from 'next/navigation';
 import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { resolveActiveShopId } from '@/lib/active-shop';
+import { readPesos } from '@/lib/read-pesos';
 
 // ============================================================================
 // Shared types
@@ -329,9 +330,8 @@ export async function postManpowerGig(formData: FormData): Promise<void> {
   // posted a gig for money they never typed. It is refused instead.
   const cashAmountPhpCentavos = (() => {
     if (typeof cashAmountPhpRaw !== 'string' || cashAmountPhpRaw.trim().length === 0) return null;
-    const parsed = Math.round(Number(cashAmountPhpRaw.replace(/[^0-9.]/g, '')) * 100);
-    if (!Number.isFinite(parsed) || parsed < 0) return null;
-    return parsed;
+    const read = readPesos(cashAmountPhpRaw, { centavos: true, zero: true, maxDigits: 13 });
+    return read.kind === 'amount' ? Math.round(read.php * 100) : null;
   })();
   if (cashAmountPhpCentavos === null) {
     redirect(

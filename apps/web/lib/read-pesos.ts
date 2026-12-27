@@ -107,3 +107,9 @@ export function typedPesos(text: string): number {
 export function typedCentavos(text: string): number {
   return Math.round(typedPesos(text) * 100);
 }
+
+/** A box's text as the whole pesos it stands for ("2,500" → "2500"); '' when it does not stand for any. */
+export function wholePesosText(text: string): string {
+  const r = readPesos(text, { ...BOX, centavos: false });
+  return r.kind === 'amount' ? plainPesos(r.php) : '';
+}

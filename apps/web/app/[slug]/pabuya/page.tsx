@@ -16,6 +16,7 @@ import { giftsAreOn } from '@/lib/event-answers';
 import { loadGiftPage } from './_lib/gift-page.server';
 import { GiftPageBody } from './_components/gift-page-body';
 import { RoomSavedMark } from '../_components/room-saved-mark';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * GET /[slug]/pabuya — the public "digital money dance" surface. Guests see the
@@ -50,7 +51,7 @@ const fetchEvent = cache(async (slug: string) => {
       .select(
         'event_id, slug, display_name, event_type, role_palette, invite_theme, std_background, monogram_text, monogram_color, site_button_color, landing_page_visibility, pabuya_message, gifts_on, gift_registry_url, style_preferences, event_date',
       )
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
   return data as {

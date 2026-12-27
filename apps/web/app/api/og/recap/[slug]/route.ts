@@ -5,6 +5,7 @@ import { ogCardVisibleToStrangers } from '@/lib/social/og-card-audience';
 import { isRecapPublished, loadRecapCardData } from '@/lib/auto-recap';
 import { renderRecapOgJpeg, type RecapCardFormat } from '@/lib/social/recap-card';
 import { formatCount } from '@/lib/format-number';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * GET /api/og/recap/[slug]?format=og|square|story — the shareable card for a
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     const { data: event } = await admin
       .from('events')
       .select('event_id, landing_page_visibility, scheduled_launch_at, std_launched_at')
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle();
     /*
       ── ST-9 · THE SAME SEAL, BEFORE IT HAD ANYTHING TO LEAK ────────────────

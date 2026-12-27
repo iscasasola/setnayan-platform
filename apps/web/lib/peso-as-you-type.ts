@@ -25,13 +25,19 @@ function group(digits: string): string {
 /**
  * The field's new words and where the caret goes. `caret` is the caret in the RAW text the browser just produced;
  * it lands after the same number of digits (and the point) it had after it, so typing in the middle stays in the middle.
- * Two centavo digits, no more.
+ * Two centavo digits. A third one, or a second point, is no longer one amount ("2.500" is 2,500 to some and 2.50 to
+ * others): it stands as typed and the box's reader asks, the same as when it is pasted. No digit is ever taken away.
  */
 export function formatPesoTyping(raw: string, caret: number = raw.length): { text: string; caret: number } {
   const keepChar = (ch: string) => /\d/.test(ch) || ch === '.';
   // How many meaningful characters stood before the caret.
   let before = 0;
   for (let i = 0; i < Math.min(caret, raw.length); i += 1) if (keepChar(raw[i]!)) before += 1;
+
+  if (/\.(?:[^.]*\.|(?:[^\d.]*\d){3})/.test(raw)) {
+    const money = (t: string) => t.replace(/[^\d.,]/g, '');
+    return { text: money(raw), caret: money(raw.slice(0, caret)).length };
+  }
 
   let intPart = '';
   let frac = '';
@@ -44,13 +50,11 @@ export function formatPesoTyping(raw: string, caret: number = raw.length): { tex
     const isBefore = kept < before;
     kept += 1;
     if (ch === '.') {
-      if (seenPoint) continue; // a second point is dropped
       seenPoint = true;
       if (isBefore) cut += 1;
       continue;
     }
     if (seenPoint) {
-      if (frac.length >= 2) continue;
       frac += ch;
     } else intPart += ch;
     if (isBefore) cut += 1;

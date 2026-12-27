@@ -52,7 +52,7 @@ import { deleteEventCost, recordEventCost } from '../cost-actions';
 import { Peso } from './budget-summary';
 import type { BudgetOpen, SupplierExtras } from './budget-screen';
 import styles from './budget-page.module.css';
-import { readPesos } from '@/lib/read-pesos';
+import { PESOS_UNCLEAR, readPesos } from '@/lib/read-pesos';
 
 /** The "How" dropdown — the four ways the drawing names. Stored as written. */
 const HOW = ['GCash', 'Bank transfer', 'Cash', 'Card'] as const;
@@ -65,6 +65,14 @@ const EDIT_DEBOUNCE_MS = 600;
 function parsePesos(raw: string): number | null | undefined {
   const read = readPesos(raw, { centavos: true, zero: true, maxDigits: 13 });
   return read.kind === 'empty' ? null : read.kind === 'amount' ? read.php : undefined;
+}
+/** The words for an amount that could mean two ("2.500"), before the sheet's own; null for any other text. */
+function unclearPesos(...texts: string[]): string | null {
+  const asks = texts.some((t) => {
+    const read = readPesos(t, { centavos: true, zero: true, maxDigits: 13 });
+    return read.kind === 'wrong' && read.words === PESOS_UNCLEAR;
+  });
+  return asks ? PESOS_UNCLEAR : null;
 }
 /** A field's own text for an amount — grouped, centavos only when there are any. */
 function pesoText(n: number): string {
@@ -479,7 +487,7 @@ function PaymentForm({
   async function record() {
     const php = parsePesos(amount);
     if (!php || php <= 0) {
-      setRefused('Type the amount you paid.');
+      setRefused(unclearPesos(amount) ?? 'Type the amount you paid.');
       return;
     }
     setBusy(true);
@@ -611,11 +619,11 @@ function ExpenseForm({
     const amountPhp = parsePesos(amount);
     const paidPhp = parsePesos(paid);
     if (name.trim().length === 0 || !amountPhp || amountPhp <= 0) {
-      setRefused('Type a name and what it costs.');
+      setRefused(unclearPesos(amount) ?? 'Type a name and what it costs.');
       return;
     }
     if (paidPhp === undefined) {
-      setRefused('Paid so far needs a number, or leave it empty.');
+      setRefused(unclearPesos(paid) ?? 'Paid so far needs a number, or leave it empty.');
       return;
     }
     setBusy(true);
@@ -777,7 +785,7 @@ function ExpenseView({
     const paidPhp = parsePesos(draft.current.paid);
     // Half-typed or empty: nothing is sent, and nothing is called saved.
     if (amountPhp === undefined || paidPhp === undefined || amountPhp === null || amountPhp <= 0) {
-      setSaid({ tone: 'bad', text: 'Not saved. The amount needs a number above zero.' });
+      setSaid({ tone: 'bad', text: `Not saved. ${unclearPesos(draft.current.amount, draft.current.paid) ?? 'The amount needs a number above zero.'}` });
       return;
     }
     const mine = ++seq.current;

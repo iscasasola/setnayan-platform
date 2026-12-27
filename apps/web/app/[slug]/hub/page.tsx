@@ -41,6 +41,7 @@ import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
 import { getLifecyclePhase, manualLaunchPhase, type LifecyclePhase } from '@/lib/invitation-widgets';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
+import { wholeSlug } from '@/lib/whole-slug';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -67,7 +68,7 @@ export default async function EventHubPage({ params, searchParams }: Props) {
         // The clock's own column list (the pin, the last day, the venue's zone) — never a hand-typed near-copy.
         `event_id, slug, display_name, event_type, landing_page_visibility, scheduled_launch_at, ${EVENT_CLOCK_COLUMNS}`,
       )
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
   if (!event) notFound();

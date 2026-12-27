@@ -44,6 +44,7 @@ import { seatNumberWords } from '@/lib/table-words';
 import { readChairNumbering } from '@/lib/chair-numbers.server';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const metadata = { title: 'Your seat pass' };
 
@@ -125,7 +126,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
       .select(
         'event_id, display_name, slug, event_date, venue_name, event_type, monogram_text, monogram_color, monogram_font_key, monogram_style, monogram_frame_key',
       )
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
 

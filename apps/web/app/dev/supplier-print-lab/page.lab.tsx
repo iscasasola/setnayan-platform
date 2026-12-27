@@ -37,6 +37,7 @@ import { renderUrlQrSvg } from '@/lib/qr';
 import { siteOrigin } from '@/lib/site-origin';
 import { myPageUrl } from '@/lib/supplier-qr-codes';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * Each piece's real size, the width it is drawn at (height follows the real aspect), and its type scale in `cqw` —
@@ -80,7 +81,7 @@ export default async function SupplierPrintLabPage({
   const { data: shop } = await admin
     .from('vendor_profiles')
     .select('vendor_profile_id, business_name, business_slug, tagline, location_city, logo_url')
-    .ilike('business_slug', slug)
+    .ilike('business_slug', wholeSlug(slug))
     .maybeSingle();
   if (!shop) notFound();
   const { data: cards } = await admin

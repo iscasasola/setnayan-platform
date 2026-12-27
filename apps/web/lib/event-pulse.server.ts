@@ -12,6 +12,7 @@ import { onlyWhatGuestsMaySee } from '@/lib/schedule';
 import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
 import { PULSE_GUEST_WINDOW_MS, PULSE_SHARED_SECONDS, type PulseAnswer } from '@/lib/event-pulse';
 import { guestPulseKey, pulseFromRows } from '@/lib/event-pulse-stamp';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * event-pulse.server.ts — "HAS ANYTHING CHANGED?", ANSWERED ONCE PER EVENT (2026-10-18, live-day polling).
@@ -66,7 +67,7 @@ function rowsOf<T>(label: string, res: { data: T | null; error: { code?: string;
 
 async function readPulse(slug: string): Promise<EventPulse | null> {
   const admin = createAdminClient();
-  const eventRes = await admin.from('events').select('*').ilike('slug', slug).maybeSingle();
+  const eventRes = await admin.from('events').select('*').ilike('slug', wholeSlug(slug)).maybeSingle();
   const event = rowsOf<Record<string, unknown>>('events', eventRes);
   if (event === 'absent') throw new Error('event pulse: events unreadable');
   if (!event) return null;

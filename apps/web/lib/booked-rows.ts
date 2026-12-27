@@ -78,6 +78,8 @@ export type BookedFacts = {
   corrections?: SupplierCorrections | null;
   /** The package they were booked with. Given to a host only: the package's page is the hosts' own. */
   packageBookingId?: string | null;
+  /** One line of a package that is booked now: it goes with its package, never by itself. */
+  inPackage?: boolean;
 };
 
 type VerbTone = ReturnType<typeof cardVerbWords>['tone'];
@@ -373,13 +375,15 @@ function bookedVerbs(args: {
   priced: boolean;
   thread: boolean;
   moneyMoved: boolean;
+  inPackage: boolean;
 }): BookedVerb[] {
   const out: BookedVerb[] = [args.main];
   if (args.own && args.priced) out.push(verb('record'));
   if (args.thread) out.push(verb('chat'));
   out.push(verb('workspace'));
   // Hard delete only before a payment; after one the shipped door is the dispute.
-  out.push(verb(args.moneyMoved ? 'dispute' : 'cancel'));
+  // A line of a booked package has "See the package" instead: the package is released on its own page.
+  if (args.moneyMoved || !args.inPackage) out.push(verb(args.moneyMoved ? 'dispute' : 'cancel'));
   return out;
 }
 
@@ -456,6 +460,7 @@ function bookedRowOf(
       priced,
       thread,
       moneyMoved: f.moneyMoved || (money !== null && money.paidPhp > 0),
+      inPackage: f.inPackage ?? false,
     }),
   });
   const said = (text: string, needsYou: boolean): BookedNext => ({ kind: 'said', text, needsYou });

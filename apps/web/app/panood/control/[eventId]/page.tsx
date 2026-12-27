@@ -117,7 +117,9 @@ import { readEventWatchUrls } from '@/lib/watch-live-links';
 import { TransportRow } from './transport-row';
 import { CameraFeedsProvider, ChannelReady, ChannelVideo } from './_components/camera-feeds';
 import { ProgramBridgeHost } from './_components/program-bridge';
+import { RunHere } from './_components/run-here';
 import { DesktopEncoderHost } from './_components/desktop-encoder-host';
+import { OtherShowNotice } from './_components/other-show-notice';
 import { SetupSheet } from './_components/setup-sheet';
 import { YoutubeDisconnect } from '@/app/_components/live-studio/youtube-disconnect';
 import { HostedChannelUpsell } from '@/app/_components/live-studio/hosted-channel-upsell';
@@ -1076,6 +1078,7 @@ async function controlRoom({ params, searchParams }: Props) {
         {/* ── LEFT · CH 1 monitor + transport. Never scrolls. ───────────────── */}
         <div data-lsc-left
           className="flex min-h-0 shrink-0 flex-col gap-2 lg:overflow-hidden">
+          <RunHere />
           <section
             data-lsc-monitor
             aria-label="Channel 1 — the controlled screen"
@@ -1283,6 +1286,7 @@ async function controlRoom({ params, searchParams }: Props) {
               managed broadcast exists to poll — the by-hand route (below) has no
               stream_id for YouTube to report on. PERSISTENT, beside the tally —
               never a toast, never console-only. */}
+          {runs ? <OtherShowNotice eventId={eventId} /> : null}
           <RoomLines onAir={isLive} onAirUnread={airUnknown} />
           {liveAir.source === 'broadcast' || liveAir.source === 'manual' ? (
             <IngestHealthStrip
@@ -2015,7 +2019,7 @@ async function controlRoom({ params, searchParams }: Props) {
             You’ve reached the {MAX_ROAM_ZONES}-camera limit. Remove one to add another.
           </p>
         ) : (
-          <StayForm door="pubPanood.addRoamZone" action={addRoamZone} className="grid gap-3 sm:grid-cols-2">
+          <StayForm door="pubPanood.addRoamZone" action={addRoamZone} sayNote className="grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="event_id" value={eventId} />
             <label className="space-y-1">
               <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink/55">Channel name</span>
@@ -2293,7 +2297,7 @@ async function controlRoom({ params, searchParams }: Props) {
           {/* Optional label for the NEXT tap — typed ahead, because nobody types
               mid-ceremony. Only offered when the button it feeds actually exists. */}
           {canMark ? (
-            <StayForm door="pubPanood.markHighlight" action={markHighlight} className="flex flex-wrap items-end gap-2">
+            <StayForm door="pubPanood.markHighlight" action={markHighlight} sayNote className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="event_id" value={eventId} />
               <label className="min-w-[180px] flex-1">
                 <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink/45">
@@ -2420,7 +2424,7 @@ async function controlRoom({ params, searchParams }: Props) {
             </ul>
           ) : null}
 
-          <StayForm door="pubPanood.addEventFilm" action={addEventFilm} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <StayForm door="pubPanood.addEventFilm" action={addEventFilm} sayNote className="mt-3 flex flex-col gap-2 sm:flex-row">
             <input type="hidden" name="event_id" value={eventId} />
             <input
               type="text"

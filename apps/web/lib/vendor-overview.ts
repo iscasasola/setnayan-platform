@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { isNewInquiry } from '@/lib/new-inquiry';
+import { readAskedPackages, type AskedPackage } from '@/lib/booked-packages';
 import { bookedThisMonthCount } from '@/lib/booked-this-month';
 import { shopCountSinceMs } from '@/lib/shop-count-window';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -113,6 +114,8 @@ export type WhatsNewCard =
       requestedAt: string;
       /** Materialized on the row by the guard trigger — shown AND enforced. */
       expiresAt: string | null;
+      /** The package they asked for, with its total; absent = this supplier alone. */
+      askedPackage?: Pick<AskedPackage, 'name' | 'totalPhp'> | null;
       /**
        * 💬 The conversation with this couple, when one exists — from the threads the desk already read (no query
        * of its own). Today's Next card draws "Chat" only with it (simpler supplier dashboard 2026-10-14).
@@ -725,6 +728,7 @@ export async function fetchVendorOverviewData(
 
   // PR-H step 2 FIRST: being ASKED outranks confirming a deposit, because it
   // carries a 7-day fuse and the other one does not.
+  const askedPackages = await readAskedPackages(admin, { vendorIds: answerableAsks.map((r) => r.eventVendorId) });
   for (const ar of answerableAsks) {
     const meta = eventMeta.get(ar.eventId);
     whatsNew.push({
@@ -736,6 +740,7 @@ export async function fetchVendorOverviewData(
       eventDate: meta?.eventDate ?? null,
       requestedAt: ar.requestedAt,
       expiresAt: ar.expiresAt,
+      askedPackage: askedPackages.get(ar.eventVendorId) ?? null,
       threadId: threads.find((t) => t.event_id === ar.eventId)?.thread_id ?? null,
     });
   }

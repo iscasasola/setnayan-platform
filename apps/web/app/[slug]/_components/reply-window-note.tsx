@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { replyWindowWords, type ReplyWindow } from '@/lib/reply-window';
 
 /**
@@ -18,12 +19,15 @@ export function ReplyWindowNote({
   organizer,
   refused = false,
   align = 'start',
+  message = null,
 }: {
   window: ReplyWindow;
   /** The event's word for its hosts (`EventWords.theOrganizer` — "the couple"). */
   organizer: string;
   refused?: boolean;
   align?: 'start' | 'center';
+  /** 💬 The day's message door, only where it is really open for this guest (`dayMessageDoorFor`). */
+  message?: ReactNode;
 }) {
   const said = replyWindowWords(replies, organizer);
   if (!said) return null;
@@ -36,6 +40,12 @@ export function ReplyWindowNote({
       ) : null}
       <p className="font-serif text-lg leading-snug text-ink">{said.line}</p>
       {said.sub ? <p className="text-sm text-ink/70">{said.sub}</p> : null}
+      {message ? (
+        <div data-reply-message-door="" className="mt-2 text-left">
+          <p className="text-sm text-ink/70">Need to change something?</p>
+          {message}
+        </div>
+      ) : null}
     </div>
   );
 }

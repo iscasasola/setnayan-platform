@@ -133,7 +133,8 @@ const LAB_SHOTS: ShotSetup = {
   access: 'open',
   seatToken: null,
   ownerTag: null,
-  credits: 120,
+  credits: 962,
+  creditsLowAt: 100,
   look: {
     names: 'Maria & Jose',
     dateLabel: '12 December 2026',
@@ -144,6 +145,9 @@ const LAB_SHOTS: ShotSetup = {
     monogramSvg: null,
   },
 };
+/** `&cam=shots,low` · `&cam=shots,out` — few credits, and none. */
+const LAB_LOW: ShotSetup = { ...LAB_SHOTS, credits: 80 };
+const LAB_OUT: ShotSetup = { ...LAB_SHOTS, credits: 0 };
 function camLab(cam: string | undefined): ComponentProps<typeof EventHubScanner>['scanLab'] {
   if (!cam) return null;
   const f = new Set(cam.split(','));
@@ -152,7 +156,7 @@ function camLab(cam: string | undefined): ComponentProps<typeof EventHubScanner>
     noCamera: f.has('nocam'),
     nfc: f.has('iphone') ? 'iphone-browser' : f.has('listening') ? 'listening' : 'reads',
     checking: f.has('checking'),
-    shots: f.has('shots') ? LAB_SHOTS : undefined,
+    shots: f.has('shots') ? (f.has('low') ? LAB_LOW : f.has('out') ? LAB_OUT : LAB_SHOTS) : undefined,
     queue: f.has('offline') ? { kind: 'offline', waiting: 3 } : f.has('sent') ? { kind: 'sent', sent: 3 } : null,
     notes: f.has('sent') ? LAB_NOTES : [],
   };

@@ -7,7 +7,7 @@ import { clampPrints, scanNumberLabel } from '@/lib/supplier-scan';
 import { formatCount } from '@/lib/format-number';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { nextGroup } from './next-group';
-import { FrameRow } from './shot-stages';
+import { CreditsLine, FrameRow } from './shot-stages';
 import type { ShotPhotos } from './use-shot-photos';
 
 /**
@@ -238,6 +238,7 @@ export function ShotPanel({
         {shoot}
         {number}
         {tally ? <p className="-mt-1.5 text-sn-md font-medium">{tally}</p> : null}
+        {photos ? <CreditsLine photos={photos} className="-mt-2 text-sn-md" /> : null}
         {/* Above the button, so Next group never moves under the thumb. */}
         {said ??
           (photos?.note ? (
@@ -256,7 +257,14 @@ export function ShotPanel({
         {open ? (
           <div className="sn-frame p-4">
             {number}
-            {shooting && !reviewing ? <FrameRow shots={photos!} /> : printsRow}
+            {shooting && !reviewing ? (
+              <>
+                <FrameRow shots={photos!} />
+                <CreditsLine photos={photos!} className="mt-3 text-sn-sm text-ink-soft" />
+              </>
+            ) : (
+              printsRow
+            )}
             {empty}
           </div>
         ) : null}

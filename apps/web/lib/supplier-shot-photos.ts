@@ -7,6 +7,8 @@
  * guest scanned into the shot as a tag. Pure: types and rules only.
  */
 
+import { formatCount } from '@/lib/format-number';
+
 /** What a frame is drawn from. Every part is read from where it already lives; a missing part is null, never invented. */
 export type ShotLook = {
   /** "Maria & Jose". */
@@ -31,6 +33,8 @@ export type ShotSetup = {
   ownerTag: string | null;
   /** The shop wallet's Papic credits. Null = could not be read (never drawn as 0). */
   credits: number | null;
+  /** "Running low" starts under this: a tenth of the credits a paid month of the tool brings. Null = could not be read. */
+  creditsLowAt: number | null;
   look: ShotLook;
 };
 
@@ -54,6 +58,15 @@ export type ShotPhotoRequest =
 export type ShotPhotoReply =
   | { op: 'shot_setup'; result: { ok: true; setup: ShotSetup } | { ok: false; error: string } }
   | { op: 'shot_photos'; result: { ok: true; photos: ShotPhotoRow[] } | { ok: false; error: string } };
+
+/** The camera's one line about the shop's credits (owner 27 Dec 2026). The same steps as the couple's Papic: under a tenth
+ *  = running low, none = said plainly. A failed read says so, never 0. */
+export function shotCreditsLine(credits: number | null, lowAt: number | null): { tone: 'plain' | 'low' | 'out'; words: string } {
+  if (credits === null) return { tone: 'plain', words: 'Couldn’t read your credits just now' };
+  if (credits <= 0) return { tone: 'out', words: 'No credits left. Photos wait on this phone.' };
+  const left = `${formatCount(credits)} ${credits === 1 ? 'credit' : 'credits'} left`;
+  return lowAt !== null && credits < lowAt ? { tone: 'low', words: `Running low · ${left}` } : { tone: 'plain', words: left };
+}
 
 /** `paparazzi_seats.sku_code` of a supplier's camera. Never the couple's camera: every couple-side reader leaves it out. */
 export const SUPPLIER_CAMERA_SKU = 'SUPPLIER_SHOT_CAMERA';

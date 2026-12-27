@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { readBoothToolOpen } from '@/lib/booth-tool.server';
+import { BOOTH_TOOL, readBoothToolOpen } from '@/lib/booth-tool.server';
 import { formatLongDate } from '@/lib/format-date';
 import { resolveEventMonogramSvg } from '@/lib/monogram-svg-safe';
 import { publicEventPath } from '@/lib/public-event-url';
@@ -45,18 +45,27 @@ export async function readShotSetup(eventId: string, coverageId: number): Promis
   ]);
   if (open.status !== 'ok' || !look) return { ok: false, error: TRY_AGAIN };
   // A shop without the tool gets no camera at the event: nothing is written for it.
-  if (!open.data) return { ok: true, setup: { access: 'locked', seatToken: null, ownerTag: null, credits: null, look } };
+  if (!open.data) return { ok: true, setup: { access: 'locked', seatToken: null, ownerTag: null, credits: null, creditsLowAt: null, look } };
 
-  const [camera, credits] = await Promise.all([
+  const [camera, credits, creditsLowAt] = await Promise.all([
     supabase.rpc('supplier_shot_camera', { p_event_id: eventId, p_coverage_id: coverageId }),
     fetchShopWalletBalance(admin, vendorProfileId),
+    readCreditsLowAt(admin),
   ]);
   const token = (camera.data as { token?: string } | null)?.token ?? null;
   if (camera.error || !token) {
     if (camera.error) logQueryError('shotSetup.camera', camera.error, { eventId, coverageId });
     return { ok: false, error: TRY_AGAIN };
   }
-  return { ok: true, setup: { access: 'open', seatToken: token, ownerTag: token, credits, look } };
+  return { ok: true, setup: { access: 'open', seatToken: token, ownerTag: token, credits, creditsLowAt, look } };
+}
+
+/** A tenth of what a paid month of the tool brings (`included_papic_credits`, set on its price row). */
+async function readCreditsLowAt(admin: SupabaseClient): Promise<number | null> {
+  const { data, error } = await admin.from('vendor_billing_catalog').select('included_papic_credits').eq('sku_code', `vendor_tool_${BOOTH_TOOL}`).maybeSingle();
+  if (error) logQueryError('shotSetup.creditsLowAt', error, {}, 'graceful_degrade');
+  const n = (data as { included_papic_credits: number | null } | null)?.included_papic_credits;
+  return typeof n === 'number' ? Math.floor(n / 10) : null;
 }
 
 /** What the frame prints. Null = the event or the shop could not be read (never a frame with a missing name). */

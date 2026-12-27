@@ -153,7 +153,7 @@ const state = {
 };
 const answers = (rows: () => unknown): unknown =>
   new Proxy(function () {}, {
-    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows(), error: null }) : answers(rows)),
+    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows(), error: null, count: [rows()].flat().length }) : answers(rows)),
     apply: () => answers(rows),
   });
 const USER_DB = {

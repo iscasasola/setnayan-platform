@@ -1,12 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { GUEST_PASS_BOOK_COOKIE_NAME, GUEST_SESSION_COOKIE_NAME, readEveryGuestPass } from '@/lib/guest-session';
+import { PASS_HERE_PREFIX } from '@/lib/guest-pass-here';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eraseFaceTaggingSelfie, eraseFaceTaggingSelfiesForUser } from '@/lib/face-selfie-erase';
 import { RSVP_TERMS_COOKIE } from '@/lib/terms-agreement';
 import { HOST_PREVIEW_PASS_COOKIE_NAME } from '@/lib/pass-account-rule';
 import { ACTIVE_SHOP_COOKIE } from '@/lib/active-shop';
 import { OFFLINE_DEVICES_COOKIE, stopOfflineDevicesOnSignOut } from '@/lib/supplier-offline/sign-out.server';
+import { endAccountAlertsAt } from '@/lib/account-alerts-here.server';
+import { ALERTS_HERE_FIELD } from '@/lib/account-sign-out-press';
 import { ACCOUNTS_LIST_COOKIE, accountCookiesOnSignOut } from '@/lib/account-jars';
 
 export async function POST(request: NextRequest) {
@@ -29,13 +32,17 @@ export async function POST(request: NextRequest) {
   // keys (the worker, on its way here); the server stops their rows, so a code signed on this phone and never scanned
   // is refused from now on. Only this account's rows, only the phones this browser names. Best-effort.
   if (leaving) await stopOfflineDevicesOnSignOut(admin, leaving.id, request.cookies.get(OFFLINE_DEVICES_COOKIE)?.value).catch(() => 0);
+  // 🔕 …and this device's alerts for the account (lib/account-alerts-end.ts). A form posted without script names none.
+  if (leaving) await endAccountAlertsAt(admin, (await request.formData().catch(() => null))?.get(ALERTS_HERE_FIELD), [leaving.id]);
   for (const pass of passes) {
     if (pass.event_id && pass.guest_id) {
       await eraseFaceTaggingSelfie(admin, pass.event_id, pass.guest_id).catch(() => null);
     }
   }
 
-  await supabase.auth.signOut();
+  // 📱 THIS DEVICE ONLY (27 Dec 2026). The library ends every session of the account unless told: a press on a phone took
+  // the laptop's away with it, a running control room's too. Other devices have their own button ("Sign out other devices").
+  await supabase.auth.signOut({ scope: 'local' });
 
   const response = NextResponse.redirect(new URL('/', request.url), { status: 303 });
 
@@ -78,7 +85,12 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // 🔁 OTHER ACCOUNTS ON THIS PHONE: signing out of the account you are on REMOVES it from the phone (owner's
+  // 🔖 Each pass's companion goes with it (lib/guest-pass-here.ts).
+  for (const { name } of request.cookies.getAll()) {
+    if (name.startsWith(PASS_HERE_PREFIX)) response.cookies.set(name, '', { maxAge: 0, path: '/', secure: true, sameSite: 'lax' });
+  }
+
+  // 🔁 OTHER ACCOUNT ON THIS PHONE: signing out of the account you are on REMOVES it from the phone (owner's
   // Question 1 recommendation, Facebook's "Log out of Claire") — its row leaves the list and any jar it had is
   // expired (by name: the jar lives at /auth/accounts, so it is not sent here, but it can still be expired here).
   // The OTHER parked accounts stay; "Sign out of all accounts" is the one that clears them.

@@ -223,18 +223,22 @@ export function MyList({
     startTransition(async () => {
       let sent = 0;
       const failed: string[] = [];
+      const why = new Set<string>();
       for (const r of targets) {
         try {
           const res = await contactShortlistVendor({ eventId, vendorId: r.vendorId });
           if (res.status === 'ok' || res.status === 'ok_build_not_sent') sent += 1;
-          else failed.push(r.name);
+          else {
+            failed.push(r.name);
+            if (res.status === 'error') why.add(res.message);
+          }
         } catch {
           failed.push(r.name);
         }
       }
       setAsking(false);
       if (failed.length > 0) {
-        setToast({ tone: 'bad', words: `Couldn't ask ${failed.join(', ')}.`, retry: ask });
+        setToast({ tone: 'bad', words: [`Couldn't ask ${failed.join(', ')}.`, ...why].join(' '), retry: ask });
       } else {
         setToast({ tone: 'ok', words: `Asked ${formatCount(sent)} for a quote` });
       }

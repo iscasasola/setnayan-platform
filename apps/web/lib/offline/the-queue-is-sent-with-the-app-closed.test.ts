@@ -143,7 +143,7 @@ function boot(opts: { stores: Record<string, Map<string, Row>> | null; answers?:
     indexedDB: idb.indexedDB,
     caches: { open: async () => emptyCache, keys: async () => [], delete: async () => true, match: async () => undefined },
     fetch: async (url: string, init: RequestInit) => {
-      const body = JSON.parse(String(init.body)) as { v: number; op: string; fields: { item: string } };
+      const body = JSON.parse(String(init.body ?? '{}')) as { v: number; op: string; fields: { item: string } };
       sent.push({ url, init, body });
       let a = answers.shift();
       if (typeof a === 'function') a = a(body);
@@ -349,6 +349,18 @@ test('nothing is created: a phone with no saved work gets no database — from t
   assert.equal(w.idb.state.created, 0, 'the sign-out wipe');
 });
 
+test('a sign-out that never reached us keeps the work; one that did erases it', async () => {
+  const goesBy = { url: `${ORIGIN}/auth/sign-out`, method: 'POST', mode: 'navigate', destination: 'document', headers: new Headers() };
+  const kept = async (answer: Response | 'no-signal') => {
+    const w = boot({ stores: stores(queued('A', '2026-11-24T06:00:00.000Z')), answers: [answer] });
+    await w.dispatch('fetch', { request: goesBy });
+    return w.idb.state.stores!.supplier_queue!.size;
+  };
+  assert.equal(await kept('no-signal'), 1, 'work was lost to a sign-out that did not happen');
+  assert.equal(await kept(new Response('<html>Welcome to the venue Wi-Fi</html>')), 1);
+  assert.equal(await kept(new Response(JSON.stringify({ ok: true }))), 0, 'a real sign-out left it on the phone');
+});
+
 test('a malformed answer the worker filed is shown as one it can’t show — never dropped, never drawn as something else', async () => {
   const bad = { id: 'X', member: 'member-1', shop: 'shop-1', item: queued('X', '2026-11-24T06:00:00.000Z').payload, reply: { status: 'clash', itemId: 'X' }, answeredAt: '2026-11-24T07:00:00.000Z' };
   setOutcomeStoreForTest({ all: async () => [bad] as unknown as ({ id: string } & Row)[], put: async () => undefined, remove: async () => undefined });
@@ -379,7 +391,12 @@ test('there is ONE worker: sw-offline.js is gone and nothing registers any worke
     for (const m of readFileSync(f, 'utf8').matchAll(/serviceWorker\s*\.register\(\s*([^,)]+)/g)) calls.push(`${path.relative(WEB, f)}: ${m[1]!.trim()}`);
   }
   assert.ok(calls.length >= 1, 'the layout registers /sw.js');
-  assert.deepEqual(calls.filter((c) => !/:\s*'\/sw\.js'$/.test(c)), []);
+  // 📷 One exception, for one check on an iPhone, then removed (27 Dec 2026): a worker that holds only the addresses under
+  // the admins' check page, so it can never take the app's place. A second worker for the app itself is still refused.
+  const check = "lib/admin/camera-check.ts: '${CAMERA_CHECK}/worker'";
+  assert.ok(calls.includes(check), 'the check is gone: take this exception out');
+  assert.match(readFileSync(path.join(WEB, 'lib/admin/camera-check.ts'), 'utf8'), /\/worker',\{scope:'\$\{CAMERA_CHECK\}\/'\}/);
+  assert.deepEqual(calls.filter((c) => c !== check && !/:\s*'\/sw\.js'$/.test(c)), []);
 });
 
 test('every keep arms the background send — not left to the daemon mount, which is off in production', () => {

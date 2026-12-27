@@ -135,7 +135,11 @@ test('gate() itself resolves the SAME entitlement the controller page uses for b
   );
   // The old, un-gated shape this replaces: a mutation that deletes the
   // entitlement check but leaves the host check must fail here.
-  assert.match(gateBody, /mayRunLiveStudio/, 'the host check must still run');
+  assert.match(
+    gateBody,
+    /const may = await readMayRunLiveStudio\(eventId, user\.id\);\s*if \(may === 'unread'\) throw new Error\(PANOOD_REFUSAL\.write\);\s*if \(may === 'no'\) redirect\(/,
+    'the host check must still run, and its answer must be used',
+  );
 });
 
 /* ── 2 · the /live pairing path refuses a locked event ────────────────────── */

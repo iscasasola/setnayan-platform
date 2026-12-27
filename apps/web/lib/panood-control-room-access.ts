@@ -1,4 +1,6 @@
-import { mayChangePart } from '@/lib/host-gate';
+import { mayChangePart, readMayChangePart } from '@/lib/host-gate';
+import { authReadFailed } from '@/lib/auth-read';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -7,17 +9,20 @@ import { createClient } from '@/lib/supabase/server';
  * server-role reads, so an unread answer counts as shut.
  */
 async function controlRoomIsShut(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string): Promise<boolean> {
+  return (await readShut(supabase, eventId)) !== 'no';
+}
+
+async function readShut(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string): Promise<RoomAnswer> {
   const answers = await Promise.all([
     supabase.rpc('seat_closed_event_ids', { p_area: null }),
     supabase.rpc('helper_off_event_ids', { p_area: 'photos' }),
   ]);
-  return answers.some(({ data, error }) => {
-    if (error) {
-      console.error('[supabase-error] lib/panood-control-room-access.ts · controlRoomIsShut', error);
-      return true;
-    }
-    return ((data ?? []) as string[]).includes(eventId);
-  });
+  const shut = answers.some(({ data }) => ((data ?? []) as string[]).includes(eventId));
+  if (shut) return 'yes';
+  const failed = answers.find(({ error }) => error)?.error;
+  if (!failed) return 'no';
+  console.error('[supabase-error] lib/panood-control-room-access.ts · controlRoomIsShut', failed);
+  return 'unread';
 }
 
 /**
@@ -86,10 +91,19 @@ export async function isLiveStudioSetupHost(
   eventId: string,
   userId: string,
 ): Promise<boolean> {
-  const supabase = await createClient();
-  if (await controlRoomIsShut(supabase, eventId)) return false;
+  return (await readLiveStudioSeat(eventId, userId)) === 'yes';
+}
 
-  const { data: moderator } = await supabase
+/** Yes, no, or the check did not answer. Only a screen that is already open may treat the last one as "carry on". */
+export type RoomAnswer = 'yes' | 'no' | 'unread';
+
+/** {@link isLiveStudioSetupHost} with "not checked" told apart from "no", for the control room's own page. */
+export async function readLiveStudioSeat(eventId: string, userId: string): Promise<RoomAnswer> {
+  const supabase = await createClient();
+  const shut = await readShut(supabase, eventId);
+  if (shut !== 'no') return shut === 'yes' ? 'no' : 'unread';
+
+  const { data: moderator, error: moderatorError } = await supabase
     .from('event_moderators')
     .select('moderator_id')
     .eq('event_id', eventId)
@@ -98,16 +112,42 @@ export async function isLiveStudioSetupHost(
     .neq('role_subtype', 'viewer') // a limited helper views, never edits (owner 2026-09-28)
     .is('removed_at', null)
     .maybeSingle();
-  if (moderator) return true;
+  if (moderator) return 'yes';
 
-  const { data: legacy } = await supabase
+  const { data: legacy, error: legacyError } = await supabase
     .from('event_members')
     .select('member_type')
     .eq('event_id', eventId)
     .eq('user_id', userId)
     .maybeSingle();
   const type = (legacy as { member_type?: string } | null)?.member_type;
-  return type === 'couple' || type === 'coordinator';
+  if (type === 'couple' || type === 'coordinator') return 'yes';
+  if (!moderatorError && !legacyError) return 'no';
+  console.error('[supabase-error] lib/panood-control-room-access.ts · readLiveStudioSeat', moderatorError ?? legacyError);
+  return 'unread';
+}
+
+/**
+ * May this open control room be drawn again? Its heartbeat asks this first, so a moment without an answer leaves the
+ * screen, and the show on it, as they are.
+ */
+export async function readControlRoom(eventId: string): Promise<RoomAnswer> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (!user) {
+    if (!authReadFailed(authError)) return 'no';
+    logQueryError('panood-control-room-access/readControlRoom.user', authError, { event_id: eventId });
+    return 'unread';
+  }
+  const { data: event, error } = await supabase.from('events').select('event_id').eq('event_id', eventId).maybeSingle();
+  if (error) {
+    logQueryError('panood-control-room-access/readControlRoom.event', error, { event_id: eventId });
+    return 'unread';
+  }
+  return event ? readLiveStudioSeat(eventId, user.id) : 'no';
 }
 
 /**
@@ -118,4 +158,11 @@ export async function isLiveStudioSetupHost(
 export async function mayRunLiveStudio(eventId: string, userId: string): Promise<boolean> {
   const [opens, changes] = await Promise.all([isLiveStudioSetupHost(eventId, userId), mayChangePart(eventId, 'photos')]);
   return opens && changes;
+}
+
+/** {@link mayRunLiveStudio} with "not checked" told apart from "no", for the control room's own page and its presses. */
+export async function readMayRunLiveStudio(eventId: string, userId: string): Promise<RoomAnswer> {
+  const [opens, changes] = await Promise.all([readLiveStudioSeat(eventId, userId), readMayChangePart(eventId, 'photos')]);
+  if (opens === 'no' || changes === 'no') return 'no';
+  return opens === 'yes' && changes === 'yes' ? 'yes' : 'unread';
 }

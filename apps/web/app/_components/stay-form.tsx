@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ComponentProps, type F
 import { unstable_rethrow } from 'next/navigation';
 import { saveInPlace } from '@/app/_actions/save-in-place';
 import { COULD_NOT_SAVE, type StayResult } from '@/lib/save-in-place';
+import { thrownWords } from '@/lib/thrown-words';
 import { ConfirmForm } from './confirm-form';
 import type { StayDoor } from '@/lib/stay-doors';
 
@@ -140,7 +141,7 @@ export function useStaySubmit(
           leaving = true;
           unstable_rethrow(e);
           leaving = false;
-          return { ok: false as const, error: COULD_NOT_SAVE };
+          return { ok: false as const, error: thrownWords(e, COULD_NOT_SAVE) };
         });
         if (!r.ok) {
           setError(r.error);

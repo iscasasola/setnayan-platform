@@ -143,6 +143,7 @@ export async function claimVendorInviteToEvent(formData: FormData): Promise<void
   // writes an own-client source, `lib/the-shortlist-qr-is-not-an-import.test.ts`).
   if (source && result.status === 'ok') await markOwnClientRow(admin, result.eventVendorId);
 
+  if (result.status === 'unread') backToInvite(slug, 'unread', scope);
   if (result.status === 'error') backToInvite(slug, 'error', scope);
   if (result.status === 'vendor_not_found') backToInvite(slug, 'not_found', scope);
   if (result.status === 'paused') backToInvite(slug, 'paused', scope);

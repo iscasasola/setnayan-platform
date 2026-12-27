@@ -424,7 +424,7 @@ test('9 · the wiring: no new action, the lock first, nobody unseated unnamed, t
   const undoWrite = undo.search(/\.from\('event_tables'\)\.(delete|update)\(|\.from\('event_seat_assignments'\)\.insert\(/);
   assert.ok(blocked > 0 && undoWrite > blocked, 'the Undo checks what came since before it writes');
   assert.match(undo, /if \(blocked\) \{\s*await refreshSeatingLock\(supabase, lockId\);\s*return \{ tableId: null, hallTables: 0, refused: blocked, told: null \};\s*\}/, 'a blocked Undo is said, and writes nothing');
-  assert.match(undo, /restorableSeats\(undo\.seats\.filter\(\(r\) => standing\.has\(r\.table_id\)\), seatsAfter\)/, 'a seat goes back only where nobody sits now');
+  assert.match(undo, /restorableSeats\(undo\.seats\.filter\(\(r\) => standing\.has\(r\.table_id\) && !noChair\.has\(r\.guest_id\)\), seatsAfter\)/, 'a seat goes back only where nobody sits now');
   assert.match(undo, /const reseats = reseatsBack\(undo\.reseat, seatsNow\);[\s\S]*\.update\(\{ seat_number: r\.was \}\)/, 'each guest given a free chair goes back to their own');
   assert.match(undo, /const floor = floorFromBefore\(undo\.floor\);/, 'the floor goes back through the Save’s parsers');
 

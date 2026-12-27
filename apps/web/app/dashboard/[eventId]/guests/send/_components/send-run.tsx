@@ -216,7 +216,7 @@ export function SendRun({
         setSaid(null);
         if (advance) setAt(index + 1);
       } else {
-        setSaid({ kind: 'error', text: sent ? 'We couldn’t save that it was sent. Try again.' : 'We couldn’t undo that just now. Try again.' });
+        setSaid({ kind: 'error', text: res.error ? res.error : sent ? 'We couldn’t save that it was sent. Try again.' : 'We couldn’t undo that just now. Try again.' });
       }
     });
   }

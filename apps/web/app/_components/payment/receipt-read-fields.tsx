@@ -116,6 +116,7 @@ export function ReceiptReadFields({
           name="Amount sent"
           value={amount}
           amount
+          centavos
           empty="Not read"
           fieldName={RECEIPT_FIELDS.amount}
           onKeep={(t) => {

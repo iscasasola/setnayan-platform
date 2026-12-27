@@ -11,6 +11,7 @@ import { sendEmail } from '@/lib/email';
 import { renameEventSlug } from '@/lib/event-slug-rename.server';
 import { eventHubPartActive } from '@/lib/couple-website-pro';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 type RotateRpcResult = {
   ok: boolean;
@@ -41,6 +42,8 @@ export async function reissueGuestToken(
 ): Promise<void> {
   await refuseLimitedHelper(eventId, 'invitations');
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'give them a new code');
+  if (asking) redirect(`/dashboard/${eventId}/invitation?reissue_error=${encodeURIComponent(asking)}`);
 
   const { data: rpcData, error: rpcError } = await supabase.rpc(
     'rotate_guest_qr_token',
@@ -255,7 +258,9 @@ async function writeGuestInvitationSent(
   eventId: string,
   guestId: string,
   markSent: boolean,
-): Promise<{ ok: true; sentAt: string | null } | { ok: false }> {
+): Promise<{ ok: true; sentAt: string | null } | { ok: false; error?: string }> {
+  const asking = markSent ? await letInFirstRefusal(supabase, eventId, [guestId], 'mark their invitation as sent') : null;
+  if (asking) return { ok: false, error: asking };
   const sentAt = markSent ? new Date().toISOString() : null;
   const { data, error } = await supabase
     .from('guests')
@@ -294,7 +299,7 @@ export async function setGuestInvitationSent(
   eventId: string,
   guestId: string,
   sent: boolean,
-): Promise<{ ok: true; sentAt: string | null } | { ok: false }> {
+): Promise<{ ok: true; sentAt: string | null } | { ok: false; error?: string }> {
   await refuseLimitedHelper(eventId, 'invitations');
   const supabase = await createClient();
   const {

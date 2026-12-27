@@ -9,7 +9,7 @@
  *
  * Pure: no React, no DOM, no I/O — so each rule is EXECUTED by `lib/the-form-row.test.ts`, not described by it.
  */
-import { formatCount } from './format-number';
+import { amountTyped, pesosInField } from './read-pesos';
 
 /* ── THE ROW'S LOOK, as classes (2026-10-21) ──────────────────────────────
  * Here, not in the component, so a screen that draws its own row (the Suppliers page's category rows,
@@ -158,15 +158,20 @@ export function showsRequired(required: boolean | undefined, answer: string): bo
 
 /* ── AN AMOUNT KEEPS ITS ₱ ────────────────────────────────────────────── */
 
-/** Only the digits of what was typed ("₱250,000.00 po" → "250000"). */
-export function amountDigits(typed: string): string {
-  return (typed.split('.')[0] ?? '').replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+/** An amount as the pill shows it: its mark, then the number with its commas and its centavos, when it has any
+    ("₱250,000", "₱2,500.50"). '' stays ''. */
+export function amountWords(value: string, mark = '₱'): string {
+  const words = pesosInField(value);
+  return words === '' ? '' : `${mark}${words}`;
 }
 
-/** An amount as the pill shows it: its mark, then the number with its commas ("₱250,000"). '' stays ''. */
-export function amountWords(digits: string, mark = '₱'): string {
-  const d = amountDigits(digits);
-  return d === '' ? '' : `${mark}${formatCount(Number(d), 0)}`;
+/** What leaving an open AMOUNT means (`amountTyped`), as `keepOutcome` answers it. */
+export function keepAmountOutcome(input: { exit: FieldExit; typed: string; before: string; centavos?: boolean; required?: boolean }): KeepOutcome {
+  if (!exitKeeps(input.exit)) return { kind: 'as-it-was' };
+  if (input.required && input.typed.trim() === '') return { kind: 'still-needed' };
+  const r = amountTyped(input.typed, input.before, input.centavos === true);
+  if (r.kind === 'same') return { kind: 'as-it-was' };
+  return r.kind === 'wrong' ? { kind: 'wrong', text: input.typed.trim(), words: r.words } : { kind: 'send', text: r.text };
 }
 
 /* ── A SAVE THAT DID NOT LAND ─────────────────────────────────────────── */

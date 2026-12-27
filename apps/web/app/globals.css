@@ -2469,15 +2469,11 @@ html.dark {
  *   3. Pull-to-refresh / rubber-band overscroll on the document scroller —
  *      `overscroll-behavior: none` stops the page bouncing like a web page.
  *
- * Pinch-zoom is DISABLED app-wide for a native-app feel (owner directive
- * 2026-06-15): `touch-action: pan-x pan-y` (below) covers Android/Chromium,
- * <ZoomGuard/> (app/_components/zoom-guard.tsx) prevents WebKit `gesturestart`
- * on iOS (which ignores both the viewport meta AND root touch-action for the
- * deliberate pinch), and the 16px input floor above covers the iOS input
- * focus-zoom. The seat-plan editor canvas runs its own pointer-event pan/pinch on a
- * `touch-none` element and cancels WebKit's gesture itself (lib/plan-pinch.ts —
- * let through, iOS's page zoom took the plan's pinch over and sprang back).
- * Only a guest's read-only floor plan keeps the browser's pinch ([data-allow-zoom]).
+ * Pinch-zoom is DISABLED app-wide (owner directive 2026-06-15): `touch-action`
+ * (below) on Android/Chromium, <ZoomGuard/> (app/_components/zoom-guard.tsx) on
+ * iOS, which ignores it. The seat plan (lib/plan-pinch.ts) and a guest's printed
+ * floor plan (pinch-picture.tsx) zoom themselves; only a guest's crowded table
+ * map lets iOS's own pinch through ([data-allow-zoom]).
  * ⚠ This trades away WCAG 1.4.4 browser pinch-zoom by owner decision;
  * OS-level Accessibility → Zoom remains the user fallback.
  * ------------------------------------------------------------------------- */

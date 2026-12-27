@@ -964,7 +964,7 @@ export const loadMedia = cache(
 );
 
 /** The public schedule — asked once the one platform switch its filter turns on has answered. */
-async function readPublicSchedule(
+export async function readPublicSchedule(
   admin: AdminClient,
   eventId: string,
 ): Promise<{ scheduleBlocks: ScheduleBlockRow[]; scheduleUnreadable: boolean }> {

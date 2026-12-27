@@ -58,7 +58,7 @@ const { NextRequest } = require('next/server') as typeof import('next/server');
 const gs = require('./guest-session') as typeof import('./guest-session');
 const { forgetHubStampsForTest } = require('./hub-view-route') as typeof import('./hub-view-route');
 const { middleware } = require('../middleware') as typeof import('../middleware');
-const { endPassHere, passHereName, passHereValue, signsOutNow } = require('./guest-pass-here') as typeof import('./guest-pass-here');
+const { PASS_HERE_PREFIX, PASS_LEFT_PREFIX, PASS_LEFT_SECONDS, endPassHere, passHereName, passHereValue, signsOutNow } = require('./guest-pass-here') as typeof import('./guest-pass-here');
 
 const pass = (n: number, event: string) => ({ guest_id: `00000000-0000-4000-8000-00000000a00${n}`, event_id: event, qr_token: `qr_tok_${n}_aaaaaaaaaaaaaaaaaaaaaaaa` });
 const EVENT = '00000000-0000-4000-8000-0000000000e1';
@@ -374,4 +374,13 @@ test('the pass ends before the request is sent and before the saved pages are er
   assert.ok(at('endPassHere(eventId)') < at('ourServerAnswers(WAITS_MS)'));
   assert.ok(at('endPassHere(eventId)') < at('eraseSavedPages(path)'));
   assert.ok(at('if (!ended) return') < at('setOut(path'), 'signed out is said without being true');
+});
+
+test('the cookie page names both, with the days the code keeps them', () => {
+  const page = readFileSync(join(process.cwd(), 'app/(shell)/cookies/page.tsx'), 'utf8');
+  const row = (name: string) => page.slice(page.indexOf(`name: '${name}…'`)).split('  },')[0]!;
+  assert.match(row(PASS_HERE_PREFIX), /keeps: '60 days'/);
+  assert.equal(gs.GUEST_SESSION_COOKIE_MAX_AGE_SECONDS, 60 * 86_400);
+  assert.match(row(PASS_LEFT_PREFIX), /keeps: '1 day'/);
+  assert.equal(PASS_LEFT_SECONDS, 86_400);
 });

@@ -36,7 +36,8 @@ import { formatPhp } from '@/lib/orders';
 import { formatCentavosPhp } from '@/lib/php';
 import type { WhatsNewCard } from '@/lib/vendor-overview';
 import { formatCount } from '@/lib/format-number';
-import { dateChangeShort, type TodayRowWords } from '@/lib/supplier-today';
+import { changeOrderAmountPhrase } from '@/lib/change-order-notice';
+import { dateChangeShort, todayRowTarget, type TodayRowWords } from '@/lib/supplier-today';
 import { RowIcon, TodayRow, nextHref } from './supplier-today-first-screen';
 import { SupplierOpenRow } from './supplier-open-row';
 import { EventLinesBody, InquiryAnswers } from './event-lines';
@@ -178,6 +179,8 @@ const CARD_KIND: Record<
     Amber — a question on a deadline (3 days), like the booking ask; the real
     tokens (`--sn-warning` fill, `--sn-warning-deep` text), never `--sn-warn`.
   */
+  later_payment: { accent: 'var(--sn-success)', eye: 'var(--sn-success)', eyebrow: 'A payment to confirm' },
+  change_order: { accent: 'var(--sn-warning)', eye: 'var(--sn-warning-deep)', eyebrow: 'A change to answer' },
   date_change: {
     accent: 'var(--sn-warning)',
     eye: 'var(--sn-warning-deep)',
@@ -583,6 +586,8 @@ function FeedCard({
         <QuoteDraftBody card={card} />
       ) : card.kind === 'contract_draft' ? (
         <ContractDraftBody card={card} />
+      ) : card.kind === 'later_payment' || card.kind === 'change_order' ? (
+        <ActionButton tone="brand" icon={<ArrowRight {...ico} />} label="Open" name={`Open ${card.coupleName}`} href={nextHref(todayRowTarget(card, Date.now()))} className={TAP} />
       ) : (
         <DisputeBody card={card} />
       )}
@@ -930,6 +935,132 @@ export function DeleteRequestBody({
   );
 }
 
+/** What the couple says they paid, how, and their receipt: the first payment and a later one read the same. */
+function LoggedPayment({ amountPhp, method, receiptUrl }: { amountPhp: number | null; method: string | null; receiptUrl: string | null }) {
+  return (
+    <>
+      {/* 💸 AMOUNT · METHOD (supplier dashboard v13, "Payment logged = amount · method · receipt"): their own words,
+          drawn only when they said them — never a ₱0 standing in for an amount nobody wrote. */}
+      {amountPhp || method ? (
+        <dl className="mt-2 grid grid-cols-2 gap-x-4" data-lock-logged="">
+          {amountPhp ? (
+            <div>
+              <dt className={SHEET_LABEL}>Amount</dt>
+              <dd className="text-[15px] tabular-nums text-ink">{formatPhp(amountPhp)}</dd>
+            </div>
+          ) : null}
+          {method ? (
+            <div>
+              <dt className={SHEET_LABEL}>How</dt>
+              <dd className="text-[15px] text-ink">{method}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
+      {receiptUrl ? (
+        <a
+          href={receiptUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-flex min-h-11 items-center gap-3 text-sm font-semibold text-sn-accent underline-offset-2 hover:underline"
+          data-lock-receipt=""
+        >
+          {/* The receipt itself, small — tap for full size (a PDF shows its mark instead). */}
+          {/\.pdf(\?|$)/i.test(receiptUrl) ? (
+            <FileText aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={receiptUrl} alt="" className="h-14 w-14 flex-none rounded-lg object-cover" />
+          )}
+          See what they sent
+        </a>
+      ) : (
+        <p className="mt-2 text-sm text-ink/70">They attached no receipt.</p>
+      )}
+    </>
+  );
+}
+
+const YES_TO_TODAY = <input type="hidden" name="return_to" value="/vendor-dashboard" />;
+
+/** A payment after the first one: the shop says it arrived, or that it did not. */
+export function LaterPaymentBody({
+  card,
+  confirm,
+  refuse,
+}: {
+  card: Extract<WhatsNewCard, { kind: 'later_payment' }>;
+  confirm: (formData: FormData) => void | Promise<void>;
+  refuse: (formData: FormData) => void | Promise<void>;
+}) {
+  const id = <input type="hidden" name="payment_id" value={card.paymentId} />;
+  return (
+    <>
+      <p className="text-sm font-semibold text-ink">{card.coupleName}</p>
+      <p className="mt-0.5 text-sm text-ink/70">
+        {metaLine(['They say they have paid you', card.eventDate ? monthDay(card.eventDate) : null])}
+        {' · '}
+        <AgeLine since={card.recordedAt} />
+      </p>
+      <LoggedPayment amountPhp={card.amountPhp} method={card.method} receiptUrl={card.proofUrl} />
+      <NotThroughForm action={confirm} className="mt-3">
+        {id}
+        <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Yes, it arrived" pendingLabel="Confirming…" />
+      </NotThroughForm>
+      <Fold data="answer-no" title="It hasn’t reached you?" className="mt-1">
+        <NotThroughForm action={refuse} className="mb-1 flex flex-wrap items-center gap-2">
+          {id}
+          <input
+            type="text"
+            name="reason"
+            maxLength={200}
+            placeholder="Why? (optional — they see this)"
+            className="h-11 min-w-0 flex-1 rounded-full border px-4 text-sm"
+            style={{ borderColor: 'var(--sn-line)' }}
+          />
+          <SupplierSubmit tone="danger" icon={<X {...ico} />} label="It never arrived" pendingLabel="Sending…" />
+        </NotThroughForm>
+      </Fold>
+    </>
+  );
+}
+
+/** The couple proposed a change to the agreed booking: what it is, what it does to the total, and the two answers. */
+export function ChangeOrderBody({
+  card,
+  answer,
+}: {
+  card: Extract<WhatsNewCard, { kind: 'change_order' }>;
+  answer: (formData: FormData) => void | Promise<void>;
+}) {
+  const money = changeOrderAmountPhrase(card.deltaPhp);
+  const form = (decision: 'accept' | 'decline', submit: ReactNode) => (
+    <NotThroughForm action={answer} className="contents">
+      <input type="hidden" name="event_id" value={card.eventId} />
+      <input type="hidden" name="change_order_id" value={card.changeOrderId} />
+      <input type="hidden" name="decision" value={decision} />
+      {YES_TO_TODAY}
+      {submit}
+    </NotThroughForm>
+  );
+  return (
+    <div data-change-order-ask="">
+      <p className="text-sm font-semibold text-ink">{card.title?.trim() || 'A change to the booking'}</p>
+      <p className="mt-0.5 text-sm text-ink/70">
+        {metaLine([card.coupleName, card.eventDate ? monthDay(card.eventDate) : null])}
+        {' · '}
+        <AgeLine since={card.askedAt} />
+      </p>
+      {money ? <p className="mt-2 text-[15px] tabular-nums text-ink">{`It ${money}.`}</p> : null}
+      {card.description?.trim() ? <p className="mt-1 whitespace-pre-line text-sm text-ink/75">{card.description.trim()}</p> : null}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {form('accept', <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Accept" pendingLabel="Accepting…" />)}
+        {form('decline', <SupplierSubmit tone="neutral" icon={<X {...ico} />} label="Decline" pendingLabel="Declining…" />)}
+      </div>
+    </div>
+  );
+}
+
 /**
  * SOMEBODY SAYS THEY PAID YOU — and now the row can say NO.
  *
@@ -968,12 +1099,6 @@ export function LockBody({
     'They say they have made your first payment',
     card.eventDate ? monthDay(card.eventDate) : null,
   ]);
-  // A local binding, not `card.proofUrl` inline: narrowing a nullable PROPERTY
-  // inside JSX did not survive here (`string | null` reached an `href` that takes
-  // `string | undefined`), and the typecheck said so. A const narrows once and
-  // reads better than a non-null assertion, which would have silenced the one
-  // check that noticed.
-  const receiptUrl = card.proofUrl;
   return (
     <>
       <p className="text-sm font-semibold text-ink">{card.coupleName}</p>
@@ -982,44 +1107,7 @@ export function LockBody({
         {' · '}
         <AgeLine since={card.recordedAt} />
       </p>
-      {/* 💸 AMOUNT · METHOD (supplier dashboard v13, "Payment logged = amount · method · receipt"): their own words,
-          drawn only when they said them — never a ₱0 standing in for an amount nobody wrote. */}
-      {card.amountPhp || card.method ? (
-        <dl className="mt-2 grid grid-cols-2 gap-x-4" data-lock-logged="">
-          {card.amountPhp ? (
-            <div>
-              <dt className={SHEET_LABEL}>Amount</dt>
-              <dd className="text-[15px] tabular-nums text-ink">{formatPhp(card.amountPhp)}</dd>
-            </div>
-          ) : null}
-          {card.method ? (
-            <div>
-              <dt className={SHEET_LABEL}>How</dt>
-              <dd className="text-[15px] text-ink">{card.method}</dd>
-            </div>
-          ) : null}
-        </dl>
-      ) : null}
-      {receiptUrl ? (
-        <a
-          href={receiptUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-2 inline-flex min-h-11 items-center gap-3 text-sm font-semibold text-sn-accent underline-offset-2 hover:underline"
-          data-lock-receipt=""
-        >
-          {/* The receipt itself, small — tap for full size (a PDF shows its mark instead). */}
-          {/\.pdf(\?|$)/i.test(receiptUrl) ? (
-            <FileText aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={receiptUrl} alt="" className="h-14 w-14 flex-none rounded-lg object-cover" />
-          )}
-          See what they sent
-        </a>
-      ) : (
-        <p className="mt-2 text-sm text-ink/70">They attached no receipt.</p>
-      )}
+      <LoggedPayment amountPhp={card.amountPhp ?? null} method={card.method ?? null} receiptUrl={card.proofUrl} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <NotThroughForm action={confirmLock} className="contents">
           <input type="hidden" name="event_id" value={card.eventId} />

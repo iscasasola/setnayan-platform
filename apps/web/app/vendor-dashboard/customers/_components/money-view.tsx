@@ -63,6 +63,8 @@ export type MoneyViewData = {
   rows: Paged<MoneyRow>;
   /** Instalments still to come in, any window. */
   openCount: number;
+  /** Payments a couple logged that this shop has not answered. Null = not read. */
+  toConfirm: number | null;
   /** Where a row goes — the customer's card. */
   rowHref: (eventId: string) => string;
   /** This list's own pager param, and every other param to keep. */
@@ -138,6 +140,18 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
           </div>
         )}
       </section>
+
+      {/* ── WAITING FOR YOUR YES ── */}
+      {data.toConfirm === null ? (
+        <DatesRow data="money-to-confirm-unread" title="Payments waiting for you couldn't load" line="Open Today to see them" href="/vendor-dashboard" />
+      ) : data.toConfirm > 0 ? (
+        <DatesRow
+          data="money-to-confirm"
+          title={`${formatCount(data.toConfirm)} ${data.toConfirm === 1 ? 'payment waits' : 'payments wait'} for you to confirm`}
+          line="Not counted as received yet"
+          href="/vendor-dashboard"
+        />
+      ) : null}
 
       {/* ── NEXT IN ▾ — one row per instalment still to come in ── */}
       {totals && totals.bookings > 0 ? (

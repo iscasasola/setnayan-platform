@@ -38,6 +38,8 @@ const QuickGroup = createContext<Group | null>(null);
 const DONE_WORD: Readonly<Record<string, string>> = {
   review: '✓ Reply posted',
   lock: '✓ Saved',
+  later_payment: '✓ Saved',
+  change_order: '✓ Saved',
   date_change: '✓ Saved',
   mark_complete: '✓ Saved',
   meeting: '✓ Saved',

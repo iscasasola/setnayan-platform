@@ -182,6 +182,8 @@ export type SupplierReplyActions = {
   refusePayment: (formData: FormData) => Promise<void>;
   applySurcharge: (formData: FormData) => Promise<void>;
   holdPrice: (formData: FormData) => Promise<void>;
+  /** A change the couple asked for on an agreed booking (`vendorRespondChangeOrder`). */
+  answerChange?: (formData: FormData) => Promise<void>;
   /**
    * The answer to a booking ask, on the accepted quote card (2026-09-19) —
    * `vendorAgreeToLock` / `vendorDeclineLock`, the same two actions the
@@ -342,6 +344,45 @@ export function ReplyControls({ reply, ctx }: { reply: DecisionReply; ctx: Reply
             </SubmitButton>
           </NotThroughForm>
           <NotThroughForm action={respondAmendmentFromChat}>
+            {hidden}
+            <input type="hidden" name="decision" value="decline" />
+            <SubmitButton className={QUIET} pendingLabel="Declining…">
+              Decline
+            </SubmitButton>
+          </NotThroughForm>
+        </div>
+      );
+    }
+
+    case 'change_order': {
+      const answer = ctx.supplierActions?.answerChange;
+      // The host answers where the change, its amount and its new due date are all shown.
+      if (!answer) {
+        return (
+          <div className="mt-2.5">
+            <Link href={`/dashboard/${ctx.eventId}/vendors/${reply.eventVendorId}/workspace?tab=payments`} className={PRIMARY}>
+              See the change
+            </Link>
+          </div>
+        );
+      }
+      const hidden = (
+        <>
+          <input type="hidden" name="event_id" value={ctx.eventId} />
+          <input type="hidden" name="change_order_id" value={reply.changeOrderId} />
+          <input type="hidden" name="return_to" value={ctx.returnPath} />
+        </>
+      );
+      return (
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <NotThroughForm action={answer}>
+            {hidden}
+            <input type="hidden" name="decision" value="accept" />
+            <SubmitButton className={PRIMARY} pendingLabel="Accepting…">
+              Accept
+            </SubmitButton>
+          </NotThroughForm>
+          <NotThroughForm action={answer}>
             {hidden}
             <input type="hidden" name="decision" value="decline" />
             <SubmitButton className={QUIET} pendingLabel="Declining…">

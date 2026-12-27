@@ -98,6 +98,7 @@ import { isCanonicalService, VENDOR_CATEGORY_LABEL, type VendorCategory } from '
 import { PAX_UNREAD, PAX_UNREAD_WORDS, priceablePax, resolveLivePax, fetchVendorPaxProposals } from '@/lib/pax';
 import { standingQuoteFollowsGuestList } from '@/lib/quote-pax-follow.server';
 import {
+  fetchThreadChangeOrders,
   fetchThreadPayments,
   paxProposalsToGuestCounts,
   fetchLiveQuoteTotalPhp,
@@ -109,7 +110,7 @@ import {
 } from '@/lib/vendor-service-payment-schedules.server';
 import { acceptPaxSurcharge, declinePaxSurcharge } from './pax-actions';
 import { confirmVendorPayment, refuseVendorPayment } from './pay-confirm-actions';
-import { vendorAgreeToLock, vendorDeclineLock, vendorWaitlistTheAsk } from '../../clients/[eventId]/actions';
+import { vendorAgreeToLock, vendorDeclineLock, vendorRespondChangeOrder, vendorWaitlistTheAsk } from '../../clients/[eventId]/actions';
 import { readDayCheck } from '@/lib/day-check.server';
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
 import {
@@ -899,6 +900,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       eventId: thread.event_id,
       vendorProfileId: profile.vendor_profile_id,
     }),
+    fetchThreadChangeOrders({ adminClient: paxAdmin, eventId: thread.event_id, vendorProfileId: profile.vendor_profile_id }),
   ]);
 
   // Service/category of the inquiry — the first recorded interest chip (the
@@ -1229,7 +1231,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     paxProposals,
     dateDemand,
     railStage,
-    [decisionPayments, liveQuoteTotalPhp],
+    [decisionPayments, liveQuoteTotalPhp, decisionChangeOrders],
     railService,
     budgetBands,
     lockHandshake,
@@ -1999,6 +2001,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     refusePayment: refuseVendorPayment,
     applySurcharge: acceptPaxSurcharge,
     holdPrice: declinePaxSurcharge,
+    answerChange: vendorRespondChangeOrder,
     // The answer to a booking ask — the SAME two actions the Overview and the client page post (2026-09-19).
     agreeLock: vendorAgreeToLock,
     declineLock: vendorDeclineLock,
@@ -2572,6 +2575,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             eventDate={event?.event_date ?? null}
             standing={threadStanding}
             decisionPayments={decisionPayments}
+            decisionChangeOrders={decisionChangeOrders}
             decisionGuestCounts={decisionGuestCounts}
             initialView={initialView}
             // 💬 ONE CHAT THAT HOLDS EVERYTHING (owner 19 Nov 2026) — only inside the client page: the strip on top, the
@@ -2681,8 +2685,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           },
           payments: decisionPayments,
           guestCounts: decisionGuestCounts,
+          changeOrders: decisionChangeOrders ?? [],
         })}
-        partial={versions == null || decisionCards.refused}
+        partial={versions == null || decisionChangeOrders === null || decisionCards.refused}
         reply={{
           threadId,
           eventId: thread.event_id,

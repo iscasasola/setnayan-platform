@@ -84,7 +84,7 @@ for (const [delta, total, left] of [[12000, 48000, 30000], [-6000, 30000, 12000]
     assert.deepEqual([v.agreedPhp, v.paidPhp, v.collectPhp], [total, 18000, left]);
     for (const viewer of ['couple', 'vendor'] as const) {
       const { history: h } = await read(viewer);
-      assert.ok(h.state === 'rows');
+      assert.ok(h?.state === 'rows');
       assert.deepEqual([h.totalCentavos, h.paidCentavos, h.remainingCentavos], [total * 100, 1_800_000, left * 100], viewer);
     }
   });
@@ -108,7 +108,7 @@ test('a total that could not be read is not said, and nothing is called due or p
     book(12000);
     refuse = table;
     const m = await read('couple');
-    assert.ok(m.history.state === 'rows');
+    assert.ok(m.history?.state === 'rows');
     assert.equal(m.history.totalCentavos, null, table);
     assert.equal(m.history.summary, '₱18,000 paid', table);
     assert.equal(m.step.kind, 'unknown', table);
@@ -119,6 +119,6 @@ test('a viewer who is not shown the price keeps the quote’s', async () => {
   book(null);
   shown = false;
   const m = await read('couple');
-  assert.ok(m.history.state === 'rows');
+  assert.ok(m.history?.state === 'rows');
   assert.equal(m.history.totalCentavos, 3_600_000);
 });

@@ -1,6 +1,8 @@
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { MAIN_LINE_FACTS, mainLineOf } from '@/lib/package-part';
+import { logQueryError } from '@/lib/supabase/error-detect';
 
 /**
  * Resolve THIS shop's `event_vendors` row on an event, scoped by the caller's
@@ -41,11 +43,14 @@ export async function resolveOwnBookingId(
   vendorProfileId: string,
 ): Promise<string | null> {
   const admin = createAdminClient();
-  const { data } = await admin
+  const { data, error } = await admin
     .from('event_vendors')
-    .select('vendor_id')
+    .select(`vendor_id, ${MAIN_LINE_FACTS}`)
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId)
-    .maybeSingle();
-  return (data as { vendor_id?: string } | null)?.vendor_id ?? null;
+    .order('package_role', { ascending: true, nullsFirst: true })
+    .limit(50);
+  if (error) logQueryError('resolveOwnBookingId', error, { event_id: eventId }, 'graceful_degrade');
+  // A package is several rows: what the shop asks, changes or hands over is on its main line.
+  return mainLineOf(data)?.vendor_id ?? null;
 }

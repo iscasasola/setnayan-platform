@@ -184,7 +184,7 @@ import { fetchVendorBudgetSummary } from '@/lib/budget';
 import { agreedTotalNow } from '@/lib/agreed-total-and-its-changes';
 import { followFromRows, guestFollowLine } from '@/lib/claimed-per-guest-follow';
 import { readPublishedMethodsForCouple } from '@/lib/vendor-payment-methods.server';
-import type { CouplePayMethodsState } from '@/lib/deposit-pay-step';
+import { depositStepHref, type CouplePayMethodsState } from '@/lib/deposit-pay-step';
 import type { CoupleFacingMethod } from '@/lib/vendor-payment-methods';
 import {
   fetchPlanForCouple,
@@ -1513,6 +1513,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const itemizationDoor = paymentDoor({
     isMarketplaceVendor: Boolean(ev.marketplace_vendor_id),
     depositRecordedAt: ev.deposit_recorded_at,
+    partOfPackage: bookedMoney.step.kind === 'part_of_package',
   });
   const showManualCosting = manualCostingEditorShown({
     isMarketplaceVendor: Boolean(ev.marketplace_vendor_id),
@@ -2046,6 +2047,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   ) : null;
   // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.
   const paymentsNotTracked = bookedMoney.step.kind === 'not_tracked';
+  // 📦 A line of a booked package: paid on its main line, which only a host is led to.
+  const paidOnMainLine = bookedMoney.step.kind === 'part_of_package' ? bookedMoney.step.part : null;
   const statusSection = (
       <section id="payments" aria-label="Payment" className="space-y-1">
         <PaymentAsksCard
@@ -2081,6 +2084,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
           requestedTermsUnreadable={acceptedQuoteUnreadable}
           step={bookedMoney.step}
+          mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}
           history={bookedMoney.history}
           logInSheet
         />
@@ -2090,7 +2094,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           no real per-booking plan exists (`paymentScheduleSource`), so one booking never shows two schedules with two
           different amounts.
         */}
-        {!paymentsNotTracked && scheduleSource === 'quote' && acceptedQuote ? (
+        {!paymentsNotTracked && !paidOnMainLine && scheduleSource === 'quote' && acceptedQuote ? (
           <TemplateSection
             label={quoteSchedule.label}
             right={scheduleTotalCentavos !== null ? <b className={TEMPLATE_MONEY}>Total {pesoFromCentavos(scheduleTotalCentavos)}</b> : undefined}

@@ -17,6 +17,7 @@
  *
  * A refused read returns `{ ok: false }` and the card says "Couldn't load" — never an empty list dressed as "none yet".
  */
+import { MAIN_LINE_FACTS, mainLineOf } from '@/lib/package-part';
 import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { mayAnswerQuotes, mayProposePrice } from '@/lib/quote-answer-right';
 import { createClient } from '@/lib/supabase/client';
@@ -499,15 +500,16 @@ export async function loadLogPaymentTarget(threadId: string): Promise<
   const t = thread as { event_id: string; vendor_profile_id: string };
   const { data, error } = await supabase
     .from('event_vendors')
-    .select('vendor_id, category, vendor_name')
+    .select(`vendor_id, category, vendor_name, ${MAIN_LINE_FACTS}`)
     .eq('event_id', t.event_id)
     .eq('marketplace_vendor_id', t.vendor_profile_id)
-    .limit(1)
-    .maybeSingle();
+    .order('package_role', { ascending: true, nullsFirst: true })
+    .limit(50);
+  const row = mainLineOf(data);
   // Not on the event's supplier list yet: an honest "nothing to log against", not a refusal.
-  if (!error && !data) return { ok: true, eventId: t.event_id, vendorId: null };
-  if (error || !data) return refused('log payment · booking', error);
-  const r = data as { vendor_id: string; category: string | null; vendor_name: string | null };
+  if (!error && !row) return { ok: true, eventId: t.event_id, vendorId: null };
+  if (error || !row) return refused('log payment · booking', error);
+  const r = row as { vendor_id: string; category: string | null; vendor_name: string | null };
   return { ok: true, eventId: t.event_id, vendorId: r.vendor_id, toCoordinator: needsCoordinatorAgree(r.category), supplierName: r.vendor_name ?? 'your supplier' };
 }
 

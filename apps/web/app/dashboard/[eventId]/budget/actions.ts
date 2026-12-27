@@ -7,6 +7,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
+import { packageLinePaymentRefusal } from '@/lib/package-part.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { emitNotification } from '@/lib/notification-emit';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
@@ -543,6 +544,10 @@ export async function logPayment(formData: FormData) {
   // is booked and settled as the couple sees it. Never a word about a fee (R12).
   const notYet = await coupleMoneyNotYet(createAdminClient(), vendorId, isLockHandshakeEnabled());
   if (notYet) throw new Error(notYet);
+
+  // 📦 A line of a booked package is paid on the package's main line (`lib/package-part.ts`).
+  const onMainLine = await packageLinePaymentRefusal(createAdminClient(), vendorId);
+  if (onMainLine) throw new Error(onMainLine);
 
   // The form names an instalment only where it asks; else the one this payment finishes.
   scheduleInstanceSeq ??= await installmentForPayment(supabase, eventId, vendorId, amount);

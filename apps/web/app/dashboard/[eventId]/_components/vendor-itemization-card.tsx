@@ -1008,7 +1008,7 @@ function PaymentSection({
       </header>
       {payments.length === 0 ? (
         <p className="py-2 text-sm text-ink/70">
-          {notTracked ? WORKED_YOUR_EVENT_LINE : readOnly ? 'No payments logged yet.' : 'No payments logged yet — record one below as soon as money moves.'}
+          {notTracked ? WORKED_YOUR_EVENT_LINE : readOnly || paymentDoor === 'main_line' ? 'No payments logged yet.' : 'No payments logged yet — record one below as soon as money moves.'}
         </p>
       ) : (
         <ul className="divide-y divide-ink/10">
@@ -1017,7 +1017,7 @@ function PaymentSection({
             // The supplier's answer, not the note written the day it was logged: a confirmed first payment still read
             // "waiting for the supplier to confirm", and a refused one stood in green (walk, 24 Dec 2026).
             const standing = paymentStanding({
-              onSetnayan: paymentDoor === 'amount_to_pay',
+              onSetnayan: paymentDoor === 'amount_to_pay' || paymentDoor === 'main_line',
               vendorConfirmedAt: p.vendor_confirmed_at,
               paymentRefusedAt: p.payment_refused_at,
             });
@@ -1085,7 +1085,7 @@ function PaymentSection({
           confirm) and later ones through `logPayment`. Logging here as well was
           a second door: a first payment logged here counted as Paid, held
           nothing, and left the first payment still owed. */}
-      {notTracked || readOnly ? null : paymentDoor === 'amount_to_pay' ? (
+      {notTracked || readOnly || paymentDoor === 'main_line' ? null : paymentDoor === 'amount_to_pay' ? (
         <div className="space-y-1.5 border-t border-ink/10 pt-3 text-sm text-ink/70">
           <p>
             Payments to {vendorName} are recorded under Amount to pay, which shows

@@ -50,6 +50,8 @@ export type PaySheetData = {
   requestedFirstPaymentSentence: string | null;
   requestedTermsUnreadable: boolean;
   step: MoneyStep;
+  /** 📦 A line of a booked package: where it is paid, for a host. */
+  mainLineHref?: string | null;
   history: PaymentHistory | null;
 };
 

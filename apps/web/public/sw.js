@@ -147,6 +147,8 @@ const SHELL_ASSETS = [
   '/manifest.json',
   '/icon-192.svg',
   '/icon-512.svg',
+  // The mark in every page's header. A page kept for no signal may be opened before the picture itself was kept.
+  '/brand/setnayan-mark.svg',
   '/offline.html',
 ];
 
@@ -437,7 +439,15 @@ async function cacheFirst(cacheName, request) {
     recordAccess(cacheName, request.url);
     return cached;
   }
-  const response = await fetch(request);
+  let response;
+  try {
+    response = await fetch(request);
+  } catch (err) {
+    // No signal: a file kept since the install (SHELL_ASSETS — the header's mark) answers. Nothing kept: as before.
+    const shell = await caches.match(request);
+    if (shell) return shell;
+    throw err;
+  }
   if (response && response.ok) {
     cache.put(request, response.clone()).then(() => {
       recordAccess(cacheName, request.url);

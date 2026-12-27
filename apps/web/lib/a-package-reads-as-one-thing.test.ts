@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { moneyStep, moneyStepLine } from './accepted-quote-terms';
+import { pricedInPackageWords } from './package-part';
 import { NO_NEW_QUOTE, noNewQuoteOf } from './no-new-quote-words';
 
 const src = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf8').replace(/\s+/g, ' ');
@@ -45,4 +47,28 @@ test('the state of a supplier on the list wraps on a phone instead of being cut'
   const list = src('app', 'dashboard', '[eventId]', 'vendors', '_components', 'my-list.tsx');
   const line = list.slice(list.indexOf('TONE_CLASS[LIST_STATE_TONE[r.state]]') - 80, list.indexOf('TONE_CLASS[LIST_STATE_TONE[r.state]]'));
   assert.doesNotMatch(line, /truncate/);
+});
+
+test('a package with no payment dates says so, and says nothing of it beside its plan', () => {
+  const T = '2026-12-01T00:00:00Z';
+  const step = moneyStep({
+    booked: true, terms: null, ofPackage: true, today: '2026-12-27',
+    deposit: { recordedAt: T, acknowledgedAt: T, declinedAt: null },
+    ledger: { count: 1, paidCentavos: 2300000, recordedFirstCentavos: 2000000 },
+  });
+  assert.equal(moneyStepLine(step, 'couple', 'Lantern Table'), 'First payment confirmed. This package has no payment dates yet. Record each payment as you make it, or ask Lantern Table when payments are due.');
+  assert.equal(moneyStepLine(step, 'vendor', 'the couple'), 'First payment confirmed. This package has no payment dates yet. You can ask for a payment when one is due.');
+  assert.equal(moneyStepLine(step, 'couple', 'Lantern Table', { planShown: true }), 'First payment confirmed.');
+  const logged = moneyStep({ booked: true, terms: null, ofPackage: true, deposit: { recordedAt: null, acknowledgedAt: null, declinedAt: null }, ledger: { count: 1, paidCentavos: 100, recordedFirstCentavos: null } });
+  assert.equal(moneyStepLine(logged, 'couple', 'Lantern Table', { planShown: true }), null);
+  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '_components', 'pay-sheet.tsx'), /planShown: state\.data\.scheduleSource === 'plan'/);
+  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /planShown=\{scheduleSource === 'plan'\}/);
+});
+
+test('a line of a booked package asks for no price, and none is saved on it', () => {
+  assert.equal(pricedInPackageWords({ packageName: 'Garden table', main: null }), 'Its price is in Garden table, on the package’s main line.');
+  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /paymentModeSection = !showManualCosting \|\| paidOnMainLine \? quoteCostingSection/);
+  const save = src('app', 'dashboard', '[eventId]', 'vendors', 'actions.ts');
+  assert.match(save, /if \(parts === null\) throw new Error\([^)]*nothing was saved/);
+  assert.match(save, /if \(parts\.has\(vendorId\)\) quoteSettlesPrice = true;/);
 });

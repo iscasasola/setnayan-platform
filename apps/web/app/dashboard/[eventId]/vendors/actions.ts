@@ -36,7 +36,7 @@ import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
-import { packageLinePaymentRefusal } from '@/lib/package-part.server';
+import { packageLinePaymentRefusal, readPackageParts } from '@/lib/package-part.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
@@ -290,6 +290,13 @@ export async function updateVendorCosts(formData: FormData) {
       isMarketplaceVendor: true,
       acceptedQuote: acceptedQuoteTerms((quoteRows ?? []) as AcceptedQuoteRow[]),
     });
+  }
+
+  // 📦 A line of a booked package is priced on the package's main line: here only the crew is written.
+  if (existingRow) {
+    const parts = await readPackageParts(createAdminClient(), { vendorIds: [vendorId] });
+    if (parts === null) throw new Error('We couldn’t check whether this supplier is part of a package, so nothing was saved. Please try again.');
+    if (parts.has(vendorId)) quoteSettlesPrice = true;
   }
 
   // Crew-meal coverage (2026-07-09): when the couple marks this vendor's crew as

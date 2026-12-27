@@ -148,6 +148,7 @@ import {
   TemplateSection,
 } from '@/app/_components/template-rows';
 import { readBookedMoney } from '@/lib/booked-money-step.server';
+import { pricedInPackageWords } from '@/lib/package-part';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { ColourAccessCard } from './_components/colour-access-card';
 import { PromoteCoordinatorCard, type PromoteCoordinatorFlash } from './_components/promote-coordinator-card';
@@ -2084,6 +2085,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
           requestedTermsUnreadable={acceptedQuoteUnreadable}
           step={bookedMoney.step}
+          planShown={scheduleSource === 'plan'}
           mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}
           history={bookedMoney.history}
           logInSheet
@@ -2677,7 +2679,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // they were a second writer of `total_cost_php` beside the quote. What is
   // left is one read-only line pointing at the quote, plus the crew fields.
   // `updateVendorCosts` enforces the same rule server-side.
-  const quoteCostingSection = acceptedQuote ? (
+  const quoteCostingSection = acceptedQuote || paidOnMainLine ? (
         <section
           aria-labelledby="costing-heading"
           className="rounded-2xl border border-ink/10 bg-raised/60 p-5 sm:p-6"
@@ -2685,7 +2687,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           <h2 id="costing-heading" className="mb-1 font-display text-lg italic text-ink">
             Costing
           </h2>
-          <p className="mb-4 text-sm text-ink/70">
+          {paidOnMainLine ? <p className="mb-4 text-sm text-ink/70">{pricedInPackageWords(paidOnMainLine)}</p> : acceptedQuote ? <p className="mb-4 text-sm text-ink/70">
             The price is set by {isHost ? 'the quote you accepted' : 'the accepted quote'}:{' '}
             <span className="font-medium text-ink">{pesoFromCentavos(acceptedQuote.totalCentavos)}</span>
             {acceptedQuote.publicId ? (
@@ -2702,7 +2704,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               </>
             ) : null}
             .{reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
-          </p>
+          </p> : null}
           <CostsForm className="space-y-3">
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="vendor_id" value={ev.vendor_id} />
@@ -2715,7 +2717,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         </section>
       ) : null;
 
-  const paymentModeSection = !showManualCosting ? quoteCostingSection : (
+  const paymentModeSection = !showManualCosting || paidOnMainLine ? quoteCostingSection : (
         <section
           aria-labelledby="costing-heading"
           className="rounded-2xl border border-ink/10 bg-raised/60 p-5 sm:p-6"

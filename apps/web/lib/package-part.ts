@@ -19,6 +19,11 @@ export function partOfPackageWords(part: PackagePart): string {
   return part.main ? `${first} It is paid on ${who ? `${who}’s` : 'the package’s'} main line.` : first;
 }
 
+/** Where that line's price is, for a page that would otherwise ask for one. */
+export function pricedInPackageWords(part: PackagePart): string {
+  return `Its price is in ${part.packageName || 'the package'}, on the package’s main line.`;
+}
+
 /** The same, on a row that has room for a few words. */
 export function partOfPackageLabel(part: PackagePart): string {
   return part.packageName ? `part of ${part.packageName}` : 'part of a package';

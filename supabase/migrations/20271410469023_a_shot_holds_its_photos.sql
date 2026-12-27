@@ -63,6 +63,16 @@ CREATE POLICY supplier_shot_photos_member_read ON public.supplier_shot_photos
     )
   );
 
+-- A seat reads it only where the couple's photos are open to that seat (20271403505218 · 20271407312786).
+DROP POLICY IF EXISTS supplier_shot_photos_seat_part ON public.supplier_shot_photos;
+CREATE POLICY supplier_shot_photos_seat_part ON public.supplier_shot_photos AS RESTRICTIVE
+  FOR SELECT TO authenticated
+  USING (event_id NOT IN (SELECT public.seat_closed_event_ids('photos')));
+DROP POLICY IF EXISTS supplier_shot_photos_helper_part ON public.supplier_shot_photos;
+CREATE POLICY supplier_shot_photos_helper_part ON public.supplier_shot_photos AS RESTRICTIVE
+  FOR SELECT TO authenticated
+  USING (event_id NOT IN (SELECT public.helper_off_event_ids('photos')));
+
 COMMENT ON TABLE public.supplier_shot_photos IS
   'A Papic photo taken for a supplier''s shot (2026-12-27): the photo and its supplier_scan_sessions row. Written only by supplier_shot_record(), in the transaction that spends the shop wallet and inserts the photo.';
 

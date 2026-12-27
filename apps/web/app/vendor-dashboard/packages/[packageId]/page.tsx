@@ -94,6 +94,7 @@ export default async function EditPackagePage({
   }
 
   let initial = EMPTY;
+  let version: string | undefined;
   let frozen = false;
 
   if (!isNew) {
@@ -126,6 +127,7 @@ export default async function EditPackagePage({
 
     frozen = bookings > 0;
     initial = read.loaded.draft;
+    version = read.loaded.version;
   }
 
   return (
@@ -135,6 +137,7 @@ export default async function EditPackagePage({
       fairWords={fairWords}
       packageId={isNew ? undefined : packageId}
       initial={initial}
+      version={version}
       frozen={frozen}
       canonicalServices={CANONICAL_SERVICES}
       closeHref={closeHref}

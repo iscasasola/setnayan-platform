@@ -4,6 +4,7 @@
  * deleted is said once (`./lost.ts`). The one wording for the Event Hub's line, the lost note and the question before a
  * sign-out.
  */
+import { formatCount } from '../format-number';
 import { formatPapicDayInWords } from '../papic-window';
 import type { Lost } from './lost';
 import { SHOT_TTL_MS, agesOut, phaseDone, shotLandedForTheChip, type QueuedShot } from './schedule';
@@ -34,7 +35,7 @@ const dayWords = (ms: number, nowMs: number) => formatPapicDayInWords(manilaDay(
 function things(photos: number, videos: number): string {
   const n = photos + videos;
   const word = videos === 0 ? 'photo' : photos === 0 ? 'video' : null;
-  return word ? `${n} ${word}${n === 1 ? '' : 's'}` : `${n} photos and videos`;
+  return word ? `${formatCount(n)} ${word}${n === 1 ? '' : 's'}` : `${formatCount(n)} photos and videos`;
 }
 const countOf = (shots: readonly Waiting[]) => {
   const videos = shots.filter((s) => s.media === 'clip').length;

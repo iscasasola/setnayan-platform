@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { readWhole } from '@/lib/read-whole';
 
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -38,14 +39,15 @@ export default async function KwentoAssignmentsPage({ params }: Props) {
       .from('kwento_assignments')
       .select('assignment_id, moment_key, assigned_guest_id, nudge_count')
       .eq('event_id', eventId),
-    admin
+    readWhole(() => admin
       .from('guests')
-      .select('guest_id, first_name, display_name, entry_source, passed_away, represented_by_guest_id')
+      .select('guest_id, first_name, display_name, entry_source, passed_away, represented_by_guest_id', { count: 'exact' })
       .eq('event_id', eventId)
       .is('deleted_at', null)
       // B-01: public.rsvp_status has no 'confirmed'; a guest who said yes is 'attending' (guard: lib/a-guest-read-filters-on-a-real-rsvp-value.test.ts).
       .eq('rsvp_status', 'attending')
-      .order('first_name', { ascending: true }),
+      .order('first_name', { ascending: true })
+      .order('guest_id')),
   ]);
   if (assignmentsError) {
     logQueryError('AlaalaAssignmentsPage.assignments', assignmentsError, { event_id: eventId }, 'graceful_degrade');

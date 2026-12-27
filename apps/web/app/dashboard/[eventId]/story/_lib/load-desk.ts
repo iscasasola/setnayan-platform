@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readWhole } from '@/lib/read-whole';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { guestColumnsActive } from '@/lib/guest-columns-gate';
 import { bylineFor } from '@/lib/guest-columns';
@@ -158,11 +159,14 @@ export async function loadDesk(
       fallback order below is PORTED from the shipped public reader rather than
       re-invented, so the desk and the story agree on what a person is called.
     */
-    const { data, error } = await admin
-      .from('guests')
-      .select('guest_id, display_name, first_name, last_name')
-      .eq('event_id', eventId)
-      .is('deleted_at', null);
+    const { data, error } = await readWhole(() =>
+      admin
+        .from('guests')
+        .select('guest_id, display_name, first_name, last_name', { count: 'exact' })
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        .order('guest_id'),
+    );
     if (error) {
       logQueryError('storyDesk.guestNames', error, { event_id: eventId }, 'graceful_degrade');
       unreadable.push('your guests’ names');

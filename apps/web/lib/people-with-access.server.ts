@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readWhole } from '@/lib/read-whole';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { planGroupLabelForCategory } from '@/lib/lock-impact-inputs';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
@@ -53,13 +54,16 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       .eq('event_id', eventId)
       .is('removed_at', null)
       .order('created_at', { ascending: true }),
-    admin
-      .from('guests')
-      // The canonical guest-name read (`ENTOURAGE_COLUMNS`) — never a narrower copy.
-      .select(ENTOURAGE_COLUMNS)
-      .eq('event_id', eventId)
-      .is('deleted_at', null)
-      .order('first_name', { ascending: true }),
+    readWhole(() =>
+      admin
+        .from('guests')
+        // The canonical guest-name read (`ENTOURAGE_COLUMNS`) — never a narrower copy.
+        .select(ENTOURAGE_COLUMNS, { count: 'exact' })
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        .order('first_name', { ascending: true })
+        .order('guest_id'),
+    ),
     admin
       .from('event_vendors')
       .select('vendor_id, vendor_name, category, status, marketplace_vendor_id')

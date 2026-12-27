@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readWhole } from '@/lib/read-whole';
 import type { GuestRole } from '@/lib/guests';
 import type { SponsorInvitationStatus, SponsorSide, SponsorTier } from '@/lib/event-sponsors';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -146,13 +147,16 @@ export function sponsorsFromGuests(rows: readonly SponsorGuestRow[]): GuestSpons
 /** The guest list's sponsors for one event, or `null` when the read was refused (the page says so — never "0 of N"). */
 export async function readEventSponsorGuests(client: SupabaseClient, eventId: string): Promise<GuestSponsor[] | null> {
   const roles = SPONSOR_GUEST_ROLES.join(',');
-  const { data, error } = await client
-    .from('guests')
-    .select(SPONSOR_GUEST_FIELDS)
-    .eq('event_id', eventId)
-    .is('deleted_at', null)
-    .or(`role.in.(${roles}),extra_roles.ov.{${roles}}`)
-    .order('created_at', { ascending: true });
+  const { data, error } = await readWhole(() =>
+    client
+      .from('guests')
+      .select(SPONSOR_GUEST_FIELDS, { count: 'exact' })
+      .eq('event_id', eventId)
+      .is('deleted_at', null)
+      .or(`role.in.(${roles}),extra_roles.ov.{${roles}}`)
+      .order('created_at', { ascending: true })
+      .order('guest_id'),
+  );
   if (error) {
     logQueryError('readEventSponsorGuests', error, { event_id: eventId }, 'graceful_degrade');
     return null;

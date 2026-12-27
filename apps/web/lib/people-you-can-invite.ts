@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createClient } from '@/lib/supabase/server';
+import { readWhole } from '@/lib/read-whole';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { getPeopleRoster } from '@/lib/people-roster';
@@ -103,11 +104,9 @@ export async function getPeopleYouCanInvite(
   // hidden, so a host who cannot find somebody learns why.
   const here = new Set<string>();
   {
-    const { data, error } = await supabase
-      .from('guests')
-      .select('first_name, last_name')
-      .eq('event_id', eventId)
-      .is('deleted_at', null);
+    const { data, error } = await readWhole(() =>
+      supabase.from('guests').select('first_name, last_name', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id'),
+    );
     if (error) {
       logQueryError('getPeopleYouCanInvite.here', error, { eventId }, 'graceful_degrade');
       partial = true;

@@ -1,4 +1,5 @@
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { readWhole } from '@/lib/read-whole';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { startAhead } from '@/lib/start-ahead';
 import { REVEAL_LIBRARY } from '@/app/[slug]/_components/reveal/reveal-templates';
@@ -273,12 +274,8 @@ export default async function WebsiteEditorPage({
         .eq('event_id', eventId)
         .maybeSingle(),
     ));
-    const roleRowsRead = startAhead(Promise.resolve(
-      supabase
-        .from('guests')
-        .select('role')
-        .eq('event_id', eventId)
-        .is('deleted_at', null),
+    const roleRowsRead = startAhead(readWhole(() =>
+      supabase.from('guests').select('role', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id'),
     ));
     const entourageRead = startAhead(Promise.resolve(
       supabase

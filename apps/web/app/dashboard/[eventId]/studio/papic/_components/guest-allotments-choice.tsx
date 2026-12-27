@@ -1,4 +1,5 @@
 import { PapicStayForm } from './papic-stay-form';
+import { readWhole } from '@/lib/read-whole';
 // 🔒 THE READ BELOW IS SERVER-SIDE ONLY, AND IT IS ALREADY ENFORCED — this line
 // is defence in depth, not the thing that creates the property.
 //
@@ -145,21 +146,23 @@ export async function GuestAllotmentsChoice({
   const [pool, headcountResult, guestsResult, allotmentsResult] = await Promise.all([
     readEventPoolStatus(admin, eventId).catch(() => ({ ok: false as const, status: null })),
     admin.rpc(ALLOTMENT_RPC.headcount, { p_event_id: eventId }),
-    admin
-      .from('guests')
-      .select('guest_id, first_name, last_name, display_name, rsvp_status, role, extra_roles')
-      .eq('event_id', eventId)
-      .is('deleted_at', null)
-      .order('first_name', { ascending: true }),
+    readWhole(() =>
+      admin
+        .from('guests')
+        .select('guest_id, first_name, last_name, display_name, rsvp_status, role, extra_roles', { count: 'exact' })
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        .order('first_name', { ascending: true })
+        .order('guest_id'),
+    ),
     // ⛔ RLS-on and REVOKEd from anon and authenticated — unreachable from a
     // browser. This is the server-side admin client, which service_role still
     // holds, and it is the only way to show WHICH guests are named and with
     // what number. The resolver answers "what does this guest get", not "did
     // somebody choose it", so it cannot drive this list on its own.
-    admin
-      .from(ALLOTMENT_STORAGE.table)
-      .select('guest_id, ceiling_points')
-      .eq('event_id', eventId),
+    readWhole(() =>
+      admin.from(ALLOTMENT_STORAGE.table).select('guest_id, ceiling_points', { count: 'exact' }).eq('event_id', eventId).order('guest_id'),
+    ),
   ]);
 
   // 🔴 EVERY NUMBER BELOW IS ARITHMETIC OVER ALL FIVE READS. If any did not

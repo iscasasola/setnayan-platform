@@ -1,4 +1,5 @@
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { readWhole } from '@/lib/read-whole';
 import { InvitationsAreSentBy } from '@/app/dashboard/[eventId]/_components/invitations-are-sent-by';
 import { maySendInvitations } from '@/lib/host-gate';
 import { partIsClosed } from '@/lib/part-closed.server';
@@ -183,11 +184,14 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
   // below names (audit 2026-11-17). It is now said above the list.
   let rotationsUnread = false;
   try {
-    const { data: rotatedRows, error: rotatedRowsError } = await createAdminClient()
-      .from('guests')
-      .select('guest_id, qr_token_rotated_at')
-      .eq('event_id', eventId)
-      .not('qr_token_rotated_at', 'is', null);
+    const { data: rotatedRows, error: rotatedRowsError } = await readWhole(() =>
+      createAdminClient()
+        .from('guests')
+        .select('guest_id, qr_token_rotated_at', { count: 'exact' })
+        .eq('event_id', eventId)
+        .not('qr_token_rotated_at', 'is', null)
+        .order('guest_id'),
+    );
     // ⚠ guests whose invite links were rotated. Refused, the page reads as though none
     // ⚠ were, which is a claim about who can still get in.
     if (rotatedRowsError) {

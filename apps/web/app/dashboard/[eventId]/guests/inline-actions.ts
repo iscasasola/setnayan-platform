@@ -160,7 +160,7 @@ export async function setGuestRsvp(
   // One who still asks to join never stops the others: they are left as they are, and named.
   const picked = await whoStillAsks(supabase, eventId, ids);
   if (!picked.ok) return picked;
-  if (picked.may.length === 0) return { ok: false, error: picked.asking.length > 1 ? leftOutWords(picked.asking.map((a) => a.name)) : letInFirstWords(1) };
+  if (picked.may.length === 0) return { ok: false, error: letInFirstWords(picked.asking.length) };
   const leftOut = leftOutWords(picked.asking.map((a) => a.name));
   const { data: rows, error: readErr } = await supabase
     .from('guests')

@@ -8,6 +8,8 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import { AGREED_PRICE_REFUSED, agreedPriceWords } from '@/lib/agreed-price';
+import { readAgreedPriceStands } from '@/lib/agreed-price.server';
 import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
@@ -176,7 +178,7 @@ import {
 import { geocodeAddressWithCity } from '@/lib/geo';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
-import { bookingCostWrite } from '@/lib/booking-cost-write';
+import { bookingCostWrite, totalDiffers } from '@/lib/booking-cost-write';
 import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { pieceBookingIdsOf } from '@/lib/piece-seats';
 import { routes } from '@/lib/routes';
@@ -306,6 +308,17 @@ export async function updateVendorCosts(formData: FormData) {
     if (by !== 'none') quoteSettlesPrice = by === 'covered';
   }
 
+  // 🤝 A price both sides agreed to stands (lib/agreed-price.ts): the page draws it as fixed and posts none. An older
+  // page that still posts another one is told, and nothing of it is saved.
+  if (!quoteSettlesPrice && !packageSettlesPrice && existing) {
+    const stands = await readAgreedPriceStands(createAdminClient(), vendorId);
+    if (stands === null) throw new Error('We couldn’t check the price you agreed to, so nothing was saved. Please try again.');
+    if (stands) {
+      if (formData.has('total_cost_php') && totalDiffers(existing, newTotal)) throw new Error(AGREED_PRICE_REFUSED);
+      packageSettlesPrice = true;
+    }
+  }
+
   // Crew-meal coverage (2026-07-09): when the couple marks this vendor's crew as
   // fed by the event's crew-meal provider, its own crew-meal line
   // (food_allowance_php) is SUPERSEDED — nulled here so the budget rollup counts
@@ -366,7 +379,7 @@ export async function updateVendorCosts(formData: FormData) {
     .update(updatePayload)
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(agreedPriceWords(error.message) ?? error.message);
 
   revalidatePath(`/dashboard/${eventId}/vendors`, 'layout');
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');

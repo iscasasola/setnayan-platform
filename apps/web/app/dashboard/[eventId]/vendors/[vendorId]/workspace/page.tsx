@@ -37,6 +37,9 @@
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { readChangeFloor } from '@/lib/change-floor-read';
+import { AGREED_PRICE_LINE } from '@/lib/agreed-price';
+import { readAgreedPriceStands } from '@/lib/agreed-price.server';
+import { AskForAChange } from './_components/ask-for-a-change';
 import { LIMITED_HELPER_CHECK_FAILED } from '@/lib/limited-helper-gate';
 import { mayAnswerQuotes } from '@/lib/quote-answer-right';
 import { ContractsEmptyState } from '@/app/_components/contracts/contract-card';
@@ -678,6 +681,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // style; the couple raises + responds to vendor-raised orders via the RPCs.
   // The lowest the total may become, said in the form. Withheld or unread is null: nothing said, the database decides.
   const changeFloorP = readChangeFloor(supabase, ev.vendor_id);
+  const priceStandsP = readAgreedPriceStands(createAdminClient(), ev.vendor_id);
   const { data: changeOrderRows, error: changeOrderRowsError } = await supabase
     .from('vendor_change_orders')
     .select(
@@ -689,6 +693,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // ⚠ waiting — and the supplier is left waiting on an answer that never appears.
   // ⚠ The cost of this refusal falls on somebody who cannot see this page.
   const changeFloor = await changeFloorP;
+  // Unread: the price is drawn as fixed, never as a box whose save may be refused.
+  const priceStands = await priceStandsP;
   if (changeOrderRowsError) {
     logQueryError('VendorWorkspacePage.changeOrderRows', changeOrderRowsError, { eventId }, 'graceful_degrade');
   }
@@ -2063,6 +2069,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     packageStatus,
     lockRequestState: ev.lock_request_state,
   });
+  // 🤝 Nobody types over a price the package or the two of them settled.
+  const priceIsFixed = packagePrice !== null || priceStands !== false;
   // 📦 A line of a booked package: paid on its main line, which only a host is led to.
   const paidOnMainLine = bookedMoney.step.kind === 'part_of_package' ? bookedMoney.step.part : null;
   const statusSection = (
@@ -2650,7 +2658,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 {coveredCrewMeals} meal{coveredCrewMeals === 1 ? '' : 's'}
               </span>{' '}
               across the suppliers you&rsquo;ve marked as crew-meal covered.
-              {packagePrice ? null : ' Set the Service price above to your per-meal rate × this count.'}
+              {priceIsFixed ? null : ' Set the Service price above to your per-meal rate × this count.'}
             </p>
             )
           ) : (
@@ -2762,7 +2770,14 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           </div>
         ) : null}
 
-        {reads || packagePrice ? null : <div className="mb-4">
+        {priceStands === true && !packagePrice && !reads ? (
+          <div className="mb-4 space-y-2 text-sm text-ink/70" data-agreed-price="">
+            <p>{AGREED_PRICE_LINE}</p>
+            <AskForAChange />
+          </div>
+        ) : null}
+
+        {reads || priceIsFixed ? null : <div className="mb-4">
           <QuoteBridge
             eventId={eventId}
             vendorId={ev.vendor_id}
@@ -2779,14 +2794,14 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           <input type="hidden" name="event_id" value={eventId} />
           <input type="hidden" name="vendor_id" value={ev.vendor_id} />
 
-          {packagePrice ? (
+          {priceIsFixed ? (
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-ink/65">Service price</span>
               <span className="font-medium text-ink">{formatPHP(ev.total_cost_php) ?? '—'}</span>
             </div>
           ) : null}
           {[
-            ...(packagePrice ? [] : [{ name: 'total_cost_php', label: 'Service price', value: ev.total_cost_php }]),
+            ...(priceIsFixed ? [] : [{ name: 'total_cost_php', label: 'Service price', value: ev.total_cost_php }]),
             { name: 'transport_php', label: 'Transport cost', value: ev.transport_php },
             { name: 'food_allowance_php', label: 'Food allowance', value: ev.food_allowance_php },
           ].map((line) => (

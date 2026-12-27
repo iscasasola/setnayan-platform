@@ -12,6 +12,7 @@ import { stripComments } from './strip-comments';
 import { acquireSchedulePoolsForBooking, bookingDayHeld, releaseSchedulePoolsForBooking } from './schedule-pools';
 import { unheldBookings, unheldDayWords, type ConfirmedBookingRow } from './unheld-days';
 import { paymentNoteWords } from './payment-note-words';
+import { SLOW_FAILURE_MS, readTwice } from './read-twice';
 
 const src = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
 const ACTIONS = src('app/dashboard/[eventId]/vendors/actions.ts');
@@ -145,4 +146,21 @@ test('only a host is offered “Record payment”: anybody else reads who can', 
   assert.match(card, /\{readOnly && payDue \? \([\s\S]{0,160}\{ONLY_A_HOST_PAYS\}/);
   assert.match(src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), /mayPay=\{isHost\}/);
   assert.match(src('app/dashboard/[eventId]/vendors/_actions/pay-sheet.ts'), /\[mayPay, money,[\s\S]{0,60}\[\s*mayAnswerQuotes\(supabase, eventId\)/);
+});
+
+test('a failure is asked again only when it came quickly', async (t) => {
+  const asks = async (ms: number) => {
+    let now = 0;
+    let count = 0;
+    const clock = t.mock.method(performance, 'now', () => now);
+    await readTwice(async () => ((now += ms), (count += 1), { error: 'no answer' }));
+    clock.mock.restore();
+    return count;
+  };
+  assert.deepEqual([await asks(100), await asks(SLOW_FAILURE_MS - 1), await asks(SLOW_FAILURE_MS), await asks(7_000)], [2, 2, 1, 1]);
+});
+
+test('a handover that did not move the booking on keeps the receipt, and is logged with the booking', () => {
+  const ack = body('acknowledgeHandover');
+  assert.match(ack, /await updateVendorStatus\(fd\);\s*\} catch \(e\) \{\s*console\.error\('[^']+', eventVendorId, e\);\s*\}/);
 });

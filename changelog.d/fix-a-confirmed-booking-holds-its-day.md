@@ -6,5 +6,6 @@
 - "Your date is held" is shown only when it is.
 - Only a host is offered "Record payment"; a coordinator reads who can.
 - Migration `20271415938604_the_server_may_hold_a_day.sql` applies before the app.
+- A date check that failed slowly is not asked again, so the answer comes sooner.
 
 SPEC IMPACT: None.

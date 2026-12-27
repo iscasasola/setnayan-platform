@@ -171,7 +171,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
       .or(
         `role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`,
       )
-      .order('guest_id'),
+      .order('id'),
   ));
   if (castError) throw new GuestReadError('everyone (entourage)', castError);
   // Same section order the invitation prints — the couple's, when they set one.
@@ -210,7 +210,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
       .select(`${ENTOURAGE_COLUMNS}, rsvp_status, entry_source, passed_away, represented_by_guest_id`, { count: 'exact' })
       .eq('event_id', event.event_id)
       .is('deleted_at', null)
-      .order('guest_id'));
+      .order('id'));
     if (guestRowsError) throw new GuestReadError('everyone (guest list)', guestRowsError);
     /* ✅ ONLY A GUEST'S OWN YES PUTS THEM UNDER "ALSO COMING" (a guest's walk
        2026-10-11: the list held people who had not replied, the reader among

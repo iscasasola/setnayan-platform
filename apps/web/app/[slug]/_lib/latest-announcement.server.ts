@@ -65,7 +65,7 @@ async function sealOf(guestId: string, qrToken: string): Promise<string> {
 async function currentPassSeals(eventId: string): Promise<ReadonlySet<string>> {
   const seals = await rememberedLiveRead<string[]>(`pass-seals-v1:${eventId}`, eventId, async () => {
     const { data, error } = await readWhole(() =>
-      createAdminClient().from('guests').select('guest_id, qr_token', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id'),
+      createAdminClient().from('guests').select('guest_id, qr_token', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('id'),
     );
     if (error) return notRemembered<string[]>([]);
     const rows = (data ?? []) as Array<{ guest_id: string; qr_token: string | null }>;

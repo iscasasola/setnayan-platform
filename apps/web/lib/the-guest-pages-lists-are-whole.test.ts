@@ -65,3 +65,21 @@ test('a page that waits out a short database restart still does, whatever the li
   );
   assert.deepEqual([answer.data, asked], [[{ a: 1 }], 2]);
 });
+
+test('the entourage and the march print A, B, C by name, whatever order the answer comes in', async () => {
+  const { loadEntourage, loadMarch } = await import('../app/[slug]/_lib/loaders');
+  world.refuseFrom = -1;
+  const kept = GUESTS.splice(0);
+  const person = (first_name: string, guest_id: string) => ({ ...kept[0]!, first_name, last_name: 'Santos', guest_id });
+  const order = (drawn: unknown) => [...JSON.stringify(drawn).matchAll(/(Ana|Ben|Cora) Santos/g)].map((m) => m[1]);
+  try {
+    // Their guest ids sort Cora, Ana, Ben.
+    GUESTS.push(person('Cora', 'g1'), person('Ana', 'g2'), person('Ben', 'g3'));
+    const [page, march] = [order(await loadEntourage(db as never, 'e')), order((await loadMarch(db as never, 'e')).walking)];
+    GUESTS.reverse();
+    for (const drawn of [page, march, order(await loadEntourage(db as never, 'e')), order((await loadMarch(db as never, 'e')).walking)])
+      assert.deepEqual([...new Set(drawn)], ['Ana', 'Ben', 'Cora']);
+  } finally {
+    GUESTS.splice(0, GUESTS.length, ...kept);
+  }
+});

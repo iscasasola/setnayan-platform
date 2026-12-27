@@ -2452,7 +2452,7 @@ export const loadEntourage = cache(
         mark, and the page would have looked correct while doing it.
       */
       .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`)
-      .order('guest_id'));
+      .order('id'));
     if (error) {
       logQueryError('loadEntourage', error, { event_id: eventId }, 'graceful_degrade');
       return [];
@@ -2516,7 +2516,7 @@ export const loadMarch = cache(
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`)
-        .order('guest_id')),
+        .order('id')),
       admin.from('march_not_walking').select('guest_id').eq('event_id', eventId),
       /* 🏷 The couple's own march groups (owner 2026-10-29). Unread is never "none": a march drawn without them would put
          their walkers back in their role sections — a different march — so it is said like an unread march. */

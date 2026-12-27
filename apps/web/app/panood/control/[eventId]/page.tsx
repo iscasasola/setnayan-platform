@@ -1,4 +1,5 @@
 import { unstable_rethrow } from 'next/navigation';
+import { limitedHelperRefusal } from '@/lib/host-gate';
 import { readMayRunLiveStudio } from '@/lib/panood-control-room-access';
 import { ControlRoomUnreadable, gateControlRoom } from './gate';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
@@ -404,6 +405,10 @@ async function controlRoom({ params, searchParams }: Props) {
   const mayRun = await readMayRunLiveStudio(eventId, user.id);
   if (mayRun === 'unread') return notChecked(eventId);
   const runs = mayRun === 'yes';
+  /** Could they buy it? The question the order asks (`refuseLimitedHelper(…, null)`, checkout/actions). Whoever could not
+   *  reads what is missing and who can unlock it: no price, and no door to a purchase that is not theirs. */
+  const mayBuy = runs && (await limitedHelperRefusal(eventId, null)) === null;
+  const whenUnlocked = mayBuy ? 'when you unlock Live Watch' : 'when the hosts unlock Live Watch';
 
   /* 🍎 THE iPHONE APP, WHERE APPLE SELLS (version 1.1 — `IAP_OPENED_ROUTE` in lib/store-shell.ts; middleware opens
      this controller there ONLY then). There it is the "Go live" door of a Live Watch the event owns — bought in the app
@@ -415,7 +420,7 @@ async function controlRoom({ params, searchParams }: Props) {
   // active broadcast is known — WAVE 7 makes it depend on whether a broadcast is on
   // air (the never-interrupt rule), so it cannot be answered this early.
   const sku = appleIap ? null : await formatV2Sku(LIVE_STUDIO_SKU).catch(() => null);
-  const priceLabel = sku ? formatPhp(sku.price_php) : null;
+  const priceLabel = sku && mayBuy ? formatPhp(sku.price_php) : null;
   const detailHref = liveStudioDetailPath(eventId);
   const exitHref = appleIap ? `/dashboard/${eventId}` : detailHref;
 
@@ -1516,7 +1521,7 @@ async function controlRoom({ params, searchParams }: Props) {
                 tile={tile}
                 eventId={eventId}
                 runs={runs}
-                detailHref={detailHref}
+                detailHref={mayBuy ? detailHref : null}
                 slot={tile.zoneId !== null ? slotByZoneId.get(tile.zoneId) ?? null : null}
               />
             ))}
@@ -1648,8 +1653,10 @@ async function controlRoom({ params, searchParams }: Props) {
                     life of the event, no clock. There is no "day" for a switching cut
                     to have run out of, so that branch could never fire — confirmed 0
                     of 12 measured (owned × channel-count × cut-vs-pinned) combinations. */}
-                Switching cameras on air is what the unlock
-                {priceLabel ? ` (${priceLabel})` : ''} buys. Without it, your broadcast carries one camera: pick it with the ★
+                {mayBuy
+                  ? `Switching cameras on air is what the unlock${priceLabel ? ` (${priceLabel})` : ''} buys.`
+                  : 'Switching cameras on air starts when the hosts unlock Live Watch.'}{' '}
+                Without it, your broadcast carries one camera: pick it with the ★
                 default control in Setup.
               </span>
             </p>
@@ -1659,7 +1666,7 @@ async function controlRoom({ params, searchParams }: Props) {
               Not a padlock over the tiles — a sentence beside the cameras it is
               about, and only once the host has more than one camera to broadcast.
               Their single-camera stream stays free and is not blocked. */}
-          {showUnlockNotice && runs ? (
+          {showUnlockNotice && mayBuy ? (
             <Link
               href={detailHref}
               className="flex flex-wrap items-center gap-2 rounded-xl border border-terracotta/40 bg-terracotta/[0.07] px-3.5 py-2.5 text-xs leading-snug text-ink/75 transition-colors hover:bg-terracotta/[0.12]"
@@ -1688,7 +1695,7 @@ async function controlRoom({ params, searchParams }: Props) {
                 {airOverlays.lowerThird?.title}
               </span>{' '}
               — that bar is how people find Setnayan, and it can’t be switched off. Your own
-              monogram and lower third go on air when you unlock Live Watch
+              monogram and lower third go on air {whenUnlocked}
               {qrSrc ? '. Your event QR is free either way' : ''}.
             </p>
           ) : null}
@@ -1705,7 +1712,12 @@ async function controlRoom({ params, searchParams }: Props) {
           the last fixed row of the viewport and can never be scrolled away from —
           and the copy is clamped to two lines so a long catalog price string cannot
           grow the bar into the grid's space. */}
-      {!lock.multiCamUnlocked && runs ? (
+      {!lock.multiCamUnlocked && runs && !mayBuy ? (
+        <p role="status" className="m-2 shrink-0 px-1 text-xs leading-snug text-ink/70 sm:m-2.5 lg:mx-3">
+          Rehearse with every camera. One goes on air until the hosts unlock Live Watch.
+        </p>
+      ) : null}
+      {!lock.multiCamUnlocked && mayBuy ? (
         <Link
           href={detailHref}
           className="m-2 flex shrink-0 items-center gap-2 rounded-2xl border border-terracotta/40 bg-gradient-to-r from-terracotta/10 to-terracotta/[0.04] p-2.5 transition-colors hover:from-terracotta/15 sm:m-2.5 sm:gap-3 sm:p-3 lg:mx-3"
@@ -1799,7 +1811,7 @@ async function controlRoom({ params, searchParams }: Props) {
             {POOL_CHANNEL_SHARED_STRIKE_NOTICE}
           </p>
         ) : null}
-        {hostedChannelSettings ? (
+        {hostedChannelSettings && (ownsHostedChannel || mayBuy) ? (
           <HostedChannelUpsell
             eventId={eventId}
             owns={ownsHostedChannel}
@@ -2112,10 +2124,17 @@ async function controlRoom({ params, searchParams }: Props) {
           </div>
           {!airOverlays.monogram && rehearsalOverlays.monogram ? (
             <p className="text-[11.5px] leading-snug text-ink/55">
-              Placed and saved. It goes on air when you unlock Live Watch —{' '}
-              <Link href={detailHref} className="font-medium text-terracotta hover:underline">
-                {lock.unlockCtaLabel}
-              </Link>
+              Placed and saved. It goes on air {whenUnlocked}
+              {mayBuy ? (
+                <>
+                  {' — '}
+                  <Link href={detailHref} className="font-medium text-terracotta hover:underline">
+                    {lock.unlockCtaLabel}
+                  </Link>
+                </>
+              ) : (
+                '.'
+              )}
             </p>
           ) : null}
         </div>
@@ -2179,6 +2198,7 @@ async function controlRoom({ params, searchParams }: Props) {
                 switched off. Your own two lines above are saved and previewed on Channel 1;
                 unlocking Live Watch is what puts them on air instead.
               </p>
+              {mayBuy ? (
               <Link
                 href={detailHref}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-terracotta/10 px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.08em] text-terracotta-700 hover:bg-terracotta/20"
@@ -2186,6 +2206,7 @@ async function controlRoom({ params, searchParams }: Props) {
                 <Radio aria-hidden className="h-3 w-3" strokeWidth={2.5} />
                 {UNLOCK_TO_BROADCAST_LABEL}
               </Link>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -2470,7 +2491,7 @@ async function controlRoom({ params, searchParams }: Props) {
         nowMs={Date.now()}
         banner={screensBanner}
         entitled={entitled}
-        unlockHref={detailHref}
+        unlockHref={mayBuy ? detailHref : null}
         unlockCtaLabel={lock.unlockCtaLabel}
       />
 
@@ -2815,7 +2836,8 @@ function ChannelTileCard({
   eventId: string;
   /** May this person cut and rename? Without it the tile is a status, not a control. */
   runs: boolean;
-  detailHref: string;
+  /** Where the unlock is bought, or null for somebody who could not buy it. */
+  detailHref: string | null;
   /** WAVE 4: this channel's WebRTC slot, or null when no phone is bound to it. */
   slot: string | null;
 }) {
@@ -2871,7 +2893,7 @@ function ChannelTileCard({
           Placement is deliberate: bottom-RIGHT, above the name band, so it can
           never cover the top-left channel/tally chip. On-air red stays the one
           signal an operator can trust at a glance. */}
-      {runs && tile.nudgeUnlock ? (
+      {runs && tile.nudgeUnlock && detailHref ? (
         <Link
           href={detailHref}
           title={`${UNLOCK_TO_BROADCAST_LABEL} — CH ${tile.channel} is yours to rehearse with; broadcasting more than one camera is the unlock`}

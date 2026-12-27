@@ -520,6 +520,36 @@ test('what the app does right after a release still finds the accepted quote', a
   assert.equal((await set<{ l: string }>(`SELECT main_line_before #>> '{changes_of_this_booking,0,label}' AS l FROM public.event_vendor_packages WHERE booking_id = $1`, [w.booking]))[0]!.l, 'More chairs');
 });
 
+test('a first payment that was not received stays in the list, and the next booking has its own, with one fee on its own total', async () => {
+  const w = await lock();
+  const marks = async (php: number) => {
+    await run(w.couple, `UPDATE public.event_vendors SET deposit_recorded_at = COALESCE(deposit_recorded_at, now()) WHERE vendor_id = $1`, [w.anchor]);
+    return (await run<{ d: boolean }>(w.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, notes) VALUES ($1, $2, $3, 'Deposit (date held · awaiting vendor confirmation)') RETURNING is_deposit_record AS d`, [w.event, w.anchor, php]))[0]!.d;
+  };
+  assert.equal(await marks(9_000), true);
+  await run(mine.uid, `SELECT public.reject_vendor_deposit($1, 'Nothing arrived')`, [w.anchor]);
+  await set(`UPDATE public.event_vendors SET setnayan_gift_locked_at = now(), setnayan_gift_offered_at_lock = true, setnayan_gift_centavos_at_lock = 50000 WHERE vendor_id = $1`, [w.anchor]);
+  assert.equal((await letGo(w)).status, 'released');
+
+  const left = async () => (await set<{ n: number }>(`SELECT num_nonnulls(deposit_recorded_at, deposit_declined_at, deposit_decline_reason, deposit_declined_by_user_id, deposit_paid_php, deposit_proof_url, deposit_dispute_settled_at, deposit_acknowledged_at, setnayan_gift_locked_at, setnayan_gift_offered_at_lock, setnayan_gift_centavos_at_lock) AS n FROM public.event_vendors WHERE vendor_id = $1`, [w.anchor]))[0]!.n;
+  assert.equal(await left(), 0);
+  const pays = () => set<Row>(`SELECT amount_php::int AS php, is_deposit_record AS first, payment_refusal_reason AS why, payment_refused_at IS NOT NULL AS refused, vendor_confirmed_at IS NOT NULL AS confirmed FROM public.event_vendor_payments WHERE vendor_id = $1 ORDER BY amount_php`, [w.anchor]);
+  const old = { php: 9_000, first: false, why: 'Nothing arrived', refused: true, confirmed: false };
+  assert.deepEqual(await pays(), [old]);
+  assert.equal((await set<{ r: string }>(`SELECT reason AS r FROM public.event_vendor_deposit_refusals WHERE event_vendor_id = $1`, [w.anchor]))[0]!.r, 'Nothing arrived');
+
+  await set(`INSERT INTO public.chat_threads (event_id, vendor_profile_id, inquiry_source) VALUES ($1, $2, 'explore') ON CONFLICT DO NOTHING`, [w.event, mine.shop]);
+  await run(w.couple, `UPDATE public.event_vendors SET total_cost_php = 45000 WHERE vendor_id = $1`, [w.anchor]);
+  await askAgain(w);
+  assert.equal((await agree(w.anchor)).status, 'ok');
+  assert.equal(await left(), 0, 'the new booking opens with an old answer on it');
+  assert.equal(await marks(12_000), true, 'the new booking’s first payment is not its own');
+  assert.equal((await run<{ r: { status: string } }>(mine.uid, `SELECT public.acknowledge_vendor_deposit($1) AS r`, [w.anchor]))[0]!.r.status, 'ok');
+  assert.deepEqual(await pays(), [old, { php: 12_000, first: true, why: null, refused: false, confirmed: true }]);
+  for (const _ of [1, 2]) await run(null, `SELECT public.booking_fee_open_lock_charge($1)`, [w.anchor]);
+  assert.deepEqual(await set<Row>(`SELECT proposal_amount_centavos::int AS on_total, kind FROM public.booking_fee_charges WHERE event_vendor_id = $1`, [w.anchor]), [{ on_total: 4_500_000, kind: 'primary' }]);
+});
+
 test('packages let go before this: only a main line on which nothing stands is set free, and what it said is kept', async () => {
   const before = async (more = '') => {
     const w = await lock();

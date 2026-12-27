@@ -5,6 +5,7 @@ import { planFaceSelfieDelete } from '@/lib/face-data-retention-core';
 import { runClaimedJob } from '@/lib/periodic-jobs';
 import { FACE_SELFIE_PAPIC_CLOSE_GAP_MS } from '@/lib/periodic-job-registry';
 import { papicHasClosed } from '@/lib/face-selfie-lifetime';
+import { readAllPages } from '@/lib/read-all-pages';
 
 /**
  * face-selfie-erase.ts — THE FACE-TAGGING SELFIE ENDS WHEN THE GUEST LOGS OUT,
@@ -173,86 +174,154 @@ export async function eraseFaceTaggingSelfiesForUser(admin: Admin, userId: strin
   }
 }
 
+/** One guest at one event. */
+type Seat = { eventId: string; guestId: string };
+
+/** How many guests are erased side by side. */
+const SIDE_BY_SIDE = 10;
+
+/** Erases them until the time is up. A guest it did not get to, or whose erase failed, keeps their row for the next run. */
+async function eraseUntil(admin: Admin, seats: readonly Seat[], untilMs: number, goOn: () => Promise<boolean> = async () => true): Promise<number> {
+  let erased = 0;
+  for (let i = 0; i < seats.length; i += SIDE_BY_SIDE) {
+    if (Date.now() >= untilMs || !(await goOn())) break;
+    const done = await Promise.all(seats.slice(i, i + SIDE_BY_SIDE).map((s) => eraseFaceTaggingSelfie(admin, s.eventId, s.guestId)));
+    erased += done.filter((r) => r.enrollments > 0 || r.avatarCleared).length;
+  }
+  return erased;
+}
+
+type Page = PromiseLike<{ data: unknown[] | null; error: { message: string } | null; count: number | null }>;
+const toTheEnd = (what: string, page: (from: number, to: number) => Page) =>
+  readAllPages(async (from, to) => {
+    const { data, error, count } = await page(from, to);
+    if (error) console.error(`[supabase-error] lib/face-selfie-erase.ts · ${what}`, error);
+    return { rows: data, error: error?.message ?? null, total: count };
+  });
+
+/**
+ * How many face-tagging selfies an event still holds, in the two places one can live. `null`: we could not say — never
+ * read as "none".
+ */
+export async function faceSelfiesLeft(db: Pick<Admin, 'from'>, eventId: string): Promise<number | null> {
+  const [enr, avatars] = await Promise.all([
+    db.from('guest_face_enrollments').select('id', { count: 'exact', head: true }).eq('event_id', eventId),
+    db.from('guests').select('guest_id', { count: 'exact', head: true }).eq('event_id', eventId).eq('photo_source', 'selfie'),
+  ]);
+  for (const r of [enr, avatars]) if (r.error) console.error('[supabase-error] lib/face-selfie-erase.ts · selfies left', r.error);
+  if (enr.error || avatars.error || typeof enr.count !== 'number' || typeof avatars.count !== 'number') return null;
+  return Math.max(enr.count, avatars.count);
+}
+
+/** How long the couple's own press works on it; the sweep below goes on with the rest. */
+const PRESS_BUDGET_MS = 15_000;
+
 /**
  * The couple turned face tagging OFF for their event — every guest's selfie
- * there, erased (tags kept). Returns the number of guests erased.
+ * there, erased (tags kept). `finished` only when a fresh count says none is
+ * left; whatever is left is taken up again by {@link runPapicCloseSelfieErase}.
+ *
+ * 🔒 Works only while the event's switch says off, asked again before every few
+ * guests: a selfie given after the couple turned it back on is never touched.
  */
-export async function eraseEventFaceTaggingSelfies(admin: Admin, eventId: string): Promise<number> {
-  if (!eventId) return 0;
+export async function eraseEventFaceTaggingSelfies(
+  admin: Admin,
+  eventId: string,
+  budgetMs: number = PRESS_BUDGET_MS,
+): Promise<{ erased: number; finished: boolean }> {
+  if (!eventId) return { erased: 0, finished: false };
+  const untilMs = Date.now() + budgetMs;
+  let unread = false;
+  const stillOff = async () => {
+    const { data, error } = await admin.from('events').select('face_tagging_declined_by_couple').eq('event_id', eventId).maybeSingle();
+    if (error) console.error('[supabase-error] lib/face-selfie-erase.ts · from:events.select(switch)', error);
+    unread = unread || Boolean(error) || !data;
+    return !error && (data as { face_tagging_declined_by_couple?: boolean | null } | null)?.face_tagging_declined_by_couple === true;
+  };
   try {
+    if (!(await stillOff())) return { erased: 0, finished: !unread };
     const [enr, avatars] = await Promise.all([
-      admin.from('guest_face_enrollments').select('guest_id').eq('event_id', eventId),
-      admin.from('guests').select('guest_id').eq('event_id', eventId).eq('photo_source', 'selfie'),
+      toTheEnd('from:guest_face_enrollments.select(event)', (from, to) =>
+        admin.from('guest_face_enrollments').select('guest_id', { count: 'exact' }).eq('event_id', eventId).order('id', { ascending: true }).range(from, to),
+      ),
+      toTheEnd('from:guests.select(event)', (from, to) =>
+        admin.from('guests').select('guest_id', { count: 'exact' }).eq('event_id', eventId).eq('photo_source', 'selfie').order('guest_id', { ascending: true }).range(from, to),
+      ),
     ]);
-    if (enr.error) console.error('[supabase-error] lib/face-selfie-erase.ts · from:guest_face_enrollments.select(event)', enr.error);
-    if (avatars.error) console.error('[supabase-error] lib/face-selfie-erase.ts · from:guests.select(event)', avatars.error);
     const guests = new Set<string>();
-    for (const r of [...(enr.data ?? []), ...(avatars.data ?? [])] as Array<{ guest_id: string | null }>) {
+    for (const r of [...enr.rows, ...avatars.rows] as Array<{ guest_id: string | null }>) {
       if (r.guest_id) guests.add(r.guest_id);
     }
-    let erased = 0;
-    for (const guestId of guests) {
-      const r = await eraseFaceTaggingSelfie(admin, eventId, guestId);
-      if (r.enrollments > 0 || r.avatarCleared) erased += 1;
-    }
-    return erased;
-  } catch {
-    return 0;
+    const erased = await eraseUntil(admin, [...guests].map((guestId) => ({ eventId, guestId })), untilMs, stillOff);
+    return { erased, finished: (await faceSelfiesLeft(admin, eventId)) === 0 };
+  } catch (err) {
+    console.warn('[face-selfie-erase] event erase failed', { eventId, error: err instanceof Error ? err.message : String(err) });
+    return { erased: 0, finished: false };
   }
 }
+
+/** How long one sweep works. What is left waits for the next one. */
+const SWEEP_BUDGET_MS = 40_000;
 
 /**
  * THE PAPIC-CLOSE SWEEP. Every guest still holding a face-tagging selfie (an
  * enrollment, or a selfie avatar) at an event whose Papic has CLOSED is erased
- * through {@link eraseFaceTaggingSelfie} — tags kept.
+ * through {@link eraseFaceTaggingSelfie} — tags kept. It also goes on where the
+ * couple's own "off" did not get to the end (`eraseEventFaceTaggingSelfies`).
  *
  * Candidates come from the two places a selfie can live, each joined to its
- * event's clock. An event with no readable clock is SKIPPED (never erased on
- * "we cannot say"), and the 92-day retention sweep still reaches it.
+ * event's clock and read to its end. An event with no readable clock is SKIPPED
+ * (never erased on "we cannot say"), and the 92-day retention sweep still
+ * reaches it.
  *
  * Returns the number of guests erased — "erased 0" is an answer, and the run
  * record must be able to say it.
  */
 export async function runPapicCloseSelfieErase(
-  opts: { limit?: number; nowMs?: number } = {},
+  opts: { budgetMs?: number; nowMs?: number } = {},
 ): Promise<number> {
-  const limit = Math.max(1, Math.min(opts.limit ?? 500, 2000));
+  const untilMs = Date.now() + (opts.budgetMs ?? SWEEP_BUDGET_MS);
   const nowMs = opts.nowMs ?? Date.now();
   const admin = createAdminClient();
-  const clock = 'events!inner(event_date, event_end_date, papic_window_end)';
+  const clock = 'events!inner(event_date, event_end_date, papic_window_end, face_tagging_declined_by_couple)';
   const [enr, avatars] = await Promise.all([
-    admin.from('guest_face_enrollments').select(`event_id, guest_id, ${clock}`).order('id', { ascending: true }).limit(limit),
-    admin.from('guests').select(`event_id, guest_id, ${clock}`).eq('photo_source', 'selfie').limit(limit),
+    toTheEnd('from:guest_face_enrollments.select(clock)', (from, to) =>
+      admin.from('guest_face_enrollments').select(`event_id, guest_id, ${clock}`, { count: 'exact' }).order('id', { ascending: true }).range(from, to),
+    ),
+    toTheEnd('from:guests.select(clock)', (from, to) =>
+      admin.from('guests').select(`event_id, guest_id, ${clock}`, { count: 'exact' }).eq('photo_source', 'selfie').order('guest_id', { ascending: true }).range(from, to),
+    ),
   ]);
-  if (enr.error) console.error('[supabase-error] lib/face-selfie-erase.ts · from:guest_face_enrollments.select(clock)', enr.error);
-  if (avatars.error) console.error('[supabase-error] lib/face-selfie-erase.ts · from:guests.select(clock)', avatars.error);
-  // A failed read must not look like a clean run — throw so the run record says FAILED.
-  if (enr.error && avatars.error) throw new Error('face-selfie-papic-close: both candidate reads failed');
 
   type Row = {
     event_id: string | null;
     guest_id: string | null;
-    events: { event_date: string | null; event_end_date: string | null; papic_window_end: string | null } | null;
+    events: { event_date: string | null; event_end_date: string | null; papic_window_end: string | null; face_tagging_declined_by_couple: boolean | null } | null;
   };
-  const due = new Map<string, { eventId: string; guestId: string }>();
-  for (const r of [...((enr.data ?? []) as unknown as Row[]), ...((avatars.data ?? []) as unknown as Row[])]) {
+  const due = new Map<string, Seat>();
+  const switchedOff = new Set<string>();
+  for (const r of [...enr.rows, ...avatars.rows] as Row[]) {
     if (!r.event_id || !r.guest_id || !r.events) continue;
     const closed = papicHasClosed(
       { eventDate: r.events.event_date, eventEndDate: r.events.event_end_date, windowEnd: r.events.papic_window_end },
       nowMs,
     );
     if (closed) due.set(`${r.event_id}:${r.guest_id}`, { eventId: r.event_id, guestId: r.guest_id });
+    else if (r.events.face_tagging_declined_by_couple === true) switchedOff.add(r.event_id);
   }
 
-  let erased = 0;
-  for (const { eventId, guestId } of due.values()) {
-    const r = await eraseFaceTaggingSelfie(admin, eventId, guestId);
-    if (r.enrollments > 0 || r.avatarCleared) erased += 1;
+  let erased = await eraseUntil(admin, [...due.values()], untilMs);
+  for (const eventId of switchedOff) {
+    const left = untilMs - Date.now();
+    if (left <= 0) break;
+    erased += (await eraseEventFaceTaggingSelfies(admin, eventId, left)).erased;
   }
-  if (due.size > 0) {
+  if (due.size > 0 || switchedOff.size > 0) {
     // Counts only — never a guest id or a ref.
-    console.info(`[face-selfie-papic-close] ${due.size} guest(s) past Papic close; erased ${erased}.`);
+    console.info(`[face-selfie-papic-close] ${due.size} guest(s) past Papic close, ${switchedOff.size} event(s) switched off; erased ${erased}.`);
   }
+  // A list that was not read to its end must not look like a clean run — throw so the run record says FAILED.
+  if (!enr.complete || !avatars.complete) throw new Error('face-selfie-papic-close: the list of selfies was not read to its end');
   return erased;
 }
 

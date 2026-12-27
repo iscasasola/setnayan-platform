@@ -267,7 +267,7 @@ test('R6 · enrollGuestFace refuses without a stored Yes and an askable event �
 
 test('R6 · the couple turning face tagging OFF erases every selfie — after the switch is stored', () => {
   const src = code('app/dashboard/[eventId]/studio/papic/face-tagging-actions.ts');
-  const erase = src.indexOf('if (declined) await eraseEventFaceTaggingSelfies(admin, eventId);');
+  const erase = src.indexOf('const finished = declined ? (await eraseEventFaceTaggingSelfies(admin, eventId)).finished : cleared;');
   assert.ok(erase > -1, 'turning face tagging off only pauses it — the owner said it erases');
   assert.ok(erase > src.indexOf('face_tagging_declined_by_couple: declined'), 'the erase runs before the switch is stored — an enrol could land in between');
 });

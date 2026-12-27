@@ -218,7 +218,7 @@ test('the window: closed after the seventh day, never for a host, never on a gue
   assert.equal(delegateAccessLastDay({ isCouple: false, eventDate: '2027-03-03', precision: 'day' }), '2027-03-10');
   assert.equal(delegateAccessLastDay({ isCouple: true, eventDate: '2027-03-03', precision: 'day' }), null);
   assert.equal(delegateAccessLastDay({ isCouple: false, eventDate: null }), null);
-  assert.equal(delegateAccessLastDay({ isCouple: false, eventDate: '2027-03-03', precision: 'year' }), null);
+  assert.equal(delegateAccessLastDay({ isCouple: false, eventDate: '2027-03-03', precision: 'year' }), '2028-01-07');
   const ended = buildPeopleWithAccess({
     hosts: [],
     seats: [seat({ roleSubtype: 'viewer' })],

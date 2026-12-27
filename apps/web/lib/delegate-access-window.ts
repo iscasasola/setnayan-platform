@@ -23,6 +23,8 @@
  * `delegate-access-window.test.ts` asserts every reader imports it.
  */
 
+import { lastPossibleEventDay } from '@/lib/event-date-words';
+
 /** The grace period, in days, after the event ends. Owner-set 2026-09-14. */
 export const DELEGATE_GRACE_DAYS = 7;
 
@@ -40,6 +42,37 @@ export type AccessWindowInput = {
 };
 
 /**
+ * The day the seven days are counted from: the last day the event can still be.
+ *
+ * ⚠ NO DATE, NO EXPIRY. One live event has `event_date IS NULL` (measured 2026-09-14). A null date is "not decided
+ * yet", not "long ago" — treating it as expired would lock a planner out of the very event they are helping to
+ * schedule. A date nobody can read is the same: unknown, so open.
+ *
+ * ⚠ A MONTH OR A YEAR IS NOT A DAY. `event_date` then holds a stand-in inside it, and counting from that would take a
+ * planner's access away months before the event. So a month counts from its last day and a year from 31 December: never
+ * early, and it does end (owner 2026-09-14: "no access after").
+ *
+ * ⚠ A YEAR IS ALWAYS THE WHOLE YEAR HERE, also when the stored day is not 1 January. `lastPossibleEventDay` keeps such a
+ * day until those older rows are marked; this rule waits for 31 December, because locking a working coordinator out is
+ * worse than some weeks more.
+ *
+ * With only a month or a year, the end date of an event over several days counts when it is the later one.
+ */
+function lastDayItCanBe(input: Omit<AccessWindowInput, 'now'>): string | null {
+  const day = (v: string | null | undefined): string | null => {
+    const iso = v?.trim() ?? '';
+    return iso && Number.isFinite(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`)) ? iso.slice(0, 10) : null;
+  };
+  const start = day(input.eventDate);
+  const end = day(input.eventEndDate);
+  const precision = input.precision || 'day';
+  if (precision === 'day') return end ?? start;
+  if (precision !== 'month' && precision !== 'year') return null; // a word nobody knows here = open
+  const last = !start ? null : precision === 'year' ? `${start.slice(0, 4)}-12-31` : lastPossibleEventDay(start, 'month');
+  return last && end ? (end > last ? end : last) : (last ?? end);
+}
+
+/**
  * Has a DELEGATE's access window closed?
  *
  * Every branch that returns `false` (still open) is a deliberate refusal to
@@ -52,22 +85,9 @@ export function delegateAccessHasExpired(input: AccessWindowInput): boolean {
   // The couple are not delegates. Their own event does not expire for them.
   if (input.isCouple) return false;
 
-  // ⚠ NO DATE, NO EXPIRY. One live event has `event_date IS NULL` (measured
-  // 2026-09-14). A null date is "not decided yet", not "long ago" — treating it
-  // as expired would lock a planner out of the very event they are helping to
-  // schedule.
-  const anchor = input.eventEndDate?.trim() || input.eventDate?.trim();
-  if (!anchor) return false;
-
-  // ⚠ AN IMPRECISE DATE DOES NOT EXPIRE ANYONE. `event_date_precision` is
-  // 'year' on a live event today: its `event_date` is a placeholder inside a
-  // year, not a day anybody is getting married on. Counting seven days from a
-  // placeholder would revoke a planner months before the wedding. Only a
-  // day-precise date closes a window.
-  if (input.precision && input.precision !== 'day') return false;
-
-  const end = Date.parse(`${anchor}T00:00:00Z`);
-  if (!Number.isFinite(end)) return false; // unparseable = unknown = open
+  const last = lastDayItCanBe(input);
+  if (!last) return false; // no date, or one nobody can read = unknown = open
+  const end = Date.parse(`${last}T00:00:00Z`);
 
   // The window closes at the END of the seventh day after the event, so a
   // coordinator wrapping up ON day seven still has it.
@@ -93,18 +113,16 @@ export function permissionsWithinWindow<T>(
 
 /**
  * The LAST DAY a delegate's access is open (`YYYY-MM-DD`), or null when it
- * never closes on a date — the couple, no date, or a date that is not
- * day-precise. Same window as {@link delegateAccessHasExpired}: the seventh
+ * never closes on a date — the couple, or no date. A month or a year counts from its
+ * last day. Same window as {@link delegateAccessHasExpired}: the seventh
  * day after the event is still open. People with access shows it next to a
  * delegate's name (owner 2026-10-03: "A delegate's access ends 7 days after
  * the event; the hosts' never does").
  */
 export function delegateAccessLastDay(input: Omit<AccessWindowInput, 'now'>): string | null {
   if (input.isCouple) return null;
-  const anchor = input.eventEndDate?.trim() || input.eventDate?.trim();
-  if (!anchor) return null;
-  if (input.precision && input.precision !== 'day') return null;
-  const end = Date.parse(`${anchor}T00:00:00Z`);
-  if (!Number.isFinite(end)) return null;
+  const last = lastDayItCanBe(input);
+  if (!last) return null;
+  const end = Date.parse(`${last}T00:00:00Z`);
   return new Date(end + DELEGATE_GRACE_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }

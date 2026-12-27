@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import {
   delegateAccessHasExpired,
+  delegateAccessLastDay,
   permissionsWithinWindow,
   DELEGATE_GRACE_DAYS,
 } from './delegate-access-window';
@@ -57,18 +58,29 @@ test('NO DATE means no expiry — one live event has event_date NULL', () => {
   }
 });
 
-test('an IMPRECISE date expires nobody — one live event is year-precision', () => {
-  // Its event_date is a placeholder inside a year, not a day anyone marries on.
-  // Counting seven days from it would revoke a planner months early.
-  for (const p of ['year', 'month']) {
-    assert.equal(
-      delegateAccessHasExpired({ ...base, precision: p, now: at('2027-01-01') }),
-      false,
-      `precision=${p} must not close the window`,
-    );
-  }
-  // …but a day-precise one still does.
-  assert.equal(delegateAccessHasExpired({ ...base, precision: 'day', now: at('2027-01-01') }), true);
+test('a month or a year ends seven days after the last day it can be — never before, and it does end', () => {
+  // Its event_date is a stand-in inside the month or year, not a day anyone marries on.
+  const last = (eventDate: string, precision: string, eventEndDate: string | null = null) => delegateAccessLastDay({ isCouple: false, eventDate, precision, eventEndDate });
+  const out = (eventDate: string, precision: string, day: string) => delegateAccessHasExpired({ isCouple: false, eventDate, precision, now: at(day) });
+  assert.equal(last('2027-07-01', 'month'), '2027-08-07');
+  assert.equal(out('2027-07-01', 'month', '2027-07-09'), false, 'counted from the stand-in first day');
+  assert.equal(out('2027-07-01', 'month', '2027-08-07'), false);
+  assert.equal(out('2027-07-01', 'month', '2027-08-08'), true);
+  assert.equal(last('2028-02-01', 'month'), '2028-03-07', '29 February + 7');
+  assert.equal(last('2027-01-01', 'year'), '2028-01-07');
+  assert.equal(out('2027-01-01', 'year', '2028-01-07'), false);
+  assert.equal(out('2027-01-01', 'year', '2028-01-08'), true);
+  // An older row says "year" with another day in it: still the whole year, never that day.
+  assert.equal(last('2027-06-19', 'year'), '2028-01-07');
+  // The later of the two when there is an end date.
+  assert.equal(last('2027-07-01', 'month', '2027-08-03'), '2027-08-10');
+  assert.equal(last('2027-07-01', 'month', '2027-07-03'), '2027-08-07');
+  // A word this file does not know closes nothing.
+  assert.equal(last('2027-07-01', 'season'), null);
+  assert.equal(out('2027-07-01', 'season', '2030-01-01'), false);
+  // …and a chosen day is as it was.
+  assert.equal(last('2026-06-10', 'day'), '2026-06-17');
+  assert.equal(delegateAccessHasExpired({ ...base, now: at('2027-01-01') }), true);
 });
 
 test('a multi-day event counts from its LAST day', () => {

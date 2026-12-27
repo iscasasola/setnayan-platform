@@ -72,16 +72,16 @@
     "sha256": "1ef2f0ed64df223c8457cf5ac88107c31a9010c1c810bde8e039e7c1dd129adf"
   },
   "editorial · guest · plain": {
-    "bytes": 21320,
-    "sha256": "24bd29782c79a845d5599ef16fc1c652a0a495db3f90a4744bea8f26fddc87f5"
+    "bytes": 20914,
+    "sha256": "f3a00b968d8804db5a24f740c9d64364e8efa04bcffbe56b795c22601609ae06"
   },
   "editorial · guest · hidden": {
-    "bytes": 20689,
-    "sha256": "f5d50fae3214a0131da588ee1faa32f90c0548fae1c954e551aa38c7ab95590c"
+    "bytes": 20283,
+    "sha256": "b7a8a58fe429c06633579f3444917b715587bc325ae75a01fb7d45a27ea461d6"
   },
   "editorial · guest · browse": {
-    "bytes": 21047,
-    "sha256": "d7767bc37582ed0bb1008247af7eecd76f611c0da9cf376462a5a9ada6c0e591"
+    "bytes": 20641,
+    "sha256": "fd14b033c83ab39f908031568912a67194bec337240fb5edc475816ca00241b9"
   },
   "editorial · anonymous · plain": {
     "bytes": 18282,

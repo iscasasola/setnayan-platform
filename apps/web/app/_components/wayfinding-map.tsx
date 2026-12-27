@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { usePrefersReducedMotion } from '@/lib/use-responsive';
 import { fitFloorTransform, type EventTableRow } from '@/lib/seating';
 import type { YourSeatRoomShape } from '@/lib/your-seat-room';
@@ -11,7 +11,7 @@ import {
   wayfindingNamedIds,
   wayfindingShapeFor,
 } from '@/lib/indoor-blueprint';
-import { WAY_MAP_DEFAULT_PX, wayRoutedPath, WAY_SCALE, wayScale, waySetRuns, wayShrink, type WayMarkerBox } from '@/lib/wayfinding-room';
+import { WAY_MAP_DEFAULT_PX, wayNameLines, wayRoutedPath, WAY_SCALE, wayScale, waySetRuns, wayShrink, type WayMarkerBox } from '@/lib/wayfinding-room';
 
 /**
  * apps/web/app/_components/wayfinding-map.tsx
@@ -169,7 +169,7 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
   // 🔴 The 4:3 picture draws every table at one size (`WAY_MARK_PX`); in a big event those lay on each other. A table that
   // would lie on its neighbour is drawn smaller (`wayShrink`); the rest — an ordinary event's all — are not touched.
   // From 15 to 30 tables they are drawn just clear of each other and keep their names (`WAY_SCALE.plainOrdinary`).
-  const middle = !room && positioned.length <= WAY_SCALE.ordinary;
+  const middle = !room && positioned.length > WAY_SCALE.plainOrdinary && positioned.length <= WAY_SCALE.ordinary;
   const smaller = useMemo(() => {
     const boxes = new Map<string, WayMarkerBox>();
     if (room) return boxes;
@@ -388,7 +388,7 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
             className={`absolute -translate-x-1/2 -translate-y-1/2 ${isTarget ? 'z-20' : 'z-0'}`}
             style={{ left: `${q.x}%`, top: `${q.y}%`, ...(sized ? { width: `${sized.w}%`, height: `${sized.h}%` } : {}) }}
           >
-            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} pin={pinSide} sized={sized} nameFitsAll={!crowded && smaller.size === 0} tight={middle && Boolean(sized)} nameFits={isTarget || fits(table.table_id)} />
+            <TableMarker label={named.has(table.table_id) ? table.table_label : ''} shape={shape} isTarget={isTarget} themed={themed} faint={faint} pin={pinSide} sized={sized} nameFitsAll={!crowded && smaller.size === 0} namePx={middle ? (sized?.px ?? WAY_MARK_PX[shape][0] - 10) : undefined} tight={middle && Boolean(sized)} nameFits={isTarget || fits(table.table_id)} />
           </div>
         );
       })}
@@ -451,6 +451,7 @@ function TableMarker({
   nameFits = true,
   nameFitsAll = true,
   tight = false,
+  namePx,
 }: {
   label: string;
   shape: ReturnType<typeof wayfindingShapeFor>;
@@ -467,10 +468,27 @@ function TableMarker({
   nameFitsAll?: boolean;
   /** Drawn just clear of its neighbours: its name uses the whole width. */
   tight?: boolean;
+  /** The width its name has, where names are laid out by `wayNameLines` (15 to 30 tables on the plain picture). */
+  namePx?: number;
 }) {
   const shown = nameFits ? label : '';
-  /** In the smallest tables that wear a name, the sweetheart table's small type: most words stay whole. */
-  const words = shape === 'sweetheart' || (tight && !isTarget && (sized?.px ?? 0) < 40) ? 'text-[min(0.625rem,10px)]' : MARK_TEXT;
+  const laid = namePx && shown ? wayNameLines(shown, namePx, { small: shape === 'sweetheart', bold: isTarget || !themed }) : null;
+  const words = shape === 'sweetheart' || laid?.small ? 'text-[min(0.625rem,10px)]' : MARK_TEXT;
+  const name = laid
+    ? laid.lines.map((line, i) => (
+        <Fragment key={i}>
+          {i > 0 ? ' ' : null}
+          {laid.tag && line.endsWith(` ${laid.tag}`) ? (
+            <span className="flex w-full justify-center">
+              <span className="truncate">{line.slice(0, -laid.tag.length - 1)}</span>
+              <span className="shrink-0 whitespace-pre"> {laid.tag}</span>
+            </span>
+          ) : (
+            <span className="block w-full truncate">{line}</span>
+          )}
+        </Fragment>
+      ))
+    : shown;
   // Same dimension hints as the editor's TableShape so the read-only map
   // matches the couple's arrangement visually.
   // 🔎 In px, not in the reader's text size: the map is as wide as the phone, so tables that grew with large text covered
@@ -516,8 +534,8 @@ function TableMarker({
         <div
           className={`flex items-center justify-center border ${tight ? 'px-px' : 'px-[6px]'} text-center ${dimensions} ${themedTone}`}
         >
-          <span lang="en" className={`line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere] [hyphens:auto] ${words} ${isTarget ? 'font-bold' : ''}`}>
-            {shown}
+          <span lang="en" className={`line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere] [hyphens:auto] ${words}${laid ? ' w-full' : ''} ${isTarget ? 'font-bold' : ''}`}>
+            {name}
           </span>
           {isTarget ? <span className="sr-only">, your table</span> : null}
         </div>
@@ -546,11 +564,11 @@ function TableMarker({
         className={`flex flex-col items-center justify-center gap-0.5 border-2 ${tight ? 'px-px' : 'px-[6px]'} text-center shadow-sm ${dimensions} ${tone}`}
       >
         <span
-          className={`line-clamp-2 max-w-full font-semibold leading-tight [overflow-wrap:anywhere] ${
-            isTarget ? `${MARK_TEXT} text-success-900` : `${tight ? words : MARK_TEXT} text-ink/60`
+          className={`line-clamp-2 max-w-full font-semibold leading-tight [overflow-wrap:anywhere] ${laid ? `w-full ${words}` : MARK_TEXT} ${
+            isTarget ? 'text-success-900' : 'text-ink/60'
           }`}
         >
-          {shown}
+          {name}
         </span>
         {isTarget && !hereOutside ? (
           <span className={`${MARK_TEXT} font-bold leading-tight text-success-700`}>

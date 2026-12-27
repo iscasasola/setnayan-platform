@@ -116,6 +116,39 @@ export function wayShrink(
   return out;
 }
 
+/** About how wide a word is, in ems of its type: the map has no ruler on the server. */
+function ems(text: string): number {
+  let w = 0;
+  for (const c of text) w += /[iljtfrI.,'’:;| ]/.test(c) ? 0.32 : /[mwMW@%&]/.test(c) ? 0.82 : /\p{Lu}/u.test(c) ? 0.68 : 0.5;
+  return w;
+}
+
+/**
+ * 🏷 A TABLE'S NAME IN A SMALL TABLE `px` WIDE: at most two lines, never broken inside a word. The usual type first, then
+ * the small one; a name that still does not fit is cut ("…", by the page) — and when it ends in a number or a letter of
+ * its own ("Ninang 6", "Ninang 12"), that stands whole on the second line, because it is what tells the tables apart. `tag` is that
+ * number: the page never cuts it, whatever letters the event wears.
+ */
+export function wayNameLines(label: string, px: number, { small = false, bold = false }: { small?: boolean; bold?: boolean } = {}): { lines: string[]; small: boolean; tag: string | null } {
+  const words = label.trim().split(/\s+/).filter(Boolean);
+  const last = words.length > 1 && /^(\d+\p{L}?|\p{L})$/u.test(words.at(-1)!) ? words.at(-1)! : null;
+  const room = px - 3;
+  const wide = (t: string, size: number) => ems(t) * size * (bold ? 1.08 : 1);
+  for (const size of small ? [10] : [12, 10]) {
+    const one = words.join(' ');
+    if (wide(one, size) <= room) return { lines: [one], small: size === 10, tag: last };
+    for (let i = words.length - 1; i > 0; i--) {
+      const two = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      if (two.every((l) => wide(l, size) <= room)) return { lines: two, small: size === 10, tag: last };
+    }
+  }
+  if (last) return { lines: [words.slice(0, -1).join(' '), last], small: true, tag: last };
+  // No number: the words that fit, then the rest, cut.
+  let i = words.length - 1;
+  while (i > 0 && wide(words.slice(0, i).join(' '), 10) > room) i--;
+  return { lines: i > 0 ? [words.slice(0, i).join(' '), words.slice(i).join(' ')] : [words.join(' ')], small: true, tag: null };
+}
+
 /**
  * 📏 THE TABLES' SIZES ON THE MAP, for a map `mapPx` wide drawing `room`. Uniform: one factor for every table but the
  * guest's own, which is only ever raised to `targetPx`. Tables sharing a name (the pieces of one joined set) may touch —

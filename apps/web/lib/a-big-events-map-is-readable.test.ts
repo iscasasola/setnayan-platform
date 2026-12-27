@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { wayfindingDefaultGrid } from '@/lib/indoor-blueprint';
-import { WAY_SCALE, wayShrink, type WayDrawn } from '@/lib/wayfinding-room';
+import { WAY_SCALE, wayNameLines, wayShrink, type WayDrawn } from '@/lib/wayfinding-room';
 
 (globalThis as unknown as { React: unknown }).React = React;
 
@@ -30,7 +30,7 @@ async function draw(n: number, target: string, extra: Record<string, unknown> = 
   const html = renderToStaticMarkup(React.createElement(WayfindingMap, { tables: grid(n), entrance: { x: 50, y: 96 }, targetTableId: target, look: 'theme', ...extra } as never));
   const tall = extra.room ? (PX * (extra.room as { d: number }).d) / (extra.room as { w: number }).w : PX * 0.75;
   const marks: Mark[] = [...html.matchAll(/data-way-table="([^"]+)"[^>]*style="left:([\d.]+)%;top:([\d.]+)%(?:;width:([\d.]+)%;height:([\d.]+)%)?"(.*?)(?=data-way-table=|$)/gs)].map((m) => ({
-    id: m[1]!, x: (+m[2]! / 100) * PX, y: (+m[3]! / 100) * tall, w: m[4] ? (+m[4] / 100) * PX : 64, h: m[5] ? (+m[5] / 100) * tall : 64, name: /Table \d+/.exec(m[6]!)?.[0] ?? '',
+    id: m[1]!, x: (+m[2]! / 100) * PX, y: (+m[3]! / 100) * tall, w: m[4] ? (+m[4] / 100) * PX : 64, h: m[5] ? (+m[5] / 100) * tall : 64, name: /Table \d+/.exec(m[6]!.replace(/<[^>]*>/g, ''))?.[0] ?? '',
   }));
   assert.equal(marks.length, n);
   return { html, marks };
@@ -79,6 +79,21 @@ for (const look of ['theme', 'plain']) {
     }
   });
 }
+
+test('4 · a name that does not fit keeps its number whole on the second line, and no word is broken', () => {
+  const kin = [6, 12, 18].map((n) => wayNameLines(`Ninong & Ninang ${n}`, 37).lines);
+  assert.deepEqual(kin, [['Ninong & Ninang', '6'], ['Ninong & Ninang', '12'], ['Ninong & Ninang', '18']]);
+  assert.deepEqual(wayNameLines('Officemates B', 46), { lines: ['Officemates', 'B'], small: true, tag: 'B' });
+  assert.deepEqual(wayNameLines('Barkada 8', 46), { lines: ['Barkada', '8'], small: false, tag: '8' }, 'it fits in the usual type');
+  assert.deepEqual(wayNameLines('Bride’s family 13', 48), { lines: ['Bride’s', 'family 13'], small: true, tag: '13' }, 'one size smaller, and whole');
+  assert.deepEqual(wayNameLines('Officemates', 37).lines, ['Officemates'], 'cut by the page, never broken in two');
+  assert.equal(wayNameLines('Barkada', 46).lines.length, 1);
+  for (const label of ['Ninong & Ninang 6', 'Mga Kaibigan ni Dante 21', 'Table 30', 'Pamilya'])
+    for (const px of [34, 37, 46, 50, 90]) assert.equal(wayNameLines(label, px).lines.join(' '), label, 'nothing is dropped or split');
+  const code = readFileSync(join(__dirname, '..', 'app/_components/wayfinding-map.tsx'), 'utf8');
+  assert.match(code, /<span className="shrink-0 whitespace-pre"> \{laid\.tag\}<\/span>/, 'a number beside a word is never cut');
+  assert.match(code, /<span className="block w-full truncate">\{line\}<\/span>/, 'each line is cut with "…" on its own');
+});
 
 test('4 · only the tables that lie on each other are drawn smaller', () => {
   const at = (id: string, x: number): WayDrawn => ({ id, x, z: 0, w: 64, d: 64, round: true, name: id });

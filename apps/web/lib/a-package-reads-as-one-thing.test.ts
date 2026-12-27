@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { moneyStep, moneyStepLine } from './accepted-quote-terms';
-import { pricedInPackageWords } from './package-part';
+import { bookingCostWrite } from './booking-cost-write';
+import { PACKAGE_PRICE_WORDS, packagePriceOf, pricedInPackageWords } from './package-part';
 import { NO_NEW_QUOTE, noNewQuoteOf } from './no-new-quote-words';
 
 const src = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf8').replace(/\s+/g, ' ');
@@ -67,8 +68,31 @@ test('a package with no payment dates says so, and says nothing of it beside its
 
 test('a line of a booked package asks for no price, and none is saved on it', () => {
   assert.equal(pricedInPackageWords({ packageName: 'Garden table', main: null }), 'Its price is in Garden table, on the package’s main line.');
-  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /paymentModeSection = !showManualCosting \|\| paidOnMainLine \? quoteCostingSection/);
+  assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /paymentModeSection = paidOnMainLine \|\| \(!showManualCosting && !packagePrice\) \? quoteCostingSection/);
   const save = src('app', 'dashboard', '[eventId]', 'vendors', 'actions.ts');
-  assert.match(save, /if \(parts === null\) throw new Error\([^)]*nothing was saved/);
-  assert.match(save, /if \(parts\.has\(vendorId\)\) quoteSettlesPrice = true;/);
+  assert.match(save, /if \(by === null\) throw new Error\([^)]*nothing was saved/);
+  assert.match(save, /if \(by !== 'none'\) quoteSettlesPrice = by === 'covered';/);
+});
+
+test('the package settles its main line’s price while it is booked or waits, and only when it came from a shop', () => {
+  const at = (over: Partial<Parameters<typeof packagePriceOf>[0]>) =>
+    packagePriceOf({ packageRole: 'anchor', fromShop: true, packageStatus: 'locked', lockRequestState: 'agreed', ...over });
+  assert.equal(at({}), 'booked');
+  assert.equal(at({ packageStatus: 'considering', lockRequestState: 'pending' }), 'asked');
+  assert.equal(at({ packageStatus: 'considering', lockRequestState: 'declined' }), null, 'the shop said no: the price is theirs again');
+  assert.equal(at({ packageStatus: 'released', lockRequestState: 'pending' }), null);
+  assert.equal(at({ fromShop: false }), null, 'a shop typed in by hand has no other side');
+  for (const packageRole of ['covered', null]) assert.equal(at({ packageRole }), null);
+  assert.match(PACKAGE_PRICE_WORDS.booked, /“Propose a change” above/);
+  assert.match(PACKAGE_PRICE_WORDS.asked, /take the package back first, or ask the shop/);
+});
+
+test('a package’s price stands and the rest of the form still saves', () => {
+  const form = { priceOnly: false, quoteSettlesPrice: false, existing: { total_cost_php: 80000, money_shown: true }, newTotal: 5, transport: 1500, foodAllowance: 800, crewSize: 3, crewMealCovered: false };
+  assert.deepEqual(bookingCostWrite({ ...form, packageSettlesPrice: true }), { payload: { transport_php: 1500, food_allowance_php: 800, crew_size: 3, crew_meal_covered: false }, totalChanged: false });
+  assert.deepEqual(bookingCostWrite({ ...form, priceOnly: true, packageSettlesPrice: true }), { payload: {}, totalChanged: false });
+  assert.deepEqual(bookingCostWrite(form).payload.total_cost_php, 5, 'with no package it is theirs to type');
+  const page = src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx');
+  assert.match(page, /packagePrice === 'asked' && isHost \? \( <WithdrawAskButton/);
+  assert.ok(page.indexOf('{moneyHidden ? hostsOnlyPanel : statusSection}') < page.lastIndexOf('{moneyHidden ? null : paymentModeSection}'), '“Propose a change” stands above the price');
 });

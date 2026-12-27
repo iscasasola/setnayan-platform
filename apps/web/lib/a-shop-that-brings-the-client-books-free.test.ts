@@ -9,8 +9,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DOOR_FEE_LINE } from './personal-invite-offer';
+import { stripComments } from './strip-comments';
 import * as words from './booking-fee-who-words';
 import { bookingFeeForecast } from './booking-fee-disclosure';
 import { ADD_CLIENT_LEAD, CONFIRM_BOOKING_FEE, OWN_CLIENT_PROMISE_TIP } from './own-clients';
@@ -57,4 +59,24 @@ test('no screen reads the retired 12-month setting', () => {
   ]) {
     assert.doesNotMatch(read(p), /booking_fee_new_client_free_months|newClientFreeMonths/, p);
   }
+});
+
+test('no page, message or search text says "first" of the client a shop brings, or "minimum … never more than" on the plan', () => {
+  // The two files of published-article edits keep what an article said before; they print nothing.
+  const HISTORY = /journal-edits-after-import|edits-after-import-/;
+  const files = ['app', 'lib', 'emails'].flatMap((d) => {
+    try {
+      return readdirSync(join(__dirname, '..', d), { recursive: true, encoding: 'utf8' }).map((f) => `${d}/${f}`);
+    } catch {
+      return [];
+    }
+  }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !HISTORY.test(f));
+  assert.ok(files.length > 3000, `anti-vacuity: read only ${files.length} files`);
+  const still = files.filter((f) => /bring(s|ing)? (the|an|your) (event|client|couple) first|first to bring (the|an) event/i.test(stripComments(read(f))));
+  assert.deepEqual(still, []);
+  assert.doesNotMatch(stripComments(read('lib/vendor-plan-rows.ts')), /ookingFeeScheduleSummary/);
+  assert.match(read('app/(shell)/for-suppliers/page.tsx'), /free when you bring your own client/);
+  assert.equal(DOOR_FEE_LINE, 'No fee when you bring the client. Verified shops only.');
+  const help = read('lib/help/topics-existing.ts');
+  assert.equal(help.split('Setnayan bills the supplier a booking fee when a booking is agreed.').length, 3, 'both versions of the help answer');
 });

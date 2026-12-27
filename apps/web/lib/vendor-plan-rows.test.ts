@@ -62,7 +62,7 @@ const LIVE: BookingFeeSchedule = { ...BOOKING_FEE, rate: 0.04, tailRate: 0.02, t
 
 test('the fee line reads the LIVE schedule handed in, never the code default', () => {
   const row = bookingFeeRow({ kind: 'billable', ordinal: 9, ordinalIsFrozen: false, schedule: LIVE }, 0)!;
-  assert.match(row.line, /^4% of the first ₱80,000, then 2%, minimum ₱75/);
+  assert.match(row.line, /^Free when you bring the client\. Otherwise 4% of the first ₱80,000 of the booking, then 2%\. The fee is at least ₱75 and at most /);
   assert.doesNotMatch(row.line, /5%/);
 });
 
@@ -72,9 +72,9 @@ test('20 Nov: no free first booking is promised; a place frozen free reads Waive
   assert.doesNotMatch(frozen.line, /first booking/i);
   const billed = bookingFeeRow({ kind: 'billable', ordinal: 1, ordinalIsFrozen: false, schedule: BOOKING_FEE }, 0)!;
   assert.equal(billed.badge, null);
-  assert.equal(billed.line, '5% of the first ₱100,000, then 3%, minimum ₱50, never more than ₱100,000');
+  assert.equal(billed.line, 'Free when you bring the client. Otherwise 5% of the first ₱100,000 of the booking, then 3%. The fee is at least ₱50 and at most ₱100,000.');
   const flat = bookingFeeRow({ kind: 'billable', ordinal: 1, ordinalIsFrozen: false, schedule: BOOKING_FEE, unverified: true }, 0)!;
-  assert.equal(flat.line, '5% of the whole booking, minimum ₱50, never more than ₱100,000');
+  assert.equal(flat.line, '5% of every booking. The fee is at least ₱50 and at most ₱100,000. Once you are verified, clients you bring are free.');
   const ticket = bookingFeeRow({ kind: 'billable', ordinal: 3, ordinalIsFrozen: false, schedule: BOOKING_FEE, badgeReward: 'next' }, 0)!;
   assert.match(ticket.line, /ticket pays your next one by itself/);
   assert.doesNotMatch(ticket.line, /redeem/i);

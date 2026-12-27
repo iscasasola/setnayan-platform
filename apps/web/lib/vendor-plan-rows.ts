@@ -7,12 +7,12 @@
  *   · "What <plan> gives you" reads `TIER_CAPS` (checklist 16.2: the prototype's typed "Free · 1 booking a cycle" was
  *     wrong; the build must read the table). Counted features go through the SAME flag-aware allowance the actions
  *     enforce (`vendorAllowance` semantics), so the fold never promises a number the shop cannot use, or hides one it can.
- *   · The booking-fee line reads the live schedule through `bookingFeeScheduleSummary(standing.schedule)` and the
+ *   · The booking-fee line reads the live schedule through `planBookingFeeSentence(standing.schedule, …)` and the
  *     standing's own ordinal ("N of 5 used") — never `FEE_RATE`, never a flat ₱ (checklist X2).
  *
  * Held by `lib/vendor-plan-rows.test.ts`.
  */
-import { bookingFeeScheduleSummary, unverifiedBookingFeeScheduleSummary } from './booking-fee';
+import { planBookingFeeSentence } from './booking-fee';
 import { planRenewal } from './plan-renewal-words';
 import { ordinalWord, type BookingFeeStanding } from './booking-fee-disclosure';
 import { FREE_HELPER_SEATS } from './vendor-free-helper';
@@ -150,12 +150,13 @@ function chatbotLine(tier: VendorTier): string {
  * The Booking fee row — from the LIVE standing for the shop's NEXT Setnayan booking (eventId null), plus how many
  * bills are waiting. `null` = render no row (the fee system is off). An unread standing says so; it never reads as free.
  */
-/** The schedule a shop is priced on — the taper when verified, the flat rate when not (owner 2026-11-20). */
+/** The fee this shop pays on its next booking, in the owner's sentences: verified, or not. */
 function scheduleLine(standing: Extract<BookingFeeStanding, { schedule: unknown; unverified?: boolean }>): string {
-  return standing.unverified
-    ? unverifiedBookingFeeScheduleSummary(standing.schedule)
-    : bookingFeeScheduleSummary(standing.schedule);
+  return planBookingFeeSentence(standing.schedule, standing.unverified);
 }
+
+/** The same, with a clause after it. */
+const scheduleBare: typeof scheduleLine = (standing) => scheduleLine(standing).replace(/\.$/, '');
 
 export function bookingFeeRow(
   standing: BookingFeeStanding,
@@ -175,25 +176,25 @@ export function bookingFeeRow(
     case 'launch_offer':
       return { line: 'Setnayan launch offer · your next booking’s fee is waived', badge: due ?? { tone: 'ok', word: 'Waived' } };
     case 'promo_window':
-      return { line: `${scheduleLine(standing)} · waived while a Setnayan promotion runs`, badge: due ?? { tone: 'ok', word: 'Waived' } };
+      return { line: `${scheduleBare(standing)} · waived while a Setnayan promotion runs`, badge: due ?? { tone: 'ok', word: 'Waived' } };
     // ⚖ A booking frozen free before 20 Nov keeps its waiver; no booking made now takes a free place.
     case 'free':
       return {
-        line: `${scheduleLine(standing)} · this booking stays free`,
+        line: `${scheduleBare(standing)} · this booking stays free`,
         badge: due ?? { tone: 'ok', word: 'Waived' },
       };
     case 'billable':
       // 🏅 A free booking fee waiting (badge reward, owner 2026-11-05) — the next booking with a fee reads ₱0.
       if (standing.badgeReward === 'next') {
         return {
-          line: `${scheduleLine(standing)} · a free booking fee ticket pays your next one by itself`,
+          line: `${scheduleBare(standing)} · a free booking fee ticket pays your next one by itself`,
           badge: due ?? { tone: 'ok', word: 'Ticket waiting' },
         };
       }
       // 🎁 Setnayan's every-Nth booking fee (owner 2026-11-20) — this booking was the Nth, so it is free.
       if (typeof standing.platformFree === 'number') {
         return {
-          line: `${scheduleLine(standing)} · Setnayan's ${ordinalWord(standing.platformFree)} booking fee — free`,
+          line: `${scheduleBare(standing)} · Setnayan's ${ordinalWord(standing.platformFree)} booking fee — free`,
           badge: due ?? { tone: 'ok', word: 'Waived' },
         };
       }

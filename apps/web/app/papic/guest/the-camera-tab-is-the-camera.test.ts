@@ -143,6 +143,34 @@ test('4 · the Challenges pill sits in the top bar and opens the board; a live c
   assert.match(panel, /Pick one\. Your next shot plays it\./);
 });
 
+test('4b · a challenge travels with its shot, and the Story’s door stays in the camera without a signal', async () => {
+  const src = read('app/papic/guest/_components/papic-guest-capture.tsx');
+  // Asked BEFORE the shutter's own `shot`, and handed to the phone's queue with the photo and with the clip.
+  assert.match(src, /const missionId = challengesRef\.current\.plays\('photo'\);[\s\S]{0,260}const won = challengesRef\.current\.shot\('photo'/);
+  assert.match(src, /primary: blob,\s*missionId: meta\.missionId,/);
+  assert.match(src, /primary: clip,[\s\S]{0,160}missionId: challengesRef\.current\.plays\('clip'\),/);
+  assert.match(src, /\.recorded\(e\.shot\.id, b\.captureId, b\.missionDone === true\)/);
+  const panel = read('app/papic/guest/_components/papic-challenge-panel.tsx');
+  assert.match(panel, /if \(counted\) void refresh\(\);\s*else if \(target\) void post\(target, captureId\);/, 'a counted challenge is told twice');
+  assert.match(panel, /It counts when your/);
+  assert.doesNotMatch(panel, /<a href=\{storyHref\}/, 'the Story door leaves the camera without asking');
+  const { storyPressMayLeave, STORY_WAITS_MS } = await import('./_components/story-door');
+  const asked: number[] = [];
+  const answers = (yes: boolean) => async (ms: number) => (asked.push(ms), yes);
+  assert.equal(await storyPressMayLeave(false, answers(true)), false);
+  assert.deepEqual(asked, [], 'an offline phone is answered at once');
+  assert.equal(await storyPressMayLeave(true, answers(false)), false);
+  assert.equal(await storyPressMayLeave(true, answers(true)), true);
+  assert.deepEqual(asked, [STORY_WAITS_MS, STORY_WAITS_MS]);
+});
+
+test('4c · the guest lane counts the challenge after the row exists, in all three ways a record succeeds', () => {
+  const lane = read('lib/papic-upload/guest-lane.server.ts');
+  const record = lane.slice(lane.indexOf('async function handleRecord('), lane.indexOf('async function afterVisible('));
+  assert.equal(record.match(/\.\.\.\(await missionAnswer\(session, admin, body, (?:prior\.capture_id|captureId)\)\)/g)?.length, 3);
+  assert.match(lane, /const missionId = readMissionId\(body\.mission_id\);\s*if \(!missionId \|\| !captureId\) return \{\};/);
+});
+
 test('5 · embedded in the Event Hub the camera keeps the page’s frame', async () => {
   const html = await camera(null, { embedded: true, exitTo: null });
   assert.match(/<main\b[^>]*>/.exec(html)?.[0] ?? '', /min-h-screen/);

@@ -55,6 +55,8 @@ export interface QueuedShot {
   deviceModel?: string;
   /** 📷 The chapter the camera showed at the shutter (owner 2026-11-01) — the server re-asks if it may go in. */
   chapterId?: string | null;
+  /** 🏆 Guest lane: the challenge this shot plays — kept with it, so it counts from whichever page sends it. */
+  missionId?: string | null;
   /** 📸 Seat lane, a supplier's camera: the shot it was taken for — kept with the photo, so it lands on its own number. */
   scan?: ShotScanRef | null;
   /**

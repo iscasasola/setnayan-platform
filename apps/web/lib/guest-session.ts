@@ -863,28 +863,30 @@ async function companionsOf(passes: ReadonlyArray<GuestSessionPayload & { exp: n
  * before companions existed says nothing and stands. Either kind is over while it is noted as just left. When the active pass goes and the
  * book still holds another event's, the newest of those becomes the active one (`clearedPassCookies`' own rule). A pass
  * sealed before companions existed stands as it always did. `jar` is the same object when nothing went.
+ *
+ * `pressed`: the note says a person signed this very pass out. A companion missing without it is a cookie the browser
+ * lost, or one another guest's took the place of: the pass no longer counts, and nothing else follows from it.
  */
 export async function standingPasses(
   jar: PassJar,
   nowMs: number = Date.now(),
-): Promise<{ jar: PassJar; ended: Array<GuestSessionPayload & { slug: string | null; exp: number }> }> {
+): Promise<{ jar: PassJar; ended: Array<GuestSessionPayload & { slug: string | null; exp: number; pressed: boolean }> }> {
   const here = jar.here;
   if (!here || (!jar.active && !jar.book)) return { jar, ended: [] };
   const nowSeconds = Math.floor(nowMs / 1000);
   const [active, book] = await Promise.all([jar.active ? verifyGuestSessionToken(jar.active) : null, verifyGuestPassBookSealed(jar.book)]);
-  const gone = async (p: GuestSessionPayload, withCompanion: boolean) => {
-    const value = await passHereValue(p);
-    return (withCompanion && here(p.event_id) !== value) || jar.left?.(p.event_id) === value;
-  };
+  const pressed = async (p: GuestSessionPayload) => jar.left?.(p.event_id) === (await passHereValue(p));
+  const gone = async (p: GuestSessionPayload, withCompanion: boolean) =>
+    (withCompanion && here(p.event_id) !== (await passHereValue(p))) || (await pressed(p));
   const activeGone = Boolean(active && (await gone(active.payload, active.withCompanion)));
   const over = (e: GuestSessionPayload) => activeGone && e.event_id === active?.payload.event_id && e.guest_id === active.payload.guest_id;
   const stands = await Promise.all(book.entries.map(async (e) => !over(e) && !(await gone(e, book.withCompanions))));
   if (!activeGone && !stands.includes(false)) return { jar, ended: [] };
 
-  const ended = book.entries.filter((_, i) => !stands[i]).map((e) => ({ ...e }));
+  const ended = await Promise.all(book.entries.filter((_, i) => !stands[i]).map(async (e) => ({ ...e, pressed: await pressed(e) })));
   if (activeGone && active && !ended.some((e) => e.event_id === active.payload.event_id && e.guest_id === active.payload.guest_id)) {
     const slug = book.entries.find((e) => e.event_id === active.payload.event_id)?.slug ?? null;
-    ended.push({ ...active.payload, slug, exp: active.expiresAtSeconds });
+    ended.push({ ...active.payload, slug, exp: active.expiresAtSeconds, pressed: await pressed(active.payload) });
   }
   const left = mergeIntoBook([], book.entries.filter((_, i) => stands[i]), nowSeconds);
   const heir = left[0];

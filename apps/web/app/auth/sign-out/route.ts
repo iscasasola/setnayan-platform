@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
     if (name.startsWith(PASS_HERE_PREFIX)) response.cookies.set(name, '', { maxAge: 0, path: '/', secure: true, sameSite: 'lax' });
   }
 
-  // 🔁 OTHER ACCOUNT ON THIS PHONE: signing out of the account you are on REMOVES it from the phone (owner's
+  // 🔁 OTHER ACCOUNTS ON THIS PHONE: signing out of the account you are on REMOVES it from the phone (owner's
   // Question 1 recommendation, Facebook's "Log out of Claire") — its row leaves the list and any jar it had is
   // expired (by name: the jar lives at /auth/accounts, so it is not sent here, but it can still be expired here).
   // The OTHER parked accounts stay; "Sign out of all accounts" is the one that clears them.

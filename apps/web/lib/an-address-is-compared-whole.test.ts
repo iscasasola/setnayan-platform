@@ -56,6 +56,10 @@ test('2 · an empty address finds nobody, and is the same as no other', async ()
 test('3 · a refused read hands back its error and no rows; two on one address pick nobody', async () => {
   const refused = await rowsAtAddress(table(near, { message: 'refused' }), 'email', 'ana_lab@join.test');
   assert.deepEqual(refused, { rows: [], error: { message: 'refused' } });
+  // One answer stops at 1,000 rows: a full one may have cut the right row off, so it is a read that failed.
+  const crowd = Array.from({ length: 1_000 }, (_, i) => ({ id: `c${i}`, email: 'ana*lab@join.test' }));
+  const full = await rowsAtAddress(table(crowd), 'email', 'ana*lab@join.test');
+  assert.deepEqual([full.rows, Boolean(full.error)], [[], true]);
   assert.equal(theOnly([1, 2]), null);
   assert.equal(theOnly([]), null);
   assert.equal(theOnly([7]), 7);

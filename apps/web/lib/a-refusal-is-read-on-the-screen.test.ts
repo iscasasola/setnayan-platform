@@ -32,3 +32,9 @@ test('saving a shop: every error is words on the screen, never only a tooltip an
   const src = read('app/(shell)/explore/actions.ts');
   assert.doesNotMatch(src.slice(src.indexOf('export async function saveVendorToPicks(')), /message: \w*Error\??\.message|\?\? iError/);
 });
+
+test('the Tagalog Features line says the fee as the English one does', () => {
+  const cta = read('app/features/_sections/_FinalCTA.tsx');
+  assert.match(cta, /May booking fee lang kapag may napagkasunduang booking, at libre ito kapag verified supplier ang nagdala ng kliyente\./);
+  assert.doesNotMatch(cta, /kapag kami ang nagdala/);
+});

@@ -25,7 +25,7 @@ const COPY: Record<
   tl: {
     eyebrow: 'Set na ’yan. · set na lahat.',
     heading: 'Magsimula nang libre. Idagdag lang ang kailangan ng event mo.',
-    body: 'Libre ang pagpaplano para sa hosts; ang show lang ang may bayad. Libre ring magbukas ng shop ang suppliers; may bayad lang kapag kami ang nagdala ng kliyente.',
+    body: 'Libre ang pagpaplano para sa hosts; ang show lang ang may bayad. Libre ring magbukas ng shop ang suppliers. May booking fee lang kapag may napagkasunduang booking, at libre ito kapag verified supplier ang nagdala ng kliyente.',
     ctaPrimary: 'Magsimula · libre',
     ctaSecondary: 'Magbukas ng shop · libre',
     storytellers: 'Para sa storytellers',

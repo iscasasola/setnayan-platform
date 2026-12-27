@@ -175,7 +175,7 @@ export function PaySheet({
               {state.data.step.kind === 'first_payment_due' &&
               state.data.step.amountCentavos === null &&
               !state.data.step.resend ? null : (
-                <p className="text-[14px] font-medium leading-snug text-ink empty:hidden" data-pay-step={state.data.step.kind}>
+                <p className="text-sn-base font-medium leading-snug text-ink empty:hidden" data-pay-step={state.data.step.kind}>
                   {moneyStepLine(state.data.step, 'couple', vendorName, { planShown: state.data.scheduleSource === 'plan' })}
                 </p>
               )}

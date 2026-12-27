@@ -2752,7 +2752,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           <div className="mb-4 space-y-2 text-sm text-ink/70" data-package-price={packagePrice}>
             <p>The price is the package’s.{isHost ? ` ${PACKAGE_PRICE_WORDS[packagePrice]}` : ''}</p>
             {packagePrice === 'asked' && isHost ? (
-              <WithdrawAskButton vendorId={ev.vendor_id} vendorName={displayName} className={actionButtonClass('neutral')} wrapperClassName="block" errorClassName="mt-1 block text-[13px] text-[rgb(var(--color-danger))]" />
+              <WithdrawAskButton vendorId={ev.vendor_id} vendorName={displayName} className={actionButtonClass('neutral')} wrapperClassName="block" errorClassName="mt-1 block text-sn-md text-[rgb(var(--color-danger))]" />
             ) : null}
           </div>
         ) : null}

@@ -109,7 +109,8 @@ function backToList(eventId: string, params: Record<string, string>): string {
  * ticked guest, or `null` for "No table".
  *
  * Only guests who can sit are moved: a guest who is not coming, passed away,
- * or is a request is left alone (and counted as skipped, never as seated). A
+ * or whose seat is locked is left alone (and counted as skipped, never as seated);
+ * one who still asks to join is left alone too, and handed back to be named. A
  * guest already at that table keeps their chair; a move keeps none (the seat
  * plan places them at the new table). The table must be THIS event's — RLS on
  * the seat row scopes the event, not the table (`restoreGuestRsvpAndSeat`).
@@ -119,7 +120,7 @@ async function setTableForGuests(
   eventId: string,
   guestIds: string[],
   tableId: string | null,
-): Promise<{ ok: true; moved: number; skipped: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; moved: number; skipped: number; asking: { id: string }[] } | { ok: false; error: string }> {
   const ids = [...new Set(guestIds)].slice(0, 1000);
   if (tableId) {
     const { data: table } = await supabase.from('event_tables').select('event_id').eq('table_id', tableId).maybeSingle();
@@ -142,13 +143,14 @@ async function setTableForGuests(
   const canSit = (rows ?? [])
     .filter((r) => r.rsvp_status !== 'declined' && r.passed_away !== true && r.entry_source !== REQUEST_ENTRY_SOURCE && !pinned.has(r.guest_id as string))
     .map((r) => r.guest_id as string);
-  const skipped = ids.length - canSit.length;
-  if (canSit.length === 0) return { ok: true, moved: 0, skipped };
+  const asking = (rows ?? []).filter((r) => r.entry_source === REQUEST_ENTRY_SOURCE).map((r) => ({ id: r.guest_id as string }));
+  const skipped = ids.length - canSit.length - asking.length;
+  if (canSit.length === 0) return { ok: true, moved: 0, skipped, asking };
 
   if (!tableId) {
     const { error } = await supabase.from('event_seat_assignments').delete().eq('event_id', eventId).in('guest_id', canSit);
     if (error) return { ok: false, error: 'The tables could not be cleared just now. Please try again.' };
-    return { ok: true, moved: canSit.length, skipped };
+    return { ok: true, moved: canSit.length, skipped, asking };
   }
   const { data: already } = await supabase
     .from('event_seat_assignments')
@@ -167,7 +169,7 @@ async function setTableForGuests(
       );
     if (error) return { ok: false, error: 'The table could not be set just now. Please try again.' };
   }
-  return { ok: true, moved: canSit.length, skipped };
+  return { ok: true, moved: canSit.length, skipped, asking };
 }
 
 export async function bulkApplyRoleAndGroup(
@@ -192,7 +194,7 @@ export async function bulkApplyRoleAndGroup(
     if (!res.ok) redirect(backToList(eventId, { error: encodeURIComponent(res.error) }));
     revalidatePath(`/dashboard/${eventId}/guests`);
     revalidatePath(`/dashboard/${eventId}/seating`);
-    redirect(backToList(eventId, { bulk_seated: String(res.moved), ...(res.skipped > 0 ? { bulk_unseatable: String(res.skipped) } : {}) }));
+    redirect(backToList(eventId, { bulk_seated: String(res.moved), ...(res.skipped > 0 ? { bulk_unseatable: String(res.skipped) } : {}), ...leftOutParam(res.asking) }));
   }
   if (!rawRole && !rawGroupId && !rawSide) {
     // Nothing to do — Apply was clicked with all three selects on

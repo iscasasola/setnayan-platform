@@ -249,3 +249,23 @@ test('11 · the pickers and the reminder leave out whoever still asks', () => {
     assert.match(read(file), /entry_source/, file);
   }
 });
+
+test('8 · a save of many counts whom it reached, and names whoever still asks', async () => {
+  const { savedForWords } = await import('./let-in-first');
+  const asks = 'Ana Lab is still asking to join, so nothing was changed for them. Let them in first.';
+  assert.equal(savedForWords(3, [], 'Groom’s side'), '3 guests · Groom’s side');
+  assert.equal(savedForWords(3, ['Ana Lab'], 'Groom’s side'), `2 guests · Groom’s side. ${asks}`);
+  assert.equal(savedForWords(3, ['Ana Lab'], 'Table 1', '1 not coming or not placed were left as they were.'), `1 not coming or not placed were left as they were. ${asks}`);
+  assert.equal(savedForWords(1, ['Ana Lab'], 'Table 1'), asks);
+});
+
+test('8 · the list hears whom a save left out: side and group, a new group, a table', async () => {
+  const { inPlaceAnswer } = await import('./save-in-place');
+  const words = { within: ['/list'], leftOut: (q: URLSearchParams) => (q.get('left_out') ?? '').split(',').filter(Boolean) };
+  assert.deepEqual(inPlaceAnswer('/list?bulk_sided=2&left_out=a,b', words), { ok: true, leftOut: ['a', 'b'] });
+  assert.deepEqual(inPlaceAnswer('/list?bulk_sided=2', words), { ok: true });
+  const read = (f: string) => stripComments(readFileSync(join(__dirname, '..', f), 'utf8'));
+  assert.match(read('app/_actions/stay-registry/guests.ts'), /leftOut: \(q\) => \(q\.get\('left_out'\)/);
+  assert.equal((read('app/dashboard/[eventId]/guests/groups-actions.ts').match(/\.\.\.leftOutParam\(/g) ?? []).length, 3);
+  assert.equal((read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx').match(/savedForWords\(/g) ?? []).length, 2);
+});

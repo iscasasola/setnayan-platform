@@ -19,8 +19,9 @@ export function NewGroupInlineForm({
   eventId: string;
   selectedIds: string[];
   onClose: () => void;
-  /** Saved: the group's name, so the list can say it was made (the sheet closes and the rows look the same). */
-  onMade: (name: string) => void;
+  /** Saved: the group's name and whoever it left out, so the list can say it was made (the sheet closes and the rows look
+   *  the same). */
+  onMade: (name: string, leftOut: string[]) => void;
 }) {
   const name = useRef<HTMLInputElement>(null);
   // A sideless event's group has no team side to pick: the action stores
@@ -34,7 +35,7 @@ export function NewGroupInlineForm({
       action={createGuestGroup.bind(null, eventId)}
       save={stay}
       resetOnSaved={false}
-      onSaved={() => onMade(name.current?.value.trim() || 'Group')}
+      onSaved={(saved) => onMade(name.current?.value.trim() || 'Group', saved.leftOut ?? [])}
       className="mt-3 flex flex-wrap items-end gap-2 rounded-md border border-ink/10 bg-cream/60 p-3"
     >
       <input type="hidden" name="event_id" value={eventId} />

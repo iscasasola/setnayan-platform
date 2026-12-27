@@ -19,6 +19,13 @@ export function leftOutWords(names: readonly string[]): string {
   return `${who} are still asking to join, so nothing was changed for them. Let them in first.`;
 }
 
+/** What a save of many says: how many it reached and what they got, the rest as `note`, then whoever still asks, by name. */
+export function savedForWords(picked: number, leftOut: readonly string[], got: string | null, note?: string): string {
+  const n = picked - leftOut.length;
+  const said = note ?? (got && n > 0 ? `${formatCount(n)} ${n === 1 ? 'guest' : 'guests'} · ${got}` : '');
+  return leftOut.length === 0 ? said : [said.replace(/\.$/, ''), leftOutWords(leftOut)].filter(Boolean).join('. ');
+}
+
 export function someoneStillAsks(rows: readonly { entry_source?: unknown }[]): boolean {
   return rows.some((r) => r.entry_source === REQUEST_SOURCE);
 }

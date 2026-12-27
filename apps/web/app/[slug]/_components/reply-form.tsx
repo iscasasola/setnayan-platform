@@ -26,6 +26,7 @@ import {
   takeReplyDraft,
   type DraftBox,
 } from '@/lib/reply-draft';
+import { RSVP_NEEDED_WORDS } from './rsvp-one-at-a-time';
 import { MOBILE_NEEDED, MOBILE_TOO_SHORT, mobileIsEnough, mobileNeededForPress } from '@/lib/mobile-number';
 
 /**
@@ -130,6 +131,15 @@ function fillFromDraft(form: HTMLFormElement, owner: string): boolean {
 /** Drawn at the box it is about, or in place where there is no box on screen. */
 const sayAt = (at: HTMLElement | null, words: ReactNode) => (at ? createPortal(words, at) : words);
 
+/**
+ * The words for a required box this press left open: the box's own (`data-needed-words`), else the calm line where the
+ * field names a place for one (`data-needed-at`) — the one-question card's words. Null: the browser says it.
+ */
+export function neededWordsOf(box: HTMLElement): { at: HTMLElement; words: string } | null {
+  const at = box.closest<HTMLElement>('[data-needed-at]');
+  return at ? { at, words: box.dataset.neededWords ?? at.dataset.neededWords ?? RSVP_NEEDED_WORDS } : null;
+}
+
 /** Said when a box that is not on screen holds the press back. */
 export const REPLY_UNSEEN_BOX = 'Your reply has not been sent yet. Please choose your answer above again, then send.';
 
@@ -165,6 +175,8 @@ export function ReplyForm({
   const [mobileAt, setMobileAt] = useState<HTMLElement | null>(null);
   /** A box the guest cannot see refused the press: nothing is sent, and the form says so. */
   const [unseen, setUnseen] = useState(false);
+  /** The first required box this press left open, and where its line goes. */
+  const [needed, setNeeded] = useState<{ box: HTMLInputElement; at: HTMLElement; words: string } | null>(null);
   const [signal, setSignal] = useState<{ thrown: unknown } | null>(null);
   /* ✋ SEND WAITS FOR YES OR NO (MASTER-PLAN B8). Read off the form once it is in the page and on every change — never
      on the server: the card's HTML stays the recorded bytes, and without a script the radios' own `required` holds. */
@@ -189,17 +201,36 @@ export function ReplyForm({
     readAnswer();
     keepDraft();
     setUnseen(false);
+    setNeeded((was) => (was && was.box.isConnected && !was.box.validity.valid ? was : null));
     // The line about the number goes the moment the number is one, so it never stays beside a good one.
     if (mobileNeeded && formEl.current && !mobileRefused(formEl.current, null)) setMobileNeeded(false);
   };
   /* 🫥 A PRESS ALWAYS SAYS SOMETHING. The browser points at a refused box; one that is not drawn has nowhere to point,
-     and Send looked dead. (The one-question card walks to a box on another of its screens itself.) */
+     and Send looked dead. The boxes that have words of their own say them where they stand (the number, a +1's tick,
+     the Terms), instead of the browser's general line. (The one-question card does all of this itself.) */
   useEffect(() => {
     const form = formEl.current;
     if (!form) return;
+    let first = true;
     const onInvalid = (e: Event) => {
-      const box = e.target as HTMLElement;
-      if (box.getClientRects().length === 0 && !box.closest('[data-rsvp-away]')) setUnseen(true);
+      const box = e.target as HTMLInputElement;
+      if (box.getClientRects().length === 0) {
+        if (!box.closest('[data-rsvp-away]')) setUnseen(true);
+        return;
+      }
+      if (form.querySelector('[data-rsvp-needed-say]') || !first) return;
+      first = false;
+      window.setTimeout(() => (first = true), 0);
+      const own = neededWordsOf(box);
+      const isMobile = box.name === 'contact_mobile';
+      setMobileNeeded(isMobile ? 'none' : false);
+      setMobileAt(isMobile ? box.parentElement : null);
+      setNeeded(own && !isMobile ? { box, ...own } : null);
+      if (!own && !isMobile) return;
+      // Cancelling the browser's line cancels its walk to the box too, so that is done here.
+      e.preventDefault();
+      box.focus({ preventScroll: true });
+      box.scrollIntoView({ block: 'center' });
     };
     form.addEventListener('invalid', onInvalid, true);
     return () => form.removeEventListener('invalid', onInvalid, true);
@@ -251,6 +282,7 @@ export function ReplyForm({
     const mobile = mobileRefused(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
     if (mobile) {
       setNotSent(false);
+      setNeeded(null);
       // Something is typed but it is no number yet: told so. "Please add your mobile number" read as if nothing was typed.
       setMobileNeeded(mobile.value.trim() ? 'short' : 'none');
       const drawn = mobile.getClientRects().length > 0;
@@ -320,6 +352,13 @@ export function ReplyForm({
             mobileAt,
             <p ref={line} role="alert" data-reply-mobile-needed="" className="scroll-mb-6 text-sm font-medium text-terracotta-700">
               {mobileNeeded === 'short' ? <>{MOBILE_TOO_SHORT}. Your reply has not been saved yet.</> : <>{MOBILE_NEEDED}</>}
+            </p>,
+          )
+        ) : needed && !notSent ? (
+          sayAt(
+            needed.at,
+            <p role="alert" data-reply-needed="" className="mt-1.5 text-sm font-medium text-terracotta-700">
+              {needed.words}
             </p>,
           )
         ) : unseen && !notSent ? (

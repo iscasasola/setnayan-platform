@@ -8,3 +8,4 @@
 - +1 and +2 keep their places when both seats were made in one go.
 - Under a saved +1's name: "Already on the list. To take them off, ask the hosts.", in the event's own word.
 - New: "Add to calendar" after a yes and on the ticket, once the date is an exact day. It is the Save the Date's own calendar entry, with the venue's name only.
+- A box that holds Send back says its own reason at the box: the number, a +1's tick, the Terms.

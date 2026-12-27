@@ -112,9 +112,25 @@ test('1 · the +1 tick is asked for with a yes only, and always where no yes or 
 test('1 · should an unseen box ever refuse, the card says so or walks to it', () => {
   const form = read('app/[slug]/_components/reply-form.tsx');
   assert.match(form, /form\.addEventListener\('invalid', onInvalid, true\)/);
-  assert.match(form, /getClientRects\(\)\.length === 0 && !box\.closest\('\[data-rsvp-away\]'\)\) setUnseen\(true\)/);
+  assert.match(form, /getClientRects\(\)\.length === 0\) \{\s*if \(!box\.closest\('\[data-rsvp-away\]'\)\) setUnseen\(true\);/);
   assert.match(form, /\{REPLY_UNSEEN_BOX\}/);
   assert.match(read('app/[slug]/_components/rsvp-one-at-a-time.tsx'), /findIndex\(\(step\) => step\.contains\(box\)\);\s*show\(form, at >= 0 \? at : index\);/);
+});
+
+test('1 · a box in sight that refuses says its own reason at the box, not the browser’s general line', async () => {
+  const { neededWordsOf } = await import('./reply-form');
+  const place = { dataset: {} };
+  const box = (dataset: Record<string, string>, at: unknown = place) => ({ dataset, closest: () => at }) as never;
+  assert.deepEqual(neededWordsOf(box({ neededWords: 'Tick to confirm they’re coming' })), { at: place, words: 'Tick to confirm they’re coming' });
+  assert.deepEqual(neededWordsOf(box({})), { at: place, words: 'Needed to continue' });
+  assert.equal(neededWordsOf(box({}, null)), null, 'a box with no place for a line keeps the browser’s');
+  const form = read('app/[slug]/_components/reply-form.tsx');
+  // The number's own line stands under its box; the browser's line is only cancelled where one of ours is drawn.
+  assert.match(form, /setMobileNeeded\(isMobile \? 'none' : false\);\s*setMobileAt\(isMobile \? box\.parentElement : null\);/);
+  assert.match(form, /if \(!own && !isMobile\) return;\s*e\.preventDefault\(\);\s*box\.focus/);
+  assert.match(form, /sayAt\(\s*needed\.at,/);
+  // The Terms and the +1's tick each name their place.
+  for (const f of ['terms-tick', 'rsvp-plus-ones']) assert.match(read(`app/[slug]/_components/${f}.tsx`), /data-needed-at=""/);
 });
 
 test('2 · a guest marked maybe is asked whether they come, before anything else', () => {

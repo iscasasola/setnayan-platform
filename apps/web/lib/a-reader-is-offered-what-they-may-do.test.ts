@@ -93,6 +93,9 @@ test('whoever may not change Suppliers puts no supplier chat away and asks no sh
   assert.match(list, /archive: mayArchive \|\| archivedRow \? <ThreadArchiveToggle [^>]*\/> : null,/, 'a chat put away before still comes back');
   assert.match(read('app/dashboard/[eventId]/messages/_components/chat-inbox.tsx'), /\{r\.archive \? \(\s*<SwipeToDelete/);
   const action = read('lib/chat-actions.ts').split('async function setThreadArchived')[1]!.split(/^}/m)[0]!;
+  assert.match(action, /\?\? \(await worksForTheHosts\(supabase, thread\.event_id, user\.id\)\);/, 'the button is drawn for a coordinator and a helper with Suppliers on Edit, so their press must go through');
+  const blocks = read('lib/chat-actions.ts').split('export async function blockUser')[1]!.split(/^}/m)[0]!;
+  assert.doesNotMatch(blocks, /worksForTheHosts/, 'blocking a shop stays with the two sides of the chat');
   const asked = action.indexOf("if (archived && role !== 'vendor') await refuseLimitedHelper(thread.event_id, 'vendors');");
   assert.ok(asked > 0 && asked < action.indexOf(".from('chat_thread_reads')"), 'the action does not ask first');
   assert.match(read('app/_components/chat-message-stream.tsx'), /const askAgain = viewerRole === 'couple' && !readOnly && mayAskAgain\(quoteFacts\);/);

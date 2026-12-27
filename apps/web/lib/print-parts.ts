@@ -49,12 +49,24 @@ export function listMark(rows: readonly { guest_id: string }[]): string {
   return `${rows.length}-${h.toString(36)}`;
 }
 
-/** What each part is called: "Passes 1 to 252", with the surnames it runs between, or the words the list is ordered by. */
-export function printParts<T extends Row>(rows: readonly T[], many: string, named: (r: T) => string = surnameOf, most = PRINT_PART_GUESTS): PrintPart[] {
+/** Who exactly, where a part's name alone does not say: "Santos, Ana". */
+const surnameAndFirst = (g: { last_name?: string | null; first_name?: string | null }): string => {
+  const [name, first] = [surnameOf(g), (g.first_name ?? '').trim()];
+  return first && first !== name ? `${name}, ${first}` : name;
+};
+
+/**
+ * What each part is called: "Passes 1 to 252", with the surnames it runs between, or the words the list is ordered by (`named`). Where
+ * those words are on both sides of a border, or at both ends of one part, they do not say which part a guest is in: that end says
+ * `exactly` who it is, "Santos, Ana to Santos, Mila".
+ */
+export function printParts<T extends Row>(rows: readonly T[], many: string, named: (r: T) => string = surnameOf, most = PRINT_PART_GUESTS, exactly: (r: T) => string = surnameAndFirst): PrintPart[] {
   const mark = listMark(rows);
   return partRanges(rows.length, most).map(({ from, to }, i) => {
-    const first = named(rows[from - 1]!);
-    const last = named(rows[to - 1]!);
+    const at = (n: number): string | null => (rows[n - 1] ? named(rows[n - 1]!) : null); // 1-based, as the ranges are
+    const one = at(from) === at(to);
+    const first = one || at(from) === at(from - 1) ? exactly(rows[from - 1]!) : at(from);
+    const last = one || at(to) === at(to + 1) ? exactly(rows[to - 1]!) : at(to);
     return {
       label: `${many} ${formatCount(from)} to ${formatCount(to)}`,
       names: first && last ? (first === last ? first : `${first} to ${last}`) : null,

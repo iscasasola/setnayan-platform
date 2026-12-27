@@ -61,7 +61,6 @@ function guestOrders(file: string, start: string): string[] {
 const LISTS = [
   ['app/dashboard/[eventId]/guests/checkin/page.tsx', 'export default'],
   ['app/dashboard/[eventId]/guests/souvenirs/page.tsx', 'export default'],
-  ['lib/print-set.server.ts', 'export async function passGuestRows'],
 ] as const;
 
 for (const [file, start] of LISTS) {
@@ -79,3 +78,7 @@ for (const [file, start] of LISTS) {
     assert.deepEqual((await read([...many].reverse())).map((g) => g.id), many.map((g) => g.id), 'a row repeated or lost between two pages');
   });
 }
+
+test('the prints go by surname, then first name, as the parts of a long list are named, and end in the order added', () => {
+  assert.deepEqual(guestOrders('lib/print-set.server.ts', 'export async function passGuestRows'), ['last_name', 'first_name', 'id']);
+});

@@ -17,7 +17,7 @@ export function PrintPartsSheet({ parts, href, file }: { parts: readonly PrintPa
     <div data-print-parts-layer="" className="relative z-[96]">
       <Sheet open onClose={() => setOpen(false)} labelledById={headId}>
         <div data-print-parts="" className="flex max-h-[80dvh] min-h-0 flex-col">
-          <h2 id={headId} className="pl-5 pr-16 pt-4 font-display text-[19px] text-ink">
+          <h2 id={headId} className="pl-5 pr-16 pt-4 font-display text-sn-2xl text-ink">
             Save in {formatCount(parts.length)} parts
           </h2>
           <p className="pb-2 pl-5 pr-16 pt-1 text-sm text-ink/70">Your list is too long for one file. Save each part; together they hold everyone.</p>

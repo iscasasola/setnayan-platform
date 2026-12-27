@@ -374,9 +374,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const cut = format === 'pdf' && !withheld && !picked && oneGuest === null && !signsOnly ? askedPart(seated, params, PRINT_PART_LIGHT) : null;
     if (cut?.k === 'parts') {
       const tableOf = new Map(units.flatMap((u) => u.guests.map((g) => [g.guest_id, u.label] as const)));
+      const table = (g: { guest_id: string }) => tableOf.get(g.guest_id) ?? '';
       return partsResponse([
         { label: 'Table list and signs', names: null, query: 'part=signs' },
-        ...printParts(seated, 'Place cards', (g) => tableOf.get(g.guest_id) ?? '', PRINT_PART_LIGHT),
+        ...printParts(seated, 'Place cards', table, PRINT_PART_LIGHT, (g) => `${table(g)} (${guestPrintName(g)})`),
       ]);
     }
     if (cut?.k === 'moved') return partMovedResponse();

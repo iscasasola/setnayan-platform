@@ -37,6 +37,17 @@ test('the parts hold every guest once, in the list’s order, and no part is ove
   }
 });
 
+test('a part’s name says where to look, also when one surname is on both sides of a border or fills a whole part', () => {
+  const of = (...names: string[]) => names.map((n, i) => ({ guest_id: `g-${i}`, last_name: n.split(', ')[0]!, first_name: n.split(', ')[1]! }));
+  const names = (rows: ReturnType<typeof of>) => printParts(rows, 'Passes', undefined, 2).map((p) => p.names);
+  assert.deepEqual(names(of('Abad, Lab', 'Cruz, Lab', 'Diaz, Lab', 'Reyes, Lab')), ['Abad to Cruz', 'Diaz to Reyes'], 'surnames alone where they are enough');
+  assert.deepEqual(names(of('Abad, Lab', 'Santos, Ana', 'Santos, Mila', 'Yu, Lab')), ['Abad to Santos, Ana', 'Santos, Mila to Yu'], 'one surname across the border');
+  assert.deepEqual(names(of('Santos, Ana', 'Santos, Bea', 'Santos, Carl', 'Santos, Dan')), ['Santos, Ana to Santos, Bea', 'Santos, Carl to Santos, Dan'], 'nothing but one surname');
+  assert.deepEqual(names([{ guest_id: 'a', last_name: '—', first_name: 'Ana' }, { guest_id: 'b', last_name: '—', first_name: 'Ana' }, { guest_id: 'c', last_name: '—', first_name: 'Ben' }]), ['Ana', 'Ben'], 'one name only');
+  const tables = printParts(of('Cruz, Ana', 'Yu, Ben', 'Abad, Carl', 'Lim, Dan'), 'Place cards', (r) => (r.guest_id === 'g-0' ? 'Table 1' : 'Table 2'), 2, (r) => `Table, ${r.first_name}`);
+  assert.deepEqual(tables.map((p) => p.names), ['Table 1 to Table, Ben', 'Table, Carl to Table, Dan']);
+});
+
 test('a list that fits is one file with no part in its name; a longer one is answered with its parts', () => {
   const fits = askedPart(list(PRINT_PART_GUESTS), ask(''));
   assert.ok(fits.k === 'rows' && fits.rows.length === PRINT_PART_GUESTS && fits.tag === '');

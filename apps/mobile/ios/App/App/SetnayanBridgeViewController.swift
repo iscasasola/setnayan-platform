@@ -118,6 +118,9 @@ final class SetnayanBridgeViewController: CAPBridgeViewController {
         // after the person leaves the app. The web hands a phase over only when this build's user-agent carries
         // `SetnayanBackgroundSend/1` (capacitor.config.ts; apps/web/lib/papic-upload/native-send.ts).
         bridge?.registerPluginInstance(SetnayanBackgroundSendPlugin())
+        // `SetnayanCamera` is a camera on a USB-C cable: each new photo goes to the page (the photoman's shots). The web
+        // asks Capacitor whether this plugin is here (apps/web/lib/camera-cable.ts); an older build has none.
+        bridge?.registerPluginInstance(SetnayanCameraPlugin())
     }
 
     override func viewDidLoad() {

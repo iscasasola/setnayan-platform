@@ -25,7 +25,7 @@ export async function holdUnheldDays(vendorProfileId: string, eventId?: string):
     const today = manilaDayKey();
     let query = admin
       .from('event_vendors')
-      .select('vendor_id, event_id, event_vendor_package_id, events!inner(event_date, event_date_precision), vendor_schedule_pool_bookings(released_at)')
+      .select('vendor_id, event_id, event_vendor_package_id, events!event_vendors_event_id_fkey!inner(event_date, event_date_precision), vendor_schedule_pool_bookings(released_at)')
       .eq('marketplace_vendor_id', vendorProfileId)
       .not('deposit_acknowledged_at', 'is', null)
       .is('archived_at', null)

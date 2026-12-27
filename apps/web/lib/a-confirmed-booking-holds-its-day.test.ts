@@ -178,7 +178,8 @@ test('the visit asks for the confirmed bookings once, holds what was never held,
       let list = false;
       const q: Row = {};
       const plain = holds.c.from(table as never) as unknown as Row;
-      q.select = (cols: string) => ((list = cols.includes('vendor_schedule_pool_bookings')), list ? ((listReads += 1), q) : plain);
+      // Two relationships join a booking to its event: the read says which, or the database refuses it whole.
+      q.select = (cols: string) => ((list = cols.includes('vendor_schedule_pool_bookings')), assert.ok(!list || cols.includes('events!event_vendors_event_id_fkey!inner(')), list ? ((listReads += 1), q) : plain);
       for (const m of ['eq', 'is', 'not', 'in', 'gte', 'order', 'limit']) q[m] = (...a: unknown[]) => (asked.push([m, ...a]), q);
       q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(ok);
       return q;
@@ -205,4 +206,10 @@ test('the visit asks for the confirmed bookings once, holds what was never held,
   } finally {
     Mod._load = load;
   }
+});
+
+test('a day that is not held is written on Today itself, not only behind the bell', () => {
+  const line = src('app/vendor-dashboard/_components/unheld-day-lines.tsx');
+  assert.doesNotMatch(line, /<Notice\b/);
+  assert.match(line, /UnheldDaysOnToday[\s\S]*<UnheldDayLines lines=\{await holdUnheldDays\(vendorProfileId\)\} named/);
 });

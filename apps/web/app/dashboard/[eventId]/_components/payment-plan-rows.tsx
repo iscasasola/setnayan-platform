@@ -45,7 +45,8 @@ import { formatCount } from '@/lib/format-number';
 import {
   PLAN_PAID_FIELD,
   PLAN_PRESENT_FIELD,
-  planAmountNumber,
+  planPesosNumber,
+  planPesosUnclear,
   planPreviewTotal,
   planProofField,
   type EditablePlanRow,
@@ -61,7 +62,8 @@ import {
   type PlanDates,
 } from '@/lib/record-card-plan';
 import { replotAmounts } from '@/lib/plan-replot';
-import { formatPesoTyping } from '@/lib/peso-as-you-type';
+import { keepPesoTyping } from '@/lib/peso-as-you-type';
+import { PESOS_UNCLEAR } from '@/lib/read-pesos';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ChosenProofField } from '@/app/_components/chosen-proof-field';
@@ -209,7 +211,7 @@ function DatedPlanRows({
       if (cur.length === 0) return cur;
       const core = replotAmounts(
         cur.map((r) => {
-          const n = planAmountNumber(r.amount);
+          const n = planPesosNumber(r.amount);
           return Number.isFinite(n) ? n : null;
         }),
         cur.map((r) => r.settled),
@@ -343,19 +345,9 @@ function DatedPlanRows({
                               disabled={disabled}
                               placeholder="—"
                               aria-label={`Payment ${i + 1} amount`}
-                              onChange={(e) => {
-                                // 💱 Commas as it is typed — the record card's own handler (owner 2026-10-30).
-                                const el = e.target;
-                                const f = formatPesoTyping(el.value, el.selectionStart ?? el.value.length);
-                                patch(r.key, { amount: f.text });
-                                requestAnimationFrame(() => {
-                                  try {
-                                    el.setSelectionRange(f.caret, f.caret);
-                                  } catch {
-                                    /* the row was removed */
-                                  }
-                                });
-                              }}
+                              /* 💱 Commas as it is typed — the record card's own handler (owner 2026-10-30). */
+                              onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
+                              onChange={(e) => patch(r.key, { amount: e.target.value })}
                               className={`${LINE_INPUT_CLASS} pl-6 pr-3 text-right text-[15px] font-semibold tabular-nums`}
                             />
                           </span>
@@ -391,6 +383,7 @@ function DatedPlanRows({
                               look="button"
                             />
                           ) : null}
+                          {planPesosUnclear(r.amount) ? <p role="alert" className="text-xs text-warn-800">{PESOS_UNCLEAR}</p> : null}
                           {r.dueIso === '' && r.amount.trim() !== '' ? (
                             <p className="text-xs text-warn-800">Pick the day it is due.</p>
                           ) : unreachable ? (
@@ -483,24 +476,15 @@ function DatedPlanRows({
                     disabled={disabled || r.settled}
                     placeholder="0"
                     aria-label={`Payment ${i + 1} amount`}
-                    onChange={(e) => {
-                      // 💱 Commas as it is typed — the number pad has no comma key (owner 2026-10-30). The caret stays
-                      // after the digit just typed; the plan posts the plain number (`postedRule`).
-                      const el = e.target;
-                      const f = formatPesoTyping(el.value, el.selectionStart ?? el.value.length);
-                      patch(r.key, { amount: f.text });
-                      requestAnimationFrame(() => {
-                        try {
-                          el.setSelectionRange(f.caret, f.caret);
-                        } catch {
-                          /* the row was removed */
-                        }
-                      });
-                    }}
+                    /* 💱 Commas as it is typed — the number pad has no comma key (owner 2026-10-30). The caret stays
+                       after the digit just typed; the plan posts the plain number (`postedRule`). */
+                    onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
+                    onChange={(e) => patch(r.key, { amount: e.target.value })}
                     className={`${DCELL} w-full pl-7 text-right tabular-nums`}
                   />
                 </span>
               </div>
+              {planPesosUnclear(r.amount) ? <p role="alert" className="mt-1 text-xs text-warn-800">{PESOS_UNCLEAR}</p> : null}
               {r.dueIso === '' && !r.settled ? (
                 <p className="mt-1 text-xs text-warn-800">Pick the day it is due.</p>
               ) : unreachable ? (
@@ -527,7 +511,7 @@ function DatedPlanRows({
             {paidCount > 0 ? ` · ${formatCount(paidCount)} already paid` : ''}
           </span>
           <b className="font-semibold text-ink">
-            {pesoOrDash(rows.reduce((a, x) => a + (Number.isFinite(planAmountNumber(x.amount)) ? planAmountNumber(x.amount) : 0), 0))} of {pesoOrDash(totalPhp ?? 0)}
+            {pesoOrDash(rows.reduce((a, x) => a + (Number.isFinite(planPesosNumber(x.amount)) ? planPesosNumber(x.amount) : 0), 0))} of {pesoOrDash(totalPhp ?? 0)}
           </b>
         </p>
       ) : (
@@ -690,20 +674,10 @@ function RulePlanRows({
                 disabled={disabled}
                 placeholder="50"
                 aria-label={`Payment ${i + 1} amount`}
-                onChange={(e) => {
-                  // Commas as it is typed (owner 2026-10-30: the number pad has no comma key); the save reads the
-                  // plain number (`planAmountNumber`). The ₱ / % choice is the PickMenu beside it, never a typed sign.
-                  const el = e.target;
-                  const f = formatPesoTyping(el.value, el.selectionStart ?? el.value.length);
-                  patch(r.key, { value: f.text });
-                  requestAnimationFrame(() => {
-                    try {
-                      el.setSelectionRange(f.caret, f.caret);
-                    } catch {
-                      /* the row was removed */
-                    }
-                  });
-                }}
+                /* Commas as it is typed (owner 2026-10-30: the number pad has no comma key); the save reads the
+                   plain number (`planAmountNumber`). The ₱ / % choice is the PickMenu beside it, never a typed sign. */
+                onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
+                onChange={(e) => patch(r.key, { value: e.target.value })}
                 className={`${CELL} w-20 shrink-0`}
               />
               {/* 🪤 THE FORM STILL POSTS `plan_kind` — one per row, in row order
@@ -721,6 +695,8 @@ function RulePlanRows({
                 />
               </span>
             </div>
+
+            {r.kind === 'fixed' && planPesosUnclear(r.value) ? <p role="alert" className="text-xs text-warn-800">{PESOS_UNCLEAR}</p> : null}
 
             <div className="flex items-center gap-1.5">
               <input

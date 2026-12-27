@@ -119,7 +119,7 @@ export function PaySheet({
 
         {state.kind === 'ok' ? (
           <>
-            {state.data.step.kind === 'not_tracked' ? null : (
+            {state.data.step.kind === 'not_tracked' || state.data.step.kind === 'part_of_package' ? null : (
             <section className="space-y-1.5" data-pay-section="plan" data-pay-plan={state.data.scheduleSource}>
               <p className={SHEET_LABEL}>
                 Payment plan
@@ -196,6 +196,7 @@ export function PaySheet({
                 requestedFirstPaymentSentence={state.data.requestedFirstPaymentSentence}
                 requestedTermsUnreadable={state.data.requestedTermsUnreadable}
                 step={state.data.step}
+                mainLineHref={state.data.mainLineHref ?? null}
                 history={state.data.history}
                 compact
               />

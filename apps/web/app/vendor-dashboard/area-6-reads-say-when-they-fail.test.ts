@@ -42,7 +42,7 @@ test('A6-22 · an unread bookings or crew-grant read is said, not "opens on <dat
 });
 
 test('A6-43 · a refused booking row makes its money parts unread, never measured-empty', () => {
-  assert.match(client, /data: evRow, error: evRowError/);
+  assert.match(client, /data: evRows, error: evRowError/);
   assert.match(client, /const changeOrdersMeasured = !changeOrderRowsError && !bookingRowUnread/);
   assert.match(client, /const askRead = bookingRowUnread\s*\?\s*\{ rows: \[\] as OpenPaymentAskRow\[\], error: null, complete: false \}/);
   assert.match(client, /if \(evRowError\) ledgerUnreadable = true/);

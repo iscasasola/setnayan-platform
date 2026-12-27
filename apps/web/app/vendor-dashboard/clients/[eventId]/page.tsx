@@ -43,6 +43,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { startRead } from '@/lib/start-read';
 import { ServerTimer } from '@/lib/server-timing';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { mainLineOf } from '@/lib/package-part';
 import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -852,7 +853,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   //   • editorial-media eligibility, cocktail-editability probe, live timeline
   //     rows, this org's suggestion history — all as before.
   const [
-    { data: evRow, error: evRowError },
+    { data: evRows, error: evRowError },
     { data: proposalRows, error: proposalRowsError },
     { data: contractRows, error: contractRowsError },
     threads,
@@ -875,11 +876,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       admin
         .from('event_vendors')
         .select(
-          'vendor_id, source, status, lock_request_state, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at, completion_status, service_marked_complete_at, customer_confirmed_received_at, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url',
+          'vendor_id, source, status, lock_request_state, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at, completion_status, service_marked_complete_at, customer_confirmed_received_at, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, package_role, archived_at, created_at',
         )
         .eq('event_id', eventId)
         .eq('marketplace_vendor_id', profile.vendor_profile_id)
-        .maybeSingle(),
+        // A package is several rows: this page is about its main line.
+        .order('package_role', { ascending: true, nullsFirst: true })
+        .limit(50),
       supabase
         .from('vendor_proposals')
         .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, resolved_at, line_items, payment_schedule')
@@ -1011,7 +1014,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const foundRow = foundRes.error ? null : (foundRes.data as { first_found_at: string | null; first_source: string | null } | null);
   const foundLine = foundYouLine(foundRow?.first_found_at, foundRow?.first_source);
 
-  const completionRow = (evRow ?? null) as ({
+  const completionRow = mainLineOf(evRows) as ({
     vendor_id: string | null;
     source: string | null;
     status: string | null;
@@ -1582,7 +1585,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       'graceful_degrade',
     );
   }
-  // 🧾 A6-43 (final check 25 Nov): the booking row these reads hang off (`evRow` → `eventVendorId`) can itself be
+  // 🧾 A6-43 (final check 25 Nov): the booking row these reads hang off (`evRows` → `eventVendorId`) can itself be
   // refused. Then nothing was measured — change orders, asks and refunds are unread, never "none" / ₱0.
   const bookingRowUnread = Boolean(evRowError);
   if (evRowError) logQueryError('VendorClientDetail.bookingRow', evRowError, { eventId }, 'graceful_degrade');

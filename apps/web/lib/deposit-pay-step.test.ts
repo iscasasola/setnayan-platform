@@ -211,7 +211,9 @@ test('after Lock, the couple has a next step on the Vendors page', () => {
   assert.match(list, /if \(state === 'to_pay'\) return args\.payHref \?\? routes\.dashboard\.vendors\.workspace\(eventId, v\.vendorId\);/);
   const page = read(VENDORS_PAGE);
   assert.match(page, /teamRowList\.flatMap\(\(r\) => \(r\.action\?\.kind === 'pay' \? \[\[r\.vendorId, r\.action\.href\]/, 'My list’s Pay is its own derivation');
-  assert.match(page, /depositStep: depositStepByVendorId\.get\(row\.vendor_id\) \?\? null/, 'the page never passes the deposit step');
+  assert.match(page, /const depositStep = depositStepByVendorId\.get\(row\.vendor_id\) \?\? null/);
+  // …said as unread when it could not be checked whether a row is a line of a booked package.
+  assert.match(page, /depositStep: packageParts === null && [^\n]* \? 'unknown' : depositStep,/, 'the page never passes the deposit step');
   assert.match(page, /filter\(\(v\) => v\.status === 'contracted'\)/, 'the deposit ask widened past contracted');
 });
 

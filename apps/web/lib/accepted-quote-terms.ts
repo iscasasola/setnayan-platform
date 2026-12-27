@@ -35,6 +35,7 @@
  * Pure: no I/O, never throws on malformed JSON. Executed by
  * `lib/accepted-quote-terms.test.ts`.
  */
+import { partOfPackageWords, type PackagePart } from './package-part';
 import { REGISTERED_AFTER_LINE, WORKED_YOUR_EVENT_LINE } from './registered-after';
 import {
   isResolvedSchedule,
@@ -471,14 +472,18 @@ export function supplierFirstPaymentStatus(args: {
  *   • 'unknown'       — the booking row could not be read. NOT 'log': logging
  *                       blind is exactly how a first payment slipped past the
  *                       deposit.
+ *   • 'main_line'     — a line of a booked package: the main line is paid.
  */
-export type PaymentDoor = 'log' | 'amount_to_pay' | 'unknown';
+export type PaymentDoor = 'log' | 'amount_to_pay' | 'unknown' | 'main_line';
 
 export function paymentDoor(args: {
   isMarketplaceVendor: boolean;
   /** `event_vendors.deposit_recorded_at`; undefined = not read. */
   depositRecordedAt: string | null | undefined;
+  /** 📦 A line of a booked package has no door of its own. */
+  partOfPackage?: boolean;
 }): PaymentDoor {
+  if (args.partOfPackage) return 'main_line';
   if (!args.isMarketplaceVendor) return 'log';
   if (args.depositRecordedAt === undefined) return 'unknown';
   return 'amount_to_pay';
@@ -651,6 +656,8 @@ export function installmentDueState(
 export type MoneyStepInput = {
   /** 🤝 Registered after the event (`lib/registered-after.ts`): no payment is asked for or tracked. */
   notTracked?: boolean;
+  /** 📦 The booked package this row is a line of (`lib/package-part.ts`). */
+  part?: PackagePart | null;
   terms: AcceptedQuoteTerms | null;
   /** The booking is locked (a CONFIRMED status). Before that nothing is owed. */
   booked: boolean;
@@ -676,6 +683,8 @@ export type MoneyStep =
   | { kind: 'unknown' }
   /** Registered after the event: nothing to pay here, and nothing says it was paid. */
   | { kind: 'not_tracked' }
+  /** 📦 A line of a booked package: paid on the package's main line, so nothing is asked for here. */
+  | { kind: 'part_of_package'; part: PackagePart }
   /** Pay and record the first payment — `recordDeposit`, its minimum enforced. */
   | {
       kind: 'first_payment_due';
@@ -784,6 +793,7 @@ function laterStep(
 export function moneyStep(input: MoneyStepInput): MoneyStep {
   if (!input.booked) return { kind: 'not_booked' };
   if (input.notTracked) return { kind: 'not_tracked' };
+  if (input.part) return { kind: 'part_of_package', part: input.part };
   const dep = input.deposit;
   if (dep === undefined) return { kind: 'unknown' };
   const today = input.today ?? null;
@@ -833,6 +843,8 @@ export function moneyStepLine(
       return null;
     case 'not_tracked':
       return couple ? WORKED_YOUR_EVENT_LINE : REGISTERED_AFTER_LINE;
+    case 'part_of_package':
+      return partOfPackageWords(step.part);
     case 'unknown':
       return couple
         ? "We couldn't load your payments here. Open the Payments tab to see what is due."

@@ -14,13 +14,20 @@ const SPREAD_MS = 10_000;
 /** After `online` or coming to the front: not at once, and not all together. */
 const SOON_SPREAD_MS = 4_000;
 const GIVE_UP_MS = 8_000;
+/** The same request is listened to for longer than that: an answer this late still proves a slow line is a living one. */
+const LATEST_MS = 20_000;
 /** An answer of ours this recent is the answer: a full room is not asked twice (`ourServerAnswered`). */
 const STILL_GOOD_MS = 10_000;
+/** An answer slower than this comes after a press has already said "Needs internet" (`PRESS_WAIT_MS`)… */
+const SLOW_MS = 2_000;
+/** …so it counts longer for the next press, or a slow line would say it at every press. */
+const SLOW_STILL_GOOD_MS = 60_000;
 
 const waiting = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let asking = false;
 let answeredAt = -Infinity;
+let slowGoodUntil = -Infinity;
 
 /** Calls `go` once, when a request really gets through. Returns the way to stop waiting. */
 export function onSignalBack(go: () => void): () => void {
@@ -50,7 +57,7 @@ export function ourServerAnswered(): void {
 export function withSignal(go: () => void): () => void {
   let stop: (() => void) | null = null;
   let over = false;
-  const known = Date.now() - answeredAt < STILL_GOOD_MS;
+  const known = answeredJustNow();
   void (known ? Promise.resolve(true) : answers()).then((ours) => {
     if (over) return;
     if (ours) go();
@@ -99,25 +106,107 @@ function letGo(): void {
   for (const go of all) go();
 }
 
-let asked: Promise<boolean> | null = null;
+type Asked = {
+  /** Our server answered, within `GIVE_UP_MS`. */
+  soon: Promise<boolean>;
+  /** …or a little later. False only when it was really asked and no answer of ours came. */
+  sure: Promise<boolean>;
+};
+let asked: Asked | null = null;
 /** One request at a time, however many things on the page ask. */
-function answers(): Promise<boolean> {
-  asked ??= askHealth().finally(() => {
-    asked = null;
+function askHealth(): Asked {
+  if (asked) return asked;
+  const sure = healthAnswers();
+  const mine: Asked = { sure, soon: within(sure, GIVE_UP_MS) };
+  asked = mine;
+  void mine.soon.then(() => {
+    if (asked === mine) asked = null;
   });
-  return asked;
+  return mine;
+}
+const answers = () => askHealth().soon;
+
+/** Our server answered in the last few seconds: nothing needs asking. */
+export function answeredJustNow(): boolean {
+  return Date.now() - answeredAt < STILL_GOOD_MS;
+}
+
+/** May a press go on without asking? Our server just answered, or answered slowly within the last minute and nothing missed since. */
+export function aPressMayGo(): boolean {
+  return answeredJustNow() || Date.now() < slowGoodUntil;
+}
+
+/** Does our server answer, within `ms`? For a press that waits for it. */
+export function ourServerAnswers(ms: number): Promise<boolean> {
+  return aPressMayGo() ? Promise.resolve(true) : within(askHealth().sure, ms);
+}
+
+const onMissed = new Set<() => void>();
+/** A request this page made anyway got no answer of ours. */
+export function ourServerMissed(): void {
+  slowGoodUntil = -Infinity;
+  for (const go of [...onMissed]) go();
+}
+
+/**
+ * 🔇 Tells when our server was REALLY ASKED AND GAVE NO ANSWER (`true`), and when it answers again (`false`). Asked only
+ * when the signal seems gone — the phone says `offline`, a request of this page missed, `check()` — never on a timer; a
+ * slow line that still answers is never "silent". While silent it waits for the signal like everything else here.
+ */
+export function watchSilence(tell: (silent: boolean) => void): { check: () => void; stop: () => void } {
+  let over = false;
+  let asking = false;
+  let stopWaiting: (() => void) | null = null;
+  const check = () => {
+    if (over || asking || stopWaiting) return;
+    asking = true;
+    const at = Date.now();
+    void askHealth().sure.then((ours) => {
+      asking = false;
+      if (over || ours || answeredAt >= at) return;
+      stopWaiting = onSignalBack(() => {
+        stopWaiting = null;
+        tell(false);
+      });
+      tell(true);
+    });
+  };
+  window.addEventListener('offline', check);
+  onMissed.add(check);
+  return {
+    check,
+    stop: () => {
+      over = true;
+      window.removeEventListener('offline', check);
+      onMissed.delete(check);
+      stopWaiting?.();
+    },
+  };
+}
+
+function within(p: Promise<boolean>, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const late = setTimeout(() => resolve(false), ms);
+    void p.then((ours) => {
+      clearTimeout(late);
+      resolve(ours);
+    });
+  });
 }
 
 /** Our own server answered — not a venue's sign-in page, which answers anything with a page of its own. */
-async function askHealth(): Promise<boolean> {
+async function healthAnswers(): Promise<boolean> {
+  const from = Date.now();
   const stop = new AbortController();
-  const late = setTimeout(() => stop.abort(), GIVE_UP_MS);
+  const late = setTimeout(() => stop.abort(), LATEST_MS);
   try {
     const res = await fetch('/health', { cache: 'no-store', signal: stop.signal });
     const ours = res.ok && ((await res.json()) as { ok?: unknown }).ok === true;
-    if (ours) answeredAt = Date.now();
+    slowGoodUntil = ours && Date.now() - from > SLOW_MS ? Date.now() + SLOW_STILL_GOOD_MS : -Infinity;
+    if (ours) ourServerAnswered();
     return ours;
   } catch {
+    slowGoodUntil = -Infinity;
     return false;
   } finally {
     clearTimeout(late);

@@ -101,8 +101,8 @@ export function ScannerAboutWords() {
       one time; a second scan says “Already claimed”. In Ordered → Received, the first scan orders, Ready on the number
       tells the guest it is waiting, and the second scan hands it over. In Unlimited, every scan counts with a new number.
       In Group session, tap New shot, scan everyone in the photo — they share one number — then Done with the prints;
-      Ready tells each of them, and each pickup scan counts “3 of 5 claimed”. Roaming is the same with no station: New
-      shot, scan the guests in frame, then take the photo. You see the number and the guest’s first name. The mode is set
+      Ready tells each of them, and each pickup scan counts “3 of 5 claimed”. Roaming is the same with no station: scan
+      the guests in frame, take the photo, then Next group; Finish closes the last one. You see the number and the guest’s first name. The mode is set
       once per service, under Shop › Services.
     </>
   );

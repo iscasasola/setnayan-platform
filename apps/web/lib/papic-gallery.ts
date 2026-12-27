@@ -7,6 +7,8 @@ import {
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { memoriesRefs, resolvePlayRef, type PapicDisplayRow } from '@/lib/papic-display-ref';
 import { resolveCapturerNames } from '@/lib/capture-credit';
+import { readShotCredits } from '@/lib/supplier-shot-credit.server';
+import { SUPPLIER_CAMERA_SKU } from '@/lib/supplier-shot-photos';
 import { isHostCameraSeatIndex } from '@/lib/papic-cameras';
 
 // The couple's real Papic gallery — both crew (paparazzi) captures and guest
@@ -344,7 +346,7 @@ export async function fetchPapicGallery(
   const { data: seatRowsForCredit } = seatIds.length
     ? await supabase
         .from('paparazzi_seats')
-        .select('seat_id, claimer_user_id, seat_index, guest_id')
+        .select('seat_id, claimer_user_id, seat_index, sku_code, guest_id')
         .eq('event_id', eventId)
         .in('seat_id', seatIds)
     : { data: [] as { seat_id: string; claimer_user_id: string | null; guest_id: string | null; seat_index: number | null }[] };
@@ -377,8 +379,18 @@ export async function fetchPapicGallery(
       .map((r) => [r.vendor_profile_id as string, (r.business_name as string).trim()]),
   );
 
-  /** The seat's own answer, tried in order: stamped person → guest → account. */
-  function seatCredit(row: { paparazzi_seat_id?: unknown; captured_by_person_id?: unknown }): string | null {
+  // 📸 A photo from a supplier's shot says where it came from, never the crew member's own name.
+  const shotSeats = new Set(
+    ((seatRowsForCredit ?? []) as { seat_id: string; sku_code?: string | null }[])
+      .filter((r) => r.sku_code === SUPPLIER_CAMERA_SKU)
+      .map((r) => r.seat_id),
+  );
+  const shotIds = visibleSeat.filter((r) => shotSeats.has(r.paparazzi_seat_id as string)).map((r) => r.photo_id as string);
+  const shotCredits = shotIds.length ? await readShotCredits(supabase, eventId, shotIds) : new Map<string, string>();
+
+  /** The seat's own answer, tried in order: a supplier's shot → stamped person → guest → account. */
+  function seatCredit(row: { photo_id?: unknown; paparazzi_seat_id?: unknown; captured_by_person_id?: unknown }): string | null {
+    if (typeof row.paparazzi_seat_id === 'string' && shotSeats.has(row.paparazzi_seat_id)) return shotCredits.get(row.photo_id as string) ?? null;
     const personId = typeof row.captured_by_person_id === 'string' ? row.captured_by_person_id : null;
     if (personId && credits.byPerson.has(personId)) return credits.byPerson.get(personId) ?? null;
     const seat = typeof row.paparazzi_seat_id === 'string' ? seatById.get(row.paparazzi_seat_id) : undefined;

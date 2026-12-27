@@ -7,6 +7,7 @@
 
 import type { PapicMark } from '../papic-photo-mark';
 import { formatCount } from '../format-number';
+import type { ShotScanRef } from '../supplier-shot-photos';
 import {
   PHASE_ORDER,
   phaseOf,
@@ -54,6 +55,8 @@ export interface QueuedShot {
   deviceModel?: string;
   /** 📷 The chapter the camera showed at the shutter (owner 2026-11-01) — the server re-asks if it may go in. */
   chapterId?: string | null;
+  /** 📸 Seat lane, a supplier's camera: the shot it was taken for — kept with the photo, so it lands on its own number. */
+  scan?: ShotScanRef | null;
   /**
    * 📍 Seat lane only: the location stamped at the shutter, when the RA 10173 control `papic_geo_metadata` is on
    * (the seat page resolves it; `recordSeatCapture` re-gates on write). Absent = no location asked for.
@@ -103,6 +106,15 @@ export interface QueuedShot {
   /** The phone refused to store the bytes (a private mode): they live in this page only. */
   memoryOnly?: boolean;
   lastError?: string | null;
+}
+
+/** How long a saved shot may wait before the phone gives up on it (= the old queue's TTL). */
+export const SHOT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Is this shot deleted from the phone once it has waited `SHOT_TTL_MS`? One KEPT for a refusal (the window, put-away),
+ *  or waiting for its own camera, never is: "kept on this phone" means kept. */
+export function agesOut(shot: Pick<QueuedShot, 'hold' | 'keptReason' | 'adopted'>): boolean {
+  return !(shot.hold === 'kept' || shot.hold === 'context' || shot.keptReason || shot.adopted);
 }
 
 export type UploadJob =
@@ -295,6 +307,9 @@ export const KEPT_REFUSALS: ReadonlySet<string> = new Set([
   'awaiting_payment',
   'revoked',
   'not_your_seat',
+  // 📸 a supplier's shot — the shop's own Papic credits ran out (its pack sends it later), or the number is not found
+  'shop_credits_out',
+  'no_shot',
 ]);
 
 /** The shot belongs to another event / another person on this phone. */

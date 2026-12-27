@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, MonitorPlay, VolumeX } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
+import { useLastKnown } from '@/lib/use-last-known';
 import { isTauri } from '@/lib/desktop-shell';
 import { EMPTY_FRAME, installProgramBridge } from '@/lib/panood-program-bridge';
 import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
@@ -60,20 +61,23 @@ import { useCameraFeed } from './camera-feeds';
  */
 export function ProgramBridgeHost({
   eventId,
-  air,
+  air: airNow,
+  airUnread,
   isLive,
-  airLabel,
+  airLabel: labelNow,
   streamingEnabled,
   /**
    * The host's cut, for `requestedSource`. Given separately from `air` because the
    * cut is what the human did and `air.airSlot` is what they are permitted to send;
    * conflating the two is precisely the bug this whole component guards against.
    */
-  mainStageSlot,
+  mainStageSlot: cutNow,
 }: {
   eventId: string;
   /** Server-resolved program-output entitlement (lib/live-studio-publish.ts). */
   air: ProgramAirDecision;
+  /** One of its reads did not answer this time: the last known one stands. */
+  airUnread: boolean;
   /** Is a broadcast up right now? Control-plane fact, mirrored to the pop-out. */
   isLive: boolean;
   /** Host's own name for what is going out — used only in the no-signal state. */
@@ -89,6 +93,7 @@ export function ProgramBridgeHost({
   streamingEnabled: boolean;
   mainStageSlot: string | null;
 }) {
+  const { air, airLabel, mainStageSlot } = useLastKnown({ air: airNow, airLabel: labelNow, mainStageSlot: cutNow }, airUnread);
   const toast = useToast();
   // Subscribe to the PERMITTED slot, not the cut. Wave 4's provider owns the single
   // WebRTC viewer; this is a read of what it already holds.

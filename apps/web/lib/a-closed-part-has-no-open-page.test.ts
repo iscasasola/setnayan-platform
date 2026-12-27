@@ -64,8 +64,9 @@ test('a page that reads with the server’s rights asks which parts are open fir
 
 test('both control-room gates ask the database before they admit a seat', () => {
   const src = readFileSync(join(__dirname, 'panood-control-room-access.ts'), 'utf8');
-  for (const name of ['requirePanoodControlRoomMember', 'isLiveStudioSetupHost']) {
-    const body = src.slice(src.indexOf(`export async function ${name}`)).split('\n}\n')[0]!;
-    assert.match(body, /if \(await controlRoomIsShut\(supabase, eventId\)\) return false;\n[\s\S]*event_moderators/, name);
-  }
+  const body = (name: string) => src.slice(src.indexOf(`export async function ${name}`)).split('\n}\n')[0]!;
+  assert.match(body('requirePanoodControlRoomMember'), /if \(await controlRoomIsShut\(supabase, eventId\)\) return false;\n[\s\S]*event_moderators/);
+  // Only a plain "yes" opens: a check that did not answer is told apart, never let in.
+  assert.match(body('isLiveStudioSetupHost'), /return \(await readLiveStudioSeat\(eventId, userId\)\) === 'yes';/);
+  assert.match(body('readLiveStudioSeat'), /if \(shut !== 'no'\) return shut === 'yes' \? 'no' : 'unread';\n[\s\S]*event_moderators/);
 });

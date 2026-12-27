@@ -25,6 +25,7 @@ import { AUTH_READ_FAILED_MESSAGE, authReadFailed } from '@/lib/auth-read';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 import {
+  LIMITED_HELPER_CHECK_FAILED,
   isEventIdShape,
   limitedHelperRefusalWith,
   ownSeatLevelReader,
@@ -156,26 +157,39 @@ export async function moodBoardHostRefusal(eventId: unknown): Promise<string | n
  * keep; a seat that was given ONE part asks {@link mayLookAtPart} or {@link mayChangePart} about that part.
  */
 export async function getHostUserId(eventId: string): Promise<string | null> {
-  const userId = await getActingSeatUserId(eventId);
-  if (userId === null) return null;
+  return (await hostSeat(eventId)).userId;
+}
+
+/** The person behind a seat, or null. `unread`: null because a check did not answer, not because it said no. */
+type SeatAnswer = { userId: string | null; unread: boolean };
+
+async function hostSeat(eventId: string): Promise<SeatAnswer> {
+  const seat = await actingSeat(eventId);
+  if (seat.userId === null) return seat;
   const [refusal, supplier] = await Promise.all([
     limitedHelperRefusal(eventId, null),
     gateClient().then((c) => c.rpc('supplier_proposes_only', { p_event_id: eventId })),
   ]);
   if (supplier.error) logQueryError('host-gate/supplier_proposes_only', supplier.error, { event_id: eventId });
   // Unlike an action, a door has nothing behind it: a check that did not answer keeps it shut.
-  return refusal === null && !supplier.error && supplier.data !== true ? userId : null;
+  if (refusal === null && !supplier.error && supplier.data !== true) return { userId: seat.userId, unread: false };
+  return { userId: null, unread: refusal === LIMITED_HELPER_CHECK_FAILED || Boolean(supplier.error) };
 }
 
 /** How far one part is open to the signed-in person: a host has all of it, any other seat what the database answers. */
 async function partLevel(eventId: string, part: DelegateArea): Promise<'view' | 'edit' | null> {
-  if ((await getHostUserId(eventId)) !== null) return 'edit';
+  return (await partAnswer(eventId, part)).level;
+}
+
+async function partAnswer(eventId: string, part: DelegateArea): Promise<{ level: 'view' | 'edit' | null; unread: boolean }> {
+  const host = await hostSeat(eventId);
+  if (host.userId !== null) return { level: 'edit', unread: false };
   const { data, error } = await (await gateClient()).rpc('moderator_area_level', { p_event_id: eventId, p_area: part });
   if (error) {
     logQueryError('host-gate/moderator_area_level', error, { event_id: eventId, part });
-    return null;
+    return { level: null, unread: true };
   }
-  return data === 'view' || data === 'edit' ? data : null;
+  return { level: data === 'view' || data === 'edit' ? data : null, unread: host.unread };
 }
 
 /** May the signed-in person look at this part of the event? A read that failed does not open it. */
@@ -189,6 +203,15 @@ export async function mayChangePart(eventId: string, part: DelegateArea): Promis
 }
 
 /**
+ * The same question for a screen that is running something and must not close on a check that did not answer: a "no" and
+ * "not checked" are told apart. Anything that writes keeps asking {@link mayChangePart}.
+ */
+export async function readMayChangePart(eventId: string, part: DelegateArea): Promise<'yes' | 'no' | 'unread'> {
+  const { level, unread } = await partAnswer(eventId, part);
+  return level === 'edit' ? 'yes' : unread ? 'unread' : 'no';
+}
+
+/**
  * An ACTING SEAT: signed in with an accepted seat on this event that is not view-only, or the older couple row. Null for
  * anybody else; no session at all goes to `/login`.
  *
@@ -197,6 +220,10 @@ export async function mayChangePart(eventId: string, part: DelegateArea): Promis
  * {@link mayLookAtPart} or {@link mayChangePart}.
  */
 export async function getActingSeatUserId(eventId: string): Promise<string | null> {
+  return (await actingSeat(eventId)).userId;
+}
+
+async function actingSeat(eventId: string): Promise<SeatAnswer> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -212,7 +239,7 @@ export async function getActingSeatUserId(eventId: string): Promise<string | nul
   }
 
   // Source 1 — event_moderators (canonical going forward · iteration 0048 V1).
-  const { data: moderator } = await supabase
+  const { data: moderator, error: moderatorError } = await supabase
     .from('event_moderators')
     .select('moderator_id')
     .eq('event_id', eventId)
@@ -221,20 +248,20 @@ export async function getActingSeatUserId(eventId: string): Promise<string | nul
     .neq('role_subtype', 'viewer') // a limited helper views, never edits (owner 2026-09-28)
     .is('removed_at', null)
     .maybeSingle();
-  if (moderator) return user.id;
+  if (moderator) return { userId: user.id, unread: false };
 
   // Source 2 — event_members couple row (V1 backwards-compat).
-  const { data: legacy } = await supabase
+  const { data: legacy, error: legacyError } = await supabase
     .from('event_members')
     .select('member_type')
     .eq('event_id', eventId)
     .eq('user_id', user.id)
     .maybeSingle();
   if (legacy && (legacy as { member_type: string }).member_type === 'couple') {
-    return user.id;
+    return { userId: user.id, unread: false };
   }
 
-  return null;
+  return { userId: null, unread: Boolean(moderatorError || legacyError) };
 }
 
 /**

@@ -23,15 +23,19 @@ import {
   savedCopyOnScreen,
   staleFor,
   type OfflineRegistry,
+  type SaveProblem,
   type SavedPhase,
 } from '@/lib/offline-copies';
+import { loadedBuild, loadedCode } from '@/lib/loaded-code';
 
-type SaveAnswer = { ok: boolean; savedAt: number | null; failed: string[]; dev?: boolean; refused?: boolean };
+type SaveAnswer = { ok: boolean; savedAt: number | null; failed: string[]; dev?: boolean; refused?: boolean; full?: boolean; behind?: boolean };
 /** 📶 M7: the worker's early note — the `first` pages are kept and the registry names them; the rest still saving. */
 type FirstAnswer = SaveAnswer & { first: true };
 
 /** Rendering four pages on venue Wi-Fi can be slow; past this the save is reported as not landed. */
 const SAVE_TIMEOUT_MS = 90_000;
+/** The files a page has loaded are small, and most are on the phone already. */
+const CODE_TIMEOUT_MS = 20_000;
 
 export function workerSupported(): boolean {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && typeof caches !== 'undefined';
@@ -86,6 +90,7 @@ export async function pagesHeld(paths: readonly string[]): Promise<boolean> {
 export async function askWorker(
   data: Record<string, unknown>,
   onFirst: ((answer: FirstAnswer) => void) | null = null,
+  timeoutMs: number = SAVE_TIMEOUT_MS,
 ): Promise<SaveAnswer | null> {
   if (!workerSupported()) return null;
   const sw = navigator.serviceWorker;
@@ -97,7 +102,7 @@ export async function askWorker(
   if (!target) return null;
   return new Promise<SaveAnswer | null>((resolve) => {
     const channel = new MessageChannel();
-    const timer = window.setTimeout(() => resolve(null), SAVE_TIMEOUT_MS);
+    const timer = window.setTimeout(() => resolve(null), timeoutMs);
     channel.port1.onmessage = (e: MessageEvent) => {
       const answer = (e.data ?? null) as (SaveAnswer & { first?: boolean }) | null;
       // 📶 M7: the early note is not the answer — the save goes on; only the final message settles it.
@@ -117,6 +122,17 @@ export async function askWorker(
   });
 }
 
+/**
+ * 🧩 The code this page has loaded so far, kept too — the late pieces no page's HTML names (`lib/loaded-code.ts`). Asked
+ * twice at most: right after an update the older worker may still be the one listening, and it does not know the question.
+ */
+export async function keepLoadedCode(viewer: string, eventId: string): Promise<SaveAnswer | null> {
+  const code = loadedCode();
+  if (!code) return null;
+  const ask = () => askWorker({ type: 'OFFLINE_CODE', viewer, eventId, code }, null, CODE_TIMEOUT_MS);
+  return (await ask()) ?? (await ask());
+}
+
 export type OfflineCopy = {
   phase: SavedPhase;
   savedAt: number | null;
@@ -129,6 +145,8 @@ export type OfflineCopy = {
   onCopy: number | null;
   /** 🧾 The kept copy is from before the version this page was rendered with (a Release, an edit) — never "Saved". */
   stale: boolean;
+  /** Why the last save did not land, when the phone knows (`savedMark`): no room left, or this page is from before an update. */
+  problem: SaveProblem | null;
   /** "Update now" — forces a fresh copy of every page. Resolves true only when every page landed. On the saved copy it
    *  loads the page again instead (network-first: the latest with signal, the copy without). */
   update: () => Promise<boolean>;
@@ -143,6 +161,7 @@ export function useOfflineCopy({
   first = null,
   auto = true,
   version = null,
+  pieces = null,
 }: {
   viewer: string;
   eventId: string;
@@ -163,6 +182,11 @@ export function useOfflineCopy({
    * refuse it) and the older copy is named as not updated.
    */
   version?: string | null;
+  /**
+   * 🧩 Files a saved page asks for only on a tap (the check-in desk's QR reader): loaded here before the save, so they are
+   * among the files kept. A stable function — one per screen, declared outside the component.
+   */
+  pieces?: (() => Promise<unknown>) | null;
 }): OfflineCopy {
   const [phase, setPhase] = useState<SavedPhase>('checking');
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -171,6 +195,7 @@ export function useOfflineCopy({
   const [now, setNow] = useState(() => Date.now());
   const [installed, setInstalled] = useState(false);
   const [onCopy, setOnCopy] = useState<number | null>(null);
+  const [problem, setProblem] = useState<SaveProblem | null>(null);
   const busy = useRef(false);
   const key = paths.join('|');
   const firstKey = first && first.length > 0 ? first.join('|') : '';
@@ -193,6 +218,7 @@ export function useOfflineCopy({
       const onFirst = firstPaths.length
         ? async () => {
             const kept = await readKept(viewer, eventId, firstPaths, version);
+            if (kept.savedAt === null || !(await keepLoadedCode(viewer, eventId))?.ok) return;
             // Never "Saved" on the worker's word alone: the registry must name these pages (of this version) AND each
             // page's own entry must be in Cache Storage.
             if (kept.savedAt === null || kept.stale || !(await pagesHeld(firstPaths)) || settled) return;
@@ -203,6 +229,9 @@ export function useOfflineCopy({
           }
         : null;
       try {
+        // 🧩 A piece that did not load is not among the files kept — and the save says so below.
+        const gotPieces = !pieces || (await pieces().then(() => true, () => false));
+        const build = loadedBuild();
         const answer = await askWorker(
           {
             type: 'OFFLINE_SAVE',
@@ -213,9 +242,12 @@ export function useOfflineCopy({
             ...(firstPaths.length ? { first: firstPaths } : {}),
             force,
             ...(version ? { version } : {}),
+            ...(build ? { build } : {}),
           },
           onFirst ? () => void onFirst() : null,
         );
+        // 🧩 The files that arrived after the page: listed now, when they have.
+        const code = answer?.ok ? await keepLoadedCode(viewer, eventId) : null;
         settled = true;
         const kept = await readKept(viewer, eventId, key.split('|'), version);
         setSavedAt(kept.savedAt);
@@ -224,14 +256,15 @@ export function useOfflineCopy({
         // 🔑 Only the worker's own "every page landed" is saved — and only a copy of THIS version. No answer, a refusal,
         // a dev host, a page that failed, a copy still older than the change: failed — the older copy (if any) is
         // named, never presented as fresh.
-        const ok = Boolean(answer?.ok) && kept.savedAt !== null && !kept.stale;
+        const ok = Boolean(answer?.ok) && Boolean(code?.ok) && gotPieces && kept.savedAt !== null && !kept.stale;
+        setProblem(ok ? null : answer?.behind ? 'behind' : answer?.full || code?.full ? 'full' : null);
         setPhase(ok ? 'saved' : 'failed');
         return ok;
       } finally {
         busy.current = false;
       }
     },
-    [viewer, eventId, eventDate, eventEndDate, key, firstKey, version],
+    [viewer, eventId, eventDate, eventEndDate, key, firstKey, version, pieces],
   );
 
   useEffect(() => {
@@ -279,11 +312,12 @@ export function useOfflineCopy({
   }, [viewer, eventId, key, auto, save, version]);
 
   const update = useCallback(async () => {
-    if (onCopy !== null) {
+    // The saved copy, or a page from before an update: only loading it again brings the latest.
+    if (onCopy !== null || problem === 'behind') {
       window.location.reload();
       return false;
     }
     return save(true);
-  }, [save, onCopy]);
-  return { phase, savedAt, online, now, open, installed, onCopy, stale, update };
+  }, [save, onCopy, problem]);
+  return { phase, savedAt, online, now, open, installed, onCopy, stale, problem, update };
 }

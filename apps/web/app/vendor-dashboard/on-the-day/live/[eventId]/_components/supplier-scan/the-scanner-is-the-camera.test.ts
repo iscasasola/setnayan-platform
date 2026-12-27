@@ -223,7 +223,7 @@ test('7 · Group session keeps its ✕ and the shot under the picture; Roaming i
     renderToStaticMarkup(React.createElement(ShotPanel, { look, roaming: look === 'roaming', tally: 'Shots 64 · Ready 8 · Claimed 57', eventId: 'e', coverageId: 1, open: { number: 231, guests: 2 }, onOpened: () => undefined, onClosed: () => undefined } as never));
   assert.match(panel('group'), /data-shot-look="group"[\s\S]*#0231[\s\S]*Prints[\s\S]*Done/, 'the Group station lost its shot, Prints or Done');
   const r = panel('roaming');
-  assert.match(r, /class="pc-over"[^>]*data-shot-look="roaming"[\s\S]*#0231[\s\S]*Shots 64 · Ready 8 · Claimed 57[\s\S]*Done/, 'the Roaming camera lost its number, count or button');
+  assert.match(r, /class="pc-over"[^>]*data-shot-look="roaming"[\s\S]*#0231[\s\S]*Shots 64 · Ready 8 · Claimed 57[\s\S]*Next group/, 'the Roaming camera lost its number, count or button');
   assert.doesNotMatch(r, /Prints/, 'Roaming shows Prints (the 7 Dec camera has none)');
   assert.match(SCANNER, /session=\{look === 'one' \? null : shot\(look\)\}/);
 });
@@ -337,4 +337,55 @@ test('14 · Your numbers is held once: a Ready in the camera’s sheet shows on 
   const failed = renderToStaticMarkup(React.createElement(NumbersList, { eventId: 'e', coverageId: 2, onReady: () => undefined, numbers: { rows: null, load: async () => undefined, update: () => undefined, lab: false } } as never));
   assert.match(failed, /role="alert"[\s\S]*couldn’t load your numbers/);
   assert.doesNotMatch(failed, /No numbers yet/);
+});
+
+test('13 · Roaming: Next group closes this shot and opens the next in one press; Finish closes the last one', async () => {
+  const { nextGroup } = await import('./next-group');
+  type Reply = { op: string; result: unknown } | Error;
+  const run = async (...replies: Reply[]) => {
+    const asked: string[] = [];
+    const ask = async (req: { op: string }) => {
+      asked.push(req.op);
+      const r = replies.shift();
+      if (!r || r instanceof Error) throw r ?? new Error('asked once too often');
+      return r;
+    };
+    return { ...(await nextGroup(ask as never, 'e', 1)), asked };
+  };
+  const done = { op: 'session_done', result: { ok: true, outcome: 'done', number: 231, guests: 2, prints: 2 } };
+  const open = { op: 'session_open', result: { ok: true, number: 232, guests: 0 } };
+
+  assert.deepEqual(await run(done, open), { closed: 'done', opened: { number: 232, guests: 0 }, line: '✓ #0231 · 2 guests', asked: ['session_done', 'session_open'] });
+  // The shot did not close → no next number is asked for, and nothing is said to be saved.
+  const refused = await run({ op: 'session_done', result: { ok: false, error: 'Something stopped the scan. Try again.' } });
+  assert.deepEqual(refused, { closed: null, opened: null, line: 'Something stopped the scan. Try again.', asked: ['session_done'] });
+  const dead = await run(new Error('no signal'));
+  assert.equal(dead.closed, null);
+  assert.match(dead.line ?? '', /still open/);
+  // It closed, the next did not open → the saved shot is said, and New shot is the way on.
+  const half = await run(done, { op: 'session_open', result: { ok: false, error: 'x' } });
+  assert.equal(half.closed, 'done');
+  assert.match(half.line ?? '', /#0231 · 2 guests\. The next number didn’t open\. Tap New shot/);
+  const cut = await run(done, new Error('no signal'));
+  assert.equal(cut.closed, 'done');
+  assert.match(cut.line ?? '', /last shot is saved/);
+
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { ShotPanel } = await import('./shot-panel');
+  const panel = (over: Record<string, unknown>) =>
+    renderToStaticMarkup(React.createElement(ShotPanel, { look: 'roaming', roaming: true, eventId: 'e', coverageId: 1, open: { number: 231, guests: 2 }, onOpened: () => undefined, onClosed: () => undefined, ...over } as never));
+  const button = (html: string) => /<button\b[^>]*>(?:(?!<\/button>).)*(?:Next group|New shot|Done)(?:(?!<\/button>).)*<\/button>/s.exec(html)?.[0] ?? '';
+  assert.match(button(panel({})), /Next group/);
+  assert.doesNotMatch(button(panel({})), /\bdisabled=""/, 'Next group is dead with guests in the shot');
+  assert.match(button(panel({ open: { number: 232, guests: 0 } })), /\bdisabled=""[\s\S]*Next group/, 'Next group is live with nobody scanned');
+  assert.match(button(panel({ checking: true })), /\bdisabled=""/, 'Next group can be pressed while a scan is on its way');
+  assert.match(button(panel({ open: null })), /New shot/, 'no way on when no number is open');
+  assert.equal(panel({ look: 'page', open: null }), '', 'the Roaming page has a second button beside Start scanning');
+  assert.doesNotMatch(panel({ look: 'page' }), /Prints/, 'Roaming shows Prints on the page');
+
+  // Finish closes the shot; Back and Escape (the screen's own close) only close the camera.
+  assert.match(SCANNER, /onFinish=\{finishRoaming\}\s*finishWaits=\{busy \|\| finishing \|\| shotWorking\}\s*onDone=\{done\}/);
+  assert.match(SCANNER, /toast\.error\('The last shot is still open/, 'a Finish that did not close the shot says nothing');
+  assert.match(CAMERA, /await onFinish\?\.\(\);[\s\S]{0,120}if \(up\.current\) close\(\);/, 'the camera leaves before the last shot is closed — the page can show it still open');
+  assert.match(await camera({ look: 'roaming', mode: 'roaming', finishWaits: true, session: null }), /class="pc-tx" disabled=""/, 'Finish can be pressed while a shot is still closing');
 });

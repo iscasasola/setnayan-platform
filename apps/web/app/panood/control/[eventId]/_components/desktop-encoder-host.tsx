@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { isTauri, tauri } from '@/lib/desktop-oauth';
+import { useLastKnown } from '@/lib/use-last-known';
 import { createProgramCanvas, type ProgramCanvas } from '@/lib/encoder/program-canvas';
 import { PROGRAM_FPS } from '@/lib/encoder/audio-clock';
 import { createAudioMixer, type AudioMixer } from '@/lib/encoder/audio-mixer';
@@ -55,14 +56,19 @@ import { useCameraFeeds } from './camera-feeds';
  */
 export function DesktopEncoderHost({
   eventId,
-  air,
+  air: airNow,
+  airUnread,
+  overlaysUnread,
   isLive,
   airUnknown,
   streamingEnabled,
-  overlays,
+  overlays: overlaysNow,
 }: {
   eventId: string;
   air: ProgramAirDecision;
+  /** One of its reads did not answer this time: the last known one stands. */
+  airUnread: boolean;
+  overlaysUnread: boolean;
   isLive: boolean;
   /** The page could not find out whether the event is on air: that is no reason to stop, and none to start. */
   airUnknown: boolean;
@@ -73,6 +79,8 @@ export function DesktopEncoderHost({
     lowerThirdFallback: string;
   } | null;
 }) {
+  const air = useLastKnown(airNow, airUnread);
+  const overlays = useLastKnown(overlaysNow, overlaysUnread);
   const canvasRef = useRef<ProgramCanvas | null>(null);
   const sessionRef = useRef<EncoderSession | null>(null);
   const [, setTick] = useState(0);

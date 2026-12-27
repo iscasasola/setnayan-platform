@@ -300,7 +300,7 @@ test('6 · Offline bar — Quick in and out by translate; only after the browser
   assert.match(src, /setPhase\(\(p\) => \(p === 'off' \? 'back' : p\)\)/, '"Back online" must only follow a bar that was up');
   // One mount for every screen, loaded after the page (never in the shared first load).
   assert.match(read('app/_components/motion-mounts.tsx'), /<OfflineBar \/>\s*<GlideMount \/>/);
-  assert.match(read('app/providers.tsx'), /const MotionMounts = dynamic\(\(\) => import\('\.\/_components\/motion-mounts'\)\.then\(\(m\) => m\.MotionMounts\), \{ ssr: false \}\);/);
+  assert.match(read('app/providers.tsx'), /const MotionMounts = dynamic\(\(\) => whenItLoads\(\(\) => import\('\.\/_components\/motion-mounts'\)\.then\(\(m\) => m\.MotionMounts\)\), \{ ssr: false \}\);/);
   assert.match(read('app/providers.tsx'), /<MotionMounts \/>/);
 });
 

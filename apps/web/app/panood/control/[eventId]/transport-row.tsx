@@ -1,5 +1,8 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
+import { PANOOD_REFUSAL } from '@/lib/stay-doors/pubPanood';
+import { thrownWords } from '@/lib/thrown-words';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { Radio, Square, AlertCircle, Link2 } from 'lucide-react';
@@ -125,7 +128,11 @@ export function TransportRow({
     setError(null);
     setNotice(null);
     startTransition(async () => {
-      const result = await save.run(fn, { steps: [step], hint: 'Please wait' });
+      // A press that got no answer is said here: thrown, it would take the room away, and the show with it.
+      const result = await save.run(fn, { steps: [step], hint: 'Please wait' }).catch((err: unknown): GoLiveResult => {
+        unstable_rethrow(err);
+        return { error: thrownWords(err, PANOOD_REFUSAL.write) };
+      });
       if ('error' in result) setError(result.error);
       else setNotice(result.notice ?? null);
       // On success the action revalidates this path — the server re-renders with

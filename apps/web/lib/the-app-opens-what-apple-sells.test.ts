@@ -394,7 +394,7 @@ test('4 · in the app the controller opens only for an owned Live Watch, reads n
   // anything is drawn — so a not-owned event never reaches the unlock surfaces in the app.
   const gate = code(CONTROLLER.replace(/page\.tsx$/, 'gate.tsx'));
   assert.match(gate, /const appleIap = \(await getIapGate\(\)\)\.iap;/);
-  const window = gate.indexOf('const broadcastWindow = appleIap ? await resolveBroadcastWindow(');
+  const window = gate.indexOf('const windowRead = appleIap ? await readBroadcastWindow(');
   const turnAway = gate.indexOf('if (appleIap && !broadcastWindow?.multiCam) redirect(`/dashboard/${eventId}`);');
   assert.ok(window > 0 && turnAway > window, 'the app does not turn a not-owned event away before it is drawn');
   const asked = src.indexOf('await gateControlRoom(eventId)');

@@ -27,7 +27,7 @@ test('a quote not shared with somebody on the team is said in a line, and its do
 
 test('the control room’s controls are drawn for whoever may run the broadcast, and their actions ask the same', () => {
   const page = read('app/panood/control/[eventId]/page.tsx');
-  assert.match(page, /const runs = await mayRunLiveStudio\(eventId, user\.id\);/);
+  assert.match(page, /const mayRun = await readMayRunLiveStudio\(eventId, user\.id\);[\s\S]{0,80}const runs = mayRun === 'yes';/);
   assert.match(page, /streamingEnabled=\{streamingOn && runs\}/, 'a second screen takes the pictures from whoever runs the show');
   for (const piece of ['<ProgramBridgeHost', '<DesktopEncoderHost', '<SetupSheet>']) assert.ok(page.includes(`{runs ? ${piece}`), piece);
   assert.match(page, /\{!runs \? \([\s\S]{0,400}\) : \([\s\S]{0,900}<TransportRow/);

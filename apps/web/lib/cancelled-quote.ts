@@ -22,6 +22,9 @@ export const ASK_THIS_SHOP_AGAIN = 'Ask this shop again';
 export const ASKED_AGAIN_LINE = 'You asked this shop again. Their new quote will show here.';
 /** The couple's own message in the same conversation. It names no price: the shop sends a new quote. */
 export const ASK_AGAIN_MESSAGE = 'Hi! We cancelled our booking with you, and we would like to ask again. Could you send us a new quote?';
+/** The same ask where no booking is known: a quote can be over without one, as when a package was asked for and not agreed. */
+export const ASK_AGAIN_NO_BOOKING_MESSAGE = 'Hi! We would like to ask you again. Could you send us a new quote?';
+export const ASK_AGAIN_MESSAGES: readonly string[] = [ASK_AGAIN_MESSAGE, ASK_AGAIN_NO_BOOKING_MESSAGE];
 
 export type CancelledQuoteFacts = {
   status: string;

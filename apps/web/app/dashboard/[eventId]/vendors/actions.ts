@@ -4810,7 +4810,9 @@ export async function recordDeposit(
       .from('event_vendor_payments')
       .select('amount_php')
       .eq('event_id', eventId)
-      .eq('vendor_id', vendorId);
+      .eq('vendor_id', vendorId)
+      // A payment that was "Not received" is not money on the ledger, and it can't be deleted either.
+      .is('payment_refused_at', null);
     if (ledgerErr) {
       // eslint-disable-next-line no-console
       console.error(`[recordDeposit] ledger read failed for vendor_id=${vendorId}:`, ledgerErr.message);

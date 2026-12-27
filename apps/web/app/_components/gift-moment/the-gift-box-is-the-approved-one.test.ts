@@ -132,7 +132,7 @@ test('5 · motion is tokens only; the art is lazy; the ticket is passed in, neve
     }
   }
   const host = src('gift-moments.tsx');
-  assert.match(host, /dynamic\(\(\) => import\('\.\/gift-moment-shown'\)/, 'the popup (and the box art) must load lazily');
+  assert.match(host, /dynamic\(\(\) => whenItLoads\(\(\) => import\('\.\/gift-moment-shown'\)/, 'the popup (and the box art) must load lazily');
   assert.doesNotMatch(host, /from '\.\/gift-box'|from '\.\/gift-moment'|from '\.\/gift-moment-shown'|from '\.\/gift-ticket'|_components\/award/, 'the box art or the ticket art is imported into the first load');
   assert.match(popup, /ticket\?: GiftTicket \| null;/);
   for (const f of readdirSync(HERE).filter((n) => /\.(tsx?|css)$/.test(n) && !n.endsWith('.test.ts'))) {

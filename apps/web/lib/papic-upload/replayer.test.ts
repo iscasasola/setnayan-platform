@@ -238,6 +238,32 @@ test('📶 when the line is back the waiting shots go one after another, not at 
   assert.equal(u.snapshot().chip.kind, 'stuck');
 });
 
+test('📶 the line comes back: what failed before does not turn the count red, but twenty seconds of nothing does, however often it comes and goes', async () => {
+  const { u, server, advance } = harness();
+  server.st.online = false;
+  for (let i = 1; i <= 3; i++) await u.addShot(photo(i));
+  const inner = u as unknown as { shots: Map<string, QueuedShot>; netFailedAt: number; notify(): void; landedAtMs: number };
+  const failed = () => { for (const s of inner.shots.values()) Object.assign(s, { prepared: true, attempts: 5, lastError: 'network', nextAttemptAtMs: 0 }); };
+  const down = () => { inner.netFailedAt = 1; inner.notify(); failed(); };
+  const back = () => { server.st.online = true; inner.netFailedAt = 0; inner.notify(); };
+  down();
+  advance(600_000);
+  assert.equal(u.snapshot().chip.kind, 'offline');
+  back();
+  assert.equal(u.snapshot().chip.kind, 'sending');
+  // A line that answers and still lets nothing through gets that wait once.
+  advance(15_000); down(); advance(6_000); back();
+  assert.equal(u.snapshot().chip.kind, 'stuck');
+  // Something landed since: the next return is new again.
+  inner.landedAtMs = (inner as unknown as { lineBackAtMs: number }).lineBackAtMs;
+  advance(60_000);
+  down(); back();
+  assert.equal(u.snapshot().chip.kind, 'sending');
+  // The server's own fault is not the line's.
+  for (const s of inner.shots.values()) s.lastError = 'record_failed';
+  assert.equal(u.snapshot().chip.kind, 'stuck');
+});
+
 test('offline: 10 photos + 2 clips are all kept on the phone, and the shutter never waits on the network', async () => {
   const { u, store, server } = harness();
   server.st.online = false;

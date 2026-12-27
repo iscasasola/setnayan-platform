@@ -43,6 +43,8 @@ const SKIP = new Set(['node_modules', '.next', '.turbo', 'dist', 'build']);
 const GATED: Record<string, { load: number; apply: number; answersFailure: boolean }> = {
   'lib/guest-live-gallery.ts': { load: 1, apply: 1, answersFailure: true },
   'lib/guest-stories.ts': { load: 1, apply: 3, answersFailure: false },
+  // One shot of the page, asked for again (app/api/papic/my-shots-save): the picture, and a video before its still.
+  'lib/fresh-shot-address.server.ts': { load: 1, apply: 2, answersFailure: true },
   'app/papic/me/[token]/download/route.ts': { load: 1, apply: 1, answersFailure: true },
   'app/papic/me/[token]/photo/route.ts': { load: 1, apply: 1, answersFailure: true },
 };

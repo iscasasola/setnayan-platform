@@ -81,11 +81,11 @@ export async function freshShotAddress(eventId: string, guestId: string, shot: O
 
   const stored = clip ? r.clip_web_r2_key : video ? (r.poster_r2_key ?? r.thumb_r2_key) : (r.thumb_r2_key ?? r.display_r2_key);
   const which = { sourceTable: shot.sourceTable, sourceId: shot.id };
-  const gate = await loadGuestBlurGate(admin, eventId, [which]);
-  if (gate.failed) return null;
+  const blurGate = await loadGuestBlurGate(admin, eventId, [which]);
+  if (blurGate.failed) return null;
   // A video that needs a blur has no safe form, and then its still is not shown either (`readOwnShots`).
-  if (video && !guestSafeKeyForCapture(gate, which, r.clip_web_r2_key, 'display')) return 'gone';
-  const safe = guestSafeKeyForCapture(gate, which, stored, clip ? 'display' : 'thumb');
+  if (video && !guestSafeKeyForCapture(blurGate, which, r.clip_web_r2_key, 'display')) return 'gone';
+  const safe = guestSafeKeyForCapture(blurGate, which, stored, clip ? 'display' : 'thumb');
   if (!safe) return 'gone';
   return await displayUrlForStoredAsset(safe, { ttlSeconds: URL_TTL_SECONDS });
 }

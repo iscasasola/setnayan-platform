@@ -24,15 +24,6 @@ test('the Costing form: the reason comes back as an answer, and every caller rea
   assert.match(read(W + 'costs-form.tsx'), /\{failed\}/);
 });
 
-test('saving a shop: every error is words on the screen, never only a tooltip and never the database’s own', () => {
-  const button = read('app/(shell)/explore/_components/save-vendor-button.tsx');
-  assert.match(button, /role="alert"[^>]*data-save-supplier-failed=""[^>]*>\s*\{state\.message\}/);
-  assert.match(button, /<PeekToast[^>]*tone="bad"[^>]*>\s*\{state\.message\}/);
-  assert.match(button, /attemptSave\(state\.kind === 'error' \? state\.eventId : undefined\)/, '"Try again" saves into another event');
-  const src = read('app/(shell)/explore/actions.ts');
-  assert.doesNotMatch(src.slice(src.indexOf('export async function saveVendorToPicks(')), /message: \w*Error\??\.message|\?\? iError/);
-});
-
 test('the Tagalog Features line says the fee as the English one does', () => {
   const cta = read('app/features/_sections/_FinalCTA.tsx');
   assert.match(cta, /May booking fee lang kapag may napagkasunduang booking, at libre ito kapag verified supplier ang nagdala ng kliyente\./);

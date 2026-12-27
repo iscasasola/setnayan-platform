@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, Download, ImagePlus, MessageSquareText, Plus, RectangleHorizontal, RotateCw, Smile, Type, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, Share, ImagePlus, MessageSquareText, Plus, RectangleHorizontal, RotateCw, Smile, Type, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PAPIC_STYLES, cssPreviewFilter, type PapicStyle } from '@/lib/papic-photo-styles';
 import { EVENT_PUT_AWAY_CAPTURE_COPY } from '@/lib/event-accepts-captures-rule';
@@ -700,7 +700,7 @@ export function KwentoDecorator({
               <ActionButton
                 tone={shut ? 'brand' : 'neutral'}
                 main
-                icon={Download}
+                icon={Share}
                 label="Save to my phone"
                 busy={saving ? 'Saving…' : null}
                 onClick={() => void keepOnPhone()}

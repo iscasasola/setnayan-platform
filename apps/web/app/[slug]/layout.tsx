@@ -3,6 +3,7 @@ import '@/app/hub-themes.css';
 import { type AnnouncementStage } from '@/lib/coordinator-broadcasts';
 import { announcementStageOf } from './_lib/announcement-stage';
 import { DayOfAnnouncement } from './_components/day-of-announcement';
+import { SignOutHolds } from './_components/sign-out-holds';
 import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
 import { AnnouncementLook } from './_components/announcement-look';
 import { GuestLookScope } from './_components/guest-look-scope';
@@ -203,6 +204,8 @@ async function guestTreeLayout({ children, params }: GuestTreeLayoutProps) {
       ) : null}
       {/* 📶 R15 — with no signal, what needs internet greys out and says so (Live Watch, the photo wall, the reply…). */}
       <NeedsInternetGuard eventId={eventId} photosDays={photosDays} />
+      {/* 🔖 A sign-out holds from the press, with or without signal. */}
+      {eventId ? <SignOutHolds eventId={eventId} /> : null}
       {/* 📤 The phone's Papic shots keep sending here after the camera's ✕ (live fault 6 Dec 2026). Reads nothing from
           the request: it peeks at this phone's queue, and asks whose shots they are only when some wait. */}
       {eventId ? <PapicSender eventId={eventId} /> : null}

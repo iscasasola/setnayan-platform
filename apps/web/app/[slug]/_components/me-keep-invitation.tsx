@@ -8,6 +8,10 @@ import { SaveToAccount, SaveOfferHead, SAVE_OFFER_TIP } from './save-to-account'
 export const ME_KEEP_TITLE = 'Keep this invitation';
 export const ME_KEEP_LINE = 'Your ticket and the photos of you, on every phone.';
 export const ME_KEEP_TIP = SAVE_OFFER_TIP;
+/** After a no there is no ticket to keep: the offer names only what is still theirs. */
+export const ME_KEEP_LINE_AFTER_NO = 'Open it again on every phone.';
+export const ME_KEEP_TIP_AFTER_NO =
+  'Saving makes a free Setnayan account — nothing to type. It opens this event on any phone, also if your plans change. Your link keeps working without it.';
 export const ME_KEEP_SAVED = 'Saved to your account';
 /** The host's labelled preview (owner 2026-10-25: "there is no Save my account on me" — he was looking as the host). */
 export const ME_KEEP_PREVIEW_LABEL = 'What your guests see';
@@ -35,7 +39,7 @@ export const ME_KEEP_PREVIEW_LINE = 'A preview — only the guest can save their
  * title, the one line, the ⓘ (`SaveOfferHead`) — and "Keep this invitation" is the ONLY heading in the block:
  * `SaveToAccount` is drawn `headless`, so its own heading never stacks a second title over the same buttons.
  */
-export function MeKeepInvitation(props: {
+export function MeKeepInvitation({ saidNo = false, ...props }: {
   state: GuestAccountState;
   eventId: string;
   slug: string;
@@ -47,6 +51,8 @@ export function MeKeepInvitation(props: {
   ticketNames?: string | null;
   /** The day is behind them. */
   dayOver?: boolean;
+  /** They said they can't come: no ticket is promised, drawn or named. */
+  saidNo?: boolean;
 }) {
   const { state } = props;
   if (state.kind === 'host_viewing') return <HostSavePreview userAgent={props.userAgent} names={props.ticketNames ?? null} />;
@@ -62,13 +68,15 @@ export function MeKeepInvitation(props: {
     <section data-me-save={state.kind} className="mx-auto max-w-md space-y-3">
       <SaveOfferHead
         title={ME_KEEP_TITLE}
-        line={ME_KEEP_LINE}
-        tip={ME_KEEP_TIP}
+        line={saidNo ? ME_KEEP_LINE_AFTER_NO : ME_KEEP_LINE}
+        tip={saidNo ? ME_KEEP_TIP_AFTER_NO : ME_KEEP_TIP}
+        art={!saidNo}
         tipLabel="About keeping this invitation"
         as="h3"
         names={props.ticketNames}
       />
-      <SaveToAccount {...props} headless />
+      {/* Without a ticket the link is only theirs, as it is after the day. */}
+      <SaveToAccount {...props} dayOver={props.dayOver || saidNo} headless />
     </section>
   );
 }

@@ -89,6 +89,8 @@ function CameraStage({
   finishWaits = false,
   stage: shotStage = null,
   videoFilter,
+  strip = null,
+  aboutMore = null,
   onDone,
 }: {
   look: CameraLook;
@@ -139,6 +141,10 @@ function CameraStage({
   stage?: { view: ReactNode; covers?: boolean; pill?: ReactNode; onBack?: () => void } | null;
   /** The look, on the live picture. */
   videoFilter?: string;
+  /** 📷 A camera on the cable (`CableStrip`), between the top and the picture. */
+  strip?: ReactNode;
+  /** More for the ⓘ sheet (`CableAbout`). */
+  aboutMore?: ReactNode;
   onDone: () => void;
 }) {
   const [sheet, setSheet] = useState<'numbers' | 'about' | null>(null);
@@ -290,6 +296,7 @@ function CameraStage({
           </i>
         </button>
       </header>
+      {strip}
 
       <div className="pc-vf">
         {cameraError ? (
@@ -404,6 +411,7 @@ function CameraStage({
           <span>{nfcLine(place)}</span>
         </p>
         <p className="text-sn-base leading-relaxed text-ink-soft">{NFC_DEVICE_TABLE}</p>
+        {aboutMore}
       </ScanSheet>
     </section>
   );

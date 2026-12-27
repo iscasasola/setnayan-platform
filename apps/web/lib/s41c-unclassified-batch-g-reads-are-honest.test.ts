@@ -153,9 +153,12 @@ test('3 · watch-live-embed.tsx keeps polling on "unknown" only while reconnecti
   // 'ended'/'not_yet'.
   assert.match(
     src,
-    /if \(!slug \|\| \(state !== 'live' && state !== 'reconnecting'\)\) return;/,
-    'the poll gate must be decided by the last READABLE status only',
+    /if \(!slug \|\| refused \|\| \(state !== 'live' && state !== 'reconnecting'\)\) return;/,
+    'the poll gate must be decided by the last READABLE status, and by a real refusal, only',
   );
+  // `refused` is the door's "no" (404) and nothing else: a read that did not come back (503) is asked again.
+  assert.equal((src.match(/setRefused\(/g) ?? []).length, 1, 'only one answer may stop the poll for good');
+  assert.match(src, /if \(res\.status === 404\) return setRefused\(true\);\s*if \(!res\.ok\) return;/);
   assert.doesNotMatch(src, /state !== 'unknown'/, "'unknown' must not appear in the poll gate");
   // The poll's 'unknown' branch raises the flag and returns BEFORE setState,
   // so the last readable status (and so the poll) is untouched.

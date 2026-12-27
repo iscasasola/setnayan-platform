@@ -65,7 +65,7 @@ import { liveViewFilter } from '@/lib/papic-photo-styles';
 import type { ShotSetup } from '@/lib/supplier-shot-photos';
 import { FindByName } from './find-by-name';
 import { useShotPhotos } from './use-shot-photos';
-import { PoseStage, ProofStage, RoamingShoot } from './shot-stages';
+import { CableAbout, CableStrip, PluggedShot, PoseStage, ProofStage, RoamingShoot } from './shot-stages';
 import { ShotPanel } from './shot-panel';
 import { NumbersList, YourNumbers, useScanNumbers } from './your-numbers';
 import { TALLY_UNREAD_ONE, TALLY_UNREAD_SESSION, SupplierScanCamera } from './supplier-scan-camera';
@@ -313,6 +313,7 @@ export function SupplierClaimScanner({
     roaming: service.mode === 'roaming',
     wanted: isSessionMode(service.mode),
     open: tally?.open ?? null,
+    cameraOpen: camOpen,
     lab: lab?.shots ?? null,
   });
   const posing = shots.ready !== null && shots.stage !== 'scan';
@@ -419,7 +420,7 @@ export function SupplierClaimScanner({
         checking={busy || finishing || shots.making}
         onWorking={setShotWorking}
         photos={shots.ready ? shots : null}
-        shoot={shots.ready && shotLook === 'roaming' ? <RoamingShoot shots={shots} videoRef={videoRef} open={tally.open} /> : null}
+        shoot={shots.ready && shotLook === 'roaming' && !shots.cable.connected ? <RoamingShoot shots={shots} videoRef={videoRef} open={tally.open} /> : null}
         onOpened={(number, guests) =>
           setTallies((all) => {
             const t = all[service.coverageId];
@@ -450,7 +451,7 @@ export function SupplierClaimScanner({
             onBack: shots.back,
           }
         : look === 'roaming' && tally.open.guests > 0
-          ? { view: null }
+          ? { view: shots.cable.connected ? <PluggedShot shots={shots} /> : null }
           : null;
 
   return (
@@ -635,6 +636,8 @@ export function SupplierClaimScanner({
           session={look === 'one' || (look === 'group' && shots.ready && shots.stage === 'pose') ? null : shot(look)}
           stage={shotStage}
           videoFilter={shots.ready ? liveViewFilter(shots.style) : undefined}
+          strip={<CableStrip shots={shots} />}
+          aboutMore={<CableAbout shots={shots} />}
           onFinish={finishRoaming}
           finishWaits={busy || finishing || shotWorking || shots.making}
           onDone={done}

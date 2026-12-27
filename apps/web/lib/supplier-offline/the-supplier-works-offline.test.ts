@@ -268,7 +268,7 @@ test('8 · sign-out wipes the queue, the codes and the answers', () => {
   assert.match(read('lib/offline/supplier-keys.ts'), /\[storeNameForService\('supplier'\), SUPPLIER_KEYS_STORE, SUPPLIER_OUTCOMES_STORE\]/, 'the queue, keys and answers are not wiped together');
   const route = read('app/auth/sign-out/route.ts');
   assert.match(route, /stopOfflineDevicesOnSignOut\(admin, leaving\.id, request\.cookies\.get\(OFFLINE_DEVICES_COOKIE\)/, 'signing out leaves this phone’s QR key rows active');
-  assert.ok(route.indexOf('stopOfflineDevicesOnSignOut(') < route.indexOf('supabase.auth.signOut()'), 'the key rows are stopped after the session that names them is gone');
+  assert.ok(route.indexOf('stopOfflineDevicesOnSignOut(') < route.indexOf('supabase.auth.signOut('), 'the key rows are stopped after the session that names them is gone');
   const stop = read('lib/supplier-offline/sign-out.server.ts');
   assert.match(stop, /\.eq\('member_user_id', userId\)/, 'signing out could stop another person’s phone');
   assert.match(stop, /OFFLINE_DEVICES_COOKIE = 'sn_offline_devices'/);

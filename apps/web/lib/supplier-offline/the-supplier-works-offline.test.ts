@@ -258,7 +258,7 @@ test('8 · sign-out wipes the queue, the codes and the answers', () => {
   const at = sw.indexOf(": data.type === 'OFFLINE_FORGET'");
   const forget = sw.slice(at, sw.indexOf('withOfflineLock(async () =>', at));
   assert.doesNotMatch(forget, /forgetSupplierOffline\(\)/, 'a LOST session (no cookie) wipes the supplier’s unsent work — only a deliberate sign-out may (review #2 item 2)');
-  assert.match(sw, /forget === '\*' \? forgetSupplierOffline\(\)/, 'a deliberate sign-out leaves the supplier’s work on the phone');
+  assert.match(sw, /forget === '\*' \? ourServerIsThere\(\)\.then\(\(there\) => there && forgetSupplierOffline\(\)\)/, 'a deliberate sign-out leaves the supplier’s work on the phone');
   assert.match(fn, /'supplier_queue', 'supplier_keys', 'supplier_outcomes'/, 'the sign-out wipe misses the answers');
   const copies = read('lib/offline-copies.ts');
   const wipeScript = copies.slice(copies.indexOf('export const OFFLINE_COPIES_WIPE_SCRIPT'), copies.indexOf(';', copies.indexOf('export const OFFLINE_COPIES_WIPE_SCRIPT')));

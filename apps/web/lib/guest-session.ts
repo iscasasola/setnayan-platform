@@ -14,7 +14,7 @@ import {
   type PassAccountFacts,
   type PassStanding,
 } from '@/lib/pass-account-rule';
-import { PASS_LEFT_SECONDS, passHereName, passHereValue, passLeftName } from '@/lib/guest-pass-here';
+import { PASS_LEFT_SECONDS, notTheirPress, passHereName, passHereValue, passLeftName } from '@/lib/guest-pass-here';
 import {
   GUEST_PASS_BOOK_COOKIE_NAME,
   bookEntryForPath,
@@ -865,7 +865,8 @@ async function companionsOf(passes: ReadonlyArray<GuestSessionPayload & { exp: n
  * sealed before companions existed stands as it always did. `jar` is the same object when nothing went.
  *
  * `pressed`: the note says a person signed this very pass out. A companion missing without it is a cookie the browser
- * lost, or one another guest's took the place of: the pass no longer counts, and nothing else follows from it.
+ * lost, or one another guest's took the place of: the pass no longer counts, and nothing else follows from it. Nor does it
+ * from the note of somebody who said "This isn't me" (`notTheirPress`).
  */
 export async function standingPasses(
   jar: PassJar,
@@ -877,7 +878,7 @@ export async function standingPasses(
   const [active, book] = await Promise.all([jar.active ? verifyGuestSessionToken(jar.active) : null, verifyGuestPassBookSealed(jar.book)]);
   const pressed = async (p: GuestSessionPayload) => jar.left?.(p.event_id) === (await passHereValue(p));
   const gone = async (p: GuestSessionPayload, withCompanion: boolean) =>
-    (withCompanion && here(p.event_id) !== (await passHereValue(p))) || (await pressed(p));
+    (withCompanion && here(p.event_id) !== (await passHereValue(p))) || (await pressed(p)) || jar.left?.(p.event_id) === notTheirPress(await passHereValue(p));
   const activeGone = Boolean(active && (await gone(active.payload, active.withCompanion)));
   const over = (e: GuestSessionPayload) => activeGone && e.event_id === active?.payload.event_id && e.guest_id === active.payload.guest_id;
   const stands = await Promise.all(book.entries.map(async (e) => !over(e) && !(await gone(e, book.withCompanions))));
@@ -1158,7 +1159,8 @@ export async function setGuestSession(
   for (const h of next.here) cookieStore.set({ ...h, ...PASS_HERE_COOKIE });
   // Back with their own link: the note of an earlier sign-out goes. Another guest's stays its day.
   const left = passLeftName(payload.event_id);
-  if (cookieStore.get(left)?.value === (await passHereValue(payload))) cookieStore.delete(left);
+  const mine = await passHereValue(payload);
+  if ([mine, notTheirPress(mine)].includes(cookieStore.get(left)?.value ?? '')) cookieStore.delete(left);
 }
 
 /**
@@ -1166,10 +1168,10 @@ export async function setGuestSession(
  * THAT event's pass goes — from the book, and as the active pass when it is the
  * active one. Every other event's pass stays. ("Sign out everywhere" —
  * `/auth/sign-out` — deletes both cookies itself.) With no slug, the active
- * pass's own event is the one cleared.
+ * pass's own event is the one cleared. `notMe`: the person pressing is not the guest the pass stands for.
  */
 export async function clearGuestSession(
-  scope?: { slug?: string | null; eventId?: string | null },
+  scope?: { slug?: string | null; eventId?: string | null; notMe?: boolean },
 ): Promise<{ eventId: string | null }> {
   const cookieStore = await cookies();
   const raw = jarOf((name) => cookieStore.get(name)?.value);
@@ -1191,7 +1193,10 @@ export async function clearGuestSession(
     cookieStore.delete(passHereName(eventId));
     const active = raw.active ? (await verifyGuestSessionToken(raw.active))?.payload : null;
     const mine = active?.event_id === eventId ? active : (await verifyGuestPassBook(raw.book)).find((e) => e.event_id === eventId);
-    if (mine) cookieStore.set({ name: passLeftName(eventId), value: await passHereValue(mine), ...PASS_HERE_COOKIE, maxAge: PASS_LEFT_SECONDS });
+    const value = mine ? await passHereValue(mine) : null;
+    // The guest's own press, noted just before, stays theirs.
+    const theirs = value !== null && cookieStore.get(passLeftName(eventId))?.value === value;
+    if (value) cookieStore.set({ name: passLeftName(eventId), value: scope?.notMe && !theirs ? notTheirPress(value) : value, ...PASS_HERE_COOKIE, maxAge: PASS_LEFT_SECONDS });
   }
   for (const h of next.here) cookieStore.set({ ...h, ...PASS_HERE_COOKIE });
   return { eventId };

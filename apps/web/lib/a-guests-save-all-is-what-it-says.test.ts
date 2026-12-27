@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { NEW_ROUND, afterBatch, nextToSave, saveAllLabel, saveSizeWords, savedSoFar, whatIsSaved, type OwnSave } from './guest-save-all';
+import { NEW_ROUND, afterBatch, nextToSave, saveAllAtATime, saveAllLabel, saveSizeWords, savedSoFar, whatIsSaved, type OwnSave } from './guest-save-all';
 
 (globalThis as { React?: unknown }).React = React;
 const need = createRequire(import.meta.url);
@@ -185,7 +185,11 @@ test('a round: the count is the files, what did not load is said and offered aga
   assert.equal(savedSoFar(all, NEW_ROUND), null);
   const one = afterBatch(NEW_ROUND, { saved: ['a'], missed: ['b'], gone: [] });
   assert.deepEqual(nextToSave(all, one).map((i) => i.key), ['c', 'd'], 'what was not tried comes before what did not load');
-  assert.equal(saveAllLabel(all, one), 'Save the next 2');
+  assert.equal(saveAllLabel(all, one), 'Save the rest · 1 photo and 1 video');
+  assert.equal(saveAllAtATime(all, NEW_ROUND), null);
+  const many = Array.from({ length: 47 }, (_, i) => item(`m${i}`));
+  assert.equal(saveAllAtATime(many, NEW_ROUND), 'They are saved up to 20 at a time.', 'a press that cannot take all of them says so first');
+  assert.equal(saveAllAtATime(many, afterBatch(NEW_ROUND, { saved: many.slice(0, 27).map((i) => i.key), missed: [], gone: [] })), null);
   const two = afterBatch(one, { saved: ['c'], missed: [], gone: ['d'] });
   assert.deepEqual(nextToSave(all, two).map((i) => i.key), ['b']);
   assert.equal(saveAllLabel(all, two), 'Try 1 again');

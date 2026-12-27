@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Loader2, Share } from 'lucide-react';
 import { shareFilesOrDownload } from '@/lib/save-to-device';
 import { fitsInBatch, saveFileName } from '@/lib/papic-save-to-photos';
-import { NEW_ROUND, afterBatch, nextToSave, saveAllLabel, savedSoFar, type OwnSave } from '@/lib/guest-save-all';
+import { NEW_ROUND, afterBatch, nextToSave, saveAllAtATime, saveAllLabel, savedSoFar, type OwnSave } from '@/lib/guest-save-all';
 
 type Batch = { files: File[]; ids: string[]; missed: string[]; gone: string[] };
 const COPY_FETCH_MS = 60_000;
@@ -99,6 +99,7 @@ export function SaveAllOwnPhotos({ items, baseName }: { items: readonly OwnSave[
   }
 
   const said = savedSoFar(items, round);
+  const atATime = state === 'idle' ? saveAllAtATime(items, round) : null;
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <button
@@ -117,6 +118,7 @@ export function SaveAllOwnPhotos({ items, baseName }: { items: readonly OwnSave[
         )}
         {state === 'saving' ? (loaded > 0 ? `Saving… ${loaded}` : 'Saving…') : saveAllLabel(items, round)}
       </button>
+      {atATime ? <span className="text-xs text-ink/70">{atATime}</span> : null}
       {state === 'ready' ? (
         <span role="status" className="text-xs text-ink/70">
           They&rsquo;re ready. Tap once more to save them.

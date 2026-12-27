@@ -9,7 +9,7 @@ import { fetchQuoteShopGifts } from '@/lib/shop-gifts.server';
 import { QuoteShopGiftNote } from '@/app/_components/quote-shop-gift-note';
 import { markProposalViewed } from '@/lib/proposal-send';
 import { ONLY_A_HOST_BOOKS } from '@/lib/coordinator-money-scope';
-import { mayAnswerQuotes, PACKAGE_PRICE_NOTICE, PACKAGE_PRICE_STANDS, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
+import { mayAnswerQuotes, packageRefusalWords, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { PLUS_TRAY_UNVERIFIED_CTA, PLUS_TRAY_VERIFY_HREF } from '@/lib/chat-plus';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -466,9 +466,9 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
           {QUOTE_IS_THE_HOSTS}
         </p>
       ) : null}
-      {search.notice === PACKAGE_PRICE_NOTICE && mayAnswer ? (
+      {mayAnswer && packageRefusalWords(search.notice) ? (
         <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
-          {PACKAGE_PRICE_STANDS}
+          {packageRefusalWords(search.notice)}
         </p>
       ) : null}
       {/* ⏳ Accept refused: its Valid until passed (QUOTE_EXPIRED). */}

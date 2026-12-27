@@ -267,6 +267,11 @@ export function VendorItemizationCard({
           }
         />
       </dl>
+      {summary.countedOnMainLine ? (
+        <p data-counted-on-main-line="" className="pb-3 text-sn-md text-ink/70">
+          What was logged here counts on the package’s main line.
+        </p>
+      ) : null}
       {noAgreedTotal ? (
         <p data-no-agreed-total="" className="pb-3 text-sn-md text-ink/70">
           No agreed total yet, so nothing is owed.{readOnly ? null : ' Agree on a price with the supplier in chat.'}

@@ -350,7 +350,7 @@ test('no reader keeps a fourth copy of the cascade', () => {
   const budgetSrc = stripComments(readFileSync(BUDGET_TS, 'utf8'));
   assert.equal((budgetSrc.match(/resolveAgreedTotal\s*\(/g) ?? []).length, 1, 'budget.ts grew a second copy of the rule');
   assert.equal(
-    (budgetSrc.match(/\.\.\.bookingFigures\(vendor, pricing, myLineItems, paidTotal\)/g) ?? []).length,
+    (budgetSrc.match(/\.\.\.bookingFigures\(vendor, pricing, myLineItems, paid\.paidTotal\)/g) ?? []).length,
     2,
     'fetchVendorBudgetSummary and fetchBudgetSnapshot must both go through bookingFigures — fixing one of a pair is how ' +
       'this defect survived its first repair.',

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { whenItLoads } from '@/lib/when-it-loads';
 import { usePageArrived } from '@/lib/page-arrival';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -35,7 +36,7 @@ import { markLeaving } from '@/lib/use-back-closes';
  *     tier's gold, none for a supplier's gift) and the drop-in (`arrive`: a badge's gift arrives after its award, as
  *     drawn in gift-box_APPROVED — never for one re-opened from its waiting line, which was already open).
  */
-const GiftMoment = dynamic(() => import('./gift-moment-shown'), { ssr: false });
+const GiftMoment = dynamic(() => whenItLoads(() => import('./gift-moment-shown').then((m) => m.default)), { ssr: false });
 
 const openedKey = (v: Pick<GiftMomentView, 'key'>) => `gift-moment-opened:${v.key}`;
 

@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 
 /**
@@ -97,7 +98,7 @@ export async function readHomeHub(
     where: opts.app
       ? whoCanViewLabel(ev.landing_page_visibility)
       : `${path ? `${origin.replace(/^https?:\/\//, '')}${path}` : 'No link yet'} · ${whoCanViewLabel(ev.landing_page_visibility)}`,
-    dayShort: shortDay(ev.event_date),
+    dayShort: shortDay(knownEventDay(ev.event_date, ev.event_date_precision)) ?? (eventDateWords(ev.event_date, ev.event_date_precision) || null),
     guide: opts.guide,
   };
 }

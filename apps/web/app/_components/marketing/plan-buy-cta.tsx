@@ -5,6 +5,7 @@
  * not archived); each row opens that event's plan screen at this plan's card, where its checkout drawer is.
  * A server component; no new server action. Every figure stays on the plan screen, read from the catalogue there.
  */
+import { isFinishedEvent } from '@/lib/event-board';
 import Link from 'next/link';
 
 import { createClient } from '@/lib/supabase/server';
@@ -29,12 +30,13 @@ async function planOptions(plan: PlanKey): Promise<AddToEventOption[] | null> {
     return events
       .filter((e) => !e.archived)
       // A plan is for an event still ahead (or today) — a finished event has nothing left to unlock for its day.
-      .filter((e) => !e.event_date || (e.event_end_date ?? e.event_date) >= today)
+      .filter((e) => !isFinishedEvent(e, today))
       .map((e) => ({
         eventId: e.event_id,
         title: e.display_name,
         kindWord: 'event',
         dateISO: e.event_date,
+        datePrecision: e.event_date_precision ?? null,
         href: planScreenHref(e.event_id, plan),
       }));
   } catch {

@@ -13,6 +13,7 @@
  * as PNG bytes. ₱0 marginal cost — everything is drawn from data the couple
  * already created.
  */
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import {
   PDFDocument,
   StandardFonts,
@@ -33,6 +34,8 @@ import { RECEPTION_PARTS, selAll, type PartId, type ReceptionDesign } from '@/li
 export type PrintableEvent = {
   display_name: string | null;
   event_date: string | null;
+  /** A month or a year picked prints as such (lib/event-date-words.ts); not given = the day itself. */
+  event_date_precision?: string | null;
 };
 
 export type PrintablePdfInput = {
@@ -198,7 +201,9 @@ export async function buildMoodboardPrintable(input: PrintablePdfInput): Promise
 
   // ---- header: names + date ----------------------------------------------
   const names = event.display_name || 'Your Wedding';
-  const dateStr = formatDate(event.event_date);
+  const dateStr = knownEventDay(event.event_date, event.event_date_precision)
+      ? formatDate(event.event_date)
+      : eventDateWords(event.event_date, event.event_date_precision, 'en-US');
   let y = A4.h - 76;
   center(p, 'MOOD BOARD', y, 10, font, GOLD);
   y -= 30;

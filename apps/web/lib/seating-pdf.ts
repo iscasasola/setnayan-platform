@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
 import { renderStyledUrlQrPng } from '@/lib/qr';
 import type { QrLook } from '@/lib/qr-look';
@@ -78,6 +79,8 @@ export type SeatingPdfInput = {
     display_name: string;
     slug: string | null;
     event_date: string | null;
+    /** A month or a year picked prints as such (lib/event-date-words.ts); not given = the day itself. */
+    event_date_precision?: string | null;
     monogram_text: string | null;
     monogram_color: string | null;
     monogram_style?: string | null;
@@ -571,7 +574,9 @@ export async function buildSeatingPdf(input: SeatingPdfInput): Promise<Uint8Arra
   const drawHeader = (page: PDFPage, eyebrow: string, sub: string | null) => {
     const top = H - MARGIN;
     page.drawText(eyebrow, { x: MARGIN, y: top - 8, size: 7.5, font: bold, color: theme.accent });
-    const dateStr = longEventDate(event.event_date);
+    const dateStr = knownEventDay(event.event_date, event.event_date_precision)
+      ? longEventDate(event.event_date)
+      : eventDateWords(event.event_date, event.event_date_precision, 'en-GB');
     page.drawText(safe(dateStr ? `${event.display_name} · ${dateStr}` : event.display_name), {
       x: MARGIN,
       y: top - 34,

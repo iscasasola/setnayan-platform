@@ -32,6 +32,7 @@
  * checking the DOM did not catch it. Measured: with `min-height:auto` the row's
  * bottom edge landed 558px below the panel and failed a hit test.
  */
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -51,8 +52,9 @@ const PRIMARY_CTA =
   'bg-[var(--m-mulberry)] px-7 py-3 text-sm font-semibold text-[var(--m-paper)] ' +
   'transition-opacity hover:opacity-90';
 
-function humanDate(iso: string | null): string | null {
+function humanDate(iso: string | null, precision?: string | null): string | null {
   if (!iso) return null;
+  if (!knownEventDay(iso, precision)) return eventDateWords(iso, precision) || null;
   const [y, m, d] = iso.slice(0, 10).split('-');
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const mi = Number(m) - 1;
@@ -233,8 +235,8 @@ export function AddToEvent({
                           </span>
                           <span className="block text-xs text-[var(--m-slate-2)]">
                             <span className="capitalize">{o.kindWord}</span>
-                            {humanDate(o.dateISO)
-                              ? ` · ${humanDate(o.dateISO)}`
+                            {humanDate(o.dateISO, o.datePrecision)
+                              ? ` · ${humanDate(o.dateISO, o.datePrecision)}`
                               : ' · No date yet'}
                           </span>
                         </span>

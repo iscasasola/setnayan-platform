@@ -71,6 +71,8 @@ export type PickableEvent = {
   title: string;
   eventDate: string | null;
   eventEndDate?: string | null;
+  /** `events.event_date_precision` — a month or a year is over after its last day. */
+  eventDatePrecision?: string | null;
   archived?: boolean;
   memberType: EventWithRole['member_type'];
   /** null when the event's type could not be resolved — NOT a reason to guess */
@@ -119,6 +121,7 @@ export function eventsForStudioApp(
         {
           event_date: e.eventDate,
           event_end_date: e.eventEndDate ?? null,
+          event_date_precision: e.eventDatePrecision ?? null,
           archived: e.archived ?? false,
         },
         todayISO,

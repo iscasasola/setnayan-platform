@@ -260,7 +260,10 @@ export async function contactVendorProfile(input: {
     .eq('user_id', user.id)
     .eq('member_type', 'couple')
     .maybeSingle();
-  if (seatError) console.error('[supabase-error] contactVendorProfile · from:event_members.select', seatError);
+  if (seatError) {
+    console.error('[supabase-error] contactVendorProfile · from:event_members.select', seatError);
+    return { status: 'error', message: 'Could not open the conversation. Check your connection and try again.' };
+  }
   if (!seat) return { status: 'no_event' };
 
   const admin = createAdminClient();

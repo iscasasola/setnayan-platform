@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getR2Client } from '@/lib/r2';
 import { parseStoredAsset } from '@/lib/uploads';
 import { stripPhotoMetadata } from '@/lib/papic-derivatives';
+import { markPhotoSeen } from '@/lib/guest-photo-seen.server';
 import { loadGuestBlurGate, guestSafeKeyForCapture } from '@/lib/papic-guest-blur-gate';
 
 // "Open full size to save" for ONE of a guest's tagged Papic photos — the per-tile
@@ -168,6 +169,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
     if (!obj.Body) return NextResponse.json({ error: 'not_found' }, { status: 404 });
     const bytes = await obj.Body.transformToByteArray();
     const out = needsStrip ? await stripPhotoMetadata(bytes) : Buffer.from(bytes);
+    if (tag) await markPhotoSeen(admin, { eventId, guestId, sourceTable, sourceId: id });
     return new Response(new Uint8Array(out), {
       headers: {
         'Content-Type': contentType,

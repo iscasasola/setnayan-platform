@@ -15,6 +15,7 @@
  * service can hold a mode nobody can run. 🔒 lib/supplier-scan.test.ts
  */
 
+import type { ShotPhotoReply, ShotPhotoRequest } from '@/lib/supplier-shot-photos';
 import { formatCount } from '@/lib/format-number';
 
 /** The five approved modes (DECISION_LOG 2026-10-03 "ALL FIVE MODES", re-confirmed 2026-10-28). */
@@ -272,10 +273,12 @@ export function findRefusalWords(code: string): string {
 /** The count under the scanner: "Claimed 142 of 176", or "Ordered 12 · Ready 3 · Received 20 of 176" (slice 2). */
 export function tallyWords(
   mode: ScanMode,
-  t: { claimed: number; total: number; ordered?: number; ready?: number; served?: number; unique?: number; sessions?: number },
+  t: { claimed: number; total: number; ordered?: number; ready?: number; served?: number; unique?: number; sessions?: number; photos?: { sent: number; seen: number } | null },
 ): string {
   if (mode === 'unlimited') return `Served ${formatCount(t.served ?? 0)} · ${formatCount(t.unique ?? 0)} ${t.unique === 1 ? 'guest' : 'guests'}`;
   if (isSessionMode(mode)) {
+    // 📸 The shop takes photos here (the Photobooth tool is open for it): what reached the guests, and what they opened.
+    if (t.photos) return `Shots ${formatCount(t.sessions ?? 0)} · Sent ${formatCount(t.photos.sent)} · Seen ${formatCount(t.photos.seen)}`;
     return `Shots ${formatCount(t.sessions ?? 0)} · Ready ${formatCount(t.ready ?? 0)} · Claimed ${formatCount(t.claimed)}`;
   }
   if (mode === 'ordered_received') {
@@ -446,13 +449,16 @@ export type SupplierScanRequest =
   // Slice 5 — the guest's optional review of a SHOP after "received" (their pass decides who they are, never this
   // request). It writes through the ONE guest-review writer (`submitGuestReview`, owner 2026-11-06); stars null = "Not now".
   | { op: 'guest_review'; eventId: string; vendorProfileId: string; stars: number | null; line: string | null; shownAs: 'name' | 'initials' }
-  | { op: 'session_done'; eventId: string; coverageId: number; prints: number | null }
+  // 📸 `photos` = photos this phone took for the shot: a shot with a photo is closed, never cancelled (its number is kept).
+  | { op: 'session_done'; eventId: string; coverageId: number; prints: number | null; photos?: number }
+  | ShotPhotoRequest
   // 'manual' = Find by name (B2, 9 Dec 2026): `raw` is the picked guest's id from op 'find', never a QR token.
   | { op: 'claim'; eventId: string; coverageId: number; raw: string; via: 'qr' | 'nfc' | 'manual' }
   | { op: 'find'; eventId: string; coverageId: number; query: string }
   | { op: 'admin_remove'; eventId: string; kind: 'scan' | 'souvenir'; claimId: string };
 
 export type SupplierScanReply =
+  | ShotPhotoReply
   | { op: 'set_scanner'; result: ScannerSaveResult }
   | { op: 'set_stub_line'; result: StubLineSaveResult }
   | { op: 'ready'; result: { ok: true; told: number } | { ok: false; error: string } }

@@ -2,10 +2,11 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readBoothToolOpen } from '@/lib/booth-tool.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveCoverageLabels } from '@/lib/vendor-coverages';
 import { guestShownName } from '@/lib/guest-reviews';
-import { openReviewAsks, scannerLinesOf, stubLineOf, type ReviewAskProof, type ScanMode, type ScannerLine } from '@/lib/supplier-scan';
+import { isSessionMode, openReviewAsks, scannerLinesOf, stubLineOf, type ReviewAskProof, type ScanMode, type ScannerLine } from '@/lib/supplier-scan';
 
 /**
  * 🎟 THE SUPPLIER CLAIM SCANNER — the reads (the pure half is `lib/supplier-scan.ts`; every permission check is in the
@@ -89,6 +90,8 @@ export type ScanTally = {
   /** Group session: shots so far, and the one open now (null = none). */
   sessions: number;
   open: { number: number; guests: number } | null;
+  /** 📸 Shots' photos: guests given one in Memories, and those who opened it. null = the shop takes no photos here. */
+  photos?: { sent: number; seen: number } | null;
 };
 
 export type EventScanService = {
@@ -120,6 +123,7 @@ export function tallyOf(raw: unknown): ScanTally | null {
     unique: n(t.unique) ?? 0,
     sessions: n(t.sessions) ?? 0,
     open: openNumber !== null ? { number: openNumber, guests: n(t.open_guests) ?? 0 } : null,
+    photos: n(t.sent) !== null && n(t.seen) !== null ? { sent: n(t.sent)!, seen: n(t.seen)! } : null,
   };
 }
 
@@ -148,10 +152,26 @@ export async function readEventScanServices(
         coverageId,
         label: labels.leafLabel(r.canonical_service),
         mode: r.mode,
-        tally: t.error ? null : tallyOf(t.data),
+        tally: t.error ? null : await withPhotosWhenOpen(supabase, eventId, r.mode, t.data),
       };
     }),
   );
+}
+
+/** Sent · Seen only where the shop may take photos (`readBoothToolOpen`); otherwise the count reads as it always did. */
+async function withPhotosWhenOpen(supabase: SupabaseClient, eventId: string, mode: ScanMode, raw: unknown): Promise<ScanTally | null> {
+  const tally = tallyOf(raw);
+  if (!tally?.photos) return tally;
+  const vendorProfileId = (raw as { vendor_profile_id?: unknown }).vendor_profile_id;
+  if (!isSessionMode(mode) || typeof vendorProfileId !== 'string') return { ...tally, photos: null };
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return { ...tally, photos: null };
+    const open = await readBoothToolOpen(createAdminClient(), { vendorProfileId, userId: data.user.id, eventId });
+    return open.status === 'ok' && open.data ? tally : { ...tally, photos: null };
+  } catch {
+    return { ...tally, photos: null };
+  }
 }
 
 export type GuestScanNumber = {

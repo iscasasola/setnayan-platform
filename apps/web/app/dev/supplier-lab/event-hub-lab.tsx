@@ -6,6 +6,7 @@
  * (Floor Command's requests and seat finder, the song desk, the stage script) read the database and are stood in by a
  * line naming them. Nothing is written from here.
  */
+import type { ShotSetup } from '@/lib/supplier-shot-photos';
 import { EventHubBar, EventHubCounts } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/event-hub-bar';
 import { EventHubAnnounce, EventHubScanner } from '@/app/vendor-dashboard/on-the-day/live/[eventId]/_components/event-hub-views';
 import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
@@ -81,6 +82,8 @@ const SCAN_SERVICES: Record<string, EventScanService[] | 'unreadable'> = {
   'group-idle': [{ coverageId: 5, label: 'Photo booth', mode: 'group_session', tally: { claimed: 88, total: 118, lastNumber: 106, souvenir: false, ordered: 6, ready: 6, served: 0, unique: 100, sessions: 40, open: null } }],
   // Roaming (slice 4): shot #0231 open with 2 guests.
   roaming: [{ coverageId: 6, label: 'Photo & video', mode: 'roaming', tally: { claimed: 57, total: 118, lastNumber: 231, souvenir: false, ordered: 4, ready: 8, served: 0, unique: 70, sessions: 64, open: { number: 231, guests: 2 } } }],
+  // The same shot on a shop that holds the Photobooth tool (P2): Shots · Sent · Seen. Use with `&cam=shots`.
+  'roaming-photos': [{ coverageId: 6, label: 'Photo & video', mode: 'roaming', tally: { claimed: 57, total: 118, lastNumber: 231, souvenir: false, ordered: 4, ready: 8, served: 0, unique: 70, sessions: 64, photos: { sent: 143, seen: 96 }, open: { number: 231, guests: 2 } } }],
   prints: [{ coverageId: 3, label: 'Photo booth prints', mode: 'ordered_received', tally: { claimed: 20, total: 118, lastNumber: 38, souvenir: false, ordered: 12, ready: 3, served: 0, unique: 0, sessions: 0, open: null } }],
 };
 const SCAN_ANSWERS: Record<string, ScanAnswer> = {
@@ -125,6 +128,22 @@ const LAB_NOTES: SupplierScanNote[] = [
   { itemId: 'n1', viewer: 'lab', eventId: 'ic', coverageId: 2, service: 'Souvenir / Giveaways', scannedAt: at2('19:42'), kind: 'already', detail: 'Scanned at 7:42 PM · already claimed · #0017 — nothing new was recorded.' },
   { itemId: 'n2', viewer: 'lab', eventId: 'ic', coverageId: 2, service: 'Souvenir / Giveaways', scannedAt: at2('19:44'), kind: 'refused', detail: 'Scanned at 7:44 PM · not a guest of this event — nothing was recorded.' },
 ];
+/** 📸 `&cam=shots` — the shot's photos (approved 27 Dec 2026) on a shop that holds the tool. Nothing is saved or sent. */
+const LAB_SHOTS: ShotSetup = {
+  access: 'open',
+  seatToken: null,
+  ownerTag: null,
+  credits: 120,
+  look: {
+    names: 'Maria & Jose',
+    dateLabel: '12 December 2026',
+    shopName: 'Luz & Light Photobooth',
+    shopLogoUrl: null,
+    shopUrl: 'https://www.setnayan.com/v/luz-and-light',
+    storyUrl: 'https://www.setnayan.com/maria-and-jose',
+    monogramSvg: null,
+  },
+};
 function camLab(cam: string | undefined): ComponentProps<typeof EventHubScanner>['scanLab'] {
   if (!cam) return null;
   const f = new Set(cam.split(','));
@@ -133,6 +152,7 @@ function camLab(cam: string | undefined): ComponentProps<typeof EventHubScanner>
     noCamera: f.has('nocam'),
     nfc: f.has('iphone') ? 'iphone-browser' : f.has('listening') ? 'listening' : 'reads',
     checking: f.has('checking'),
+    shots: f.has('shots') ? LAB_SHOTS : undefined,
     queue: f.has('offline') ? { kind: 'offline', waiting: 3 } : f.has('sent') ? { kind: 'sent', sent: 3 } : null,
     notes: f.has('sent') ? LAB_NOTES : [],
   };

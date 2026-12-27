@@ -38,6 +38,10 @@ export function seatRefusal(code: string): { status: number; error: string } {
     case 'revoked':
     case 'not_your_seat':
       return { status: 403, error: code };
+    // 📸 A supplier's shot: KEPT, not 'credits' — the couple's credits are not what ran out, and a kept photo never expires.
+    case 'shop_credits_out':
+    case 'no_shot':
+      return { status: 403, error: code };
     case 'clip_too_long':
       return { status: 422, error: 'too_long' };
     case 'missing_input':

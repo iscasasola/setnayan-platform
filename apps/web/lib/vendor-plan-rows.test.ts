@@ -74,7 +74,7 @@ test('20 Nov: no free first booking is promised; a place frozen free reads Waive
   assert.equal(billed.badge, null);
   assert.equal(billed.line, 'Free when you bring the client. Otherwise 5% of the first ₱100,000 of the booking, then 3%. The fee is at least ₱50 and at most ₱100,000.');
   const flat = bookingFeeRow({ kind: 'billable', ordinal: 1, ordinalIsFrozen: false, schedule: BOOKING_FEE, unverified: true }, 0)!;
-  assert.equal(flat.line, '5% of the whole booking, minimum ₱50, never more than ₱100,000');
+  assert.equal(flat.line, "5% of every booking, except when the couple's own invite brought you to Setnayan for their own event. The fee is at least ₱50 and at most ₱100,000. Once you are verified, clients you bring from then on are free.");
   const ticket = bookingFeeRow({ kind: 'billable', ordinal: 3, ordinalIsFrozen: false, schedule: BOOKING_FEE, badgeReward: 'next' }, 0)!;
   assert.match(ticket.line, /ticket pays your next one by itself/);
   assert.doesNotMatch(ticket.line, /redeem/i);

@@ -12,7 +12,7 @@
  *
  * Held by `lib/vendor-plan-rows.test.ts`.
  */
-import { planBookingFeeSentence, unverifiedBookingFeeScheduleSummary } from './booking-fee';
+import { planBookingFeeSentence } from './booking-fee';
 import { planRenewal } from './plan-renewal-words';
 import { ordinalWord, type BookingFeeStanding } from './booking-fee-disclosure';
 import { FREE_HELPER_SEATS } from './vendor-free-helper';
@@ -152,7 +152,7 @@ function chatbotLine(tier: VendorTier): string {
  */
 /** The fee this shop pays on its next booking, verified or not. */
 function scheduleLine(standing: Extract<BookingFeeStanding, { schedule: unknown; unverified?: boolean }>): string {
-  return standing.unverified ? unverifiedBookingFeeScheduleSummary(standing.schedule) : planBookingFeeSentence(standing.schedule);
+  return planBookingFeeSentence(standing.schedule, standing.unverified);
 }
 
 /** The same, with a clause after it. */

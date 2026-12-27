@@ -19,7 +19,8 @@
  *
  * PURE — no I/O.
  */
-import { knownEventDay } from '@/lib/event-date-words';
+import { knownEventDay, lastPossibleEventDay } from '@/lib/event-date-words';
+import { eventLastDay } from '@/lib/face-data-retention-core';
 import { manilaTodayISO } from './event-board';
 import { eventDaysOf } from './papic-phone-uploads';
 import { formatPapicDayInWords } from './papic-window';
@@ -59,7 +60,12 @@ export function afterTheDayAdds(opts: {
   todayISO?: string;
 }): AfterTheDayAdds {
   const days = eventDaysOf(knownEventDay(opts.eventDate, opts.eventDatePrecision), opts.eventEndDate);
-  if (!days) return { state: 'no_date', lastDay: null, closesDay: null };
+  if (!days) {
+    // 📅 A month or a year: the thirty days are counted from the last day it can still be. Until then, as with no date.
+    const last = eventLastDay(lastPossibleEventDay(opts.eventDate, opts.eventDatePrecision), opts.eventEndDate);
+    const over = last !== null && (opts.todayISO ?? manilaTodayISO()) > addDays(last, AFTER_THE_DAY_ADD_DAYS);
+    return { state: over ? 'over' : 'no_date', lastDay: null, closesDay: null };
+  }
   const closesDay = addDays(days.last, AFTER_THE_DAY_ADD_DAYS);
   const base = { lastDay: days.last, closesDay };
   const today = opts.todayISO ?? manilaTodayISO();

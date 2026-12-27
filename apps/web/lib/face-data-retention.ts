@@ -1,4 +1,4 @@
-import { knownEventDay } from '@/lib/event-date-words';
+import { lastPossibleEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { runClaimedJob, WEEKLY_GAP_MS } from '@/lib/periodic-jobs';
@@ -194,13 +194,8 @@ export async function runFaceDataRetention(
       if (row.asset_url) survivingRefs.add(row.asset_url);
       continue;
     }
-    // 📅 A month or a year holds a stand-in day: nothing is deleted by a day nobody chose.
-    if (dates.event_date && !knownEventDay(dates.event_date, dates.event_date_precision)) {
-      summary.skippedNoClock += 1;
-      if (row.asset_url) survivingRefs.add(row.asset_url);
-      continue;
-    }
-    const past = faceDataIsPastRetention(dates.event_date, dates.event_end_date, nowMs);
+    // 📅 A month or a year is counted from its last day: never early, never kept for good.
+    const past = faceDataIsPastRetention(lastPossibleEventDay(dates.event_date, dates.event_date_precision), dates.event_end_date, nowMs);
     if (!past) {
       if (row.asset_url) survivingRefs.add(row.asset_url);
       continue;

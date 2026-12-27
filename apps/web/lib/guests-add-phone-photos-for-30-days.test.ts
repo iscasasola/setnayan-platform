@@ -105,10 +105,10 @@ test('G2 · the server takes the day’s photo for 30 days — judged by the fil
   const lane = read('lib/papic-upload/guest-lane.server.ts');
   const gate = /async function phoneUploadGate[\s\S]*?\n}/.exec(lane)?.[0] ?? '';
   assert.ok(gate, 'the phone-upload gate is gone');
-  assert.match(gate, /const adds = afterTheDayAdds\(\{ eventDate: row\.event_date, eventEndDate: row\.event_end_date, archived: row\.archived \}\);/);
+  assert.match(gate, /const adds = afterTheDayAdds\(\{ eventDate: row\.event_date, eventDatePrecision: row\.event_date_precision, eventEndDate: row\.event_end_date, archived: row\.archived \}\);/);
   assert.match(gate, /if \(!addsStillTaken\(adds\)\) \{/, 'the route takes phone photos for good again');
   assert.doesNotMatch(gate, /todayISO|nowMs/, 'the 30 days are asked of something other than the server’s own clock');
-  assert.match(gate, /phoneShotOnEventDay\(shotAtMs, eventDaysOf\(row\.event_date, row\.event_end_date\)\)/, 'the event-day rule is gone');
+  assert.match(gate, /phoneShotOnEventDay\(shotAtMs, eventDaysOf\(knownEventDay\(row\.event_date, row\.event_date_precision\), row\.event_end_date\)\)/, 'the event-day rule is gone');
   assert.match(gate, /row\.papic_uploads_open === false\) return \{ res: json\(\{ error: 'uploads_closed' \}, 403\)/, 'the couple’s switch is gone');
   assert.match(lane, /function phoneShotInstant\(body: Body\): number \{\s*return judgedShotInstant\(body\.captured_at_ms, Date\.now\(\), Number\.POSITIVE_INFINITY\);/);
   assert.equal((lane.match(/phoneUploadGate\(session, admin, phoneShotInstant\(body\)\)/g) ?? []).length, 2, 'sign and record no longer both judge a phone photo by its own date');
@@ -127,7 +127,7 @@ test('G3 · every door asks the one gate', () => {
   assert.match(page, /adds\?\.state === 'open' && \(ev as \{ papic_uploads_open\?: boolean \| null \} \| null\)\?\.papic_uploads_open !== false\s*\? await phonePhotosDoor\(/);
   assert.match(page, /if \(guestErr \|\| blockErr \|\| blockRow \|\| !uploadOwner\) return null;/, 'a blocked guest is handed the door');
   const me = read('app/papic/me/[token]/page.tsx');
-  assert.match(me, /gate\.state === 'closed'\s*\? afterTheDayAdds\(\{ eventDate: guest\.gate\.eventDate, eventEndDate: guest\.adds\.eventEndDate, archived: guest\.adds\.archived \}\)/);
+  assert.match(me, /gate\.state === 'closed'\s*\? afterTheDayAdds\(\{ eventDate: guest\.gate\.eventDate, eventDatePrecision: guest\.gate\.eventDatePrecision, eventEndDate: guest\.adds\.eventEndDate, archived: guest\.adds\.archived \}\)/);
   assert.match(me, /adds\?\.state === 'open' && guest\.adds\.uploadsOpen \? \(\s*<AddPhonePhotosLink/);
   const hub = read('app/[slug]/_components/site-body.tsx');
   assert.match(hub, /addFromPhone=\{isPost && papicGuest && guest\.qr_token && guestCameraHref \? phoneDoorAfterTheDay\(event, guestCameraHref\) : null\}/);

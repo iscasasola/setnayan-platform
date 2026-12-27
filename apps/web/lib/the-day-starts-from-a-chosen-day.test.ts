@@ -2,8 +2,8 @@
  * 📅 The Day starts from a day the hosts chose.
  *
  * With a month or a year picked, `events.event_date` holds the first day of it (`event_date_precision`). That stand-in
- * opens the Invitation as it always did, and nothing else: no Day, no story, no end of replies, no address, no guest
- * cameras, and nothing is erased by it. A chosen day behaves exactly as before.
+ * opens the Invitation as it always did, and nothing else: no Day, no story, no address, no guest cameras. What ENDS or
+ * is DELETED is counted from the last day it can still be: never early, never endless. A chosen day is as before.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,6 +16,7 @@ import { resolveHubPhase, resolveHubStage } from './event-hub-control';
 import { GUEST_CAPTURE_GATE_COLUMNS, guestCaptureGate } from './papic-guest-window';
 import { AFTER_THE_DAY_ADD_COLUMNS, addsStillTaken, afterTheDayAdds } from './after-the-day-adds';
 import { faceRescanWindowOpen, papicHasClosed } from './face-selfie-lifetime';
+import { lastPossibleEventDay } from './event-date-words';
 import { stripComments } from './strip-comments';
 
 const TZ = 'Asia/Manila';
@@ -59,10 +60,14 @@ test('a chosen day is unchanged: the same answer with the precision, without it,
   assert.equal(clockRowOf(MONTH).event_date_precision, 'month');
 });
 
-test('replies: never closed by a stand-in, and no opening day is promised from it', () => {
+test('replies: closed only after the last day it can be, and no opening day is promised from a stand-in', () => {
   const face = { phasesEnabled: true, solemn: false };
   for (const e of [MONTH, YEAR]) {
-    for (const nowMs of PASSING.filter((n) => n >= at('2027-07-01T00:00'))) assert.equal(replyWindow({ ...e, rsvp_ask_config: null }, nowMs, TZ, face).state, 'open');
+    const last = e === MONTH ? '2027-07-31' : '2027-12-31';
+    const open = (iso: string) => replyWindow({ ...e, rsvp_ask_config: null }, at(iso), TZ, face);
+    for (const iso of ['2027-07-01T12:00', '2027-07-09T12:00', `${last}T23:00`]) assert.equal(open(iso).state, 'open', iso);
+    const after = open(e === MONTH ? '2027-08-01T06:01' : '2028-01-01T06:01');
+    assert.deepEqual([after.state, after.reason], ['closed', 'after_the_day']);
   }
   const early = replyWindow({ ...MONTH, rsvp_ask_config: null }, at('2027-02-01T12:00'), TZ, face);
   assert.deepEqual([early.state, early.opensOn], ['not_yet', null]);
@@ -86,34 +91,62 @@ test('the hosts’ own control says the same stage', () => {
 test('guest cameras: "on the day" has not come while there is no day; "now" stays now', () => {
   const gate = (e: { event_date: string | null; event_date_precision: string }, earlyAllowed: boolean, iso: string, windowEnd: string | null = null) =>
     guestCaptureGate({ earlyAllowed, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, windowStart: null, windowEnd, nowMs: at(iso) });
-  for (const iso of ['2027-06-30T12:00', '2027-07-01T12:00', '2027-07-09T12:00']) {
+  for (const iso of ['2027-06-30T12:00', '2027-07-01T12:00', '2027-07-09T12:00', '2027-08-01T11:00']) {
     assert.deepEqual(gate(MONTH, false, iso), { state: 'not_open_yet', eventDay: null, opensDay: null }, iso);
     assert.equal(gate(MONTH, true, iso).state, 'open', iso);
   }
+  for (const early of [false, true]) assert.equal(gate(MONTH, early, '2027-08-01T12:01').state, 'closed', 'after the month and its twelve hours');
+  assert.equal(gate(YEAR, true, '2027-12-31T23:00').state, 'open');
+  // A stored end counted from the stand-in does not close them early; a later one holds; with a chosen day it is the end.
+  const stored = (e: typeof MONTH | typeof DAY, windowEnd: string, iso: string) =>
+    guestCaptureGate({ earlyAllowed: true, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, windowEnd, nowMs: at(iso) }).state;
+  assert.equal(stored(MONTH, '2027-07-02T11:59:59+08:00', '2027-07-20T12:00'), 'open');
+  assert.equal(stored(MONTH, '2027-08-10T11:59:59+08:00', '2027-08-05T12:00'), 'open');
+  assert.equal(stored(DAY, '2027-07-02T11:59:59+08:00', '2027-07-02T12:01'), 'closed');
   assert.equal(gate(DAY, false, '2027-07-01T12:00').state, 'open');
   assert.equal(gate(DAY, false, '2027-07-09T12:00').state, 'closed');
   assert.equal(gate({ event_date: null, event_date_precision: 'year' }, false, '2027-07-01T12:00').state, 'open', 'an event with no date is as it was');
-  assert.equal(gate(MONTH, true, '2027-07-09T12:00', '2027-07-02T11:59:59+08:00').state, 'closed', 'the hosts’ own end still ends it');
 });
 
-test('adding photos after the day is counted from a chosen day only', () => {
+test('adding photos ends thirty days after the last day it can be', () => {
   const adds = (p: string, todayISO: string) => afterTheDayAdds({ eventDate: '2027-07-01', eventDatePrecision: p, eventEndDate: null, archived: false, todayISO });
-  assert.equal(adds('month', '2027-09-01').state, 'no_date');
-  assert.ok(addsStillTaken(adds('month', '2027-09-01')));
+  assert.equal(adds('month', '2027-08-30').state, 'no_date');
+  assert.ok(addsStillTaken(adds('month', '2027-08-30')));
+  assert.equal(adds('month', '2027-08-31').state, 'over');
+  assert.equal(afterTheDayAdds({ eventDate: '2027-07-01', eventDatePrecision: 'month', eventEndDate: '2027-08-05', todayISO: '2027-09-04' }).state, 'no_date', 'the later of the two counts');
   assert.equal(adds('day', '2027-09-01').state, 'over');
 });
 
-test('nothing about a face is erased by a stand-in day', () => {
-  for (const [eventDate, eventDatePrecision] of [['2027-07-01', 'month'], ['2027-01-01', 'year']] as const) {
-    const row = { eventDate, eventDatePrecision, eventEndDate: null, windowEnd: '2027-07-02T11:59:59+08:00' };
-    assert.equal(papicHasClosed(row, at('2028-07-09T12:00')), false);
-    assert.equal(faceRescanWindowOpen(row, at('2027-07-02T08:00')), false);
+test('a face is kept to the last day it can be: never erased early, never kept for good', () => {
+  const cases = [
+    ['2027-07-01', 'month', '2027-08-01T11:00', '2027-08-01T12:01'],
+    ['2027-01-01', 'year', '2028-01-01T11:00', '2028-01-01T12:01'],
+    ['2028-02-01', 'month', '2028-03-01T11:00', '2028-03-01T12:01'],
+    ['2027-07-01', 'day', '2027-07-02T11:00', '2027-07-02T12:01'],
+  ] as const;
+  for (const [eventDate, eventDatePrecision, before, after] of cases) {
+    const row = { eventDate, eventDatePrecision, eventEndDate: null };
+    assert.equal(papicHasClosed(row, at(before)), false, `${eventDate} ${eventDatePrecision}`);
+    assert.equal(papicHasClosed(row, at(after)), true, `${eventDate} ${eventDatePrecision}`);
+    // The one look for more photos sits between the last day and the erasing.
+    assert.equal(faceRescanWindowOpen(row, at(before)), true);
+    assert.equal(faceRescanWindowOpen(row, at(after)), false);
   }
-  assert.equal(papicHasClosed({ eventDate: '2027-07-01', eventDatePrecision: 'day', eventEndDate: null }, at('2027-07-09T12:00')), true);
+  // A later end date, or the hosts' own later window, still holds.
+  assert.equal(papicHasClosed({ eventDate: '2027-07-01', eventDatePrecision: 'month', eventEndDate: '2027-08-05' }, at('2027-08-06T11:00')), false);
+  assert.equal(papicHasClosed({ eventDate: '2027-07-01', eventDatePrecision: 'month', eventEndDate: null, windowEnd: '2027-08-10T11:59:59+08:00' }, at('2027-08-05T12:00')), false);
+  assert.equal(papicHasClosed({ eventDate: null, eventDatePrecision: 'year', eventEndDate: null }, at('2030-01-01T12:00')), false);
   const src = readFileSync(join(__dirname, 'face-data-retention.ts'), 'utf8');
   assert.match(src, /events!inner\(event_date, event_date_precision, event_end_date\)/);
-  const skip = src.indexOf('if (dates.event_date && !knownEventDay(dates.event_date, dates.event_date_precision))');
-  assert.ok(skip > 0 && skip < src.indexOf('const past = faceDataIsPastRetention('), 'asked before anything is counted');
+  assert.match(src, /faceDataIsPastRetention\(lastPossibleEventDay\(dates\.event_date, dates\.event_date_precision\), dates\.event_end_date, nowMs\)/);
+});
+
+test('the last day it can be', () => {
+  for (const [iso, p, last] of [
+    ['2027-07-01', 'month', '2027-07-31'], ['2027-02-01', 'month', '2027-02-28'], ['2028-02-01', 'month', '2028-02-29'], ['2027-12-01', 'month', '2027-12-31'],
+    ['2027-01-01', 'year', '2027-12-31'], ['2027-07-18', 'year', '2027-07-18'], ['2027-07-18', 'day', '2027-07-18'], ['2027-01-01', 'day', '2027-01-01'], ['2027-07-18', null, '2027-07-18'],
+  ] as const) assert.equal(lastPossibleEventDay(iso, p), last, `${iso} ${p}`);
+  assert.equal(lastPossibleEventDay(null, 'month'), null);
 });
 
 test('every list of columns carries the precision, and every caller hands it over', () => {
@@ -136,7 +169,8 @@ test('every list of columns carries the precision, and every caller hands it ove
         i += 1;
       } while (depth > 0 && i < src.length);
       calls += 1;
-      if (!/precision/i.test(src.slice(m.index, i))) without.push(`${f}: ${src.slice(m.index, i).replace(/\s+/g, ' ').slice(0, 120)}`);
+      // `lastPossibleEventDay` has already read the precision: its answer is a real day, handed over as one.
+      if (!/precision|'day'\)$/i.test(src.slice(m.index, i))) without.push(`${f}: ${src.slice(m.index, i).replace(/\s+/g, ' ').slice(0, 120)}`);
     }
   }
   assert.ok(calls >= 10, `only ${calls} calls were read`);

@@ -1,3 +1,5 @@
+import { lastPossibleEventDay } from '@/lib/event-date-words';
+import { eventLastDay } from '@/lib/face-data-retention-core';
 import { eventWordsForEvent } from '../_lib/event-words';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getLifecyclePhase } from '@/lib/invitation-widgets';
@@ -64,7 +66,7 @@ export async function GuestColumnCard({
   const w = await eventWordsForEvent(eventId);
 
   // The Invitation's opening date cannot move 'editorial' — only the Save the Date / Invitation split (`null`).
-  const closed = getLifecyclePhase(eventDate, eventTz, eventEndDate ?? null, undefined, null, null, datePrecision) === 'editorial';
+  const closed = getLifecyclePhase(eventLastDay(lastPossibleEventDay(eventDate, datePrecision), eventEndDate), eventTz, null, undefined, null, null, 'day') === 'editorial';
   const admin = createAdminClient();
 
   // The guest's own column (any status — drives the form state). A withdrawn

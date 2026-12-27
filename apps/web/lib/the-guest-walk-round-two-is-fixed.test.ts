@@ -70,7 +70,7 @@ test('H2 · the Hub’s foot drops the default "See you soon." after the day; th
   const shell = read('app/[slug]/_components/invitation-shell.tsx');
   assert.equal(shell.match(/dayOver=\{closingDayOver\}/g)?.length, 2, 'the plain footer and the kit’s closing');
   assert.match(read('app/[slug]/_components/kit-piece.tsx'), /<ClosingLine line=\{line\} stamp=\{stamp\} dayOver=\{dayOver\}/);
-  assert.match(read('app/[slug]/page.tsx'), /storyDayOver: event\.event_date \? morningAfterInstantMs\(event\.event_date, venueTz, event\.event_end_date \?\? null\) <= Date\.now\(\) : false/);
+  assert.match(read('app/[slug]/page.tsx'), /storyDayOver: knownDay \? morningAfterInstantMs\(knownDay, venueTz, event\.event_end_date \?\? null\) <= Date\.now\(\) : false/);
 });
 
 test('H3 · Me’s ticket stops saying "Show this at the door." once the day has closed', () => {

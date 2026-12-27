@@ -2681,6 +2681,7 @@ async function invitationBody({
       termsCarried={meTermsCarried}
       termsMissing={search.keep === 'terms'}
       ticketNames={event.display_name}
+      dayOver={eventIsPast}
     />
   );
   /* 🎟 THE STUBS' STRIP UNDER ME'S TICKET (owner 2026-12-08, tickets drawing frame E): the page's ONE stubs read

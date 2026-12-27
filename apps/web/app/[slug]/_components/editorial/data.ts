@@ -569,6 +569,8 @@ export type EditorialData = {
   // video on the editorial is ALWAYS a baked boomerang (never a one-shot clip).
   heroVideoUrl: string | null;
   metrics: ImpactMetrics;
+  /** Clean photos or videos from any camera, shared or not. Null / absent: not known. */
+  photosExist?: boolean | null;
   archetype: Archetype;
   vendors: VendorCredit[];
   /** 🎬 One scene per Supplier Ultra that shared its album to this story (owner 2026-11-13). Absent on samples. */
@@ -980,6 +982,13 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
       .eq('event_id', eventId)
       .is('hidden_at', null)
       .eq('moderation_state', PUBLIC_SAFE_MODERATION_STATE)),
+    guestPhotoCount: early(() =>
+      admin
+      .from('papic_guest_captures')
+      .select('capture_id', { count: 'exact', head: true })
+      .eq('event_id', eventId)
+      .is('hidden_at', null)
+      .eq('moderation_state', PUBLIC_SAFE_MODERATION_STATE)),
     clipCount: early(() =>
       admin
       .from('papic_photos')
@@ -1368,6 +1377,19 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     if (!error && typeof count === 'number') photos = count;
   } catch {
     photos = null;
+  }
+
+  // …and whether the guests' own cameras took any: the captures index says "No shared photos yet" beside photos nobody has
+  // shared, and "No photos yet" only where there are none. The same fail-closed filter, so a held-back one counts nowhere.
+  let photosExist: boolean | null = photos === null ? null : photos > 0;
+  if (!photosExist) {
+    try {
+      const { count, error } = await ahead.guestPhotoCount;
+      if (error) console.error('[supabase-error] app/[slug]/_components/editorial/data.ts · from:papic_guest_captures.select', error);
+      photosExist = !error && typeof count === 'number' && (count > 0 || photosExist === false) ? count > 0 : null;
+    } catch {
+      photosExist = null;
+    }
   }
 
   // 5-bis. Living-moments (Papic 10-second CLIPS) count — the count companion to
@@ -3057,6 +3079,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     heroStableUrl,
     heroVideoUrl,
     metrics,
+    photosExist,
     archetype,
     vendors,
     ultraAlbums,

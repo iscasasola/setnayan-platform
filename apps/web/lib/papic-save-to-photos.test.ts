@@ -17,6 +17,8 @@ import {
   SAVE_BATCH_BYTES,
   SAVE_BATCH_FILES,
   eventFileSlug,
+  SAVE_AT_ONCE,
+  fillBatch,
   fitsInBatch,
   saveButtonLabel,
   saveFileName,
@@ -150,6 +152,30 @@ test('a sheet’s own blob: thumbnail is never a save source; the served copy wi
   assert.equal(servedSourceOf(null, 'https://r2/thumb.jpg'), 'https://r2/thumb.jpg');
   assert.equal(savedWords('shared', 0), 'Saved');
   assert.match(savedWords('shared', 2), /^Saved · 2 couldn’t load/);
+});
+
+test('a batch is fetched a few at a time, in order, and never past its limits', async () => {
+  const MB = 1024 * 1024;
+  const run = async (sizes: Array<number | null>) => {
+    let now = 0;
+    let most = 0;
+    const asked: number[] = [];
+    const out = await fillBatch(sizes.map((size, i) => ({ size, i })), async ({ size, i }) => {
+      asked.push(i);
+      most = Math.max(most, ++now);
+      await new Promise((r) => setTimeout(r, (i * 7) % 5));
+      now -= 1;
+      return size === null ? null : Object.defineProperty(new Blob(['x']), 'size', { value: size });
+    });
+    return { order: out.map((o) => o.item.i), files: out.filter((o) => o.answer).length, most, asked: asked.length };
+  };
+  const many = await run(Array.from({ length: 47 }, () => 3 * MB));
+  assert.deepEqual([many.order, many.files, many.most, many.asked], [Array.from({ length: SAVE_BATCH_FILES }, (_, i) => i), SAVE_BATCH_FILES, SAVE_AT_ONCE, SAVE_BATCH_FILES]);
+  const big = await run(Array.from({ length: 10 }, () => 30 * MB));
+  assert.deepEqual([big.files, big.asked], [3, 4], '90 MB, and one asked for that did not fit');
+  const gaps = await run([MB, null, MB, null, null, MB]);
+  assert.deepEqual([gaps.order, gaps.files], [[0, 1, 2, 3, 4, 5], 3]);
+  assert.equal((await run([300 * MB, MB])).files, 1, 'a file larger than the limit goes alone');
 });
 
 test('My shots draws the one Save to Photos button; it prefers the phone’s original and shares inside the tap', () => {

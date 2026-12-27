@@ -97,7 +97,8 @@ export default async function SouvenirTablePage({ params }: Props) {
         // 🛂 A request is not inside until Keep or Link.
         .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
         .order('last_name')
-        .order('guest_id'),
+        // Within one surname: as they were added (`id` runs on; an import shares one `created_at`).
+        .order('id'),
     ),
     readWhole(() =>
       supabase

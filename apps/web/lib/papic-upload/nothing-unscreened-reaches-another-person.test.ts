@@ -78,10 +78,20 @@ test('Drive receives only a screened shot', () => {
 
 test('"Release to Drive" sends only screened shots, and never a row still pointing at its thumbnail', () => {
   const rel = read('lib/photo-delivery-release.ts');
-  const listing = between(rel, "const [seatRes, guestRes] = await Promise.all([", ']);');
-  assert.equal((listing.match(/\.eq\('moderation_state', 'clean'\)/g) ?? []).length, 2, 'a release leg is unscreened');
-  assert.match(rel, /\.filter\(\(p\) => !pointsAtAPreview\(p\.r2_object_key, \[p\.thumb_r2_key\]\)\)/);
-  assert.match(rel, /\.filter\(\(p\) => !pointsAtAPreview\(p\.r2_object_key, \[p\.thumb_r2_key, p\.tile_r2_key\]\)\)/);
+  // One rule per camera, asked when the release is written down and again just before each copy.
+  const rule = between(rel, 'const seatPhotosThatMayGo =', 'async function stillMayGo(');
+  assert.equal((rule.match(/\.eq\('moderation_state', 'clean'\)\s*\.is\('hidden_at', null\)/g) ?? []).length, 2, 'a release leg is unscreened');
+  assert.match(rule, /const seatFileArrived = \(p: Row\) => !pointsAtAPreview\(p\.r2_object_key, \[p\.thumb_r2_key\]\);/);
+  assert.match(rule, /const guestFileArrived = \(p: Row\) => !pointsAtAPreview\(p\.r2_object_key, \[p\.thumb_r2_key, p\.tile_r2_key\]\);/);
+  const listing = between(rel, 'const [seatRes, guestRes, copiedRes, arrivedRes] = await Promise.all([', ']);');
+  const again = between(rel, 'async function stillMayGo(', 'const LEFT_OUT');
+  for (const x of ['seatPhotosThatMayGo(admin', 'guestPhotosThatMayGo(admin']) for (const at of [listing, again]) assert.ok(at.includes(x), x);
+  for (const x of ['seatFileArrived', 'guestFileArrived']) assert.ok(rel.includes(`.filter(${x})`) && again.includes(x), x);
+  assert.equal((rel.match(/\.from\('papic_(photos|guest_captures)'\)/g) ?? []).length, 2, 'the release reads photos past the one rule');
+  // The copy waits for the answer.
+  const copy = rel.slice(rel.indexOf('for (const art of artifacts)'));
+  const order = ['await stillMayGo(', 'if (go === null)', 'if (!go)', 'readR2Object(', 'uploadFileToDrive('].map((x) => copy.indexOf(x));
+  assert.ok(order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1]!)), order.join());
   // The predicate is pure (lib/papic-upload/tiers.ts) and RUN in
   // a-lost-answer-never-erases-a-shot.test.ts; here: the release imports that one.
   assert.match(rel, /import \{ pointsAtAPreview \} from '@\/lib\/papic-upload\/tiers';/);

@@ -89,7 +89,21 @@ test('2 · Your access is the FIRST row, and nothing in it is pressable but its 
     }),
   );
   assert.match(html, /Coordinator · until Dec 25, 2026/, 'the role line does not say who they are and until when');
-  assert.equal((html.match(/<li\b/g) ?? []).length, areaCells(null).length, 'a part is missing from Your access');
+  // A coordinator's access is the hosts' one switch: said first, with the parts it opens and no second Off beside it.
+  assert.match(html, /data-your-access-switch="on"/);
+  const open = areaCells(perms({ ...COORDINATOR_AREAS })).filter((c) => c.choice !== 'off');
+  assert.ok(open.length > 0 && open.length < areaCells(null).length);
+  assert.equal((html.match(/<li\b/g) ?? []).length, open.length, 'the parts under the switch are not the open ones');
+  assert.doesNotMatch(html, /data-level="off"/);
+  const draw = (roleSubtype: string, areas: ModeratorPermissions['areas']) =>
+    renderToStaticMarkup(createElement(YourAccess, { access: ownAccessOf({ roleSubtype, permissions: perms(areas), window: DAY }), eventId: 'e1' }));
+  const off = draw('wedding_planner_external', { guest_list: null, seat_plan: null, schedule: null, vendors: null, invitations: 'view', mood_board: 'view' });
+  assert.match(off, /data-your-access-switch="off"/);
+  assert.match(off, /The hosts turned your access off\. You see what they first shared\./);
+  assert.doesNotMatch(off, /<li\b/, 'a part is listed while the switch is Off');
+  const helper = draw('viewer', { ...LIMITED_AREAS });
+  assert.doesNotMatch(helper, /data-your-access-switch/);
+  assert.equal((helper.match(/<li\b/g) ?? []).length, areaCells(null).length, 'a part is missing from a helper’s Your access');
   assert.match(html, /data-area="guest_list" data-level="edit"/);
   // Two presses: the ⓘ and Ask the hosts (the owner's "yes", 2026-10-31) — the parts themselves stay words.
   assert.equal((html.match(/<button\b/g) ?? []).length, 2, 'Your access draws something pressable besides its ⓘ and Ask the hosts — it is read-only');

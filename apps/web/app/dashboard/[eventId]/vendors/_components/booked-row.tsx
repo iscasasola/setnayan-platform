@@ -225,7 +225,7 @@ function VerbRow({
       name: v.label,
       className: v.main && v.quiet ? 'bk-soft' : undefined,
     } as const;
-    if (!viewerBooks && (v.key === 'pay' || v.key === 'payments' || v.key === 'cancel')) return null;
+    if (!viewerBooks && (v.key === 'pay' || v.key === 'payments' || v.key === 'cancel' || v.key === 'dispute')) return null;
     switch (v.key) {
       case 'pay':
       case 'payments':

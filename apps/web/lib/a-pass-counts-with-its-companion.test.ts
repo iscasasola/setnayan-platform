@@ -183,6 +183,66 @@ test('a plain read ends it: the pass leaves the browser, and the event’s own s
   assert.equal(calls.length, 1, 'it was finished twice');
 });
 
+/** Every answer's own work behind it, and the event sign-outs asked for since. */
+async function finished() {
+  for (const fn of afters) await fn();
+  return calls.map((c) => c.url);
+}
+
+test('the event’s own sign-out follows a press and nothing else: a second guest on the same phone', async () => {
+  // Before the first one's pass is refreshed, and with that refresh on its way or just landed.
+  for (const refresh of ['none', 'lands first', 'lands last'] as const) {
+    jar = new Map([[gs.GUEST_SESSION_COOKIE_NAME, { value: await gs.signGuestSessionUntil(FIRST, inDays(5), true), httpOnly: true }], [passHereName(EVENT), { value: await passHereValue(FIRST) }]]);
+    const late = refresh === 'none' ? null : await send('/ana-and-ben');
+    assert.ok(!late || late.cookies.getAll().some((c) => c.name === gs.GUEST_SESSION_COOKIE_NAME), 'this page was to renew the pass');
+    if (late && refresh === 'lands first') arrives(late);
+    await opensLink(SECOND);
+    assert.deepEqual(await finished(), [], refresh);
+    if (late && refresh === 'lands last') arrives(late);
+    for (const [method, path] of ADDRESSES) {
+      await through(path, method);
+      assert.deepEqual(await finished(), [], `${refresh}: ${method} ${path}`);
+      if (refresh !== 'lands last') assert.equal(await whoAsks(), SECOND.guest_id, `${refresh}: ${method} ${path}`);
+    }
+  }
+});
+
+test('…two pages of one guest at the same moment, at the first companion and at a renewal', async () => {
+  const renewal = async () => {
+    jar = new Map([[gs.GUEST_SESSION_COOKIE_NAME, { value: await gs.signGuestSessionUntil(FIRST, inDays(5), true), httpOnly: true }], [passHereName(EVENT), { value: await passHereValue(FIRST) }]]);
+  };
+  for (const phone of [() => oldPhone(), () => oldPhone(inDays(5)), renewal]) {
+    for (const turned of [false, true]) {
+      await phone();
+      const both = [await send('/ana-and-ben'), await send('/ana-and-ben?tab=me')];
+      for (const answer of turned ? both.reverse() : both) {
+        arrives(answer);
+        await through('/ana-and-ben/live-pulse');
+        assert.equal(await whoAsks(), FIRST.guest_id);
+        assert.deepEqual(await finished(), []);
+      }
+    }
+  }
+});
+
+test('…a companion the browser lost: the pass may stop counting, nothing else happens', async () => {
+  await opensLink(ELSEWHERE);
+  await opensLink(FIRST);
+  jar.delete(passHereName(EVENT));
+  jar.delete(passHereName(OTHER));
+  for (const [method, path] of [...ADDRESSES, ['GET', '/cora-and-dan']] as const) {
+    await through(path, method);
+    assert.equal(await whoAsks(), null, `${method} ${path}`);
+    assert.deepEqual(await finished(), [], `${method} ${path}`);
+  }
+  // The same loss, with a note that belongs to another guest of the event.
+  await opensLink(FIRST);
+  jar.delete(passHereName(EVENT));
+  jar.set(PASS_LEFT_PREFIX + EVENT, { value: await passHereValue(SECOND) });
+  await through('/ana-and-ben');
+  assert.deepEqual(await finished(), []);
+});
+
 test('somebody who opens their own link afterwards gets their own pass and keeps it', async () => {
   await opensLink(FIRST);
   endPassHere(EVENT, page);

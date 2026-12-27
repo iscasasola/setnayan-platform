@@ -2444,7 +2444,7 @@ export function ChatMessageStream({
             // Its booking was cancelled: "Cancelled" to both sides, and the couple may ask again (owner, 25 Dec 2026).
             const quoteFacts = { status: card?.status ?? '', isLatest: isLatestProposal, handshake: lockHandshake };
             const cancelled = quoteWasCancelled(quoteFacts);
-            const askAgain = viewerRole === 'couple' && mayAskAgain(quoteFacts);
+            const askAgain = viewerRole === 'couple' && !readOnly && mayAskAgain(quoteFacts);
             const askedAgain = askAgain && messages.some((x) => ASK_AGAIN_MESSAGES.includes(x.body ?? '') && x.created_at > m.created_at);
             const quoteState = card
               ? quoteCardState({

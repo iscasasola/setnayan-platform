@@ -177,7 +177,8 @@ const USER_DB = {
                   : null,
     ),
 };
-const ADMIN = { from: () => answers(() => null) };
+/** The server's own read: the guests' codes, for whoever may hand them out. */
+const ADMIN = { from: (table: string) => answers(() => (table === 'guests' ? ROWS : null)) };
 {
   const Mod = require('node:module');
   const load = Mod._load;

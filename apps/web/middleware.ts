@@ -226,7 +226,10 @@ async function dropEndedPasses(request: NextRequest): Promise<LeftPasses | null>
   return { ...left, ended, back };
 }
 
-/** …and out of the browser, on a plain read (one writer per hop), with the event's own sign-out run once behind it. */
+/**
+ * …and out of the browser, on a plain read (one writer per hop). The event's own sign-out runs once behind it for a pass
+ * a person signed out (`pressed`), and for no other: it also takes back what that guest gave for face tagging.
+ */
 function finishEndedPasses(request: NextRequest, response: NextResponse, left: LeftPasses): void {
   if (!mayRefreshGuestPass(request.method, request.nextUrl.pathname, request.nextUrl.search)) return;
   const opts = { httpOnly: true, secure: true, sameSite: 'lax' as const, path: '/' };
@@ -238,7 +241,7 @@ function finishEndedPasses(request: NextRequest, response: NextResponse, left: L
   const origin = request.nextUrl.origin;
   after(async () => {
     for (const p of left.ended) {
-      if (!p.slug) continue;
+      if (!p.slug || !p.pressed) continue;
       const pass = await signGuestSessionUntil(p, p.exp);
       await fetch(`${origin}/${p.slug}/sign-out`, { method: 'POST', redirect: 'manual', headers: { cookie: `${GUEST_SESSION_COOKIE_NAME}=${pass}` } }).catch(() => null);
     }

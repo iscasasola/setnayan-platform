@@ -990,8 +990,8 @@ export function LaterPaymentBody({
   refuse,
 }: {
   card: Extract<WhatsNewCard, { kind: 'later_payment' }>;
-  confirm: (formData: FormData) => void | Promise<void>;
-  refuse: (formData: FormData) => void | Promise<void>;
+  confirm: (formData: FormData) => Promise<unknown>;
+  refuse: (formData: FormData) => Promise<unknown>;
 }) {
   const id = (
     <>

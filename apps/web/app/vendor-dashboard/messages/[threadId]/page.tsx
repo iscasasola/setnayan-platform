@@ -2040,6 +2040,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       eventId={thread.event_id}
       initialPending={pendingPayments}
       initialPlans={planProgress}
+      agreedPhp={bookedMoney.history?.state === 'rows' && bookedMoney.history.totalCentavos !== null ? bookedMoney.history.totalCentavos / 100 : null}
       fold={{ paymentHref: customerCardHref(thread.event_id, 'payments') }}
       todayIso={todayIso}
     />

@@ -114,3 +114,8 @@ test('an answer to a later payment on Today draws the list again, and says when 
   const body = code('app/vendor-dashboard/_components/overview-sections.tsx').split('export function LaterPaymentBody')[1]!.split('\nexport ')[0]!;
   assert.match(body, /YES_TO_TODAY/);
 });
+
+test('near the day a change opens its answer in place: no page draws a full screen for it', () => {
+  assert.match(code('app/_components/chat/chat-pins.tsx'), /tone === 'blocker' && onBlocker && \(f\.key === blockerKey \|\| !body\)/);
+  assert.match(code('app/_components/chat-message-stream.tsx'), /blockerKey=\{blocker\?\.pinKey \?\? null\}/);
+});

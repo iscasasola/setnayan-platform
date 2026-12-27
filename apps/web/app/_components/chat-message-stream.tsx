@@ -2290,6 +2290,7 @@ export function ChatMessageStream({
         facts={pinFacts}
         bodies={allPinBodies}
         onBlocker={() => setBlockerOpen(true)}
+        blockerKey={blocker?.pinKey ?? null}
         running={pinnedRunning}
         talking={plusState.talking}
         onCloseTalking={() => patchPlus(threadId, { talking: null })}

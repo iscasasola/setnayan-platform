@@ -6,7 +6,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'node:module';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { agreedTotalNow } from './agreed-total-and-its-changes';
+import { agreedBesidePlan } from './chat-plan-fold';
 import { clientPaymentView } from './client-payment-view';
 import { planMoney } from './plan-payments';
 import { replotInstances } from './plan-replot';
@@ -67,13 +70,13 @@ const book = (delta: number | null, payments: Row[] = [pay('a', 18000, { is_depo
 const read = async (viewer: 'couple' | 'vendor') =>
   (await import('./booked-money-step.server')).readBookedMoney(db as never, { eventId: EVENT, eventVendorId: 'v', viewer });
 
-const plan = (total: number, rows: Row[]) => {
+const plan = (total: number, rows: Row[], agreedNowPhp: number | null = null) => {
   const payments = rows.map((r) => ({ schedule_instance_seq: null, vendor_confirmed: true, amount_php: r.amount_php as number }));
   const half = { due_date: null, amount_kind: 'percent' as const, percent_bps: 5000 };
   const was = [{ seq: 0, label: 'First payment', amount_php: 18000, ...half }, { seq: 1, label: 'Balance', amount_php: 18000, ...half }];
   const m = planMoney(was, payments);
   const steps = computeStepper(replotInstances(was, m.coveredSeqs, total, m.heldPhp).instances as never, payments);
-  return clientPaymentView({ steps, clearedAt: null, ledgerMoney: { rows: [] } as never, ledgerUnreadable: false });
+  return clientPaymentView({ steps, clearedAt: null, agreedNowPhp, ledgerMoney: { rows: [] } as never, ledgerUnreadable: false });
 };
 
 for (const [delta, total, left] of [[12000, 48000, 30000], [-6000, 30000, 12000], [null, 36000, 18000]] as const) {
@@ -121,4 +124,20 @@ test('a viewer who is not shown the price keeps the quote’s', async () => {
   const m = await read('couple');
   assert.ok(m.history?.state === 'rows');
   assert.equal(m.history.totalCentavos, 3_600_000);
+});
+
+test('a price lowered after it was paid is said on both sides, and nothing is asked for next', async () => {
+  book(-6000, [pay('a', 18000, { is_deposit_record: true }), pay('b', 18000)]);
+  const v = plan(36000, tables.event_vendor_payments!, 30000);
+  assert.deepEqual([v.agreedPhp, v.paidPhp, v.collectPhp, v.next], [30000, 36000, 0, null]);
+  assert.equal(agreedBesidePlan(48000, 9000, 40000), 48000, 'a plan with something left is the plan’s own');
+  assert.equal(agreedBesidePlan(48000, 0, null), 48000);
+  for (const viewer of ['couple', 'vendor'] as const) {
+    const m = await read(viewer);
+    assert.ok(m.history?.state === 'rows');
+    assert.equal(m.history.summary, '₱36,000 paid of ₱30,000 · ₱6,000 over the price', viewer);
+    assert.equal(m.step.kind, 'paid_in_full', 'a quote with no payment days, all of it paid');
+  }
+  const client = readFileSync(join(import.meta.dirname, '../app/vendor-dashboard/clients/[eventId]/page.tsx'), 'utf8');
+  assert.equal(client.split('agreedNowPhp').length, 5);
 });

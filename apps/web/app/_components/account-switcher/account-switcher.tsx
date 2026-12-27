@@ -269,7 +269,7 @@ export function SwitcherPanelBody({
   /** The per-row counts — null until read, and null for good when the read failed (nothing is drawn). */
   unread?: SheetUnread | null;
 }) {
-  const signOut = useSignOutPress();
+  const signOut = useSignOutPress({ othersStay: (data.otherAccounts?.length ?? 0) > 0 });
   const signOutAll = useSignOutPress();
   const shops = data.context.shops ?? [];
   const showHQ = data.context.isAdmin;

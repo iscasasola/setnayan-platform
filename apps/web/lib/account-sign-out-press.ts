@@ -24,3 +24,18 @@ export function changesWaitQuestion(n: number): { title: string; body: string } 
     body: `${n === 1 ? 'It is' : 'They are'} only on this phone and will be lost if you sign out now. With signal, ${n === 1 ? 'it goes' : 'they go'} by ${n === 1 ? 'itself' : 'themselves'}.`,
   };
 }
+
+/** The form field that carries this device's address for alerts to the sign-out routes. */
+export const ALERTS_HERE_FIELD = 'alerts_here';
+
+/** The sign-out waits this long for the device's alerts to end, never longer. */
+export const ALERTS_END_WITHIN_MS = 4_000;
+
+/** 🔕 The alerts of this device end first (`lib/account-alerts-end.ts`), then the sign-out goes — also when they could not. */
+export async function endAlertsThenSend(on: { endAlerts: () => Promise<unknown>; send: () => void; within?: number }): Promise<void> {
+  await Promise.race([
+    Promise.resolve().then(on.endAlerts).catch(() => undefined),
+    new Promise((r) => setTimeout(r, on.within ?? ALERTS_END_WITHIN_MS)),
+  ]);
+  on.send();
+}

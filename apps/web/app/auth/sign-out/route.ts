@@ -7,6 +7,8 @@ import { RSVP_TERMS_COOKIE } from '@/lib/terms-agreement';
 import { HOST_PREVIEW_PASS_COOKIE_NAME } from '@/lib/pass-account-rule';
 import { ACTIVE_SHOP_COOKIE } from '@/lib/active-shop';
 import { OFFLINE_DEVICES_COOKIE, stopOfflineDevicesOnSignOut } from '@/lib/supplier-offline/sign-out.server';
+import { endAccountAlertsAt } from '@/lib/account-alerts-here.server';
+import { ALERTS_HERE_FIELD } from '@/lib/account-sign-out-press';
 import { ACCOUNTS_LIST_COOKIE, accountCookiesOnSignOut } from '@/lib/account-jars';
 
 export async function POST(request: NextRequest) {
@@ -29,6 +31,8 @@ export async function POST(request: NextRequest) {
   // keys (the worker, on its way here); the server stops their rows, so a code signed on this phone and never scanned
   // is refused from now on. Only this account's rows, only the phones this browser names. Best-effort.
   if (leaving) await stopOfflineDevicesOnSignOut(admin, leaving.id, request.cookies.get(OFFLINE_DEVICES_COOKIE)?.value).catch(() => 0);
+  // 🔕 …and this device's alerts for the account (lib/account-alerts-end.ts). A form posted without script names none.
+  if (leaving) await endAccountAlertsAt(admin, (await request.formData().catch(() => null))?.get(ALERTS_HERE_FIELD), [leaving.id]);
   for (const pass of passes) {
     if (pass.event_id && pass.guest_id) {
       await eraseFaceTaggingSelfie(admin, pass.event_id, pass.guest_id).catch(() => null);

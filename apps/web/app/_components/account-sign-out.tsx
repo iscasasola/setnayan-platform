@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { SIGNING_OUT, SIGN_OUT_NEEDS_INTERNET, changesWaitQuestion, signOutPressed } from '@/lib/account-sign-out-press';
+import { SIGNING_OUT, SIGN_OUT_NEEDS_INTERNET, changesWaitQuestion, endAlertsThenSend, signOutPressed } from '@/lib/account-sign-out-press';
 import { supplierChangesWaiting } from '@/lib/offline/waiting-here';
 import { ourServerAnswers } from '@/lib/signal-back';
 
@@ -11,9 +11,10 @@ const ConfirmDialog = dynamic(() => import('@/app/_components/confirm-dialog').t
 
 /**
  * 🚪 What every "Sign out" of an account puts on its form (`lib/account-sign-out-press.ts`): `onSubmit`, the button's words
- * for now, and the question to draw. The form stays a plain POST to its route — with script off it signs out as it did.
+ * for now, and the question to draw. `othersStay`: another account stays on this device after it. The form stays a plain POST
+ * to its route — with script off it signs out as it did.
  */
-export function useSignOutPress(): { onSubmit: (e: FormEvent<HTMLFormElement>) => void; words: (idle: string) => ReactNode; question: ReactNode } {
+export function useSignOutPress({ othersStay = false }: { othersStay?: boolean } = {}): { onSubmit: (e: FormEvent<HTMLFormElement>) => void; words: (idle: string) => ReactNode; question: ReactNode } {
   const [now, setNow] = useState<'idle' | 'asking' | 'needs'>('idle');
   const [leaving, setLeaving] = useState<{ form: HTMLFormElement; waiting: number } | null>(null);
   const busy = useRef(false);
@@ -29,7 +30,11 @@ export function useSignOutPress(): { onSubmit: (e: FormEvent<HTMLFormElement>) =
     return () => window.removeEventListener('pageshow', again);
   }, []);
 
-  const send = (form: HTMLFormElement) => HTMLFormElement.prototype.submit.call(form);
+  const send = (form: HTMLFormElement) =>
+    void endAlertsThenSend({
+      endAlerts: () => import('@/lib/account-alerts-end').then((m) => m.endAccountAlertsHere(form, othersStay)),
+      send: () => HTMLFormElement.prototype.submit.call(form),
+    });
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy.current) return;
@@ -58,6 +63,8 @@ export function useSignOutPress(): { onSubmit: (e: FormEvent<HTMLFormElement>) =
           cancelLabel="Keep"
           onConfirm={() => {
             setLeaving(null);
+            busy.current = true;
+            setNow('asking');
             send(leaving.form);
           }}
           onCancel={() => setLeaving(null)}

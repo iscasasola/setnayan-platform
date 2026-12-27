@@ -211,7 +211,26 @@ test('8 · each action says its own words: what to do first, and then what', () 
   assert.deepEqual(said, SAYS);
 });
 
-test('9 · the pickers and the reminder leave out whoever still asks', () => {
+test('9 · a pick of many hands back who was left out, on every way it can end well', () => {
+  const D = 'app/dashboard/[eventId]/';
+  for (const [file, name, ending, says] of [
+    ['guests/inline-actions.ts', 'setGuestRsvp', /return \{ ok: true, changed[^;]*;/g, 'leftOut ? { leftOut }'],
+    ['studio/papic/actions.ts', 'setGuestAllotment', /return \{ ok: true, set[^;]*;/g, 'leftOut: picked.asking'],
+    ['guests/groups-actions.ts', 'bulkApplyRoleAndGroup', /backToList\(eventId, \{\n(?:(?!\n    \}\))[\s\S])*bulk_sided:[\s\S]*?\n    \}\)/g, 'leftOutParam(picked.asking)'],
+    ['guests/groups-actions.ts', 'createGuestGroup', /backToList\(eventId, \{\n(?:(?!\n    \}\))[\s\S])*group_created:[\s\S]*?\n    \}\)/g, 'leftOutParam(picked.asking)'],
+    ['memories/photo-tag-actions.ts', 'manyPhotos', /return \{ ok: true, state: null, bulk: \{ state, done[^;]*;/g, '{ leftOut }'],
+  ] as const) {
+    const src = stripComments(read(D + file));
+    const at = src.search(new RegExp(`function (${name})\\(`));
+    assert.ok(at >= 0, `${file} › ${name} is gone`);
+    const next = src.slice(at + 10).search(/\n(export )?(async )?function /);
+    const ends = src.slice(at, next < 0 ? undefined : at + 10 + next).match(ending) ?? [];
+    assert.ok(ends.length > 0, `${file} › ${name}: no good ending found`);
+    for (const e of ends) assert.ok(e.includes(says), `${file} › ${name} ends without saying who was left out: ${e}`);
+  }
+});
+
+test('10 · the pickers and the reminder leave out whoever still asks', () => {
   for (const file of [
     'lib/people-with-access.server.ts',
     'lib/change-requests.server.ts',

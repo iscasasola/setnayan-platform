@@ -256,7 +256,7 @@ export async function setGuestRsvp(
   }
 
   revalidatePath(guestsPath(eventId));
-  return { ok: true, changed, skipped, seats: released };
+  return { ok: true, changed, skipped, seats: released, ...(leftOut ? { leftOut } : {}) };
 }
 
 /**

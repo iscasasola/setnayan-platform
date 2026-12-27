@@ -134,7 +134,7 @@ test('M15 · the supplier\'s Agree and Decline refresh the client page, so the "
 test('M14 · a host\'s answer to a quote refreshes the event page its sheet sits over', () => {
   const code = src('app/vendor-dashboard/proposals/actions.ts');
   const fn = code.slice(code.indexOf('export async function respondToProposal'));
-  assert.match(fn, /\.select\('line_items, event_id'\)/);
+  assert.match(fn, /\.select\('line_items, event_id, vendor_profile_id'\)/);
   assert.match(fn, /if \(proposalEventId\) revalidatePath\(`\/dashboard\/\$\{proposalEventId\}`, 'layout'\);/);
 });
 

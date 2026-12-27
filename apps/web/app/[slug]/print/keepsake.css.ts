@@ -75,55 +75,6 @@ export const KEEPSAKE_CSS = `
   gap: 24px;
 }
 
-.keepsake-toolbar {
-  position: sticky;
-  top: 12px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(210mm, 100%);
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: rgba(250, 247, 242, 0.96);
-  box-shadow: 0 8px 30px -12px rgba(0, 0, 0, 0.6);
-  font-family: var(--k-mono);
-  font-size: 13px;
-  color: var(--k-ink);
-}
-.keepsake-toolbar-link,
-.keepsake-toolbar-print {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--k-ink);
-  text-decoration: none;
-}
-.keepsake-toolbar-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-}
-.keepsake-toolbar-hint {
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(var(--color-ink), 0.55);
-}
-.keepsake-toolbar-print {
-  cursor: pointer;
-  border: 1px solid var(--k-ink);
-  border-radius: 8px;
-  padding: 6px 12px;
-  background: var(--k-ink);
-  color: var(--k-cream);
-  font-family: var(--k-mono);
-  letter-spacing: 0.04em;
-}
-.keepsake-toolbar-print:hover { opacity: 0.9; }
-
 /* ── the A3 sheet ─────────────────────────────────────────────────────────── */
 .keepsake-sheet {
   box-sizing: border-box;

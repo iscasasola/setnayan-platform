@@ -255,6 +255,35 @@ test('an unseated guest is found but seatless — distinct from unknown', async 
   assert.equal(r.rows[0]!.out.table_label, null, 'the seating plan fixes this, not the couple');
 });
 
+test('somebody still asking to join is not on the list yet; accepted, their code answers at once', async () => {
+  // The coordinator's own scanner, and a crew phone their shop let in: one answer for both.
+  await asOwner();
+  const crew = (
+    await db.query<{ id: string }>(`INSERT INTO auth.users (email, raw_user_meta_data) VALUES ('crew@fc.test', jsonb_build_object('account_type','customer')) RETURNING id`)
+  ).rows[0]!.id;
+  await db.exec('SET session_replication_role = replica');
+  await db.query(`INSERT INTO public.vendor_crew_codes (vendor_profile_id, event_id, ends_at, created_by) VALUES ($1,$2,NOW() + interval '1 day',$3)`, [F.coordVendor, F.eventId, F.coordUser]);
+  await db.query(`INSERT INTO public.vendor_crew_passes (vendor_profile_id, event_id, crew_user_id, display_name, status) VALUES ($1,$2,$3,'Lab crew','allowed')`, [F.coordVendor, F.eventId, crew]);
+  await db.exec('SET session_replication_role = DEFAULT');
+  const ask = async () => {
+    const out: unknown[] = [];
+    for (const [who, fn] of [[F.coordUser, 'coordinator_seat_by_guest_qr'], [crew, 'crew_seat_by_guest_qr']] as const) {
+      await asUser(who);
+      out.push((await db.query<{ out: unknown }>(`SELECT public.${fn}($1,$2) AS out`, [F.eventId, F.guestToken])).rows[0]!.out);
+    }
+    return out;
+  };
+  const row = async (source: string) => {
+    await asOwner();
+    await db.query(`UPDATE public.guests SET entry_source = $2 WHERE qr_token = $1`, [F.guestToken, source]);
+  };
+  await row('self_added_unlisted');
+  assert.deepEqual(await ask(), [{ found: false }, { found: false }]);
+  await row('host_seeded');
+  const seated = { found: true, table_label: 'Table 4' };
+  assert.deepEqual(await ask(), [seated, seated]);
+});
+
 test('a token from another event resolves to nothing', async () => {
   await asOwner();
   const other = (

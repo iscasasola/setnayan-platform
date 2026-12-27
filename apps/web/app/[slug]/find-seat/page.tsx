@@ -17,7 +17,7 @@ import type { Lab3DBooth } from '@/lib/seating-3d';
 import type { EventTableRow } from '@/lib/seating';
 import { renderInvitationQrSvg } from '@/lib/qr';
 import { resolveMonogram } from '@/lib/monogram';
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { clockPartOpen, theDayIsOverAt } from '@/lib/event-clock';
 import { eventClockNow, theDayFor } from '@/lib/event-clock.server';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
@@ -171,7 +171,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
   const [viewer, look] = await viewerAndLookAhead;
   const viewerKind: SeatViewerKind = viewer.kind;
   const postmark =
-    look?.theme && INVITE_THEMES[look.theme]?.ornament === 'lace-postmark' ? postmarkDate(event.event_date) : null;
+    look?.theme && INVITE_THEMES[look.theme]?.ornament === 'lace-postmark' ? postmarkDate(knownEventDay(event.event_date, event.event_date_precision)) : null;
 
   // ── B · THE OPEN LINK ────────────────────────────────────────────────────
   if (viewer.kind === 'anonymous') {
@@ -201,7 +201,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
             pulse={pulseAhead ? await pulseAhead : null}
           />
         ) : (
-          <NotPostedYet slug={slug} backHref={backHref} eventDate={event.event_date as string | null} />
+          <NotPostedYet slug={slug} backHref={backHref} eventDate={knownEventDay(event.event_date, event.event_date_precision)} />
         )}
       </SeatFrame>
     );
@@ -345,7 +345,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
     });
     pass = {
       names,
-      dateLabel: event.event_date ? formatEventDate(event.event_date) : null,
+      dateLabel: eventDateWords(event.event_date, event.event_date_precision) || null,
       tableLabel: table.table_label,
       /* 🪪 A PASS PRINTS THE FULL NAME, in the event's Name style — the same rule as the Digital and Printed ticket
          (`ticketName`). "Shown as" never replaces it (owner 2026-10-20, DECISION_LOG "THE INVITATION PRINTS A GUEST'S
@@ -374,7 +374,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
 
   const who = viewer.kind === 'seat' ? `Signed in · ${firstName}` : `For ${firstName}`;
   const venueName = event.venue_name?.trim() || null;
-  const dateLabel = event.event_date ? formatEventDate(event.event_date) : null;
+  const dateLabel = eventDateWords(event.event_date, event.event_date_precision) || null;
   const occasionLine = [venueName, dateLabel].filter(Boolean).join(' · ') || null;
 
   return (
@@ -433,7 +433,7 @@ export default async function FindSeatPage({ params, searchParams }: Props) {
           avatarHref={guestAvatarsEnabled() ? `/${slug}/avatar` : null}
         />
       ) : (
-        <NotPostedYet slug={slug} backHref={backHref} eventDate={event.event_date as string | null} />
+        <NotPostedYet slug={slug} backHref={backHref} eventDate={knownEventDay(event.event_date, event.event_date_precision)} />
       )}
     </SeatFrame>
   );

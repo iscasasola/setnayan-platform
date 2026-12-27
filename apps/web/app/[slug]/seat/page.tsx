@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { RoomFooter } from '../_components/room-footer';
 import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { EventHubHeaderBrand, EventSetnayanMarkLine } from '../_components/event-setnayan-mark';
@@ -124,7 +125,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     admin
       .from('events')
       .select(
-        'event_id, display_name, slug, event_date, venue_name, event_type, monogram_text, monogram_color, monogram_font_key, monogram_style, monogram_frame_key',
+        'event_id, display_name, slug, event_date, event_date_precision, venue_name, event_type, monogram_text, monogram_color, monogram_font_key, monogram_style, monogram_frame_key',
       )
       .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
@@ -260,7 +261,7 @@ export default async function SeatPassPage({ params, searchParams }: Props) {
     if (!(await publishedAhead) || !seatedAhead) {
       return (
         <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)}>
-          <SeatsShowOnTheDay eventDate={event.event_date} />
+          <SeatsShowOnTheDay eventDate={knownEventDay(event.event_date, event.event_date_precision)} />
         </SeatPassShell>
       );
     }
@@ -421,7 +422,7 @@ function SeatCouldNotLoad({
   slug,
   roomLinks,
 }: {
-  event: { event_id?: string | null; display_name: string; event_date: string | null };
+  event: { event_id?: string | null; display_name: string; event_date: string | null; event_date_precision?: string | null };
   slug: string;
   roomLinks: React.ComponentProps<typeof SeatPassShell>['roomLinks'];
 }) {
@@ -471,6 +472,7 @@ type EventRow = {
   display_name: string;
   slug: string;
   event_date: string | null;
+  event_date_precision?: string | null;
   venue_name: string | null;
   /** Already SELECTed above (it gates the surface); it was simply never
    *  declared here. Needed so the seat plates can ask this event type for its
@@ -520,7 +522,7 @@ async function PersonalPass({
     // no word that an event with no date has no day yet.
     return (
       <SeatPassShell eventId={event.event_id} roomLinks={roomLinks} displayName={event.display_name} slug={slug} eventDate={theDayFor(event)} notComing={guest.rsvp_status === 'declined'}>
-        <SeatsShowOnTheDay eventDate={event.event_date} />
+        <SeatsShowOnTheDay eventDate={knownEventDay(event.event_date, event.event_date_precision)} />
       </SeatPassShell>
     );
   }

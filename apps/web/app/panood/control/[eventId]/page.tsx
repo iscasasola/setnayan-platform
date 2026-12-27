@@ -1717,14 +1717,14 @@ async function controlRoom({ params, searchParams }: Props) {
           and the copy is clamped to two lines so a long catalog price string cannot
           grow the bar into the grid's space. */}
       {!lock.multiCamUnlocked && hostsUnlock ? (
-        <p role="status" className="m-2 shrink-0 px-1 text-xs leading-snug text-ink/70 sm:m-2.5 lg:mx-3">
+        <p role="status" className="relative z-10 m-2 shrink-0 bg-cream px-1 text-xs leading-snug text-ink/70 sm:m-2.5 lg:mx-3">
           Rehearse with every camera. One goes on air until the hosts unlock Live Watch.
         </p>
       ) : null}
       {!lock.multiCamUnlocked && mayBuy ? (
         <Link
           href={detailHref}
-          className="m-2 flex shrink-0 items-center gap-2 rounded-2xl border border-terracotta/40 bg-gradient-to-r from-terracotta/10 to-terracotta/[0.04] p-2.5 transition-colors hover:from-terracotta/15 sm:m-2.5 sm:gap-3 sm:p-3 lg:mx-3"
+          className="relative z-10 m-2 flex shrink-0 items-center gap-2 rounded-2xl border border-terracotta/40 bg-cream bg-gradient-to-r from-terracotta/10 to-terracotta/[0.04] p-2.5 transition-colors hover:from-terracotta/15 sm:m-2.5 sm:gap-3 sm:p-3 lg:mx-3"
         >
           <span className="min-w-0 flex-1 text-xs leading-snug text-ink/65">
             <span className="line-clamp-2 block text-[12.5px] font-semibold text-ink">
@@ -2514,8 +2514,7 @@ async function controlRoom({ params, searchParams }: Props) {
             <p className="max-w-prose text-xs text-ink/60">
               Your own camera goes live from your phone or OBS — one camera, always included.
               Rehearsing with every channel here is free too: hand out the join QRs, watch the
-              cameras arrive on this screen, and practise your cuts as often as you like. When you
-              unlock Live Watch, more than one of them can be on air at once and the picker on your
+              cameras arrive on this screen, and practise your cuts as often as you like. {whenUnlocked.replace(/^./, (c) => c.toUpperCase())}, more than one of them can be on air at once and the picker on your
               event page lights up so guests can choose their view. That last step — pushing your
               cut out to YouTube — is being wired now, and you’ll get a notice in Setnayan the moment it’s ready.
               Nothing you set up here needs redoing.

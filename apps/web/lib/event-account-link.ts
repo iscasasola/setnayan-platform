@@ -20,6 +20,7 @@ import {
 } from '@/lib/seat-binding';
 import { coupleSentThisSeatLink, signCoupleSeatLink } from '@/lib/seat-link-approval';
 import { siteOrigin } from '@/lib/site-origin';
+import { rowsAtAddress, theOnly } from '@/lib/same-address';
 
 /**
  * Invite/Join v2 — email-link → real Setnayan account (0000 ADDENDUM 2026-06-25).
@@ -289,13 +290,13 @@ export async function findSeatToConnect(
 
     // 2. The account's email, on a row of THIS event.
     if (!userEmail) return null;
-    const { data: row } = await admin
-      .from('guests')
-      .select(`${COLUMNS}, entry_source`)
-      .eq('event_id', eventId)
-      .ilike('email', userEmail)
-      .is('deleted_at', null)
-      .maybeSingle();
+    const found = await rowsAtAddress(
+      admin.from('guests').select(`${COLUMNS}, email, entry_source`).eq('event_id', eventId).is('deleted_at', null),
+      'email',
+      userEmail,
+    );
+    if (found.error) console.error('[supabase-error] lib/event-account-link.ts · from:guests.select', found.error);
+    const row = theOnly(found.rows);
     if (!row || (await heldByOther(row.guest_id as string))) return null;
     // 🔒 A4-06 (final check, 25 Nov): ONLY A ROW THE COUPLE PUT ON THE LIST MAY BE BOUND BY EMAIL (`emailMayBindRow`).
     // A request row carries the address the asker typed themselves; the connect ROUTE refused it

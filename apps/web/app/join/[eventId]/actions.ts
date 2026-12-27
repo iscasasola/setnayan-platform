@@ -28,6 +28,7 @@ import {
 import { isCoupleSeat } from '@/lib/seat-binding';
 import { forgetFindState } from '@/lib/find-me.server';
 import { routes } from '@/lib/routes';
+import { rowsAtAddress, theOnly } from '@/lib/same-address';
 
 // Sanity ceiling on requests per event. Nobody is admitted by a request any
 // more, but every request is still a row the couple has to read — this bounds
@@ -279,15 +280,18 @@ async function createJoinRequest(
   } else if (answers.email) {
     // Same address AND the same name — an address alone would let anybody who
     // types someone else's email overwrite that person's request.
-    const { data: priors } = await admin
-      .from('guests')
-      .select('guest_id, first_name, last_name, display_name')
-      .eq('event_id', eventId)
-      .eq('entry_source', 'self_added_unlisted')
-      .ilike('email', answers.email)
-      .is('deleted_at', null)
-      .limit(5);
-    const same = (priors ?? []).find((p) =>
+    const priors = await rowsAtAddress(
+      admin
+        .from('guests')
+        .select('guest_id, email, first_name, last_name, display_name')
+        .eq('event_id', eventId)
+        .eq('entry_source', 'self_added_unlisted')
+        .is('deleted_at', null),
+      'email',
+      answers.email,
+    );
+    if (priors.error) console.error('[supabase-error] app/join/[eventId]/actions.ts · from:guests.select', priors.error);
+    const same = priors.rows.find((p) =>
       seedBindAllowed(answers.name, `${p.first_name ?? ''} ${p.last_name ?? ''}`.replace(/\s+—$/, '')),
     );
     existingId = (same?.guest_id as string | undefined) ?? null;
@@ -507,14 +511,18 @@ export async function joinEventAction(eventId: string, token: string, formData: 
   // put on the list, and the sign-in proved the inbox. Only `host_seeded` rows:
   // a request carries an address its asker typed themselves.
   if (accountEmail) {
-    const { data: emailSeed } = await admin
-      .from('guests')
-      .select('guest_id, role, extra_roles, entry_source')
-      .eq('event_id', eventId)
-      .eq('entry_source', 'host_seeded')
-      .ilike('email', accountEmail)
-      .is('deleted_at', null)
-      .maybeSingle();
+    const seeds = await rowsAtAddress(
+      admin
+        .from('guests')
+        .select('guest_id, email, role, extra_roles, entry_source')
+        .eq('event_id', eventId)
+        .eq('entry_source', 'host_seeded')
+        .is('deleted_at', null),
+      'email',
+      accountEmail,
+    );
+    if (seeds.error) console.error('[supabase-error] app/join/[eventId]/actions.ts · from:guests.select', seeds.error);
+    const emailSeed = theOnly(seeds.rows);
 
     if (
       emailSeed &&

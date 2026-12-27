@@ -39,7 +39,9 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  await supabase.auth.signOut();
+  // 📱 THIS DEVICE ONLY (27 Dec 2026). The library ends every session of the account unless told: a press on a phone took
+  // the laptop's away with it, a running control room's too. Other devices have their own button ("Sign out other devices").
+  await supabase.auth.signOut({ scope: 'local' });
 
   const response = NextResponse.redirect(new URL('/', request.url), { status: 303 });
 

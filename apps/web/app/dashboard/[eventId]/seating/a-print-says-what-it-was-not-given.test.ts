@@ -105,6 +105,8 @@ const USER_DB = {
           ? state.tableRows
           : table === 'event_seat_assignments'
             ? state.seatRows
+            : table === 'guest_group_memberships'
+              ? [] // nobody is in a group: an empty list, which the server counts as 0
             : table === 'guests'
               ? state.guestRows
               : table === 'event_members'

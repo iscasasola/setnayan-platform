@@ -89,7 +89,7 @@ test('3 · the words — and nothing when nobody recorded it', () => {
 });
 
 test('4 · read where a seat is shown: Seats › List faces and the guest card', () => {
-  assert.match(src('lib/seating.ts'), /\.select\('assignment_id,table_id,guest_id,seat_number,locked,placed_by,placed_at'\)/);
+  assert.match(src('lib/seating.ts'), /\.select\('assignment_id,table_id,guest_id,seat_number,locked,placed_by,placed_at', \{ count: 'exact' \}\)/);
   assert.match(src('app/dashboard/[eventId]/seating/page.tsx'), /seat_placed_by: seatPlacedBy\(seat\?\.placed_by\),/);
   assert.match(src('app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), /placed: seatPlacedShort\(g\.seat_placed_by\)/);
   // 🪑 S1c: Seats › List is a row per seat — the face speaks it, the row's line shows it ("Seat 4 · placed by you").

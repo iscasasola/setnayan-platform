@@ -27,6 +27,12 @@ test('a removal is refused only under the floor, to the centavo', () => {
   assert.match(removalRefusal(3_600_001, unpaid, 'hosts')!, /more than the agreed ₱36,000/);
 });
 
+test('with no agreed total there is nothing to take off, and no amount is said', () => {
+  const none = { agreedCentavos: 0, lowestCentavos: 0, isPaid: true };
+  assert.match(lowestTotalLine(none, 'hosts'), /No total is agreed/);
+  assert.equal(removalRefusal(100, none, 'hosts'), lowestTotalLine(none, 'hosts'));
+});
+
 test('nothing typed, or a floor that was withheld or not read, refuses nothing here: the database decides', () => {
   assert.equal(removalRefusal(0, paid, 'hosts'), null);
   assert.equal(removalRefusal(NaN, paid, 'hosts'), null);

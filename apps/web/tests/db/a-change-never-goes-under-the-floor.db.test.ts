@@ -175,6 +175,13 @@ scene('the accepted quotation holds while it is the last thing agreed: not for a
   assert.equal(await lowest(), 3_600_000, 'a package: its booked price');
 });
 
+scene('with no booked total nothing is agreed yet: lines the hosts keep for themselves are no price of the shop', async () => {
+  await db.query(`UPDATE public.event_vendors SET total_cost_php = NULL WHERE vendor_id = $1`, [id.booking]);
+  await db.query(`INSERT INTO public.event_vendor_line_items (event_id, vendor_id, label, amount_php) VALUES ($1, $2, 'Ours', 9000)`, [id.event, id.booking]);
+  assert.equal(await agreed(), 0);
+  assert.match(await askFor('host', -1), ZERO);
+});
+
 scene('the reader: the hosts and the shop read the numbers; a masked helper and a stranger read nothing', async () => {
   await pay();
   const read = (who: string) => as(who, `SELECT public.lowest_total_after_a_change($1) AS v`, [id.booking]);

@@ -11,10 +11,12 @@ import { formatCentavosPhp } from './php';
 export type FloorReader = 'hosts' | 'shop';
 export type ChangeFloor = { agreedCentavos: number; lowestCentavos: number; isPaid: boolean };
 
+const NO_TOTAL = 'No total is agreed yet, so nothing can be taken off.';
 const paidFor = (reader: FloorReader) => (reader === 'hosts' ? 'what you paid for' : 'what they paid for');
 
 /** Under the amount of a removal, before it is sent. */
 export function lowestTotalLine(floor: ChangeFloor, reader: FloorReader): string {
+  if (floor.agreedCentavos <= 0) return NO_TOTAL;
   const agreed = formatCentavosPhp(floor.agreedCentavos);
   if (!floor.isPaid) return `Agreed now: ${agreed}. A removal can’t take off more than that.`;
   if (floor.lowestCentavos >= floor.agreedCentavos) return `The total can’t go below ${agreed}, ${paidFor(reader)}. Add something to swap.`;
@@ -26,6 +28,7 @@ export function removalRefusal(removedCentavos: number, floor: ChangeFloor | nul
   if (!floor || !(removedCentavos > 0)) return null;
   const next = floor.agreedCentavos - removedCentavos;
   if (next >= floor.lowestCentavos) return null;
+  if (floor.agreedCentavos <= 0) return NO_TOTAL;
   if (!floor.isPaid) return `That takes off more than the agreed ${formatCentavosPhp(floor.agreedCentavos)}.`;
   const said = floorRefusal(next, floor.lowestCentavos)!;
   return reader === 'hosts' ? said.replace('what they paid for', 'what you paid for') : said;

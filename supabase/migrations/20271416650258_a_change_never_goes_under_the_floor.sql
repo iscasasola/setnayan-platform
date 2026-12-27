@@ -28,7 +28,10 @@ AS $$
          CASE WHEN m.paid THEN LEAST(m.base + m.changes, GREATEST(m.base, COALESCE(m.quoted, 0))) ELSE 0 END,
          m.paid
     FROM (
-      SELECT round(CASE WHEN COALESCE(ev.total_cost_php, 0) > 0 THEN ev.total_cost_php ELSE COALESCE(l.breakdown, 0) END * 100)::BIGINT AS base,
+      -- The hosts' own lines are the price only for a supplier they typed; a shop with no total has none agreed yet.
+      SELECT round(CASE WHEN COALESCE(ev.total_cost_php, 0) > 0 THEN ev.total_cost_php
+                        WHEN ev.marketplace_vendor_id IS NULL THEN COALESCE(l.breakdown, 0)
+                        ELSE 0 END * 100)::BIGINT AS base,
              round(COALESCE(l.changes, 0) * 100)::BIGINT AS changes,
              EXISTS (SELECT 1 FROM public.event_vendor_payments p
                       WHERE p.vendor_id = ev.vendor_id

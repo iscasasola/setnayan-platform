@@ -48,6 +48,15 @@ import {
 
 export type SiteIdentityKind = 'anonymous' | 'guest';
 
+/**
+ * MAY THIS VISITOR SEE THE LIVE MEDIA (the stream and the photo wall)? A guest always; an anonymous visitor only when
+ * the couple opened it (`events.live_media_public`). The page asks it for its blocks (`plan.liveMediaVisible`) and the
+ * event's door for the routes behind them (`app/[slug]/_lib/event-door.server.ts`), so the two cannot disagree.
+ */
+export function liveMediaVisibleTo(identity: SiteIdentityKind, liveMediaPublic: boolean): boolean {
+  return identity === 'guest' || liveMediaPublic;
+}
+
 /** Which of the three bodies renders. Editorial wins over Save-the-Date by
  *  ternary order (they are mutually exclusive anyway — one lifecycle phase). */
 export type SiteBodyKind = 'editorial' | 'save_the_date' | 'normal';
@@ -538,7 +547,7 @@ export function resolveSiteBodyPlan(input: {
     publicSafeWidgets,
     // Guests always see live media; an anonymous viewer only when the couple
     // opted in (PR5). site-body.tsx ANDs this onto the two anonymous gates.
-    liveMediaVisible: identity === 'guest' || liveMediaPublic,
+    liveMediaVisible: liveMediaVisibleTo(identity, liveMediaPublic),
     openBrowse,
     spotlight,
     widgetTerminalStates,

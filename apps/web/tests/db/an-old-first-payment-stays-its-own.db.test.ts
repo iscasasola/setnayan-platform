@@ -193,6 +193,21 @@ test('a supplier who was never booked: "Record payment" again is the same paymen
   assert.deepEqual(await pays(w), [{ php: 17_500, first: true, why: null, refused: false, confirmed: false }]);
 });
 
+test('booked without an ask, with a first payment in the same form: a new booking, so the typed payment is its own and is kept', async () => {
+  const w = await booked('waiting');
+  // Considered and never asked, with a first payment that was not received.
+  await asLeft(`UPDATE public.event_vendors SET status = 'considering', lock_request_state = NULL, lock_requested_at = NULL, lock_requested_by_user_id = NULL, lock_request_expires_at = NULL, lock_agreed_at = NULL, lock_answered_by_user_id = NULL WHERE vendor_id = $1`, [w.v]);
+  await notReceived(w);
+  // As `finalizeVendor` writes it: the booking, then the mark only where there is none, then the payment only if the mark was written.
+  await run(w.couple, `UPDATE public.event_vendors SET status = 'contracted', selection_match_rank = 1, linked_vendor_profile_id = marketplace_vendor_id, updated_at = now() WHERE vendor_id = $1`, [w.v]);
+  const won = await run(w.couple, `UPDATE public.event_vendors SET deposit_recorded_at = now() WHERE vendor_id = $1 AND deposit_recorded_at IS NULL RETURNING vendor_id`, [w.v]);
+  assert.equal(won.length, 1, 'the old mark stands in the way, so the typed payment is not kept');
+  await run(w.couple, `INSERT INTO public.event_vendor_payments (event_id, vendor_id, amount_php, notes) VALUES ($1, $2, 12000, 'Downpayment (lock · awaiting vendor confirmation)')`, [w.event, w.v]);
+  assert.deepEqual(await pays(w), [OLD, { php: 12_000, first: true, why: null, refused: false, confirmed: false }]);
+  await confirm(w);
+  assert.deepEqual((await pays(w)).map((p) => p.confirmed), [false, true]);
+});
+
 test('a supplier let go before this: set aside when a new ask or a new booking begins, and on no other write', async () => {
   const before = async () => {
     const w = await booked('not received');

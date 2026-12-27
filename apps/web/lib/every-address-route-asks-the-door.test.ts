@@ -117,7 +117,6 @@ type Loader = { _load: (request: string, ...rest: unknown[]) => unknown };
 const M = Module as unknown as Loader;
 const realLoad = M._load;
 M._load = (request, ...rest) => (request in stubs ? stubs[request] : realLoad(request, ...rest));
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { askTheEventsDoor } = require('../app/[slug]/_lib/event-door.server') as typeof import('../app/[slug]/_lib/event-door.server');
 M._load = realLoad;
 

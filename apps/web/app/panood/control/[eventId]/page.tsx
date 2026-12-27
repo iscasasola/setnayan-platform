@@ -1,5 +1,6 @@
 import { unstable_rethrow } from 'next/navigation';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { LIMITED_HELPER_CHECK_FAILED } from '@/lib/limited-helper-gate';
 import { readMayRunLiveStudio } from '@/lib/panood-control-room-access';
 import { ControlRoomUnreadable, gateControlRoom } from './gate';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
@@ -406,9 +407,12 @@ async function controlRoom({ params, searchParams }: Props) {
   if (mayRun === 'unread') return notChecked(eventId);
   const runs = mayRun === 'yes';
   /** Could they buy it? The question the order asks (`refuseLimitedHelper(…, null)`, checkout/actions). Whoever could not
-   *  reads what is missing and who can unlock it: no price, and no door to a purchase that is not theirs. */
-  const mayBuy = runs && (await limitedHelperRefusal(eventId, null)) === null;
-  const whenUnlocked = mayBuy ? 'when you unlock Live Watch' : 'when the hosts unlock Live Watch';
+   *  reads what is missing and who can unlock it: no price, and no door to a purchase that is not theirs. A check that
+   *  did not answer says neither: no price and no door until the next refresh, and no word about whose it is. */
+  const buyRefusal = runs ? await limitedHelperRefusal(eventId, null) : null;
+  const mayBuy = runs && buyRefusal === null;
+  const hostsUnlock = buyRefusal !== null && buyRefusal !== LIMITED_HELPER_CHECK_FAILED;
+  const whenUnlocked = mayBuy ? 'when you unlock Live Watch' : hostsUnlock ? 'when the hosts unlock Live Watch' : 'once Live Watch is unlocked';
 
   /* 🍎 THE iPHONE APP, WHERE APPLE SELLS (version 1.1 — `IAP_OPENED_ROUTE` in lib/store-shell.ts; middleware opens
      this controller there ONLY then). There it is the "Go live" door of a Live Watch the event owns — bought in the app
@@ -1655,7 +1659,7 @@ async function controlRoom({ params, searchParams }: Props) {
                     of 12 measured (owned × channel-count × cut-vs-pinned) combinations. */}
                 {mayBuy
                   ? `Switching cameras on air is what the unlock${priceLabel ? ` (${priceLabel})` : ''} buys.`
-                  : 'Switching cameras on air starts when the hosts unlock Live Watch.'}{' '}
+                  : `Switching cameras on air starts ${whenUnlocked}.`}{' '}
                 Without it, your broadcast carries one camera: pick it with the ★
                 default control in Setup.
               </span>
@@ -1712,7 +1716,7 @@ async function controlRoom({ params, searchParams }: Props) {
           the last fixed row of the viewport and can never be scrolled away from —
           and the copy is clamped to two lines so a long catalog price string cannot
           grow the bar into the grid's space. */}
-      {!lock.multiCamUnlocked && runs && !mayBuy ? (
+      {!lock.multiCamUnlocked && hostsUnlock ? (
         <p role="status" className="m-2 shrink-0 px-1 text-xs leading-snug text-ink/70 sm:m-2.5 lg:mx-3">
           Rehearse with every camera. One goes on air until the hosts unlock Live Watch.
         </p>
@@ -2492,6 +2496,7 @@ async function controlRoom({ params, searchParams }: Props) {
         banner={screensBanner}
         entitled={entitled}
         unlockHref={mayBuy ? detailHref : null}
+        hostsUnlock={hostsUnlock}
         unlockCtaLabel={lock.unlockCtaLabel}
       />
 

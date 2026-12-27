@@ -66,6 +66,7 @@ export function VenueScreensSection({
   banner,
   entitled,
   unlockHref,
+  hostsUnlock,
   unlockCtaLabel,
 }: {
   eventId: string;
@@ -80,6 +81,8 @@ export function VenueScreensSection({
   entitled: boolean;
   /** The controller's EXISTING unlock detail page — never a second purchase path. Null: they could not buy it, so no door. */
   unlockHref: string | null;
+  /** They are a helper, so it is the hosts who can. False while the check did not answer. */
+  hostsUnlock: boolean;
   unlockCtaLabel: string;
 }) {
   const active = (screens ?? []).filter((s) => !s.revoked_at);
@@ -108,7 +111,7 @@ export function VenueScreensSection({
 
       {!entitled && unlockHref === null ? (
         <p role="status" data-testid="venue-screens-locked" className="text-sm text-ink/70">
-          Screens come with Live Watch. The hosts can unlock it. Screens already added stay listed and removable below.
+          Screens come with Live Watch.{hostsUnlock ? ' The hosts can unlock it.' : ''} Screens already added stay listed and removable below.
         </p>
       ) : null}
       {!entitled && unlockHref !== null ? (

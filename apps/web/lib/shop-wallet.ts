@@ -114,6 +114,16 @@ export function walletRowSubline(wallet: Pick<ShopWallet, 'balance' | 'pendingPa
   return 'Portfolio and any event · packs you bought';
 }
 
+/** What an order adds to its ledger row's line. `tool` = the tool whose paid month brought the credits. */
+export type WalletOrderMeta = { amountPhp: number | null; rail: string | null; tool?: string | null };
+
+/**
+ * Tools that bring credits with a paid month (`vendor_billing_catalog.included_papic_credits`), by name. ONE balance: a
+ * shop with several tools gets each one's credits in this same wallet, and the sheet says which tool brought what.
+ */
+const WALLET_TOOLS: Readonly<Record<string, string>> = { vendor_tool_booth_tool: 'Photobooth' };
+export const walletToolName = (serviceKey: string | null | undefined): string | null => WALLET_TOOLS[(serviceKey ?? '').replace(/_year$/, '')] ?? null;
+
 /** One line of the sheet's "Came from" list. */
 export type WalletHistoryLine = {
   key: string;
@@ -143,7 +153,7 @@ const signed = (n: number): string => (n > 0 ? `+${n.toLocaleString('en-PH')}` :
 export function walletHistoryLines(
   entries: readonly ShopWalletEntry[],
   opts: {
-    packMeta?: ReadonlyMap<string, { amountPhp: number | null; rail: string | null }>;
+    packMeta?: ReadonlyMap<string, WalletOrderMeta>;
     eventNames?: ReadonlyMap<string, string>;
     peso: (n: number) => string;
   },
@@ -190,17 +200,18 @@ export function walletHistoryLines(
         key: e.entryId,
         latest: e.createdAt,
         earliest: e.createdAt,
-        title: `${signed(e.delta)} · Pack refunded`,
+        title: `${signed(e.delta)} · ${(e.orderId && opts.packMeta?.get(e.orderId)?.tool) || 'Pack'} refunded`,
         sub: fmtDay(e.createdAt),
       });
       continue;
     }
-    // admin / comp — credits from Setnayan.
+    // admin / comp — credits from Setnayan, or the ones a paid tool brings.
+    const tool = e.orderId ? opts.packMeta?.get(e.orderId)?.tool : null;
     out.push({
       key: e.entryId,
       latest: e.createdAt,
       earliest: e.createdAt,
-      title: `${signed(e.delta)} · From Setnayan`,
+      title: `${signed(e.delta)} · ${tool ? `Included with ${tool}` : 'From Setnayan'}`,
       sub: fmtDay(e.createdAt),
     });
   }

@@ -8,7 +8,7 @@
  * The camera's own pieces (`.pc-*`, the aperture shutter), never a second set. The live picture stays the scanner's.
  */
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Check, ChevronDown, RotateCcw, RotateCw } from 'lucide-react';
+import { Check, ChevronDown, RotateCcw, RotateCw, TriangleAlert } from 'lucide-react';
 import { ShutterIris, type ShutterIrisHandle } from '@/app/papic/guest/_components/shutter-iris';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { PickSheetContext } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
@@ -215,5 +215,16 @@ export function FrameRow({ shots, next = false }: { shots: ShotPhotos; next?: bo
         <PickMenu label="Frame" value={shots.frame.key} options={shots.frames.map((f) => ({ key: f.key, label: f.label, trail: { text: boothFrameLine(f), tone: 'muted' } }))} onPick={shots.setFrame} dataAttr="data-shot-frame-pick" />
       </PickSheetContext.Provider>
     </div>
+  );
+}
+
+/** The shop's credits, under the count: plain, then running low, then none (`shotCreditsLine`). */
+export function CreditsLine({ photos, className }: { photos: ShotPhotos; className: string }) {
+  const { tone, words } = photos.credits;
+  return (
+    <p className={`flex items-center gap-1.5 ${className}`} data-shot-credits={tone} role={tone === 'plain' ? undefined : 'status'}>
+      {tone === 'plain' ? null : <TriangleAlert aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />}
+      {words}
+    </p>
   );
 }

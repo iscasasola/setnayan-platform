@@ -16,7 +16,7 @@ import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { newClientCaptureId } from '@/lib/papic-client-capture-id';
 import { DEFAULT_PAPIC_STYLE, asPapicStyle, type PapicStyle } from '@/lib/papic-photo-styles';
 import { BOOTH_FRAMES, DEFAULT_BOOTH_FRAME, DEFAULT_ROAMING_FRAME, boothFrameOf, type BoothFrame, type BoothFrameKey, type Box } from '@/lib/booth-frames/frames';
-import type { ShotSetup } from '@/lib/supplier-shot-photos';
+import { shotCreditsLine, type ShotSetup } from '@/lib/supplier-shot-photos';
 import { printablePart, toVideo } from './shot-geometry';
 
 export type ShotStage = 'scan' | 'pose' | 'review';
@@ -107,6 +107,8 @@ export function useShotPhotos({
   const [roll, setRoll] = useState<RollPhoto[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [making, setMaking] = useState(0);
+  /** Photos the server took since the balance was read: each spent one credit. */
+  const [spent, setSpent] = useState(0);
   const frameStore = `sn-shot-frame:${coverageId}`;
   const styleStore = `sn-shot-look:${coverageId}`;
   const frame: BoothFrame = boothFrameOf(frameKey, roaming ? DEFAULT_ROAMING_FRAME : DEFAULT_BOOTH_FRAME);
@@ -126,7 +128,10 @@ export function useShotPhotos({
       try {
         const reply = await supplierScan({ op: 'shot_setup', eventId, coverageId });
         if (!live) return;
-        if (reply.op === 'shot_setup' && reply.result.ok) setSetup(reply.result.setup);
+        if (reply.op === 'shot_setup' && reply.result.ok) {
+          setSpent(0);
+          setSetup(reply.result.setup);
+        }
         else setFailed(true);
       } catch {
         if (live) setFailed(true);
@@ -153,7 +158,10 @@ export function useShotPhotos({
         up.on((e) => {
           if (e.shot.lane !== 'seat' || e.shot.eventId !== eventId) return;
           if (e.type === 'kept' || e.type === 'credits') setNote(keptWords(e.code));
-          else if (e.type === 'recorded') setNote(null);
+          else if (e.type === 'recorded') {
+            setNote(null);
+            setSpent((n) => n + 1);
+          }
           else if (e.type === 'refused') setNote('One photo couldn’t be saved. Take it again.');
         }),
       ];
@@ -247,6 +255,8 @@ export function useShotPhotos({
     failed: wanted && failed,
     retry: () => setAsked((n) => n + 1),
     note,
+    /** "962 credits left" — the shop's one balance, as this phone's photos land. */
+    credits: shotCreditsLine(ready?.credits == null ? null : ready.credits - spent, ready?.creditsLowAt ?? null),
     frame,
     frames: BOOTH_FRAMES,
     setFrame: (key: string) => {

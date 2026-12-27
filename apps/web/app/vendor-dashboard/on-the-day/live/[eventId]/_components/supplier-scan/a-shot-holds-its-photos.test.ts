@@ -13,6 +13,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '@/lib/strip-comments';
 import { BOOTH_FRAMES } from '@/lib/booth-frames/frames';
+import { shotCreditsLine } from '@/lib/supplier-shot-photos';
+import { walletHistoryLines, walletToolName } from '@/lib/shop-wallet';
 import { poseGuide, printablePart, toVideo } from './shot-geometry';
 
 const near = (a: number, b: number, d = 0.51) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`);
@@ -64,4 +66,22 @@ test('5 · nothing is fetched for the first time at the shutter', () => {
   for (const part of ['papic-upload/develop', 'papic-look-sight', 'papic-upload/browser', 'booth-frames/compose']) {
     assert.ok(warm.includes(part), `${part} waits for the shutter`);
   }
+});
+
+test('6 · the camera says the shop’s credits: plain, running low, none — and a failed read is never 0', () => {
+  assert.deepEqual(shotCreditsLine(962, 100), { tone: 'plain', words: '962 credits left' });
+  assert.deepEqual(shotCreditsLine(100, 100), { tone: 'plain', words: '100 credits left' });
+  assert.deepEqual(shotCreditsLine(99, 100), { tone: 'low', words: 'Running low · 99 credits left' });
+  assert.deepEqual(shotCreditsLine(1, null), { tone: 'plain', words: '1 credit left' });
+  assert.equal(shotCreditsLine(0, 100).tone, 'out');
+  assert.doesNotMatch(shotCreditsLine(null, 100).words, /\d/);
+});
+
+test('7 · one balance: the wallet’s list says which tool brought its credits', () => {
+  const entry = { entryId: 'e', delta: 1000, kind: 'comp' as const, orderId: 'o', eventId: null, photos: null, clips: null, createdAt: '2026-12-27T02:00:00Z' };
+  const peso = (n: number) => `₱${n}`;
+  const tool = walletToolName('vendor_tool_booth_tool_year');
+  assert.equal(tool, 'Photobooth');
+  assert.equal(walletHistoryLines([entry], { packMeta: new Map([['o', { amountPhp: 999, rail: null, tool }]]), peso })[0]!.title, '+1,000 · Included with Photobooth');
+  assert.equal(walletHistoryLines([{ ...entry, orderId: null }], { peso })[0]!.title, '+1,000 · From Setnayan');
 });

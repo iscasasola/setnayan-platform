@@ -22,7 +22,7 @@ export async function waitingRequestOf(
   user: { id: string; email?: string | null; email_confirmed_at?: string | null },
 ): Promise<WaitingRequest> {
   const remembered = await readRememberedRequest(eventId);
-  if (remembered?.state === 'pending') return { here: true };
+  if (remembered?.state.kind === 'pending') return { here: true };
 
   const claim = await admin
     .from('guest_claims')

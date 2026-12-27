@@ -5,10 +5,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import type { RequestKeyRead } from '@/lib/request-key.server';
 
 type Row = Record<string, unknown>;
 const EVENT = 'e0000000-0000-4000-8000-000000000001';
-let remembered: { state: string } | null = null;
+/** What `readRememberedRequest` hands back, in its own type: a made-up shape would pass here and fail on the page. */
+let remembered: Pick<RequestKeyRead, 'state'> | null = null;
 let rows: Record<string, Row[]> = {};
 let failing = '';
 const picked: string[] = [];
@@ -63,9 +65,9 @@ test('3 · the account that asked is known without an address; the browser that 
   rows = { guests: [{ ...request, email: null }], guest_claims: [{ event_id: EVENT, claimer_user_id: 'u1', status: 'pending_review', target_guest_id: 'g1' }] };
   assert.deepEqual(await ask({ id: 'u1' }), { here: false });
   assert.equal(await ask({ id: 'u3' }), null);
-  remembered = { state: 'pending' };
+  remembered = { state: { kind: 'pending' } };
   assert.deepEqual(await ask({ id: 'u3' }), { here: true });
-  remembered = { state: 'removed' };
+  remembered = { state: { kind: 'declined' } };
   assert.equal(await ask({ id: 'u3' }), null);
   remembered = null;
 });

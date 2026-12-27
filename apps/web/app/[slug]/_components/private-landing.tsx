@@ -107,12 +107,12 @@ export async function PrivateLanding({
           <p className="text-sm text-ink/70">
             Only {words.theOrganizerPossessive} guests and moderators can view it.{' '}
             {waitingRequest
-              ? 'A request for you to join is waiting for the hosts. This page opens for you once they let you in.'
+              ? 'A request for you to join is waiting for the hosts to answer.'
               : 'If you should have access, please ask your hosts to add you to the guest list.'}
           </p>
           {waitingRequest?.here && event.slug ? (
             <p className="text-sm">
-              <Link href={`/${event.slug}/request`} className="font-medium text-link underline-offset-2 hover:underline">
+              <Link href={`${publicEventPath(event.slug)}/request`} className="font-medium text-link underline-offset-2 hover:underline">
                 See my request
               </Link>
             </p>

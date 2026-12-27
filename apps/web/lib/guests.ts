@@ -1391,6 +1391,21 @@ export type GuestGroupRow = {
   updated_at: string;
 };
 
+type MembershipRow = { guest_id: string; group_id: string; added_at?: string; guest_groups?: { label?: string | null } | null };
+
+/**
+ * A guest's FIRST group is the one Auto-arrange seats them with, so the order is part of the answer: the group they were
+ * added to first. Groups ticked in one save share their time and follow the guest card's own list, by name.
+ */
+function asTheyWereAdded(rows: MembershipRow[]): MembershipRow[] {
+  const time = (r: MembershipRow) => r.added_at ?? '';
+  return [...rows].sort(
+    (a, b) =>
+      (time(a) < time(b) ? -1 : time(a) > time(b) ? 1 : 0) ||
+      (a.guest_groups?.label ?? '').localeCompare(b.guest_groups?.label ?? ''),
+  );
+}
+
 /**
  * ⚡ ONE READ OF AN EVENT'S GROUP MEMBERSHIPS PER RENDER (measured 2026-10-16: the guest
  * list read `guest_group_memberships` twice per load — once for the per-group counts, once
@@ -1406,12 +1421,13 @@ export const readEventGroupMemberships = cache(
     const { data, error } = await readWhole(() =>
       supabase
         .from('guest_group_memberships')
-        .select('guest_id, group_id, guest_groups!inner(event_id)', { count: 'exact' })
+        .select('guest_id, group_id, added_at, guest_groups!inner(event_id, label)', { count: 'exact' })
         .eq('guest_groups.event_id', eventId)
+        .order('added_at')
         .order('guest_id')
         .order('group_id'),
     );
-    return { data: data as Array<{ guest_id: string; group_id: string }> | null, error: error as PostgrestError | null };
+    return { data: data ? asTheyWereAdded(data as unknown as MembershipRow[]) : null, error: error as PostgrestError | null };
   },
 );
 

@@ -64,7 +64,7 @@ test('every list a desk draws goes through it, with a count and a fixed order', 
     for (const t of tables) {
       const own = parts.filter((p) => new RegExp(`^\\s*(?:supabase|admin)\\s*\\.from\\('${t}'\\)`).test(p));
       assert.ok(own.length > 0, `${file}: ${t}`);
-      for (const p of own) assert.ok(/count: 'exact'/.test(p.slice(0, 900)) && /\.order\('(?:assignment_id|guest_id|group_id)'\)/.test(p.slice(0, 1100)), `${file}: ${t} has no count or no fixed order`);
+      for (const p of own) assert.ok(/count: 'exact'/.test(p.slice(0, 900)) && /\.order\('(?:assignment_id|guest_id|group_id|id)'\)/.test(p.slice(0, 1100)), `${file}: ${t} has no count or no fixed order`);
     }
   }
 });

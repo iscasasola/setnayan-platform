@@ -1006,7 +1006,8 @@ export async function passGuestRows(eventId: string, ticketsOnly: boolean): Prom
         // 🛂 No pass for a request until Keep or Link.
         .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
         .order('last_name', { ascending: true })
-        .order('guest_id'),
+        // Within one surname: as they were added.
+        .order('id'),
     ),
   );
   if (error) {

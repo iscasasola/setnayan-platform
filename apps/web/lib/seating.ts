@@ -309,6 +309,8 @@ export async function fetchAssignments(
       .from('event_seat_assignments')
       .select('assignment_id,table_id,guest_id,seat_number,locked,placed_by,placed_at', { count: 'exact' })
       .eq('event_id', eventId)
+      // As they were seated: the prints put a guest without a chair number on the next free chair, in this order.
+      .order('created_at')
       .order('assignment_id'),
   );
   if (error) throw new Error(`fetchAssignments failed: ${error.message}`);

@@ -22,6 +22,8 @@ import {
   type PolicySnapshot,
 } from '@/lib/vendor-service-payment-schedules';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
+import { readLinePayments } from '@/lib/package-line-payments';
+import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
 import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
 import { budgetPaymentProofPolicy } from '@/lib/r2-client-ref';
 import {
@@ -164,13 +166,19 @@ export async function fetchPlanProgressForCouple(opts: {
       .select(PLAN_PAYMENT_COLUMNS)
       .eq('event_id', eventId)
       .eq('vendor_id', eventVendorId),
-    authedClient.from('event_vendors').select('deposit_declined_at').eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
+    authedClient.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
   ]);
-  const declinedAt = (booking as { deposit_declined_at: string | null } | null)?.deposit_declined_at ?? null;
-  const payments: PaymentSeqState[] = ((payRows ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, declinedAt));
+  const row = booking as unknown as (PackageLineFacts & { deposit_declined_at: string | null }) | null;
+  const declinedAt = row?.deposit_declined_at ?? null;
+  // 📦 What was logged on the lines its package covers pays the plan down too.
+  const fromLines = row ? await readLinePayments<PlanPaymentRow & { vendor_id: string }>(authedClient, row, 'schedule_instance_seq, amount_php') : [];
+  const payments: PaymentSeqState[] = [
+    ...((payRows ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, declinedAt)),
+    ...(fromLines ?? []).map((p) => planPaymentOf(p, null)),
+  ];
 
   // A refused payments read folds as "nothing paid" — every installment would read 'due'. Said, not hidden.
-  return { steps: computeStepper(instances, payments), clearedAt, isDefaultSeeded, readComplete: !payError && !bookingError };
+  return { steps: computeStepper(instances, payments), clearedAt, isDefaultSeeded, readComplete: !payError && !bookingError && fromLines !== null };
 }
 
 /**
@@ -182,7 +190,7 @@ export async function installmentForPayment(client: SupabaseClient, eventId: str
   const [plan, pays, booking] = await Promise.all([
     client.from('event_vendor_payment_plan').select('instances_json').eq('event_id', eventId).eq('event_vendor_id', eventVendorId).maybeSingle(),
     client.from('event_vendor_payments').select(PLAN_PAYMENT_COLUMNS).eq('event_id', eventId).eq('vendor_id', eventVendorId),
-    client.from('event_vendors').select('deposit_declined_at').eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
+    client.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
   ]);
   const failed = plan.error ?? pays.error ?? booking.error;
   if (failed) {
@@ -191,8 +199,13 @@ export async function installmentForPayment(client: SupabaseClient, eventId: str
   }
   const raw = (plan.data as { instances_json: unknown } | null)?.instances_json;
   if (!Array.isArray(raw) || raw.length === 0) return null;
-  const declinedAt = (booking.data as { deposit_declined_at: string | null } | null)?.deposit_declined_at ?? null;
-  const logged = ((pays.data ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, declinedAt));
+  const row = booking.data as unknown as (PackageLineFacts & { deposit_declined_at: string | null }) | null;
+  const fromLines = row ? await readLinePayments<PlanPaymentRow & { vendor_id: string }>(client, row, 'schedule_instance_seq, amount_php') : [];
+  if (fromLines === null) return null;
+  const logged = [
+    ...((pays.data ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, row?.deposit_declined_at)),
+    ...fromLines.map((p) => planPaymentOf(p, null)),
+  ];
   return installmentAPaymentFinishes(raw as PlanInstance[], logged, amountPhp);
 }
 
@@ -238,10 +251,10 @@ export async function readPlanProgressForVendor(opts: {
   // 1. The vendor's bookings on this event (ownership-scoped).
   const { data: bookings, error: bookingsError } = await adminClient
     .from('event_vendors')
-    .select('vendor_id, vendor_name, deposit_declined_at')
+    .select(`vendor_id, vendor_name, deposit_declined_at, ${PACKAGE_LINE_FACTS}`)
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId);
-  const evRows = (bookings ?? []) as Array<{ vendor_id: string; vendor_name: string | null; deposit_declined_at: string | null }>;
+  const evRows = (bookings ?? []) as unknown as Array<PackageLineFacts & { vendor_name: string | null; deposit_declined_at: string | null }>;
   if (bookingsError) {
     logQueryError('readPlanProgressForVendor.bookings', bookingsError, { eventId, vendorProfileId }, 'graceful_degrade');
     return { plans: [], complete: false };
@@ -273,7 +286,7 @@ export async function readPlanProgressForVendor(opts: {
     .in('vendor_id', eventVendorIds);
   const paymentsByVendor = new Map<string, PaymentSeqState[]>();
   const declinedBy = new Map(evRows.map((b) => [b.vendor_id, b.deposit_declined_at]));
-  for (const p of (payRows ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>) {
+  for (const p of countedOnMainLine((payRows ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>, mainLinesOf(evRows), declinedBy)) {
     const list = paymentsByVendor.get(p.vendor_id) ?? [];
     list.push(planPaymentOf(p, declinedBy.get(p.vendor_id)));
     paymentsByVendor.set(p.vendor_id, list);

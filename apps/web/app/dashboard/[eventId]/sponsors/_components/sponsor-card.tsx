@@ -19,6 +19,7 @@ import { InvitationTemplateModal } from './invitation-template-modal';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { StayForm } from '@/app/_components/stay-form';
 import { SponsorSwipe } from './sponsor-swipe';
+import { SponsorWalkPick } from './sponsor-walk-pick';
 import type { GuestSponsor } from '@/lib/sponsor-guests';
 import { markResponse, sendInvitation, updateSponsor } from '../actions';
 
@@ -37,11 +38,14 @@ export function SponsorCard({
   eventId,
   event,
   coupleNames,
+  walk,
 }: {
   sponsor: SponsorRow;
   eventId: string;
   event: EventMini;
   coupleNames: string;
+  /** A principal sponsor's walk, and the walks with a place for them. A secondary sponsor stands in none. */
+  walk?: { now: number | null; open: readonly number[] };
 }) {
   const statusChip = statusChipFor(sponsor.invitation_status);
   const invitationMessage = buildInvitationMessage({
@@ -96,6 +100,7 @@ export function SponsorCard({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {/* 📐 DESIGN TEMPLATE (14 Nov 2026, rule 5): the status is the shared soft chip — no border, never pressed. */}
         <Badge tone={statusChip.tone}>{statusChip.label}</Badge>
+        {walk ? <SponsorWalkPick eventId={eventId} sponsorId={sponsor.id} name={sponsor.full_name} walk={walk.now} open={walk.open} /> : null}
 
         {sponsor.invitation_status === 'pending' || sponsor.invitation_status === 'invited' ? (
           <InvitationTemplateModal

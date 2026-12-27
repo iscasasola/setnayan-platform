@@ -211,7 +211,7 @@ function loadVideo(url: string): Promise<HTMLVideoElement> {
       resolve(video);
     };
     const onError = () =>
-      reject(new Error('Could not load a booth clip (check R2 CORS).'));
+      reject(new Error('A video clip did not load. Please try again.'));
     const cleanup = () => {
       video.removeEventListener('loadeddata', onReady);
       video.removeEventListener('error', onError);
@@ -230,7 +230,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     img.decoding = 'async';
     img.onload = () => resolve(img);
     img.onerror = () =>
-      reject(new Error('Could not load a tagged photo (check R2 CORS).'));
+      reject(new Error('A photo did not load. Please try again.'));
     img.src = url;
   });
 }

@@ -252,7 +252,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(
       {
         error:
-          'Uploads are not configured. Please contact support — the operator needs to set R2 credentials.',
+          'Uploads are not working right now. Please message Setnayan.',
       },
       { status: 503 },
     );
@@ -932,7 +932,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (sizeBytes > maxBytes) {
     return NextResponse.json(
       {
-        error: `File is ${(sizeBytes / 1024 / 1024).toFixed(1)} MB — max for this bucket is ${(maxBytes / 1024 / 1024).toFixed(0)} MB.`,
+        error: `File is ${(sizeBytes / 1024 / 1024).toFixed(1)} MB. The most is ${(maxBytes / 1024 / 1024).toFixed(0)} MB.`,
       },
       { status: 413 },
     );

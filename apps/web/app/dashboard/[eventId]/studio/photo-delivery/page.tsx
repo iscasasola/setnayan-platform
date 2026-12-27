@@ -350,7 +350,7 @@ function SyncModeSection({
           title="Sync live during the event"
           tagline="Real-time · see your archive fill up live"
           bullets={[
-            'Every photo streams to your Drive as it lands in R2.',
+            'Every photo goes to your Drive as it arrives.',
             'No release gate — photos arrive in Drive while the event is happening.',
             'Hide-in-Setnayan after sync stays in Drive (delete there manually).',
           ]}

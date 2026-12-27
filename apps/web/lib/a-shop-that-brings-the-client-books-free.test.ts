@@ -9,8 +9,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DOOR_FEE_LINE } from './personal-invite-offer';
+import { stripComments } from './strip-comments';
 import * as words from './booking-fee-who-words';
 import { bookingFeeForecast } from './booking-fee-disclosure';
 import { ADD_CLIENT_LEAD, CONFIRM_BOOKING_FEE, OWN_CLIENT_PROMISE_TIP } from './own-clients';
@@ -57,4 +59,29 @@ test('no screen reads the retired 12-month setting', () => {
   ]) {
     assert.doesNotMatch(read(p), /booking_fee_new_client_free_months|newClientFreeMonths/, p);
   }
+});
+
+test('no page, message or search text says "first" of the client a shop brings', () => {
+  // The two files of published-article edits keep what an article said before; they print nothing.
+  const HISTORY = /journal-edits-after-import|edits-after-import-/;
+  const files = ['app', 'lib', 'emails'].flatMap((d) => {
+    try {
+      return readdirSync(join(__dirname, '..', d), { recursive: true, encoding: 'utf8' }).map((f) => `${d}/${f}`);
+    } catch {
+      return [];
+    }
+  }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !HISTORY.test(f));
+  assert.ok(files.length > 3000, `anti-vacuity: read only ${files.length} files`);
+  const still = files.filter((f) => /bring(s|ing)? (the|an|your) (event|client|couple) first|first to bring (the|an) event/i.test(stripComments(read(f))));
+  assert.deepEqual(still, []);
+  assert.doesNotMatch(stripComments(read('lib/vendor-plan-rows.ts')), /ookingFeeScheduleSummary/);
+  assert.match(read('app/(shell)/for-suppliers/page.tsx'), /free when you bring your own client/);
+  assert.equal(DOOR_FEE_LINE, 'No fee when you bring the client. Verified shops only.');
+  const help = read('lib/help/topics-existing.ts');
+  const answer = "Setnayan bills the supplier a booking fee when a booking is agreed. It is free every time a verified supplier brings the client. A supplier who is not verified pays it on every booking, except when the couple's own invite brought them to Setnayan for their own event. The fee is never added to what a couple pays.";
+  assert.equal(help.split(answer).length, 3, 'both versions of the help answer');
+  assert.match(read('app/features/_sections/_FinalCTA.tsx'), /A booking fee comes only when a booking is agreed, and it is free when a verified supplier brings the client\./);
+  assert.match(read('lib/features-page.ts'), /What is paid, what is due, and the fee on each booking\./);
+  const onlyOurs = files.filter((f) => /fees? only on clients (we|Setnayan) bring|pay only when we bring|booking fee on clients it brings/i.test(stripComments(read(f))));
+  assert.deepEqual(onlyOurs, []);
 });

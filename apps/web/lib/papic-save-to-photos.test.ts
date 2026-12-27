@@ -186,8 +186,15 @@ test('My shots draws the one Save to Photos button; it prefers the phone’s ori
   assert.match(btn, /localOriginal\(shot\.id\)/, 'the shot as taken, while the phone still holds it');
   assert.match(btn, /\/api\/papic\/my-shots-save/, 'else its served copy');
   assert.match(btn, /shareFilesOrDownload\(batch\.files\)/);
-  // The batch is gathered as the sheet opens, so the tap only hands it over.
-  assert.match(btn, /if \(shotsRef\.current\.length > 0\) void prepare\(\)/);
+  // What the phone holds is gathered as the sheet opens, so the tap only hands it over; a full-size file is fetched on the
+  // press only, never for looking at My shots.
+  assert.match(btn, /if \(shotsRef\.current\.length > 0\) void warm\(\)/);
+  assert.match(btn, /const warm = useCallback\(async \(\) => \{[\s\S]*?gatherBatch\(pending, all, slug, null\)/);
+  assert.match(btn, /if \(!served\) \{\s*mustFetch = true;/);
+  assert.equal(btn.match(/prepare\(\)/g)!.length, 1, 'only the press gathers what must be fetched');
+  // What did not load is offered again, not counted as saved.
+  assert.doesNotMatch(btn, /if \(!blob\) \{[^}]*ids\.push/);
+  assert.match(btn, /if \(!blob\) \{[^}]*missed \+= 1;\s*continue;/);
   assert.match(btn, /if \(r === 'dismissed'\) return;/, 'a closed share sheet is silent');
   const replayer = read('lib/papic-upload/replayer.ts');
   assert.match(replayer, /async localOriginal\(shotId: string\): Promise<Blob \| null>/);
@@ -195,7 +202,6 @@ test('My shots draws the one Save to Photos button; it prefers the phone’s ori
   assert.match(route, /readGuestSession\(\{ eventId \}\)/, 'the guest pass for this event only');
   const read_ = read('lib/papic-own-save-copies.ts');
   const body = read_.slice(read_.indexOf('export async function readOwnSaveCopies'));
-  assert.match(body, /\.eq\('moderation_state', 'clean'\)/);
-  assert.match(body, /\.is\('hidden_at', null\)/);
-  assert.match(body, /loadGuestBlurGate\(/);
+  // Clean, not hidden, blur-gated: the story's own list (run in lib/a-guests-save-all-is-what-it-says.test.ts).
+  assert.match(body, /await readOwnSaveAll\(eventId, guestId, token\)/);
 });

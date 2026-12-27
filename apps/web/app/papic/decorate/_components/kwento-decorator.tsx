@@ -19,13 +19,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, ImagePlus, MessageSquareText, Plus, RectangleHorizontal, RotateCw, Smile, Type, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Check, Share, ImagePlus, MessageSquareText, Plus, RectangleHorizontal, RotateCw, Smile, Type, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { PAPIC_STYLES, cssPreviewFilter, type PapicStyle } from '@/lib/papic-photo-styles';
 import { EVENT_PUT_AWAY_CAPTURE_COPY } from '@/lib/event-accepts-captures-rule';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { newClientCaptureId } from '@/lib/papic-client-capture-id';
 import { papicUploader, saveShot } from '@/lib/papic-upload/browser';
+import { cameraTakesShotsNow } from '@/lib/papic-live-look';
+import { saveFileToDevice } from '@/lib/save-to-device';
+
+/** The guest cameras are not open now: said before the work, or after it if they closed meanwhile. */
+const CLOSED_WORDS = 'Guest cameras are closed, so photos can’t be added to Memories.';
 
 const STICKERS = [
   '❤️', '😍', '🥰', '😘', '😂', '🥹', '😭', '🔥',
@@ -112,6 +117,11 @@ export function KwentoDecorator({
   // message carries the door to it rather than naming a page and stopping.
   const [termsRequired, setTermsRequired] = useState(false);
   const [done, setDone] = useState(false);
+  /** The guest cameras are closed: nothing more can be sent from here. */
+  const [shut, setShut] = useState(false);
+  /** The decorated photo was not taken: it is theirs to keep on the phone. */
+  const [offerPhone, setOfferPhone] = useState(false);
+  const pickRef = useRef(0);
   const [history, setHistory] = useState<Overlay[][]>([]); // undo stack (add/delete)
 
   // Slice 2 — the Kwento CAPTION on the decorated photo (words + decoration).
@@ -143,6 +153,14 @@ export function KwentoDecorator({
     setActiveId(null);
     setDone(false);
     setStatus(null);
+    setOfferPhone(false);
+    // Asked before they start: a page left open since the day must not let anyone work on a photo it cannot send.
+    const pick = ++pickRef.current;
+    void cameraTakesShotsNow().then((takes) => {
+      if (takes !== false || pick !== pickRef.current) return;
+      setShut(true);
+      setPhotoUrl(null);
+    });
   };
 
   // Undo stack — snapshots the overlays before each add/delete (drags are easy
@@ -270,70 +288,84 @@ export function KwentoDecorator({
     dragRef.current = null;
   };
 
-  const save = useCallback(async () => {
+  /** The photo with its filter, stickers and words, as one JPEG. */
+  const compose = useCallback(async (): Promise<Blob> => {
     const img = imgElRef.current;
-    if (!img || !img.naturalWidth) return;
+    if (!img || !img.naturalWidth) throw new Error('no_photo');
+    const scale = Math.min(1, MAX_EXPORT_PX / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * scale);
+    const h = Math.round(img.naturalHeight * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no_ctx');
+
+    ctx.filter = cssPreviewFilter(style);
+    ctx.drawImage(img, 0, 0, w, h);
+    ctx.filter = 'none';
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const ov of overlays) {
+      const px = ov.x * w;
+      const py = ov.y * h;
+      const fontPx = ov.size * w;
+      ctx.save();
+      ctx.translate(px, py);
+      if (ov.rotation) ctx.rotate((ov.rotation * Math.PI) / 180);
+      if (ov.kind === 'text') {
+        ctx.font = `700 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
+        if (ov.pill) {
+          const tw = ctx.measureText(ov.content).width;
+          const rw = tw + fontPx * 0.72;
+          const rh = fontPx + fontPx * 0.4;
+          ctx.fillStyle = 'rgba(31,26,23,0.55)';
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(-rw / 2, -rh / 2, rw, rh, rh * 0.5);
+          } else {
+            ctx.rect(-rw / 2, -rh / 2, rw, rh);
+          }
+          ctx.fill();
+          ctx.fillStyle = ov.color;
+          ctx.fillText(ov.content, 0, 0);
+        } else {
+          ctx.fillStyle = ov.color;
+          ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+          ctx.lineWidth = Math.max(1, fontPx * 0.06);
+          ctx.strokeText(ov.content, 0, 0);
+          ctx.fillText(ov.content, 0, 0);
+        }
+      } else {
+        ctx.font = `${fontPx}px sans-serif`;
+        ctx.fillText(ov.content, 0, 0);
+      }
+      ctx.restore();
+    }
+
+    const blob: Blob | null = await new Promise((res) =>
+      canvas.toBlob((b) => res(b), 'image/jpeg', 0.9),
+    );
+    if (!blob) throw new Error('export_failed');
+    return blob;
+  }, [overlays, style]);
+
+  const save = useCallback(async () => {
+    if (!imgElRef.current?.naturalWidth) return;
     setSaving(true);
     setStatus(null);
     setTermsRequired(false);
+    setOfferPhone(false);
     try {
-      const scale = Math.min(1, MAX_EXPORT_PX / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.round(img.naturalWidth * scale);
-      const h = Math.round(img.naturalHeight * scale);
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('no_ctx');
-
-      ctx.filter = cssPreviewFilter(style);
-      ctx.drawImage(img, 0, 0, w, h);
-      ctx.filter = 'none';
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      for (const ov of overlays) {
-        const px = ov.x * w;
-        const py = ov.y * h;
-        const fontPx = ov.size * w;
-        ctx.save();
-        ctx.translate(px, py);
-        if (ov.rotation) ctx.rotate((ov.rotation * Math.PI) / 180);
-        if (ov.kind === 'text') {
-          ctx.font = `700 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
-          if (ov.pill) {
-            const tw = ctx.measureText(ov.content).width;
-            const rw = tw + fontPx * 0.72;
-            const rh = fontPx + fontPx * 0.4;
-            ctx.fillStyle = 'rgba(31,26,23,0.55)';
-            ctx.beginPath();
-            if (typeof ctx.roundRect === 'function') {
-              ctx.roundRect(-rw / 2, -rh / 2, rw, rh, rh * 0.5);
-            } else {
-              ctx.rect(-rw / 2, -rh / 2, rw, rh);
-            }
-            ctx.fill();
-            ctx.fillStyle = ov.color;
-            ctx.fillText(ov.content, 0, 0);
-          } else {
-            ctx.fillStyle = ov.color;
-            ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-            ctx.lineWidth = Math.max(1, fontPx * 0.06);
-            ctx.strokeText(ov.content, 0, 0);
-            ctx.fillText(ov.content, 0, 0);
-          }
-        } else {
-          ctx.font = `${fontPx}px sans-serif`;
-          ctx.fillText(ov.content, 0, 0);
-        }
-        ctx.restore();
+      // Asked again before it is sent. Closed: nothing is queued, and the guest keeps their work.
+      if ((await cameraTakesShotsNow()) === false) {
+        setShut(true);
+        setOfferPhone(true);
+        setStatus(`${CLOSED_WORDS} You can keep this one on your phone.`);
+        return;
       }
-
-      const blob: Blob | null = await new Promise((res) =>
-        canvas.toBlob((b) => res(b), 'image/jpeg', 0.9),
-      );
-      if (!blob) throw new Error('export_failed');
-
+      const blob = await compose();
       // Saved on this phone FIRST, then sent by the page's one uploader; the
       // answer arrives as an uploader event (below), keyed by this shot's id.
       const id = newClientCaptureId();
@@ -345,7 +377,21 @@ export function KwentoDecorator({
     } finally {
       setSaving(false);
     }
-  }, [overlays, style, eventId, uploadOwner]);
+  }, [compose, eventId, uploadOwner]);
+
+  const keepOnPhone = useCallback(async () => {
+    setSaving(true);
+    try {
+      const blob = await compose();
+      const r = await saveFileToDevice(new File([blob], 'decorated-photo.jpg', { type: 'image/jpeg' }));
+      if (r === 'dismissed') return;
+      setStatus(r === 'expired' ? 'Your photo is ready. Tap once more to save it.' : r === 'failed' ? 'Couldn’t save it to your phone. Please try again.' : 'Saved to your phone.');
+    } catch {
+      setStatus('Couldn’t save it to your phone. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }, [compose]);
 
   useEffect(
     () => papicUploader().register({ lane: 'guest', eventId, ownerTag: uploadOwner }),
@@ -366,17 +412,21 @@ export function KwentoDecorator({
         setDone(true);
         setStatus('Saved to the hosts’ Memories ✨');
       } else if (e.type === 'credits') {
+        setOfferPhone(true);
         setStatus('This event’s photos have run out — this one waits on your phone until the hosts add more.');
       } else if (e.type === 'kept') {
         // Nothing about their photo is wrong — and it stays on the phone.
+        if (e.code !== 'terms_required') setOfferPhone(true);
         if (e.code === 'terms_required') {
           setStatus('Please accept the photo terms on the camera page first — this photo waits on your phone.');
           setTermsRequired(true);
         } else {
-          setStatus(e.code === 'event_put_away' ? EVENT_PUT_AWAY_CAPTURE_COPY : 'Not sent yet — this photo stays on your phone.');
+          if (e.code === 'guest_capture_closed') setShut(true);
+          setStatus(e.code === 'guest_capture_closed' ? `${CLOSED_WORDS} You can keep this one on your phone.` : e.code === 'event_put_away' ? EVENT_PUT_AWAY_CAPTURE_COPY : 'Not sent yet — this photo stays on your phone.');
         }
       } else if (e.type === 'refused') {
-        setStatus('Couldn’t save that photo — the event didn’t accept it.');
+        setOfferPhone(true);
+        setStatus('The event didn’t take that photo. You can keep it on your phone.');
       }
     });
   }, []);
@@ -437,7 +487,11 @@ export function KwentoDecorator({
           Add stickers, text, and a filter, then save it to {eventName}&rsquo;s Memories.
         </p>
 
-        {!photoUrl ? (
+        {!photoUrl && shut ? (
+          <p role="status" data-decorate-closed="" className="mt-6 text-base text-ink/80">
+            {CLOSED_WORDS}
+          </p>
+        ) : !photoUrl ? (
           <label className="mt-6 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/20 bg-surface px-6 py-16 text-center hover:border-terracotta/50">
             <ImagePlus aria-hidden className="h-8 w-8 text-terracotta" strokeWidth={1.75} />
             <span className="text-sm font-medium text-ink/80">Choose a photo</span>
@@ -625,6 +679,7 @@ export function KwentoDecorator({
             </p>
 
             {/* No spinner: while it works the button says the step (`busy`, the house pending word). */}
+            {shut ? null : (
             <ActionButton
               tone="brand"
               main
@@ -635,10 +690,22 @@ export function KwentoDecorator({
               onClick={save}
               className="mt-5 w-full"
             />
+            )}
             {status ? (
               <p className={`mt-2 text-center text-sm ${done ? 'text-success-600' : 'text-ink/70'}`}>
                 {status}
               </p>
+            ) : null}
+            {offerPhone && !done ? (
+              <ActionButton
+                tone={shut ? 'brand' : 'neutral'}
+                main
+                icon={Share}
+                label="Save to my phone"
+                busy={saving ? 'Saving…' : null}
+                onClick={() => void keepOnPhone()}
+                className="mt-3 w-full"
+              />
             ) : null}
             {termsRequired && !done ? (
               <Link

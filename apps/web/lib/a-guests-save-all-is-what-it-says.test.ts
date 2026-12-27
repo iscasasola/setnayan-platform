@@ -132,6 +132,21 @@ test('more than the list holds: the newest, and it says there are older ones', a
   assert.deepEqual([(await read())!.items.length, (await read())!.more], [500, true]);
 });
 
+test('the camera’s "Save to Photos" saves what I took, in the same size, by the same address', async () => {
+  set('papic_guest_captures', [row('mine'), row('late', { full_res_dropped_at: '2027-03-09' }), row('of-me', by('g-other'))], [{ source_id: 'of-me' }]);
+  const { readOwnSaveCopies } = need('./papic-own-save-copies') as typeof import('./papic-own-save-copies');
+  db.papic_guest_captures = db.papic_guest_captures!.map((r) => ({ ...r, client_capture_id: r.guest_id === ME ? `phone-${r.capture_id as string}` : null }));
+  const all = (await list())!.filter((i) => i.mine);
+  const copies = (await readOwnSaveCopies('ev-1', ME))!;
+  assert.ok(all.length > 1 && all.some((i) => i.full));
+  assert.deepEqual(copies.map((c) => [c.url, c.full, c.media]), all.map((i) => [i.url, i.full, i.media]));
+  for (const c of copies) assert.equal(c.clientId, all.find((i) => i.key.endsWith(`:${c.id}`))!.key.startsWith('papic_guest') ? `phone-${c.id}` : null);
+  for (const t of ['guests', 'papic_guest_captures', 'papic_photos', 'blur']) {
+    refused = new Set([t]);
+    assert.equal(await readOwnSaveCopies('ev-1', ME), null, t);
+  }
+});
+
 test('a video of mine is the web copy; one without it, or that needs a blur, is not counted', async () => {
   const clip = { photo_type: 'clip', media_type: 'clip', clip_web_r2_key: 'web copy' };
   for (const lane of LANES) {

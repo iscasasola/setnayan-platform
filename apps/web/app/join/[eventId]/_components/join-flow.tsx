@@ -23,6 +23,7 @@ import { REPLIES_HAVE_CLOSED, REPLY_WINDOW_EVENT_COLUMNS, replyWindowWords } fro
 import { replyWindowOfRow } from '@/lib/reply-window.server';
 import { actionButtonClass } from '@/components/action-button-class';
 import { InfoTip } from '@/app/_components/info-tip';
+import { rowsAtAddress } from '@/lib/same-address';
 
 /*
   🔴 THESE WERE A MODULE CONSTANT SAYING "the couple" ON EVERY EVENT TYPE, and
@@ -260,17 +261,13 @@ export async function JoinFlow({
 
   // The couple recorded THIS account's email on a guest they put on the list →
   // one press opens their invitation (the inbox is the proof; a name never is).
-  const { data: seeded } = accountEmail
-    ? await admin
-        .from('guests')
-        .select('guest_id')
-        .eq('event_id', eventId)
-        .eq('entry_source', 'host_seeded')
-        .ilike('email', accountEmail)
-        .is('deleted_at', null)
-        .limit(1)
-        .maybeSingle()
-    : { data: null };
+  const seededRead = await rowsAtAddress(
+    admin.from('guests').select('guest_id, email').eq('event_id', eventId).eq('entry_source', 'host_seeded').is('deleted_at', null),
+    'email',
+    accountEmail ?? '',
+  );
+  if (seededRead.error) console.error('[supabase-error] join-flow · from:guests.select', seededRead.error);
+  const seeded = seededRead.rows[0] ?? null;
 
   // A SIGNED-IN GUEST DOES NOT RETYPE THEIR NAME (owner 2026-09-25). The account
   // already carries it — the profile's display name first, then whatever

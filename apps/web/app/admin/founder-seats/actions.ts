@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { adminCanRefusal } from '@/lib/admin/can.server';
 import { FOUNDER_SEAT_CAP } from '@/lib/founder-seats';
+import { rowsAtAddress, theOnly } from '@/lib/same-address';
 
 /**
  * Admin server actions for founder seats (owner-locked 2026-07-16 · migration
@@ -36,17 +37,14 @@ export async function grantFounderSeat(formData: FormData) {
   const label = String(formData.get('label') ?? '').trim() || null;
   if (!email || !email.includes('@')) fail('Enter the account email to grant a seat to.');
 
-  // A8·A-6: an EXACT, any-case match — `_` and `%` are wildcards to ilike, so they are escaped (as addAdminOp does);
+  // A8·A-6: an EXACT, any-case match — `_` and `%` are wildcards to ilike, so the address is compared whole (as addAdminOp does);
   // a near-match account must never be granted every paid feature. A refused read says so, never "no account".
-  const { data: target, error: targetErr } = await admin
-    .from('users')
-    .select('user_id, email')
-    .ilike('email', email.replace(/[\\%_]/g, (c) => `\\${c}`))
-    .maybeSingle();
+  const { rows, error: targetErr } = await rowsAtAddress(admin.from('users').select('user_id, email'), 'email', email);
   if (targetErr) {
     fail('Couldn’t look that email up just now, so no seat was granted. Try again.');
     return;
   }
+  const target = theOnly(rows);
   if (!target) {
     fail(`No Setnayan account found for ${email} — they need to sign up first.`);
     return;

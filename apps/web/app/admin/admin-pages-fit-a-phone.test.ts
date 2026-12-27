@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { TemplateNums } from '@/app/_components/template-rows';
+import { TemplateNums, TemplateRow } from '@/app/_components/template-rows';
 import { stripComments } from '@/lib/strip-comments';
 
 // The JSX runtime under `tsx --test` reads a global React.
@@ -53,4 +53,19 @@ test('money numbers in one frame never print over each other on a phone', () => 
   const html = (value: string) => renderToStaticMarkup(createElement(TemplateNums, { items: [1, 2, 3, 4].map((n) => ({ label: `n${n}`, value })) }));
   assert.match(html('₱5,998.00'), /grid-cols-2/);
   assert.doesNotMatch(html('12'), /grid-cols-2/);
+});
+
+test('a stacked row: on a phone the chip and button drop under a name that shows whole', () => {
+  const html = renderToStaticMarkup(createElement(TemplateRow, { title: 'Sample Flowers', line: 'Ana', right: 'x', stack: true }));
+  assert.match(html, /max-sm:flex-wrap/);
+  assert.match(html, /max-sm:basis-full/);
+  assert.equal((html.match(/truncate max-sm:whitespace-normal/g) ?? []).length, 2, 'the name or the line is still cut with … on a phone');
+  const plain = renderToStaticMarkup(createElement(TemplateRow, { title: 'Sample Flowers', right: 'x' }));
+  assert.doesNotMatch(plain, /max-sm:/, 'a row that did not ask for it changed');
+});
+
+test('Fees owed and Paid fees: rows with a chip and a button stack on a phone', () => {
+  for (const f of ['page.tsx', 'paid-fees-section.tsx']) {
+    assert.match(src(`app/admin/booking-fees/${f}`), /data=\{[cr]\.charge_id\}\s+stack\b/, f);
+  }
 });

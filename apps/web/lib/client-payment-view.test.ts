@@ -9,7 +9,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { clientPaymentView } from './client-payment-view';
+import { bookingMoney } from './vendor-cashflow';
 import { priceSummaryOf } from './price-summary';
 import type { StepperInstallment } from './vendor-service-payment-schedules';
 
@@ -61,4 +64,26 @@ test('5 · B2-E refunds the shop gave: Paid drops by them, To collect is Agreed 
   assert.deepEqual(clientPaymentView({ steps, clearedAt: null, ledgerMoney: NO_LEDGER, ledgerUnreadable: false, today: '2026-11-07', refundedPhp: 0 }), none, 'no refund changed a figure');
   const unread = clientPaymentView({ steps, clearedAt: null, ledgerMoney: NO_LEDGER, ledgerUnreadable: false, today: '2026-11-07', refundedPhp: null });
   assert.equal(unread.partial, true, 'a refused refunds read drew a Paid figure that ignores them, silently');
+});
+
+test('no plan: a payment they logged is "to confirm", as one sum, and never "to collect"', () => {
+  const row = (seq: number, label: string, amount_php: number, confirmed = false) =>
+    ({ event_vendor_id: 'v', event_id: 'e', event_name: 'E', event_date: null, seq, label, amount_php, due_date: null, confirmed });
+  const next = (rows: ReturnType<typeof row>[]) =>
+    clientPaymentView({ steps: null, clearedAt: null, ledgerMoney: bookingMoney(rows, 'e', 'v'), ledgerUnreadable: false, today: '2026-11-07' }).next;
+  const waits = ' · awaiting your confirmation';
+  const one = next([row(1001, `Payment${waits}`, 3000), row(9999, 'Balance', 77000)]);
+  assert.deepEqual([one?.amountPhp, one?.name, one?.check, one?.dueText], [3000, 'Payment', true, null]);
+  const two = next([row(1001, `Deposit${waits}`, 20000), row(1002, `Payment${waits}`, 3000), row(9999, 'Balance', 57000)]);
+  assert.deepEqual([two?.amountPhp, two?.name, two?.check], [23000, '2 payments', true]);
+  const left = next([row(1001, 'Payment', 3000, true), row(9999, 'Balance', 77000)]);
+  assert.deepEqual([left?.amountPhp, left?.name, left?.check], [77000, 'Balance', false], 'what is left is still to collect');
+});
+
+test('🔗 the numbers the ledger counts by are the ones the database gives', () => {
+  const dir = join(process.cwd(), '../../supabase/migrations');
+  const last = readdirSync(dir).sort().filter((f) => f.endsWith('.sql') && readFileSync(join(dir, f), 'utf8').includes('FUNCTION public.vendor_payday_installments')).pop()!;
+  const sql = readFileSync(join(dir, last), 'utf8');
+  assert.match(sql, /\(1000 \+ row_number\(\)/);
+  assert.match(sql, /SELECT 9999, 'Balance'/);
 });

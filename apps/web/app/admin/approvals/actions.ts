@@ -38,6 +38,7 @@ import { emailTwoStepReset, resetTwoStepFor } from '@/lib/auth/two-step-reset.se
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
+import { rowsAtAddress, theOnly } from '@/lib/same-address';
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 async function audit(
@@ -89,11 +90,9 @@ export async function requestPrivilegedGrant(formData: FormData) {
 
   const admin = createAdminClient();
 
-  const { data: target } = await admin
-    .from('users')
-    .select('user_id, email')
-    .ilike('email', targetEmail.trim())
-    .maybeSingle();
+  const { rows, error: readErr } = await rowsAtAddress(admin.from('users').select('user_id, email'), 'email', targetEmail);
+  if (readErr) throw new Error('Could not look that email up just now, so no request was made. Try again.');
+  const target = theOnly(rows);
   if (!target) throw new Error('No Setnayan account with that email');
   // Hardening: an admin can't initiate a privileged grant for their OWN
   // account. Not a four-eyes bypass (a different admin still approves), but it

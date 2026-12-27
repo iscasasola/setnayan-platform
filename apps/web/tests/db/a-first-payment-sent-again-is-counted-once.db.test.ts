@@ -303,9 +303,7 @@ async function feeStory(feeAt: 'yes' | 'ruling', paid: boolean, later: boolean):
   const first = await recordFirst(b);
   await back(first, 20);
   await refuseFirst(b);
-  // Only the clock moves: one refusal, still open, so the history of closed ones stays as it was.
   await db.query(`UPDATE public.event_vendors SET deposit_declined_at = NOW() - INTERVAL '15 days' WHERE vendor_id = $1`, [b.id]);
-  await db.query(`DELETE FROM public.event_vendor_deposit_refusals WHERE event_vendor_id = $1`, [b.id]);
   if (later) {
     const second = await log(b, 7000, 0);
     await back(second, 10);

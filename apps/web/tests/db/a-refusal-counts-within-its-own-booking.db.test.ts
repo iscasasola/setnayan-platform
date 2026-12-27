@@ -141,6 +141,37 @@ test('within one booking the same amount sent again is still found, and is not c
   assert.equal(await stands(old), 'paid_again');
 });
 
+/** Every way a "Not received" on the first payment ends while the booking goes on, with the word the history keeps for it. */
+const endings: Array<[string, (w: World) => Promise<unknown>]> = [
+  ['couple_resent', (w) => run(null, `SELECT public.resend_vendor_deposit($1, $2)`, [w.v, w.couple])],
+  ['supplier_confirmed', confirm],
+  ['setnayan_ruled_it_stands', async (w) => run(await admin(), `SELECT public.settle_vendor_deposit_dispute($1, 'payment_stands', 'It arrived')`, [w.v])],
+  ['later_payment_counts', async (w) => {
+    const later = await logged(w.event, w.v, 9_000);
+    await asLeft(`UPDATE public.event_vendor_payments SET vendor_confirmed_at = now() WHERE payment_id = $1`, [later]);
+    await run(await admin(), `SELECT public.settle_vendor_deposit_dispute($1, 'payment_stands', 'The later one counts')`, [w.v]);
+  }],
+  // No function of the app writes this one: the server clearing the mark by hand.
+  ['cleared_by_service', (w) => run(null, `UPDATE public.event_vendors SET deposit_declined_at = NULL, deposit_decline_reason = NULL, deposit_declined_by_user_id = NULL WHERE vendor_id = $1`, [w.v])],
+];
+for (const [word, end] of endings) {
+  test(`the first payment's refusal ends (${word}) while the booking goes on: another payment sent again is still found`, async () => {
+    const w = await booked('not received');
+    const second = await logged(w.event, w.v, 5_000);
+    await refuse(second);
+    await end(w);
+    assert.deepEqual((await set<{ c: string }>(`SELECT closed_by AS c FROM public.event_vendor_deposit_refusals WHERE event_vendor_id = $1`, [w.v])).map((x) => x.c), [word]);
+    await logged(w.event, w.v, 5_000);
+    assert.equal(await again(second), 1);
+    assert.equal(await stands(second), 'paid_again');
+  });
+}
+
+test('only the step that sets a payment aside writes the word the new booking is told by', async () => {
+  const writers = (await set<{ f: string }>(`SELECT proname AS f FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND prosrc LIKE '%set_aside''%' ORDER BY 1`)).map((x) => x.f);
+  assert.deepEqual(writers, ['refused_payments_sent_again', 'set_aside_first_payment_not_received']);
+});
+
 for (const ask of [true, false]) {
   test(`a package ${ask ? 'that was asked for' : 'booked without an ask'}: every line begins with the package`, async () => {
     const w = await booked('not received');

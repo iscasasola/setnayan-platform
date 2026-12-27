@@ -39,7 +39,7 @@ AS $function$
                       OR (line.event_vendor_package_id = ev.event_vendor_package_id AND line.package_role IS DISTINCT FROM 'covered')),
                  (SELECT b.created_at FROM public.event_vendor_packages b WHERE b.booking_id = ev.event_vendor_package_id),
                  (SELECT MAX(h.closed_at) FROM public.event_vendor_deposit_refusals h
-                   WHERE h.event_vendor_id = ev.vendor_id AND h.closed_by = 'cleared_by_service')) AS at
+                   WHERE h.event_vendor_id = ev.vendor_id AND h.closed_by = 'set_aside')) AS at
       ) began ON TRUE
      WHERE p.payment_id = ANY (p_payment_ids)
        AND p.vendor_confirmed_at IS NULL

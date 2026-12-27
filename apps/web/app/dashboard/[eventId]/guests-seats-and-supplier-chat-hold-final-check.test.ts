@@ -51,11 +51,11 @@ test('A2-G1: the Suppliers page draws no Book door at all — a set books nothin
   assert.match(src('app/dashboard/[eventId]/vendors/_components/sets-sheet.tsx'), /use: applyBuildToWorking/);
 });
 
-test('A2-G4: the stored payment notes read as "reservation fee" and "supplier"; other notes pass through', () => {
+test('A2-G4: the stored payment notes read as "first payment" and "supplier"; other notes pass through', () => {
   const lock = 'Downpayment (lock · awaiting ' + 'vendor confirmation)';
   const held = 'Deposit (date held · awaiting ' + 'vendor confirmation)';
-  assert.equal(paymentNoteWords(lock), 'Reservation fee · waiting for the supplier to confirm');
-  assert.equal(paymentNoteWords(held), 'Reservation fee · date held · waiting for the supplier to confirm');
+  assert.equal(paymentNoteWords(lock), 'First payment · waiting for the supplier to confirm');
+  assert.equal(paymentNoteWords(held), 'First payment · date held · waiting for the supplier to confirm');
   assert.equal(paymentNoteWords('Paid the band in cash'), 'Paid the band in cash');
   assert.match(
     src('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx'),

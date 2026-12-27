@@ -63,6 +63,8 @@ async function asSession(sql: string): Promise<string> {
 
 test('a query that names the code is refused, the same query without it is not', async () => {
   assert.equal(await asSession('SELECT guest_id, first_name, rsvp_status FROM public.guests LIMIT 1'), 'ok');
+  // Both desks and the prints sort by it: people of one surname in the order they were added.
+  assert.equal(await asSession('SELECT guest_id, last_name FROM public.guests ORDER BY last_name, id LIMIT 1'), 'ok');
   assert.equal(await asSession('SELECT guest_id, qr_token FROM public.guests LIMIT 1'), '42501');
   assert.equal(await asSession("SELECT guest_id FROM public.guests WHERE qr_token = 'x'"), '42501');
   assert.equal(await asSession("UPDATE public.guests SET notes = notes WHERE false"), 'ok');

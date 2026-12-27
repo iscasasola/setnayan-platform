@@ -14,6 +14,7 @@ import { formatPhp } from '@/lib/php';
 import { refundDayWords, type ClientRefund } from '@/lib/client-refunds';
 import { recordClientRefund } from '../../../messages/[threadId]/pay-confirm-actions';
 import { DatesRow } from '../../../customers/_components/dates-row';
+import { typedPesos } from '@/lib/read-pesos';
 
 /** A refund row as the Payment page draws it — the record plus its proof's display link (null when none / not servable). */
 export type ClientRefundView = ClientRefund & { proofUrl: string | null };
@@ -115,7 +116,7 @@ export function ClientRefunds({
     }
   }
 
-  const peso = Number(amount.replace(/[^\d.]/g, ''));
+  const peso = typedPesos(amount);
   const ready = Number.isFinite(peso) && peso > 0 && reason.trim().length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(on) && !uploading;
 
   async function save() {
@@ -211,7 +212,7 @@ export function ClientRefunds({
           <p className="text-[13px] text-ink/65">Money you gave back to {clientName}. No money moves here — it is your record.</p>
           <div ref={rowsRef}>
             <FormRows width="wide">
-              <TypedRow name="Amount" value={amount} amount required empty="How much" fieldName="amount_php" data="client-refund-amount" onKeep={(t) => setAmount(t)} />
+              <TypedRow name="Amount" value={amount} amount centavos required empty="How much" fieldName="amount_php" data="client-refund-amount" onKeep={(t) => setAmount(t)} />
               <DateRow name="The day" value={on} today={manilaToday()} max={manilaToday()} empty="Pick the day" data="client-refund-day" onKeep={(d) => setOn(d)} />
               <TypedRow
                 name="Why"

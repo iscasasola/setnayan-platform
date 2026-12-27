@@ -7,6 +7,7 @@
  * A refused or failed read returns `{ ok: false }` and the card says "Couldn't load" — never an empty card, never ₱0.
  * The one write (the hosts confirming a handover) is the SHIPPED `acknowledgeHandover` action.
  */
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { MAIN_LINE_FACTS, mainLineOf } from '@/lib/package-part';
 import { createClient } from '@/lib/supabase/client';
 import { TASK_COLUMNS } from '@/lib/schedule-chapters';
@@ -178,15 +179,13 @@ export async function loadReview(threadId: string, viewer: 'vendor' | 'couple'):
   if (error) return refused('review · row', error);
   let writeHref: string | null = null;
   if (viewer === 'couple') {
-    const { data: ev, error: evErr } = await supabase
-      .from('event_vendors')
-      .select('vendor_id')
-      .eq('event_id', t.event_id)
-      .eq('marketplace_vendor_id', t.vendor_profile_id)
-      .limit(1)
-      .maybeSingle();
+    const { row, error: evErr } = await readShopsMainLine<{ vendor_id: string }>(
+      supabase,
+      { eventId: t.event_id, vendorProfileId: t.vendor_profile_id },
+      'vendor_id',
+    );
     if (evErr) return refused('review · booking', evErr);
-    const id = (ev as { vendor_id: string } | null)?.vendor_id;
+    const id = row?.vendor_id;
     writeHref = id ? `/dashboard/${t.event_id}/vendors/${id}/review` : null;
   }
   const r = data as { rating_overall: number; body: string | null } | null;

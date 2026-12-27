@@ -37,6 +37,8 @@ import {
   type ChangeArea,
   type ProposeInput,
 } from '@/lib/change-requests';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
+import { LET_IN_CHECK_FAILED } from '@/lib/let-in-first';
 
 export type ChangeRequestOp =
   | { op: 'propose'; input: ProposeInput; note?: string | null }
@@ -140,6 +142,18 @@ export async function changeRequestAction(eventId: string, req: ChangeRequestOp)
     if (error || !data || data.length === 0) return { ok: false, error: 'That change was already answered.' };
     touch(eventId);
     return { ok: true };
+  }
+
+  if (req.accept) {
+    const { data: asked, error: askedErr } = await supabase.from('event_change_requests').select('op, target_id').eq('change_id', req.changeId).eq('event_id', eventId).maybeSingle();
+    if (askedErr) {
+      logQueryError('changeRequest.answer.read', askedErr, { eventId }, 'graceful_degrade');
+      return { ok: false, error: LET_IN_CHECK_FAILED };
+    }
+    if (asked?.op === 'guest_edit' || asked?.op === 'seat_move') {
+      const asking = await letInFirstRefusal(createAdminClient(), eventId, [asked.target_id as string | null]);
+      if (asking) return { ok: false, error: asking };
+    }
   }
 
   const { data: answered, error } = await supabase.rpc('answer_event_change_request', {

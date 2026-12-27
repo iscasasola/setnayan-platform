@@ -1,4 +1,5 @@
 import 'server-only';
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
@@ -99,17 +100,11 @@ export async function notifyHostsOfForm(args: {
 }): Promise<void> {
   try {
     const admin = createAdminClient();
-    const [{ data: members }, { data: booking }] = await Promise.all([
+    const [{ data: members }, { row: booking }] = await Promise.all([
       admin.from('event_members').select('user_id').eq('event_id', args.eventId).eq('member_type', 'couple'),
-      admin
-        .from('event_vendors')
-        .select('vendor_id')
-        .eq('event_id', args.eventId)
-        .eq('marketplace_vendor_id', args.shop)
-        .limit(1)
-        .maybeSingle(),
+      readShopsMainLine<{ vendor_id: string }>(admin, { eventId: args.eventId, vendorProfileId: args.shop }, 'vendor_id'),
     ]);
-    const evId = (booking as { vendor_id: string } | null)?.vendor_id ?? null;
+    const evId = booking?.vendor_id ?? null;
     const relatedUrl = evId || args.threadId ? supplierQuestionsHref(args.eventId, evId, args.threadId ?? '') : null;
     const shopName = args.shopName?.trim() || 'Your supplier';
     for (const m of (members ?? []) as { user_id: string | null }[]) {

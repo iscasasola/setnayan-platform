@@ -5,7 +5,7 @@ import { Check, ChevronRight, Image as ShotGlyph, RotateCcw, RotateCw, Trash2 } 
 import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu, type PickOption } from '../../website/editor/_components/pick-menu';
-import { cleanGiftAmount } from '@/lib/gift-record';
+import { cleanGiftAmount, giftAmountWrong } from '@/lib/gift-record';
 import { formatPhp } from '@/lib/php';
 import { STUDIO_DONE_BUTTON } from '@/lib/studio-skin';
 import {
@@ -243,7 +243,7 @@ export function OpenGift({
   const keep = async (): Promise<boolean> => {
     const next = cleanGiftAmount(typed);
     if (next === undefined) {
-      setRefused(GIFT_AMOUNT_NOT_A_NUMBER);
+      setRefused(typed.trim() === '' ? GIFT_AMOUNT_NOT_A_NUMBER : giftAmountWrong(typed));
       return false;
     }
     if (next === kept.current) return true;
@@ -271,6 +271,46 @@ export function OpenGift({
             {when}
           </span>
         ) : null
+      }
+      refused={refused}
+      foot={
+        <div data-wish-sheet-foot="gift" className={FOOT}>
+          {gift.removed ? (
+            <ActionButton
+              tone="neutral"
+              icon={RotateCcw}
+              label="Put it back"
+              className="w-full"
+              data-testid="gift-put-back"
+              onClick={async () => {
+                setRefused(null);
+                const said = await onRemove(false);
+                if (said) setRefused(said);
+                else onClose();
+              }}
+            />
+          ) : (
+            /* Two taps: the first only asks. */
+            <ActionButton
+              tone="danger"
+              icon={Trash2}
+              label={asked ? 'Remove it?' : 'Remove'}
+              className="w-full"
+              data-testid={asked ? 'gift-remove-asked' : 'gift-remove'}
+              onClick={async () => {
+                if (!asked) {
+                  setAsked(true);
+                  return;
+                }
+                setRefused(null);
+                const said = await onRemove(true);
+                if (said) setRefused(said);
+                else onClose();
+              }}
+            />
+          )}
+          <ActionButton tone="neutral" main icon={Check} label="Done" className="w-full" data-testid="gift-done" onClick={() => void close()} />
+        </div>
       }
     >
       <div data-gift-open-shot={shot.state} className="mt-3 flex min-h-24 flex-col items-center justify-center gap-2 overflow-hidden rounded-md border border-ink/10 bg-raised">
@@ -327,7 +367,7 @@ export function OpenGift({
                 data-gift-field="amount"
                 inputMode="numeric"
                 value={typed}
-                onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
+                onChange={(e) => setTyped(e.target.value)}
                 onBlur={() => void keep()}
                 className={`${FIELD} pl-8`}
               />
@@ -354,48 +394,6 @@ export function OpenGift({
       )}
 
       <p className="pt-3.5 text-[12.5px] leading-snug text-ink/70">{GIFT_SHOT_IS_NOT_MONEY}</p>
-      {refused ? (
-        <p role="alert" data-gift-refused="" className="pt-2 text-[14px] text-terracotta-700">
-          {refused}
-        </p>
-      ) : null}
-      <div data-wish-sheet-foot="gift" className={FOOT}>
-        {gift.removed ? (
-          <ActionButton
-            tone="neutral"
-            icon={RotateCcw}
-            label="Put it back"
-            className="w-full"
-            data-testid="gift-put-back"
-            onClick={async () => {
-              setRefused(null);
-              const said = await onRemove(false);
-              if (said) setRefused(said);
-              else onClose();
-            }}
-          />
-        ) : (
-          /* Two taps: the first only asks. */
-          <ActionButton
-            tone="danger"
-            icon={Trash2}
-            label={asked ? 'Remove it?' : 'Remove'}
-            className="w-full"
-            data-testid={asked ? 'gift-remove-asked' : 'gift-remove'}
-            onClick={async () => {
-              if (!asked) {
-                setAsked(true);
-                return;
-              }
-              setRefused(null);
-              const said = await onRemove(true);
-              if (said) setRefused(said);
-              else onClose();
-            }}
-          />
-        )}
-        <ActionButton tone="neutral" main icon={Check} label="Done" className="w-full" data-testid="gift-done" onClick={() => void close()} />
-      </div>
     </WishSheet>
   );
 }

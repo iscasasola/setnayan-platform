@@ -1,5 +1,6 @@
 'use server';
 
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
@@ -103,19 +104,13 @@ export async function sendQuestionsToEvent(
   // 3 · tell the hosts, in the app only.
   try {
     const admin = createAdminClient();
-    const [{ data: members }, { data: booking }] = await Promise.all([
+    const [{ data: members }, { row: booking }] = await Promise.all([
       admin.from('event_members').select('user_id').eq('event_id', thread.event_id).eq('member_type', 'couple'),
-      admin
-        .from('event_vendors')
-        .select('vendor_id')
-        .eq('event_id', thread.event_id)
-        .eq('marketplace_vendor_id', profile.vendor_profile_id)
-        .limit(1)
-        .maybeSingle(),
+      readShopsMainLine<{ vendor_id: string }>(admin, { eventId: thread.event_id, vendorProfileId: profile.vendor_profile_id }, 'vendor_id'),
     ]);
     const relatedUrl = supplierQuestionsHref(
       thread.event_id,
-      (booking as { vendor_id: string } | null)?.vendor_id ?? null,
+      booking?.vendor_id ?? null,
       thread.thread_id,
     );
     for (const m of (members ?? []) as { user_id: string | null }[]) {

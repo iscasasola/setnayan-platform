@@ -368,10 +368,10 @@ test('amount-only: whole-peso round-trip is exact for everything the field can a
     const centavos = parseAmountInput(typed);
     assert.equal(parseAmountInput(formatAmountInput(centavos)), centavos, `₱${typed}`);
   }
-  // Leading zeros and junk are normalised, never guessed at.
+  // Leading zeros are normalised; what is no amount is none, never a guess.
   assert.equal(parseAmountInput('000080000'), 8_000_000);
   assert.equal(groupThousands('000080000'), '80,000');
-  assert.equal(parseAmountInput('₱8,0a0b0'), 800_000);
+  assert.equal(parseAmountInput('₱8,0a0b0'), 0);
 });
 
 /* ────────────────────────────────────────────────────────────────────────── */

@@ -17,8 +17,9 @@
  * Pure. Held by `lib/a-save-never-resets-the-screen.test.ts`.
  */
 
-/** `note` — a landed save that still has something to say ("2 not coming were left as they were"). */
-export type StayResult = { ok: true; note?: string; picked?: PickedAnswer } | { ok: false; error: string };
+/** `note` — a landed save that still has something to say ("2 not coming were left as they were"). `leftOut` — the ids it did
+ *  not touch, for a screen that holds their names (`savedForWords`, lib/let-in-first.ts). */
+export type StayResult = { ok: true; note?: string; leftOut?: string[]; picked?: PickedAnswer } | { ok: false; error: string };
 
 /**
  * ✋ A MANY-PHOTO PRESS'S ANSWER (long-press select, owner 3 Dec 2026): an action that takes `back=select` answers
@@ -49,6 +50,8 @@ export type StayWords = {
   refuse?: (q: URLSearchParams, path: string) => string | null;
   /** A landed save's own line (the page's banner for a partial result), or `null`. */
   note?: (q: URLSearchParams) => string | null;
+  /** The ids a landed save left as they were, or none. */
+  leftOut?: (q: URLSearchParams) => string[];
   /** `?<key>error=<code>` → the sentence for that code (falls back to `NOTHING_CHANGED`). */
   say?: Readonly<Record<string, string>>;
   /** The screens a press may stay on (a path prefix, or a pattern for the whole path); anything else navigates — a
@@ -94,5 +97,6 @@ export function inPlaceAnswer(url: string, words: StayWords): StayResult | 'navi
     if (v === 'error' || v === 'failed') return { ok: false, error: NOTHING_CHANGED };
   }
   const note = words.note?.(q);
-  return note ? { ok: true, note } : { ok: true };
+  const leftOut = words.leftOut?.(q) ?? [];
+  return { ok: true, ...(note ? { note } : {}), ...(leftOut.length > 0 ? { leftOut } : {}) };
 }

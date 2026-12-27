@@ -39,3 +39,8 @@ test('the page prints the mapped words, never the address bar', () => {
   assert.match(page, /const errorMessage = sponsorErrorWords\(search\.error\)/);
   assert.doesNotMatch(page, /\{search\.error\}/);
 });
+
+test('a save made on the page itself says the same sentence, never the key', () => {
+  const door = stripComments(readFileSync(join(here, '..', '..', '..', '_actions', 'stay-registry', 'sponsors.ts'), 'utf8'));
+  assert.match(door, /refuse: \(q\) => sponsorErrorWords\(q\.get\('error'\)\)/);
+});

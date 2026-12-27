@@ -22,6 +22,7 @@ import {
   WISH_SHEET_KEEPS,
   aWayToGiveIsOn,
   cleanWishPrice,
+  wishPriceWrong,
   giftTotals,
   giftWhenLine,
   giftsSentLine,
@@ -596,9 +597,7 @@ export function StudioWishList({
       ) : null}
 
       {sheet?.kind === 'add' ? (
-        <WishSheet title="Add an item" titleId="wish-add-title" onClose={() => setSheet(null)}>
-          <AddWish eventId={eventId} seed={addSeed} refused={addSeed ? error : null} onNotNow={() => setSheet(null)} onAdd={(draft) => void addWish(draft)} />
-        </WishSheet>
+        <AddWish eventId={eventId} seed={addSeed} refused={addSeed ? error : null} onNotNow={() => setSheet(null)} onAdd={(draft) => void addWish(draft)} />
       ) : null}
 
       {open ? (
@@ -698,7 +697,7 @@ function WishFields({
             data-wish-field="price"
             inputMode="numeric"
             value={draft.price}
-            onChange={(e) => set({ price: e.target.value.replace(/[^\d]/g, '').slice(0, 9) })}
+            onChange={(e) => set({ price: e.target.value })}
             onBlur={onLeave}
             placeholder="any amount"
             className={`${FIELD} pl-8`}
@@ -759,29 +758,31 @@ function AddWish({
   const [unnamed, setUnnamed] = useState(false);
   const said = unnamed ? 'Give it a name.' : refused;
   return (
-    <>
+    <WishSheet
+      title="Add an item"
+      titleId="wish-add-title"
+      onClose={onNotNow}
+      refused={said}
+      foot={
+        <div data-wish-sheet-foot="add" className={FOOT}>
+          <ActionButton tone="neutral" icon={X} label="Not now" className="w-full" data-testid="wish-not-now" onClick={onNotNow} />
+          <ActionButton
+            tone="brand"
+            main
+            icon={Plus}
+            label="Add it"
+            className="w-full"
+            data-testid="wish-add-it"
+            onClick={() => {
+              if (draft.name.trim() === '') setUnnamed(true);
+              else onAdd(draft);
+            }}
+          />
+        </div>
+      }
+    >
       <WishFields eventId={eventId} draft={draft} set={(p) => setDraft((d) => ({ ...d, ...p }))} photoUrl={null} onPhoto={(photo) => setDraft((d) => ({ ...d, photo }))} />
-      {said ? (
-        <p role="alert" className="pt-3 text-[14px] text-terracotta-700">
-          {said}
-        </p>
-      ) : null}
-      <div data-wish-sheet-foot="add" className={FOOT}>
-        <ActionButton tone="neutral" icon={X} label="Not now" className="w-full" data-testid="wish-not-now" onClick={onNotNow} />
-        <ActionButton
-          tone="brand"
-          main
-          icon={Plus}
-          label="Add it"
-          className="w-full"
-          data-testid="wish-add-it"
-          onClick={() => {
-            if (draft.name.trim() === '') setUnnamed(true);
-            else onAdd(draft);
-          }}
-        />
-      </div>
-    </>
+    </WishSheet>
   );
 }
 
@@ -818,8 +819,9 @@ function OpenWish({
   const keep = async (next: Draft = draft): Promise<boolean> => {
     const send = { ...next, name: next.name.trim() === '' ? kept.current.name : next.name };
     if (sameDraft(send, kept.current)) return true;
-    if (cleanWishPrice(send.price) === undefined) {
-      setRefused('Type the price as a number, or leave it empty for any amount.');
+    const wrongPrice = wishPriceWrong(send.price);
+    if (wrongPrice) {
+      setRefused(wrongPrice);
       return false;
     }
     setRefused(null);
@@ -847,6 +849,24 @@ function OpenWish({
             {pill}
           </span>
         ) : null
+      }
+      refused={refused ? `${refused} Nothing else was changed.` : null}
+      foot={
+        <div data-wish-sheet-foot="open" className={FOOT}>
+          {/* Two taps: the first only asks. */}
+          <ActionButton
+            tone="danger"
+            icon={Trash2}
+            label={asked ? 'Remove it?' : 'Remove'}
+            className="w-full"
+            data-testid={asked ? 'wish-remove-asked' : 'wish-remove'}
+            onClick={() => {
+              if (asked) onRemove();
+              else setAsked(true);
+            }}
+          />
+          <ActionButton tone="neutral" main icon={Check} label="Done" className="w-full" data-testid="wish-done" onClick={() => void close()} />
+        </div>
       }
     >
       <label htmlFor={switchId} data-wish-got-switch="" className="mt-3 flex min-h-[52px] cursor-pointer items-center justify-between gap-3">
@@ -906,26 +926,6 @@ function OpenWish({
       <p className="flex items-center justify-center gap-1 pt-3.5 text-center text-[12px] text-ink/70">
         {WISH_SHEET_KEEPS} · hold <GripVertical aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} /> in the list to reorder
       </p>
-      {refused ? (
-        <p role="alert" className="pt-2 text-[14px] text-terracotta-700">
-          {refused} Nothing else was changed.
-        </p>
-      ) : null}
-      <div data-wish-sheet-foot="open" className={FOOT}>
-        {/* Two taps: the first only asks. */}
-        <ActionButton
-          tone="danger"
-          icon={Trash2}
-          label={asked ? 'Remove it?' : 'Remove'}
-          className="w-full"
-          data-testid={asked ? 'wish-remove-asked' : 'wish-remove'}
-          onClick={() => {
-            if (asked) onRemove();
-            else setAsked(true);
-          }}
-        />
-        <ActionButton tone="neutral" main icon={Check} label="Done" className="w-full" data-testid="wish-done" onClick={() => void close()} />
-      </div>
     </WishSheet>
   );
 }

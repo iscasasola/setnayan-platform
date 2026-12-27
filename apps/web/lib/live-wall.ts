@@ -401,6 +401,9 @@ export async function ingestToWall(
 export async function guestWallMirrorActive(
   client: SupabaseClient,
   eventId: string,
+  /** Told when "no" only means the couple's choice could not be READ — the phones' feed answers an outage then, never
+   *  a refusal (a refused phone stops asking for good). The answer stays "no" for every caller. */
+  opts: { onUnread?: () => void } = {},
 ): Promise<boolean> {
   // Both halves of the couple's own card: the wall is available for this event,
   // AND there is Papic to project. eventPapicActive fails OPEN on a genuine read
@@ -424,6 +427,7 @@ export async function guestWallMirrorActive(
       .maybeSingle(),
   );
   if (error) console.error('[supabase-error] lib/live-wall.ts · from:events.select', error);
+  if (error) opts.onUnread?.();
   if (error || !data) return false;
 
   const row = data as {

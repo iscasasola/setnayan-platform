@@ -19,6 +19,7 @@ import { ChatCardShell, ChatStepCard, type ChatCardStep } from '../chat-step-car
 import { askForPaymentFromChat, loadQuoteForCard } from './card-calls';
 import { CouldNotLoad, LedgerStrip, Loading, Problem, type Read } from './card-bits';
 import { heard } from '@/lib/heard';
+import { typedPesos } from '@/lib/read-pesos';
 
 export function PaymentStepCard({
   threadId,
@@ -96,7 +97,7 @@ function PaymentSteps({
     { key: 'other', label: 'Another amount' },
   ];
   const label = pick && pick !== 'other' ? unpaid.find((r) => String(r.seq) === pick)?.label ?? 'Payment' : 'Payment';
-  const amountPhp = Number(amount.replace(/[^\d.]/g, '')) || 0;
+  const amountPhp = typedPesos(amount);
 
   const steps: ChatCardStep[] = [
     {
@@ -122,7 +123,7 @@ function PaymentSteps({
     },
     {
       title: 'How much?',
-      body: <TypedRow name="Amount" amount value={amount} empty="₱" openNow onType={setAmount} onKeep={(v) => setAmount(v)} />,
+      body: <TypedRow name="Amount" amount centavos value={amount} empty="₱" openNow onType={setAmount} onKeep={(v) => setAmount(v)} />,
       ok: amountPhp > 0,
     },
     {

@@ -69,7 +69,9 @@ import { BOOKINGS_UNCHECKED } from '@/lib/bundle-card-row';
 import { formatPhpRounded } from '@/lib/php';
 
 export type SavePackageResult =
-  | { status: 'ok'; packageId: string }
+  | { status: 'ok'; packageId: string; version?: string }
+  /** Saved in another tab since this page opened it. Nothing was written. */
+  | { status: 'changed_since' }
   | { status: 'invalid'; problems: Array<DraftProblem | BundleProblem> }
   /** 🔒 The Bundle Maker is locked for this shop (`canUse('bundleMaker')`) — the same rule the lock row draws. */
   | { status: 'locked' }
@@ -98,6 +100,8 @@ async function ensureProfile() {
 export async function savePackage(
   input: DraftPackage & {
     packageId?: string;
+    /** The saved version this page opened (`LoadedPackage.version`). */
+    openedVersion?: string;
     primary_canonical_service?: string;
     /**
      * The service CARD this package is being minted for, when it is the maker's
@@ -260,12 +264,12 @@ export async function savePackage(
     }
 
     // A booked package saves its name; an open one its lines too, all of it in one step.
-    const saved = await writePackage(supabase, vendorProfileId, packageId, { ...packageRow(input, isBundle), ...giftCols }, scope === 'full' ? input : null);
+    const saved = await writePackage(supabase, vendorProfileId, packageId, { ...packageRow(input, isBundle), ...giftCols, ...(input.openedVersion ? { opened_version: input.openedVersion } : {}) }, scope === 'full' ? input : null);
     if (saved.status !== 'ok') return saved;
 
     revalidateShopPage(vendorProfileId);
     revalidatePath('/vendor-dashboard/packages');
-    return { status: 'ok', packageId: packageId };
+    return saved;
   }
 
   // ---- CREATE ----
@@ -325,8 +329,9 @@ async function writePackage(
     p_package: row,
     p_items: lines ? lines.items : null,
   });
-  const said = (data ?? {}) as { status?: string; package_id?: string };
-  if (!error && said.status === 'ok' && said.package_id) return { status: 'ok', packageId: said.package_id };
+  const said = (data ?? {}) as { status?: string; package_id?: string; version?: string };
+  if (!error && said.status === 'ok' && said.package_id) return { status: 'ok', packageId: said.package_id, version: said.version };
+  if (!error && said.status === 'changed_since') return { status: 'changed_since' };
   if (!error && said.status === 'booked') return { status: 'frozen', changed: ['has_open_bookings'] };
   if (!error && said.status === 'not_found') return { status: 'not_found' };
   return { status: 'error', message: shopRefusal('savePackage', error ?? { message: `save_vendor_package answered ${said.status}` }, NOTHING_CHANGED) };

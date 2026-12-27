@@ -46,6 +46,7 @@ export function PhotosOfYouGallery({
   eventId,
   isLive,
   isPost,
+  keptUntil = null,
   showClaimAccountCta,
   occasion,
   eventWord,
@@ -69,6 +70,8 @@ export function PhotosOfYouGallery({
   eventId: string;
   isLive: boolean;
   isPost: boolean;
+  /** The last day the full-size files are certainly kept (`fullSizeKeptUntil`'s label), or null: no date to promise. */
+  keptUntil?: string | null;
   showClaimAccountCta: boolean;
   occasion: string;
   eventWord: string;
@@ -147,14 +150,15 @@ export function PhotosOfYouGallery({
         </p>
       </div>
 
-      {/* Post-event grace (Invite/Join v2): a no-login guest can still save
-          their photos for ~24h after the wedding, then it closes — an account
-          keeps them forever. The claim-account box already sits near the top of
-          the page for accountless viewers. Only over photos that are there: "Save the ones you want now" above
+      {/* The day after: where these photos go. They stood under "These close about a day after the wedding. Save the ones
+          you want now", and they close nowhere: the block leaves this page and the same photos stand under Me
+          (`photosHere`), in full size until the drop's own date, as smaller copies after it (guest walk, 27 Dec 2026).
+          Only over photos that are there: "Save the ones you want now" above
           "No photos of you were tagged" asked for something nobody could do (guest walk, 24 Dec 2026). */}
       {isPost && showClaimAccountCta && photos.length > 0 ? (
         <p className="sn-gal-text mt-3 rounded-lg border-l-2 border-[var(--sn-ob-gold)] bg-[rgb(203_167_102/0.12)] px-3 py-2 text-sm">
-          These close about a day after the {eventWord}. Save the ones you want now.
+          About a day after the {eventWord} these move to Me, under Memories of you.
+          {keptUntil ? ` Full size is kept until ${keptUntil}, then the smaller copies stay.` : ' They stay there.'}
         </p>
       ) : null}
 

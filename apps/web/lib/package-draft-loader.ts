@@ -44,6 +44,8 @@ import {
 
 export type LoadedPackage = {
   draft: DraftPackage;
+  /** When it was last saved, as the database wrote it: a save sends it back, so an older tab writes over nothing. */
+  version: string;
   isActive: boolean;
 };
 
@@ -55,7 +57,7 @@ export type LoadPackageResult =
   | { ok: false; reason: 'read_failed'; message: string };
 
 const VENDOR_PACKAGE_HEAD_SELECT =
-  'package_id, package_name, total_price_centavos, consumable_budget_centavos, is_consumable_flexible, is_active, includes_setnayan_gift, gift_pack_code, extra_discount_centavos, payment_schedule_json';
+  'package_id, package_name, total_price_centavos, consumable_budget_centavos, is_consumable_flexible, is_active, includes_setnayan_gift, gift_pack_code, extra_discount_centavos, payment_schedule_json, updated_at';
 
 /**
  * `parent_option_id` → the draft's (itemRef, optionRef) pair.
@@ -138,6 +140,7 @@ export async function loadPackageDraft(
     ok: true,
     loaded: {
       isActive: pkg.is_active,
+      version: pkg.updated_at,
       draft: {
         package_name: pkg.package_name,
         total_price_centavos: pkg.total_price_centavos,

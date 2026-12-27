@@ -47,6 +47,7 @@ import { refuseLimitedHelper } from '@/lib/host-gate';
 import { placedByCouple } from '@/lib/seat-why';
 import { lockedSeatGuests } from '@/lib/seat-lock.server';
 import { manilaTodayISO } from '@/lib/event-board';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 // Iteration 0053 P2: the valid role set is per event type (resolveRoleSetForEvent).
 // SIDE_VALUES retired here — the shared resolver (lib/guest-side-question.ts)
@@ -355,6 +356,8 @@ export async function inviteGuestByEmailAction(eventId: string, guestId: string)
   if (!membership) return redirect(`/dashboard/${eventId}`);
 
   const admin = createAdminClient();
+  const asking = await letInFirstRefusal(admin, eventId, [guestId], 'send them the link');
+  if (asking) return redirect(`${backTo}?error=${encodeURIComponent(asking)}`);
   const { data: guest } = await admin
     .from('guests')
     .select('email, deleted_at, passed_away')
@@ -573,6 +576,8 @@ export async function updateGuest(eventId: string, guestId: string, formData: Fo
     : [];
 
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'change their details');
+  if (asking) return refuse(asking);
   // A finalized list refuses a seat change BEFORE anything on this form is
   // saved (owner 2026-09-21). Below the NAMED seats is allowed since 2026-09-29
   // — the named people are kept, never removed by a number.
@@ -1245,6 +1250,8 @@ export async function releaseGuestClaim(
   formData: FormData,
 ): Promise<void> {
   await refuseLimitedHelper(eventId, 'guest_list');
+  const asking = await letInFirstRefusal(await createClient(), eventId, [guestId]);
+  if (asking) redirect(`/dashboard/${eventId}/guests/${guestId}?error=${encodeURIComponent(asking)}`);
   // "Give this spot to someone else" rides this door (+0 exports): a release
   // that also hands the seat to a named new person. See giveSpotToSomeoneElse.
   const swapName = String(formData.get('swap_name') ?? '').trim().slice(0, 120);

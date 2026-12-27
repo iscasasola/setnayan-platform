@@ -2056,7 +2056,7 @@ export const loadGuestContext = cache(
           }
         }
       }
-      return { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt };
+      return { faceTagging, faceTaggingWish, faceWishUnread: Boolean(wishError), needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt };
     })());
 
     const papicAhead = startAhead((async () => {
@@ -2103,7 +2103,8 @@ export const loadGuestContext = cache(
           .eq('event_id', event.event_id)
           .eq('plus_one_of_guest_id', guest.guest_id)
           .is('deleted_at', null)
-          .order('created_at', { ascending: true });
+          .order('created_at', { ascending: true })
+          .order('guest_id', { ascending: true });
         if (seatErr) {
           logQueryError('loadGuestContext.seats', seatErr, { event_id: event.event_id }, 'graceful_degrade');
         } else {
@@ -2135,7 +2136,7 @@ export const loadGuestContext = cache(
     })());
 
     const { earlyOwnShots, guestOwnShots, poolGalleryOpen } = await shotsAhead;
-    const { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt } = await faceAhead;
+    const { faceTagging, faceTaggingWish, faceWishUnread, needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt } = await faceAhead;
     const papicGuest = await papicAhead;
     const { guestTableLabel, guestSeatUnreadable, seatMap } = await seatAhead;
 
@@ -2262,6 +2263,7 @@ export const loadGuestContext = cache(
         ...guest,
         ...(plusOneSeatRows ? { plus_one_seats: plusOneSeatRows } : {}),
         face_tagging_wanted: faceTaggingWish,
+        ...(faceWishUnread ? { face_tagging_unread: true } : null),
         stand_in: await standInAhead,
       },
       qrSvg,

@@ -127,7 +127,7 @@ test('1b · the details slide’s Price is the supplier’s word on the bundle �
   assert.equal(parseClaimDoorAnswers(JSON.stringify({ price: 'abc' }))?.price, null);
   assert.equal(parseClaimDoorAnswers(JSON.stringify({}))?.price, null);
   const door = read('app/open-shop/_components/claim-door.tsx');
-  assert.match(door, /const answers: ClaimDoorAnswers = \{[\s\S]*?\n    price: Number\(digits\(d\.price\)\) \|\| null,\n(?:    \.\.\.\(d\.firstCard \? \{ firstCard: d\.firstCard \} : \{\}\),\n)?  \};/, 'the door must post the Price field');
+  assert.match(door, /const answers: ClaimDoorAnswers = \{[\s\S]*?\n    price: typedPesos\(d\.price\) \|\| null,\n(?:    \.\.\.\(d\.firstCard \? \{ firstCard: d\.firstCard \} : \{\}\),\n)?  \};/, 'the door must post the Price field');
 });
 
 test('2 · a service the supplier ADDED to their own shop never asks the couple', () => {
@@ -305,4 +305,18 @@ test('7 · an approved claim change is lockable: a real quote, exactly the accep
 
   const respond = body(read('app/_components/negotiation-actions.ts'), 'respondAmendmentFromChat');
   assert.match(respond, /decision === 'accept' && ctx\.role === 'couple'\) \{\s*await acceptClaimChangeQuote\(/);
+});
+
+test('a recorded price that holds centavos goes through the door unchanged, and is what a lock would book', () => {
+  // What the door posts for a card and a Price nobody touched.
+  const answers = parseClaimDoorAnswers(
+    JSON.stringify({ price: 2500.5, services: recorded.map((r) => ({ ...r, fromRecord: true })), cards: [{ name: 'A', category: recorded[0]!.category, price: 2500.5, fromRecord: true }] }),
+  );
+  assert.equal(answers?.price, 2500.5);
+  assert.equal(answers?.cards[0]?.price, 2500.5);
+  const confirmed = [{ name: 'A', category: recorded[0]!.category, price: 2500.5, bundled: false, inclusions: [] }];
+  const change = purchaseChange({ recordPrice: 2500.5, recorded, confirmed, statedPrice: 2500.5 });
+  assert.equal(change.price, null, 'an untouched price is not a change');
+  const quote = claimChangeQuote({ recordBasis: 'fixed', agreedCount: null, confirmed, lockPrice: 2500.5 });
+  assert.equal(quote?.totalCentavos, 250_050, 'the lock books the couple’s own amount');
 });

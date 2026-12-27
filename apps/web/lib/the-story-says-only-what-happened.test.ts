@@ -72,15 +72,17 @@ test('a clip never becomes a Memory lane tile', () => {
   assert.match(wall, /async function rowToTile\([^)]*\)[^{]*\{\s*if \(isVideoKey\(row\.wall_safe_r2_key\)\) return null;/);
 });
 
-const index = (wall: string[], wallActive = true) =>
+const index = (wall: string[], wallActive = true, photosExist?: boolean) =>
   buildStoryIndex({
     guestOpen: true, anchors: [], windowMs: 60_000, captures: [], voices: [], asked: [], letters: [], team: [], films: [],
     wall: wall.map((url) => ({ url })), wallActive, room: { tables: [], seatsAssigned: 0 }, palette: [], madeWith: [],
-    numbers: [], captureCount: null, words: { host: 'couple', occasion: 'wedding' },
+    numbers: [], captureCount: null, photosExist, words: { host: 'couple', occasion: 'wedding' },
   } as unknown as Parameters<typeof buildStoryIndex>[0]).find((t) => t.key === 'captures')?.empty;
 
-test('"nothing was shot" is never said beside a full Memory lane', () => {
+test('an empty captures list says which: on Memory lane, not shared, or none', () => {
   assert.equal(index(['a.jpg']), 'The photos from the day are on Memory lane.');
-  assert.match(index([]) ?? '', /^Nothing was shot at this wedding/);
-  assert.match(index(['a.jpg'], false) ?? '', /^Nothing was shot at this wedding/);
+  assert.equal(index([]), 'No shared photos yet.');
+  assert.equal(index(['a.jpg'], false), 'No shared photos yet.');
+  assert.equal(index([], true, true), 'No shared photos yet.', 'photos nobody has shared');
+  assert.equal(index([], true, false), 'No photos yet.', 'none at all');
 });

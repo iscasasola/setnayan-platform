@@ -1,3 +1,4 @@
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { getCurrentUser } from '@/lib/auth';
 import { shopPath } from '@/lib/shop-address';
 import Link from 'next/link';
@@ -663,12 +664,16 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
   // Delivery-to-the-couple + editorial-media counts — both keyed on today's event. Admin reads (couple-scoped
   // tables); the vendor is already booked-gated by the RPC / room read above.
   const [completionRes, handoverRes, mediaRes, eventRes] = await Promise.all([
-    admin
-      .from('event_vendors')
-      .select('vendor_id, status, completion_status, service_marked_complete_at, customer_confirmed_received_at')
-      .eq('event_id', booking.eventId)
-      .eq('marketplace_vendor_id', profile.vendor_profile_id)
-      .maybeSingle(),
+    readShopsMainLine<{
+      vendor_id: string;
+      completion_status: string | null;
+      service_marked_complete_at: string | null;
+      customer_confirmed_received_at: string | null;
+    }>(
+      admin,
+      { eventId: booking.eventId, vendorProfileId: profile.vendor_profile_id },
+      'vendor_id, completion_status, service_marked_complete_at, customer_confirmed_received_at',
+    ),
     admin
       .from('booking_handovers')
       .select('status, couple_acknowledged_at')
@@ -682,13 +687,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
     // The event's own date — the 30-day review fallback counts from it (lib/completion-handshake.ts).
     admin.from('events').select('event_date').eq('event_id', booking.eventId).maybeSingle(),
   ]);
-  const c = completionRes.data as {
-    vendor_id: string;
-    status: string | null;
-    completion_status: string | null;
-    service_marked_complete_at: string | null;
-    customer_confirmed_received_at: string | null;
-  } | null;
+  const c = completionRes.row;
   const handovers = (handoverRes.data ?? []) as { status: string | null; couple_acknowledged_at: string | null }[];
   const confirmed =
     c?.completion_status === 'confirmed' ||

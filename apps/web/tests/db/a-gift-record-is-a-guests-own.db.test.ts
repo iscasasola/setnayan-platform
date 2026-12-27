@@ -43,7 +43,7 @@ import './supabase-over-pglite'; // installs the `server-only` shim before the w
 import { createReplayedDb, type ReplayResult } from './replay-migrations';
 import { SERVICE, clientAs } from './pglite-client';
 import {
-  GIFT_AMOUNT_NEEDED,
+  giftAmountWrong,
   GIFT_MESSAGE_TOO_LONG,
   GIFT_NAME_NEEDED,
   GIFT_NAME_TOO_LONG,
@@ -261,7 +261,8 @@ test('6 · the amount: a whole number of pesos above zero — and nothing caps i
   const before = await count();
   for (const amount of [undefined, '', '0', 0, -500, '-5', '1.50', 'five hundred', '1e9', '1234567890', {}]) {
     const res = await W.recordGift(admin(), as(NENE), EVENT, { wishId: ANY, amount });
-    assert.deepEqual(res, { ok: false, error: GIFT_AMOUNT_NEEDED }, `kept: ${String(amount)}`);
+    assert.deepEqual(res, { ok: false, error: giftAmountWrong(amount) }, `kept: ${String(amount)}`);
+    assert.ok(giftAmountWrong(amount), 'and the refusal has words');
   }
   assert.equal(await count(), before);
   const big = await W.recordGift(admin(), as(NENE), EVENT, { wishId: ANY, amount: '₱999,999,999' });

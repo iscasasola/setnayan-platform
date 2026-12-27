@@ -1,3 +1,4 @@
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
@@ -200,25 +201,17 @@ export async function deriveThreadStage({
   // event_vendors is couple-RLS'd, so read it via admin AFTER the caller has
   // already gated on thread-ownership (this page does).
   try {
-    const { data } = await adminClient
-      .from('event_vendors')
-      .select('completion_status, customer_confirmed_received_at, status')
-      .eq('event_id', eventId)
-      .eq('marketplace_vendor_id', vendorProfileId)
-      .maybeSingle();
-    if (
-      rowReadsCompleted(
-        data as {
-          completion_status: string | null;
-          customer_confirmed_received_at: string | null;
-          status: string | null;
-        } | null,
-      )
-    ) {
+    const { row, error } = await readShopsMainLine<{ completion_status: string | null; customer_confirmed_received_at: string | null }>(
+      adminClient,
+      { eventId, vendorProfileId },
+      'completion_status, customer_confirmed_received_at',
+    );
+    if (error) logQueryError('deriveThreadStage completed', error, { event_id: eventId }, 'graceful_degrade');
+    if (rowReadsCompleted(row)) {
       return resolveThreadStage({ completed: true, booked: false, quoted: false, cancelled });
     }
     // The same row answers booked (CHAT-05) — no second read.
-    if (rowReadsBooked(data as { status: string | null } | null)) {
+    if (rowReadsBooked(row)) {
       return resolveThreadStage({ completed: false, booked: true, quoted: false, cancelled });
     }
   } catch (caught) {

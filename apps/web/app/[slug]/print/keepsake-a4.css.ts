@@ -227,6 +227,8 @@ export const KEEPSAKE_A4_CSS = `
     break-before: page;
     break-after: page;
   }
+  /* Nothing follows the closing page: a break after it would print one empty sheet. */
+  .k4-page.k4-closing { break-after: auto; }
   .k4-page > * { break-inside: avoid; }
   /*
     A hand-arranged sheet is data, not a mechanical minute — the loader never

@@ -36,6 +36,8 @@ async function serviceOf(admin: SupabaseClient, eventId: string, shopId: string)
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', shopId)
     .not('service_id', 'is', null)
+    .order('package_role', { ascending: true, nullsFirst: true })
+    .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
   return (data as { service_id: string | null } | null)?.service_id ?? null;

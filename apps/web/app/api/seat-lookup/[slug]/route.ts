@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { askTheEventsDoor } from '@/app/[slug]/_lib/event-door.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { shownLabelsForSlug } from '@/lib/table-auto-name.server';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -74,6 +75,11 @@ export async function GET(
   const query = sanitizeSeatLookupQuery(new URL(req.url).searchParams.get('q'));
   // Too short / empty → empty result, never an error or a roster dump.
   if (!query) return NextResponse.json({ matches: [] });
+
+  // 🚪 The page's own door. No such event and "not for you" answer alike, and neither says "no table for that name".
+  const door = await askTheEventsDoor(slug);
+  if (door.kind === 'unread') return NextResponse.json({ error: 'lookup_failed' }, { status: 503 });
+  if (door.kind === 'no') return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
   const admin = createAdminClient();
   const { data, error } = await admin.rpc('public_seat_lookup', {

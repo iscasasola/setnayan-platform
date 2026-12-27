@@ -533,6 +533,7 @@ export default async function PapicGuestPage({
       chapter={chapter}
       photoMoments={photoMoments}
       shareChoice={shareChoice}
+      addPhonePressed={asksToAddPhonePhotos(sp?.add)}
     />
     {/* ✍ "WRITE A COLUMN" ON THE DAY LIVES IN THE CAMERA (owner 2026-10-04,
         DECISION_LOG "STORY-TAB PLACEMENT CORRECTED AND APPROVED"), under the

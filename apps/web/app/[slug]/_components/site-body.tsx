@@ -175,6 +175,7 @@ import { PhotosOfYouGallery } from './photos-of-you-gallery';
 import { SupplierPageNoticeLine } from './supplier-page-notice-line';
 import { YourShotsGallery } from './your-shots-gallery';
 import { phoneDoorAfterTheDay } from '@/lib/after-the-day-adds';
+import { fullSizeKeptUntil } from '@/lib/papic-originals-reminder-core';
 import { AddPhonePhotosLink } from '@/app/papic/_components/add-phone-photos-link';
 import { YourSeatBlock } from './your-seat-block';
 import { HubSeatPicture } from './hub-seat-picture';
@@ -3063,6 +3064,7 @@ export async function SiteBody({
         ? guestMePartsShown({
             getIn: readGuestsGetIn(event.rsvp_ask_config),
             listed: readerIsListed({ kind: 'guest', entrySource: (guest as { entry_source?: string | null }).entry_source ?? null }),
+            saidNo: guest.rsvp_status === 'declined',
             facts: { ...meFactsHere, wear: meFactsHere.wear && plan.hideableInOrder.some((w) => w.widget_type === 'dress_code') },
           })
         : [];
@@ -3417,6 +3419,9 @@ export async function SiteBody({
      *  days and for a put-away event, so nothing here counts a day (`lib/after-the-day-adds.ts`). */
     const laterPhoneDoor =
       !isLive && !isPost && papicGuest && guest.qr_token && guestCameraHref ? phoneDoorAfterTheDay(event, guestCameraHref) : null;
+    /** 📸 …and "See your photos" stays when that door has closed: their photos are kept, only adding ends (27 Dec 2026). */
+    const seesOwnPhotosLater =
+      Boolean(laterPhoneDoor) || (!isLive && !isPost && eventIsBehind && Boolean(papicGuest && guest.qr_token) && !isMakerCanvas);
     /** 🖼 The guest's gallery block — Photos of you, Your shots, the supplier notice — as ONE mount, drawn in one of
      *  two places (on the day: where it always stood; before the day: after the stage's scenes). A function, so it is
      *  built where it is drawn, in the page's order. */
@@ -3428,6 +3433,7 @@ export async function SiteBody({
                   eventId={event.event_id}
                   isLive={isLive}
                   isPost={isPost}
+                  keptUntil={isPost ? (fullSizeKeptUntil(event.event_date, event.event_end_date, Date.now())?.label ?? null) : null}
                   showClaimAccountCta={showClaimAccountCta}
                   occasion={clientWords.occasion}
                   eventWord={clientWords.eventWord}
@@ -3467,7 +3473,7 @@ export async function SiteBody({
                   cameraHref={guestCameraHref}
                   strip
                 />
-              ) : laterPhoneDoor ? (
+              ) : seesOwnPhotosLater ? (
                 /* 📲 DAY 2 TO DAY 30 (owner 20 Dec 2026: "yes give guests 30 days for phone photos"). The galleries above
                    leave the page a day after the event, and this door left with them — so the hub offered it for one
                    day of the thirty. It stands on its own until the ONE gate closes it (guest walk, 24 Dec 2026). */
@@ -3480,7 +3486,7 @@ export async function SiteBody({
                     See your photos
                     <span aria-hidden>→</span>
                   </a>
-                  <AddPhonePhotosLink href={laterPhoneDoor.href} untilWords={laterPhoneDoor.untilWords} />
+                  {laterPhoneDoor ? <AddPhonePhotosLink href={laterPhoneDoor.href} untilWords={laterPhoneDoor.untilWords} /> : null}
                 </section>
               ) : null}
               {/* 📣 THE 7-DAY GUEST NOTICE (owner 2026-10-03): a supplier at this event will show photos from it on its
@@ -3644,6 +3650,7 @@ export async function SiteBody({
     <HideableWidgetRender
       key={widget.widget_id}
       widget={widget}
+      photosHere={(isPost && !partsOff.has('photosofyou')) || seesOwnPhotosLater}
       /* 👗 DRESS WITH US SHOWS ONLY THE GUEST'S OWN ROLE (owner 2026-10-19): every role only for the couple / a host
          reading their own Event Hub as themselves — never a host who pressed "Open as <name>" (their guest is not
          their own row, `lib/pass-account-rule.ts`), never a See as sample. */

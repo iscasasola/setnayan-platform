@@ -26,6 +26,10 @@ import { notRemembered, rememberedLiveRead } from '@/lib/live-day-cache';
  *   · `no`     — no such event, or not for this person. The caller answers both alike.
  *   · `unread` — a read did not come back. The caller answers 503, so a phone asks again; never a refusal.
  *
+ * 🪪 THE ACCOUNT OUTRANKS THE PASS, here as on the page: somebody SIGNED IN goes through `readGuestSession`, so a pass that
+ * is another person's is set aside. Signed out, the pass's signature and its guest's row are the whole rule, and a phone
+ * holding several events' passes is asked for this event's own.
+ *
  * 🧯 The event's half (which event, how open) is remembered per address like every live answer, so a hall of phones is
  * one read per window. WHO IS ASKING is never remembered with it.
  *
@@ -108,23 +112,22 @@ export async function askTheEventsDoor(slug: string, block?: EventBlock): Promis
     if (open && drawnForStrangers(block, liveMediaPublic)) return { kind: 'in', eventId, open: true };
 
     const jar = await cookies();
-    const active = await verifyActivePass((name) => jar.get(name)?.value);
-    const activeIsHere = active?.payload.event_id === eventId && active.expiresAtSeconds > Date.now() / 1000;
     /** Whoever the event's pages let in without being a stranger: the closed event's own question. */
     const asked: EventVisibility = open ? 'private' : visibility;
     const signedIn = await signedInKey(jar.getAll(), eventId, asked);
-    if (!activeIsHere && signedIn && (signedInYes.get(signedIn) ?? 0) > Date.now()) return { kind: 'in', eventId, open: false };
-    // A phone that holds more than one event's pass: this event's own, as its page reads it.
-    const pass = activeIsHere ? active.payload : await readGuestSession({ eventId });
+    if (signedIn && (signedInYes.get(signedIn) ?? 0) > Date.now()) return { kind: 'in', eventId, open: false };
+    const letIn = (): EventDoor => {
+      if (signedIn) rememberSignedInYes(signedIn);
+      return { kind: 'in', eventId, open: false };
+    };
+    const active = signedIn ? null : await verifyActivePass((name) => jar.get(name)?.value);
+    const pass = active?.payload.event_id === eventId && active.expiresAtSeconds > Date.now() / 1000 ? active.payload : await readGuestSession({ eventId });
     if (pass?.event_id === eventId) {
       const listed = await passIsOnTheList(pass.guest_id, pass.qr_token);
       if (listed === 'unread') return { kind: 'unread' };
-      if (listed === 'yes') return { kind: 'in', eventId, open: false };
+      if (listed === 'yes') return letIn();
     }
-    if (await canViewSlugEvent(eventId, asked)) {
-      if (signedIn) rememberSignedInYes(signedIn);
-      return { kind: 'in', eventId, open: false };
-    }
+    if (await canViewSlugEvent(eventId, asked)) return letIn();
     if (!signedIn) return { kind: 'no' };
     return { kind: (await refusalIsCertain(eventId)) ? 'no' : 'unread' };
   } catch (error) {

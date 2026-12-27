@@ -78,9 +78,9 @@ const world = {
   event: { data: null as Record<string, unknown> | null, error: null as { code: string; message: string } | null },
   pass: null as { payload: { event_id: string; guest_id: string; qr_token: string }; expiresAtSeconds: number } | null,
   listed: 'yes' as 'yes' | 'no' | 'unread',
-  /** This event's own pass, on a phone whose active pass is another event's. */
-  book: null as { event_id: string; guest_id: string; qr_token: string } | null,
   askedAs: [] as string[],
+  /** What the pass resolver answers for this event (`readGuestSession`: the account rule, and the pass book). */
+  resolved: null as { event_id: string; guest_id: string; qr_token: string } | null,
   may: false,
   cookies: [] as { name: string; value: string }[],
   user: { data: { user: null as { id: string } | null }, error: null as { name: string; status?: number } | null },
@@ -100,7 +100,7 @@ const stubs: Record<string, unknown> = {
     }),
   },
   '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => world.user } }) },
-  '@/lib/guest-session': { PASS_POLL_MS: 60_000, verifyActivePass: async () => world.pass, passIsOnTheList: async () => world.listed, readGuestSession: async () => world.book },
+  '@/lib/guest-session': { PASS_POLL_MS: 60_000, verifyActivePass: async () => world.pass, passIsOnTheList: async () => world.listed, readGuestSession: async () => world.resolved },
   '@/lib/slug-access': { canViewSlugEvent: async (_e: string, v: string) => (world.askedAs.push(v), world.may) },
   '@/lib/live-day-cache': {
     rememberedLiveRead: async (_k: string, _e: string, load: () => Promise<unknown>) => {
@@ -127,9 +127,12 @@ const SOON = Date.now() / 1000 + 3600;
 function set(visibility: string | null, over: Partial<typeof world> = {}) {
   Object.assign(world, {
     event: { data: visibility ? { event_id: 'e1', landing_page_visibility: visibility, scheduled_launch_at: null, live_media_public: false } : null, error: null },
-    book: null, askedAs: [], pass: null, listed: 'yes', may: false, cookies: [], user: { data: { user: null }, error: null }, readsFail: false,
+    resolved: null, askedAs: [], pass: null, listed: 'yes', may: false, cookies: [], user: { data: { user: null }, error: null }, readsFail: false,
   }, over);
+  // Each `set` is another sign-in: a "yes" remembered for one is never the next one's.
+  world.cookies = world.cookies.map((c) => ({ ...c, value: `${c.value}-${(signIns += 1)}` }));
 }
+let signIns = 0;
 const passOf = (event_id: string, expiresAtSeconds = SOON) => ({ payload: { event_id, guest_id: 'g1', qr_token: 'q1' }, expiresAtSeconds });
 const signedIn = { cookies: [{ name: 'sb-lab-auth-token', value: 'x' }], user: { data: { user: { id: 'u1' } }, error: null } };
 const ask = () => askTheEventsDoor('Maria-And-Juan');
@@ -163,6 +166,20 @@ test('2 · another event’s pass, an old pass and a guest no longer on the list
   assert.deepEqual(await ask(), { kind: 'no' });
 });
 
+test('2 · signed in, the account outranks the pass: another person’s pass opens nothing, one’s own does', async () => {
+  set('private', { ...signedIn, pass: passOf('e1') });
+  assert.deepEqual(await ask(), { kind: 'no' }, 'the resolver set the pass aside, as on the page');
+  set('private', { ...signedIn, pass: passOf('e1'), resolved: passOf('e1').payload });
+  assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
+});
+
+test('2 · a phone with several passes is asked for this event’s own', async () => {
+  set('private', { pass: passOf('e2'), resolved: passOf('e1').payload });
+  assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
+  set('private', { pass: passOf('e2'), resolved: passOf('e1').payload, listed: 'no' });
+  assert.deepEqual(await ask(), { kind: 'no' });
+});
+
 test('2 · no such event is the same "no"', async () => {
   set(null);
   assert.deepEqual(await ask(), { kind: 'no' });
@@ -189,13 +206,6 @@ test('2 · a read that did not come back is "unread", never "no"', async () => {
   assert.deepEqual(await ask(), { kind: 'no' });
 });
 
-test('2 · a phone with several passes is asked for this event’s own', async () => {
-  set('private', { pass: passOf('e2'), book: { event_id: 'e1', guest_id: 'g1', qr_token: 'q1' } });
-  assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
-  set('private', { pass: passOf('e2'), book: { event_id: 'e1', guest_id: 'g1', qr_token: 'q1' }, listed: 'no' });
-  assert.deepEqual(await ask(), { kind: 'no' });
-});
-
 test('2 · a "yes" to a signed-in phone stands for a minute, for that sign-in and that event only; a "no" is asked again', async () => {
   const realNow = Date.now;
   let now = realNow();
@@ -204,11 +214,12 @@ test('2 · a "yes" to a signed-in phone stands for a minute, for that sign-in an
     const phone = (value: string) => ({ cookies: [{ name: 'sb-lab-auth-token', value }], user: signedIn.user });
     set('private', { ...phone('minute-a'), may: true });
     for (let i = 0; i < 3; i++) assert.deepEqual(await ask(), { kind: 'in', eventId: 'e1', open: false });
+    const first = world.cookies;
     assert.equal(world.askedAs.length, 1, 'three polls inside the minute are one question');
     world.may = false;
     world.cookies = phone('minute-b').cookies;
     assert.deepEqual(await ask(), { kind: 'no' }, 'another sign-in is asked for itself');
-    world.cookies = phone('minute-a').cookies;
+    world.cookies = first;
     now += 61_000;
     assert.deepEqual([await ask(), await ask()], [{ kind: 'no' }, { kind: 'no' }]);
     assert.equal(world.askedAs.length, 4, 'after the minute it is asked again, and a "no" every time');

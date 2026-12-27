@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { GUEST_SESSION_COOKIE_NAME, verifyGuestSessionToken } from '@/lib/guest-session';
+import { verifyActivePass } from '@/lib/guest-session';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { openToStrangers } from '@/lib/event-visibility';
 import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
@@ -43,9 +43,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EDGE = liveEdgeHeaders(5, 10);
 
 async function holdsThisEventsPass(eventId: string): Promise<boolean> {
-  const token = (await cookies()).get(GUEST_SESSION_COOKIE_NAME)?.value;
-  if (!token) return false;
-  const verified = await verifyGuestSessionToken(token);
+  const jar = await cookies();
+  const verified = await verifyActivePass((name) => jar.get(name)?.value);
   return verified?.payload.event_id === eventId && verified.expiresAtSeconds > Date.now() / 1000;
 }
 

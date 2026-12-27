@@ -2,10 +2,9 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
-  GUEST_SESSION_COOKIE_NAME,
   guestSessionTokenStillCurrent,
   readGuestSession,
-  verifyGuestSessionToken,
+  verifyActivePass,
 } from '@/lib/guest-session';
 import { BROADCASTS_UNREADABLE, fetchLatestBroadcasts } from '@/lib/coordinator-broadcasts-server';
 import { notRemembered, rememberedLiveRead } from '@/lib/live-day-cache';
@@ -28,7 +27,7 @@ import { announcementFromOf, type AnnouncementFrom, type CoordinatorBroadcastIte
  * 🔒 THE GATE IS UNCHANGED: guests of THIS event only — *"an announcement is for the people in the room; 'the ceremony
  * is running late' is not for whoever was forwarded the URL."* (day-of-announcement.test.ts). It asks what
  * `readGuestSession` asked, at a fraction of the cost:
- *   · the pass cookie's SIGNATURE, for this event, unexpired (`verifyGuestSessionToken`);
+ *   · the pass cookie's SIGNATURE, for this event, unexpired (`verifyActivePass`);
  *   · its QR token still the guest's CURRENT one — answered from a per-event set of seals of every current pass
  *     (remembered like the words), so a rotated QR or a removed guest is refused within one window; a pass not in the
  *     set is asked of the database directly (`guestSessionTokenStillCurrent`, the chokepoint's own question, which
@@ -86,9 +85,7 @@ export async function passHolderOf(eventId: string): Promise<string | null> {
     const session = await readGuestSession({ eventId });
     return session?.event_id === eventId ? session.guest_id : null;
   }
-  const token = jar.get(GUEST_SESSION_COOKIE_NAME)?.value;
-  if (!token) return null;
-  const verified = await verifyGuestSessionToken(token);
+  const verified = await verifyActivePass((name) => jar.get(name)?.value);
   if (!verified || verified.payload.event_id !== eventId || verified.expiresAtSeconds <= Date.now() / 1000) return null;
   const { guest_id, qr_token } = verified.payload;
   if ((await currentPassSeals(eventId)).has(await sealOf(guest_id, qr_token))) return guest_id;

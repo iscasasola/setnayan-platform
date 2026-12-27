@@ -18,6 +18,7 @@
  *      `11.0.0.1`…), and its trace — what was answered, with which body, and every cache open / put / delete — is compared with
  *      `sw-production-trace.golden.json`, recorded from the worker as it was BEFORE this change (210c0195f). Regenerate only
  *      with `SW_TRACE_FROM=<path of an older sw.js> npx tsx --test app/sw-is-a-pass-through-on-a-dev-host.test.ts`.
+ *      27 Dec 2026, edited by hand, one number: the install keeps five files, not four (the header's mark).
  *      ONE DELIBERATE PRODUCTION CHANGE SINCE (R18, owner 24 Nov 2026), edited into the golden BY HAND, two rows only:
  *      the "guest navigation" row no longer writes `setnayan-dayof-${VERSION}` and answers nothing (the guest's pages live
  *      in the per-viewer saved copy now, which a deploy does not erase; `app/sw-offline-copies.test.ts` holds that), and

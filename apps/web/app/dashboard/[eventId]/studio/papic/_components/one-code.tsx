@@ -41,8 +41,7 @@ export async function readOneCode(eventId: string): Promise<OneCodeRead> {
       .from('guests')
       .select('guest_id', { count: 'exact', head: true })
       .eq('event_id', eventId)
-      .is('deleted_at', null)
-      .not('qr_token', 'is', null),
+      .is('deleted_at', null), // every guest has a code from the start: the column is never empty
   ]);
   if (eventRes.error) logQueryError('readOneCode.event', eventRes.error, { eventId }, 'graceful_degrade');
   if (tokenRes.error) logQueryError('readOneCode.token', tokenRes.error, { eventId }, 'graceful_degrade');

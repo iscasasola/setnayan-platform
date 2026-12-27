@@ -172,6 +172,9 @@ export type StoryIndexInput = {
   numbers: ReadonlyArray<{ value: string; label: string; note: string | null }>;
   /** The counts the cover already resolved. Guest-layer ones may be null. */
   captureCount: number | null;
+  /** Are there photos at all, shared or not? Only ones any guest may see count: a held-back or hidden one is never hinted
+   *  at. Null: not known, and then the words are true either way. */
+  photosExist?: boolean | null;
   /** The host's own words for this celebration. */
   words: { host: string; occasion: string };
 };
@@ -325,7 +328,9 @@ export function buildStoryIndex(input: StoryIndexInput): IndexTab[] {
     empty:
       input.wallActive && input.wall.length > 0
         ? 'The photos from the day are on Memory lane.'
-        : `Nothing was shot at this ${words.occasion}, or nothing has cleared the screen yet.`,
+        : input.photosExist === false
+          ? 'No photos yet.'
+          : 'No shared photos yet.',
   });
 
   // ── 2 · VOICES ────────────────────────────────────────────────────────────

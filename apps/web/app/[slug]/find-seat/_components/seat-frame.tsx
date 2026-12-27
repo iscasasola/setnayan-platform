@@ -64,7 +64,7 @@ export function SeatFrame({
           </svg>
         </SeatBackLink>
         <span className="text-xs font-extrabold tracking-[0.18em] text-ink">SETNAYAN</span>
-        <span className="max-w-[46%] truncate rounded-[var(--hub-radius,0.375rem)] bg-cream/70 px-2.5 py-2 text-[0.6875rem] uppercase tracking-[0.14em] text-terracotta-700">
+        <span className="max-w-[46%] line-clamp-2 break-words rounded-[var(--hub-radius,0.375rem)] bg-cream/70 px-2.5 py-2 text-[0.6875rem] uppercase tracking-[0.14em] text-terracotta-700">
           {who}
         </span>
       </header>

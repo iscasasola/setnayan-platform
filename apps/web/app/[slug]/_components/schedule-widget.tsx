@@ -207,8 +207,10 @@ export function ScheduleWidget({
 
   return (
     <section className="space-y-4" data-scene-style={styled ? sceneStyle! : undefined}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-2">
+      {/* 🔎 LARGE TEXT (27 Dec 2026): sized in the reader's own text size, so the ring — and in a row the moment's words —
+          drop to a line of their own when the two no longer fit side by side. At the usual size nothing moves. */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-[1_1_10rem] space-y-2">
           <p className="pahina-eyebrow">
             <span>The program</span>
           </p>
@@ -292,11 +294,11 @@ export function ScheduleWidget({
                  `edit` · `moment`), so it opens in Details › Schedule. */
               data-schedule-moment={b.block_id}
               data-schedule-chapter={b.chapter_heading ? b.block_id : undefined}
-              className={`grid grid-cols-[4.75rem_1fr] gap-x-4 border-b border-ink/12 py-5 transition-colors sm:grid-cols-[7rem_1fr] ${
+              className={`flex flex-wrap gap-x-4 gap-y-2 border-b border-ink/12 py-5 transition-colors ${
                 isNow ? 'border-l-2 border-l-terracotta bg-veil/60 pl-3 sm:pl-4' : ''
               }`}
             >
-              <div className="min-w-0">
+              <div className="w-[4.75rem] max-w-full shrink-0 sm:w-[7rem]">
                 {/* `data-schedule-*`: the Maker's canvas lays a moment's new name, time
                     and place here as they are typed (`applySchedulePreview`). */}
                 <p data-schedule-time="" className="font-mono text-[0.7rem] uppercase leading-relaxed tracking-[0.14em] text-gild">
@@ -320,7 +322,7 @@ export function ScheduleWidget({
                   </span>
                 ) : null}
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-[1_1_8rem]">
                 {kicker ? (
                   <p className="font-mono text-[0.66rem] uppercase tracking-[0.28em] text-ink/70">
                     {kicker}

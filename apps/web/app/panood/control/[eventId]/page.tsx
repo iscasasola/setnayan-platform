@@ -106,7 +106,7 @@ import { resolveLiveAir, shouldOfferManualAir } from '@/lib/live-studio-manual-a
 import { formatV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { decideProgramAir, type ProgramChannel } from '@/lib/live-studio-publish';
 import { BroadcastWindowStrip } from './_components/broadcast-window-strip';
-import { KeepRoom, RoomUncheckedLine } from './_components/keep-room';
+import { KeepRoom, RoomLines } from './_components/keep-room';
 import { ChannelFreshness } from './_components/channel-freshness';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { CopyButton } from '@/app/_components/copy-button';
@@ -1282,7 +1282,7 @@ async function controlRoom({ params, searchParams }: Props) {
               managed broadcast exists to poll — the by-hand route (below) has no
               stream_id for YouTube to report on. PERSISTENT, beside the tally —
               never a toast, never console-only. */}
-          <RoomUncheckedLine onAir={isLive} onAirUnread={airUnknown} />
+          <RoomLines onAir={isLive} onAirUnread={airUnknown} />
           {liveAir.source === 'broadcast' || liveAir.source === 'manual' ? (
             <IngestHealthStrip
               eventId={eventId}

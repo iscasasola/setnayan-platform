@@ -160,7 +160,10 @@ test('a check that did not answer keeps the control room, and only a real answer
   assert.match(web('app/panood/control/[eventId]/screens-actions.ts'), /if \(may === 'unread'\) redirect\(SCREENS\(eventId, 'write_error=1'\)\);/);
   // The heartbeat asks before it refreshes.
   const beat = web('app/panood/control/[eventId]/_components/channel-freshness.tsx');
-  assert.match(beat, /if \(answered\) router\.refresh\(\);\s*else noteRoomChecked\(false\);/);
+  assert.match(beat, /if \(answer === 'unread'\) noteRoomChecked\(false\);\s*else if \(answer === 'newer' && pageIsKept\(document\)\) window\.dispatchEvent\(new Event\(NEWER_VERSION_WAITS\)\);\s*else router\.refresh\(\);/);
+  assert.match(beat, /'x-deployment-id': deployment/, 'asked where the refresh itself will be answered');
+  assert.match(beat, /build === THIS_BUILD \? 'read' : 'newer'/);
+  assert.match(web('app/api/live-studio/room/route.ts'), /\{ room, build: THIS_BUILD \}/);
 });
 
 test('the operator reads about a gap that lasts a minute, and it clears once everything was read', () => {

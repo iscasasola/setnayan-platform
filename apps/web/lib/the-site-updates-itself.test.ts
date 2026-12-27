@@ -17,6 +17,7 @@ import {
   claimSelfUpdate,
   fieldIsDirty,
   hasUnsavedTyping,
+  pageIsKept,
   staleTabAction,
 } from './build-version';
 
@@ -105,4 +106,22 @@ test('no double reload: one self-update per served version; storage that cannot 
   assert.equal(claimSelfUpdate(throwing, NEW), false);
   const forgetful = { getItem: () => null, setItem: () => undefined };
   assert.equal(claimSelfUpdate(forgetful, NEW), false, 'a write that does not stick cannot promise once');
+});
+
+/* ── 4 · something live runs in the page → it is left alone ── */
+
+test('a page that carries something live neither reloads nor shows the notice, typed in or not', () => {
+  for (const typing of [false, true])
+    for (const selfUpdateUsed of [false, true]) assert.equal(staleTabAction({ loaded: OLD, serving: NEW, typing, selfUpdateUsed, kept: true }), 'wait');
+  assert.equal(staleTabAction({ loaded: NEW, serving: NEW, typing: false, selfUpdateUsed: false, kept: true }), 'none');
+  assert.equal(pageIsKept({ querySelector: (q: string) => (q === '[data-keeps-page]' ? ({} as Element) : null) } as never), true);
+  assert.equal(pageIsKept({ querySelector: () => null } as never), false);
+  const src = (...p: string[]) => stripComments(readFileSync(join(__dirname, '..', 'app', ...p), 'utf8'));
+  const notice = src('_components', 'stale-tab-notice.tsx');
+  assert.match(notice, /kept: pageIsKept\(document\)/);
+  assert.match(notice, /if \(!serving \|\| pageIsKept\(document\)\) return;/, 'a link press armed before the show began');
+  // The three pages that carry a show: the control room on air, the window an encoder films, a camera phone that sends.
+  assert.match(src('panood', 'control', '[eventId]', '_components', 'keep-room.tsx'), /onAir \? \{ \[KEEPS_PAGE\]: '' \} : \{\}/);
+  assert.match(src('panood', 'program', '[eventId]', 'program-surface.tsx'), /<div data-keeps-page=""/);
+  assert.match(src('panood', 'cam', '[token]', '_components', 'panood-camera-publish.tsx'), /data-keeps-page=\{state === 'live' \? '' : undefined\}/);
 });

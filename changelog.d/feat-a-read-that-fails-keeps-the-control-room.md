@@ -5,5 +5,6 @@
 - A real "no" (removed, off air, a camera taken out) still closes at once, picture and sound together.
 - A page opened fresh while the event can't be checked says that it couldn't open, with a button to try again.
 - A press in the room whose check did not answer says that it wasn't saved, and stays in the room.
+- A new version of the site no longer reloads a page that carries a show: the control room while on air, the program window, a camera phone that is sending. The control room says that a newer version is ready and loads it after the show.
 
 SPEC IMPACT: None.

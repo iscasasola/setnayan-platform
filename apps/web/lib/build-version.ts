@@ -71,6 +71,19 @@ export function shouldOfferReload(
   return a !== b;
 }
 
+/**
+ * 📡 A PAGE THAT CARRIES SOMETHING LIVE IS NEVER RELOADED FOR A NEW VERSION. The control room while the event is on air,
+ * the program window an encoder films, a camera phone that is sending: each draws an element with this attribute, and the
+ * new version waits. The control room says so (`NEWER_VERSION_WAITS`); the other two stay silent, because one of them IS
+ * the picture.
+ */
+export const KEEPS_PAGE = 'data-keeps-page';
+export const NEWER_VERSION_WAITS = 'setnayan:newer-version-waits';
+export const pageIsKept = (doc: Pick<Document, 'querySelector'>): boolean => doc.querySelector(`[${KEEPS_PAGE}]`) !== null;
+
+/** Exactly which build a page or an answer comes from. Two builds of one commit differ in the second half. */
+export const THIS_BUILD = `${LOADED_BUILD_VERSION}/${process.env.NEXT_DEPLOYMENT_ID || ''}`;
+
 /** The shape `/api/health` answers with, narrowed to the one field we read. */
 export function servingVersionFrom(payload: unknown): string | null {
   if (!payload || typeof payload !== 'object') return null;
@@ -169,8 +182,11 @@ export function staleTabAction(input: {
   serving: unknown;
   typing: boolean;
   selfUpdateUsed: boolean;
-}): 'none' | 'update' | 'notice' {
+  /** Something live runs in this page (`pageIsKept`): it neither reloads nor shows the notice. */
+  kept?: boolean;
+}): 'none' | 'update' | 'notice' | 'wait' {
   if (!shouldOfferReload(input.loaded, input.serving)) return 'none';
+  if (input.kept) return 'wait';
   if (input.typing || input.selfUpdateUsed) return 'notice';
   return 'update';
 }

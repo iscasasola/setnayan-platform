@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { KEEPS_PAGE, NEWER_VERSION_WAITS } from '@/lib/build-version';
 import { noteRoomChecked, roomUncheckedSince, uncheckedLine, watchRoomChecks } from '@/lib/live-studio-room-checks';
 import { useLastKnown } from '@/lib/use-last-known';
 
@@ -17,11 +18,15 @@ export function KeepRoom({ read, children }: { read: 'all' | 'part' | 'none'; ch
   return <>{room.current ?? children}</>;
 }
 
-/** Said once the event could not be checked for a minute. */
-export function RoomUncheckedLine({ onAir: onAirNow, onAirUnread }: { onAir: boolean; onAirUnread: boolean }) {
+/**
+ * What the operator reads about the room itself: that the event could not be checked for a minute, and that a newer
+ * version of the site waits. While on air the page is kept (`KEEPS_PAGE`), so an update never reloads a running show.
+ */
+export function RoomLines({ onAir: onAirNow, onAirUnread }: { onAir: boolean; onAirUnread: boolean }) {
   const onAir = useLastKnown(onAirNow, onAirUnread);
   const since = useSyncExternalStore(watchRoomChecks, roomUncheckedSince, () => null);
   const [now, setNow] = useState(0);
+  const [newer, setNewer] = useState(false);
   useEffect(() => {
     if (since === null) return;
     const tick = () => setNow(Date.now());
@@ -29,10 +34,15 @@ export function RoomUncheckedLine({ onAir: onAirNow, onAirUnread }: { onAir: boo
     const id = setInterval(tick, 5_000);
     return () => clearInterval(id);
   }, [since]);
-  const line = uncheckedLine({ since, now, onAir });
-  return line ? (
-    <p role="status" className="shrink-0 px-1 text-xs font-medium leading-snug text-warn-950">
-      {line}
-    </p>
-  ) : null;
+  useEffect(() => {
+    const waits = () => setNewer(true);
+    window.addEventListener(NEWER_VERSION_WAITS, waits);
+    return () => window.removeEventListener(NEWER_VERSION_WAITS, waits);
+  }, []);
+  const lines = [uncheckedLine({ since, now, onAir }), newer && onAir ? 'A newer version of Setnayan is ready. Reload this page after the show.' : null];
+  return (
+    <div role="status" {...(onAir ? { [KEEPS_PAGE]: '' } : {})} className="shrink-0 px-1 text-xs font-medium leading-snug text-warn-950 empty:hidden">
+      {lines.map((line) => (line ? <p key={line}>{line}</p> : null))}
+    </div>
+  );
 }

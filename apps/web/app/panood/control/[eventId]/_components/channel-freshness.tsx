@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { NEWER_VERSION_WAITS, THIS_BUILD, pageIsKept } from '@/lib/build-version';
 import { noteRoomChecked } from '@/lib/live-studio-room-checks';
 import {
   CHANNEL_REFRESH_MS,
@@ -43,11 +44,13 @@ export function ChannelFreshness({
   const refreshIfReachable = async () => {
     if (asking.current) return;
     asking.current = true;
-    const answered = await roomAnswers(eventId);
+    const answer = await askRoom(eventId);
     asking.current = false;
+    if (answer === 'unread') noteRoomChecked(false);
+    // The host no longer serves this page's own version: a refresh would load the page anew. Not during a show.
+    else if (answer === 'newer' && pageIsKept(document)) window.dispatchEvent(new Event(NEWER_VERSION_WAITS));
     // A "no" refreshes too: the server then closes the room itself.
-    if (answered) router.refresh();
-    else noteRoomChecked(false);
+    else router.refresh();
   };
   // one-render: keep (realtime) — the heartbeat re-reads channel freshness while visible; nothing was pressed here.
   useVisibleTick(() => true, () => void refreshIfReachable(), {
@@ -58,17 +61,21 @@ export function ChannelFreshness({
   return null;
 }
 
-/** Did the server answer, and could it check the event and the seat? */
-async function roomAnswers(eventId: string): Promise<boolean> {
+/** Could the server check the event and the seat, and does this page's own version still answer? */
+async function askRoom(eventId: string): Promise<'read' | 'newer' | 'unread'> {
   try {
+    const deployment = process.env.NEXT_DEPLOYMENT_ID;
     const res = await fetch(`/api/live-studio/room?event_id=${encodeURIComponent(eventId)}`, {
       cache: 'no-store',
+      // The header Next sends with its own refresh, so that this is answered from the same place.
+      headers: deployment ? { 'x-deployment-id': deployment } : undefined,
       signal: AbortSignal.timeout(8_000),
     });
-    if (!res.ok) return false;
-    const { room } = (await res.json()) as { room?: string };
-    return room === 'yes' || room === 'no';
+    if (!res.ok) return 'unread';
+    const { room, build } = (await res.json()) as { room?: string; build?: string };
+    if (room !== 'yes' && room !== 'no') return 'unread';
+    return build === THIS_BUILD ? 'read' : 'newer';
   } catch {
-    return false;
+    return 'unread';
   }
 }

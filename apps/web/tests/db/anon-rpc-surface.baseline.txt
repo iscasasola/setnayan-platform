@@ -10,8 +10,7 @@
 #
 # Being on this list is NOT an admission of a bug. This product deliberately
 # gates guests on secret tokens rather than sessions: a guest has no account,
-# and an unguessable QR or claim token IS the credential. `public_seat_lookup`
-# SHOULD be here.
+# and an unguessable QR or claim token IS the credential.
 #
 # What the guard forbids is a function arriving here SILENTLY. Before adding a
 # line, read the body and answer one question:
@@ -175,8 +174,6 @@ papic_tag_capture | reviewed 2026-08-01 (SAFE_BY_DESIGN) — Gated on the papara
 papic_vendor_challenge_photos | reviewed 2026-08-01 (CORRECTLY_FILTERED) — TWO real gates stacked: (1) current_vendor_profile_ids() must be non-empty (auth.uid()-scoped, so anon returns immediately), and (2) vendor_papic_challenge_entitled(...) must hold for this event_id AND one of the caller's profile ids (the 28-day subscription since 2026-08-29; the per-event sponsorship table was dropped 2026-09-18), re-correlated per-mission inside the join.
 papic_vendor_challenges | reviewed 2026-08-01 (CORRECTLY_FILTERED) — array_agg over current_vendor_profile_ids() (vendor_profiles.user_id = auth.uid() UNION current_vendor_ids('admin')); NULL/empty → early RETURN. Rows are then restricted to event_vendors joins where marketplace_vendor_id = ANY(those ids) AND status IN (contracted, deposit_paid, delivered, complete).
 populate_default_invitation_widgets | reviewed 2026-08-01 (CORRECTLY_FILTERED) — Not the argument — the type system. RETURNS trigger, so it is not directly invocable: PostgreSQL rejects a normal call ('trigger functions can only be called as triggers') and PostgREST does not expose trigger-returning functions, so the anon EXECUTE bit is unreachable in practice.
-public_seat_lookup | reviewed 2026-08-01 — the guest seat finder. Gated on the event slug PLUS event_floor_plan.published_at; returns one guest their own table. Deliberately anon: guests have no account.
-public_venue_scene | reviewed 2026-08-01 — the guest venue scene. Same publish gate as public_seat_lookup; renders the room, not the roster. Deliberately anon.
 recompute_market_funnel_bands | reviewed 2026-08-01 (CORRECTLY_FILTERED) — IF NOT public.is_console_admin() THEN RAISE 'FORBIDDEN: admin only' — the first statement in the body.
 referral_redemption_guard | reviewed 2026-08-01 (CORRECTLY_FILTERED) — Trigger-only. Rejects self-referral, then requires NEW.referrer_user_id to equal referral_codes.owner_user_id for the redeemed code.
 refresh_demand_radar_rollups | reviewed 2026-08-01 (CORRECTLY_FILTERED) — IF NOT (is_console_admin() OR auth.role() = 'service_role') THEN RAISE 'forbidden'. I read is_console_admin(): it is EXISTS over public.users on user_id = auth.uid() with account_type='admin' OR is_internal OR is_team_member, so a NULL uid returns false. anon is not service_role, so the guard fires.

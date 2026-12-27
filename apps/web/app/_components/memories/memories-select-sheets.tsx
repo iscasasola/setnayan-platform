@@ -26,6 +26,7 @@ import { bulkAddCandidates, type BulkTagAnswer, type BulkTagState } from '@/lib/
 import type { PhotoRef } from '@/lib/memories-select';
 import type { MemoriesChapter } from '@/lib/memories-chapters';
 import { chapterRefusalWords } from '@/lib/memories-chapters';
+import { leftOutWords } from '@/lib/let-in-first';
 import { countWords } from '@/lib/photo-select';
 import { formatCount } from '@/lib/format-number';
 
@@ -44,6 +45,7 @@ export function bulkTagWords(verb: string, a: BulkTagAnswer): { text: string; ba
   if (a.notMe) parts.push(`${formatCount(a.notMe)} left off — they said “Not me”`);
   if (a.skipped) parts.push(`${formatCount(a.skipped)} skipped`);
   if (a.failed) parts.push(`${formatCount(a.failed)} couldn’t be saved`);
+  if (a.leftOut?.length) parts.push(leftOutWords(a.leftOut));
   return { text: parts.join(' · '), bad: a.failed > 0 && a.done === 0 };
 }
 

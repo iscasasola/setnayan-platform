@@ -103,6 +103,8 @@ import {
 import { SavePassCardButton } from '@/app/_components/save-pass-card-button';
 import { PlusOneSeatList } from '../../_components/plus-one-seat-list';
 import { TicketPicture } from '../../_components/ticket-picture';
+import { CalendarKeep } from '../../_components/calendar-keep';
+import { guestCalendarFile } from '@/lib/guest-calendar';
 import { TicketPopup } from '../../_components/ticket-popup';
 import { InAppBar } from '../../_components/in-app-bar';
 import { SafariHop } from '../../_components/safari-hop';
@@ -1019,6 +1021,21 @@ async function inviteEnterPage({ params, searchParams }: Props) {
               eventWord={words.eventWord}
             />
           </div>
+        )}
+
+        {/* 📅 The day for their calendar: after a yes, never on the Maker's canvas (`guestCalendarFile` says when). */}
+        {canvas ? null : (
+          <CalendarKeep
+            file={guestCalendarFile({
+              displayName: event.display_name as string | null,
+              dateIso: event.event_date as string | null,
+              datePrecision: event.event_date_precision as string | null,
+              venueName: event.venue_name as string | null,
+              publicId: event.public_id as string | null,
+              rsvpStatus: guest.rsvp_status as string | null,
+              dayOver: theDayIsOverAt(theDayFor(event)),
+            })}
+          />
         )}
 
         {/* 🪪 The save widget when no full ticket holds it (a Terms return after a No, or a seat kept elsewhere). */}

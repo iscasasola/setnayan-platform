@@ -91,6 +91,7 @@ import { QuickAddSheet } from './_components/quick-add-sheet';
 import { UndoToastHost } from './_components/undo-toast';
 import { GuestCard } from './_components/guest-card';
 import { forTheCouple, papicAnswerOffered, readEventPapicAccess, readGuestPapic } from './_components/guest-papic-read';
+import { leftOutWords } from '@/lib/let-in-first';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { guestCardErrorCopy } from './_components/guest-card-error-copy';
 import { guestListErrorCopy } from './_components/guest-list-error-copy';
@@ -280,6 +281,7 @@ type Props = {
     bulk_sided?: string;
     bulk_seated?: string;
     bulk_unseatable?: string;
+    left_out?: string;
     bulk_deleted?: string;
     // pair-actions.ts. These arrived with the pairing feature and were not
     // registered here, so a finished pair produced no confirmation AND left
@@ -1062,7 +1064,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // The counts were worked out ONCE, with the read (`MeasuredGuests.stats`) — never
   // recounted here, so the meters, the counts line and the header cannot disagree.
   const stats = guestsRead.stats;
-  const flash = pickFlash(search);
+  const flash = [pickFlash(search), leftOutLine(search.left_out, guests)].filter(Boolean).join(' ') || null;
 
   // Minimal pool the quick-add sheet matches new names against for the
   // duplicate check — full unfiltered list, not the filtered `visible`.
@@ -1678,6 +1680,13 @@ async function fetchJoinUrl(
  * the same string `buildInvitationUrl` produces for their QR, and the string
  * an NFC tag holds. Null before the event has a slug.
  */
+/** Whoever a pick of many left out: named from the list itself, and only while they still ask. */
+function leftOutLine(ids: string | undefined, guests: readonly GuestRow[]): string {
+  if (!ids) return '';
+  const out = new Set(ids.split(','));
+  return leftOutWords(guests.filter((g) => out.has(g.guest_id) && g.entry_source === REQUEST_ENTRY_SOURCE).map((g) => guestDisplayName(g)));
+}
+
 function pickFlash(search: {
   added?: string;
   saved?: string;

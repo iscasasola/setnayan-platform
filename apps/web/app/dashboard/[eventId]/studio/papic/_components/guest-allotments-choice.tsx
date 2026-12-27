@@ -49,6 +49,7 @@ import { formatCount } from '@/lib/format-number';
 import { InfoTip } from '@/app/_components/info-tip';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import type { PapicCardSeat } from '@/lib/papic-home-href';
+import { someoneStillAsks } from '@/lib/let-in-first';
 
 /**
  * "HOW MANY CREDITS EACH GUEST GETS" — the couple's own numbers, one row.
@@ -149,7 +150,7 @@ export async function GuestAllotmentsChoice({
     readWhole(() =>
       admin
         .from('guests')
-        .select('guest_id, first_name, last_name, display_name, rsvp_status, role, extra_roles', { count: 'exact' })
+        .select('guest_id, first_name, last_name, display_name, rsvp_status, role, extra_roles, entry_source', { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .order('first_name', { ascending: true })
@@ -188,7 +189,8 @@ export async function GuestAllotmentsChoice({
     return <AllotmentsCouldNotLoad variant={variant} />;
   }
 
-  const guests = (guestsResult.data ?? []) as Array<{
+  // Whoever still asks to join is let in before they are given a camera (`setGuestAllotment` asks the same).
+  const guests = ((guestsResult.data ?? []) as Array<{
     guest_id: string;
     first_name: string | null;
     last_name: string | null;
@@ -196,7 +198,8 @@ export async function GuestAllotmentsChoice({
     rsvp_status: string | null;
     role: string | null;
     extra_roles: string[] | null;
-  }>;
+    entry_source: string | null;
+  }>).filter((g) => !someoneStillAsks([g]));
   const allotments = new Map<string, number>(
     (
       (allotmentsResult.data ?? []) as Array<{ guest_id: string; ceiling_points: number }>

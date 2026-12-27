@@ -22,6 +22,7 @@ import { refuseLimitedHelper, requireActingSeat } from '@/lib/host-gate';
 import { MARCH_READ_FAILED, readAllGroups, revalidateMarch, writeSectionOrder } from '@/lib/entourage-write';
 import { isOwnMarchGroup, OWN_GROUP_LABEL_MAX } from '@/lib/entourage';
 import type { MarchResult } from '@/lib/march-result';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 const NOT_SAVED = 'That group was not saved — nothing was changed.';
 const GONE = 'That group is not in your march any more — nothing was changed.';
@@ -101,6 +102,8 @@ export async function dropMarchGroup(eventId: string, key: string): Promise<Marc
 export async function regroupWalker(eventId: string, section: string, guestId: string): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [guestId], 'move them in the march');
+  if (asking) return { ok: false, reason: asking };
   const { data: g, error } = await supabase
     .from('guests')
     .select('role')

@@ -22,6 +22,7 @@ const GUESTS_WORDS: StayWords = {
     const left = Number(q.get('bulk_unseatable') ?? 0);
     return left > 0 ? `${formatCount(left)} not coming or not placed were left as they were.` : null;
   },
+  leftOut: (q) => (q.get('left_out') ?? '').split(',').filter(Boolean),
 };
 const guests = kind(GUESTS_WORDS, 'guest_list');
 

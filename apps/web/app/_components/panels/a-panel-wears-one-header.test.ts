@@ -47,7 +47,7 @@ test('2 · the frame uses it: the sheet names the page, both bodies are marked, 
 
 test('3 · panel-body.css stops drawing the page’s own way back and drawn title inside a panel, and only there', () => {
   const css = src(join(web, 'app/_components/panels/panel-body.css'));
-  assert.match(src(join(web, 'app/layout.tsx')), /^import '\.\/_components\/panels\/panel-body\.css';$/m, 'the root layout loads it');
+  assert.match(src(join(web, 'app/_base-styles/after-main.ts')), /^import '\.\.\/_components\/panels\/panel-body\.css';$/m, 'the root layout loads it');
   for (const icon of ['arrow-left', 'chevron-left']) {
     assert.ok(css.includes(`[data-panel-body] a:not([data-step-back]):has(> .lucide-${icon}:first-child),`), `${icon} back link`);
     assert.ok(css.includes(`[data-panel-body] :is(div, nav, p):has(> a:only-child:not([data-step-back]) > .lucide-${icon}:first-child)`), `${icon} box`);

@@ -201,6 +201,12 @@ export function RsvpOneAtATime({ hint = null }: { /** The couple's own hint unde
       markNeeded(e.target as HTMLInputElement);
       if (focusing) return;
       focusing = true;
+      // Send refused a box on another screen of this card: go to that screen, so its line is seen.
+      const box = e.target as HTMLElement;
+      if (box.getClientRects().length === 0) {
+        const at = visibleSteps(form).findIndex((step) => step.contains(box));
+        show(form, at >= 0 ? at : index);
+      }
       (e.target as HTMLElement).focus({ preventScroll: true });
       (e.target as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' });
       window.setTimeout(() => (focusing = false), 0);
@@ -218,7 +224,7 @@ export function RsvpOneAtATime({ hint = null }: { /** The couple's own hint unde
       form.removeEventListener('input', onEdit);
       form.removeEventListener('change', onEdit);
     };
-  }, [form, go, index, total]);
+  }, [form, go, index, total, show, visibleSteps]);
 
   const last = total > 0 && index >= total - 1;
   // An empty foot takes no room: on the last screen the Send is in the step.

@@ -20,6 +20,7 @@ import { ChatCardShell, ChatStepCard, type ChatCardStep } from '../chat-step-car
 import { loadLogPaymentTarget, logPaymentFromChat } from './card-calls';
 import { CouldNotLoad, EmptyLine, Loading, Problem, type Read } from './card-bits';
 import { heard } from '@/lib/heard';
+import { typedPesos } from '@/lib/read-pesos';
 
 const METHODS = ['GCash', 'Maya', 'Bank transfer', 'Cash', 'Check'].map((m) => ({ key: m, label: m }));
 
@@ -86,11 +87,12 @@ function LogSteps({
         <TypedRow
           name="Amount"
           amount
+          centavos
           value={d.amountPhp ? String(d.amountPhp) : ''}
           empty="₱"
           openNow
-          onType={(v) => setD((x) => ({ ...x, amountPhp: Number(v.replace(/[^\d.]/g, '')) || null }))}
-          onKeep={(v) => setD((x) => ({ ...x, amountPhp: Number(v.replace(/[^\d.]/g, '')) || null }))}
+          onType={(v) => setD((x) => ({ ...x, amountPhp: typedPesos(v) || null }))}
+          onKeep={(v) => setD((x) => ({ ...x, amountPhp: typedPesos(v) || null }))}
         />
       ),
       ok: ok(0),

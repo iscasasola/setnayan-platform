@@ -203,7 +203,8 @@ test('A8·A-6 · a founder seat goes to an exact email match, and a failed read 
   const f = 'app/admin/founder-seats/actions.ts';
   const s = read(f);
   const grant = body(s, 'grantFounderSeat', f);
-  assert.match(grant, /\.ilike\('email', email\.replace\(\/\[\\\\%_\]\/g, \(c\) => `\\\\\$\{c\}`\)\)/, 'wildcards are escaped');
+  assert.match(grant, /theOnly\(\w+(?:\.rows)?\)|rowsAtAddress\(/, 'the address is compared whole (lib/same-address.ts)');
+  assert.doesNotMatch(grant, /\.ilike\(/, 'and by nothing else');
   before(grant, /if \(targetErr\) \{\s*fail\(/, 'if (!target)', 'grantFounderSeat');
   const revoke = body(s, 'revokeFounderSeat', f);
   before(revoke, /if \(seatErr\) fail\(/, 'is already empty', 'revokeFounderSeat');

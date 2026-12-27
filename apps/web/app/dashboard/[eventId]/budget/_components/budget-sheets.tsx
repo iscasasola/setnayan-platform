@@ -52,6 +52,7 @@ import { deleteEventCost, recordEventCost } from '../cost-actions';
 import { Peso } from './budget-summary';
 import type { BudgetOpen, SupplierExtras } from './budget-screen';
 import styles from './budget-page.module.css';
+import { readPesos } from '@/lib/read-pesos';
 
 /** The "How" dropdown — the four ways the drawing names. Stored as written. */
 const HOW = ['GCash', 'Bank transfer', 'Cash', 'Card'] as const;
@@ -62,10 +63,8 @@ const EDIT_DEBOUNCE_MS = 600;
 
 /** `"₱ 15,000"` → `15000`. Empty → `null`. Not a number → `undefined`. */
 function parsePesos(raw: string): number | null | undefined {
-  const stripped = raw.replace(/[₱,\s]/g, '');
-  if (stripped.length === 0) return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(stripped)) return undefined;
-  return Number(stripped);
+  const read = readPesos(raw, { centavos: true, zero: true, maxDigits: 13 });
+  return read.kind === 'empty' ? null : read.kind === 'amount' ? read.php : undefined;
 }
 /** A field's own text for an amount — grouped, centavos only when there are any. */
 function pesoText(n: number): string {
@@ -543,7 +542,7 @@ function PaymentForm({
           id={`${ids}-amt`}
           className={`input-field ${styles.num}`}
           inputMode="decimal"
-          onInput={(e) => void keepPesoTyping(e.currentTarget)}
+          onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
           autoComplete="off"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -668,7 +667,7 @@ function ExpenseForm({
           id={`${ids}-amt`}
           className={`input-field ${styles.num}`}
           inputMode="decimal"
-          onInput={(e) => void keepPesoTyping(e.currentTarget)}
+          onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
           autoComplete="off"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -682,7 +681,7 @@ function ExpenseForm({
         <input
           className={`input-field ${styles.num}`}
           inputMode="decimal"
-          onInput={(e) => void keepPesoTyping(e.currentTarget)}
+          onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
           autoComplete="off"
           aria-label="Paid so far"
           value={paid}
@@ -852,7 +851,7 @@ function ExpenseView({
             id={`${ids}-amt`}
             className={`input-field ${styles.num}`}
             inputMode="decimal"
-            onInput={(e) => void keepPesoTyping(e.currentTarget)}
+            onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
             autoComplete="off"
             value={amount}
             onChange={(e) => onType('amount', e.target.value)}
@@ -864,7 +863,7 @@ function ExpenseView({
             id={`${ids}-paid`}
             className={`input-field ${styles.num}`}
             inputMode="decimal"
-            onInput={(e) => void keepPesoTyping(e.currentTarget)}
+            onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
             autoComplete="off"
             value={paid}
             onChange={(e) => onType('paid', e.target.value)}

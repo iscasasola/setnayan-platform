@@ -36,6 +36,7 @@ import { budgetMeter } from '@/lib/budget-page-view';
 import { setEventBudget } from '../actions';
 import styles from './budget-page.module.css';
 import { BudgetFigures, BudgetLegendRight, COULD_NOT_READ, Peso } from './budget-figures';
+import { readPesos } from '@/lib/read-pesos';
 
 /* `Peso` lives in `budget-figures.tsx` and is re-exported here for the files that import it from here. */
 export { Peso };
@@ -49,12 +50,12 @@ function targetText(php: number | null): string {
   return php === null ? '' : Math.round(php).toLocaleString('en-PH');
 }
 
+const readTarget = (raw: string) => readPesos(raw, { zero: true, maxDigits: 13 });
+
 /** What was typed, as whole pesos. Empty → `null` (no target), garbage → `undefined`. */
 export function parseTarget(raw: string): number | null | undefined {
-  const digits = raw.replace(/[^\d]/g, '');
-  if (digits.length === 0) return raw.trim().length === 0 ? null : undefined;
-  const n = Number.parseInt(digits, 10);
-  return Number.isFinite(n) ? n : undefined;
+  const read = readTarget(raw);
+  return read.kind === 'empty' ? null : read.kind === 'amount' ? read.php : undefined;
 }
 
 export function BudgetSummary({
@@ -94,6 +95,8 @@ export function BudgetSummary({
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const [flash, setFlash] = useState<'saved' | 'bad' | null>(null);
+  /** Why the typed amount was not taken, in words (the field has the old one back). */
+  const [why, setWhy] = useState<string | null>(null);
   const focused = useRef(false);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -131,6 +134,7 @@ export function BudgetSummary({
   );
 
   function showFlash(kind: 'saved' | 'bad') {
+    setWhy(null);
     setFlash(kind);
     if (flashTimer.current) clearTimeout(flashTimer.current);
     // "not saved" stays until the next change; "saved" fades on its own.
@@ -164,10 +168,18 @@ export function BudgetSummary({
 
   /** Enter or pressing away: keep what was typed. Never called while typing. */
   function commit() {
+    /* Opened and left: the target stands as it is, also one that holds centavos. */
+    if (!unsent && text === targetText(targetPhp)) {
+      setEditing(false);
+      return;
+    }
     const parsed = parseTarget(text);
     if (parsed === undefined) {
+      const read = readTarget(text);
       setText(targetText(targetPhp));
       setEditing(false);
+      showFlash('bad');
+      setWhy(read.kind === 'wrong' ? read.words : null);
       return;
     }
     if (parsed === targetPhp) {
@@ -232,8 +244,8 @@ export function BudgetSummary({
           enterKeyHint="done"
           autoComplete="off"
           aria-label="Target"
-          /* 💱 Whole pesos only, commas as typed — the one money keeper (`keepPesoTyping`). */
-          onInput={(e) => void keepPesoTyping(e.currentTarget, 0)}
+          /* 💱 Commas as typed; whole pesos only is said as it is left (`readTarget`) — the one money keeper (`keepPesoTyping`). */
+          onInput={(e) => void keepPesoTyping(e.currentTarget, e.nativeEvent)}
           value={text}
           onFocus={() => {
             focused.current = true;
@@ -312,7 +324,7 @@ export function BudgetSummary({
                 aria-live="polite"
               >
                 {/* Empty until there is something to say: a live region holding the word would announce it on load. */}
-                {flash === 'bad' ? 'not saved' : flash === 'saved' ? 'saved' : ''}
+                {flash === 'bad' ? (why ?? 'not saved') : flash === 'saved' ? 'saved' : ''}
               </span>
             </>
           ),

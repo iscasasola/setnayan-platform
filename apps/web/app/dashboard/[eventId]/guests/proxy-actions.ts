@@ -19,6 +19,7 @@ import { holdsARole, PROXY_NEEDS_A_ROLE } from '@/lib/guest-proxy';
 import { parseGuestInput } from '@/lib/guest-parse';
 import { addSingleGuest } from './inline-actions';
 import type { GuestGroupCategory, GuestRole, GuestSide } from '@/lib/guests';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 export type ProxyMove =
   | { kind: 'link'; proxyGuestId: string }
@@ -45,6 +46,8 @@ export async function setGuestProxy(eventId: string, holderGuestId: string, move
   if (helper) return { ok: false, error: helper };
   if (!UUID.test(holderGuestId)) return { ok: false, error: 'Guest not found.' };
   const supabase = await createClient();
+  const asking = await letInFirstRefusal(supabase, eventId, [holderGuestId, move.kind === 'link' ? move.proxyGuestId : null]);
+  if (asking) return { ok: false, error: asking };
 
   const { data: holder, error: holderErr } = await supabase
     .from('guests')

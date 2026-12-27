@@ -137,7 +137,7 @@ export async function readClaimDoor(
 
   const peso = (v: number | string | null) => {
     const n = typeof v === 'string' ? Number(v) : v;
-    return n != null && Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+    return n != null && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; // to the centavo, as the couple's record holds it
   };
   const seen = new Set<string>();
   const services: ClaimDoorService[] = [];
@@ -166,7 +166,7 @@ export async function readClaimDoor(
     .map((x) => x as { seq?: number; label?: string; amount_php?: number | null; due_date?: string | null })
     .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
     .filter((x) => (x.amount_php ?? 0) > 0)
-    .map((x) => ({ label: String(x.label ?? 'Payment'), due: x.due_date ?? null, amount: Math.round(Number(x.amount_php)) }));
+    .map((x) => ({ label: String(x.label ?? 'Payment'), due: x.due_date ?? null, amount: Math.round(Number(x.amount_php) * 100) / 100 }));
 
   const date = claimDatePhrase(event?.event_date, event?.event_date_precision);
   return {

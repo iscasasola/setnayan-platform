@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatPesoTyping, pesoTypedNumber } from './peso-as-you-type';
 import { planAmountNumber } from './self-added-payment-plan';
-import { amountDigits } from './form-row';
+import { amountTyped } from './read-pesos';
 
 describe('the words', () => {
   it('100000 → "100,000"', () => assert.equal(formatPesoTyping('100000').text, '100,000'));
@@ -17,7 +17,7 @@ describe('the words', () => {
     assert.equal(formatPesoTyping('007').text, '7');
     assert.equal(formatPesoTyping('.5').text, '0.5');
   });
-  it('whole pesos only (the price): no point at all', () => assert.equal(formatPesoTyping('80000.50', undefined, 0).text, '8,000,050'));
+  it('the point stays, also where a box takes whole pesos: its reader says so', () => assert.equal(formatPesoTyping('80000.50').text, '80,000.50'));
 });
 
 describe('the caret stays where the digit went', () => {
@@ -47,5 +47,5 @@ describe('what is saved is the plain number', () => {
       assert.equal(planAmountNumber(shown), n, 'the plan save reads it differently');
     });
   }
-  it('the price row keeps the digits', () => assert.equal(amountDigits('100,000'), '100000'));
+  it('the price row keeps the plain number', () => assert.deepEqual(amountTyped('100,000', '', false), { kind: 'amount', text: '100000' }));
 });

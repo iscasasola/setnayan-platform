@@ -37,6 +37,7 @@ import {
   type GuestAccessState,
 } from '@/lib/guest-access';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 const LEVELS: readonly GuestAccessLevel[] = ['none', 'co_host', 'limited_helper'];
 
@@ -96,6 +97,9 @@ export async function setGuestAccess(
   if (!me) return { ok: false, error: 'Only a co-host can change who has access.' };
 
   const admin = createAdminClient();
+  // Setting access back to None takes something away, and stays open.
+  const asking = level === 'none' ? null : await letInFirstRefusal(admin, eventId, [guestId], 'give them access');
+  if (asking) return { ok: false, error: asking };
   const { data: guest } = await admin
     .from('guests')
     .select('guest_id, event_id, email, role, person_id, first_name')

@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { PASS_ANCHOR } from '@/lib/arrival-action';
 import { LANDING_WORDS } from '@/lib/guest-landing';
 import { PASS_CARD_ROUTE, PASS_CARD_WORDS, passCardLine, type PassCardEligibility } from '@/lib/pass-card';
 import { REQUEST_WORDS } from '@/lib/request-key';
 import type { AppleWalletLink } from '@/lib/wallet-pass';
 import { AppleWalletButton } from './apple-wallet-button';
+import { CalendarKeep } from './calendar-keep';
 import { GuestCodeKeepers } from './guest-code-keepers';
 import { TicketPicture } from './ticket-picture';
 import { StubStrip } from './claim-stub-ticket';
@@ -51,6 +52,7 @@ export function GuestTicket({
   replyHref = null,
   mark = null,
   appleWallet = null,
+  calendar = null,
   keep = null,
   stubs = null,
   replyChangeable = true,
@@ -99,6 +101,8 @@ export function GuestTicket({
    * the declined line. Null for every guest the page did not offer it to.
    */
   appleWallet?: AppleWalletLink | null;
+  /** 📅 The day for their calendar (`guestCalendarFile`), beside a REAL ticket (`pass`) only. */
+  calendar?: ComponentProps<typeof CalendarKeep>['file'];
   /**
    * 🪪 KEEP IT ON EVERY PHONE — the save offer (`MeKeepInvitation`), drawn DIRECTLY UNDER Save · Wallet, as one group
    * with the ticket's other keep actions (owner 2026-10-25, verbatim: "but we are supposed to have that with the
@@ -180,6 +184,7 @@ export function GuestTicket({
       <GuestCodeKeepers invitationUrl={invitationUrl} className="mt-3" passCardHref={src} qrHref={qrSrc} />
       {/* 🍎 Under Save · Copy link, sized to its words and centred — a second control, never wider than the row above. */}
       {state === 'pass' ? <AppleWalletButton link={appleWallet} className="mx-auto mt-2 w-fit" /> : null}
+      {state === 'pass' && calendar ? <CalendarKeep file={calendar} /> : null}
       {state === 'pass' && keep ? <div data-ticket-keep="" className="mt-8 text-left">{keep}</div> : null}
     </section>
     </>

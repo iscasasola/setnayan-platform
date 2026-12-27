@@ -18,6 +18,7 @@
 /* ───────────────────────── the screens ───────────────────────── */
 
 /** The five screens, in the approved order. The account is SECOND (owner: "Create account (second, not last)"). */
+import { typedPesos } from '@/lib/read-pesos';
 import { TIER_LABEL, VENDOR_TIERS, type VendorTier } from './vendor-tier-caps';
 import { IN_BUSINESS_SINCE_LABEL } from './in-business-since';
 
@@ -300,7 +301,7 @@ export function parseFirstCardChoice(v: unknown): FirstCardChoice | null {
 /** A typed peso amount as a whole number, or null — "₱12,500" → 12500. Never 0: no price is not a free card. */
 export function parseCardPrice(v: unknown): number | null {
   if (typeof v !== 'string' && typeof v !== 'number') return null;
-  const n = Number(String(v).replace(/[^\d.]/g, ''));
+  const n = typedPesos(String(v));
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 

@@ -5678,7 +5678,7 @@ export async function addManualSupplier(
       const costFd = new FormData();
       costFd.set('event_id', eventId);
       costFd.set('vendor_id', eventVendorId);
-      costFd.set('total_cost_php', String(Math.round(priceNum)));
+      costFd.set('total_cost_php', String(Math.round(priceNum * 100) / 100));
       // Price only — the sheet carries no transport, food or crew, and must not
       // reset them (see the price-only note in updateVendorCosts).
       costFd.set('price_only', '1');

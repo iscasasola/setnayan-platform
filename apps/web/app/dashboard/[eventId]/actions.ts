@@ -759,15 +759,15 @@ export async function updateEventMatchCriteria(
   }
   const moodFeelKey = feelStr === '' ? null : feelStr;
 
-  // Budget — peso amount → centavos. '' clears to NULL. Non-negative integer
+  // Budget — peso amount → centavos. '' clears to NULL. Non-negative, centavos kept (a target of ours may hold them),
   // within the ₱100M ceiling.
   const budgetRaw = formData.get('budget_pesos');
   const budgetStr = typeof budgetRaw === 'string' ? budgetRaw.trim().replace(/[, ]/g, '') : '';
   let budgetCentavos: number | null = null;
   if (budgetStr !== '') {
     const pesos = Number(budgetStr);
-    if (!Number.isFinite(pesos) || pesos < 0 || pesos > MAX_BUDGET_PESOS || !Number.isInteger(pesos)) {
-      return { ok: false, code: 'invalid_input', message: 'Enter a whole peso amount' };
+    if (!Number.isFinite(pesos) || pesos < 0 || pesos > MAX_BUDGET_PESOS) {
+      return { ok: false, code: 'invalid_input', message: 'Enter the budget in pesos' };
     }
     budgetCentavos = pesos === 0 ? null : Math.round(pesos * 100);
   }

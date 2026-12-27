@@ -33,6 +33,7 @@ import {
   type ReminderMilestone,
 } from '@/lib/guest-reminder-emails-core';
 import { guestAttireOf, guestNamePartsOf } from '@/lib/attire-rows';
+import { someoneStillAsks } from '@/lib/let-in-first';
 
 /**
  * GUEST REMINDER EMAILS — 30 · 7 · 1 DAYS BEFORE THE EVENT. The sender.
@@ -141,6 +142,7 @@ type ReminderGuestRow = StdGuestRow & {
   name_prefix?: string | null;
   attire?: string | null;
   gender?: string | null;
+  entry_source?: string | null;
 };
 
 const num = (v: number | string | null | undefined): number | null => {
@@ -211,7 +213,7 @@ async function remindOneEvent(
 
   const { data: guestsRaw, error: guestsErr } = await admin
     .from('guests')
-    .select('guest_id, first_name, last_name, name_prefix, display_name, email, role, attire, gender, rsvp_status, qr_token')
+    .select('guest_id, first_name, last_name, name_prefix, display_name, email, role, attire, gender, rsvp_status, qr_token, entry_source')
     .eq('event_id', ev.event_id)
     .is('deleted_at', null)
     // 🕯 Never to a guest the couple marked "Passed away".
@@ -225,7 +227,7 @@ async function remindOneEvent(
     return { scanned: 0, sent: 0 };
   }
   // 🧍 A proxy's checklist says the ROLE's dress code and call time (owner 2026-10-27) — the ticket's own reading.
-  const guests = await wearTheirStandInRoles(admin, ((guestsRaw ?? []) as ReminderGuestRow[]).filter((g) => isSendableEmail(g.email) && g.qr_token));
+  const guests = await wearTheirStandInRoles(admin, ((guestsRaw ?? []) as ReminderGuestRow[]).filter((g) => isSendableEmail(g.email) && g.qr_token && !someoneStillAsks([g])));
   if (guests.length === 0) return { scanned: 0, sent: 0 };
 
   // ── The facts every guest's checklist shares, gathered ONCE per event ──

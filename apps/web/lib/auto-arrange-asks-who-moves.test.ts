@@ -119,7 +119,7 @@ test('4 · wired: the action honours the scope, Clear keeps locked seats and wai
   const clear = act.slice(act.indexOf('async function clearAllSeats('));
   assert.match(clear.slice(0, 1500), /const keepLocked = formData\.get\('keep_locked'\) !== 'false';[\s\S]*?if \(keepLocked\) del = del\.eq\('locked', false\);/, 'Clear does not keep locked seats by default');
   const undo = act.slice(act.indexOf('async function undoAutoArrange('));
-  assert.match(undo.slice(0, 3000), /restorableSeats\(restore, await fetchAssignments\(supabase, eventId\)\)[\s\S]{0,200}?\.insert\(back\.map/, 'Undo does not put the seats back');
+  assert.match(undo.slice(0, 3000), /restorableSeats\(restore\.filter\(\(r\) => !noChair\.has\(r\.guest_id\)\), await fetchAssignments\(supabase, eventId\)\)[\s\S]{0,200}?\.insert\(back\.map/, 'Undo does not put the seats back');
   const ed = read('app/dashboard/[eventId]/seating/_components/seating-editor.tsx');
   assert.match(ed, /data-seat-arrange-scope="unseated"/);
   assert.match(ed, /data-seat-arrange-scope="all"/);

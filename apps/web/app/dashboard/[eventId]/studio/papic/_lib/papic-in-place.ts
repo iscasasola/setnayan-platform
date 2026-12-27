@@ -28,6 +28,8 @@ const SAY: Readonly<Record<string, string>> = {
   minimum_above_limit: 'The least anybody gets cannot be more than the limit you set for everyone.',
   bad_number: 'That needs to be a whole number of credits, or empty to let it work itself out.',
   unknown_guest: 'We could not find that guest on your list.',
+  still_asking: 'They are still asking to join. Let them in first, then set their camera.',
+  list_unread: 'We couldn’t check the guest list just now — nothing was changed. Please try again.',
   full: 'Ten challenges are already on — turn one off first.',
 };
 const NOTHING_CHANGED = 'We could not save that. Nothing changed — please try again.';

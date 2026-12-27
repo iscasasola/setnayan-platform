@@ -1635,9 +1635,10 @@ export async function vendorAgreeToLock(formData: FormData) {
 
   // 👥 A FULL TEAM SCHEDULE TAKES NO YES (walk 22 Nov 2026): the yes never took a schedule seat, so a day whose crew was
   // already full was agreed here and refused only at the couple's deposit. The deposit's own pool list and count
-  // (`fullSchedulesOfAsk`). Before the RPC: nothing booked, no fee minted. Fails open on a read error.
+  // (`fullSchedulesOfAsk`). Before the RPC: nothing booked, no fee minted. A day that could not be checked is not agreed.
   {
     const full = await fullSchedulesOfAsk(supabase, eventVendorId, createAdminClient());
+    if (!full) redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=date_not_checked`);
     if (full.length > 0) {
       redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=schedule_full${lockAgreeHallsParam({ taken: full, free: [] })}`);
     }

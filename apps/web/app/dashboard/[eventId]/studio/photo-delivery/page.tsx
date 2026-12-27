@@ -8,6 +8,7 @@ import { ArrowLeft, CheckCircle2, Radio, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { filesLeftOut } from '@/lib/photo-delivery-release';
 import { getPhotoDeliveryOAuthConfig } from '@/lib/photo-delivery-drive';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import {
@@ -123,7 +124,7 @@ export default async function PhotoDeliveryPage({ params, searchParams }: Props)
   const adminForJobs = createAdminClient();
   const { data: latestJob, error: latestJobError } = await adminForJobs
     .from('photo_delivery_jobs')
-    .select('total_files, uploaded_files, total_bytes, uploaded_bytes')
+    .select('job_id, total_files, uploaded_files, total_bytes, uploaded_bytes')
     .eq('event_id', eventId)
     .order('started_at', { ascending: false })
     .limit(1)
@@ -136,6 +137,8 @@ export default async function PhotoDeliveryPage({ params, searchParams }: Props)
       'graceful_degrade',
     );
   }
+
+  const leftOut = latestJob ? await filesLeftOut(adminForJobs, latestJob.job_id as string) : 0;
 
   const releaseStartedFlash = search.release_started === '1';
   const alreadyCompleteFlash = search.already_complete === '1';
@@ -246,6 +249,7 @@ export default async function PhotoDeliveryPage({ params, searchParams }: Props)
                 uploaded_files: latestJob.uploaded_files as number,
                 total_bytes: Number(latestJob.total_bytes),
                 uploaded_bytes: Number(latestJob.uploaded_bytes),
+                left_out: leftOut,
               }
             : null
         }

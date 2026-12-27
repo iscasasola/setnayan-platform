@@ -57,6 +57,8 @@ type JobRollup = {
   uploaded_files: number;
   total_bytes: number;
   uploaded_bytes: number;
+  /** Files no longer to be sent when their turn came. `null`: not read. A count alone: never why, never whose. */
+  left_out: number | null;
 };
 
 type Props = {
@@ -310,6 +312,15 @@ function ConnectedState({
   const isFailed = status === 'failed';
   const isConnectedIdle = status === 'connected' || status === 'paused';
 
+  const leftOutLine =
+    job && job.left_out !== 0 ? (
+      <p className="text-sm text-ink/70" data-files-left-out="">
+        {job.left_out === null
+          ? 'We couldn’t check whether any files were left out. Refresh the page to look again.'
+          : `${formatCount(job.uploaded_files)} sent. ${formatCount(job.left_out)} left out.`}
+      </p>
+    ) : null;
+
   const driveFolderUrl = folderId
     ? `https://drive.google.com/drive/folders/${folderId}`
     : null;
@@ -448,7 +459,7 @@ function ConnectedState({
               Delivery complete{completedAt ? ` · ${formatCompletedAt(completedAt)}` : ''}
             </p>
             <h3 className="text-base font-semibold text-success-950">
-              All photos are in your Drive
+              {job && job.left_out !== 0 ? 'Your photos are in your Drive' : 'All photos are in your Drive'}
             </h3>
             <InfoTip labelAs="p" label="files · $ delivered.` : 'Your folder is ready.'} Your Drive folder holds the originals" labelNode={<>{job ? `${job.uploaded_files.toLocaleString('en-US')} files · ${formatBytes(job.uploaded_bytes)} delivered.` : 'Your folder is ready.'}{' '} {/* ⚠ Was "Setnayan keeps a 5-year backup" — untrue. We hold the full-resolution originals for six months. Said here because this is the screen where a couple decides they are done. ⚠ AMENDED 2026-08-07: the fix stopped one clause too early. "The copy that lasts" told them OURS does not, and ending at "6 months" omitted the half that matters — the gallery is kept for good. Now matches the step copy at line ~221 verbatim, so the two cannot drift. Nothing is ever deleted; the full-resolution original is replaced by a compressed copy. */} Your Drive folder holds the originals</>} labelClassName="text-sm text-success-900/85" align="start">
               that folder is yours.
@@ -456,6 +467,7 @@ function ConnectedState({
               your event&rsquo;s last day, then keeps the 720p copy in your
               Memories for life.
             </InfoTip>
+            {leftOutLine}
           </header>
           <div className="flex flex-wrap gap-2">
             {driveFolderUrl ? (
@@ -502,6 +514,7 @@ function ConnectedState({
                 : ''}
               Setnayan still has your photos safely in R2 — retry whenever you&rsquo;re ready.
             </p>
+            {leftOutLine}
           </header>
           <StayForm door="photoDelivery.releasePhotoDelivery" action={releasePhotoDelivery}>
             <input type="hidden" name="event_id" value={eventId} />

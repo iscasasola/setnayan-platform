@@ -60,11 +60,6 @@ app/dashboard/[eventId]/website/widgets/actions.ts › setWidgetBackground
 app/dashboard/[eventId]/website/widgets/actions.ts › setWidgetCrop
 app/dashboard/[eventId]/website/widgets/actions.ts › setWidgetMotion
 app/dashboard/[eventId]/website/widgets/actions.ts › toggleWidgetVisibility
-app/panood/control/[eventId]/actions.ts › cutToMainStage
-app/panood/control/[eventId]/actions.ts › setEventQrOverlay
-app/panood/control/[eventId]/actions.ts › setGuestPick
-app/panood/control/[eventId]/actions.ts › setLowerThird
-app/panood/control/[eventId]/actions.ts › setMonogramOverlay
 app/papic/buy/actions.ts › releaseGuestDedicatedShots
 app/vendor-dashboard/clients/[eventId]/actions.ts › suggestScheduleChange
 app/vendor-dashboard/clients/[eventId]/actions.ts › vendorAcknowledgeDeposit

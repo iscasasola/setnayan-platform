@@ -156,11 +156,11 @@ test('a check that did not answer keeps the control room, and only a real answer
   assert.match(gate, /if \(seat === 'unread'\) return \{ refused: true as const \};/);
   assert.match(gate, /if \(seat === 'no'\) redirect\(`\/dashboard\/\$\{eventId\}`\);/);
   // A press in the room: a check that did not answer says "not saved" and stays.
-  assert.match(web('app/panood/control/[eventId]/actions.ts'), /if \(may === 'unread'\) writeFailed\(eventId\);\s*if \(may === 'no'\) redirect\('\/dashboard'\);/);
-  assert.match(web('app/panood/control/[eventId]/screens-actions.ts'), /if \(may === 'unread'\) redirect\(SCREENS\(eventId, 'write_error=1'\)\);/);
+  assert.match(web('app/panood/control/[eventId]/actions.ts'), /if \(may === 'unread'\) throw new Error\(PANOOD_REFUSAL\.write\);\s*if \(may === 'no'\) redirect\('\/dashboard'\);/);
+  assert.match(web('app/panood/control/[eventId]/screens-actions.ts'), /if \(may === 'unread'\) throw new Error\(PANOOD_REFUSAL\.write\);/);
   // The heartbeat asks before it refreshes.
   const beat = web('app/panood/control/[eventId]/_components/channel-freshness.tsx');
-  assert.match(beat, /if \(answer === 'unread'\) noteRoomChecked\(false\);\s*else if \(answer === 'newer' && pageIsKept\(document\)\) window\.dispatchEvent\(new Event\(NEWER_VERSION_WAITS\)\);\s*else router\.refresh\(\);/);
+  assert.match(beat, /if \(answer === 'unread'\) noteRoomChecked\(false\);\s*else if \(answer === 'newer' && pageIsKept\(document\)\) window\.dispatchEvent\(new CustomEvent\(NEWER_VERSION_WAITS, \{ detail: 'still' \}\)\);\s*else router\.refresh\(\);/);
   assert.match(beat, /'x-deployment-id': deployment/, 'asked where the refresh itself will be answered');
   assert.match(beat, /build === THIS_BUILD \? 'read' : 'newer'/);
   assert.match(web('app/api/live-studio/room/route.ts'), /\{ room, build: THIS_BUILD \}/);
@@ -197,4 +197,11 @@ test('one missing answer keeps the last one, a real answer counts at once', () =
   assert.match(page, /const airUnread = zonesUnreadable \|\| camerasUnread \|\| !windowRead\.ok;/);
   assert.equal(page.match(/airUnread=\{airUnread\}/g)?.length, 2, 'the program window and the desktop app');
   assert.match(page, /slotsUnread=\{zonesUnreadable \|\| camerasUnread\}/);
+});
+
+test('no press in the control room is a plain form: a failed one would take the room away', () => {
+  const page = code('app/panood/control/[eventId]/page.tsx');
+  assert.doesNotMatch(page, /<form\b/);
+  assert.match(page, /<StayForm door="pubPanood\.cutToMainStage" action=\{cutToMainStage\}>/);
+  assert.match(code('app/panood/control/[eventId]/transport-row.tsx'), /\.catch\(\(err: unknown\): GoLiveResult => \{\s*unstable_rethrow\(err\);/);
 });

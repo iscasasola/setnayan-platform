@@ -48,7 +48,7 @@ export function ChannelFreshness({
     asking.current = false;
     if (answer === 'unread') noteRoomChecked(false);
     // The host no longer serves this page's own version: a refresh would load the page anew. Not during a show.
-    else if (answer === 'newer' && pageIsKept(document)) window.dispatchEvent(new Event(NEWER_VERSION_WAITS));
+    else if (answer === 'newer' && pageIsKept(document)) window.dispatchEvent(new CustomEvent(NEWER_VERSION_WAITS, { detail: 'still' }));
     // A "no" refreshes too: the server then closes the room itself.
     else router.refresh();
   };

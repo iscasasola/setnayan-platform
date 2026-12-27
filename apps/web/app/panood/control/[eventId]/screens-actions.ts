@@ -6,6 +6,7 @@ import { studioHubHref } from '@/lib/studio-hub';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { PANOOD_REFUSAL } from '@/lib/stay-doors/pubPanood';
 import { authReadFailed } from '@/lib/auth-read';
 import { readMayRunLiveStudio } from '@/lib/panood-control-room-access';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
@@ -66,11 +67,11 @@ async function gate(formData: FormData, opts: { allowLocked?: boolean } = {}): P
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
-  // A check that did not answer is a press that wasn't saved. Only a real "no" leaves the control room.
-  if (!user && authReadFailed(authError)) redirect(SCREENS(eventId, 'write_error=1'));
+  // A check that did not answer is a press that wasn't saved, said under it. Only a real "no" leaves the control room.
+  if (!user && authReadFailed(authError)) throw new Error(PANOOD_REFUSAL.write);
   if (!user) redirect('/login');
   const may = await readMayRunLiveStudio(eventId, user.id);
-  if (may === 'unread') redirect(SCREENS(eventId, 'write_error=1'));
+  if (may === 'unread') throw new Error(PANOOD_REFUSAL.write);
   if (may === 'no') redirect('/dashboard');
 
   // GATE 2 · ENTITLEMENT. Skipped only for removeLiveScreen (cleanup).

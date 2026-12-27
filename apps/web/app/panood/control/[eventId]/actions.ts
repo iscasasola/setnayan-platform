@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { filmInsertFromLink } from '@/lib/event-films';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { PANOOD_REFUSAL } from '@/lib/stay-doors/pubPanood';
 import { authReadFailed } from '@/lib/auth-read';
 import { readMayRunLiveStudio } from '@/lib/panood-control-room-access';
 import {
@@ -126,8 +127,8 @@ async function requireHostMembership(eventId: string): Promise<void> {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
-  // A check that did not answer is a press that wasn't saved. Only a real "no" leaves the control room.
-  if (!user && authReadFailed(authError)) writeFailed(eventId);
+  // A check that did not answer is a press that wasn't saved, said under it. Only a real "no" leaves the control room.
+  if (!user && authReadFailed(authError)) throw new Error(PANOOD_REFUSAL.write);
   if (!user) redirect('/login');
 
   // WAVE 4: this was an inline copy of the moderator-OR-couple-OR-coordinator
@@ -136,7 +137,7 @@ async function requireHostMembership(eventId: string): Promise<void> {
   // service-role client, so a page gate that could drift from this one is exactly
   // the hazard worth deleting.
   const may = await readMayRunLiveStudio(eventId, user.id);
-  if (may === 'unread') writeFailed(eventId);
+  if (may === 'unread') throw new Error(PANOOD_REFUSAL.write);
   if (may === 'no') redirect('/dashboard');
 }
 

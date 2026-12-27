@@ -155,6 +155,7 @@ import {
 } from './actions';
 import { formatCount } from '@/lib/format-number';
 import { StayForm } from '@/app/_components/stay-form';
+import type { StayDoor } from '@/lib/stay-doors';
 import { PANOOD_REFUSAL } from '@/lib/stay-doors/pubPanood';
 
 export const metadata = { title: 'Live Watch controller' };
@@ -1236,7 +1237,7 @@ async function controlRoom({ params, searchParams }: Props) {
                 publish gate has already reduced a free event to one channel, so a
                 free host's setting is inert rather than blocked — one enforcement
                 point instead of two that could disagree. */}
-            <form action={setGuestPick}>
+            <StayForm door="pubPanood.setGuestPick" action={setGuestPick}>
               <input type="hidden" name="event_id" value={eventId} />
               <input type="hidden" name="enabled" value={guestPickEnabled ? 'false' : 'true'} />
               <SubmitButton
@@ -1271,7 +1272,7 @@ async function controlRoom({ params, searchParams }: Props) {
                   {guestPickEnabled ? 'On' : 'Off'}
                 </span>
               </SubmitButton>
-            </form>
+            </StayForm>
           </div>
           )}
 
@@ -1410,6 +1411,7 @@ async function controlRoom({ params, searchParams }: Props) {
             </span>
 
             <OverlayToggle
+              door="pubPanood.setMonogramOverlay"
               action={setMonogramOverlay}
               eventId={eventId}
               on={Boolean(rehearsalOverlays.monogram)}
@@ -1422,6 +1424,7 @@ async function controlRoom({ params, searchParams }: Props) {
               Icon={Crown}
             />
             <OverlayToggle
+              door="pubPanood.setLowerThird"
               action={setLowerThird}
               eventId={eventId}
               on={Boolean(rehearsalOverlays.lowerThird && !rehearsalOverlays.lowerThird.forced)}
@@ -1437,6 +1440,7 @@ async function controlRoom({ params, searchParams }: Props) {
             {/* FREE for every host — the one overlay that airs on the free tier too. */}
             {qrSrc ? (
               <OverlayToggle
+                door="pubPanood.setEventQrOverlay"
                 action={setEventQrOverlay}
                 eventId={eventId}
                 on={Boolean(rehearsalOverlays.eventQr)}
@@ -2088,7 +2092,7 @@ async function controlRoom({ params, searchParams }: Props) {
           </p>
           <div className="flex flex-wrap gap-2">
             {MONOGRAM_POSITIONS.map((pos) => (
-              <form key={pos} action={setMonogramOverlay}>
+              <StayForm key={pos} door="pubPanood.setMonogramOverlay" action={setMonogramOverlay}>
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="position" value={pos} />
                 <SubmitButton
@@ -2103,7 +2107,7 @@ async function controlRoom({ params, searchParams }: Props) {
                 >
                   {POSITION_LABELS[pos]}
                 </SubmitButton>
-              </form>
+              </StayForm>
             ))}
           </div>
           {!airOverlays.monogram && rehearsalOverlays.monogram ? (
@@ -2124,7 +2128,7 @@ async function controlRoom({ params, searchParams }: Props) {
             <Captions aria-hidden className="h-4 w-4 text-terracotta" strokeWidth={1.75} />
             Lower third
           </p>
-          <form action={setLowerThird} className="space-y-2">
+          <StayForm door="pubPanood.setLowerThird" action={setLowerThird} className="space-y-2">
             <input type="hidden" name="event_id" value={eventId} />
             <label className="block">
               <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-ink/45">
@@ -2156,7 +2160,7 @@ async function controlRoom({ params, searchParams }: Props) {
             >
               Save lower third
             </SubmitButton>
-          </form>
+          </StayForm>
 
           {/* FREE: the permanent Setnayan bar. Said plainly, with no switch — because
               there is no switch (it is derived from the entitlement, never stored),
@@ -2201,7 +2205,7 @@ async function controlRoom({ params, searchParams }: Props) {
             </p>
             <div className="flex flex-wrap gap-2">
               {QR_POSITIONS.map((pos) => (
-                <form key={pos} action={setEventQrOverlay}>
+                <StayForm key={pos} door="pubPanood.setEventQrOverlay" action={setEventQrOverlay}>
                   <input type="hidden" name="event_id" value={eventId} />
                   <input type="hidden" name="position" value={pos} />
                   <SubmitButton
@@ -2216,7 +2220,7 @@ async function controlRoom({ params, searchParams }: Props) {
                   >
                     {POSITION_LABELS[pos]}
                   </SubmitButton>
-                </form>
+                </StayForm>
               ))}
             </div>
           </div>
@@ -2739,6 +2743,7 @@ function ChannelJoinRow({ eventId, zone }: { eventId: string; zone: ChannelRow }
  * column, so a chip can never read "on" while nothing is drawn.
  */
 function OverlayToggle({
+  door,
   action,
   eventId,
   on,
@@ -2747,6 +2752,7 @@ function OverlayToggle({
   Icon,
   freeChip = false,
 }: {
+  door: StayDoor;
   action: (formData: FormData) => Promise<void>;
   eventId: string;
   on: boolean;
@@ -2757,7 +2763,7 @@ function OverlayToggle({
   freeChip?: boolean;
 }) {
   return (
-    <form action={action} className="shrink-0">
+    <StayForm door={door} action={action} className="shrink-0">
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="enabled" value={on ? 'false' : 'true'} />
       <SubmitButton
@@ -2779,7 +2785,7 @@ function OverlayToggle({
           </span>
         ) : null}
       </SubmitButton>
-    </form>
+    </StayForm>
   );
 }
 
@@ -2834,7 +2840,7 @@ function ChannelTileCard({
           free tier's own camera. Rendering either as a *disabled* button would dim
           the one tile whose tally has to stay legible. */}
       {runs && tile.cuttable && !tile.onProgram ? (
-        <form action={cutToMainStage}>
+        <StayForm door="pubPanood.cutToMainStage" action={cutToMainStage}>
           <input type="hidden" name="event_id" value={eventId} />
           <input type="hidden" name="zone_id" value={String(tile.zoneId)} />
           <SubmitButton
@@ -2845,7 +2851,7 @@ function ChannelTileCard({
           >
             <TileSurface tile={tile} slot={slot} />
           </SubmitButton>
-        </form>
+        </StayForm>
       ) : (
         <div className={frame}>
           <TileSurface

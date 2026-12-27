@@ -26,7 +26,7 @@ export function RoomLines({ onAir: onAirNow, onAirUnread }: { onAir: boolean; on
   const onAir = useLastKnown(onAirNow, onAirUnread);
   const since = useSyncExternalStore(watchRoomChecks, roomUncheckedSince, () => null);
   const [now, setNow] = useState(0);
-  const [newer, setNewer] = useState(false);
+  const [newer, setNewer] = useState<'waits' | 'still' | null>(null);
   useEffect(() => {
     if (since === null) return;
     const tick = () => setNow(Date.now());
@@ -35,11 +35,16 @@ export function RoomLines({ onAir: onAirNow, onAirUnread }: { onAir: boolean; on
     return () => clearInterval(id);
   }, [since]);
   useEffect(() => {
-    const waits = () => setNewer(true);
+    // 'still': this page's own version no longer answers, so its cards are not read again (`channel-freshness.tsx`).
+    const waits = (e: Event) => setNewer((was) => (was === 'still' || (e as CustomEvent).detail === 'still' ? 'still' : 'waits'));
     window.addEventListener(NEWER_VERSION_WAITS, waits);
     return () => window.removeEventListener(NEWER_VERSION_WAITS, waits);
   }, []);
-  const lines = [uncheckedLine({ since, now, onAir }), newer && onAir ? 'A newer version of Setnayan is ready. Reload this page after the show.' : null];
+  const lines = [
+    uncheckedLine({ since, now, onAir }),
+    newer && onAir ? 'A newer version of Setnayan is ready. Reload this page after the show.' : null,
+    newer === 'still' && onAir ? 'Until then the camera cards here may be old.' : null,
+  ];
   return (
     <div role="status" {...(onAir ? { [KEEPS_PAGE]: '' } : {})} className="shrink-0 px-1 text-xs font-medium leading-snug text-warn-950 empty:hidden">
       {lines.map((line) => (line ? <p key={line}>{line}</p> : null))}

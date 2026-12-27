@@ -35,6 +35,8 @@
  * against every shape the two ids arrive in.
  */
 
+import { somethingIsSending } from './page-holds';
+
 /** What the client bundle was built from. Inlined at build time — see next.config.ts. */
 export const LOADED_BUILD_VERSION = process.env.NEXT_PUBLIC_BUILD_VERSION ?? '';
 
@@ -73,13 +75,21 @@ export function shouldOfferReload(
 
 /**
  * 📡 A PAGE THAT CARRIES SOMETHING LIVE IS NEVER RELOADED FOR A NEW VERSION. The control room while the event is on air,
- * the program window an encoder films, a camera phone that is sending: each draws an element with this attribute, and the
- * new version waits. The control room says so (`NEWER_VERSION_WAITS`); the other two stay silent, because one of them IS
- * the picture.
+ * the program window an encoder films, a camera phone that is sending, the venue screen and the wall: each draws an
+ * element with this attribute, and the new version waits. So does every page while a file is on its way
+ * (`lib/page-holds.ts`). The control room says that a version waits (`NEWER_VERSION_WAITS`); the others stay silent,
+ * because people watch them.
+ *
+ * `="day"`: kept for the day it was opened on. A screen that somebody forgot takes the new version when it is touched.
  */
 export const KEEPS_PAGE = 'data-keeps-page';
 export const NEWER_VERSION_WAITS = 'setnayan:newer-version-waits';
-export const pageIsKept = (doc: Pick<Document, 'querySelector'>): boolean => doc.querySelector(`[${KEEPS_PAGE}]`) !== null;
+const A_DAY_MS = 24 * 60 * 60 * 1000;
+
+export function pageIsKept(doc: Pick<Document, 'querySelectorAll'>, openForMs: number = performance.now()): boolean {
+  if (somethingIsSending()) return true;
+  return Array.from(doc.querySelectorAll(`[${KEEPS_PAGE}]`)).some((el) => el.getAttribute(KEEPS_PAGE) !== 'day' || openForMs < A_DAY_MS);
+}
 
 /** Exactly which build a page or an answer comes from. Two builds of one commit differ in the second half. */
 export const THIS_BUILD = `${LOADED_BUILD_VERSION}/${process.env.NEXT_DEPLOYMENT_ID || ''}`;

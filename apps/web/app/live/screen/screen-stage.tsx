@@ -46,7 +46,7 @@ export function ScreenStage({ loaded }: { loaded: Extract<LoadedScreen, { state:
   const reconnecting = loaded.state === 'down';
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-black text-[#F5EFE6]" data-testid="live-screen">
+    <main data-keeps-page="day" className="relative h-screen w-screen overflow-hidden bg-black text-[#F5EFE6]" data-testid="live-screen">
       {shown ? <Picture screen={shown} /> : <Waiting />}
       {reconnecting ? (
         <p className="absolute bottom-4 right-4 rounded-full bg-black/60 px-3 py-1 text-xs text-[#F5EFE6]/70">

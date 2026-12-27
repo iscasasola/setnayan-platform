@@ -79,6 +79,10 @@ const NEVER_ON_THE_CACHED_HUB: Record<string, string> = {
   'lib/live-wall.ts :: readWallDisplayCookie': 'the wall DISPLAY pairing (/wall routes); never a guest page render',
   'lib/custom-domain-resolve.ts :: callResolverRpc':
     "the middleware's custom-domain / paid-subdomain lookups (a `no-store` fetch) — the page imports only this file's host predicates",
+  'lib/request-key.server.ts :: readRememberedRequest':
+    'only for a SIGNED-IN account on the locked page (`waitingRequestOf`), and `getCurrentUser` answers null on the cached hub',
+  'lib/request-key.server.ts :: rememberRequestKey': 'a WRITER — the join action and the redeem route; no render calls it',
+  'lib/request-key.server.ts :: forgetRequestKey': 'a WRITER — the redeem route; no render calls it',
   'lib/active-shop.ts :: readActiveShopCookie':
     "a SIGNED-IN supplier's shop — reached only through the vendor capability, which needs an account (none on the cached hub)",
 };

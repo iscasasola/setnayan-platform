@@ -298,6 +298,9 @@ export default async function SponsorsPage({ params, searchParams }: Props) {
           <p className="max-w-prose text-sm text-ink/65">
             {SPONSOR_TIER_HINT.principal}
           </p>
+          <p className="max-w-prose text-sm text-ink/65">
+            A walk pairs two sponsors here. The order of the Wedding March is set on your guest list.
+          </p>
         </header>
 
         <div className="space-y-4">

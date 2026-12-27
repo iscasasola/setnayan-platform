@@ -1,5 +1,7 @@
 import { publicEventPath } from '@/lib/public-event-url';
+import Link from 'next/link';
 import { headers } from 'next/headers';
+import { actionButtonClass } from '@/components/action-button-class';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
   guestSelfJoinDoorIsThrottled,
@@ -147,6 +149,31 @@ export default async function JoinPage({ params, searchParams }: Props) {
   // that is what lets this ship without touching the shared flow component.
   const errorKey = throttled ? JOIN_DOOR_THROTTLED_MESSAGE : (search.error ?? null);
 
+  // 🔗 SAID BEFORE ANYBODY TYPES. Signed out, every step of this door goes on at `/{slug}/invite`, and that door opens
+  // only while the hosts' invite link is live. With no live link a person filled in their name first and read "This
+  // invite link isn't valid" after. Signed in, asking works without it — so that is what the page offers.
+  if (event.slug && !(await getCurrentUser())) {
+    const session = await readGuestSession();
+    if (session?.event_id !== eventId && !(await inviteLinkIsLive(admin, eventId))) {
+      const w = await eventWordsForEvent(eventId);
+      return (
+        <DoorShell
+          tone="dead_end"
+          eyebrow="Guest list"
+          title={event.display_name ?? 'This event'}
+          sub={`To ask ${w.theOrganizer} to add you, sign in first. Already invited? Open the link they sent you.`}
+        >
+          <Link
+            className={actionButtonClass('brand', { main: true, extra: '!h-11' })}
+            href={`/login?next=${encodeURIComponent(`/join/${eventId}`)}`}
+          >
+            Sign in
+          </Link>
+        </DoorShell>
+      );
+    }
+  }
+
   return (
     <JoinFlow
       event={event}
@@ -155,6 +182,13 @@ export default async function JoinPage({ params, searchParams }: Props) {
       returnPath={token ? `/join/${eventId}?token=${token}` : `/join/${eventId}`}
     />
   );
+}
+
+/** Is the hosts' invite link open — the question `/{slug}/invite` asks. A failed read is not "no": it throws, as there. */
+async function inviteLinkIsLive(admin: ReturnType<typeof createAdminClient>, eventId: string): Promise<boolean> {
+  const { data, error } = await admin.from('event_join_tokens').select('token, revoked_at, expires_at').eq('event_id', eventId).maybeSingle();
+  if (error) throw new Error(`join: could not read the invite link: ${error.message}`);
+  return !!data?.token && !data.revoked_at && (!data.expires_at || new Date(data.expires_at) > new Date());
 }
 
 /** Does the signed-in account already belong to this event? A failed read is not "no" — it throws, as `JoinFlow` does. */

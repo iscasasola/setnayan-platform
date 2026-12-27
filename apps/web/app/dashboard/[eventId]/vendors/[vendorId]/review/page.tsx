@@ -44,6 +44,7 @@ import { StayForm } from '@/app/_components/stay-form';
 import { formatRecordedAt } from '@/lib/recorded-at';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
+import { rowsAtAddress, theOnly } from '@/lib/same-address';
 
 function parseBlockedSignal(raw: string | undefined): SelfReviewSignal | null {
   if (!raw) return null;
@@ -191,11 +192,11 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
     // then told there is nobody to review. Both are bound so the refusal is at
     // least visible; the state itself is unchanged, because the fallback for an
     // unlinked supplier is genuinely the same screen.
-    const { data: vp, error: vpEmailError } = await admin
-      .from('vendor_profiles')
-      .select('vendor_profile_id, business_name, business_slug')
-      .ilike('contact_email', eventVendor.contact_email)
-      .maybeSingle();
+    const { rows, error: vpEmailError } = await rowsAtAddress(
+      admin.from('vendor_profiles').select('vendor_profile_id, business_name, business_slug, contact_email'),
+      'contact_email',
+      eventVendor.contact_email,
+    );
     if (vpEmailError) {
       logQueryError(
         'VendorReviewPage.profileByEmail',
@@ -204,7 +205,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
         'graceful_degrade',
       );
     }
-    vendorProfile = (vp ?? null) as VendorProfileLookup | null;
+    vendorProfile = theOnly(rows) as VendorProfileLookup | null;
 
     // A supplier typed by hand speaks for a shop only when the event has no booking WITH that shop
     // (`host_review_booking_is_complete`). When it has one, that booking's own page is where the review is written.

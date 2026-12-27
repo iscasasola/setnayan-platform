@@ -1,5 +1,5 @@
 /**
- * WHO IS ON THE GUEST LIST IS ASKED THE SAME WAY EVERYWHERE (20271413874216): a live guest who has been accepted. A request counts for
+ * WHO IS ON THE GUEST LIST IS ASKED THE SAME WAY EVERYWHERE (20271415063372): a live guest who has been accepted. A request counts for
  * nothing until it is accepted (`REQUEST_ENTRY_SOURCE`, lib/guests.ts), and for nothing again when an accept is undone.
  *
  * Each function is asked about ONE guest as the row goes: accepted → a request → accepted.

@@ -20,6 +20,8 @@ export function BackDuringASave() {
         // one-render: keep (navigation) — a Back landed while a save was out and Next dropped that save's render; this reads the page once, after every save has answered.
         router.refresh();
       });
+    }).catch(() => {
+      // The file did not arrive (no signal): this page goes without the guard, as one that has just drawn does.
     });
     return () => {
       gone = true;

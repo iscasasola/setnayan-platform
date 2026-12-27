@@ -63,8 +63,8 @@ import { demoBookingRefusal, demoRefusalFromDbError } from '@/lib/demo-scope';
 import { after } from 'next/server';
 import { routeInquiry } from '@/lib/inquiry-routing.server';
 import { saveVendorToPicks } from '@/app/(shell)/explore/actions';
-import { ASK_AGAIN_MESSAGE } from '@/lib/cancelled-quote';
-import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
+import { ASK_AGAIN_MESSAGES } from '@/lib/cancelled-quote';
+import { askAgainMessage, retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import {
   eventVendorCategoryForCardKind,
   eventVendorCategoryKeyForCardKind,
@@ -680,7 +680,7 @@ export async function startServiceInquiry(input: {
   } else if (input.askAgain) {
     // One line per quote: a second press after the same quote opens the conversation and posts nothing twice.
     const [{ data: lastAsk, error: lastAskErr }, { data: lastQuote, error: lastQuoteErr }] = await Promise.all([
-      admin.from('chat_messages').select('created_at').eq('thread_id', threadId).eq('body', ASK_AGAIN_MESSAGE)
+      admin.from('chat_messages').select('created_at').eq('thread_id', threadId).in('body', [...ASK_AGAIN_MESSAGES])
         .order('created_at', { ascending: false }).limit(1).maybeSingle(),
       admin.from('chat_messages').select('created_at').eq('thread_id', threadId).not('proposal_id', 'is', null)
         .order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -691,7 +691,7 @@ export async function startServiceInquiry(input: {
       return { status: 'error', message: INQUIRY_NOT_SENT };
     }
     if (!lastAsk || (lastQuote && lastAsk.created_at < lastQuote.created_at)) {
-      const again = await postThreadMessage(supabase, threadId, ASK_AGAIN_MESSAGE);
+      const again = await postThreadMessage(supabase, threadId, await askAgainMessage(admin, { eventId, vendorProfileId }));
       if (!again.ok) {
         reportNotSent('resumed_words', `${again.reason}: ${again.message}`, { eventId, vendorProfileId, threadId });
         return { status: 'error', message: inquiryNotSentLine(again.reason, again.message) };

@@ -14,6 +14,11 @@ export function CancelRefusalNote({ eventId, vendorId, refusal }: { eventId: str
         <ContactShortlistVendorButton eventId={eventId} vendorId={vendorId} openOnly label="Open chat" pendingLabel="Opening…" className={actionButtonClass('neutral', { quiet: true })} />
       ) : null}
       {refusal.way === 'dispute' || refusal.way === 'answer' ? <DisputeLinkButton eventId={eventId} vendorId={vendorId} /> : null}
+      {refusal.way === 'package' && refusal.packageBookingId ? (
+        <Link href={routes.dashboard.vendors.packages.detail(eventId, refusal.packageBookingId)} className={actionButtonClass('neutral', { quiet: true })}>
+          <span className="lbl">See the package</span>
+        </Link>
+      ) : null}
       {refusal.way === 'budget' ? (
         <Link href={routes.dashboard.budget(eventId)} className={actionButtonClass('neutral', { quiet: true })}>
           <span className="lbl">Open Budget</span>

@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2201
+# versions: 2206
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2210,3 +2210,8 @@
 20271409478336	20271409478336_a_part_that_is_off_is_not_changed_by_a_function.sql
 20271409491853	20271409491853_one_step_package_writes.sql
 20271409498217	20271409498217_an_announcement_for_one_guest_is_that_guests.sql
+20271409903936	20271409903936_a_package_is_booked_with_the_supplier_on_the_list.sql
+20271410195659	20271410195659_a_released_package_lets_its_supplier_go.sql
+20271410259652	20271410259652_a_package_line_leaves_in_one_step.sql
+20271410558096	20271410558096_an_old_first_payment_stays_its_own.sql
+20271411041631	20271411041631_a_refusal_counts_within_its_own_booking.sql

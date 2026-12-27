@@ -26,6 +26,7 @@ import {
 } from '@/app/v/[slug]/inquiry-actions';
 import { followVendor } from '@/lib/follow-actions';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { partOfAnAskWords, readAskedPackages } from '@/lib/booked-packages';
 
 export type ContactShortlistVendorResult =
   | StartServiceInquiryResult
@@ -179,6 +180,9 @@ export async function contactShortlistVendor(input: {
   if (input.openOnly) return openQuietly(supabase, { eventId, vendorProfileId, userId: user.id });
 
   const admin = createAdminClient();
+  // A line of a package that was asked for is in that ask already.
+  const asked = (await readAskedPackages(admin, { eventId })).get(vendorId);
+  if (asked) return { status: 'error', message: partOfAnAskWords(asked.name) };
   const resolved = await resolveActiveServiceForVendor(
     admin,
     vendorProfileId,
@@ -233,7 +237,7 @@ export async function contactVendorProfile(input: {
   vendorProfileId: string;
   /** 🔁 "Ask this shop again" on a cancelled booking's quote. `serviceIds` = that quote's own cards, tried first. */
   askAgain?: { serviceIds?: readonly string[] | null };
-}): Promise<StartServiceInquiryResult> {
+}): Promise<ContactShortlistVendorResult> {
   await refuseLimitedHelper(input.eventId, 'vendors');
   const eventId = String(input.eventId ?? '').trim();
   const vendorProfileId = String(input.vendorProfileId ?? '').trim();
@@ -248,6 +252,12 @@ export async function contactVendorProfile(input: {
   if (!user) return { status: 'not_signed_in' };
 
   const admin = createAdminClient();
+  // This shop is answering a package ask: Message opens the chat with nothing posted, and a new quote waits for that answer.
+  const asked = [...(await readAskedPackages(admin, { eventId })).values()].find((p) => p.shopId === vendorProfileId);
+  if (asked) {
+    if (input.askAgain) return { status: 'error', message: partOfAnAskWords(asked.name) };
+    return openQuietly(supabase, { eventId, vendorProfileId, userId: user.id });
+  }
   const resolved = await resolveActiveServiceForVendor(admin, vendorProfileId, input.askAgain?.serviceIds?.[0] ?? null);
   if (!resolved) {
     return {

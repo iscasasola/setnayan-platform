@@ -1,6 +1,6 @@
 'use server';
 
-import { agree } from '@/lib/client-words';
+import { agree, wantsToBookWords } from '@/lib/client-words';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -8,7 +8,8 @@ import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { isMarketplaceVendorBookable } from '@/lib/vendor-verification';
 import { CLOSED_DAY_COUPLE_MESSAGE, closedDayRefusal } from '@/lib/closed-day.server';
-import { couplesWordsForBookingRefusal } from '@/lib/closed-day';
+import { couplesWordsForBookingRefusal, isDateHeldRefusal } from '@/lib/closed-day';
+import { whyPackageNotLocked } from '@/lib/why-package-not-locked';
 import { bookingWindowRefusal } from '@/lib/booking-window.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePax } from '@/lib/pax';
@@ -53,6 +54,7 @@ import {
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
+import { releaseForcedDate } from '@/lib/release-forced-date';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { demoBookingRefusal } from '@/lib/demo-scope';
 import { workedOurEventFirst } from '@/lib/work-credits.server';
@@ -126,7 +128,16 @@ export type LockPackageResult =
   // choose, and the engine refuses to apply the default on their behalf. The
   // modal blocks the button, so this is the stale-client backstop.
   | { status: 'choice_required'; itemIds: ReadonlyArray<string> }
+  /** The supplier is on this event already in a way a package cannot take over: booked, asked, paid, or in another package. */
+  | { status: 'supplier_stands'; message: string; packageBookingId: string | null }
   | { status: 'error'; message: string };
+
+const NOT_LOCKED = 'We couldn’t book this package, so nothing was changed. Try again.';
+/** The database's own sentence goes to the log; the couple reads what happened and what to do. */
+function notLocked(what: string, error: unknown): { status: 'error'; message: string } {
+  console.error('[supabase-error] lockPackage ·', what, error);
+  return { status: 'error', message: NOT_LOCKED };
+}
 
 /**
  * Lock a vendor's package onto an event. Cascade-creates one
@@ -167,7 +178,7 @@ export async function lockPackage(
     .select(AGREED_PACKAGE_SELECT)
     .eq('package_id', packageId)
     .maybeSingle();
-  if (pkgErr) return { status: 'error', message: pkgErr.message };
+  if (pkgErr) return notLocked('the package', pkgErr);
   if (!pkgRow) return { status: 'package_not_found' };
   if (!pkgRow.is_active) return { status: 'package_inactive' };
 
@@ -181,7 +192,7 @@ export async function lockPackage(
     )
     .eq('package_id', packageId)
     .order('display_order', { ascending: true });
-  if (itemsErr) return { status: 'error', message: itemsErr.message };
+  if (itemsErr) return notLocked('its lines', itemsErr);
 
   // CHOICE options. Read here, from the DB, on purpose: the browser sends only
   // option IDs, and every peso attached to one is resolved server-side. A price
@@ -195,7 +206,7 @@ export async function lockPackage(
         .eq('is_available', true)
         .order('display_order', { ascending: true })
     : { data: [] as VendorPackageItemOptionRow[], error: null };
-  if (optionsErr) return { status: 'error', message: optionsErr.message };
+  if (optionsErr) return notLocked('its choices', optionsErr);
 
   const optionsByItem = new Map<string, VendorPackageItemOptionRow[]>();
   for (const row of (optionRows ?? []) as VendorPackageItemOptionRow[]) {
@@ -314,7 +325,7 @@ export async function lockPackage(
       .eq('vendor_profile_id', pkg.vendor_profile_id) // rule 1
       .in('vendor_service_id', requestedAdditions.map((a) => a.service_id))
       .not('credit_price_centavos', 'is', null);
-    if (catErr) return { status: 'error', message: catErr.message };
+    if (catErr) return notLocked('the services', catErr);
 
     creditCatalogue = (sellable ?? []).map((r) => ({
       addition_id: r.vendor_service_id as string,
@@ -446,7 +457,7 @@ export async function lockPackage(
     .eq('vendor_profile_id', pkg.vendor_profile_id)
     .maybeSingle();
   if (!vendorRow) {
-    return { status: 'error', message: 'Supplier profile missing for package' };
+    return notLocked('the shop', 'no profile');
   }
   // 🔒 A shop's contact_email / contact_phone are not readable by a browser
   // session (20271221366210) — naming them on `supabase` would refuse the WHOLE
@@ -525,165 +536,69 @@ export async function lockPackage(
   // who can answer.
   const handshakeAsk = isLockHandshakeEnabled();
 
-  // 6. Insert the booking row first. Under the handshake it stays 'considering'
-  //    — the value the column ALREADY defaults to before a lock, so no CHECK
-  //    changes and no new word enters the vocabulary — and is promoted to
-  //    'locked' inside `vendor_agree_to_lock`, in the same statement that books
-  //    the rows. `locked_at` stays NULL for the same reason: it is the receipt
-  //    for an event that has not happened.
-  //    primary_event_vendor_id is filled in after the cascade inserts.
-  //    Written with the SERVER's access, not the couple's session: the total, the
-  //    freeze and the copy are what both sides agreed. The couple's place on this
-  //    event was proven in step 1.
-  const { data: bookingRow, error: bookingErr } = await createMoneyWriterClient()
-    .from('event_vendor_packages')
-    .insert({
-      event_id: eventId,
-      package_id: packageId,
-      status: handshakeAsk ? 'considering' : 'locked',
+  // 6. The booking and its lines, in ONE step of the database (`book_package`): the booking row, one line per kept item,
+  //    the main line's id and the shop's quotes, or nothing at all. A supplier the couple only considers becomes the
+  //    package's main line on the row that is there; one who is booked, asked or paid is answered for in words.
+  //    Under the handshake the booking stays 'considering' and the supplier's yes (`vendor_agree_to_lock`) books it.
+  //    Written with the SERVER's access, not the couple's session: the total, the freeze and the copy are what both sides
+  //    agreed. The couple's place on this event was proven in step 1, and the function asks again.
+  //
+  // ── ONE ANCHOR, N COVERED (Vendor_Package_Credit_BUILD_SPEC_2026-07-26 § 0). Exactly ONE line is the anchor: it
+  // carries the gross total (§6.4, the booking-fee base), the ask and the free-tier slot. Every other kept line is a
+  // COVERED row with no money. The anchor ABSORBS the item matching the package's primary service; if none matches it
+  // names no item and no line is skipped.
+  const anchorCategory = resolveVendorCategory(pkg.primary_canonical_service);
+  const anchorItem = kept.find((i) => resolveVendorCategory(i.canonical_service) === anchorCategory) ?? null;
+  const shopName = vendor.business_name || pkg.package_name || 'this supplier';
+  const { data: booked, error: bookErr } = await createMoneyWriterClient().rpc('book_package', {
+    p_actor: user.id,
+    p_event_id: eventId,
+    p_package_id: packageId,
+    p_booking: {
       customizations_json: persistedCustomizations,
       // Credit left in the pool after upgrades. Flag OFF: the shipped
       // consumable figure, unchanged. Flag ON: the engine's remaining credit,
       // which is the same number for a package with no upgrades.
       remaining_consumable_centavos: creditTotals.remainingConsumableCentavos,
-      // Includes any picked upgrades — this is the number the couple agreed to,
-      // and §6.4 makes it the package booking-fee base.
+      // Includes any picked upgrades — this is the number the couple agreed to.
       total_locked_centavos: bookingTotalCentavos,
-      locked_at: handshakeAsk ? null : new Date().toISOString(),
-    })
-    .select('booking_id')
-    .single();
-  if (bookingErr || !bookingRow) {
-    return { status: 'error', message: bookingErr?.message ?? 'Booking insert failed' };
-  }
-  const bookingId = bookingRow.booking_id;
-
-  // 7. Cascade event_vendors INSERTs — one per kept item. Each carries
-  //    event_vendor_package_id pointing at the booking row, plus the
-  //    marketplace_vendor_id link so the compatibility-check + finalized-
-  //    card-photo flows (PR #341 + PR B 2026-05-22) work out-of-the-box.
-  if (kept.length > 0) {
-    // ── ONE ANCHOR, N COVERED (Vendor_Package_Credit_BUILD_SPEC_2026-07-26 § 0)
-    //
-    // A package used to cascade N equal rows, all carrying the same
-    // marketplace_vendor_id — which the partial unique index
-    // `event_vendors_unique_marketplace_pick_per_event` has forbidden since
-    // 2026-06-25, so ANY package with 2+ lines failed to lock outright.
-    //
-    // Now exactly ONE row is the anchor: it carries the gross total, the
-    // booking fee, and the free-tier slot. Every other kept line is a COVERED
-    // row carrying NO money (a DB CHECK enforces that), exempt from the
-    // marketplace-pick and hard-single uniqueness rules.
-    //
-    // The anchor ABSORBS the item matching the package's primary service, so
-    // that item gets no covered row of its own. If none matches, the anchor
-    // carries package_item_id = NULL and no line is skipped.
-    const anchorCategory = resolveVendorCategory(pkg.primary_canonical_service);
-    const anchorItem =
-      kept.find((i) => resolveVendorCategory(i.canonical_service) === anchorCategory) ?? null;
-
-    const baseRow = {
-      event_id: eventId,
-      vendor_name: vendor.business_name || pkg.package_name,
-      contact_email: vendor.contact_email ?? null,
-      contact_phone: vendor.contact_phone ?? null,
-      // ⚠ UNDER THE HANDSHAKE EVERY ROW STAYS 'considering'. Only the ANCHOR
-      // gets the request marker below — the pending index's own predicate says
-      // so (`package_role IS DISTINCT FROM 'covered'`), and a covered row is not
-      // a separate question anyone could answer. When the supplier agrees, the
-      // agree RPC promotes the anchor AND its covered siblings AND the booking
-      // row together.
-      status: (handshakeAsk ? 'considering' : 'contracted') as
-        | 'considering'
-        | 'contracted',
-      marketplace_vendor_id: pkg.vendor_profile_id,
-      event_vendor_package_id: bookingId,
-    };
-
-    const eventVendorRows = [
-      {
-        ...baseRow,
-        category: anchorCategory,
-        package_role: 'anchor' as const,
-        // The ask lives on the anchor and nowhere else.
-        ...(handshakeAsk
-          ? {
-              lock_request_state: 'pending',
-              lock_requested_at: new Date().toISOString(),
-              lock_requested_by_user_id: user.id,
-            }
-          : {}),
-        // THE money row: the whole agreed total, upgrades included. This is the
-        // §6.4 booking-fee base — one number the couple accepted, not a line.
-        total_cost_php: bookingTotalCentavos > 0 ? bookingTotalCentavos / 100 : null,
-        package_item_id: anchorItem?.item_id ?? null,
-        notes: `Package: ${pkg.package_name}`,
-      },
+    },
+    p_supplier: { vendor_name: shopName, contact_email: vendor.contact_email, contact_phone: vendor.contact_phone },
+    p_lines: [
+      { role: 'anchor', category: anchorCategory, item_id: anchorItem?.item_id ?? null, notes: `Package: ${pkg.package_name}` },
       ...kept
         .filter((item) => item.item_id !== anchorItem?.item_id)
         .map((item) => ({
-          ...baseRow,
+          role: 'covered',
           category: resolveVendorCategory(item.canonical_service),
-          package_role: 'covered' as const,
-          // NEVER money. The anchor holds it; `event_vendors_covered_rows_carry_no_money`
-          // makes a peso here impossible rather than merely discouraged.
-          total_cost_php: null,
-          package_item_id: item.item_id,
+          item_id: item.item_id,
           notes: `From package: ${pkg.package_name} — ${item.service_description}`,
         })),
-    ];
-
-    const { data: insertedRows, error: cascadeErr } = await supabase
-      .from('event_vendors')
-      .insert(eventVendorRows)
-      .select('vendor_id, category, package_role');
-    if (cascadeErr) {
-      // Best-effort rollback: delete the booking we just created so the
-      // host doesn't end up with an orphaned package row pointing at no
-      // event_vendors. The cascade FK doesn't help here (event_vendors
-      // failed to insert, so there's nothing to cascade-delete from).
-      await supabase
-        .from('event_vendor_packages')
-        .delete()
-        .eq('booking_id', bookingId);
-      return { status: 'error', message: couplesWordsForBookingRefusal(cascadeErr.message) };
-    }
-
-    // The ANCHOR is the primary, by construction — it is the row carrying the
-    // agreed total. This used to be a heuristic (venue category, else the
-    // package's primary service, else whichever row came back first), which
-    // could land on a covered row that carries no money at all.
-    const anchorRow = insertedRows?.find((r) => r.package_role === 'anchor');
-    // 🚪 A coordinator's package, booked outright, opens their seat (the one shared door; one shop, so the anchor row
-    // answers for the package; a no-op while the rows only ASK).
-    await openTheCoordinatorsSeatForBooking(createAdminClient(), { eventVendorId: anchorRow?.vendor_id, actorUserId: user.id });
-    if (anchorRow) {
-      await supabase
-        .from('event_vendor_packages')
-        .update({ primary_event_vendor_id: anchorRow.vendor_id })
-        .eq('booking_id', bookingId);
-
-      // ── § 6.4 — NO BOOKING FEE HERE ANY MORE ─────────────────────────────
-      //
-      // This used to collect the fee on the anchor at lock time. The owner's
-      // 2026-07-27 handshake ruling (the fifth on this trigger, reaffirmed
-      // 2026-08-03) makes a couple's lock a REQUEST: the fee is billed when the
-      // VENDOR ACCEPTS THE PAYMENT, in `vendorAcknowledgeDeposit`, which is now
-      // the one and only caller of `collectBookingFeeAtLock`.
-      //
-      // The anchor still matters, and the reason survives the move: the anchor
-      // carries `total_cost_php` = the whole number the couple accepted, while
-      // a covered cascade row carries ₱0. Billing a covered row would price the
-      // largest single LINE, burn one of the vendor's five free bookings and
-      // freeze a ledger ordinal that is only ever computed once. That resolution
-      // now lives in `resolveFeeAnchorRowId`, applied at the acknowledge site.
-      //
-      // Enforced, not merely described: `lib/booking-fee-single-trigger.test.ts`
-      // fails if a second non-test call site reappears here or anywhere else.
-    }
+    ],
+    p_ask: handshakeAsk,
+  });
+  const answer = (booked ?? {}) as { status?: string; booking_id?: string; main_line?: string };
+  if (bookErr) {
+    if (isDateHeldRefusal(bookErr.message)) return { status: 'error', message: couplesWordsForBookingRefusal(bookErr.message) };
+    return notLocked('rpc:book_package', bookErr);
   }
+  // A second press, or another tab: the booking that is there is the answer.
+  if ((answer.status === 'already_locked' || answer.status === 'already_asked') && answer.booking_id) {
+    return { status: 'already_locked', bookingId: answer.booking_id };
+  }
+  if (answer.status === 'package_inactive') return { status: 'package_inactive' };
+  const stands = whyPackageNotLocked(answer.status, shopName);
+  if (stands) return { status: 'supplier_stands', message: stands, packageBookingId: answer.booking_id ?? null };
+  if ((answer.status !== 'asked' && answer.status !== 'booked') || !answer.booking_id) return notLocked('rpc:book_package', booked);
+  const bookingId = answer.booking_id;
 
-  // 8. Revalidate every surface that reads event_vendors or the package
+  // 🚪 A coordinator's package, booked outright, opens their seat (the one shared door; one shop, so the anchor row
+  // answers for the package; a no-op while the rows only ASK).
+  await openTheCoordinatorsSeatForBooking(createAdminClient(), { eventVendorId: answer.main_line, actorUserId: user.id });
+  // § 6.4 — NO BOOKING FEE HERE: it is billed when the supplier accepts the payment (`vendorAcknowledgeDeposit`), on the
+  // anchor's total. Enforced by `lib/booking-fee-single-trigger.test.ts`.
+
+  // 7. Revalidate every surface that reads event_vendors or the package
   //    booking. Event home + vendor tracker + the package detail page
   //    all need to refresh.
   revalidatePath(`/dashboard/${eventId}`);
@@ -710,7 +625,7 @@ export async function lockPackage(
         await emitNotification({
           userId: vendorUserId,
           type: 'lock_request_received',
-          title: `${who} ${agree(who, 'wants', 'want')} to book your ${pkg.package_name}`,
+          title: wantsToBookWords(who, pkg.package_name),
           body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,
           relatedUrl: routes.vendorDashboard.index(),
           eventId,
@@ -778,7 +693,7 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
 
   const { data: booking, error: bookingReadErr } = await supabase
     .from('event_vendor_packages')
-    .select('booking_id, status, package_id, customizations_json')
+    .select('booking_id, status, package_id, customizations_json, primary_event_vendor_id')
     .eq('booking_id', bookingId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -804,6 +719,9 @@ export async function releasePackage(formData: FormData): Promise<{ status: 'ok'
     if (!now) console.error('[supabase-error] releasePackage · rpc:release_package', error ?? said);
     return { status: 'error', message: now?.message ?? NOT_RELEASED };
   }
+
+  // A day this shop's yes had set goes back, as in a cancel (only if no other supplier is booked and no guest was told).
+  if (booking.primary_event_vendor_id) await releaseForcedDate(supabase, { eventId, vendorId: booking.primary_event_vendor_id });
 
   // The shop is told, as when a single supplier is cancelled.
   const shopId = said.status === 'released' ? said.vendor_profile_id : null;

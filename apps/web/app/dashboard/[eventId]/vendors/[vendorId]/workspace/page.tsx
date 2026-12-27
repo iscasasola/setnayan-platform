@@ -1104,6 +1104,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // --------------------------------------------------------------------------
   // A row keeps its link after the package was let go; the booking says whether it is still part of one.
   let inPackage = Boolean(ev.event_vendor_package_id);
+  let packageBooked = false;
   let packageHeader: {
     name: string;
     description: string | null;
@@ -1135,6 +1136,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     } | null;
 
     if (booking?.status === 'released') inPackage = false;
+    packageBooked = booking?.status === 'locked';
 
     if (booking && booking.status === 'locked' && booking.package_id) {
       const [{ data: pkgRowRaw, error: pkgRowRawError }, { data: itemsRaw, error: itemsRawError }] = await Promise.all([
@@ -1723,7 +1725,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             All services
           </Link>
           {/* The package's page is the hosts' own: what is in it, its total, and taking it back. */}
-          {isHost && packageHeader && ev.event_vendor_package_id ? (
+          {isHost && packageBooked && ev.event_vendor_package_id ? (
             <Link
               href={routes.dashboard.vendors.packages.detail(eventId, ev.event_vendor_package_id)}
               className={`${actionButtonClass('neutral', { quiet: true })} !h-11`}
@@ -1753,7 +1755,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 </ChangePickButton>
               );
             }
-            if (ev.status === 'contracted' && !reads) {
+            // A line of a booked package goes with its package: "See the package" stands above.
+            if (ev.status === 'contracted' && !reads && !inPackage) {
               return (
                 <CancelBookingButton
                   eventId={eventId}
@@ -2286,6 +2289,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 {reads ? null : <ContactShortlistVendorButton
                   eventId={eventId}
                   vendorId={ev.vendor_id}
+                  openOnly={Boolean(ev.event_vendor_package_id)}
                   label="Send the first note"
                   pendingLabel="Opening…"
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-terracotta/30 bg-cream px-3 py-2 text-xs font-medium text-terracotta-700 transition-colors hover:bg-terracotta/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta disabled:opacity-60"

@@ -758,11 +758,14 @@ test('a refused read never renders as a count of zero or an emptied money docume
   const pkg = stripComments(
     readFileSync(join(HERE, '[eventId]/vendors/packages/[bookingId]/page.tsx'), 'utf8'),
   );
-  assert.match(
-    pkg,
-    /itemsMeasured\s*=\s*readAgreedPackage\(typedBooking\) !== null \|\| \(!itemsError\s*&&\s*itemsRows\s*!==\s*null\)/,
-    'The booking receipt must know whether its lines were read at all.',
-  );
+  // Two reads can answer it: the host's own, and the one for a package the shop took offline.
+  for (const known of [
+    /let read = !itemsError\s*&&\s*itemsRows\s*!==\s*null;/,
+    /\bread = !items\.error\s*&&\s*items\.data\s*!==\s*null;/,
+    /itemsMeasured\s*=\s*readAgreedPackage\(typedBooking\) !== null \|\| read;/,
+  ]) {
+    assert.match(pkg, known, 'The booking receipt must know whether its lines were read at all.');
+  }
 
   // THE MISSED HALF. `vendorRows` above it was already handled, and the comment
   // there refuses to claim "no supplier has taken photos" — the claim arrived

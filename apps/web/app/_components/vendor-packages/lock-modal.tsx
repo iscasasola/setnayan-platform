@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Package as PackageIcon,
@@ -45,6 +46,7 @@ import { lockPackage, type LockPackageResult } from '../../dashboard/[eventId]/v
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE } from '@/lib/bookings-open';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { markLeaving } from '@/lib/use-back-closes';
+import { routes } from '@/lib/routes';
 
 /**
  * Customize-and-lock modal for a vendor package (owner directive
@@ -158,6 +160,8 @@ export function LockPackageModal({
   const [removedIds, setRemovedIds] = useState<string[]>([...defaultRemovedIds]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  /** The package the supplier is already in: where the couple releases it or withdraws the ask. */
+  const [standsIn, setStandsIn] = useState<string | null>(null);
   const [askState, setAskState] = useState<AskState>({ kind: 'idle' });
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -352,12 +356,13 @@ export function LockPackageModal({
 
   function onLock() {
     setError(null);
+    setStandsIn(null);
     if (!totals) {
       setError('We could not price this package. Please reload and try again.');
       return;
     }
     startTransition(async () => {
-      const result: LockPackageResult = await lockPackage(eventId, pkg.package_id, {
+      const result: LockPackageResult | null = await lockPackage(eventId, pkg.package_id, {
         removed_item_ids: removedIds,
         // Ids only. The server re-reads every price from the DB — a delta that
         // arrived from the browser must never be what the host is charged. It
@@ -372,7 +377,11 @@ export function LockPackageModal({
         ...(choicesEnabled && Object.keys(totals.chargeableExtraHours).length > 0
           ? { extra_hours: { ...totals.chargeableExtraHours } }
           : {}),
-      });
+      }).catch(() => null);
+      if (!result) {
+        setError('We couldn’t reach Setnayan, so we can’t say if this package was booked. Reload the page to see.');
+        return;
+      }
       // PR-H · an ASK and a BOOKING land on the same page, and that is correct:
       // the package detail screen is where the couple watches for the answer.
       // They are separate branches anyway so that a later change to either one
@@ -427,7 +436,8 @@ export function LockPackageModal({
         );
         return;
       }
-      setError(result.message || 'Something went wrong.');
+      if (result.status === 'supplier_stands') setStandsIn(result.packageBookingId);
+      setError(result.message);
     });
   }
 
@@ -834,7 +844,17 @@ export function LockPackageModal({
                     className="mt-0.5 h-3.5 w-3.5 shrink-0"
                     strokeWidth={2}
                   />
-                  <span>{error}</span>
+                  <span>
+                    {error}
+                    {standsIn ? (
+                      <>
+                        {' '}
+                        <Link href={routes.dashboard.vendors.packages.detail(eventId, standsIn)} className="font-semibold underline underline-offset-2">
+                          See the package
+                        </Link>
+                      </>
+                    ) : null}
+                  </span>
                 </p>
               ) : null}
 

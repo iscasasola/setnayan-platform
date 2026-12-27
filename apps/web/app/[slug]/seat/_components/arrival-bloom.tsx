@@ -30,7 +30,8 @@ import { EventMonogram } from '@/app/_components/event-monogram';
 
 type Props = {
   firstName: string;
-  tableLabel: string;
+  /** null: not seated yet. */
+  tableLabel: string | null;
   monogramText: string;
   monogramColor: string;
   fontFamily?: string;
@@ -112,11 +113,16 @@ export function ArrivalBloom({
           {/* 🎩 No "Welcome, <first name>" (owner, DECISION_LOG 2026-09-30). */}
           {arrived ? (solemn ? 'Thank you for being here.' : 'So glad you made it!') : 'Your seat'}
         </p>
-        <p className="text-sm text-ink/65">
-          {arrived
-            ? `You’re checked in. Your seat is at ${tableLabel} — find it below.`
-            : `You’re at ${tableLabel}. Find your seat below.`}
-        </p>
+        {/* No table yet: nothing here says there is one. The page below says it is being arranged. */}
+        {tableLabel || arrived ? (
+          <p className="text-sm text-ink/65">
+            {!tableLabel
+              ? 'You’re checked in.'
+              : arrived
+                ? `You’re checked in. Your seat is at ${tableLabel} — find it below.`
+                : `You’re at ${tableLabel}. Find your seat below.`}
+          </p>
+        ) : null}
       </div>
 
       {hasPakanta ? (
@@ -128,8 +134,8 @@ export function ArrivalBloom({
       ) : null}
 
       {/* Explicit replay affordance — re-fires the one-shot bloom. Not at a
-          wake, where there is no bloom to replay. */}
-      {solemn ? null : (
+          wake, where there is no bloom to replay, nor before there is a seat to show. */}
+      {solemn || !tableLabel ? null : (
         <button
           type="button"
           onClick={() => setPlay((n) => n + 1)}

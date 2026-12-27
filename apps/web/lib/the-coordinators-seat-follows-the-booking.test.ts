@@ -137,7 +137,7 @@ const DOORS: ReadonlyArray<{ name: string; file: string; decl: string; after: st
   { name: 'recordDeposit (a host logs the payment)', file: VENDORS, decl: 'export async function recordDeposit(', after: 'deposit_recorded_at: ev.deposit_recorded_at ??', actor: 'user.id' },
   { name: 'vendorAgreeToLock (the supplier’s yes)', file: 'app/vendor-dashboard/clients/[eventId]/actions.ts', decl: 'export async function vendorAgreeToLock(', after: "rpc('vendor_agree_to_lock'", actor: 'null' },
   { name: 'claimLockedQr (the booked-QR claim)', file: 'app/vendor/lock/[token]/actions.ts', decl: 'export async function claimLockedQr(', after: "rpc('vendor_claim_locked_qr'", actor: 'user.id' },
-  { name: 'lockPackage (a package)', file: 'app/dashboard/[eventId]/vendors/packages/actions.ts', decl: 'export async function lockPackage(', after: '.insert(eventVendorRows)', actor: 'user.id' },
+  { name: 'lockPackage (a package)', file: 'app/dashboard/[eventId]/vendors/packages/actions.ts', decl: 'export async function lockPackage(', after: "rpc('book_package'", actor: 'user.id' },
   { name: 'the wizard’s marketplace pick', file: 'app/dashboard/[eventId]/wizard-actions.ts', decl: 'async function completeVendorPickFromMarketplace(', after: "status: handshakeAsk ? 'considering' : 'contracted',", actor: 'user.id' },
   { name: 'the wizard’s own supplier', file: 'app/dashboard/[eventId]/wizard-actions.ts', decl: 'async function completeVendorPickFromCustom(', after: '.insert(insertPayload)', actor: 'user.id' },
   { name: 'lockDeal (the chat’s Book)', file: 'app/_components/negotiation-actions.ts', decl: 'export async function lockDeal(', after: 'await bookVendorAtChatLock(', actor: 'ctx.userId' },
@@ -210,7 +210,7 @@ const BOOKS: readonly RegExp[] = [
   /status:\s*(?:\(?\s*\w+\s*\?\s*'considering'\s*:\s*)?'(?:contracted|deposit_paid)'/,
   /status:\s*LOCKED_STATUS\b/,
   /\.from\('event_vendors'\)\s*\.update\(\{\s*status\s*[,}]/,
-  /rpc\('(?:vendor_agree_to_lock|vendor_claim_locked_qr|answer_claim_access_request)'/,
+  /rpc\('(?:vendor_agree_to_lock|vendor_claim_locked_qr|answer_claim_access_request|book_package)'/,
   /\bbookVendorAtChatLock\(/,
 ];
 

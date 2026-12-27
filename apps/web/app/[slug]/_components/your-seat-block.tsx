@@ -20,6 +20,8 @@ type Props = {
   formalName?: string | null;
   /** 🪪 …drawn in the hero's Names look (`hubElementInlineStyle`), resolved on the server. */
   nameStyle?: Record<string, string>;
+  /** Drawn on Me, beside the ticket itself: no "It's on your ticket in Me" pointing at the page it is on. */
+  onMe?: boolean;
 };
 
 /**
@@ -39,6 +41,7 @@ export function YourSeatBlock({
   sceneStyle = null,
   formalName = null,
   nameStyle,
+  onMe = false,
 }: Props) {
   const same = { tableLabel, venueName, plan, arrived };
   if (sceneStyle === 'table-number') return <SeatTableNumber {...same} />;
@@ -69,7 +72,7 @@ export function YourSeatBlock({
             <span>Your table</span>
           </p>
           <h2 className="font-pahina text-4xl font-light leading-tight tracking-tight text-gild sm:text-5xl">{tableLabel}</h2>
-          <OnYourTicket />
+          {onMe ? null : <OnYourTicket />}
         </header>
       )}
       {/* The venue is the Welcome's own, under the walking order (one place per

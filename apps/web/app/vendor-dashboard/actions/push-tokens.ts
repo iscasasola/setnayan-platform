@@ -19,6 +19,7 @@
  */
 
 import { createClient } from '@/lib/supabase/server';
+import { endAlertsOfThoseGone } from '@/lib/device-alerts-move.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 
 // ---------------------------------------------------------------------------
@@ -94,6 +95,8 @@ export async function registerPushToken(
     // context (e.g. 42501 = RLS violation, 23503 = vendor_profiles FK missing).
     throw new Error(`registerPushToken failed [${error.code}]: ${error.message}`);
   }
+  // 📱 Accounts no longer on this device stop reaching it (never this account's other shops).
+  await endAlertsOfThoseGone(token.trim(), userId);
 }
 
 /**

@@ -179,9 +179,9 @@ function StandingLine({
  * so the couple's page, which never receives those replies, cannot offer them.
  */
 export type SupplierReplyActions = {
-  confirmPayment: (formData: FormData) => Promise<void>;
+  confirmPayment: (formData: FormData) => Promise<unknown>;
   /** H4 — "it never reached me" (`refuseVendorPayment`). */
-  refusePayment: (formData: FormData) => Promise<void>;
+  refusePayment: (formData: FormData) => Promise<unknown>;
   applySurcharge: (formData: FormData) => Promise<void>;
   holdPrice: (formData: FormData) => Promise<void>;
   /** A change the couple asked for on an agreed booking (`vendorRespondChangeOrder`). */

@@ -136,7 +136,7 @@ test('a price lowered after it was paid is said on both sides, and nothing is as
     const m = await read(viewer);
     assert.ok(m.history?.state === 'rows');
     assert.equal(m.history.summary, '₱36,000 paid of ₱30,000 · ₱6,000 over the price', viewer);
-    assert.equal(m.step.kind, 'paid_in_full', 'a quote with no payment days, all of it paid');
+    assert.deepEqual(m.step, { kind: 'paid_in_full', paidCentavos: 3_000_000 }, 'a quote with no payment days: the price, not the sum over it');
   }
   const client = readFileSync(join(import.meta.dirname, '../app/vendor-dashboard/clients/[eventId]/page.tsx'), 'utf8');
   assert.equal(client.split('agreedNowPhp').length, 5);

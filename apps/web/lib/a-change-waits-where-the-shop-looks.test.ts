@@ -109,8 +109,8 @@ test('nothing waits that the shop was never asked, or can no longer answer', () 
 
 test('an answer to a later payment on Today draws the list again, and says when it did not go through', () => {
   const actions = code('app/vendor-dashboard/messages/[threadId]/pay-confirm-actions.ts');
-  assert.equal(actions.split("backToToday(formData.get('return_to'), true)").length, 3);
-  assert.equal(actions.split("backToToday(formData.get('return_to'), false)").length, 3);
+  assert.equal(actions.split("redrawToday(formData.get('return_to'))").length, 3);
+  assert.equal(actions.split('return ANSWER_NOT_SAVED;').length, 3, 'said under the button, for every door that posts it');
   const body = code('app/vendor-dashboard/_components/overview-sections.tsx').split('export function LaterPaymentBody')[1]!.split('\nexport ')[0]!;
   assert.match(body, /YES_TO_TODAY/);
 });

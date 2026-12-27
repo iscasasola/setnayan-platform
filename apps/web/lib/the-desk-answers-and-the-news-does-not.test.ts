@@ -98,6 +98,30 @@ const SAMPLES: Record<WhatsNewCard['kind'], WhatsNewCard> = {
     proofUrl: null,
     recordedAt: T0,
   },
+  later_payment: {
+    kind: 'later_payment',
+    id: 'c-lp',
+    paymentId: 'p1',
+    eventId: 'e1',
+    coupleName: 'Ana & Miguel',
+    eventDate: null,
+    proofUrl: null,
+    recordedAt: T0,
+    amountPhp: 30000,
+    method: 'GCash',
+  },
+  change_order: {
+    kind: 'change_order',
+    id: 'c-co',
+    changeOrderId: 'co1',
+    eventId: 'e1',
+    coupleName: 'Ana & Miguel',
+    eventDate: null,
+    title: 'Two tables less',
+    description: null,
+    deltaPhp: -6000,
+    askedAt: T0,
+  },
   lock_request_lapsed: {
     kind: 'lock_request_lapsed',
     id: 'c-lrl',
@@ -201,6 +225,10 @@ test('every card kind lands on one side, and the silent ones land on news', () =
       'news',
       `'${kind}' renders no control, so putting it under "Needs your answer" promises a button that is not there`,
     );
+  }
+
+  for (const kind of ['later_payment', 'change_order'] as const) {
+    assert.equal(deskDisposition(SAMPLES[kind]), 'answer', `'${kind}' waits for the shop's own yes or no`);
   }
 
   // A live proposal is an ask; the same card once its time has gone is not.

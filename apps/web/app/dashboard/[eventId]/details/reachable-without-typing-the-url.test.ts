@@ -145,7 +145,7 @@ const MOVED_DOOR: Record<string, (railHrefs: string[]) => boolean> = {
   hosts: (railHrefs) =>
     railHrefs.includes('/dashboard/EVT123/guests') &&
     read('app/dashboard/[eventId]/hosts/page.tsx').includes(
-      "if (viewer.isCouple || (!isDelegateWithoutArea(viewer, 'guest_list') && (await limitedHelperRefusal(eventId, null)) === null)) {;",
+      "if (viewer.isCouple || (!isDelegateWithoutArea(viewer, 'guest_list') && (await limitedHelperRefusal(eventId, null)) === null)) {",
     ) &&
     PEOPLE_GROUP_COPY.hosts.path === 'hosts',
   refer: () =>

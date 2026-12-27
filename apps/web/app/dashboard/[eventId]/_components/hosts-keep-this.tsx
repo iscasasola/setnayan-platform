@@ -15,7 +15,7 @@ export const MEMORIES_KEPT_WHY = 'Photos and videos of the day belong to the hos
 export const ORDERS_KEPT_WHY =
   'What was ordered and paid for this event is for the hosts to see. They can open it for you with Budget & payments.';
 
-export const DISPUTES_KEPT_WHY = 'A dispute is between the hosts and a supplier. The hosts file it and follow it here.';
+export const DISPUTES_KEPT_WHY = 'Only the hosts can report a problem with a payment.';
 
 export const EVENT_SERVICES_KEPT_WHY = 'The hosts choose and buy the services of this event. What they have works in the parts they opened for you.';
 

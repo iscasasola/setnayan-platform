@@ -154,7 +154,7 @@ test('the sweep: a list not read to its end erases what it saw and fails its run
 test('the couple’s card and the line after the press say it is not finished', () => {
   const read = (p: string) => stripComments(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/studio/papic', p), 'utf8'));
   const card = read('_components/face-tagging-choice.tsx');
-  assert.match(card, /const left = declined \? await faceSelfiesLeft\(supabase, eventId\) : 0;/);
+  assert.match(card, /const left = declined \? await faceSelfiesLeft\(createAdminClient\(\), eventId\) : 0;/);
   assert.match(card, /left === null \? SELFIES_UNREAD_LINE : SELFIES_LEFT_LINE/);
   assert.equal(card.split('{erasing}').length - 1, 3, 'the card, the row and the switch row each show it');
   assert.match(read('_components/papic-outcome-banners.tsx'), /faceTagging === 'erasing'\s*\? SELFIES_LEFT_LINE/);

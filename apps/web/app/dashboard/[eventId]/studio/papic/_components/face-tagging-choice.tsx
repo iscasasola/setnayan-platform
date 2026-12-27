@@ -7,6 +7,7 @@ import { SettingRow } from './setting-row';
 import { InfoTip } from '@/app/_components/info-tip';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveFaceTagging } from '@/lib/face-tagging-gate';
 import { faceSelfiesLeft } from '@/lib/face-selfie-erase';
 import { SELFIES_LEFT_LINE, SELFIES_UNREAD_LINE } from './selfies-left';
@@ -128,7 +129,9 @@ export async function FaceTaggingChoice({
   );
 
   // "Off" erases every selfie; while some are left the card says so, and it never says "done" on a count it could not read.
-  const left = declined ? await faceSelfiesLeft(supabase, eventId) : 0;
+  // Counted by the server's own client, after the read above showed the event is theirs to see: a coordinator sees this card
+  // but may read no selfie row, and their own count would say "none" while some are left. Only the number leaves here.
+  const left = declined ? await faceSelfiesLeft(createAdminClient(), eventId) : 0;
   const erasing = left === 0 ? null : (
     <p role="status" className="max-w-prose text-xs text-ink/70" data-selfies-left="">
       {left === null ? SELFIES_UNREAD_LINE : SELFIES_LEFT_LINE}

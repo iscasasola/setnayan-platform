@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { REQUEST_SOURCE } from '@/lib/request-key';
+
 /**
  * guest-seat-read.ts — the signed-in account's own seat on one event, AND
  * WHETHER THE READ HAPPENED.
@@ -67,7 +69,7 @@ export async function readGuestSeatForUser(
 
   const { data: seat, error: seatError } = await admin
     .from('guests')
-    .select('guest_id, qr_token, events:event_id ( slug )')
+    .select('guest_id, qr_token, entry_source, events:event_id ( slug )')
     .eq('guest_id', membership.guest_id as string)
     .eq('event_id', eventId)
     .is('deleted_at', null)
@@ -78,6 +80,8 @@ export async function readGuestSeatForUser(
   }
   // A removed seat (the host's eviction) or a row with no token: measured, and none.
   if (!seat?.qr_token) return { seat: null, measured: true };
+  // A request holds no seat until it is accepted ("counts for nothing until kept"), and none again when an Accept is undone.
+  if (seat.entry_source === REQUEST_SOURCE) return { seat: null, measured: true };
 
   // The slug comes back through the embed so any link built from it is built
   // from what the DATABASE holds, never from caller-supplied text — the

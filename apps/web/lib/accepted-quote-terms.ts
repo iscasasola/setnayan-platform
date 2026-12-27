@@ -41,6 +41,7 @@ import {
   isResolvedSchedule,
   type InstallmentDue,
 } from './proposal-payment-schedule';
+import { replotAmounts } from './plan-replot';
 
 /** The columns every reader selects — one list, so no reader drops the schedule. */
 export const ACCEPTED_QUOTE_SELECT =
@@ -577,6 +578,41 @@ export type NextQuoteInstallment = {
   dueOnISO: string | null;
   isFirstPayment: boolean;
 };
+
+/**
+ * The accepted quote as it stands NOW: the total the two sides agreed after every accepted change, and the payments
+ * still open re-split to it by the one rule the stored plan follows (`replotAmounts`). What the money already covers
+ * never moves, and neither does the requested first payment: `recordDeposit` holds it to the quote.
+ */
+export function quoteTermsNow(
+  terms: AcceptedQuoteTerms,
+  agreedNowCentavos: number,
+  paidCentavos: number | null,
+): AcceptedQuoteTerms {
+  if (agreedNowCentavos === terms.totalCentavos) return terms;
+  const rows = terms.schedule;
+  if (rows.length === 0) return { ...terms, totalCentavos: agreedNowCentavos };
+  let before = 0;
+  const held = rows.map((r) => {
+    const h = Math.min(r.amountCentavos, Math.max(0, (paidCentavos ?? 0) - before));
+    before += r.amountCentavos;
+    return h;
+  });
+  const split = replotAmounts(
+    rows.map((r) => r.amountCentavos / 100),
+    rows.map((r, i) => r.isFirstPayment || held[i]! >= r.amountCentavos),
+    agreedNowCentavos / 100,
+    held.map((h) => h / 100),
+  );
+  const schedule = rows.flatMap((r, i) => {
+    const php = split.next[i];
+    return php == null ? [] : [{ ...r, amountCentavos: Math.round(php * 100) }];
+  });
+  if (split.balancePhp > 0) {
+    schedule.push({ ...rows[rows.length - 1]!, label: 'Balance', isFirstPayment: false, amountCentavos: Math.round(split.balancePhp * 100) });
+  }
+  return { ...terms, totalCentavos: agreedNowCentavos, schedule };
+}
 
 /**
  * The next installment the accepted quote asks for, given what has been paid.

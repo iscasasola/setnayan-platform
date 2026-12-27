@@ -327,12 +327,12 @@ test('the celebration sweep actually READS the guest table — the planner canno
   );
   assert.match(
     src,
-    /guestCaptures: \(guestCaptures \?\? \[\]\)/,
+    /\n    guestCaptures,\n/,
     'the guest rows are read but never handed to the planner',
   );
   assert.match(
     src,
-    /\['guest_id', \.\.\.GUEST_CAPTURE_KEYS\]/,
+    /\['guest_id', \.\.\.GUEST_CAPTURE_KEYS, 'capture_id'\]/,
     'guest_id is not selected — it is the tenant, and without it every ref is refused',
   );
 });

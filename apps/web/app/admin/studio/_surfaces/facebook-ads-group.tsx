@@ -39,6 +39,7 @@ import {
   type VideoRatio,
 } from '@/lib/social/meta-ads/group';
 import { AudiencePicker, EMPTY_AUDIENCE } from './facebook-ads-audience';
+import { typedPesos } from '@/lib/read-pesos';
 
 type Draft = {
   name: string;
@@ -245,7 +246,7 @@ export function CreateAdGroupSheet({
   const [daily, setDaily] = useState('');
   const [days, setDays] = useState('7');
 
-  const dailyN = Number(daily);
+  const dailyN = typedPesos(daily);
   const daysN = Math.trunc(Number(days));
   const plan = useMemo(
     () => (dailyN > 0 && daysN >= 1 ? budgetFor({ perDayPhp: dailyN, testDays: 0, runDays: daysN, vatRate: money.vatRate }) : null),
@@ -508,7 +509,7 @@ export function CreateAdGroupSheet({
           />
         </div>
         <FormRows width="wide">
-          <TypedRow name="Per day for the group, before VAT" value={daily} amount onType={setDaily} onKeep={(t) => setDaily(t)} data="ad-group-daily" />
+          <TypedRow name="Per day for the group, before VAT" value={daily} amount centavos onType={setDaily} onKeep={(t) => setDaily(t)} data="ad-group-daily" />
           <TypedRow name="Days" value={days} inputMode="numeric" note="1 to 30" clean={(t) => t.replace(/[^0-9]/g, '')} onType={setDays} onKeep={(t) => setDays(t)} data="ad-group-days" />
         </FormRows>
         <p className="text-sm text-ink/70">No 2-day test for a group: a second ad set would restart Meta&rsquo;s learning, and Meta already favours the better ads inside the set.</p>

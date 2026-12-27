@@ -80,6 +80,7 @@ export function PriceBasisRows({
         fieldName="total_cost_php"
         value={totalKept}
         amount
+        centavos
         placeholder={basis === 'fixed' ? '80000' : basis === 'per_pax' ? '162000' : '30000'}
         note={basis === 'fixed' ? ONE_PRICE_LINE : undefined}
         about={

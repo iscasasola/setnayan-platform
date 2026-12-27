@@ -55,6 +55,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { UnderLowestLine } from './lowest-price';
 import { isUnderLowest, loadLowest, useLowestState } from './lowest-calls';
 import { heard } from '@/lib/heard';
+import { typedCentavos } from '@/lib/read-pesos';
 
 export type NegotiateKind = 'ask' | 'counter' | 'plan';
 type Viewer = 'vendor' | 'couple';
@@ -62,7 +63,7 @@ type Viewer = 'vendor' | 'couple';
 const TITLE: Record<NegotiateKind, string> = { ask: 'Ask for a change', counter: 'Counter with a price', plan: 'Propose a payment plan' };
 const TOPIC: Record<NegotiateKind, 'quote' | 'payment'> = { ask: 'quote', counter: 'payment', plan: 'payment' };
 const pesos = (centavos: number) => formatCentavosPhp(centavos);
-const toCentavos = (typed: string) => Math.round((Number(String(typed).replace(/[^0-9.]/g, '')) || 0) * 100);
+const toCentavos = typedCentavos;
 
 /** "₱57,000" rounded to the nearest ₱100 — the design's opening price (5% under). */
 function openingPrice(wasCentavos: number): string {
@@ -395,7 +396,7 @@ function CounterBody({
         />
       </Row>
       {scope == null ? <CounterContextStrip ctx={ctx} cents={cents} onPick={(c) => setTyped(String(c / 100))} /> : null}
-      <TypedRow name="Your price" amount value={amount} empty="₱" onType={setTyped} onKeep={setTyped} />
+      <TypedRow name="Your price" amount centavos value={amount} empty="₱" onType={setTyped} onKeep={setTyped} />
       <p className="-mt-1 text-[13px] text-ink/55" data-counter-was="">instead of {pesos(out.wasCentavos)}</p>
       {/* 🤝 Under their own lowest: ONE quiet line, never a block — Send counter stays as it was (owner 19 Nov 2026). */}
       {viewer === 'vendor' && cents > 0 ? <UnderLowestLine threadId={threadId} totalCentavos={out.newTotalCentavos} /> : null}
@@ -600,7 +601,7 @@ function PlanBody({
                     </div>
                   ) : (
                     <>
-                      <TypedRow name={r.label} amount value={r.amount} empty="₱" onType={(v) => setRow(r.key, { amount: v })} onKeep={(v) => setRow(r.key, { amount: v })} data="plan-custom-amount" />
+                      <TypedRow name={r.label} amount centavos value={r.amount} empty="₱" onType={(v) => setRow(r.key, { amount: v })} onKeep={(v) => setRow(r.key, { amount: v })} data="plan-custom-amount" />
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <PickMenu
                           label={`${r.label} is due`}

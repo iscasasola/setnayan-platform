@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
-import { amountDigits, amountWords, keepOutcome, type FieldExit } from '@/lib/form-row';
-import { formatPesoTyping } from '@/lib/peso-as-you-type';
+import { amountWords, keepAmountOutcome, keepOutcome, type FieldExit } from '@/lib/form-row';
+import { pesosInField } from '@/lib/read-pesos';
 import { tellTheForm } from '@/lib/tell-the-form';
-import { FORM_PILL_CLASS, FORM_ROW_BAND, FORM_ROW_LINE, FormRowField, PillWords, usePillWidth, useRowsOpen } from './form-row';
+import { FORM_PILL_CLASS, FORM_ROW_BAND, FORM_ROW_LINE, FormRowField, PillWords, RowProblem, usePillWidth, useRowsOpen } from './form-row';
 
 /* ── a line of a list: its words ARE its name ──────────────────────────── */
 
@@ -37,7 +37,7 @@ export function LineRow({
   wordsField: string;
   wordsMax?: number;
   onKeepWords: (text: string) => void;
-  /** The line's amount pill — its digits, what it says while empty, the name it posts under. */
+  /** The line's amount pill — its whole pesos, what it says while empty, the name it posts under. */
   amount?: { value: string; name: string; empty: string; prefix?: string; field: string; onKeep: (digits: string) => void } | null;
   data?: string;
   attrs?: Readonly<Record<`data-${string}`, string>>;
@@ -47,6 +47,8 @@ export function LineRow({
   const id = useId();
   const nameId = useId();
   const [mode, setMode] = useState<'shut' | 'words' | 'amount'>('shut');
+  /** Why the amount just typed was not kept (the line still has the one it had). */
+  const [wrong, setWrong] = useState<string | null>(null);
   const field = useRef<{ end: (exit: FieldExit) => void } | null>(null);
   const wordsCarrier = useRef<HTMLInputElement>(null);
   const amountCarrier = useRef<HTMLInputElement>(null);
@@ -69,7 +71,8 @@ export function LineRow({
         tellTheForm(wordsCarrier.current);
       }
     } else if (amount) {
-      const out = keepOutcome({ exit, typed: amountDigits(typed), before: amount.value });
+      const out = keepAmountOutcome({ exit, typed, before: amount.value });
+      setWrong(out.kind === 'wrong' ? out.words : null);
       if (out.kind === 'send') {
         if (amountCarrier.current) amountCarrier.current.value = out.text;
         amount.onKeep(out.text);
@@ -100,10 +103,10 @@ export function LineRow({
           key={mode}
           name={mode === 'words' ? wordsName : (amount?.name ?? wordsName)}
           nameId={nameId}
-          start={mode === 'words' ? words : formatPesoTyping(amountDigits(amount?.value ?? ''), undefined, 0).text}
+          start={mode === 'words' ? words : pesosInField(amount?.value ?? '')}
           placeholder={mode === 'words' ? wordsName : (amount?.name ?? '')}
           long={false}
-          maxLength={mode === 'words' ? wordsMax : 12}
+          maxLength={mode === 'words' ? wordsMax : 16}
           mark={mode === 'amount' ? '₱' : null}
           inputMode={mode === 'amount' ? 'numeric' : undefined}
           leaving={false}
@@ -136,6 +139,7 @@ export function LineRow({
           ) : null}
         </div>
       )}
+      {mode === 'shut' && wrong ? <RowProblem>{wrong}</RowProblem> : null}
       <input ref={wordsCarrier} type="hidden" name={wordsField} value={words} data-form-pick="" />
       {amount ? <input ref={amountCarrier} type="hidden" name={amount.field} value={amount.value} data-form-pick="" /> : null}
     </div>

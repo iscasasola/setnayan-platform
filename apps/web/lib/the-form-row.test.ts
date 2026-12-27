@@ -178,10 +178,9 @@ test('(4) required = the accent highlight and the word "Required", gone once fil
   assert.equal(R.showsRequired(true, '  '), true);
   assert.equal(R.showsRequired(true, 'x'), false);
   assert.equal(R.showsRequired(false, ''), false);
-  // ₱: the digits are what is kept, the pill shows the mark and the commas.
-  assert.equal(R.amountDigits('₱250,000.00 po'), '250000');
-  assert.equal(R.amountDigits('007'), '7');
+  // ₱: the plain number is what is kept, the pill shows the mark, the commas and the centavos.
   assert.equal(R.amountWords('250000'), '₱250,000');
+  assert.equal(R.amountWords('2500.5'), '₱2,500.50');
   assert.equal(R.amountWords(''), '');
   const budget = await paint(h(TypedRow, { name: 'Budget', value: '250000', amount: true, onKeep: () => {} }));
   assert.match(budget, /aria-label="Budget: ₱250,000\. Tap to change"/);
@@ -241,7 +240,7 @@ test('(6) a save that did not land says so with Try again — the tick is only f
   assert.match(src, /data-form-row-retry="" onClick=\{\(\) => send\(state\.text\)\}/, 'Try again does not send the same words again');
   assert.match(src, /state\.kind === 'saved' \? \(\s*<Check aria-hidden data-form-row-mark="tick"/);
   // …and something WRONG is never sent at all.
-  assert.match(src, /out\.kind === 'wrong'\) \{\s*setShown\(out\.text\);\s*after\.current = \(\) => \{\s*setState\(\{ kind: 'wrong', words: out\.words \}\);\s*setShake/);
+  assert.match(src, /out\.kind === 'wrong'\) \{(?:\s*\/\*[^*]*\*\/)?\s*if \(!amount\) setShown\(out\.text\);\s*after\.current = \(\) => \{\s*setState\(\{ kind: 'wrong', words: out\.words \}\);\s*setShake/);
 });
 
 test('(7) the motion is in the stylesheet at the family’s speed, holds no transform afterwards, and is off under reduce motion', () => {

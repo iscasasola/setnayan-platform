@@ -32,9 +32,10 @@ import { planLedger, type Ledger } from '@/lib/chat-cards';
 import { newReceiptLine, receiptLineCentavos, receiptLineUnpriced, type ReceiptDraft, type ReceiptLine, type ReceiptMoney, type ReceiptPlan, type ReceiptPlanChoice } from '@/lib/quote-receipt';
 import { QUOTE_LINE_AMOUNT_NOT_SET } from '@/lib/quote-line-price-words';
 import { KindTag, LedgerStrip } from './card-bits';
+import { typedPesos } from '@/lib/read-pesos';
 
 const pesos = (centavos: number) => formatCentavosPhp(centavos);
-const php = (typed: string) => Number(String(typed).replace(/[^0-9.]/g, '')) || 0;
+const php = typedPesos;
 const digits = (n: number) => (n > 0 ? String(n) : '');
 
 const CREW: readonly { key: ReceiptDraft['crew']['mode']; label: string }[] = [
@@ -124,6 +125,7 @@ export function QuoteReceipt({
                     <TypedRow
                       name="Price each"
                       amount
+                      centavos
                       value={digits(l.pricePhp)}
                       empty="₱"
                       onType={(v) => setLine(l.key, { pricePhp: php(v) })}
@@ -189,6 +191,7 @@ export function QuoteReceipt({
               <TypedRow
                 name="Per head"
                 amount
+                centavos
                 value={digits(draft.crew.perHeadPhp)}
                 empty="₱"
                 onType={(v) => onDraft({ ...draft, crew: { ...draft.crew, perHeadPhp: php(v) } })}
@@ -212,6 +215,7 @@ export function QuoteReceipt({
             <TypedRow
               name="Fee"
               amount
+              centavos
               value={digits(draft.transport.flatPhp)}
               empty="₱"
               onType={(v) => onDraft({ ...draft, transport: { ...draft.transport, flatPhp: php(v) } })}
@@ -224,6 +228,7 @@ export function QuoteReceipt({
           <TypedRow
             name="Discount"
             amount
+            centavos
             value={digits(draft.discountPhp)}
             empty="None"
             onType={(v) => onDraft({ ...draft, discountPhp: php(v) })}

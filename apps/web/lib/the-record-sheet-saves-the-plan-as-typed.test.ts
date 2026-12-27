@@ -251,9 +251,10 @@ describe('5 · a refusal says what did not save, then why — in view', () => {
 });
 
 describe('6 · the price re-opens as itself', () => {
-  it('whole pesos, never centavos glued on', () => {
+  it('centavos and all, never glued on, never cut', () => {
     assert.equal(priceDigitsForSheet('395000'), '395000');
-    assert.equal(priceDigitsForSheet('80000.5'), '80000');
+    assert.equal(priceDigitsForSheet('80000.5'), '80000.50');
+    assert.equal(priceDigitsForSheet('80,000.50'), '80000.50');
     assert.equal(priceDigitsForSheet(''), '');
     assert.equal(priceDigitsForSheet(undefined), '');
   });

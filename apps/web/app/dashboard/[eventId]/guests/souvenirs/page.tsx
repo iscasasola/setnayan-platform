@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { readWhole } from '@/lib/read-whole';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Gift } from 'lucide-react';
@@ -83,27 +84,37 @@ export default async function SouvenirTablePage({ params }: Props) {
     { data: eventRow, error: eventRowError },
   ] = await Promise.all([
     mayWork ? readGuestCodes(supabase, eventId) : Promise.resolve(null),
-    supabase
-      .from('guests')
-      .select(
-        // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
-        'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
-      )
-      .eq('event_id', eventId)
-      .is('deleted_at', null)
-      // 🛂 A request is not inside until Keep or Link.
-      .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-      .order('last_name'),
-    supabase
-      .from('event_seat_assignments')
-      .select('guest_id, table_id')
-      .eq('event_id', eventId),
+    readWhole(() =>
+      supabase
+        .from('guests')
+        .select(
+          // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
+          'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
+          { count: 'exact' },
+        )
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        // 🛂 A request is not inside until Keep or Link.
+        .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
+        .order('last_name')
+        .order('guest_id'),
+    ),
+    readWhole(() =>
+      supabase
+        .from('event_seat_assignments')
+        .select('guest_id, table_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('assignment_id'),
+    ),
     // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
     shownTableRows(supabase, eventId),
-    supabase
-      .from('guest_souvenir_claims')
-      .select('guest_id, claimed_at')
-      .eq('event_id', eventId),
+    readWhole(() =>
+      supabase
+        .from('guest_souvenir_claims')
+        .select('guest_id, claimed_at', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('guest_id'),
+    ),
     supabase.from('events').select(EVENT_CLOCK_COLUMNS).eq('event_id', eventId).maybeSingle(),
   ]);
   // 🎟 Suppliers' scans at this event, with names — under the couple's own access (null = unread, said so).

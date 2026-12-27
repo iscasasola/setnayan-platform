@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { readWhole } from '@/lib/read-whole';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import {
   isMissingRelationError,
@@ -1402,11 +1403,15 @@ export const readEventGroupMemberships = cache(
     supabase: SupabaseClient,
     eventId: string,
   ): Promise<{ data: Array<{ guest_id: string; group_id: string }> | null; error: PostgrestError | null }> => {
-    const { data, error } = await supabase
-      .from('guest_group_memberships')
-      .select('guest_id, group_id, guest_groups!inner(event_id)')
-      .eq('guest_groups.event_id', eventId);
-    return { data: (data ?? null) as Array<{ guest_id: string; group_id: string }> | null, error };
+    const { data, error } = await readWhole(() =>
+      supabase
+        .from('guest_group_memberships')
+        .select('guest_id, group_id, guest_groups!inner(event_id)', { count: 'exact' })
+        .eq('guest_groups.event_id', eventId)
+        .order('guest_id')
+        .order('group_id'),
+    );
+    return { data: data as Array<{ guest_id: string; group_id: string }> | null, error: error as PostgrestError | null };
   },
 );
 

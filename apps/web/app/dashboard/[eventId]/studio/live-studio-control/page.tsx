@@ -20,6 +20,7 @@ import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { readV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { PLAN_UNREAD } from '@/lib/plan-unread';
 import { TryAgain } from '@/app/_components/states/try-again';
+import { limitedHelperRefusal } from '@/lib/host-gate';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import { liveStudioControlPath, LIVE_STUDIO_HOSTED_CHANNEL_SKU } from '@/lib/live-studio-control';
 import { eventSkuActive } from '@/lib/entitlements';
@@ -200,11 +201,18 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
     </>
   );
 
+  /** Could they buy it? The question the order asks (`refuseLimitedHelper(…, null)`, checkout/actions). */
+  const offersNoPrice = stateCtx.state === 'add' && (await limitedHelperRefusal(eventId, null)) !== null;
+
   // The one action, and the quiet lines under it, by state. Every non-buy state is the shipped control.
   let action: ReactNode;
   let cardPrice: ReactNode = null;
   let fine: ReactNode[] = [];
-  if (stateCtx.state === 'add' && (stateCtx.ordersUnread || priceUnread)) {
+  if (offersNoPrice) {
+    // Somebody who could not place the order: no price and no buy, only who can, and the room they can open.
+    action = <ActionButton tone="brand" main filled label="Open control room" href={controllerHref} />;
+    fine = [<span key="who" role="status">The hosts can unlock Live Watch for this event.</span>];
+  } else if (stateCtx.state === 'add' && (stateCtx.ordersUnread || priceUnread)) {
     // L-08 (owner ruling, final check Add 45): a refused orders read, or a price we could not read, offers no buy:
     // the one button is Try again and the price cell says so. Never ₱0, never a guess.
     action = <TryAgain main />;
@@ -370,7 +378,7 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
         data="live-watch"
         eyebrow="Live Watch"
         title="Stream it live — your way."
-        line="One price, per event — the single-camera livestream stays included."
+        line={offersNoPrice ? 'The single-camera livestream is included.' : 'One price, per event — the single-camera livestream stays included.'}
         action={action}
         price={cardPrice}
         // No pill before purchase: a build-version pill told a buyer the product was unfinished (owner, Phase 8 Q36, 8 Dec 2026).

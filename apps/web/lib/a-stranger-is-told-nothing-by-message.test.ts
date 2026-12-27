@@ -18,6 +18,7 @@ const ROW = '00000000-0000-4000-8000-0000000000b1';
 let person: 'host' | 'stranger' = 'stranger';
 let serverRead: string[] = [];
 let sent = 0;
+let seatReadFails = false;
 
 type Rows = Record<string, unknown>[];
 /** One table's rows, narrowed by the plain filters the actions use. */
@@ -41,7 +42,11 @@ const own: Record<string, Rows> = {
 const session = {
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } }, error: null }) },
   rpc: async () => ({ data: false, error: null }),
-  from: (name: string) => table(person === 'host' ? (own[name] ?? []) : []),
+  from: (name: string) => {
+    const q = table(person === 'host' ? (own[name] ?? []) : []);
+    if (seatReadFails && name === 'event_members') q.maybeSingle = async () => ({ data: null, error: { message: 'no answer' } });
+    return q;
+  },
 };
 const admin = {
   from: (name: string) => {
@@ -100,4 +105,17 @@ test('a host of the event is told that the shop is answering a package, and Mess
   assert.deepEqual(await ask(EVENT), why);
   assert.equal(((await message(EVENT)) as { threadId?: string }).threadId, 't1');
   assert.equal(sent, 0);
+});
+
+test('a seat read that failed asks to try again, the same for everybody, and nothing is read or sent', async () => {
+  seatReadFails = true;
+  serverRead = [];
+  sent = 0;
+  const again = { status: 'error', message: 'Could not open the conversation. Check your connection and try again.' };
+  for (const who of ['host', 'stranger'] as const) {
+    person = who;
+    for (const press of [message, askAgain]) for (const event of [EVENT, NO_SUCH_EVENT]) assert.deepEqual(await press(event), again, who);
+  }
+  seatReadFails = false;
+  assert.deepEqual([serverRead, sent], [[], 0]);
 });

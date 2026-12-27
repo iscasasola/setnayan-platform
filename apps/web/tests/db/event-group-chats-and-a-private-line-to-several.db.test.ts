@@ -257,6 +257,51 @@ test('General never takes a supplier; a host adds the coordinator; a guest and a
   assert.deepEqual(await bodies(w.coordinator, g), ['Tita Lu is here']);
 });
 
+/** A helper with a seat of their own: on the event beside the hosts, holding what the hosts opened. */
+async function helper(eventId: string, name: string, role: string, access: string): Promise<string> {
+  const uid = await newUser(name);
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1,$2,'coordinator')`, [eventId, uid]);
+  await db.query(
+    `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at)
+     VALUES ($1,$2,$3,jsonb_build_object('access_level',$4::text,'areas',jsonb_build_object('guest_list','edit','vendors','edit')),NOW())
+     ON CONFLICT (event_id, user_id) DO UPDATE
+       SET role_subtype = EXCLUDED.role_subtype, permissions_json = EXCLUDED.permissions_json, accepted_at = NOW(), removed_at = NULL`,
+    [eventId, uid, role, access],
+  );
+  return uid;
+}
+
+test('the hosts and their coordinator add people; a helper with a seat of their own reads, writes and adds nobody', async () => {
+  const w = await newWorld();
+  const looker = await helper(w.eventId, 'Iya', 'viewer', 'limited');
+  const editor = await helper(w.eventId, 'Jun', 'family_helper', 'limited');
+  const planner = await helper(w.eventId, 'Bea', 'wedding_planner_external', 'full');
+  const g = await openGeneral(w);
+  const add = (uid: string, who: string) => rpc(uid, `SELECT public.chat_group_add($1,$2) AS r`, [g, [who]]);
+  assert.equal(await rpc(w.hostA, `SELECT public.chat_group_add($1,$2) AS r`, [g, [looker, editor, planner]]), 'added');
+
+  for (const h of [looker, editor]) {
+    assert.equal(await add(h, w.coordinator), 'not_allowed');
+    assert.equal(
+      await rpc<number>(h, `SELECT jsonb_array_length(public.chat_group_people($1)) AS r`, [w.eventId]), 0,
+      'nobody is listed to someone who adds nobody');
+    await say(h, g, w.eventId, 'I can help on Saturday');
+    assert.ok((await bodies(h, g)).includes('I can help on Saturday'), 'put in a chat, they still read and write there');
+  }
+  assert.ok((await rpc<number>(planner, `SELECT jsonb_array_length(public.chat_group_people($1)) AS r`, [w.eventId])) > 0);
+  assert.equal(await add(planner, w.coordinator), 'added');
+
+  // A supplier's chat: a host who left is brought back by a host or the coordinator, not by a helper.
+  assert.equal(await rpc(w.hostA, `SELECT public.chat_thread_add_host($1,$2) AS r`, [w.supplierThread, w.hostB]), 'added');
+  assert.equal(await rpc(w.hostB, `SELECT public.chat_thread_leave($1,NULL) AS r`, [w.supplierThread]), 'left');
+  for (const h of [looker, editor]) {
+    assert.equal(await rpc(h, `SELECT public.chat_thread_add_host($1,$2) AS r`, [w.supplierThread, w.hostB]), 'not_allowed');
+  }
+  assert.equal(await rpc(planner, `SELECT public.chat_thread_add_host($1,$2) AS r`, [w.supplierThread, w.hostB]), 'added');
+  assert.equal(await rpc(w.hostB, `SELECT public.chat_thread_leave($1,NULL) AS r`, [w.supplierThread]), 'left');
+  assert.equal(await rpc(w.hostB, `SELECT public.chat_thread_add_host($1,$2) AS r`, [w.supplierThread, w.hostB]), 'rejoined');
+});
+
 test('a host makes a group with suppliers and guests; only hosts make one', async () => {
   const w = await newWorld();
   const err = await attempt(w.coordinator, () =>

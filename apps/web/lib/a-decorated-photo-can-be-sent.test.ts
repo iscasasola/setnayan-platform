@@ -61,7 +61,7 @@ test('the page opens while the cameras take shots, and says they are closed othe
     event = ev;
     const html = renderToStaticMarkup((await page.default()) as React.ReactElement);
     assert.equal(html.includes('THE DECORATOR'), opens, what);
-    if (!opens) assert.match(html, /Guest cameras (have closed|open on the day)[\s\S]*href="\/papic\/me\/tok"[^>]*>Back to my photos/, what);
+    if (!opens) assert.match(html, /Guest cameras (have closed|open on the day)[\s\S]*href="\/papic\/me\/tok"[\s\S]*Back to my photos/, what);
     const answer = (await (await look.GET(new Request('https://x.test/api/papic/event-look?open=1'))).json()) as { open?: string };
     assert.equal(answer.open === 'open', opens, `${what}: the decorator's own question`);
   }

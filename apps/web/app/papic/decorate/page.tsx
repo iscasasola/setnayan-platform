@@ -1,7 +1,7 @@
 import { papicOwnerTag } from '@/lib/papic-upload/owner-tag.server';
-import Link from 'next/link';
-import { Sparkles } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import { DoorShell } from '@/app/_components/door/door-shell';
+import { ActionButton } from '@/components/action-button';
 import { readGuestSession } from '@/lib/guest-session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
@@ -71,9 +71,7 @@ export default async function PapicDecoratePage() {
             : 'Guest cameras aren’t on for this event yet, so there’s nothing to decorate. Enjoy the event!'
         }
       >
-        <Link href={myPhotosHref} className="button-secondary">
-          Back to my photos
-        </Link>
+        <ActionButton tone="neutral" icon={<ArrowLeft aria-hidden strokeWidth={1.75} />} label="Back to my photos" href={myPhotosHref} />
       </DoorShell>
     );
   }
@@ -114,9 +112,7 @@ export default async function PapicDecoratePage() {
         title={words.title}
         sub={words.sub}
       >
-        <Link href={myPhotosHref} className="button-secondary">
-          Back to my photos
-        </Link>
+        <ActionButton tone="neutral" icon={<ArrowLeft aria-hidden strokeWidth={1.75} />} label="Back to my photos" href={myPhotosHref} />
       </DoorShell>
     );
   }

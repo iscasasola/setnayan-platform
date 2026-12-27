@@ -5,6 +5,7 @@ import { Camera, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { FORM_PICK_CLASS, FormRow, FormRows, FormRowsInSheet } from '@/app/_components/form-row';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
+import { leftOutWords } from '@/lib/let-in-first';
 import { formatCount } from '@/lib/format-number';
 import { allotmentChunks } from '@/lib/papic-guest-allotments';
 import {
@@ -84,6 +85,7 @@ export function GuestPapicBulkSheet({
     setBusy(true);
     setProblem(null);
     let done = 0;
+    const leftOut: string[] = [];
     const partly = (why: string) => (done > 0 ? `${formatCount(done)} of ${formatCount(n)} set, then: ${why}` : why);
     try {
       for (const chunk of allotmentChunks(ids)) {
@@ -105,9 +107,10 @@ export function GuestPapicBulkSheet({
           return;
         }
         done += res && 'set' in res ? res.set : chunk.length;
+        if (res && 'leftOut' in res && res.leftOut) leftOut.push(...res.leftOut);
         if (done < n) setProgress(done);
       }
-      guestToast.success(`${formatCount(n)} ${n === 1 ? 'guest' : 'guests'} · ${camera === 'set' && each !== null ? `${formatCount(each)} credits each` : GUEST_CAMERA_WORDS[camera]}`);
+      guestToast.success([`${formatCount(done)} ${done === 1 ? 'guest' : 'guests'} · ${camera === 'set' && each !== null ? `${formatCount(each)} credits each` : GUEST_CAMERA_WORDS[camera]}`, leftOutWords(leftOut)].filter(Boolean).join('. '));
       onDone();
     } finally {
       setBusy(false);

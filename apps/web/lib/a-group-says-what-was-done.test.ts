@@ -14,9 +14,9 @@ const G = 'app/dashboard/[eventId]/guests/_components';
 test('a group, a side or a table set on several guests is said, and so is a new group', () => {
   const screen = read(`${G}/guests-screen.tsx`);
   const bulk = screen.slice(screen.indexOf('const applyBulk'), screen.indexOf('const setOptions'));
-  assert.match(bulk, /if \(!r\.ok\) guestToast\.error\(r\.error\);[\s\S]*else \{[\s\S]*toast\.success\(/);
-  assert.match(screen, /<NewGroupInlineForm[\s\S]{0,400}onMade=\{\(name\) => \{[\s\S]{0,200}toast\.success\(/);
-  assert.match(read(`${G}/new-group-inline-form.tsx`), /resetOnSaved=\{false\}\s*onSaved=\{\(\) => onMade\(name\.current\?\.value/, 'the name is read before the form is cleared');
+  assert.match(bulk, /if \(!r\.ok\) guestToast\.error\(r\.error\);[\s\S]*else \{[\s\S]*savedForWords\([\s\S]*toast\.success\)\(words\)/);
+  assert.match(screen, /<NewGroupInlineForm[\s\S]{0,400}onMade=\{\(name, leftOut\) => \{[\s\S]{0,400}toast\.success\)\(savedForWords\(/);
+  assert.match(read(`${G}/new-group-inline-form.tsx`), /resetOnSaved=\{false\}\s*onSaved=\{\(saved\) => onMade\(name\.current\?\.value/, 'the name is read before the form is cleared');
 });
 
 test('by Group, a standard group is a section and only "Other" is No group', () => {

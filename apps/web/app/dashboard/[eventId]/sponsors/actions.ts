@@ -11,6 +11,7 @@ import { SPONSOR_ROLE_BY_TIER, sponsorTierOfRole, takeSponsorRole } from '@/lib/
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { generateEventConnections } from '@/app/dashboard/(account)/people/actions';
 import { refuseLimitedHelper, requireActingSeatOrThrow } from '@/lib/host-gate';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 /**
  * Iteration · Principal + Secondary Sponsor coordination — server actions.
@@ -75,6 +76,11 @@ function revalidateSponsors(eventId: string): void {
   revalidatePath(`/dashboard/${eventId}/guests`);
 }
 
+/** A sponsor is somebody on the list: whoever still asks to join is let in first. */
+async function onTheListAlready(eventId: string, guestId: string): Promise<void> {
+  if (await letInFirstRefusal(createAdminClient(), eventId, [guestId])) throw new Error(SPONSOR_ERROR_COPY.still_asking);
+}
+
 type GuestRoleRow = { role: string; extra_roles: string[] | null };
 
 /**
@@ -137,6 +143,7 @@ export async function updateSponsor(formData: FormData): Promise<void> {
   if (!guestId) redirect(`/dashboard/${eventId}/sponsors`);
   try {
     await requireSponsorHost(eventId);
+    await onTheListAlready(eventId, guestId);
 
     // The card's walk picker posts the walk alone: only that changes. Nobody else is moved — a place taken in the
     // meantime leaves this sponsor under the walks, still in sight.
@@ -249,6 +256,7 @@ export async function sendInvitation(formData: FormData): Promise<void> {
   if (!guestId) redirect(`/dashboard/${eventId}/sponsors`);
   try {
     await requireSponsorHost(eventId);
+    await onTheListAlready(eventId, guestId);
     const admin = createAdminClient();
     const { data, error } = await admin
       .from('guests')
@@ -285,6 +293,7 @@ export async function markResponse(formData: FormData): Promise<void> {
 
   try {
     await requireSponsorHost(eventId);
+    await onTheListAlready(eventId, guestId);
     const admin = createAdminClient();
     const now = new Date().toISOString();
     // An answer means they were asked: keep the asked moment if there is one, else it is now (the consent gate for

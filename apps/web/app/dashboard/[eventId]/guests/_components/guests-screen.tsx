@@ -63,6 +63,7 @@ import { GuestPeek } from './guest-peek';
 import { ThumbRow, type ThumbField, type ThumbMenu } from '@/components/thumb-row';
 import { Count } from '@/components/count';
 import { formatCount } from '@/lib/format-number';
+import { savedForWords } from '@/lib/let-in-first';
 import { countsNeedOwnLine } from '@/lib/guests-counts-line';
 import { PickMenu, type PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { AddKindPick } from './add-kind-pick';
@@ -1171,6 +1172,11 @@ export function GuestsScreen(props: GuestsScreenProps) {
   // ── Set… ▾ › Papic (owner 2026-10-23) — the sheet "Papic · set N each", open with the choice that was picked.
   const [papicSheet, setPapicSheet] = useState<GuestCamera | null>(null);
   const { stay, sendRunHref } = useGuestActions();
+  /** Names for the ids a save left as they were — read from the rows that were on the list when it was pressed. */
+  const namesOf = (ids: readonly string[]) => ids.map((id) => {
+    const g = byId.get(id);
+    return g ? (plusWords.get(id)?.name ?? displayPersonName(guestNameAsGiven(g) ?? guestDisplayName(g))) : 'A guest';
+  });
   const applyBulk = async (field: 'group_id' | 'table' | 'side', value: string) => {
     const fd = new FormData();
     fd.set('event_id', eventId);
@@ -1181,12 +1187,11 @@ export function GuestsScreen(props: GuestsScreenProps) {
     // selection. A refusal is said here, in the guest list's own words; a partial table set says what it left.
     const r = await stay('guests.bulkApplyRoleAndGroup', fd);
     if (!r.ok) guestToast.error(r.error);
-    else if (r.note) toast.info(r.note);
     else {
       // The rows show a group or a side only when the list is arranged by it, so the save is said (walk, 24 Dec 2026).
       const picked = setOptions.find((o) => o.key === `${field === 'group_id' ? 'group' : field}:${value || 'none'}`)?.label;
-      const n = selected.size;
-      if (picked) toast.success(`${formatCount(n)} ${n === 1 ? 'guest' : 'guests'} · ${picked}`);
+      const words = savedForWords(selected.size, namesOf(r.leftOut ?? []), picked ?? null, r.note);
+      if (words) (r.note || r.leftOut?.length ? toast.info : toast.success)(words);
     }
   };
 
@@ -1237,7 +1242,7 @@ export function GuestsScreen(props: GuestsScreenProps) {
       const done = res;
       const n = done.changed.length;
       pushUndo({
-        label: `${formatCount(n)} marked ${RSVP_ROW_WORDS[rsvp].toLowerCase()}`,
+        label: [`${formatCount(n)} marked ${RSVP_ROW_WORDS[rsvp].toLowerCase()}`, done.leftOut].filter(Boolean).join('. '),
         undo: async () => {
           const r = await restoreGuestRsvpAndSeat(eventId, done.changed, done.seats);
           if (r.ok) clearAll();
@@ -2779,9 +2784,11 @@ export function GuestsScreen(props: GuestsScreenProps) {
               eventId={eventId}
               selectedIds={selectedIds}
               onClose={() => setNewGroup(false)}
-              onMade={(name) => {
+              onMade={(name, leftOut) => {
                 setNewGroup(false);
-                toast.success(`${name} made · ${formatCount(selected.size)} ${selected.size === 1 ? 'guest' : 'guests'} in it`);
+                const n = selected.size - leftOut.length;
+                const made = `${name} made · ${n === 0 ? 'nobody' : `${formatCount(n)} ${n === 1 ? 'guest' : 'guests'}`} in it`;
+                (leftOut.length > 0 ? toast.info : toast.success)(savedForWords(selected.size, namesOf(leftOut), null, made));
               }}
             />
           </div>

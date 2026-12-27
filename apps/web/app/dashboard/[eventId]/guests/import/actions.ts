@@ -16,10 +16,10 @@ import {
   looksLikeSpreadsheetPackage,
   planGuestImport,
   readGuestFile,
-  type ExistingGuest,
   type ImportPlan,
 } from '@/lib/guest-import-file';
 import { limitedHelperRefusal, refuseLimitedHelper } from '@/lib/host-gate';
+import { readGuestsToMatch, type GuestRead } from '@/lib/guest-import-read';
 import { guestImportGate } from '@/lib/guest-import-gate.server';
 import {
   arrivingKey,
@@ -71,11 +71,6 @@ export type GuestImportState =
       seats: GuestImportSeats;
     };
 
-const GUEST_COLUMNS =
-  'guest_id,first_name,last_name,name_prefix,gender,middle_name,name_suffix,side,group_category,role,mobile,plus_one_count,plus_one_of_guest_id,rsvp_status,passed_away,entry_source';
-
-type GuestRead = ExistingGuest & { rsvp_status: string; passed_away: boolean | null; entry_source: string | null };
-
 const seatPeople = (rows: readonly GuestRead[]): SeatPerson[] =>
   rows.map((g) => ({
     guest_id: g.guest_id,
@@ -95,15 +90,10 @@ async function planFor(eventId: string, csv: string) {
   const tooBig = importSizeRefusal({ rows: rows.length });
   if (tooBig) return { error: tooBig } as const;
   const supabase = await createClient();
-  const { data: existing, error } = await supabase
-    .from('guests')
-    .select(GUEST_COLUMNS)
-    .eq('event_id', eventId)
-    .is('deleted_at', null);
+  const guests = await readGuestsToMatch(supabase, eventId, 'ImportGuests.list');
   // 🔒 A refused read must not look like an empty list: matching against
-  // "nobody" would turn every update into a duplicate.
-  if (error) return { error: 'We could not read your guest list just now. Try again in a moment.' } as const;
-  const guests = (existing ?? []) as unknown as GuestRead[];
+  // "nobody" would turn every update into a duplicate. Nor must one that stopped part of the way.
+  if (!guests) return { error: 'We could not read your guest list just now. Try again in a moment.' } as const;
   const withTables = fileHasTableColumn(rows);
   const [roleSet, roleNames, world] = await Promise.all([
     resolveRoleSetForEvent(eventId),
@@ -184,12 +174,8 @@ async function writeSeatPart(
   if (!['acquired', 'took_over', 'refreshed'].includes(lock.status) || !lock.lock_id) return { done: 0, skipped: 0, wait: 'denied' };
   const lockId = lock.lock_id;
   try {
-    const { data: fresh, error } = await supabase.from('guests').select(GUEST_COLUMNS).eq('event_id', eventId).is('deleted_at', null);
-    if (error) {
-      logQueryError('ImportGuests.seatGuests', error, { eventId }, 'graceful_degrade');
-      return { done: 0, skipped: 0, wait: 'unread' };
-    }
-    const guests = (fresh ?? []) as unknown as GuestRead[];
+    const guests = await readGuestsToMatch(supabase, eventId, 'ImportGuests.seatGuests');
+    if (!guests) return { done: 0, skipped: 0, wait: 'unread' };
     const world = await readSeatWorld(supabase, eventId, seatPeople(guests));
     if (!world) return { done: 0, skipped: 0, wait: 'unread' };
     // A row that was new in the preview is a guest now: found by the one name the file gave them.

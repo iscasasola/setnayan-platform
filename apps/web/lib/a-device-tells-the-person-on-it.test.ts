@@ -119,7 +119,7 @@ test('only the two saves ask, for the signed-in person, and only after the datab
   assert.match(save, /if \(error\?\.code === '42501'\) \{\s*await \(await import\('@\/lib\/device-alerts-move\.server'\)\)\.freeAddressFor\(address, user\.id\);\s*\(\{ error \} = await save\(\)\);/);
   assert.equal((save.match(/freeAddressFor\(/g) ?? []).length, 1);
   const shopSave = read('app/vendor-dashboard/actions/push-tokens.ts').split('export async function registerPushToken')[1]!;
-  assert.match(shopSave, /await endAlertsOfThoseGone\(token\.trim\(\), userId\);/);
+  assert.match(shopSave, /await \(await import\('@\/lib\/device-alerts-move\.server'\)\)\.endAlertsOfThoseGone\(token\.trim\(\), userId\);/);
   const src = read('lib/device-alerts-move.server.ts');
   assert.match(src, /console\.error\(`[^`]*\$\{what\}`, error\.code\)/);
   assert.equal((src.match(/console\./g) ?? []).length, 1, 'a second log line: does it name an account?');

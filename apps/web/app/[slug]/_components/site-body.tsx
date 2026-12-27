@@ -3064,6 +3064,7 @@ export async function SiteBody({
         ? guestMePartsShown({
             getIn: readGuestsGetIn(event.rsvp_ask_config),
             listed: readerIsListed({ kind: 'guest', entrySource: (guest as { entry_source?: string | null }).entry_source ?? null }),
+            saidNo: guest.rsvp_status === 'declined',
             facts: { ...meFactsHere, wear: meFactsHere.wear && plan.hideableInOrder.some((w) => w.widget_type === 'dress_code') },
           })
         : [];

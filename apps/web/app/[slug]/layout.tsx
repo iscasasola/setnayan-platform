@@ -15,6 +15,7 @@ import '@/app/papic/guest/_components/papic-challenges.css';
 // 🎟 The claim stubs as tickets (owner 2026-12-08) — the Hub's own sheet, house tokens only.
 import './_components/claim-stubs.css';
 import './_components/hub-bars-in-app.css';
+import { eventDaysOf, type EventDays } from '@/lib/papic-phone-uploads';
 import { PapicSender } from '@/app/papic/_components/papic-sender';
 
 /**
@@ -134,11 +135,15 @@ async function guestTreeLayout({ children, params }: GuestTreeLayoutProps) {
   let announcementStyle: string | null = null;
   /** 🧱 …and the column itself, for the block's own look (`announcement-look.tsx`; nothing kept = nothing drawn). */
   let stylePreferences: unknown = null;
+  /** 📲 The event's day(s), while its hosts let guests add photos from their phone; null when they do not or it is not known. */
+  let photosDays: EventDays | null = null;
 
   try {
     const event = await loadEventShell(slug);
     if (event?.event_id) {
       eventId = event.event_id;
+      const adding = (event as { papic_uploads_open?: boolean | null }).papic_uploads_open;
+      if (adding !== undefined && adding !== false) photosDays = eventDaysOf(event.event_date, event.event_end_date);
       // 🗄 NO VIEWER IS READ HERE (EV1, 2026-10-28). The guests-only gate moved to the route the card asks
       // (`announcement/route.ts`), so this layout — and every page under it, the Event Hub included — reads nothing
       // from the request and can be served from the cache. What is decided here is the event's alone: the stage
@@ -197,7 +202,7 @@ async function guestTreeLayout({ children, params }: GuestTreeLayoutProps) {
         />
       ) : null}
       {/* 📶 R15 — with no signal, what needs internet greys out and says so (Live Watch, the photo wall, the reply…). */}
-      <NeedsInternetGuard />
+      <NeedsInternetGuard eventId={eventId} photosDays={photosDays} />
       {/* 📤 The phone's Papic shots keep sending here after the camera's ✕ (live fault 6 Dec 2026). Reads nothing from
           the request: it peeks at this phone's queue, and asks whose shots they are only when some wait. */}
       {eventId ? <PapicSender eventId={eventId} /> : null}

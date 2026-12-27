@@ -10,6 +10,7 @@
 
 import { Suspense } from 'react';
 
+import { whenItLoads } from '@/lib/when-it-loads';
 import { QueryPersistence } from './_components/query-persistence';
 import { BackDuringASave } from './_components/back-during-a-save';
 import { LoaderOverlayProvider } from '@/components/sd-loader';
@@ -27,11 +28,11 @@ import { ToastFromParams } from './_components/toast/toast-from-params';
 import { DesktopUpdaterListener } from './_components/desktop-updater-listener';
 
 /* ✕ The app-wide clear button loads after the page, never in anybody's first load (the Maker's first-load budget): it draws
-   nothing until a box is focused with words in it. */
-const GlobalClearField = dynamic(() => import('./_components/global-clear-field').then((m) => m.GlobalClearField), { ssr: false });
+   nothing until a box is focused with words in it. A page opened with no signal is whole without it (`whenItLoads`). */
+const GlobalClearField = dynamic(() => whenItLoads(() => import('./_components/global-clear-field').then((m) => m.GlobalClearField)), { ssr: false });
 /* 🎞 The offline bar and Glide's one listener (MOTION_STANDARD § 4 #28 / #12) load the same way: after the page, in a
    chunk of their own — they draw nothing until the connection drops or a rail is scrolled. */
-const MotionMounts = dynamic(() => import('./_components/motion-mounts').then((m) => m.MotionMounts), { ssr: false });
+const MotionMounts = dynamic(() => whenItLoads(() => import('./_components/motion-mounts').then((m) => m.MotionMounts)), { ssr: false });
 
 export function Providers({
   children,

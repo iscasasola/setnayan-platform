@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight, RotateCcw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
-import { recoverStaleTab } from '@/lib/stale-bundle';
+import { MISSING_FILE_WORDS, missingFileState, recoverStaleTab } from '@/lib/stale-bundle';
 import { CopyButton } from '@/app/_components/copy-button';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { TryAgain } from '@/app/_components/states/try-again';
@@ -95,6 +95,23 @@ export default function VendorDashboardError({ error, reset }: Props) {
       .then((m) => m.reportCrash(error, 'supplier dashboard'))
       .catch(() => {});
   }, [error]);
+
+  // 📶 One of the page's own files did not arrive: said plainly, and the button loads the page again.
+  const missing = missingFileState(error);
+  if (missing) {
+    const words = MISSING_FILE_WORDS[missing];
+    return (
+      <div className="mx-auto w-full max-w-xl" data-error-boundary="" data-missing-file={missing}>
+        <ErrorState
+          title={words.title}
+          broke="One part of this page is not on this phone."
+          survived="Your shop, cards, bookings and chats are safe."
+          todo={words.body}
+          actions={<ActionButton tone="brand" main icon={RotateCcw} label={words.button} onClick={() => window.location.reload()} />}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-xl" data-error-boundary="">

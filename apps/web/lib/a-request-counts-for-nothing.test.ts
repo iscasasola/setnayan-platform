@@ -46,7 +46,7 @@ test('computeGuestStats leaves requests out of every number', () => {
 test('the list readers read the ACCEPTED list by default; only the roster opts in', () => {
   const guests = read('lib/guests.ts');
   const fetch = guests.slice(guests.indexOf('export async function fetchGuestsByEventMeasured'));
-  assert.match(fetch.slice(0, 900), /if \(!opts\.includeRequests\) q = q\.neq\('entry_source', REQUEST_ENTRY_SOURCE\);/);
+  assert.match(fetch.slice(0, 1500), /if \(!opts\.includeRequests\) q = q\.neq\('entry_source', REQUEST_ENTRY_SOURCE\);/);
   const count = guests.slice(guests.indexOf('export async function countGuestsByEvent'));
   assert.match(count.slice(0, 700), /\.neq\('entry_source', REQUEST_ENTRY_SOURCE\)/, 'the guest total counts requests');
   // Exactly one caller opts in: the roster, which draws requests as their own rows.

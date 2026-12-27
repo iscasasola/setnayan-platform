@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { GUEST_PASS_BOOK_COOKIE_NAME, GUEST_SESSION_COOKIE_NAME, readEveryGuestPass } from '@/lib/guest-session';
+import { PASS_HERE_PREFIX } from '@/lib/guest-pass-here';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eraseFaceTaggingSelfie, eraseFaceTaggingSelfiesForUser } from '@/lib/face-selfie-erase';
 import { RSVP_TERMS_COOKIE } from '@/lib/terms-agreement';
@@ -39,7 +40,9 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  await supabase.auth.signOut();
+  // 📱 THIS DEVICE ONLY (27 Dec 2026). The library ends every session of the account unless told: a press on a phone took
+  // the laptop's away with it, a running control room's too. Other devices have their own button ("Sign out other devices").
+  await supabase.auth.signOut({ scope: 'local' });
 
   const response = NextResponse.redirect(new URL('/', request.url), { status: 303 });
 
@@ -80,6 +83,11 @@ export async function POST(request: NextRequest) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
     });
+  }
+
+  // 🔖 Each pass's companion goes with it (lib/guest-pass-here.ts).
+  for (const { name } of request.cookies.getAll()) {
+    if (name.startsWith(PASS_HERE_PREFIX)) response.cookies.set(name, '', { maxAge: 0, path: '/', secure: true, sameSite: 'lax' });
   }
 
   // 🔁 OTHER ACCOUNTS ON THIS PHONE: signing out of the account you are on REMOVES it from the phone (owner's

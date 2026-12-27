@@ -226,7 +226,11 @@ function fakeSupabase(rows: Row[]) {
         neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
         is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), q),
         order: () => q,
-        then: (ok: (x: { data: Row[]; error: null }) => unknown) => ok({ data: rows.filter((r) => filters.every((f) => f(r))), error: null }),
+        range: () => q,
+        then: (ok: (x: { data: Row[]; error: null; count: number }) => unknown) => {
+          const data = rows.filter((r) => filters.every((f) => f(r)));
+          return ok({ data, error: null, count: data.length });
+        },
       };
       return q;
     },

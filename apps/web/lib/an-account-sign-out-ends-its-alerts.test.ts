@@ -191,6 +191,6 @@ test('the wiring: one way to send the form, each route names only the accounts i
   assert.match(sheet, /const signOutAll = useSignOutPress\(\);/);
   const one = read('app/auth/sign-out/route.ts');
   assert.match(one, /if \(leaving\) await endAccountAlertsAt\(admin, [^\n]*get\(ALERTS_HERE_FIELD\), \[leaving\.id\]\);/);
-  assert.ok(one.indexOf('endAccountAlertsAt(admin') < one.indexOf('supabase.auth.signOut()'));
+  assert.ok(one.indexOf('endAccountAlertsAt(admin') < one.indexOf('supabase.auth.signOut('));
   assert.match(read('app/auth/accounts/sign-out-all/route.ts'), /await endAccountAlertsAt\(createAdminClient\(\), address, parked\)/);
 });

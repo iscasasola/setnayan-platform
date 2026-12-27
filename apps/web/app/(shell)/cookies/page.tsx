@@ -92,6 +92,16 @@ const GUESTS: Row[] = [
     keeps: '60 days',
   },
   {
+    name: 'setnayan_here_…',
+    what: 'Goes with your guest pass, so that signing out on this phone counts even without signal.',
+    keeps: '60 days',
+  },
+  {
+    name: 'setnayan_left_…',
+    what: 'Remembers that you just signed out, so that a page still loading can’t sign you back in.',
+    keeps: '1 day',
+  },
+  {
     name: 'setnayan_host_opens_pass',
     what: 'Lets a host open their own invitation as a guest would see it.',
     keeps: 'until you close the browser',
@@ -157,7 +167,7 @@ export default function CookiesPage() {
   return (
     <LegalLayout
       title="Cookies & browser storage"
-      meta="Effective 2026-10-22 · last updated 2026-12-05 · subject to RA 10173 (Philippines Data Privacy Act)"
+      meta="Effective 2026-10-22 · last updated 2026-12-27 · subject to RA 10173 (Philippines Data Privacy Act)"
     >
       <LegalSection title="The short version">
         <p>

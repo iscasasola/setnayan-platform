@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchThreadById } from './chat';
+import { refuseLimitedHelper } from './host-gate';
 import { sendChatMessageCore } from './chat-send';
 import { isChatRuleRefusal, type ChatRuleRefusal } from './chat-send-refusals';
 import { resolveCounterpartyUserIds } from './chat-block';
@@ -706,6 +707,8 @@ async function setThreadArchived(formData: FormData, archived: boolean): Promise
   if (!thread) throw new Error('Thread not found');
   const role = await resolveThreadRole(supabase, thread, user.id);
   if (!role) throw new Error('Not a member of this thread');
+  // The list draws Archive for whoever may change Suppliers; a chat put away before may always come back.
+  if (archived && role !== 'vendor') await refuseLimitedHelper(thread.event_id, 'vendors');
 
   const { error } = await supabase.from('chat_thread_reads').upsert(
     {

@@ -11,7 +11,16 @@
  * (`NEEDS_INTERNET_ADDRESSES` — the reply and its meal choices, a personal-link hop, the avatar maker, the Maker,
  * signing in or up), so a new door to one of them greys with no
  * change; and (2) a control marked `data-needs-internet` (Live Watch, the live photo wall, a guest's privacy request,
- * the song request). The Papic camera is NOT here: it already queues its shots offline.
+ * the song request).
+ *
+ * 📷 THE CAMERA'S DOORS (27 Dec 2026). A camera that is OPEN works with no signal: its shots wait on the phone and go up
+ * later, from the Event Hub too. OPENING it does not: the door goes through our server, which writes the guest's pass. So
+ * every door to a Papic page (`NEEDS_OUR_SERVER`) greys too — but only when our server was really asked and gave no
+ * answer (`watchSilence`, lib/signal-back.ts), never on the browser's word, so a slow line keeps its camera. A press asks
+ * first, for `PRESS_WAIT_MS` at most, while the door shows it is working; it goes on when the server answers. The camera's
+ * door says how many shots still wait on this phone, and that photos taken with the phone's own camera can be added later
+ * — only where they can (`photosAddedLater`). Nothing else is touched: a camera open in another tab stays as it is, and
+ * the shots that wait are sent by the page, not by this door.
  *
  * `startNeedsInternetGuard` is the one mechanism (mounted by `app/_components/offline-ready/needs-internet-guard.tsx`
  * on the guest Event Hub and on the couple's pages that open with no signal). It only writes ATTRIBUTES — never a
@@ -72,6 +81,47 @@ export function needsInternetHref(href: string | null | undefined, pageHref: str
   return NEEDS_INTERNET_ADDRESSES.some((a) => a.re.test(address));
 }
 
+/** The pages behind our server that no copy is kept of: every door of the Papic camera and its photos. */
+export const NEEDS_OUR_SERVER = /^\/papic\//;
+/** …of which these open the camera itself. */
+const CAMERA_DOOR = /^\/papic\/(?:guest(?:[/?#]|$)|seat\/|me\/[^/?#]+\/session\?(?:[^#]*&)?next=guest(?:&|$))/;
+/** How long a press waits for our server before it says so. */
+export const PRESS_WAIT_MS = 2_500;
+/** Set while a pressed door asks our server. */
+export const NI_ASKING_ATTR = 'data-sn-ni-asking';
+/** The shots waiting on this phone, on the camera's door. */
+export const NI_WAITING_ATTR = 'data-sn-ni-waiting';
+
+export type EventDaysSpan = { first: string; last: string };
+
+/**
+ * May a photo taken NOW with the phone's own camera be added later? Only on the event's own day(s) (no other day's photo
+ * goes in — `phoneUploadGate`), and only while the hosts allow adding photos (`days` is null when they do not, or when it
+ * could not be read). `today` is Manila's day, the gate's own.
+ */
+export function photosAddedLater(days: EventDaysSpan | null | undefined, today: string): boolean {
+  return !!days && today >= days.first && today <= days.last;
+}
+
+const waitingWords = (n: number) => (n === 1 ? '1 photo is waiting on this phone' : `${n} photos are waiting on this phone`);
+
+/** What a press on a camera's door says when our server does not answer. */
+export function cameraDoorWords(o: { addLater: boolean; waiting: number }): string {
+  const later = o.addLater ? 'Needs internet. Your phone’s own camera still works: you can add those photos here later.' : NEEDS_INTERNET_TAP;
+  return o.waiting > 0 ? `${later}${o.addLater ? '' : '.'} ${waitingWords(o.waiting)}.` : later;
+}
+
+/** What the guard asks about our server and this phone. Absent: the camera's doors are left alone. */
+export type OurServer = {
+  watch: (tell: (silent: boolean) => void) => { check: () => void; stop: () => void };
+  answeredJustNow: () => boolean;
+  answers: (ms: number) => Promise<boolean>;
+  /** The saved copy is on screen: the page was opened because the network failed. */
+  onCopy: () => boolean;
+  addLater: () => boolean;
+  waiting: () => Promise<number>;
+};
+
 type GuardWindow = Pick<Window, 'addEventListener' | 'removeEventListener' | 'location'> & {
   navigator: { onLine: boolean };
   requestAnimationFrame?: (cb: () => void) => number;
@@ -83,14 +133,32 @@ type GuardWindow = Pick<Window, 'addEventListener' | 'removeEventListener' | 'lo
  * Offline: every needs-internet control is `aria-disabled`, greyed and labelled, and a press on it is stopped before
  * any handler, link or form sees it. Online: every mark it wrote is gone, and the page is exactly as drawn.
  */
-export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (words: string) => void): () => void {
+export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (words: string) => void, server?: OurServer): () => void {
   const html = doc.documentElement;
   const offline = () => win.navigator.onLine === false;
+  /** Our server was asked and gave no answer. */
+  let silent = false;
+  let waiting = 0;
+  let pressed: Element | null = null;
+
+  /** The address of a door to a Papic page, as `pathname + search`; null for anything else. A download is no door. */
+  const papicDoor = (el: Element): string | null => {
+    if (!server || el.hasAttribute('download')) return null;
+    try {
+      const page = new URL(win.location.href);
+      const at = new URL(el.getAttribute('href') ?? '', page);
+      return at.origin === page.origin && NEEDS_OUR_SERVER.test(at.pathname) ? at.pathname + at.search : null;
+    } catch {
+      return null;
+    }
+  };
 
   const targets = (): Element[] => {
-    const out = new Set<Element>(Array.from(doc.querySelectorAll(`[${NEEDS_INTERNET_ATTR}]`)));
+    const off = offline();
+    const out = new Set<Element>(off ? Array.from(doc.querySelectorAll(`[${NEEDS_INTERNET_ATTR}]`)) : []);
     for (const a of Array.from(doc.querySelectorAll('a[href]'))) {
-      if (needsInternetHref(a.getAttribute('href'), win.location.href)) out.add(a);
+      if (off && needsInternetHref(a.getAttribute('href'), win.location.href)) out.add(a);
+      else if (silent && papicDoor(a) !== null) out.add(a);
     }
     return [...out];
   };
@@ -116,6 +184,10 @@ export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (w
         p.setAttribute(NI_ARIA_SET, '');
       }
     }
+    if (waiting > 0 && CAMERA_DOOR.test(papicDoor(el) ?? '')) {
+      label.setAttribute(NI_WORD_ATTR, `${NEEDS_INTERNET_WORD} · ${waiting} waiting`);
+      el.setAttribute(NI_WAITING_ATTR, String(waiting));
+    }
   };
 
   const clearAll = () => {
@@ -123,6 +195,7 @@ export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (w
       el.removeAttribute(NI_WORD_ATTR);
       el.removeAttribute(NI_GREY_ATTR);
       el.removeAttribute(NI_BLOCK_ATTR);
+      el.removeAttribute(NI_WAITING_ATTR);
     }
     for (const el of Array.from(doc.querySelectorAll(`[${NI_ARIA_SET}]`))) {
       el.removeAttribute('aria-disabled');
@@ -135,13 +208,61 @@ export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (w
   };
 
   const apply = () => {
-    if (offline()) {
+    clearAll();
+    if (offline() || silent) {
       html.setAttribute(OFFLINE_ATTR, '');
       for (const el of targets()) mark(el);
     } else {
       html.removeAttribute(OFFLINE_ATTR);
-      clearAll();
     }
+  };
+
+  const count = async () => {
+    waiting = server ? await server.waiting().catch(() => 0) : 0;
+  };
+  const watch = server?.watch((now) => {
+    silent = now;
+    apply();
+    if (now) void count().then(() => silent && apply());
+  });
+  if (server?.onCopy()) watch?.check();
+
+  /** A press on a Papic door: our server is asked first, unless it just answered. True when the press is ours. */
+  const asksFirst = (e: Event): boolean => {
+    const m = e as MouseEvent;
+    const door = e.target && (e.target as Element).closest ? (e.target as Element).closest('a[href]') : null;
+    if (!server || !door || papicDoor(door) === null) return false;
+    // A new tab, or a press another part already took, is not this page leaving.
+    if (m.button || m.metaKey || m.ctrlKey || m.shiftKey || m.altKey || door.getAttribute('target') === '_blank' || e.defaultPrevented) return false;
+    if (!pressed && server.answeredJustNow()) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    if (pressed) return true;
+    pressed = door;
+    door.setAttribute(NI_ASKING_ATTR, '');
+    door.setAttribute('aria-busy', 'true');
+    const done = () => {
+      door.removeAttribute(NI_ASKING_ATTR);
+      door.removeAttribute('aria-busy');
+      pressed = null;
+    };
+    void server.answers(PRESS_WAIT_MS).then(async (ours) => {
+      if (stopped) return;
+      if (ours) {
+        const href = door.getAttribute('href');
+        // Still marked while the page leaves; a page that comes back from the browser's memory is as drawn.
+        win.addEventListener('pagehide', done, { once: true });
+        if (href) win.location.assign(href);
+        return;
+      }
+      done();
+      watch?.check();
+      const camera = CAMERA_DOOR.test(papicDoor(door) ?? '');
+      if (camera) await count();
+      say(camera ? cameraDoorWords({ addLater: server.addLater(), waiting }) : NEEDS_INTERNET_TAP);
+    });
+    return true;
   };
 
   // A press on a needs-internet control, offline: stopped here (capture), before any handler, link or form.
@@ -158,13 +279,16 @@ export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (w
     e.stopImmediatePropagation();
     say(NEEDS_INTERNET_TAP);
   };
-  const onClick = (e: Event) => stop(e, e.target);
+  const onClick = (e: Event) => {
+    if (!asksFirst(e)) stop(e, e.target);
+  };
   const onSubmit = (e: Event) => stop(e, (e as SubmitEvent).submitter ?? e.target);
 
   // Pages draw more after load (a soft navigation, a streamed part): marked as they arrive while offline.
   let queued = false;
+  let stopped = false;
   const later = () => {
-    if (queued || !offline()) return;
+    if (queued || !(offline() || silent)) return;
     queued = true;
     const run = () => {
       queued = false;
@@ -183,6 +307,8 @@ export function startNeedsInternetGuard(doc: Document, win: GuardWindow, say: (w
   apply();
 
   return () => {
+    stopped = true;
+    watch?.stop();
     doc.removeEventListener('click', onClick, true);
     doc.removeEventListener('submit', onSubmit, true);
     win.removeEventListener('online', apply);

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ourServerAnswered, withSignal } from './signal-back';
+import { ourServerAnswered, ourServerAnswers, ourServerMissed, watchSilence, withSignal } from './signal-back';
 import { loadedCode, rememberEveryLoadScript } from './loaded-code';
 import { MISSING_FILE_WORDS, STALE_RELOAD_KEY, missingFileState, recoverStaleTab, reloadForStaleBundle } from './stale-bundle';
 import { stripComments } from './strip-comments';
@@ -209,6 +209,56 @@ test('an answer the page already got is the answer: a full room is asked nothing
   const pulse = read('lib/use-event-pulse.ts');
   assert.match(pulse, /if \(verdict\.refresh\) redraw\(verdict\.because\);\s*ourServerAnswered\(\);/);
   assert.match(pulse, /if \(!res\.ok\) \{\s*if \(res\.headers\.get\('content-type'\)\?\.includes\('json'\)\) ourServerAnswered\(\);\s*throw/);
+});
+
+test('“no answer” is said only when our server was really asked: on a slow line never, and it is taken back when it answers', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const p = phone({ online: true });
+  const turn = async () => {
+    for (let i = 0; i < 30; i += 1) await Promise.resolve();
+  };
+  const now = Date.now;
+  let clock = now() + 7_200_000;
+  Date.now = () => clock;
+  const g = globalThis as unknown as Record<string, unknown>;
+  const told: boolean[] = [];
+  const watch = watchSilence((s) => void told.push(s));
+  try {
+    // Nothing seems gone: nothing is asked, however long the page stands.
+    t.mock.timers.tick(300_000);
+    await turn();
+    assert.deepEqual([told, p.asked], [[], []]);
+    // A line that needs 15 seconds for the smallest answer. A press waits its moment; the door is never called shut.
+    let answer: (r: Response) => void = () => {};
+    g.fetch = () => new Promise<Response>((r) => (answer = r));
+    const press = ourServerAnswers(2_500);
+    watch.check();
+    t.mock.timers.tick(2_500);
+    assert.equal(await press, false);
+    t.mock.timers.tick(12_500);
+    answer(new Response('{"ok":true}'));
+    await turn();
+    await turn();
+    assert.deepEqual(told, []);
+    assert.equal(await ourServerAnswers(2_500), true, 'the late answer is not known');
+    // A request of the page misses, and our server gives no answer: said once, however many miss.
+    clock += 60_000;
+    g.fetch = async () => Promise.reject(new TypeError('Failed to fetch'));
+    ourServerMissed();
+    ourServerMissed();
+    await turn();
+    ourServerMissed();
+    await turn();
+    assert.deepEqual(told, [true]);
+    // Any answer of ours takes it back.
+    ourServerAnswered();
+    assert.deepEqual(told, [true, false]);
+  } finally {
+    watch.stop();
+    Date.now = now;
+    p.done();
+  }
+  assert.match(read('lib/use-event-pulse.ts'), /\} catch \{\s*ourServerMissed\(\);/);
 });
 
 /** A document with `n` pictures loaded before the late file. */

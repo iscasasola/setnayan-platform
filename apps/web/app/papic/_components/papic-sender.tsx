@@ -34,8 +34,7 @@ export function PapicSender({ eventId }: { eventId: string }) {
       retry = null;
       let waiting = false;
       try {
-        const store = await import('@/lib/papic-upload/store');
-        waiting = (await store.loadShots()).some((s) => s.eventId === eventId);
+        waiting = (await (await import('@/lib/papic-upload/waiting')).loadShots()).some((s) => s.eventId === eventId);
       } catch {
         waiting = false; // no queue on this phone (no IndexedDB): nothing waits here
       }

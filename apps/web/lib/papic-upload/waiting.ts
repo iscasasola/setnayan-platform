@@ -85,6 +85,15 @@ export function notAddedWhy(shots: readonly Waiting[]): string {
   return [why.length === 1 ? why[0] : '', shots.length === 1 ? 'It is only on this phone.' : 'They are only on this phone.'].filter(Boolean).join(' ');
 }
 
+/** While nobody has answered whose photos these are (no signal), Save is not offered yet: say when it is. True for
+ *  anyone who reads it on a shared phone, and it says nothing about who may still come in. */
+export const SAVE_NEEDS_SIGNAL = 'With signal, whoever took them can save them here.';
+
+/** Photos on this phone that this page does not speak for: how many and where, never why. */
+export function onlyHere(shots: readonly Waiting[]): { head: string; line: string } {
+  return { head: countOf(shots), line: 'Only on this phone' };
+}
+
 export function waitingLabel(shots: readonly Waiting[]): string {
   return `${countOf(shots)} waiting`;
 }

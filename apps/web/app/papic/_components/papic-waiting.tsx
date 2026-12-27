@@ -14,7 +14,7 @@ import {
 } from '@/app/_components/toast/peek-toast';
 import { LOST_EVENT, forgetLost, readLost, type Lost } from '@/lib/papic-upload/lost';
 import type { QueuedShot } from '@/lib/papic-upload/schedule';
-import { leaveQuestion, lostWords, notAdded, notAddedTitle, notAddedWhy, shotsWaitingHere, waitingLabel, waitingWhere } from '@/lib/papic-upload/waiting';
+import { SAVE_NEEDS_SIGNAL, leaveQuestion, lostWords, notAdded, notAddedTitle, notAddedWhy, shotsWaitingHere, waitingLabel, waitingWhere } from '@/lib/papic-upload/waiting';
 
 /** How long the sender gets to answer before the page itself says what waits. */
 const SENDER_GETS_MS = 3_000;
@@ -79,7 +79,7 @@ export function PapicWaiting({ eventId, sending }: { eventId: string; sending: b
   let says: { head: string; line: string } | null = null;
   if (!sending && quiet && shots.length > 0) {
     // No Save or Remove here: nobody has answered whose photos these are (`papic-send-line.tsx` offers them once known).
-    if (going.length === 0) says = { head: notAddedTitle(refused), line: notAddedWhy(refused) };
+    if (going.length === 0) says = { head: notAddedTitle(refused), line: `${notAddedWhy(refused)} ${SAVE_NEEDS_SIGNAL}` };
     else {
       const where = waitingWhere(going, Date.now()).words;
       says = { head: waitingLabel(going), line: refused.length > 0 ? `${where} · ${notAddedTitle(refused)}` : where };

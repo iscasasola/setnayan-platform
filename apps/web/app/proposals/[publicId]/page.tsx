@@ -1,3 +1,4 @@
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import Link from 'next/link';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SaveFileLink } from '@/app/_components/save-file-link';
@@ -358,12 +359,11 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
 
   let lockTarget: CoupleLockTarget | null = null;
   if (!isVendorSide && proposal.status === 'accepted' && proposal.event_id && !bookedMoney) {
-    const { data: pick, error: pickError } = await supabase
-      .from('event_vendors')
-      .select('vendor_id, category')
-      .eq('event_id', proposal.event_id)
-      .eq('marketplace_vendor_id', proposal.vendor_profile_id)
-      .maybeSingle();
+    const { row: pick, error: pickError } = await readShopsMainLine<{ vendor_id: string; category: string | null }>(
+      supabase,
+      { eventId: proposal.event_id, vendorProfileId: proposal.vendor_profile_id },
+      'vendor_id, category',
+    );
     if (pickError) {
       logQueryError('proposals/[publicId]:acceptedPick', pickError, {
         eventId: proposal.event_id,
@@ -372,8 +372,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     } else if (pick) {
       lockTarget = coupleLockTarget(
         proposal.event_id,
-        (pick as { vendor_id: string }).vendor_id,
-        (pick as { category?: string | null }).category ?? null,
+        pick.vendor_id,
+        pick.category,
       );
       // The Book confirm tells the couple when this shop is not yet verified (owner 16 Nov) — the chat's own read.
       const note = await readThreadShopVerifiedNote(createAdminClient(), proposal.vendor_profile_id);

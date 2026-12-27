@@ -1,4 +1,5 @@
 import 'server-only';
+import { readShopsMainLine } from '@/lib/shops-main-line';
 
 import { revalidatePath } from 'next/cache';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
@@ -603,14 +604,9 @@ async function joinTheClientsScan(
   if (joinErr) console.error('[supabase-error] supplier-offline: join invite', joinErr.message);
   const verified = await fetchShopVerified(ctx.admin, ctx.shop);
   if (!importIsOwnClient(gave.facts, verified === true)) return null;
-  const { data: row, error: rowErr } = await ctx.admin
-    .from('event_vendors')
-    .select('vendor_id')
-    .eq('event_id', eventId)
-    .eq('marketplace_vendor_id', ctx.shop)
-    .maybeSingle();
+  const { row, error: rowErr } = await readShopsMainLine<{ vendor_id: string }>(ctx.admin, { eventId, vendorProfileId: ctx.shop }, 'vendor_id');
   if (rowErr) console.error('[supabase-error] supplier-offline: own client row', rowErr.message);
-  if (row) await markOwnClientRow(ctx.admin, (row as { vendor_id: string }).vendor_id);
+  if (row) await markOwnClientRow(ctx.admin, row.vendor_id);
   return null;
 }
 

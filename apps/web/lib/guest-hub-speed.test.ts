@@ -66,7 +66,7 @@ test('find-seat is measured as a guest who opens it alone: nothing remembered fr
    What may leave early is the room and the questions that let somebody in. One guest's seat, or who sits at one table, is
    asked only once the pass (or the sign) is good AND the couple's seats are open. The harness changes one thing in the
    world at a time and draws the whole page; each answer below is what the page said before its reads moved. */
-type Answer = { outcome: string; said: string; seatAsked: boolean; seatInTree: string[]; seatInLog: string[] };
+type Answer = { outcome: string; said: string; began: boolean | null; seatAsked: boolean; seatInTree: string[]; seatInLog: string[] };
 const ANSWERS = REPORT.answers;
 const REFUSED: Record<string, RegExp> = {
   passDraft: /Your seat shows on the day/,
@@ -111,6 +111,15 @@ test('the seat pass, let in: the seat, the arrival, and each thing that may be m
     assert.match(ANSWERS[name]!.said, /We couldn't load your seat pass/, name);
     assert.deepEqual(ANSWERS[name]!.seatInTree, [], name);
   }
+});
+
+test('the refresher counts from when the page began, on every state that is drawn', () => {
+  const drawnStates = Object.entries(ANSWERS).filter(([, a]) => !a.outcome.startsWith('threw'));
+  assert.ok(drawnStates.length > 20);
+  // (A table the pulse reads too, refused: no baseline, and the page keeps its plain 45 s refresh.)
+  const noBaseline = ['draftTablesRefused', 'passCheckinRefused', 'passTablesRefused'];
+  assert.deepEqual(drawnStates.filter(([, a]) => a.began === null).map(([name]) => name).sort(), noBaseline);
+  assert.deepEqual(drawnStates.filter(([, a]) => a.began === false).map(([name]) => name), []);
 });
 
 test('every answer the harness asked is held here', () => {

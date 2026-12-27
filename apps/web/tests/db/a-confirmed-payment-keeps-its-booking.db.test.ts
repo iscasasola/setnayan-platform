@@ -191,8 +191,10 @@ test('a host still corrects their own mistake, and still cancels before any paym
   assert.equal(await status(refused), 'considering', 'a payment the supplier refused holds nothing');
 
   const pack = await booked('package', 'nothing paid');
-  await run(pack.couple, `UPDATE public.event_vendors SET status = 'considering' WHERE event_vendor_package_id = $1`, [pack.booking]);
-  assert.equal(await status(pack, pack.second!), 'considering');
+  // A package goes back in its own step (`release_package`), with or without a payment.
+  await assert.rejects(run(pack.couple, `UPDATE public.event_vendors SET status = 'considering' WHERE event_vendor_package_id = $1`, [pack.booking]), /booked as part of a package/);
+  assert.equal((await run(null, `SELECT public.release_package($1, $2, $3) ->> 'status' AS s`, [pack.couple, pack.event, pack.booking]))[0]!.s, 'released');
+  assert.equal(await status(pack), 'considering');
 
   const forward = await booked('single', 'payment confirmed');
   for (const to of ['deposit_paid', 'contracted', 'deposit_paid']) await move(forward.couple, forward, to);
@@ -247,7 +249,8 @@ test('a line does not leave a package that holds a confirmed payment; the server
   assert.equal(await status(w), 'deposit_paid');
 
   const unpaid = await booked('package', 'nothing paid');
-  assert.equal((await unlink(unpaid.couple, unpaid)).length, 1, 'before a payment nothing is asked');
+  await assert.rejects(unlink(unpaid.couple, unpaid), /booked as part of a package/, 'before a payment too, a line leaves in the one step');
+  assert.equal((await unlink(null, unpaid)).length, 1, 'the server is not asked');
 });
 
 test('Switch, and the step that sets the other picks of a category aside, still work on what is not paid', async () => {

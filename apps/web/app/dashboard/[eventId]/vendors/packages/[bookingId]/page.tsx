@@ -156,7 +156,7 @@ export default async function PackageBookingPage({ params }: Props) {
     ]);
     if (row.error) throw new Error(row.error.message);
     if (items.error) logQueryError('CouplePackageBookingPage.itemsOffline', items.error, { event_id: eventId, package_id: typedBooking.package_id }, 'graceful_degrade');
-    read = !items.error;
+    read = !items.error && items.data !== null;
     booked = bookedPackage(typedBooking, { row: row.data as VendorPackageRow | null, items: items.data as VendorPackageItemRow[] | null });
   }
   // A refused read is not "there is no such booking".

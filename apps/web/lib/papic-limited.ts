@@ -9,6 +9,7 @@ import { generateSeatClaimToken } from '@/lib/papic-seats';
 import { resolveStoredWindow, type StoredWindow } from '@/lib/papic-window';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 import { eventRowOnce } from '@/lib/event-row-once';
+import { IN_LIST_CHUNK, readAllPages, readInChunks } from '@/lib/read-all-pages';
 
 /**
  * The event's Papic capture WINDOW (owner 2026-06-26), graceful pre-migration.
@@ -383,6 +384,20 @@ export type GuestCameraSyncResult = {
   retiered: number;
 };
 
+type Page = PromiseLike<{ data: unknown[] | null; error: { message: string; code?: string } | null; count: number | null }>;
+
+/** One change to many seats, a hundred names per request (a longer list is refused whole). Returns how many it reached. */
+async function updateSeats(admin: SupabaseClient, seatIds: readonly string[], patch: Record<string, unknown>): Promise<number> {
+  let done = 0;
+  for (let i = 0; i < seatIds.length; i += IN_LIST_CHUNK) {
+    const part = seatIds.slice(i, i + IN_LIST_CHUNK);
+    const { error } = await admin.from('paparazzi_seats').update(patch).in('seat_id', part);
+    if (error) console.error('[supabase-error] lib/papic-limited.ts · from:paparazzi_seats.update', error);
+    else done += part.length;
+  }
+  return done;
+}
+
 /**
  * The single provisioning path for Limited (guest) cameras — idempotent + self-
  * healing. Brings the event's roll seats into line with its guest list under an
@@ -411,53 +426,73 @@ export async function syncGuestCameras(
   const snapshotTier = (snapshot.tier ?? 'roll') as LimitedTier;
   const snapshotSku = papicTierSku(snapshotTier);
 
+  // Both lists are read to their end: one request gives at most 1,000 rows and says nothing about the rest. A list that is
+  // not whole changes nothing — a guest it does not name has not left, and their camera must stay on.
+  const toTheEnd = async (what: string, page: (from: number, to: number) => Page): Promise<Array<Record<string, unknown>> | null> => {
+    let missingTable = false;
+    const { rows, error, complete } = await readAllPages(async (from, to) => {
+      const { data, error: pageErr, count } = await page(from, to);
+      if (pageErr) missingTable = pageErr.code === '42P01' || pageErr.code === '42703';
+      return { rows: data, error: pageErr?.message ?? null, total: count };
+    });
+    if (missingTable) return null;
+    if (error) throw new Error(`syncGuestCameras read ${what} failed: ${error}`);
+    if (!complete) throw new Error(`syncGuestCameras read ${what} did not reach the end`);
+    return rows as Array<Record<string, unknown>>;
+  };
+
   // Non-declined guests, oldest first (deterministic cap application).
-  const { data: guestRows, error: guestErr } = await admin
-    .from('guests')
-    .select('guest_id, rsvp_status, created_at')
-    .eq('event_id', eventId)
-    .neq('rsvp_status', LIMITED_EXCLUDED_RSVP)
-    .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-    .order('created_at', { ascending: true });
-  if (guestErr) {
-    if (guestErr.code === '42P01' || guestErr.code === '42703') return EMPTY;
-    throw new Error(`syncGuestCameras read guests failed: ${guestErr.message}`);
-  }
-  const eligibleGuestIds = (guestRows ?? []).map((g) => g.guest_id as string);
+  const guestRows = await toTheEnd('guests', (from, to) =>
+    admin
+      .from('guests')
+      .select('guest_id', { count: 'exact' })
+      .eq('event_id', eventId)
+      .neq('rsvp_status', LIMITED_EXCLUDED_RSVP)
+      .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
+      .order('created_at', { ascending: true })
+      .order('guest_id', { ascending: true })
+      .range(from, to),
+  );
+  if (!guestRows) return EMPTY;
+  const eligibleGuestIds = [...new Set(guestRows.map((g) => g.guest_id as string))];
   const eligibleSet = new Set(eligibleGuestIds);
 
   // Existing ACTIVE guest cameras — guest_id bound, ANY tier (a guest camera can
   // be Limited(roll) or Unlimited per the snapshot tier). Anonymous Unlimited
   // EXTRAS (guest_id NULL) are a different surface and untouched here.
-  const { data: seatRows, error: seatErr } = await admin
-    .from('paparazzi_seats')
-    .select('seat_id, guest_id, tier')
-    .eq('event_id', eventId)
-    .not('guest_id', 'is', null)
-    .is('revoked_at', null);
-  if (seatErr) {
-    if (seatErr.code === '42P01' || seatErr.code === '42703') return EMPTY;
-    throw new Error(`syncGuestCameras read seats failed: ${seatErr.message}`);
-  }
-  const activeSeats = seatRows ?? [];
+  const activeSeats = await toTheEnd('seats', (from, to) =>
+    admin
+      .from('paparazzi_seats')
+      .select('seat_id, guest_id, tier', { count: 'exact' })
+      .eq('event_id', eventId)
+      .not('guest_id', 'is', null)
+      .is('revoked_at', null)
+      .order('seat_id', { ascending: true })
+      .range(from, to),
+  );
+  if (!activeSeats) return EMPTY;
   const haveCameraForGuest = new Set(activeSeats.map((s) => s.guest_id as string));
 
   const nowIso = new Date().toISOString();
 
   // 1) REVOKE cameras whose guest is no longer eligible (declined). Never delete
   //    — photos stay in the gallery.
-  const toRevoke = activeSeats
-    .filter((s) => !eligibleSet.has(s.guest_id as string))
-    .map((s) => s.seat_id as string);
-  let revoked = 0;
-  if (toRevoke.length > 0) {
-    const { error: revErr } = await admin
-      .from('paparazzi_seats')
-      .update({ revoked_at: nowIso, updated_at: nowIso })
-      .in('seat_id', toRevoke);
-    if (revErr) console.error('[supabase-error] lib/papic-limited.ts · from:paparazzi_seats.update', revErr);
-    if (!revErr) revoked = toRevoke.length;
-  }
+  //    Each is asked about once more by name first: the list is read page by page, and a guest removed while it was
+  //    being read can push another one past a page's edge.
+  const unlisted = activeSeats.filter((s) => !eligibleSet.has(s.guest_id as string));
+  const asked = await readInChunks<{ guest_id: string }>(unlisted.map((s) => s.guest_id as string), (part) =>
+    admin
+      .from('guests')
+      .select('guest_id')
+      .eq('event_id', eventId)
+      .in('guest_id', part)
+      .neq('rsvp_status', LIMITED_EXCLUDED_RSVP)
+      .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null),
+  );
+  if (asked.error) throw new Error(`syncGuestCameras read guests failed: ${asked.error.message}`);
+  const stillHere = new Set(asked.rows.map((g) => g.guest_id));
+  const toRevoke = unlisted.filter((s) => !stillHere.has(s.guest_id as string)).map((s) => s.seat_id as string);
+  const revoked = await updateSeats(admin, toRevoke, { revoked_at: nowIso, updated_at: nowIso });
   const revokeSet = new Set(toRevoke);
 
   // 1b) RE-TIER still-eligible cameras whose tier != the snapshot tier — an
@@ -471,20 +506,12 @@ export async function syncGuestCameras(
         (s.tier as string) !== snapshotTier,
     )
     .map((s) => s.seat_id as string);
-  let retiered = 0;
-  if (toRetier.length > 0) {
-    const { error: retErr } = await admin
-      .from('paparazzi_seats')
-      .update({
-        tier: snapshotTier,
-        sku_code: snapshotSku,
-        paid_order_id: snapshot.order_id,
-        updated_at: nowIso,
-      })
-      .in('seat_id', toRetier);
-    if (retErr) console.error('[supabase-error] lib/papic-limited.ts · from:paparazzi_seats.update', retErr);
-    if (!retErr) retiered = toRetier.length;
-  }
+  const retiered = await updateSeats(admin, toRetier, {
+    tier: snapshotTier,
+    sku_code: snapshotSku,
+    paid_order_id: snapshot.order_id,
+    updated_at: nowIso,
+  });
 
   // 2) PROVISION missing cameras at the snapshot tier, up to camera_cap. Headroom
   //    counts only ELIGIBLE guests who already have a camera (revoked ones free

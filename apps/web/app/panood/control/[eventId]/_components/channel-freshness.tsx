@@ -50,9 +50,9 @@ export function ChannelFreshness({
     // The host no longer serves this page's own version: a refresh would load the page anew. Not during a show.
     else if (answer === 'newer' && pageIsKept(document)) window.dispatchEvent(new CustomEvent(NEWER_VERSION_WAITS, { detail: 'still' }));
     // A "no" refreshes too: the server then closes the room itself.
+    // one-render: keep (realtime) — the heartbeat re-reads channel freshness while visible; nothing was pressed here.
     else router.refresh();
   };
-  // one-render: keep (realtime) — the heartbeat re-reads channel freshness while visible; nothing was pressed here.
   useVisibleTick(() => true, () => void refreshIfReachable(), {
     intervalMs: CHANNEL_REFRESH_MS,
     // Nothing bound → nothing can change without a host action → no timer at all.

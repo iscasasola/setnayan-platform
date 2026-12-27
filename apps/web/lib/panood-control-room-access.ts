@@ -1,5 +1,6 @@
 import { mayChangePart, readMayChangePart } from '@/lib/host-gate';
 import { authReadFailed } from '@/lib/auth-read';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -136,9 +137,16 @@ export async function readControlRoom(eventId: string): Promise<RoomAnswer> {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
-  if (!user) return authReadFailed(authError) ? 'unread' : 'no';
+  if (!user) {
+    if (!authReadFailed(authError)) return 'no';
+    logQueryError('panood-control-room-access/readControlRoom.user', authError, { event_id: eventId });
+    return 'unread';
+  }
   const { data: event, error } = await supabase.from('events').select('event_id').eq('event_id', eventId).maybeSingle();
-  if (error) return 'unread';
+  if (error) {
+    logQueryError('panood-control-room-access/readControlRoom.event', error, { event_id: eventId });
+    return 'unread';
+  }
   return event ? readLiveStudioSeat(eventId, user.id) : 'no';
 }
 

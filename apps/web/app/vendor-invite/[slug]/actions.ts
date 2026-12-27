@@ -7,6 +7,7 @@
  * 2026-06-30 — see lib/vendor-couple-invite.ts.
  */
 
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { shopInvitePath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -115,13 +116,8 @@ export async function claimVendorInviteToEvent(formData: FormData): Promise<void
   let source: 'vendor_invite' | undefined;
   if (ci) {
     const invite = await fetchClientInvite(admin, ci, vendor!.vendor_profile_id);
-    const { data: had } = await admin
-      .from('event_vendors')
-      .select('vendor_id')
-      .eq('event_id', eventId)
-      .eq('marketplace_vendor_id', vendor!.vendor_profile_id)
-      .maybeSingle();
-    if (invite && invite !== 'unread' && invite.status !== 'void' && invite.lines.length > 0 && !had) {
+    const had = await readShopsMainLine<{ vendor_id: string }>(admin, { eventId, vendorProfileId: vendor!.vendor_profile_id }, 'vendor_id');
+    if (invite && invite !== 'unread' && invite.status !== 'void' && invite.lines.length > 0 && !had.row && !had.error) {
       const gave = await giveOwnClientGift(admin, {
         vendorProfileId: vendor!.vendor_profile_id,
         eventId,

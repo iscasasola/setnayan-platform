@@ -24,7 +24,8 @@ import {
 import { isUserNestingCutoverEnabled } from '@/lib/public-event-url';
 import { legacyShopInviteRedirect, legacyShopRedirect, shopSubPageRewrite } from '@/lib/shop-address';
 import { RESERVED_SLUGS } from '@/lib/reserved-slugs';
-import { mayRefreshGuestPass } from '@/lib/guest-pass-hop';
+import { passHereName, passHereValue } from '@/lib/guest-pass-here';
+import { isGuestSignOut, mayRefreshGuestPass } from '@/lib/guest-pass-hop';
 import { legacyRedirect, legacyRedirectTarget } from '@/lib/legacy-redirects';
 import { adminMergedForward } from '@/lib/admin/admin-pages';
 import { SUPPLIER_PAGE_NOT_FOUND_REWRITE, isUnknownSupplierPage } from '@/lib/supplier-console-routes';
@@ -46,6 +47,7 @@ import {
   STORE_SHELL_WEB_ONLY_PATH,
 } from '@/lib/store-shell';
 import { iapAvailable } from '@/lib/iap/iap-gate';
+import { HOST_PREVIEW_PASS_COOKIE_NAME } from '@/lib/pass-account-rule';
 import { REQUEST_PATH_HEADER, requestPathOf } from '@/lib/shop-console-path';
 import { DOOR_COOKIE, DOOR_HEADER, DOOR_LABELS, appShellDoor, doorRoute } from '@/lib/doors';
 import { siteOrigin } from '@/lib/site-origin';
@@ -54,9 +56,14 @@ import { appLoginFirstRedirect } from '@/lib/app-login-first';
 import { isLiveSessionCookie } from '@/lib/appearance';
 import {
   GUEST_PASS_BOOK_COOKIE_NAME,
+  GUEST_SESSION_COOKIE_MAX_AGE_SECONDS,
   GUEST_SESSION_COOKIE_NAME,
+  PASS_HERE_COOKIE,
   guestPassRefreshFor,
+  jarOf,
   passSwapForPath,
+  signGuestSessionUntil,
+  standingPasses,
 } from '@/lib/guest-session';
 
 // Matches a v4-style UUID exactly. Slugs are capped at 32 chars
@@ -197,6 +204,47 @@ async function activatePassForEvent(
   return swap;
 }
 
+type EndedPass = Awaited<ReturnType<typeof standingPasses>>['ended'][number];
+type LeftPasses = { active?: string; book?: string; ended: EndedPass[]; back: string[] };
+
+/**
+ * 🔖 A PASS WHOSE COMPANION IS GONE LEAVES THE REQUEST, BEFORE ANYTHING READS IT (lib/guest-pass-here.ts) — every address
+ * this middleware sees: pages, API, the camera, a photo going up. A sign-out itself still gets the pass it clears.
+ */
+async function dropEndedPasses(request: NextRequest): Promise<LeftPasses | null> {
+  if (isGuestSignOut(request.nextUrl.pathname)) return null;
+  const { jar, ended } = await standingPasses(jarOf((name) => request.cookies.get(name)?.value));
+  if (ended.length === 0) return null;
+  const left = { active: jar.active ?? undefined, book: jar.book ?? undefined };
+  if (left.active) request.cookies.set(GUEST_SESSION_COOKIE_NAME, left.active);
+  else request.cookies.delete(GUEST_SESSION_COOKIE_NAME);
+  if (left.book) request.cookies.set(GUEST_PASS_BOOK_COOKIE_NAME, left.book);
+  else request.cookies.delete(GUEST_PASS_BOOK_COOKIE_NAME);
+  // A companion that came back with a late answer goes with its pass; another guest's is not this one's to take.
+  const values = await Promise.all(ended.map((p) => passHereValue(p)));
+  const back = ended.map((p) => passHereName(p.event_id)).filter((name, i) => request.cookies.get(name)?.value === values[i]);
+  return { ...left, ended, back };
+}
+
+/** …and out of the browser, on a plain read (one writer per hop), with the event's own sign-out run once behind it. */
+function finishEndedPasses(request: NextRequest, response: NextResponse, left: LeftPasses): void {
+  if (!mayRefreshGuestPass(request.method, request.nextUrl.pathname, request.nextUrl.search)) return;
+  const opts = { httpOnly: true, secure: true, sameSite: 'lax' as const, path: '/' };
+  response.cookies.set({ name: GUEST_SESSION_COOKIE_NAME, value: left.active ?? '', ...opts, maxAge: left.active ? GUEST_SESSION_COOKIE_MAX_AGE_SECONDS : 0 });
+  response.cookies.set({ name: GUEST_PASS_BOOK_COOKIE_NAME, value: left.book ?? '', ...opts, maxAge: left.book ? GUEST_SESSION_COOKIE_MAX_AGE_SECONDS : 0 });
+  for (const name of left.back) response.cookies.set({ name, value: '', ...PASS_HERE_COOKIE, maxAge: 0 });
+  // With an account signed in, whose pass it was is the account rule's question, not this one's (lib/pass-account-rule.ts).
+  if (request.cookies.getAll().some((c) => c.name.startsWith('sb-') || c.name === HOST_PREVIEW_PASS_COOKIE_NAME)) return;
+  const origin = request.nextUrl.origin;
+  after(async () => {
+    for (const p of left.ended) {
+      if (!p.slug) continue;
+      const pass = await signGuestSessionUntil(p, p.exp);
+      await fetch(`${origin}/${p.slug}/sign-out`, { method: 'POST', redirect: 'manual', headers: { cookie: `${GUEST_SESSION_COOKIE_NAME}=${pass}` } }).catch(() => null);
+    }
+  });
+}
+
 async function refreshGuestSessionCookie(
   request: NextRequest,
   response: NextResponse,
@@ -227,6 +275,7 @@ async function refreshGuestSessionCookie(
       maxAge: next.active.maxAge,
     });
   }
+  for (const h of next.here) response.cookies.set({ ...h, ...PASS_HERE_COOKIE });
   // The same pass's entry in the pass book slides with it, or it would fall out
   // of the book while the active pass lives on.
   if (next.book !== 'keep' && next.book !== null) {
@@ -243,6 +292,7 @@ async function refreshGuestSessionCookie(
 }
 
 export async function middleware(request: NextRequest) {
+  const dropped = await dropEndedPasses(request);
   const activated = await activatePassForEvent(request);
   // The path the person asked for, for layouts that must send them to sign in
   // and back (Next does not hand a layout its URL). ALWAYS overwritten, so a
@@ -259,6 +309,7 @@ export async function middleware(request: NextRequest) {
   // token is aal1) opens nothing but the code step, `/auth/*` (sign-out included), help and files, whatever address
   // it asks for (`/u/x/dashboard` included): every other path goes to `/login/code?next=…`, an API path gets a 401.
   const response = await sessionFirst(request, middlewareCore);
+  if (dropped) finishEndedPasses(request, response, dropped);
   if (activated && mayRefreshGuestPass(request.method, request.nextUrl.pathname, request.nextUrl.search)) {
     response.cookies.set({
       name: GUEST_SESSION_COOKIE_NAME,

@@ -96,17 +96,22 @@ export function shownLink(link: string): string {
   return link.replace(/^https?:\/\/(www\.)?/i, '');
 }
 
-export const COPY_MY_LINK_NOTE =
+const COPY_MY_LINK_NOTE =
   'Paste it in Messenger to yourself, or in your notes — it’s just for you, and it’s your ticket at the door too.';
+/** After the day no door is left to show it at. */
+const COPY_MY_LINK_NOTE_AFTER = 'Paste it in Messenger to yourself, or in your notes — it’s just for you.';
 
 export function CopyMyLink({
   link,
   heading = 'Your link opens this invitation any time',
-  note = COPY_MY_LINK_NOTE,
+  dayOver = false,
+  note = dayOver ? COPY_MY_LINK_NOTE_AFTER : COPY_MY_LINK_NOTE,
 }: {
   link: string;
   /** Frame A's line above the link; null where the screen already says it (B, C). */
   heading?: string | null;
+  /** The event is over: the link is no ticket any more. */
+  dayOver?: boolean;
   /** The one line under the pill; null for none. */
   note?: string | null;
 }) {

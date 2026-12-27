@@ -32,6 +32,8 @@ function fakeAdmin(shop: Record<string, unknown> | null) {
       const builder = {
         select: () => builder,
         eq: () => builder,
+        order: () => builder,
+        limit: async () => ({ data: [], error: null }),
         maybeSingle: async () => ({ data: table === 'vendor_profiles' ? shop : null, error: null }),
         insert: (row: unknown) => {
           inserts.push({ table, row });

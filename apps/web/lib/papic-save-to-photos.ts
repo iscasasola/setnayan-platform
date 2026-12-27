@@ -68,6 +68,37 @@ export function fitsInBatch(count: number, bytes: number, size: number): boolean
   return count < SAVE_BATCH_FILES && bytes + size <= SAVE_BATCH_BYTES;
 }
 
+/** Files fetched at the same time: on a phone's line most of the wait is the asking, not the bytes. */
+export const SAVE_AT_ONCE = 3;
+
+/**
+ * The files of one hand-over, a few at a time, answered in the order asked. It stops where the batch is full: near the byte
+ * cap fewer are asked for (by the largest seen), so little is fetched that the batch cannot take. `load` answers a file, or
+ * anything else for one that is not to be had; `got` hears how many files are in so far.
+ */
+export async function fillBatch<T, A>(items: readonly T[], load: (item: T) => Promise<Blob | A>, got: (files: number) => void = () => {}): Promise<Array<{ item: T; answer: Blob | A }>> {
+  const out: Array<{ item: T; answer: Blob | A }> = [];
+  let files = 0;
+  let bytes = 0;
+  let largest = 0;
+  while (out.length < items.length && fitsInBatch(files, bytes, 0)) {
+    const room = largest > 0 ? Math.max(1, Math.floor((SAVE_BATCH_BYTES - bytes) / largest)) : SAVE_AT_ONCE;
+    const next = items.slice(out.length, out.length + Math.min(SAVE_AT_ONCE, SAVE_BATCH_FILES - files, room));
+    const answers = await Promise.all(next.map(load));
+    for (const [i, answer] of answers.entries()) {
+      if (answer instanceof Blob) {
+        if (!fitsInBatch(files, bytes, answer.size)) return out;
+        files += 1;
+        bytes += answer.size;
+        largest = Math.max(largest, answer.size);
+      }
+      out.push({ item: next[i]!, answer });
+    }
+    got(files);
+  }
+  return out;
+}
+
 /** Where a shot's bytes come from, best first. `blob:` URLs are the sheet's own small thumbnails: never a source. */
 export function servedSourceOf(served: string | null | undefined, shown: string | null | undefined): string | null {
   if (served) return served;

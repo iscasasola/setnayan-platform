@@ -47,6 +47,7 @@ import { formatCount } from '@/lib/format-number';
 import { eventWordsForEvent } from '@/app/[slug]/_lib/event-words';
 import { PAPER_HOW, previewPage, printPaperHeader } from '@/lib/print-paper';
 import { loadPrintSet, printThemeFor } from '@/lib/print-set.server';
+import { askedPart, partMovedResponse, partsResponse, printParts } from '@/lib/print-parts';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests, pickGuestRows } from '@/lib/print-picked-guests';
 
 export const dynamic = 'force-dynamic';
@@ -367,7 +368,20 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
        DECISION_LOG "EVERY PLACE CARD IN ONE FILE IS FREE IN PLAIN"; it was Event Pro from 2026-10-17, "ALL GUESTS ◆"). What a
        plan buys is the pack's look (`seatingPackTier` below), never the download. */
     if (picked && !pickGuestRows(seatedGuestsOf(units), picked).ok) return new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 });
-    const cardsOnly = oneGuest !== null || picked !== null;
+    /* A pack with more cards than one file holds: the directory and signs are its first part, then the cards, in table order. */
+    const seated = seatedGuestsOf(units);
+    const signsOnly = format === 'pdf' && !withheld && params.get('part') === 'signs';
+    const cut = format === 'pdf' && !withheld && !picked && oneGuest === null && !signsOnly ? askedPart(seated, params) : null;
+    if (cut?.k === 'parts') {
+      const tableOf = new Map(units.flatMap((u) => u.guests.map((g) => [g.guest_id, u.label] as const)));
+      return partsResponse([
+        { label: 'Table list and signs', names: null, query: 'part=signs' },
+        ...printParts(seated, 'Place cards', (g) => tableOf.get(g.guest_id) ?? ''),
+      ]);
+    }
+    if (cut?.k === 'moved') return partMovedResponse();
+    const partIds = cut?.tag ? new Set(cut.rows.map((g) => g.guest_id)) : null;
+    const cardsOnly = oneGuest !== null || picked !== null || partIds !== null;
     /* 🏕 FOLD ▾ (owner 5 Dec 2026, "TABLE PRINTS STAND"): the address's own `fold=` (Studio › Prints' picture and Download carry
        the pick), else the event's remembered pick (`print_details.seating_fold`), else Flat. */
     const fold = params.get('fold') !== null ? parseSeatingFold(params.get('fold')) : (parsePrintDetails((event as { print_details?: unknown }).print_details).seatingFold ?? 'flat');
@@ -385,12 +399,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       guests: u.guests
         .filter((g) => oneGuest === null || g.guest_id === oneGuest)
         .filter((g) => picked === null || picked.has(g.guest_id.toLowerCase()))
+        .filter((g) => partIds === null || partIds.has(g.guest_id))
         .map((g) => ({ name: guestPrintName(g), qrRef: withCodes ? `g-${g.guest_id}` : null })),
     }));
     if (oneGuest !== null && !packUnits.some((u) => u.guests.length > 0)) {
       return new NextResponse('That guest has no seat yet — a place card prints once a guest is seated in your seat plan.', { status: 404 });
     }
-    const docs = layoutSeatingPack({ coupleName: coupleNameEarly, dateLabel: dateLabelEarly, units: packUnits, signLine: signSub, namesWithheld: withheld, fold, theme, brand: tier.brand, cardsOnly });
+    const docs = layoutSeatingPack({ coupleName: coupleNameEarly, dateLabel: dateLabelEarly, units: packUnits, signLine: signSub, namesWithheld: withheld, fold, theme, brand: tier.brand, cardsOnly, signsOnly });
     /* The theme's picture and the couple's logo, when the pack is themed — the QR codes are added below, for the file. */
     const previewImages: PrintImages = theme && set ? { still: set.images.still, mark: set.images.mark } : {};
     if (format === 'preview') {
@@ -413,7 +428,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     if (withCodes && !(codes && packUnits.every((pu) => pu.guests.every((g) => g.qrRef && codes.has(g.qrRef.slice(2)))))) return guestListUnreadResponse();
     const png = async (text: string) => new Uint8Array(await renderStyledUrlQrPng(text, look, 600));
     if (!cardsOnly) for (const u of units) images[`t-${u.key}`] = { bytes: await png(`${site}?t=${u.lead.public_id}`), mime: 'image/png' };
-    for (const pu of packUnits) {
+    for (const pu of signsOnly ? [] : packUnits) {
       for (const g of pu.guests) if (g.qrRef && codes) images[g.qrRef] = { bytes: await png(`${site}?g=${codes.get(g.qrRef.slice(2))}`), mime: 'image/png' };
     }
     const bytes = await renderPrintPdf(docs, images, { mode: 'plain', title: `${coupleNameEarly} — seating pack`, subject: `${units.length} tables` });
@@ -422,7 +437,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${printFileName(event.slug, picked ? `place-cards-${packUnits.reduce((a, u) => a + u.guests.length, 0)}-picked` : oneGuest === null ? 'seating-pack' : `place-card-${placeCardWord(packUnits)}`)}"`,
+        'Content-Disposition': `attachment; filename="${printFileName(event.slug, picked ? `place-cards-${packUnits.reduce((a, u) => a + u.guests.length, 0)}-picked` : oneGuest === null ? `seating-pack${signsOnly ? '-signs' : (cut?.k === 'rows' ? cut.tag : '')}` : `place-card-${placeCardWord(packUnits)}`)}"`,
         'Cache-Control': 'no-store',
       },
     });

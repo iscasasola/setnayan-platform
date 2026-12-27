@@ -127,7 +127,7 @@ test('3 · the tier gate: free → Plain with the line; Plus/Pro/Ultra → theme
   const route = read('app/dashboard/[eventId]/seating/print/route.ts');
   assert.match(route, /const tier = await seatingPackTier\(eventId, printThemeFor\(/);
   assert.match(route, /const set = tier\.themed \? await loadPrintSet\(/, 'the theme is loaded for an event that does not hold it');
-  assert.match(route, /layoutSeatingPack\(\{[^}]*theme, brand: tier\.brand, cardsOnly \}\)/);
+  assert.match(route, /layoutSeatingPack\(\{[^}]*theme, brand: tier\.brand, cardsOnly, signsOnly \}\)/);
   /* And the pages carry exactly that: the line on every free page, nothing with Ultra. */
   const brands = (docs: PrintDoc[]) => docs.map((d) => d.ops.filter((o) => o.t === 'path' && o.brand).length);
   assert.ok(brands(pack('tent')).every((n) => n === 1), 'a free tent page is not branded exactly once');

@@ -3,9 +3,10 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getHostUserId, INVITATIONS_SENT_BY, mayChangePart, mayLookAtPart, maySendInvitations } from '@/lib/host-gate';
 import { isStoreShellRequest } from '@/lib/request-platform';
-import { loadGuestPasses, loadPrintSet, printInputsVersion, printOwnsPro, printThemeFor, readPrintEvent, type LoadedPrintSet } from '@/lib/print-set.server';
+import { loadGuestPasses, loadPrintSet, passGuestRows, printInputsVersion, printOwnsPro, printThemeFor, readPrintEvent, type LoadedPrintSet } from '@/lib/print-set.server';
 import type { DelegateArea } from '@/lib/delegate-areas';
 import { PRINT_VERSION_HEADER } from '@/lib/printed-stamp';
+import { PRINT_PART_GUESTS, partsOf } from '@/lib/print-parts';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests } from '@/lib/print-picked-guests';
 import { bytesStream } from '@/lib/stream-file';
 import { qrLookForHostDraft, resolveEventQrLook } from '@/lib/qr-look.server';
@@ -187,8 +188,8 @@ function pdfResponse(bytes: Uint8Array, name: string, inline: boolean, version: 
 }
 
 type FreeSheet =
-  | { ok: true; docs: PrintDoc[]; images: PrintImages; subject: string; paper: (pages: number, page: number) => PrintPaperFacts }
-  | { ok: false; res: NextResponse };
+  | { ok: true; docs: PrintDoc[]; images: PrintImages; subject: string; paper: (pages: number, page: number) => PrintPaperFacts; tag?: string }
+  | { ok: false; res: Response };
 
 /**
  * The Guest QR codes sheet or the guest list registry, laid out — ONE reader for the free sheet's own file and for Everything ◆
@@ -204,6 +205,7 @@ async function freeSheet(
   let docs: PrintDoc[];
   let images: PrintImages = {};
   let subject: string;
+  let tag: string | undefined;
   /* 📄 The preview's page (`?page=N`, Studio › Prints' preview sheet) and what the sheet says about its paper (`x-print-paper`). */
   let paper: (pages: number, page: number) => PrintPaperFacts;
   if (piece === 'qr-codes') {
@@ -232,11 +234,13 @@ async function freeSheet(
     };
     /* 📄 The thumbnail draws ONE page's twelve codes (page 1 unless `?page=N`), the sheet still laid out whole. */
     const askedPage = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
-    const loaded = await loadGuestPasses(set, { width: thumb ? 160 : 420, ...(thumb ? { drawOnly: { from: (askedPage - 1) * 12, count: 12 } } : {}), onlyGuests: picked });
+    const loaded = await loadGuestPasses(set, { width: thumb ? 160 : 420, ...(thumb ? { drawOnly: { from: (askedPage - 1) * 12, count: 12 } } : {}), onlyGuests: picked, ...(thumb ? {} : { part: { params: url.searchParams, many: 'QR codes' } }) });
+    if (loaded.instead) return { ok: false, res: loaded.instead };
     if (!loaded.measured) return { ok: false, res: new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 }) };
     // 🎟 A picked guest who is not on this event's list refuses the sheet — never dropped, never included (`pickGuestRows`).
     if (loaded.refused) return { ok: false, res: new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 }) };
     images = loaded.images;
+    tag = loaded.tag;
     docs = layoutQrCodes(
       event.display_name ?? 'Guest QR codes',
       loaded.passes.map((p) => ({ name: p.name, sub: p.seat, qrRef: p.qrRef! })),
@@ -275,7 +279,7 @@ async function freeSheet(
     const listed = rows.length;
     paper = (pages, page) => ({ pages, page, how: PAPER_HOW.registry(listed, pages), empty: listed === 0 ? 'guests' : null });
   }
-  return { ok: true, docs, images, subject, paper };
+  return { ok: true, docs, images, subject, paper, tag };
 }
 
 /**
@@ -294,6 +298,8 @@ async function freeSheet(
  * own answer (a 4xx with its words), never an empty page. A part that FAILED (5xx, a refused read) fails the whole file, in the
  * part's words — never a file that is quietly missing a section. The event QR is a picture, not a sheet: it is not in the PDF.
  */
+const everythingTooLong = () =>
+  new NextResponse('Your guest list is too long for one file with everything in it. Save each print by itself.', { status: 409 });
 type DayPart = { name: string; call: () => Promise<Response> };
 async function everythingPdf(
   req: Request,
@@ -305,6 +311,10 @@ async function everythingPdf(
      drawn ONCE (`all`, the QR sheet's list) and the passes reuse it — the ticket list (`tickets`) is read WITHOUT drawing a QR (its
      refs are the same `qr-<guest id>` keys), and the set, the registry, the QR sheet and the passes are ONE document, each picture
      embedded once (`renderPrintBook`). */
+  /* A list too long for one file has its pieces in parts: this file would be all of them at once, so it says so before drawing any. */
+  const { rows, measured } = await passGuestRows(eventId, false);
+  if (!measured) return new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 });
+  if (rows.length > PRINT_PART_GUESTS) return everythingTooLong();
   const [registry, all, tickets] = await Promise.all([
     freeSheet('guest-registry', admin, eventId, set.event, { thumb: false, url }),
     loadGuestPasses(set, { width: EVERYTHING_QR_PX }),
@@ -351,6 +361,7 @@ async function everythingPdf(
       const why = (await res.text().catch(() => '')).trim();
       return new NextResponse(`${part.name} could not be drawn just now${why ? ` — ${why}` : ''}. Please try again.`, { status: 503 });
     }
+    if (partsOf(res)) return everythingTooLong(); // a piece in parts is not a piece with nothing to print
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/pdf')) continue;
     await append(new Uint8Array(await res.arrayBuffer()));
   }
@@ -416,7 +427,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
        ◆ file from 2026-10-17; it is a plain utility sheet a free event needs to run its day, so no Pro question is asked here. */
     const sheet = await freeSheet(piece, admin, eventId, event, { thumb, url, picked: piece === 'qr-codes' ? picked : null });
     if (!sheet.ok) return sheet.res;
-    const { docs, images, subject, paper } = sheet;
+    const { docs, images, subject, paper, tag = '' } = sheet;
     if (thumb) {
       const page = previewPage(url.searchParams, docs.length);
       return new NextResponse(renderPrintSvg(docs[page - 1]!, images), {
@@ -425,7 +436,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
       });
     }
     const bytes = await renderPrintPdf(docs, images, { mode: 'plain', title: `${event.display_name ?? 'Guest'} — ${PRINT_PIECES[piece].label}`, subject });
-    return pdfResponse(bytes, printFileName(event.slug, piece === 'guest-registry' ? 'guest-registry' : 'qr-codes'), false);
+    return pdfResponse(bytes, printFileName(event.slug, piece === 'guest-registry' ? 'guest-registry' : `qr-codes${tag}`), false);
   }
   // The other free documents are served by their own routes (seating pack,
   // caterer report — under /dashboard/<id>/seating); never drawn here.
@@ -497,7 +508,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
 
     if (piece === 'passes') {
       // 🎟 Printed tickets only for who is coming (owner 2026-09-29, OWNER ANSWERS (9)).
-      const { passes, images, measured, refused } = await loadGuestPasses(set, { width: 600, ticketsOnly: true, onlyGuests: picked });
+      const { passes, images, measured, refused, instead, tag = '' } = await loadGuestPasses(set, { width: 600, ticketsOnly: true, onlyGuests: picked, part: { params: url.searchParams, many: 'Passes' } });
+      if (instead) return instead;
       if (!measured) return new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 });
       // 🎟 A picked guest who is not on this event's list (or has no pass) refuses the file — never dropped, never included.
       if (refused) return new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 });
@@ -510,7 +522,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
         title: `${set.event.display_name ?? 'Event'} — guest passes`,
         subject: `${docs.length} passes · ${fmt.label} ${fmt.wMm} × ${fmt.hMm} mm · ${fmt.sheet!.cols * fmt.sheet!.rows} per A4`,
       });
-      return pdfResponse(bytes, fileName(set.event.slug, 'passes', set.theme), false, await printInputsVersion(eventId).catch(() => null));
+      return pdfResponse(bytes, fileName(set.event.slug, `passes${tag}`, set.theme), false, await printInputsVersion(eventId).catch(() => null));
     }
     /* 🎟 ONE GUEST'S PASS, FREE (owner 2026-10-16: *"each guest's own pass one at a time, stay free"*): `pass_guest=<guest id>`
        prints that one guest's pass — their name, their own QR, the size picked — when they have one (the ticket rule:

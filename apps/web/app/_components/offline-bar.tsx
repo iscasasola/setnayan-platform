@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { MOTION_TABLE } from '@/lib/motion-table';
+import { isBroadcastCaptureRoute, isRoomDisplayRoute } from './capture-safe-routes';
 
 /**
  * 📶 THE OFFLINE BAR (MOTION_STANDARD_2026-11-18 § 4 #28; drawing `motion_standard_2026-11-18_fable.html` Part H
@@ -14,6 +16,8 @@ import { MOTION_TABLE } from '@/lib/motion-table';
  * It is drawn ONLY after the browser has said `offline` on this page — never on load from `navigator.onLine` alone
  * (that flag is wrong often enough on a waking phone that a bar on every cold start would be a false alarm), and a
  * page that loaded offline says so through its own offline copy. Mounted once, in the root layout.
+ * Not on a screen a room watches or an encoder films (`./capture-safe-routes.ts`): those pages say it in their own quiet
+ * way, or keep their picture.
  * The look and the motion are `.sn-m-offline` in globals.css. 🔒 lib/the-moments-move-by-the-standard.test.ts
  */
 /**
@@ -27,6 +31,7 @@ export const BACK_ONLINE_WORDS = 'Back online ✓';
 type Phase = 'hidden' | 'off' | 'back' | 'leaving';
 
 export function OfflineBar() {
+  const pathname = usePathname();
   const [phase, setPhase] = useState<Phase>('hidden');
   const timers = useRef<number[]>([]);
 
@@ -57,7 +62,7 @@ export function OfflineBar() {
     };
   }, []);
 
-  if (phase === 'hidden') return null;
+  if (phase === 'hidden' || isBroadcastCaptureRoute(pathname) || isRoomDisplayRoute(pathname)) return null;
   const back = phase === 'back' || phase === 'leaving';
   return (
     <div

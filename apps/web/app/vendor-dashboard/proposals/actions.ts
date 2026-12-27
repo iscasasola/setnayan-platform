@@ -1,6 +1,7 @@
 'use server';
 
-import { mayAnswerQuotes, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
+import { mayAnswerQuotes, PACKAGE_ASKED_NOTICE, PACKAGE_PRICE_NOTICE, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
+import { packageIsOnlyAskedFor } from '@/lib/package-only-asked-for.server';
 import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 
 import { revalidatePath } from 'next/cache';
@@ -310,7 +311,7 @@ export async function respondToProposal(formData: FormData) {
   // refreshed below so the sheet stops offering "Accept quote" (live walk M14, 9 Dec 2026).
   const { data: proposal } = await supabase
     .from('vendor_proposals')
-    .select('line_items, event_id')
+    .select('line_items, event_id, vendor_profile_id')
     .eq('proposal_id', proposalId)
     .maybeSingle();
   const proposalEventId = typeof proposal?.event_id === 'string' ? proposal.event_id : null;
@@ -355,10 +356,18 @@ export async function respondToProposal(formData: FormData) {
   if (proposalEventId) revalidatePath(`/dashboard/${proposalEventId}`, 'layout');
   // ⏳ The database refuses accepting a quotation past its Valid until (`QUOTE_EXPIRED`, migration 20271332497337):
   // say THAT, not "try again" — trying again can never work; the supplier sends a new one.
+  // 📦 Beside a package: once booked it takes a change order; while the shop has not answered, it can be taken back.
+  const refusedByPackage = /PACKAGE_PRICE_STANDS/.test(error?.message ?? '');
+  const onlyAsked =
+    refusedByPackage && proposalEventId && proposal?.vendor_profile_id
+      ? await packageIsOnlyAskedFor({ eventId: proposalEventId, vendorProfileId: proposal.vendor_profile_id as string })
+      : false;
   const failNotice = error
     ? /quote_is_the_hosts_to_answer/.test(error.message ?? '')
       ? QUOTE_IS_THE_HOSTS_NOTICE
-      : /QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed'
+      : refusedByPackage
+        ? onlyAsked ? PACKAGE_ASKED_NOTICE : PACKAGE_PRICE_NOTICE
+        : /QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed'
     : null;
   // 4 Nov 2026 · "Accept the update" on the chat's quote card answers IN the conversation
   // (a save never resets the screen). Only this app's own thread paths are honoured —

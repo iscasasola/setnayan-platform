@@ -58,6 +58,7 @@ import { readQuoteWhere } from '@/lib/booked-call-times.server';
 import { BookedWhere, QuoteWhereFact } from '@/app/dashboard/[eventId]/vendors/_components/booked-where';
 import { StayForm } from '@/app/_components/stay-form';
 import { formatRecordedAt } from '@/lib/recorded-at';
+import { getHostUserId, limitedHelperRefusal } from '@/lib/host-gate';
 import { ProposalRefused, gateProposal } from './gate';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
@@ -158,9 +159,10 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
   // Mark-on-VIEW: the couple opening a delivered quote flips it sent→viewed so the
   // vendor sees "your quote was opened". Fire off the request path; the RPC
   // re-verifies customer-side membership + only transitions sent→viewed. No-op for
-  // the vendor's own preview or an already-viewed proposal. (The token-settle side
+  // the vendor's own preview or an already-viewed proposal. "Opened" is the hosts' word to the shop: a host's look, or
+  // that of the coordinator who works for them, never a helper's. (The token-settle side
   // of this was retired with the lead-token HOLD path.)
-  if (!isVendorSide && proposal.status === 'sent') {
+  if (!isVendorSide && proposal.status === 'sent' && proposal.event_id && (await getHostUserId(proposal.event_id)) !== null) {
     after(() => markProposalViewed(proposal.public_id, user.id));
   }
 
@@ -404,7 +406,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     } else {
       const facts = { status: proposal.status, isLatest: (newer.data ?? []).length === 0, handshake };
       cancelled = quoteWasCancelled(facts);
-      askAgain = !isVendorSide && mayAskAgain(facts);
+      // Asking a shop is a change to Suppliers, as the button's own action says.
+      askAgain = !isVendorSide && mayAskAgain(facts) && (await limitedHelperRefusal(proposal.event_id, 'vendors')) === null;
     }
     if (cancelled) lockTarget = null;
   }

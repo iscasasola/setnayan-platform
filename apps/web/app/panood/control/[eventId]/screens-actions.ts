@@ -6,7 +6,8 @@ import { studioHubHref } from '@/lib/studio-hub';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
+import { authReadFailed } from '@/lib/auth-read';
+import { readMayRunLiveStudio } from '@/lib/panood-control-room-access';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import { liveStudioControlPath } from '@/lib/live-studio-control';
 import { resolveBroadcastWindow } from '@/lib/live-studio-window-server';
@@ -28,7 +29,7 @@ import {
  * live background, mirror or off, never the photo wall (lib/live-screens.ts).
  *
  * GATE 1 · HOST: the SAME predicate the controller page and its other actions
- * use (`mayRunLiveStudio` — couple, coordinator or moderator). The
+ * use (`readMayRunLiveStudio` — couple, coordinator or moderator). The
  * table's RLS covers couple + coordinator only, so a moderator would be
  * refused by a session-client write; the writes therefore run on the
  * service-role client AFTER the host gate, and every one of them is scoped by
@@ -63,9 +64,14 @@ async function gate(formData: FormData, opts: { allowLocked?: boolean } = {}): P
   const supabase = await createClient();
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
+  // A check that did not answer is a press that wasn't saved. Only a real "no" leaves the control room.
+  if (!user && authReadFailed(authError)) redirect(SCREENS(eventId, 'write_error=1'));
   if (!user) redirect('/login');
-  if (!(await mayRunLiveStudio(eventId, user.id))) redirect('/dashboard');
+  const may = await readMayRunLiveStudio(eventId, user.id);
+  if (may === 'unread') redirect(SCREENS(eventId, 'write_error=1'));
+  if (may === 'no') redirect('/dashboard');
 
   // GATE 2 · ENTITLEMENT. Skipped only for removeLiveScreen (cleanup).
   if (!opts.allowLocked) {

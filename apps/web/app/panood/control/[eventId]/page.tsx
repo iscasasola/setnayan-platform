@@ -1,4 +1,5 @@
-import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
+import { unstable_rethrow } from 'next/navigation';
+import { readMayRunLiveStudio } from '@/lib/panood-control-room-access';
 import { ControlRoomUnreadable, gateControlRoom } from './gate';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import Link from 'next/link';
@@ -49,7 +50,7 @@ import {
 } from '@/lib/live-studio-channel-cameras';
 import { printableCardCount } from '@/lib/live-studio-camera-cards';
 import { formatPhp } from '@/lib/orders';
-import { resolveBroadcastWindow } from '@/lib/live-studio-window-server';
+import { readBroadcastWindow } from '@/lib/live-studio-window-server';
 import { turnConfigured } from '@/lib/turn';
 import {
   liveStudioPoolOnly,
@@ -87,7 +88,8 @@ import {
   HIGHLIGHT_LABEL_MAX,
   canMarkHighlight,
   fetchHighlights,
-  fetchOverlaySettings,
+  DEFAULT_OVERLAY_SETTINGS,
+  readOverlaySettingsMeasured,
   formatHighlightOffset,
   overlayPositionClass,
   resolveOverlays,
@@ -104,6 +106,7 @@ import { resolveLiveAir, shouldOfferManualAir } from '@/lib/live-studio-manual-a
 import { formatV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { decideProgramAir, type ProgramChannel } from '@/lib/live-studio-publish';
 import { BroadcastWindowStrip } from './_components/broadcast-window-strip';
+import { KeepRoom, RoomUncheckedLine } from './_components/keep-room';
 import { ChannelFreshness } from './_components/channel-freshness';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { CopyButton } from '@/app/_components/copy-button';
@@ -188,7 +191,7 @@ export const metadata = { title: 'Live Watch controller' };
 //      fixed descendants. So this follows the SAME escape that pop-out already
 //      uses: a top-level route inheriting only the root layout. The old URL
 //      redirects here. Authorization is unchanged and still stricter than the
-//      layout's — `isLiveStudioSetupHost`; the actions ask `mayRunLiveStudio`, and so does what is drawn below.
+//      layout's — `isLiveStudioSetupHost`; the actions ask `readMayRunLiveStudio`, and so does what is drawn below.
 //
 //   2. THE PAGE NEVER SCROLLS. The shell is `fixed inset-0` at `100dvh` (NOT
 //      `100vh`: mobile browser chrome resizes the viewport mid-session and `vh`
@@ -339,7 +342,27 @@ type Props = {
   }>;
 };
 
-export default async function LiveStudioControlPage({ params, searchParams }: Props) {
+export default async function LiveStudioControlPage(props: Props) {
+  const { eventId } = await props.params;
+  try {
+    return await controlRoom(props);
+  } catch (err) {
+    unstable_rethrow(err); // a redirect or a 404 is an answer, and closes the room
+    console.error('[panood/control] the room could not be drawn', err);
+    return notChecked(eventId);
+  }
+}
+
+/** This time the room could not be read: the one on screen stays, and a first visit says so, with a button. */
+function notChecked(eventId: string) {
+  return (
+    <KeepRoom read="none">
+      <ControlRoomUnreadable eventId={eventId} />
+    </KeepRoom>
+  );
+}
+
+async function controlRoom({ params, searchParams }: Props) {
   const { eventId } = await params;
   const {
     zone_added,
@@ -374,10 +397,12 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   // The flag, sign-in, "not your event" and the host gate were decided by ./layout.tsx before streaming (same request,
   // same answer). A REFUSED event read is not a 404 — it draws the "couldn't open" screen, here and in the layout.
   const gate = await gateControlRoom(eventId);
-  if (gate.refused) return <ControlRoomUnreadable />;
+  if (gate.refused) return notChecked(eventId);
   const { supabase, user, event, appleIap } = gate;
-  /** May this person run the broadcast, or only look at it? The question every control's action asks (`mayRunLiveStudio`). */
-  const runs = await mayRunLiveStudio(eventId, user.id);
+  /** May this person run the broadcast, or only look at it? The question every control's action asks (`readMayRunLiveStudio`). */
+  const mayRun = await readMayRunLiveStudio(eventId, user.id);
+  if (mayRun === 'unread') return notChecked(eventId);
+  const runs = mayRun === 'yes';
 
   /* 🍎 THE iPHONE APP, WHERE APPLE SELLS (version 1.1 — `IAP_OPENED_ROUTE` in lib/store-shell.ts; middleware opens
      this controller there ONLY then). There it is the "Go live" door of a Live Watch the event owns — bought in the app
@@ -446,9 +471,12 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   const h = await headers();
   const appUrl = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host') ?? 'www.setnayan.com'}`;
   const admin = createAdminClient();
-  const cameras = await fetchChannelCameras(admin, eventId, zoneBase, appUrl).catch(
-    () => new Map<number, ChannelCameraView>(),
-  );
+  let camerasUnread = false;
+  const cameras = await fetchChannelCameras(admin, eventId, zoneBase, appUrl).catch((err) => {
+    console.error('[panood/control] camera read refused', err);
+    camerasUnread = true;
+    return new Map<number, ChannelCameraView>();
+  });
 
   // ── DAY-12 · VENUE SCREENS. Service-role for the same reason as the camera seats
   // above: `panood_screens` RLS is couple + coordinator only, and a moderator is a
@@ -719,7 +747,8 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   // authorization boundary; the same posture the Wave 5 program pop-out already
   // documents for the identical read.
   // In the app the gate already resolved it (its redirect needs it); everywhere else it is read here, as before.
-  const broadcastWindow = gate.broadcastWindow ?? (await resolveBroadcastWindow(ent, eventId));
+  const windowRead = gate.broadcastWindow ? { ok: true, decision: gate.broadcastWindow } : await readBroadcastWindow(ent, eventId);
+  const broadcastWindow = windowRead.decision;
 
   // `owned`/`entitled` used to differ (a lapsed event-day was entitled but not
   // currently owned; LS6 retired that gap). They are the SAME boolean now — kept
@@ -755,6 +784,8 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
     status: z.status,
   }));
   const air = decideProgramAir({ owned, channels: programChannels });
+  // One of its three reads did not answer: a running show keeps what it last knew (`useLastKnown`).
+  const airUnread = zonesUnreadable || camerasUnread || !windowRead.ok;
   // The host's own name for what is actually going out — used only in the pop-out's
   // no-signal state, so it must never claim a camera that isn't the one being sent.
   const airZone = air.airSlot ? zones.find((z) => z.camera?.slot === air.airSlot) ?? null : null;
@@ -775,7 +806,8 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
   //   • airOverlays (owned: the real entitlement) — what a broadcast actually carries
   //     right now. Used to TELL the truth beside the rehearsal, and re-asked every
   //     render, so a monogram left enabled by a LAPSED unlock states "not on air".
-  const overlaySettings = await fetchOverlaySettings(supabase, eventId);
+  const overlaysRead = await readOverlaySettingsMeasured(supabase, eventId);
+  const overlaySettings = overlaysRead ?? DEFAULT_OVERLAY_SETTINGS;
   const monogramText =
     (event.monogram_text as string | null)?.trim() || deriveMonogram(event.display_name);
   // L11: the couple's real mark, same precedence the public hero resolves
@@ -868,6 +900,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
         ? 'Nothing on Channel 1 yet — tap a camera below'
         : 'Nothing on Channel 1 yet';
 
+  const partRead = airUnread || airUnknown || overlaysRead === null;
   return (
     /* ═══════════════════════════════════════════════════════════════════════════
        ⭐ WAVE 8 · THE FIXED, SCROLL-FREE SHELL
@@ -894,6 +927,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
 
        Inside, EVERY child is `shrink-0` except the camera-channel grid, which is
        `flex-1 min-h-0 overflow-y-auto` — the one and only internal scroller. */
+    <KeepRoom read={partRead ? 'part' : 'all'}>
     <div
       className="fixed inset-0 z-0 flex flex-col overflow-hidden bg-cream"
       style={{
@@ -1036,7 +1070,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
           every tile must subscribe to the SAME connection — two viewers would
           fight and one of them would go black. See _components/camera-feeds.tsx. For the same reason somebody who may
           only look never connects: their screen would take the pictures from whoever runs the show. */}
-      <CameraFeedsProvider eventId={eventId} streamingEnabled={streamingOn && runs} slots={cameraSlots}>
+      <CameraFeedsProvider eventId={eventId} streamingEnabled={streamingOn && runs} slots={cameraSlots} slotsUnread={zonesUnreadable || camerasUnread}>
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pt-2 lg:grid lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-stretch lg:gap-3 lg:px-3">
         {/* ── LEFT · CH 1 monitor + transport. Never scrolls. ───────────────── */}
         <div data-lsc-left
@@ -1248,6 +1282,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               managed broadcast exists to poll — the by-hand route (below) has no
               stream_id for YouTube to report on. PERSISTENT, beside the tally —
               never a toast, never console-only. */}
+          <RoomUncheckedLine onAir={isLive} onAirUnread={airUnknown} />
           {liveAir.source === 'broadcast' || liveAir.source === 'manual' ? (
             <IngestHealthStrip
               eventId={eventId}
@@ -1537,6 +1572,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
           {runs ? <ProgramBridgeHost
             eventId={eventId}
             air={air}
+            airUnread={airUnread}
             isLive={isLive}
             airLabel={airLabel}
             streamingEnabled={streamingOn}
@@ -1562,6 +1598,8 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
             isLive={isLive}
             airUnknown={airUnknown}
             streamingEnabled={streamingOn}
+            airUnread={airUnread}
+            overlaysUnread={overlaysRead === null || !windowRead.ok}
             overlays={{
               resolved: airOverlays,
               qrSrc: qrSrc,
@@ -1577,7 +1615,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
               beside ProgramBridgeHost and OUTSIDE the setup sheet, for the same
               reason that one does: a component the sheet can unmount is a component
               that stops working the moment the host closes the sheet. */}
-          <ChannelFreshness channels={zones.map((z) => ({ hasSeat: Boolean(z.camera) }))} />
+          <ChannelFreshness eventId={eventId} channels={zones.map((z) => ({ hasSeat: Boolean(z.camera) }))} />
 
           {/* THE CUT THAT DID NOT REACH AIR — stated on the controller, in plain
               words, rather than left for the host to discover from their own
@@ -2462,6 +2500,7 @@ export default async function LiveStudioControlPage({ params, searchParams }: Pr
       <LiveStudioRecordingsCard recordings={recordings} compact />
       </SetupSheet> : null}
     </div>
+    </KeepRoom>
   );
 }
 

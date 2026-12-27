@@ -8,7 +8,8 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { filmInsertFromLink } from '@/lib/event-films';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
+import { authReadFailed } from '@/lib/auth-read';
+import { readMayRunLiveStudio } from '@/lib/panood-control-room-access';
 import {
   bindChannelCamera as bindChannelCameraSeat,
   reissueChannelCamera,
@@ -53,7 +54,7 @@ import { normalizeFacebookWatchUrl } from '@/lib/facebook-watch';
  * it before any streaming credentials exist; the picker simply stays dark (empty
  * manifest) until provisioning mirrors live videoIds in.
  *
- * Auth: requireHostMembership asks `mayRunLiveStudio`, the same question as the page. The writes then go through the
+ * Auth: requireHostMembership asks `readMayRunLiveStudio`, the same question as the page. The writes then go through the
  * service client, and every one of them names its event.
  *
  * The whole surface is behind NEXT_PUBLIC_LIVE_STUDIO_ROAM_ENABLED; each action
@@ -123,16 +124,20 @@ async function requireHostMembership(eventId: string): Promise<void> {
   const supabase = await createClient();
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
+  // A check that did not answer is a press that wasn't saved. Only a real "no" leaves the control room.
+  if (!user && authReadFailed(authError)) writeFailed(eventId);
   if (!user) redirect('/login');
 
   // WAVE 4: this was an inline copy of the moderator-OR-couple-OR-coordinator
-  // check. It now delegates to the ONE definition (mayRunLiveStudio) that the
+  // check. It now delegates to the ONE definition (readMayRunLiveStudio) that the
   // controller PAGE also uses — the page reads camera seat rows through the
   // service-role client, so a page gate that could drift from this one is exactly
   // the hazard worth deleting.
-  const ok = await mayRunLiveStudio(eventId, user.id);
-  if (!ok) redirect('/dashboard');
+  const may = await readMayRunLiveStudio(eventId, user.id);
+  if (may === 'unread') writeFailed(eventId);
+  if (may === 'no') redirect('/dashboard');
 }
 
 /** Is this camera channel one of this event's? Asked before another is taken down for it. */

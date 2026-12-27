@@ -1,3 +1,5 @@
+import { SAY_UNCHECKED_AFTER_MS, noteRoomChecked, roomUncheckedSince, uncheckedLine } from './live-studio-room-checks';
+import { lastKnown } from './use-last-known';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -104,7 +106,7 @@ test('it is fed hasSeat, so an unbound control room installs no timer', () => {
   const src = code('app/panood/control/[eventId]/page.tsx');
   assert.match(
     src,
-    /<ChannelFreshness channels=\{zones\.map\(\(z\) => \(\{ hasSeat: Boolean\(z\.camera\) \}\)\)\}/,
+    /<ChannelFreshness eventId=\{eventId\} channels=\{zones\.map\(\(z\) => \(\{ hasSeat: Boolean\(z\.camera\) \}\)\)\}/,
     'ChannelFreshness must be fed the real per-channel seat binding',
   );
 });
@@ -137,4 +139,59 @@ test('the day-of hook still delegates — its six surfaces keep one definition o
     1,
     'a second setInterval means the extraction left a copy behind',
   );
+});
+
+test('a check that did not answer keeps the control room, and only a real answer refreshes or closes it', () => {
+  const web = (p: string) => code(p);
+  const page = web('app/panood/control/[eventId]/page.tsx');
+  // Every "not checked" is drawn by the page, inside the same `KeepRoom` as the room itself.
+  assert.match(page, /if \(gate\.refused\) return notChecked\(eventId\);/);
+  assert.match(page, /if \(mayRun === 'unread'\) return notChecked\(eventId\);/);
+  assert.match(page, /catch \(err\) \{\s*unstable_rethrow\(err\);/);
+  assert.match(page, /<KeepRoom read="none">/);
+  assert.match(page, /<KeepRoom read=\{partRead \? 'part' : 'all'\}>/);
+  // The layout stands above the room: a refused read answered there would take it away.
+  assert.doesNotMatch(web('app/panood/control/[eventId]/layout.tsx'), /Unreadable|refused/);
+  const gate = web('app/panood/control/[eventId]/gate.tsx');
+  assert.match(gate, /if \(seat === 'unread'\) return \{ refused: true as const \};/);
+  assert.match(gate, /if \(seat === 'no'\) redirect\(`\/dashboard\/\$\{eventId\}`\);/);
+  // A press in the room: a check that did not answer says "not saved" and stays.
+  assert.match(web('app/panood/control/[eventId]/actions.ts'), /if \(may === 'unread'\) writeFailed\(eventId\);\s*if \(may === 'no'\) redirect\('\/dashboard'\);/);
+  assert.match(web('app/panood/control/[eventId]/screens-actions.ts'), /if \(may === 'unread'\) redirect\(SCREENS\(eventId, 'write_error=1'\)\);/);
+  // The heartbeat asks before it refreshes.
+  const beat = web('app/panood/control/[eventId]/_components/channel-freshness.tsx');
+  assert.match(beat, /if \(answered\) router\.refresh\(\);\s*else noteRoomChecked\(false\);/);
+});
+
+test('the operator reads about a gap that lasts a minute, and it clears once everything was read', () => {
+  assert.equal(uncheckedLine({ since: null, now: 1e9, onAir: true }), null);
+  assert.equal(uncheckedLine({ since: 0, now: SAY_UNCHECKED_AFTER_MS - 1, onAir: true }), null);
+  assert.equal(uncheckedLine({ since: 0, now: SAY_UNCHECKED_AFTER_MS, onAir: true }), 'We can’t check this event right now. The show goes on.');
+  assert.equal(uncheckedLine({ since: 0, now: SAY_UNCHECKED_AFTER_MS, onAir: false }), 'We can’t check this event right now.');
+  noteRoomChecked(false);
+  const first = roomUncheckedSince();
+  assert.notEqual(first, null);
+  noteRoomChecked(false);
+  assert.equal(roomUncheckedSince(), first, 'the first miss counts');
+  noteRoomChecked(true);
+  assert.equal(roomUncheckedSince(), null);
+});
+
+test('one missing answer keeps the last one, a real answer counts at once', () => {
+  let known: { value: string } | null = null;
+  const next = (value: string, unread: boolean) => {
+    const now = lastKnown(known, value, unread);
+    known = now.known;
+    return now.value;
+  };
+  assert.equal(next('closed', true), 'closed', 'nothing known yet');
+  assert.equal(next('cam1', false), 'cam1');
+  assert.equal(next('closed', true), 'cam1');
+  assert.equal(next('closed', true), 'cam1');
+  assert.equal(next('closed', false), 'closed', 'a real no');
+  assert.equal(next('cam1', true), 'closed');
+  const page = code('app/panood/control/[eventId]/page.tsx');
+  assert.match(page, /const airUnread = zonesUnreadable \|\| camerasUnread \|\| !windowRead\.ok;/);
+  assert.equal(page.match(/airUnread=\{airUnread\}/g)?.length, 2, 'the program window and the desktop app');
+  assert.match(page, /slotsUnread=\{zonesUnreadable \|\| camerasUnread\}/);
 });

@@ -1,14 +1,16 @@
 import 'server-only';
 import { cache } from 'react';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, redirect, unstable_rethrow } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
+import { authReadFailed } from '@/lib/auth-read';
 import { createClient } from '@/lib/supabase/server';
-import { isLiveStudioSetupHost } from '@/lib/panood-control-room-access';
+import { readLiveStudioSeat } from '@/lib/panood-control-room-access';
+import { actionButtonClass } from '@/components/action-button-class';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-data';
 import { getIapGate } from '@/lib/request-platform';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { resolveBroadcastWindow } from '@/lib/live-studio-window-server';
+import { readBroadcastWindow } from '@/lib/live-studio-window-server';
 
 /**
  * Every answer the Live Watch controller gives that is not the controller — the flag off (404), sign in, "not your
@@ -18,13 +20,27 @@ import { resolveBroadcastWindow } from '@/lib/live-studio-window-server';
  * 🔒 app/_components/a-route-decides-before-it-streams.test.ts
  */
 export const gateControlRoom = cache(async (eventId: string) => {
+  try {
+    return await decideControlRoom(eventId);
+  } catch (err) {
+    unstable_rethrow(err); // a redirect or a 404 is an answer
+    console.error('[panood/control] the room could not be checked', err);
+    return { refused: true as const };
+  }
+});
+
+async function decideControlRoom(eventId: string) {
   // Flag-dark: the whole surface is gated. notFound() (not redirect) so a direct hit
   // while the flag is off behaves as if the route doesn't exist.
   if (!liveStudioRoamEnabled()) notFound();
 
   const supabase = await createClient();
   const user = await getCurrentUser();
-  if (!user) redirect('/login');
+  if (!user) {
+    const { error: authError } = await supabase.auth.getUser();
+    if (authReadFailed(authError)) return { refused: true as const };
+    redirect('/login');
+  }
 
   // RLS is the gate, so `{ data: null, error: null }` is the designed 404 —
   // "not your event". A REJECTED query also lands on null, and answering that
@@ -50,7 +66,9 @@ export const gateControlRoom = cache(async (eventId: string) => {
   // carry `claim_qr_token`, a seat-hijack credential. So this check is the only
   // thing standing in front of that read, and it is the SAME predicate the server
   // actions use (isLiveStudioSetupHost) so the two cannot drift.
-  if (!(await isLiveStudioSetupHost(eventId, user.id))) redirect(`/dashboard/${eventId}`);
+  const seat = await readLiveStudioSeat(eventId, user.id);
+  if (seat === 'unread') return { refused: true as const };
+  if (seat === 'no') redirect(`/dashboard/${eventId}`);
 
   /* 🍎 THE iPHONE APP, WHERE APPLE SELLS (version 1.1 — `IAP_OPENED_ROUTE` in lib/store-shell.ts; middleware opens
      this controller there ONLY then). There it is the "Go live" door of a Live Watch the event owns — bought in the app
@@ -61,22 +79,28 @@ export const gateControlRoom = cache(async (eventId: string) => {
   // 🍎 In the app the controller is the door of an OWNED Live Watch only — every unlock surface links to the
   // web's buy page with its price, and the app's one buy is Apple's sheet on Home (`IapLiveWatchSheet`). The window is
   // the same resolver the page reads (it reuses this one); only the app needs it this early.
-  const broadcastWindow = appleIap ? await resolveBroadcastWindow(await eventEntitlementClient(eventId), eventId) : null;
+  const windowRead = appleIap ? await readBroadcastWindow(await eventEntitlementClient(eventId), eventId) : null;
+  if (windowRead && !windowRead.ok) return { refused: true as const };
+  const broadcastWindow = windowRead?.decision ?? null;
   if (appleIap && !broadcastWindow?.multiCam) redirect(`/dashboard/${eventId}`);
 
   return { refused: false as const, supabase, user, event, appleIap, broadcastWindow };
-});
+}
 
 /** A refused event read — never a 404: a host mid-event must not be told their control room does not exist. */
-export function ControlRoomUnreadable() {
+export function ControlRoomUnreadable({ eventId }: { eventId: string }) {
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 text-center">
       <h1 className="text-xl font-semibold text-ink">We couldn&rsquo;t open the control room</h1>
       <p className="mt-3 text-sm text-ink/70">
         Something went wrong reading your event — this is <strong>not</strong> a sign it
         was deleted or that you have lost access. If you are already on air, you are
-        still on air. Reload in a moment.
+        still on air.
       </p>
+      {/* A plain link on purpose: it loads the page anew. */}
+      <a href={`/panood/control/${eventId}`} className={actionButtonClass('brand', { main: true, extra: 'mt-6' })}>
+        Try again
+      </a>
     </main>
   );
 }

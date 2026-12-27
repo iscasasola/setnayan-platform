@@ -38,12 +38,12 @@ export function YourAccess({ access, eventId, askedAt = null }: { access: OwnAcc
         </InfoTip>
       </p>
       {oneSwitch !== null ? (
-        <p className="flex min-h-11 items-center justify-between gap-3 py-1 text-[13px] text-ink/75" data-your-access-switch={oneSwitch}>
+        <p className="flex min-h-11 items-center justify-between gap-3 py-1 text-sn-md text-ink/75" data-your-access-switch={oneSwitch}>
           <span className="min-w-0">{COORDINATOR_SWITCH_LABEL}</span>
           <span className="shrink-0 font-medium text-ink">{oneSwitch === 'on' ? 'On' : 'Off'}</span>
         </p>
       ) : null}
-      {oneSwitch === 'off' ? <p className="text-[13px] text-ink/70">{OWN_SWITCH_OFF_LINE}</p> : null}
+      {oneSwitch === 'off' ? <p className="text-sn-md text-ink/70">{OWN_SWITCH_OFF_LINE}</p> : null}
       <ul className="divide-y divide-ink/5" data-your-access-areas="">
         {parts.map((cell) => (
           <li key={cell.area} className="flex min-h-11 items-center justify-between gap-3 py-1" data-area={cell.area} data-level={cell.choice}>

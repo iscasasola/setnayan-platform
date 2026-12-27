@@ -63,7 +63,10 @@ test('(2) the server refuses a yes without it — only a yes, only on an open li
 test('(3) the browser does not send it either: the form stops the press on the same rule and says why', () => {
   const form = code('app/[slug]/_components/reply-form.tsx');
   const handler = form.slice(form.indexOf('function onSubmit('), form.indexOf('return (', form.indexOf('function onSubmit(')));
-  const check = handler.indexOf('if (mobile && needed && !mobileIsEnough(mobile.value)) {');
+  const check = handler.indexOf('const mobile = mobileRefused(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);\n    if (mobile) {');
+  const rule = form.slice(form.indexOf('function mobileRefused('), form.indexOf('export function ReplyForm('));
+  assert.match(rule, /if \(!mobile \|\| mobileIsEnough\(mobile\.value\)\) return null;/);
+  assert.match(rule, /return needed \? mobile : null;/);
   assert.ok(check > 0, 'the form sends a yes without asking the rule');
   // Whether THIS press needs a number: a required box, or a yes on a card that marks Mobile required for a yes —
   // read off the card's own HTML, never off a property only a script sets (a client-side arrival never runs it).
@@ -71,15 +74,18 @@ test('(3) the browser does not send it either: the form stops the press on the s
   assert.equal(mobileNeededForPress({ answer: 'declined', boxRequired: false, markedRequiredForYes: true }), false, 'a no is asked for a number');
   assert.equal(mobileNeededForPress({ answer: 'attending', boxRequired: false, markedRequiredForYes: false }), false, 'a number is demanded where the couple does not ask for one (or the list is closed)');
   assert.equal(mobileNeededForPress({ answer: null, boxRequired: true, markedRequiredForYes: false }), true);
-  assert.match(handler, /mobileNeededForPress\(\{\s*answer: answerOf\(e\.currentTarget, \(e\.nativeEvent as SubmitEvent\)\.submitter\),\s*boxRequired: mobile\.required,\s*markedRequiredForYes: e\.currentTarget\.querySelector\('label\[for="contact_mobile"\] \.attend-mark'\) !== null,/);
+  assert.match(rule, /mobileNeededForPress\(\{\s*answer: answerOf\(form, submitter\),\s*boxRequired: mobile\.required,\s*markedRequiredForYes: form\.querySelector\('label\[for="contact_mobile"\] \.attend-mark'\) !== null,/);
   // …and that mark is what the card draws for exactly that case.
   assert.match(code('app/[slug]/_components/rsvp-widget.tsx'), /mark=\{mobileRequiredOnYes \? ' \(required\)' : null\}/);
   assert.match(code('app/[slug]/_components/rsvp-widget.tsx'), /\{mark \? <span className="attend-mark">\{mark\}<\/span> : null\}/);
-  assert.match(handler, /e\.currentTarget\.querySelector<HTMLInputElement>\('input\[name="contact_mobile"\]:not\(\[type="hidden"\]\)'\)/, 'the box read is not the one the guest types in');
+  assert.match(rule, /form\.querySelector<HTMLInputElement>\('input\[name="contact_mobile"\]:not\(\[type="hidden"\]\)'\)/, 'the box read is not the one the guest types in');
   // It stops BEFORE the send is started, and before the form is marked as pressed (so the next press works).
   assert.ok(check < handler.indexOf('pressed.current = true;'), 'a refused press leaves the form unable to send again');
   assert.ok(check < handler.indexOf('.press('), 'the reply is sent before the number is checked');
-  assert.match(handler.slice(check, check + 340), /setMobileNeeded\(mobileDigits\(mobile\.value\) > 0 \? 'short' : 'none'\);[\s\S]*?return;/);
+  assert.match(handler.slice(check, check + 700), /setMobileNeeded\(mobile\.value\.trim\(\) \? 'short' : 'none'\);[\s\S]*?return;/);
+  // Said at the box, where the guest is brought; and gone the moment the number is one, whatever else holds the press.
+  assert.match(handler, /setMobileAt\(drawn \? mobile\.parentElement : null\)/);
+  assert.match(form, /if \(mobileNeeded && formEl\.current && !mobileRefused\(formEl\.current, null\)\) setMobileNeeded\(false\);/);
   assert.match(form, /\{MOBILE_NEEDED\}/, 'the refusal is not said');
   // The card marks the box required for a yes only (the fact the handler reads) — and never on a closed list.
   const widget = code('app/[slug]/_components/rsvp-widget.tsx');

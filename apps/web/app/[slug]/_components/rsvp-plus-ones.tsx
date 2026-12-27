@@ -1,7 +1,7 @@
 'use client';
 
 import { SelectArrow } from '@/app/_components/select-arrow';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { RSVP_STEP_QUESTION_CLASS } from './rsvp-question-class';
 import { LINKED_NAME_WORDS, plusOneNameSlots } from '@/lib/extra-seats';
 import { MEAL_LABELS, type MealPreference } from '@/lib/guests';
@@ -122,6 +122,7 @@ export function RsvpPlusOnes({
   askDietary,
   question = false,
   fallback = false,
+  theOrganizer,
 }: {
   /**
    * 🧯 The seat list did not read (owner 2026-10-25, scenario E · decision 7): one box, and the line says so —
@@ -165,7 +166,7 @@ export function RsvpPlusOnes({
             <InfoTip label={line.line} labelAs="p" labelClassName="text-sm text-ink/70" align="start" ariaLabel="About naming your seats">
               {line.tip}
             </InfoTip>
-            <PlusOneSeatRow slot={slot} index={i} tagged={false} askMeal={askMeal} askDietary={askDietary} idPrefix="" />
+            <PlusOneSeatRow slot={slot} index={i} tagged={false} askMeal={askMeal} askDietary={askDietary} idPrefix="" theOrganizer={theOrganizer} />
           </div>
         );
       })}
@@ -176,6 +177,19 @@ export function RsvpPlusOnes({
 
 /** The tick's words (owner 2026-10-25: *"checkbox Accept that they are coming (required) if name is written down"*). */
 export const PLUS_ONE_COMING_WORDS = 'They’re coming';
+/** Under a +1 who is already on the list: a blank name is not a removal, so it says who can take them off. */
+export const plusOneOnTheListWords = (theOrganizer: string) => `Already on the list. To take them off, ask ${theOrganizer}.`;
+
+/**
+ * 🫥 IS THIS ROW PUT AWAY BY THE ANSWER? The +1 boxes are drawn for a yes only; on a no they are hidden, not removed.
+ * A required box the guest cannot see holds Send back with nothing on screen to say why, so the tick is required only
+ * while the form's own answer is a yes. A form that asks no yes or no (Me's "Add name") always needs it.
+ */
+export function answerPutsPlusOnesAway(form: Pick<HTMLFormElement, 'querySelectorAll'> | null): boolean {
+  const answers = form ? Array.from(form.querySelectorAll<HTMLInputElement>('input[type="radio"][name="rsvp_status"]')) : [];
+  return answers.length > 0 && !answers.some((a) => a.checked && a.value === 'attending');
+}
+
 /** The row's line when a name is written and the tick is not. */
 export const PLUS_ONE_TICK_NEEDED = 'Tick to confirm they’re coming';
 
@@ -195,6 +209,7 @@ export function PlusOneSeatPanels({
   askDietary,
   onName,
   idPrefix = '',
+  theOrganizer,
 }: {
   slots: readonly PlusOneSlot[];
   askMeal: boolean;
@@ -208,6 +223,8 @@ export function PlusOneSeatPanels({
    * point at the reply's inputs.
    */
   idPrefix?: string;
+  /** The event's word for its hosts, for the line under a saved +1. Absent: no line. */
+  theOrganizer?: string;
 }) {
   return (
     <div className="divide-y divide-ink/10" data-plus-one-rows={slots.length}>
@@ -221,6 +238,7 @@ export function PlusOneSeatPanels({
           askDietary={askDietary}
           idPrefix={idPrefix}
           onName={onName}
+          theOrganizer={theOrganizer}
         />
       ))}
     </div>
@@ -235,6 +253,7 @@ function PlusOneSeatRow({
   askDietary,
   idPrefix,
   onName,
+  theOrganizer,
 }: {
   slot: PlusOneSlot;
   index: number;
@@ -244,11 +263,23 @@ function PlusOneSeatRow({
   askDietary: boolean;
   idPrefix: string;
   onName?: (index: number, fullName: string) => void;
+  theOrganizer?: string;
 }) {
   const n = index + 1;
   const opened = `${slot.first} ${slot.last}`.trim();
   const [named, setNamed] = useState(Boolean(opened));
   const [coming, setComing] = useState(Boolean(slot.coming && opened));
+  const row = useRef<HTMLDivElement>(null);
+  // False in the server's HTML, which stays as it was; read once the page has script.
+  const [putAway, setPutAway] = useState(false);
+  useEffect(() => {
+    const form = row.current?.closest('form') ?? null;
+    if (!form) return;
+    const read = () => setPutAway(answerPutsPlusOnesAway(form));
+    read();
+    form.addEventListener('change', read);
+    return () => form.removeEventListener('change', read);
+  }, []);
   const readName = (input: HTMLElement) => {
     const row = input.closest('[data-plus-one-seat]');
     const f = row?.querySelector<HTMLInputElement>(`[name="plus_one_first_name_${n}"]`)?.value ?? '';
@@ -261,7 +292,7 @@ function PlusOneSeatRow({
   };
   const tickId = `${idPrefix}plus_one_coming_${n}`;
   return (
-    <div data-plus-one-seat={n} className="space-y-4 py-5 first:pt-2">
+    <div ref={row} data-plus-one-seat={n} className="space-y-4 py-5 first:pt-2">
       {tagged ? (
         <p className="font-serif text-base text-ink" data-plus-one-tag="">
           {seatNumber(index)}
@@ -293,6 +324,11 @@ function PlusOneSeatRow({
               idPrefix={idPrefix}
               onInput={(e) => readName(e.currentTarget)}
             />
+            {slot.seatId && opened && theOrganizer ? (
+              <p className="mt-2 text-sm text-ink/70" data-plus-one-on-the-list="">
+                {plusOneOnTheListWords(theOrganizer)}
+              </p>
+            ) : null}
           </div>
           {/* 🫥 THE TICK SHOWS ONLY ONCE A NAME IS WRITTEN (owner 2026-10-25: *"Tick only shows when there is name
               written. and that is required. If you are not yet sure, delete name"*). Unmounted while the name is
@@ -308,7 +344,7 @@ function PlusOneSeatRow({
                 value="1"
                 checked={coming}
                 onChange={(e) => setComing(e.currentTarget.checked)}
-                required
+                required={!putAway}
                 data-needed-words={PLUS_ONE_TICK_NEEDED}
                 data-plus-one-coming=""
               />

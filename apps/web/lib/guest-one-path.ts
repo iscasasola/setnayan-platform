@@ -231,8 +231,9 @@ export type RsvpGate =
  * a missing form, and neither does this page: a locked list admits everyone
  * with a key — an unreplied one marked "Didn't reply · you're in".
  *
- * ⚖ `maybe` is an answer. "Undecided, for now" is a choice the guest made on
- * the form; they are let in and can change it from the RSVP tab.
+ * ⚖ `maybe` is not a reply. A guest is offered yes or no (owner 2026-09-30); only the couple's own list still writes
+ * 'maybe', so such a guest has not answered yet and is asked whether they come, first. Once the list is locked the row
+ * stays as the couple marked it: nobody can reply then, and it is not "Didn't reply".
  */
 export function rsvpGate(input: {
   rsvpStatus: string | null | undefined;
@@ -251,8 +252,8 @@ export function rsvpGate(input: {
   guestsReply?: boolean;
 }): RsvpGate {
   const status = input.rsvpStatus ?? 'pending';
-  const unanswered = status !== 'attending' && status !== 'declined' && status !== 'maybe';
-  if (input.locked) return { kind: 'inside', didntReply: unanswered };
+  const unanswered = status !== 'attending' && status !== 'declined';
+  if (input.locked) return { kind: 'inside', didntReply: unanswered && status !== 'maybe' };
   // "No reply needed. They get in with a QR." — the key is the whole answer.
   if (input.guestsReply === false) return { kind: 'inside', didntReply: false };
   // A decliner is not asked for a meal or a number — "a decline must not go on
@@ -260,7 +261,7 @@ export function rsvpGate(input: {
   if (status === 'declined') return { kind: 'inside', didntReply: false };
   const missing: RsvpAnswer[] = [];
   if (unanswered) missing.push('attending');
-  if (input.askMeal && !(input.mealPreference ?? '').trim() && status !== 'maybe') missing.push('meal');
+  if (input.askMeal && !(input.mealPreference ?? '').trim() ) missing.push('meal');
   if (input.askMobile && !(input.mobile ?? '').trim()) missing.push('mobile');
   if (missing.length === 0) return { kind: 'inside', didntReply: false };
   return { kind: 'ask', missing, coupleMarked: status === 'attending' };

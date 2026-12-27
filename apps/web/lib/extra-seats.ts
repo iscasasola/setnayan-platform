@@ -104,7 +104,7 @@ export function plusOneSeatLines(
   }[],
 ): string[] {
   return [...rows]
-    .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.guest_id.localeCompare(b.guest_id))
+    .sort(bySeatOrder)
     .map((r) => {
       if (plusOneHasNoName({ ...r, plus_one_of_guest_id: bringerGuestId })) return 'Awaiting +1 to confirm their name';
       const n = realNameParts(r.first_name, r.last_name);
@@ -130,7 +130,7 @@ export function plusOneSeatPeople<S extends string>(
   }[],
 ): { guestId: string; name: string | null; status: S | 'pending' }[] {
   return [...rows]
-    .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.guest_id.localeCompare(b.guest_id))
+    .sort(bySeatOrder)
     .map((r) => {
       const named = !plusOneHasNoName({ ...r, plus_one_of_guest_id: bringerGuestId });
       const n = realNameParts(r.first_name, r.last_name);
@@ -141,6 +141,14 @@ export function plusOneSeatPeople<S extends string>(
       };
     });
 }
+
+type SeatMoment = { guest_id: string; created_at?: string | null };
+/**
+ * 🔢 THE ORDER OF A GUEST'S SEATS, everywhere: as they were made, then by the row's own key. Seats made in one go share
+ * one moment, and the database then answers them in any order: +1 and +2 changed places on a reload.
+ */
+export const bySeatOrder = (a: SeatMoment, b: SeatMoment): number =>
+  (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.guest_id.localeCompare(b.guest_id);
 
 /** One +1 seat row as the companion readers select it. */
 export type CompanionSeatRow = {
@@ -174,7 +182,7 @@ export function companionNames(
 ): string[] {
   const mine = seats
     .filter((r) => r.plus_one_of_guest_id === bringer.guest_id && r.guest_id !== bringer.guest_id)
-    .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.guest_id.localeCompare(b.guest_id));
+    .sort(bySeatOrder);
   return mine
     .filter((r) => !plusOneHasNoName(r) && r.rsvp_status !== 'declined')
     .map((r) => {
@@ -231,7 +239,7 @@ export function planExtraSeats(want: number, rows: readonly ExtraSeatRow[]): Ext
   // Too many: drop placeholders only, the newest first. With more names than
   // seats every placeholder goes and the named people stay — never a person.
   const surplus = rows.length - target;
-  const newestFirst = [...placeholders].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+  const newestFirst = [...placeholders].sort((a, b) => bySeatOrder(b, a));
   return { ok: true, create: 0, remove: newestFirst.slice(0, surplus).map((r) => r.guest_id), over };
 }
 
@@ -357,7 +365,7 @@ export function bringerSeatsFrom(
   const out: Record<string, BringerSeat[]> = {};
   const seats = guests
     .filter((g) => g.plus_one_of_guest_id)
-    .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
+    .sort(bySeatOrder);
   for (const g of seats) {
     const list = (out[g.plus_one_of_guest_id as string] ??= []);
     const named = !isPlaceholderSeat({ guest_id: g.guest_id, first_name: g.first_name, confirmed_at: null });
@@ -404,7 +412,7 @@ export function seatNumbersAfter(
 export function seatToName(rows: readonly ExtraSeatRow[]): string | null {
   const open = rows
     .filter(isPlaceholderSeat)
-    .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
+    .sort(bySeatOrder);
   return open[0]?.guest_id ?? null;
 }
 
@@ -560,7 +568,7 @@ export function planSeatNames(
   let created = 0;
   const open = [...seats]
     .filter(isPlaceholderSeat)
-    .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
+    .sort(bySeatOrder);
 
   for (const n of names) {
     const own = n.seatId && mine.has(n.seatId) && !used.has(n.seatId) ? n.seatId : null;

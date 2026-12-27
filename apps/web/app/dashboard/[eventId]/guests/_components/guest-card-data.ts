@@ -336,7 +336,8 @@ export async function loadGuestCard(
       .eq('event_id', eventId)
       .eq('plus_one_of_guest_id', guestId)
       .is('deleted_at', null)
-      .order('created_at', { ascending: true }),
+      .order('created_at', { ascending: true })
+      .order('guest_id', { ascending: true }),
     supabase
       .from('event_seat_assignments')
       // 🔴 `table_label`, NOT `label`. There is no `label` column on
@@ -536,7 +537,8 @@ export async function loadGuestCard(
               .eq('event_id', eventId)
               .eq('plus_one_of_guest_id', hostId)
               .is('deleted_at', null)
-              .order('created_at', { ascending: true }),
+              .order('created_at', { ascending: true })
+              .order('guest_id', { ascending: true }),
           ]).then(([{ data: host, error: hostErr }, { data: seatIds, error: seatErr }]) => {
             if (hostErr || seatErr) {
               logQueryError('loadGuestCard.plusOneOf', hostErr ?? seatErr, { eventId, guestId }, 'graceful_degrade');

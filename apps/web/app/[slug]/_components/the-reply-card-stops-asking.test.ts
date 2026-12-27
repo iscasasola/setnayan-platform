@@ -29,7 +29,8 @@ test('2 · a number that is there but too short is told that', () => {
   assert.ok(mobileDigits('0917') > 0);
   assert.equal(mobileDigits('abc'), 0);
   const form = read('reply-form.tsx');
-  assert.match(form, /setMobileNeeded\(mobileDigits\(mobile\.value\) > 0 \? 'short' : 'none'\)/);
+  // Letters count as typed too: told what a number is, never asked to add one as if the box were empty.
+  assert.match(form, /setMobileNeeded\(mobile\.value\.trim\(\) \? 'short' : 'none'\)/);
   assert.match(form, /mobileNeeded === 'short' \? <>\{MOBILE_TOO_SHORT\}\. Your reply has not been saved yet\.<\/>/);
   assert.match(MOBILE_TOO_SHORT, /at least 7 digits/);
 });

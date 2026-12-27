@@ -209,6 +209,7 @@ export async function isInvitedAccount(
   // invited". Here that direction is the safe one, so we fall through to B
   // rather than refusing outright; a hard refusal on a transient error would
   // lock out a legitimate guest mid-event.
+  if (boundErr) console.error('[supabase-error] lib/slug-access.ts · from:event_members.select', boundErr);
   const boundTo = boundErr ? null : ((bound?.[0]?.guest_id as string | undefined) ?? null);
   if (boundTo && (await onTheList(admin, eventId, 'guest_id', [boundTo]))) return true;
 

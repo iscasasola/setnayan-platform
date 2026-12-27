@@ -32,6 +32,7 @@ import { CONFIRMED_VENDOR_STATUSES } from './events';
 import { MAIN_LINE_FACTS, mainLineOf, type PackagePart } from './package-part';
 import { readPackageParts } from './package-part.server';
 import { readRegisteredAfter } from './registered-after';
+import { readLinePayments } from '@/lib/package-line-payments';
 import { createAdminClient } from './supabase/admin';
 
 export type BookedMoney = {
@@ -101,7 +102,7 @@ export async function readBookedMoney(
   let bookingQuery = db
     .from('event_vendors')
     .select(
-      `vendor_id, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, ${MAIN_LINE_FACTS}`,
+      `vendor_id, marketplace_vendor_id, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, event_vendor_package_id, ${MAIN_LINE_FACTS}`,
     )
     .eq('event_id', args.eventId);
   if (args.eventVendorId) bookingQuery = bookingQuery.eq('vendor_id', args.eventVendorId);
@@ -127,6 +128,7 @@ export async function readBookedMoney(
     deposit_decline_reason: string | null;
     deposit_proof_url: string | null;
     package_role: string | null;
+    event_vendor_package_id: string | null;
     archived_at: string | null;
     created_at: string | null;
   }[];
@@ -140,7 +142,7 @@ export async function readBookedMoney(
   let termsUnreadable = false;
   // ⚡ The accepted quote and the ledger each need only the booking — asked together (speed pass 2026-11-14; was one
   // after the other). Each keeps its own refusal branch below, unchanged.
-  const [quoteRead, { data: payRows, error: payErr }, registered, parts] = await Promise.all([
+  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines] = await Promise.all([
     booking.marketplace_vendor_id
       ? db
           .from('vendor_proposals')
@@ -161,6 +163,8 @@ export async function readBookedMoney(
     readRegisteredAfter(db, { vendorIds: [booking.vendor_id] }),
     // Only a covered row can be part of one. The row above is already this reader's own.
     booking.package_role === 'covered' ? readPackageParts(createAdminClient(), { vendorIds: [booking.vendor_id] }) : new Map<string, PackagePart>(),
+    // 📦 What was logged on the lines its package covers counts here.
+    readLinePayments<PaymentLedgerRow & { vendor_id: string }>(db, booking, 'payment_id, amount_php, paid_at, method'),
   ]);
   if (quoteRead) {
     const { data: quoteRows, error: quoteErr } = quoteRead;
@@ -178,8 +182,8 @@ export async function readBookedMoney(
   // `payErr`, so the history renders "we couldn't load your payments" and
   // never the "no payments recorded yet" sentence.
   let historyRows: PaymentLedgerRow[] | null = null;
-  if (payErr) {
-    console.error('[readBookedMoney] ledger read refused', payErr.message, { event_id: args.eventId });
+  if (payErr || fromLines === null) {
+    console.error('[readBookedMoney] ledger read refused', payErr?.message ?? 'the lines of the package', { event_id: args.eventId });
   } else {
     const pays = (payRows ?? []) as (PaymentLedgerRow & {
       payment_id: string;
@@ -188,7 +192,7 @@ export async function readBookedMoney(
     })[];
     // 🚫 The first payment's "Not received" stands on the BOOKING (`deposit_declined_at`), never on its row: the history is
     // told, or it goes on reading "Awaiting their confirmation" under "Hasn't reached them" (walk, 24 Dec 2026).
-    historyRows = pays.map((p) =>
+    historyRows = [...pays, ...fromLines].sort((a, b) => (a.paid_at ?? '').localeCompare(b.paid_at ?? '')).map((p) =>
       p.is_deposit_record === true && !p.vendor_confirmed_at && booking.deposit_declined_at
         ? { ...p, payment_refused_at: p.payment_refused_at ?? booking.deposit_declined_at }
         : p,
@@ -204,7 +208,7 @@ export async function readBookedMoney(
       // The two saves (`recordDeposit`, the payments log) leave it out the same way.
       count: pays.filter((p) => !p.payment_refused_at).length,
       // 🚫 A payment the shop says never arrived pays for nothing: the instalment it was for is still the next one.
-      paidCentavos: pays.reduce((sum, p) => sum + (p.payment_refused_at ? 0 : c(p.amount_php)), 0),
+      paidCentavos: [...pays, ...fromLines].reduce((sum, p) => sum + (p.payment_refused_at ? 0 : c(p.amount_php)), 0),
       recordedFirstCentavos: first.length > 0 ? first.reduce((s, p) => s + c(p.amount_php), 0) : null,
     };
   }

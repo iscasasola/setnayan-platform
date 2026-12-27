@@ -73,7 +73,7 @@ export type InboxRow = {
   /** 👥 The other side's other names, for the search only (`InboxSearchRow.names`, CHAT-16). Never drawn. */
   names?: string | null;
   /** Archive / unarchive — the shipped per-row form, drawn by the page. */
-  archive: ReactNode;
+  archive: ReactNode | null;
   /** The row opens a picked page (`PickedShell`) over this list — its tap is recorded for the rise and the reverse. */
   opensPicked?: boolean;
   /** 🚦 Lane B's `needsYouLevel()` for this row's client — absent/null draws no dot (never a guessed one). */
@@ -183,28 +183,7 @@ export function ChatInbox({
   const renderRow = (r: InboxRow) => {
     const isOpen = Boolean(r.paneHref) && pathname === r.paneHref;
     const unread = r.unread && !isOpen;
-    return r.left && join ? (
-      <LeftChatRow key={r.threadId} threadId={r.threadId} href={r.href} name={r.name} logoUrl={r.logoUrl} preview={r.preview} timeLabel={r.timeLabel} left={r.left} join={join} />
-    ) : (
-    <li
-      key={r.threadId}
-      data-inbox-row={unread ? 'unread' : 'read'}
-      {...(r.needsYou ? { 'data-inbox-needs-you': r.needsYou } : {})}
-      {...(isOpen ? { 'data-open-row': '', 'data-open-current': '' } : {})}
-    >
-      {/* 👆 TAP OPENS, SWIPE LEFT REMOVES (owner 4 Nov, app-wide; CHAT-17, W1 walk 16 Nov 2026): the ONE swipe
-          (`SwipeToDelete`); on a chat, remove = archive (unarchive in the Archived group) — the row's own shipped form,
-          submitted. On a computer the word shows on hover, as on every list. */}
-      <SwipeToDelete
-        label={`${r.archived ? 'Unarchive' : 'Archive'} ${r.name}`}
-        word={r.archived ? 'Unarchive' : 'Archive'}
-        icon={r.archived ? ArchiveRestore : Archive}
-        radiusClass="rounded-none"
-        onDelete={(close) => {
-          document.querySelector<HTMLFormElement>(`[data-row-archive="${r.threadId}"] form`)?.requestSubmit();
-          close();
-        }}
-      >
+    const line = (
       <div className="flex items-center">
       <Link
         href={r.href}
@@ -250,11 +229,41 @@ export function ChatInbox({
         {unread ? <span aria-label="Unread" className="h-3 w-3 shrink-0 rounded-full bg-sn-accent" /> : null}
       </Link>
       </div>
+    );
+    return r.left && join ? (
+      <LeftChatRow key={r.threadId} threadId={r.threadId} href={r.href} name={r.name} logoUrl={r.logoUrl} preview={r.preview} timeLabel={r.timeLabel} left={r.left} join={join} />
+    ) : (
+    <li
+      key={r.threadId}
+      data-inbox-row={unread ? 'unread' : 'read'}
+      {...(r.needsYou ? { 'data-inbox-needs-you': r.needsYou } : {})}
+      {...(isOpen ? { 'data-open-row': '', 'data-open-current': '' } : {})}
+    >
+      {/* 👆 TAP OPENS, SWIPE LEFT REMOVES (owner 4 Nov, app-wide; CHAT-17, W1 walk 16 Nov 2026): the ONE swipe
+          (`SwipeToDelete`); on a chat, remove = archive (unarchive in the Archived group) — the row's own shipped form,
+          submitted. On a computer the word shows on hover, as on every list. */}
+      {r.archive ? (
+      <SwipeToDelete
+        label={`${r.archived ? 'Unarchive' : 'Archive'} ${r.name}`}
+        word={r.archived ? 'Unarchive' : 'Archive'}
+        icon={r.archived ? ArchiveRestore : Archive}
+        radiusClass="rounded-none"
+        onDelete={(close) => {
+          document.querySelector<HTMLFormElement>(`[data-row-archive="${r.threadId}"] form`)?.requestSubmit();
+          close();
+        }}
+      >
+        {line}
       </SwipeToDelete>
+      ) : (
+        line
+      )}
       {/* The shipped per-row archive form — the swipe's Archive submits it; no always-on icon beside the row. */}
-      <div hidden data-row-archive={r.threadId}>
-        {r.archive}
-      </div>
+      {r.archive ? (
+        <div hidden data-row-archive={r.threadId}>
+          {r.archive}
+        </div>
+      ) : null}
     </li>
     );
   };

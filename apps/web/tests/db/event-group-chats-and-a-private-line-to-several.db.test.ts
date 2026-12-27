@@ -257,6 +257,37 @@ test('General never takes a supplier; a host adds the coordinator; a guest and a
   assert.deepEqual(await bodies(w.coordinator, g), ['Tita Lu is here']);
 });
 
+/** A helper with a seat of their own: on the event beside the hosts, holding what the hosts opened. */
+async function helper(eventId: string, name: string, role: string, access: string): Promise<string> {
+  const uid = await newUser(name);
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1,$2,'coordinator')`, [eventId, uid]);
+  await db.query(
+    `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at)
+     VALUES ($1,$2,$3,jsonb_build_object('access_level',$4::text,'areas',jsonb_build_object('guest_list','edit','vendors','edit')),NOW())
+     ON CONFLICT (event_id, user_id) DO UPDATE
+       SET role_subtype = EXCLUDED.role_subtype, permissions_json = EXCLUDED.permissions_json, accepted_at = NOW(), removed_at = NULL`,
+    [eventId, uid, role, access],
+  );
+  return uid;
+}
+
+test('the hosts and their coordinator add people; a helper with a seat of their own reads, writes and adds nobody', async () => {
+  const w = await newWorld();
+  const looker = await helper(w.eventId, 'Iya', 'viewer', 'limited');
+  const editor = await helper(w.eventId, 'Jun', 'family_helper', 'limited');
+  const planner = await helper(w.eventId, 'Bea', 'wedding_planner_external', 'full');
+  const g = await openGeneral(w);
+  const add = (uid: string, who: string) => rpc(uid, `SELECT public.chat_group_add($1,$2) AS r`, [g, [who]]);
+  assert.equal(await rpc(w.hostA, `SELECT public.chat_group_add($1,$2) AS r`, [g, [looker, editor, planner]]), 'added');
+
+  for (const h of [looker, editor]) {
+    assert.equal(await add(h, w.coordinator), 'not_allowed');
+    await say(h, g, w.eventId, 'I can help on Saturday');
+    assert.ok((await bodies(h, g)).includes('I can help on Saturday'), 'put in a chat, they still read and write there');
+  }
+  assert.equal(await add(planner, w.coordinator), 'added');
+});
+
 test('a host makes a group with suppliers and guests; only hosts make one', async () => {
   const w = await newWorld();
   const err = await attempt(w.coordinator, () =>

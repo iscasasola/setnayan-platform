@@ -79,3 +79,56 @@ export async function readInChunks<Row>(
   }
   return { rows, error: null };
 }
+
+/** One page's answer, as PostgREST gives it with `{ count: 'exact' }`. */
+type KeyedPage = { data: unknown[] | null; error: { message: string } | null; count?: number | null };
+
+/**
+ * Read EVERY row of a list that may CHANGE while it is read, page by page behind a unique key.
+ *
+ * `readAllPages` counts places: when a row before its place goes, the next page starts one too late and skips a row the
+ * server still has. Here every page asks for the rows AFTER the last key it was given, so a row that stays is never
+ * skipped. Order the query by `key`, filter `.gt(key, after)` when `after` is given, and pass `{ count: 'exact' }`: the
+ * count is then what is left, and the page that carries all of it is the last one. An ordinary list is one request.
+ *
+ * `complete: false` = the end was not reached. The caller says so or stops; it never uses `rows` as the whole list.
+ */
+export async function readAllByKey<Row>(
+  key: string & keyof Row,
+  fetchPage: (after: string | null, size: number) => PromiseLike<KeyedPage>,
+  opts?: { pageSize?: number; maxPages?: number },
+): Promise<{ rows: Row[]; error: { message: string } | null; complete: boolean }> {
+  const size = Math.max(1, opts?.pageSize ?? 1000);
+  const maxPages = Math.max(1, opts?.maxPages ?? 200);
+  const rows: Row[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < maxPages; page += 1) {
+    const { data, error, count } = await fetchPage(after, size);
+    if (error) return { rows, error, complete: false };
+    const batch = (data ?? []) as Row[];
+    for (const r of batch) rows.push(r);
+    if (typeof count !== 'number') return { rows, error: null, complete: false };
+    if (batch.length >= count) return { rows, error: null, complete: true };
+    const last = batch.at(-1)?.[key];
+    if (typeof last !== 'string' || last === after) return { rows, error: null, complete: false };
+    after = last;
+  }
+  return { rows, error: null, complete: false };
+}
+
+/** `readAllByKey` for a list of ids that may be too long for one address: one part of the ids at a time. */
+export async function readAllByKeyFor<Row>(
+  ids: readonly string[],
+  key: string & keyof Row,
+  fetchPage: (part: string[], after: string | null, size: number) => PromiseLike<KeyedPage>,
+): Promise<{ rows: Row[]; error: { message: string } | null; complete: boolean }> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  const rows: Row[] = [];
+  for (let i = 0; i < unique.length; i += IN_LIST_CHUNK) {
+    const part = unique.slice(i, i + IN_LIST_CHUNK);
+    const read = await readAllByKey<Row>(key, (after, size) => fetchPage(part, after, size));
+    for (const r of read.rows) rows.push(r);
+    if (!read.complete) return { rows, error: read.error, complete: false };
+  }
+  return { rows, error: null, complete: true };
+}

@@ -132,7 +132,7 @@ test('MeasuredGuests.stats follows the rows; an unread list is flagged, not zero
   const stub = (rows: unknown[], error: unknown = null) => {
     const chain: unknown = new Proxy(
       {},
-      { get: (_t, prop) => (prop === 'then' ? (res: (v: unknown) => void) => res({ data: rows, error }) : () => chain) },
+      { get: (_t, prop) => (prop === 'then' ? (res: (v: unknown) => void) => res({ data: rows, error, count: rows.length }) : () => chain) },
     );
     return { from: () => chain } as never;
   };

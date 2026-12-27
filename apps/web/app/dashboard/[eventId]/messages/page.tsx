@@ -33,6 +33,7 @@ import { fetchCoupleThreads, formatChatTimestamp } from '@/lib/chat';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ThreadListAvatar } from '@/app/_components/chat/thread-list-card';
+import { limitedHelperRefusal } from '@/lib/host-gate';
 import { ThreadArchiveToggle } from '@/app/_components/chat/thread-archive-toggle';
 import { readClosedChatsWords } from '@/lib/closed-chats.server';
 import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
@@ -85,6 +86,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   const threadIds = threads.map((t) => t.thread_id);
   const returnTo = `/dashboard/${eventId}/messages`;
   // 🔒 No chat at all: are they closed to this person, and by what? (Asked only then.)
+  const archiveRead = limitedHelperRefusal(eventId, 'vendors');
   const closedRead = threads.length === 0 ? readClosedChatsWords(supabase, eventId, user.id).catch(() => null) : Promise.resolve(null);
 
   // ── Who the couple can start a conversation with: the suppliers on Your
@@ -250,6 +252,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   const unreadCount = coupleUnreadCount(unread, threads);
 
   const eventRes = await eventRowRead;
+  const mayArchive = (await archiveRead) === null;
   if (eventRes.error) {
     logQueryError('CoupleMessagesPage.event', eventRes.error, { event_id: eventId }, 'graceful_degrade');
   }
@@ -284,7 +287,8 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
       unread: r.unread,
       eventLine,
       archived: archivedRow,
-      archive: <ThreadArchiveToggle threadId={r.threadId} returnTo={returnTo} archived={archivedRow} />,
+      // Whoever may not change Suppliers puts no chat away; one they put away before still comes back.
+      archive: mayArchive || archivedRow ? <ThreadArchiveToggle threadId={r.threadId} returnTo={returnTo} archived={archivedRow} /> : null,
       // 🖥 From 701 the row opens its thread beside this list (`ChatPanes`), never the picked page over it.
       paneHref: `/dashboard/${eventId}/messages/${r.threadId}`,
       // 🚦 TODO(Build 3 · Lane B): `needsYou: needsYouLevel(...)` — the one rule; no row guesses a level meanwhile.

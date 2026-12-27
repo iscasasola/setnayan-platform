@@ -67,7 +67,7 @@ test('computeGuestStats leaves a guest who passed away out of every number', () 
 test('the guest list reads the LIVING list by default; only the roster and the desk registry list them', () => {
   const guests = read('lib/guests.ts');
   const fetch = guests.slice(guests.indexOf('export async function fetchGuestsByEventMeasured'));
-  assert.match(fetch.slice(0, 1200), /if \(!opts\.includePassedAway\) q = q\.eq\(PASSED_AWAY, false\);/);
+  assert.match(fetch.slice(0, 1500), /if \(!opts\.includePassedAway\) q = q\.eq\(PASSED_AWAY, false\);/);
   const count = guests.slice(guests.indexOf('export async function countGuestsByEvent'));
   assert.match(count.slice(0, 800), /\.eq\(PASSED_AWAY, false\)/, 'the sidebar guest total counts a guest who passed away');
 

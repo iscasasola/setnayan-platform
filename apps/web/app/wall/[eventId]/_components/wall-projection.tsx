@@ -10,6 +10,9 @@
  * tick even if the broadcast was missed). On a network drop the collage
  * freezes on the last good frame (never whites out) with an amber dot;
  * wake-lock (best-effort) keeps the venue screen alive.
+ *
+ * A REMOVED SCREEN GOES DARK (27 Dec 2026), as the hall screen does: only our own server's "no" (`wallSaysNo`) ends the
+ * picture, and with it the timers and the channel. No answer, or a read that failed on our side, still freezes.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -22,9 +25,11 @@ import {
   type WallTile,
   type WallTileLayout,
   wallMosaicColumns,
+  wallSaysNo,
 } from '@/lib/live-wall-logic';
 import { HeroMonogram } from '@/app/_components/hero-monogram';
 import type { HeroMonogramData } from '@/lib/hero-monogram-data';
+import { actionButtonClass } from '@/components/action-button';
 import { formatCount } from '@/lib/format-number';
 
 const NUDGE_POLL_MS = 12_000;
@@ -35,13 +40,7 @@ const MAX_DOM_TILES = 60;
 
 type Conn = 'live' | 'reconnecting' | 'offline';
 
-export function WallProjection({
-  eventId,
-  initial,
-  mono,
-  photoCount,
-  tileLayout,
-}: {
+type WallProps = {
   eventId: string;
   initial: WallSnapshot;
   /** The couple's mark (resolved server-side), or null. Shown on the teaser
@@ -52,7 +51,28 @@ export function WallProjection({
   photoCount: number;
   /** Which tile layout the couple chose (owner 2026-07-08 · D5). */
   tileLayout: WallTileLayout;
-}) {
+};
+
+export function WallProjection(props: WallProps) {
+  const [removed, setRemoved] = useState(false);
+  const onRemoved = useCallback(() => setRemoved(true), []);
+  return removed ? <Removed eventId={props.eventId} /> : <WallPicture {...props} onRemoved={onRemoved} />;
+}
+
+function Removed({ eventId }: { eventId: string }) {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center bg-ink px-8 text-center text-cream">
+      <h1 className="text-4xl font-semibold tracking-tight">This screen was disconnected</h1>
+      <p className="mt-4 max-w-lg text-lg text-cream/60">Ask for a new code to connect it again.</p>
+      {/* A whole load on purpose: the page asks the server again and draws the code's own screen. */}
+      <a href={`/wall/${eventId}`} className={actionButtonClass('brand', { main: true, extra: 'mt-8' })}>
+        Enter a new code
+      </a>
+    </main>
+  );
+}
+
+function WallPicture({ eventId, initial, mono, photoCount, tileLayout, onRemoved }: WallProps & { onRemoved: () => void }) {
   const [tiles, setTiles] = useState<WallTile[]>(initial.tiles);
   const [count, setCount] = useState(initial.count);
   const [mode, setMode] = useState(initial.mode);
@@ -83,7 +103,10 @@ export function WallProjection({
       try {
         const since = full ? '' : `?since=${encodeURIComponent(cursorRef.current)}`;
         const res = await fetch(`/api/wall/${eventId}/feed${since}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error(String(res.status));
+        if (!res.ok) {
+          if (wallSaysNo(res.status, await res.json().catch(() => null))) return onRemoved();
+          throw new Error(String(res.status));
+        }
         const snap = (await res.json()) as WallSnapshot;
         applySnapshot(snap, full);
         failsRef.current = 0;
@@ -94,7 +117,7 @@ export function WallProjection({
         // Freeze on the last good collage — never white out.
       }
     },
-    [applySnapshot, eventId],
+    [applySnapshot, eventId, onRemoved],
   );
 
   // Reconcile timers — the guaranteed path (cron-free, single long-lived page).

@@ -136,6 +136,7 @@ export async function loadPaySheet(input: {
           : null,
       depositRecordedAt: money.deposit.recordedAt,
       depositAcknowledgedAt: money.deposit.acknowledgedAt,
+      dayHeld: money.deposit.dayHeld,
       depositProofUrl: money.deposit.proofUrl,
       depositDeclinedAt: money.deposit.declinedAt,
       depositDeclineReason: money.deposit.declineReason,

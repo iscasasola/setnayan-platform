@@ -33,6 +33,7 @@ import { MAIN_LINE_FACTS, mainLineOf, type PackagePart } from './package-part';
 import { readPackageParts } from './package-part.server';
 import { readRegisteredAfter } from './registered-after';
 import { readLinePayments } from '@/lib/package-line-payments';
+import { bookingDayHeld } from '@/lib/schedule-pools';
 import { createAdminClient } from './supabase/admin';
 
 export type BookedMoney = {
@@ -47,6 +48,8 @@ export type BookedMoney = {
     acknowledgedAt: string | null;
     declinedAt: string | null;
     declineReason: string | null;
+    /** 📅 A live seat in the shop's calendar holds this booking's day. False when it does not, or could not be read: only a day that IS held is said to be. */
+    dayHeld: boolean;
     /**
      * The couple's receipt as a SHORT-LIVED SIGNED LINK, or null.
      *
@@ -142,7 +145,7 @@ export async function readBookedMoney(
   let termsUnreadable = false;
   // ⚡ The accepted quote and the ledger each need only the booking — asked together (speed pass 2026-11-14; was one
   // after the other). Each keeps its own refusal branch below, unchanged.
-  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines] = await Promise.all([
+  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines, dayHeld] = await Promise.all([
     booking.marketplace_vendor_id
       ? db
           .from('vendor_proposals')
@@ -165,6 +168,8 @@ export async function readBookedMoney(
     booking.package_role === 'covered' ? readPackageParts(createAdminClient(), { vendorIds: [booking.vendor_id] }) : new Map<string, PackagePart>(),
     // 📦 What was logged on the lines its package covers counts here.
     readLinePayments<PaymentLedgerRow & { vendor_id: string }>(db, booking, 'payment_id, amount_php, paid_at, method'),
+    // The booking above is already this reader's own; a coordinator's session reads no seats.
+    booking.deposit_recorded_at ? bookingDayHeld(createAdminClient(), { eventId: args.eventId, eventVendorId: booking.vendor_id, packageBookingId: booking.event_vendor_package_id }) : false,
   ]);
   if (quoteRead) {
     const { data: quoteRows, error: quoteErr } = quoteRead;
@@ -246,6 +251,7 @@ export async function readBookedMoney(
       acknowledgedAt: booking.deposit_acknowledged_at,
       declinedAt: booking.deposit_declined_at,
       declineReason: booking.deposit_decline_reason,
+      dayHeld,
       proofUrl: await depositProofDisplayUrl(booking.deposit_proof_url, args.eventId).catch(
         () => null,
       ),

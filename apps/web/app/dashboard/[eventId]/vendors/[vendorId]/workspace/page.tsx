@@ -2074,6 +2074,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           vendorName={displayName}
           depositRecordedAt={ev.deposit_recorded_at}
           depositAcknowledgedAt={ev.deposit_acknowledged_at}
+          dayHeld={bookedMoney.deposit?.dayHeld === true}
           depositProofUrl={depositProofUrl}
           depositDeclinedAt={depositRefusal?.declinedAt ?? null}
           depositDeclineReason={depositRefusal?.reason ?? null}

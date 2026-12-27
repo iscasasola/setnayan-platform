@@ -34,6 +34,8 @@ export type PaySheetData = {
   quoteSchedule: { label: string; dueText: string; amountCentavos: number }[] | null;
   depositRecordedAt: string | null;
   depositAcknowledgedAt: string | null;
+  /** 📅 A live seat in the shop's calendar holds the day. */
+  dayHeld: boolean;
   depositProofUrl: string | null;
   depositDeclinedAt: string | null;
   depositDeclineReason: string | null;

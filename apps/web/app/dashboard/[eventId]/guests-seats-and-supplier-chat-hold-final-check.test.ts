@@ -55,7 +55,7 @@ test('A2-G4: the stored payment notes read as "reservation fee" and "supplier"; 
   const lock = 'Downpayment (lock · awaiting ' + 'vendor confirmation)';
   const held = 'Deposit (date held · awaiting ' + 'vendor confirmation)';
   assert.equal(paymentNoteWords(lock), 'Reservation fee · waiting for the supplier to confirm');
-  assert.equal(paymentNoteWords(held), 'Reservation fee · date held · waiting for the supplier to confirm');
+  assert.equal(paymentNoteWords(held), 'Reservation fee · waiting for the supplier to confirm');
   assert.equal(paymentNoteWords('Paid the band in cash'), 'Paid the band in cash');
   assert.match(
     src('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx'),

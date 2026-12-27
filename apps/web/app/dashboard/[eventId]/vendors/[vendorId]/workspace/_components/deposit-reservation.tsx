@@ -72,6 +72,8 @@ type Props = {
   vendorName: string;
   depositRecordedAt: string | null;
   depositAcknowledgedAt: string | null;
+  /** 📅 A live seat holds the day. Only then is the date said to be held. */
+  dayHeld: boolean;
   depositProofUrl: string | null;
   /** When the supplier said the recorded deposit never reached them. */
   depositDeclinedAt: string | null;
@@ -139,6 +141,7 @@ export function DepositReservation({
   vendorName,
   depositRecordedAt,
   depositAcknowledgedAt,
+  dayHeld,
   depositProofUrl,
   depositDeclinedAt,
   depositDeclineReason,
@@ -388,7 +391,7 @@ export function DepositReservation({
           {notBookedYet
             ? `Accepting a quote is not a booking. Pay ${vendorName} once they confirm it. Setnayan never holds your money.`
             : recorded
-            ? `First payment recorded ${fmtDate(depositRecordedAt)} — your date is held on ${vendorName}’s schedule.`
+            ? `First payment recorded ${fmtDate(depositRecordedAt)}${dayHeld ? ` — your date is held on ${vendorName}’s schedule` : ''}.`
             : `Pay ${vendorName} directly, then record it here to hold your date on their schedule while they confirm. Setnayan never holds your money — this is your own record.`}
         </InfoTip>
 
@@ -414,7 +417,7 @@ export function DepositReservation({
         </p>
       ) : recorded ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
-          <b className="block text-[15px] font-semibold text-ink">First payment · your date is held</b>
+          <b className="block text-[15px] font-semibold text-ink">{dayHeld ? 'First payment · your date is held' : 'First payment recorded'}</b>
           {acked
             ? `Confirmed by ${vendorName} on ${fmtDate(depositAcknowledgedAt)}.`
             : declined

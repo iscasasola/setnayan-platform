@@ -185,6 +185,7 @@ export function PaySheet({
                 vendorName={vendorName}
                 depositRecordedAt={state.data.depositRecordedAt}
                 depositAcknowledgedAt={state.data.depositAcknowledgedAt}
+                dayHeld={state.data.dayHeld}
                 depositProofUrl={state.data.depositProofUrl}
                 depositDeclinedAt={state.data.depositDeclinedAt}
                 depositDeclineReason={state.data.depositDeclineReason}

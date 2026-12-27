@@ -37,7 +37,9 @@ export async function readAllPages(
     if (typeof reported === 'number') total = reported;
     const batch = got ?? [];
     rows.push(...batch);
-    if (total !== null && rows.length >= total) return { rows, error: null, complete: true };
+    // No count, no proof: every further page would be asked for nothing. One request, and it is said.
+    if (total === null) return { rows, error: null, complete: false };
+    if (rows.length >= total) return { rows, error: null, complete: true };
     // No progress and the count not reached: a cap of zero, or the table moved
     // under us. Either way this is not the end, and saying so is the point.
     if (batch.length === 0) return { rows, error: null, complete: false };

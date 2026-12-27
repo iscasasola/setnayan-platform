@@ -269,7 +269,16 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const hits = STORE[path]!.filter((r) => matches(r, url.searchParams)).map((r) => project(r, url.searchParams.get('select') ?? '*'));
     body = single ? (hits[0] ?? null) : hits;
   }
-  return new Response(JSON.stringify(body), { status: method === 'POST' ? 201 : 200, headers: { 'content-type': 'application/json' } });
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  // Like PostgREST: one window of a list, and how many rows there are when the reader asks.
+  if (method === 'GET' && Array.isArray(body)) {
+    const total = body.length;
+    const from = Number(url.searchParams.get('offset') ?? 0);
+    body = body.slice(from, from + Number(url.searchParams.get('limit') ?? 1000));
+    const given = (body as unknown[]).length;
+    if (new Headers(init?.headers).get('prefer')?.includes('count=exact')) headers['content-range'] = `${given ? `${from}-${from + given - 1}` : '*'}/${total}`;
+  }
+  return new Response(JSON.stringify(body), { status: method === 'POST' ? 201 : 200, headers });
 }) as typeof fetch;
 
 /** A stable fingerprint of what a view returned — so a run can be compared with another tree's. */

@@ -78,6 +78,9 @@ const HOUR = 3_600_000;
 const CHROME_UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36';
 const SAFARI_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
+/** 🧩 The webpack runtime's own file of a build (`B1` → `…/webpack-00000000b1.js`). */
+const runtimeOf = (build: string) => `/_next/static/chunks/webpack-00000000${build.toLowerCase()}.js`;
+
 type Keyish = string | { url: string };
 /** A value from inside the vm, as plain data (another realm's arrays are not deep-equal to ours). */
 const plain = <T,>(v: T): T => JSON.parse(JSON.stringify(v ?? null));
@@ -92,6 +95,7 @@ function boot(o: { ua?: string; host?: string } = {}) {
     return {
       match: async (k: Keyish) => s!.get(new URL(keyOf(k), origin).href)?.clone(),
       put: async (k: Keyish, res: Response) => {
+        if (server.full && (server.full === 'all' || name.startsWith('setnayan-static-immutable'))) throw new DOMException('no room', 'QuotaExceededError');
         s!.set(new URL(keyOf(k), origin).href, new Response(await res.arrayBuffer(), { status: res.status, headers: res.headers }));
       },
       delete: async (k: Keyish) => s!.delete(new URL(keyOf(k), origin).href),
@@ -141,6 +145,10 @@ function boot(o: { ua?: string; host?: string } = {}) {
     forwards: new Set<string>(),
     missing: new Set<string>(),
     /** 📣 The announcement card's answer. */
+    /** 🧩 Pages name the webpack runtime of the build they are from; `lost` code files answer 404; `full` = no room left. */
+    runtime: false,
+    lost: new Set<string>(),
+    full: false as boolean | 'all',
     announcement: 'Phones down — the ceremony is starting' as string | null,
   };
   const navigator = { onLine: true, userAgent: o.ua ?? CHROME_UA };
@@ -161,6 +169,11 @@ function boot(o: { ua?: string; host?: string } = {}) {
       server.sent.push(url.pathname + url.search);
       if (server.down) throw new TypeError('Failed to fetch');
       if (url.pathname.startsWith('/_next/static/')) {
+        if (server.lost.has(url.pathname)) {
+          const gone = new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
+          Object.defineProperty(gone, 'type', { value: 'basic' });
+          return gone;
+        }
         const res = new Response(`code ${url.pathname}`, { status: 200, headers: { 'Content-Type': 'application/javascript' } });
         Object.defineProperty(res, 'type', { value: 'basic' });
         return res;
@@ -204,6 +217,7 @@ function boot(o: { ua?: string; host?: string } = {}) {
         const seal = g && !server.unsealed ? `<div data-hub-saved="" data-sn-copy-viewer="${server.viewer}" hidden></div>` : '';
         const html = `<html><body data-build="${server.build}" data-viewer="${server.viewer}">${address}` + seal +
           (version ? `<div data-schedule-saved="" data-sn-copy-version="${version}"></div>` : '') +
+          (server.runtime ? `<script src="${runtimeOf(server.build)}?dpl=dpl_${server.build}"></script>` : '') +
           `<script src="/_next/static/chunks/app-${server.build}-0123456789abcdef.js?dpl=dpl_${server.build}"></script></body></html>`;
         return done(new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
       };
@@ -1152,17 +1166,195 @@ test('M7 · no early note when a first page is not kept, or when the page names 
 
 test('M7 · the page says "Saved" on the early note only after Cache Storage holds the pages — never on the worker’s word', () => {
   const hook = stripComments(readFileSync(HOOK, 'utf8'));
+  // 🧩 …and, last, the files that arrived after the page: "saved" needs the worker's word that every one is there.
+  assert.match(hook, /const ok = Boolean\(answer\?\.ok\) && Boolean\(code\?\.ok\) && gotPieces && kept\.savedAt !== null && !kept\.stale;/);
   // The early note is not the answer: the save keeps waiting for the final message.
   assert.match(hook, /if \(answer\?\.first === true\) \{\s*onFirst\?\.\(answer as FirstAnswer\);\s*return;\s*\}/);
   // On the note, the registry (this version) AND each page's own entry are read before the mark moves.
   assert.match(
     hook,
-    /const kept = await readKept\(viewer, eventId, firstPaths, version\);\s*if \(kept\.savedAt === null \|\| kept\.stale \|\| !\(await pagesHeld\(firstPaths\)\) \|\| settled\) return;\s*setSavedAt\(kept\.savedAt\);\s*setStale\(false\);\s*setNow\(Date\.now\(\)\);\s*setPhase\('saved'\);/,
+    /const kept = await readKept\(viewer, eventId, firstPaths, version\);\s*if \(kept\.savedAt === null \|\| !\(await keepLoadedCode\(viewer, eventId\)\)\?\.ok\) return;\s*if \(kept\.savedAt === null \|\| kept\.stale \|\| !\(await pagesHeld\(firstPaths\)\) \|\| settled\) return;\s*setSavedAt\(kept\.savedAt\);\s*setStale\(false\);\s*setNow\(Date\.now\(\)\);\s*setPhase\('saved'\);/,
   );
   assert.match(hook, /await cache\.match\(new URL\(p, window\.location\.origin\)\.href\)/, 'pagesHeld no longer reads each page’s entry');
   // A note landing after the final answer never overrides it.
-  assert.match(hook, /settled = true;\s*const kept = await readKept\(viewer, eventId, key\.split\('\|'\), version\);/);
+  assert.match(hook, /const code = answer\?\.ok \? await keepLoadedCode\(viewer, eventId\) : null;\s*settled = true;\s*const kept = await readKept\(viewer, eventId, key\.split\('\|'\), version\);/);
   assert.match(hook, /\.\.\.\(firstPaths\.length \? \{ first: firstPaths \} : \{\}\)/);
   const mark = readFileSync(path.join(import.meta.dirname, '_components', 'offline-ready', 'hub-saved-mark.tsx'), 'utf8');
   assert.match(mark, /first: guestHubFirstPaths\(base\),/, 'the guest’s hub mark no longer names the pages it is on');
+});
+
+// ── 🧩 A saved page is saved whole (27 Dec 2026) ────────────────────────────────────────────────────────────────────
+
+const codeKept = (w: ReturnType<typeof boot>) => [...(w.stores.get('setnayan-static-immutable-v1')?.keys() ?? [])].map((u) => new URL(u).pathname);
+const appCode = (build: string) => `/_next/static/chunks/app-${build}-0123456789abcdef.js`;
+const LATE = '/_next/static/chunks/97254-5c97ffa0.js';
+
+test('🧩 the files that arrive after the page are kept when it names them — and the answer is what the cache holds', async () => {
+  const w = guestWorker();
+  await hubSave(w);
+  assert.ok(!codeKept(w).includes(LATE), 'the late file is named by no page: this test would prove nothing');
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: [`${LATE}?dpl=dpl_B1`, appCode('B1')] }))?.ok, true);
+  assert.ok(codeKept(w).includes(LATE));
+  // Asked with the deploy that has it, and answered with no signal afterwards.
+  assert.ok(w.server.sent.includes(`${LATE}?dpl=dpl_B1`), 'the file was asked for without its deploy');
+  w.server.down = true;
+  const r = await w.dispatch('fetch', { request: { method: 'GET', url: `${ORIGIN}${LATE}?dpl=dpl_B1`, destination: 'script', mode: 'no-cors', referrer: '', headers: new Headers() } });
+  assert.equal(await r.response?.text(), `code ${LATE}`);
+  // One that cannot be had, nothing named, or no signal: never "ok".
+  const other = '/_next/static/chunks/14723-651f03e2.js';
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: [LATE, other] }))?.ok, false, 'no signal');
+  w.server.down = false;
+  w.server.lost.add(other);
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: [LATE, other] }))?.ok, false, 'a file the server does not have');
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: [] }))?.ok, false);
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: ['/api/me', 'https://elsewhere.test/_next/static/chunks/a-0123456789.js'] }))?.ok, false);
+  assert.ok(!w.server.sent.includes('/api/me'), 'only build files are ever asked for');
+});
+
+test('🧩 a page whose code did not all arrive is not a copy: the save says so, and the older whole copy stays', async () => {
+  const w = guestWorker();
+  assert.equal((await hubSave(w))?.ok, true);
+  w.server.build = 'B2';
+  w.server.lost.add(appCode('B2'));
+  assert.equal((await hubSave(w, HUB_PAGES, { force: true }))?.ok, false, 'a copy missing its code was called saved');
+  w.server.down = true;
+  assert.match((await w.nav(BASE)).body ?? '', /data-build="B1"/, 'the whole copy was replaced by one that cannot open');
+  assert.ok(codeKept(w).includes(appCode('B1')), 'the older copy lost its code');
+  // The new files are there: the new copy is in, whole.
+  w.server.down = false;
+  w.server.lost.clear();
+  assert.equal((await hubSave(w, HUB_PAGES, { force: true }))?.ok, true);
+  w.server.down = true;
+  assert.match((await w.nav(BASE)).body ?? '', /data-build="B2"/);
+  assert.ok(codeKept(w).includes(appCode('B2')));
+});
+
+test('🧩 a page opened with signal replaces its copy only when its code came too', async () => {
+  const w = guestWorker();
+  await hubSave(w);
+  w.server.build = 'B2';
+  w.server.lost.add(appCode('B2'));
+  assert.match((await w.nav(BASE)).body ?? '', /data-build="B2"/, 'with signal the page is the network’s, always');
+  w.server.down = true;
+  assert.match((await w.nav(BASE)).body ?? '', /data-build="B1"/);
+});
+
+test('💾 a phone with no room says so — nothing is called saved', async () => {
+  const w = guestWorker();
+  w.server.full = true;
+  const r = (await hubSave(w)) as { ok: boolean; full?: boolean; savedAt: number | null };
+  assert.equal(r.ok, false);
+  assert.equal(r.full, true);
+  assert.equal(r.savedAt, null);
+  assert.equal(((await w.post({ type: 'OFFLINE_CODE', code: [LATE] })) as { full?: boolean }).full, true);
+  const words = (savedAt: number | null) => savedMark({ phase: 'failed', savedAt, now: w.clock.now, online: true, eventDay: true, problem: 'full' }).text;
+  assert.equal(words(null), 'This phone is out of space · free some, then Update now');
+  assert.match(words(w.clock.now), /^This phone is out of space · the copy from .+ is still here$/);
+  // No room for anything, not even the list of what is kept: the same words — and room again is a copy again.
+  const none = guestWorker();
+  none.server.full = 'all';
+  assert.deepEqual([((await hubSave(none)) as { ok: boolean }).ok, ((await hubSave(none)) as { full?: boolean }).full], [false, true]);
+  none.server.full = false;
+  assert.equal(((await hubSave(none, HUB_PAGES, { force: true })) as { ok: boolean }).ok, true);
+  // An ordinary failure never blames the phone.
+  w.server.full = false;
+  w.server.down = true;
+  assert.equal(((await hubSave(w)) as { full?: boolean }).full, undefined);
+});
+
+test('🧩 a copy from before this rule, or from an older build, is saved again on the next open with signal — however fresh', async () => {
+  const w = guestWorker();
+  w.server.runtime = true;
+  // Today's phones: saved minutes ago by a page that named no build.
+  assert.equal((await hubSave(w))?.ok, true);
+  const again = async (build: string) => {
+    w.server.sent.length = 0;
+    const r = (await hubSave(w, HUB_PAGES, { build: runtimeOf(build) })) as { ok: boolean; behind?: boolean };
+    return { r, pages: w.server.sent.filter((u) => !u.startsWith('/_next/')).length };
+  };
+  // The copy already names its build here (this worker recorded it), so take that away, as an older worker left it.
+  const reg = await w.registry();
+  delete reg.events[SLUG].builds;
+  w.stores.get(OFFLINE_COPIES_CACHE)!.set(`${ORIGIN}${OFFLINE_REGISTRY_PATH}`, new Response(JSON.stringify(reg)));
+  w.restart();
+  const healed = await again('B1');
+  assert.equal(healed.r.ok, true);
+  assert.ok(healed.pages >= HUB_PAGES.length - 1, `only ${healed.pages} pages were saved again`);
+  assert.equal((await again('B1')).pages, 0, 'a whole, fresh copy of this build was rendered again');
+  // The site is updated; the guest opens it with signal minutes later.
+  w.server.build = 'B2';
+  const updated = await again('B2');
+  assert.equal(updated.r.ok, true);
+  assert.ok(updated.pages >= HUB_PAGES.length - 1);
+  w.server.down = true;
+  assert.match((await w.nav(`${BASE}/seat`)).body ?? '', /data-build="B2"/);
+});
+
+test('🧩 a page from before an update cannot call the newer copy saved — and asks for it only once', async () => {
+  const w = guestWorker();
+  w.server.runtime = true;
+  w.server.build = 'B2';
+  const r = (await hubSave(w, HUB_PAGES, { build: runtimeOf('B1') })) as { ok: boolean; behind?: boolean };
+  assert.equal(r.ok, false);
+  assert.equal(r.behind, true);
+  assert.equal(
+    savedMark({ phase: 'failed', savedAt: w.clock.now, now: w.clock.now, online: true, eventDay: true, problem: 'behind' }).text,
+    'Setnayan was just updated · load this page again to save it for offline',
+  );
+  w.server.sent.length = 0;
+  await hubSave(w, HUB_PAGES, { build: runtimeOf('B1') });
+  assert.equal(w.server.sent.filter((u) => !u.startsWith('/_next/')).length, 0, 'every page was rendered again for an old tab');
+  assert.equal((await hubSave(w, HUB_PAGES, { build: runtimeOf('B2') }))?.ok, true);
+});
+
+test('🧩 a list too long to keep is never cut and called saved', async () => {
+  const w = guestWorker();
+  const many = Array.from({ length: 1001 }, (_, i) => `/_next/static/chunks/${i}-0123456789.js`);
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: many }))?.ok, false);
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', code: many.slice(1) }))?.ok, true);
+  assert.ok(codeKept(w).includes('/_next/static/chunks/1000-0123456789.js'));
+  assert.match(readFileSync(SW_FILE, 'utf8'), /const OFFLINE_WARM_MAX = 1000;/);
+});
+
+test('🔒 browsing on after a save never throws away what the saved pages need — with a full store it goes last', async () => {
+  const w = guestWorker();
+  const script = (p: string) => w.dispatch('fetch', { request: { method: 'GET', url: `${ORIGIN}${p}`, destination: 'script', mode: 'no-cors', referrer: '', headers: new Headers() } });
+  await hubSave(w);
+  assert.equal((await w.post({ type: 'OFFLINE_CODE', viewer: GUEST, eventId: SLUG, code: [LATE] }))?.ok, true);
+  // A store with room for 50 files (the real one: 1,500 files and 100 MB; a saved Hub is ~106 files and ~4 MB).
+  vm.runInContext('IMMUTABLE_LIMITS.maxEntries = 50', w.context());
+  for (let i = 0; i < 200; i += 1) {
+    w.clock.now += 1000;
+    await script(`/_next/static/chunks/other${i}-0123456789.js`);
+  }
+  const left = codeKept(w).filter((p) => p.startsWith('/_next/'));
+  assert.ok(left.length <= 50, `the store grew to ${left.length}`);
+  assert.ok(left.includes(appCode('B1')) && left.includes(LATE), 'a saved page lost its code to pages opened after it');
+  assert.ok(left.includes('/_next/static/chunks/other199-0123456789.js') && !left.includes('/_next/static/chunks/other0-0123456789.js'));
+  w.server.down = true;
+  assert.ok((await w.nav(BASE)).copy);
+  assert.equal(await (await script(LATE)).response?.text(), `code ${LATE}`);
+  // The event is over: nothing holds them any more.
+  w.server.down = false;
+  w.clock.now += 11 * 24 * HOUR;
+  for (let i = 200; i < 260; i += 1) {
+    w.clock.now += 1000;
+    await script(`/_next/static/chunks/other${i}-0123456789.js`);
+  }
+  assert.ok(!codeKept(w).includes(LATE));
+});
+
+test('🧩 every saved mark hands on why a save did not land, and a desk keeps what its Scan needs', () => {
+  const dir = path.join(import.meta.dirname, '_components', 'offline-ready');
+  for (const f of ['desk-saved-mark', 'supplier-saved-strip', 'ready-for-no-signal', 'hub-saved-mark', 'schedule-saved-mark']) {
+    assert.match(readFileSync(path.join(dir, `${f}.tsx`), 'utf8'), /problem: copy\.problem/, f);
+  }
+  for (const f of ['desk-saved-mark', 'supplier-saved-strip', 'ready-for-no-signal']) {
+    assert.match(readFileSync(path.join(dir, `${f}.tsx`), 'utf8'), /pieces: .*deskPieces/, f);
+  }
+  const pieces = readFileSync(path.join(dir, 'tap-pieces.ts'), 'utf8');
+  assert.match(pieces, /deskPieces = [^;]*import\('jsqr'\), import\('@\/lib\/offline\/checkin-queue'\)/);
+  assert.match(pieces, /supplierPieces = [^;]*import\('jsqr'\), import\('@\/lib\/offline\/supplier-scan-queue'\)/);
+  const hook = stripComments(readFileSync(HOOK, 'utf8'));
+  assert.ok(hook.indexOf('await pieces()') > 0 && hook.indexOf('await pieces()') < hook.indexOf("type: 'OFFLINE_SAVE'"), 'the pieces must be loaded before the save');
 });

@@ -3,6 +3,7 @@
 import { savedMark } from '@/lib/offline-copies';
 
 import { SavedMarkLine } from './saved-mark-line';
+import { deskPieces } from './tap-pieces';
 import { useOfflineCopy } from './use-offline-copy';
 
 /**
@@ -22,12 +23,12 @@ export function DeskSavedMark({
   eventDay: boolean;
 }) {
   const path = `/dashboard/${eventId}/guests/checkin`;
-  const copy = useOfflineCopy({ viewer, eventId, eventDate, paths: [path] });
+  const copy = useOfflineCopy({ viewer, eventId, eventDate, paths: [path], pieces: deskPieces });
   if (!copy.open) return null;
   return (
     <div className="mt-2" data-desk-saved="">
       <SavedMarkLine
-        mark={savedMark({ phase: copy.phase, savedAt: copy.savedAt, now: copy.now, online: copy.online, eventDay, onCopy: copy.onCopy })}
+        mark={savedMark({ phase: copy.phase, savedAt: copy.savedAt, now: copy.now, online: copy.online, eventDay, onCopy: copy.onCopy, problem: copy.problem })}
         busy={copy.phase === 'saving'}
       />
     </div>

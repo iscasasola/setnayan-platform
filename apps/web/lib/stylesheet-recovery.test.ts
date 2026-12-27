@@ -27,7 +27,7 @@ function link(href: string, sheet: Sheet): FakeLink {
 const OK = { cssRules: [{}] };
 const APP_CSS = `https://www.setnayan.com${APP_STYLESHEET_PATH}f616be75862301ea.css?dpl=dpl_x`;
 
-function run(opts: { links: FakeLink[]; storage?: Record<string, string>; storageThrows?: boolean; errorScreen?: boolean }) {
+function run(opts: { links: FakeLink[]; storage?: Record<string, string>; storageThrows?: boolean; errorScreen?: boolean; offline?: boolean; savedCopy?: boolean }) {
   const store = new Map(Object.entries(opts.storage ?? {}));
   const listeners: Record<string, (e: { target: unknown }) => void> = {};
   const docListeners: Record<string, (e: { target: unknown }) => void> = {};
@@ -65,7 +65,7 @@ function run(opts: { links: FakeLink[]; storage?: Record<string, string>; storag
     createElement: makeEl,
     createTextNode: () => ({}),
     body: { appendChild: (el: { id: string }) => appended.push(el) },
-    documentElement: { appendChild: (el: { id: string }) => appended.push(el) },
+    documentElement: { appendChild: (el: { id: string }) => appended.push(el), hasAttribute: (n: string) => Boolean(opts.savedCopy) && n === 'data-sn-saved-copy' },
   };
   const window = {
     ...(opts.errorScreen ? { [ERROR_SCREEN_FLAG]: true } : {}),
@@ -80,7 +80,7 @@ function run(opts: { links: FakeLink[]; storage?: Record<string, string>; storag
   const ctx = {
     window,
     document,
-    navigator: { serviceWorker: { controller: {} } },
+    navigator: { onLine: !opts.offline, serviceWorker: { controller: {} } },
     location: { reload: () => reloads++, pathname: '/vendor-dashboard' },
     JSON,
     Date,
@@ -104,6 +104,16 @@ test('a page whose own stylesheet never arrived reloads exactly once, and record
   assert.match(failure.href, /dead/);
   assert.equal(failure.sw, true, 'records that a service worker controlled the page');
   assert.equal(r.bar(), false);
+});
+
+test('with no signal a missing sheet never reloads the page — it says so with a button, and the one reload is still there later', () => {
+  for (const o of [{ offline: true }, { savedCopy: true }]) {
+    const r = run({ links: [link(APP_CSS, null)], ...o });
+    r.load();
+    assert.equal(r.reloads(), 0, `${JSON.stringify(o)}: reloaded into the same missing file`);
+    assert.equal(r.bar(), true);
+    assert.equal(r.store.get(STYLESHEET_RELOAD_KEY), undefined);
+  }
 });
 
 test('an EMPTY sheet counts as failed: an error page served where CSS was expected has no rules', () => {

@@ -133,7 +133,7 @@ export function skipReason(name: string, list: readonly SkipRule[] = SKIP_CONTRO
  * `[data-error-boundary]`; its title is that boundary's heading.
  */
 export const ERROR_SCREEN_TEXT =
-  /Something on our end didn.t work|Couldn.t open your shop console|Couldn.t open the seat plan|Application error: a client-side exception has occurred/i;
+  /Something on our end didn.t work|This page didn.t load fully|No signal right now|Couldn.t open your shop console|Couldn.t open the seat plan|Application error: a client-side exception has occurred/i;
 /** Where an error boundary that draws the one ErrorState puts its heading. */
 export const ERROR_SCREEN_HEADINGS = 'h1, h2, [data-error-boundary] h3';
 

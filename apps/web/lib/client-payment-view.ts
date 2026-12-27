@@ -21,6 +21,7 @@
  *
  * 🔒 lib/client-payment-view.test.ts
  */
+import { agreedBesidePlan } from '@/lib/chat-plan-fold';
 import { priceDueText, priceSummaryOf, priceToday, type PriceSummary } from '@/lib/price-summary';
 import type { StepperInstallment } from '@/lib/vendor-service-payment-schedules';
 import { awaitsConfirmation, type BookingMoney, type PaydayInstallmentRow } from '@/lib/vendor-cashflow';
@@ -29,6 +30,8 @@ export type ClientPaymentInput = {
   /** The frozen plan with the couple's payments folded in (`computeStepper`), or null when there is no plan. */
   steps: readonly StepperInstallment[] | null;
   clearedAt: string | null;
+  /** The price agreed now, its accepted changes in it (`readBookedMoney().history`); null = not known. */
+  agreedNowPhp?: number | null;
   /** No-plan booking: the payday rows for this booking (`bookingMoney`). */
   ledgerMoney: BookingMoney;
   /** The payday read was refused or short AND there is no plan to fall back on. */
@@ -79,7 +82,7 @@ function grossPaymentView(input: ClientPaymentInput): ClientPaymentView {
   const plan = input.steps && input.steps.length > 0 ? priceSummaryOf(input.steps, 'supplier', { clearedAt: input.clearedAt, today }) : null;
   if (plan) {
     const unresolved = plan.totalPhp === null;
-    const agreed = plan.totalPhp;
+    const agreed = plan.totalPhp === null ? null : agreedBesidePlan(plan.totalPhp, plan.leftPhp, input.agreedNowPhp);
     const paidPct = agreed && agreed > 0 ? Math.min(100, (plan.paidPhp / agreed) * 100) : 0;
     const first = plan.rows.find((r) => r.state !== 'paid' && r.amountPhp !== null) ?? null;
     return {

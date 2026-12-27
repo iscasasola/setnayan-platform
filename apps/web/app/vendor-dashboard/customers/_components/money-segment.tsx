@@ -20,6 +20,7 @@ import { billsForSurface, feeDueCopy, type DueFeeBill, type WaivedFeeCharge } fr
 import { manilaToday } from '@/lib/std-views';
 import { monthDay } from '@/lib/format-date';
 import { moneyPicture, moneyWindowOf, moneyYear, type MoneyWindow, type MoneyYear } from '@/lib/vendor-money';
+import { readDepositsAwaitingAcknowledgement, readLaterPaymentsAwaiting } from '@/lib/vendor-overview-desk-reads';
 import { paginate } from '@/lib/paginate';
 import { keepParamsFrom } from '../../_components/list-pager';
 import { ThumbRow } from '@/components/thumb-row';
@@ -107,7 +108,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
   const tier = await resolveVendorTier(supabase, vendorProfileId);
   const yearLocked = isVendorFeatureGateEnabled() && !canUseSoloBusinessTools(tier);
 
-  const [paydayRead, feeBillsRead, waivedRead, earningsRead, payoutRead, feeSchedule, feeEnforced, wallet] = await Promise.all([
+  const [paydayRead, feeBillsRead, waivedRead, earningsRead, payoutRead, feeSchedule, feeEnforced, wallet, firstToConfirm, laterToConfirm] = await Promise.all([
     readVendorPaydayInstallments(supabase, { ledgerAdmin: admin }),
     // UNREADABLE renders a "couldn't load" row; it must never read as "you owe nothing".
     fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE),
@@ -139,6 +140,9 @@ export async function CustomersMoney({ search }: { search: SP }) {
     resolveFeeEnforcement(),
     // 💳 The shop wallet (owner 2026-10-23, option A). A failed read is `balance: null` — said, never 0.
     fetchShopWallet(supabase, vendorProfileId),
+    // What a couple logged and this shop has not answered — the same two lists Today draws.
+    readDepositsAwaitingAcknowledgement(admin, vendorProfileId, 'vendor_id, event_id'),
+    readLaterPaymentsAwaiting(admin, vendorProfileId, profile.user_id === user.id),
   ]);
 
   // ⚠ PAGED TO THE SERVER'S EXACT COUNT. A read that did not reach the end renders as "couldn't load", never as a
@@ -150,6 +154,11 @@ export async function CustomersMoney({ search }: { search: SP }) {
     });
   }
   const picture = moneyPicture(paydayIncomplete ? null : paydayRead.rows, window, today);
+
+  const toConfirmRead = firstToConfirm.complete && laterToConfirm.complete;
+  if (!toConfirmRead) {
+    logQueryError('customers/money: payments to confirm', { message: firstToConfirm.error ?? laterToConfirm.error ?? 'not read to the end' }, { vendorProfileId }, 'graceful_degrade');
+  }
 
   const feeBills: DueFeeBill[] = feeBillsRead === FEE_BILLS_UNREADABLE ? [] : billsForSurface(feeBillsRead, 'earnings');
   const waived: WaivedFeeCharge[] = waivedRead === FEE_BILLS_UNREADABLE ? [] : waivedRead;
@@ -221,6 +230,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
           windowHref: moneyHref,
           rows: paginate(picture.rows, search.mpage),
           openCount: picture.openCount,
+          toConfirm: toConfirmRead ? firstToConfirm.rows.length + laterToConfirm.rows.length : null,
           rowHref: (eventId) => `/vendor-dashboard/clients/${eventId}`,
           pager: { param: 'mpage', keep: keepParamsFrom(search, ['mpage']) },
           retryHref: moneyHref(window),

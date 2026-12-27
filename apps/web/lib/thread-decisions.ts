@@ -197,6 +197,8 @@ export type DecisionReply =
   /** `label` feeds the other side's notification ("Meeting declined: Tasting"). */
   | { kind: 'meeting'; appointmentId: string; label: string }
   | { kind: 'adjustment'; amendmentId: string }
+  /** A change to an agreed booking. The shop answers here (`vendorRespondChangeOrder`); the host at the booking's payments. */
+  | { kind: 'change_order'; changeOrderId: string; eventVendorId: string }
   | { kind: 'payment'; paymentId: string }
   | { kind: 'guest_count'; eventVendorId: string; surchargePhp: number | null }
   | { kind: 'quote_review'; publicId: string };
@@ -364,6 +366,21 @@ export type AdjustmentFact = {
 };
 
 /**
+ * A `vendor_change_orders` row: a change asked for after the booking was agreed. Not a message, so the page hands it in.
+ * `status`: `proposed · accepted · declined · withdrawn`, the same four words an adjustment uses.
+ */
+export type ChangeOrderFact = {
+  changeOrderId: string;
+  eventVendorId: string;
+  askedAtMs: number;
+  title: string;
+  deltaPhp: number | null;
+  status: string;
+  decidedAtMs: number | null;
+  raisedBy: 'couple' | 'vendor';
+};
+
+/**
  * An `event_vendor_payments` row — the couple says they sent money.
  *
  * ⚠ NOT `fetchPendingVendorPayments`. That helper filters
@@ -420,6 +437,7 @@ export type ThreadDecisionFacts = {
   adjustments: readonly AdjustmentFact[];
   payments: readonly PaymentFact[];
   guestCounts: readonly GuestCountFact[];
+  changeOrders?: readonly ChangeOrderFact[];
 };
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -540,7 +558,7 @@ function meetingNow(m: MeetingFact, f: ThreadDecisionFacts): DecisionNow {
   }
 }
 
-function adjustmentNow(a: AdjustmentFact, f: ThreadDecisionFacts): DecisionNow {
+function adjustmentNow(a: Pick<AdjustmentFact, 'status' | 'decidedAtMs' | 'raisedBy' | 'announcedAtMs'>, f: ThreadDecisionFacts): DecisionNow {
   const on = dayLabel(a.decidedAtMs);
   const suffix = on ? ` · ${on}` : '';
   switch (a.status) {
@@ -723,6 +741,7 @@ export function threadDecisionFacts(input: {
   cards: DecisionCards;
   payments: readonly PaymentFact[];
   guestCounts: readonly GuestCountFact[];
+  changeOrders?: readonly ChangeOrderFact[];
 }): Omit<ThreadDecisionFacts, 'nowMs'> {
   const { messages, cards } = input;
   const ms = (iso: string | null | undefined) => {
@@ -789,6 +808,7 @@ export function threadDecisionFacts(input: {
     adjustments,
     payments: input.payments,
     guestCounts: input.guestCounts,
+    changeOrders: input.changeOrders,
   };
 }
 
@@ -835,6 +855,22 @@ export function buildThreadDecisions(facts: ThreadDecisionFacts): DecisionEntry[
           : a.title,
       sentLabel: sentLabel(a.announcedAtMs),
       ...withReply(adjustmentNow(a, facts), { kind: 'adjustment', amendmentId: a.amendmentId }),
+    });
+  }
+
+  for (const c of facts.changeOrders ?? []) {
+    entries.push({
+      key: `change_order:${c.changeOrderId}`,
+      kind: 'adjustment',
+      kindLabel: DECISION_VOICE.adjustment.label[facts.viewer],
+      atMs: c.askedAtMs,
+      title: c.deltaPhp ? `${c.title} · ${c.deltaPhp > 0 ? '+' : '−'}${formatPhp(Math.abs(c.deltaPhp))}` : c.title,
+      sentLabel: sentLabel(c.askedAtMs),
+      ...withReply(adjustmentNow({ ...c, announcedAtMs: c.askedAtMs }, facts), {
+        kind: 'change_order',
+        changeOrderId: c.changeOrderId,
+        eventVendorId: c.eventVendorId,
+      }),
     });
   }
 

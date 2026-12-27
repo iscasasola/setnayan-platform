@@ -94,3 +94,10 @@ export function changeOrderAnsweredNotice(args: {
     body: amount ? `${who} ${verb} "${what}" — it ${amount}.` : `${who} ${verb} "${what}".`,
   };
 }
+
+/** The line both sides keep in their chat: "Change accepted · Two more tables · adds ₱12,000 to the total". */
+export function changeOrderLine(what: 'asked' | 'accepted' | 'declined', row: ChangeOrderForNotice | null, typedTitle = ''): string {
+  // A declined change moves nothing, so its line names no figure.
+  const amount = what === 'declined' ? '' : changeOrderAmountPhrase(row?.delta_amount_php);
+  return [`Change ${what}`, named(row, typedTitle, 120), amount].filter(Boolean).join(' · ');
+}

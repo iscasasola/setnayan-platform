@@ -112,10 +112,13 @@ import { closingCopy } from '@/lib/thread-closing-copy';
 import { freezePaymentPlanAtBooking } from '@/lib/booking-payment-plan.server';
 import {
   changeOrderAnsweredNotice,
+  changeOrderLine,
   changeOrderProposedNotice,
   type ChangeOrderForNotice,
 } from '@/lib/change-order-notice';
 import { readChangeOrderJustRaised } from '@/lib/change-order-notice.server';
+import { postThreadSystemLine } from '@/lib/chat-system-line.server';
+import { vendorClientTabHref } from '@/lib/vendor-client-return';
 import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
 import { isBudgetBuildEnabled } from '@/lib/budget-build';
 import { computeLockImpact, type LockImpact } from '@/lib/lock-impact';
@@ -5331,6 +5334,12 @@ export async function raiseChangeOrder(
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
+    const asked = await readChangeOrderJustRaised(createAdminClient(), { eventVendorId: vendorId, raisedByUserId: user.id });
+    await postThreadSystemLine(createAdminClient(), {
+      eventId,
+      vendorProfileId: ev.marketplace_vendor_id,
+      body: changeOrderLine('asked', asked, title),
+    });
     const { data: vp } = await createAdminClient()
       .from('vendor_profiles')
       .select('user_id')
@@ -5344,10 +5353,7 @@ export async function raiseChangeOrder(
       // the row, never taken from the form.
       const notice = changeOrderProposedNotice({
         from: 'couple',
-        row: await readChangeOrderJustRaised(createAdminClient(), {
-          eventVendorId: vendorId,
-          raisedByUserId: user.id,
-        }),
+        row: asked,
         typedTitle: title,
       });
       await emitNotification({
@@ -5355,7 +5361,7 @@ export async function raiseChangeOrder(
         type: 'change_order_proposed',
         title: notice.title,
         body: notice.body,
-        relatedUrl: routes.vendorDashboard.clients.detail(eventId),
+        relatedUrl: vendorClientTabHref(eventId, 'schedule'),
         eventId,
       });
     }
@@ -5416,6 +5422,11 @@ export async function respondChangeOrder(
       .maybeSingle();
     const vendorProfileId = (co as { vendor_profile_id?: string } | null)?.vendor_profile_id ?? null;
     if (vendorProfileId) {
+      await postThreadSystemLine(createAdminClient(), {
+        eventId,
+        vendorProfileId,
+        body: changeOrderLine(decision === 'accept' ? 'accepted' : 'declined', co as ChangeOrderForNotice),
+      });
       const { data: vp } = await createAdminClient()
         .from('vendor_profiles')
         .select('user_id')
@@ -5433,7 +5444,7 @@ export async function respondChangeOrder(
           type: 'change_order_answered',
           title: notice.title,
           body: notice.body,
-          relatedUrl: routes.vendorDashboard.clients.detail(eventId),
+          relatedUrl: vendorClientTabHref(eventId, 'schedule'),
           eventId,
         });
       }

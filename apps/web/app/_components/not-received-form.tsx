@@ -28,7 +28,7 @@ export function NotReceivedForm({
   fieldClassName,
   submit,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<unknown>;
   /** The payment's identity fields, exactly as the caller's other forms post them. */
   hidden: ReactNode;
   fieldClassName: string;

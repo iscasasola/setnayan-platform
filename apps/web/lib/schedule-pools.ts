@@ -380,6 +380,11 @@ export async function fullSchedulesOfAsk(
     return null;
   }
   const r = (on ?? {}) as { status?: string; full?: unknown };
+  // The ask is theirs (`readOwnAsk`, the yes's own rule), so "you may not ask" is a check that did not happen.
+  if (r.status === 'not_authorized') {
+    console.error('[fullSchedulesOfAsk] the schedules were refused to who may answer', eventVendorId);
+    return null;
+  }
   if (r.status !== 'schedule_full' || !Array.isArray(r.full)) return [];
   return r.full.filter((n): n is string => typeof n === 'string' && n.length > 0);
 }

@@ -32,7 +32,7 @@ export type PlanTable = RoomTable & {
 };
 
 /** About how wide a mark is in the small type, with a little air on both sides. */
-const markPx = (mark: string) => 8 + mark.length * 7;
+const markPx = (mark: string) => 6 + mark.length * 6.5;
 
 /** Every table as the plan draws it. Up to the guest map's own number of tables they stand exactly as they always did. */
 export function planTables(tables: readonly RoomTable[], ownId: string | null, box: { w: number; h: number }): PlanTable[] {

@@ -5,6 +5,8 @@ import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { getHostUserId } from '@/lib/host-gate';
 import { createClient } from '@/lib/supabase/server';
 import LaunchHubPage from '../launch/page';
+import { AccessUnread } from '../_components/hosts-only-page';
+import { HostsKeepThis, PRINTS_KEPT_WHY } from '../_components/hosts-keep-this';
 import { PrintsToSave } from './prints-to-save';
 import { PRINTS_PAGE_CARRY, PRINTS_PAGE_LABEL, PRINTS_PAGE_SURFACE, printsPageItem } from '@/lib/prints-page';
 
@@ -32,12 +34,12 @@ const one = (v: string | string[] | undefined): string | undefined => (typeof v 
  * address of the Maker forwards here (`printsForward`).
  *
  * A coordinator working for the hosts has no Maker, and gets the same prints as files to save (`./prints-to-save.tsx`;
- * owner 2026-10-07, "Coordinator Access is Same as User Host of the event"). Anybody else is sent to Home by the Maker's page.
+ * owner 2026-10-07, "Coordinator Access is Same as User Host of the event"). Anybody else reads whose page it is.
  */
-/** Is this somebody who works for the hosts without being one of them, on an event that has prints? */
-async function savesForTheHosts(eventId: string): Promise<boolean> {
+/** Who is here: a host in the Maker, somebody working for the hosts who saves files, or a seat the prints are not for. */
+async function printsViewer(eventId: string): Promise<'maker' | 'save' | 'kept' | 'unread'> {
   const user = await getCurrentUser();
-  if (!user) return false;
+  if (!user) return 'maker';
   const supabase = await createClient();
   const [member, needs, host, profile] = await Promise.all([
     eventMemberTypeOnce(supabase, eventId, user.id),
@@ -45,13 +47,18 @@ async function savesForTheHosts(eventId: string): Promise<boolean> {
     getHostUserId(eventId),
     resolveProfileByEvent(eventId),
   ]);
-  if (member.error) return false;
-  return host !== null && needs.hubDetails && (member.data as { member_type?: string } | null)?.member_type !== 'couple' && surfaceEnabled(profile, 'website');
+  if (member.error) return 'unread';
+  if ((member.data as { member_type?: string } | null)?.member_type === 'couple') return 'maker';
+  if (host === null) return 'kept';
+  return needs.hubDetails && surfaceEnabled(profile, 'website') ? 'save' : 'maker';
 }
 
 export default async function PrintsPage({ params, searchParams }: Props) {
   const { eventId } = await params;
-  if (await savesForTheHosts(eventId)) return <PrintsToSave eventId={eventId} />;
+  const viewer = await printsViewer(eventId);
+  if (viewer === 'save') return <PrintsToSave eventId={eventId} />;
+  if (viewer === 'unread') return <AccessUnread title={PRINTS_PAGE_LABEL} />;
+  if (viewer === 'kept') return <HostsKeepThis title={PRINTS_PAGE_LABEL} kicker={PRINTS_PAGE_LABEL} why={PRINTS_KEPT_WHY} />;
   const sp = await searchParams;
   const carried = Object.fromEntries(PRINTS_PAGE_CARRY.map((k) => [k, one(sp[k])]));
   return (

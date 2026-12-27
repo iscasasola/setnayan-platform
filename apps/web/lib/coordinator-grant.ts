@@ -14,6 +14,7 @@ import {
   coordinatorOpenedNotice,
   type AccountRow,
 } from './coordinator-invite-notice';
+import { rowsAtAddress } from '@/lib/same-address';
 
 const INVITE_TTL_DAYS = 7;
 const MS_PER_DAY = 86_400_000;
@@ -250,7 +251,7 @@ async function tellTheCoordinator(
   try {
     const [eventRes, byEmailRes, shopRes] = await Promise.all([
       admin.from('events').select('display_name').eq('event_id', p.eventId).maybeSingle(),
-      admin.from('users').select('user_id, email').ilike('email', p.email).limit(5),
+      rowsAtAddress(admin.from('users').select('user_id, email'), 'email', p.email),
       p.shopProfileId
         ? admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', p.shopProfileId).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -264,7 +265,7 @@ async function tellTheCoordinator(
     const userId = coordinatorInviteRecipient({
       inviteEmail: p.email,
       shopOwner,
-      byEmail: (byEmailRes.data ?? []) as AccountRow[],
+      byEmail: byEmailRes.rows as AccountRow[],
     });
     if (!userId) return false;
     const notice = coordinatorInviteNotice({

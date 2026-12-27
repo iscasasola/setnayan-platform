@@ -36,6 +36,7 @@ import { ADMIN_AREAS, areaHasEscalated, isAdminArea, type AdminArea } from '@/li
 import { readIsPlatformOwner } from '@/lib/admin/owner.server';
 import { typedWordMatches } from '@/lib/admin/self-approval';
 import { startOwnerWait } from '@/lib/admin/self-approval.server';
+import { rowsAtAddress, theOnly } from '@/lib/same-address';
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -172,12 +173,13 @@ export async function addAdminOp(formData: FormData) {
   const { basic, escalated } = tickedAreas(formData);
   if (basic.length === 0) throw new Error('Tick at least one area — an admin with no areas can open /admin and do nothing.');
 
-  const { data: target, error } = await admin
-    .from('users')
-    .select('user_id, email, display_name, is_internal, is_team_member, account_type')
-    .ilike('email', email.replace(/[\\%_]/g, (c) => `\\${c}`)) // exact, any case — `_` and `%` are not wildcards
-    .maybeSingle();
+  const { rows, error } = await rowsAtAddress(
+    admin.from('users').select('user_id, email, display_name, is_internal, is_team_member, account_type'),
+    'email',
+    email,
+  );
   if (error) throw new Error(`Couldn’t look that email up, so nothing was changed: ${error.message}`);
+  const target = theOnly(rows);
   if (!target) throw new Error('No Setnayan account with that email — they need to sign up first.');
   if (target.user_id === userId) throw new Error('You cannot add yourself.');
   if ((await readIsPlatformOwner(admin, target.user_id)) !== false) throw new Error('The owner already has every area (or that could not be checked — reload and try again).');

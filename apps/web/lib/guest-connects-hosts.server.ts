@@ -7,6 +7,7 @@ import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { firstNameOf } from '@/lib/people-add';
 import { requestConnection } from '@/lib/people-connection-request.server';
 import { connectHostsLine } from '@/lib/guest-connects-hosts';
+import { rowsAtAddress } from '@/lib/same-address';
 
 /**
  * guest-connects-hosts.server.ts — the server half of "Also connect with <the hosts>" (pure half and the ruling:
@@ -189,15 +190,13 @@ async function hostNamesFromTheList(
     if (out.has(u.user_id)) continue;
     const email = (u.email ?? '').trim();
     if (!email) continue;
-    const { data, error } = await admin
-      .from('guests')
-      .select(COLUMNS)
-      .eq('event_id', eventId)
-      .ilike('email', email)
-      .is('deleted_at', null)
-      .limit(1);
+    const { rows, error } = await rowsAtAddress(
+      admin.from('guests').select(`${COLUMNS}, email`).eq('event_id', eventId).is('deleted_at', null),
+      'email',
+      email,
+    );
     if (error) logQueryError('hostsToAsk.guestByEmail', error, {}, 'graceful_degrade');
-    const g = ((data ?? []) as Row[])[0];
+    const g = (rows as Row[])[0];
     const name = g ? nameOf(g) : '';
     if (name) out.set(u.user_id, name);
   }

@@ -9,6 +9,7 @@
 // The benefit is PER-REQUEST dedup + orchestrator shrinkage, NOT cross-route
 // sharing — do NOT import these loaders from other routes (`cache()` scopes to
 import { loadYourSeatPicture } from '@/lib/your-seat-picture.server';
+import { readWhole } from '@/lib/read-whole';
 import { venueSceneUrl } from '@/lib/your-seat-room';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { shownTableRows } from '@/lib/table-auto-name.server';
@@ -2414,7 +2415,7 @@ export const loadEntourage = cache(
     const printsLiveMarch = !marchSteps?.length;
     const roleNamesAhead = printsLiveMarch ? startAhead(loadEventRoleNames(admin, eventId)) : null;
     const nameStyleAhead = printsLiveMarch && !nameStyle ? startAhead(loadEventNameStyle(admin, eventId)) : null;
-    const { data, error } = await admin
+    const { data, error } = await readWhole(() => admin
       .from('guests')
       /*
         🔑 THE FIVE NAME PARTS, NOT TWO. `name_prefix` / `middle_name` /
@@ -2424,7 +2425,7 @@ export const loadEntourage = cache(
       */
       // + who is a real COUPLE (owner 2026-09-30): walking together alone prints both full names.
       // (the couple fields carry `represented_by_guest_id` — "… (represented by …)", owner 2026-10-27)
-      .select(`${ENTOURAGE_COLUMNS}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`)
+      .select(`${ENTOURAGE_COLUMNS}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`, { count: 'exact' })
       .eq('event_id', eventId)
       /*
         🔴 A GUEST THE COUPLE REMOVED IS NOT ON THE INVITATION.
@@ -2450,7 +2451,8 @@ export const loadEntourage = cache(
         alone dropped exactly the people the couple went out of their way to
         mark, and the page would have looked correct while doing it.
       */
-      .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`);
+      .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`)
+      .order('guest_id'));
     if (error) {
       logQueryError('loadEntourage', error, { event_id: eventId }, 'graceful_degrade');
       return [];
@@ -2506,14 +2508,15 @@ export const loadMarch = cache(
   ): Promise<{ walking: EntourageGroup[]; out: EntourageGroup[] | null; unread?: true }> => {
     const roles = MARCH_ROLES;
     const [guestRes, trayRes, ownRes, linked] = await Promise.all([
-      admin
+      readWhole(() => admin
         .from('guests')
         // + the parent fields (gender, attire): a parent told by them reads "Mother of the Groom" on the march too, as on every print.
         // + 🏷 the walk row's own group (`MARCH_GUEST_FIELDS`) — the march only; a print never asks it.
-        .select(`${MARCH_GUEST_FIELDS}, side, ${ENTOURAGE_PARENT_FIELDS}`)
+        .select(`${MARCH_GUEST_FIELDS}, side, ${ENTOURAGE_PARENT_FIELDS}`, { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
-        .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`),
+        .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`)
+        .order('guest_id')),
       admin.from('march_not_walking').select('guest_id').eq('event_id', eventId),
       /* 🏷 The couple's own march groups (owner 2026-10-29). Unread is never "none": a march drawn without them would put
          their walkers back in their role sections — a different march — so it is said like an unread march. */

@@ -11,17 +11,18 @@ type Refusal = { message: string; code?: string };
  * one, two pages may repeat a row and skip another.
  */
 export async function readWhole<T>(
-  list: () => { range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: Refusal | null; count: number | null }> },
-): Promise<{ data: T[] | null; error: Refusal | null }> {
-  const refused: { error: Refusal | null } = { error: null };
+  list: () => { range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: Refusal | null; count: number | null; status?: number }> },
+): Promise<{ data: T[] | null; error: Refusal | null; status?: number }> {
+  const refused: { error: Refusal | null; status?: number } = { error: null };
   const { rows, complete } = await readAllPages(
     async (from, to) => {
-      const { data, error, count } = await list().range(from, to);
-      refused.error = error;
+      const { data, error, count, status } = await list().range(from, to);
+      Object.assign(refused, { error, status });
       return { rows: data, error: error?.message ?? null, total: count };
     },
     { pageSize: 1000 },
   );
   if (complete) return { data: rows as T[], error: null };
-  return { data: null, error: refused.error ?? { message: 'the list was not read to its end' } };
+  // The refusal's own status goes with it: `withSchemaRetry` tells a blip from a refusal by it.
+  return { data: null, error: refused.error ?? { message: 'the list was not read to its end' }, status: refused.error ? refused.status : undefined };
 }

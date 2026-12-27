@@ -41,3 +41,11 @@ test('Find my seat: the table’s name is never wider than the phone, and whose 
   assert.doesNotMatch(seat, /text-\[4\.875rem\]/);
   assert.match(read('find-seat/_components/seat-frame.tsx'), /line-clamp-2 break-words/);
 });
+
+test('the tables on the seat map keep their size, so large text never lays one over another', () => {
+  const map = readFileSync(join(import.meta.dirname, '../../_components/wayfinding-map.tsx'), 'utf8');
+  const sizes = map.split('const dimensions = sized')[1]!.split('if (themed)')[0]!;
+  assert.equal((sizes.match(/'h-\[\d+px\] w-\[\d+px\]/g) ?? []).length, 6);
+  assert.doesNotMatch(sizes, /\b[hw]-\d/);
+  assert.match(map, /MARK_TEXT = 'text-\[min\(0\.75rem,14px\)\]'/);
+});

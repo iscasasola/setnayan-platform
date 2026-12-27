@@ -20,6 +20,7 @@ import {
 } from '@/lib/papic-upload/tiers';
 import { autoTagSeatCapture, recordSeatCapture } from '@/app/papic/actions';
 import { RECORD_TYPES, SEAT_TIERS, faceVectorsOf, geoOf, seatRefusal } from '@/lib/papic-seat-lane';
+import { shotScanRefOf } from '@/lib/supplier-shot-photos';
 
 const BUCKET = R2_BUCKETS.media;
 
@@ -183,6 +184,9 @@ export async function runSeatCaptureOp(who: SeatShot, body: Body, opts: SeatLane
       geoOf(body.geo),
       capturedAtMs,
       chapterId,
+      false,
+      null,
+      shotScanRefOf(body.scan),
     );
     if (!result.ok) {
       const r = seatRefusal(result.error);

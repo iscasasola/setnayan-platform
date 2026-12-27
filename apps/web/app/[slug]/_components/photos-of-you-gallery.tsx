@@ -95,7 +95,10 @@ export function PhotosOfYouGallery({
           place on the page instead of losing it to a browser tab. */}
       <button
         type="button"
-        onClick={() => setOpenedId(p.id)}
+        onClick={() => {
+          setOpenedId(p.id);
+          tellOpened(eventId, p.sourceTable, p.id);
+        }}
         aria-label="Open this photo"
         className="block h-full w-full"
       >
@@ -258,6 +261,16 @@ export function PhotosOfYouGallery({
       ) : null}
     </section>
   );
+}
+
+/** 👁 She opened it: said once, in the background. A failure changes nothing on her screen. */
+function tellOpened(eventId: string, sourceTable: 'papic_photos' | 'papic_guest_captures', id: string) {
+  void fetch('/api/papic/seen', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ eventId, sourceTable, id }),
+    keepalive: true,
+  }).catch(() => {});
 }
 
 /**

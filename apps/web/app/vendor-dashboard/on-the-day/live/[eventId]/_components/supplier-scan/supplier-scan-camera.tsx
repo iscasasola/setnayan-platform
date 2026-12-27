@@ -21,20 +21,20 @@
  * row above Done (scans still go through). Group session · Roaming: where New shot would be, saying why it is not there.
  * 🔒 the-scanner-is-the-camera.test.ts
  */
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AlertTriangle, Camera, CameraOff, Check, ChevronDown, Info, ListOrdered, Nfc, RotateCw, ScanLine, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { CameraPageLock } from '@/app/papic/_components/camera-page-lock';
 import { ScanWindow } from '@/app/papic/guest/_components/tag-scanner-overlay';
-import { Sheet } from '@/app/_components/sheet';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
-import { PickSheetContext, type PickSheet } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
+import { PickSheetContext } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
 import { RiseScreen, useRiseClose } from '@/app/_components/rise/rise-screen';
 import { createLoadGate, type LoadGate } from '@/lib/load-rules';
 import { formatCount } from '@/lib/format-number';
 import { NFC_DEVICE_TABLE, nfcLine, scanModeLabel, type NfcPlace, type ScanMode, type ScanWords } from '@/lib/supplier-scan';
 import type { SupplierScanNote } from '@/lib/offline/supplier-scan-queue';
 import { NeedsALook, ScannerAboutWords } from './scan-lines';
+import { ScanSheet, serviceSheet } from './scan-sheet';
 
 /** The caption under the window when there is nothing else to say (one of the drawing's two new lines). */
 export const SCAN_CAPTION = 'Point at the QR on a guest’s invitation or pass';
@@ -87,6 +87,8 @@ function CameraStage({
   session,
   onFinish,
   finishWaits = false,
+  stage: shotStage = null,
+  videoFilter,
   onDone,
 }: {
   look: CameraLook;
@@ -129,6 +131,14 @@ function CameraStage({
   onFinish?: () => Promise<void>;
   /** A shot is closing or opening, or a scan is on its way: Finish waits for it. */
   finishWaits?: boolean;
+  /**
+   * 📸 The shot's photos (P2, `shot-stages.tsx`). `view` takes the scan window's place over the live picture; `covers` = it
+   * hides the picture (the print). `pill` names the shot instead of the service, and `onBack` is what ✕ does there.
+   * Null = the scanner, as it was.
+   */
+  stage?: { view: ReactNode; covers?: boolean; pill?: ReactNode; onBack?: () => void } | null;
+  /** The look, on the live picture. */
+  videoFilter?: string;
   onDone: () => void;
 }) {
   const [sheet, setSheet] = useState<'numbers' | 'about' | null>(null);
@@ -231,7 +241,7 @@ function CameraStage({
       <CameraPageLock />
       <header className="pc-hdr pb-1 pl-[max(0.5rem,var(--sn-safe-l))] pr-[max(0.5rem,var(--sn-safe-r))] pt-[max(0.25rem,env(safe-area-inset-top,0px))]" data-camera-top="">
         {look === 'group' ? (
-          <button type="button" className="pc-x" aria-label="Close the camera" onClick={close} data-supplier-scan-close="">
+          <button type="button" className="pc-x" aria-label={shotStage?.onBack ? 'Back to the shot' : 'Close the camera'} onClick={shotStage?.onBack ?? close} data-supplier-scan-close="">
             <i>
               <X aria-hidden strokeWidth={2.4} />
             </i>
@@ -250,7 +260,13 @@ function CameraStage({
           <span aria-hidden className="pc-spacer h-11 w-11 flex-none" />
         )}
         <div className="pc-hgroup">
-          {one ? (
+          {shotStage?.pill ? (
+            <span className="pc-chal" data-one="" data-shot-pill="">
+              <i>
+                <span className="pc-lbl">{shotStage.pill}</span>
+              </i>
+            </span>
+          ) : one ? (
             <span className="pc-chal" data-one="" data-supplier-scan-service="">
               {pillFace}
             </span>
@@ -293,26 +309,39 @@ function CameraStage({
           </>
         ) : (
           <>
-            <video ref={videoRef} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
-            {/* The whole frame is still read; the window is a guide. */}
-            <ScanWindow pulse={pulses.current} hit={pulses.current > 0} tone={warn ? 'warn' : undefined} data-supplier-scan-window="">
-              {chip}
-              {caption ? (
-                <p className="pc-scap" role={nfcFailure ? 'alert' : undefined}>
-                  {caption}
-                </p>
-              ) : null}
-              {listening ? (
-                <span className="pc-scnt" data-left="">
-                  NFC on
-                </span>
-              ) : null}
-              {tally && look !== 'roaming' ? (
-                <span className="pc-scnt" data-supplier-scan-count="">
-                  {tally}
-                </span>
-              ) : null}
-            </ScanWindow>
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              className={`absolute inset-0 h-full w-full object-cover ${shotStage?.covers ? 'invisible' : ''}`}
+              style={videoFilter ? { filter: videoFilter } : undefined}
+            />
+            {shotStage ? (
+              <>
+                {shotStage.view}
+                {shotStage.covers ? null : chip}
+              </>
+            ) : (
+              // The whole frame is still read; the window is a guide.
+              <ScanWindow pulse={pulses.current} hit={pulses.current > 0} tone={warn ? 'warn' : undefined} data-supplier-scan-window="">
+                {chip}
+                {caption ? (
+                  <p className="pc-scap" role={nfcFailure ? 'alert' : undefined}>
+                    {caption}
+                  </p>
+                ) : null}
+                {listening ? (
+                  <span className="pc-scnt" data-left="">
+                    NFC on
+                  </span>
+                ) : null}
+                {tally && look !== 'roaming' ? (
+                  <span className="pc-scnt" data-supplier-scan-count="">
+                    {tally}
+                  </span>
+                ) : null}
+              </ScanWindow>
+            )}
           </>
         )}
         {look === 'roaming' ? shotOrWhy : null}
@@ -379,37 +408,4 @@ function CameraStage({
     </section>
   );
   return stage;
-}
-
-/** One of the camera's sheets: the house Sheet, a title over one short line. No history entry of its own (see above). */
-function ScanSheet({ open, onClose, title, line, data, children }: { open: boolean; onClose: () => void; title: string; line?: string; data: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <Sheet open={open} onClose={onClose} labelledById={id} backCloses={false}>
-      <div className="px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-2" data-supplier-scan-sheet={data}>
-        <h3 id={id} className="pr-12 text-sn-2xl font-bold text-ink">
-          {title}
-        </h3>
-        {line ? <p className="mb-2 mt-0.5 text-sn-md text-ink-soft">{line}</p> : <div className="mb-2" />}
-        {children}
-      </div>
-    </Sheet>
-  );
-}
-
-/** The service list opens as the house sheet, over the camera (PickMenu's own sheet hand-off, under 1024 px). */
-const serviceSheet: PickSheet = ({ label, onClose, children }) => <ServiceSheet label={label} onClose={onClose}>{children}</ServiceSheet>;
-
-function ServiceSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  const id = useId();
-  return (
-    <Sheet open onClose={onClose} labelledById={id} backCloses={false}>
-      <div className="flex flex-col gap-2 px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2" data-supplier-scan-sheet="service">
-        <h3 id={id} className="pr-12 text-sn-2xl font-bold text-ink">
-          {label}
-        </h3>
-        {children}
-      </div>
-    </Sheet>
-  );
 }

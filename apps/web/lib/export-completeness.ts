@@ -96,6 +96,11 @@ export const EXPORT_DECISIONS: ReadonlyArray<ExportDecision> = [
     decision: 'excluded',
     why: 'A shop’s crew QR for one event — a bearer credential (whoever holds the token can ask to join), keyed by `created_by` only as the issuing admin’s stamp. The admin’s act is the SHOP’s record; exporting the live token would hand out a working door.',
   },
+  {
+    table: 'supplier_shot_cameras',
+    decision: 'excluded',
+    why: 'Which Papic camera a supplier’s crew member was handed for their shop at one event (2026-12-27) — ids only: the camera, the event, the shop. It names a working camera (the seat is a door), and holds nothing the person wrote or gave; the photos are the event’s.',
+  },
   { table: 'guest_face_enrollments', decision: 'exported', as: 'face_enrollments' },
   // A guest's "I sent it" (E-Gifts wish list, 2026-10-08) — keyed to a guest, like
   // the face records; scoped to the subject's own guest ids.

@@ -1085,6 +1085,11 @@ export const SUBJECT_ROW_DELETES: ReadonlyArray<{
   why: string;
 }> = [
   {
+    table: 'supplier_shot_cameras',
+    column: 'user_id',
+    why: '📸 CASCADE + NOT NULL — which Papic camera this crew member held for their shop at one event (migration 20271410469023). It is their right to shoot, so it goes with them; the photos they took, the shot and the shop’s wallet lines stay.',
+  },
+  {
     table: 'vendor_offline_devices',
     column: 'member_user_id',
     why: '🔳 NOT NULL, no FK — one member\u2019s phone key for offline client QR codes (the public half only) and when that phone was last seen (supplier offline engine, migration 20271377622517). It is about that person\u2019s phone; it goes with them (its code uses go with it, by CASCADE), and the shop\u2019s calendar entries stay.',

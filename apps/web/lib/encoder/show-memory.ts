@@ -55,3 +55,13 @@ export function resumeShowAt(eventId: string, now = Date.now(), at: Store | null
 export function showGoesOn(wasLive: boolean | null, remembered: boolean): boolean {
   return wasLive ?? remembered;
 }
+
+/** The event whose show this window was sending, when it is not this one. */
+export function otherShow(eventId: string, at: Store | null = store()): string | null {
+  try {
+    const kept = (JSON.parse(at?.getItem(KEY) ?? 'null') as { eventId?: unknown } | null)?.eventId;
+    return typeof kept === 'string' && kept !== eventId ? kept : null;
+  } catch {
+    return null;
+  }
+}

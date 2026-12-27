@@ -115,8 +115,7 @@ export function CardListBox({ view, eventId }: { view: CardInList | 'unread'; ev
                 const fd = new FormData();
                 fd.set('event_id', eventId);
                 fd.set('vendor_id', view.vendorId);
-                await deleteVendor(fd);
-                return true;
+                return !(await deleteVendor(fd));
               },
               'Taken off your list',
               // deleteVendor refuses a supplier money has moved to, and says why on My list.

@@ -61,7 +61,11 @@ import {
   type ScanAnswer,
   type ScanNumberRow,
 } from '@/lib/supplier-scan';
+import { liveViewFilter } from '@/lib/papic-photo-styles';
+import type { ShotSetup } from '@/lib/supplier-shot-photos';
 import { FindByName } from './find-by-name';
+import { useShotPhotos } from './use-shot-photos';
+import { PoseStage, ProofStage, RoamingShoot } from './shot-stages';
 import { ShotPanel } from './shot-panel';
 import { NumbersList, YourNumbers, useScanNumbers } from './your-numbers';
 import { TALLY_UNREAD_ONE, TALLY_UNREAD_SESSION, SupplierScanCamera } from './supplier-scan-camera';
@@ -93,6 +97,7 @@ export function SupplierClaimScanner({
     queue?: QueueState;
     notes?: SupplierScanNote[];
     checking?: boolean;
+    shots?: ShotSetup;
   } | null;
   /** The signed-in account (its user id) — the offline queue keeps and sends only this account's scans. None (the dev
    *  lab) → a scan with no signal is not kept, and says so. */
@@ -301,7 +306,20 @@ export function SupplierClaimScanner({
     [eventId, service.coverageId, service.mode, keep, queued.length, sendQueued],
   );
 
-  const { scanning, cameraError, videoRef, start, stop, forget } = useLiveQrScan((raw) => send(raw, 'qr'), { repeatAfterMs: 2500 });
+  // 📸 The shot's photos (P2) — null-ready unless this shop holds the Photobooth tool.
+  const shots = useShotPhotos({
+    eventId,
+    coverageId: service.coverageId,
+    roaming: service.mode === 'roaming',
+    wanted: isSessionMode(service.mode),
+    open: tally?.open ?? null,
+    lab: lab?.shots ?? null,
+  });
+  const posing = shots.ready !== null && shots.stage !== 'scan';
+  const { scanning, cameraError, videoRef, start, stop, forget } = useLiveQrScan((raw) => (posing ? undefined : send(raw, 'qr')), {
+    repeatAfterMs: 2500,
+    photos: shots.ready !== null,
+  });
   // A new service on screen: forget the last code seen, so a guest's QR still in frame is read again — for the new
   // service — on the next frame (review of PR #8869: the switch was silent until the code left view for 2.5 s). It runs
   // after the switch is drawn, when the camera already answers with the new service's `send`; the camera stays open.
@@ -374,7 +392,7 @@ export function SupplierClaimScanner({
     if (!tally?.open) return;
     setFinishing(true);
     try {
-      const reply = await supplierScan({ op: 'session_done', eventId, coverageId: service.coverageId, prints: null });
+      const reply = await supplierScan({ op: 'session_done', eventId, coverageId: service.coverageId, prints: null, photos: shots.roll.length });
       if (reply.op !== 'session_done' || !reply.result.ok) {
         toast.error('The last shot is still open. Close it here.');
         return;
@@ -398,8 +416,10 @@ export function SupplierClaimScanner({
         eventId={eventId}
         coverageId={service.coverageId}
         open={tally.open}
-        checking={busy || finishing}
+        checking={busy || finishing || shots.making}
         onWorking={setShotWorking}
+        photos={shots.ready ? shots : null}
+        shoot={shots.ready && shotLook === 'roaming' ? <RoamingShoot shots={shots} videoRef={videoRef} open={tally.open} /> : null}
         onOpened={(number, guests) =>
           setTallies((all) => {
             const t = all[service.coverageId];
@@ -412,6 +432,26 @@ export function SupplierClaimScanner({
         }}
       />
     ) : null;
+
+  // 📸 What takes the scan window's place: the booth's pose or print, or the photoman's picture once somebody is scanned.
+  const shotStage =
+    !shots.ready || !tally?.open
+      ? null
+      : look === 'group' && shots.stage !== 'scan'
+        ? {
+            view: shots.stage === 'pose' ? <PoseStage shots={shots} videoRef={videoRef} /> : <ProofStage shots={shots} />,
+            covers: shots.stage === 'review',
+            pill:
+              shots.stage === 'pose' ? (
+                <>
+                  <b>{scanNumberLabel(tally.open.number)}</b> · {formatCount(tally.open.guests)} {tally.open.guests === 1 ? 'guest' : 'guests'}
+                </>
+              ) : undefined,
+            onBack: shots.back,
+          }
+        : look === 'roaming' && tally.open.guests > 0
+          ? { view: null }
+          : null;
 
   return (
     <section className="space-y-4 py-2" data-supplier-scanner={service.coverageId} aria-label={`Scan · ${service.label}`}>
@@ -592,9 +632,11 @@ export function SupplierClaimScanner({
           notes={notes}
           onNoteOk={(id) => void dismissNote(id)}
           numbers={() => <NumbersList key={service.coverageId} eventId={eventId} coverageId={service.coverageId} numbers={numbers} onReady={readyMoved} />}
-          session={look === 'one' ? null : shot(look)}
+          session={look === 'one' || (look === 'group' && shots.ready && shots.stage === 'pose') ? null : shot(look)}
+          stage={shotStage}
+          videoFilter={shots.ready ? liveViewFilter(shots.style) : undefined}
           onFinish={finishRoaming}
-          finishWaits={busy || finishing || shotWorking}
+          finishWaits={busy || finishing || shotWorking || shots.making}
           onDone={done}
         />
       ) : null}

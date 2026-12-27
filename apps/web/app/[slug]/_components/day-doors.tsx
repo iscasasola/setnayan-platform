@@ -126,9 +126,10 @@ export function MenuDoor({ course, detailsHref }: { course: MenuMoment; detailsH
  * 💬 MESSAGE THE COORDINATOR (owner-approved 8 Dec 2026, PLAN §5.3: "an in-app message … No call button"; with no
  * coordinator the same row messages the hosts). `to` is the database's one answer (`guest_day_message_goes_to`, read by
  * the page). Sent → the line says so and the box empties; refused → the line says why, and a failed send reads
- * "Not sent · tap to try again", never "Sent". The reply comes back as the coordinator's notice at the top of the page.
+ * "Not sent · tap to try again", never "Sent". The reply comes back as the coordinator's notice at
+ * the top of the Event Hub: a page that is not the Hub passes `onTheHub={false}`, so the words send the guest there.
  */
-export function DayMessageDoor({ to, eventId, id }: { to: DayMessageTo; eventId: string; id: string }) {
+export function DayMessageDoor({ to, eventId, id, onTheHub = true }: { to: DayMessageTo; eventId: string; id: string; onTheHub?: boolean }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
@@ -152,7 +153,7 @@ export function DayMessageDoor({ to, eventId, id }: { to: DayMessageTo; eventId:
       if (res.ok && json?.ok) {
         setState('sent');
         setText('');
-        setLine(DAY_MESSAGE_COPY.sent(json.to ?? to));
+        setLine(DAY_MESSAGE_COPY.sent(json.to ?? to, onTheHub));
         return;
       }
       setState('failed');

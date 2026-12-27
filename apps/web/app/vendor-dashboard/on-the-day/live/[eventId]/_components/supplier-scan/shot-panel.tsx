@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
-import { ArrowRight, Camera, Check, Minus, Plus } from 'lucide-react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { ArrowRight, Camera, Check, Minus, Plus, Send } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { clampPrints, scanNumberLabel } from '@/lib/supplier-scan';
 import { formatCount } from '@/lib/format-number';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { nextGroup } from './next-group';
+import { CreditsLine, FrameRow } from './shot-stages';
+import type { ShotPhotos } from './use-shot-photos';
 
 /**
  * 📸 ONE SHOT, ONE NUMBER — the Group session's panel (DECISION_LOG 2026-09-25 "GROUP SESSIONS… print count = guests
@@ -33,6 +35,8 @@ export function ShotPanel({
   open,
   checking = false,
   onWorking,
+  photos = null,
+  shoot = null,
   onOpened,
   onClosed,
 }: {
@@ -55,6 +59,10 @@ export function ShotPanel({
   checking?: boolean;
   /** A shot is opening or closing — the camera's Finish waits for it. */
   onWorking?: (working: boolean) => void;
+  /** 📸 The shot's photos (P2), on the Group session camera: Take the photos, then Send. Null = no photos, as before. */
+  photos?: ShotPhotos | null;
+  /** 📷 The photoman's shutter row, over the number (Roaming camera only). */
+  shoot?: ReactNode;
   onOpened: (number: number, guests: number) => void;
   onClosed: (outcome: 'done' | 'cancelled' | 'none_open') => void;
 }) {
@@ -62,6 +70,8 @@ export function ShotPanel({
   const [line, setLine] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const guests = open?.guests ?? 0;
+  const shooting = look === 'group' && photos !== null && guests > 0;
+  const reviewing = shooting && photos?.stage === 'review';
   const shown = prints ?? Math.max(1, guests);
 
   // Until the operator touches −/+, prints follow the guests scanned.
@@ -102,7 +112,7 @@ export function ShotPanel({
     setLine(null);
     start(async () => {
       try {
-        const r = await nextGroup(supplierScan, eventId, coverageId);
+        const r = await nextGroup(supplierScan, eventId, coverageId, photos?.roll.length ?? 0);
         if (r.closed) onClosed(r.closed);
         if (r.opened) onOpened(r.opened.number, r.opened.guests);
         setLine(r.line);
@@ -112,11 +122,20 @@ export function ShotPanel({
     });
   };
 
-  const done = () => {
+  const done = (withPhotos = false) => {
     setLine(null);
     start(async () => {
+      if (withPhotos) {
+        try {
+          // On this phone first: from here on, no signal can lose it.
+          await photos?.send();
+        } catch {
+          setLine('The photos couldn’t be saved on this phone. Free up some space, then tap Send again.');
+          return;
+        }
+      }
       try {
-        const reply = await supplierScan({ op: 'session_done', eventId, coverageId, prints: guests > 0 ? (prints ?? null) : null });
+        const reply = await supplierScan({ op: 'session_done', eventId, coverageId, prints: guests > 0 ? (prints ?? null) : null, photos: withPhotos ? 1 : (photos?.roll.length ?? 0) });
         if (reply.op !== 'session_done' || !reply.result.ok) {
           setLine(reply.op === 'session_done' && !reply.result.ok ? reply.result.error : 'Couldn’t close the shot. Try again.');
           return;
@@ -130,7 +149,11 @@ export function ShotPanel({
         }
         onClosed(r.outcome);
       } catch {
-        setLine('No signal — the shot is still open. Tap Done again when the signal is back.');
+        setLine(
+          withPhotos
+            ? 'No signal — the photos are saved on this phone. Tap Send again when the signal is back.'
+            : 'No signal — the shot is still open. Tap Done again when the signal is back.',
+        );
       }
     });
   };
@@ -147,7 +170,10 @@ export function ShotPanel({
   const printsRow =
     open && guests > 0 && !roaming ? (
       <div className={`flex items-center gap-3 ${look === 'group' ? 'mt-4 border-t border-[color:var(--m-line)] pt-3' : ''}`} data-shot-prints={shown}>
-        <span className="min-w-0 flex-1 text-sm font-medium text-ink">Prints</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-ink">Prints</span>
+          {reviewing ? <span className="block text-sn-sm text-ink-soft">{photos!.frame.size === '2x6' ? 'Strip 2×6' : 'Photo 4×6'}</span> : null}
+        </span>
         <button
           type="button"
           aria-label="One print fewer"
@@ -179,8 +205,23 @@ export function ShotPanel({
     ) : null;
   const button = open && look === 'roaming' ? (
     <ActionButton tone="brand" main icon={ArrowRight} label="Next group" disabled={pending || checking || guests === 0} onClick={goNext} data-needs-internet="" />
+  ) : reviewing ? (
+    <ActionButton
+      tone="brand"
+      main
+      icon={Send}
+      label={`Send to ${formatCount(guests)} ${guests === 1 ? 'guest' : 'guests'}`}
+      disabled={pending || !photos?.proofUrl}
+      onClick={() => done(true)}
+      data-needs-internet=""
+    />
+  ) : shooting ? (
+    <>
+      <ActionButton tone="brand" main icon={Camera} label="Take the photos" disabled={pending || checking} onClick={() => photos?.begin()} />
+      <ActionButton tone="neutral" quiet icon={Check} label="Done without photos" disabled={pending} onClick={() => done()} data-needs-internet="" />
+    </>
   ) : open ? (
-    <ActionButton tone={roaming ? 'neutral' : 'brand'} main={!roaming} icon={Check} label={guests > 0 ? 'Done' : 'Cancel this shot'} disabled={pending} onClick={done} data-needs-internet="" />
+    <ActionButton tone={roaming ? 'neutral' : 'brand'} main={!roaming} icon={Check} label={guests > 0 ? 'Done' : 'Cancel this shot'} disabled={pending} onClick={() => done()} data-needs-internet="" />
   ) : (
     <ActionButton tone="brand" main icon={Camera} label="New shot" disabled={pending} onClick={newShot} data-needs-internet="" />
   );
@@ -194,10 +235,17 @@ export function ShotPanel({
     // 📷 Over the picture: the number on the camera, the count, the one button (the 7 Dec camera).
     return (
       <div className="pc-over" data-shot-panel={open ? 'open' : 'closed'} data-shot-look="roaming">
+        {shoot}
         {number}
         {tally ? <p className="-mt-1.5 text-sn-md font-medium">{tally}</p> : null}
+        {photos ? <CreditsLine photos={photos} className="-mt-2 text-sn-md" /> : null}
         {/* Above the button, so Next group never moves under the thumb. */}
-        {said}
+        {said ??
+          (photos?.note ? (
+            <p role="status" className="text-sn-md" data-shot-note="">
+              {photos.note}
+            </p>
+          ) : null)}
         {button}
       </div>
     );
@@ -209,13 +257,25 @@ export function ShotPanel({
         {open ? (
           <div className="sn-frame p-4">
             {number}
-            {printsRow}
+            {shooting && !reviewing ? (
+              <>
+                <FrameRow shots={photos!} />
+                <CreditsLine photos={photos!} className="mt-3 text-sn-sm text-ink-soft" />
+              </>
+            ) : (
+              printsRow
+            )}
             {empty}
           </div>
         ) : null}
         <div className="space-y-2 pt-3">
           {button}
           {said}
+          {photos?.note ? (
+            <p role="status" className="text-sm text-ink-soft" data-shot-note="">
+              {photos.note}
+            </p>
+          ) : null}
         </div>
       </div>
     );

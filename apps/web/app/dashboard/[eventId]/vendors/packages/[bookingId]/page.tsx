@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import {
   formatCentavosPhp,
@@ -140,14 +141,28 @@ export default async function PackageBookingPage({ params }: Props) {
       'graceful_degrade',
     );
   }
-  const booked = bookedPackage(typedBooking, {
+  let booked = bookedPackage(typedBooking, {
     row: pkgRow as VendorPackageRow | null,
     items: itemsRows as VendorPackageItemRow[] | null,
   });
+  // Booked before the copy existed, and the shop has since taken the package offline: the host still has their booking and
+  // its way out. What they booked is read for them; the booking itself was read as theirs above.
+  let read = !itemsError && itemsRows !== null;
+  if (!booked && !pkgError) {
+    const admin = createAdminClient();
+    const [row, items] = await Promise.all([
+      admin.from('vendor_packages').select(VENDOR_PACKAGE_SELECT).eq('package_id', typedBooking.package_id).maybeSingle(),
+      admin.from('vendor_package_items').select(VENDOR_PACKAGE_ITEM_SELECT).eq('package_id', typedBooking.package_id).order('display_order', { ascending: true }),
+    ]);
+    if (row.error) throw new Error(row.error.message);
+    if (items.error) logQueryError('CouplePackageBookingPage.itemsOffline', items.error, { event_id: eventId, package_id: typedBooking.package_id }, 'graceful_degrade');
+    read = !items.error && items.data !== null;
+    booked = bookedPackage(typedBooking, { row: row.data as VendorPackageRow | null, items: items.data as VendorPackageItemRow[] | null });
+  }
   // A refused read is not "there is no such booking".
   if (!booked && pkgError) throw new Error(pkgError.message);
   if (!booked) notFound();
-  const itemsMeasured = readAgreedPackage(typedBooking) !== null || (!itemsError && itemsRows !== null);
+  const itemsMeasured = readAgreedPackage(typedBooking) !== null || read;
 
   const pkg: VendorPackageWithItems = {
     ...booked,
@@ -548,6 +563,7 @@ export default async function PackageBookingPage({ params }: Props) {
           <ContactShortlistVendorButton
             eventId={eventId}
             vendorId={typedBooking.primary_event_vendor_id}
+            openOnly
             label="Open thread"
             pendingLabel="Opening…"
             className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-ink/15 bg-cream px-3 py-2 text-xs font-medium text-ink/80 transition-colors hover:border-terracotta/40 hover:text-terracotta-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta disabled:opacity-60"

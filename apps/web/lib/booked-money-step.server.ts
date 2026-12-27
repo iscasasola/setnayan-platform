@@ -190,7 +190,9 @@ export async function readBookedMoney(
     const first = pays.filter((p) => p.is_deposit_record === true);
     firstPaymentRowId = first.find((p) => !p.vendor_confirmed_at)?.payment_id ?? null;
     ledger = {
-      count: pays.length,
+      // 🚫 Nor is it money already logged: after "Not received" and a new booking, the first payment is asked for again.
+      // The two saves (`recordDeposit`, the payments log) leave it out the same way.
+      count: pays.filter((p) => !p.payment_refused_at).length,
       // 🚫 A payment the shop says never arrived pays for nothing: the instalment it was for is still the next one.
       paidCentavos: pays.reduce((sum, p) => sum + (p.payment_refused_at ? 0 : c(p.amount_php)), 0),
       recordedFirstCentavos: first.length > 0 ? first.reduce((s, p) => s + c(p.amount_php), 0) : null,

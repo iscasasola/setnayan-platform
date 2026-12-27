@@ -134,7 +134,7 @@ test('5 · the guest page and Home print the shared rule — countdown, scene te
   assert.match(dash, /daysToGo\?\.kind === 'days' \? daysToGo\.days : daysOut/);
   // The guest page's checklist ("N days to <date>") sits beside the countdown tile.
   const body = stripComments(readFileSync(join(process.cwd(), 'app/[slug]/_components/site-body.tsx'), 'utf8'));
-  assert.match(body, /daysLeft=\{\(\(\) => \{\s*const left = daysToGo\(event\.event_date, eventTzForDay, Date\.now\(\)\);/);
+  assert.match(body, /daysLeft=\{\(\(\) => \{\s*const left = daysToGo\(knownEventDay\(event\.event_date, event\.event_date_precision\), eventTzForDay, Date\.now\(\)\);/);
   // The events list's card.
   const launcher = stripComments(readFileSync(join(process.cwd(), 'app/(hub)/dashboard/page.tsx'), 'utf8'));
   assert.doesNotMatch(launcher, /`\$\{days\} days to go`/, 'the event card prints the calendar count again');

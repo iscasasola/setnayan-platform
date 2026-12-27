@@ -152,15 +152,16 @@ test('(3) every place a guest page formats the event’s date is a shape that ca
   /* The shapes: the call is the arm of a condition on the date · it falls back with `||` · it is one of a list
      joined after `.filter(Boolean)` · or it is kept in a name first (and each such name is listed below, with the
      line that tests it before it is printed). */
+  // Two functions write an event's date: `formatEventDate` (a day) and `eventDateWords` (as far as it is chosen).
   const SAFE = [
-    /\?\s*(?:`[^`]*\$\{)?formatEventDate\(/, // `x ? formatEventDate(x) : null` · `x ? `, ${formatEventDate(x)}` : ''`
-    /formatEventDate\([^)]*\)\s*\|\|/, // `formatEventDate(x) || null`
-    /formatEventDate\([^)]*\)[^\n]*\.filter\(Boolean\)/, // `[formatEventDate(x), venue].filter(Boolean)`
-    /\?\?\s*formatEventDate\(/, // `formatHubDate(…) ?? formatEventDate(x)` — kept in a name (below)
+    /\?\s*(?:`[^`]*\$\{)?(?:formatEventDate|eventDateWords)\(/, // `x ? formatEventDate(x) : null` · `x ? `, ${formatEventDate(x)}` : ''`
+    /(?:formatEventDate|eventDateWords)\((?:[^()]|\([^()]*\))*\)\s*\|\|/, // `formatEventDate(x) || null`
+    /(?:formatEventDate|eventDateWords)\([^)]*\)[^\n]*\.filter\(Boolean\)/, // `[formatEventDate(x), venue].filter(Boolean)`
+    /\?\?\s*(?:formatEventDate|eventDateWords)\(/, // `formatHubDate(…) ?? formatEventDate(x)` — kept in a name (below)
   ];
   /** A date kept in a name: the name, and what must stand in front of every place it is printed. */
   const NAMED: Record<string, { name: string; guard: RegExp }> = {
-    'app/[slug]/_components/maker-guest-scenes.tsx': { name: 'date', guard: /\{date \? ` on \$\{date\}` : ''\}/ },
+    'app/[slug]/page.tsx': { name: 'dateSaid', guard: /dateSaid \? `, \$\{dateSaid\}` : ''/ },
     'app/[slug]/_components/pahina-keepsake.tsx': { name: 'dateLabel', guard: /\{dateLabel \? \(/ },
     'app/[slug]/_components/pahina-masthead.tsx': { name: 'dateLabel', guard: /dateLabel \? / },
     'app/[slug]/_lib/supplier-desk.server.ts': { name: 'eventDateLabel', guard: /eventDateLabel: formatEventDate\(/ },
@@ -171,13 +172,13 @@ test('(3) every place a guest page formats the event’s date is a shape that ca
     const src = stripComments(readFileSync(join(WEB, rel), 'utf8'));
     const lines = src.split('\n');
     lines.forEach((line, i) => {
-      if (!/\bformatEventDate\(/.test(line) || /^\s*import\b/.test(line)) return;
+      if (!/\b(?:formatEventDate|eventDateWords)\(/.test(line) || /^\s*import\b/.test(line)) return;
       sites.push(`${rel}:${line.trim().slice(0, 90)}`);
       if (SAFE.some((re) => re.test(line))) return;
       // …or the JSX around it is the arm of `{event.event_date ? (` a line or two up.
       if (lines.slice(Math.max(0, i - 3), i).some((l) => /event_date \? \(\s*$/.test(l))) return;
       const named = NAMED[rel];
-      const keeps = new RegExp(`\\b${named?.name ?? '\\u0000'}\\b\\s*[:=]\\s*(?:formatHubDate\\([^)]*\\)\\s*\\?\\?\\s*)?formatEventDate\\(`);
+      const keeps = new RegExp(`\\b${named?.name ?? '\\u0000'}\\b\\s*[:=]\\s*(?:formatHubDate\\([^)]*\\)\\s*\\?\\?\\s*)?(?:formatEventDate|eventDateWords)\\(`);
       if (named && keeps.test(line) && named.guard.test(src)) return;
       bare.push(`${rel} line ${i + 1}: ${line.trim().slice(0, 120)}`);
     });

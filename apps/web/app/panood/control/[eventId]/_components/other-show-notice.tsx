@@ -25,7 +25,7 @@ export function OtherShowNotice({ eventId }: { eventId: string }) {
   }, [eventId]);
   if (other === null) return null;
   return (
-    <div role="status" data-other-show className="shrink-0 rounded-xl border border-warn-300/70 bg-warn-50 px-3 py-2 text-xs leading-snug text-warn-950">
+    <div role="status" data-other-show className="shrink-0 rounded-xl bg-warn-50 px-3 py-2 text-xs leading-snug text-warn-950">
       <span className="block font-semibold">This app is still sending the show of another event.</span>
       <Link href={`/panood/control/${encodeURIComponent(other)}`} className="inline-block py-2 font-semibold underline">
         Open that event

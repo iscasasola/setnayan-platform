@@ -71,7 +71,7 @@ export function PinchPicture({ html, label, caption }: { html: string; label: st
 
   return (
     <figure data-seat-floor-plan="" className="space-y-2">
-      <div ref={frame} className="overflow-hidden rounded-xl shadow-sm">
+      <div ref={frame} className="overflow-hidden rounded-xl bg-frame shadow-sn-frame">
         {drawing}
       </div>
       <figcaption className="flex items-center justify-between gap-3 text-xs text-ink/70">

@@ -140,7 +140,7 @@ async function presignAndUpload(file: File): Promise<string> {
       sizeBytes: file.size,
     }),
   });
-  if (!res.ok) throw new Error('presign failed');
+  if (!res.ok) throw new Error('The upload could not start.');
   const { uploadUrl, r2Ref } = (await res.json()) as { uploadUrl: string; r2Ref: string };
   const put = await fetch(uploadUrl, {
     method: 'PUT',

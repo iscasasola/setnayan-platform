@@ -500,7 +500,7 @@ function ConnectedState({
               {failedCount > 0
                 ? `${formatCount(failedCount)} file${failedCount === 1 ? '' : 's'} couldn't make it after several retries. `
                 : ''}
-              Setnayan still has your photos safely in R2 — retry whenever you&rsquo;re ready.
+              Setnayan still has your photos safely. Try again whenever you&rsquo;re ready.
             </p>
           </header>
           <StayForm door="photoDelivery.releasePhotoDelivery" action={releasePhotoDelivery}>
@@ -534,7 +534,7 @@ function ModeBanner({
         className="inline-flex items-center gap-1.5 rounded-md bg-ink/5 px-3 py-1.5 text-xs font-medium text-ink/75"
       >
         <Radio aria-hidden className="h-3.5 w-3.5 text-terracotta" strokeWidth={1.75} />
-        Live sync active · photos stream to your Drive as they land in R2
+        Live sync active · photos go to your Drive as they arrive
       </p>
     );
   }

@@ -1133,7 +1133,7 @@ function YouTubeDelivery({
           You stream to <em>your</em> own YouTube — from your phone or from OBS on a
           laptop — and Setnayan embeds that live broadcast on your event page, dressed in
           your colors. Viewers watching on your Setnayan landing page and viewers watching
-          on YouTube directly see the same broadcast served from YouTube&rsquo;s CDN.
+          on YouTube directly see the same broadcast, from YouTube.
         </p>
       </div>
 
@@ -1146,7 +1146,7 @@ function YouTubeDelivery({
         <DeliveryFact
           label="Audience cap"
           value="Unlimited"
-          sub="YouTube&rsquo;s CDN handles 100 or 100,000 viewers at no extra cost"
+          sub="YouTube handles 100 or 100,000 viewers at no extra cost"
         />
         <DeliveryFact
           label="Auto-archive"

@@ -34,8 +34,8 @@ export default function HallScreenReconnecting({ error, reset }: { error: Error 
     return () => window.clearTimeout(t);
   }, [again, tries, error]);
   return (
-    <main data-hall-screen="reconnecting" className="flex min-h-screen items-center justify-center bg-[#17160F] px-8 text-center">
-      <p role="status" className="text-2xl text-[#F5EFE6]/60">Reconnecting…</p>
+    <main data-hall-screen="reconnecting" className="flex min-h-screen items-center justify-center bg-black px-8 text-center">
+      <p role="status" className="text-2xl text-white/60">Reconnecting…</p>
     </main>
   );
 }

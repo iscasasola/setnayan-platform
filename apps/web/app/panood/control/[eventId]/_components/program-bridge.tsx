@@ -8,7 +8,7 @@ import { useLastKnown } from '@/lib/use-last-known';
 import { isTauri } from '@/lib/desktop-shell';
 import { EMPTY_FRAME, installProgramBridge } from '@/lib/panood-program-bridge';
 import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
-import { useCameraFeed } from './camera-feeds';
+import { useCameraFeed, useRunner } from './camera-feeds';
 
 /**
  * apps/web/.../live-studio-control/setup/_components/program-bridge.tsx
@@ -102,12 +102,17 @@ export function ProgramBridgeHost({
   const bridgeRef = useRef<ReturnType<typeof installProgramBridge> | null>(null);
   const popoutRef = useRef<Window | null>(null);
 
+  // A program window that is open during the show is what the host's encoder sends to the viewers.
+  const [windowOpen, setWindowOpen] = useState(false);
+  const { saySends } = useRunner();
+  useEffect(() => saySends('window', windowOpen && isLive), [saySends, windowOpen, isLive]);
+
   const [silent, setSilent] = useState(false);
   const [desktop, setDesktop] = useState(false);
   useEffect(() => setDesktop(isTauri()), []);
 
   useEffect(() => {
-    bridgeRef.current = installProgramBridge(EMPTY_FRAME, setSilent);
+    bridgeRef.current = installProgramBridge(EMPTY_FRAME, setSilent, setWindowOpen);
     return () => {
       bridgeRef.current?.dispose();
       bridgeRef.current = null;

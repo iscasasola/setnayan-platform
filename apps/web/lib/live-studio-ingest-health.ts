@@ -132,6 +132,8 @@ export type EncoderHealthInput = {
   noKey?: boolean;
   /** Pictures the line to YouTube had no room for in the last ten seconds. */
   refused?: number;
+  /** Another screen that can't send has the cameras; this one keeps the line open without them. */
+  standsBy?: boolean;
   /** Pictures left out in the last ten seconds because the encoder could not keep up. */
   leftOut?: number;
   /** Pictures that came out of the encoder more than a second late in the last ten seconds. They are sent. */
@@ -279,6 +281,7 @@ function withWhatViewersMiss(
     state = 'degraded';
     sentence += ` The internet is too slow for the show: ${encoder.refused} of the last 300 pictures were not sent.`;
   }
+  if (encoder.standsBy) return { state: 'degraded', sentence: sentence + ' Your viewers see no picture and hear nothing, because another screen runs the show.' };
   if (encoder.sound === 'blocked') {
     state = 'degraded';
     sentence += SOUND_BLOCKED_NOTE;

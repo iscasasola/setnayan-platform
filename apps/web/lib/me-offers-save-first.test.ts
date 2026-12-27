@@ -184,5 +184,5 @@ test('(6) an unlinked guest always gets the widget — link_this_seat · signed 
   assert.match(arm, /<form action=\{linkThisSeatAction\.bind\(null, eventId\)\}/, 'the signed-in guest has no press that saves the seat');
   assert.match(arm, /Yes, save to my account/);
   const me = read('app/[slug]/_components/me-keep-invitation.tsx');
-  assert.match(me, /<SaveToAccount \{\.\.\.props\} headless \/>/, 'Me’s widget does not draw the shipped Save for every state');
+  assert.match(me, /<SaveToAccount \{\.\.\.props\} dayOver=\{props\.dayOver \|\| saidNo\} headless \/>/, 'Me’s widget does not draw the shipped Save for every state');
 });

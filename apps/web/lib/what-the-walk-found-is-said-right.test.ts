@@ -13,6 +13,7 @@ import { eventChatDate } from './event-chat-title';
 import { clientDateHead } from '../app/vendor-dashboard/customers/clients-show-sort';
 import { isDateMove, stayedDueDates } from './plan-date-moved';
 import { quotedWords } from './quoted-words';
+import { QUOTE_REVISION_SELECT, seedQuoteRevision } from './quote-revision-seed';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -88,4 +89,12 @@ test('a short yes names the gift it gives, and never hides that it could not be 
 
 test('a reason that ends with its own full stop gets no second one', () => {
   assert.equal(quotedWords('Not in our account today.').includes('.”.'), false);
+});
+
+test('an updated quote keeps the cards the old one was built from', () => {
+  const row = { public_id: 'Q', title: 'T', total_centavos: 1, status: 'sent', sent_at: null, rendered_body: null, valid_until: null, line_items: [], payment_method_ids: [] };
+  assert.deepEqual(seedQuoteRevision({ ...row, service_card_ids: ['a', 'b'] }).cardIds, ['a', 'b']);
+  assert.deepEqual(seedQuoteRevision(row).cardIds, []);
+  assert.match(QUOTE_REVISION_SELECT, /\bservice_card_ids\b/, 'the page asks for them');
+  assert.match(read('app/_components/proposal-maker.tsx'), /setPickedCards\] = useState<Record<string, boolean>>\(\(\) =>\s*Object\.fromEntries\(\(revision\?\.cardIds/);
 });

@@ -7,6 +7,7 @@
 - "Not received" brings its reason box into view. "Send it again" starts from the refused payment's amount and method.
 - "Send the handover" opens the page the handover is on. Payment notices open Payments. After the event nobody is asked for
   a call time any more.
+- An updated quote keeps the service cards it was built from.
 - The line after a yes, the handover sentence and "First payment" say what really happens. The Files add button fits a
   small phone, and the booking fees panel says its name once.
 

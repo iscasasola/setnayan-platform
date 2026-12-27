@@ -121,6 +121,10 @@ export async function approveEventDeletion(formData: FormData) {
   // Read what the celebration holds while it still exists: afterwards nothing can name it.
   const snapshot = await snapshotEventForAudit(admin, req.event_id);
   const mediaRefs = await collectEventMediaRefs(req.event_id);
+  // Not read to its end = nothing is removed; the request stays open and the press is tried again.
+  if (mediaRefs === null) {
+    throw new Error('Couldn’t read this event’s files, so nothing was removed. Try again.');
+  }
 
   /*
     Unpaid bills are cancelled first or they OUTLIVE the celebration invisibly:
@@ -180,8 +184,8 @@ export async function approveEventDeletion(formData: FormData) {
   }
 
   const removedHere = Boolean(deleted && deleted.length > 0);
-  let media = { collected: mediaRefs?.length ?? 0, swept: 0, failed: 0 };
-  if (removedHere && mediaRefs && mediaRefs.length > 0) {
+  let media = { collected: mediaRefs.length, swept: 0, failed: 0 };
+  if (removedHere && mediaRefs.length > 0) {
     const swept = await sweepEventMedia(mediaRefs);
     media = { collected: mediaRefs.length, swept: swept.deleted, failed: swept.failed };
     if (swept.failed > 0) {

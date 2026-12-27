@@ -32,7 +32,7 @@ test('a contracted or deposit-paid booking row reads booked, and booked opens th
 test('the thread page and both lists read booked from the booking row through the one predicate', () => {
   const derive = read('vendor-thread-stage.ts');
   const body = derive.slice(derive.indexOf('export async function deriveThreadStage'));
-  assert.match(body, /if \(rowReadsBooked\(data/, 'deriveThreadStage no longer reads the booking row for booked');
+  assert.match(body, /readShopsMainLine<[^]*?if \(rowReadsBooked\(row\)/, 'deriveThreadStage no longer reads the booking row for booked');
   // It must run on the row the completion read already fetched — before the pool probe, no extra request.
   assert.ok(body.indexOf('rowReadsBooked(') < body.indexOf("from('vendor_schedule_pool_bookings')"), 'booked moved behind a second read');
   const list = read('conversation-list.ts');

@@ -54,7 +54,7 @@ test('3 · Cine’s bars never reach a print', () => {
 
 test('4 · saved on the phone, with the shot’s number, before the shot closes', () => {
   const hook = read('use-shot-photos.ts');
-  assert.match(hook, /lane: 'seat'[\s\S]*scan: \{ coverageId, number: forNumber \}/);
+  assert.match(hook, /lane: 'seat'[\s\S]*scan: \{ coverageId: forCoverage, number: forNumber \}/);
   const panel = read('shot-panel.tsx');
   const send = panel.indexOf('photos?.send()');
   assert.ok(send > 0 && send < panel.indexOf("op: 'session_done'"), 'the shot closes before its photos are kept');
@@ -84,4 +84,12 @@ test('7 · one balance: the wallet’s list says which tool brought its credits'
   assert.equal(tool, 'Photobooth');
   assert.equal(walletHistoryLines([entry], { packMeta: new Map([['o', { amountPhp: 999, rail: null, tool }]]), peso })[0]!.title, '+1,000 · Included with Photobooth');
   assert.equal(walletHistoryLines([{ ...entry, orderId: null }], { peso })[0]!.title, '+1,000 · From Setnayan');
+});
+
+test('8 · 📷 a camera’s photo goes to the number open when it was taken, once, and only then is let go', () => {
+  const hook = read('use-shot-photos.ts');
+  assert.match(hook, /p\.stage === 'coming'[\s\S]*?belongs\.current\.set\(p\.id, \{ number: openNow\.current\?\.number \?\? null, coverageId \}\)/);
+  assert.match(hook, /taken\.current\.has\(p\.id\) \|\| early\.current\.some/);
+  const roaming = hook.slice(hook.indexOf('const fits = frameForPhoto('));
+  assert.ok(roaming.indexOf('await save(') < roaming.indexOf('cable.drop(p.id)'), 'the app forgets a photo before this phone keeps it');
 });

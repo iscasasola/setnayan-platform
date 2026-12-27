@@ -30,7 +30,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 // Comments out before reading — a COMMENT saying `preload: false` is not the setting.
+import { createRequire } from 'node:module';
 import { stripComments } from './strip-comments';
+import { EARLY_FACES } from '../app/_fonts/early-faces';
 
 const WEB = join(__dirname, '..');
 
@@ -41,17 +43,13 @@ const WEB = join(__dirname, '..');
  * which face (`getComputedStyle`) and which faces the browser actually loaded
  * (`document.fonts`, status "loaded").
  *
- * ⚠ EVERY ONE IS DECLARED IN `app/layout.tsx`, so every one is also preloaded
- * on the marketing site and the dashboards. That is the price of a root-layout
- * preload, and it is why this list is short.
+ * ⚠ A FACE HERE IS PRELOADED ON EVERY PAGE — it is declared in the root layout.
+ * Fraunces and Cormorant sat here until 2026-12-28, and /pricing downloaded two
+ * files it never used. A face only SOME trees open in goes in ASKED_FOR_EARLY.
  */
 const FIRST_PAINT: Record<string, string> = {
   'app/layout.tsx#hanken':
     'THE UI FACE — every button, label and sentence of chrome on every page: the guest page’s "Together with their families", "Get inside", the cookie notice; the whole marketing home (it sets text in nothing else); the Maker and dashboards.',
-  'app/layout.tsx#fraunces':
-    'THE GUEST PAGE’S DISPLAY FACE — the couple’s names and the date in the masthead, the largest words on the first screen of EVERY guest page: House, Velvet and Gatsby all set them in Fraunces.',
-  'app/layout.tsx#cormorant':
-    'THE HOUSE THEME’S HEADINGS — the monogram, the Save-the-Date lines and every `font-display` heading of an event that never chose a theme (the default) — including the default lettered mark, which the loading skeleton now draws too (its couple name moved to Fraunces with the masthead, 2026-09-27).',
 };
 
 /** Every source file that can declare a face. */
@@ -156,4 +154,53 @@ test('🔗 one file, one URL — a face declared twice says the same `preload` b
   assert.deepEqual(split, [], `one file, two URLs:\n  ${split.join('\n  ')}`);
   // Non-vacuity: files ARE shared across declarations, so the check has teeth.
   assert.ok([...byFile.values()].some((m) => [...m.values()].flat().length > 1), 'precondition: some file is declared twice');
+});
+
+/**
+ * The faces one tree opens in and others do not (`app/_fonts/early-faces.ts`): file → the faces it asks for, and why.
+ */
+const ASKED_FOR_EARLY: Record<string, { faces: string[]; why: string }> = {
+  'app/layout.tsx': { faces: ['frauncesUpright'], why: 'public page headings (`font-pahina`) and the names and date on a guest page' },
+  'app/[slug]/layout.tsx': { faces: ['cormorant', 'frauncesItalic'], why: 'the House theme’s headings and monogram; the slanted lines of the masthead' },
+  'app/dashboard/layout.tsx': { faces: ['cormorant'], why: 'the hosts’ home and the account pages set their title in it' },
+  'app/u/[userSlug]/page.tsx': { faces: ['cormorant'], why: 'the public profile’s name and headings' },
+};
+
+test('📍 a face is asked for early only by the trees that open in it, before they wait on anything', () => {
+  const found: Record<string, string[]> = {};
+  for (const abs of sourceFiles(join(WEB, 'app'))) {
+    const file = relative(WEB, abs);
+    if (file === 'app/_fonts/early-faces.ts') continue;
+    const src = stripComments(readFileSync(abs, 'utf8'));
+    if (!src.includes('loadFacesEarly(')) continue;
+    const at = src.indexOf('loadFacesEarly(');
+    found[file] = [...(/loadFacesEarly\(([^)]*)\)/.exec(src)?.[1] ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1] as string);
+    const body = src.slice(src.indexOf('export default'), at);
+    assert.ok(src.indexOf('export default') < at, `${file}: ask inside the default export`);
+    assert.doesNotMatch(body, /\bawait\b/, `${file}: ask before the first await, or the request waits for the read`);
+  }
+  assert.deepEqual(found, Object.fromEntries(Object.entries(ASKED_FOR_EARLY).map(([f, v]) => [f, v.faces])));
+});
+
+test('🔗 each early face is the very file its @font-face names — never a second copy', () => {
+  // The installed Next's own naming rule. If an upgrade changes it, this fails before a phone downloads a face twice.
+  const req = createRequire(join(WEB, 'package.json'));
+  const loader = readFileSync(req.resolve('next/dist/build/webpack/loaders/next-font-loader/index.js'), 'utf8');
+  const RULE = "`static/media/[hash]${isUsingSizeAdjust ? '-s' : ''}${preload ? '.p' : ''}.${ext}`";
+  assert.ok(loader.includes(RULE), 'Next names font files differently now — re-derive EARLY_FACES');
+  const { interpolateName } = req('next/dist/compiled/loader-utils3') as {
+    interpolateName: (ctx: object, name: string, opts: { content: Buffer }) => string;
+  };
+  for (const [key, { file, url }] of Object.entries(EARLY_FACES)) {
+    const abs = join(WEB, 'app/_fonts', file);
+    const name = interpolateName({}, 'static/media/[hash]-s.woff2', { content: readFileSync(abs) });
+    assert.equal(url, `/_next/${name}`, `${key}: the font file changed — this is its new address`);
+    // `-s` and no `.p` hold only while every declaration says `preload: false` and states a fallback.
+    const declared = ALL.filter((f) => f.srcs.includes(abs));
+    assert.ok(declared.length > 0, `${key}: ${file} is declared nowhere`);
+    for (const f of declared) {
+      assert.equal(f.preload, 'false', `${f.at}: a preloaded declaration gives this file a second address`);
+      assert.match(f.body, /adjustFontFallback:\s*'/, `${f.at}: without a stated fallback the file has another address`);
+    }
+  }
 });

@@ -23,6 +23,8 @@
  * runs.
  */
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import {
   buildA4Pages,
@@ -30,6 +32,7 @@ import {
   type A4PageResolver,
   type A4PageSource,
 } from './keepsake-layout';
+import { KEEPSAKE_A4_CSS } from './keepsake-a4.css';
 import type { DayChapter } from '../_components/editorial/data';
 
 function chapter(n: number): DayChapter {
@@ -143,4 +146,14 @@ test('the default resolver export used above is the one buildA4Pages defaults to
   const a = buildA4Pages({ dayChapters: CHAPTERS });
   const b = defaultA4PageResolver(CHAPTERS);
   assert.deepEqual(a, b);
+});
+
+test('the booklet ends with its closing page: no empty sheet comes out after it', () => {
+  const print = KEEPSAKE_A4_CSS.slice(KEEPSAKE_A4_CSS.indexOf('@media print'));
+  const every = print.indexOf('break-after: page;');
+  const last = print.indexOf('.k4-page.k4-closing { break-after: auto; }');
+  assert.ok(every > 0 && last > every, 'the closing page breaks after itself again');
+  // The rule is worth something only while the closing page is the last thing drawn.
+  const sheet = readFileSync(join(process.cwd(), 'app/[slug]/print/a4-sheet.tsx'), 'utf8');
+  assert.match(sheet, /<section className="k4-page k4-closing">(?:(?!<section)[\s\S])*<\/section>\s*<\/>\s*\);\s*\}\s*$/);
 });

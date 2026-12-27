@@ -1,0 +1,78 @@
+/**
+ * A package is several rows of one shop on one event. "The shop's booking here" is asked for through one reader, which
+ * answers with the main line; asking the table for a single row fails as soon as there is a package.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { readShopsMainLine } from './shops-main-line';
+
+type Row = Record<string, unknown> & { vendor_id: string };
+const line = (vendor_id: string, more: Partial<Row> = {}): Row => ({
+  vendor_id, status: 'contracted', package_role: null, archived_at: null, created_at: '2026-12-01T00:00:00Z', ...more,
+});
+const seen: string[] = [];
+function table(rows: Row[], error: { message: string } | null = null) {
+  let out = rows;
+  const q: Record<string, unknown> = {
+    select: (c: string) => (seen.push(c), q),
+    eq: () => q,
+    is: (col: string) => ((out = out.filter((r) => r[col] === null)), q),
+    order: () => q,
+    limit: () => Promise.resolve(error ? { data: null, error } : { data: out, error: null }),
+  };
+  return { from: () => q } as never;
+}
+const at = { eventId: 'e', vendorProfileId: 's' };
+const read = (rows: Row[], o?: { onlyLive?: boolean }) => readShopsMainLine<{ vendor_id: string }>(table(rows), at, 'vendor_id', o);
+
+test('a booked package answers with its main line, whatever order its rows come in', async () => {
+  const rows = [line('dessert', { package_role: 'covered' }), line('main', { package_role: 'anchor' }), line('buffet', { package_role: 'covered' })];
+  for (const r of [rows, [...rows].reverse()]) assert.equal((await read(r)).row?.vendor_id, 'main');
+});
+
+test('one row is that row, none is null, and a removed one is left out only when asked', async () => {
+  assert.equal((await read([line('own')])).row?.vendor_id, 'own');
+  assert.deepEqual(await read([]), { row: null, error: null });
+  const gone = [line('gone', { archived_at: '2026-12-02T00:00:00Z', status: 'considering' })];
+  assert.equal((await read(gone)).row?.vendor_id, 'gone');
+  assert.equal((await read(gone, { onlyLive: true })).row, null);
+});
+
+test('a refused read is told apart from "not on the event"', async () => {
+  const said = await readShopsMainLine(table([], { message: 'refused' }), at, 'vendor_id');
+  assert.equal(said.error?.message, 'refused');
+});
+
+const READERS: Record<string, number> = {
+  'app/(shell)/explore/actions.ts': 1,
+  'app/vendor-dashboard/clients/[eventId]/actions.ts': 1,
+  'app/vendor-dashboard/on-the-day/page.tsx': 1,
+  'app/proposals/[publicId]/page.tsx': 1,
+  'app/_components/appointments-actions.ts': 1,
+  'app/v/[slug]/inquiry-actions.ts': 1,
+  'app/vendor-invite/[slug]/actions.ts': 1,
+  'lib/reusable-bookings.server.ts': 2,
+  'lib/supplier-offline/engine.server.ts': 1,
+  'lib/vendor-couple-invite.ts': 1,
+  'lib/vendor-thread-stage.ts': 1,
+};
+/** `.from('event_vendors')` … by event and by shop … `.maybeSingle()` or `.single()`, within one statement. */
+const singleRowReads = (src: string) =>
+  [...src.matchAll(/\.from\('event_vendors'\)([^;]*?)\.(?:maybeSingle|single)\(\)/g)].filter(
+    (m) => /\.eq\('event_id'/.test(m[1]!) && /\.eq\('marketplace_vendor_id'/.test(m[1]!) && !/\.insert\(/.test(m[1]!),
+  );
+
+test('the measure sees such a read', () => {
+  assert.equal(singleRowReads(`db.from('event_vendors').select('x').eq('event_id', e).eq('marketplace_vendor_id', s).maybeSingle();`).length, 1);
+  assert.equal(singleRowReads(`db.from('event_vendors').select('x').eq('vendor_id', v).maybeSingle();`).length, 0);
+});
+
+for (const [file, count] of Object.entries(READERS)) {
+  test(`${file} asks the one reader`, () => {
+    const src = readFileSync(join(process.cwd(), file), 'utf8');
+    assert.equal((src.match(/await readShopsMainLine<|readShopsMainLine<\{/g) ?? []).length >= count, true);
+    assert.equal(singleRowReads(src).length, 0, 'a single row is asked of the table by event and shop');
+  });
+}

@@ -66,7 +66,7 @@ test('X2 · the supplier’s mark is read back: a refusal is said, and nobody is
   const actions = read('app/vendor-dashboard/clients/[eventId]/actions.ts');
   const fn = /export async function vendorMarkServiceComplete[\s\S]*?\n}/.exec(actions)?.[0] ?? '';
   assert.ok(fn, 'the writer is gone');
-  assert.match(fn, /const \{ data: ev, error: evError \} = await admin/, 'the booking read drops its error again');
+  assert.match(fn, /const \{ row: ev, error: evError \} = await readShopsMainLine</, 'the booking read drops its error again');
   assert.match(fn, /const \{ data: marked, error: markError \} = await admin/, 'the mark is not read back');
   assert.match(fn, /\.is\('service_marked_complete_at', null\)\s*\.select\('vendor_id'\);/, 'the update returns no row to count');
   assert.equal((fn.match(/query: \{ completed: 'error' \}/g) ?? []).length, 2, 'a refused read and a refused write each say so');

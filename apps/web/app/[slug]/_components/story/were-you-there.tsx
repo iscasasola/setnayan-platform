@@ -27,6 +27,9 @@ import type { IndexAnchor } from '@/lib/story-index';
 import type { YourOwnDay } from '../../_lib/your-own-day.server';
 import { YourOwnConsent } from './your-own-consent';
 import { SaveAllOwnPhotos } from './save-all-own-photos';
+import { formatCount } from '@/lib/format-number';
+import { saveSizeWords } from '@/lib/guest-save-all';
+import { eventFileSlug } from '@/lib/papic-save-to-photos';
 import { TryAgain } from '@/app/vendor-dashboard/_components/set-two/try-again';
 
 /** The nearest written minute to an instant, within a window. */
@@ -53,6 +56,7 @@ export function WereYouThere({
   anchors,
   windowMs,
   eventId,
+  eventName,
   occasion,
   host,
   storyCard,
@@ -62,6 +66,8 @@ export function WereYouThere({
   anchors: readonly IndexAnchor[];
   windowMs: number;
   eventId: string;
+  /** Names the saved files. */
+  eventName: string;
   /** "event", or a funeral's "gathering" — resolved by the caller (`watchLiveOccasion`). */
   occasion: string;
   /** "couple", "host", "celebrant". */
@@ -88,10 +94,10 @@ export function WereYouThere({
   }
   const rows = [...byMinute.values()].sort((x, y) => x.a.atMs - y.a.atMs);
 
-  /* 📸 Their OWN photos — the ones they are in and the ones they took, each once — for Save all. */
-  const ownUrls = Array.from(
-    new Set([...own.appearsIn, ...own.shot].map((i) => i.url).filter((u): u is string => typeof u === 'string' && u.length > 0)),
-  );
+  /* 📸 Save all and "things you shot" count from ONE list, the files a press saves. */
+  const { items: saves, more } = own.saves ?? { items: [], more: false };
+  const taken = saves.filter((i) => i.mine).length;
+  const sizeWords = saveSizeWords(saves, keptUntil);
 
   // 🧾 A refused read is not "nothing of yours": that line would tell a guest who was there that they were not.
   const nothingYet =
@@ -134,15 +140,20 @@ export function WereYouThere({
             photos stop being kept — the drop's own clock, never a guess — and Save all, the viewer's own Save for
             every photo of theirs at once. On their own screen only (this branch is `signedIn`). No email.
           */}
-          {ownUrls.length > 0 ? (
+          {saves.length > 0 ? (
             <div data-keep-your-photos="" className="mt-4 flex flex-wrap items-center gap-3">
-              {keptUntil ? (
+              {sizeWords ? (
                 <p className="m-0 basis-full text-[15px] font-semibold leading-snug" data-full-size-until="">
-                  Keep them. Full size until {keptUntil}.
+                  {sizeWords}
                 </p>
               ) : null}
-              <SaveAllOwnPhotos urls={ownUrls} baseName="my-photos" />
-              {keptUntil ? (
+              <SaveAllOwnPhotos items={saves} baseName={eventFileSlug(eventName)} />
+              {more ? (
+                <span className="basis-full text-xs leading-snug text-ink/70" data-older-ones="">
+                  These are your newest {formatCount(saves.length)}. Older ones are under Me, in your photos.
+                </span>
+              ) : null}
+              {keptUntil && saves.some((i) => i.full) ? (
                 <span className="text-xs leading-snug text-ink/70">After that date, the smaller copies stay.</span>
               ) : null}
             </div>
@@ -198,13 +209,13 @@ export function WereYouThere({
             was the only part that was a score.
           */}
           <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
-            {own.shot.length >= SMALL_COUNTS_ARE_A_VERDICT ? (
+            {taken >= SMALL_COUNTS_ARE_A_VERDICT ? (
               <div>
                 <dd className="font-condensed text-3xl font-extrabold leading-none tabular-nums">
-                  {own.shot.length.toLocaleString('en-PH')}
+                  {taken.toLocaleString('en-PH')}{more ? '+' : ''}
                 </dd>
                 <dt className="mt-1 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-ink/70">
-                  {own.shot.length === 1 ? 'thing you shot' : 'things you shot'}
+                  {taken === 1 ? 'thing you shot' : 'things you shot'}
                 </dt>
               </div>
             ) : null}

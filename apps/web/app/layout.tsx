@@ -9,6 +9,7 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 // Every OTHER face we ship, as a Maker font choice — none preloaded (see the file).
 import { HUB_CHOICE_FACES_CLASS } from './_fonts/choice-faces';
+import { loadFacesEarly } from './_fonts/early-faces';
 import Script from 'next/script';
 import './globals.css';
 /* 📌 The app-wide pin motion + the open fold's slim head + a top row folded on scroll (owner 2026-10-29) — global, so the
@@ -109,12 +110,11 @@ const bootSplashScript = `(function(){try{
 // webfont streams, so LCP measurements stay anchored to first paint instead
 // of font load.
 //
-// 📱 ONLY THREE FACES HERE ARE PRELOADED (2026-09-27): Hanken
-// Grotesk (every UI word, on every page), Fraunces (the couple's names and date
-// on a guest page, themed or not) and Cormorant Garamond (the House theme's
-// headings, monogram and Save-the-Date). A preload is a download in EVERY
-// page's <head> whether or not a letter is set in it; every other face
-// downloads only on a page that sets text in it. Measured on a phone profile, see
+// 📱 ONE FACE HERE IS PRELOADED BY ITS DECLARATION: Hanken Grotesk (every UI
+// word, on every page). A preload here is a download in EVERY page's <head>,
+// whether or not a letter is set in it. Fraunces and Cormorant Garamond are asked
+// for early only by the trees whose first screen uses them (`_fonts/early-faces.ts`,
+// 2026-12-28); every other face downloads only on a page that sets text in it. See
 // `lib/fonts-preload-only-the-first-paint.test.ts`. The weight subsets are minimal — only the weights we actually
 // reference — so payload stays under ~80KB total for all three families.
 const cormorant = localFont({
@@ -125,9 +125,8 @@ const cormorant = localFont({
     { path: './_fonts/cormorant-garamond/cormorant-garamond-700.woff2', weight: '700', style: 'normal' },
   ],
   display: 'swap',
-  // ⚡ PRELOADED — measured first-paint face; the reason is in the allowlist of
-  // lib/fonts-preload-only-the-first-paint.test.ts.
-  preload: true,
+  // Not early on every page: each tree that opens in this face asks for it (`_fonts/early-faces.ts`).
+  preload: false,
   variable: '--font-editorial-display',
   // Metric-matched fallback while the face loads. next/font/google
   // derived this per family; with local files it must be stated.
@@ -156,9 +155,8 @@ const fraunces = localFont({
     { path: './_fonts/fraunces/fraunces-600.woff2', weight: '600', style: 'normal' },
   ],
   display: 'swap',
-  // ⚡ PRELOADED — measured first-paint face; the reason is in the allowlist of
-  // lib/fonts-preload-only-the-first-paint.test.ts.
-  preload: true,
+  // Not early on every page: each tree that opens in this face asks for it (`_fonts/early-faces.ts`).
+  preload: false,
   variable: '--font-pahina-display',
   // Metric-matched fallback while the face loads. next/font/google
   // derived this per family; with local files it must be stated.
@@ -628,6 +626,7 @@ export default async function RootLayout({
   // 💸 The booking-fee minting stamp: once per instance, AFTER this response is sent — never at
   // server start, never on anybody's wait (lib/booking-fee-minting-stamp.ts, stability sweep 2).
   scheduleBookingFeeMintingStamp();
+  loadFacesEarly('frauncesUpright');
 
   // Preconnect to backend origins the marketing + dashboard surfaces will
   // hit within the first second — saves the cold DNS+TCP+TLS roundtrip on

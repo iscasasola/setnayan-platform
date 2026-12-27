@@ -29,10 +29,13 @@ function source(): string {
 test('the accepted couple-side state resolves a Lock link from event_vendors', () => {
   const src = source();
   // Resolved the same way accept wrote the row: by (event_id,
-  // marketplace_vendor_id) — never a guessed or static route.
-  assert.match(src, /from\('event_vendors'\)/);
-  assert.match(src, /eq\('event_id',\s*proposal\.event_id\)/);
-  assert.match(src, /eq\('marketplace_vendor_id',\s*proposal\.vendor_profile_id\)/);
+  // marketplace_vendor_id) — never a guessed or static route. ✏️ The read is the shared one that opens the shop's
+  // main line (`readShopsMainLine`), so a shop with several lines on the event still gives a link.
+  assert.match(src, /readShopsMainLine<[^(]*\(\s*supabase,\s*\{ eventId: proposal\.event_id, vendorProfileId: proposal\.vendor_profile_id \},\s*'vendor_id, category',/, 'the pick is not read from this event and this shop, or without its category — the door cannot pick a tile');
+  const reader = readFileSync(path.join(process.cwd(), 'lib/shops-main-line.ts'), 'utf8');
+  assert.match(reader, /from\('event_vendors'\)/);
+  assert.match(reader, /eq\('event_id',/);
+  assert.match(reader, /eq\('marketplace_vendor_id',/);
   /* ✏️ EVOLVED 2026-09-19 (AREA-CHAT). This asserted the WORKSPACE route —
      `/vendors/${pick.vendor_id}/workspace` — on the belief that Lock lives
      there. It does not: the one lock path mounts on the Vendors page (bench +
@@ -40,7 +43,6 @@ test('the accepted couple-side state resolves a Lock link from event_vendors', (
      conversation. The destination is now the shared rule in lib/lock-door.ts,
      fed the pick's own category so the bench opens on the right tile. */
   assert.match(src, /lockTarget = coupleLockTarget\(\s*proposal\.event_id,/);
-  assert.match(src, /\.select\('vendor_id, category'\)/, 'the pick is read without its category — the door cannot pick a tile');
   assert.doesNotMatch(src, /lockTarget = `[^`]*\/workspace`/, 'the lock link points at the workspace, which holds no Lock');
 });
 

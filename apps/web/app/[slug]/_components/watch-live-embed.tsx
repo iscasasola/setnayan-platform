@@ -59,6 +59,8 @@ export function WatchLiveEmbed({
   // The last READABLE status — 'unknown' is never stored here (see docblock).
   const [state, setState] = useState<Exclude<GuestWatchState, 'unknown'>>('live');
   const [statusUnreadable, setStatusUnreadable] = useState(false);
+  /** The door said no (404): this phone stops asking. An outage is a 503 and is asked again. */
+  const [refused, setRefused] = useState(false);
 
   useEffect(() => {
     // Nothing left to poll for once the broadcast has ended or never started —
@@ -69,7 +71,7 @@ export function WatchLiveEmbed({
     // 'unknown' never reaches `state` (S41c — see docblock), so this gate is
     // still decided by the last readable status: a refused read keeps polling
     // only while reconnecting is still possible, never past 'ended'/'not_yet'.
-    if (!slug || (state !== 'live' && state !== 'reconnecting')) return;
+    if (!slug || refused || (state !== 'live' && state !== 'reconnecting')) return;
 
     const id = setInterval(async () => {
       // A pocketed phone asks nothing (2026-10-18, live-day polling). The answer is shared per event at the server
@@ -78,6 +80,7 @@ export function WatchLiveEmbed({
       try {
         // No request cache directive — see lib/live-day-cache.ts `liveEdgeHeaders`.
         const res = await fetch(`/api/live/${encodeURIComponent(slug)}/watch`);
+        if (res.status === 404) return setRefused(true);
         if (!res.ok) return;
         const data = (await res.json()) as { watchUrl: string | null; state: GuestWatchState };
         if (data.state === 'unknown') {
@@ -101,7 +104,7 @@ export function WatchLiveEmbed({
     }, WATCH_POLL_INTERVAL_MS);
 
     return () => clearInterval(id);
-  }, [slug, state]);
+  }, [slug, state, refused]);
 
   return (
     <section

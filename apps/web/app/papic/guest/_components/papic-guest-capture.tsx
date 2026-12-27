@@ -448,7 +448,7 @@ function CheckAgain({ state, onPress }: { state: 'busy' | 'still' | 'unheard' | 
   return (
     // The picture behind it reads taps (focus, double-tap to flip): a press here is not one of them.
     <div className="mt-2 flex flex-col items-center gap-2" onClick={(e) => e.stopPropagation()}>
-      <ActionButton tone="brand" icon={ReloadIcon} label="Check again" busy={state === 'busy' ? 'Checking…' : null} onClick={onPress} />
+      <ActionButton tone="brand" main icon={ReloadIcon} label="Check again" busy={state === 'busy' ? 'Checking…' : null} onClick={onPress} />
       <p className="min-h-5 text-sm text-cream/70" aria-live="polite">
         {state === 'still' ? 'Not yet. We keep checking.' : state === 'unheard' ? 'No answer. Check your signal and try again.' : ''}
       </p>
@@ -1053,6 +1053,7 @@ export function PapicGuestCapture({
     if (!shutFor) setChecked(null);
     cameraAgainRef.current = (answer) => {
       heardRef.current = answer.again ? 'again' : 'still';
+      setChecked((was) => (was === 'unheard' ? 'still' : was)); // it answers again: the signal is back
       if (answer.again) startAgain(answer.count);
     };
     if (!shutFor) return;

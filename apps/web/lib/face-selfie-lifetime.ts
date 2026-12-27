@@ -20,6 +20,7 @@
  * later of the two means the selfie never outlives a camera and never dies while
  * a camera can still shoot a photo it could have found.
  */
+import { knownEventDay } from '@/lib/event-date-words';
 import { manilaCaptureCloseIso, manilaEndOfDayIso } from '@/lib/papic-window';
 import { eventLastDay } from '@/lib/face-data-retention-core';
 
@@ -33,9 +34,13 @@ import { eventLastDay } from '@/lib/face-data-retention-core';
  */
 export function papicCloseMs(input: {
   eventDate: string | null | undefined;
+  /** `events.event_date_precision`. */
+  eventDatePrecision: string | null | undefined;
   eventEndDate: string | null | undefined;
   windowEnd?: string | null | undefined;
 }): number | null {
+  // 📅 A month or a year is a stand-in day, and the stored window may be counted from it: we cannot say when it closes.
+  if (input.eventDate && !knownEventDay(input.eventDate, input.eventDatePrecision)) return null;
   const lastDay = eventLastDay(input.eventDate, input.eventEndDate);
   const dayClose = lastDay ? Date.parse(manilaCaptureCloseIso(lastDay)) : NaN;
   const stored = input.windowEnd ? Date.parse(String(input.windowEnd)) : NaN;

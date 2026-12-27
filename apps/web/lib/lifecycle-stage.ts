@@ -8,7 +8,8 @@
  * (`lib/day-of-mode.ts`) and the invitation's one date (`lib/invitation-opens-on.ts`).
  */
 import { getDayOfPhase, getMenuLifecyclePhase, theDayWindow, type TheDayHours } from './day-of-mode';
-import { invitationOpensOn, venueDayOf } from './invitation-opens-on';
+import { knownEventDay } from './event-date-words';
+import { invitationOpensOn, venueDayOf, ymdOf } from './invitation-opens-on';
 
 // NOT the dashboard bottom-nav menu phase: that is `MenuLifecyclePhase` in lib/day-of-mode.ts (plan → dayof → after). This WEBSITE pair is the one `app/[slug]/page.tsx` consumes.
 export type LifecyclePhase = 'save_the_date' | 'rsvp' | 'event' | 'editorial';
@@ -84,8 +85,19 @@ export function getLifecyclePhase(
   invitationLaunchDate?: string | null,
   /** The couple's own hours for The Day (default 06:00 on the day → 06:00 the morning after the last day). */
   hours?: TheDayHours | null,
+  /*
+    📅 HOW MUCH OF THE DATE THE HOSTS CHOSE — `events.event_date_precision`. A month or a year is stored as its first
+    day, and that stand-in never opens The Day, the story or the end of replies (`knownEventDay`). The Invitation still
+    opens by it, as it always did: a page a guest has already opened never goes back.
+    EVERY CALLER PASSES IT — `lib/the-day-starts-from-a-chosen-day.test.ts` fails a call site that does not.
+  */
+  datePrecision?: string | null,
 ): LifecyclePhase {
   if (!eventDate) return 'save_the_date';
+  if (ymdOf(eventDate) && !knownEventDay(eventDate, datePrecision)) {
+    const opensOn = invitationOpensOn(eventDate, invitationLaunchDate ?? null);
+    return opensOn && venueDayOf(tz, nowMs ?? Date.now()) < opensOn ? 'save_the_date' : 'rsvp';
+  }
 
   /*
     ─── ONE ANSWER TO "HAS IT HAPPENED?", NOT TWO ───────────────────────────

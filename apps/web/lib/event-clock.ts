@@ -40,6 +40,7 @@ import {
   type MenuLifecyclePhase,
   type TheDayHours,
 } from './day-of-mode';
+import { knownEventDay } from './event-date-words';
 import { getLifecyclePhase, manualLaunchPhase, type LifecyclePhase } from './lifecycle-stage';
 import { STAGE_CLOCK_PARTS, type ClockPart } from './stage-scenes';
 
@@ -51,6 +52,8 @@ export const EVENT_CLOCK_COLUMNS =
 /** What the clock needs to know about the event. Every field but the date is optional — absent reads as "none". */
 export type EventClockRow = {
   event_date: string | null | undefined;
+  /** How much of `event_date` the hosts chose. A month or a year is a stand-in day: it opens no Day and closes nothing. */
+  event_date_precision?: string | null;
   /** The LAST day of a celebration that spans several. Null = `event_date` is the last day. */
   event_end_date?: string | null;
   /** `events.launch_mode` + `events.manual_phase` — the couple's "Pick what shows" pin. */
@@ -102,12 +105,13 @@ export function eventClock(input: EventClockInput): EventClock {
   const tz = (input.tz ?? '').trim() || VENUE_TZ_FALLBACK;
   const nowMs = input.nowMs ?? Date.now();
   const e = input.event;
-  const date = e.event_date || null;
-  const end = e.event_end_date ?? null;
+  // 📅 The Day is counted from the day the hosts CHOSE (`knownEventDay`); a month or a year has none.
+  const date = knownEventDay(e.event_date, e.event_date_precision);
+  const end = date ? (e.event_end_date ?? null) : null;
   const hours = input.hours ?? null;
   const { opensMs, closesMs } = theDayWindow(date, tz, end, hours);
   const day: DayOfPhase = date ? getDayOfPhase(date, tz, nowMs, end, hours) : 'inactive';
-  const automatic = getLifecyclePhase(date, tz, end, nowMs, e.std_invitation_launch_date ?? null, hours);
+  const automatic = getLifecyclePhase(e.event_date || null, tz, end, nowMs, e.std_invitation_launch_date ?? null, hours, e.event_date_precision);
   const pinned = input.phasesEnabled === false ? null : manualLaunchPhase(e.launch_mode, e.manual_phase);
   return {
     tz,
@@ -218,6 +222,7 @@ export function clockRowOf(
   };
   return {
     event_date: str(r.event_date),
+    event_date_precision: str(r.event_date_precision),
     event_end_date: str(r.event_end_date),
     launch_mode: str(r.launch_mode),
     manual_phase: str(r.manual_phase),

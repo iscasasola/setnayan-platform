@@ -42,6 +42,7 @@ export async function GuestColumnCard({
   eventId,
   guestId,
   eventDate,
+  datePrecision,
   eventTz,
   eventEndDate,
   className,
@@ -49,6 +50,7 @@ export async function GuestColumnCard({
   eventId: string;
   guestId: string;
   eventDate: string | null;
+  datePrecision: string | null | undefined;
   /** The VENUE's zone. Without it the close-state below was resolved from a
    *  Vercel server in UTC, so a guest could be told the column had closed
    *  hours before it did at the wedding — or the reverse. */
@@ -62,7 +64,7 @@ export async function GuestColumnCard({
   const w = await eventWordsForEvent(eventId);
 
   // The Invitation's opening date cannot move 'editorial' — only the Save the Date / Invitation split (`null`).
-  const closed = getLifecyclePhase(eventDate, eventTz, eventEndDate ?? null, undefined, null) === 'editorial';
+  const closed = getLifecyclePhase(eventDate, eventTz, eventEndDate ?? null, undefined, null, null, datePrecision) === 'editorial';
   const admin = createAdminClient();
 
   // The guest's own column (any status — drives the form state). A withdrawn

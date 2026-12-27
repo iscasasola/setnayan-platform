@@ -1,5 +1,6 @@
 'use server';
 
+import { knownEventDay } from '@/lib/event-date-words';
 import { readGuestSession } from '@/lib/guest-session';
 import { guestSelfiePolicy, parseClientRef } from '@/lib/r2-client-ref';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -86,7 +87,7 @@ export async function enrollGuestFace(
         .maybeSingle(),
       resolveFaceTagging(admin, eventId),
       // Which reference this selfie is (lib/face-selfie-update.ts): taken on an event day, or before it.
-      admin.from('events').select('event_date, event_end_date').eq('event_id', eventId).maybeSingle(),
+      admin.from('events').select('event_date, event_date_precision, event_end_date').eq('event_id', eventId).maybeSingle(),
     ]);
     if (dayErr) console.error('[supabase-error] app/papic/face-enroll-actions.ts · from:events.select(event days)', dayErr);
     if (fxErr) console.error('[supabase-error] app/papic/face-enroll-actions.ts · from:guests.select', fxErr);
@@ -259,7 +260,7 @@ export async function enrollGuestFace(
     const slot = dayErr
       ? 'early'
       : faceReferenceSlot({
-          eventDate: (dayRow as { event_date?: string | null } | null)?.event_date,
+          eventDate: knownEventDay(dayRow?.event_date as string | null, dayRow?.event_date_precision as string | null),
           eventEndDate: (dayRow as { event_end_date?: string | null } | null)?.event_end_date,
         });
     const { data: retiredRows, error: retireErr } = await admin

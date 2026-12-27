@@ -306,6 +306,7 @@ export default async function PapicGuestPage({
       gate.state === 'closed'
         ? afterTheDayAdds({
             eventDate: (ev as { event_date?: string | null } | null)?.event_date,
+            eventDatePrecision: (ev as { event_date_precision?: string | null } | null)?.event_date_precision,
             eventEndDate: (ev as { event_end_date?: string | null } | null)?.event_end_date,
             archived: (ev as { archived?: boolean | null } | null)?.archived,
           })

@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 /**
  * 📲 GUEST PHONE UPLOADS — the couple's reads (guest upload v2; owner 2026-11-13, rulings 2026-11-14 on #7607).
@@ -22,15 +23,15 @@ export type PhoneUploadsSetting = { held: boolean; days: EventDays | null; daysW
 export async function readPhoneUploadsSetting(eventId: string): Promise<PhoneUploadsSetting | null> {
   const { data, error } = await createAdminClient()
     .from('events')
-    .select('event_date, event_end_date, papic_phone_uploads_held')
+    .select('event_date, event_date_precision, event_end_date, papic_phone_uploads_held')
     .eq('event_id', eventId)
     .maybeSingle();
   if (error || !data) {
     if (error) console.error('[supabase-error] lib/papic-phone-uploads.server.ts · events', error);
     return null;
   }
-  const row = data as { event_date: string | null; event_end_date: string | null; papic_phone_uploads_held: boolean | null };
-  const days = eventDaysOf(row.event_date, row.event_end_date);
+  const row = data as { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_phone_uploads_held: boolean | null };
+  const days = eventDaysOf(knownEventDay(row.event_date, row.event_date_precision), row.event_end_date);
   return { held: row.papic_phone_uploads_held === true, days, daysWords: days ? eventDaysWords(days) : null };
 }
 

@@ -78,6 +78,7 @@ export async function readHomeHub(
   const stage = manualLaunchPhase(ev.launch_mode, ev.manual_phase) ?? resolveHubStage({
     measured: true,
     eventDate: ev.event_date,
+    datePrecision: ev.event_date_precision ?? null,
     eventEndDate: ev.event_end_date,
     clearedAt: ev.cleared_at,
     venueTz: venueTimezone(ev),

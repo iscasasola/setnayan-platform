@@ -87,6 +87,7 @@ async function personalLinkDestination(
     return arrivalDestinationFor({
       profile: await resolveProfile(face.event_type as string),
       eventDate: (face.event_date as string | null) ?? null,
+      datePrecision: (face.event_date_precision as string | null) ?? null,
       eventEndDate: (face.event_end_date as string | null) ?? null,
       launchMode: (face.launch_mode as string | null) ?? null,
       manualPhase: (face.manual_phase as string | null) ?? null,

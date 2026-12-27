@@ -712,7 +712,7 @@ async function publicInvitationPage({ params, searchParams }: Props) {
     hostCanvas: asksForHostCanvas(search),
     phasesEnabled: isWebsitePhasesEnabled() || surfaceEnabled(eventTypeProfile, 'website'),
     // The venue's own clock, as the body's own call below is handed (`venueTz`).
-    clockPhase: getLifecyclePhase(event.event_date, venueTz, event.event_end_date ?? null, undefined, event.std_invitation_launch_date ?? null),
+    clockPhase: getLifecyclePhase(event.event_date, venueTz, event.event_end_date ?? null, undefined, event.std_invitation_launch_date ?? null, null, event.event_date_precision),
     pinnedPhase: manualLaunchPhase(event.launch_mode, event.manual_phase),
     askedPhase:
       askedPhase === 'save_the_date' || askedPhase === 'rsvp' || askedPhase === 'event' || askedPhase === 'editorial'
@@ -736,7 +736,7 @@ async function publicInvitationPage({ params, searchParams }: Props) {
         weddingOnlyParts: skeletonWeddingOnly,
         revealStages: event.reveal_stages,
       }),
-    clockPhase: getLifecyclePhase(event.event_date, venueTz, event.event_end_date ?? null, undefined, event.std_invitation_launch_date ?? null),
+    clockPhase: getLifecyclePhase(event.event_date, venueTz, event.event_end_date ?? null, undefined, event.std_invitation_launch_date ?? null, null, event.event_date_precision),
     pinnedPhase: manualLaunchPhase(event.launch_mode, event.manual_phase),
     askedPhase:
       askedPhase === 'save_the_date' || askedPhase === 'rsvp' || askedPhase === 'event' || askedPhase === 'editorial'
@@ -1507,6 +1507,9 @@ async function invitationBody({
   */
   const venueTz = eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude);
 
+  /** 📅 The day the hosts chose. With a month or a year there is none: The Day, the story and the address never open by a stand-in. */
+  const knownDay = knownEventDay(event.event_date, event.event_date_precision);
+
   // Task #13 — day-of phase (drives the live badge + pinned schedule). Real,
   // unless the demo override forces a phase (event→live so the day-of UI shows).
   const dayOfPhase: DayOfPhase = forcedPhase
@@ -1515,8 +1518,8 @@ async function invitationBody({
       : forcedPhase === 'editorial'
         ? 'post'
         : 'pre'
-    : event.event_date
-      ? getDayOfPhase(event.event_date, venueTz, undefined, event.event_end_date ?? null)
+    : knownDay
+      ? getDayOfPhase(knownDay, venueTz, undefined, event.event_end_date ?? null)
       : 'inactive';
 
   // `lifecyclePhase` is only consumed when `phasesEnabled`; threads into
@@ -1537,6 +1540,8 @@ async function invitationBody({
         undefined,
         // 📬 The ONE date the Invitation opens — the film says the same one (owner 2026-10-14).
         event.std_invitation_launch_date ?? null,
+        null,
+        event.event_date_precision,
       ),
     eventTypeProfile.terminology.register === 'solemn',
   );
@@ -1699,7 +1704,7 @@ async function invitationBody({
   */
   const supplierDesk = vendorCapability
     ? await loadSupplierDesk(vendorCapability, {
-        eventDate: event.event_date,
+        eventDate: knownDay,
         eventEndDate: event.event_end_date ?? null,
         clearedAt: event.cleared_at ?? null,
         tz: venueTz,
@@ -1851,7 +1856,7 @@ async function invitationBody({
   const hostSeesOwnPlaces = Boolean(ownerCapability) && search.as === undefined;
   const placeViewer = (viewer: Pick<VenueViewer, 'isHost' | 'rsvpStatus'>): VenueViewer => ({
     ...viewer,
-    eventDate: event.event_date,
+    eventDate: knownDay,
     // The VENUE's day, not the server's — this runs in UTC on Vercel.
     timeZone: venueTz,
   });
@@ -1874,7 +1879,7 @@ async function invitationBody({
     hostCameraOpen,
     storyAsked: search.story === STORY_LATER,
     // 📖 The Day's own closing instant (the one clock) — after it, the line says the story is not out yet.
-    storyDayOver: event.event_date ? morningAfterInstantMs(event.event_date, venueTz, event.event_end_date ?? null) <= Date.now() : false,
+    storyDayOver: knownDay ? morningAfterInstantMs(knownDay, venueTz, event.event_end_date ?? null) <= Date.now() : false,
     phasesEnabled,
     lifecyclePhase,
     replyWindow: repliesNow,
@@ -2338,7 +2343,7 @@ async function invitationBody({
      Same conditions, asked once; never in the Maker's canvas. */
   const supplierPageNoticesAhead = isEditorCanvas ? null : startAhead(readGuestSupplierPageNotices(event.event_id));
   const whoMadeTheDayAhead =
-    !isEditorCanvas && isAfterTheDay(event.event_date, manilaToday())
+    !isEditorCanvas && isAfterTheDay(knownDay, manilaToday())
       ? startAhead(readWhoMadeTheDay(admin, event.event_id, guest.guest_id))
       : null;
   /* ⚡ THE TAIL LEAVES TOGETHER (2026-12-08, walk F7: a guest's hub and Me 2–4 s; production's timing line put a median
@@ -2381,7 +2386,7 @@ async function invitationBody({
   );
   const hubFavoritesAhead =
     viewerAccount && !viewerAccount.is_anonymous && eventVendorCredits.length > 0 &&
-    Boolean(event.event_date) && String(event.event_date).slice(0, 10) <= manilaToday()
+    knownDay !== null && knownDay <= manilaToday()
       ? startAhead(
           Promise.all([
             readCheckedInEvents(admin, viewerAccount.id, [event.event_id]),
@@ -2399,7 +2404,7 @@ async function invitationBody({
         .maybeSingle(),
     );
   let checklistAhead: ReturnType<typeof readTicks> | null = null;
-  if (checklistShows({ eventDate: knownEventDay(event.event_date, event.event_date_precision), today: manilaToday(), rsvpStatus: guest.rsvp_status })) {
+  if (checklistShows({ eventDate: knownDay, today: manilaToday(), rsvpStatus: guest.rsvp_status })) {
     checklistAhead = startAhead(readTicks());
   }
   const myGuestsAhead =
@@ -2462,8 +2467,8 @@ async function invitationBody({
   // far-pre-event 'inactive'.
   // ⏱ The one clock: "past" is The Day having closed (06:00 the morning after the LAST day, at the venue) — this
   // parsed the bare date as midnight UTC (08:00 in Manila) and never read the last day.
-  const eventIsPast = event.event_date
-    ? morningAfterInstantMs(event.event_date, venueTz, event.event_end_date ?? null) <= Date.now()
+  const eventIsPast = knownDay
+    ? morningAfterInstantMs(knownDay, venueTz, event.event_end_date ?? null) <= Date.now()
     : false;
   const photosLeftThePage = eventIsPast && dayOfPhase !== 'live' && dayOfPhase !== 'post';
 
@@ -2724,7 +2729,7 @@ async function invitationBody({
       <HubSavedMark
         viewer={ownDayViewer}
         base={hubCopyBase}
-        eventDate={event.event_date ?? null}
+        eventDate={knownDay}
         eventEndDate={event.event_end_date ?? null}
         draw={!(search.tab === 'me' && yourScheduleRead)}
       />
@@ -2737,7 +2742,7 @@ async function invitationBody({
         <ScheduleSavedMark
           viewer={ownDayViewer}
           eventKey={meCopyPath.slice(1, meCopyPath.indexOf('?'))}
-          eventDate={event.event_date ?? null}
+          eventDate={knownDay}
           eventEndDate={event.event_end_date ?? null}
           path={meCopyPath}
           version={yourScheduleRead.kind === 'ok' ? copyVersionOf(yourScheduleRead.schedule) : OFFLINE_COPY_UNREAD}
@@ -2863,7 +2868,7 @@ async function invitationBody({
       action: resolveArrivalAction({
         slug: event.slug ?? slug,
         rsvpStatus: guest.rsvp_status,
-        eventDate: event.event_date,
+        eventDate: knownDay,
         today: manilaToday(),
       }),
       replyOpen: rsvpReplyOpen({
@@ -2901,7 +2906,7 @@ async function invitationBody({
     // 🏠 A host on their OWN seat sees their venue; a host who opened a guest's pass (`host_preview`) sees that guest's.
     isHost: hostSeesOwnVenue && passStandingNow.standing !== 'host_preview',
     rsvpStatus: guest.rsvp_status,
-    eventDate: event.event_date,
+    eventDate: knownDay,
     // The VENUE's day, not the server's — this runs in UTC on Vercel.
     timeZone: venueTz,
   });
@@ -2962,7 +2967,7 @@ async function invitationBody({
             ownSeat: viewerSeat?.guestId === guest.guest_id,
             isHost: Boolean(ownerCapability),
             canvas: isEditorCanvas,
-            dayOpensMs: event.event_date ? theDayWindow(event.event_date, venueTz, event.event_end_date ?? null).opensMs : Number.NaN,
+            dayOpensMs: knownDay ? theDayWindow(knownDay, venueTz, event.event_end_date ?? null).opensMs : Number.NaN,
             nowMs: Date.now(),
           }) ? (
             <LeaveThisEvent
@@ -3071,7 +3076,7 @@ async function invitationBody({
           copies={[
             {
               eventKey: meCopyPath.slice(1, meCopyPath.indexOf('?')),
-              eventDate: event.event_date ?? null,
+              eventDate: knownDay,
               eventEndDate: event.event_end_date ?? null,
               path: meCopyPath,
             },

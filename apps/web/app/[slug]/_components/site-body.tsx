@@ -1401,7 +1401,7 @@ export async function SiteBody({
       ? resolveArrivalAction({
           slug: event.slug ?? '',
           rsvpStatus: identity.guest.rsvp_status,
-          eventDate: event.event_date,
+          eventDate: knownEventDay(event.event_date, event.event_date_precision),
           today: venueDayToday,
           hasPass: Boolean(guestToken),
           // A door to the reply only where the reply is open — never "RSVP" on the Save the Date,
@@ -1445,7 +1445,7 @@ export async function SiteBody({
     playerOnPage: plan.liveMediaVisible && Boolean(watchLive),
     // `inactive` is BOTH "months before" and "the week after" — see the note on
     // the field. Without the date this notice comes back after the wedding.
-    eventDate: event.event_date,
+    eventDate: knownEventDay(event.event_date, event.event_date_precision),
   });
 
   /* ── 📱 EACH MENU TAB IS ITS OWN FULL PAGE (owner 2026-09-30, verbatim: *"so
@@ -1703,7 +1703,7 @@ export async function SiteBody({
             a supplier who worked the day.
           */
           viewer={storyViewer}
-          placesOpen={!event.venue_withheld || eventDayHasArrived(event.event_date) || Boolean(isEditorCanvas)}
+          placesOpen={!event.venue_withheld || eventDayHasArrived(knownEventDay(event.event_date, event.event_date_precision)) || Boolean(isEditorCanvas)}
           /* ✈ The other end of the same column the shell reads above. */
           magicTraveller={magicTraveller}
           /* 📖 Post Event's scene markers — the Maker's canvas only, the same
@@ -2316,7 +2316,7 @@ export async function SiteBody({
             action: resolveArrivalAction({
               slug: event.slug ?? '',
               rsvpStatus: hostOwnRsvp ?? 'pending',
-              eventDate: event.event_date,
+              eventDate: knownEventDay(event.event_date, event.event_date_precision),
               today: venueDayToday,
               hasPass: false,
               replyOpen: replyOpenHere,
@@ -3022,7 +3022,7 @@ export async function SiteBody({
          lib/day-of-lead.ts.
     */
     const dayOfLead = resolveDayOfLead({
-      eventDate: event.event_date,
+      eventDate: knownEventDay(event.event_date, event.event_date_precision),
       today: theDayCalendarDay(eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)),
       rsvpStatus: guest.rsvp_status,
       hasPass: plan.qrCardShouldRender,
@@ -3177,7 +3177,7 @@ export async function SiteBody({
     const eventIsBehind =
       dayOfPhase === 'post' ||
       lifecyclePhase === 'editorial' ||
-      (dayOfPhase === 'inactive' && Boolean(event.event_date) && Date.parse(String(event.event_date)) < Date.now());
+      (dayOfPhase === 'inactive' && Date.parse(knownEventDay(event.event_date, event.event_date_precision) ?? '') < Date.now());
     const remindersScene = welcome.includes('reminders')
       ? (plan.hideableInOrder.find((w) => w.widget_type === 'what_to_bring') ?? null)
       : null;
@@ -3439,7 +3439,7 @@ export async function SiteBody({
                   eventId={event.event_id}
                   isLive={isLive}
                   isPost={isPost}
-                  keptUntil={isPost ? (fullSizeKeptUntil(event.event_date, event.event_end_date, Date.now())?.label ?? null) : null}
+                  keptUntil={isPost ? (fullSizeKeptUntil(knownEventDay(event.event_date, event.event_date_precision), event.event_end_date, Date.now())?.label ?? null) : null}
                   showClaimAccountCta={showClaimAccountCta}
                   occasion={clientWords.occasion}
                   eventWord={clientWords.eventWord}
@@ -4623,6 +4623,7 @@ export async function SiteBody({
               eventId={event.event_id}
               guestId={guest.guest_id}
               eventDate={event.event_date}
+              datePrecision={event.event_date_precision}
               eventTz={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
               eventEndDate={(event as { event_end_date?: string | null }).event_end_date ?? null}
             />

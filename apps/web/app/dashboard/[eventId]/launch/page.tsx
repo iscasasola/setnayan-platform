@@ -541,6 +541,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   const eventRead: HubEventRead = {
     measured: !eventRes.error,
     eventDate: eventRow?.event_date ?? null,
+    datePrecision: eventRow?.event_date_precision ?? null,
     eventEndDate: eventRow?.event_end_date ?? null,
     clearedAt: eventRow?.cleared_at ?? null,
     venueTz: venueTimezone(eventRow ?? {}),

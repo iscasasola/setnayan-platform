@@ -102,6 +102,11 @@ const GUESTS: Row[] = [
     keeps: '1 day',
   },
   {
+    name: 'setnayan_guest_alerts',
+    what: 'Remembers that alerts are turned on in this browser, so that signing out also ends them.',
+    keeps: 'until you sign out or turn alerts off, at most 400 days',
+  },
+  {
     name: 'setnayan_host_opens_pass',
     what: 'Lets a host open their own invitation as a guest would see it.',
     keeps: 'until you close the browser',

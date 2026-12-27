@@ -36,6 +36,7 @@ import type { CloseRecord } from '@/lib/notices';
 import { BellRing } from 'lucide-react';
 import { Notice } from '@/app/_components/notices/notices';
 import { ActionButton } from '@/components/action-button';
+import { alertsAreOnHere } from '@/lib/guest-alerts-end';
 import { saveGuestPushSubscription } from '../actions/guest-push-actions';
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? '';
@@ -77,6 +78,7 @@ async function subscribeAndSave(): Promise<boolean> {
     p256dh: json.keys?.p256dh ?? '',
     auth: json.keys?.auth ?? '',
   });
+  if (result.ok) alertsAreOnHere();
   return result.ok;
 }
 

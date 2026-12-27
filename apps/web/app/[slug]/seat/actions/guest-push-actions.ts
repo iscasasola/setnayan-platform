@@ -28,7 +28,8 @@ export type GuestPushActionResult = { ok: true } | { ok: false; error: string };
 export async function saveGuestPushSubscription(
   sub: SaveArgs | { end: string },
 ): Promise<GuestPushActionResult> {
-  // 🔕 A sign-out pressed here with no signal, finished now: only the row this browser holds, whoever is signed in.
+  // 🔕 A sign-out pressed here with no signal, or alerts turned off in the browser (no event named: whichever it is), finished
+  // now: only the row this browser holds, whoever is signed in.
   if ('end' in sub) return (await endAlertsHere({ eventId: String(sub.end) })) ? { ok: true } : { ok: false, error: 'end_failed' };
   if (!sub?.endpoint || !sub?.p256dh || !sub?.auth) {
     return { ok: false, error: 'incomplete_subscription' };

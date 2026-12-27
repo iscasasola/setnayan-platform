@@ -465,7 +465,7 @@ function AmountToPay({
           reading order, only while a deposit is still owed. The disclosure
           rides inside VendorDirectPay (always-on line + the sheet's locked copy). */}
       {readOnly && payDue ? (
-        <p role="note" className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
+        <p role="note" className="text-sn-md leading-snug text-[color:var(--m-slate-2)]">
           {ONLY_A_HOST_PAYS}
         </p>
       ) : null}

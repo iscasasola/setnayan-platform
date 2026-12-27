@@ -1,6 +1,6 @@
 /**
- * 🧽 "OFF" SAYS WHAT IS LEFT TO EVERYBODY WHO SEES IT (27 Dec 2026). The rows of face selfies may be read by the couple alone;
- * a coordinator sees the same card. The count is the server's, so a session that reads no row never makes it "none".
+ * 🧽 "OFF" SAYS WHAT IS LEFT TO EVERYBODY WHO SEES IT (27 Dec 2026). The rows of face selfies may be read by the couple alone.
+ * Today the hosts alone are shown the card; drawn for anybody else, a session that reads no row still never makes it "none".
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';

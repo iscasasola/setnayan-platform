@@ -129,8 +129,8 @@ export async function FaceTaggingChoice({
   );
 
   // "Off" erases every selfie; while some are left the card says so, and it never says "done" on a count it could not read.
-  // Counted by the server's own client, after the read above showed the event is theirs to see: a coordinator sees this card
-  // but may read no selfie row, and their own count would say "none" while some are left. Only the number leaves here.
+  // Counted by the server's own client, after the read above showed the event is theirs to see. Only the couple may
+  // read the selfie rows; anybody else's own count would say "none" while some are left. Only the number leaves here.
   const left = declined ? await faceSelfiesLeft(createAdminClient(), eventId) : 0;
   const erasing = left === 0 ? null : (
     <p role="status" className="max-w-prose text-xs text-ink/70" data-selfies-left="">

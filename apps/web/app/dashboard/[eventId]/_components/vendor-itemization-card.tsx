@@ -41,6 +41,7 @@
 //     when the per-vendor VendorBudgetSummary loads.
 // ============================================================================
 
+import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
 import Link from 'next/link';
 import {
@@ -82,7 +83,7 @@ import { SafeForm } from './safe-form';
 import { FileUpload } from '@/app/_components/file-upload';
 import { VendorDirectPay } from '@/app/dashboard/[eventId]/_components/vendor-direct-pay';
 import { SuggestMilestonesButton } from '@/app/dashboard/[eventId]/budget/_components/suggest-milestones-button';
-import { splitVendorLines } from '@/lib/agreed-total-and-its-changes';
+import { splitVendorLines, sumAmountPhp } from '@/lib/agreed-total-and-its-changes';
 import { pesoLabel } from '@/lib/proposal-amendments';
 import {
   lineItemsPanelLead,
@@ -150,6 +151,11 @@ export type VendorItemizationCardProps = {
    * the same rule on the server either way.
    */
   paymentDoor?: PaymentDoor;
+  /**
+   * The lines and the payments are the hosts' to write. Anybody else the hosts let see the amounts reads them: no form,
+   * no swipe, no way to pay, and no line that asks them to do one of those. Default false — the hosts' card.
+   */
+  readOnly?: boolean;
 };
 
 export function VendorItemizationCard({
@@ -162,6 +168,7 @@ export function VendorItemizationCard({
   acceptedQuoteTotalCentavos = null,
   paymentDoor = 'log',
   vendorName: callerVendorName,
+  readOnly = false,
 }: VendorItemizationCardProps) {
   const {
     vendor,
@@ -172,6 +179,9 @@ export function VendorItemizationCard({
     paidTotal,
     priceSource,
     vendorControlledItems,
+    agreedTotalStands = false,
+    noAgreedTotal = false,
+    estimatePhp = 0,
     paymentsMeasured,
     lineItemsMeasured,
   } = summary;
@@ -203,6 +213,8 @@ export function VendorItemizationCard({
     paidTotal,
     paymentsMeasured,
     lineItemsMeasured,
+    notTracked: summary.notTracked,
+    noAgreedTotal,
   });
 
   const refusedReadNotice = paymentsMeasured ? null : (
@@ -225,8 +237,9 @@ export function VendorItemizationCard({
           not touched.) */}
       <dl className="grid grid-cols-3 gap-x-4 py-3">
         <Money
-          label={lineItemsMeasured ? 'Budget' : 'Budget (partly loaded)'}
-          value={formatPhp(itemizedTotal)}
+          label={noAgreedTotal ? 'Estimate' : lineItemsMeasured ? 'Budget' : 'Budget (partly loaded)'}
+          value={noAgreedTotal ? (estimatePhp > 0 ? formatPhp(estimatePhp) : '—') : formatPhp(itemizedTotal)}
+          tone={noAgreedTotal ? 'muted' : 'default'}
         />
         <Money label="Paid" value={paymentsMeasured ? formatPhp(paidTotal) : '—'} tone="muted" />
         {/* 🚨 AN OVERPAID SUPPLIER IS NOT A SETTLED ONE. `remaining` is clamped
@@ -242,12 +255,28 @@ export function VendorItemizationCard({
               ? 'Overpaid by'
               : 'Remaining'
           }
-          value={balance.state === 'unknown' ? '—' : formatPhp(balance.amountPhp)}
+          value={balance.state === 'unknown' || balance.state === 'no_total' ? '—' : balance.state === 'untracked' ? 'Not tracked' : formatPhp(balance.amountPhp)}
           tone={
-            balance.state === 'owing' || balance.state === 'overpaid' ? 'warn' : 'good'
+            balance.state === 'owing' || balance.state === 'overpaid'
+              ? 'warn'
+              : balance.state === 'untracked'
+                ? 'default'
+                : balance.state === 'no_total'
+                  ? 'muted'
+                  : 'good'
           }
         />
       </dl>
+      {summary.countedOnMainLine ? (
+        <p data-counted-on-main-line="" className="pb-3 text-sn-md text-ink/70">
+          What was logged here counts on the package’s main line.
+        </p>
+      ) : null}
+      {noAgreedTotal ? (
+        <p data-no-agreed-total="" className="pb-3 text-sn-md text-ink/70">
+          No agreed total yet, so nothing is owed.{readOnly ? null : ' Agree on a price with the supplier in chat.'}
+        </p>
+      ) : null}
     </>
   );
 
@@ -266,8 +295,11 @@ export function VendorItemizationCard({
           vendorId={vendor.vendor_id}
           suggestTotalPhp={itemizedTotal}
           agreedBeforeChangesPhp={agreedBeforeChanges}
+          agreedTotalStands={agreedTotalStands}
+          noAgreedTotal={noAgreedTotal}
           acceptedQuoteLines={acceptedQuoteLines}
           acceptedQuoteTotalCentavos={acceptedQuoteTotalCentavos}
+          readOnly={readOnly}
         />
         <PaymentSection
           payments={payments}
@@ -279,6 +311,8 @@ export function VendorItemizationCard({
           directPayMethods={directPayMethods}
           installments={installments}
           paymentDoor={paymentDoor}
+          notTracked={summary.notTracked}
+          readOnly={readOnly}
         />
     </div>
   );
@@ -360,7 +394,7 @@ export function VendorItemizationCard({
                 <h2 className="truncate text-[15px] font-semibold text-ink">
                   {vendor.vendor_name}
                 </h2>
-                <PriceSourceChip priceSource={priceSource} />
+                {agreedTotalStands ? null : <PriceSourceChip priceSource={priceSource} />}
               </div>
               <p className="text-[13px] text-ink/70">
                 {VENDOR_CATEGORY_LABEL[vendor.category]}
@@ -564,9 +598,13 @@ function LineItemSection({
   vendorId,
   suggestTotalPhp,
   agreedBeforeChangesPhp,
+  agreedTotalStands,
+  noAgreedTotal,
   acceptedQuoteLines = null,
   acceptedQuoteTotalCentavos = null,
+  readOnly,
 }: {
+  readOnly: boolean;
   acceptedQuoteLines?: QuoteLine[] | null;
   acceptedQuoteTotalCentavos?: number | null;
   priceSource: VendorPriceSource;
@@ -578,9 +616,14 @@ function LineItemSection({
   suggestTotalPhp: number;
   /** The agreed price before any change — `agreedBeforeChanges`. */
   agreedBeforeChangesPhp: number;
+  /** The lines below break the agreed total down; they never add to it. */
+  agreedTotalStands: boolean;
+  /** No total is agreed yet: a line added here would count nowhere, so none is offered. */
+  noAgreedTotal: boolean;
 }) {
   const lead = lineItemsPanelLead({
-    priceSource,
+    // An agreed total is a price: "hasn't shared pricing yet" never sits under it.
+    priceSource: agreedTotalStands ? 'service' : priceSource,
     hasVendorControlled: vendorControlledItems.length > 0,
     quoteLines: acceptedQuoteLines,
   });
@@ -597,6 +640,8 @@ function LineItemSection({
   const { breakdown: manualLines, changes: changeLines } = splitVendorLines(lineItems);
   const hasManual = manualLines.length > 0;
   const hasChanges = changeLines.length > 0;
+  const linesTotalPhp = sumAmountPhp(manualLines);
+  const packageItemsPhp = lead === 'catalogue' ? sumAmountPhp(vendorControlledItems.filter((i) => i.source_kind === 'package')) : 0;
   return (
     <section className="space-y-3 py-2">
       <header className="mt-[18px] flex items-center gap-2">
@@ -609,7 +654,7 @@ function LineItemSection({
       {lead === 'quote' && acceptedQuoteLines ? (
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-            From the quote you accepted
+            {readOnly ? 'From the accepted quote' : 'From the quote you accepted'}
           </p>
           <ul className="divide-y divide-ink/10">
             {acceptedQuoteLines.map((line, i) => (
@@ -635,9 +680,11 @@ function LineItemSection({
               </span>
             </p>
           ) : null}
-          <p className="text-[13px] text-ink/70">
-            To change these, ask the supplier to send an updated quote.
-          </p>
+          {readOnly ? null : (
+            <p className="text-[13px] text-ink/70">
+              To change these, ask the supplier to send an updated quote.
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -666,10 +713,12 @@ function LineItemSection({
               </li>
             ))}
           </ul>
-          <p className="text-[13px] text-ink/70">
-            To adjust pricing, message the supplier in chat. They&rsquo;ll update their
-            catalog and these line items will refresh.
-          </p>
+          {readOnly ? null : (
+            <p className="text-[13px] text-ink/70">
+              To adjust pricing, message the supplier in chat. They&rsquo;ll update their
+              catalog and these line items will refresh.
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -689,14 +738,14 @@ function LineItemSection({
               same one as "Message" above) opens or resumes THIS supplier's
               conversation for this event, deduped server-side, so a tap can
               never start a second thread. */}
-          <ContactShortlistVendorButton
+          {readOnly ? null : <ContactShortlistVendorButton
             eventId={eventId}
             vendorId={vendorId}
             label="Ask them for pricing"
             pendingLabel="Opening…"
             wrapperClassName=""
             className="ab ab-info inline-flex min-h-11 items-center justify-center gap-1.5"
-          />
+          />}
         </div>
       ) : null}
 
@@ -704,7 +753,9 @@ function LineItemSection({
         <div className="space-y-2">
           {hasVendorControlled ? (
             <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-              Your own additions
+              {readOnly
+                ? agreedTotalStands ? 'The hosts’ breakdown' : 'The hosts’ own additions'
+                : agreedTotalStands ? 'Your breakdown' : 'Your own additions'}
             </p>
           ) : null}
           <ul className="divide-y divide-ink/10">
@@ -715,6 +766,7 @@ function LineItemSection({
                 action={deleteLineItem}
                 fields={{ event_id: eventId, line_item_id: li.line_item_id }}
                 title="Delete this line item?"
+                readOnly={readOnly}
                 message="It’s removed from this supplier’s budget — you can add it back anytime."
                 confirmLabel="Delete"
                 label={`Delete ${li.label}`}
@@ -741,10 +793,24 @@ function LineItemSection({
         </div>
       ) : null}
 
+      {agreedTotalStands && packageItemsPhp > agreedBeforeChangesPhp ? (
+        <p data-items-over-total="" className="text-sn-md text-ink">
+          The package&rsquo;s items add up to {formatPhp(packageItemsPhp)}, more than the agreed total of{' '}
+          {formatPhp(agreedBeforeChangesPhp)}. The agreed total is what counts.
+        </p>
+      ) : null}
+
+      {agreedTotalStands && linesTotalPhp > agreedBeforeChangesPhp ? (
+        <p data-lines-over-total="" className="text-sn-md text-ink">
+          {readOnly ? 'The' : 'Your'} lines add up to {formatPhp(linesTotalPhp)}, more than the agreed total of {formatPhp(agreedBeforeChangesPhp)}. The
+          agreed total is what counts.
+        </p>
+      ) : null}
+
       {hasChanges ? (
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
-            Changes you both agreed
+            {readOnly ? 'Changes since the booking' : 'Changes since you booked'}
           </p>
           {/* 🔢 BOTH NUMBERS, AND THE SUM BETWEEN THEM (owner 2026-09-09, "Both,
               shown separately"). The price they agreed first, each change on its
@@ -794,7 +860,9 @@ function LineItemSection({
         </div>
       ) : null}
 
-      {priceSource === 'manual' ? (
+      {readOnly ? (
+        lead === 'none' && !hasManual && !hasChanges ? <p className="py-2 text-sm text-ink/70">No line items yet.</p> : null
+      ) : priceSource === 'manual' ? (
         <>
           {!hasManual ? (
             <div className="space-y-2">
@@ -846,7 +914,7 @@ function LineItemSection({
             </SubmitButton>
           </SafeForm>
         </>
-      ) : (
+      ) : noAgreedTotal ? null : (
         // Vendor-controlled / pending — quiet "add an extra" path for
         // ad-hoc cash tips or off-catalog add-ons the vendor doesn't
         // itemize. Keeps manual entry alive without competing with the
@@ -854,8 +922,13 @@ function LineItemSection({
         <details className="group border-t border-ink/10 pt-3">
           <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-semibold text-sn-accent">
             <PencilLine aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            Add an extra not on the supplier&rsquo;s catalog
+            {agreedTotalStands ? 'Break down this price' : <>Add an extra not on the supplier&rsquo;s catalog</>}
           </summary>
+          {agreedTotalStands ? (
+            <p className="mt-2 text-sn-md text-ink/70">
+              Lines show what the agreed total covers. If the price changed, agree on it with the supplier in chat.
+            </p>
+          ) : null}
           <SafeForm action={addLineItem} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="vendor_id" value={vendorId} />
@@ -886,7 +959,7 @@ function LineItemSection({
               pendingLabel="Adding…"
             >
               <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />
-              Add extra
+              {agreedTotalStands ? 'Add line' : 'Add extra'}
             </SubmitButton>
           </SafeForm>
         </details>
@@ -905,7 +978,10 @@ function PaymentSection({
   directPayMethods,
   installments,
   paymentDoor = 'log',
+  notTracked = false,
+  readOnly,
 }: {
+  readOnly: boolean;
   payments: PaymentRow[];
   lineItems: LineItemRow[];
   vendorControlledItems: VendorControlledLineItem[];
@@ -915,6 +991,7 @@ function PaymentSection({
   directPayMethods: CoupleFacingMethod[];
   installments?: PlanInstance[] | null;
   paymentDoor?: PaymentDoor;
+  notTracked?: boolean;
 }) {
   const hasVendorControlled = vendorControlledItems.length > 0;
   const planInstallments = installments ?? [];
@@ -926,7 +1003,7 @@ function PaymentSection({
           disclosure. Rendered just above the payment log so the host sees
           HOW to pay before they record THAT they paid. Methods are fetched
           server-side via the secure helper (see budget/page.tsx). */}
-      <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />
+      {notTracked || readOnly ? null : <VendorDirectPay vendorName={vendorName} methods={directPayMethods} />}
 
       <header className="mt-[18px] flex items-center gap-2">
         <Receipt aria-hidden className="h-4 w-4 text-success-700" strokeWidth={1.75} />
@@ -936,7 +1013,7 @@ function PaymentSection({
       </header>
       {payments.length === 0 ? (
         <p className="py-2 text-sm text-ink/70">
-          No payments logged yet — record one below as soon as money moves.
+          {notTracked ? WORKED_YOUR_EVENT_LINE : readOnly || paymentDoor === 'main_line' ? 'No payments logged yet.' : 'No payments logged yet — record one below as soon as money moves.'}
         </p>
       ) : (
         <ul className="divide-y divide-ink/10">
@@ -945,7 +1022,7 @@ function PaymentSection({
             // The supplier's answer, not the note written the day it was logged: a confirmed first payment still read
             // "waiting for the supplier to confirm", and a refused one stood in green (walk, 24 Dec 2026).
             const standing = paymentStanding({
-              onSetnayan: paymentDoor === 'amount_to_pay',
+              onSetnayan: paymentDoor === 'amount_to_pay' || paymentDoor === 'main_line',
               vendorConfirmedAt: p.vendor_confirmed_at,
               paymentRefusedAt: p.payment_refused_at,
             });
@@ -985,6 +1062,7 @@ function PaymentSection({
             );
             const rowClass = 'flex min-h-14 items-start justify-between gap-2 py-2.5 text-[15px]';
             // A confirmed payment stays (3 Dec 2026): no Delete to swipe to, since the save would refuse it.
+            if (readOnly) return <li key={p.payment_id} className={rowClass}>{body}</li>;
             if (!paymentRemovable(standing)) return <li key={p.payment_id} className={rowClass}>{body}</li>;
             return (
               /* 👈 A logged payment's Delete is its swipe (owner 2026-11-03) — the same ask, then Undo. */
@@ -1012,7 +1090,7 @@ function PaymentSection({
           confirm) and later ones through `logPayment`. Logging here as well was
           a second door: a first payment logged here counted as Paid, held
           nothing, and left the first payment still owed. */}
-      {paymentDoor === 'amount_to_pay' ? (
+      {notTracked || readOnly || paymentDoor === 'main_line' ? null : paymentDoor === 'amount_to_pay' ? (
         <div className="space-y-1.5 border-t border-ink/10 pt-3 text-sm text-ink/70">
           <p>
             Payments to {vendorName} are recorded under Amount to pay, which shows

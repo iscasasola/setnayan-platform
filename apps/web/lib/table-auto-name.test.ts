@@ -203,7 +203,10 @@ test('a name field tapped away from never renames: only a real change writes', (
   const hostT = { table_label: 'Barkada', label_is_auto: false };
   // The field shows "Reyes family" (the auto name); focusing and leaving it writes nothing.
   assert.equal(renameWrites(autoT, 'Reyes family', 'Reyes family'), 'none');
-  assert.equal(renameWrites(autoT, '  Table 3 ', 'Reyes family'), 'none', 'the stored default is no change either');
+  assert.equal(renameWrites(autoT, '  Table 3 ', 'Table 3'), 'none', 'the default, while the table shows it');
+  // 26 Dec 2026: "Table 3" typed over a table SHOWING "Reyes family" was thrown away, so it kept being renamed.
+  assert.equal(renameWrites(autoT, '  Table 3 ', 'Reyes family'), 'host', 'the default typed over an auto name is the host\'s choice');
+  assert.equal(renameWrites(hostT, 'Barkada', 'Barkada 2'), 'none', 'a host\'s own stored name is still no change');
   assert.equal(renameWrites(autoT, '', 'Reyes family'), 'none', 'empty on an auto table changes nothing');
   assert.equal(renameWrites(autoT, 'Ninongs', 'Reyes family'), 'host');
   assert.equal(renameWrites(hostT, 'Barkada', 'Barkada'), 'none');

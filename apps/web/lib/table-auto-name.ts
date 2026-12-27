@@ -240,8 +240,10 @@ export function autoNameFor(
 
 /**
  * What a rename from a name field WRITES (the editor's inline fields, the Name row): `'none'` when nothing changed —
- * the typed words are the stored label or the name the table already shows, so a field pre-filled with the shown
- * name and merely tapped away from never turns an auto name into the host's; `'auto'` when an empty field returns a
+ * the typed words are the name the table already SHOWS, so a field pre-filled with it and merely tapped away from never
+ * turns an auto name into the host's. The stored label counts as "no change" only on a host-named table: an auto table
+ * showing "Reyes family" over a stored "Table 1" could not be named "Table 1" at all, and kept being renamed as guests
+ * moved (26 Dec 2026); `'auto'` when an empty field returns a
  * host-named table to its auto name (empty on an auto table changes nothing); else `'host'`.
  */
 export function renameWrites(
@@ -252,6 +254,7 @@ export function renameWrites(
   const t = typed.trim();
   if (!t) return table.label_is_auto === false ? 'auto' : 'none';
   // Exact (after trimming): "reyes family" → "Reyes Family" is a real rename the host meant.
-  if (t === (table.table_label ?? '').trim() || t === (shown ?? '').trim()) return 'none';
+  if (t === (shown ?? '').trim()) return 'none';
+  if (table.label_is_auto === false && t === (table.table_label ?? '').trim()) return 'none';
   return 'host';
 }

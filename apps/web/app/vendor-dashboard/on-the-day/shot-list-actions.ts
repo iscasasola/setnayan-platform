@@ -15,6 +15,7 @@
  * said ok would put a false sentence on a wedding-day screen.
  */
 
+import { shopRefusal } from '@/lib/shop-refusal';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -105,7 +106,7 @@ export async function replaceShotList(
     .select('item_id')
     .eq('event_id', eventId)
     .eq('vendor_profile_id', ctx.vendorProfileId);
-  if (beforeError) return { ok: false, error: beforeError.message };
+  if (beforeError) return { ok: false, error: shopRefusal('replaceShotList', beforeError) };
 
   const now = new Date().toISOString();
   let inserted: ShotRow[] = [];
@@ -122,7 +123,7 @@ export async function replaceShotList(
         })),
       )
       .select(ROW_COLUMNS);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: shopRefusal('replaceShotList', error) };
     inserted = (data ?? []) as ShotRow[];
     if (inserted.length !== clean.length) {
       return { ok: false, error: 'Only part of the list saved. Try again.' };
@@ -166,7 +167,7 @@ export async function addShot(
     })
     .select(ROW_COLUMNS)
     .single();
-  if (error || !data) return { ok: false, error: error?.message ?? 'Not saved.' };
+  if (error || !data) return { ok: false, error: shopRefusal('addShot', error) };
   return { ok: true, shot: shotFromRow(data as ShotRow) };
 }
 
@@ -185,7 +186,7 @@ export async function setShotCaptured(
     .eq('event_id', eventId)
     .eq('vendor_profile_id', ctx.vendorProfileId)
     .select('item_id');
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('setShotCaptured', error) };
   if (!data || data.length !== 1) return { ok: false, error: 'That shot is no longer on the saved list.' };
   return { ok: true };
 }
@@ -201,7 +202,7 @@ export async function removeShot(eventId: string, itemId: string): Promise<ShotL
     .eq('event_id', eventId)
     .eq('vendor_profile_id', ctx.vendorProfileId)
     .select('item_id');
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: shopRefusal('removeShot', error) };
   if (!data || data.length !== 1) return { ok: false, error: 'That shot is no longer on the saved list.' };
   return { ok: true };
 }

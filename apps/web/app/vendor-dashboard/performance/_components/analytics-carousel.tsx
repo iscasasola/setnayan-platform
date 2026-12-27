@@ -1,6 +1,7 @@
 'use client';
 
 import './analytics-growing.css';
+import { graphsWaiting, graphsWaitingLine } from '@/lib/graphs-waiting';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { SnapCarousel, type CarouselCard } from '@/components/snap-carousel';
@@ -255,6 +256,7 @@ export function AnalyticsCarousel(props: Props & Picks) {
     cards.push({ key: k, label: g.title, node: <GraphCard g={g} control={control(k, g.title)} /> });
   }
   const graphCount = cards.length;
+  const waitingLine = props.view ? graphsWaitingLine(graphsWaiting(props.view, (props.order ?? DEFAULT_INSTALLED_GRAPHS).filter((k) => !hidden.has(k)))) : null;
   if (props.addHref && !props.locked) {
     cards.push({
       key: 'add',
@@ -313,6 +315,11 @@ export function AnalyticsCarousel(props: Props & Picks) {
       </div>
       {/* No auto-advance and no dots (spec §9 #4) — the loop stays (owner 27 Oct). */}
       <SnapCarousel cards={cards} label="Analytics" advanceMs={0} dots={false} />
+      {waitingLine ? (
+        <p className="px-4 pt-3 text-sn-base text-ink/70 sm:px-6" data-graphs-waiting="">
+          {waitingLine}
+        </p>
+      ) : null}
       {/* 🏅 Under the carousel, as drawn (badge-unlock_v6 `.more`): the head, then one plain line per badge whose graphs
           are still shut — and, for a badge we could not read, its line says "Couldn’t load" (never "locked", never 0). */}
       {(() => {

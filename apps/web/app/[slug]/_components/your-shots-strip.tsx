@@ -16,17 +16,18 @@ export const SHOTS_IN_THE_ROW = 4;
  * "Show fewer" folds them back. A press that only changes this section, so no address and no sheet.
  *
  * "See all N" says N only when every shot is here (`tiles.length >= total`); a read that holds fewer says how many it
- * shows instead — the button never promises photos it cannot open. Fewer than five shots: no button, the count.
+ * shows instead — the button never promises photos it cannot open. With `older` (26 Dec 2026) every shot can be opened
+ * from here, a page at a time, so it says the whole number again. Fewer than five shots: no button, the count.
  * The tiles are the server's (`YourShotsGallery`), each the shipped `YourShotTile`.
  */
-export function YourShotsStrip({ tiles, total }: { tiles: { id: string; node: ReactNode }[]; total: number }) {
+export function YourShotsStrip({ tiles, total, older = null }: { tiles: { id: string; node: ReactNode }[]; total: number; older?: ReactNode }) {
   const [all, setAll] = useState(false);
   const row = useRef<HTMLUListElement>(null);
   // The house reveal-on-open: the rest of the row glides into view when "See all" opens it.
   const intend = useRevealOnOpen(all, () => ({ head: row.current }));
   const more = tiles.length > SHOTS_IN_THE_ROW;
   const shown = all ? tiles : tiles.slice(0, SHOTS_IN_THE_ROW);
-  const seeAll = tiles.length >= total ? `See all ${formatCount(total)}` : `See your newest ${formatCount(tiles.length)}`;
+  const seeAll = older || tiles.length >= total ? `See all ${formatCount(total)}` : `See your newest ${formatCount(tiles.length)}`;
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -55,6 +56,7 @@ export function YourShotsStrip({ tiles, total }: { tiles: { id: string; node: Re
             {t.node}
           </li>
         ))}
+        {all ? older : null}
       </ul>
     </>
   );

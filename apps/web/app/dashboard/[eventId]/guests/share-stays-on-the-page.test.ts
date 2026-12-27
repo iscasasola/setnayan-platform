@@ -36,15 +36,16 @@ test('the invite page renders the moved share panel — no second copy of the in
   assert.ok(!/QRCode\.toString\(/.test(invitePage), 'the invite page builds its own QR again — a second copy of the panel');
 });
 
-test('🔒 the panel checks for the couple itself — Regenerate is never shown to anyone else', () => {
-  // The invite page is couple-only; the guest list is not necessarily. The
+test('🔒 the panel asks for itself who may send — and Regenerate is never shown to anyone but the couple', () => {
+  // Whoever may send invitations reads the link here; anybody else a note. The
   // panel holds REGENERATE, which kills the current link and every printed QR.
   const panel = read('invite', '_components', 'share-link-panel.tsx');
   const check = panel.search(/\.eq\('member_type', 'couple'\)/);
   const regen = panel.search(/<RegenerateQrButton\b/);
   assert.ok(check > -1, 'the panel no longer asks whether the viewer is the couple');
   assert.ok(regen > check, 'Regenerate renders before — or without — the couple check');
-  assert.match(panel, /if \(!membership\) \{\s*return \(/, 'a non-couple viewer is not stopped before the panel renders');
+  assert.match(panel, /if \(!membership && !maySend\) \{\s*return \(/, 'a viewer who may not send is not stopped before the panel renders');
+  assert.match(panel, /\{membership \? \(\s*<div[^>]*>\s*<RegenerateQrButton\b/, 'Regenerate is not kept to the couple');
   // A panel must never redirect: it would throw the host off the page it sits in.
   assert.ok(!/\bredirect\(/.test(panel), 'the panel redirects — it would yank the couple off the guest list');
 });

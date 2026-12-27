@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { redirect } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
@@ -7,7 +8,10 @@ import { displayUrlsForPrivateStoredAssets } from '@/lib/uploads';
 import { disputeEvidencePolicy } from '@/lib/r2-client-ref';
 import { sweepEscalateStaleFlags } from '@/lib/force-majeure';
 import { PageMasthead } from '@/app/_components/page-masthead';
+import { AccessUnread } from '../_components/hosts-only-page';
+import { DISPUTES_KEPT_WHY, HostsKeepThis } from '../_components/hosts-keep-this';
 import { ReadRefusedNotice } from '../_components/read-refused-notice';
+import { eventMemberTypeOnce } from '@/lib/event-membership-once';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { FlagCard, NewFlagForm, type EventVendorRow, type FlagRow } from './_components/dispute-parts';
 
@@ -32,6 +36,14 @@ export default async function CoupleDisputesPage({ params, searchParams }: Props
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
+  // A dispute is filed and read by the hosts alone (the table says so too): anybody else is told whose page this is,
+  // never "No disputes on record" and never a form that is refused.
+  const member = await eventMemberTypeOnce(supabase, eventId, user.id);
+  if (member.error) return <AccessUnread title="Disputes" />;
+  if ((member.data as { member_type?: string } | null)?.member_type !== 'couple') {
+    return <HostsKeepThis title="Disputes" kicker="Disputes" why={DISPUTES_KEPT_WHY} />;
+  }
+
   // Per the no-cron lock (PR #47, 2026-05-14): every couple pageview
   // sweeps stale `open` / `under_review` flags past their 7-day window.
   // Uses the admin client because RLS restricts UPDATE to admins.
@@ -50,7 +62,7 @@ export default async function CoupleDisputesPage({ params, searchParams }: Props
       .from('event_vendors')
       .select('vendor_id, vendor_name, status')
       .eq('event_id', eventId)
-      .in('status', ['contracted', 'deposit_paid', 'delivered', 'shortlisted'])
+      .in('status', [...BOOKED_EVENT_VENDOR_STATUSES, 'shortlisted'])
       .order('vendor_name', { ascending: true }),
   ]);
 

@@ -42,11 +42,12 @@ import { namedFunctions, neverRejects, parseSource } from '@/lib/transition-awai
 type Result = { data: unknown; error: unknown };
 const REFUSED: Result = { data: null, error: { code: '42501', message: 'permission denied' } };
 const NO_ANSWER: Result = { data: null, error: { code: '', message: 'TypeError: fetch failed' } };
-function stubClient(result: Result): SupabaseClient {
+function stubClient(answer: Result): SupabaseClient {
+  const result = { ...answer, count: Array.isArray(answer.data) ? answer.data.length : null };
   return {
     from() {
       const b: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'neq', 'is', 'not', 'in', 'order', 'limit']) b[m] = () => b;
+      for (const m of ['select', 'eq', 'neq', 'is', 'not', 'in', 'order', 'limit', 'range']) b[m] = () => b;
       b.maybeSingle = () => Promise.resolve(result);
       b.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
       return b;

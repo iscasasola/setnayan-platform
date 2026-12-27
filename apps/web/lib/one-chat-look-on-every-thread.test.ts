@@ -187,7 +187,7 @@ test('🔒 each thread route RETURNS the one thread frame holding one ChatBox �
       ['ChatBox'],
       `${rel}: the thread frame holds more than one ChatBox — everything a side adds belongs INSIDE the box's slots`,
     );
-    assert.deepEqual([...t.attrs.keys()].filter((k) => k !== 'list'), [], `${rel}: the frame takes only the list`);
+    assert.deepEqual([...t.attrs.keys()].filter((k) => k !== 'list' && k !== 'openTool'), [], `${rel}: the frame takes only the list and the tool a link opens`);
     const list = t.attrs.get('list');
     if (list) assert.equal(el(list, sf)?.tag, 'ConversationColumn', `${rel}: the frame's list is not the shared ConversationColumn`);
   }
@@ -207,10 +207,13 @@ test('🔒 THE ONE BUILD · inside the picked client the supplier page draws the
   const embed = bare.slice(bare.indexOf('const chat = ('), bare.indexOf('const chat = (') + 600);
   // The read marker rides beside the box but DRAWS NOTHING (it renders null — asserted below), so the page still shows
   // only the box: the chat is marked read when this node is on screen, never from Details or Quotation.
-  assert.match(embed, /^const chat = \(\s*<div data-picked-client-page="chat"[^>]*>\s*(?:\{\s*\}\s*)?(?:<MarkReadWhenShown threadId=\{threadId\} \/>\s*)?\{chatBox\}\s*<\/div>\s*\);/, 'the client chat draws something beside the box');
+  assert.match(embed, /^const chat = \(\s*<div data-picked-client-page="chat"[^>]*>\s*(?:\{\s*\}\s*)?(?:<MarkReadWhenShown threadId=\{threadId\} \/>\s*)?(?:\{\s*\}\s*)?(?:<ThreadToolHashReveal \/>\s*)?\{chatBox\}\s*<\/div>\s*\);/, 'the client chat draws something beside the box');
   const marker = stripComments(readFileSync(join(WEB, 'app', 'vendor-dashboard', 'messages', '[threadId]', '_components', 'mark-read-when-shown.tsx'), 'utf8'));
   assert.match(marker, /return null;/, 'the read marker must draw nothing');
   assert.doesNotMatch(marker, /return\s*\(?\s*</, 'the read marker must draw nothing');
+  // …and so does the one that opens the tool a link names.
+  const reveal = stripComments(read('app/_components/chat/reveal-thread-tool.tsx'));
+  assert.match(reveal, /export function ThreadToolHashReveal[\s\S]*?return null;/, 'the link opener must draw nothing');
   assert.doesNotMatch(embed, /ChatThreadFrame|ConversationColumn/, 'the client chat must not draw the full-screen frame or the list');
 });
 

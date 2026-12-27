@@ -52,10 +52,15 @@ export async function setCoupleFaceTaggingDeclined(formData: FormData): Promise<
   if (!membership) redirect(back);
 
   const admin = createAdminClient();
-  const { error } = await admin
-    .from('events')
-    .update({ face_tagging_declined_by_couple: declined })
-    .eq('event_id', eventId);
+  // 🧽 Turned on again before "off" has erased everything: finish that first, or a selfie the couple's "off" should have
+  // erased would be in use again. Not finished: it stays off, and the card says so. (It touches nothing while already on.)
+  const cleared = declined || (await eraseEventFaceTaggingSelfies(admin, eventId)).finished;
+  const { error } = cleared
+    ? await admin
+        .from('events')
+        .update({ face_tagging_declined_by_couple: declined })
+        .eq('event_id', eventId)
+    : { error: null };
 
   if (error) redirect(withQuery(back, `faceTagging=error`));
 
@@ -67,7 +72,7 @@ export async function setCoupleFaceTaggingDeclined(formData: FormData): Promise<
   // on restores nothing: guests who want tagging give a new selfie on the day.
   // After the flag write, so no enrolment can land between the erase and the
   // switch (`enrollGuestFace` reads the switch through `resolveFaceTagging`).
-  if (declined) await eraseEventFaceTaggingSelfies(admin, eventId);
+  const finished = declined ? (await eraseEventFaceTaggingSelfies(admin, eventId)).finished : cleared;
 
   revalidatePath(hrefPath(back));
   // 🖼 Saved from inside the Papic card (`return_to=memories`, its seat since 2026-11-08; `home` = Today, kept — a fixed
@@ -78,5 +83,5 @@ export async function setCoupleFaceTaggingDeclined(formData: FormData): Promise<
     revalidatePath(seatBack);
     redirect(seatBack);
   }
-  redirect(withQuery(back, `faceTagging=${declined ? 'off' : 'on'}`));
+  redirect(withQuery(back, `faceTagging=${finished ? (declined ? 'off' : 'on') : 'erasing'}`));
 }

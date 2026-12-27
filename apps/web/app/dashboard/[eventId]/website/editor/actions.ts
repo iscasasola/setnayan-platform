@@ -29,7 +29,7 @@ import { landAfterWrite } from '@/lib/maker-land.server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { requireHostMembership, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeat, refuseLimitedHelper } from '@/lib/host-gate';
 import { isSpatialThemeKey, parseRsvpBackdropConfig } from '@/lib/spatial-backdrop';
 import { refChange } from '@/lib/hub-look-pro';
 import { requireLookPro } from '@/lib/hub-look-gate';
@@ -52,7 +52,7 @@ export async function saveRsvpBackdrop(formData: FormData): Promise<void> {
   const intensity =
     intensityRaw === 'subtle' || intensityRaw === 'lavish' ? intensityRaw : 'standard';
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const supabase = await createClient();
 
   /* ⛔ THE BACKDROP IS HOW THE PAGE LOOKS — PRO (owner 2026-09-24). A free couple
@@ -94,7 +94,7 @@ export async function clearRsvpBackdrop(formData: FormData): Promise<void> {
   if (typeof eventIdRaw !== 'string' || eventIdRaw.length === 0) return;
   const eventId = eventIdRaw;
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   if (isHubDraftWrite(formData)) return draftBackdrop(formData, eventId, null);
   const supabase = await createClient();
 
@@ -124,7 +124,7 @@ export async function setOpenBrowse(formData: FormData): Promise<void> {
   if (openRaw !== '0' && openRaw !== '1') return;
   const eventId = eventIdRaw;
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const supabase = await createClient();
 
   const { data: event, error: browseError } = await supabase
@@ -168,7 +168,7 @@ export async function setLaunchPhase(formData: FormData): Promise<void> {
       : null;
   if (choice !== 'auto' && !pinned) return;
 
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const supabase = await createClient();
 
   const { data: rows, error: pinError } = await supabase

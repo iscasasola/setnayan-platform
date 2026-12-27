@@ -175,6 +175,7 @@ import { PhotosOfYouGallery } from './photos-of-you-gallery';
 import { SupplierPageNoticeLine } from './supplier-page-notice-line';
 import { YourShotsGallery } from './your-shots-gallery';
 import { phoneDoorAfterTheDay } from '@/lib/after-the-day-adds';
+import { fullSizeKeptUntil } from '@/lib/papic-originals-reminder-core';
 import { AddPhonePhotosLink } from '@/app/papic/_components/add-phone-photos-link';
 import { YourSeatBlock } from './your-seat-block';
 import { HubSeatPicture } from './hub-seat-picture';
@@ -2062,14 +2063,15 @@ export async function SiteBody({
     // guest at the venue without a session cookie still sees "happening now".
     // ONE "Happening now" (owner 2026-10-05: it showed twice, overlapping the
     // card) — when the live spotlight card already says it, the masthead does not.
+    // A pill as wide as its words: the masthead's column would stretch it to both sides.
     const dayOfBadge =
       dayOfPhase === 'live' && plan.spotlight?.kind !== 'watch_live' ? (
-        <p className="inline-flex items-center gap-2 rounded-full border border-terracotta px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-terracotta">
+        <p className="inline-flex w-fit self-center justify-self-center items-center gap-2 rounded-full border border-terracotta px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-terracotta">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-terracotta" />
           Happening now
         </p>
       ) : dayOfPhase === 'post' ? (
-        <p className="inline-flex rounded-full bg-ink/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-ink/70">
+        <p className="inline-flex w-fit self-center justify-self-center rounded-full bg-ink/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-ink/70">
           {clientWords.solemn ? 'Thank you for being here' : 'Thank you for celebrating'}
         </p>
       ) : null;
@@ -2082,11 +2084,23 @@ export async function SiteBody({
     // only" (`lib/public-widget-allowlist.ts`, `openBrowseWidgetVisibleTo`).
     const dayRemindersPublic =
       PUBLIC_WIDGET_ALLOWLIST.includes('what_to_bring') && dayRemindersRow?.audience !== 'guests_only';
+    /* 👑 THE HOST'S DAY DETAILS IS NEVER SHORTER THAN THEIR GUEST'S (owner 15 Dec 2026, "the couple is never shown
+       less than their guest"; the day's Details tab, 26 Dec 2026). The host reading their own page gets what an
+       invited guest's Details carries without a guest's own row: their own reminders even when set to "guests only"
+       (they wrote them), the walking order and the ONE venue with directions. A stranger keeps the anonymous fence.
+       The guest's look stays a guest's: the host has no role to dress by here. 🛡 the-host-sees-every-tab-a-guest-sees.test.ts */
+    const hostReadsOwnDay = viewerIsHost && !isEditorCanvas;
+    /** The couple's Venue scene is on the day's Details, where "Getting there" would repeat it (the guest tree's rule). */
+    const hostVenueSceneOnDetails = makerPages !== null && detailsSceneList.some((w) => w.widget_type === 'venue_map' && sceneOwnPage(w) === 'home');
     const dayWelcome = welcomePartsOnTheDay({
       ...dayWelcomeFacts,
       identified: false,
-      remindersOn: dayWelcomeFacts.remindersOn && dayRemindersPublic,
+      remindersOn: dayWelcomeFacts.remindersOn && (hostReadsOwnDay || dayRemindersPublic),
+      march: hostReadsOwnDay && pageStage === 'event' && entourageShownOn(pageStage) && entourage.length > 0,
+      venue: hostReadsOwnDay && pageStage === 'event' && dayVenues.length > 0 && !hostVenueSceneOnDetails,
     });
+    /** The walking order is the host's Details on the day, as it is a guest's — so it is not drawn a second time below. */
+    const hostMarchOnWelcome = dayWelcome.includes('march');
     const findSeatShown = Boolean(
       insideAllowed && !seatFinderOver && doorwayFacts?.seatingSurfaceEnabled && doorwayFacts?.seatingPublished,
     );
@@ -2752,6 +2766,8 @@ export async function SiteBody({
                   mark={giftsBlockMark}
                   giftWishes={doorways.wishes}
                   giftContent={giftPage}
+                  march={hostMarchOnWelcome ? <>{blockMark('entourage')}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} /> : null}</> : null}
+                  venue={<DayDirections venues={dayVenues} />}
                 />
               </div>
             )) : null}
@@ -2806,7 +2822,7 @@ export async function SiteBody({
             {/* 📏 A4-B05 (c), approved drawing § 01: 24 px between the block above (the venue) and "The entourage" eyebrow —
                 it sat flush. On the section itself (`gapAbove`; `group()` drops its own wrapper when the tabs are off), so
                 nothing is drawn when the entourage is empty; the guest tree's own wrapper already pads it, so this tree only. */}
-            {group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} gapAbove /> : null}</>)}
+            {hostMarchOnWelcome ? null : group(at('f:entourage', scenesTab), <>{entourageShownOn(pageStage) ? blockMark('entourage') : null}{entourageShownOn(pageStage) ? <EntourageSection groups={entourage} id="site-entourage" sceneStyle={entourageStyle} myGuestId={viewerIsHost && !isEditorCanvas && sampleViewer === null ? hostOwnGuestId : null} gapAbove /> : null}</>)}
             {stagesPages ? scenesByPage(stagesAround.after, 'mt-8') : detailsAround.after.length > 0 ? group(scenesTab, <div className="sn-hub-cards mt-8 space-y-4">{sceneNodes(detailsAround.after)}</div>) : null}
 
             {makerDayStandIns('last')}
@@ -3402,6 +3418,9 @@ export async function SiteBody({
      *  days and for a put-away event, so nothing here counts a day (`lib/after-the-day-adds.ts`). */
     const laterPhoneDoor =
       !isLive && !isPost && papicGuest && guest.qr_token && guestCameraHref ? phoneDoorAfterTheDay(event, guestCameraHref) : null;
+    /** 📸 …and "See your photos" stays when that door has closed: their photos are kept, only adding ends (27 Dec 2026). */
+    const seesOwnPhotosLater =
+      Boolean(laterPhoneDoor) || (!isLive && !isPost && eventIsBehind && Boolean(papicGuest && guest.qr_token) && !isMakerCanvas);
     /** 🖼 The guest's gallery block — Photos of you, Your shots, the supplier notice — as ONE mount, drawn in one of
      *  two places (on the day: where it always stood; before the day: after the stage's scenes). A function, so it is
      *  built where it is drawn, in the page's order. */
@@ -3413,12 +3432,14 @@ export async function SiteBody({
                   eventId={event.event_id}
                   isLive={isLive}
                   isPost={isPost}
+                  keptUntil={isPost ? (fullSizeKeptUntil(event.event_date, event.event_end_date, Date.now())?.label ?? null) : null}
                   showClaimAccountCta={showClaimAccountCta}
                   occasion={clientWords.occasion}
                   eventWord={clientWords.eventWord}
                   timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
                   sceneStyle={fixedStyle('photos_of_you')}
                   selfieLine={guest.photo_source === 'selfie' ? SELFIE_LIFETIME_LINE : null}
+                  qrToken={guest.qr_token || null}
                 />
                 </>
               ) : null}
@@ -3451,7 +3472,7 @@ export async function SiteBody({
                   cameraHref={guestCameraHref}
                   strip
                 />
-              ) : laterPhoneDoor ? (
+              ) : seesOwnPhotosLater ? (
                 /* 📲 DAY 2 TO DAY 30 (owner 20 Dec 2026: "yes give guests 30 days for phone photos"). The galleries above
                    leave the page a day after the event, and this door left with them — so the hub offered it for one
                    day of the thirty. It stands on its own until the ONE gate closes it (guest walk, 24 Dec 2026). */
@@ -3464,7 +3485,7 @@ export async function SiteBody({
                     See your photos
                     <span aria-hidden>→</span>
                   </a>
-                  <AddPhonePhotosLink href={laterPhoneDoor.href} untilWords={laterPhoneDoor.untilWords} />
+                  {laterPhoneDoor ? <AddPhonePhotosLink href={laterPhoneDoor.href} untilWords={laterPhoneDoor.untilWords} /> : null}
                 </section>
               ) : null}
               {/* 📣 THE 7-DAY GUEST NOTICE (owner 2026-10-03): a supplier at this event will show photos from it on its
@@ -3564,6 +3585,7 @@ export async function SiteBody({
               picture={hubSeatPicture}
               arrived={guestHubData.arrived}
               sceneStyle={fixedStyle('find_your_seat')}
+              onMe={seatOnMe}
               /* 🪪 The Place card is a name card: the guest's FORMAL name, in the
                  event's Name style and the hero's Names look (owner 2026-09-30)
                  — never a bare first name. */
@@ -3627,6 +3649,7 @@ export async function SiteBody({
     <HideableWidgetRender
       key={widget.widget_id}
       widget={widget}
+      photosHere={(isPost && !partsOff.has('photosofyou')) || seesOwnPhotosLater}
       /* 👗 DRESS WITH US SHOWS ONLY THE GUEST'S OWN ROLE (owner 2026-10-19): every role only for the couple / a host
          reading their own Event Hub as themselves — never a host who pressed "Open as <name>" (their guest is not
          their own row, `lib/pass-account-rule.ts`), never a See as sample. */

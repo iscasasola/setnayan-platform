@@ -1374,7 +1374,13 @@ jobs:
     needs: pr-state
     if: ${{ needs.pr-state.outputs.draft == 'false' }}
     runs-on: ubuntu-latest
-    # ═══ ONE PRODUCTION BUILD, TWO REQUIRED CHECKS (2026-11-18) ═══
+    # ═══ ONE PRODUCTION BUILD, FOUR REQUIRED CHECKS (2026-12-26) ═══
+    # `lighthouse` and `playwright e2e (chromium)` were workflows of their own, and each ran the same `next build`
+    # again: 290 repeated builds, about 2,550 job-minutes, on 25 Dec 2026. They run on this job's build now, and the
+    # last step posts each under its exact required name, like "bundle size check" below. A red one does not turn
+    # "production build" red on a PR, and does not hide the other: every step after the build runs whatever failed.
+    #
+    # Two checks since 2026-11-18:
     # `bundle size check` used to be a job of its own that ran a SECOND full
     # `next build` of the same commit with the same env, only to measure it.
     # Its two budget steps now read THIS job's build, and the last step posts
@@ -1384,9 +1390,16 @@ jobs:
     # turn "production build" red — the two checks keep their old meanings.
     # On a draft PR this whole job is skipped, so neither name reports until
     # the PR is marked ready (the draft's gate is red anyway).
+    timeout-minutes: 60
+    # Dummy values: next.config, `next build` and the server read them. Real ones are set on Vercel; here nothing may
+    # reach a real Supabase. One set for every step, so the server runs with exactly what the build was made with.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
     permissions:
       contents: read
-      # Only to post "bundle size check" under its own name (a commit status).
+      # Only to post the checks this job carries under their own names (commit statuses).
       statuses: write
     # Catches errors that typecheck misses — most notably Next's
     # compile-time `server-only` guard, which only fires in `next build`.
@@ -1405,6 +1418,81 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile=false
 
+      # ═══ WHERE THE 25 MINUTES ACTUALLY WENT (measured 2026-10-27) ═══════════
+      #
+      # 59 job attempts on this workflow, 2026-10-24 → 2026-10-27. EIGHT died at
+      # the 25-minute cap, and in ALL EIGHT the time went to one step — "Install
+      # Playwright Chromium" — at 10.2–17.4 min, against a median of 0.2 min in
+      # the 47 successes. The suite itself ran 5.1–6.0 min in every success and
+      # was still passing when each of the eight was cut off.
+      #
+      # The browser was already cached (2026-08-19). What was NOT cached is the
+      # ~26 MB of Ubuntu packages `playwright install-deps` fetches every run
+      # (fonts, libnss3, xvfb …). On a bad hour the runner's apt mirror serves
+      # them at ~43 kB/s: job 121690883112 logged "Fetched 25.9 MB in 10min 1s".
+      # The 2026-08-19 fix diagnosed the right STEP and cached the wrong half of
+      # it — that is why the cancellations came back.
+      #
+      # Two changes, either of which alone removes the cap-hit:
+      #   1. the .deb files are cached too, so a hit downloads nothing; and
+      #   2. the install runs IN THE BACKGROUND, behind the ~10-minute
+      #      `next build`, so even a cache miss on a slow mirror costs nothing
+      #      until it outlasts the build.
+      #
+      # `continue-on-error`: a browser that cannot be installed fails the e2e step below, never the build.
+      - name: Resolve Playwright version
+        id: pw
+        continue-on-error: true
+        # ImageOS / ImageVersion are runner MACHINE variables, which the `env`
+        # expression context does not see — so they are handed over as outputs.
+        run: |
+          echo "version=$(pnpm --filter @setnayan/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+          echo "imageos=${ImageOS}" >> "$GITHUB_OUTPUT"
+
+      # The browser binary, keyed on the resolved version so a Playwright bump
+      # misses the cache and re-downloads instead of testing a stale browser.
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.pw.outputs.version }}-chromium
+
+      # The OS packages the browser needs, as .deb files. They live outside
+      # ~/.cache/ms-playwright, so the browser cache above never held them.
+      # Keyed on the runner image too: a new image (weekly) misses, restores the
+      # previous set through restore-keys, downloads only what changed, and
+      # saves a fresh set.
+      - name: Cache Playwright system packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/playwright-apt
+          key: ${{ runner.os }}-${{ steps.pw.outputs.image }}-playwright-${{ steps.pw.outputs.version }}-apt
+          restore-keys: |
+            ${{ runner.os }}-${{ steps.pw.outputs.imageos }}-
+
+      - name: Install Playwright Chromium (browser only — on a cache miss)
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: pnpm --filter @setnayan/web exec playwright install chromium
+
+      # Started here, finished after the build ("Wait for …" below). A background
+      # process outlives its step — the production server further down relies on
+      # exactly that — and only ends with the job.
+      - name: Start the Playwright system packages (in the background, behind the build)
+        continue-on-error: true
+        run: |
+          mkdir -p ~/.cache/playwright-apt
+          # apt-get keeps what it downloads by default; say so, so the copy-back
+          # below cannot silently find nothing on an image that changed it.
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99-keep-downloaded-packages > /dev/null
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          n=$(find ~/.cache/playwright-apt -name '*.deb' | wc -l)
+          echo "restored $n cached .deb file(s)"
+          if [ "$n" -gt 0 ]; then sudo cp ~/.cache/playwright-apt/*.deb /var/cache/apt/archives/; fi
+          nohup bash -c 'pnpm --filter @setnayan/web exec playwright install-deps chromium > "$RUNNER_TEMP/pw-deps.log" 2>&1; echo $? > "$RUNNER_TEMP/pw-deps.exit"' > /dev/null 2>&1 &
+
       - name: Build web app
         id: build_web
         # Timed for check-build-budget.mjs below. bash -e stops on a failed
@@ -1413,13 +1501,6 @@ jobs:
           start=$(date +%s)
           pnpm --filter @setnayan/web build
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
-        env:
-          # Provide dummy values for env vars next.config / next build read at
-          # build time. Real values are set on Vercel; CI only needs the build
-          # to succeed, not to actually call Supabase/etc.
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
 
       # ⏱ Keeps the build near 7 minutes (2026-11-04). FAILS if the build wrote
       # webpack's disk cache or pre-rendered more pages than the ceiling — both
@@ -1463,8 +1544,105 @@ jobs:
         continue-on-error: true
         run: node apps/web/scripts/check-maker-js-budget.mjs
 
-      # Posts "bundle size check" — green only when the build and both budget
-      # steps were exactly `success`. See the guards job's report step.
+      # ── lighthouse (REQUIRED, reported by name) ────────────────────────────
+      # Three public pages under throttled mobile 4G; the thresholds and their reasons are in .lighthouserc.json. It
+      # audits only when frontend files changed, and otherwise SUCCEEDS without auditing: the name must report on every
+      # PR. Detection fails OPEN — when the changed files cannot be read, it audits.
+      # Before the e2e suite, so it measures a server no test has used.
+      - name: Run Lighthouse CI
+        id: lighthouse
+        if: ${{ !cancelled() && steps.build_web.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git fetch --no-tags --depth=1 origin "$BASE_SHA" && changed="$(git diff --name-only "$BASE_SHA" HEAD)"; then
+            if ! grep -qE '^(apps/web/|\.lighthouserc\.json$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+              echo "No frontend files changed — Lighthouse not applicable; reporting success."
+              exit 0
+            fi
+            echo "Frontend files changed — running the full Lighthouse audit."
+          else
+            echo "Could not determine changed files — running the full audit (fail-open)."
+          fi
+          npx --yes @lhci/cli@0.14 autorun
+
+      # ── playwright e2e (chromium) (REQUIRED, reported by name) ─────────────
+      # Fail-closed: no exit file → keep waiting (the step timeout is the
+      # ceiling); a non-zero exit fails this step with the full apt log.
+      - name: Wait for the Playwright system packages
+        id: pw_deps
+        if: ${{ !cancelled() && steps.build_web.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          waited=0
+          while [ ! -f "$RUNNER_TEMP/pw-deps.exit" ]; do sleep 2; waited=$((waited + 2)); done
+          echo "waited ${waited}s after the build for the system packages"
+          code=$(cat "$RUNNER_TEMP/pw-deps.exit")
+          if [ "$code" != "0" ]; then cat "$RUNNER_TEMP/pw-deps.log"; echo "::error::playwright install-deps exited $code"; exit 1; fi
+          # The one line that says whether the cache worked: "Need to get 0 B/…"
+          # means every package came from the restored .deb files.
+          grep -E "^(Need to get|Fetched|[0-9]+ upgraded)" "$RUNNER_TEMP/pw-deps.log" || tail -5 "$RUNNER_TEMP/pw-deps.log"
+          # Re-seed the cache dir with exactly the .debs of what is now installed
+          # (an epoch's ':' is '%3a' in apt's file names), so superseded versions
+          # do not pile up across images.
+          dpkg-query -W -f='${Package}_${Version}_${Architecture}.deb\n' | sed 's/:/%3a/g' | sort -u > "$RUNNER_TEMP/installed-debs.txt"
+          rm -rf ~/.cache/playwright-apt && mkdir -p ~/.cache/playwright-apt
+          for f in /var/cache/apt/archives/*.deb; do
+            [ -e "$f" ] || continue
+            if grep -qxF "$(basename "$f")" "$RUNNER_TEMP/installed-debs.txt"; then cp "$f" ~/.cache/playwright-apt/; fi
+          done
+          echo "cached $(find ~/.cache/playwright-apt -name '*.deb' | wc -l) .deb file(s), $(du -sh ~/.cache/playwright-apt | cut -f1)"
+
+      - name: Start production server
+        id: e2e_server
+        if: ${{ !cancelled() && steps.build_web.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          # Lighthouse stops its own server; make sure, so the suite never talks to a leftover one.
+          fuser -k 3000/tcp || true
+          pnpm --filter @setnayan/web start &
+          echo "Waiting for server to boot..."
+          for i in {1..30}; do
+            if curl -sf http://localhost:3000/api/health > /dev/null; then
+              echo "Server is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Server failed to boot in 30s"
+          exit 1
+
+      - name: Run Playwright tests
+        id: e2e
+        if: ${{ !cancelled() && steps.e2e_server.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: pnpm --filter @setnayan/web test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+          CI: 'true'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-timings.json
+
+      # Where the suite's minutes go, per spec file, on THIS run. Reads the JSON the reporter above wrote; changes no
+      # result.
+      - name: Name the slowest spec files
+        if: ${{ !cancelled() && steps.e2e_server.outcome == 'success' }}
+        run: node scripts/e2e-timing-summary.mjs "$RUNNER_TEMP/e2e-timings.json"
+
+      - name: Upload Playwright report on failure
+        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7
+
+      # Each name is green only when the build and every step on its line were exactly `success`; a step that was skipped
+      # or timed out is red. See the guards job's report step.
       - name: Report the required checks this job carries
         if: ${{ always() }}
         env:
@@ -1473,4 +1651,16 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPORT: |
             bundle size check=${{ steps.build_web.outcome }},${{ steps.bundle_size.outcome }},${{ steps.maker_budget.outcome }}
+            lighthouse=${{ steps.build_web.outcome }},${{ steps.lighthouse.outcome }}
+            playwright e2e (chromium)=${{ steps.build_web.outcome }},${{ steps.pw_deps.outcome }},${{ steps.e2e_server.outcome }},${{ steps.e2e.outcome }}
         run: node scripts/ci-report-checks.mjs
+
+      # A run on main has no PR page to show a red status, and main-checks.yml reads only whether the RUN passed. So off a
+      # pull request the job itself goes red too. On a pull request the three required names already block the merge.
+      - name: On main, a red check above is a red run
+        if: ${{ always() && github.event_name != 'pull_request' }}
+        env:
+          OUTCOMES: ${{ steps.bundle_size.outcome }} ${{ steps.maker_budget.outcome }} ${{ steps.lighthouse.outcome }} ${{ steps.pw_deps.outcome }} ${{ steps.e2e_server.outcome }} ${{ steps.e2e.outcome }}
+        run: |
+          echo "bundle size, Maker budget, lighthouse, browser packages, server, e2e: $OUTCOMES"
+          [ "$OUTCOMES" = "success success success success success success" ]

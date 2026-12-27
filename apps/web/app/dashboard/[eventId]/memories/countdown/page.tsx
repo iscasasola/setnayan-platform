@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { CalendarClock, Gem, Plus } from 'lucide-react';
 import { gateCountdownVideo } from './gate';
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -42,6 +44,7 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
   const { eventId } = await params;
   // 🚪 Sign-in and host are decided by `./layout.tsx` before `./loading.tsx` streams (`./gate.ts`); this is the same answer.
   const { user } = await gateCountdownVideo(eventId);
+  if (await toolIsClosed(eventId, 'photos')) return <PartClosed part="photos" />;
 
   // One batch: the page's read, this host's camera + what it can still spend (new photos cost Papic credits, owner
   // 8 Dec 2026), the library photos a new pick is checked against (one the couple already has is free), and which Get

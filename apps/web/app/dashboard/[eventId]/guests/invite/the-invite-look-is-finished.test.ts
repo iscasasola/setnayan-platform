@@ -201,7 +201,7 @@ test('the picker is handed every theme — no event-type fence is asked', () => 
 
 test('🔒 APPLY still checks the host and the Pro gate before the theme write — and no longer the event type', () => {
   const src = read(APPLY);
-  const host = src.indexOf('requireHostMembershipOrThrow(eventId');
+  const host = src.indexOf('requireActingSeatOrThrow(eventId');
   const write = src.indexOf('.update({ invite_theme');
   assert.ok(host > -1 && write > host, 'the host check must come before the theme write');
   assert.doesNotMatch(src, /resolveWeddingOnlyParts|not_for_this_celebration/, 'a birthday is being refused a Pro theme again');

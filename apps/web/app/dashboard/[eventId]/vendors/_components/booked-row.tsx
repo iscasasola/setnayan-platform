@@ -41,6 +41,7 @@
 import { NotYetVerifiedThreadLine } from '@/app/_components/chat/not-yet-verified-line';
 import { useContext, useRef, useState, useTransition, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
@@ -57,6 +58,7 @@ import {
 import { ActionButton, actionButtonClass, useFitRow } from '@/components/action-button';
 import { useIsDesktop } from '@/lib/use-responsive';
 import { formatPhp } from '@/lib/php';
+import { routes } from '@/lib/routes';
 import { BOOKED_PRICE_STAYS_COUPLE } from '@/lib/booked-price-words';
 import { shortDate } from '@/lib/budget-page-view';
 import { DOT } from '@/lib/dot';
@@ -85,7 +87,7 @@ import { WithdrawAskButton } from './withdraw-ask-button';
 import { FavoriteHeart } from '@/app/_components/favorite-heart';
 
 import { BookedStandInCtx } from './booked-stand-ins';
-import { BookedWhere, BookedWhereLine } from './booked-where';
+import { BookedWhere, BookedWhereLine, QuoteWhereFact } from './booked-where';
 import { BookedCountRule } from './booked-count-rule';
 import type { ServiceCounts } from '@/lib/supplier-count';
 import { useViewerBooks } from './viewer-books';
@@ -223,7 +225,7 @@ function VerbRow({
       name: v.label,
       className: v.main && v.quiet ? 'bk-soft' : undefined,
     } as const;
-    if (!viewerBooks && (v.key === 'pay' || v.key === 'payments' || v.key === 'cancel')) return null;
+    if (!viewerBooks && (v.key === 'pay' || v.key === 'payments' || v.key === 'cancel' || v.key === 'dispute')) return null;
     switch (v.key) {
       case 'pay':
       case 'payments':
@@ -700,17 +702,28 @@ export function BookedRowItem({
 function BookedFold({ eventId, row, counts = null }: { eventId: string; row: BookedRow; counts?: ServiceCounts | null }) {
   // 🧮 "Who they count" — only a service priced per head is in `counts.services` (owner 2026-11-04).
   const counted = counts?.services.find((s) => s.id === row.vendorId) ?? null;
+  const viewerBooks = useViewerBooks();
   return (
     // 🔒 ONE COLUMN THAT NEVER OUTGROWS THE ROW (2026-11-13, measured live at 390): an auto grid track grows to its
     // widest child's min-content — the Where pickers, Share, the tiles — so the fold ran 6 px past the gutter and
     // `.bk-exp>div{overflow:clip}` cut every right-hand button. `minmax(0,1fr)` lets each child shrink to the column.
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5 pb-1 pt-3 text-[14px]" data-booked-fold={row.vendorId}>
-      {row.where ? <BookedWhere eventId={eventId} vendorId={row.vendorId} where={row.where} /> : null}
+      {/* The database keeps the chapters to the hosts, so anybody else reads them. */}
+      {row.where && viewerBooks ? <BookedWhere eventId={eventId} vendorId={row.vendorId} where={row.where} /> : null}
+      {row.where && !viewerBooks ? <QuoteWhereFact where={row.where} /> : null}
       {row.times ? <TimesLines lines={row.times} /> : null}
       {row.timesMark ? <TimesMarkLine mark={row.timesMark} /> : null}
       {row.invite ? <ClaimDoor eventId={eventId} vendorId={row.vendorId} vendorName={row.name} /> : null}
       {row.updated ? <UpdatedLine updated={row.updated} /> : null}
       {row.plan ? <PlanRows plan={row.plan} own={row.own} /> : null}
+      {row.packageBookingId ? (
+        <Link
+          href={routes.dashboard.vendors.packages.detail(eventId, row.packageBookingId)}
+          className="inline-flex min-h-[44px] w-fit items-center text-ink underline underline-offset-2"
+        >
+          See the package
+        </Link>
+      ) : null}
       {/* 🔒 WHAT YOU BOOK IS YOUR PRICE (DECISION_LOG 2026-11-10) — a supplier on Setnayan the couple booked at a price:
           a later change to their card never reaches this booking unless the couple accepts it. Not for a supplier the
           couple added themselves (they set that price). */}

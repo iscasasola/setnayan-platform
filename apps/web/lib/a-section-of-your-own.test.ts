@@ -207,7 +207,7 @@ test('⛔ the writer MERGES config_json — saving words keeps the arrangement',
   const body = actions.slice(at);
   assert.match(body, /\.\.\.existing, custom/, 'the canvas lives in the same bag and must survive');
   assert.match(body, /isCustomSectionType\(row\.widget_type\)/, 'words only go on a slot that has words');
-  assert.match(body, /requireHostMembershipOrThrow/);
+  assert.match(body, /requireActingSeatOrThrow/);
   const addAt = actions.indexOf('export async function addCustomSection');
   assert.ok(addAt > 0);
   assert.match(actions.slice(addAt), /nextFreeCustomSlot\(used\)/, 'add takes the next free slot');

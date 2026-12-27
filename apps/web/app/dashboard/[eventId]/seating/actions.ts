@@ -107,7 +107,7 @@ import { isMissingRelationError, logQueryError } from '@/lib/supabase/error-dete
 import { placedByAuto, placedByCouple } from '@/lib/seat-why';
 import { SEAT_WRITE_MAX } from '@/lib/seat-check';
 import { planSeatAll } from '@/lib/seat-list-drop';
-import { SEAT_LOCKED_REFUSAL, lockedSeatGuests, tablesHoldLockedSeats, tablesWithLockedSeats, type SeatLockedRefusal } from '@/lib/seat-lock.server';
+import { SEAT_LOCKED_REFUSAL, declinedWithNoSeat, lockedSeatGuests, tablesHoldLockedSeats, tablesWithLockedSeats, type SeatLockedRefusal } from '@/lib/seat-lock.server';
 
 function clampPct(v: unknown): number | null {
   if (typeof v !== 'string' || v.length === 0) return null;
@@ -769,25 +769,27 @@ export async function assignGuest(formData: FormData) {
     return SEAT_LOCKED_REFUSAL;
   }
 
-  const { error } = await supabase.from('event_seat_assignments').upsert(
-    [
-      {
-        event_id: eventId,
-        table_id: tableId,
-        guest_id: guestId,
-        seat_number: seatNumber,
-        // 🪑 Placed by hand (lib/seat-why.ts).
-        ...placedByCouple(),
-      },
-      ...along.map((x) => ({ event_id: eventId, table_id: tableId, guest_id: x.guest_id, seat_number: x.seat_number, ...placedByCouple() })),
-    ],
-    { onConflict: 'event_id,guest_id' },
-  );
-  if (error) throw new Error(error.message);
+  // 🙅 Declined while the seat waited for Done: never seated, and said (`notComing`).
+  const declined = await declinedWithNoSeat(supabase, eventId, [guestId, ...along.map((x) => x.guest_id)]);
+  const rows = [
+    {
+      event_id: eventId,
+      table_id: tableId,
+      guest_id: guestId,
+      seat_number: seatNumber,
+      // 🪑 Placed by hand (lib/seat-why.ts).
+      ...placedByCouple(),
+    },
+    ...along.map((x) => ({ event_id: eventId, table_id: tableId, guest_id: x.guest_id, seat_number: x.seat_number, ...placedByCouple() })),
+  ].filter((r) => !declined.has(r.guest_id));
+  if (rows.length > 0) {
+    const { error } = await supabase.from('event_seat_assignments').upsert(rows, { onConflict: 'event_id,guest_id' });
+    if (error) throw new Error(error.message);
+  }
 
   await refreshSeatingLock(supabase, lockIdFrom(formData));
   revalidatePath(`/dashboard/${eventId}/seating`);
-  return undefined;
+  return declined.size > 0 ? { notComing: declined.size } : undefined;
 }
 
 // Atomically SWAP two seated guests (3D lab · tap guest A then guest B). Both
@@ -849,6 +851,9 @@ export async function swapSeats(formData: FormData) {
   if (error) {
     // Nothing moved: the RPC is one transaction (it also refuses a locked seat itself).
     revalidatePath(`/dashboard/${eventId}/seating`);
+    // One of them declined (or was taken off) meanwhile. Said, not thrown: the plan reads the seats again with this
+    // answer, the waiting swap becomes a plain move (`settleSeatChanges`), and Try again goes through.
+    if (/has no seat assignment/.test(error.message)) return { refusedWhy: 'someone in a swap no longer has a seat' };
     throw new Error(error.message);
   }
   // 🪑 Both seats were just placed by hand. A failed stamp leaves the swap done and the seats saying nothing (not a
@@ -918,7 +923,7 @@ export async function swapTableOccupants(formData: FormData) {
 // chair; members seated elsewhere are moved in (no other occupant is evicted).
 export async function assignGroup(
   formData: FormData,
-): Promise<{ seated: number; requested: number; overflow: number; locked?: number }> {
+): Promise<{ seated: number; requested: number; overflow: number; locked?: number; notComing?: number }> {
   await refuseLimitedHelper(formData.get('event_id'), 'seat_plan');
   const eventId = formData.get('event_id');
   const tableId = formData.get('table_id');
@@ -984,6 +989,10 @@ export async function assignGroup(
 
   // 🔒 #17: a member whose seat is locked elsewhere stays where they are — counted, and said by the editor.
   const pinned = new Set(await lockedSeatGuests(supabase, eventId, guestIds.filter((id) => !alreadyHere.has(id))));
+  // 🙅 A member who declined takes no chair (their seat waited for Done; `declinedWithNoSeat`).
+  const declined = await declinedWithNoSeat(supabase, eventId, guestIds);
+  guestIds = guestIds.filter((id) => !declined.has(id));
+  if (units) units = units.map((u) => u.filter((id) => !declined.has(id))).filter((u) => u.length > 0);
   // Members still needing a chair here (already-seated members keep theirs).
   // Free seats = effective (occupiable) capacity minus who's already here.
   const incoming = guestIds.filter((id) => !alreadyHere.has(id) && !pinned.has(id));
@@ -1019,9 +1028,10 @@ export async function assignGroup(
 
   return {
     seated: rows.length + guestIds.filter((id) => alreadyHere.has(id)).length,
-    requested: guestIds.length,
+    requested: guestIds.length + declined.size,
     overflow: unitPlan ? unitPlan.left.flat().length : incoming.length - toSeat.length,
     ...(pinned.size ? { locked: pinned.size } : {}),
+    ...(declined.size ? { notComing: declined.size } : {}),
   };
 }
 
@@ -2349,7 +2359,11 @@ export async function setTableSeat(formData: FormData): Promise<{ refusedWhy: st
     fetchAssignments(supabase, eventId),
   ]);
   const table = tables.find((t) => t.table_id === tableId);
-  if (!table) throw new Error('Table not found');
+  // Deleted meanwhile: said, not thrown, and the plan reads its tables again, so Try again leaves this chair out.
+  if (!table) {
+    revalidatePath(`/dashboard/${eventId}/seating`);
+    return { refusedWhy: 'that table is no longer on the plan' };
+  }
 
   // Can't delete a chair someone is sitting in.
   if (removed) {
@@ -2619,10 +2633,13 @@ export async function updateTableLabel(formData: FormData) {
   // The plan as it stands, for the clash check and the auto name's default label. A refused read stops here.
   const [tables, seats] = await Promise.all([fetchTables(supabase, eventId), fetchAssignments(supabase, eventId)]);
   const names = await readTableDisplayNames(supabase, eventId, tables, seats);
-  // Unchanged is no rename (`renameWrites`): the stored label or the name the table already shows writes nothing,
-  // so an auto table never turns into a host-named one by a field that was only focused.
+  // Unchanged is no rename (`renameWrites`): the name the table already shows writes nothing, so an auto table never
+  // turns into a host-named one by a field that was only focused. `shown` = what the host's own plan showed: seats still
+  // waiting for Done can name a table there before they are saved here.
   const own = tables.find((t) => t.table_id === tableId);
-  if (!own || renameWrites(own, typed, names.get(tableId)) === 'none') return;
+  const shownRaw = formData.get('shown');
+  const shown = typeof shownRaw === 'string' && shownRaw.length > 0 ? shownRaw : names.get(tableId);
+  if (!own || renameWrites(own, typed, shown) === 'none') return;
   const clash = hostNameClash(tableId, typed, names);
   if (clash) throw new Error(clash);
   const label = typed.length > 0 ? typed : autoDefaultLabel(tableId, tables);
@@ -3206,6 +3223,8 @@ export type AutoArrangeResult = {
   totalRules: number;
   satisfiedRules: number;
   unsatisfiedRules: number;
+  /** Guests a waiting plan had a seat for who declined before Done — left off, and said. */
+  notComing?: number;
   /** Tables this run created — Undo removes them again. */
   addedTableIds: string[];
   /** Guests this run seated — Undo un-seats exactly these (nobody it did not seat). */
@@ -3782,15 +3801,23 @@ async function acceptAutoArrange(eventId: string, formData: FormData): Promise<A
      ones saved at the preview. `rebase` takes the fingerprint of the seats as they are NOW (the TS twin of the SQL's own
      md5); every hard rule is still re-checked in `apply_seat_plan`, a taken chair still trips the unique index, and the
      edit lock (asserted above) keeps anyone else from moving a seat meanwhile. */
-  const base = formData.get('rebase') === '1' ? seatPlanBase(await fetchAssignments(supabase, eventId)) : plan.base;
+  const onDone = formData.get('rebase') === '1';
+  const seatsNow = onDone ? await fetchAssignments(supabase, eventId) : null;
+  const base = seatsNow ? seatPlanBase(seatsNow) : plan.base;
+  /* 🙅 A guest who declined while the plan waited has lost their seat and takes none: left out, or the database refuses
+     the whole plan ("cannot be seated", "a seat to clear is … gone") and Done stops there every time. */
+  const declined = seatsNow ? await declinedWithNoSeat(supabase, eventId, [...new Set([...plan.clear, ...plan.rows.map((r) => r.guest_id)])]) : new Set<string>();
+  const clear = plan.clear.filter((id) => !declined.has(id));
+  const rows = plan.rows.filter((r) => !declined.has(r.guest_id));
+  const notComing = plan.rows.length - rows.length;
 
   const { data, error } = await supabase.rpc('apply_seat_plan', {
     p_event_id: eventId,
     p_base: base,
-    p_clear: plan.clear,
+    p_clear: clear,
     p_new_tables: plan.newTables,
     p_positions: plan.positions,
-    p_rows: plan.rows,
+    p_rows: rows,
   });
   if (error) {
     logQueryError('acceptAutoArrange.apply_seat_plan', error, { event_id: eventId }, 'will_throw');
@@ -3807,12 +3834,13 @@ async function acceptAutoArrange(eventId: string, formData: FormData): Promise<A
   revalidatePath(`/dashboard/${eventId}/seating`);
   return {
     ...NOTHING_SEATED,
-    seated: plan.rows.length,
+    seated: rows.length,
     tablesAdded: addedTableIds.length,
     unseated,
+    ...(notComing > 0 ? { notComing } : {}),
     addedTableIds,
-    seatedGuestIds: plan.rows.map((r) => r.guest_id),
-    changedTableIds: [...new Set([...plan.rows.map((r) => tableOf(r.table)), ...addedTableIds, ...restoreSeats.map((r) => r.table_id)])].filter(Boolean),
+    seatedGuestIds: rows.map((r) => r.guest_id),
+    changedTableIds: [...new Set([...rows.map((r) => tableOf(r.table)), ...addedTableIds, ...restoreSeats.map((r) => r.table_id)])].filter(Boolean),
     restoreSeats,
     newTableIds: Object.fromEntries(Object.entries(newIds).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : []))),
   };

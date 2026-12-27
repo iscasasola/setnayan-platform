@@ -27,6 +27,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { isClientModule, opensWithDirective } from '@/lib/opens-with-directive';
 import { stripComments } from '@/lib/strip-comments';
 import { createPreloader, preloadFraction, type PreloadJob, type PreloadProgress } from '@/lib/app-preload';
 
@@ -108,7 +109,10 @@ const NOT_A_TOOL: Record<string, string> = {
   'lib/offline/stored-bytes.ts': "the supplier offline engine (owner 2026-11-24, PR #8284) — import()ed by the shared offline daemon's supplier handler only when a SUPPLIER's queued item is sent; a couple's Maker never queues one, so nothing in the Maker opens it or waits for it; preloading it would put the supplier queue in every Maker open; not a panel",
   'lib/offline/supplier-wire.ts': "the supplier offline engine (owner 2026-11-24, PR #8284) — import()ed by the shared offline daemon's supplier handler only when a SUPPLIER's queued item is sent; a couple's Maker never queues one, so nothing in the Maker opens it or waits for it; preloading it would put the supplier queue in every Maker open; not a panel",
   'app/papic/_components/papic-send-line.tsx': 'the Papic sending line off the camera (6 Dec 2026) — not a Maker tool or panel: it loads only on a phone that holds Papic shots waiting to send, and preloading it would put the uploader in every Maker load for a phone that has none',
-  'lib/papic-upload/store.ts': 'the Papic sending line\'s peek at this phone\'s queue (IndexedDB) — same reason: loaded after the page has drawn, never a panel the couple opens',
+  'app/_components/confirm-dialog.tsx': 'the question before an account signs out with unsent work on the phone (account-sign-out.tsx) — the avatar sheet, not a Maker tool; asked only once our server has just answered',
+  'lib/account-alerts-end.ts': 'this device\'s alerts end with an account\'s sign-out (account-sign-out.tsx) — the avatar sheet, not a Maker tool; loaded only at that press, and the sign-out never waits long for it',
+  'app/papic/_components/papic-waiting.tsx': 'what the page says about the photos still on this phone (27 Dec 2026) — not a Maker tool or panel: loaded after the page has drawn',
+  'lib/papic-upload/waiting.ts': 'the Papic sending line\'s peek at this phone\'s queue (IndexedDB) — same reason: loaded after the page has drawn, never a panel the couple opens',
   'lib/papic-upload/browser.ts': 'the Papic uploader, started only when shots for this event wait on this phone — same reason',
   'lib/face-embed.ts': 'reached only through the Papic uploader the sending line starts (lib/papic-upload/prepare.ts) — off a camera it never runs (`camera: false`): the face pass and MediaPipe stay on the camera page',
   'app/_components/home/HomeOverlays.tsx': 'the marketing site’s overlays — not the signed-in app',
@@ -124,9 +128,7 @@ const NOT_A_TOOL: Record<string, string> = {
 
 const rel = (p: string) => relative(WEB, p);
 const read = (p: string) => readFileSync(p, 'utf8');
-const lead = String.raw`^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*`;
-const isClient = (src: string) => new RegExp(`${lead}['"]use client['"]`).test(src);
-const isServerOnly = (f: string, src: string) => /\.server\.tsx?$/.test(f) || new RegExp(`${lead}['"]use server['"]`).test(src);
+const isServerOnly = (f: string, src: string) => /\.server\.tsx?$/.test(f) || opensWithDirective(src, 'use server');
 
 function resolveSpec(from: string, spec: string): string | null {
   const base = spec.startsWith('@/') ? join(WEB, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
@@ -169,7 +171,7 @@ function makerDynamicTargets() {
     const f = stack.pop()!;
     if (server.has(f) || boundaries.has(f)) continue;
     const src = read(f);
-    if (isClient(src)) {
+    if (isClientModule(src)) {
       boundaries.add(f);
       continue;
     }

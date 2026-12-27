@@ -14,13 +14,26 @@ const LIB = read('lib/guest-deletes-own-shot.server.ts');
 
 test('it is asked before it is deleted, and only a yes sends anything', () => {
   const tile = read('app/[slug]/_components/your-shot-tile.tsx');
-  const press = tile.slice(tile.indexOf('async function press()'));
+  const button = read('app/[slug]/_components/delete-my-shot.tsx');
+  const press = button.slice(button.indexOf('async function press()'));
   assert.ok(press.indexOf('await confirm(') < press.indexOf('if (!yes) return;'));
   assert.ok(press.indexOf('if (!yes) return;') < press.indexOf('askToTakeMyPhotoDown('), 'the delete is sent before the answer');
   assert.match(press, /destructive: true/);
   assert.match(press, /still counts as one of your shots/, 'the guest is not told the shot is not given back');
   assert.match(press, /Copies people already saved or printed stay with them/, 'the box promises more than a delete can reach');
   assert.match(tile, /\{wall \? \(\s*<DeleteMyShot/, 'drawn on a page that cannot honour it');
+});
+
+test('the camera’s My shots has the same button, only for a shot the event has, and never on a seat camera', () => {
+  const sheet = read('app/papic/guest/_components/my-shots-sheet.tsx');
+  assert.match(sheet, /import \{ DeleteMyShot \} from '@\/app\/\[slug\]\/_components\/delete-my-shot'/);
+  assert.match(sheet, /\{viewing\.sent && !viewing\.waiting \? \(\s*<DeleteMyShot/);
+  const camera = read('app/papic/guest/_components/papic-guest-capture.tsx');
+  assert.match(camera, /id && !seat \? \{ sourceTable, sourceId: id \} : null/);
+  assert.match(camera, /if \(sentId\) setSentAs\(/, 'a shot of this visit never learns its id at the event');
+  assert.match(camera, /\.filter\(\(sh\) => !drawnSent\.has\(sh\.id\)\)/, 'a shot of this visit is drawn twice once the page’s list is read again');
+  // Its words live in the one button, and nowhere else.
+  for (const src of [sheet, camera, read('app/[slug]/_components/your-shot-tile.tsx')]) assert.doesNotMatch(src, /still counts as one of your shots/);
 });
 
 test('the guest is the session’s, and the action never reads one from the form', () => {

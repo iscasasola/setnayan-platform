@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CLOSED_DAY_COUPLE_MESSAGE, civilDay, isClosedDay, monthOf } from '@/lib/closed-day';
 import { checkDateToday, readShopDateFacts } from '@/lib/check-a-date.server';
+import { readOwnAsk } from '@/lib/own-ask';
 
 /**
  * 🔒 A DAY THE SUPPLIER CLOSED TAKES NO ASK AND NO YES.
@@ -57,9 +58,9 @@ export async function closedDayRefusal(args: {
 }
 
 /**
- * The supplier's yes (`vendorAgreeToLock`): is the day of THIS ask one the shop closed? The ask is read through the
- * supplier's OWN session — RLS answers whether it is theirs to answer, so a stranger's id reads nothing and is refused
- * nothing here (the RPC refuses it). Only then is the event's day read on the service role: a fact the supplier's
+ * The supplier's yes (`vendorAgreeToLock`): is the day of THIS ask one the shop closed? The ask is read by
+ * `readOwnAsk`, which answers only for the supplier's own ask, so a stranger's id reads nothing and is refused nothing
+ * here (the RPC refuses it). Only then is the event's day read on the service role: a fact the supplier's
  * brief already carries for an ask, and it never leaves this function — only `'closed'` or `null` does.
  */
 export async function closedDayOfAsk(
@@ -67,14 +68,8 @@ export async function closedDayOfAsk(
   eventVendorId: string,
   admin: SupabaseClient = createAdminClient(),
 ): Promise<'closed' | null> {
-  const { data: ev, error } = await supabase
-    .from('event_vendors')
-    .select('event_id, marketplace_vendor_id, service_id, service_time_slot_id')
-    .eq('vendor_id', eventVendorId)
-    .maybeSingle();
-  if (error || !ev) return null;
-  const row = ev as { event_id: string; marketplace_vendor_id: string | null; service_id: string | null; service_time_slot_id: string | null };
-  if (!row.marketplace_vendor_id) return null;
+  const row = await readOwnAsk(supabase, eventVendorId, admin);
+  if (!row) return null;
   const { data: e, error: eErr } = await admin
     .from('events')
     .select('event_date, event_date_precision')

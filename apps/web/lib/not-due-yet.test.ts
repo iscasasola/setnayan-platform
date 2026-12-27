@@ -246,9 +246,9 @@ test('the reader keeps a refused ledger apart from an empty one, and stamps Mani
   assert.match(reader, /today: manilaToday\(\)/, 'the step is decided against the server clock, not Manila');
   assert.match(reader, /import \{ manilaToday \} from '\.\/std-views'/);
   assert.match(reader, /let historyRows: PaymentLedgerRow\[\] \| null = null;/);
-  // The ONLY assignment sits inside the else branch of `if (payErr)`.
+  // The ONLY assignment sits inside the else branch of the refusal, of either read.
   assert.equal(reader.split('historyRows = ').length - 1, 1, 'historyRows is written more than once');
-  const err = reader.indexOf('if (payErr) {');
+  const err = reader.indexOf('if (payErr || fromLines === null) {');
   const els = reader.indexOf('} else {', err);
   assert.ok(err > 0 && els > err && reader.indexOf('historyRows = ') > els, 'historyRows is written outside the success branch');
   // The columns the history needs are actually selected.
@@ -264,7 +264,12 @@ test('MOUNTS · the history renders on the couple\'s end and the supplier\'s', (
   // Couple: the "Amount to pay" card IS the Payments tab and the chat quote
   // card (which mounts it), so one mount covers both.
   const card = src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation.tsx');
-  assert.equal(card.split('<PaymentHistoryList').length - 1, 1, 'the couple history mount count changed');
+  // Three, and never two at once: a booking registered after the event, and a line of a booked package, return early
+  // with the history and no form.
+  const [untracked, line, ordinary, ...more] = card.split('<PaymentHistoryList').slice(1);
+  assert.ok(untracked && line && ordinary && more.length === 0, 'the couple history mount count changed');
+  assert.match(card, /if \(step\?\.kind === 'part_of_package'\) \{\s*return \((?:(?!\n  \}\n)[\s\S])*<PaymentHistoryList history=\{history\} \/>(?:(?!\n  \}\n)[\s\S])*\);\n  \}\n/, 'the second mount is not an early return');
+  assert.match(card, /if \(step\?\.kind === 'not_tracked'\) \{\s*return \((?:(?!\n  \}\n)[\s\S])*<PaymentHistoryList history=\{history\} \/>(?:(?!\n  \}\n)[\s\S])*\);\n  \}\n/, 'the first mount is not the early return');
   assert.match(card, /<PaymentHistoryList history=\{history\}/);
   const ws = src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx');
   assert.match(ws, /history=\{bookedMoney\.history\}/, 'the Payments tab does not feed the history');

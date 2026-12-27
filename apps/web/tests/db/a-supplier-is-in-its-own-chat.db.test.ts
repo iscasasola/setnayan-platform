@@ -157,7 +157,9 @@ test('each supplier reads its own chat; the coordinator, the hosts’ own planne
 
 test('every write door follows the same list', async () => {
   for (const who of ['host', 'hostShop']) assert.equal(await say(who, 'caterer'), 'couple', who);
-  for (const who of ['planner', 'ownPlanner', 'helper']) assert.equal(await say(who, 'caterer'), 'coordinator', who);
+  for (const who of ['planner', 'ownPlanner']) assert.equal(await say(who, 'caterer'), 'coordinator', who);
+  // A helper who only views Suppliers reads the chat (the test above) and does not write in it.
+  assert.match(await say('helper', 'caterer'), /^refused/, 'helper');
   assert.equal(await say('caterer', 'caterer'), 'vendor');
   for (const who of ['florist', 'unbooked']) {
     assert.match(await say(who, 'caterer'), /^refused/, who);

@@ -385,10 +385,12 @@ export type OfflineRegistry = {
   viewer: string;
   /** `versions`: the copy version each kept page's HTML carried (only pages that carry one — `COPY_VERSION_ATTR`).
    *  `absent`: 📶 R18 — a hub page this viewer cannot open (the server answered with a forward to another page of the
-   *  event, or a 404), and when that was last asked. Nothing is kept for it, and it is not missing from the copy. */
+   *  event, or a 404), and when that was last asked. Nothing is kept for it, and it is not missing from the copy.
+   *  `builds`: 🧩 the build each kept page is from — the worker saves it again after an update, however fresh.
+   *  `late`: the code files that arrived after the page — kept to the last when the phone's store is full. */
   events: Record<
     string,
-    { until: number; pages: Record<string, number>; versions?: Record<string, string>; absent?: Record<string, number> }
+    { until: number; pages: Record<string, number>; versions?: Record<string, string>; absent?: Record<string, number>; builds?: Record<string, string>; late?: { build: string | null; files: string[] } }
   >;
 };
 
@@ -475,6 +477,9 @@ export type SavedPhase =
   | 'saved' // a copy of every page, saved at `savedAt`
   | 'failed'; // the last save did not land (the older copy, if any, is still here)
 
+/** Why a save did not land, when the phone knows: no room left, or this page is from before the last update. */
+export type SaveProblem = 'full' | 'behind';
+
 export type SavedMark = { tone: 'ok' | 'amber' | 'muted' | 'bad'; text: string };
 
 export function savedMark(input: {
@@ -488,8 +493,10 @@ export function savedMark(input: {
   onCopy?: number | null;
   /** 🧾 The kept copy is from before the latest change (`staleFor`) — a Release, an edit. Never drawn as saved. */
   stale?: boolean;
+  /** Why the last save did not land (`useOfflineCopy`), or null when it is not known. */
+  problem?: SaveProblem | null;
 }): SavedMark {
-  const { phase, savedAt, now, online, eventDay, onCopy = null, stale = false } = input;
+  const { phase, savedAt, now, online, eventDay, onCopy = null, stale = false, problem = null } = input;
   if (onCopy !== null) {
     return online
       ? { tone: 'amber', text: `Showing the copy from ${clockWords(onCopy)} · load the latest when the signal is back` }
@@ -506,6 +513,12 @@ export function savedMark(input: {
   }
   if (phase === 'saving') return { tone: 'muted', text: 'Saving for offline…' };
   if (phase === 'failed') {
+    if (problem === 'full') {
+      return savedAt !== null
+        ? { tone: 'bad', text: `This phone is out of space · the copy from ${clockWords(savedAt)} is still here` }
+        : { tone: 'bad', text: 'This phone is out of space · free some, then Update now' };
+    }
+    if (problem === 'behind') return { tone: 'bad', text: 'Setnayan was just updated · load this page again to save it for offline' };
     return savedAt !== null
       ? { tone: 'bad', text: `Couldn’t update · the copy from ${clockWords(savedAt)} is still on this phone` }
       : { tone: 'bad', text: 'Couldn’t save for offline · try Update now' };

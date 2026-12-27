@@ -51,8 +51,17 @@ function client(answers: Record<string, Answer>) {
       });
       // The builder is itself awaitable for the list reads (`await
       // admin.from(x).select(y).eq(...)`), which is how the consent veto reads.
-      chain.then = (resolve: (v: unknown) => unknown) =>
-        resolve({ data: answer.list ?? [], error: answer.error ?? null });
+      // Like the server: behind a key (`gt`) a list starts after it, and a list asked for WITH a count says how many
+      // rows there are.
+      const after: Array<[string, string]> = [];
+      let counted = false;
+      chain.select = (_columns?: string, options?: { count?: string }) => ((counted = options?.count === 'exact'), chain);
+      chain.gt = (column: string, value: string) => (after.push([column, value]), chain);
+      chain.then = (resolve: (v: unknown) => unknown) => {
+        if (answer.error) return resolve({ data: null, error: answer.error, count: null });
+        const rows = (answer.list ?? []).filter((row) => after.every(([column, value]) => String(row[column]) > value));
+        return resolve({ data: rows, error: null, count: counted ? rows.length : null });
+      };
       return chain;
     },
     // The public recap's blur gate asks the shared FaceBlock rule once per

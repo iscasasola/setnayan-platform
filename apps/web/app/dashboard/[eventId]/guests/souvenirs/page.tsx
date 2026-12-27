@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { readWhole } from '@/lib/read-whole';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Gift } from 'lucide-react';
@@ -15,6 +16,8 @@ import { theDayFor } from '@/lib/event-clock.server';
 import { guestPhotoDisplayUrls } from '@/lib/uploads';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 import { companionNames } from '@/lib/extra-seats';
+import { limitedHelperRefusal } from '@/lib/host-gate';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { readCoupleScanClaims } from '@/lib/supplier-scan.server';
 import { SupplierScanList } from './_components/supplier-scan-list';
 import { shownTableRows } from '@/lib/table-auto-name.server';
@@ -33,7 +36,6 @@ type GuestRow = {
   rsvp_status: 'pending' | 'attending' | 'declined' | 'maybe';
   photo_url: string | null;
   plus_one_name: string | null;
-  qr_token: string;
   plus_one_allowed: boolean | null;
   plus_one_of_guest_id: string | null;
   plus_one_name_confirmed_at: string | null;
@@ -69,34 +71,51 @@ export default async function SouvenirTablePage({ params }: Props) {
     return <NotSharedWithYou title="Souvenir table" thing="guest list" />;
   }
 
+  // 🔗 The codes a scan is matched against (also with no signal), only for somebody who may work this desk — the same
+  // question its buttons ask. Anybody else sees the names and the states.
+  const mayWork = viewer.isCouple || (await limitedHelperRefusal(eventId, 'guest_list')) === null;
+
   const [
+    codes,
     { data: guestsRaw, error: guestsRawError },
     { data: assignmentsRaw, error: assignmentsRawError },
     { data: tablesRaw, error: tablesRawError },
     { data: claimsRaw, error: claimsRawError },
     { data: eventRow, error: eventRowError },
   ] = await Promise.all([
-    supabase
-      .from('guests')
-      .select(
-        // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
-        'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, qr_token, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
-      )
-      .eq('event_id', eventId)
-      .is('deleted_at', null)
-      // 🛂 A request is not inside until Keep or Link.
-      .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-      .order('last_name'),
-    supabase
-      .from('event_seat_assignments')
-      .select('guest_id, table_id')
-      .eq('event_id', eventId),
+    mayWork ? readGuestCodes(supabase, eventId) : Promise.resolve(null),
+    readWhole(() =>
+      supabase
+        .from('guests')
+        .select(
+          // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
+          'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
+          { count: 'exact' },
+        )
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        // 🛂 A request is not inside until Keep or Link.
+        .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
+        .order('last_name')
+        // Within one surname: as they were added (`id` runs on; an import shares one `created_at`).
+        .order('id'),
+    ),
+    readWhole(() =>
+      supabase
+        .from('event_seat_assignments')
+        .select('guest_id, table_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('assignment_id'),
+    ),
     // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
     shownTableRows(supabase, eventId),
-    supabase
-      .from('guest_souvenir_claims')
-      .select('guest_id, claimed_at')
-      .eq('event_id', eventId),
+    readWhole(() =>
+      supabase
+        .from('guest_souvenir_claims')
+        .select('guest_id, claimed_at', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('guest_id'),
+    ),
     supabase.from('events').select(EVENT_CLOCK_COLUMNS).eq('event_id', eventId).maybeSingle(),
   ]);
   // 🎟 Suppliers' scans at this event, with names — under the couple's own access (null = unread, said so).
@@ -119,7 +138,7 @@ export default async function SouvenirTablePage({ params }: Props) {
   if (eventRowError) {
     logQueryError('GuestSouvenirsPage.eventRow', eventRowError, { event_id: eventId }, 'graceful_degrade');
   }
-  const somethingRefused = Boolean(guestsRawError) || Boolean(assignmentsRawError) || Boolean(tablesRawError) || Boolean(claimsRawError);
+  const somethingRefused = (mayWork && codes === null) || Boolean(guestsRawError) || Boolean(assignmentsRawError) || Boolean(tablesRawError) || Boolean(claimsRawError);
 
   const tableLabelById = new Map<string, string>();
   for (const t of tablesRaw ?? []) {
@@ -150,7 +169,7 @@ export default async function SouvenirTablePage({ params }: Props) {
     photoUrl: g.photo_url ? photoDisplayUrls[g.photo_url] ?? null : null,
     // 🪑 Every named seat, from the rows — never the one-name mirror alone (lib/extra-seats.ts `companionNames`).
     plusOneNames: companionNames(g, roster),
-    qrToken: g.qr_token,
+    qrToken: codes?.get(g.guest_id) ?? null,
     tableLabel: tableByGuestId.get(g.guest_id) ?? null,
   }));
 
@@ -197,7 +216,7 @@ export default async function SouvenirTablePage({ params }: Props) {
         {guestsRawError ? (
           <ReadRefusedNotice what="the guest list for this table" />
         ) : (
-          <SouvenirDesk eventId={eventId} guests={guests} initialClaims={claims} expected={expected} />
+          <SouvenirDesk eventId={eventId} mayScan={codes !== null} guests={guests} initialClaims={claims} expected={expected} />
         )}
       </div>
 

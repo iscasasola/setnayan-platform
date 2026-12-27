@@ -69,14 +69,15 @@ async function look(files, refuse = false) {
 }
 const recent = (min, o) => run({ created_at: new Date(Date.now() - min * 60_000).toISOString(), updated_at: new Date(Date.now() - min * 60_000).toISOString(), ...o });
 
-test('it starts each workflow that is due on main, and only those', async () => {
-  const r = await look({ 'ci.yml': [recent(200)], 'e2e.yml': [recent(20)] });
-  assert.deepEqual(r.posts, [['ci.yml', { ref: 'main' }]]);
-  assert.equal(r.code, 0);
+test('it starts the checks on main when they are due, and not before', async () => {
+  const due = await look({ 'ci.yml': [recent(200)] });
+  assert.deepEqual(due.posts, [['ci.yml', { ref: 'main' }]]);
+  assert.equal(due.code, 0);
+  assert.deepEqual((await look({ 'ci.yml': [recent(20)] })).posts, []);
 });
 
 test('a failed full run turns it red, and a due check is still started', async () => {
-  const r = await look({ 'main-checks.yml': [recent(300, { id: 7 })], 'ci.yml': [recent(200, { conclusion: 'failure' })], 'e2e.yml': [recent(200)] });
+  const r = await look({ 'main-checks.yml': [recent(300, { id: 7 })], 'ci.yml': [recent(200, { conclusion: 'failure' })] });
   assert.equal(r.code, 1);
   assert.match(r.stdout, /::error::ci\.yml FAILED on main/);
   assert.deepEqual(r.posts.map(([f]) => f), WORKFLOWS);

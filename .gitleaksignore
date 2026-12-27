@@ -313,3 +313,32 @@ ac8fe3716e5d1597f18ceef498b2e1a92a20df2a:apps/web/lib/auth/signed-out-elsewhere-
 # not credentials. Pinned to the introducing commit.
 47b364ab5e477f1f9cc747062b5331c45050709a:apps/web/tests/rehearsal/fixture.ts:generic-api-key:40
 47b364ab5e477f1f9cc747062b5331c45050709a:apps/web/tests/rehearsal/fixture.ts:generic-api-key:53
+#
+# The full scan of main's history (`main-checks.yml`, every two hours since PR #9378) reads every commit, where a push to
+# main read only its own. These older lines were read one by one on 26 Dec 2026. None is a working credential:
+#   · product codes, taxonomy and onboarding tour keys, and one column name;
+#   · made-up tokens in dev labs and tests;
+#   · four generated values written into OWNER_ACTIONS.md on 21 May 2026, redacted the next day, and replaced since
+#     (specs DECISION_LOG, 2026-05-22 and 2026-07-25).
+052bfef713eae4013a6aecba2e0cd0edf82a0749:apps/web/lib/papic-upload-intents.server.ts:generic-api-key:328
+2f1934a8ed0e9c9bbbfe3d09b7f468c0108fe74a:apps/web/app/dev/clients-lab/page.tsx:generic-api-key:204
+3211c2be3c4723d5e85ccbdb1fc8308c077b66b4:apps/web/lib/papic-pool-buyable.test.ts:generic-api-key:47
+3bbdf91d5ddc179291f86b16949154d04be15f97:apps/web/lib/paymongo-webhook.test.ts:generic-api-key:13
+412dc35fe791a23b96154fc60758949f0fa41b11:SPEC.md:generic-api-key:616
+50cbae275bf6faeccb62a27d35b9804ed069112d:apps/web/app/[slug]/_lib/the-poster-qr-opens-the-event.test.ts:generic-api-key:31
+665c46853fb665ad83190060d23571c60a457add:apps/web/app/papic/me/[token]/page.tsx:generic-api-key:299
+665c46853fb665ad83190060d23571c60a457add:apps/web/app/papic/me/[token]/page.tsx:generic-api-key:394
+7e31ddb387d4caf8f449dd04565ea660edd29e40:supabase/migrations/20270919292820_papic_challenge_library_and_board.sql:generic-api-key:201
+8cd330c695607465957b282114ff6424ce4cd619:apps/web/app/[slug]/_components/the-hub-shows-the-ticket.test.ts:generic-api-key:152
+c15ca59987196d6974d20e17178381fa4a255c57:supabase/data/taxonomy-ph-2026-11-07.json:generic-api-key:271
+c15ca59987196d6974d20e17178381fa4a255c57:supabase/migrations/20271349743729_t1_philippine_taxonomy.sql:generic-api-key:72
+c33da505d8bdd0599ad739ddb0ef622a65950868:apps/web/lib/badge-rewards.test.ts:generic-api-key:314
+c33da505d8bdd0599ad739ddb0ef622a65950868:apps/web/lib/shop-gifts.test.ts:generic-api-key:132
+d77fc11577a02d60ede60b26ac432ed00e183357:apps/web/lib/admin/pricing-clusters.test.ts:generic-api-key:79
+deafa64aa8489288c7d5da37aa5b8afb0349b919:OWNER_ACTIONS.md:generic-api-key:53
+deafa64aa8489288c7d5da37aa5b8afb0349b919:OWNER_ACTIONS.md:generic-api-key:54
+deafa64aa8489288c7d5da37aa5b8afb0349b919:OWNER_ACTIONS.md:generic-api-key:55
+deafa64aa8489288c7d5da37aa5b8afb0349b919:OWNER_ACTIONS.md:generic-api-key:56
+f243a73388a350f3267c04f93c1eebe79e260d8a:apps/web/app/dev/clients-lab/page.tsx:generic-api-key:204
+f243a73388a350f3267c04f93c1eebe79e260d8a:apps/web/app/dev/clients-lab/page.tsx:generic-api-key:205
+f243a73388a350f3267c04f93c1eebe79e260d8a:apps/web/app/dev/clients-lab/page.tsx:generic-api-key:206

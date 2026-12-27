@@ -22,6 +22,8 @@
  * unread — never a confident "0".
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readNewestLineFromOthers } from '@/lib/newest-line-from-others';
+import { readInChunks } from '@/lib/read-all-pages';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 export type CoupleUnread = {
@@ -89,22 +91,13 @@ export async function readCoupleUnread(
   if (threadIds.length === 0) return { threadIds: new Set(), measured: true };
   try {
     const [msgRes, readRes] = await Promise.all([
-      supabase
-        .from('chat_messages')
-        .select('thread_id, created_at')
-        .in('thread_id', threadIds as string[])
-        // A PERSON other than me wrote it. A NULL sender (a Setnayan line, the
-        // auto-reply) is never unread, for anyone (chat gaps, 8 Nov — the SQL
-        // counters say the same since 20271336137492). `neq` drops NULL itself.
-        .not('sender_user_id', 'is', null)
-        .neq('sender_user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(600),
-      supabase
-        .from('chat_thread_reads')
-        .select('thread_id, last_read_at')
-        .eq('user_id', userId)
-        .in('thread_id', threadIds as string[]),
+      // A PERSON other than me wrote it. A NULL sender (a Setnayan line, the
+      // auto-reply) is never unread, for anyone (chat gaps, 8 Nov — the SQL
+      // counters say the same since 20271336137492). One line per chat.
+      readNewestLineFromOthers(supabase, userId, threadIds),
+      readInChunks<{ thread_id: string; last_read_at: string | null }>(threadIds, (part) =>
+        supabase.from('chat_thread_reads').select('thread_id, last_read_at').eq('user_id', userId).in('thread_id', part),
+      ),
     ]);
     if (msgRes.error || readRes.error) {
       logQueryError(
@@ -117,8 +110,8 @@ export async function readCoupleUnread(
     }
     return {
       threadIds: unreadThreadsFrom({
-        messages: (msgRes.data ?? []) as Array<{ thread_id: string; created_at: string }>,
-        reads: (readRes.data ?? []) as Array<{ thread_id: string; last_read_at: string | null }>,
+        messages: msgRes.rows,
+        reads: readRes.rows,
       }),
       measured: true,
     };

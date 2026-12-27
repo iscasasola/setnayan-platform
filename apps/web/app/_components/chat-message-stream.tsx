@@ -21,11 +21,13 @@
 // resubscribe we refetch the latest messages so any inserts that happened
 // while we were offline catch up without a page reload.
 
+import { affordancePanelId } from '@/lib/chat-box-tools';
+import { revealThreadTool } from '@/app/_components/chat/reveal-thread-tool';
 import { shopInitials } from '@/lib/shop-initials';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE, BOOKINGS_OPEN_SOON } from '@/lib/bookings-open';
 import Link from 'next/link';
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ChevronDown, ChevronUp, MoreHorizontal, Paperclip, Search, X } from 'lucide-react';
@@ -39,8 +41,11 @@ import { patchKinds, useKinds } from '@/lib/chat-kind-store';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import {
+  CHAT_PAGE,
   fetchMessages,
   fetchMessagesMasked,
+  withEarlier,
+  withFreshPage,
   formatChatTimestamp,
   type ChatMessageRow,
 } from '@/lib/chat';
@@ -65,7 +70,7 @@ import { LockAnswerForms } from './lock-answer-forms';
 import { QuoteCardLines } from './quote-card-lines';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
-import { ASK_AGAIN_MESSAGE, ASK_THIS_SHOP_AGAIN, ASKED_AGAIN_LINE, mayAskAgain, quoteWasCancelled } from '@/lib/cancelled-quote';
+import { ASK_AGAIN_MESSAGES, ASK_THIS_SHOP_AGAIN, ASKED_AGAIN_LINE, mayAskAgain, quoteWasCancelled } from '@/lib/cancelled-quote';
 import { DepositReservation } from '@/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation';
 import { moneyStepLine, type MoneyStep } from '@/lib/accepted-quote-terms';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
@@ -138,6 +143,7 @@ import { WHISPER_TYPING_WINDOW_EVENT, privateFilterLine, seenByWhoGotIt, whisper
 import { readWhisper, sendWhisperTyping, subscribeWhisper } from '@/app/_components/chat/whisper-mode';
 import { ChatHostStrip, type ChatHostAdd } from './chat/chat-host-strip';
 import { MessageHeart } from './chat/message-heart';
+import { useChatReadOnly } from './chat/chat-read-only';
 import { FiledChip, FileToDecisionMenu, type FilingDone } from './chat/file-to-decision-menu';
 import { attachmentTap, bubbleTap, NO_TAP, type LastTap } from '@/lib/chat-double-tap';
 import { AttachmentBlock } from './chat/attachment-block';
@@ -676,7 +682,8 @@ export function ChatMessageStream({
   );
   // 🔒 One read for the whole thread: through the masking reader when the server says the amounts are hidden.
   const readThread = useCallback(
-    (client: typeof supabase, id: string) => (moneyHidden ? fetchMessagesMasked(client, id) : fetchMessages(client, id)),
+    (client: typeof supabase, id: string, before?: string) =>
+      moneyHidden ? fetchMessagesMasked(client, id, before) : fetchMessages(client, id, before),
     [moneyHidden],
   );
   /** Who is IN this chat now — the keys of this stream's own presence channel (`chat-presence-${threadId}`). */
@@ -761,6 +768,8 @@ export function ChatMessageStream({
   // ⋯ UNICHAT H1 — Edit · Unsend · Remind me on one message (approved prototype v3, 20 Nov: "Hold your own new
   // message: Edit or Unsend."). Opened by holding a bubble (touch), a right-click, or the ⋯ beside it. A tap is still
   // a heart, and the 🔒 beside the message box is still the one private door — this menu carries neither.
+  // 👀 A view-only helper reads this chat (`chat-read-only.tsx`): no ♥, no filing, no edit.
+  const readOnly = useChatReadOnly();
   const [extrasFor, setExtrasFor] = useState<string | null>(null);
   const [extrasLine, setExtrasLine] = useState<{ messageId: string; text: string } | null>(null);
   const extrasTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1421,10 +1430,12 @@ export function ChatMessageStream({
   const allPinBodies = useMemo(() => {
     const out: Record<string, React.ReactNode> = { ...(pinBodies ?? {}) };
     for (const e of decisions) {
+      // 👀 A reader opens the quote from its pin; the controls that answer are not drawn for them.
+      if (readOnly && e.reply?.kind !== 'quote_review') continue;
       if (e.reply && !out[e.key]) out[e.key] = <ReplyControls reply={e.reply} ctx={replyCtx} />;
     }
     return out;
-  }, [pinBodies, decisions, replyCtx]);
+  }, [pinBodies, decisions, replyCtx, readOnly]);
 
   /**
    * THE RUNNING TOPIC — the newest (+) card in this chat still waiting for its answer: a meeting proposed, a quote sent
@@ -1597,6 +1608,34 @@ export function ChatMessageStream({
     el.scrollTo({ top: el.scrollHeight, behavior });
   }, []);
 
+  // ⬆ A chat longer than one read opens at its newest; the earlier messages come a page at a time, at a press.
+  const [earlier, setEarlier] = useState<'none' | 'more' | 'reading' | 'failed'>(initialMessages.length >= CHAT_PAGE ? 'more' : 'none');
+  const fromBottomRef = useRef<number | null>(null);
+  const showEarlier = async () => {
+    const first = messagesRef.current[0];
+    if (!first || earlier === 'reading') return;
+    setEarlier('reading');
+    try {
+      const page = await readThread(supabase, threadId, first.created_at);
+      // They are not news: no "read" is sent and nothing around the chat is drawn again for them.
+      for (const m of page) knownIdsRef.current?.add(m.message_id);
+      const el = listRef.current;
+      fromBottomRef.current = el ? el.scrollHeight - el.scrollTop : null;
+      stickToBottomRef.current = false;
+      setMessages((prev) => withEarlier(page, prev));
+      setEarlier(page.length >= CHAT_PAGE ? 'more' : 'none');
+    } catch (err) {
+      console.error('[chat] earlier messages not read', err);
+      setEarlier('failed');
+    }
+  };
+  // The line being read stays where it is when the earlier ones are drawn above it.
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (el && fromBottomRef.current !== null) el.scrollTop = el.scrollHeight - fromBottomRef.current;
+    fromBottomRef.current = null;
+  }, [messages]);
+
   // Pin to the bottom on initial mount (no animation) so the user lands on
   // the latest message instead of the top of an old thread.
   useEffect(() => {
@@ -1655,7 +1694,7 @@ export function ChatMessageStream({
       try {
         const fresh = await readThread(supabase, threadId);
         if (cancelled) return;
-        setMessages(fresh);
+        setMessages((prev) => withFreshPage(prev, fresh));
       } catch (err) {
         // Silent — Supabase auto-reconnects, the next event or refetch
         // will heal the gap. We don't want to render a scary error toast
@@ -2149,7 +2188,10 @@ export function ChatMessageStream({
             }
             return prev.map((x) => (x.tempId === d.tempId ? { ...x, state: 'failed' } : x));
           });
-          if (fresh) setMessages(fresh);
+          if (fresh) {
+            const page = fresh;
+            setMessages((prev) => withFreshPage(prev, page));
+          }
         })();
       }, CONFIRM_WINDOW_MS);
     };
@@ -2359,6 +2401,23 @@ export function ChatMessageStream({
           {talkView === 'private' ? privateFilterLine(talkCounts.private, privateFilterWho) : talkLine(talkView, talkCounts[talkView])}
         </li>
       ) : null}
+      {earlier !== 'none' ? (
+        <li className="text-center" data-chat-earlier={earlier}>
+          {earlier === 'failed' ? (
+            <p role="alert" className="text-sn-md text-[color:var(--m-slate-2)]">
+              Earlier messages didn&rsquo;t load.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void showEarlier()}
+            disabled={earlier === 'reading'}
+            className="sn-press min-h-11 px-4 text-sn-md font-semibold text-ink underline underline-offset-4 disabled:no-underline disabled:opacity-60"
+          >
+            {earlier === 'reading' ? 'Loading…' : earlier === 'failed' ? 'Try again' : 'Show earlier messages'}
+          </button>
+        </li>
+      ) : null}
       {messages.length === 0 ? (
         // Rule 6 · empty is one plain line, no dashed box.
         <li className="px-1 py-6 text-center text-[14px] text-[color:var(--m-slate-2)]">
@@ -2437,8 +2496,8 @@ export function ChatMessageStream({
             // Its booking was cancelled: "Cancelled" to both sides, and the couple may ask again (owner, 25 Dec 2026).
             const quoteFacts = { status: card?.status ?? '', isLatest: isLatestProposal, handshake: lockHandshake };
             const cancelled = quoteWasCancelled(quoteFacts);
-            const askAgain = viewerRole === 'couple' && mayAskAgain(quoteFacts);
-            const askedAgain = askAgain && messages.some((x) => x.body === ASK_AGAIN_MESSAGE && x.created_at > m.created_at);
+            const askAgain = viewerRole === 'couple' && !readOnly && mayAskAgain(quoteFacts);
+            const askedAgain = askAgain && messages.some((x) => ASK_AGAIN_MESSAGES.includes(x.body ?? '') && x.created_at > m.created_at);
             const quoteState = card
               ? quoteCardState({
                   status: card.status,
@@ -2561,7 +2620,8 @@ export function ChatMessageStream({
                             wrapperClassName=""
                           />
                         ) : null}
-                        <Link
+                        {/* 🔒 Without Budget & payments the quote's own page does not open, so its door is not drawn. */}
+                        {moneyHidden ? null : <Link
                           href={`/proposals/${card.publicId}`}
                           className={
                             quoteState.primary.kind === 'review_accept' && !quoteState.offerAcceptUpdate
@@ -2572,7 +2632,7 @@ export function ChatMessageStream({
                           }
                         >
                           {quoteState.primary.label}
-                        </Link>
+                        </Link>}
                         {/*
                           4 Nov 2026 · "Accept the update" — the couple, the LIVE pending update only
                           (`quoteState.offerAcceptUpdate`). The SAME `respondToProposal` the full
@@ -2695,6 +2755,8 @@ export function ChatMessageStream({
                           quoteState.offerCounter ? (
                             <Link
                               href={counterHref}
+                              // On the page that holds the panel, a second press opens it again: the address is already there.
+                              onClick={counterHref.startsWith('?') ? () => void revealThreadTool(affordancePanelId('deal')) : undefined}
                               className={actionButtonClass('brand', { extra: 'min-h-11' })}
                             >
                               Counter-offer
@@ -3118,6 +3180,7 @@ export function ChatMessageStream({
                   if (tapMeansHeart(e.target as Element)) {
                     const tap = bubbleTap(lastTap.current, m.message_id, performance.now());
                     lastTap.current = tap.next;
+                    if (readOnly) return;
                     toggleHeart(m.message_id);
                     if (tap.openPicker && privateWith === null) setFilePick(m.message_id);
                   }
@@ -3206,7 +3269,7 @@ export function ChatMessageStream({
                   messageId={m.message_id}
                   side={viewerRole}
                   alignEnd={mine}
-                  canEdit={mine && privateWith === null && canOfferEdit(m, currentUserId, Date.now())}
+                  canEdit={!readOnly && mine && privateWith === null && canOfferEdit(m, currentUserId, Date.now())}
                   canUnsend={mine && canOfferUnsend(m, currentUserId, Date.now())}
                   onClose={() => setExtrasFor(null)}
                   onEdit={() => startEdit(m)}
@@ -3234,6 +3297,7 @@ export function ChatMessageStream({
               ) : null}
               {privateWith !== null ? <PrivateTime at={m.created_at} alignEnd={mine} whisper={whisper} /> : null}
               <MessageHeart
+                readOnly={readOnly}
                 count={heartCount}
                 mine={heartSet?.has(currentUserId) ?? false}
                 onToggle={() => toggleHeart(m.message_id)}

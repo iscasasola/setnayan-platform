@@ -5,6 +5,7 @@ import { RefreshCw } from 'lucide-react';
 import { offlineNotYetWords, savedMark, supplierOfflinePaths, type SavedMark } from '@/lib/offline-copies';
 
 import { SavedMarkLine } from './saved-mark-line';
+import { deskPieces, supplierPieces } from './tap-pieces';
 import { useOfflineCopy } from './use-offline-copy';
 
 /**
@@ -27,7 +28,7 @@ export function SupplierSavedStrip({
   /** The booked day is today — only then does the live console exist to be saved (F-W1-77). */
   liveToday?: boolean;
 }) {
-  const copy = useOfflineCopy({ viewer, eventId, eventDate, paths: supplierOfflinePaths(eventId, { checkin, liveToday }) });
+  const copy = useOfflineCopy({ viewer, eventId, eventDate, paths: supplierOfflinePaths(eventId, { checkin, liveToday }), pieces: liveToday ? supplierPieces : checkin ? deskPieces : null });
   // F-W1-77: before saving can start, say so — never a silent "Update now" over "Not saved on this phone yet".
   const notYet = copy.onCopy === null && copy.savedAt === null ? offlineNotYetWords(eventDate, copy.now) : null;
   return (
@@ -35,7 +36,7 @@ export function SupplierSavedStrip({
       mark={
         notYet !== null
           ? { tone: 'muted', text: notYet }
-          : savedMark({ phase: copy.phase, savedAt: copy.savedAt, now: copy.now, online: copy.online, eventDay: true, onCopy: copy.onCopy })
+          : savedMark({ phase: copy.phase, savedAt: copy.savedAt, now: copy.now, online: copy.online, eventDay: true, onCopy: copy.onCopy, problem: copy.problem })
       }
       busy={copy.phase === 'saving'}
       canUpdate={notYet === null && (copy.onCopy !== null || (copy.phase !== 'saving' && copy.online && copy.phase !== 'unsupported'))}

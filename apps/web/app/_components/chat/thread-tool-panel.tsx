@@ -61,7 +61,7 @@ export function ThreadToolPanel({
           <span className="lbl">Close</span>
         </span>
       </summary>
-      <div className="max-h-[55dvh] overflow-y-auto border-t border-[color:var(--m-line)] p-3 sm:px-4">
+      <div className="relative max-h-[55dvh] overflow-y-auto border-t border-[color:var(--m-line)] p-3 sm:px-4">
         {children}
       </div>
     </details>

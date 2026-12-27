@@ -86,8 +86,11 @@ test('⏳ the couple may pay a supplier who said yes, fee settled or not — the
 
 test('the couple is never told about a fee', () => {
   const confirmed = read('lib/couple-booking-confirmed.server.ts');
-  const told = [...confirmed.matchAll(/(?:title|body):\s*`([^`]*)`/g)].map((m) => m[1]!);
-  assert.ok(told.length >= 2, `parse floor: found ${told.length} couple-facing strings`);
+  // Everything written between a notice's title and its link: the title and each body it may choose between.
+  const notices = [...confirmed.matchAll(/\btitle:[\s\S]*?\brelatedUrl:/g)].map((m) => [...m[0].matchAll(/`([^`]*)`/g)].map((t) => t[1]!));
+  assert.ok(notices.length >= 1 && notices.every((n) => n.length >= 2), `parse floor: found ${JSON.stringify(notices.map((n) => n.length))} couple-facing strings`);
+  const told = notices.flat();
+  assert.ok(told.some((w) => w.includes('confirmed your booking')) && told.some((w) => w.includes('is on your event now')), 'one of the two bodies is no longer read');
   for (const words of [...Object.values(COUPLE_MONEY_NOT_YET), ...told]) {
     assert.doesNotMatch(words, /\bfee\b/i, `a couple-facing sentence names the supplier's fee: ${words}`);
   }

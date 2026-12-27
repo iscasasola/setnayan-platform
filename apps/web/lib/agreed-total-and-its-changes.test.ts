@@ -346,14 +346,14 @@ test('no reader keeps a fourth copy of the cascade', () => {
         'lib/agreed-total-and-its-changes.ts. Three copies is how these drifted.',
     );
   }
-  // budget.ts had TWO copies; both must be routed.
+  // budget.ts has TWO readers; both ask the one function that holds the shared rule.
   const budgetSrc = stripComments(readFileSync(BUDGET_TS, 'utf8'));
+  assert.equal((budgetSrc.match(/resolveAgreedTotal\s*\(/g) ?? []).length, 1, 'budget.ts grew a second copy of the rule');
   assert.equal(
-    (budgetSrc.match(/resolveAgreedTotal\s*\(/g) ?? []).length,
+    (budgetSrc.match(/\.\.\.bookingFigures\(vendor, pricing, myLineItems, paid\.paidTotal\)/g) ?? []).length,
     2,
-    'budget.ts has two vendor-total readers (fetchVendorBudgetSummary and ' +
-      'fetchBudgetSnapshot). Both must go through the shared rule — fixing one ' +
-      'of a pair is how this defect survived its first repair.',
+    'fetchVendorBudgetSummary and fetchBudgetSnapshot must both go through bookingFigures — fixing one of a pair is how ' +
+      'this defect survived its first repair.',
   );
 });
 
@@ -456,10 +456,12 @@ test('only the two server functions stamp is_change_delta', () => {
 test('the couple’s card shows a change separately, and cannot delete it', () => {
   const src = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
   assert.ok(
-    src.includes('Changes you both agreed'),
+    src.includes('Changes since you booked'),
     'the change section lost its heading — a settled delta is back among the ' +
-      'couple’s own additions with nothing saying the supplier agreed to it',
+      'couple’s own additions with nothing saying what it is',
   );
+  // A line the couple took out of a package stands here too, and that was theirs alone.
+  assert.ok(!src.includes('you both agreed'), 'the heading says the supplier agreed to a line the couple took out');
   assert.ok(
     (src.match(/changeLines\.map/g) ?? []).length === 1,
     'the change lines are no longer rendered as their own list',
@@ -487,14 +489,14 @@ test('the card prints BOTH numbers around the changes, from the same arithmetic'
   const budgetSrc = stripComments(readFileSync(BUDGET_TS, 'utf8'));
   assert.equal(
     (budgetSrc.match(/agreedBeforeChanges:\s*agreed\.basePart/g) ?? []).length,
-    2,
-    'both summary builders must carry agreedBeforeChanges straight from basePart — ' +
+    1,
+    'bookingFigures, which both summary builders use, must carry agreedBeforeChanges straight from basePart — ' +
       'a second computation of "the price before changes" is how two numbers drift',
   );
   const card = stripComments(readFileSync(ITEMIZATION_CARD, 'utf8'));
-  const at = card.indexOf('Changes you both agreed');
+  const at = card.indexOf('Changes since you booked');
   assert.ok(at >= 0, 'the change section is gone — re-anchor');
-  const end = card.indexOf("{priceSource === 'manual'", at);
+  const end = card.indexOf("priceSource === 'manual'", at);
   assert.ok(end > at, 'the change section no longer sits above the manual-entry block — re-anchor');
   const section = card.slice(at, end);
   assert.ok(
@@ -746,6 +748,15 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     needles: [[FOLD_ROWS, 1], [PAGE_READ, 1], [/shortlistBudgetRange\(\s*withAgreedTotalNow\(vendors, changeLines\.byVendor\)/, 1]],
     column: 4,
   },
+  'app/dashboard/[eventId]/vendors/packages/[bookingId]/page.tsx': {
+    what: 'the package booking — agreed before, each change, agreed now',
+    needles: [
+      [/resolveAgreedTotal\(\{ headline, [^}]*changes: sumAmountPhp\(changes\), isPackageAnchor: true \}\)/, 1],
+      [/formatPhp\(agreed\?\.total\.basePart\)/, 1],
+      [/const totalPhp = agreed\?\.total\.agreed \?\?/, 1],
+    ],
+    column: 1,
+  },
   'app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx': {
     what: 'per-supplier page — hero price and the Costing total (draws the change too)',
     needles: [
@@ -829,9 +840,9 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     column: 2,
   },
   'lib/budget.ts': {
-    what: 'budget card (draws the breakdown) — resolveAgreedTotal, twice',
-    needles: [[/\bresolveAgreedTotal\s*\(/, 2]],
-    column: 2,
+    what: 'budget card (draws the breakdown) — bookingFigures, twice',
+    needles: [[/\bresolveAgreedTotal\s*\(/, 1], [/\.\.\.bookingFigures\(/, 2]],
+    column: 3,
   },
   'lib/budget-truth.ts': {
     what: 'budget resolver (draws the breakdown) — resolveAgreedTotal',
@@ -906,6 +917,8 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
 
 /** NOT A PRICE SHOWN TO A PERSON — each with the reason that makes it so. */
 const NOT_A_PRICE_SHOWN: Record<string, string> = {
+  'lib/booking-cancel-refusal.ts':
+    'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',
   'lib/cancelled-quote.server.ts':
     'CLEARS the price a cancelled booking’s accepted quote had written (owner 25 Dec 2026) — it compares the stored headline to that quote’s total and shows nothing',
   'lib/booking-cost-write.ts':
@@ -926,7 +939,6 @@ const NOT_A_PRICE_SHOWN: Record<string, string> = {
     'WRITES a chat quote into the Service price field — the headline the couple edits',
   'app/dashboard/[eventId]/budget/actions.ts':
     'suggest-a-split runs only when the supplier has NO line item at all, so there is no change line to add',
-  'app/dashboard/[eventId]/vendors/packages/actions.ts': 'WRITES the package total at lock (CLEANUPS’ file)',
   'app/vendor-dashboard/messages/[threadId]/pax-actions.ts':
     'WRITES a guest-count surcharge into the headline it adjusts',
   'lib/chat-lock-booking.server.ts':

@@ -221,7 +221,7 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
     key: 'retention-sweep',
     kind: 'retention',
     gapMs: WEEKLY_GAP_MS,
-    what: 'Chat threads deleted 5 years after the event (orders held 10 years for BIR)',
+    what: 'Chat threads deleted 5 years after the event (orders held 10 years for BIR), and team invites 30 days after they end',
     reportsCount: true,
   },
   {

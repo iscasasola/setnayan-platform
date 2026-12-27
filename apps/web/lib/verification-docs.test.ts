@@ -634,11 +634,18 @@ test('R3-4 · a server cap BELOW the page size no longer ends the read early', a
 test('R3-4 · a read that reports NO count can never call itself complete', async () => {
   // Fail closed. A read that cannot prove it finished is treated exactly like
   // one that failed.
-  const r = await readAllPages(async () => ({ rows: [{ a: 1 }], error: null }), {
-    pageSize: 4,
-    maxPages: 3,
-  });
+  // …and it costs ONE request: with no count, no later page can prove more
+  // (a guest's page once waited for 200 of them, one after another).
+  let asked = 0;
+  const r = await readAllPages(
+    async () => {
+      asked += 1;
+      return { rows: [{ a: 1 }], error: null };
+    },
+    { pageSize: 4, maxPages: 3 },
+  );
   assert.equal(r.complete, false);
+  assert.equal(asked, 1);
 });
 
 test('R3-4 · a page that returns nothing before the count is reached is NOT complete', async () => {

@@ -210,7 +210,9 @@ test('6 · every add path posts the row, and both add actions write the checked 
 
   // The walk posts the row on both of its writes, and keys its dropdown on it.
   const walk = strip(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/_components/add-your-own-walk.tsx'), 'utf8'));
-  assert.equal((walk.match(/if \(tile\) fd\.set\('category_key', tile\)/g) ?? []).length, 2, 'the walk’s add or ask drops the row');
+  assert.equal((walk.match(/if \(tile\) fd\.set\('category_key', tile\)/g) ?? []).length, 1, 'the walk’s add drops the row');
+  // The ask posts the row that goes with the category it posts (`addOwnAskAt`).
+  assert.match(walk, /fd\.set\('category', at\.category\);\s*if \(at\.tile\) fd\.set\('category_key', at\.tile\)/, 'the walk’s ask drops the row');
   assert.match(walk, /options=\{categories\.map\(\(c\) => \(\{ key: addOwnKey\(c\)/, 'the dropdown is keyed on the category again — rows sharing one collapse');
   // The one-screen sheet (pre-replan bench) posts it too, on both of its branches.
   const modal = strip(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/_components/new-manual-vendor-modal.tsx'), 'utf8'));

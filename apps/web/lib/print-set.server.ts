@@ -1,5 +1,6 @@
 import 'server-only';
 import { readTableNameGroups, shownNamesFrom, shownTableRows } from '@/lib/table-auto-name.server';
+import { readWhole } from '@/lib/read-whole';
 import { withDisplayNames } from '@/lib/table-auto-name';
 
 import { eventSetnayanMark } from '@/lib/setnayan-mark-by-plan.server';
@@ -42,6 +43,7 @@ import { resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { printPreviewVersion } from '@/lib/print-preview-cache';
 import { blocksWithDraftedCeremony } from '@/lib/ceremony-time';
 import { overlayHubDraftEvent, type HubDraftEvents } from '@/lib/hub-draft';
+import { standingOfSeat, type SeatRow } from '@/lib/events';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { GROUP_CATEGORY_LABELS, SIDE_LABELS, fetchGuestsByEventMeasured, guestPrintName, guestRoleLabel, type GuestGroupCategory, type GuestRole, type GuestSide } from '@/lib/guests';
 import { createClient } from '@/lib/supabase/server';
@@ -72,6 +74,7 @@ import {
 } from '@/lib/print-pieces';
 import { fetchEgiftMethods } from '@/lib/egift';
 import { loveStoryPartners, printStoryChapters } from '@/lib/love-story-moments';
+import { bookedPackageItems, readAgreedPackage } from '@/lib/package-agreed-copy';
 import { VENDOR_PACKAGE_ITEM_SELECT, keptItemRows, resolveVendorCategory, type VendorPackageItemRow } from '@/lib/vendor-packages';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 import { filterPassCardRows, type PassCardRow } from '@/lib/pass-card';
@@ -255,16 +258,17 @@ async function readEntourage(
   /** The event's Name style (owner 2026-09-30) — the card prints the names in it. */
   style?: NameStyle,
 ): Promise<{ groups: ReturnType<typeof buildEntourage>; passedAway: ReadonlySet<string> }> {
-  const { data, error } = await admin
+  const { data, error } = await readWhole(() => admin
     .from('guests')
     // + `passed_away` for THIS reader only (ENTOURAGE_COLUMNS' own rule: never
     // widen the shared list for one reader) — the parents' "the late …".
     // + who is a real couple — the card prints a pair line exactly as the page does.
     // (the couple fields carry `represented_by_guest_id` — "… (represented by …)", owner 2026-10-27)
-    .select(`${ENTOURAGE_COLUMNS}, ${PASSED_AWAY}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`)
+    .select(`${ENTOURAGE_COLUMNS}, ${PASSED_AWAY}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`, { count: 'exact' })
     .eq('event_id', eventId)
     .is('deleted_at', null)
-    .or(`role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`);
+    .or(`role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`)
+    .order('id'));
   if (error) {
     logQueryError('print-set.readEntourage', error, { event_id: eventId }, 'graceful_degrade');
     return { groups: [], passedAway: new Set() };
@@ -301,9 +305,9 @@ export type RsvpHostOption = { moderatorId: string; label: string; contact: stri
  * The people a couple may name as "Kindly reply" — the event's accepted hosts,
  * coordinator included (owner 2026-09-25: *"will either be the host information
  * or coordinator they just pick"*). Name and a phone (else an email) from their
- * own account — read here, never copied into the event.
+ * own account — read here, never copied into the event. `chosen` is the one already printed: they stay.
  */
-export async function readRsvpHosts(eventId: string): Promise<RsvpHostOption[]> {
+export async function readRsvpHosts(eventId: string, chosen: RsvpChoice | null = null): Promise<RsvpHostOption[]> {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('event_moderators')
@@ -315,8 +319,13 @@ export async function readRsvpHosts(eventId: string): Promise<RsvpHostOption[]> 
     logQueryError('print-set.readRsvpHosts', error, { event_id: eventId }, 'graceful_degrade');
     return [];
   }
-  type M = { moderator_id: string; user_id: string | null; role_subtype: string | null; display_label: string | null };
-  const mods = (data ?? []) as M[];
+  type M = SeatRow & { moderator_id: string; user_id: string | null; display_label: string | null };
+  const offered = await Promise.all(
+    ((data ?? []) as M[]).map(async (m) =>
+      (chosen?.kind === 'host' && chosen.moderatorId === m.moderator_id) || (m.user_id && (await standingOfSeat(m.user_id, eventId, m)) === 'host') ? m : null,
+    ),
+  );
+  const mods = offered.filter((m): m is M => m !== null);
   const ids = mods.map((m) => m.user_id).filter((v): v is string => Boolean(v));
   const users = new Map<string, { display_name: string | null; first_name: string | null; last_name: string | null; phone: string | null; email: string | null }>();
   if (ids.length) {
@@ -434,7 +443,7 @@ const MENU_CATEGORIES = new Set(['catering', 'cake_maker', 'mobile_bar']);
  * every LOCKED package's lines that survived the couple's own customisation
  * (`keptItemRows`, the one definition the budget uses), where the line is food
  * or drink (`resolveVendorCategory`). One moment per package, named as the
- * supplier named it. Read at print time, never copied — the couple's own typed
+ * supplier named it, as agreed at booking (`bookedPackage`) — the couple's own typed
  * menu, when they have one, is what prints.
  *
  * A refused read is logged and reads as "no caterer menu" — the couple can
@@ -459,8 +468,8 @@ export async function readCatererMenu(admin: SupabaseClient, eventId: string): P
   ]);
   if (pkgRes.error) logQueryError('print-set.readCatererMenu.packages', pkgRes.error, { event_id: eventId }, 'graceful_degrade');
   if (itemRes.error) {
+    // A booking with its own copy still prints; the others say nothing.
     logQueryError('print-set.readCatererMenu.items', itemRes.error, { event_id: eventId }, 'graceful_degrade');
-    return [];
   }
   const names = new Map(((pkgRes.data ?? []) as Array<{ package_id: string; package_name: string | null }>).map((p) => [p.package_id, p.package_name]));
   const items = (itemRes.data ?? []) as unknown as VendorPackageItemRow[];
@@ -468,11 +477,11 @@ export async function readCatererMenu(admin: SupabaseClient, eventId: string): P
   for (const b of rows) {
     const cj = b.customizations_json as { removed_item_ids?: unknown } | null;
     const removed = Array.isArray(cj?.removed_item_ids) ? (cj!.removed_item_ids as unknown[]).filter((v): v is string => typeof v === 'string') : [];
-    const dishes = keptItemRows(items.filter((i) => i.package_id === b.package_id), removed)
+    const dishes = keptItemRows(bookedPackageItems(b, items.filter((i) => i.package_id === b.package_id)), removed)
       .filter((i) => MENU_CATEGORIES.has(resolveVendorCategory(i.canonical_service)))
       .map((i) => i.service_description?.replace(/\s+/g, ' ').trim())
       .filter((d): d is string => Boolean(d));
-    if (dishes.length) out.push({ title: names.get(b.package_id)?.trim() || '', dishes });
+    if (dishes.length) out.push({ title: (readAgreedPackage(b)?.package.package_name ?? names.get(b.package_id))?.trim() || '', dishes });
   }
   return out;
 }
@@ -744,7 +753,7 @@ async function readPrintSetInputs(admin: SupabaseClient, eventId: string, event:
     loadVenueBookings(admin, eventId),
     event.slug ? resolveEventOwnerSlug(admin, eventId).catch(() => null) : Promise.resolve(null),
     readGiftLines(admin, eventId),
-    stored.rsvp?.kind === 'host' ? readRsvpHosts(eventId) : Promise.resolve([] as RsvpHostOption[]),
+    stored.rsvp?.kind === 'host' ? readRsvpHosts(eventId, stored.rsvp) : Promise.resolve([] as RsvpHostOption[]),
     // The menu's order of sources: the couple's own typed menu, else their booked caterer's lines.
     menuHasDishes(stored.menu) ? Promise.resolve([] as MenuMoment[]) : readCatererMenu(admin, eventId),
   ]);
@@ -988,16 +997,18 @@ export async function passGuestRows(eventId: string, ticketsOnly: boolean): Prom
   /* ⚡ ONE read per render (speed pass 2026-11-14): the pass list and the QR list ask the SAME query — `ticketsOnly`
      only filters afterwards — so both share one answer (`askedOnce`; a failure is handed to both, each still logs). */
   const { data, error } = await askedOnce(admin, 'print-set.passGuestRows', [eventId], () =>
-    Promise.resolve(
+    readWhole(() =>
       admin
         .from('guests')
         // The canonical entourage columns (the dup-rule guard's reference list) + the QR token.
-        .select(`${ENTOURAGE_COLUMNS}, qr_token, event_id, rsvp_status, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, passed_away, deleted_at, side, group_category`)
+        .select(`${ENTOURAGE_COLUMNS}, qr_token, event_id, rsvp_status, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, passed_away, deleted_at, side, group_category`, { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
         // 🛂 No pass for a request until Keep or Link.
         .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-        .order('last_name', { ascending: true }),
+        .order('last_name', { ascending: true })
+        // Within one surname: as they were added.
+        .order('id'),
     ),
   );
   if (error) {
@@ -1199,7 +1210,7 @@ export async function loadGuestPasses(
   // (`ticketShowsTable`), never the couple's "show early" switch.
   if (await guestsMaySeeSeatsFor(admin, eventId, { ticket: true })) {
     const [{ data: seats }, { data: tables }, chairs] = await Promise.all([
-      admin.from('event_seat_assignments').select('guest_id, table_id, seat_number').eq('event_id', eventId),
+      readWhole(() => admin.from('event_seat_assignments').select('guest_id, table_id, seat_number', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
       // 🪑 The name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
       shownTableRows(admin, eventId),
       // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`); a refused read prints none.

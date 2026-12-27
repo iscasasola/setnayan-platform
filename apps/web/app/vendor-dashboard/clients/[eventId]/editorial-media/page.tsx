@@ -11,6 +11,7 @@ import { storyAddsClosedWords, storyAddsOpensWords, storyAddsUntilWords } from '
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import type { ExistingMedia } from './_components/editorial-media-studio';
 import { EditorialMediaBody, type EditorialEligibilityView } from './editorial-media-body';
+import { ownAcceptedCredit } from '@/lib/work-credits.server';
 import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
 import { EventLockedPage } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
 
@@ -40,8 +41,15 @@ export default async function VendorEditorialMediaPage({
   // always 'unlocked' and this is a no-op. Flag ON and the fee unsettled ⇒ a
   // PAGE that says the amount, the due date and where to pay — never a redirect
   // and never a 404.
-  const feeGate = await resolveEventFeeGate(profile.vendor_profile_id, eventId);
-  if (feeGate.stage !== 'unlocked') {
+  // 🤝 A shop here on the hosts' credit alone ("They worked our event") has no booking, so no charge was ever made and
+  // it has no brief to ask. A charge that exists still decides, credit or not. Asked on the shop's OWN session: the
+  // table shows a shop only its own credits.
+  const [feeGate, credited] = await Promise.all([
+    resolveEventFeeGate(profile.vendor_profile_id, eventId),
+    ownAcceptedCredit(supabase, eventId, profile.vendor_profile_id),
+  ]);
+  const owesNothing = credited && feeGate.access.reason === 'no_charge';
+  if (feeGate.stage !== 'unlocked' && !owesNothing) {
     return <EventLockedPage eventId={eventId} gate={feeGate} />;
   }
 
@@ -49,7 +57,7 @@ export default async function VendorEditorialMediaPage({
   // back to Clients, as always. A brief that did not answer is SAID, with no event name on the line.
   const { data: brief, error: briefErr } = await supabase.rpc('get_vendor_event_brief', { p_event_id: eventId });
   const briefRead = partReadOutcome(briefErr, brief);
-  if (briefRead === 'gate') redirect(routes.vendorDashboard.customersList());
+  if (briefRead === 'gate' && !credited) redirect(routes.vendorDashboard.customersList());
   if (briefRead === 'failed') {
     logQueryError('VendorEditorialMedia.brief', briefErr!, { eventId }, 'graceful_degrade');
     return (
@@ -67,7 +75,7 @@ export default async function VendorEditorialMediaPage({
   // Hard gate (matches the submit action): the couple's recommended pick, while adding is open. Once it has closed the
   // shop still sees, and may remove, what it added.
   const { adds, gate } = eligibility;
-  const eventVendorId = adds === 'open' || adds === 'closed' ? eligibility.eventVendorId : null;
+  const mayUse = (adds === 'open' || adds === 'closed') && Boolean(eligibility.eventVendorId ?? eligibility.creditId);
 
   if (evErr) console.error('[supabase-error] editorial-media: event name read', evErr);
 
@@ -76,7 +84,7 @@ export default async function VendorEditorialMediaPage({
   let existing: ExistingMedia[] = [];
   // C-5 (supplier audit 2026-11-17): a REFUSED read hid "Already on their editorial" and showed the full allowance.
   let existingUnread = false;
-  if (eventVendorId) {
+  if (mayUse) {
     const { data: rows, error: rowsErr } = await admin
       .from('editorial_vendor_media')
       .select('media_id, media_type, still_r2_key, boomerang_r2_key, caption, moderation_state, hidden_by_couple, status')
@@ -107,7 +115,7 @@ export default async function VendorEditorialMediaPage({
 
   const view: EditorialEligibilityView = eligibility.unread
     ? { kind: 'unread' }
-    : eventVendorId
+    : mayUse
     ? adds === 'closed'
       ? { kind: 'closed', existing, existingUnread, words: storyAddsClosedWords(gate) }
       : { kind: 'open', existing, existingUnread, until: storyAddsUntilWords(gate) }

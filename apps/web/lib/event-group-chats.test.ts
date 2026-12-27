@@ -123,7 +123,7 @@ test('7 · 🚩 a group’s ⋮ reports it; Leave is the hosts’; the desk name
   assert.match(view, /actions=\{<ChatThreadMenu threadId=\{threadId\} returnTo=\{groupChatHref\(threadId\)\} group=\{\{ leave \}\} \/>\}/);
   const menu = readCode('app/_components/chat-thread-menu.tsx');
   assert.match(menu, /\{group\?\.leave \? \(\s*<button/, 'Leave is offered to someone who may not leave');
-  assert.match(menu, /\{group \? null : \(\s*<StayForm\s+door=\{blockedByMe/, 'Block (one person to one person) is in a group');
+  assert.match(menu, /\{group \|\| !mayBlock \? null : \(\s*<StayForm\s+door=\{blockedByMe/, 'Block (one person to one person) is in a group, or offered to someone who may not block');
   assert.match(menu, /onSaved=\{\(\) => setReported\(true\)\}/, 'a sent report closes without a word');
 
   // The save is answered in place only for an address the door knows.

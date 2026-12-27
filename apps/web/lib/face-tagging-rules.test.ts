@@ -88,7 +88,7 @@ function fakeDb(tables: Record<string, Row[]>) {
         tables[table] = [...(tables[table] ?? []), ...added];
         return { data: added, error: null };
       }
-      return { data: hit.map((r) => ({ ...r })), error: null };
+      return { data: hit.map((r) => ({ ...r })), error: null, count: hit.length };
     };
     const b: Record<string, unknown> = {
       select: () => b,
@@ -107,6 +107,7 @@ function fakeDb(tables: Record<string, Row[]>) {
       ),
       order: () => b,
       limit: () => b,
+      range: () => b,
       maybeSingle: () => {
         const res = run();
         return Promise.resolve({ data: res.data[0] ?? null, error: null });
@@ -213,7 +214,7 @@ test('R4 · both sign-outs erase the selfie BEFORE the session that names it is 
   const acct = code('app/auth/sign-out/route.ts');
   const u = acct.indexOf('eraseFaceTaggingSelfiesForUser(');
   const p = acct.indexOf('eraseFaceTaggingSelfie(admin, pass.event_id, pass.guest_id)'); // once per pass held
-  const out = acct.indexOf('await supabase.auth.signOut();');
+  const out = acct.indexOf('await supabase.auth.signOut({');
   assert.ok(u > -1 && p > -1 && u < out && p < out, 'the account sign-out no longer erases the selfie before the session ends');
 });
 
@@ -267,7 +268,7 @@ test('R6 · enrollGuestFace refuses without a stored Yes and an askable event �
 
 test('R6 · the couple turning face tagging OFF erases every selfie — after the switch is stored', () => {
   const src = code('app/dashboard/[eventId]/studio/papic/face-tagging-actions.ts');
-  const erase = src.indexOf('if (declined) await eraseEventFaceTaggingSelfies(admin, eventId);');
+  const erase = src.indexOf('const finished = declined ? (await eraseEventFaceTaggingSelfies(admin, eventId)).finished : cleared;');
   assert.ok(erase > -1, 'turning face tagging off only pauses it — the owner said it erases');
   assert.ok(erase > src.indexOf('face_tagging_declined_by_couple: declined'), 'the erase runs before the switch is stored — an enrol could land in between');
 });

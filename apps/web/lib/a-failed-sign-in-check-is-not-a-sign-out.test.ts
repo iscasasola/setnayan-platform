@@ -69,11 +69,11 @@ test('a session Supabase no longer honours IS signed out', async () => {
 
 test('the host gate every Maker save passes through asks before sending anyone to /login', () => {
   const gate = stripComments(readFileSync(join(import.meta.dirname, 'host-gate.ts'), 'utf8'));
-  const core = gate.slice(gate.indexOf('export async function getHostUserId'), gate.indexOf('export async function requireHostMembership('));
+  const core = gate.slice(gate.indexOf('export async function getHostUserId'), gate.indexOf('export async function requireActingSeat('));
   assert.match(core, /data: \{ user \},\s*error,\s*\} = await supabase\.auth\.getUser\(\);/);
   const failAt = core.indexOf('if (authReadFailed(error)) throw new Error(AUTH_READ_FAILED_MESSAGE);');
   const loginAt = core.indexOf("redirect('/login')");
   assert.ok(failAt > 0 && loginAt > failAt, 'a failed check throws BEFORE the sign-in redirect');
   const draft = stripComments(readFileSync(join(import.meta.dirname, '../app/dashboard/[eventId]/website/hub-draft-actions.ts'), 'utf8'));
-  assert.match(draft, /await requireHostMembershipOrThrow\(eventId, FORBIDDEN\);/, 'the Maker draft save uses that gate');
+  assert.match(draft, /await requireActingSeatOrThrow\(eventId, FORBIDDEN\);/, 'the Maker draft save uses that gate');
 });

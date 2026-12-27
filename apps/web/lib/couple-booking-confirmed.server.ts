@@ -27,14 +27,14 @@ export async function tellCoupleTheBookingIsConfirmed(
   try {
     const { data: charge, error } = await admin
       .from('booking_fee_charges')
-      .select('event_vendor_id, kind, source, booking_ended_at')
+      .select('event_vendor_id, kind, source, booking_ended_at, work_credit_id')
       .eq('charge_id', chargeId)
       .maybeSingle();
     if (error) {
       logQueryError('couple-booking-confirmed.charge', error, { chargeId });
       return;
     }
-    const c = charge as { event_vendor_id?: string | null; kind?: string; source?: string; booking_ended_at?: string | null } | null;
+    const c = charge as { event_vendor_id?: string | null; kind?: string; source?: string; booking_ended_at?: string | null; work_credit_id?: string | null } | null;
     if (!c?.event_vendor_id || c.kind !== 'primary' || c.source !== 'lock') return;
     // The booking ended before this payment was checked: the money carries over, and nobody said yes to anything.
     if (c.booking_ended_at) return;
@@ -85,8 +85,11 @@ export async function tellCoupleTheBookingIsConfirmed(
         userId: m.user_id,
         type: 'lock_request_agreed',
         title: `${vendorName} said yes`,
-        body: `${vendorName} confirmed your booking. Open the workspace to see your payment plan and how to pay them.`,
-        relatedUrl: `${routes.dashboard.vendors.workspace(row.event_id, c.event_vendor_id)}?tab=payments`,
+        // 🤝 Registered after the event: there is no plan to pay, so the words say what is there.
+        body: c.work_credit_id
+          ? `${vendorName} is on your event now, and can add their photos. You can leave them a review.`
+          : `${vendorName} confirmed your booking. Open the workspace to see your payment plan and how to pay them.`,
+        relatedUrl: c.work_credit_id ? workspace : `${workspace}?tab=payments`,
       });
     }
   } catch (e) {

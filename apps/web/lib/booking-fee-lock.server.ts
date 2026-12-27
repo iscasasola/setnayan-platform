@@ -246,7 +246,8 @@ function generateReferenceCode(): string {
 
 export async function collectBookingFeeAtLock(
   admin: SupabaseClient,
-  args: { eventVendorId: string },
+  /** `workCreditId`: a booking registered after the event, which has no booking row until this fee is settled. */
+  args: { eventVendorId: string } | { workCreditId: string },
 ): Promise<CollectBookingFeeResult> {
   // ⚠ ONE KEY, NOT TWO. This path is gated by NEXT_PUBLIC_BOOKING_FEE_ENABLED
   // ALONE. `isBookingFeeEnforced()` — the genuine two-key check (flag AND
@@ -265,8 +266,9 @@ export async function collectBookingFeeAtLock(
   if (!isBookingFeeEnabled()) return { status: 'disabled' };
 
   const { data, error } = await admin.rpc('booking_fee_open_lock_charge', {
-    p_event_vendor_id: args.eventVendorId,
+    p_event_vendor_id: 'eventVendorId' in args ? args.eventVendorId : null,
     p_schedule_version: BOOKING_FEE_SCHEDULE_VERSION,
+    ...('workCreditId' in args ? { p_work_credit_id: args.workCreditId } : {}),
   });
   if (error || !data) {
     // Fail-open: a transient RPC error must never trap the (already committed)
@@ -495,6 +497,7 @@ export async function collectBookingFeeAtLock(
       eventId,
       coupleName: eventId ? await readEventDisplayName(admin, eventId) : null,
       dueOn,
+      afterEvent: 'workCreditId' in args,
     });
     await emitNotification({
       userId: payerUserId,

@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -78,6 +80,7 @@ export default async function ThankYouVideoPage({
   if (!user) redirect(`/login?next=${thankYouVideoHref(eventId)}`);
   // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
   if (!(await viewerHostsThisEvent(eventId))) notFound();
+  if (await toolIsClosed(eventId, 'photos')) return <PartClosed part="photos" />;
 
   const supabase = await createClient();
 

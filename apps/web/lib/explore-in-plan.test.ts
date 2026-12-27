@@ -299,7 +299,7 @@ test('kept: "＋ Add" writes the added list — never the onboarding picks — a
   assert.doesNotMatch(src, /interested_categories/, 'the action touches the onboarding picks list');
   assert.match(fn, /writeStylePreferenceKey\(\s*createAdminClient\(\),\s*input\.eventId,\s*ADDED_CATEGORIES_KEY,\s*\(current\) => withAddedCategory\(current, input\.tile\) \?\? current,\s*\)/);
   // The admin write comes AFTER the host check, and a non-host is refused.
-  const host = fn.indexOf('if ((await getHostUserId(input.eventId)) === null) {');
+  const host = fn.indexOf('if ((await getActingSeatUserId(input.eventId)) === null) {');
   const write = fn.indexOf('writeStylePreferenceKey(');
   assert.ok(host > -1 && write > host, 'the admin write runs before (or without) the host check');
   // A write that did not happen is said — never reported as saved.

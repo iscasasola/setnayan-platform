@@ -127,3 +127,20 @@ export function ringWhileUnlit(targetOnPage: boolean, missingForMs: number, grac
 export function skipEnds(untilTicked: boolean): 'close' | 'card' {
   return untilTicked ? 'card' : 'close';
 }
+
+/** The tour's own smooth scroll, being watched: where the target last was, since when, and when the scroll began. */
+export type Settling = { top: number; since: number; start: number };
+/** The target has stopped once it has stood still this long… */
+export const SETTLE_STILL_MS = 120;
+/** …and a target that never stands still is lit anyway after this long. */
+export const SETTLE_MAX_MS = 1500;
+
+/**
+ * 🃏 IS THE TOUR'S OWN SCROLL STILL MOVING THE TARGET? (26 Dec 2026, /pricing.) The next state to keep watching with, or
+ * null once the target has stopped (or moved for too long) — only then is the card shown, in the one place it belongs.
+ */
+export function settleStep(s: Settling, top: number, now: number): Settling | null {
+  if (now - s.start >= SETTLE_MAX_MS) return null;
+  if (Math.abs(top - s.top) >= 1) return { ...s, top, since: now };
+  return now - s.since >= SETTLE_STILL_MS ? null : s;
+}

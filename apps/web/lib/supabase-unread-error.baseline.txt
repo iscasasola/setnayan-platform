@@ -4,7 +4,6 @@
 app/_components/appointments-actions.ts	write-error-dropped	from:event_appointments.update	2
 app/_components/negotiation-actions.ts	discarded	from:proposal_amendment_items.update	1
 app/_components/negotiation-actions.ts	discarded	from:proposal_amendments.update	1
-app/_components/negotiation-actions.ts	write-error-dropped	from:proposal_amendments.update	2
 app/(shell)/explore/actions.ts	discarded	from:event_vendors.update	1
 app/[slug]/actions.ts	discarded	from:guest_face_enrollments.update	1
 app/[slug]/actions.ts	discarded	from:guests.update	1
@@ -26,8 +25,6 @@ app/admin/corrections/actions.ts	discarded	from:vendor_profiles.update	1
 app/admin/disputes/actions.ts	discarded-in-try	from:admin_audit_log.insert	3
 app/admin/disputes/page.tsx	error-unused	from:vendor_disputes.select	1
 app/admin/founder-seats/actions.ts	discarded	from:admin_audit_log.insert	2
-app/admin/fraud/actions.ts	discarded-in-try	rpc:<rpc>	1
-app/admin/fraud/actions.ts	discarded-in-try	rpc:refresh_vendor_fraud_scores	1
 app/admin/fraud/apply-wipe-ban.server.ts	discarded-in-try	from:help_messages.insert	1
 app/admin/fraud/apply-wipe-ban.server.ts	write-error-dropped	from:event_vendors.update	1
 app/admin/fraud/apply-wipe-ban.server.ts	write-error-dropped	from:vendor_reviews.update	1
@@ -75,7 +72,6 @@ app/api/tiktok/auth/callback/route.ts	discarded	from:patiktok_oauth_grants.updat
 app/api/tiktok/auth/callback/route.ts	discarded	from:patiktok_oauth_state.delete	1
 app/api/vendor/instagram/callback/route.ts	discarded	from:vendor_ig_oauth_state.delete	1
 app/api/vendor/papic-portfolio-import/route.ts	discarded-in-try	from:vendor_papic_portfolio_photos.update	1
-app/claim/[token]/actions.ts	write-error-dropped	from:dependents.update	2
 app/dashboard/(account)/people/dependent-actions.ts	discarded	from:dependents.update	2
 app/dashboard/(account)/profile/actions.ts	discarded	from:slug_change_log.insert	1
 app/dashboard/(account)/profile/face-profile-actions.ts	discarded	from:guest_face_enrollments.update	1
@@ -148,7 +144,6 @@ app/vendor-dashboard/activities/actions.ts	discarded	from:vendor_activities.upda
 app/vendor-dashboard/branches/actions.ts	discarded	from:orders.delete	1
 app/vendor-dashboard/branches/actions.ts	discarded	from:vendor_branches.delete	1
 app/vendor-dashboard/calendar/actions.ts	discarded	from:vendor_schedule_pools.update	1
-app/vendor-dashboard/clients/[eventId]/actions.ts	discarded	from:event_vendors.update	1
 app/vendor-dashboard/clients/[eventId]/actions.ts	discarded-in-try	rpc:stamp_setnayan_gift_at_lock	1
 app/vendor-dashboard/clients/[eventId]/booth-event-actions.ts	discarded	from:orders.delete	1
 app/vendor-dashboard/clients/[eventId]/production-sheet/actions.ts	discarded	from:vendor_portion_rules.delete	1
@@ -160,7 +155,6 @@ app/vendor-dashboard/instagram-actions.ts	discarded-in-try	from:vendor_ig_connec
 app/vendor-dashboard/messages/[threadId]/pax-actions.ts	discarded-in-try	from:pax_change_audit.insert	1
 app/vendor-dashboard/on-the-day/live/[eventId]/_components/stage-notes-actions.ts	discarded	from:event_stage_notes.update	1
 app/vendor-dashboard/packages/actions.ts	discarded	from:vendor_packages.delete	1
-app/vendor-dashboard/payment-options/actions.ts	discarded	from:vendor_payment_methods.update	1
 app/vendor-dashboard/proposals/actions.ts	discarded	from:vendor_proposals.delete	1
 app/vendor-dashboard/services/actions.ts	discarded	from:vendor_service_discounts.delete	1
 app/vendor-dashboard/services/actions.ts	discarded	from:vendor_service_discounts.insert	1
@@ -207,7 +201,6 @@ lib/force-majeure.ts	discarded-in-try	from:force_majeure_flags.update	1
 lib/fraud-cluster-sweep.ts	write-error-dropped	from:platform_settings.update	1
 lib/fraud-detection-runner.ts	discarded-in-try	from:fraud_signals.insert	1
 lib/fraud-detection-runner.ts	discarded-in-try	from:fraud_signals.update	1
-lib/fraud-detection-runner.ts	discarded-in-try	rpc:refresh_vendor_fraud_scores	2
 lib/ghost-listing-detector.ts	discarded-in-try	from:integrity_flags.insert	1
 lib/ghost-listing-detector.ts	discarded-in-try	from:integrity_flags.update	2
 lib/ghosting.ts	discarded-in-try	from:users.update	1
@@ -258,9 +251,6 @@ lib/sku-activation.ts	discarded	from:orders.update	5
 lib/sku-activation.ts	discarded	from:vendor_branches.update	1
 lib/social/flush.ts	discarded	from:social_evergreen_items.update	1
 lib/social/flush.ts	discarded	from:social_posts.update	1
-lib/social/flush.ts	discarded-in-try	from:marketing_share_consents.update	1
-lib/social/flush.ts	discarded-in-try	from:social_posts.update	2
-lib/social/flush.ts	discarded-in-try	from:vendor_profiles.update	1
 lib/songs.ts	discarded	from:event_song_picks.delete	1
 lib/songs.ts	discarded	from:event_song_picks.upsert	2
 lib/songs.ts	discarded	from:songs.delete	1
@@ -279,9 +269,7 @@ lib/vendor-deep-search-run.ts	discarded	from:vendor_deep_search_uses.update	1
 lib/vendor-deep-search-run.ts	discarded	from:vendor_web_dossiers.update	1
 lib/vendor-image-repost-watch.ts	discarded	from:vendor_image_flags.upsert	1
 lib/vendor-image-repost-watch.ts	discarded-in-try	from:vendor_image_hashes.upsert	1
-lib/vendor-invite-actions.ts	discarded	from:chat_threads.upsert	1
-lib/vendor-invite-actions.ts	discarded	from:vendor_follows.upsert	2
-lib/vendor-invite-actions.ts	discarded	from:vendor_invites.update	1
+lib/vendor-invite-actions.ts	discarded	from:vendor_follows.upsert	1
 lib/vendor-invites.ts	discarded	from:vendor_invites.update	1
 lib/vendor-schedule.ts	discarded	rpc:resolve_schedule_pool	1
 lib/vendor-signup-coverage-suggest-reader.ts	discarded	from:vendor_web_dossiers.update	1

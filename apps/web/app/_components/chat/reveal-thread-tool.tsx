@@ -69,7 +69,11 @@ export function revealThreadTool(id: string | readonly string[]): boolean {
  * ⚠ It reveals nothing when there is no hash — opening every tool on arrival
  * would rebuild the wall of panels this change exists to remove.
  */
-export function ThreadToolHashReveal() {
+export function ThreadToolHashReveal({ named = null }: { named?: string | null } = {}) {
+  // `named`: the panel a `?compose=` link asked for. The server draws it open; this brings it into sight.
+  useEffect(() => {
+    if (named) revealThreadTool(named);
+  }, [named]);
   useEffect(() => {
     const run = () => {
       const id = window.location.hash.replace(/^#/, '');

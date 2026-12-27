@@ -1,3 +1,4 @@
+import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
@@ -20,6 +21,8 @@ import { closingCopy } from '@/lib/thread-closing-copy';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePaxWithSource } from '@/lib/pax';
 import { YOUR_ESTIMATE } from '@/lib/live-pax-source';
 import { parseThreadView } from '@/lib/thread-view';
+import { readClosedChatsWords } from '@/lib/closed-chats.server';
+import { CoupleChatsEmpty } from '../_components/couple-chats-empty';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { deriveThreadStage } from '@/lib/vendor-thread-stage';
 import { THREAD_STAGE_HAS_AGREEMENT } from '@/lib/vendor-thread-tools';
@@ -31,6 +34,7 @@ import {
 import { ChatMessageStream } from '@/app/_components/chat-message-stream';
 import { fetchThreadLockHandshake } from '@/lib/thread-lock-handshake.server';
 import { ChatSendForm } from '@/app/_components/chat-send-form';
+import { CHAT_IS_READ_ONLY } from '@/lib/chat-write-right';
 import { NegotiationComposerMenu } from '@/app/_components/negotiation-composer-menu';
 import { ChatThreadMenu } from '@/app/_components/chat-thread-menu';
 import { ChatPrivacyTip, ChatSafetyBanner } from '@/app/_components/chat-privacy-notice';
@@ -49,6 +53,7 @@ import { CHAT_ATTACH_INPUT_ID } from '@/lib/chat-attach-input-id';
 import { readHostsSideWriters, readThreadReceipts } from '@/lib/chat-thread-receipts.server';
 import { isHostsSideLine } from '@/lib/chat-bubble-owner';
 import { ChatThreadFrame } from '@/app/_components/chat/chat-thread-frame';
+import { ThreadToolHashReveal } from '@/app/_components/chat/reveal-thread-tool';
 import { COUPLE_THREAD_PANELS, affordancePanelId } from '@/lib/chat-box-tools';
 import { dealEntryFor, threadHasQuote } from '@/lib/deal-entry';
 import { chatNegotiationEnabled } from '@/lib/chat-negotiation-flag';
@@ -107,7 +112,12 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   if (!user) redirect('/login');
 
   const thread = await fetchThreadById(supabase, threadId);
-  if (!thread || thread.event_id !== eventId) notFound();
+  if (!thread || thread.event_id !== eventId) {
+    // 🔒 A link to a supplier chat the hosts closed to this person says so; anything else is not found.
+    const closed = await readClosedChatsWords(supabase, eventId, user.id).catch(() => null);
+    if (!closed) notFound();
+    return <CoupleChatsEmpty eventId={eventId} closed={closed} />;
+  }
   // A2-H3: only a host books or pays (owner 21 Nov "no booking, no paying"). Who the viewer is, started now and read
   // where Book and the pay card are worked out — the same reader and rule as the Suppliers page (`fetchEventViewer` → `isCouple`).
   // A failed read fails CLOSED: no Book and no Pay drawn (the server refuses a non-host anyway).
@@ -342,6 +352,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     // A2-H3: only a host pays — a non-host is handed no pay card ("Amount to pay").
     if (
       bookedMoney.step.kind !== 'not_booked' &&
+      bookedMoney.step.kind !== 'not_tracked' &&
       bookedMoney.eventVendorId &&
       bookedMoney.deposit &&
       ((await viewerRead)?.isCouple ?? false)
@@ -429,14 +440,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     const listThreadIds = listVisible.map((t) => t.thread_id);
 
     const [listLastRes, listInterestRes, listReadRes] = await Promise.all([
-      listThreadIds.length > 0
-        ? supabase
-            .from('chat_messages')
-            .select('thread_id, sender_role, sender_user_id, body, created_at')
-            .in('thread_id', listThreadIds)
-            .order('created_at', { ascending: false })
-            .limit(600)
-        : Promise.resolve({ data: [], error: null }),
+      readChatLastLines(supabase, listThreadIds),
       listThreadIds.length > 0
         ? supabase
             .from('thread_service_interests')
@@ -613,7 +617,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[couple thread] pin facts read failed', e);
-    return { facts: [], masked: false, streamMasked: false, mayAnswerQuotes: true, mayProposePrice: true, expiredQuoteId: null };
+    return { facts: [], masked: false, streamMasked: false, mayAnswerQuotes: true, mayProposePrice: true, mayWrite: true, expiredQuoteId: null };
   });
 
   // ═══ THE ONE WAIT ═══════════════════════════════════════════════════════════
@@ -829,8 +833,11 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     390 → 391px, 1440 → 453px — against 32px at every width before #5584.
   */
   const blocked = blockState.blockedByMe || blockState.blockedByThem;
+  // 👀 A view-only helper reads: no box, plain words in its place (the database refuses the same writes).
+  const readOnly = !chatPins.mayWrite;
   const composerOpen =
     !blocked &&
+    !readOnly &&
     (thread.inquiry_status === 'accepted' ||
       (thread.inquiry_status === 'pending' && canFollowUpWhilePending));
   // The one tool panel this box carries (📵 no call panel since 2026-10-28). It is not mounted when it would open
@@ -842,6 +849,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     'deal-or-meeting': (
       <NegotiationComposerMenu
         embedded
+        key={composeMode ?? 'none'}
         entry={dealEntry}
         initialMode={composeMode}
         threadId={threadId}
@@ -853,6 +861,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
 
   const chatBox = (
         <ChatBox
+          readOnly={readOnly}
           // 🪞 Inside the picked supplier its pinned row IS the head, so the full-screen head is drawn only on the route.
           header={
             embedded ? null : (
@@ -887,6 +896,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   threadId={threadId}
                   returnTo={`/dashboard/${eventId}/messages/${threadId}`}
                   blockedByMe={blockState.blockedByMe}
+                  mayBlock={chatPins.mayAnswerQuotes}
                   // The workspace's sections, behind ⋮ (One Chat Box, 2026-09-18).
                   // That page used to embed its own copy of this conversation and
                   // now sends a chat landing HERE; these are the way back to what
@@ -902,7 +912,10 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                           { href: `${workspaceHref}?tab=schedule`, label: 'Schedule', icon: 'schedule' },
                           { href: `${workspaceHref}?tab=details`, label: 'Booking details', icon: 'details' },
                           // 🚩 Report a problem left the host's (+) for ⋯ (Unichat part G): the workspace's Report page.
-                          { href: `${workspaceHref}?tab=report`, label: 'Report a problem', icon: 'problem' },
+                          // It opens a complaint about the booking, which only a host files.
+                          ...(chatPins.mayAnswerQuotes
+                            ? [{ href: `${workspaceHref}?tab=report`, label: 'Report a problem', icon: 'problem' } as const]
+                            : []),
                         ]
                       : []
                   }
@@ -920,6 +933,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   ? 'You blocked this person. Unblock from the ⋯ menu to message again.'
                   : 'You can no longer message in this conversation.'}
               </div>
+            ) : readOnly ? (
+              <p className="px-2 py-1 text-sm text-ink/70" data-chat-read-only="">{CHAT_IS_READ_ONLY}</p>
             ) : composerOpen ? (
               <div className="space-y-1.5">
                 {thread.inquiry_status === 'pending' && coupleMsgCount > 0 ? (
@@ -1068,6 +1083,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       <div data-picked-supplier-page="chat" className="flex min-h-0 flex-1 flex-col">
         {/* The ONE place the picked supplier marks the conversation read — mounted only while Chat is shown. */}
         <MarkReadWhenShown threadId={threadId} />
+        <ThreadToolHashReveal />
         {chatBox}
       </div>
     );
@@ -1076,6 +1092,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   return (
     // THE ONE THREAD PAGE (`ChatThreadFrame`) — the supplier's thread returns the same frame, holding one ChatBox.
     <ChatThreadFrame
+      openTool={composeMode === 'deal' ? affordancePanelId('deal') : null}
       // LIST · CONVERSATION (owner 2026-09-08). The list appears at xl, where there is room for it without squeezing the
       // conversation — giving the conversation back its space was the whole point.
       list={

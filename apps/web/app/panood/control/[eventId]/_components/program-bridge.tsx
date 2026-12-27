@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { ExternalLink, MonitorPlay } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ExternalLink, MonitorPlay, VolumeX } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { useToast } from '@/app/_components/toast/toast-provider';
-import { installProgramBridge } from '@/lib/panood-program-bridge';
+import { useLastKnown } from '@/lib/use-last-known';
+import { isTauri } from '@/lib/desktop-shell';
+import { EMPTY_FRAME, installProgramBridge } from '@/lib/panood-program-bridge';
 import { programSourceAllowed, type ProgramAirDecision } from '@/lib/live-studio-publish-pure';
-import { useCameraFeed } from './camera-feeds';
+import { useCameraFeed, useRunner } from './camera-feeds';
 
 /**
  * apps/web/.../live-studio-control/setup/_components/program-bridge.tsx
@@ -59,20 +61,23 @@ import { useCameraFeed } from './camera-feeds';
  */
 export function ProgramBridgeHost({
   eventId,
-  air,
+  air: airNow,
+  airUnread,
   isLive,
-  airLabel,
+  airLabel: labelNow,
   streamingEnabled,
   /**
    * The host's cut, for `requestedSource`. Given separately from `air` because the
    * cut is what the human did and `air.airSlot` is what they are permitted to send;
    * conflating the two is precisely the bug this whole component guards against.
    */
-  mainStageSlot,
+  mainStageSlot: cutNow,
 }: {
   eventId: string;
   /** Server-resolved program-output entitlement (lib/live-studio-publish.ts). */
   air: ProgramAirDecision;
+  /** One of its reads did not answer this time: the last known one stands. */
+  airUnread: boolean;
   /** Is a broadcast up right now? Control-plane fact, mirrored to the pop-out. */
   isLive: boolean;
   /** Host's own name for what is going out — used only in the no-signal state. */
@@ -88,6 +93,7 @@ export function ProgramBridgeHost({
   streamingEnabled: boolean;
   mainStageSlot: string | null;
 }) {
+  const { air, airLabel, mainStageSlot } = useLastKnown({ air: airNow, airLabel: labelNow, mainStageSlot: cutNow }, airUnread);
   const toast = useToast();
   // Subscribe to the PERMITTED slot, not the cut. Wave 4's provider owns the single
   // WebRTC viewer; this is a read of what it already holds.
@@ -96,8 +102,17 @@ export function ProgramBridgeHost({
   const bridgeRef = useRef<ReturnType<typeof installProgramBridge> | null>(null);
   const popoutRef = useRef<Window | null>(null);
 
+  // A program window that is open during the show is what the host's encoder sends to the viewers.
+  const [windowOpen, setWindowOpen] = useState(false);
+  const { saySends } = useRunner();
+  useEffect(() => saySends('window', windowOpen && isLive), [saySends, windowOpen, isLive]);
+
+  const [silent, setSilent] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => setDesktop(isTauri()), []);
+
   useEffect(() => {
-    bridgeRef.current = installProgramBridge();
+    bridgeRef.current = installProgramBridge(EMPTY_FRAME, setSilent, setWindowOpen);
     return () => {
       bridgeRef.current?.dispose();
       bridgeRef.current = null;
@@ -172,6 +187,19 @@ export function ProgramBridgeHost({
         Opens a clean window with nothing but Channel 1 on it. Add it in OBS as a{' '}
         <span className="font-medium text-ink/80">Window Capture</span> and stream that to
         YouTube — keep this tab open, it is what feeds the window.
+        <span className="mt-1 block">
+          Take its sound too: a Window Capture can be silent. Add an Application Audio Capture for this browser
+          (on a Mac, macOS Audio Capture).
+        </span>
+        <span className="mt-1 block">
+          Then speak near the camera: the sound bar in OBS must move. Don’t reload the program window. Close it and
+          open it again.
+        </span>
+        {desktop ? (
+          <span className="mt-1 block font-medium text-ink/80">
+            For this, open the control room in Chrome or Edge, not in this app.
+          </span>
+        ) : null}
         {!streamingEnabled ? (
           <span className="mt-1 block text-ink/50">
             The window will be empty for now — live camera video arrives with the streaming
@@ -186,6 +214,12 @@ export function ProgramBridgeHost({
         onClick={openProgramPopout}
         className="shrink-0"
       />
+      {silent ? (
+        <p role="alert" data-program-silent className="flex w-full items-start gap-2 text-xs leading-snug text-danger-900">
+          <VolumeX aria-hidden className="mt-px h-4 w-4 shrink-0" strokeWidth={1.75} />
+          The program window plays without sound. Close that window and open it again.
+        </p>
+      ) : null}
     </div>
   );
 }

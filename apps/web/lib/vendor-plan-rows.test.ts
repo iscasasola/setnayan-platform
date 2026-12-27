@@ -92,6 +92,7 @@ test('an unread standing never says free; the fee off says nothing', () => {
   const row = bookingFeeRow({ kind: 'unreadable' }, 0)!;
   assert.doesNotMatch(row.line, /free|waived|₱0/i);
   assert.equal(bookingFeeRow({ kind: 'silent' }, 0), null);
+  assert.equal(bookingFeeRow({ kind: 'not_sourced' }, 0), null, 'said of one booking, never of the shop as a whole');
 });
 
 test('picking a plan says what happens, by the live ladder', () => {

@@ -2,6 +2,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { notFound, redirect } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { packageAuthoringEnabled } from '@/lib/package-authoring-flag';
 import { PACKAGE_CANONICAL_TO_VENDOR_CATEGORY } from '@/lib/vendor-packages';
@@ -115,7 +116,7 @@ export default async function EditPackagePage({
     // bookings no longer bind, so they do not freeze. An unreadable count is
     // NOT zero: reading it as zero unfreezes a booked package and unlocks the
     // branch that deletes every item row underneath a live contract.
-    const bookings = await countActiveBookings(supabase, packageId);
+    const bookings = await countActiveBookings(supabase, createAdminClient(), vendorProfileId, packageId);
     if (bookings === null) {
       throw new Error(
         `Could not check bookings for package ${packageId}. Refusing to render the ` +

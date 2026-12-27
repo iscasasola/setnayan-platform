@@ -261,9 +261,9 @@ export async function sealHolds(
 export type FactorsRead = { userId: string; factors: unknown } | 'signed-out' | null;
 
 /**
- * Auth-server answers that mean "there is no such session any more". `signOut()` is global by default, so signing out
- * on the phone ends the laptop's session too, while its access token still verifies locally for up to an hour. That
- * person is SIGNED OUT, not unsure (review 3 › B1).
+ * Auth-server answers that mean "there is no such session any more". A session can be ended from
+ * elsewhere ("Sign out other devices", a password reset, an admin) while its access token still verifies locally for up
+ * to an hour. That person is SIGNED OUT, not unsure (review 3 › B1).
  */
 export const SIGNED_OUT_CODES: readonly string[] = [
   'session_not_found',

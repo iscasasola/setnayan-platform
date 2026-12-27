@@ -61,11 +61,14 @@ export function TheDesk({
   items,
   unreadable,
   lettersDark,
+  readOnly = false,
 }: {
   eventId: string;
   items: DeskItem[];
   unreadable: string[];
   lettersDark: boolean;
+  /** Somebody the hosts let look: the same cards, no buttons and no words that ask for a decision. */
+  readOnly?: boolean;
 }) {
   const [filter, setFilter] = useState<DeskFilter>('all');
   const [error, setError] = useState<string | null>(null);
@@ -103,16 +106,25 @@ export function TheDesk({
         they come to disagree. The reassurance travels with the meter, in the rail.
       */}
       <p className="mt-2 max-w-2xl text-sm text-ink/70">
-        Everything your <b>guests</b> and <b>suppliers</b> sent. Keep it, change it, or turn it
-        down.
+        {readOnly ? (
+          <>
+            Everything the <b>guests</b> and <b>suppliers</b> sent. The hosts decide what goes in the story.
+          </>
+        ) : (
+          <>
+            Everything your <b>guests</b> and <b>suppliers</b> sent. Keep it, change it, or turn it
+            down.
+          </>
+        )}
       </p>
 
       {/* A source that could not be read says so. An unreadable source and an
           empty one look identical, and this desk gates publishing. */}
       {unreadable.length > 0 ? (
         <p role="alert" className="mt-4 rounded-lg bg-terracotta/10 px-3 py-2 text-xs text-terracotta">
-          We could not load {unreadable.join(', ')} just now, so this list may be incomplete.
-          Nothing has been decided for you — try refreshing in a moment.
+          {readOnly
+            ? 'Some of this could not be loaded just now, so the list may be incomplete. Try again in a moment.'
+            : `We could not load ${unreadable.join(', ')} just now, so this list may be incomplete. Nothing has been decided for you — try refreshing in a moment.`}
         </p>
       ) : null}
       {lettersDark ? (
@@ -134,7 +146,7 @@ export function TheDesk({
                 : 'border-ink/15 text-ink/70 hover:border-ink/30'
             }`}
           >
-            {f.label} <span className="ml-1 tabular-nums opacity-60">{countFor(f.key)}</span>
+            {readOnly && f.key === 'open' ? 'Not decided yet' : f.label} <span className="ml-1 tabular-nums opacity-60">{countFor(f.key)}</span>
           </button>
         ))}
       </div>
@@ -177,14 +189,16 @@ export function TheDesk({
               ) : null}
 
               {/* ⚑ the one thing the host must know about this item */}
-              <p
-                className={`mt-3 flex gap-2 text-xs ${
-                  held ? 'text-terracotta' : 'text-ink/75'
-                }`}
-              >
-                <span aria-hidden="true">{held ? '⚠' : '✓'}</span>
-                <span>{held ? heldBackSentence(item.heldBack!) : item.flag}</span>
-              </p>
+              {readOnly ? null : (
+                <p
+                  className={`mt-3 flex gap-2 text-xs ${
+                    held ? 'text-terracotta' : 'text-ink/75'
+                  }`}
+                >
+                  <span aria-hidden="true">{held ? '⚠' : '✓'}</span>
+                  <span>{held ? heldBackSentence(item.heldBack!) : item.flag}</span>
+                </p>
+              )}
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {held ? (
@@ -194,6 +208,10 @@ export function TheDesk({
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/5 px-3 py-1.5 text-xs text-ink/75">
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Held back
                   </span>
+                ) : readOnly ? (
+                  <Badge tone={item.status === 'accepted' ? 'ok' : 'quiet'}>
+                    {item.status === 'accepted' ? '✓ In the story' : item.status === 'pending' ? 'Not decided yet' : '✕ Left out'}
+                  </Badge>
                 ) : item.status === 'pending' ? (
                   <>
                     {/* 📐 DESIGN TEMPLATE (14 Nov 2026, rules 3 · 5 · 6 · 15): the shared pills (green Accept · grey Edit ·
@@ -269,7 +287,9 @@ export function TheDesk({
       {shown.length === 0 ? (
         <p className="mt-4 py-2 text-sm text-ink/75">
           {items.length === 0
-            ? 'Nothing yet. Anything your guests or suppliers send lands here.'
+            ? readOnly
+              ? 'Nothing yet. What the guests and suppliers send shows here.'
+              : 'Nothing yet. Anything your guests or suppliers send lands here.'
             : 'Nothing left under this filter.'}
         </p>
       ) : null}

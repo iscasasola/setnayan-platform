@@ -15,6 +15,8 @@
  *   { op: 'numbers' }       "Your numbers" — number · guests · state, counts only
  *   { op: 'session_open' }  Group session — New shot: one number for everyone scanned into it
  *   { op: 'session_done' }  Group session — Done: the shot closes with its prints (default one per guest)
+ *   { op: 'shot_setup' }    📸 may this shop take photos for its shots, its camera here, its credits, what the frame prints
+ *   { op: 'shot_photos' }   📸 one shot's photos, each with how many guests got it and opened it
  *   { op: 'guest_review' }  the guest's optional "How was the Photo booth?" — a review through the ONE guest-review
  *                           writer, or "Not now"; WHO is their pass, never the request
  *   { op: 'admin_remove' }  Admin › the event — Setnayan takes back a claim recorded in error (audited)
@@ -50,6 +52,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { requireAdminAction } from '@/lib/admin/require-admin';
 import { parseGuestQrPayload } from '@/lib/checkin';
+import { readShotPhotos, readShotSetup } from '@/lib/supplier-shot-photos.server';
 import { readGuestSession } from '@/lib/guest-session';
 import { realNameParts, withoutPlaceholderWord } from '@/lib/seat-placeholder-words';
 import { GUEST_REVIEW_LINE_MAX, GUEST_REVIEW_REFUSAL_LINE, parseShownAs, submitGuestReview } from '@/lib/guest-reviews';
@@ -122,7 +125,11 @@ export async function supplierScan(
     case 'session_open':
       return { op: 'session_open', result: await sessionOpen(req.eventId, req.coverageId) };
     case 'session_done':
-      return { op: 'session_done', result: await sessionDone(req.eventId, req.coverageId, req.prints) };
+      return { op: 'session_done', result: await sessionDone(req.eventId, req.coverageId, req.prints, req.photos ?? 0) };
+    case 'shot_setup':
+      return { op: 'shot_setup', result: await readShotSetup(req.eventId, req.coverageId) };
+    case 'shot_photos':
+      return { op: 'shot_photos', result: await readShotPhotos(req.eventId, req.coverageId, req.number) };
     case 'guest_review':
       return { op: 'guest_review', result: await guestReview(req.eventId, req.vendorProfileId, req.stars, req.line, req.shownAs) };
     case 'admin_remove':
@@ -219,8 +226,13 @@ async function claim(eventId: string, coverageId: number, raw: string, via: 'qr'
 
   // Host read parity — the guest list's own RLS decides, never this code. The two name columns only: this line on the
   // scanner is a confirmation ("Ana Reyes" / "Ana"), not a guest card.
-  const guestRow = supabase.from('guests').select(SCAN_NAME_COLUMNS).eq('event_id', eventId);
-  const { data: g } = await (manual ? guestRow.eq('guest_id', token) : guestRow.eq('qr_token', token)).maybeSingle();
+  // A scanned code is matched to its guest by the server, of this event only; the name is still read as the scanner.
+  const matched = manual
+    ? token
+    : (await createAdminClient().from('guests').select('guest_id').eq('event_id', eventId).eq('qr_token', token).maybeSingle()).data?.guest_id;
+  const { data: g } = matched
+    ? await supabase.from('guests').select(SCAN_NAME_COLUMNS).eq('event_id', eventId).eq('guest_id', matched).maybeSingle()
+    : { data: null };
   const row = g as { first_name: string | null; last_name: string | null } | null;
   let name = row ? realGuestName(row.first_name, row.last_name) : null;
   // A pick by name already showed "Ana R." on the supplier's own screen (the scanner keeps it); the first-name lookup
@@ -370,10 +382,12 @@ async function sessionDone(
   eventId: string,
   coverageId: number,
   prints: number | null,
+  photos: number,
 ): Promise<Extract<SupplierScanReply, { op: 'session_done' }>['result']> {
+  if (!Number.isSafeInteger(photos) || photos < 0) return { ok: false, error: scanRefusalWords('') };
   if (prints !== null && (!Number.isInteger(prints) || prints < 1 || prints > 99)) return { ok: false, error: scanRefusalWords('bad_prints') };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('supplier_scan_session_done', { p_event_id: eventId, p_coverage_id: coverageId, p_prints: prints });
+  const { data, error } = await supabase.rpc('supplier_scan_session_done', { p_event_id: eventId, p_coverage_id: coverageId, p_prints: prints, p_photos: Math.min(photos, 999) });
   if (error) {
     logQueryError('supplierScan.session_done', error, { eventId, coverageId });
     return { ok: false, error: scanRefusalWords(`${error.message ?? ''} ${error.code ?? ''}`) };

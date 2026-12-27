@@ -107,7 +107,7 @@ test('🔒 the writer also proves the photo belongs to THIS event', () => {
   // string through as a "legacy URL" and accepts `"1"`, which is exactly the
   // stringified index this whole field exists to refuse.
   assert.match(body, /hubMediaRef\(wanted\)/, 'after holding it to the public bucket, strictly');
-  assert.match(body, /requireHostMembershipOrThrow/, 'and only a host may write it');
+  assert.match(body, /requireActingSeatOrThrow/, 'and only a host may write it');
   assert.match(body, /delete canvas\.media;/, 'and "None" genuinely removes it');
   assert.match(body, /\.\.\.existing, canvas/, 'merging, never replacing, config_json');
   // The ref must not be trusted from the form alone.

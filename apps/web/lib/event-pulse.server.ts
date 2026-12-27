@@ -1,5 +1,8 @@
 import 'server-only';
 
+import { cache } from 'react';
+import { readWhole } from '@/lib/read-whole';
+
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eventClockOf } from '@/lib/event-clock.server';
 import { resolveEffectiveVisibility } from '@/lib/launch-save-the-date';
@@ -73,7 +76,7 @@ async function readPulse(slug: string): Promise<EventPulse | null> {
   const [blocks, seats, tables, seatsShown, hero, arrivals, tags] = await Promise.all([
     // 🔒 The guests' fence — the stamp moves only for lines a guest may see (lib/schedule.ts).
     onlyWhatGuestsMaySee(admin.from('event_schedule_blocks').select('*').eq('event_id', eventId)),
-    admin.from('event_seat_assignments').select('*').eq('event_id', eventId),
+    readWhole(() => admin.from('event_seat_assignments').select('*', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
     admin.from('event_tables').select('*').eq('event_id', eventId),
     // 🪑 The ONE seat rule, not the floor plan's flag by hand (lib/guests-may-see-seats.ts) — a refused read throws.
     guestsMaySeeSeatsFor(admin, eventId, { throwOnReadError: true }),
@@ -106,11 +109,15 @@ async function readPulse(slug: string): Promise<EventPulse | null> {
   return { eventId, visibility, openToStrangers: openToStrangers(visibility), v, g };
 }
 
-/** The event's pulse, remembered per event (`null` — no event has this address). Throws when it could not be read. */
-export async function eventPulse(slug: string): Promise<EventPulse | null> {
+/**
+ * The event's pulse, remembered per event (`null` — no event has this address). Throws when it could not be read.
+ * One answer per render (`cache`), so a page may start it ahead (`startAhead(eventPulse(slug))`) and the refresher it
+ * draws last takes that same answer, even when the remembered seconds ran out in between.
+ */
+export const eventPulse = cache(async (slug: string): Promise<EventPulse | null> => {
   const key = slug.toLowerCase();
   return rememberedLiveRead(`event-pulse-v1:${key}`, key, () => readPulse(key), PULSE_SHARED_SECONDS);
-}
+});
 
 /**
  * What a page hands its phone to compare against: the stamp the render was drawn under, this guest's key, and when

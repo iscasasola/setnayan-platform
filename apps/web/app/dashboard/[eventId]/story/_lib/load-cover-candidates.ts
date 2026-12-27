@@ -5,6 +5,7 @@ import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { StoryCoverKind } from '@/lib/story-cover';
+import { acceptedCredits } from '@/lib/work-credits.server';
 
 /**
  * THE COVER'S CANDIDATES — what the host may choose from (`02` §6 · 08 step 1.5).
@@ -102,7 +103,7 @@ export async function loadCoverCandidates(args: {
     const admin = createAdminClient();
     const { data, error } = await admin
       .from('editorial_vendor_media')
-      .select('media_id, event_vendor_id, still_r2_key, caption')
+      .select('media_id, event_vendor_id, vendor_profile_id, still_r2_key, caption')
       .eq('event_id', eventId)
       .eq('moderation_state', 'clean')
       .eq('status', 'approved')
@@ -144,13 +145,16 @@ export async function loadCoverCandidates(args: {
       }
     }
 
+    // 🤝 …or a shop the hosts credited that said yes. A refused read offers none of theirs.
+    const credits = (await acceptedCredits(admin, eventId)) ?? new Map<string, string>();
     for (const row of rows) {
       const mediaId = typeof row.media_id === 'string' ? row.media_id : null;
       const vendorId = typeof row.event_vendor_id === 'string' ? row.event_vendor_id : null;
       const stillRef = typeof row.still_r2_key === 'string' ? row.still_r2_key : null;
-      if (!mediaId || !vendorId || !stillRef) continue;
-      const vendorName = recommended.get(vendorId);
-      if (!vendorName) continue; // not (or no longer) the recommended pick
+      if (!mediaId || !stillRef) continue;
+      const shopId = typeof row.vendor_profile_id === 'string' ? row.vendor_profile_id : '';
+      const vendorName = (vendorId ? recommended.get(vendorId) : undefined) ?? credits.get(shopId);
+      if (!vendorName) continue; // neither the recommended pick (any more) nor credited
 
       const previewUrl = await displayUrlForStoredAsset(stillRef).catch(() => null);
       if (!previewUrl) continue; // nothing to show is nothing to offer

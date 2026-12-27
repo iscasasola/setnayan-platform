@@ -7,6 +7,8 @@
  * (`scene-background-row.tsx`) — one helper, so the two cannot drift.
  */
 
+import { whileSending } from './page-holds';
+
 /**
  * Upload a clip's still through the same presign route `<FileUpload>` uses —
  * into this event's Main-background folder, or (a scene's own clip,
@@ -27,7 +29,7 @@ export async function uploadStill(blob: Blob, eventId: string, folder = 'main-ba
     });
     const data = (await res.json()) as { uploadUrl: string; r2Ref: string } | { error: string };
     if (!res.ok || 'error' in data) return null;
-    const put = await fetch(data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+    const put = await whileSending(fetch(data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob }));
     return put.ok ? data.r2Ref : null;
   } catch {
     return null;

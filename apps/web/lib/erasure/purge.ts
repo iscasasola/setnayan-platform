@@ -946,8 +946,19 @@ export async function purgeUserOwnedRecords(
       await step('vendor-ig-connections-delete', () =>
         admin.from('vendor_ig_connections').delete().eq('vendor_profile_id', vendorProfileId),
       );
+      // vendor_team_invites — the shop's row stays as a shell, so its cascade never fires: the addresses this shop typed
+      // go here, answered or not.
+      await step('vendor-team-invites-of-shop-delete', () =>
+        admin.from('vendor_team_invites').delete().eq('vendor_profile_id', vendorProfileId),
+      );
     }
   }
+
+  // vendor_team_invites the subject ANSWERED. The delete by email below misses one that went to an address they have since
+  // changed. Before the author stamps are nulled: after that nothing links it to them.
+  await step('vendor-team-invites-answered-delete', () =>
+    admin.from('vendor_team_invites').delete().eq('answered_by', targetUserId),
+  );
 
   // event_moderators — the subject's OWN co-host/coordinator seat: the contact
   // details the invite went to, plus the live invitation bearer token.
@@ -1028,9 +1039,11 @@ export async function purgeUserOwnedRecords(
   // Pre-signup marketing captures — no user FK exists, so the ORIGINAL email
   // (captured before the tombstone) is the only key that reaches them.
   if (opts.originalEmail && opts.originalEmail.length > 0) {
+    // As the account spells it, and in small letters, which is how some of these tables keep it.
+    const emails = [...new Set([opts.originalEmail, opts.originalEmail.trim().toLowerCase()])];
     for (const { table } of OWN_ROW_DELETES_BY_EMAIL) {
       await step(`${table}-delete`, () =>
-        admin.from(table).delete().eq('email', opts.originalEmail as string),
+        admin.from(table).delete().in('email', emails),
       );
     }
   }

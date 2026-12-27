@@ -10,7 +10,8 @@
  *   · `GET` of `app/[slug]/redeem/route.ts`            — the personal link, up to its redirect;
  *   · the default export of `app/[slug]/find-seat/page.tsx` — a seated guest holding their pass, and a stranger;
  *   · the Event Hub's body (`InvitationBody`, found in what `app/[slug]/page.tsx` returns) — the hub and Me;
- *   · `loadGuestContext` — the guest's own reads, on the day.
+ *   · `loadGuestContext` — the guest's own reads, on the day;
+ *   · the default export of `app/[slug]/seat/page.tsx`, drawn to its last async component — the pass, and a table's sign.
  * …with `server-only`, `next/headers` and `next/font` stood in (`guest-hub-speed.*.cjs`), React's `cache()` one memo
  * per view, and `fetch` answering like PostgREST from the small world below after `GUEST_HUB_SPEED_LAT_MS` (default
  * 2 ms; the depth does not depend on it). Each view runs twice and reports the second (warm) run.
@@ -146,6 +147,12 @@ const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 const GUEST_ID = '00000000-0000-4000-8000-0000000000a1';
 const PLUS_ONE_ID = '00000000-0000-4000-8000-0000000000b2';
 const SLUG = 'maria-and-jose';
+const OTHER_EVENT_ID = '00000000-0000-4000-8000-0000000000e2';
+const OTHER_TOKEN = 'qr0harness0token00000000000000cc';
+const OTHER_TABLE_TOKEN = 'qr0harness0table00000000000000t9';
+/** The couple hid "Your seat" on every stage ("What guests see"). */
+const HIDDEN_SEAT = { event_id: '00000000-0000-4000-8000-0000000000e1', widget_type: 'hero', config_json: { part_show: { seat: { save_the_date: false, rsvp: false, event: false, editorial: false } } } };
+const TABLE_TOKEN = 'qr0harness0table00000000000000t1';
 const TOKEN = 'qr0harness0token00000000000000aa';
 const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
 /** The stand-in event's landing is open to everyone (a row the fake database serves; nothing writes it). */
@@ -209,10 +216,16 @@ const STORE: Record<string, Row[]> = {
     },
   ],
   event_seat_assignments: [{ event_id: EVENT_ID, guest_id: GUEST_ID, table_id: 't1', seat_number: 1 }],
-  event_tables: [{ table_id: 't1', event_id: EVENT_ID, table_label: 'Table 1', capacity: 8, shape: 'round', pos_x: 0, pos_y: 0 }],
+  event_tables: [{ table_id: 't1', event_id: EVENT_ID, qr_token: TABLE_TOKEN, table_label: 'Table 1', capacity: 8, shape: 'round', pos_x: 0, pos_y: 0 }],
 };
 
 let sent: number[] = [];
+/** When the first read of the answer being drawn left (ms) — see `began`. */
+let firstReadAt = 0;
+/** Was one guest's seat, or one table's, asked for? (The pulse reads the whole plan, for its stamp alone.) */
+let seatAsked = false;
+/** Tables that answer with an error just now — a scenario's one read that fails alone. */
+let refused: ReadonlySet<string> = new Set();
 
 function project(row: Row, select: string): Row {
   if (!select || select === '*') return { ...row };
@@ -237,6 +250,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url);
   const step = known(executionAsyncId()) + 1;
   sent.push(step);
+  firstReadAt ||= Date.now();
+  if (url.pathname.endsWith('/event_seat_assignments') && (url.searchParams.has('guest_id') || url.searchParams.has('table_id'))) seatAsked = true;
   await new Promise((r) => setTimeout(r, LAT + Math.random() * JITTER));
   learn(executionAsyncId(), step); // the Response this returns carries its depth to whoever awaits it
   const path = url.pathname.replace(/^\/rest\/v1\//, '');
@@ -244,6 +259,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.pathname.startsWith('/auth/')) return new Response(JSON.stringify({ message: 'no session' }), { status: 401 });
   const single = new Headers(init?.headers).get('accept')?.includes('vnd.pgrst.object') ?? false;
   if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-range': '*/0' } });
+  if (refused.has(path) || refused.has(`${path}?${(url.searchParams.get('select') ?? '').replace(/\s/g, '')}`))
+    return new Response(JSON.stringify({ code: 'XX000', message: 'refused by the scenario' }), { status: 400, headers: { 'content-type': 'application/json' } });
   let body: unknown = single ? null : [];
   if (path === 'rpc/event_public_stamp') body = [{ event_id: EVENT_ID, rev: 1 }];
   else if (path === 'rpc/event_entitlement_facts') body = { orders: [], comp_skus: [], host_internal: false, founder_seat: false, basket: [] };
@@ -252,7 +269,16 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const hits = STORE[path]!.filter((r) => matches(r, url.searchParams)).map((r) => project(r, url.searchParams.get('select') ?? '*'));
     body = single ? (hits[0] ?? null) : hits;
   }
-  return new Response(JSON.stringify(body), { status: method === 'POST' ? 201 : 200, headers: { 'content-type': 'application/json' } });
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  // Like PostgREST: one window of a list, and how many rows there are when the reader asks.
+  if (method === 'GET' && Array.isArray(body)) {
+    const total = body.length;
+    const from = Number(url.searchParams.get('offset') ?? 0);
+    body = body.slice(from, from + Number(url.searchParams.get('limit') ?? 1000));
+    const given = (body as unknown[]).length;
+    if (new Headers(init?.headers).get('prefer')?.includes('count=exact')) headers['content-range'] = `${given ? `${from}-${from + given - 1}` : '*'}/${total}`;
+  }
+  return new Response(JSON.stringify(body), { status: method === 'POST' ? 201 : 200, headers });
 }) as typeof fetch;
 
 /** A stable fingerprint of what a view returned — so a run can be compared with another tree's. */
@@ -294,14 +320,34 @@ function propIn(node: unknown, key: string, seen = new WeakSet<object>()): unkno
   return undefined;
 }
 
-type ViewReport = { depth: number; calls: number; ms: number; outcome: string; facts?: Record<string, unknown> };
+/** Every word in a drawn tree — so a test can tell the pass from "open this from your invitation". */
+function words(node: unknown): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(words).join(' ');
+  const kids = (node as { props?: { children?: unknown } } | null)?.props?.children;
+  return kids === undefined ? '' : words(kids);
+}
+/** `forgot` — how many of the event's live answers were dropped before the measured run (see `forgetLiveAnswers`). */
+type ViewReport = { depth: number; calls: number; ms: number; outcome: string; forgot: number; facts?: Record<string, unknown> };
+/**
+ * The event's live answers are remembered for a few seconds (`lib/live-day-cache.ts`), by the wall clock. Whether the
+ * warm run found one was a matter of how long the first run took: a slow runner read find-seat's pulse again and
+ * counted 10 deep, a quick one 8 (2026-12-27). Every run starts with those answers gone, as a guest who opens the page
+ * alone meets it: the deeper case is the one held, never the lucky one. What is remembered for longer stays warm.
+ */
+function forgetLiveAnswers() {
+  let forgot = 0;
+  for (const key of dataCache.keys()) if (key.includes('-live-day,')) forgot += Number(dataCache.delete(key));
+  return forgot;
+}
 async function view(
   run: () => Promise<unknown>,
   facts?: (returned: unknown) => Record<string, unknown>,
 ): Promise<ViewReport> {
-  let report: ViewReport = { depth: 0, calls: 0, ms: 0, outcome: '' };
+  let report: ViewReport = { depth: 0, calls: 0, ms: 0, outcome: '', forgot: 0 };
   for (let round = 0; round < 2; round++) {
     viewMemo = new Map();
+    const forgot = forgetLiveAnswers();
     sent = [];
     const fresh = new AsyncResource('guest-hub-speed.view', { triggerAsyncId: NOTHING });
     knows.set(fresh.asyncId(), 0);
@@ -317,17 +363,34 @@ async function view(
       outcome = `threw ${e.digest ?? e.message}`;
     }
     const ms = Math.round(performance.now() - t0);
-    report = { depth: Math.max(0, ...sent), calls: sent.length, ms, outcome, ...(seen ? { facts: seen } : {}) };
+    report = { depth: Math.max(0, ...sent), calls: sent.length, ms, outcome, forgot, ...(seen ? { facts: seen } : {}) };
   }
   return report;
 }
 
+/**
+ * Draw what a page returned the way React's server does, as far as reads go: every async component is called with its
+ * props, siblings side by side, and what it returns is drawn in turn. `through` names the plain components to look
+ * inside of; any other (a client component, a picture) is left as handed over.
+ */
+async function drawn(node: unknown, through: ReadonlySet<string>): Promise<unknown> {
+  if (!node || typeof node !== 'object') return node;
+  if (Array.isArray(node)) return Promise.all(node.map((n) => drawn(n, through)));
+  const el = node as { type?: unknown; props?: Record<string, unknown> };
+  if (!el.props || typeof el.props !== 'object') return node;
+  if (typeof el.type === 'function' && (el.type.constructor.name === 'AsyncFunction' || through.has(el.type.name)))
+    return drawn(await (el.type as (p: unknown) => unknown)(el.props), through);
+  const slots = await Promise.all(Object.entries(el.props).map(async ([k, v]) => [k, await drawn(v, through)] as const));
+  return { ...el, props: Object.fromEntries(slots) };
+}
+
 async function main() {
-  const { setGuestSession } = await import('@/lib/guest-session');
+  const { setGuestSession, forgetRecentGuestSessionChecksForTest, guestSessionTokenStillCurrent } = await import('@/lib/guest-session');
   const { GET } = await import('@/app/[slug]/redeem/route');
   const { NextRequest } = await import('next/server');
   const findSeat = (await import('@/app/[slug]/find-seat/page')).default as (p: unknown) => Promise<unknown>;
   const hubPage = (await import('@/app/[slug]/page')).default as (p: unknown) => Promise<unknown>;
+  const seatPass = (await import('@/app/[slug]/seat/page')).default as (p: unknown) => Promise<unknown>;
   const L = await import('@/app/[slug]/_lib/loaders');
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const { startAhead } = await import('@/lib/start-ahead');
@@ -363,6 +426,12 @@ async function main() {
     return body.type(body.props);
   };
 
+  const seat = (search: Record<string, string>, signedIn: boolean) => async () => {
+    if (signedIn) holdingThePass();
+    else jar.clear();
+    return drawn(await seatPass({ params: Promise.resolve({ slug: SLUG }), searchParams: Promise.resolve(search) }), new Set(['SeatPassShell', 'SeatCouldNotLoad', 'PromptCard', 'SeatsShowOnTheDay', 'PublicTableView']));
+  };
+
   const out = {
     redeem: await view(async () => {
       jar.clear();
@@ -393,8 +462,98 @@ async function main() {
       const schedule = startAhead(startAhead(L.loadLiveLayer(admin, event, 'live')).then((layer) => layer.scheduleBlocks));
       return L.loadGuestContext(admin, event, { event_id: EVENT_ID, guest_id: GUEST_ID, qr_token: TOKEN } as never, 'live', SLUG, schedule);
     }),
+    seatPass: await view(seat({}, true), (page) => ({ said: words(page) })),
+    seatTable: await view(seat({ t: TABLE_TOKEN }, false), (page) => ({ said: words(page) })),
   };
-  process.stdout.write(`GUEST_HUB_SPEED ${JSON.stringify(out)}\n`);
+  /* ── The seat pass, answer by answer ── one world changed at a time, asked with nothing remembered; what is said, the
+     whole drawn tree's fingerprint, and whether anything about a seat is in the tree or the log. */
+  const SEAT_WORDS = ['Table 1', 'table_label', '"t1"', 'seat_number', 'Ben'];
+  const answer = async (search: Record<string, string>, signedIn: boolean, change: () => void, refusedTables: string[] = [], passJustSeen = false) => {
+    const kept = structuredClone(STORE);
+    const logged: string[] = [];
+    const { log, warn, error } = console;
+    console.log = console.warn = console.error = (...a: unknown[]) => void logged.push(a.map((x) => (x instanceof Error ? x.message : typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
+    try {
+      dataCache.clear();
+      viewMemo = new Map();
+      forgetRecentGuestSessionChecksForTest();
+      if (passJustSeen) await guestSessionTokenStillCurrent(GUEST_ID, TOKEN); // a render remembers a good pass for 30 s
+      viewMemo = new Map();
+      change();
+      seatAsked = false;
+      firstReadAt = 0;
+      refused = new Set(refusedTables);
+      let page: unknown;
+      let threw: string | null = null;
+      try {
+        page = await seat(search, signedIn)();
+      } catch (e) {
+        threw = (e as { digest?: string; message?: string }).digest ?? (e as Error).message;
+      }
+      await new Promise((r) => setTimeout(r, 5 * LAT + JITTER)); // a read started ahead may still be answering
+      const tree = JSON.stringify(plain(page));
+      const baseline = propIn(page, 'pulse') as { renderedAt: string } | undefined;
+      return {
+        outcome: threw ? `threw ${threw}` : outcomeOf(page),
+        said: words(page).replace(/\s+/g, ' ').trim(),
+        /* Does the refresher count from the page's start (true), or from later (false)? null — none is mounted. */
+        began: baseline ? Date.parse(baseline.renderedAt) <= firstReadAt : null,
+        seatAsked,
+        seatInTree: SEAT_WORDS.filter((w) => (tree ?? '').includes(w)),
+        seatInLog: SEAT_WORDS.filter((w) => logged.join('\n').includes(w)),
+      };
+    } finally {
+      Object.assign(console, { log, warn, error });
+      refused = new Set();
+      for (const k of Object.keys(STORE)) if (!(k in kept)) delete STORE[k];
+      Object.assign(STORE, kept);
+      dataCache.clear();
+    }
+  };
+  const nothing = () => {};
+  const guest = (id: string) => STORE.guests!.find((g) => g.guest_id === id)!;
+  const draft = () => void (STORE.events![0]!.event_date = '2099-12-18');
+  const elsewhere = () => {
+    STORE.guests!.push({ ...guest(GUEST_ID), guest_id: '00000000-0000-4000-8000-0000000000c3', event_id: OTHER_EVENT_ID, qr_token: OTHER_TOKEN });
+    STORE.event_tables!.push({ ...STORE.event_tables![0]!, table_id: 't9', event_id: OTHER_EVENT_ID, qr_token: OTHER_TABLE_TOKEN });
+  };
+  const answers = {
+    pass: await answer({}, true, nothing),
+    passAlone: await answer({}, true, () => void (STORE.guests = STORE.guests!.filter((g) => g.guest_id !== PLUS_ONE_ID))),
+    passArrived: await answer({}, true, () => void (STORE.guest_checkins = [{ event_id: EVENT_ID, guest_id: GUEST_ID, checked_in_at: `${today}T08:00:00Z` }])),
+    passNotSeated: await answer({}, true, () => void (STORE.event_seat_assignments = [])),
+    passNoTables: await answer({}, true, () => void (STORE.event_tables = [])),
+    passDeclined: await answer({}, true, () => void (guest(GUEST_ID).rsvp_status = 'declined')),
+    passDraft: await answer({}, true, draft),
+    passEarly: await answer({}, true, () => (draft(), void (STORE.event_floor_plan = [{ event_id: EVENT_ID, published_at: '2026-01-01T00:00:00Z' }]))),
+    passHidden: await answer({}, true, () => void (STORE.invitation_widgets = [HIDDEN_SEAT])),
+    passRemovedGuest: await answer({}, true, () => void (guest(GUEST_ID).deleted_at = '2026-01-01T00:00:00Z')),
+    passRemovedJustNow: await answer({}, true, () => void (guest(GUEST_ID).deleted_at = '2026-01-01T00:00:00Z'), [], true),
+    passEnded: await answer({}, true, () => void (guest(GUEST_ID).qr_token = 'qr0harness0token00000000000000zz')),
+    noPass: await answer({}, false, nothing),
+    noEvent: await answer({}, true, () => void (STORE.events = [])),
+    sign: await answer({ t: TABLE_TOKEN }, false, nothing),
+    signDraft: await answer({ t: TABLE_TOKEN }, false, draft),
+    signHidden: await answer({ t: TABLE_TOKEN }, false, () => void (STORE.invitation_widgets = [HIDDEN_SEAT])),
+    signEmpty: await answer({ t: TABLE_TOKEN }, false, () => void (STORE.event_seat_assignments = [])),
+    personalCode: await answer({ t: TOKEN }, false, nothing),
+    removedGuestCode: await answer({ t: TOKEN }, false, () => void (guest(GUEST_ID).deleted_at = '2026-01-01T00:00:00Z')),
+    wrongCode: await answer({ t: 'nothing-at-all' }, true, nothing),
+    otherEventGuestCode: await answer({ t: OTHER_TOKEN }, true, elsewhere),
+    otherEventTableCode: await answer({ t: OTHER_TABLE_TOKEN }, true, elsewhere),
+    passCheckinRefused: await answer({}, true, nothing, ['guest_checkins']),
+    passSeatRefused: await answer({}, true, nothing, ['event_seat_assignments?table_id,seat_number']),
+    passTablesRefused: await answer({}, true, nothing, ['event_tables']),
+    passGuestRefused: await answer({}, true, nothing, ['guests?guest_id,first_name,last_name,event_id,rsvp_status']),
+    passRoomRefused: await answer({}, true, nothing, ['event_floor_plan?entrance_enabled,entrance_x,entrance_y', 'event_floor_plan?venue_width_m,venue_length_m', 'events?venue_entrance_x,venue_entrance_y']),
+    passRuleRefused: await answer({}, true, nothing, ['event_floor_plan?published_at']),
+    draftTablesRefused: await answer({}, true, draft, ['event_tables']),
+    signSeatsRefused: await answer({ t: TABLE_TOKEN }, false, nothing, ['event_seat_assignments?guest_id,seat_number']),
+    signGuestsRefused: await answer({ t: TABLE_TOKEN }, false, nothing, ['guests?guest_id,first_name,last_name']),
+    codeRefused: await answer({ t: TABLE_TOKEN }, false, nothing, ['event_tables?table_id,table_label,event_id']),
+    signRuleRefused: await answer({ t: TABLE_TOKEN }, false, nothing, ['event_floor_plan?published_at']),
+  };
+  process.stdout.write(`GUEST_HUB_SPEED ${JSON.stringify({ ...out, answers })}\n`);
 }
 
 main().then(

@@ -97,7 +97,7 @@ test('(3) the action cannot touch another user’s row', () => {
   assert.match(body, /const guestId = seatRead\.seat\.guestId;/);
   assert.doesNotMatch(body, /formData/);
   // It re-checks host and day on the server.
-  assert.match(body, /isSignedInEventHost\(eventId\)/);
+  assert.match(body, /standingOnEvent\(admin, userId, eventId\)[\s\S]*?isHost: standing !== null/);
   assert.match(body, /leaveIsOffered\(/);
   // Every write is pinned to them.
   assert.match(body, /\.or\(`guest_id\.eq\.\$\{guestId\},plus_one_of_guest_id\.eq\.\$\{guestId\}`\)/);

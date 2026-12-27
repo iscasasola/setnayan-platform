@@ -55,7 +55,7 @@ test('the deposit is ONE state, and a refused read is never "due"', () => {
     // an acknowledgement outranks a stale refusal
     [{ deposit_recorded_at: T, deposit_acknowledged_at: T, deposit_declined_at: T }, 'confirmed'],
   ];
-  for (const [row, want] of cases) assert.equal(depositStepOf(row), want, JSON.stringify(row));
+  for (const [row, want] of cases) assert.equal(depositStepOf(row, false), want, JSON.stringify(row));
   assert.equal(cases.length, 6, 'ran every case');
 
   assert.equal(depositNeedsAction('due'), true);
@@ -168,7 +168,7 @@ test('the deposit card shows the supplier’s methods FIRST, then "Record paymen
     card,
     /const payDue = \(owed && firstPaymentOffered\) \|\| later !== null \|\| \(notDueYet !== null && earlyOpen\);/,
   );
-  assert.match(card, /\{payDue \? \(/, 'the pay step is not gated on what is owed');
+  assert.match(card, /\{payDue && !readOnly \? \(/, 'the pay step is not gated on what is owed');
   // Exactly one pay sheet in the card.
   assert.equal(card.split('<VendorDirectPay').length - 1, 1);
   // …and it is still handed the supplier's methods. Asserted separately, so
@@ -211,7 +211,9 @@ test('after Lock, the couple has a next step on the Vendors page', () => {
   assert.match(list, /if \(state === 'to_pay'\) return args\.payHref \?\? routes\.dashboard\.vendors\.workspace\(eventId, v\.vendorId\);/);
   const page = read(VENDORS_PAGE);
   assert.match(page, /teamRowList\.flatMap\(\(r\) => \(r\.action\?\.kind === 'pay' \? \[\[r\.vendorId, r\.action\.href\]/, 'My list’s Pay is its own derivation');
-  assert.match(page, /depositStep: depositStepByVendorId\.get\(row\.vendor_id\) \?\? null/, 'the page never passes the deposit step');
+  assert.match(page, /const depositStep = depositStepByVendorId\.get\(row\.vendor_id\) \?\? null/);
+  // …said as unread when it could not be checked whether a row is a line of a booked package.
+  assert.match(page, /depositStep: packageParts === null && [^\n]* \? 'unknown' : depositStep,/, 'the page never passes the deposit step');
   assert.match(page, /filter\(\(v\) => v\.status === 'contracted'\)/, 'the deposit ask widened past contracted');
 });
 

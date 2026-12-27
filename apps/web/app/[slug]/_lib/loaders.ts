@@ -9,6 +9,7 @@
 // The benefit is PER-REQUEST dedup + orchestrator shrinkage, NOT cross-route
 // sharing — do NOT import these loaders from other routes (`cache()` scopes to
 import { loadYourSeatPicture } from '@/lib/your-seat-picture.server';
+import { readWhole } from '@/lib/read-whole';
 import { venueSceneUrl } from '@/lib/your-seat-room';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { shownTableRows } from '@/lib/table-auto-name.server';
@@ -34,9 +35,10 @@ import { cache } from 'react';
 import { linkedProfileNamesForEvent } from '@/lib/linked-profile-names';
 import { wearProfileNames } from '@/lib/formal-name';
 import { resolveAlbumDoor } from './album-door.server';
-import { HOST_MEMBER_TYPES } from './host-scope';
+import { opensTheHostsPages, standingOnEvent } from '@/lib/events';
 import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { noteEventStamp, rememberedEventRead } from '@/lib/event-shared-reads';
 import { startAhead } from '@/lib/start-ahead';
 import { askedOnce } from '@/lib/request-once';
@@ -284,7 +286,7 @@ export const loadEventShell = cache(async (slug: string) => {
   const admin = createAdminClient();
   const { data, error } = await readEventShellRow(admin, slug, () =>
     theOneEventRead(admin, slug).select(
-      'event_id, public_id, display_name, event_date, event_end_date, cleared_at, event_date_precision, venue_name, venue_address, venue_latitude, venue_longitude, event_type, ceremony_type, secondary_ceremony_type, gender_separation, slug, monogram_text, monogram_color, monogram_style, monogram_font_key, monogram_frame_key, monogram_motion_key, monogram_custom_svg, monogram_uploaded_svg, monogram_studio_config, photo_moments_config, landing_page_visibility, scheduled_launch_at, dress_code_config, landing_page_hero_image_url, special_message, what_to_bring, our_photos, landing_page_hero_video_r2_key, site_bg_music_enabled, site_bg_music_r2_key, role_palette, site_art_direction, invite_theme, site_bg_color, site_button_color, site_button_style, site_roles, site_font_key, site_magic_traveller, love_story, wax_seal_config, std_reveal_template, std_reveal_effects, reveal_stages, std_invitation_launch_date, std_theme, std_background, std_media, std_film_venue_name, std_film_venue_city, std_film_ceremony_name, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude, std_film_accent_hex, is_sample, live_media_public, website_open_browse, launch_mode, manual_phase, guest_list_edit_deadline, guest_count_locked_at, rsvp_ask_config, style_preferences, ticket_url, logo_wanted, gifts_on, date_candidates',
+      'event_id, public_id, display_name, event_date, event_end_date, cleared_at, event_date_precision, venue_name, venue_address, venue_latitude, venue_longitude, event_type, ceremony_type, secondary_ceremony_type, gender_separation, slug, monogram_text, monogram_color, monogram_style, monogram_font_key, monogram_frame_key, monogram_motion_key, monogram_custom_svg, monogram_uploaded_svg, monogram_studio_config, photo_moments_config, landing_page_visibility, scheduled_launch_at, dress_code_config, landing_page_hero_image_url, special_message, what_to_bring, our_photos, landing_page_hero_video_r2_key, site_bg_music_enabled, site_bg_music_r2_key, role_palette, site_art_direction, invite_theme, site_bg_color, site_button_color, site_button_style, site_roles, site_font_key, site_magic_traveller, love_story, wax_seal_config, std_reveal_template, std_reveal_effects, reveal_stages, std_invitation_launch_date, std_theme, std_background, std_media, std_film_venue_name, std_film_venue_city, std_film_ceremony_name, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude, std_film_accent_hex, is_sample, live_media_public, website_open_browse, launch_mode, manual_phase, guest_list_edit_deadline, guest_count_locked_at, rsvp_ask_config, style_preferences, ticket_url, logo_wanted, papic_uploads_open, gifts_on, date_candidates',
     ),
   );
   // A FAILED READ IS NOT A MISSING EVENT (2026-08-05).
@@ -542,28 +544,19 @@ export const loadCoupleMembership = cache(
   },
 );
 
-export const loadHostMembership = cache(
-  async (admin: AdminClient, eventId: string, userId: string): Promise<boolean> => {
-    const [{ data: memberRow }, { data: moderatorRow }] = await Promise.all([
-      admin
-        .from('event_members')
-        .select('member_type')
-        .eq('event_id', eventId)
-        .eq('user_id', userId)
-        .in('member_type', [...HOST_MEMBER_TYPES])
-        .maybeSingle(),
-      admin
-        .from('event_moderators')
-        .select('moderator_id')
-        .eq('event_id', eventId)
-        .eq('user_id', userId)
-        .not('accepted_at', 'is', null)
-        .is('removed_at', null)
-        .maybeSingle(),
-    ]);
-    return Boolean(memberRow) || Boolean(moderatorRow);
-  },
-);
+/** One read of the person's standing per request (`standingOnEvent`, lib/events.ts), whoever asks. */
+const loadStanding = cache((admin: AdminClient, eventId: string, userId: string) => standingOnEvent(admin, userId, eventId));
+
+/**
+ * The hosts' own look at their page: a host, or a seat whose Event Hub part is open. `userId` is the signed-in person;
+ * the part is asked as them, so this one is not `cache()`d (the hard rule above) — a host never reaches that question.
+ */
+export const loadHostMembership = async (admin: AdminClient, eventId: string, userId: string): Promise<boolean> =>
+  opensTheHostsPages(createClient, eventId, await loadStanding(admin, eventId, userId));
+
+/** On the event's team at all, whatever their seat opens: their own looks are not visitors, and they never leave as a guest. */
+export const loadTeamMembership = async (admin: AdminClient, eventId: string, userId: string): Promise<boolean> =>
+  (await loadStanding(admin, eventId, userId)) !== null;
 
 /**
  * 💾 THE HOST'S DRAFT — for the Event Hub Maker's own preview, never a guest's.
@@ -577,12 +570,10 @@ export const loadHostMembership = cache(
  * readers share are never mutated). Every guest request skips this entirely, so
  * guest HTML is unchanged byte-for-byte.
  */
-export const loadHostPreviewDraft = cache(
-  async (admin: AdminClient, eventId: string, userId: string): Promise<HubDraft | null> => {
-    if (!(await loadHostMembership(admin, eventId, userId))) return null;
-    return readHubDraftForHostPreview(admin, eventId);
-  },
-);
+export const loadHostPreviewDraft = async (admin: AdminClient, eventId: string, userId: string): Promise<HubDraft | null> =>
+  (await loadHostMembership(admin, eventId, userId)) ? loadDraftOnce(admin, eventId) : null;
+
+const loadDraftOnce = cache((admin: AdminClient, eventId: string) => readHubDraftForHostPreview(admin, eventId));
 
 /**
  * ⛔ `loadVendorBooking` USED TO LIVE HERE AND HAS MOVED to
@@ -974,7 +965,7 @@ export const loadMedia = cache(
 );
 
 /** The public schedule — asked once the one platform switch its filter turns on has answered. */
-async function readPublicSchedule(
+export async function readPublicSchedule(
   admin: AdminClient,
   eventId: string,
 ): Promise<{ scheduleBlocks: ScheduleBlockRow[]; scheduleUnreadable: boolean }> {
@@ -2424,7 +2415,7 @@ export const loadEntourage = cache(
     const printsLiveMarch = !marchSteps?.length;
     const roleNamesAhead = printsLiveMarch ? startAhead(loadEventRoleNames(admin, eventId)) : null;
     const nameStyleAhead = printsLiveMarch && !nameStyle ? startAhead(loadEventNameStyle(admin, eventId)) : null;
-    const { data, error } = await admin
+    const { data, error } = await readWhole(() => admin
       .from('guests')
       /*
         🔑 THE FIVE NAME PARTS, NOT TWO. `name_prefix` / `middle_name` /
@@ -2434,7 +2425,7 @@ export const loadEntourage = cache(
       */
       // + who is a real COUPLE (owner 2026-09-30): walking together alone prints both full names.
       // (the couple fields carry `represented_by_guest_id` — "… (represented by …)", owner 2026-10-27)
-      .select(`${ENTOURAGE_COLUMNS}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`)
+      .select(`${ENTOURAGE_COLUMNS}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`, { count: 'exact' })
       .eq('event_id', eventId)
       /*
         🔴 A GUEST THE COUPLE REMOVED IS NOT ON THE INVITATION.
@@ -2460,7 +2451,9 @@ export const loadEntourage = cache(
         alone dropped exactly the people the couple went out of their way to
         mark, and the page would have looked correct while doing it.
       */
-      .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`);
+      .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`)
+      // The printed order is `comparePrinted`'s. This one only holds the pages apart, by a column the stamp watches — so the read stays remembered.
+      .order('guest_id'));
     if (error) {
       logQueryError('loadEntourage', error, { event_id: eventId }, 'graceful_degrade');
       return [];
@@ -2516,14 +2509,15 @@ export const loadMarch = cache(
   ): Promise<{ walking: EntourageGroup[]; out: EntourageGroup[] | null; unread?: true }> => {
     const roles = MARCH_ROLES;
     const [guestRes, trayRes, ownRes, linked] = await Promise.all([
-      admin
+      readWhole(() => admin
         .from('guests')
         // + the parent fields (gender, attire): a parent told by them reads "Mother of the Groom" on the march too, as on every print.
         // + 🏷 the walk row's own group (`MARCH_GUEST_FIELDS`) — the march only; a print never asks it.
-        .select(`${MARCH_GUEST_FIELDS}, side, ${ENTOURAGE_PARENT_FIELDS}`)
+        .select(`${MARCH_GUEST_FIELDS}, side, ${ENTOURAGE_PARENT_FIELDS}`, { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
-        .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`),
+        .or(`role.in.(${roles.join(',')}),extra_roles.ov.{${roles.join(',')}}`)
+        .order('guest_id')),
       admin.from('march_not_walking').select('guest_id').eq('event_id', eventId),
       /* 🏷 The couple's own march groups (owner 2026-10-29). Unread is never "none": a march drawn without them would put
          their walkers back in their role sections — a different march — so it is said like an unread march. */

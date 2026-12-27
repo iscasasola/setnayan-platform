@@ -13,6 +13,7 @@ import { readEventHubToolServices } from '@/lib/event-hub-tool-services.server';
 import { hubToolCard } from './_components/hub-tool-cards';
 import { needsHidesStage, needsHidesStudioTile, needsLandingStage } from '@/lib/event-needs';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
+import { getHostUserId } from '@/lib/host-gate';
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
 import { guestsMaySeeSeatsFor } from '@/lib/guests-may-see-seats';
@@ -124,6 +125,7 @@ import { loadPassGuestNames, loadQrGuestNames, loadSeatedGuestNames, loadVipTabl
 import { printPreviewVersion } from '@/lib/print-preview-cache';
 import { printDraftOf } from '@/lib/ceremony-time';
 import { updateSpecialMessage } from '../website/special-message/actions';
+import { egiftMethodsRefusal } from '../pabuya/egift-methods-gate.server';
 import { fetchEgiftMethods, isPabuyaPublicRouteEnabled, readEgiftMethods } from '@/lib/egift';
 import { readStudioWishList } from '@/lib/wish-list.server';
 import { HubSavesImmediately } from '../website/_components/hub-draft-field';
@@ -892,6 +894,13 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   */
   const budgetOn = surfaceEnabled(await resolveProfileByEvent(eventId), 'budget');
 
+  /* 🖨 Somebody working for the hosts has the prints as files to save (`../prints/page.tsx`); the couple reach them from the Maker. */
+  const savesPrints =
+    websiteOn &&
+    (membership as { member_type?: string | null } | null)?.member_type !== 'couple' &&
+    (await needsRead).hubDetails &&
+    (await getHostUserId(eventId)) !== null;
+
   const setOnce: Array<{ key: string; label: string; hint: string; href: string }> = [
     { key: 'editor', label: 'The page itself', hint: 'Copy, photos, colours, music', href: `${base}/website/editor` },
     { key: 'story', label: 'The story', hint: 'Chapters, guest columns, the album', href: `${base}/story` },
@@ -930,6 +939,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     ...(websiteOn
       ? [{ key: 'pabuya', label: 'E-Gifts', hint: 'Your own GCash, Maya or bank account', href: `${base}/pabuya` }]
       : []),
+    ...(savesPrints ? [{ key: 'prints', label: 'Prints', hint: 'Invitations, signs, lists and tickets to save', href: printsPageHref(eventId) }] : []),
   ];
 
   const phaseTitle =
@@ -949,7 +959,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   */
   const memberType = (membership as { member_type?: string | null } | null)?.member_type;
   const hasWork = makerHasWork(memberType, websiteOn);
-  /* 🖨 Prints is the couple's work, as the Studio tile was: a viewer with nothing to make is sent to the event's Home. */
+  /* 🖨 The Maker drawn on Prints is the couple's; a working coordinator got her own list before this (`../prints/page.tsx`). */
   if (printsPage && !hasWork) redirect(`/dashboard/${eventId}`);
 
   /* First visit = ONE quiet line on the canvas, "Tap anything to change it"
@@ -1275,6 +1285,8 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     roleNamesRead = startAhead(loadRoleNames(supabase, eventId, 'LaunchPage.roleNames'));
     /* 🎁 Started beside the reads below, awaited where the E-Gifts field is built. */
     const egiftAllP = readEgiftMethods(supabase, eventId);
+    /* 🎁 A coordinator opens the Maker too: the ways to give are changed here by the seats the E-Gifts page lets change them. */
+    const egiftReadOnlyP = startAhead(egiftMethodsRefusal(eventId));
     /* 🎁 The wish list (owner 2026-10-08) — read through the couple's own client (hosts-only under RLS); Studio draws it. */
     const wishListP = readStudioWishList(supabase, eventId);
     /* ⚡ A query builder only leaves when it is awaited, so this one is started here (it used to leave at its await). */
@@ -1311,7 +1323,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     const [printEvent, printPro, rsvpHosts, printParents, egifts, printInputs, sampleVersion, feelRes, storyLiveRes, scheduleRes, announceOn] = await Promise.all([
       printEventP,
       printOwnsPro(eventId),
-      readRsvpHosts(eventId),
+      printEventP.then((e) => readRsvpHosts(eventId, parsePrintDetails(e?.print_details ?? null).rsvp)),
       parentGuestsForEvent(eventId),
       fetchEgiftMethods(printAdmin, eventId, { enabledOnly: true }),
       // ⚡ What the print previews are drawn from, hashed — their cache key.
@@ -1502,6 +1514,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
           <HubSavesImmediately />
           <PabuyaManager
             eventId={eventId}
+            readOnlyWhy={await egiftReadOnlyP}
             /* The preview's heading reads "E-Gifts for <the organizer word>" here — this
                page reads no name it does not need (`the-controller-wires-what-it-measured`). */
             coupleName={null}
@@ -1561,6 +1574,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
         passGuests: (await passGuestsP) ?? undefined,
         qrGuests: await qrGuestsP,
         seatedGuests: await seatedGuestsP,
+        seatsNotGiven: isDelegateWithoutArea(viewer, 'seat_plan'),
         /* 🏕 The seating pack's remembered Fold ▾ (`print_details.seating_fold`) — the same stored value, no read added. */
         seatingFold: stored.seatingFold ?? 'flat',
         vipTables: await vipTablesP,
@@ -1865,7 +1879,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
       /* 🧭 STUDIO — Info's Your Event Hub facts and What to bring, E-Gifts' methods. A
          refused read is said by the form, never a guessed "Private" or an empty gift list. */
       const studioDetails = await (async () => {
-        const [hubRes, gifts, missing, wishList] = await Promise.all([studioHubP, egiftAllP, studioMissingP, wishListP]);
+        const [hubRes, gifts, missing, wishList, egiftsReadOnlyWhy] = await Promise.all([studioHubP, egiftAllP, studioMissingP, wishListP, egiftReadOnlyP]);
         const [fieldsRes, heroRes] = missing;
         if (fieldsRes?.error) logQueryError('LaunchPage.studioMissingFields', fieldsRes.error, { event_id: eventId }, 'graceful_degrade');
         if (heroRes?.error) logQueryError('LaunchPage.studioMainGround', heroRes.error, { event_id: eventId }, 'graceful_degrade');
@@ -1910,6 +1924,8 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
                 qrDisplayUrl: m.qrDisplayUrl,
               }))
             : null,
+          egiftsReadOnlyWhy,
+          mayTypeRegistry: (membership as { member_type?: string | null } | null)?.member_type === 'couple',
           photosHeading,
           whatToBring:
             'what_to_bring' in draftedEvents

@@ -23,9 +23,9 @@ type Call = { kind: string; name: string };
 function fakeClient(calls: Call[]) {
   const guests = [{ role: 'principal_sponsor', extra_roles: null }, { role: null, extra_roles: null }];
   const chain = (table: string) => {
-    const result = table === 'guests' ? { data: guests, error: null } : { data: { role_names: null }, error: null };
+    const result = table === 'guests' ? { data: guests, error: null, count: guests.length } : { data: { role_names: null }, error: null };
     const q: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'is', 'in', 'order', 'limit']) q[m] = () => q;
+    for (const m of ['select', 'eq', 'is', 'in', 'order', 'range', 'limit']) q[m] = () => q;
     for (const m of ['insert', 'upsert', 'update', 'delete']) {
       q[m] = () => {
         calls.push({ kind: 'write', name: `${table}.${m}` });

@@ -146,6 +146,20 @@ test('every draft kind maps to a plain "Place · What" label', () => {
   assert.match(hubDraftChangePlace(canvas, LIVE).what, /Animation/);
 });
 
+test('the ceremony time is named in the event type\'s own words, as its box reads (owner 2026-12-26)', () => {
+  const said = (eventType: string | null | undefined) => hubDraftChangeLines(DRAFT, { ...LIVE, eventType }, true).map(text);
+  assert.ok(said(undefined).includes('Event Details · Ceremony time'), 'a wedding lost its words');
+  assert.ok(said('wedding').includes('Event Details · Ceremony time'));
+  assert.ok(said('christening').includes('Event Details · Baptism time'), said('christening').join(' | '));
+  assert.ok(said('wake').includes('Event Details · Funeral service time'), said('wake').join(' | '));
+  // A debut has no box, so a ceremony time is drafted only for a ceremony the host scheduled — named plainly.
+  assert.ok(said('debut').includes('Event Details · Ceremony time'));
+  // …and the readers that fill the sheet carry the type to it.
+  const store = stripComments(readFileSync(join(__dirname, '..', '..', '..', '..', '..', 'lib', 'hub-draft-store.ts'), 'utf8'));
+  assert.match(store, /'slug', 'event_type'\]/);
+  assert.match(store, /eventType: typeof liveType === 'string' \? liveType : null/);
+});
+
 /* ═════════════════════════ 3 · mounted: eight lines, + N more, ◆, no write ═══ */
 
 const LINES: HubDraftChangeLine[] = Array.from({ length: 11 }, (_, i) => ({

@@ -33,6 +33,28 @@ export async function lockedSeatGuests(supabase: Db, eventId: string, guestIds: 
   return (data ?? []).map((r) => (r as { guest_id: string }).guest_id);
 }
 
+/**
+ * 🙅 The guests among `guestIds` who DECLINED and hold no seat: they are never seated. Declining frees the seat in the
+ * database (`free_seat_on_decline`), but a seat still waiting for Done is not there to free, and Done then seated them
+ * (26 Dec 2026). A role holder who named a stand-in keeps the seat, so they can still be moved. A failed read throws.
+ */
+export async function declinedWithNoSeat(supabase: Db, eventId: string, guestIds: readonly string[]): Promise<Set<string>> {
+  if (guestIds.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from('guests')
+    .select('guest_id')
+    .eq('event_id', eventId)
+    .eq('rsvp_status', 'declined')
+    .in('guest_id', [...guestIds]);
+  if (error) throw new Error(error.message);
+  const out = new Set((data ?? []).map((r) => (r as { guest_id: string }).guest_id));
+  if (out.size === 0) return out;
+  const seats = await supabase.from('event_seat_assignments').select('guest_id').eq('event_id', eventId).in('guest_id', [...out]);
+  if (seats.error) throw new Error(seats.error.message);
+  for (const r of seats.data ?? []) out.delete((r as { guest_id: string }).guest_id);
+  return out;
+}
+
 /** Does any of these tables hold a locked seat? A failed read throws. */
 export async function tablesHoldLockedSeats(supabase: Db, eventId: string, tableIds: readonly string[]): Promise<boolean> {
   if (tableIds.length === 0) return false;

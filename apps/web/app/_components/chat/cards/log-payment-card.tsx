@@ -88,7 +88,7 @@ function LogSteps({
           amount
           value={d.amountPhp ? String(d.amountPhp) : ''}
           empty="₱"
-          openAsk={1}
+          openNow
           onType={(v) => setD((x) => ({ ...x, amountPhp: Number(v.replace(/[^\d.]/g, '')) || null }))}
           onKeep={(v) => setD((x) => ({ ...x, amountPhp: Number(v.replace(/[^\d.]/g, '')) || null }))}
         />
@@ -102,7 +102,7 @@ function LogSteps({
     },
     {
       title: 'Reference number',
-      body: <TypedRow name="Reference" value={d.reference} empty="Add" maxLength={64} openAsk={1} onType={(v) => setD((x) => ({ ...x, reference: v }))} onKeep={(v) => setD((x) => ({ ...x, reference: v }))} />,
+      body: <TypedRow name="Reference" value={d.reference} empty="Add" maxLength={64} openNow onType={(v) => setD((x) => ({ ...x, reference: v }))} onKeep={(v) => setD((x) => ({ ...x, reference: v }))} />,
       ok: ok(2),
     },
     {

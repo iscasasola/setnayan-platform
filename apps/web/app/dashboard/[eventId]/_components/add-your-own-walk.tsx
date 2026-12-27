@@ -78,6 +78,7 @@ import {
   ADD_OWN_STEPS,
   ADD_OWN_SUB,
   ADD_OWN_TITLE,
+  addOwnAskAt,
   addOwnAskedLine,
   addOwnContactError,
   addOwnDoneLine,
@@ -144,6 +145,7 @@ export function AddYourOwnWalk({
   category: openedCategory,
   tile: openedTile = null,
   categoryLabel: openedLabel,
+  categoryGuessed = false,
   categories,
   initialName = '',
   quotedShops = [],
@@ -157,6 +159,8 @@ export function AddYourOwnWalk({
   /** The Suppliers-page row it was opened from — what the add files the card under. */
   tile?: string | null;
   categoryLabel: string;
+  /** The caller had no category to open from, so `category` is only the list's first one, not the hosts' choice. */
+  categoryGuessed?: boolean;
   /** ONLY the categories on the event — the dropdown offers nothing else. */
   categories: ReadonlyArray<AddOwnCategory>;
   /** What the couple had typed in the thumb row's box before pressing ＋. */
@@ -272,11 +276,14 @@ export function AddYourOwnWalk({
   function inquire(shop: MarketplaceVendorSuggestion) {
     if (pending) return;
     setErr(null);
+    // Nobody chose this category: the shop is filed under what it does.
+    const guessed = categoryGuessed && pick === (openedTile ?? openedCategory);
+    const at = addOwnAskAt(shop, { category, tile, label }, guessed ? categories : null);
     start(async () => {
       const done = () =>
-        onDone({ kind: 'asked', name: shop.business_name, category, tile, said: addOwnAskedLine(shop.business_name), whole: true });
+        onDone({ kind: 'asked', name: shop.business_name, category: at.category, tile: at.tile, said: addOwnAskedLine(shop.business_name), whole: true });
       if (standIn) {
-        const res = await standIn.inquire(shop, category).catch(() => ({ ok: false as const, error: 'Could not add them. Nothing changed.' }));
+        const res = await standIn.inquire(shop, at.category).catch(() => ({ ok: false as const, error: 'Could not add them. Nothing changed.' }));
         if (res.ok) done();
         else setErr(res.error);
         return;
@@ -284,8 +291,8 @@ export function AddYourOwnWalk({
       const fd = new FormData();
       fd.set('event_id', eventId);
       fd.set('marketplace_vendor_id', shop.vendor_profile_id);
-      fd.set('category', category);
-      if (tile) fd.set('category_key', tile);
+      fd.set('category', at.category);
+      if (at.tile) fd.set('category_key', at.tile);
       // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
       const attached = await attachMarketplaceVendorToCategory(fd).catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm that saved. Check My list before trying again.' }));
       if (attached.status === 'not_signed_in') {
@@ -313,9 +320,9 @@ export function AddYourOwnWalk({
       onDone({
         kind: 'asked',
         name: shop.business_name,
-        category,
-        tile,
-        said: `${shop.business_name} is under ${label} now, but your ask did not send — press Ask for a quote on their card.`,
+        category: at.category,
+        tile: at.tile,
+        said: `${shop.business_name} is under ${at.label} now, but your ask did not send — press Ask for a quote on their card.`,
         whole: false,
       });
     });

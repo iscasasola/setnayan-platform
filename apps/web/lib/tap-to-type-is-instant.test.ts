@@ -415,7 +415,7 @@ test('7b · Apply merges the one key into the prints’ blob — through the adm
   assert.match(action, /updatePrintDetails\(createAdminClient\(\), eventId, \(now\) => \(\{\s*\.\.\.now,\s*\.\.\.\(nameStyleWrite !== undefined \? \{ nameStyle: nameStyleWrite \} : \{\}\),/, 'every other key of the blob is carried untouched');
   assert.match(action, /if \(!pd\.ok\) \{/, 'a zero-row write is not success');
   assert.ok(
-    action.indexOf('requireHostMembershipOrThrow(eventId, FORBIDDEN)') < action.indexOf('const nameStyleWrite'),
+    action.indexOf('requireActingSeatOrThrow(eventId, FORBIDDEN)') < action.indexOf('const nameStyleWrite'),
     'the host check runs first',
   );
   // The host's canvas and Details read the drafted style, never a guest.

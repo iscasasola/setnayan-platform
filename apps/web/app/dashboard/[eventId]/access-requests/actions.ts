@@ -332,7 +332,7 @@ async function answerClaimAccess(
     try {
       const read = await admin.from('events').select('display_name, event_type, event_date').eq('event_id', eventId).maybeSingle();
       ev = (read.data as EventFacts | null) ?? null;
-      const notice = claimAnswerNotice({ approved: approve, eventId, eventName: ev?.display_name ?? null });
+      const notice = claimAnswerNotice({ approved: approve, booked: result.booked === true, eventId, eventName: ev?.display_name ?? null });
       await emitNotification({ userId: ask.requester_user_id, type: 'claim_access_answered', eventId, ...notice });
     } catch (e) {
       console.error('[access-requests] claim answer notice failed:', e);

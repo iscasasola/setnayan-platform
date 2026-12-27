@@ -15,6 +15,7 @@ import { isUuid } from '@/lib/is-uuid';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { guestListFileName } from '@/lib/guest-export-file';
 import { guestListWorkbook, workbookTables, XLSX_MIME } from '@/lib/guest-export-workbook';
+import { seatPlanWithheld } from '@/lib/guest-names-not-given';
 import { withDisplayNames } from '@/lib/table-auto-name';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
 
@@ -77,7 +78,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ eventId: strin
 
   const hasSides = eventHasSides(resolveRoleSet(roleSetKey));
   let tableByGuest: Record<string, string> | null = null;
-  if (assignmentsRead.measured && tablesRead.measured) {
+  // 🪑 Not given the seat plan: both reads come back empty, and a Table column of blanks would take everyone off their seat.
+  const seatPlanNotGiven = seatPlanWithheld(viewer);
+  if (!seatPlanNotGiven && assignmentsRead.measured && tablesRead.measured) {
     const labelOf = new Map(tablesRead.value.map((t) => [t.table_id, t.table_label] as const));
     tableByGuest = {};
     for (const a of assignmentsRead.value) {
@@ -95,7 +98,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ eventId: strin
   const tables = tableByGuest ? workbookTables(tablesRead.measured ? tablesRead.value : []) : null;
   let file: Buffer;
   try {
-    file = await guestListWorkbook(rows, { hasSides, roleNames, tableByGuest, tables });
+    file = await guestListWorkbook(rows, { hasSides, roleNames, tableByGuest, tables, seatPlanNotGiven });
   } catch (e) {
     logQueryError('GuestsExport.workbook', e, { event_id: eventId }, 'graceful_degrade');
     return new NextResponse(

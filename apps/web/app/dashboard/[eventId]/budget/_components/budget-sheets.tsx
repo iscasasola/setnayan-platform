@@ -21,6 +21,7 @@
  * through Suppliers' Pay sheet (`onPay`) — one door (20 Sep, #5717).
  */
 
+import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
 import { manilaDayKey } from '@/lib/manila-clock';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -227,6 +228,7 @@ function SupplierView({
   // say the figure, undated — never "no payments yet" beside "₱105,600 paid".
   const paidWithNoLog = (extras?.payments ?? []).length === 0 && supplier.paidPhp > 0;
   const door = extras?.door ?? 'unknown';
+  const untracked = supplier.status === 'untracked';
 
   return (
     <Frame
@@ -245,7 +247,7 @@ function SupplierView({
         <div>
           <div className={styles.k}>Agreed</div>
           <div className={`${styles.v} ${styles.num}`}>
-            <Peso value={supplier.agreedPhp} />
+            {supplier.noAgreedTotal ? 'Not yet' : <Peso value={supplier.agreedPhp} />}
           </div>
         </div>
         <div>
@@ -257,10 +259,16 @@ function SupplierView({
         <div>
           <div className={styles.k}>Owed</div>
           <div className={`${styles.v} ${styles.vWine} ${styles.num}`}>
-            <Peso value={supplier.owedPhp} />
+            {supplier.noAgreedTotal ? 'Nothing' : <Peso value={supplier.owedPhp} />}
           </div>
         </div>
       </div>
+
+      {supplier.noAgreedTotal ? (
+        <p className={styles.empty} data-budget-no-total="">
+          No agreed total yet, so nothing is owed. Agree on a price with the supplier in chat.
+        </p>
+      ) : null}
 
       {supplier.dues.length > 0 ? (
         <>
@@ -281,8 +289,14 @@ function SupplierView({
         </>
       ) : null}
 
-      <div className={styles.sect}>Paid so far</div>
-      {payments.length === 0 && !paidWithNoLog ? (
+      {untracked ? (
+        <p className={styles.said} data-budget-untracked="">
+          {WORKED_YOUR_EVENT_LINE}
+        </p>
+      ) : (
+        <div className={styles.sect}>Paid so far</div>
+      )}
+      {!untracked && payments.length === 0 && !paidWithNoLog ? (
         <div className={styles.empty}>No payments recorded yet.</div>
       ) : null}
       {paidWithNoLog ? (
@@ -341,7 +355,7 @@ function SupplierView({
         );
       })}
 
-      {door === 'unknown' && canEdit ? (
+      {door === 'unknown' && canEdit && !untracked ? (
         <p className={styles.said} role="status">
           We couldn&rsquo;t check how a payment to {supplier.name} is recorded, so recording one is paused. Refresh to
           try again.
@@ -362,7 +376,7 @@ function SupplierView({
         ) : extras ? (
           <ActionButton tone="info" icon={MessageCircle} label="Chat" href={extras.chat.href} />
         ) : null}
-        {!canEdit || !extras || door === 'unknown' ? null : door === 'amount_to_pay' ? (
+        {untracked || !canEdit || !extras || door === 'unknown' ? null : door === 'amount_to_pay' ? (
           <ActionButton tone="brand" main icon={Check} label="Record a payment" onClick={onPay} data-budget-record-supplier="" />
         ) : (
           <ActionButton tone="brand" main icon={Check} label="Record a payment" onClick={onRecord} data-budget-record-supplier="" />
@@ -404,7 +418,8 @@ function RecordView({
   onClose: () => void;
   onPay: (vendorId: string) => void;
 }) {
-  const suppliers = useMemo(() => list.suppliers ?? [], [list.suppliers]);
+  // 🤝 No payment is recorded against a booking registered after the event.
+  const suppliers = useMemo(() => (list.suppliers ?? []).filter((s) => s.status !== 'untracked'), [list.suppliers]);
   const [forKey, setForKey] = useState<string>(() => initialFor ?? firstDue(suppliers) ?? ELSE);
   const supplier = forKey === ELSE ? null : (suppliers.find((s) => s.vendorId === forKey) ?? null);
   const options = [

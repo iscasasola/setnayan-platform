@@ -338,7 +338,7 @@ test('the card route decides access BEFORE it draws, and needs the guest’s key
   // 🔑 A4-B11 (owner, final check Add 34): the key is the signed session cookie, or — when the page names its event —
   // the seat the signed-in account holds there (`readGuestSessionForPassRoute`, its own seat only).
   assert.match(r, /readGuestSessionForPassRoute\(url\.searchParams\.get\('event'\)\)/, 'the guest key is the signed session cookie or the account’s own seat');
-  assert.match(r, /getHostUserId\(/, 'or a host of the event');
+  assert.match(r, /return maySendInvitations\(eventId\);/, 'or somebody who may send the invitations');
   const gate = r.indexOf('decidePassCardAccess(');
   const refuse = r.indexOf('if (!verdict.allow)');
   const draw = r.indexOf('renderPassCardFor(');
@@ -361,9 +361,9 @@ test('one guest’s card is FREE for the couple — no Pro question on the singl
 
 /* 🎟 The zip is FREE since 2026-10-22 (owner "yes", DECISION_LOG "THE DIGITAL TICKET ZIP IS FREE") — its route is CALLED for a free
    event in `all-in-one-prints-are-pro.test.ts` § 1d; here, the host gate still comes first. */
-test('the zip: hosts only — on the SERVER, before a single card is drawn', () => {
+test('the zip: whoever may send the invitations — on the SERVER, before a single card is drawn', () => {
   const r = src('app/api/guest/pass-card/all/route.ts');
-  const host = r.indexOf('getHostUserId(eventId)');
+  const host = r.indexOf('await maySendInvitations(eventId)');
   const list = r.indexOf('eligiblePassCardGuests(');
   const draw = r.indexOf('renderPassCardFor(');
   assert.ok(host > 0 && list > host && draw > list, 'member → the eligible list → draw');

@@ -31,6 +31,7 @@ import { PaidMark } from '@/app/_components/paid-mark';
 import { routes } from '@/lib/routes';
 import {
   PAYMENT_PROVIDERS,
+  accountNumberProblem,
   classifyPaymentLink,
   type PaymentMethodType,
 } from '@/lib/vendor-payment-methods';
@@ -65,6 +66,8 @@ export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null }:
   const [type, setType] = useState<PaymentMethodType>('bank');
   const [linkDraft, setLinkDraft] = useState('');
   const [provider, setProvider] = useState<string>('BDO');
+  const [accountNumber, setAccountNumber] = useState('');
+  const numberProblem = accountNumberProblem(accountNumber);
 
   if (!open) {
     return (
@@ -79,7 +82,10 @@ export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null }:
     <StayForm
       door="supPayments.addPaymentMethod"
       action={addPaymentMethod}
-      onSaved={() => setOpen(false)}
+      onSaved={() => {
+        setOpen(false);
+        setAccountNumber('');
+      }}
       className="space-y-5 border-t border-[color:var(--m-line)] pt-4"
     >
       {returnTo ? (
@@ -148,11 +154,20 @@ export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null }:
               id="account_number"
               name="account_number"
               required
-              maxLength={64}
+              value={accountNumber}
+              // No maxLength: a pasted number must be refused in words, never cut short.
+              onChange={(e) => setAccountNumber(e.target.value)}
+              aria-invalid={numberProblem ? true : undefined}
+              aria-describedby={numberProblem ? 'account_number_problem' : undefined}
               inputMode="numeric"
               placeholder="0917 000 0000  ·  1234 5678 90"
               className="input-field tabular-nums"
             />
+            {numberProblem ? (
+              <span id="account_number_problem" role="alert" className="block text-sn-md text-terracotta-700">
+                {numberProblem}
+              </span>
+            ) : null}
             <span className="block text-[13px] text-[color:var(--m-slate-2)]">
               Shown to your clients so they can pay you. Double-check it&rsquo;s correct.
             </span>

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { cache } from 'react';
+import { readWhole } from '@/lib/read-whole';
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -411,12 +412,15 @@ async function taggedKeys(
   );
   if (ids.length === 0) return { keys: new Set(), unreadable: idsUnreadable };
 
-  const { data, error } = await supabase
-    .from('photo_tags')
-    .select('source_table, source_id')
-    .in('event_id', ownedEventIds)
-    .in('guest_id', ids)
-    .is('removed_at', null);
+  const { data, error } = await readWhole(() =>
+    supabase
+      .from('photo_tags')
+      .select('source_table, source_id', { count: 'exact' })
+      .in('event_id', ownedEventIds)
+      .in('guest_id', ids)
+      .is('removed_at', null)
+      .order('id'),
+  );
 
   const keys = new Set<string>();
   for (const row of (data ?? []) as Array<{ source_table: string; source_id: string }>) {

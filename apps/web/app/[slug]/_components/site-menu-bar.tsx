@@ -116,10 +116,12 @@ const ICONS: Record<NavSlot['key'], typeof Home> = {
 /** One slot's chrome. `min-w-0` + nowrap + ellipsis because a label that wraps
  *  grows its slot and tilts the whole bar. The label is its OWN block (2026-10-14):
  *  as a bare text node in a centred flex column it could not take an ellipsis, so
- *  "Our Love Story" in a five-tab bar was clipped at BOTH ends ("Dur Love Story"). */
+ *  "Our Love Story" in a five-tab bar was clipped at BOTH ends ("Dur Love Story").
+ *  🔎 LARGE TEXT (27 Dec 2026): the words grow with the reader's setting up to the widest that lets "Memories" stand
+ *  whole in a fifth of the phone — `3.75vw`, above the usual size on every phone. */
 const SLOT =
   'flex h-full flex-col items-center justify-center gap-1 px-0.5 text-center ' +
-  'text-xs font-semibold leading-none tracking-tight ' +
+  'text-[min(0.75rem,3.75vw)] font-semibold leading-none tracking-tight ' +
   'whitespace-nowrap overflow-hidden text-ellipsis transition-colors';
 
 type SiteMenuBarProps = { slots: readonly NavSlot[]; onePage?: boolean };
@@ -367,6 +369,7 @@ function SiteMenuBarAt({ slots, onePage = false, tabParam }: SiteMenuBarProps & 
            is marked. `the-camera-is-lit-only-when-current.test.ts`. */
         <a
           href={cameraHrefWithBack(slot.href, activeKey)}
+          data-ni-tab=""
           aria-current={currentOf(slot.key)}
           className={`${SLOT} ${slot.key === activeKey ? 'text-mulberry' : 'text-ink/65 hover:text-ink'}`}
         >
@@ -413,6 +416,7 @@ function SiteMenuBarAt({ slots, onePage = false, tabParam }: SiteMenuBarProps & 
         ) : (
           <a
             href={isCamera ? cameraHrefWithBack(slot.href, activeKey) : slot.href}
+            data-ni-tab={isCamera ? '' : undefined}
             aria-current={currentOf(slot.key)}
             onClick={isCamera ? undefined : (e) => press(e, slot)}
             className={`${RAIL_SLOT} ${

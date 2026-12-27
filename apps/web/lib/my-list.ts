@@ -16,6 +16,7 @@
  * and "booked" is the bench's own `isBookedView` (`BOOKED_EVENT_VENDOR_STATUSES` underneath). Every rule here is run
  * by `my-list.test.ts`.
  */
+import { WORKED_YOUR_EVENT } from './registered-after';
 import type { ShortlistFolder, ShortlistVendor } from './shortlist-taxonomy';
 import type { SupplierStanding } from './supplier-standing';
 import { isBookedView } from './booked-status';
@@ -98,10 +99,15 @@ export const LIST_WORDS = {
   asked: 'Asked · waiting',
   /** ✍ Live walk M13 (9 Dec 2026): the supplier ACCEPTED the inquiry (`chat_threads.inquiry_status`) — their answer
    *  is said, never "Asked · waiting" as if they had not. */
+  /** A line of a package that was asked for: the ask is the package's. */
+  askedInPackage: (name: string) => `${name} · Asked`,
   askAccepted: 'Said yes · waiting for their quote',
   quoteIn: 'Quote in',
   toPay: 'Pay the reservation fee',
   booked: THREAD_STAGE_LABEL.booked,
+  /** 🤝 Registered after the event (`lib/registered-after.ts`). */
+  worked: WORKED_YOUR_EVENT,
+  leaveReview: 'Leave a review',
   askSet: 'Ask your set for a quote',
   askAll: 'Ask both for a quote',
   noSet: 'Star one per category to build your set.',
@@ -130,9 +136,12 @@ export function listStateOf(args: {
   v: Pick<ShortlistVendor, 'status' | 'threadId'>;
   standing: SupplierStanding | null | undefined;
   payDue: boolean;
+  /** Part of a package that was asked for and not answered: the ask outranks an older quote. */
+  inAskedPackage?: boolean;
 }): ListState {
   if (args.payDue) return 'to_pay';
   if (isBookedView(args.v)) return 'booked';
+  if (args.inAskedPackage) return 'asked';
   if (quotedIn(args.standing)) return 'quote_in';
   if (args.v.threadId) return 'asked';
   return 'not_asked';
@@ -197,6 +206,10 @@ export function buildMyList(args: {
   /** 🔢 Bookings with money still owed, from the ONE money reader (`owedVendorIdsOf`, `lib/event-to-pay.server.ts`):
    *  every payment due, not only a reservation fee (owner 6 Dec 2026). Absent → only the Pay links mark a row. */
   owedVendorIds?: ReadonlySet<string>;
+  /** 📦 Lines of a booked package → "part of <package>" (`lib/package-part.ts`). */
+  partOfByVendorId?: Readonly<Record<string, string>>;
+  /** 🤝 Bookings registered after the event → their review page, or null once it is written (`teamRows`' own answer). */
+  registeredAfter?: Readonly<Record<string, string | null>>;
   /** The ★ picks (`event_build_picks`). */
   starredVendorIds: ReadonlySet<string>;
   /** vendor_id → the grown card's address (`?service=`), when the supplier has a card. */
@@ -208,6 +221,8 @@ export function buildMyList(args: {
   /** Suppliers whose own service card is up (`serviceCardByVendorId`) — "Now on Setnayan — their own card" is only
    *  true once it exists. */
   ownCardVendorIds?: ReadonlySet<string>;
+  /** Rows of a package that was asked for and not answered (`readAskedPackages`). */
+  askedPackages?: ReadonlyMap<string, { bookingId: string; name: string }>;
 }): MyListView {
   const groups: ListGroup[] = [];
   const booked: ListRow[] = [];
@@ -220,8 +235,12 @@ export function buildMyList(args: {
         seen.add(v.vendorId);
         const standing = args.standings[v.vendorId];
         const payHref = args.payHrefByVendorId[v.vendorId] ?? null;
-        const state = listStateOf({ v, standing, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) });
+        const pack = args.askedPackages?.get(v.vendorId);
+        const state = listStateOf({ v, standing, inAskedPackage: pack !== undefined, payDue: payHref != null || (args.owedVendorIds?.has(v.vendorId) ?? false) });
         const locked = state === 'booked' || state === 'to_pay';
+        const review = state === 'booked' ? args.registeredAfter?.[v.vendorId] : undefined;
+        const inAsk = state === 'asked' ? pack : undefined;
+        const partOf = state === 'booked' ? args.partOfByVendorId?.[v.vendorId] : undefined;
         const row: ListRow = {
           vendorId: v.vendorId,
           name: v.name,
@@ -230,9 +249,13 @@ export function buildMyList(args: {
           planGroupId: v.planGroupId,
           state,
           line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing), v.inquiryStatus),
+          // The main row says how the booking ask stands; the package's other lines say whose ask they are in.
+          ...(inAsk && v.lockRequestState !== 'requested' ? { line: LIST_WORDS.askedInPackage(inAsk.name) } : {}),
+          ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
+          ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           starred: locked || args.starredVendorIds.has(v.vendorId),
           starLocked: locked,
-          href: listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
+          href: review ?? (inAsk ? routes.dashboard.vendors.packages.detail(args.eventId, inAsk.bookingId) : null) ?? listHrefOf({ eventId: args.eventId, state, v, cardHref: args.cardHrefByVendorId?.[v.vendorId] ?? null, payHref }),
           marketplaceVendorId: v.marketplaceVendorId,
           threadId: v.threadId,
           chatHref: v.threadId ? routes.dashboard.messages.detail(args.eventId, v.threadId) : null,
@@ -316,18 +339,27 @@ export type SetStripTotal = {
   estimate: boolean;
 };
 
+/** The event's budget target as one reader has it: a number, none set, a failed read, or not shared with this seat. */
+export type SetBudget = number | null | 'unread' | 'hidden';
+
 /**
  * The strip's total line. `knownPhp` is the tally's (`buildTally`: booked at what was agreed, each ★ not booked yet
  * at its quote, else its card's "from"). `budgetPhp` is `events_host.estimated_budget_centavos` in pesos — null when
- * none is set, 'unread' when the read failed (said, never "no budget"). Nothing priced → "No prices yet", never ₱0.
+ * none is set, 'unread' when the read failed (said, never "no budget"), 'hidden' for a seat without Budget & payments (left out).
+ * Nothing priced → "No prices yet", never ₱0.
  */
 export function setStripTotalOf(args: {
   knownPhp: number;
   unpriced: number;
-  budgetPhp: number | null | 'unread';
+  budgetPhp: SetBudget;
   /** A ★ not booked yet is in the total. */
   hasCandidates: boolean;
 }): SetStripTotal {
+  const estimate = args.knownPhp > 0 && (args.hasCandidates || args.unpriced > 0);
+  if (args.budgetPhp === 'hidden') {
+    // A price this seat may not read looks like no price: a total is said only when every one is known.
+    return args.knownPhp > 0 && args.unpriced === 0 ? { words: formatPhp(args.knownPhp), estimate } : { words: '', estimate: false };
+  }
   const budget =
     args.budgetPhp === 'unread'
       ? `budget: ${LIST_WORDS.unread}`
@@ -340,5 +372,5 @@ export function setStripTotalOf(args: {
     args.knownPhp > 0
       ? `${formatPhp(args.knownPhp)}${args.budgetPhp != null && args.budgetPhp !== 'unread' ? ' ' : ' · '}${budget}`
       : `${LIST_WORDS.noPrices} · ${budget}`;
-  return { words, estimate: args.knownPhp > 0 && (args.hasCandidates || args.unpriced > 0) };
+  return { words, estimate };
 }

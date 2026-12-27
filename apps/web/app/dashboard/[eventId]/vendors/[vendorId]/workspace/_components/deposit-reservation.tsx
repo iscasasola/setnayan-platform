@@ -43,7 +43,8 @@
 
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
-import { CalendarCheck, FileText, Loader2, X } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck, FileText, Loader2, X } from 'lucide-react';
+import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -107,6 +108,8 @@ type Props = {
    * first-payment card it always was.
    */
   step?: MoneyStep | null;
+  /** 📦 Where a line of a booked package is paid. Null for anybody who isn't a host. */
+  mainLineHref?: string | null;
   /**
    * WHAT HAS ALREADY BEEN PAID (`readBookedMoney().history`). A refused ledger
    * read arrives as `{ state: 'unreadable' }` and says so — it is NEVER shown
@@ -147,6 +150,7 @@ export function DepositReservation({
   requestedFirstPaymentSentence = null,
   requestedTermsUnreadable = false,
   step = null,
+  mainLineHref = null,
   history = null,
   compact = false,
   logInSheet = false,
@@ -155,6 +159,8 @@ export function DepositReservation({
     requestedFirstPaymentCentavos && requestedFirstPaymentCentavos > 0
       ? requestedFirstPaymentCentavos / 100
       : null;
+  // 👀 Somebody who only reads the suppliers sees where the payment stands, and no way to pay or record one.
+  const readOnly = useChatReadOnly();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -329,6 +335,38 @@ export function DepositReservation({
         </form>
   );
 
+  // 🤝 Registered after the event: one plain line, no amount, no pay button (`lib/registered-after.ts`).
+  if (step?.kind === 'not_tracked') {
+    return (
+      <div id={DEPOSIT_ANCHOR_ID} className={compact ? 'space-y-2 pt-1' : 'scroll-mt-24 space-y-3 rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4'}>
+        {compact ? null : (
+          <p className="text-sn-lg font-semibold text-ink" data-payments-not-tracked="">
+            {stepLine}
+          </p>
+        )}
+        <PaymentHistoryList history={history} />
+      </div>
+    );
+  }
+
+  // 📦 A line of a booked package: one sentence and the way to the main line. No amount and no form; what was logged
+  // here before stays in the list below.
+  if (step?.kind === 'part_of_package') {
+    return (
+      <div id={DEPOSIT_ANCHOR_ID} className={compact ? 'space-y-2 pt-1' : 'scroll-mt-24 space-y-3 rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4'}>
+        {compact ? null : (
+          <p className="text-sn-lg font-semibold text-ink" data-paid-on-main-line="">
+            {stepLine}
+          </p>
+        )}
+        {mainLineHref ? (
+          <ActionButton tone="neutral" icon={ArrowUpRight} label="Open the main line" href={mainLineHref} />
+        ) : null}
+        <PaymentHistoryList history={history} />
+      </div>
+    );
+  }
+
   return (
     <div
       id={DEPOSIT_ANCHOR_ID}
@@ -372,7 +410,7 @@ export function DepositReservation({
       {notBookedYet ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]" data-nothing-owed-yet="">
           <b className="block text-[15px] font-semibold text-ink">Nothing owed yet</b>
-          Your first payment starts once {vendorName} confirms the booking.
+          {readOnly ? 'The' : 'Your'} first payment starts once {vendorName} confirms the booking.
         </p>
       ) : recorded ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
@@ -408,7 +446,7 @@ export function DepositReservation({
       {/* STEP 1 · PAY THEM — the supplier's own destinations, first in the
           reading order, only while a deposit is still owed. The disclosure
           rides inside VendorDirectPay (always-on line + the sheet's locked copy). */}
-      {payDue ? (
+      {payDue && !readOnly ? (
         <div className="space-y-2 pt-1">
           {ownWaysShown ? (
             <p className="text-[13px] text-[color:var(--m-slate-2)]">Pay them one of the ways above, then record it here.</p>
@@ -462,7 +500,7 @@ export function DepositReservation({
         <div className="space-y-1">
           <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink">
             <FileText aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            The proof you sent
+            {readOnly ? 'The proof the hosts sent' : 'The proof you sent'}
           </p>
           <ProofImage url={depositProofUrl} alt="The payment proof you sent" />
         </div>
@@ -474,7 +512,7 @@ export function DepositReservation({
           couple told their payment was refused and given no way to answer — a
           fix nobody can reach. Sending again clears the refusal and puts the
           question back in front of the supplier. */}
-      {(!recorded || declined) && !open && firstPaymentOffered ? (
+      {!readOnly && (!recorded || declined) && !open && firstPaymentOffered ? (
         // 📐 The SECOND button (rule 3): outlined, under the one terracotta Pay. A refusal makes it the main one.
         <ActionButton
           tone="brand"
@@ -537,7 +575,7 @@ export function DepositReservation({
 
       {paidInFull ? (
         <p className="text-[15px] font-semibold" style={{ color: 'rgb(var(--color-ok))' }}>
-          Paid in full — {pesoFromCentavos(paidInFull.paidCentavos)} per the quote you accepted.
+          Paid in full — {pesoFromCentavos(paidInFull.paidCentavos)} per {readOnly ? 'the accepted quote' : 'the quote you accepted'}.
         </p>
       ) : null}
 
@@ -587,6 +625,7 @@ function LaterInstallment({
   overdue?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
+  const readOnly = useChatReadOnly();
   const [open, setOpenState] = useState(false);
   const setOpen = (next: boolean) => {
     setOpenState(next);
@@ -624,8 +663,8 @@ function LaterInstallment({
       >
         {line ?? `${label}${amountCentavos !== null ? ` · ${pesoFromCentavos(amountCentavos)}` : ''}`}
       </p>
-      <p className="sr-only">Pay {vendorName}, then record it.</p>
-      {!open ? (
+      {readOnly ? null : <p className="sr-only">Pay {vendorName}, then record it.</p>}
+      {readOnly ? null : !open ? (
         notDueYet ? (
           // QUIETER ON PURPOSE: nothing is owed today, so this is an offer, not
           // an instruction. It opens the identical form below.

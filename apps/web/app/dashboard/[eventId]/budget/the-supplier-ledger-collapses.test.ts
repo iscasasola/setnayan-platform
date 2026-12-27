@@ -161,8 +161,8 @@ test('recording a payment has ONE writer — the shipped action, and only for a 
   );
   assert.match(
     sheet,
-    /\{!canEdit \|\| !extras \|\| door === 'unknown' \? null :/,
-    'an unchecked door (or a reader who may not write) is offered Record a payment — never log blind',
+    /\{untracked \|\| !canEdit \|\| !extras \|\| door === 'unknown' \? null :/,
+    'an unchecked door (or a reader who may not write, or a booking registered after the event) is offered Record a payment — never log blind',
   );
 });
 

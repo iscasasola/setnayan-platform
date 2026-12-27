@@ -106,6 +106,11 @@ test('5 · the words', () => {
   const yes = claimAnswerNotice({ approved: true, eventId: 'E1', eventName: 'Ice & Claire' });
   assert.equal(yes.title, 'Ice & Claire let you in');
   assert.equal(yes.relatedUrl, '/vendor-dashboard/clients/E1');
+  assert.match(yes.body, /on their event now/);
+  // Let in without a booking: the shop is never told it is on the event.
+  const waiting = claimAnswerNotice({ approved: true, booked: false, eventId: 'E1', eventName: 'Ice & Claire' });
+  assert.match(waiting.body, /not booked yet/);
+  assert.doesNotMatch(waiting.body, /on their event/);
   const no = claimAnswerNotice({ approved: false, eventId: 'E1', eventName: null });
   assert.equal(no.title, 'The couple did not let you in');
   assert.equal(no.relatedUrl, '/vendor-dashboard');

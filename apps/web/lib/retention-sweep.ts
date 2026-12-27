@@ -24,8 +24,15 @@ export async function runRetentionSweep(): Promise<{ purged: number; failed?: st
     // otherwise the run records a confident, successful "deleted nothing".
     return { purged: 0, failed: error.message };
   }
-  const purged = typeof data === 'number' ? data : Number(data ?? 0);
-  return { purged: Number.isFinite(purged) ? purged : 0 };
+  const count = (v: unknown) => (Number.isFinite(Number(v ?? 0)) ? Number(v ?? 0) : 0);
+
+  // Team invites over for 30 days: the email address goes with the row (migration 20271407231904).
+  const { data: invites, error: invitesError } = await admin.rpc('vendor_team_invites_forget_old');
+  if (invitesError) {
+    console.error('[retention-sweep] team invites failed:', invitesError.message);
+    return { purged: count(data), failed: invitesError.message };
+  }
+  return { purged: count(data) + count(invites) };
 }
 
 /**
@@ -37,7 +44,7 @@ export async function runRetentionSweep(): Promise<{ purged: number; failed?: st
 export async function maybeRunRetentionSweep(): Promise<void> {
   await runClaimedJob('retention-sweep', WEEKLY_GAP_MS, async () => {
     const { purged, failed } = await runRetentionSweep();
-    if (failed) throw new Error(`purge_expired_chat failed: ${failed}`);
+    if (failed) throw new Error(`retention sweep failed: ${failed}`);
     return purged;
   });
 }

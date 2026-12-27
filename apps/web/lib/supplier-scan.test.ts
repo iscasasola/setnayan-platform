@@ -126,6 +126,9 @@ test('6 · Unlimited and Group session: their words, and prints kept within 1–
   assert.equal(scanAnswerWords({ outcome: 'added', number: 107, guests: 3 }).title, '#0107 · 3 guests');
   assert.equal(scanAnswerWords({ outcome: 'picked_up', number: 107, claimed: 3, of: 5 }).title, '✓ #0107 · 3 of 5 claimed');
   assert.equal(scanAnswerWords({ outcome: 'no_session' }).title, 'No shot open');
+  assert.match(scanAnswerWords({ outcome: 'no_session' }).line ?? '', /^Tap New shot/);
+  // Roaming has no New shot on the page: Start scanning opens the next number.
+  assert.match(scanAnswerWords({ outcome: 'no_session', mode: 'roaming' }).line ?? '', /^Tap Start scanning/);
   assert.equal(tallyWords('unlimited', { claimed: 30, total: 118, served: 43, unique: 30 }), 'Served 43 · 30 guests');
   assert.equal(tallyWords('group_session', { claimed: 9, total: 118, ready: 4, sessions: 12 }), 'Shots 12 · Ready 4 · Claimed 9');
   assert.equal(clampPrints(0), 1);

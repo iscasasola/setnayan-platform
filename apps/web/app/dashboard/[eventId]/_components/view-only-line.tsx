@@ -35,6 +35,11 @@ export function SwitchedOffLine() {
   return <Line>The hosts turned your access off. You see what they first shared, and your own booking.</Line>;
 }
 
+/** A helper with every part Off (26 Dec 2026): said on every page, so nothing left reads as an empty plan. */
+export function EveryPartOffLine() {
+  return <Line>The hosts turned every part of this event off for you. Ask them if you need one opened.</Line>;
+}
+
 export function ViewOnlyLine({ editable }: { editable: readonly DelegateArea[] }) {
   return <Line>{viewOnlyWords(editable)}</Line>;
 }

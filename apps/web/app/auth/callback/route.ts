@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { saveOnceMore } from '@/lib/save-once-more';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordSignupSource } from '@/lib/signup-source.server';
 import { reportToMeta } from '@/lib/meta-conversions.server';
@@ -259,11 +260,16 @@ export async function GET(request: NextRequest) {
         })
       ) {
         try {
-          const { error: termsErr } = await createAdminClient()
-            .from('users')
-            .update({ terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION })
-            .eq('user_id', userId)
-            .is('terms_accepted_at', null);
+          const { error: termsErr } = await saveOnceMore(
+            () =>
+              createAdminClient()
+                .from('users')
+                .update({ terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION })
+                .eq('user_id', userId)
+                .is('terms_accepted_at', null)
+                .select('user_id'),
+            { noRowIsFine: true },
+          );
           if (termsErr) {
             console.error('[supabase-error] app/auth/callback/route.ts · from:users.update terms', termsErr);
           }

@@ -27,6 +27,7 @@ import 'server-only';
  * to <email>", and the link (`/auth/callback?next=/vendor-dashboard`) lands on the supplier dashboard.
  */
 import { createClient } from '@/lib/supabase/server';
+import { saveOnceMore } from '@/lib/save-once-more';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isEmailBlacklisted } from '@/lib/blacklist';
 import { isPasswordLeaked } from '@/lib/leaked-password';
@@ -134,16 +135,19 @@ export async function createVendorAccountForShop(input: {
         if (row) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      const { error: profileErr } = await admin
-        .from('users')
-        .update({
-          ...(displayName ? { display_name: displayName } : {}),
-          // Both columns together — a timestamp alone says somebody clicked, not
-          // what they agreed to (lib/terms-agreement.ts).
-          terms_accepted_at: terms.acceptedAt,
-          terms_version: terms.version,
-        })
-        .eq('user_id', userId);
+      const { error: profileErr } = await saveOnceMore(() =>
+        admin
+          .from('users')
+          .update({
+            ...(displayName ? { display_name: displayName } : {}),
+            // Both columns together — a timestamp alone says somebody clicked, not
+            // what they agreed to (lib/terms-agreement.ts).
+            terms_accepted_at: terms.acceptedAt,
+            terms_version: terms.version,
+          })
+          .eq('user_id', userId)
+          .select('user_id'),
+      );
       if (profileErr) console.warn('[open-shop] profile (name/terms) update failed:', profileErr.message);
     })();
 

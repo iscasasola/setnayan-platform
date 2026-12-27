@@ -39,7 +39,10 @@ export function TourVendorItemization({ summary }: { summary: VendorBudgetSummar
     remaining,
     priceSource,
     vendorControlledItems,
+    agreedTotalStands = false,
   } = summary;
+  // An agreed total is a price: "awaiting pricing" never sits beside it.
+  const shownSource = agreedTotalStands ? 'manual' : priceSource;
 
   return (
     <article className="overflow-hidden rounded-2xl border border-[#1B1A17]/10 bg-[#FBF8F1]">
@@ -47,7 +50,7 @@ export function TourVendorItemization({ summary }: { summary: VendorBudgetSummar
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate font-serif text-lg tracking-tight text-[#1B1A17]">{vendor.vendor_name}</h3>
-            <PriceSourceChip priceSource={priceSource} />
+            <PriceSourceChip priceSource={shownSource} />
           </div>
           <p className="font-mono text-[11px] uppercase tracking-[0.15em] text-[#5F5E5A]">
             {VENDOR_CATEGORY_LABEL[vendor.category]}
@@ -69,7 +72,7 @@ export function TourVendorItemization({ summary }: { summary: VendorBudgetSummar
 
       <div className="grid gap-0 border-t border-[#1B1A17]/10 lg:grid-cols-2 lg:divide-x lg:divide-[#1B1A17]/10">
         <LineItemSection
-          priceSource={priceSource}
+          priceSource={shownSource}
           vendorControlledItems={vendorControlledItems}
           lineItems={lineItems}
         />

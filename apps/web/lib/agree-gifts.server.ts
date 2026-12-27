@@ -27,11 +27,13 @@ import type { AgreeGiftBasis } from '@/lib/agree-gifts';
  */
 export async function fetchAgreeGiftBasis(
   admin: SupabaseClient,
-  args: { vendorProfileId: string | null | undefined; eventVendorId: string },
+  /** `given`: a booking that has no row yet (registered after the event). Papic packs only — a plan does nothing then. */
+  args: { vendorProfileId: string | null | undefined } & ({ eventVendorId: string } | { given: { totalPhp: number; eventId: string } }),
 ): Promise<AgreeGiftBasis | null> {
   if (!args.vendorProfileId) return null;
   try {
-    const { totalPhp, eventId } = await feeBaseTotalPhp(admin, args.eventVendorId);
+    const given = 'given' in args ? args.given : null;
+    const { totalPhp, eventId } = given ?? (await feeBaseTotalPhp(admin, (args as { eventVendorId: string }).eventVendorId));
     if (!eventId) return null;
     const total = Math.max(0, Number(totalPhp) || 0);
     const standing = await resolveBookingFeeStanding(admin, { vendorProfileId: args.vendorProfileId, eventId });
@@ -39,7 +41,7 @@ export async function fetchAgreeGiftBasis(
     const schedule = standing.kind === 'billable' ? standing.schedule : await getBookingFeeSchedule(admin);
     const feeCentavos = total > 0 ? Math.max(0, Math.round(bookingFeePhp(total, schedule) * 100)) : 0;
 
-    const [packs, limitPct, stock, eventHas, sentRead] = await Promise.all([
+    const [allPacks, limitPct, stock, eventHas, sentRead] = await Promise.all([
       fetchShopGiftPacks(admin),
       getGiftLimitPct(admin),
       // Every event's holds counted (no exception): this event's own quote holds are already promised to it.
@@ -47,6 +49,7 @@ export async function fetchAgreeGiftBasis(
       fetchEventGiftHolds(admin, eventId, 'owned'),
       admin.rpc('shop_gift_sent_order_lines', { p_vendor_profile_id: args.vendorProfileId }),
     ]);
+    const packs = given ? (allPacks ?? []).filter((p) => p.kind === 'papic') : allPacks;
     if (!packs || packs.length === 0) return null;
     let sent: Record<string, number> | null = {};
     if (sentRead.error) {
@@ -99,6 +102,10 @@ export async function fetchGiftNeeded(
     for (const l of (lines ?? []) as Array<{ event_vendor_id: string; cleared_at: string | null }>) {
       (l.cleared_at ? cleared : live).add(l.event_vendor_id);
     }
+    // 🤝 A booking registered after the event whose gift could not be given at once (its line never came to be).
+    const { data: held, error: heldErr } = await admin.from('event_work_credit_bookings').select('event_vendor_id').in('event_vendor_id', ids).eq('held_up', 'gift');
+    if (heldErr) throw heldErr;
+    for (const h of (held ?? []) as Array<{ event_vendor_id: string }>) cleared.add(h.event_vendor_id);
     const needs = ids.find((id) => cleared.has(id) && !live.has(id));
     if (!needs) return null;
     const basis = await fetchAgreeGiftBasis(admin, { vendorProfileId: args.vendorProfileId, eventVendorId: needs });

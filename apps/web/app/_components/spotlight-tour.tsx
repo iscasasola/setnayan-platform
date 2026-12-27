@@ -7,7 +7,7 @@ import { formatCount } from '@/lib/format-number';
 import { missingGroups, nextKept, spotlightCount } from '@/lib/spotlight-drops';
 import { Wordmark } from './brand-marks';
 import { Celebrate } from './celebrate';
-import { freeBandFrom, ringFor, ringWhileUnlit, skipEnds, tipFor, type Bar, type Box, type Rect } from '@/lib/spotlight-geometry';
+import { freeBandFrom, ringFor, ringWhileUnlit, settleStep, skipEnds, tipFor, type Bar, type Box, type Rect, type Settling } from '@/lib/spotlight-geometry';
 import { markSpotlightLaterThisVisit } from '@/lib/spotlight-later';
 import { FIRST_RUN_TOUR_KEY } from '@/lib/first-run-steps';
 import { sendFirstRunStep } from './first-run-beacon';
@@ -229,7 +229,10 @@ const HAND =
    card turns dark with the page (`html.dark`); the dim and the white ring are the same in both.
    🧱 THE CARD IS SOLID (walker W1-B14, 16 Nov 2026: "the tour card is see-through over text"): its fill is ONE
    token, `--sn-spot-card` = the opaque paper (#FFFFFF light · #232019 dark), never a glass or scrim token, and it
-   takes no backdrop blur — the words under it never show through. 🔒 lib/the-supplier-tour-plays-once.test.ts */
+   takes no backdrop blur — the words under it never show through. 🔒 lib/the-supplier-tour-plays-once.test.ts
+   📐 THE CARD IS PLACED BY `transform`, NEVER BY `top`/`left` (26 Dec 2026, /pricing measured a layout shift of 0.55):
+   the card follows a moving target, and a new `top` each frame is a layout shift each frame. The pop starts from the
+   same place (`--sn-spot-x/-y`), so it still pops where it stands. 🔒 lib/the-tour-card-never-shifts-the-page.test.ts */
 const CSS_TEXT = `
 [data-sn-spot]{--sn-spot-card:var(--m-paper,#fff)}
 .sn-spot-ring{position:fixed;z-index:2147483001;border-radius:var(--m-r-full,999px);box-shadow:0 0 0 9999px var(--sn-scrim);outline:3px solid #fff;outline-offset:4px;left:0;top:0;transition:translate var(--sn-m-move) var(--sn-m-settle);pointer-events:none}
@@ -239,7 +242,7 @@ const CSS_TEXT = `
 .sn-spot-tip{position:fixed;z-index:2147483003;box-sizing:border-box;left:16px;width:min(420px,calc(100% - 32px));background:var(--sn-spot-card);-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate;color:var(--m-ink);border-radius:var(--m-r-lg,22px);padding:14px 16px;box-shadow:0 14px 36px rgba(0,0,0,.28);transition:opacity var(--sn-m-quick) var(--sn-m-settle),translate var(--sn-m-move) var(--sn-m-settle)}
 .sn-spot-tip[data-off]{translate:0 6px}
 .sn-spot-tip.pop{animation:sn-spot-pop var(--sn-m-move) var(--sn-m-settle) backwards}
-@keyframes sn-spot-pop{from{opacity:0;transform:translateY(10px) scale(.94)}}
+@keyframes sn-spot-pop{from{opacity:0;transform:translate(var(--sn-spot-x,0px),var(--sn-spot-y,0px)) translateY(10px) scale(.94)}}
 .sn-spot-brand{margin-bottom:8px}
 .sn-spot-step{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--m-orange);margin-bottom:2px}
 .sn-spot-tip h4{margin:0 0 4px;font-size:17px;font-weight:600;line-height:1.3}
@@ -316,6 +319,8 @@ export function SpotlightTour({
   const navPending = useRef<{ from: string; at: number } | null>(null);
   const lastHref = useRef<string>('');
   const scrolledFor = useRef<number>(-1);
+  /** The tour's own smooth scroll is still carrying the target: the ring follows it, the card waits (`settleStep`). */
+  const settling = useRef<Settling | null>(null);
   const insets = useRef<{ top: number; bottom: number }>({ top: 0, bottom: 0 });
   const keyboardRef = useRef(false);
   /** The person has entered a field of an `until` stop's form: its card and dim stay out of their way. */
@@ -518,6 +523,8 @@ export function SpotlightTour({
         if (tall) el.style.scrollMarginTop = `${Math.round(band.top) + 16}px`;
         el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: prefersReduced() ? 'auto' : 'smooth' });
         if (tall) el.style.scrollMarginTop = margin;
+        const now = Date.now();
+        settling.current = prefersReduced() ? null : { top: el.getBoundingClientRect().top, since: now, start: now };
         return; // measure on the next tick, once the scroll has settled
       }
       scrolledFor.current = iRef.current;
@@ -565,7 +572,11 @@ export function SpotlightTour({
     missingSince.current = null;
     setFailed(false);
     targetRef.current = el;
-    setLitFor(iRef.current);
+    /* 🃏 The card (and the hand) come once the tour's own scroll has STOPPED. The scroll listener below calls this
+       every frame of it, so the card used to pop over its target, ride the page and jump to the other side of the
+       ring at the end — 516 px on /pricing at phone size. */
+    settling.current = settling.current && settleStep(settling.current, rectOf(el).top, Date.now());
+    if (!settling.current) setLitFor(iRef.current);
     setBox((b) => (b && b.x === ring.x && b.y === ring.y && b.w === ring.w && b.h === ring.h ? b : ring));
 
     // The card beside its ring — under, over or next to it, never parked at the top of a wide screen.
@@ -811,7 +822,15 @@ export function SpotlightTour({
         style={
           failedCard
             ? { bottom: 16, top: 'auto' }
-            : { top: tipAt.top, left: tipAt.left, width: tipAt.width || undefined, opacity: busy || litFor !== i ? 0 : 1 }
+            : ({
+                top: 0,
+                left: 0,
+                '--sn-spot-x': `${Math.round(tipAt.left)}px`,
+                '--sn-spot-y': `${Math.round(tipAt.top)}px`,
+                transform: 'translate(var(--sn-spot-x), var(--sn-spot-y))',
+                width: tipAt.width || undefined,
+                opacity: busy || litFor !== i ? 0 : 1,
+              } as CSSProperties)
         }
       >
         {failedCard ? (

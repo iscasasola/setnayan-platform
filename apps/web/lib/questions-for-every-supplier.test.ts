@@ -84,13 +84,13 @@ test('the couple’s answering card asks no host question', () => {
   assert.match(card, /event_question_requests/, 'a supplier who SENT their set is answered before a booking');
   assert.match(card, /standing !== 'booked'/, 'a booked supplier is answered without sending');
   const page = code('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx');
-  assert.match(page, /const supplierQuestionsSection = ev\.marketplace_vendor_id \?/, 'mounted for every Setnayan supplier');
+  assert.match(page, /const supplierQuestionsSection = !isHost \? null : ev\.marketplace_vendor_id \?/, 'mounted, for the hosts, for every Setnayan supplier');
   // Flag off: the long page draws the section. Flag on: the picked supplier's Forms page draws the SAME card, composed
   // with the forms card so its one empty line shows only when both are empty (11 Nov 2026), and says so when the
   // supplier is not on Setnayan (`?? (…)`) rather than drawing an empty page.
   assert.equal((page.match(/\{supplierQuestionsSection\}/g) ?? []).length, 1, 'the long page (flag off) lost the questions');
   assert.match(page, /const formsPage = ev\.marketplace_vendor_id \? \(\s*<SupplierQuestionsCard\b/, 'the Forms page does not draw the questions card');
-  assert.match(page, /const formsBody = formsPage \?\? \(/, 'the Forms page is blank for a supplier not on Setnayan');
+  assert.match(page, /const formsBody = ev\.marketplace_vendor_id && !isHost \? questionsAreTheHosts : \(formsPage \?\? \(/, 'the Forms page is blank for a supplier not on Setnayan');
   assert.match(page, /id="forms"[^>]*>[\s\S]{0,200}\{formsBody\}/, 'Details does not draw the Forms body (18 Nov 2026: Forms lives in Details)');
 });
 

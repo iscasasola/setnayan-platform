@@ -7,6 +7,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
+import { packageLinePaymentRefusal } from '@/lib/package-part.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { emitNotification } from '@/lib/notification-emit';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
@@ -15,6 +16,7 @@ import { decideLogPayment } from '@/lib/accepted-quote-terms';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
+import { fetchVendorBudgetSummary } from '@/lib/budget';
 import { manilaTodayISO } from '@/lib/event-board';
 import { installmentForPayment } from '@/lib/vendor-service-payment-schedules.server';
 
@@ -192,7 +194,7 @@ function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-export async function addLineItem(formData: FormData) {
+export async function addLineItem(formData: FormData): Promise<void | { status: 'error'; message: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'budget');
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -217,6 +219,11 @@ export async function addLineItem(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
+
+  // With no agreed total a line counts nowhere, so none is added. Lines already saved can still be removed.
+  const summary = await fetchVendorBudgetSummary(supabase, eventId, vendorId);
+  if (!summary) return { status: 'error', message: 'We couldn’t check this supplier’s total. Try again.' };
+  if (summary.noAgreedTotal) return { status: 'error', message: 'Agree on a total with this supplier first, then add to it here.' };
 
   const { error } = await supabase.from('event_vendor_line_items').insert({
     event_id: eventId,
@@ -512,7 +519,9 @@ export async function logPayment(formData: FormData) {
         .from('event_vendor_payments')
         .select('payment_id', { count: 'exact', head: true })
         .eq('vendor_id', vendorId)
-        .eq('event_id', eventId),
+        .eq('event_id', eventId)
+        // As in `recordDeposit`: a payment that was "Not received" is not the first one.
+        .is('payment_refused_at', null),
     ]);
   if (!doorErr && !doorRow) throw new Error('Supplier not found on this event.');
   const door = doorRow as {
@@ -535,6 +544,10 @@ export async function logPayment(formData: FormData) {
   // is booked and settled as the couple sees it. Never a word about a fee (R12).
   const notYet = await coupleMoneyNotYet(createAdminClient(), vendorId, isLockHandshakeEnabled());
   if (notYet) throw new Error(notYet);
+
+  // 📦 A line of a booked package is paid on the package's main line (`lib/package-part.ts`).
+  const onMainLine = await packageLinePaymentRefusal(createAdminClient(), vendorId);
+  if (onMainLine) throw new Error(onMainLine);
 
   // The form names an instalment only where it asks; else the one this payment finishes.
   scheduleInstanceSeq ??= await installmentForPayment(supabase, eventId, vendorId, amount);

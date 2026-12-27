@@ -164,7 +164,8 @@ test('4 · the door refreshes the guests’ pages AFTER its answer — its own r
   const door = flat(DOOR);
   const at = door.indexOf("if (formData.has('wish_op')) {");
   assert.ok(at > 0, 'the wish list’s door was not found');
-  const branch = door.slice(at, door.indexOf('const methodKind', at)).trim();
+  /* The branch ends where the ways to give begin: their own question comes first (`egiftBudgetRefusal`), and no wish asks it. */
+  const branch = door.slice(at, door.indexOf('const budgetRefusal', at)).trim();
   assert.match(branch, /const wish = await wishListWrite\(eventId, formData\);/);
   assert.match(branch, /\bafter\(\(\) => revalidateSurfaces\(eventId\)\);/, 'the guests’ pages are no longer refreshed after a wish write');
   assert.doesNotMatch(branch, /await revalidateSurfaces|revalidatePath\(|revalidateTag\(|redirect\(|cookies\(\)/, 'the door marks its own route revalidated: Next renders the whole Maker into the answer');

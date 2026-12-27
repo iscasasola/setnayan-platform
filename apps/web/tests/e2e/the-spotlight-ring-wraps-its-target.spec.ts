@@ -313,3 +313,50 @@ for (const [w, h] of WIDTHS) {
     check(await settled(page, 'lab-third', 'Third'), `${w} missing-step tour #3`);
   });
 }
+
+/* 🃏 MOTION ON (26 Dec 2026): the live /pricing measured a layout shift of 0.55 — the card, placed by `top`, rode the
+   tour's own smooth scroll frame by frame and then jumped across its ring. Here the real engine scrolls to parts below
+   the fold with motion on: the card is up only once its target has stopped, and nothing it does is a layout shift. */
+test('390×844 · with motion on, the card waits for the scroll and never shifts the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const anchors = ['lab-a', 'lab-b', 'lab-c', 'lab-d'];
+  const steps: Step[] = anchors.map((anchor) => ({ anchor, title: anchor, body: 'Two lines of words, so the card has its real height on a phone.', welcome: false, go: false }));
+  await build(page, anchors, false, RENDER.engine);
+  await page.evaluate(
+    ({ steps, anchors }) => {
+      const w = window as never as { __spot: { mount: (h: Element, s: unknown, m: boolean) => void }; __shift: number; __early: string[] };
+      w.__shift = 0;
+      w.__early = [];
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries()) w.__shift += (e as never as { value: number }).value;
+      }).observe({ type: 'layout-shift', buffered: false });
+      // Frame by frame: a card that is up while its target is still moving came too early.
+      let was: { title: string; top: number } | null = null;
+      const look = () => {
+        const tip = document.querySelector<HTMLElement>('[data-sn-spot] .sn-spot-tip');
+        const title = tip?.style.opacity === '1' ? (tip.querySelector('h4')?.textContent ?? '') : '';
+        const el = anchors.includes(title) ? document.querySelector(`[data-tour~="${title}"]`) : null;
+        const top = el?.getBoundingClientRect().top ?? 0;
+        if (el && was?.title === title && Math.abs(was.top - top) > 1) w.__early.push(title);
+        was = el ? { title, top } : null;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+      // The lab's last part has no room under it to come to the middle of the screen without this.
+      document.querySelector('main')!.style.paddingBottom = '900px';
+      w.__spot.mount(document.getElementById('spot-host')!, steps, false);
+    },
+    { steps, anchors },
+  );
+  for (const [n, a] of anchors.entries()) {
+    check(await settled(page, a, a), `motion on #${n + 1} ${a}`);
+    if (n < anchors.length - 1) await page.click('[data-sn-spot] .sn-spot-go');
+  }
+  const seen = await page.evaluate(() => {
+    const w = window as never as { __shift: number; __early: string[] };
+    return { shift: w.__shift, early: w.__early };
+  });
+  expect(seen.early, 'the card was up while its target was still moving').toEqual([]);
+  expect(seen.shift, 'the tour shifted the page').toBeLessThan(0.01);
+});

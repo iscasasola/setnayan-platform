@@ -650,7 +650,38 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: 'The vendor who accepted an invitation. SET NULL ⇒ a stamp on the STORE’s invite; the store keeps its record when a staff member leaves.',
   },
 
+  {
+    table: 'vendor_team_invites',
+    column: 'invited_by',
+    why: 'Who asked. A stamp on the SHOP’s invite. Their seat goes with the erasure, and that ends every invite they left waiting (vendor_team_seat_change_ends_invites, migration 20271407231904).',
+  },
+  {
+    table: 'vendor_team_invites',
+    column: 'answered_by',
+    why: 'Who said yes or no. purge.ts deletes the invites the subject answered before this runs, so nothing is left to null; listed because the column is SET NULL.',
+  },
+
   // ── batch 4, settled 2026-08-02 ──
+  {
+    table: 'event_work_credits',
+    column: 'asked_by',
+    why: 'The host who named a shop that worked the event. SET NULL ⇒ actor stamp; the credit belongs to the event and the shop.',
+  },
+  {
+    table: 'event_work_credits',
+    column: 'answered_by',
+    why: 'Who at the shop answered. SET NULL ⇒ actor stamp; the shop’s answer stays.',
+  },
+  {
+    table: 'event_work_credit_bookings',
+    column: 'price_confirmed_by',
+    why: 'The host who said yes to a price. SET NULL ⇒ actor stamp on a booking’s money record, which the fee needs.',
+  },
+  {
+    table: 'event_work_credit_bookings',
+    column: 'yes_by',
+    why: 'Who at the shop registered the booking. SET NULL ⇒ actor stamp; the record belongs to the shop and the event.',
+  },
   {
     table: 'event_journey_steps',
     column: 'completed_by',
@@ -952,6 +983,16 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: '⚠ This stamp records WHO FIRST PRESSED ADD, not whose account it is — the update path rewrites the handle and account name but never this column. So a row now holding the OTHER partner’s GCash number still carries the leaver’s uuid. Nulling is the only safe move; see PARTIALLY_PURGED for what is deliberately retained.',
   },
   {
+    table: 'event_egift_method_stamps',
+    column: 'added_by_user_id',
+    why: 'Who added a way to give, written by the database (2026-12-26) and read by the server only. The method belongs to the EVENT and outlives the person who typed it, so the row stays and the stamp goes. Nullable with ON DELETE SET NULL from the day it shipped.',
+  },
+  {
+    table: 'event_egift_method_stamps',
+    column: 'changed_by_user_id',
+    why: 'Who last changed a way to give. Same row and same call as added_by_user_id above.',
+  },
+  {
     table: 'event_wish_items',
     column: 'created_by_user_id',
     why: 'Which host pressed "Add an item" on the E-Gifts wish list (2026-10-08). The wish belongs to the EVENT — it is the couple’s shared list, guests may already have sent toward it, and its gift records hang off it — so deleting it because one partner or a co-host left would take a wish, and the meter guests are filling, away from the people still standing. Same stamp, same call as event_egift_methods beside it: selected by no reader, shown in no label, consulted by no RLS policy (the gate is the moderators / couple-member predicate). Nullable with ON DELETE SET NULL from the day it shipped. ⚠ Its sibling event_gift_records carries NO account column at all — a giver is a guest row plus the name they typed — so this detector cannot see it; what a guest wrote there is the couple’s record of a gift and is not touched by this rule.',
@@ -1043,6 +1084,11 @@ export const SUBJECT_ROW_DELETES: ReadonlyArray<{
   column: string;
   why: string;
 }> = [
+  {
+    table: 'supplier_shot_cameras',
+    column: 'user_id',
+    why: '📸 CASCADE + NOT NULL — which Papic camera this crew member held for their shop at one event (migration 20271410469023). It is their right to shoot, so it goes with them; the photos they took, the shot and the shop’s wallet lines stay.',
+  },
   {
     table: 'vendor_offline_devices',
     column: 'member_user_id',
@@ -1754,6 +1800,10 @@ export const OWN_ROW_DELETES_BY_EMAIL: ReadonlyArray<{ table: string; why: strin
   {
     table: 'couple_wedding_type_notify_signups',
     why: 'Notify-me capture holding the ceremony type, region and expected wedding date against an email; user_id is nullable here too.',
+  },
+  {
+    table: 'vendor_team_invites',
+    why: 'A shop asked this email to join its team (migration 20271407231904). The address is the only thing that names the person until they answer. purge.ts also deletes the ones they answered, and every invite of their own shop. An invite they SENT for another shop ends with their seat. Everybody else’s address goes 30 days after the invite ends (vendor_team_invites_forget_old).',
   },
 ];
 

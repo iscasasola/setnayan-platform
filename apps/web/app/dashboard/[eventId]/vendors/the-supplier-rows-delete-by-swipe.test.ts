@@ -48,5 +48,5 @@ test('4 · a line on a booked package: no Remove button — the row is the swipe
   assert.doesNotMatch(page, /<form action=\{removeItemFromPackage\}>/);
   assert.match(page, /isLocked \? \(\s*<PackageItemSwipe\b/);
   const swipe = read('packages/[bookingId]/_components/package-item-swipe.tsx');
-  assert.match(swipe, /fd\.set\('event_id', eventId\);\s*fd\.set\('booking_id', bookingId\);\s*fd\.set\('item_id', itemId\);\s*return removeItemFromPackage\(fd\);/);
+  assert.match(swipe, /fd\.set\('event_id', eventId\);\s*fd\.set\('booking_id', bookingId\);\s*fd\.set\('item_id', itemId\);\s*const answer = await removeItemFromPackage\(fd\);/);
 });

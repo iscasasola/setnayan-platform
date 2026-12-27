@@ -80,11 +80,15 @@ function emptyByCategory(): Record<ExpenseCategory, number> {
   };
 }
 
-/** The trailing `n` month keys ending at the current month, oldest first. */
+/**
+ * The trailing `n` month keys ending at the current month, oldest first. The month is Manila's: `expensed_on` is the
+ * date the admin picked here, so on the 1st before 8 AM a UTC "this month" would still be the month before.
+ */
 function trailingMonths(now: Date, n: number): string[] {
+  const [year, month] = manilaTodayISO(now).split('-').map(Number) as [number, number];
   const out: string[] = [];
   for (let i = n - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const d = new Date(Date.UTC(year, month - 1 - i, 1));
     out.push(d.toISOString().slice(0, 7));
   }
   return out;
@@ -108,7 +112,7 @@ export async function fetchExpensesOverview(): Promise<ExpensesOverview> {
     const admin = createAdminClient();
     const now = new Date();
     const monthKeys = trailingMonths(now, 6);
-    const since = `${monthKeys[0] ?? now.toISOString().slice(0, 7)}-01`;
+    const since = `${monthKeys[0]!}-01`;
 
     // One read: everything in the 6-month window OR carrying a future due date
     // (an annual renewal logged last year must still surface in Upcoming).
@@ -138,7 +142,7 @@ export async function fetchExpensesOverview(): Promise<ExpensesOverview> {
       monthKeys.map((m) => [m, { month: m, byCategory: emptyByCategory(), total: 0 }]),
     );
     const byVendor = new Map<string, number>();
-    const thisMonth = monthKey(now.toISOString());
+    const thisMonth = monthKey(manilaTodayISO(now));
     const prevMonth = monthKeys[monthKeys.length - 2] ?? '';
     const inWindow = rows.filter((r) => r.expensed_on >= since);
 

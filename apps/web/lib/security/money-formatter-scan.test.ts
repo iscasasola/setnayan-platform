@@ -35,7 +35,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPhp, formatCentavosPhp, formatPhpRounded } from '../php';
+import { formatPhp, formatCentavosPhp, formatPhpCompact, formatPhpRounded } from '../php';
+import { maskPesos } from '../money-mask';
 import {
   baselineKeys,
   docblockAbove,
@@ -69,9 +70,16 @@ test('T1 · formatPhp keeps the centavos, and spells them as TWO digits', () => 
   // Whole pesos carry no decimal point at all.
   assert.equal(formatPhp(2499), '₱2,499');
   assert.equal(formatPhp(0), '₱0');
-  // ⚠ MEASURED, NOT ASSUMED: the ₱ comes FIRST and the minus sits inside it.
-  // `₱-1,500.50`, not `-₱1,500.50` — the sign rides with the grouped whole part.
-  assert.equal(formatPhp(-1500.5), '₱-1,500.50');
+  // The minus stands before the ₱, a real minus sign, and a figure that rounds to nothing has none.
+  assert.equal(formatPhp(-1500.5), '−₱1,500.50');
+  assert.equal(formatPhp(-0.5), '−₱0.50');
+  assert.equal(formatPhp(-0.001), '₱0');
+  assert.equal(formatCentavosPhp(-200_000), '−₱2,000');
+  assert.equal(formatPhpRounded(-1500.5), '−₱1,501');
+  assert.equal(formatPhpRounded(-0.4), '₱0');
+  assert.equal(formatPhpCompact(-1_500_000), '−₱1.5M');
+  // A reader who may not see the amounts is still shown none of it.
+  assert.ok(!/\d/.test(maskPesos(`Changed · ${formatPhp(-1500.5)}`)));
   for (const absent of [null, undefined, Number.NaN]) {
     assert.equal(formatPhp(absent as number | null | undefined), '—');
   }

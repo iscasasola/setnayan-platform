@@ -1,6 +1,8 @@
 'use server';
 
 import { shopSaveRefused } from '@/lib/shop-save-refused';
+import { shopWriter } from '@/lib/shop-words.server';
+import { resolveOwnedActiveShop } from '@/lib/active-shop';
 import { shopPath } from '@/lib/shop-address';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
@@ -52,9 +54,9 @@ import { revalidateShopPage } from '@/lib/shop-page-cache';
  * `visibility-actions.ts`, and `saveVendorProfile`'s `compatible_fields_present`
  * for the original of that pattern.
  *
- * Writes through the vendor's OWN authenticated client so `vendor_profiles`'
- * existing write policy re-asserts ownership — a viewer-tier team member gets
- * the same refusal here as on every other field of the row.
+ * The owner is proved first (`resolveOwnedActiveShop`). The tagline is then
+ * written by the server, after its checks; a website alone is written by the
+ * owner's own session (`lib/shop-words.server.ts`).
  */
 
 export type PublicLineSaveResult =
@@ -74,6 +76,9 @@ export async function updatePublicLine(
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No shop found for this account.' };
   const vendorProfileId = profile.vendor_profile_id as string;
+  // Owner only, as the row's own rule is: a helper is told so, and nothing is written.
+  const shopAuth = await resolveOwnedActiveShop(supabase, user.id);
+  if (!shopAuth.ok) return { ok: false, error: shopAuth.error };
 
   const patch: Record<string, unknown> = {};
 
@@ -114,10 +119,11 @@ export async function updatePublicLine(
 
   patch.updated_at = new Date().toISOString();
 
-  const { error } = await supabase
+  const { error } = await shopWriter(supabase, patch)
     .from('vendor_profiles')
     .update(patch)
-    .eq('vendor_profile_id', vendorProfileId);
+    .eq('vendor_profile_id', shopAuth.vendorProfileId)
+    .eq('user_id', user.id);
 
   if (error) {
     return { ok: false, error: shopSaveRefused('shop/public-line-actions.ts', error, 'Only shop admins can change your public line.') };

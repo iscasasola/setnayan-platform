@@ -20,7 +20,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getHostUserId, limitedHelperRefusal } from '@/lib/host-gate';
+import { getActingSeatUserId, limitedHelperRefusal } from '@/lib/host-gate';
 import { writeStylePreferenceKey } from '@/lib/style-preferences.server';
 import { ADDED_CATEGORIES_KEY, withAddedCategory } from '@/lib/explore-in-plan';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -301,7 +301,7 @@ export async function restoreTileToPlan(input: {
   // would read as the app losing their choice.
   const added = withAddedCategory([], input.tile);
   if (added) {
-    if ((await getHostUserId(input.eventId)) === null) {
+    if ((await getActingSeatUserId(input.eventId)) === null) {
       return { ok: false, error: 'Only a host of this event can add a category.' };
     }
     const kept = await writeStylePreferenceKey(

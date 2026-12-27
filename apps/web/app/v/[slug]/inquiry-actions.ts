@@ -23,7 +23,9 @@
  * cross-sell can never double-charge the vendor).
  */
 
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { revalidatePath } from 'next/cache';
+import { eventIsOver } from '@/lib/event-is-over.server';
 import { inquiryServicesLine, supplierInquiryBody } from '@/lib/supplier-inquiry-opening';
 import { eventCandidateDays } from '@/lib/event-chat-title';
 import { cardKindLabeller } from '@/lib/card-kind-labeller';
@@ -62,8 +64,8 @@ import { demoBookingRefusal, demoRefusalFromDbError } from '@/lib/demo-scope';
 import { after } from 'next/server';
 import { routeInquiry } from '@/lib/inquiry-routing.server';
 import { saveVendorToPicks } from '@/app/(shell)/explore/actions';
-import { ASK_AGAIN_MESSAGE } from '@/lib/cancelled-quote';
-import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
+import { ASK_AGAIN_MESSAGES } from '@/lib/cancelled-quote';
+import { askAgainMessage, retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import {
   eventVendorCategoryForCardKind,
   eventVendorCategoryKeyForCardKind,
@@ -642,6 +644,7 @@ export async function startServiceInquiry(input: {
         dated: Boolean(theEvent?.event_date),
         // 📅 No date yet, but candidate day(s) → the message names them (walk 13 Nov 2026).
         candidateDays: theEvent?.event_date ? null : eventCandidateDays({ eventDate: null, precision: null, candidates: theEvent?.date_candidates }),
+        over: await eventIsOver(supabase, eventId),
       })}${servicesLine}${requirementsBlock}${packagePicksBlock}${bundleAsk}`,
     );
     // With a build inside it, the outcome is reported as `ok_build_not_sent` below (the lock modal's own copy).
@@ -678,7 +681,7 @@ export async function startServiceInquiry(input: {
   } else if (input.askAgain) {
     // One line per quote: a second press after the same quote opens the conversation and posts nothing twice.
     const [{ data: lastAsk, error: lastAskErr }, { data: lastQuote, error: lastQuoteErr }] = await Promise.all([
-      admin.from('chat_messages').select('created_at').eq('thread_id', threadId).eq('body', ASK_AGAIN_MESSAGE)
+      admin.from('chat_messages').select('created_at').eq('thread_id', threadId).in('body', [...ASK_AGAIN_MESSAGES])
         .order('created_at', { ascending: false }).limit(1).maybeSingle(),
       admin.from('chat_messages').select('created_at').eq('thread_id', threadId).not('proposal_id', 'is', null)
         .order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -689,7 +692,7 @@ export async function startServiceInquiry(input: {
       return { status: 'error', message: INQUIRY_NOT_SENT };
     }
     if (!lastAsk || (lastQuote && lastAsk.created_at < lastQuote.created_at)) {
-      const again = await postThreadMessage(supabase, threadId, ASK_AGAIN_MESSAGE);
+      const again = await postThreadMessage(supabase, threadId, await askAgainMessage(admin, { eventId, vendorProfileId }));
       if (!again.ok) {
         reportNotSent('resumed_words', `${again.reason}: ${again.message}`, { eventId, vendorProfileId, threadId });
         return { status: 'error', message: inquiryNotSentLine(again.reason, again.message) };
@@ -920,12 +923,14 @@ export async function startServiceInquiry(input: {
     const threadVia = materialViaOf((threadSourceRow as { inquiry_via?: unknown } | null)?.inquiry_via);
     const threadUtm = utmOf((threadSourceRow as { inquiry_utm?: unknown } | null)?.inquiry_utm);
     // Look up the event_vendors row for this (event, marketplace_vendor) pair.
-    const { data: evRow } = await supabase
-      .from('event_vendors')
-      .select('vendor_id, requested_service_ids, service_id, source, source_via, source_utm')
-      .eq('event_id', eventId)
-      .eq('marketplace_vendor_id', vendorProfileId)
-      .maybeSingle();
+    const { row: evRow } = await readShopsMainLine<{
+      vendor_id: string;
+      requested_service_ids: string[] | null;
+      service_id: string | null;
+      source: string | null;
+      source_via: string | null;
+      source_utm: string | null;
+    }>(supabase, { eventId, vendorProfileId }, 'vendor_id, requested_service_ids, service_id, source, source_via, source_utm');
 
     if (evRow?.vendor_id) {
       // The row is there, so the shop is on the event's Suppliers whatever the merge below does.
@@ -965,7 +970,8 @@ export async function startServiceInquiry(input: {
        * and that card is what the gift, the quote and the bill all read.
        */
       const patch: Record<string, unknown> = { requested_service_ids: merged };
-      if (!evRow.service_id && initialServiceId) patch.service_id = initialServiceId;
+      // A package's main line stands for the package, not for one card.
+      if (evRow.package_role == null && !evRow.service_id && initialServiceId) patch.service_id = initialServiceId;
       if (!(evRow as { source?: string | null }).source && threadSource) patch.source = threadSource;
       // 🏷 Filled only while empty, like `source` — a row's first piece is never rewritten by a later ask.
       if (!(evRow as { source_via?: string | null }).source_via && threadVia) patch.source_via = threadVia;

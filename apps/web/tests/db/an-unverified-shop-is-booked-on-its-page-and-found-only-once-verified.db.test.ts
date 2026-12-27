@@ -265,8 +265,8 @@ test('a shop’s own session cannot unlock itself — and can still edit its own
   };
 
   // The owner's row IS visible and writable to them — so a refusal below is the guard, not RLS hiding the row.
-  assert.equal(await attempt(`UPDATE public.vendor_profiles SET tagline = 'still mine to edit' WHERE vendor_profile_id = $1`), null);
-  assert.equal((await db.query<{ tagline: string }>(`SELECT tagline FROM public.vendor_profiles WHERE vendor_profile_id = $1`, [id])).rows[0]!.tagline, 'still mine to edit');
+  assert.equal(await attempt(`UPDATE public.vendor_profiles SET business_owner_name = 'still mine to edit' WHERE vendor_profile_id = $1`), null);
+  assert.equal((await db.query<{ business_owner_name: string }>(`SELECT business_owner_name FROM public.vendor_profiles WHERE vendor_profile_id = $1`, [id])).rows[0]!.business_owner_name, 'still mine to edit');
 
   for (const set of [
     'find_locked_at = NULL',

@@ -13,7 +13,7 @@
  *
  * Regression: before the fix, a clip row's MP4 key reached the client-side
  * <img> loader (lib/reel-render loadImage), firing img.onerror and rejecting
- * the WHOLE render with "Could not load a tagged photo (check R2 CORS)."
+ * the WHOLE render with "A photo did not load. Please try again."
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

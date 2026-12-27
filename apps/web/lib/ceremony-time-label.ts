@@ -45,3 +45,16 @@ export function ceremonyTimeLabel(eventType: string | null | undefined, schedule
 export function ceremonyRowLabel(eventType: string | null | undefined, scheduleHasCeremony: boolean): string | null {
   return ceremonyTimeLabel(eventType, scheduleHasCeremony)?.replace(/ time$/, '') ?? null;
 }
+
+/**
+ * 🍽 THE RECEPTION ROW (owner 2026-12-26, "fix the Reception row for non-weddings too"). Event Details' "Reception"
+ * time row reads the Schedule's first `reception` block. Only a wedding and a christening ("Reception / handaan")
+ * seed one; every other type's program has none, so the row is drawn only when the host put a reception there.
+ */
+export const RECEPTION_IN_PROGRAM: readonly string[] = ['wedding', 'christening'];
+
+/** The Event Details reception-time row's label — null = no row. */
+export function receptionRowLabel(eventType: string | null | undefined, scheduleHasReception: boolean): string | null {
+  const type = eventType ?? 'wedding';
+  return RECEPTION_IN_PROGRAM.includes(type) || scheduleHasReception ? 'Reception' : null;
+}

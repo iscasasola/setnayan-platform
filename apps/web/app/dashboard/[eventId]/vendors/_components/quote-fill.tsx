@@ -72,11 +72,14 @@ export function QuoteFillRow({
   eventId,
   fillable,
   budgetPhp,
+  budgetHidden = false,
 }: {
   eventId: string;
   fillable: ReadonlyArray<FillableCategory>;
   /** The couple's budget target, whole PHP. Null = none set. */
   budgetPhp: number | null;
+  /** This seat has no Budget & payments: nothing is said about the target. */
+  budgetHidden?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<{
@@ -184,6 +187,8 @@ export function QuoteFillRow({
               Adds the best-priced quotes that fit — nothing is booked, and you can swap or remove
               any of them.
             </>
+          ) : budgetHidden ? (
+            <>Adds the cheapest quote for each. Nothing is booked, and you can swap or remove any of them.</>
           ) : (
             <>
               No budget set — we’ll suggest the cheapest quote for each.{' '}

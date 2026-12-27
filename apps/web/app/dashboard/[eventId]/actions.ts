@@ -28,6 +28,8 @@ import {
   eventDateChangeIsGoverned,
   eventDateRefusal,
   type EventDatePrecision,
+  opensThePart,
+  standingOnEvent,
 } from '@/lib/events';
 import { datePickClash } from '@/lib/date-clash.server';
 import type { DateClash } from '@/lib/date-fits-booked';
@@ -62,7 +64,7 @@ import {
 } from '@/lib/personalization-conflicts';
 import { formatCount } from '@/lib/format-number';
 import { eventDetailsToWrite } from '@/lib/event-details-merge';
-import { refuseLimitedHelper, requireHostMembershipOrThrow } from '@/lib/host-gate';
+import { refuseLimitedHelper, requireActingSeatOrThrow } from '@/lib/host-gate';
 import { getCreatableEventTypes } from '@/lib/event-types-db';
 import { maySwitchEventKind, type EventTypeRequestRow } from '@/lib/event-type-requests';
 
@@ -397,7 +399,7 @@ export async function setPlanningMode(formData: FormData) {
   const mode = modeRaw === 'manual' ? 'manual' : 'guided';
 
   // Hosts only. Being able to READ the event is not enough: a booked supplier or a guest can read it too.
-  await requireHostMembershipOrThrow(eventId);
+  await requireActingSeatOrThrow(eventId);
 
   // Apply via the admin client AFTER the host gate above. Why not the
   // user client: the `couple_can_update_event` policy keys on
@@ -1557,11 +1559,11 @@ export async function previewPersonalizationConflicts(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, code: 'unauthorized', message: 'Sign in required' };
-  if (!(await isEventHost(supabase, eventId, user.id))) {
-    return { ok: false, code: 'unauthorized', message: 'You are not a host on this event' };
-  }
-
   const admin = createAdminClient();
+  // It answers with the event's suppliers: a host, or a seat whose Suppliers part is open (View is enough to read).
+  if (!(await opensThePart(createClient, eventId, await standingOnEvent(admin, user.id, eventId), 'vendors'))) {
+    return { ok: false, code: 'unauthorized', message: 'The suppliers aren’t shared with you.' };
+  }
 
   const { data: eventRow } = await admin
     .from('events')

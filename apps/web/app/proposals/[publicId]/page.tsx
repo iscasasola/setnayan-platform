@@ -1,3 +1,4 @@
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import Link from 'next/link';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SaveFileLink } from '@/app/_components/save-file-link';
@@ -9,7 +10,7 @@ import { fetchQuoteShopGifts } from '@/lib/shop-gifts.server';
 import { QuoteShopGiftNote } from '@/app/_components/quote-shop-gift-note';
 import { markProposalViewed } from '@/lib/proposal-send';
 import { ONLY_A_HOST_BOOKS } from '@/lib/coordinator-money-scope';
-import { mayAnswerQuotes, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
+import { mayAnswerQuotes, packageRefusalWords, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { PLUS_TRAY_UNVERIFIED_CTA, PLUS_TRAY_VERIFY_HREF } from '@/lib/chat-plus';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -58,7 +59,8 @@ import { readQuoteWhere } from '@/lib/booked-call-times.server';
 import { BookedWhere, QuoteWhereFact } from '@/app/dashboard/[eventId]/vendors/_components/booked-where';
 import { StayForm } from '@/app/_components/stay-form';
 import { formatRecordedAt } from '@/lib/recorded-at';
-import { ProposalUnreadable, gateProposal } from './gate';
+import { getHostUserId, limitedHelperRefusal } from '@/lib/host-gate';
+import { ProposalRefused, gateProposal } from './gate';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 export const metadata = { title: 'Quote' };
@@ -145,7 +147,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
   const search = await searchParams;
   // Sign-in and "not yours" were decided by ./layout.tsx before streaming (same request, same answer — ./gate.tsx).
   const gate = await gateProposal(publicId);
-  if (gate.refused) return <ProposalUnreadable />;
+  if (gate.refused) return <ProposalRefused why={gate.refused} />;
   const { supabase, user } = gate;
   // ⏳ Expiry wins (N9): the quote page says "Expired" past its date, as the chat and the Quotes panel do.
   const raw = gate.data as ProposalRow & { valid_until_legacy: boolean | null };
@@ -158,9 +160,10 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
   // Mark-on-VIEW: the couple opening a delivered quote flips it sent→viewed so the
   // vendor sees "your quote was opened". Fire off the request path; the RPC
   // re-verifies customer-side membership + only transitions sent→viewed. No-op for
-  // the vendor's own preview or an already-viewed proposal. (The token-settle side
+  // the vendor's own preview or an already-viewed proposal. "Opened" is the hosts' word to the shop: a host's look, or
+  // that of the coordinator who works for them, never a helper's. (The token-settle side
   // of this was retired with the lead-token HOLD path.)
-  if (!isVendorSide && proposal.status === 'sent') {
+  if (!isVendorSide && proposal.status === 'sent' && proposal.event_id && (await getHostUserId(proposal.event_id)) !== null) {
     after(() => markProposalViewed(proposal.public_id, user.id));
   }
 
@@ -356,12 +359,11 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
 
   let lockTarget: CoupleLockTarget | null = null;
   if (!isVendorSide && proposal.status === 'accepted' && proposal.event_id && !bookedMoney) {
-    const { data: pick, error: pickError } = await supabase
-      .from('event_vendors')
-      .select('vendor_id, category')
-      .eq('event_id', proposal.event_id)
-      .eq('marketplace_vendor_id', proposal.vendor_profile_id)
-      .maybeSingle();
+    const { row: pick, error: pickError } = await readShopsMainLine<{ vendor_id: string; category: string | null }>(
+      supabase,
+      { eventId: proposal.event_id, vendorProfileId: proposal.vendor_profile_id },
+      'vendor_id, category',
+    );
     if (pickError) {
       logQueryError('proposals/[publicId]:acceptedPick', pickError, {
         eventId: proposal.event_id,
@@ -370,8 +372,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     } else if (pick) {
       lockTarget = coupleLockTarget(
         proposal.event_id,
-        (pick as { vendor_id: string }).vendor_id,
-        (pick as { category?: string | null }).category ?? null,
+        pick.vendor_id,
+        pick.category,
       );
       // The Book confirm tells the couple when this shop is not yet verified (owner 16 Nov) — the chat's own read.
       const note = await readThreadShopVerifiedNote(createAdminClient(), proposal.vendor_profile_id);
@@ -404,7 +406,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     } else {
       const facts = { status: proposal.status, isLatest: (newer.data ?? []).length === 0, handshake };
       cancelled = quoteWasCancelled(facts);
-      askAgain = !isVendorSide && mayAskAgain(facts);
+      // Asking a shop is a change to Suppliers, as the button's own action says.
+      askAgain = !isVendorSide && mayAskAgain(facts) && (await limitedHelperRefusal(proposal.event_id, 'vendors')) === null;
     }
     if (cancelled) lockTarget = null;
   }
@@ -421,6 +424,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     picked (through the admin client, as the rest of their copy of this page reads the couple's side). A shop not on the
     couple's list for the event yet has nothing to pick on — no row is drawn.
   */
+  // The database keeps picking them to the hosts: anybody else on the event reads what was picked.
+  const picksWhere = !isVendorSide && proposal.event_id ? await mayAnswerQuotes(supabase, proposal.event_id) : false;
   const quoteWhere = proposal.event_id
     ? await readQuoteWhere(isVendorSide ? createAdminClient() : supabase, proposal.event_id, proposal.vendor_profile_id)
     : null;
@@ -459,6 +464,11 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
       {search.notice === QUOTE_IS_THE_HOSTS_NOTICE && mayAnswer ? (
         <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
           {QUOTE_IS_THE_HOSTS}
+        </p>
+      ) : null}
+      {mayAnswer && packageRefusalWords(search.notice) ? (
+        <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
+          {packageRefusalWords(search.notice)}
         </p>
       ) : null}
       {/* ⏳ Accept refused: its Valid until passed (QUOTE_EXPIRED). */}
@@ -538,7 +548,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
         <section data-quote-where={quoteWhere.kind} aria-label="Where">
           {quoteWhere.kind === 'unread' ? (
             <QuoteWhereFact where={{ kind: 'unread' }} />
-          ) : isVendorSide ? (
+          ) : !picksWhere ? (
             <QuoteWhereFact where={quoteWhere.where} />
           ) : (
             <BookedWhere eventId={proposal.event_id} vendorId={quoteWhere.vendorId} where={quoteWhere.where} booked={quoteWhere.booked} />
@@ -815,7 +825,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
           <p className="mt-1 text-sm text-ink/80">
             {moneyStepLine(bookedMoney.step, isVendorSide ? 'vendor' : 'couple', businessName)}
           </p>
-          {!isVendorSide && bookedMoney.eventVendorId && proposal.event_id ? (
+          {!isVendorSide && mayAnswer && bookedMoney.step.kind !== 'not_tracked' && bookedMoney.eventVendorId && proposal.event_id ? (
             <Link
               href={depositStepHref(proposal.event_id, bookedMoney.eventVendorId)}
               className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-mulberry px-4 text-sm font-medium text-cream hover:bg-mulberry-600"

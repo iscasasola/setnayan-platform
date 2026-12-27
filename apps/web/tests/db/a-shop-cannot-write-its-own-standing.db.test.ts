@@ -114,13 +114,13 @@ for (const [column, set, wanted] of STANDING) {
 
     // An ordinary edit still saves while the column holds its value.
     await asVendor(uid);
-    await db.query(`UPDATE public.vendor_profiles SET tagline = 'Still Mine' WHERE vendor_profile_id = $1`, [vendorProfileId]);
+    await db.query(`UPDATE public.vendor_profiles SET business_owner_name = 'Still Mine' WHERE vendor_profile_id = $1`, [vendorProfileId]);
     await reset();
-    const n = await db.query<{ tagline: string }>(
-      `SELECT tagline FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
+    const n = await db.query<{ business_owner_name: string }>(
+      `SELECT business_owner_name FROM public.vendor_profiles WHERE vendor_profile_id = $1`,
       [vendorProfileId],
     );
-    assert.equal(n.rows[0]!.tagline, 'Still Mine');
+    assert.equal(n.rows[0]!.business_owner_name, 'Still Mine');
 
     await asService();
     await db.query(`UPDATE public.vendor_profiles SET ${column} = ${wanted} WHERE vendor_profile_id = $1`, [vendorProfileId]);

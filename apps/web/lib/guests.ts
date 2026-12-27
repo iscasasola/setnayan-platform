@@ -1,9 +1,11 @@
 import { cache } from 'react';
+import { readWhole } from '@/lib/read-whole';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import {
   isMissingRelationError,
   logQueryError,
 } from '@/lib/supabase/error-detect';
+import { readAllPages } from '@/lib/read-all-pages';
 import { roleNameOne, type RoleNames } from '@/lib/role-names';
 import { styledName, type NameStyle } from '@/lib/name-style';
 import { isPlaceholderNameWord, realNameParts } from '@/lib/seat-placeholder-words';
@@ -308,7 +310,9 @@ export type GuestRow = {
    *  guest card alone (`fetchGuestById`, `GUEST_CARD_FIELDS`), never by the list (`GUEST_FIELDS`), so it reaches no
    *  roster, print or export. Optional: every list row and fixture is without it. */
   host_note_for_guest?: string | null;
-  qr_token: string;
+  /** The guest's own code. NOT in the list (`GUEST_FIELDS`): the card alone carries it, for somebody who may send that
+   *  guest their invitation (`loadGuestCard`). Everything else that needs codes: `lib/guest-codes.server.ts`. */
+  qr_token?: string | null;
   custom_tags: string[];
   // Explicit seating-priority tier override (1–4); null = derive from role +
   // group via lib/seating guestTier(). Written by the seat-plan editor.
@@ -643,8 +647,9 @@ export type GuestStats = {
   plus_ones: number;
 };
 
+/** ⚠ Never `qr_token`: whoever holds it opens the event as that guest (`lib/guest-codes.server.ts`). */
 const GUEST_FIELDS =
-  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,qr_token,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest';
+  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest';
 
 // Bride & groom are the foundation of the event — always Attending, never
 // Pending (owner directive 2026-06-03). The DB trigger from migration
@@ -784,17 +789,32 @@ export async function fetchGuestsByEventMeasured(
     includeRepresented?: boolean;
   } = {},
 ): Promise<MeasuredGuests> {
-  let q = supabase
-    .from('guests')
-    .select(GUEST_FIELDS)
-    .eq('event_id', eventId)
-    .is('deleted_at', null);
-  if (!opts.includeRequests) q = q.neq('entry_source', REQUEST_ENTRY_SOURCE);
-  if (!opts.includePassedAway) q = q.eq(PASSED_AWAY, false);
-  if (!opts.includeRepresented) q = q.is(REPRESENTED_BY, null);
-  const { data, error } = await q
-    .order('last_name', { ascending: true })
-    .order('first_name', { ascending: true });
+  // Read to its END: one answer carries at most 1,000 rows and says nothing about the rest. The server's own count proves
+  // the end, so a list of up to 1,000 is still one request. `guest_id` last: two people of one name keep their places, and
+  // no page repeats or skips a guest.
+  const failure: { error: PostgrestError | null } = { error: null };
+  const read = await readAllPages(
+    async (from, to) => {
+      let q = supabase
+        .from('guests')
+        .select(GUEST_FIELDS, { count: 'exact' })
+        .eq('event_id', eventId)
+        .is('deleted_at', null);
+      if (!opts.includeRequests) q = q.neq('entry_source', REQUEST_ENTRY_SOURCE);
+      if (!opts.includePassedAway) q = q.eq(PASSED_AWAY, false);
+      if (!opts.includeRepresented) q = q.is(REPRESENTED_BY, null);
+      const { data, error, count } = await q
+        .order('last_name', { ascending: true })
+        .order('first_name', { ascending: true })
+        .order('guest_id', { ascending: true })
+        .range(from, to);
+      failure.error = error;
+      return { rows: data, error: error?.message ?? null, total: count };
+    },
+    { pageSize: 1000 },
+  );
+  // A list that stopped short is an unread list, never a shorter one.
+  const error = read.complete ? null : (failure.error ?? { message: 'the guest list was not read to its end' });
 
   // 5th-pass hotfix 2026-05-23: collapse to "always graceful-degrade,
   // never crash the page" — log to Sentry with structured call_site
@@ -825,7 +845,7 @@ export async function fetchGuestsByEventMeasured(
     return unmeasuredGuests();
   }
 
-  const rows = ((data ?? []) as unknown as GuestRow[]).map(coupleAttending);
+  const rows = (read.rows as GuestRow[]).map(coupleAttending);
   return { rows, measured: true, stats: computeGuestStats(rows) };
 }
 
@@ -895,7 +915,7 @@ export async function countGuestsByEvent(
  * reads as `guests.*`. That it is exactly GUEST_FIELDS + the note is held by `a-note-reaches-only-its-guest.test.ts`.
  */
 const GUEST_CARD_FIELDS =
-  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,qr_token,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest,host_note_for_guest';
+  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest,host_note_for_guest';
 
 export async function fetchGuestById(
   supabase: SupabaseClient,
@@ -1371,6 +1391,21 @@ export type GuestGroupRow = {
   updated_at: string;
 };
 
+type MembershipRow = { guest_id: string; group_id: string; added_at?: string; guest_groups?: { label?: string | null } | null };
+
+/**
+ * A guest's FIRST group is the one Auto-arrange seats them with, so the order is part of the answer: the group they were
+ * added to first. Groups ticked in one save share their time and follow the guest card's own list, by name.
+ */
+function asTheyWereAdded(rows: MembershipRow[]): MembershipRow[] {
+  const time = (r: MembershipRow) => r.added_at ?? '';
+  return [...rows].sort(
+    (a, b) =>
+      (time(a) < time(b) ? -1 : time(a) > time(b) ? 1 : 0) ||
+      (a.guest_groups?.label ?? '').localeCompare(b.guest_groups?.label ?? ''),
+  );
+}
+
 /**
  * ⚡ ONE READ OF AN EVENT'S GROUP MEMBERSHIPS PER RENDER (measured 2026-10-16: the guest
  * list read `guest_group_memberships` twice per load — once for the per-group counts, once
@@ -1383,11 +1418,16 @@ export const readEventGroupMemberships = cache(
     supabase: SupabaseClient,
     eventId: string,
   ): Promise<{ data: Array<{ guest_id: string; group_id: string }> | null; error: PostgrestError | null }> => {
-    const { data, error } = await supabase
-      .from('guest_group_memberships')
-      .select('guest_id, group_id, guest_groups!inner(event_id)')
-      .eq('guest_groups.event_id', eventId);
-    return { data: (data ?? null) as Array<{ guest_id: string; group_id: string }> | null, error };
+    const { data, error } = await readWhole(() =>
+      supabase
+        .from('guest_group_memberships')
+        .select('guest_id, group_id, added_at, guest_groups!inner(event_id, label)', { count: 'exact' })
+        .eq('guest_groups.event_id', eventId)
+        .order('added_at')
+        .order('guest_id')
+        .order('group_id'),
+    );
+    return { data: data ? asTheyWereAdded(data as unknown as MembershipRow[]) : null, error: error as PostgrestError | null };
   },
 );
 

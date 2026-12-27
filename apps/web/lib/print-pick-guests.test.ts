@@ -94,7 +94,7 @@ const NOTHING: unknown = new Proxy(function () {}, {
 /** A read chain that answers `rows` however it is narrowed (the loader's `.select().eq().is().neq().eq().order()`). */
 const answers = (rows: unknown): unknown =>
   new Proxy(function () {}, {
-    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows, error: null }) : answers(rows)),
+    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows, error: null, count: [rows].flat().length }) : answers(rows)),
     apply: () => answers(rows),
   });
 const ADMIN = new Proxy(
@@ -109,7 +109,7 @@ const ADMIN = new Proxy(
     'client-only': {},
     '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'host' } } }) } }) },
     '@/lib/supabase/admin': { createAdminClient: () => ADMIN },
-    '@/lib/host-gate': { getHostUserId: async () => 'host' },
+    '@/lib/host-gate': { getHostUserId: async () => 'host', maySendInvitations: async () => true, mayLookAtPart: async () => true, mayChangePart: async () => true, INVITATIONS_SENT_BY: '' },
     '@/lib/request-platform': { isStoreShellRequest: async () => false },
   };
   Mod._load = function (request: string, ...rest: unknown[]) {

@@ -50,5 +50,5 @@ test('…and never another guest’s, another event’s, or another camera’s',
 
 test('a shot the event already lists is not drawn twice', () => {
   const src = read('./_components/papic-guest-capture.tsx');
-  assert.match(src, /shotsLeft\.filter\(\(sh\) => !drawnIds\.has\(sh\.id\) && !\(sh\.captureId && earlierIds\.has\(sh\.captureId\)\)\)/);
+  assert.match(src, /left\.filter\(\(sh\) => !drawnIds\.has\(sh\.id\) && !\(sh\.captureId && earlierIds\.has\(sh\.captureId\)\)\)/);
 });

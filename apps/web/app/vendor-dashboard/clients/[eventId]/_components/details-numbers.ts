@@ -47,6 +47,8 @@ export type DetailsNumbersInput = {
    * never "none yet"); absent = not read (a lab).
    */
   meetings?: number | null;
+  /** 🤝 Booked only: registered after the event (`lib/registered-after.ts`). Nothing is to collect, nothing says paid. */
+  notTracked?: boolean;
   peso: (php: number) => string;
 };
 
@@ -93,6 +95,10 @@ export function detailsNumbers(i: DetailsNumbersInput): DetailsNumber[] {
   }
   let paid: DetailsNumber;
   let balance: DetailsNumber;
+  if (i.notTracked) {
+    // One cell, not "Paid —" beside "Balance —".
+    return [{ key: 'paid', label: 'Payments', value: '—', sub: 'not tracked here', page: 'payments' }, eventCell(i)];
+  }
   if (i.ledger === null) {
     paid = { key: 'paid', label: 'Paid', value: '—', sub: 'couldn’t load', page: 'payments' };
     balance = { key: 'balance', label: 'Balance', value: '—', sub: 'couldn’t load', page: 'payments' };

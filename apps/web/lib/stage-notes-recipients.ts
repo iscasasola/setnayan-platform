@@ -101,6 +101,7 @@ export async function fetchEmceeRecipients(
     .eq('event_id', eventId)
     .not('linked_vendor_profile_id', 'is', null);
 
+  if (error) console.error('[supabase-error] lib/stage-notes-recipients.ts · from:event_vendors.select', error);
   if (error || !data) return [];
 
   const rows = data as Array<Record<string, unknown>>;

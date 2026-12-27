@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { loadedBuild } from '@/lib/loaded-code';
 import { offlineCopiesUntil, savedCopyOnScreen } from '@/lib/offline-copies';
 import {
   QUIET_MAX_COPIES,
@@ -11,7 +12,7 @@ import {
   type QuietCopy,
 } from '@/lib/quiet-schedule-refresh';
 
-import { askWorker, readKept, workerSupported } from './use-offline-copy';
+import { askWorker, keepLoadedCode, readKept, workerSupported } from './use-offline-copy';
 
 /** The page settles first — the refresh is never in the way of what the guest opened. */
 const QUIET_AFTER_MS = 4_000;
@@ -59,7 +60,10 @@ export function QuietScheduleRefresh({ viewer, copies }: { viewer: string; copie
         if (until === null) continue;
         markTried(c.path, now);
         // One message; the worker saves a first copy or re-renders one older than 30 min, refuses an unread page.
-        void askWorker({ type: 'OFFLINE_SAVE', viewer, eventId: c.eventKey, until, paths: [c.path], force: false });
+        const build = loadedBuild();
+        void askWorker({ type: 'OFFLINE_SAVE', viewer, eventId: c.eventKey, until, paths: [c.path], force: false, ...(build ? { build } : {}) }).then((a) =>
+          a?.ok ? keepLoadedCode(viewer, c.eventKey) : null,
+        );
       }
     }, QUIET_AFTER_MS);
     return () => {

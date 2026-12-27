@@ -1,0 +1,3 @@
+**A booking keeps the package as it was agreed.** When a package is booked, its name, description, price, lines with their values and its gift are kept with the booking, in the same step as the booking itself. The booking page, the supplier's page, Budget, the printed menu and the new total after a line is removed all read that copy, also when the shop has renamed the package or taken it offline. A package can go offline when its bookings are finished and keep their copy. Older bookings read the live package as before, and a line is not removed from one when the package no longer gives the agreed total.
+
+SPEC IMPACT: None

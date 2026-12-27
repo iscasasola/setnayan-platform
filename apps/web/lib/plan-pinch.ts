@@ -27,3 +27,25 @@ export function planGestureStep(lastScale: number, scale: number, fingersDown: n
 export function planTouchIsPinch(touches: number): boolean {
   return touches >= 2;
 }
+
+/** Where a read-only picture stands in its frame: how much larger (`k`), and how far its corner is moved, in px. */
+export type PictureView = { k: number; x: number; y: number };
+export const WHOLE_PICTURE: PictureView = { k: 1, x: 0, y: 0 };
+const CLOSEST = 4;
+
+/**
+ * 🤏 A guest's read-only floor plan (`pinch-picture.tsx`): two fingers bring it closer about the point between them and
+ * carry it along; one finger moves a plan that is already close. It never leaves its frame, and never gets smaller than it.
+ */
+export function pictureStep(
+  view: PictureView,
+  from: { x: number; y: number; apart: number },
+  to: { x: number; y: number; apart: number },
+  frame: { w: number; h: number },
+): PictureView {
+  const grow = from.apart > 0 && to.apart > 0 ? to.apart / from.apart : 1;
+  const k = Math.min(CLOSEST, Math.max(1, view.k * grow));
+  const keep = (at: number, was: number, now: number, size: number) =>
+    Math.min(0, Math.max(size * (1 - k), now - ((was - at) * k) / view.k));
+  return { k, x: keep(view.x, from.x, to.x, frame.w) + 0, y: keep(view.y, from.y, to.y, frame.h) + 0 };
+}

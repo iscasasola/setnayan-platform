@@ -41,6 +41,7 @@ import { bookedTimesLines, type BookedTimesLine, type OwnClocks } from './suppli
 import { lockRequestFuseLabel } from './lock-request-state';
 import { cardVerbWords, type CardVerbKey } from './supplier-card-verbs';
 import { initialsOf, type SupplierRow } from './budget-page-view';
+import { PAYMENTS_NOT_TRACKED } from './registered-after';
 import type { PlanProgress } from './vendor-service-payment-schedules';
 import { BOOK_PAYMENT_REFUSED, BOOK_STATUS_PAY, type TeamRow, type TeamRowTone } from './your-team-rows';
 import { canInviteSupplier } from './supplier-invite-eligibility';
@@ -75,6 +76,10 @@ export type BookedFacts = {
    * DECISION_LOG 2026-11-07). Present only for the inviting couple; absent = nothing to mark.
    */
   corrections?: SupplierCorrections | null;
+  /** The package they were booked with. Given to a host only: the package's page is the hosts' own. */
+  packageBookingId?: string | null;
+  /** One line of a package that is booked now: it goes with its package, never by itself. */
+  inPackage?: boolean;
 };
 
 type VerbTone = ReturnType<typeof cardVerbWords>['tone'];
@@ -209,6 +214,8 @@ export type BookedRow = {
   suggestWhere: string[];
   verbs: BookedVerb[];
   threadId: string | null;
+  /** Set = the row says "See the package". Null for a supplier booked on their own, and for anybody but a host. */
+  packageBookingId: string | null;
   /**
    * 🔗 Not on Setnayan yet (`canInviteSupplier`: no shop, `marketplace_vendor_id` null) — the Team row is the ONE door to
    * their claim link (plan "Sync: … Move its door to the Team row. Until they join, the host enters their times.").
@@ -368,13 +375,15 @@ function bookedVerbs(args: {
   priced: boolean;
   thread: boolean;
   moneyMoved: boolean;
+  inPackage: boolean;
 }): BookedVerb[] {
   const out: BookedVerb[] = [args.main];
   if (args.own && args.priced) out.push(verb('record'));
   if (args.thread) out.push(verb('chat'));
   out.push(verb('workspace'));
   // Hard delete only before a payment; after one the shipped door is the dispute.
-  out.push(verb(args.moneyMoved ? 'dispute' : 'cancel'));
+  // A line of a booked package has "See the package" instead: the package is released on its own page.
+  if (args.moneyMoved || !args.inPackage) out.push(verb(args.moneyMoved ? 'dispute' : 'cancel'));
   return out;
 }
 
@@ -400,7 +409,8 @@ function bookedRowOf(
   const thread = f.threadId !== null;
   // A budget line item stands in place of the headline, so an agreed figure on
   // the ledger is a price too — the couple itemised instead of typing a total.
-  const priced = f.pricePhp != null || (money !== null && money.agreedPhp > 0);
+  // 📦 A line of a booked package is priced on the package's main line: no price is asked for here.
+  const priced = team.inPackage === true || f.pricePhp != null || (money !== null && !money.noAgreedTotal && money.agreedPhp > 0);
   const base = {
     vendorId: team.vendorId,
     name: team.name,
@@ -423,7 +433,7 @@ function bookedRowOf(
     callTime: callTimeFor(extra.callTimes, team.vendorId),
     timesMark: timesMarkFor(extra.marks, f.shopId),
     times: timesFor(callTimeFor(extra.callTimes, team.vendorId), extra.crewCalls, f.shopId),
-    plan: planFor(plan, extra.plansKnown, money, moneyKnown, priced, extra.now),
+    plan: team.registeredAfter ? null : planFor(plan, extra.plansKnown, money, moneyKnown, priced, extra.now),
     where:
       extra.chapters === undefined
         ? null
@@ -438,6 +448,7 @@ function bookedRowOf(
           }),
     suggestWhere: extra.chapters ? suggestedChapters(extra.chapters, keysForGroup(f.groupId, extra.tradeChapters)) : [],
     threadId: f.threadId,
+    packageBookingId: f.packageBookingId ?? null,
     invite: canInviteSupplier({ marketplace_vendor_id: f.shopId }),
   };
   const withVerbs = (next: BookedNext, main: BookedVerb): BookedRow => ({
@@ -450,6 +461,7 @@ function bookedRowOf(
       priced,
       thread,
       moneyMoved: f.moneyMoved || (money !== null && money.paidPhp > 0),
+      inPackage: f.inPackage ?? false,
     }),
   });
   const said = (text: string, needsYou: boolean): BookedNext => ({ kind: 'said', text, needsYou });
@@ -459,6 +471,8 @@ function bookedRowOf(
 
   // After the day — the review window, exactly as `teamRowOf` decided it.
   if (team.action?.kind === 'review') return withVerbs(said(team.next, true), verb('review', { main: true }));
+  // 🤝 Registered after the event: no payment is the next step, whatever plan or price stands on the row.
+  if (team.registeredAfter) return withVerbs(said(PAYMENTS_NOT_TRACKED, false), verb('payments', { main: true, quiet: true }));
   if (!priced) return withVerbs({ kind: 'set_price' }, verb('set_price', { main: true }));
 
   // The shipped first-payment step (`depositStepOf`, through `teamRowOf`).

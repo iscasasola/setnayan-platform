@@ -56,7 +56,7 @@ import type { VendorDealFacts } from '@/lib/promo-free-windows';
 import { readVendorTier } from '@/lib/vendor-feature-gate';
 import type { VendorTier } from '@/lib/vendor-tier-caps';
 import { GuidedTour } from '@/app/_components/guided-tour';
-import { needsTermsAgreement } from '@/lib/terms-agreement';
+import { needsTermsAgreement, neverAgreedToTerms } from '@/lib/terms-agreement';
 import { TermsReacceptSheet } from '@/app/_components/terms-reaccept/terms-reaccept-sheet';
 import { Spotlight } from '@/app/_components/spotlight';
 import { completeTour } from '@/lib/tour-actions';
@@ -741,7 +741,7 @@ export default async function VendorDashboardLayout({
       {/* 🔦 The journey above is THE supplier tour. The seven per-page tours (Shop · Dates · Money · Hub · Today ·
           Clients · Collections) were retired with their mount (W1-B14, owner 16 Nov 2026: delete them). */}
       {/* 🔁 One-time Terms re-ask — a supplier is an account too (lib/terms-agreement.ts `needsTermsAgreement`). */}
-      {termsAsk ? <TermsReacceptSheet /> : null}
+      {termsAsk ? <TermsReacceptSheet neverAgreed={neverAgreedToTerms(profile)} /> : null}
     </div>
   );
 }

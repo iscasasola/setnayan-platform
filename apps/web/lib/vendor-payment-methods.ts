@@ -82,6 +82,23 @@ export const PAYMENT_PROVIDERS: readonly string[] = [
   'Other',
 ];
 
+/** The longest account number the table takes. */
+export const ACCOUNT_NUMBER_MAX = 64;
+
+/**
+ * Why this account number can't be saved, or null. Numbers, spaces and dashes only: clients copy it to send money, so
+ * a letter or a slash in it is a mistake. Asked of a NEW number only; a number already saved is never rewritten.
+ */
+export function accountNumberProblem(raw: string): string | null {
+  const typed = raw.trim();
+  if (!typed) return null;
+  if (typed.length > ACCOUNT_NUMBER_MAX) return `That number is too long. Use ${ACCOUNT_NUMBER_MAX} characters or fewer.`;
+  if (typed.startsWith('+63')) return 'Use only numbers, spaces and dashes. Start a mobile number with 0, not +63.';
+  if (/[^0-9 -]/.test(typed)) return 'Use only numbers, spaces and dashes. Put any other words in the note.';
+  if (!/[0-9]/.test(typed)) return 'Enter the account number or mobile.';
+  return null;
+}
+
 export function extractDomain(rawUrl: string): string | null {
   try {
     const u = new URL(rawUrl.trim());

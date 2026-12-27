@@ -136,7 +136,7 @@ test('⛔ the writer MERGES config_json — a sibling setting is never deleted',
   // (`widget_type` joined the select for the Maker's draft door — it keys the draft.)
   assert.match(body, /\.select\('widget_id, (?:widget_type, )?config_json'\)/, 'read from the row, not from the form');
   assert.match(body, /if \(timelineRaw === 'auto'\) delete canvas\.timeline;/, 'Auto deletes the key');
-  assert.match(body, /requireHostMembershipOrThrow/, 'and only a host may write it');
+  assert.match(body, /requireActingSeatOrThrow/, 'and only a host may write it');
 });
 
 test('⛔ a caller that has not wired the action gets no dead controls', async () => {
@@ -181,7 +181,7 @@ test('⛔ the crop writer refuses a section with no background, server-side too'
   assert.ok(at > 0, 'the action exists');
   const body = src.slice(at);
   assert.match(body, /if \(!canvas\.media\) \{/, 'a crop with nothing to crop is refused');
-  assert.match(body, /requireHostMembershipOrThrow/, 'and only a host may write it');
+  assert.match(body, /requireActingSeatOrThrow/, 'and only a host may write it');
   assert.match(body, /\.\.\.existing, canvas/, 'merging, never replacing, config_json');
   // 🔑 Its OWN action, not a third field on setWidgetBackground — that one reads
   // an empty `media` as "take the background off", so a crop form that did not

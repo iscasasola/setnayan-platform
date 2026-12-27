@@ -7,6 +7,7 @@ import { vendorPaywallApplies } from '@/lib/vendor-feature-gate';
 import { micrositeCan } from '@/lib/vendor-microsite';
 import { tierCaps, asVendorTier, firstPlanWith, FIRST_PAID_SIZE, TIER_LABEL } from '@/lib/vendor-tier-caps';
 import { TemplateFail } from '@/app/_components/template-rows';
+import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { DomainManager } from './_domain-manager';
 import { loadPageData } from './page-data';
 import { PageParts } from './_components/page-parts';
@@ -45,7 +46,9 @@ export default async function YourPage({
 
   // 🚫 The claim-word list for About's live note (2 requests), started beside the page's own reads.
   const fairWordsRead = loadClaimWordsFor(profile.vendor_profile_id); // never throws — unread is `null`, logged where read
+  const roleRead = resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id).then(canManageVendor, () => false);
   const d = await loadPageData(supabase, profile);
+  const managesAddress = await roleRead;
   const fairWords = await fairWordsRead;
   // 💳 ◆ is information, asked through the ONE flag-aware question (lib/vendor-feature-gate.ts): false for every plan
   // while VENDOR_TIER_FEATURE_GATE is off; never in the App Store shell (lib/store-shell.ts). Your own web address
@@ -119,7 +122,7 @@ export default async function YourPage({
                 </TemplateFail>
               </div>
             ) : null}
-            {d.slug ? <DomainManager initial={d.domains} proAsks={ownAddressAsks} /> : <p className="text-sm text-[color:var(--m-slate-2)]">Name your shop first — your address is made from it.</p>}
+            {!managesAddress ? <p className="text-sm text-[color:var(--m-slate-2)]">Only the shop&rsquo;s owner or an admin can change the web address.</p> : d.slug ? <DomainManager initial={d.domains} proAsks={ownAddressAsks} /> : <p className="text-sm text-[color:var(--m-slate-2)]">Name your shop first — your address is made from it.</p>}
           </>
         }
         reviewsBody={<ReviewReplies reviews={d.replyRows} vendorName={d.businessName || 'Your business'} capped={d.replyCapped} guestReviews={d.guestReviews} />}

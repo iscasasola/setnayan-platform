@@ -51,6 +51,7 @@ import {
   type EditorialData,
 } from '../_components/editorial/data';
 import { composeCopy, type ComposedCopy } from '../_components/editorial/compose';
+import { KEEPSAKE_SCREEN_CSS } from './keepsake-screen.css';
 import { KEEPSAKE_CSS } from './keepsake.css';
 import { KEEPSAKE_A4_CSS } from './keepsake-a4.css';
 import { PrintSheet } from './print-sheet';
@@ -240,7 +241,7 @@ export default async function EditorialPrintPage({
         className={rootClassName}
         style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       >
-        <style dangerouslySetInnerHTML={{ __html: format === 'a4' ? KEEPSAKE_A4_CSS : KEEPSAKE_CSS }} />
+        <style dangerouslySetInnerHTML={{ __html: (format === 'a4' ? KEEPSAKE_A4_CSS : KEEPSAKE_CSS) + KEEPSAKE_SCREEN_CSS }} />
         <p style={{ fontFamily: 'var(--font-display)', fontStyle: 'italic', color: '#e7e2d6', fontSize: 18 }}>
           This keepsake isn&rsquo;t ready to print yet.
         </p>
@@ -329,8 +330,9 @@ export default async function EditorialPrintPage({
   );
 
   return (
-    <main className={rootClassName}>
-      <style dangerouslySetInnerHTML={{ __html: format === 'a4' ? KEEPSAKE_A4_CSS : KEEPSAKE_CSS }} />
+    /* The paper is drawn small on a phone: an iPhone may bring it closer (`zoom-guard.tsx`). */
+    <main className={rootClassName} data-allow-zoom="">
+      <style dangerouslySetInnerHTML={{ __html: (format === 'a4' ? KEEPSAKE_A4_CSS : KEEPSAKE_CSS) + KEEPSAKE_SCREEN_CSS }} />
       <PrintToolbar backHref={`/${event.slug ?? slug}`} format={format} />
       {format === 'a4' ? (
         <A4Sheet

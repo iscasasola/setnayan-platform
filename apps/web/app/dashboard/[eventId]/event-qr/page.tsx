@@ -27,9 +27,9 @@
  * Migration 20271007100000 removes `master_qr_token` from the `authenticated`
  * SELECT grant entirely, so the cookie-scoped client can no longer read it at
  * all — by anyone, including the couple. The token is now read with the
- * service-role client behind an EXPLICIT host gate (requireHostMembership —
- * accepted moderator OR legacy couple, the same principals the parent layout
- * admits), so authorization is stated here rather than inherited from a layout.
+ * service-role client behind an EXPLICIT gate (`mayChangePart`: the hosts,
+ * their coordinator, or a seat with the Event Hub on Edit — whoever may also
+ * change the code, `event-qr/actions.ts`), so authorization is stated here rather than inherited from a layout.
  * Rotation is unchanged: event-qr/actions.ts UPDATEs the token and RETURNs only
  * `master_qr_token_rotated_at`, so it never needed SELECT on the token.
  *
@@ -48,7 +48,7 @@ import { renderUrlQrSvg } from '@/lib/qr';
 import { QrCard } from '@/app/_components/qr-card';
 import { RegenerateCrewQr } from './_components/regenerate-crew-qr';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { requireHostMembership } from '@/lib/host-gate';
+import { mayChangePart } from '@/lib/host-gate';
 import { regenerateEventMasterQR } from './actions';
 import { PageMasthead } from '@/app/_components/page-masthead';
 
@@ -63,10 +63,9 @@ export default async function EventQrPage({ params, searchParams }: Props) {
   const qrFlag = (await searchParams)?.qr;
 
   // Authorization FIRST, and stated here — the read below bypasses RLS.
-  // requireHostMembership redirects to /login with no session and to /dashboard
-  // for a non-host (guest, coordinator, stranger), which is the same outcome the
-  // old RLS-shaped `if (!event) redirect('/dashboard')` produced for them.
-  await requireHostMembership(eventId);
+  // No session goes to /login; anybody else to /dashboard, as the old
+  // RLS-shaped `if (!event) redirect('/dashboard')` did.
+  if (!(await mayChangePart(eventId, 'invitations'))) redirect('/dashboard');
 
   // service-role: `master_qr_token` is not in the `authenticated` SELECT grant
   // (migration 20271007100000). Explicit column list — never `*`.

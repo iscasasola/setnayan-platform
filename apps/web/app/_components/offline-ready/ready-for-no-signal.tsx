@@ -10,6 +10,7 @@ import { coordinatorOfflinePaths, savedMark, type SavedMark } from '@/lib/offlin
 import { saveFileToDevice } from '@/lib/save-to-device';
 
 import { SavedMarkLine } from './saved-mark-line';
+import { deskPieces } from './tap-pieces';
 import { useOfflineCopy } from './use-offline-copy';
 
 /** One "what is saved" row. `value` null = the read was refused — said so, never drawn as ✓ or as zero. */
@@ -42,14 +43,14 @@ export function ReadyForNoSignal({
   host: boolean;
   rows: readonly ReadyRow[];
 }) {
-  const copy = useOfflineCopy({ viewer, eventId, eventDate, eventEndDate, paths: coordinatorOfflinePaths(eventId, { checkin }) });
+  const copy = useOfflineCopy({ viewer, eventId, eventDate, eventEndDate, paths: coordinatorOfflinePaths(eventId, { checkin }), pieces: checkin ? deskPieces : null });
   return (
     <ReadyForNoSignalView
       eventId={eventId}
       checkin={checkin}
       host={host}
       rows={rows}
-      mark={savedMark({ phase: copy.phase, savedAt: copy.savedAt, now: copy.now, online: copy.online, eventDay: true, onCopy: copy.onCopy })}
+      mark={savedMark({ phase: copy.phase, savedAt: copy.savedAt, now: copy.now, online: copy.online, eventDay: true, onCopy: copy.onCopy, problem: copy.problem })}
       busy={copy.phase === 'saving'}
       canUpdate={copy.onCopy !== null || (copy.phase !== 'saving' && copy.online && copy.phase !== 'unsupported')}
       updateLabel={copy.onCopy !== null ? 'Load the latest' : 'Update now'}

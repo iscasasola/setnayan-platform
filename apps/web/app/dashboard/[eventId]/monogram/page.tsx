@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -73,6 +75,7 @@ export default async function MonogramMakerPage({ params, searchParams }: Props)
   if (!user) redirect('/login');
   // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
   if (!(await viewerHostsThisEvent(eventId))) notFound();
+  if (await toolIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
   // Register-to-use gate (flag-gated · owner 2026-06-21): the monogram is a public-identity
   // surface — an anonymous (unsecured) couple must create a free account to design it. The
   // signup flow converts the SAME anon session in place, then returns here. OFF → no gate.

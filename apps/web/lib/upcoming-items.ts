@@ -47,6 +47,7 @@
  * feed, not the "next-up" surface.
  */
 
+import { readRegisteredAfter } from './registered-after';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findSku } from './sku-catalog';
 import { orderTotalShown } from './orders';
@@ -373,7 +374,7 @@ async function fetchVendorPaymentItems(
   today.setHours(0, 0, 0, 0);
   const todayIso = today.toISOString().slice(0, 10); // YYYY-MM-DD for DATE comparison
 
-  const { data: lineItems, error: lineItemsErr } = await supabase
+  const { data: dated, error: lineItemsErr } = await supabase
     .from('event_vendor_line_items')
     .select('line_item_id, vendor_id, label, amount_php, due_date')
     .eq('event_id', eventId)
@@ -384,7 +385,12 @@ async function fetchVendorPaymentItems(
   if (lineItemsErr) console.error('[supabase-error] lib/upcoming-items.ts · from:event_vendor_line_items.select', lineItemsErr);
 
   if (lineItemsErr) return refusedSource();
-  if (!lineItems || lineItems.length === 0) return [];
+  if (!dated || dated.length === 0) return [];
+  // 🤝 A booking registered after the event owes nothing.
+  const registered = await readRegisteredAfter(supabase, { eventId });
+  if (!registered) return refusedSource();
+  const lineItems = (dated as VendorLineItemRow[]).filter((row) => !registered.has(row.vendor_id));
+  if (lineItems.length === 0) return [];
 
   // Resolve vendor names via a single batched lookup. RLS already
   // restricts event_vendors to the current host's event so we don't

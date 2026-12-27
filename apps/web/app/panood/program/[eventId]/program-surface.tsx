@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SetnayanOverlay } from '@/app/dashboard/[eventId]/studio/panood/broadcast/_components/setnayan-overlay';
 import type {
   MonogramPosition,
@@ -75,6 +75,13 @@ export function PanoodProgramSurface({
 }) {
   const [frame, setFrame] = useState<ProgramFrame>(EMPTY_FRAME);
   const [failure, setFailure] = useState<BridgeFailure | null>(null);
+  // Said in the control room, never here: whatever this window shows is on air.
+  const boundRef = useRef<ProgramBridge | null>(null);
+  const silentRef = useRef(false);
+  const saySilent = useCallback((silent: boolean) => {
+    silentRef.current = silent;
+    boundRef.current?.saySilent?.(silent);
+  }, []);
 
   useEffect(() => {
     // RE-RESOLVE, never latch.
@@ -95,6 +102,9 @@ export function PanoodProgramSurface({
 
     function attach(bridge: ProgramBridge) {
       bound = bridge;
+      boundRef.current = bridge;
+      bridge.saySilent?.(silentRef.current);
+      bridge.sayOpen?.(true);
       unsubscribe?.();
       setFailure(null);
       setFrame(bridge.get());
@@ -128,7 +138,13 @@ export function PanoodProgramSurface({
 
     poll();
     const timer = setInterval(poll, 2_000);
+    const closing = () => {
+      boundRef.current?.saySilent?.(false);
+      boundRef.current?.sayOpen?.(false);
+    };
+    window.addEventListener('pagehide', closing);
     return () => {
+      window.removeEventListener('pagehide', closing);
       clearInterval(timer);
       unsubscribe?.();
     };
@@ -168,7 +184,8 @@ export function PanoodProgramSurface({
     // `h-[100dvh]` (not `fixed`) because this page owns the whole window — and because a
     // view-transition-named ancestor once turned `fixed` into a zero-height containing block
     // and silently rendered nothing at all.
-    <div className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-black">
+    // `data-keeps-page`: a new version of the site never reloads this window, and never speaks on the picture.
+    <div data-keeps-page="" className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-black">
       {failure ? (
         <BridgeFailureCard failure={failure} />
       ) : (
@@ -180,9 +197,10 @@ export function PanoodProgramSurface({
               primary={stream}
               secondary={secondaryStream}
               ratio={frame.splitRatio}
+              onSilent={saySilent}
             />
           ) : stream ? (
-            <StreamLayer stream={stream} />
+            <StreamLayer stream={stream} onSilent={saySilent} />
           ) : (
             <NoSignalCard label={frame.label} />
           )}
@@ -334,21 +352,29 @@ function positionClass(position: MonogramPosition | QrPosition): string {
  * opened by a click, so it normally has activation — but if the unmuted play is rejected we FALL
  * BACK TO MUTED rather than lose the picture. A silent broadcast is bad; a black one is worse.
  */
-function StreamLayer({ stream }: { stream: MediaStream }) {
+function StreamLayer({ stream, onSilent }: { stream: MediaStream; onSilent?: (silent: boolean) => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     el.srcObject = stream;
     el.muted = false;
-    void el.play().catch(() => {
-      el.muted = true;
-      void el.play().catch(() => {});
-    });
+    let current = true;
+    el.play().then(
+      () => current && onSilent?.(false),
+      (error: unknown) => {
+        if (!current) return; // another picture came before this one started
+        el.muted = true;
+        void el.play().catch(() => {});
+        // Only a refused sound is one: a picture that was taken away while it started is not.
+        if ((error as { name?: string } | null)?.name === 'NotAllowedError') onSilent?.(true);
+      },
+    );
     return () => {
+      current = false;
       el.srcObject = null;
     };
-  }, [stream]);
+  }, [stream, onSilent]);
   return (
     <video
       ref={ref}
@@ -369,16 +395,18 @@ function SplitComposite({
   primary,
   secondary,
   ratio,
+  onSilent,
 }: {
   primary: MediaStream;
   secondary: MediaStream;
   ratio: number;
+  onSilent: (silent: boolean) => void;
 }) {
   const clamped = clampSplitRatio(ratio);
   return (
     <div className="flex h-full w-full">
       <div className="relative h-full overflow-hidden" style={{ width: `${clamped * 100}%` }}>
-        <StreamLayer stream={primary} />
+        <StreamLayer stream={primary} onSilent={onSilent} />
       </div>
       <div aria-hidden className="h-full w-[2px] shrink-0 bg-white/25" />
       <div className="relative h-full flex-1 overflow-hidden">

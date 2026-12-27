@@ -54,6 +54,7 @@ export function SpotlightMount({
   completeAction,
   inMaker = false,
   after,
+  waits = false,
 }: {
   tourKey: TourKey;
   script: SpotlightScript;
@@ -68,6 +69,8 @@ export function SpotlightMount({
   completeAction: (tourKey: TourKey) => Promise<void>;
   /** The tour this one waits for — if it finished on THIS page a moment ago, this one waits for the next visit. */
   after?: TourKey;
+  /** Not this person's to be shown yet: it never starts on its own, and still answers "Show me around". */
+  waits?: boolean;
 }) {
   const [run, setRun] = useState<{ record: boolean; restart: boolean; n: number } | null>(null);
   const pathname = usePathname();
@@ -89,7 +92,7 @@ export function SpotlightMount({
     const justFinished = after != null && finishedHere?.key === after && finishedHere.path === here();
     if (justFinished) {
       // The tour this one waits for closed on this page a moment ago — this one waits for the next visit.
-    } else if (!seen && !(script.finale.tick && spotlightLaterThisVisit(tourKey))) {
+    } else if (!seen && !waits && !(script.finale.tick && spotlightLaterThisVisit(tourKey))) {
       // ☑ A shows-until-ticked tour closed unticked in this visit waits for the next one (`lib/spotlight-later.ts`).
       stopWait = afterPageArrives(() => setRun({ record: true, restart: false, n: 0 }));
     }
@@ -112,7 +115,7 @@ export function SpotlightMount({
       if (setShow) html.removeAttribute('data-spotlight');
       if (page && html.getAttribute(PAGE_ATTR) === tourKey) html.removeAttribute(PAGE_ATTR);
     };
-  }, [seen, replay, tourKey, after, script.finale.tick]);
+  }, [seen, waits, replay, tourKey, after, script.finale.tick]);
 
   if (!run || script.steps.length === 0) return null;
   return (

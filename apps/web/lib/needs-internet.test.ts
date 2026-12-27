@@ -15,7 +15,11 @@ import {
   NEEDS_INTERNET_ATTR,
   NEEDS_INTERNET_TAP,
   NEEDS_INTERNET_WORD,
+  NEEDS_OUR_SERVER,
+  PRESS_WAIT_MS,
+  cameraDoorWords,
   needsInternetHref,
+  photosAddedLater,
   startNeedsInternetGuard,
 } from './needs-internet';
 import { guestHubSavePaths } from './offline-copies';
@@ -104,7 +108,7 @@ class FakeEvent {
   }
 }
 
-function page() {
+function page(server?: FakeServer) {
   const live = new El('a', { href: '?tab=live' });
   const reply = new El('a', { href: '/ana-ben/invite/reply' });
   const nestedReply = new El('a', { href: '/ana/ana-ben/invite/reply?x=1' });
@@ -121,7 +125,9 @@ function page() {
   const submit = new El('button', { type: 'submit' });
   const form = new El('form', { [NEEDS_INTERNET_ATTR]: '' }, [submit]);
   const body = new El('body', {}, [live, reply, nestedReply, gallery, walk, table, maps, maker, watch, hide, waiting, form]);
+  for (const d of server ? server.doors : []) body.append(d);
   const html = new El('html', {}, [body]);
+  const went: string[] = [];
   const listeners: Record<string, Listener[]> = {};
   const doc = {
     documentElement: html,
@@ -134,17 +140,20 @@ function page() {
   };
   const win = {
     navigator: { onLine: true },
-    location: { href: 'https://www.setnayan.com/ana-ben?tab=home' },
+    location: { href: 'https://www.setnayan.com/ana-ben?tab=home', assign: (to: string) => void went.push(to) },
     addEventListener: (t: string, fn: Listener) => void (listeners[`win:${t}`] ??= []).push(fn),
     removeEventListener: (t: string, fn: Listener) => {
       listeners[`win:${t}`] = (listeners[`win:${t}`] ?? []).filter((f) => f !== fn);
     },
   };
   const said: string[] = [];
-  const stop = startNeedsInternetGuard(doc as unknown as Document, win as never, (w) => void said.push(w));
+  const stop = startNeedsInternetGuard(doc as unknown as Document, win as never, (w) => void said.push(w), server?.ask);
   const fire = (type: 'online' | 'offline') => {
     win.navigator.onLine = type === 'online';
     for (const fn of listeners[`win:${type}`] ?? []) fn(new FakeEvent(type, html));
+  };
+  const front = () => {
+    for (const fn of listeners['doc:visibilitychange'] ?? []) fn(new FakeEvent('visibilitychange', html));
   };
   const press = (el: El) => {
     const ev = new FakeEvent('click', el);
@@ -156,8 +165,51 @@ function page() {
     for (const fn of listeners['doc:submit'] ?? []) fn(ev);
     return ev;
   };
-  return { html, live, reply, nestedReply, gallery, walk, table, maps, maker, lbl, watch, play, hide, waiting, form, submit, fire, press, send, said, stop };
+  return { html, live, reply, nestedReply, gallery, walk, table, maps, maker, lbl, watch, play, hide, waiting, form, submit, fire, front, press, send, said, stop, went };
 }
+
+/** Our server and this phone, as the guard asks them. */
+type FakeServer = ReturnType<typeof ourServer>;
+function ourServer(o: { onCopy?: boolean; addLater?: boolean; waiting?: number } = {}) {
+  const state = { answers: true, just: false, onCopy: o.onCopy ?? false, addLater: o.addLater ?? false, waiting: o.waiting ?? 0 };
+  const doors = {
+    tab: new El('a', { href: '/papic/me/ab12/session?next=guest&from=ana-ben&back=live' }, [new El('span')]),
+    camera: new El('a', { href: '/papic/guest?from=ana-ben' }),
+    pool: new El('a', { href: '/papic/me/ab12/session?next=pool' }),
+    mine: new El('a', { href: '/papic/me/ab12' }),
+    save: new El('a', { href: '/papic/me/ab12/photo?id=1', download: '' }),
+    newTab: new El('a', { href: '/papic/me/ab12', target: '_blank' }),
+  };
+  let tell: (silent: boolean) => void = () => {};
+  let checks = 0;
+  const waits: number[] = [];
+  return {
+    state,
+    d: doors,
+    doors: Object.values(doors),
+    checks: () => checks,
+    waits,
+    silence: async (now: boolean) => {
+      tell(now);
+      await new Promise((r) => setImmediate(r));
+    },
+    ask: {
+      watch: (t: (silent: boolean) => void) => {
+        tell = t;
+        return { check: () => void (checks += 1), stop: () => {} };
+      },
+      answeredJustNow: () => state.just,
+      answers: async (ms: number) => {
+        waits.push(ms);
+        return state.answers;
+      },
+      onCopy: () => state.onCopy,
+      addLater: () => state.addLater,
+      waiting: async () => state.waiting,
+    },
+  };
+}
+const settle = () => new Promise((r) => setTimeout(r, 5));
 
 const greyed = (e: El) => e.getAttribute('aria-disabled') === 'true';
 
@@ -228,6 +280,107 @@ test('back online it turns normal by itself — and only what the guard wrote is
   p.stop();
 });
 
+// ── 📷 the camera's doors ─────────────────────────────────────────────────────────────────────────────────────────
+
+test('the camera’s doors grey only when our server was asked and gave no answer — never on the browser’s word, and they open again by themselves', async () => {
+  const s = ourServer({ waiting: 2 });
+  const p = page(s);
+  const doors = [s.d.tab, s.d.camera, s.d.pool, s.d.mine];
+  assert.equal(s.checks(), 0, 'a page fresh from our server asks nothing');
+  p.fire('offline');
+  for (const d of doors) assert.equal(greyed(d), false, `${d.getAttribute('href')} greyed before our server was asked`);
+  assert.equal(greyed(p.reply), true);
+  p.fire('online');
+  await s.silence(true);
+  for (const d of doors) assert.equal(greyed(d), true, `${d.getAttribute('href')} stayed open with no answer`);
+  assert.equal(p.html.hasAttribute('data-sn-offline'), true, 'the look is not on');
+  // A Wi-Fi with nothing behind it: only the doors that were proven shut. A saved photo is no door.
+  for (const d of [p.reply, p.table, p.live, s.d.save]) assert.equal(greyed(d), false, `${d.getAttribute('href')} was greyed`);
+  // How many shots wait: on the camera's doors, not on the photos' doors.
+  for (const d of [s.d.tab, s.d.camera]) {
+    assert.equal(d.getAttribute('data-sn-ni-waiting'), '2');
+    assert.equal(d.getAttribute('data-sn-ni-word'), 'Needs internet · 2 waiting');
+  }
+  assert.equal(s.d.pool.hasAttribute('data-sn-ni-waiting'), false);
+  // Photos taken meanwhile in the camera's own tab: counted again when this page comes back to the front.
+  s.state.waiting = 5;
+  p.front();
+  await settle();
+  assert.equal(s.d.camera.getAttribute('data-sn-ni-word'), 'Needs internet · 5 waiting');
+  await s.silence(false);
+  for (const d of doors) {
+    assert.equal(greyed(d), false);
+    for (const a of ['data-sn-ni-word', 'data-sn-ni-grey', 'data-sn-ni-waiting']) assert.equal(d.hasAttribute(a), false, `${a} stayed`);
+  }
+  assert.equal(p.html.hasAttribute('data-sn-offline'), false);
+});
+
+test('a saved page asks our server at once: it was opened because the network failed', () => {
+  const s = ourServer({ onCopy: true });
+  page(s);
+  assert.equal(s.checks(), 1);
+});
+
+test('a press on a camera door asks first and shows it is working: answered, it goes on; not answered, it says so', async () => {
+  const s = ourServer({ waiting: 1, addLater: true });
+  const p = page(s);
+  const ev = p.press(s.d.tab);
+  assert.equal(ev.defaultPrevented && ev.stopped, true);
+  assert.equal(s.d.tab.getAttribute('aria-busy'), 'true', 'the door does not show it is working');
+  p.press(s.d.tab);
+  await settle();
+  assert.deepEqual(p.went, ['/papic/me/ab12/session?next=guest&from=ana-ben&back=live'], 'pressed twice, it goes once — to its own address');
+  assert.deepEqual([s.waits, p.said], [[PRESS_WAIT_MS], []]);
+  assert.ok(PRESS_WAIT_MS >= 2_000 && PRESS_WAIT_MS <= 3_000);
+
+  const none = ourServer({ waiting: 1, addLater: true });
+  none.state.answers = false;
+  const q = page(none);
+  q.press(none.d.tab);
+  await settle();
+  assert.deepEqual(q.went, []);
+  assert.equal(none.d.tab.hasAttribute('aria-busy'), false, 'the door is still working');
+  assert.deepEqual(q.said, ['Needs internet. Your phone’s own camera still works: you can add those photos here later. 1 photo is waiting on this phone.']);
+  assert.equal(none.checks(), 1, 'a press without an answer asks properly, so the door greys');
+  // Greyed, a press still asks: the line may be back.
+  await none.silence(true);
+  none.state.answers = true;
+  q.press(none.d.tab);
+  await settle();
+  assert.equal(q.went.length, 1);
+});
+
+test('a press is left to the browser when our server just answered, for a new tab, for a saved photo, and with a held key', () => {
+  const s = ourServer();
+  const p = page(s);
+  for (const d of [s.d.save, s.d.newTab, p.table]) assert.equal(p.press(d).defaultPrevented, false, `${d.getAttribute('href')} was taken`);
+  s.state.just = true;
+  assert.equal(p.press(s.d.tab).defaultPrevented, false, 'a living line is asked nothing extra');
+  assert.deepEqual(s.waits, []);
+});
+
+test('the words: photos can be added later only on the event’s own day, and only while the hosts allow it', () => {
+  const days = { first: '2026-12-27', last: '2026-12-28' };
+  assert.deepEqual(['2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].map((d) => photosAddedLater(days, d)), [false, true, true, false]);
+  assert.equal(photosAddedLater(null, '2026-12-27'), false);
+  assert.equal(cameraDoorWords({ addLater: false, waiting: 0 }), NEEDS_INTERNET_TAP);
+  for (const waiting of [0, 3]) assert.doesNotMatch(cameraDoorWords({ addLater: false, waiting }), /add/i, 'a promise the hosts did not make');
+  assert.match(cameraDoorWords({ addLater: false, waiting: 3 }), /3 photos are waiting on this phone\.$/);
+  // The gate the promise stands on: the same days, the hosts' switch, and no promise when it was not read.
+  const layout = readFileSync(path.join(import.meta.dirname, '../app/[slug]/layout.tsx'), 'utf8');
+  assert.match(layout, /if \(adding !== undefined && adding !== false\) photosDays = eventDaysOf\(event\.event_date, event\.event_end_date\);/);
+  assert.match(layout, /<NeedsInternetGuard eventId=\{eventId\} photosDays=\{photosDays\} \/>/);
+  const gate = readFileSync(path.join(import.meta.dirname, 'papic-upload/guest-lane.server.ts'), 'utf8');
+  assert.match(gate, /papic_uploads_open === false\) return[\s\S]*phoneShotOnEventDay\(shotAtMs, eventDaysOf\(/);
+});
+
+test('every Papic page is behind our server: none of them is a page the saved copy keeps', () => {
+  for (const at of ['/papic/guest', '/papic/me/x/session', '/papic/pool', '/papic/decorate', '/papic/seat/x']) {
+    assert.match(at, NEEDS_OUR_SERVER);
+    assert.equal(guestHubAddress(at), null, `${at} is kept AND greyed`);
+  }
+});
+
 // ── the address list ──────────────────────────────────────────────────────────────────────────────────────────────
 
 test('no address that needs internet is a page the guest’s saved copy keeps — the two lists never overlap', () => {
@@ -251,7 +404,7 @@ test('the guard is mounted on the guest Event Hub and on the couple’s offline 
   const app = path.join(import.meta.dirname, '..', 'app');
   const read = (p: string) => readFileSync(path.join(app, p), 'utf8');
   for (const p of ['[slug]/layout.tsx', 'dashboard/[eventId]/page.tsx', 'dashboard/[eventId]/schedule/layout.tsx', 'dashboard/[eventId]/guests/checkin/page.tsx', 'vendor-dashboard/on-the-day/live/[eventId]/page.tsx']) {
-    assert.match(read(p), /<NeedsInternetGuard \/>/, `${p} does not mount the guard`);
+    assert.match(read(p), /<NeedsInternetGuard (?:eventId=\{eventId\} photosDays=\{photosDays\} )?\/>/, `${p} does not mount the guard`);
   }
   // The Maker draws schedule/page.tsx whole and loads the dashboard layouts: the guard stays out of all three.
   for (const p of ['dashboard/layout.tsx', 'dashboard/[eventId]/layout.tsx', 'dashboard/[eventId]/schedule/page.tsx']) {

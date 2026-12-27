@@ -51,6 +51,8 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveCapturerNames } from '@/lib/capture-credit';
+import { readShotCredits } from '@/lib/supplier-shot-credit.server';
+import { SUPPLIER_CAMERA_SKU } from '@/lib/supplier-shot-photos';
 import { readGuestWallStates, wallTileKey, type WallTileState } from '@/lib/guest-wall-unpost';
 import {
   loadGuestBlurGate,
@@ -317,7 +319,7 @@ export async function getGuestLiveGallery(
       ? ((
           await admin
             .from('paparazzi_seats')
-            .select('seat_id, claimer_user_id, guest_id')
+            .select('seat_id, claimer_user_id, sku_code, guest_id')
             .eq('event_id', eventId)
             .in('seat_id', [...seatIdsForCredit])
         ).data ?? [])
@@ -335,9 +337,17 @@ export async function getGuestLiveGallery(
       userIds: [...seatById.values()].map((r) => r.claimer_user_id),
     });
 
+    // 📸 A photo from a supplier's shot says where it came from, never the crew member's own name.
+    const shotSeats = new Set(
+      (seatRows as { seat_id: string; sku_code?: string | null }[]).filter((r) => r.sku_code === SUPPLIER_CAMERA_SKU).map((r) => r.seat_id),
+    );
+    const shotIds = [...creditKeyById].filter(([, k]) => k.seat && shotSeats.has(k.seat)).map(([id]) => id);
+    const shotCredits = await readShotCredits(admin, eventId, shotIds);
+
     const creditFor = (id: string): string | null => {
       const k = creditKeyById.get(id);
       if (!k) return null;
+      if (k.seat && shotSeats.has(k.seat)) return shotCredits.get(id) ?? null;
       // 🔒 Asked not to be shown ⇒ not named, whichever id we hold them by.
       if (k.person && credits.hidden.has(k.person)) return null;
       if (k.guest && credits.hidden.has(k.guest)) return null;
@@ -437,15 +447,32 @@ export type GuestOwnShot = {
   /** Is it on Memory lane? Hers to take off, because she SHOT it (owner 2026-09-02). A seat's own screen reads 'off'. */
   wall: WallTileState;
 };
-export type GuestOwnShots = { shots: GuestOwnShot[]; total: number };
+export type GuestOwnShots = {
+  shots: GuestOwnShot[];
+  /** Every shot of theirs, shown or not. On a later page: how many were left from that page on. */
+  total: number;
+  /** Where the next, older page starts (`ownShotsPageAfter`). Null or absent: this was the last one. */
+  next?: string | null;
+};
 
-export async function getGuestOwnShots(eventId: string, guestId: string, limit = 12): Promise<GuestOwnShots | null> {
+/** The last shot of a page, which the next page starts after. */
+export type OwnShotsAfter = { at: string; id: string };
+const AFTER = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2}))_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+/** Reads a page mark back from the address. Null: not one of ours, and nothing of it reaches the database. */
+export function ownShotsPageAfter(mark: string): OwnShotsAfter | null {
+  const m = AFTER.exec(mark);
+  return m ? { at: m[1]!, id: m[2]! } : null;
+}
+
+const newestFirst = (a: string, b: string) => (a === b ? 0 : a < b ? 1 : -1);
+
+export async function getGuestOwnShots(eventId: string, guestId: string, limit = 12, after: OwnShotsAfter | null = null): Promise<GuestOwnShots | null> {
   try {
     // 📷 …and the shots of any camera seat held as THIS guest (`paparazzi_seats.guest_id`): those land in
     // `papic_photos` through the seat lane, never in `papic_guest_captures` (live fault 6 Dec 2026 — see `readOwnShots`).
     // Joined through the seat in the SAME round as the guest's own read — never a seat read first: the guest page's
     // request depth is held (`lib/guest-page-reads.test.ts`).
-    return await readOwnShots(createAdminClient(), eventId, { guestId, seatIds: SEATS_HELD_BY_THIS_GUEST }, limit);
+    return await readOwnShots(createAdminClient(), eventId, { guestId, seatIds: SEATS_HELD_BY_THIS_GUEST }, limit, after);
   } catch {
     return null;
   }
@@ -486,7 +513,11 @@ export async function readOwnShots(
   eventId: string,
   who: { guestId: string | null; seatIds: readonly string[] | typeof SEATS_HELD_BY_THIS_GUEST },
   limit: number,
+  after: OwnShotsAfter | null = null,
 ): Promise<GuestOwnShots | null> {
+  // Older than the last shot of the page before: by time, and by id where two share a time, so none is skipped.
+  const olderThan = (id: 'capture_id' | 'photo_id') =>
+    after ? `captured_at.lt."${after.at}",and(captured_at.eq."${after.at}",${id}.lt.${after.id})` : `${id}.not.is.null`;
   const empty = { data: [], error: null, count: 0 };
   const [captures, photos] = await Promise.all([
     who.guestId
@@ -498,7 +529,9 @@ export async function readOwnShots(
           .eq('moderation_state', 'clean')
           .or(OWN_PHOTOS_AND_READY_CLIPS('media_type'))
           .is('hidden_at', null)
+          .or(olderThan('capture_id'))
           .order('captured_at', { ascending: false })
+          .order('capture_id', { ascending: false })
           .limit(limit)
       : Promise.resolve(empty),
     who.seatIds === SEATS_HELD_BY_THIS_GUEST
@@ -511,7 +544,9 @@ export async function readOwnShots(
             .eq('moderation_state', 'clean')
             .or(OWN_PHOTOS_AND_READY_CLIPS('photo_type'))
             .is('hidden_at', null)
+            .or(olderThan('photo_id'))
             .order('captured_at', { ascending: false })
+            .order('photo_id', { ascending: false })
             .limit(limit)
         : Promise.resolve(empty)
       : who.seatIds.length > 0
@@ -523,7 +558,9 @@ export async function readOwnShots(
           .eq('moderation_state', 'clean')
           .or(OWN_PHOTOS_AND_READY_CLIPS('photo_type'))
           .is('hidden_at', null)
+          .or(olderThan('photo_id'))
           .order('captured_at', { ascending: false })
+          .order('photo_id', { ascending: false })
           .limit(limit)
       : Promise.resolve(empty),
   ]);
@@ -555,10 +592,14 @@ export async function readOwnShots(
       ...drawn(r, r.photo_type),
     })),
   ]
-    .sort((a, b) => (b.capturedAt ?? '').localeCompare(a.capturedAt ?? ''))
+    // The database's own order: the newest first, and by id where two share a time.
+    .sort((a, b) => newestFirst(a.capturedAt ?? '', b.capturedAt ?? '') || newestFirst(a.id, b.id))
     .slice(0, limit);
   const total = (captures.count ?? 0) + (photos.count ?? 0);
-  if (rows.length === 0) return { shots: [], total };
+  if (rows.length === 0) return { shots: [], total, next: null };
+  const last = rows[rows.length - 1]!;
+  // Asked of the rows read, not of the tiles drawn: a shot held back by the blur gate must not end the list early.
+  const next = total > rows.length && last.capturedAt ? `${last.capturedAt}_${last.id}` : null;
   const tiles = rows.map((r) => ({ sourceTable: r.sourceTable, sourceId: r.id }));
   // Asked together: the wall read swallows its own failure into 'unknown', so it can never lose the shots.
   const [gate, wallStates] = await Promise.all([
@@ -591,5 +632,5 @@ export async function readOwnShots(
       }),
     )
   ).filter((s): s is GuestOwnShot => Boolean(s));
-  return { shots, total: total || shots.length };
+  return { shots, total: total || shots.length, next };
 }

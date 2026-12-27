@@ -17,6 +17,7 @@
  * row.
  */
 
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { shopInvitePath } from '@/lib/shop-address';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isShopPaused } from '@/lib/shop-status';
@@ -225,13 +226,8 @@ export async function importVendorToEventShortlist(
   // the QR page says "This shop is paused" instead. Refused here, at the one writer, so no other door can add it.
   if (isShopPaused(vendor)) return { status: 'paused' };
 
-  const { data: existing } = await admin
-    .from('event_vendors')
-    .select('vendor_id')
-    .eq('event_id', input.eventId)
-    .eq('marketplace_vendor_id', input.vendorProfileId)
-    .maybeSingle();
-  if (existing?.vendor_id) {
+  const { row: existing } = await readShopsMainLine<{ vendor_id: string }>(admin, input, 'vendor_id');
+  if (existing) {
     return { status: 'already_saved', eventVendorId: existing.vendor_id };
   }
 

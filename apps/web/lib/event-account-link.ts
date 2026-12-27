@@ -10,6 +10,7 @@ import {
   linkGuestSessionToUser,
 } from '@/lib/link-guest-account';
 import { TERMS_VERSION } from '@/lib/terms-agreement';
+import { saveOnceMore } from '@/lib/save-once-more';
 import { readGuestSession } from '@/lib/guest-session';
 import {
   isCoupleSeat,
@@ -170,11 +171,14 @@ async function recordTermsForNewAccount(
       if (row) break;
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    const { error } = await admin
-      .from('users')
-      .update({ terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION })
-      .eq('user_id', userId)
-      .is('terms_accepted_at', null);
+    const { error } = await saveOnceMore(() =>
+      admin
+        .from('users')
+        .update({ terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION })
+        .eq('user_id', userId)
+        .is('terms_accepted_at', null)
+        .select('user_id'),
+    );
     if (error) console.error('[supabase-error] lib/event-account-link.ts · from:users.update', error);
   } catch {
     // Best-effort by contract — see the caller.

@@ -51,6 +51,14 @@ function olderThan(iso: string | null, days: number, now: number): boolean {
   return Number.isFinite(t) && now >= t + days * DAY_MS;
 }
 
+/** 🕰 The event's LAST day (its end date when it spans several) is before the cutoff's day. No date → false. */
+export function lastDayIsBefore(event: { event_date: string | null; event_end_date: string | null } | null | undefined, cutoffIso: string): boolean {
+  const first = event?.event_date?.slice(0, 10) ?? null;
+  const end = event?.event_end_date?.slice(0, 10) ?? null;
+  if (!first) return false;
+  return (end && end > first ? end : first) < cutoffIso.slice(0, 10);
+}
+
 /** The event is N=30 days past, so the date alone may complete a booking (once the supplier took part). */
 export function eventDateCompletes(eventDate: string | null | undefined, now: number = Date.now()): boolean {
   return eventDate ? olderThan(eventDate, N_COMPLETE_DAYS, now) : false;

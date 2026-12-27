@@ -1,8 +1,10 @@
+import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { Wallet, X } from 'lucide-react';
 import { AskSubmit } from '@/app/_components/ask-submit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { vendorAskForPayment, vendorWithdrawPaymentAsk } from '../actions';
 import { StayForm } from '@/app/_components/stay-form';
+import { manilaTodayISO } from '@/lib/event-board';
 import { formatPhp } from '@/lib/php';
 
 /**
@@ -129,12 +131,22 @@ export function PaymentAsksPanel({
           Put in an amount above zero.
         </p>
       ) : null}
+      {notice === 'pastdate' ? (
+        <p role="alert" className={`${NOTE} text-warn-800`}>
+          That day has already passed. Pick today or a later day.
+        </p>
+      ) : null}
       {notice === 'notbooked' ? (
         <p role="alert" className={`${NOTE} text-warn-800`}>
           You can only ask a customer who has booked you.
         </p>
       ) : null}
-      {notice === 'error' ? (
+      {notice === 'nottracked' ? (
+        <p role="alert" className={`${NOTE} text-warn-800`}>
+          {REGISTERED_AFTER_LINE}
+        </p>
+      ) : null}
+      {notice === 'error' || notice === 'unknown' ? (
         <p role="alert" className={`${NOTE} text-warn-800`}>
           That did not go through. Nothing was sent — try again.
         </p>
@@ -225,6 +237,7 @@ export function PaymentAsksPanel({
               className="h-12 w-full rounded-lg border border-ink/15 px-3 text-[15px]"
               type="date"
               name="due_date"
+              min={manilaTodayISO()}
               // The plan's due day only while it is still ahead — a past day would ask them to pay "by" yesterday.
               defaultValue={suggest && suggest.dueDate && !suggest.late ? suggest.dueDate : undefined}
             />

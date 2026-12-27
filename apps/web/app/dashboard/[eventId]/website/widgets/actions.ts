@@ -66,7 +66,7 @@ const isHubOut = (v: unknown): v is HubOut =>
   typeof v === 'string' && (HUB_OUT as readonly string[]).includes(v);
 const isHubDirection = (v: unknown): v is HubDirection =>
   typeof v === 'string' && (HUB_DIRECTIONS as readonly string[]).includes(v);
-import { requireHostMembershipOrThrow, refuseLimitedHelper } from '@/lib/host-gate';
+import { requireActingSeatOrThrow, refuseLimitedHelper } from '@/lib/host-gate';
 import { HUB_CANVAS_MOTION_KEYS, canvasHasMotion, sectionBackgroundChange } from '@/lib/hub-look-pro';
 import { requireLookPro } from '@/lib/hub-look-gate';
 import type { HubDraftPatch, HubDraftWidget } from '@/lib/hub-draft';
@@ -167,7 +167,7 @@ export async function toggleWidgetVisibility(formData: FormData): Promise<void> 
   const widgetId = widgetIdRaw as string;
   const nextVisible = nextVisibleRaw === '1';
 
-  await requireHostMembershipOrThrow(eventId, WIDGET_FORBIDDEN);
+  await requireActingSeatOrThrow(eventId, WIDGET_FORBIDDEN);
 
   const supabase = await createClient();
 
@@ -273,7 +273,7 @@ export async function setSectionMode(formData: FormData): Promise<void> {
   const widgetId = widgetIdRaw as string;
   const nextMode = nextModeRaw;
 
-  await requireHostMembershipOrThrow(
+  await requireActingSeatOrThrow(
     eventId,
     'Forbidden — only current hosts can edit section visibility.',
   );
@@ -406,7 +406,7 @@ async function moveWidget(formData: FormData, direction: 'up' | 'down'): Promise
   const eventId = eventIdRaw as string;
   const widgetId = widgetIdRaw as string;
 
-  await requireHostMembershipOrThrow(eventId, WIDGET_FORBIDDEN);
+  await requireActingSeatOrThrow(eventId, WIDGET_FORBIDDEN);
 
   const supabase = await createClient();
 
@@ -621,7 +621,7 @@ export async function setWidgetMotion(formData: FormData): Promise<void> {
   const eventId = eventIdRaw as string;
   const widgetId = widgetIdRaw as string;
 
-  await requireHostMembershipOrThrow(eventId, WIDGET_FORBIDDEN);
+  await requireActingSeatOrThrow(eventId, WIDGET_FORBIDDEN);
 
   const supabase = await createClient();
   const { data: row, error: readErr } = await supabase
@@ -775,7 +775,7 @@ export async function setWidgetBackground(formData: FormData): Promise<void> {
   const widgetId = widgetIdRaw as string;
   const wanted = typeof mediaRaw === 'string' ? mediaRaw.trim() : '';
 
-  await requireHostMembershipOrThrow(eventId, WIDGET_FORBIDDEN);
+  await requireActingSeatOrThrow(eventId, WIDGET_FORBIDDEN);
 
   const supabase = await createClient();
   const [{ data: row, error: readErr }, { data: ev, error: evErr }] = await Promise.all([
@@ -952,7 +952,7 @@ export async function setWidgetCrop(formData: FormData): Promise<void> {
   const eventId = eventIdRaw as string;
   const widgetId = widgetIdRaw as string;
 
-  await requireHostMembershipOrThrow(eventId, WIDGET_FORBIDDEN);
+  await requireActingSeatOrThrow(eventId, WIDGET_FORBIDDEN);
 
   const supabase = await createClient();
   const { data: row, error: readErr } = await supabase
@@ -1021,7 +1021,7 @@ export async function addCustomSection(formData: FormData): Promise<void> {
   if (typeof eventIdRaw !== 'string' || eventIdRaw.length === 0) redirect('/dashboard');
   const eventId = eventIdRaw as string;
 
-  await requireHostMembershipOrThrow(eventId, WIDGET_FORBIDDEN);
+  await requireActingSeatOrThrow(eventId, WIDGET_FORBIDDEN);
 
   /* 🎞 ONE OF POST EVENT'S TWELVE PRESETS (`lib/post-event-presets.ts`) — Pro,
      but TRIED IN THE DRAFT, PAID AT APPLY (owner 2026-09-25, E3). It rides the
@@ -1217,7 +1217,7 @@ export async function saveCustomSection(formData: FormData): Promise<void> {
   const intent = customSectionIntent(formData.get('intent'));
   if (!intent) throw new Error('Unknown change to your section.');
 
-  await requireHostMembershipOrThrow(eventId, WIDGET_FORBIDDEN);
+  await requireActingSeatOrThrow(eventId, WIDGET_FORBIDDEN);
   const supabase = await createClient();
 
   const { data: row, error: readErr } = await supabase

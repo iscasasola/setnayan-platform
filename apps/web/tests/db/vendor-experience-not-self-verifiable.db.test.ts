@@ -305,7 +305,7 @@ test('BEHAVIOURAL: changing the year CLEARS the stamp even when the vendor never
 test('BEHAVIOURAL: an ordinary profile edit is untouched', async () => {
   const msg = await asVendorTry(
     F.uid,
-    `UPDATE public.vendor_profiles SET tagline = 'Quiet weddings' WHERE vendor_profile_id = $1`,
+    `UPDATE public.vendor_profiles SET business_owner_name = 'Ana Reyes' WHERE vendor_profile_id = $1`,
     [F.vid],
   );
   assert.equal(msg, null, `an ordinary vendor edit was refused: ${msg}`);

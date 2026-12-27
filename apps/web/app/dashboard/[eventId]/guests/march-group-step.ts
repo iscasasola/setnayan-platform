@@ -12,13 +12,13 @@
  *
  *   · the group      → `march_groups` (the session client — its RLS is `march_walks`' own host terms);
  *   · its place      → `events.entourage_section_order`, through the ONE section-order writer (`writeSectionOrder`,
- *                      the admin client after `requireHostMembership` — the column has no session UPDATE grant);
+ *                      the admin client after `requireActingSeat` — the column has no session UPDATE grant);
  *   · who walks in it → `set_march_group` (the ONE writer of `march_walks.march_group`).
  * Every write is counted — a zero-row write is success-shaped, so "saved" is read, never assumed.
  * ⛔ Touches no guest row and no chair.
  */
 import { createClient } from '@/lib/supabase/server';
-import { refuseLimitedHelper, requireHostMembership } from '@/lib/host-gate';
+import { refuseLimitedHelper, requireActingSeat } from '@/lib/host-gate';
 import { MARCH_READ_FAILED, readAllGroups, revalidateMarch, writeSectionOrder } from '@/lib/entourage-write';
 import { isOwnMarchGroup, OWN_GROUP_LABEL_MAX } from '@/lib/entourage';
 import type { MarchResult } from '@/lib/march-result';
@@ -35,7 +35,7 @@ function cleanLabel(label: string): string | null {
 /** ＋ Group: the group, then its place in the section order — right after `after` (null = first). */
 export async function addMarchGroup(eventId: string, key: string, label: string, after: string | null): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const text = cleanLabel(label);
   if (!isOwnMarchGroup(key) || !text) return { ok: false, reason: NOT_SAVED };
   const supabase = await createClient();
@@ -61,7 +61,7 @@ async function placeGroup(eventId: string, key: string, after: string | null): P
 /** Rename one of the couple's own groups. */
 export async function nameMarchGroup(eventId: string, key: string, label: string): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   const text = cleanLabel(label);
   if (!isOwnMarchGroup(key)) return { ok: false, reason: GONE };
   if (!text) return { ok: false, reason: 'A group needs a name.' };
@@ -84,7 +84,7 @@ export async function nameMarchGroup(eventId: string, key: string, label: string
  */
 export async function dropMarchGroup(eventId: string, key: string): Promise<MarchResult> {
   await refuseLimitedHelper(eventId, 'guest_list');
-  await requireHostMembership(eventId);
+  await requireActingSeat(eventId);
   if (!isOwnMarchGroup(key)) return { ok: false, reason: GONE };
   const supabase = await createClient();
   // Zero rows deleted is still "gone" (Apply again after a stop) — the group not existing is the outcome asked for.

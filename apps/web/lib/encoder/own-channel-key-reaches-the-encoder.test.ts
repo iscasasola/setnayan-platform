@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from '../strip-comments';
+import { showGoesOn, otherShow, rememberShow } from './show-memory';
+import { otherShowRuns } from './encoder-session';
 
 /**
  * DSK-1 · THE WIRING GUARD — the four joins no pure test can see.
@@ -87,7 +89,9 @@ test('`started` is set only AFTER encoder_start resolves', () => {
 test('the paste panel announces the key only after Rust confirms it', () => {
   const src = code(PANEL);
   const announces = src.match(/announceStreamKeyHeld\(/g) ?? [];
-  assert.equal(announces.length, 1, 'exactly one announcement, on the success path only');
+  assert.equal(announces.length, 2, 'one announcement for each way a key arrives, on the success path only');
+  // Setnayan's own channel: the key is claimed instead of pasted, and the encoder has to hear of that too.
+  assert.match(src, /await claimHostedStreamKey\(claimToken\);\s*announceStreamKeyHeld\(eventId\);/);
 
   // The announcement must sit inside the `.then(` of the invoke — announcing on
   // submit would wake the encoder for a key Rust went on to refuse, and the retry
@@ -159,4 +163,45 @@ test('the retry is scoped to THIS event, not woken by another wedding', () => {
     /readStreamKeyHandoffs\(eventId\) === 0\) return;/,
     'the key-held listener must ignore handoffs belonging to another event',
   );
+});
+
+test('a page that could not ask whether the event is on air neither ends a show nor begins one', () => {
+  assert.equal(showGoesOn(true, false), true, 'it was sending');
+  assert.equal(showGoesOn(null, true), true, 'loaded again while sending');
+  assert.equal(showGoesOn(null, false), false);
+  assert.equal(showGoesOn(false, true), false, 'it was off air when last asked');
+  assert.match(code(HOST), /const live = airUnknown \? showGoesOn\(wasLive\.current, resumeShowAt\(eventId\) !== null\) : isLive;/);
+  assert.match(code(join(WEB, 'app/panood/control/[eventId]/page.tsx')), /airUnknown=\{airUnknown\}/);
+});
+
+test('taken off air while the page was loading: what the app still holds open is ended', () => {
+  assert.match(code(HOST), /if \(live \|\| resumeShowAt\(eventId\) === null\) return;\s+forgetShow\(\);[\s\S]{0,120}\['encoder_stop', 'stop_keep_awake'\]/);
+});
+
+test('another event\u2019s show the app still holds is said and never ended from here', async () => {
+  const kept = new Map<string, string>();
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) },
+  });
+  try {
+    const asked: string[] = [];
+    const app = (answer: string) => async (command: string) => {
+      asked.push(command);
+      throw new Error(answer);
+    };
+    assert.equal(await otherShowRuns('b', app('bad_chunk')), null, 'nothing kept');
+    rememberShow('a', 5);
+    assert.equal(otherShow('a'), null, 'its own show is no other one');
+    assert.equal(await otherShowRuns('b', app('bad_chunk')), 'a');
+    assert.equal(otherShow('b'), 'a', 'still kept, so that event can go on with it');
+    assert.equal(await otherShowRuns('b', app('not_authorized')), null);
+    assert.equal(otherShow('b'), null, 'the app has let it go');
+    assert.ok(!asked.includes('encoder_stop'));
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'sessionStorage', before);
+    else delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+  }
+  assert.match(code(HOST), /await otherShowRuns\(eventId, invoke\)\) !== null\)/);
 });

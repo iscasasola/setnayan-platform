@@ -40,7 +40,7 @@ import {
 async function listPendingCharges(admin: SupabaseClient): Promise<PendingCharge[]> {
   const { data, error } = await admin
     .from('booking_fee_charges')
-    .select('charge_id, event_vendor_id, status, created_at')
+    .select('charge_id, event_vendor_id, work_credit_id, status, created_at')
     .eq('status', 'pending')
     .order('created_at', { ascending: true })
     .limit(UNBILLED_SCAN_LIMIT);
@@ -56,11 +56,13 @@ async function listPendingCharges(admin: SupabaseClient): Promise<PendingCharge[
   return ((data ?? []) as Array<{
     charge_id: string;
     event_vendor_id: string | null;
+    work_credit_id: string | null;
     status: string;
     created_at: string;
   }>).map((r) => ({
     chargeId: r.charge_id,
     eventVendorId: r.event_vendor_id,
+    workCreditId: r.work_credit_id,
     status: r.status,
     createdAt: r.created_at,
   }));
@@ -157,6 +159,7 @@ export async function gatherUnbilledFacts(
     out.set(c.chargeId, {
       chargeId: c.chargeId,
       eventVendorId: c.eventVendorId,
+      workCreditId: c.workCreditId,
       // ⚠ AN UNREADABLE LOOKUP IS NEVER A DURABLE VERDICT. "The booking is
       // gone", "it was archived", "nobody owns this shop" are all sentences
       // that send a person hunting; none of them may be produced by a read that

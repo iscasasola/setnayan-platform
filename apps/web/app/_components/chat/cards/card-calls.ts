@@ -17,8 +17,11 @@
  *
  * A refused read returns `{ ok: false }` and the card says "Couldn't load" — never an empty list dressed as "none yet".
  */
+import { MAIN_LINE_FACTS, mainLineOf } from '@/lib/package-part';
+import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { mayAnswerQuotes, mayProposePrice } from '@/lib/quote-answer-right';
 import { createClient } from '@/lib/supabase/client';
+import type { AskSender } from '@/lib/ask-sender';
 import { askKindOf, quoteLinesOf } from '@/lib/chat-deal';
 import { logPayment } from '@/app/dashboard/[eventId]/budget/actions';
 import { loadCatalogueExtrasForQuote } from '@/app/vendor-dashboard/messages/[threadId]/proposal-actions';
@@ -302,6 +305,8 @@ export type ChangeAskRow = {
   kind?: 'words' | 'counter' | 'plan';
   /** A coordinator without Budget & payments: the amount and plan rows are withheld ("₱ — hosts only"). */
   moneyHidden?: boolean;
+  /** Who on the hosts' side sent it (`lib/ask-sender.ts`) — said to that side only. */
+  sender?: AskSender;
 };
 
 type AskDbRow = {
@@ -319,6 +324,9 @@ type AskDbRow = {
   answer_proposal_id: string | null;
   kind?: 'words' | 'counter' | 'plan' | null;
   money_hidden?: boolean | null;
+  sender_is_you?: boolean | null;
+  sender_name?: string | null;
+  sender_seat?: AskSender['seat'];
 };
 
 function askOf(r: AskDbRow): ChangeAskRow {
@@ -337,6 +345,7 @@ function askOf(r: AskDbRow): ChangeAskRow {
     answerProposalId: r.answer_proposal_id,
     kind: askKindOf(r),
     moneyHidden: r.money_hidden === true,
+    sender: { isYou: r.sender_is_you ?? undefined, name: r.sender_name, seat: r.sender_seat },
   };
 }
 
@@ -491,15 +500,16 @@ export async function loadLogPaymentTarget(threadId: string): Promise<
   const t = thread as { event_id: string; vendor_profile_id: string };
   const { data, error } = await supabase
     .from('event_vendors')
-    .select('vendor_id, category, vendor_name')
+    .select(`vendor_id, category, vendor_name, ${MAIN_LINE_FACTS}`)
     .eq('event_id', t.event_id)
     .eq('marketplace_vendor_id', t.vendor_profile_id)
-    .limit(1)
-    .maybeSingle();
+    .order('package_role', { ascending: true, nullsFirst: true })
+    .limit(50);
+  const row = mainLineOf(data);
   // Not on the event's supplier list yet: an honest "nothing to log against", not a refusal.
-  if (!error && !data) return { ok: true, eventId: t.event_id, vendorId: null };
-  if (error || !data) return refused('log payment · booking', error);
-  const r = data as { vendor_id: string; category: string | null; vendor_name: string | null };
+  if (!error && !row) return { ok: true, eventId: t.event_id, vendorId: null };
+  if (error || !row) return refused('log payment · booking', error);
+  const r = row as { vendor_id: string; category: string | null; vendor_name: string | null };
   return { ok: true, eventId: t.event_id, vendorId: r.vendor_id, toCoordinator: needsCoordinatorAgree(r.category), supplierName: r.vendor_name ?? 'your supplier' };
 }
 
@@ -675,7 +685,9 @@ async function loadFormForAnswer(input: { eventId: string; formId: string }): Pr
 
 const ASK_PAYMENT_WORDS: Record<string, string> = {
   amount: 'Type an amount above ₱0.',
+  pastdate: 'That day has already passed. Pick today or a later day.',
   notbooked: 'Opens once they book you.',
+  nottracked: REGISTERED_AFTER_LINE,
   signin: 'Please sign in again.',
   shop: "Couldn't find your shop.",
   unverified: PLUS_NEEDS_VERIFIED,

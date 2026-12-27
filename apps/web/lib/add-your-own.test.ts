@@ -17,6 +17,7 @@ import { stripComments } from './strip-comments';
 import {
   ADD_OWN_STEPS,
   OWN_RECORD_PILL,
+  addOwnAskAt,
   addOwnContactError,
   addOwnDoneLine,
   addOwnNobodyLine,
@@ -176,4 +177,18 @@ test('the couple’s row says the record is theirs and where the link stands', (
   const page = code('app/dashboard/[eventId]/vendors/page.tsx');
   assert.match(page, /startRead\(readInviteStatusByVendorId\(supabase,/, 'the link read must start with the page’s other reads');
   assert.ok(page.includes('inviteStatusByVendorId: inviteStatusRead ? await inviteStatusRead : undefined'));
+});
+
+test('a shop asked with no category chosen is filed under what it does; a chosen category stands', () => {
+  const first = { category: 'venue', tile: 'ceremony_venue', label: 'Venue' };
+  const rows = [first, { category: 'band_dj', tile: 'live_band', label: 'Live band' }];
+  const band = { categories: ['band_dj'], serves_current_category: false };
+  assert.deepEqual(addOwnAskAt(band, first, rows), rows[1]);
+  // Not a category on this event: still what it does, with no row to sit in.
+  assert.equal(addOwnAskAt(band, first, [first]).category, 'band_dj');
+  assert.equal(addOwnAskAt(band, first, [first]).tile, null);
+  // Chosen by the hosts, or the shop does it: left alone. A shop with no services says nothing.
+  assert.equal(addOwnAskAt(band, first, null), first);
+  assert.equal(addOwnAskAt({ categories: ['band_dj', 'venue'], serves_current_category: true }, first, rows), first);
+  assert.equal(addOwnAskAt({ categories: [], serves_current_category: false }, first, rows), first);
 });

@@ -363,7 +363,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
             }),
             labelFor: (id) => labels.get(id) ?? id,
           });
-          return categoryBars(ledger.rows, money.lines);
+          return categoryBars(ledger.rows, money.lines, new Set(money.warnings.flatMap((w) => (w.code === 'committed_without_price' && w.vendorId ? [w.vendorId] : []))));
         })()
       : null;
 
@@ -506,6 +506,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
           paidPhp: summaryFigures.paidPhp,
           owedPhp: summaryFigures.owedPhp,
           overpaidPhp: money?.overpaid ?? 0,
+          notTrackedPhp: money?.notTracked ?? 0,
           partial: ledgerRefused,
           // 🔌 A refused target read is not "no target" (reads-are-honest, 2026-11-02 audit #44).
           targetUnread: eventData === null && Boolean(eventRes.error),

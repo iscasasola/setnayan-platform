@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
@@ -63,6 +65,7 @@ export default async function PaperworkPage({ params }: Props) {
   const { eventId } = await params;
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/dashboard/${eventId}/paperwork`)}`);
+  if (await partIsClosed(eventId, 'papers')) return <PartClosed part="papers" />;
   const supabase = await createClient();
 
   // Pull the event + paperwork rows in parallel — same one-round-trip

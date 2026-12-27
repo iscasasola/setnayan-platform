@@ -21,6 +21,7 @@ import {
   hubReachOf,
   nextHubStage,
   budgetPaysHeadline,
+  untrackedWords,
   paymentsToSettle,
   paysHeldByToday,
   shortDay,
@@ -498,8 +499,9 @@ function DetailCard({
                   <Count value={pct} format="pct" id={`home-paid-pct${countKey}`} /> paid of {formatPhpRounded(agreed)} agreed
                 </>
               ) : (
-                'Nothing agreed yet'
+                (untrackedWords(b) ?? 'Nothing agreed yet')
               )}
+              {pct !== null && untrackedWords(b) ? ` · ${untrackedWords(b)}` : null}
             </span>
           </span>
         </Shell>

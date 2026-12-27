@@ -187,9 +187,9 @@ test('3 · the server merges the QR into the live blob, screens new photos, hold
   assert.match(action, /const owned = storeShell \? NO_HUB_PARTS : await hubOwnershipForWrite\(eventId\);/);
 });
 
-test('3 · the QR preview draws the draft for a verified host only, never cached', () => {
+test('3 · the QR preview draws the draft for whoever may look at the Event Hub part only, never cached', () => {
   const route = code('app/api/website/qr/[slug]/route.ts');
-  assert.match(route, /if \(draftAsked && \(await getHostUserId\(event\.event_id\)\.catch\(\(\) => null\)\)\) \{/);
+  assert.match(route, /if \(draftAsked && \(await mayLookAtPart\(event\.event_id, 'invitations'\)\.catch\(\(\) => false\)\)\) \{/);
   assert.match(route, /'Cache-Control': preview \? 'private, no-store' :/);
   assert.match(code('app/dashboard/[eventId]/launch/_components/maker-details.tsx'), /\?draft=1&v=/);
 });

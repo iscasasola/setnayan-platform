@@ -65,7 +65,7 @@ test('#14 · prints, exports and the seat plan never build from an unmeasured gu
     const code = src(D + f);
     assert.doesNotMatch(code, /fetchGuestsByEvent\(/, `${f} reads the guest list unmeasured`);
     assert.match(code, /fetchGuestsByEventMeasured\(/, `${f} reads the guest list measured`);
-    assert.match(code, /if \(!c?[gG]uestsRead\.measured\)/, `${f} acts on a refusal`);
+    assert.match(code, /if \(!c?[gG]uestsRead\.measured( \|\| !codes)?\)/, `${f} acts on a refusal`);
   }
 });
 
@@ -143,6 +143,7 @@ test('#17 · Planning Stage payments: a refused payments read is unread, and onl
   const fn = prep.slice(prep.indexOf('async function fetchPaymentItems'));
   assert.match(fn, /Promise<PreparationItem\[\] \| null>/);
   assert.match(fn, /if \(paymentsRes\.error && !isMissingRelation\(paymentsRes\.error\)\) \{[\s\S]{0,120}return null;/);
-  assert.match(fn, /\.filter\(\(v\) => booked\.has\(v\.status \?\? ''\) && !v\.archived_at\)/);
+  assert.match(fn, /\.filter\(\(v\) => booked\.has\(v\.status \?\? ''\) && !v\.archived_at && !registered\.has\(v\.vendor_id\)\)/);
+  assert.match(fn, /if \(!registered\) return null;/, 'a refused read of the after-event mark reads as an ordinary booking');
   assert.match(prep, /if \(payments === null\) unread\.push\('payment'\);/);
 });

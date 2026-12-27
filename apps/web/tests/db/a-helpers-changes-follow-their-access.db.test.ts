@@ -33,6 +33,16 @@ const SEATS: Record<string, { kind: string; perms: object }> = {
   editsTheHub: { kind: 'viewer', perms: { areas: { ...VIEW, invitations: 'edit' } } },
 };
 
+/** A helper with Edit on every part but one, or on none; a helper who edits all; a coordinator the hosts switched Off. */
+const PARTS = Object.keys(VIEW).concat('payments');
+const without = (...off: string[]) => ({ areas: Object.fromEntries(PARTS.map((p) => [p, off.includes(p) ? null : 'edit'])), hosts_off: off });
+const HELPERS: Record<string, { kind: string; perms: object }> = {
+  'edits all': { kind: 'family_helper', perms: without() },
+  ...Object.fromEntries(['photos', 'mood_board', 'vendors', 'guest_list', 'schedule', 'invitations'].map((p) => [`${p} Off`, { kind: 'family_helper', perms: without(p) }])),
+  'all Off': { kind: 'family_helper', perms: without(...PARTS) },
+  'coordinator, all Off': { kind: 'wedding_planner_external', perms: without(...PARTS) },
+};
+
 const one = async <T>(sql: string, p: unknown[] = []) => ((await db.query<{ v: T }>(sql, p)).rows[0]?.v ?? null) as T;
 
 /** Do `fn` as `who`, then put everything back. */
@@ -56,8 +66,8 @@ async function as<T>(who: string, fn: () => Promise<T>): Promise<T | string> {
 before(async () => {
   db = (await createReplayedDb()).db;
   await db.exec('BEGIN');
-  for (const n of ['supplier', 'guest', 'stranger', ...Object.keys(SEATS)])
-    uid[n] = await one<string>(`INSERT INTO auth.users (email, email_confirmed_at) VALUES ($1, now()) RETURNING id AS v`, [`${n.toLowerCase()}@helper-access.test`]);
+  for (const n of ['supplier', 'guest', 'stranger', ...Object.keys(SEATS), ...Object.keys(HELPERS)])
+    uid[n] = await one<string>(`INSERT INTO auth.users (email, email_confirmed_at) VALUES ($1, now()) RETURNING id AS v`, [`${n.toLowerCase().replace(/[^a-z]+/g, '-')}@helper-access.test`]);
   id.shop = await one<string>(
     `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services, verification_state, last_verified_at, public_visibility)
      VALUES ($1, 'The Shop', 'Manila', ARRAY['photography']::text[], 'verified', now(), 'verified') RETURNING vendor_profile_id AS v`,
@@ -68,7 +78,7 @@ before(async () => {
      VALUES ('Helpers', 'birthday', (NOW() AT TIME ZONE 'Asia/Manila')::date + 60, 'day') RETURNING event_id AS v`,
   );
   await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple'), ($1, $3, 'guest')`, [id.event, uid.host, uid.guest]);
-  for (const [n, s] of Object.entries(SEATS))
+  for (const [n, s] of Object.entries({ ...SEATS, ...HELPERS }))
     await db.query(
       `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, $3, now(), $4::jsonb)`,
       [id.event, uid[n], s.kind, JSON.stringify(s.perms)],
@@ -166,13 +176,67 @@ test('ten functions: the same answer, by the area each belongs to', async () => 
   for (const { fn, area, args } of calls) {
     const call = (who: string) =>
       as(who, async () => (await db.query<{ v: unknown }>(`SELECT public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) AS v`, args)).rows[0]!.v);
-    for (const who of ['supplier', 'guest', 'stranger', ...Object.keys(SEATS)]) {
+    for (const who of ['supplier', 'guest', 'stranger', ...Object.keys(SEATS), ...Object.keys(HELPERS)]) {
       const got = await call(who);
-      const may = ['host', 'coordinator'].includes(who) || (who === 'edits' && area !== 'photos');
+      const may = ['host', 'coordinator'].includes(who) || (who in HELPERS && !who.endsWith('all Off') && who !== `${area} Off`) || (who === 'edits' && area !== 'photos');
       if (!may) assert.match(String(got), /refused: (not_your_event|not authorized)/, `${fn} ${who}: ${JSON.stringify(got)}`);
       else assert.ok(got === true || (got as { status?: string }).status === 'ok', `${fn} ${who}: ${JSON.stringify(got)}`);
     }
   }
+});
+
+test('the photo board, the family links and a call time follow their part too', async () => {
+  const hosts = ['host', 'coordinator', 'edits all'];
+  const others = Object.keys(HELPERS).filter((w) => w !== 'edits all' && !w.endsWith('all Off'));
+  const refusedTo = (part: string) => [`${part} Off`, 'all Off', 'coordinator, all Off', 'supplier', 'guest', 'stranger'];
+
+  // The board is built when the page or a guest's camera opens; the server builds it with nobody signed in.
+  for (const fn of ['ensure_papic_board', 'ensure_papic_auto_missions']) {
+    const call = (who: string) => as(who, async () => (await db.query<{ v: number }>(`SELECT public.${fn}($1) AS v`, [id.event])).rows[0]!.v);
+    for (const who of [...hosts, 'views', ...others.filter((w) => w !== 'photos Off')]) assert.equal(typeof (await call(who)), 'number', `${fn} ${who}`);
+    for (const who of refusedTo('photos')) assert.match(String(await call(who)), /refused: not authorized/, `${fn} ${who}`);
+  }
+  assert.equal(typeof (await as('server', async () => (await db.query<{ v: number }>(`SELECT public.ensure_papic_board($1) AS v`, [id.event])).rows[0]!.v)), 'number', 'a guest’s board');
+
+  // A birthday has no family links to make, so 0 is the answer of somebody who was let through.
+  const links = (who: string) => as(who, async () => (await db.query<{ v: number }>(`SELECT public.generate_event_connections($1) AS v`, [id.event])).rows[0]!.v);
+  for (const who of [...hosts, 'limited', ...others.filter((w) => w !== 'guest_list Off')]) assert.equal(await links(who), 0, `links ${who}`);
+  for (const who of [...refusedTo('guest_list'), 'views']) assert.match(String(await links(who)), /refused: only the event's hosts/, `links ${who}`);
+
+  await db.exec('SAVEPOINT call_time');
+  await db.query(`INSERT INTO public.event_schedule_blocks (event_id, label, block_type, start_at, responsible_vendor_ids) SELECT $1, 'Portraits', b.block_type, now() + interval '60 days', ARRAY[$2]::uuid[] FROM (SELECT (enum_range(NULL::public.schedule_block_type))[1] AS block_type) b`, [id.event, id.booking]);
+  const told = (who: string) => as(who, async () => (await db.query<{ v: boolean }>(`SELECT public.chat_call_time_for($1, $2) IS NOT NULL AS v`, [id.event, id.shop])).rows[0]!.v);
+  for (const who of [...hosts, 'views', 'supplier', ...others.filter((w) => w !== 'schedule Off')]) assert.equal(await told(who), true, `call time ${who}`);
+  for (const who of refusedTo('schedule').filter((w) => w !== 'supplier')) assert.equal(await told(who), false, `call time ${who}`);
+  await db.exec('ROLLBACK TO SAVEPOINT call_time');
+});
+
+test('a helper whose Suppliers part is Off does not write in a supplier chat; the shop and the others do', async () => {
+  await db.exec('SAVEPOINT chat');
+  const thread = await one<string>(`INSERT INTO public.chat_threads (event_id, vendor_profile_id) VALUES ($1, $2) RETURNING thread_id AS v`, [id.event, id.shop]);
+  const may = (who: string) => as(who, async () => (await db.query<{ v: boolean }>(`SELECT public.chat_may_write($1) AS v`, [thread])).rows[0]!.v);
+  for (const who of ['host', 'coordinator', 'edits', 'edits all', 'photos Off', 'supplier']) assert.equal(await may(who), true, who);
+  for (const who of ['vendors Off', 'all Off', 'coordinator, all Off', 'views']) assert.equal(await may(who), false, who);
+  await db.exec('ROLLBACK TO SAVEPOINT chat');
+});
+
+test('a shop’s story photos: decided by who may open the Hub, also by an update with no condition', async () => {
+  await db.exec('SAVEPOINT story');
+  await seed('editorial_vendor_media');
+  const left = async (who: string) => {
+    await db.exec('SAVEPOINT s');
+    await setAuthUid(db, uid[who]!);
+    await db.exec('SET LOCAL ROLE authenticated');
+    await db.query(`UPDATE public.editorial_vendor_media SET status = 'rejected'`);
+    await db.exec('RESET ROLE');
+    await setAuthUid(db, null);
+    const n = await one<number>(`SELECT count(*)::int AS v FROM public.editorial_vendor_media WHERE event_id = $1 AND status = 'rejected'`, [id.event]);
+    await db.exec('ROLLBACK TO SAVEPOINT s');
+    return n;
+  };
+  for (const who of ['host', 'coordinator', 'edits all', 'photos Off']) assert.equal(await left(who), 1, who);
+  for (const who of ['invitations Off', 'all Off', 'coordinator, all Off', 'views', 'guest', 'stranger']) assert.equal(await left(who), 0, who);
+  await db.exec('ROLLBACK TO SAVEPOINT story');
 });
 
 test('the server still records a photo challenge answer, and a shop keeps its own story photos', async () => {
@@ -208,15 +272,13 @@ const FUNCTION_EXCEPTIONS: Record<string, string> = {
   apply_colour_change: 'needs the hosts’ own colour grant for that person',
   ask_hosts_for_more_access: 'asks the hosts for access; it changes nothing',
   chat_blocker_shown: 'notes that a card was shown to the reader',
-  chat_group_add: 'the event’s group chats, open to the hosts and their coordinator',
   chat_group_open: 'the event’s group chats, open to the hosts and their coordinator',
   chat_group_open_role: 'the event’s group chats, open to the hosts and their coordinator',
   crew_request_schedule_move: 'a crew pass asks the hosts; nothing moves until they agree',
   crew_request_schedule_skip: 'a crew pass asks the hosts; nothing moves until they agree',
-  ensure_papic_auto_missions: 'fills the standard photo board when anybody opens it; it takes no choice',
-  ensure_papic_board: 'fills the standard photo board when anybody opens it; it takes no choice',
+  ensure_papic_auto_missions: 'fills the standard photo board; it takes no choice, and is refused where Photos is Off',
+  ensure_papic_board: 'fills the standard photo board; it takes no choice, and is refused where Photos is Off',
   expire_lapsed_quotes: 'marks quotes past their own Valid until, whoever reads them first',
-  generate_event_connections: 'refuses a viewer by its own check',
   host_agree_coordinator_access: 'the hosts only (current_couple_event_ids)',
   set_coordinator_colour_access: 'the hosts only (colour_access_caller_is_couple)',
   set_supplier_where: 'the hosts only (current_couple_event_ids)',
@@ -265,9 +327,38 @@ test('every function that changes something for a seat asks its level, or is nam
   assert.deepEqual(rows.map((r) => r.v), Object.keys(FUNCTION_EXCEPTIONS).sort());
 });
 
-test('the migration can run twice', async () => {
+/**
+ * The functions that ask through somebody else's question, or by no level at all, are the ones a part's Off can miss.
+ * Each is called above with its part Off. A new one belongs in that call, then here; or in FUNCTION_EXCEPTIONS.
+ */
+const CALLED_WITH_THE_PART_OFF = [
+  'acknowledge_handover', 'cancel_part_finalization_request', 'cancel_part_reopen_request', 'ensure_papic_auto_missions', 'ensure_papic_board',
+  'papic_review_vendor_challenge', 'request_part_finalization', 'request_part_reopen', 'wall_approve_caption', 'wall_clear_caption', 'wall_retract', 'wall_unhide',
+];
+
+/** The hosts alone: no seat gets past the first line (current_couple_event_ids). */
+const THE_COUPLE_ONLY = ['work_credit_host', 'work_credit_price'];
+
+/** Of no part, so no part opens it to a helper: called by each kind of helper in event-group-chats-and-a-private-line-to-several. */
+const OF_NO_PART = ['chat_group_add'];
+
+test('every function that changes something for a seat without naming a level itself is called with the part Off', async () => {
+  const { rows } = await db.query<{ v: string }>(`
+    SELECT DISTINCT p.proname AS v
+      FROM pg_proc p CROSS JOIN LATERAL (SELECT regexp_replace(p.prosrc, '--[^\\n]*', '', 'g') AS s) b
+     WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef AND p.provolatile = 'v' AND p.prorettype <> 'trigger'::regtype
+       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+       AND b.s ~ 'event_moderators|current_moderator_event_ids|current_couple_or_coordinator_event_ids|current_event_ids|coordinator|is_event_member|helper_may_change|is_limited_helper'
+       AND b.s !~ 'moderator_area_level|current_moderator_area_levels|may_answer_quotes|may_propose_price'
+     ORDER BY 1`);
+  assert.deepEqual(rows.map((r) => r.v).filter((f) => !THE_COUPLE_ONLY.includes(f) && !OF_NO_PART.includes(f)).filter((f) => !(f in FUNCTION_EXCEPTIONS) || CALLED_WITH_THE_PART_OFF.includes(f)), CALLED_WITH_THE_PART_OFF);
+});
+
+test('the migrations can run twice', async () => {
   const dir = join(process.cwd(), '..', '..', 'supabase', 'migrations');
-  const file = readdirSync(dir).find((f) => f.endsWith('_a_helpers_changes_follow_their_access.sql'));
-  assert.ok(file);
-  await db.exec(readFileSync(join(dir, file), 'utf8'));
+  for (const name of ['_a_helpers_changes_follow_their_access.sql', '_a_part_that_is_off_is_not_changed_by_a_function.sql']) {
+    const file = readdirSync(dir).find((f) => f.endsWith(name));
+    assert.ok(file, name);
+    await db.exec(readFileSync(join(dir, file), 'utf8'));
+  }
 });

@@ -58,6 +58,9 @@ export type PinFactInputs = {
   changes?: readonly { amendmentId: string; createdAt: string; deltaPhp: number | null }[] | null;
   /** Manila today, 'YYYY-MM-DD'. */
   todayPh: string;
+  /** The hosts' side: is this reader one of the hosts (`may_answer_quotes`), and may they write here? Absent = yes. */
+  mayAnswer?: boolean;
+  mayWrite?: boolean;
   /**
    * 🗓 The newest schedule-change line in this chat (its id, when, and its words) and the supplier's Seen. Supplier side
    * only; null = none, or not read.
@@ -127,10 +130,15 @@ function paymentDuePin(i: PinFactInputs): PinFact | null {
 export function buildPinFacts(i: PinFactInputs): PinFact[] {
   const out: PinFact[] = [];
   const push = (f: PinFact | null) => {
-    if (f) out.push(i.mayReadMoney ? f : { ...f, title: maskPesos(f.title) });
+    if (!f) return;
+    // A change the shop asked for is answered by whoever writes here; every other answer on the hosts' side is the hosts'.
+    const answers = f.kind === 'change_approval' || f.kind === 'decision' ? i.mayWrite !== false : i.mayAnswer !== false;
+    const fact = i.side === 'couple' && f.answerer === 'you' && !answers ? { ...f, seeOnly: true } : f;
+    out.push(i.mayReadMoney ? fact : { ...fact, title: maskPesos(fact.title) });
   };
 
-  push(paymentDuePin(i));
+  // 🔒 A payment is money: whoever may not read the amounts gets no line about one.
+  if (i.mayReadMoney) push(paymentDuePin(i));
 
   if (i.callTime && i.callTime.at == null) {
     push({

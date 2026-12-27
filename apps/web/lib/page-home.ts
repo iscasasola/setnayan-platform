@@ -187,6 +187,8 @@ export const HOMES: Readonly<Record<string, Entry>> = {
   '/u/[userSlug]/c/[chapterId]': { home: '/u/[userSlug]', label: 'Profile' },
   // The claim link is made and shared from People; the issuer who opens it lands back there (audit ⚠, kept).
   '/claim/[token]': { home: '/dashboard?seg=people' },
+  // 🤝 A shop's team invite: a door reached from an email or a notice — its way out is signing in, like the other doors.
+  '/claim/team/[inviteId]': { home: '/login' },
   // 🤝 Another supplier's invite link (Invite a supplier v3): a door reached from a shared link or QR — like the
   // supplier claim door, its way out is signing in.
   '/i/[slug]': { home: '/login' },

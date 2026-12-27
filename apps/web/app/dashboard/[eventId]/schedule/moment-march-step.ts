@@ -14,7 +14,7 @@
  * `moment_op` branch (+0 to the route budget). Each answers in words and reads back what it wrote.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getHostUserId, limitedHelperRefusal } from '@/lib/host-gate';
+import { getActingSeatUserId, limitedHelperRefusal } from '@/lib/host-gate';
 import { readAllGroups } from '@/lib/entourage-write';
 import { newOwnGroupKey } from '@/lib/march-drag';
 import { NOT_A_MARCH, isMarchKey, marchNameFrom } from '@/lib/schedule-chapters';
@@ -40,7 +40,7 @@ export async function runMomentMarch(
   // Making a march is the guest list's — asked here in words, before the writer's own gates (which redirect).
   const refused = await limitedHelperRefusal(eventId, 'guest_list');
   if (refused) return { ok: false, error: refused };
-  if ((await getHostUserId(eventId)) === null) {
+  if ((await getActingSeatUserId(eventId)) === null) {
     return { ok: false, error: 'Only the hosts make a new march — pick one already made.' };
   }
   const order = await readAllGroups(eventId);

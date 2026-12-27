@@ -43,6 +43,7 @@ import {
   type ListRow,
   type MyListView,
   setStripTotalOf,
+  type SetBudget,
 } from '@/lib/my-list';
 import { removeBuildPick, setBuildPick } from '../build-pick-actions';
 import { contactShortlistVendor } from '../_actions/contact-shortlist-vendor';
@@ -68,8 +69,9 @@ export type SetStrip = {
   booked: number;
   knownPhp: number;
   unpriced: number;
-  /** `events_host.estimated_budget_centavos` in pesos; null = none set; 'unread' = the read failed ("Couldn't read"). */
-  budgetPhp: number | null | 'unread';
+  /** `events_host.estimated_budget_centavos` in pesos; null = none set; 'unread' = the read failed ("Couldn't read");
+   *  'hidden' = this seat has no Budget & payments. */
+  budgetPhp: SetBudget;
   /** The total includes a ★ not booked yet (at its quote or "from") → "estimate". */
   estimate: boolean;
 };
@@ -221,18 +223,22 @@ export function MyList({
     startTransition(async () => {
       let sent = 0;
       const failed: string[] = [];
+      const why = new Set<string>();
       for (const r of targets) {
         try {
           const res = await contactShortlistVendor({ eventId, vendorId: r.vendorId });
           if (res.status === 'ok' || res.status === 'ok_build_not_sent') sent += 1;
-          else failed.push(r.name);
+          else {
+            failed.push(r.name);
+            if (res.status === 'error') why.add(res.message);
+          }
         } catch {
           failed.push(r.name);
         }
       }
       setAsking(false);
       if (failed.length > 0) {
-        setToast({ tone: 'bad', words: `Couldn't ask ${failed.join(', ')}.`, retry: ask });
+        setToast({ tone: 'bad', words: [`Couldn't ask ${failed.join(', ')}.`, ...why].join(' '), retry: ask });
       } else {
         setToast({ tone: 'ok', words: `Asked ${formatCount(sent)} for a quote` });
       }
@@ -270,15 +276,17 @@ export function MyList({
             <p className="mt-1 text-sn-sm text-ink/70">
               {formatCount(strip.filled)} of {countNoun(strip.total, 'category', 'categories')} · {formatCount(strip.booked)} booked
             </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sn-base text-ink" data-set-total="">
-              {/* `setStripTotalOf`: nothing priced is said, never ₱0; a failed budget read says "Couldn't read". */}
-              <span className="tabular-nums">{total.words}</span>
-              {total.estimate ? (
-                <span className="rounded-full bg-ink/[0.06] px-2 text-sn-xs text-ink/70" data-set-estimate="">
-                  {LIST_WORDS.estimate}
-                </span>
-              ) : null}
-            </p>
+            {total.words ? (
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sn-base text-ink" data-set-total="">
+                {/* `setStripTotalOf`: nothing priced is said, never ₱0; a failed budget read says "Couldn't read". */}
+                <span className="tabular-nums">{total.words}</span>
+                {total.estimate ? (
+                  <span className="rounded-full bg-ink/[0.06] px-2 text-sn-xs text-ink/70" data-set-estimate="">
+                    {LIST_WORDS.estimate}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
           </>
         ) : (
           <p className="mt-1 text-sn-sm text-ink/70">{LIST_WORDS.noSet}</p>

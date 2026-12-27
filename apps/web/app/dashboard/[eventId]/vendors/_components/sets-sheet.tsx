@@ -33,6 +33,7 @@ import { BB_TAB_EVENT } from '@/lib/budget-build';
 import { MAX_BUILD_TITLE_LEN, autoBuildTitle } from '@/lib/named-builds';
 import { setsOpenOfTab } from '@/lib/suppliers-shell';
 import { compareOtherOf, compareSetsOf, setTitleOf, setsListOf, SETS_WORDS, type CompareCell } from '@/lib/sets';
+import type { SetBudget } from '@/lib/my-list';
 import type { BuildCard, BuildSnapshot, BuildView } from '@/lib/suppliers-build';
 import { deleteBudgetBuild, savePlanBuildNamed } from '../build-actions';
 import { applyBuildToWorking } from '../build-pick-actions';
@@ -60,7 +61,7 @@ export function SetsControl({ eventId, view, budgetPhp, dateLine, fromVendorIds 
   eventId: string;
   view: BuildView;
   /** The event's ONE budget target (`events_host.estimated_budget_centavos`), read by the page; null = none set. */
-  budgetPhp: number | null | 'unread';
+  budgetPhp: SetBudget;
   /** "Jun 12 · Tagaytay" — S12's line, the page's own date · place words. */
   dateLine: string | null;
   /** The ★ priced at their card's "from" (no quote yet) — S12 says "from ₱…" for them. */

@@ -32,6 +32,7 @@ import { bookingFeePhpFor, type BookingFeeSchedule } from '@/lib/booking-fee';
 import { isBookingFeeFreeWindowActive } from '@/lib/booking-fee-free-window';
 import { readLaunchOffer } from '@/lib/launch-offer.server';
 import { launchOfferIsOpen } from '@/lib/launch-offer';
+import { manilaTodayISO } from '@/lib/event-board';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { TOP_UP_CHARGE_KIND } from '@/lib/booking-fee-top-up';
 import { readWaivedEventIds } from '@/lib/vendor-event-fee-access.server';
@@ -412,10 +413,11 @@ export async function feeBaseTotalPhp(
  */
 export async function forecastForBooking(
   admin: SupabaseClient,
-  args: { vendorProfileId: string | null | undefined; eventVendorId: string },
+  /** `given`: a booking that has no row yet (registered after the event) — its price and its event. */
+  args: { vendorProfileId: string | null | undefined } & ({ eventVendorId: string } | { given: { totalPhp: number; eventId: string } }),
 ) {
   try {
-    const { totalPhp, eventId } = await feeBaseTotalPhp(admin, args.eventVendorId);
+    const { totalPhp, eventId } = 'given' in args ? args.given : await feeBaseTotalPhp(admin, args.eventVendorId);
     const standing = await resolveBookingFeeStanding(admin, {
       vendorProfileId: args.vendorProfileId,
       eventId,
@@ -776,10 +778,11 @@ export async function fetchDueFeeBills(
   const dueByCharge = new Map<string, string | null>();
   const introducedByCharge = new Map<string, string | null>();
   const topUpCharges = new Set<string>();
+  const afterEventCharges = new Set<string>();
   if (chargeIds.length > 0) {
     const { data, error } = await admin
       .from('booking_fee_charges')
-      .select('charge_id,expires_at,vendor_profile_id,event_id,kind')
+      .select('charge_id,expires_at,vendor_profile_id,event_id,kind,work_credit_id,event_vendor_id')
       .in('charge_id', chargeIds);
     if (error) logQueryError('booking-fee-disclosure: charge expiry', error);
     const charges = (data ?? []) as Array<{
@@ -788,11 +791,15 @@ export async function fetchDueFeeBills(
       vendor_profile_id: string | null;
       event_id: string | null;
       kind?: string | null;
+      work_credit_id?: string | null;
+      event_vendor_id?: string | null;
     }>;
     for (const c of charges) {
       dueByCharge.set(c.charge_id, c.expires_at ? c.expires_at.slice(0, 10) : null);
       // 💸 A TOP-UP (owner 2026-11-12): the fee grew with a booked quote — due on the event day, held before it.
       if (c.kind === TOP_UP_CHARGE_KIND) topUpCharges.add(c.charge_id);
+      // 🤝 Registered after the event and not listed yet: its date is the last day to pay.
+      if (c.work_credit_id && !c.event_vendor_id) afterEventCharges.add(c.charge_id);
     }
     // WHY A BOOKING THE COUPLE TYPED IN IS BILLABLE (owner 2026-10-12, answer
     // 11): the day Setnayan first showed them this shop. One small read per due
@@ -829,7 +836,7 @@ export async function fetchDueFeeBills(
     }
   }
 
-  return due.map((o): DueFeeBill => {
+  const bills = due.map((o): DueFeeBill => {
     const chargeId = chargeIdFromBookingFeeLockServiceKey(o.service_key);
     return {
       orderId: o.order_id,
@@ -839,7 +846,10 @@ export async function fetchDueFeeBills(
       dueOn: chargeId ? (dueByCharge.get(chargeId) ?? null) : null,
       introducedOn: chargeId ? (introducedByCharge.get(chargeId) ?? null) : null,
       topUp: chargeId ? topUpCharges.has(chargeId) : false,
+      afterEvent: chargeId ? afterEventCharges.has(chargeId) : false,
       referenceCode: o.reference_code ?? null,
     };
   });
+  // 🤝 Past its last day it is closed and nothing is owed, whether or not the closing has run yet (`work_credit_tidy`).
+  return bills.filter((b) => !(b.afterEvent && b.dueOn && b.dueOn < manilaTodayISO()));
 }

@@ -121,7 +121,7 @@ export type HomeFirstScreenProps = {
    * off), Manila's day, and ✓ what was finished today (`done`; null = it could not be read — said). Absent = no asks,
    * no records (a lab).
    */
-  todayList?: { asks?: readonly EventTodayAsk[]; bodies?: Record<string, ReactNode>; putOffs: readonly PutOffRecord[] | null; todayIso: string; inviteNames?: readonly string[]; done?: readonly EventTodayDone[] | null; firstRun?: readonly EventTodayAsk[] };
+  todayList?: { asks?: readonly EventTodayAsk[]; bodies?: Record<string, ReactNode>; putOffs: readonly PutOffRecord[] | null; todayIso: string; inviteNames?: readonly string[]; done?: readonly EventTodayDone[] | null; firstRun?: readonly EventTodayAsk[]; closed?: boolean };
   /** The event's services (`homeServices`) — read here only for the event day's two rows (Go live · Open the video booth). */
   services: HomeService[];
   /** 📅 Today is the event day: Go live and Open the video booth become rows (answer 5). */
@@ -230,7 +230,7 @@ export function HomeFirstScreen({
       <div data-home-column className="flex w-full flex-col gap-3">
         {/* ☀ NEEDS YOU TODAY — the one list: urgency order, tap opens in place, drag right its page, drag left "Do it
             tomorrow" per person, red never put off; done rows greyed at the end until midnight. */}
-        <HomeTodayList eventId={eventId} today={list} bodies={todayList?.bodies} />
+        <HomeTodayList eventId={eventId} today={list} bodies={todayList?.bodies} closed={todayList?.closed} />
 
         {/* 🍎 The app's Apple rows (App Review's door to what Apple sells) — only where Apple sells; none on the web. */}
         {apple ? <YourServices eventId={eventId} services={[]} apple={apple} papicLeft={papicLeft} /> : null}

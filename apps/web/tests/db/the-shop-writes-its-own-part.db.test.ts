@@ -72,13 +72,13 @@ after(async () => {
 });
 
 test('the shop: its own words and files, with the pages’ lengths', async () => {
-  assert.equal(await wrote(U.owner, ...shopSet(`tagline = 'We cook', website = 'https://kusina.test/menu', business_owner_name = 'Ana', logo_url = $1, portfolio_r2_keys = ARRAY[$2]`, [mine('logo/l.png'), mine('portfolio/p.jpg')])), 1);
+  assert.equal(await wrote(U.owner, ...shopSet(`website = 'https://kusina.test/menu', business_owner_name = 'Ana', logo_url = $1, portfolio_r2_keys = ARRAY[$2]`, [mine('logo/l.png'), mine('portfolio/p.jpg')])), 1);
   assert.equal(await wrote(U.owner, ...shopSet(`microsite_hero_photo_key = $1`, [mine('portfolio/p.jpg')])), 1, 'a cover from its own photos');
   for (const [col, value] of [
     ['business_name', `'Kusina ni Ana'`], ['screen_name', `'Someone'`], ['is_published', 'true'], ['self_published_at', 'now()'], ['is_supplier_vendor', 'true'],
     ['social_post_url', `'https://x.test'`], ['social_featured_at', 'now()'], ['name_revealed_at', 'now()'], ['real_name_unlocked_at', 'now()'],
     ['hq_country', `'US'`], ['created_by_admin_user_id', `'${U.owner}'`],
-    ['tagline', `repeat('x', 121)`], ['website', `'javascript:void(0)'`], ['website', `'https://x.test/' || repeat('x', 500)`], ['business_owner_name', `repeat('x', 257)`],
+    ['tagline', `'We cook'`], ['microsite_about', `'We cook for families.'`], ['website', `'javascript:void(0)'`], ['website', `'https://x.test/' || repeat('x', 500)`], ['business_owner_name', `repeat('x', 257)`],
     ['tin_number', `repeat('1', 65)`], ['location_city', `repeat('x', 65)`], ['microsite_featured_service_ids', `ARRAY['a','b','c','d']`],
     ['logo_url', `'${theirs('logo/l.png')}'`], ['logo_url', `'https://elsewhere.test/l.png'`], ['microsite_hero_photo_key', `'${mine('portfolio/other.jpg')}'`],
     ['portfolio_r2_keys', `ARRAY['${theirs('portfolio/p.jpg')}']`], ['portfolio_r2_keys', `ARRAY['${mine('portfolio/from-album/p.jpg')}']`],
@@ -86,11 +86,33 @@ test('the shop: its own words and files, with the pages’ lengths', async () =>
   ] as const) {
     await refused(U.owner, `${col} = ${value}`, ...shopSet(`${col} = ${value}`));
   }
-  assert.equal(await wrote(U.manager, ...shopSet(`tagline = 'x'`)), 0, 'the shop row is the owner’s, as before');
+  assert.equal(await wrote(U.manager, ...shopSet(`business_owner_name = 'x'`)), 0, 'the shop row is the owner’s, as before');
   // Older values stay good when they are sent again.
   await db.query(...shopSet(`logo_url = 'https://old.test/l.png', tagline = repeat('x', 200), portfolio_r2_keys = ARRAY[$1]`, [OLD_REF]) as unknown as [string, unknown[]]);
   assert.equal(await wrote(U.owner, ...shopSet(`logo_url = 'https://old.test/l.png', tagline = repeat('x', 200), portfolio_r2_keys = ARRAY[$1, $2], business_name = 'Kusina'`, [OLD_REF, mine('portfolio/p.jpg')])), 1);
   await refused(U.other, 'a shop is opened and named by the open-shop page', `INSERT INTO public.vendor_profiles (user_id, business_name) VALUES ($1, 'Bago')`, [U.other]);
+});
+
+test('the shop: its tagline and About are saved by the server, and Admin still writes them', async () => {
+  const words = () => one<{ t: string | null; a: string | null }>(`SELECT tagline AS t, microsite_about AS a FROM public.vendor_profiles WHERE vendor_profile_id = $1`, [shop]);
+  const set = (t: string, a: string) => shopSet(`tagline = $1, microsite_about = $2`, [t, a]);
+  await db.exec('SET ROLE service_role');
+  try {
+    assert.equal((await db.query(...(set('We cook', 'Three kitchens.') as unknown as [string, unknown[]]))).affectedRows, 1);
+  } finally {
+    await db.exec('RESET ROLE');
+  }
+  assert.deepEqual(await words(), { t: 'We cook', a: 'Three kitchens.' });
+  for (const s of [`tagline = 'Another'`, `microsite_about = 'Another'`, `tagline = NULL`, `microsite_about = NULL`]) await refused(U.owner, s, ...shopSet(s));
+  // A row saved again with the words it holds, beside a part the shop writes itself.
+  assert.equal(await wrote(U.owner, ...shopSet(`tagline = 'We cook', microsite_about = 'Three kitchens.', business_owner_name = 'Ana R'`)), 1);
+  for (const col of ['tagline', 'microsite_about']) await refused(U.host, `a new shop with ${col}`, `INSERT INTO public.vendor_profiles (user_id, ${col}) VALUES ($1, 'Bago')`, [U.host]);
+  assert.deepEqual(await words(), { t: 'We cook', a: 'Three kitchens.' }, 'a refused save changes nothing');
+  // The console: an admin's own session writes a shop that has no owner yet.
+  const admin = await idOf(`INSERT INTO auth.users (email, raw_user_meta_data) VALUES ('desk@marks.test', jsonb_build_object('account_type','customer')) RETURNING id`);
+  await db.query(`UPDATE public.users SET account_type = 'admin' WHERE user_id = $1`, [admin]);
+  const staged = await idOf(`INSERT INTO public.vendor_profiles (business_name, created_by_admin_user_id) VALUES ('Staged', $1) RETURNING vendor_profile_id AS id`, [admin]);
+  assert.equal(await wrote(admin, `UPDATE public.vendor_profiles SET tagline = 'Set by the desk', microsite_about = 'Set by the desk' WHERE vendor_profile_id = $1`, [staged]), 1);
 });
 
 test('the shop: a pinned review is one of its own', async () => {

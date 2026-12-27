@@ -9,8 +9,8 @@
 #   issues no delete, so a SET NULL column still holds the subject uuid
 #   after an erasure request. "SET NULL" never means "erasure handled it".
 #
-# 339 single-column FKs onto auth.users / public.users
-# CASCADE=92  RESTRICT=1  SET NULL=246
+# 348 single-column FKs onto auth.users / public.users
+# CASCADE=93  RESTRICT=1  SET NULL=254
 #
 # FORMAT  <table>.<column>  <on delete>  <NOT NULL|nullable>  -> <parent>
 
@@ -117,6 +117,8 @@ event_day_requests.author_user_id                         SET NULL     nullable 
 event_day_requests.resolved_by_user_id                    SET NULL     nullable  -> auth.users
 event_deletion_requests.reviewed_by                       SET NULL     nullable  -> auth.users
 event_deletion_requests.user_id                           CASCADE      NOT NULL  -> auth.users
+event_egift_method_stamps.added_by_user_id                SET NULL     nullable  -> auth.users
+event_egift_method_stamps.changed_by_user_id              SET NULL     nullable  -> auth.users
 event_egift_methods.created_by_user_id                    SET NULL     nullable  -> auth.users
 event_feature_policy_override.set_by_admin_id             SET NULL     nullable  -> users
 event_films.added_by                                      SET NULL     nullable  -> auth.users
@@ -151,6 +153,10 @@ event_vendors.lock_answered_by_user_id                    SET NULL     nullable 
 event_vendors.lock_requested_by_user_id                   SET NULL     nullable  -> auth.users
 event_walkthrough_zones.uploaded_by_user_id               SET NULL     nullable  -> auth.users
 event_wish_items.created_by_user_id                       SET NULL     nullable  -> auth.users
+event_work_credit_bookings.price_confirmed_by             SET NULL     nullable  -> auth.users
+event_work_credit_bookings.yes_by                         SET NULL     nullable  -> auth.users
+event_work_credits.answered_by                            SET NULL     nullable  -> auth.users
+event_work_credits.asked_by                               SET NULL     nullable  -> auth.users
 events.ceremony_type_locked_by                            SET NULL     nullable  -> users
 events.concierge_trial_started_by_user_id                 SET NULL     nullable  -> users
 events.created_by_user_id                                 SET NULL     nullable  -> users
@@ -272,6 +278,7 @@ supplier_own_times.updated_by                             SET NULL     nullable 
 supplier_scan_claims.scanned_by_user_id                   SET NULL     nullable  -> auth.users
 supplier_scan_sessions.opened_by_user_id                  SET NULL     nullable  -> auth.users
 supplier_scan_settings.updated_by_user_id                 SET NULL     nullable  -> auth.users
+supplier_shot_cameras.user_id                             CASCADE      NOT NULL  -> auth.users
 supplier_today_put_offs.put_off_by                        SET NULL     nullable  -> auth.users
 thread_calls.started_by_user_id                           SET NULL     nullable  -> users
 user_devices.user_id                                      CASCADE      NOT NULL  -> users
@@ -344,6 +351,8 @@ vendor_ring_makers.updated_by                             SET NULL     nullable 
 vendor_role_names.updated_by                              SET NULL     nullable  -> auth.users
 vendor_shoe_makers.updated_by                             SET NULL     nullable  -> auth.users
 vendor_subscriptions.holder_user_id                       SET NULL     nullable  -> auth.users
+vendor_team_invites.answered_by                           SET NULL     nullable  -> auth.users
+vendor_team_invites.invited_by                            SET NULL     nullable  -> auth.users
 vendor_team_members.user_id                               CASCADE      NOT NULL  -> auth.users
 vendor_tier_history.admin_user_id                         SET NULL     nullable  -> users
 vendor_token_purchases.holder_user_id                     SET NULL     nullable  -> auth.users

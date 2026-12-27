@@ -18,6 +18,7 @@
 
 import { Fragment, type ReactElement } from 'react';
 import type { StoryRoom } from '@/lib/story-room';
+import { PLAN_BOX, TILTED_BOX, planTables, tableMark } from '@/lib/story-seat-plan';
 import type { EntourageGroup, EntouragePerson } from '@/lib/entourage';
 import type { PostEventStyleId } from '@/lib/post-event-styles';
 import type { PeWords } from './post-event-scene-views';
@@ -200,7 +201,7 @@ export function SeatingScene({
                 mine(t.label) ? '-mx-5 bg-gradient-to-r from-terracotta/15 to-transparent px-5 sm:-mx-10 sm:px-10' : ''
               }`}
             >
-              <span className="font-serif text-[2rem] leading-none text-terracotta-700">{t.label.length <= 3 ? t.label : t.label.slice(0, 1)}</span>
+              <span className="font-serif text-[2rem] leading-none text-terracotta-700">{tableMark(t.label)}</span>
               <span className="block">
                 <span className="block font-serif text-lg text-ink">{t.label}</span>
                 {mine(t.label) ? <span className={MICRO}>Your table</span> : null}
@@ -229,25 +230,25 @@ export function SeatingScene({
           style={{ left: `${room.dance.xPct}%`, top: `${room.dance.yPct}%`, width: `${room.dance.wPct}%`, height: `${room.dance.hPct}%` }}
         />
       ) : null}
-      {tables.map((t) => {
-        const long = t.shape === 'long_banquet' || t.shape === 'family_head' || t.shape === 'serpentine';
-        return (
-          <span
-            key={t.id}
-            className={`absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center font-serif text-base font-semibold ${
-              long ? 'h-10 w-24 rounded-full' : t.shape === 'square' ? 'h-12 w-12 rounded-md' : 'h-12 w-12 rounded-full'
-            } ${mine(t.label) ? 'bg-terracotta-700 text-cream shadow-[0_10px_18px_-8px_rgb(var(--color-terracotta))]' : 'bg-cream text-ink shadow-[inset_0_0_0_1.5px_rgb(var(--color-ink)/0.5)]'}`}
-            style={{ left: `${t.xPct}%`, top: `${t.yPct}%` }}
-          >
-            {t.label.length <= 3 ? t.label : t.label.slice(0, 1)}
-            {mine(t.label) ? (
-              <span className="absolute top-full mt-1.5 whitespace-nowrap rounded-full bg-cream/90 px-2 py-0.5 font-mono text-xs uppercase tracking-[0.18em] text-terracotta-700">
-                You sat here
-              </span>
-            ) : null}
-          </span>
-        );
-      })}
+      {planTables(tables, tables.find((t) => mine(t.label))?.id ?? null, style === 'room-3d' ? TILTED_BOX : PLAN_BOX).map((t) => (
+        <span
+          key={t.id}
+          title={t.label}
+          className={`absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center font-serif font-semibold ${t.w < 40 ? 'text-xs leading-none' : 'text-base'} ${t.shapeClass} ${
+            mine(t.label)
+              ? 'z-10 bg-terracotta-700 text-cream shadow-[0_10px_18px_-8px_rgb(var(--color-terracotta))]'
+              : `bg-cream text-ink ${t.w < 40 ? 'shadow-[inset_0_0_0_1px_rgb(var(--color-ink)/0.5)]' : 'shadow-[inset_0_0_0_1.5px_rgb(var(--color-ink)/0.5)]'}`
+          }`}
+          style={{ left: `${t.xPct}%`, top: `${t.yPct}%`, width: t.w, height: t.h }}
+        >
+          {t.marked ? t.mark : null}
+          {mine(t.label) ? (
+            <span className="absolute top-full mt-1.5 whitespace-nowrap rounded-full bg-cream/90 px-2 py-0.5 font-mono text-xs uppercase tracking-[0.18em] text-terracotta-700">
+              You sat here
+            </span>
+          ) : null}
+        </span>
+      ))}
     </>
   );
   if (style === 'room-3d') {

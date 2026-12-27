@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { partIsClosed } from '@/lib/part-closed.server';
 import { BackButton } from '@/app/_components/back-button';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { redirect } from 'next/navigation';
@@ -38,6 +40,7 @@ export default async function WalkthroughPage({ params }: Props) {
   const { eventId } = await params;
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  if (await partIsClosed(eventId, 'seat_plan')) return <PartClosed part="seat_plan" />;
 
   // Couple OR a seat_plan='edit' delegate (a no-coordinator couple's DIY helper
   // is exactly this) — wayfinding is never gated on having a coordinator.

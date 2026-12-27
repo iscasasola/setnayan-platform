@@ -14,6 +14,7 @@
  *     shows beforehand what it will make — the plan re-split, paid rows fixed, and any money owed back.
  *   "Expired · ask again" is derived from Good until — no job, no stored state.
  */
+import { askSenderWords } from '@/lib/ask-sender';
 import { QUOTE_PRICE_IS_THE_HOSTS } from '@/lib/quote-answer-right';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Lock, MessageCircleQuestion, Plus, Send, X } from 'lucide-react';
@@ -216,7 +217,7 @@ function AskBody({
       <Row label="What should change?" sub="the quotation or its payment plan">
         <PickMenu label="What should change?" value={subject} options={offered.map((s) => ({ key: s, label: ASK_SUBJECT_WORD[s] }))} onPick={(k) => setSubject(k as AskSubject)} dataAttr="data-ask-subject" />
       </Row>
-      <TypedRow name="Note" long value={note} empty="Add" placeholder="A short note" maxLength={1000} openAsk={1} onType={setNote} onKeep={setNote} />
+      <TypedRow name="Note" long value={note} empty="Add" placeholder="A short note" maxLength={1000} onType={setNote} onKeep={setNote} />
       <Problem text={problem} />
       <SendRow label="Send" busy={busy} ok={!!subject && note.trim().length > 0} onSend={() => void send()} onClose={onClose} />
     </>
@@ -394,7 +395,7 @@ function CounterBody({
         />
       </Row>
       {scope == null ? <CounterContextStrip ctx={ctx} cents={cents} onPick={(c) => setTyped(String(c / 100))} /> : null}
-      <TypedRow name="Your price" amount value={amount} empty="₱" openAsk={0} onType={setTyped} onKeep={setTyped} />
+      <TypedRow name="Your price" amount value={amount} empty="₱" onType={setTyped} onKeep={setTyped} />
       <p className="-mt-1 text-[13px] text-ink/55" data-counter-was="">instead of {pesos(out.wasCentavos)}</p>
       {/* 🤝 Under their own lowest: ONE quiet line, never a block — Send counter stays as it was (owner 19 Nov 2026). */}
       {viewer === 'vendor' && cents > 0 ? <UnderLowestLine threadId={threadId} totalCentavos={out.newTotalCentavos} /> : null}
@@ -749,7 +750,7 @@ export function NegotiationCard({
   // The hosts' side: a reader who is not a host reads the card and is offered no answer.
   const theHostsAnswer = viewer === 'couple' && read.at === 'ok' && read.data.mayAnswer === false;
   const mine = ask ? (ask.raisedBy === 'supplier') === (viewer === 'vendor') : false;
-  const who = mine ? 'You' : viewer === 'vendor' ? 'The hosts' : 'The supplier';
+  const { kicker: who, from } = askSenderWords({ viewer, raisedBy: ask?.raisedBy, sender: ask?.sender ?? {}, readerIsHost: !theHostsAnswer });
   const until = goodUntilWords(ask?.goodUntil ?? null, today);
   const onLiveQuote = !!ask && !!quote && ask.proposalId === quote.proposalId;
   const paid = new Set(quote?.paidSeqs ?? []);
@@ -954,7 +955,7 @@ export function NegotiationCard({
             <p id={sheetTitle} className="text-base font-semibold text-ink">
               {title}
             </p>
-            <p className="mt-0.5 text-[13px] text-ink/70">Counter from {mine ? 'you' : who === 'The hosts' ? 'the hosts' : 'the supplier'}.</p>
+            <p className="mt-0.5 text-[13px] text-ink/70">Counter from {from}.</p>
           </div>
           {details}
           {status(true)}

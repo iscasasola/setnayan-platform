@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Play, Trash2 } from 'lucide-react';
-import { useConfirm } from '@/app/_components/confirm-dialog';
+import { Play } from 'lucide-react';
 import { GalleryLightbox } from '@/app/_components/gallery/gallery-lightbox';
 import { LightboxSaveButton } from '@/app/_components/gallery/lightbox-save-button';
 import type { WallTileState } from '@/lib/guest-wall-unpost';
-import { askToTakeMyPhotoDown } from '../actions';
+import { useAsksAgain } from '@/app/_components/gallery/use-asks-again';
+import { DeleteMyShot } from './delete-my-shot';
+import { freshShotUrl } from './fresh-shot-url';
 import { WallControl } from './photos-of-you-gallery';
 
 /**
@@ -43,6 +44,11 @@ export function YourShotTile({
   const [wallSaid, setWallSaid] = useState<WallTileState | null>(null);
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState(false);
+  // The addresses end after an hour; a picture or video that fails asks for a fresh one, once. Only the pass's own page can.
+  const shot = wall ? { id, sourceTable: wall.sourceTable } : null;
+  const picture = useAsksAgain(previewUrl, shot && wall ? freshShotUrl(wall.eventId, shot) : null);
+  const freshClip = shot && wall ? freshShotUrl(wall.eventId, shot, true) : null;
+  const video = useAsksAgain(clipUrl ?? '', freshClip);
   // Deleted: the empty square stays until the page's own list comes round, so nothing jumps under a finger.
   if (gone) return <span data-your-shot-deleted="" role="status" className="flex h-full w-full items-center justify-center p-2 text-center text-xs text-ink/70">Deleted</span>;
   return (
@@ -58,7 +64,7 @@ export function YourShotTile({
       >
         {/* Presigned URL — raw <img> (the optimizer would cache the expiry). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={previewUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <img {...picture} alt="" loading="lazy" className="h-full w-full object-cover" />
         {clipUrl ? (
           <span aria-hidden className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/60 text-page">
             <Play className="h-3 w-3" fill="currentColor" strokeWidth={0} />
@@ -67,14 +73,15 @@ export function YourShotTile({
       </button>
       {open ? (
         <GalleryLightbox
-          src={clipUrl ?? previewUrl}
-          posterSrc={clipUrl ? previewUrl : null}
+          src={clipUrl ? video.src : picture.src}
+          onBroken={clipUrl ? video.onError : picture.onError}
+          posterSrc={clipUrl ? picture.src : null}
           kind={clipUrl ? 'clip' : 'photo'}
           label="Your shot"
           onClose={() => setOpen(false)}
           actions={
             <>
-              <LightboxSaveButton url={clipUrl ?? saveUrl} filename={clipUrl ? `setnayan-video-${id}.mp4` : `setnayan-photo-${id}.jpg`} />
+              <LightboxSaveButton url={clipUrl ? (freshClip ?? clipUrl) : saveUrl} filename={clipUrl ? `setnayan-video-${id}.mp4` : `setnayan-photo-${id}.jpg`} />
               {wall ? (
                 <WallControl
                   eventId={wall.eventId}
@@ -101,70 +108,5 @@ export function YourShotTile({
         />
       ) : null}
     </>
-  );
-}
-
-/** 🗑 Delete one of the guest's own shots: asked first, then gone for everyone. */
-function DeleteMyShot({
-  eventId,
-  sourceTable,
-  sourceId,
-  video,
-  onDeleted,
-}: {
-  eventId: string;
-  sourceTable: 'papic_photos' | 'papic_guest_captures';
-  sourceId: string;
-  video: boolean;
-  onDeleted: () => void;
-}) {
-  const { confirm, dialog } = useConfirm();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const word = video ? 'video' : 'photo';
-
-  async function press() {
-    const yes = await confirm({
-      title: `Delete this ${word}?`,
-      body: `It will be gone for everyone at the event, and you can’t get it back. It still counts as one of your shots. Copies people already saved or printed stay with them.`,
-      confirmLabel: `Delete ${word}`,
-      cancelLabel: 'Keep it',
-      destructive: true,
-    });
-    if (!yes) return;
-    setBusy(true);
-    setError(null);
-    const form = new FormData();
-    form.set('mine', 'delete');
-    const res = await askToTakeMyPhotoDown(eventId, sourceTable, sourceId, form).catch(() => null);
-    setBusy(false);
-    if (!res?.ok) {
-      setError(res ? res.message : 'We couldn’t delete that just now. Please try again.');
-      return;
-    }
-    // The action's own answer carries the page again, with the shot out of the list.
-    onDeleted();
-  }
-
-  return (
-    <span className="inline-flex flex-col items-start gap-1">
-      {dialog}
-      <button
-        data-needs-internet=""
-        data-delete-my-shot=""
-        type="button"
-        onClick={press}
-        disabled={busy}
-        className="sn-gal-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
-      >
-        <Trash2 aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
-        {busy ? 'Deleting…' : 'Delete'}
-      </button>
-      {error ? (
-        <span role="alert" className="text-xs font-semibold text-[var(--sn-ob-text)]">
-          {error}
-        </span>
-      ) : null}
-    </span>
   );
 }

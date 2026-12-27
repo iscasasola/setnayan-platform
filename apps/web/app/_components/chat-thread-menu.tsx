@@ -48,6 +48,7 @@ export function ChatThreadMenu({
   threadId,
   returnTo,
   blockedByMe = false,
+  mayBlock = true,
   links = [],
   archive = null,
   group = null,
@@ -67,6 +68,8 @@ export function ChatThreadMenu({
   threadId: string;
   returnTo: string;
   blockedByMe?: boolean;
+  /** Blocking is between the hosts and the shop: somebody who helps the hosts sees no Block. */
+  mayBlock?: boolean;
   /**
    * Destinations that leave the conversation, listed above Report / Block.
    * One Chat Box (2026-09-18): the header keeps one control, ⋮, and anything
@@ -199,7 +202,7 @@ export function ChatThreadMenu({
                     You did not leave the chat just now. Try again.
                   </p>
                 ) : null}
-                {group ? null : (
+                {group || !mayBlock ? null : (
                 <StayForm
                   door={blockedByMe ? 'pubChat.unblockUser' : 'pubChat.blockUser'}
                   action={blockedByMe ? unblockUser : blockUser}

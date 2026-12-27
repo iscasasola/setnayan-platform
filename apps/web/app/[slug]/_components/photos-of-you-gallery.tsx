@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { X } from 'lucide-react';
 import type { GuestLiveGallery } from '@/lib/guest-live-gallery';
 import { askToTakeMyPhotoDown, removeMyTag, takeMyPhotoOffTheWall, putMyPhotoBackOnTheWall } from '../actions';
@@ -9,6 +9,9 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { GalleryCredit } from '@/app/_components/gallery/gallery-credit';
 import { GalleryLightbox } from '@/app/_components/gallery/gallery-lightbox';
 import { LightboxSaveButton } from '@/app/_components/gallery/lightbox-save-button';
+import { useAsksAgain } from '@/app/_components/gallery/use-asks-again';
+import { ownShotSaveUrl } from './own-shot-save-url';
+import { freshShotUrl } from './fresh-shot-url';
 import { PhotosOfYouLead, PhotosOfYouPolaroids } from './photos-of-you-styles';
 import { watchLiveOccasion } from '@/lib/watch-live-occasion';
 
@@ -43,13 +46,18 @@ export function PhotosOfYouGallery({
   eventId,
   isLive,
   isPost,
+  keptUntil = null,
   showClaimAccountCta,
   occasion,
   eventWord,
   timeZone,
   sceneStyle = null,
   selfieLine = null,
+  qrToken = null,
 }: {
+  /** The guest's own key: Save goes through their own route (`/papic/me/[token]/photo`), which never ends after an hour.
+   *  Null: Save fetches the picture as it is drawn. */
+  qrToken?: string | null;
   /** 🧽 The approved design's line under "Photos of you" (owner 2026-09-30):
    *  when the selfie is erased, and that tags stay. Handed in as TEXT by the
    *  server (only for a guest who holds a face-tagging selfie), so this client
@@ -62,6 +70,8 @@ export function PhotosOfYouGallery({
   eventId: string;
   isLive: boolean;
   isPost: boolean;
+  /** The last day the full-size files are certainly kept (`fullSizeKeptUntil`'s label), or null: no date to promise. */
+  keptUntil?: string | null;
   showClaimAccountCta: boolean;
   occasion: string;
   eventWord: string;
@@ -95,13 +105,14 @@ export function PhotosOfYouGallery({
           place on the page instead of losing it to a browser tab. */}
       <button
         type="button"
-        onClick={() => setOpenedId(p.id)}
+        onClick={() => {
+          setOpenedId(p.id);
+          tellOpened(eventId, p.sourceTable, p.id);
+        }}
         aria-label="Open this photo"
         className="block h-full w-full"
       >
-        {/* Presigned URL — raw <img> (the optimizer would cache expiry). */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <TilePicture url={p.url} fresh={freshShotUrl(eventId, p)} />
       </button>
       {/*
         IS IT ON THE SCREEN IN THIS ROOM RIGHT NOW? A one-word answer, on
@@ -139,14 +150,15 @@ export function PhotosOfYouGallery({
         </p>
       </div>
 
-      {/* Post-event grace (Invite/Join v2): a no-login guest can still save
-          their photos for ~24h after the wedding, then it closes — an account
-          keeps them forever. The claim-account box already sits near the top of
-          the page for accountless viewers. Only over photos that are there: "Save the ones you want now" above
+      {/* The day after: where these photos go. They stood under "These close about a day after the wedding. Save the ones
+          you want now", and they close nowhere: the block leaves this page and the same photos stand under Me
+          (`photosHere`), in full size until the drop's own date, as smaller copies after it (guest walk, 27 Dec 2026).
+          Only over photos that are there: "Save the ones you want now" above
           "No photos of you were tagged" asked for something nobody could do (guest walk, 24 Dec 2026). */}
       {isPost && showClaimAccountCta && photos.length > 0 ? (
         <p className="sn-gal-text mt-3 rounded-lg border-l-2 border-[var(--sn-ob-gold)] bg-[rgb(203_167_102/0.12)] px-3 py-2 text-sm">
-          These close about a day after the {eventWord}. Save the ones you want now.
+          About a day after the {eventWord} these move to Me, under Memories of you.
+          {keptUntil ? ` Full size is kept until ${keptUntil}, then the smaller copies stay.` : ' They stay there.'}
         </p>
       ) : null}
 
@@ -202,9 +214,10 @@ export function PhotosOfYouGallery({
       ) : null}
 
       {opened ? (
-        <GalleryLightbox
-          src={opened.url}
-          kind="photo"
+        <OpenedPhoto
+          key={opened.id}
+          url={opened.url}
+          fresh={freshShotUrl(eventId, opened)}
           capturedByName={opened.capturedBy}
           capturedAt={opened.capturedAt}
           timeZone={timeZone}
@@ -213,7 +226,7 @@ export function PhotosOfYouGallery({
             <>
               {/* Saved from HERE — never "Open full size" in a new tab, which in the app left a bare picture with
                   no way back (owner 2026-10-24). */}
-              <LightboxSaveButton url={opened.url} filename={`setnayan-photo-${opened.id}.jpg`} />
+              <LightboxSaveButton url={qrToken ? ownShotSaveUrl(qrToken, opened) : opened.url} filename={`setnayan-photo-${opened.id}.jpg`} />
               {/*
                 TWO DIFFERENT WISHES, TWO CONTROLS — and until 2026-08-28 there was
                 one, which could not act on either.
@@ -258,6 +271,30 @@ export function PhotosOfYouGallery({
       ) : null}
     </section>
   );
+}
+
+/** The square's picture. Its address ends after an hour; one that fails asks for a fresh one, once. */
+function TilePicture({ url, fresh }: { url: string; fresh: string }) {
+  const picture = useAsksAgain(url, fresh);
+  // Presigned URL — raw <img> (the optimizer would cache expiry).
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img {...picture} alt="" loading="lazy" className="h-full w-full object-cover" />;
+}
+
+/** The viewer, over the same rule. */
+function OpenedPhoto({ url, fresh, ...viewer }: { url: string; fresh: string } & Omit<ComponentProps<typeof GalleryLightbox>, 'src' | 'kind' | 'onBroken'>) {
+  const { src, onError } = useAsksAgain(url, fresh);
+  return <GalleryLightbox {...viewer} kind="photo" src={src} onBroken={onError} />;
+}
+
+/** 👁 She opened it: said once, in the background. A failure changes nothing on her screen. */
+function tellOpened(eventId: string, sourceTable: 'papic_photos' | 'papic_guest_captures', id: string) {
+  void fetch('/api/papic/seen', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ eventId, sourceTable, id }),
+    keepalive: true,
+  }).catch(() => {});
 }
 
 /**

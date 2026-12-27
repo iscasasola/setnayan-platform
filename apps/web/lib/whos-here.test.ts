@@ -124,7 +124,7 @@ test('4 · a name only through the guest’s own pass — the body is the slug, 
   assert.match(route, /readGuestPassStanding\(\{ eventId \}\)/, 'the pass, checked for THIS event');
   assert.match(route, /session && session\.event_id === eventId \? session\.guest_id : null/);
   assert.match(route, /standing === 'host_preview'\) return done\(\)/, 'a host’s "Open as <guest>" is not a guest');
-  assert.match(route, /loadHostMembership\(/, 'the team’s own looks are dropped');
+  assert.match(route, /loadTeamMembership\(/, 'the team’s own looks are dropped');
   assert.match(route, /rpc\('record_hub_view', \{ p_event_id: eventId, p_guest_id: guestId \}\)/);
 });
 

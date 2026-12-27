@@ -1,4 +1,6 @@
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { InvitationsAreSentBy } from '@/app/dashboard/[eventId]/_components/invitations-are-sent-by';
+import { maySendInvitations } from '@/lib/host-gate';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { getCurrentUser } from '@/lib/auth';
 import { notFound, redirect } from 'next/navigation';
@@ -10,6 +12,7 @@ import { routes } from '@/lib/routes';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { fetchGuestsByEventMeasured, guestRoleLabel, printedCardName } from '@/lib/guests';
 import { loadRoleNames } from '@/lib/role-names.server';
 import { renderInvitationQrSvg } from '@/lib/qr';
@@ -31,6 +34,7 @@ export default async function PrintSheetPage({ params }: Props) {
   const roleNames = await loadRoleNames(supabase, eventId, 'PrintSheetPage.roleNames');
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  if (!(await maySendInvitations(eventId))) return <InvitationsAreSentBy />;
 
   const { data: event, error: eventReadError } = await supabase
     .from('events')
@@ -45,16 +49,16 @@ export default async function PrintSheetPage({ params }: Props) {
 
   const slug = event.slug ?? eventId;
   const nameStyle = nameStyleOfPrintDetails((event as { print_details?: unknown }).print_details);
-  const guestsRead = await fetchGuestsByEventMeasured(supabase, eventId);
+  const [guestsRead, codes] = await Promise.all([fetchGuestsByEventMeasured(supabase, eventId), readGuestCodes(supabase, eventId)]);
   // 🔌 A refused guest read is never a page of nobody (reads-are-honest, 2026-11-02 audit #14).
-  if (!guestsRead.measured) {
+  if (!guestsRead.measured || !codes) {
     return (
       <section className="mx-auto w-full max-w-3xl px-4 py-6">
         <ReadRefusedNotice what="your guest list" />
       </section>
     );
   }
-  const guests = guestsRead.rows;
+  const guests = guestsRead.rows.map((g) => ({ ...g, qr_token: codes.get(g.guest_id) ?? '' })).filter((g) => g.qr_token);
   // I-07 (final check): zero guests is said, not an empty dashed sheet.
   if (guests.length === 0) {
     return (

@@ -79,8 +79,10 @@ test('loadGuestContext tells a failed read apart from a guest who is not there',
   );
 });
 
-test('loadHostMembership actually filters on member_type', () => {
-  const src = loaderSource('loadHostMembership');
+test('loadHostMembership asks the one answer, and that answer filters on member_type', () => {
+  assert.match(LOADERS.slice(LOADERS.indexOf('export const loadHostMembership ')), /^[^;]*opensTheHostsPages\(createClient, eventId, await loadStanding\(/);
+  const events = readFileSync(join(process.cwd(), 'lib/events.ts'), 'utf8');
+  const src = events.slice(events.indexOf('export async function standingOnEvent('), events.indexOf('export async function opensTheHostsPages'));
   assert.match(
     src,
     /\.in\('member_type', \[\.\.\.HOST_MEMBER_TYPES\]\)/,

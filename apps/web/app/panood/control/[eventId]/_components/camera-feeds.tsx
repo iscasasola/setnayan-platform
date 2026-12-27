@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { RunnerRole, SendsBy } from '@/lib/panood-one-runner';
+import { useLastKnown } from '@/lib/use-last-known';
 import { watchPanoodCameras, type PeerConnectionState } from '@/lib/panood-webrtc';
 import { getPanoodIceServers } from '@/app/panood/actions';
 
@@ -38,9 +40,9 @@ import { getPanoodIceServers } from '@/app/panood/actions';
  * The same constraint is why the OBS program pop-out reaches through
  * `window.opener` instead of connecting itself (lib/panood-program-bridge.ts).
  *
- * ⚠ COROLLARY, worth knowing before opening two tabs: this controller and the
- * legacy control room are two viewers on one event. Whichever answered last holds
- * the cameras. Don't run both during a real event.
+ * COROLLARY for two open control rooms (or two tabs): one of them runs the show and
+ * has the cameras, the others stand by and say so (`lib/panood-one-runner.ts`,
+ * `run-here.tsx`).
  *
  * ── NOTHING IS FAKED ───────────────────────────────────────────────────────
  * When `streamingEnabled` is false (the prod default —
@@ -65,13 +67,37 @@ export type CameraFeed = {
   stream: MediaStream | null;
   /** The peer's real connection state, or null when streaming is off entirely. */
   state: PeerConnectionState | null;
+  /** This screen had the camera, its connection is gone, and it is being asked back. */
+  comingBack?: boolean;
 };
 
 const EMPTY_FEED: CameraFeed = { stream: null, state: null };
 
+/** What a tile says while its camera is asked back. */
+export const CAMERA_COMING_BACK = 'This camera lost its connection. It is coming back.';
+/** The same on a small tile, between its channel number and its name. */
+export const CAMERA_COMING_BACK_SMALL = 'Lost connection. Coming back.';
+
 type FeedMap = Record<string, CameraFeed>;
 
 const CameraFeedsContext = createContext<FeedMap>({});
+
+/** Which of several open control rooms has the cameras (lib/panood-one-runner.ts). Without cameras at all: this one. */
+type Runner = {
+  role: RunnerRole;
+  runHere: () => void;
+  /** Standing by: how the screen that runs the show sends it to the viewers. */
+  otherSends: SendsBy;
+  /** How this one does, or would if it ran the show. */
+  mySends: SendsBy;
+  /** The desktop app's encoder and the program window say when they start and stop. */
+  saySends: (by: 'app' | 'window', yes: boolean) => void;
+};
+const RunnerContext = createContext<Runner>({ role: 'runs', runHere: () => {}, otherSends: null, mySends: null, saySends: () => {} });
+
+export function useRunner() {
+  return useContext(RunnerContext);
+}
 
 /**
  * Subscribe to one camera slot (`cam{index}` — see `cameraSlotForIndex`).
@@ -86,12 +112,23 @@ export function useCameraFeed(slot: string | null): CameraFeed {
   return feeds[slot] ?? EMPTY_FEED;
 }
 
+/** Every camera this screen has, for the one place that needs them all: the show's sound. */
+export function useCameraFeeds(): Readonly<Record<string, CameraFeed>> {
+  return useContext(CameraFeedsContext);
+}
+
 export function CameraFeedsProvider({
   eventId,
   streamingEnabled,
+  slots: slotsNow,
+  slotsUnread,
   children,
 }: {
   eventId: string;
+  /** The cameras the event has now. One that was taken off the list is not asked back. */
+  slots: readonly string[];
+  /** The list could not be read this time: the last one stands. */
+  slotsUnread: boolean;
   /**
    * NEXT_PUBLIC_PANOOD_STREAMING_ENABLED, resolved server-side and handed down —
    * the same flag the joining phone reads, so the two halves of the transport can
@@ -100,7 +137,20 @@ export function CameraFeedsProvider({
   streamingEnabled: boolean;
   children: React.ReactNode;
 }) {
+  const slots = useLastKnown(slotsNow, slotsUnread);
   const [feeds, setFeeds] = useState<FeedMap>({});
+  const [role, setRole] = useState<RunnerRole>(streamingEnabled ? 'asking' : 'runs');
+
+  const [otherSends, setOtherSends] = useState<SendsBy>(null);
+  const [mySends, setMySends] = useState<SendsBy>(null);
+  const sending = useRef({ app: false, window: false });
+  const sendsNow = (): SendsBy => (sending.current.app ? 'app' : sending.current.window ? 'window' : null);
+  const saySends = useCallback((by: 'app' | 'window', yes: boolean) => {
+    if (sending.current[by] === yes) return;
+    sending.current[by] = yes;
+    setMySends(sendsNow());
+    viewerRef.current?.sendsChanged();
+  }, []);
 
   /**
    * Forget a camera's picture.
@@ -111,21 +161,32 @@ export function CameraFeedsProvider({
    * operator navigated away). Without dropping the stream the tile keeps its last
    * decoded frame — a still photograph presented as a live camera.
    */
-  const dropSlot = useCallback((slot: string) => {
+  const dropSlot = useCallback((slot: string, quiet = false) => {
     setFeeds((prev) => {
       const current = prev[slot];
+      if (quiet && current?.stream) return { ...prev, [slot]: { stream: null, state: 'failed', comingBack: true } };
       if (current && current.stream === null && current.state === 'failed') return prev;
-      return { ...prev, [slot]: { stream: null, state: 'failed' } };
+      return { ...prev, [slot]: { ...current, stream: null, state: 'failed' } };
     });
   }, []);
 
   const dropRef = useRef(dropSlot);
   dropRef.current = dropSlot;
 
+  const viewerRef = useRef<ReturnType<typeof watchPanoodCameras> | null>(null);
+  const slotsKey = slots.join(',');
+  const slotsRef = useRef(slots);
+  slotsRef.current = slots;
   useEffect(() => {
+    viewerRef.current?.listCameras(slotsRef.current);
+  }, [slotsKey]);
+
+  useEffect(() => {
+    setRole(streamingEnabled ? 'asking' : 'runs');
     if (!streamingEnabled) return;
     let viewer: ReturnType<typeof watchPanoodCameras> | null = null;
     let cancelled = false;
+    const latest = new Map<string, MediaStream>(); // each camera's newest stream
 
     // ICE first, so this viewer and the operator phones meet on the SAME relay.
     // A phone on mobile data behind CGNAT cannot be reached by STUN alone, and
@@ -142,12 +203,34 @@ export function CameraFeedsProvider({
             setFeeds((prev) =>
               prev[slot]?.stream === stream
                 ? prev
-                : { ...prev, [slot]: { stream, state: 'connected' } },
+                : { ...prev, [slot]: { ...prev[slot], stream, state: 'connected' } },
             );
+            latest.set(slot, stream);
             for (const track of stream.getTracks()) {
               track.onended = () => dropRef.current(slot);
-              track.onmute = () => dropRef.current(slot);
+              track.onmute = () => dropRef.current(slot, true);
+              // Quiet, then sending again on the same connection: the picture goes back where it was.
+              track.onunmute = () =>
+                setFeeds((prev) =>
+                  prev[slot]?.stream || latest.get(slot) !== stream
+                    ? prev
+                    : { ...prev, [slot]: { stream, state: 'connected', comingBack: false } },
+                );
             }
+          },
+          onComingBack: (slot, comingBack) =>
+            setFeeds((prev) =>
+              Boolean(prev[slot]?.comingBack) === comingBack
+                ? prev
+                : { ...prev, [slot]: { ...(prev[slot] ?? EMPTY_FEED), comingBack } },
+            ),
+          sends: sendsNow,
+          onOther: setOtherSends,
+          onRole: (next) => {
+            setRole(next);
+            if (next !== 'stands-by') return;
+            latest.clear();
+            setFeeds({}); // the pictures are on the other screen now
           },
           onSignalRefused: (status) => {
             // The control room can reach no camera at all. Logged rather than
@@ -163,27 +246,40 @@ export function CameraFeedsProvider({
             setFeeds((prev) =>
               prev[slot]?.state === state
                 ? prev
-                : { ...prev, [slot]: { stream: prev[slot]?.stream ?? null, state } },
+                : { ...prev, [slot]: { ...prev[slot], stream: prev[slot]?.stream ?? null, state } },
             );
           },
         });
+        viewer.listCameras(slotsRef.current);
+        viewerRef.current = viewer;
       });
 
     return () => {
       cancelled = true;
+      viewerRef.current = null;
       viewer?.close();
     };
   }, [eventId, streamingEnabled]);
 
   const value = useMemo(() => feeds, [feeds]);
 
-  return <CameraFeedsContext.Provider value={value}>{children}</CameraFeedsContext.Provider>;
+  const runner = useMemo(
+    () => ({ role, runHere: () => viewerRef.current?.runHere(), otherSends, mySends, saySends }),
+    [role, otherSends, mySends, saySends],
+  );
+
+  return (
+    <RunnerContext.Provider value={runner}>
+      <CameraFeedsContext.Provider value={value}>{children}</CameraFeedsContext.Provider>
+    </RunnerContext.Provider>
+  );
 }
 
 /**
  * A channel's live picture — nothing more.
  *
- * Renders ONLY when there is a real MediaStream. No stream → renders nothing, so
+ * Renders ONLY when there is a real MediaStream, or when a camera this screen had is being asked back (then it says
+ * so). Neither → renders nothing, so
  * the server-rendered honest placeholder underneath ("Waiting for a camera" and
  * friends) is what the host sees. That ordering is the whole design: the truthful
  * state is the default and the video is what covers it, never the reverse.
@@ -193,8 +289,8 @@ export function CameraFeedsProvider({
  * — and autoplay is blocked for unmuted media anyway. Audio rides the transport
  * for the broadcast's benefit; this surface is a picture monitor.
  */
-export function ChannelVideo({ slot, className }: { slot: string | null; className?: string }) {
-  const { stream } = useCameraFeed(slot);
+export function ChannelVideo({ slot, className, small = false }: { slot: string | null; className?: string; small?: boolean }) {
+  const { stream, comingBack } = useCameraFeed(slot);
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -204,15 +300,34 @@ export function ChannelVideo({ slot, className }: { slot: string | null; classNa
     if (stream) void el.play().catch(() => {});
   }, [stream]);
 
-  if (!stream) return null;
-
   return (
-    <video
-      ref={ref}
-      playsInline
-      muted
-      autoPlay
-      className={className ?? 'absolute inset-0 h-full w-full object-cover'}
-    />
+    <>
+      {stream ? (
+        <video
+          ref={ref}
+          playsInline
+          muted
+          autoPlay
+          className={className ?? 'absolute inset-0 h-full w-full object-cover'}
+        />
+      ) : null}
+      {/* Its last picture would look live: covered, and said, until the camera is back. */}
+      {comingBack ? (
+        <span
+          role="status"
+          data-camera-coming-back
+          className={`absolute inset-0 flex items-center justify-center bg-ink text-center font-medium text-cream ${
+            small ? 'px-6 pb-8 pt-6 text-sn-xs leading-tight' : 'px-3 text-xs leading-snug'
+          }`}
+        >
+          {small ? CAMERA_COMING_BACK_SMALL : CAMERA_COMING_BACK}
+        </span>
+      ) : null}
+    </>
   );
+}
+
+/** What the list last knew of a camera ("Camera connected"), silent while this screen says it is gone. */
+export function ChannelReady({ slot, children }: { slot: string | null; children: React.ReactNode }) {
+  return useCameraFeed(slot).comingBack ? null : <>{children}</>;
 }

@@ -154,7 +154,7 @@ export function InviteHelperSheet({
         <h2 id={headingId} className="pr-12 text-[17px] font-semibold text-ink">
           Invite to your team
         </h2>
-        <p className="mt-1 text-[13.5px] text-[color:var(--m-slate-2)]">They sign in on their own phone with their Setnayan account. {seatLine}.</p>
+        <p className="mt-1 text-[13.5px] text-[color:var(--m-slate-2)]">We email them the invite. They join when they say yes. {seatLine}.</p>
         <NotThroughForm
           ref={form}
           action={action}
@@ -184,7 +184,7 @@ export function InviteHelperSheet({
               fieldName="email"
               empty="Add"
               onKeep={(t) => setEmail(t.trim())}
-              note="The email of their Setnayan account"
+              note="They answer signed in with this email"
             />
             <ChosenRow
               name="Role"
@@ -220,7 +220,7 @@ export function InviteHelperSheet({
               main
               icon={<Send aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />}
               label="Send the invite"
-              pendingLabel="Adding them…"
+              pendingLabel="Sending…"
               className="w-full"
             />
           </div>

@@ -1,4 +1,7 @@
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { readWhole } from '@/lib/read-whole';
+import { InvitationsAreSentBy } from '@/app/dashboard/[eventId]/_components/invitations-are-sent-by';
+import { maySendInvitations } from '@/lib/host-gate';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
@@ -12,6 +15,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
 import { plusOneOfWords, plusOneSeatIndexes } from '@/lib/plus-one-of';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { fetchGuestsByEventMeasured, guestDisplayName, guestNameAsGiven, guestRoleLabel, RSVP_LABELS } from '@/lib/guests';
 import { loadRoleNames } from '@/lib/role-names.server';
 import { buildInvitationUrl, renderInvitationQrSvg } from '@/lib/qr';
@@ -80,6 +84,8 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
   if (!user) redirect('/login');
   // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
   if (!(await viewerHostsThisEvent(eventId))) notFound();
+  // 🔗 Every guest's own link and QR is on this page: it opens for who may mark an invitation sent.
+  if (!(await maySendInvitations(eventId))) return <InvitationsAreSentBy />;
   const supabase = await createClient();
   // The couple's own words for roles (owner 2026-09-30).
   const roleNames = await loadRoleNames(supabase, eventId, 'InvitationAdminPage.roleNames');
@@ -103,21 +109,22 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
   }
   if (!event) redirect(`/dashboard/${eventId}`);
 
-  const [guestsRead, inviteSetup] = await Promise.all([
+  const [guestsRead, codes, inviteSetup] = await Promise.all([
     fetchGuestsByEventMeasured(supabase, eventId),
+    readGuestCodes(supabase, eventId),
     /* The ONE message builder's inputs — the event's words and the couple's own
        wording — shared with the guest list's Send invite (2026-09-29). */
     loadInviteSetup(supabase, eventId),
   ]);
   // 🔌 A refused guest read is never a page of nobody (reads-are-honest, 2026-11-02 audit #14).
-  if (!guestsRead.measured) {
+  if (!guestsRead.measured || !codes) {
     return (
       <section className="mx-auto w-full max-w-3xl tab:max-w-3xl px-4 py-6">
         <ReadRefusedNotice what="your guest list" />
       </section>
     );
   }
-  const guests = guestsRead.rows;
+  const guests = guestsRead.rows.map((g) => ({ ...g, qr_token: codes.get(g.guest_id) ?? '' })).filter((g) => g.qr_token);
   /* Counted from the rows already in hand — no second query for a number the
      page has already read. */
   const invitationsMarked = guests.filter((g) => g.invitation_sent_at !== null).length;
@@ -177,11 +184,14 @@ export default async function InvitationAdminPage({ params, searchParams }: Prop
   // below names (audit 2026-11-17). It is now said above the list.
   let rotationsUnread = false;
   try {
-    const { data: rotatedRows, error: rotatedRowsError } = await createAdminClient()
-      .from('guests')
-      .select('guest_id, qr_token_rotated_at')
-      .eq('event_id', eventId)
-      .not('qr_token_rotated_at', 'is', null);
+    const { data: rotatedRows, error: rotatedRowsError } = await readWhole(() =>
+      createAdminClient()
+        .from('guests')
+        .select('guest_id, qr_token_rotated_at', { count: 'exact' })
+        .eq('event_id', eventId)
+        .not('qr_token_rotated_at', 'is', null)
+        .order('id'),
+    );
     // ⚠ guests whose invite links were rotated. Refused, the page reads as though none
     // ⚠ were, which is a claim about who can still get in.
     if (rotatedRowsError) {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { readWhole } from '@/lib/read-whole';
 import { shownTableRows } from '@/lib/table-auto-name.server';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { redirect } from 'next/navigation';
@@ -19,6 +20,8 @@ import { LiveRefresher } from '@/app/_components/live-refresher';
 import { guestPhotoDisplayUrls } from '@/lib/uploads';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 import { companionNames } from '@/lib/extra-seats';
+import { limitedHelperRefusal } from '@/lib/host-gate';
+import { readGuestCodes } from '@/lib/guest-codes.server';
 import { DeskSavedMark } from '@/app/_components/offline-ready/desk-saved-mark';
 import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
 import { EVENT_CLOCK_COLUMNS, theDayInstantsOf } from '@/lib/event-clock';
@@ -49,7 +52,6 @@ type GuestRow = {
   rsvp_status: 'pending' | 'attending' | 'declined' | 'maybe';
   photo_url: string | null;
   plus_one_name: string | null;
-  qr_token: string;
   plus_one_allowed: boolean | null;
   plus_one_of_guest_id: string | null;
   plus_one_name_confirmed_at: string | null;
@@ -87,7 +89,12 @@ export default async function CheckinDeskPage({ params }: Props) {
     return <NotSharedWithYou title="Check-in desk" thing="guest list" />;
   }
 
+  // 🔗 The codes a scan is matched against (also with no signal), only for somebody who may work this desk — the same
+  // question its buttons ask. Anybody else sees the names and the states.
+  const mayWork = viewer.isCouple || (await limitedHelperRefusal(eventId, 'guest_list')) === null;
+
   const [
+    codes,
     { data: guestsRaw, error: guestsRawError },
     { data: assignmentsRaw, error: assignmentsRawError },
     { data: tablesRaw, error: tablesRawError },
@@ -101,34 +108,48 @@ export default async function CheckinDeskPage({ params }: Props) {
     { data: seatsRaw, error: seatsRawError },
     { data: couplesRaw, error: couplesRawError },
   ] = await Promise.all([
-    supabase
-      .from('guests')
-      .select(
-        // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
-        'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, qr_token, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
-      )
-      .eq('event_id', eventId)
-      .is('deleted_at', null)
-      // 🛂 A request is not inside until Keep or Link.
-      .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-      .order('last_name'),
-    supabase
-      .from('event_seat_assignments')
-      .select('guest_id, table_id')
-      .eq('event_id', eventId),
+    mayWork ? readGuestCodes(supabase, eventId) : Promise.resolve(null),
+    readWhole(() =>
+      supabase
+        .from('guests')
+        .select(
+          // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
+          'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
+          { count: 'exact' },
+        )
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        // 🛂 A request is not inside until Keep or Link.
+        .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
+        .order('last_name')
+        // Within one surname: as they were added (`id` runs on; an import shares one `created_at`).
+        .order('id'),
+    ),
+    readWhole(() =>
+      supabase
+        .from('event_seat_assignments')
+        .select('guest_id, table_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('assignment_id'),
+    ),
     // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
     shownTableRows(supabase, eventId),
-    supabase
-      .from('guest_checkins')
-      // 🛂 `checked_in_by_user_id` — who worked the door: the Team part reads it (no second read of this table).
-      .select('guest_id, checked_in_at, method, checked_in_by_user_id')
-      .eq('event_id', eventId),
+    readWhole(() =>
+      supabase
+        .from('guest_checkins')
+        // 🛂 `checked_in_by_user_id` — who worked the door: the Team part reads it (no second read of this table).
+        .select('guest_id, checked_in_at, method, checked_in_by_user_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('guest_id'),
+    ),
     supabase.from('events').select(EVENT_CLOCK_COLUMNS).eq('event_id', eventId).maybeSingle(),
     // ── 🛂 THE DESK'S THREE PARTS (owner 16 Nov 2026) — in the SAME batch, every one an existing fact ──
     // Which parts this person may open (their seat, the two booked-supplier answers, the hosts' choice).
     readDeskViewer(supabase, eventId, user.id, { isCouple: viewer.isCouple, isCoordinatorMember: membership.member_type === 'coordinator' }),
     // Team: who handed a souvenir (the souvenir table is part of the desk).
-    supabase.from('guest_souvenir_claims').select('claimed_at, claimed_by_user_id').eq('event_id', eventId),
+    readWhole(() =>
+      supabase.from('guest_souvenir_claims').select('claimed_at, claimed_by_user_id', { count: 'exact' }).eq('event_id', eventId).order('guest_id'),
+    ),
     // Suppliers: their OWN shipped status presets (lib/day-requests.ts) — the vendor lane, arrival presets only.
     supabase
       .from('event_day_requests')
@@ -176,7 +197,7 @@ export default async function CheckinDeskPage({ params }: Props) {
   // morning after the LAST day, at the venue. This desk used to say "the event day" only when the event date equalled
   // TODAY IN MANILA, so it flipped at midnight while the reception was still checking guests in.
   const clock = eventClockOf(eventRow);
-  const somethingRefused = Boolean(guestsRawError) || Boolean(assignmentsRawError) || Boolean(tablesRawError) || Boolean(checkinsRawError);
+  const somethingRefused = (mayWork && codes === null) || Boolean(guestsRawError) || Boolean(assignmentsRawError) || Boolean(tablesRawError) || Boolean(checkinsRawError);
   for (const [what, e] of [
     ['souvenirs', souvenirsRawError],
     ['supplierStatus', statusRawError],
@@ -225,7 +246,7 @@ export default async function CheckinDeskPage({ params }: Props) {
     photoUrl: g.photo_url ? photoDisplayUrls[g.photo_url] ?? null : null,
     // 🪑 Every named seat, from the rows — never the one-name mirror alone (lib/extra-seats.ts `companionNames`).
     plusOneNames: companionNames(g, roster),
-    qrToken: g.qr_token,
+    qrToken: codes?.get(g.guest_id) ?? null,
     tableLabel: tableByGuestId.get(g.guest_id) ?? null,
   }));
 
@@ -378,6 +399,7 @@ export default async function CheckinDeskPage({ params }: Props) {
               initialCheckins={checkins}
               expected={expected}
               hasSides={hasSides}
+              seatsClosed={isDelegateWithoutArea(viewer, 'seat_plan')}
             />
           </RoleNamesProvider>
           )

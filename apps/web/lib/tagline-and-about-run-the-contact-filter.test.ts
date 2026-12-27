@@ -94,3 +94,26 @@ test('vendor-dashboard/actions.ts runs the gate on microsite_about, scoped to th
       'or no longer names the field "About".',
   );
 });
+
+/* ── who writes them ────────────────────────────────────────────────────── */
+
+test('the three saves prove the owner, ask their checks, and then write through shopWriter', () => {
+  const line = stripComments(readFileSync(PUBLIC_LINE, 'utf8'));
+  const page = stripComments(readFileSync(WEBSITE_FIELD, 'utf8'));
+  for (const [src, fn, asks] of [
+    [line, 'updatePublicLine', ['findVendorTextViolation(', 'fairPresentationRefusal(']],
+    [page, 'updateVendorWebsiteField', ['websiteFieldPatch(', 'aboutFairRefusal(', 'pinnedReviewRefusal(']],
+    [page, 'applyVendorPageDraft', ['websiteFieldPatch(', 'aboutFairRefusal(', 'pinnedReviewRefusal(']],
+  ] as const) {
+    const start = src.indexOf(`export async function ${fn}(`);
+    assert.ok(start > 0, `${fn} is gone`);
+    const next = src.indexOf('export async function ', start + 10);
+    const body = src.slice(start, next < 0 ? undefined : next);
+    const order = ['resolveOwnedActiveShop(', ...asks, 'shopWriter(supabase, patch)'].map((s) => body.indexOf(s));
+    assert.ok(order.every((at) => at > 0), `${fn}: a step is missing (${order.join(', ')})`);
+    assert.equal(Math.max(...order), order.at(-1), `${fn} writes before a check`);
+    const write = body.slice(order.at(-1));
+    assert.match(write.slice(0, 300), /\.eq\('vendor_profile_id', shop(Id|Auth\.vendorProfileId)\)\s*\.eq\('user_id', user\.id\)/, `${fn}: the write no longer names the owner`);
+    assert.doesNotMatch(body, /supabase\s*\.from\('vendor_profiles'\)\s*\.update\(/, `${fn} still writes beside shopWriter`);
+  }
+});

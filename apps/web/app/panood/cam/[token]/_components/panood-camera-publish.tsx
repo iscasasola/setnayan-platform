@@ -265,7 +265,8 @@ export function PanoodCameraPublish({
   const pill = cameraPill({ cameraState: state, streamingEnabled, link, signalRefused });
 
   return (
-    <main className="flex min-h-screen flex-col bg-ink text-cream">
+    // While it sends, a new version of the site never reloads this phone (`KEEPS_PAGE`, lib/build-version.ts).
+    <main data-keeps-page={state === 'live' ? '' : undefined} className="flex min-h-screen flex-col bg-ink text-cream">
       {/* Honest header — who you are, what's happening. */}
       <header className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-3">
         <div>

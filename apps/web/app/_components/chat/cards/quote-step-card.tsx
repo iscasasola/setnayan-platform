@@ -199,7 +199,7 @@ function QuoteReceiptForm({
       <TotalStrip agreed={q.totalCentavos} next={money.net} />
       {/* 🤝 Under the supplier's private lowest: ONE quiet line, never a block (owner 19 Nov 2026). */}
       <UnderLowestLine threadId={threadId} totalCentavos={money.net} />
-      <ReceiptPlanRow choices={plans} pick={planKey} onPick={setPlanKey} money={money} paidSeqs={q.paidSeqs} />
+      <ReceiptPlanRow choices={plans} pick={planKey} onPick={setPlanKey} money={money} paidSeqs={q.paidSeqs} eventDate={eventDate} today={today} />
       <DateRow
         name="Valid until"
         about={{ words: eventDate ? 'Required — no lifetime quotation. After today, on or before the event date.' : 'Required — no lifetime quotation. After today.' }}

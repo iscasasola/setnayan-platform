@@ -25,11 +25,13 @@ import {
   areaChoices,
   areaIsSavedOff,
   choiceOfLevel,
+  areaIsUnset,
   resolveAreaLevel,
   seatAreaChoices,
   type AreaChoice,
   type DelegateArea,
   type ModeratorPermissions,
+  coordinatorSwitchedOff,
 } from './delegate-areas';
 import { SUPPLIER_SEAT_ROLE, type SupplierSeat, type SupplierSeatKind } from './supplier-seat';
 import { SUPPORT_SEAT_LABEL } from './admin-help/view-as';
@@ -68,6 +70,8 @@ export type AreaCell = {
   label: string;
   /** What this person holds in the area now. */
   choice: AreaChoice;
+  /** No host has answered this part: closed, and shown as "Not set" — never as an Off somebody chose. */
+  unset?: boolean;
   /** What the host may set it to — null: not settable yet (shown as a word). */
   choices: readonly AreaChoice[] | null;
 };
@@ -128,7 +132,8 @@ export function areaCells(permissions: ModeratorPermissions | null): AreaCell[] 
       // what the readers treat it as (`IN ('view','edit')`).
       if (!choices.includes(choice)) choice = choices.includes('view') ? 'view' : choices[0]!;
     }
-    return { area, label: DELEGATE_AREA_LABEL[area], choice, choices };
+    const unset = choice === 'off' && areaIsUnset(permissions, area);
+    return { area, label: DELEGATE_AREA_LABEL[area], choice, choices, ...(unset ? { unset } : {}) };
   });
 }
 
@@ -142,7 +147,8 @@ export function supplierCells(permissions: ModeratorPermissions | null, kind: Su
     c.area === 'invitations'
       ? kind === 'supplier' || resolveAreaLevel(permissions, 'invitations') !== null
       : kind === 'coordination' || (c.area !== 'payments' && c.area !== 'photos'),
-  ).map((c) =>
+  // Closed until the hosts open it: a part nobody opened reads Off here, never "Not set".
+  ).map(({ unset: _unset, ...c }) =>
     kind === 'supplier'
       ? {
           ...c,
@@ -501,30 +507,40 @@ export const COORDINATOR_SWITCH_LABEL = 'Coordinator access';
 export const COORDINATOR_SWITCH_WHY =
   'On — they plan with you: guests, seats, the schedule, suppliers, the Hub and the Mood Board. They can look at the budget and what is due, never pay, and never open Memories. Off — they see only what you first shared.';
 
-/** The switch's state, read from the grant the database enforces. */
+/** Every planning part at Edit — the host's own access, whole (`events-you-run` and the coordinator's door ask this). */
 export function coordinatorHasHostAccess(cells: readonly AreaCell[] | null): boolean {
   if (!cells) return false;
   return COORDINATOR_ON_AREAS.every((a) => cells.find((c) => c.area === a)?.choice === 'edit');
 }
 
+/** An area's LOWEST level — Off where it has one, else View (Mood Board has no Off: every delegate reads the board). */
+const lowestChoice = (c: AreaCell): AreaChoice | null =>
+  !c.choices ? null : c.choices.includes('off') ? 'off' : c.choices.includes('view') ? 'view' : null;
+
+/**
+ * The switch as the hosts read it: Off only when nothing it writes is still open — what `public.seat_is_switched_off`
+ * calls Off. A seat with one part closed is On, and one press turns the whole of it Off.
+ */
+export function coordinatorSwitchIsOn(cells: readonly AreaCell[] | null): boolean {
+  return (cells ?? []).some((c) => (lowestChoice(c) ?? c.choice) !== c.choice);
+}
+
 /** The per-area writes one flip makes — each through `setDelegateArea`. */
 export function coordinatorSwitchWrites(cells: readonly AreaCell[], on: boolean): Array<{ area: DelegateArea; choice: AreaChoice }> {
-  // OFF takes every settable area to its LOWEST level — Off where the area has one, else View (Mood Board has no Off:
-  // every delegate reads the board). Writing 'off' to an area that cannot take it would be refused, and the refusal
+  // OFF takes every settable area to its LOWEST level ({@link lowestChoice}). Writing 'off' to an area that cannot take it would be refused, and the refusal
   // would put the whole switch back.
-  const lowest = (c: AreaCell): AreaChoice | null =>
-    !c.choices ? null : c.choices.includes('off') ? 'off' : c.choices.includes('view') ? 'view' : null;
   // ON puts every settable area back to the booked coordinator's grant (`COORDINATOR_AREAS`, owner 2026-11-21) —
   // the planning parts at Edit, Budget and Payments at View — so Off → On restores what booking gave, never less.
   const ruled = (c: AreaCell): AreaChoice | null => {
     if (!c.choices) return null;
     const want = choiceOfLevel(COORDINATOR_AREAS[c.area] ?? null);
-    return c.choices.includes(want) ? want : lowest(c);
+    return c.choices.includes(want) ? want : lowestChoice(c);
   };
-  const want = (c: AreaCell): AreaChoice | null => (on ? ruled(c) : lowest(c));
+  const want = (c: AreaCell): AreaChoice | null => (on ? ruled(c) : lowestChoice(c));
   return cells.flatMap((c) => {
     const next = want(c);
-    return next && next !== c.choice ? [{ area: c.area, choice: next }] : [];
+    // Off is the hosts' word for every part, the ones nobody had answered too.
+    return next && (next !== c.choice || (!on && c.unset)) ? [{ area: c.area, choice: next }] : [];
   });
 }
 
@@ -547,6 +563,8 @@ export type OwnAccess = {
   roleWord: string;
   /** One cell per area, as the hosts' row draws it — read-only here. */
   areas: AreaCell[];
+  /** A coordinator's one switch as the hosts set it, or null: their access is one answer, never a list of parts. */
+  coordinatorSwitch: 'on' | 'off' | null;
   /** The last day the seat opens anything (`YYYY-MM-DD`), or null (no day-precise date yet). */
   lastDay: string | null;
 };
@@ -559,6 +577,13 @@ export function accessDayLabel(iso: string): string {
 /** The words under "Your access" — the one visible line is the role (+ until when); the rest is the ⓘ. */
 export const OWN_ACCESS_TIP =
   'The hosts decide what you can open: View lets you see a part, Edit lets you change it, Off keeps it closed. Only the hosts can change this.';
+
+/** The same ⓘ for a coordinator, whose access is the hosts' one switch. */
+export const OWN_SWITCH_TIP =
+  'The hosts give you access with one switch. On, you plan with them in the parts below; Off, you see only what they first shared. Only the hosts can change this.';
+
+/** Said instead of the parts while the switch is Off. */
+export const OWN_SWITCH_OFF_LINE = 'The hosts turned your access off. You see what they first shared.';
 
 export function ownAccessOf(input: {
   roleSubtype: string | null;
@@ -579,6 +604,7 @@ export function ownAccessOf(input: {
   return {
     roleWord,
     areas: supplierSeat ? supplierCells(permissions, supplierSeat) : roleSubtype === 'viewer' ? helperCells(permissions) : areaCells(permissions),
+    coordinatorSwitch: roleSubtype === PLANNER_ROLE && !supplierSeat ? (coordinatorSwitchedOff(permissions) ? 'off' : 'on') : null,
     lastDay: delegateAccessLastDay({ isCouple: false, eventDate: w.eventDate, eventEndDate: w.eventEndDate, precision: w.precision }),
   };
 }

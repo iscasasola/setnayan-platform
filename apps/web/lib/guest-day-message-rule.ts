@@ -37,7 +37,8 @@ export const DAY_MESSAGE_COPY = {
   send: 'Send',
   sending: 'Sending…',
   /** After a send: the answer comes back the way the coordinator's notices already reach a guest (the pinned line). */
-  sent: (to: DayMessageTo) => `Sent. ${to === 'coordinator' ? 'The coordinator' : 'The hosts'} will see it now. A reply shows at the top of this page.`,
+  sent: (to: DayMessageTo, onTheHub = true) =>
+    `Sent. ${to === 'coordinator' ? 'The coordinator' : 'The hosts'} will see it now. A reply shows at the top of ${onTheHub ? 'this page' : 'your Event Hub'}.`,
   failed: 'Not sent · tap to try again',
   blocked: 'Messages are turned off for you at this event.',
   rateLimited: 'You’ve sent a few already. Try again in a little while.',

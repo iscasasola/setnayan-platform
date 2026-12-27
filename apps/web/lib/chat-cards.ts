@@ -81,6 +81,12 @@ export function floorRefusal(newTotalCentavos: number, floorCentavos: number | n
   return `Can't go below ${formatCentavos(floorCentavos)} — what they paid for. Add something to swap.`;
 }
 
+/** The same refusal, said to the couple when they take a line out of a booked package: the swap is made in the chat. */
+export function floorRefusalForHosts(newTotalCentavos: number, floorCentavos: number | null): string | null {
+  if (floorCentavos == null || newTotalCentavos >= floorCentavos) return null;
+  return `Can't go below ${formatCentavos(floorCentavos)} — what you paid for. To swap this for something else, ask the supplier in your chat.`;
+}
+
 /** "+₱800" / "−₱1,200" / "±₱0" against the accepted version. */
 export function deltaWords(newTotalCentavos: number, againstCentavos: number): string {
   const d = newTotalCentavos - againstCentavos;

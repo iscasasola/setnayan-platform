@@ -40,6 +40,7 @@ import {
   type PendingSeatOp,
   type SeatDraft,
 } from '@/lib/seat-plan-pending';
+import { guestsNotComing, notComingOf, notComingWords, settleSeatChanges, tablesNamed } from '@/lib/seat-plan-settle';
 import { GLIDE_OUT_TOTAL_MS, SEAT_GLIDE_LANDED_EVENT, requestSeatGlide, seatGlide } from '@/lib/seat-plan-glide';
 
 // useLayoutEffect on the server is a no-op + warns; fall back to useEffect there.
@@ -843,9 +844,7 @@ export function SeatingEditor({
      Done (or Save in the leave question, or ⌘S). The plan draws the saved seats with the list laid over them; Discard
      changes drops the list. Undo is gone from the seat plan: nothing is saved yet, so there is nothing to undo.
      🔒 seating/_components/a-seat-change-writes-nothing-before-done.test.ts */
-  const [waiting, setWaiting] = useState<PendingSeatChange[]>([]);
-  const waitingRef = useRef(waiting);
-  waitingRef.current = waiting;
+  const [waitingAll, setWaiting] = useState<PendingSeatChange[]>([]);
   /** The SAVED seats (a held table delete already counted out) — what the net count and the dashed rings compare with. */
   const guestsSaved = useMemo(
     () =>
@@ -854,11 +853,25 @@ export function SeatingEditor({
         : guestsProp.map((g) => (g.seated_table_id && heldTables.has(g.seated_table_id) ? { ...g, seated_table_id: null, seat_number: null } : g)),
     [guestsProp, heldTables],
   );
-  const guestsBase = useMemo(() => overlaySeatChanges(guestsSaved, waiting), [guestsSaved, waiting]);
   const tablesSaved = useMemo(
     () => (heldTables.size === 0 ? tablesProp : tablesProp.filter((t) => !heldTables.has(t.table_id))),
     [tablesProp, heldTables],
   );
+  /* 🗑 A TABLE DELETED WITH CHANGES STILL WAITING (26 Dec 2026): the list kept naming it, the server refused, and Done was
+     blocked every time after. `waiting` is the list SETTLED on the plan as it is now (`settleSeatChanges`): its people go
+     back to "To seat", its chairs are dropped, and a guest who declined meanwhile takes no seat. Derived, never stored, so
+     Undo on the table brings its changes back. Gone = held for deletion, or on the plan before and not now: a table just
+     made and not read back yet is NOT gone. 🔒 lib/seat-plan-settle.test.ts */
+  const seenTables = useRef<Set<string>>(new Set());
+  for (const t of tablesProp) seenTables.current.add(t.table_id);
+  const waiting = useMemo(() => {
+    const here = new Set(tablesSaved.map((t) => t.table_id));
+    const gone = new Set([...heldTables, ...seenTables.current].filter((id) => !here.has(id)));
+    return settleSeatChanges(waitingAll, guestsSaved, tablesSaved, gone, guestsNotComing(guestsSaved));
+  }, [waitingAll, guestsSaved, tablesSaved, heldTables]);
+  const waitingRef = useRef(waiting);
+  waitingRef.current = waiting;
+  const guestsBase = useMemo(() => overlaySeatChanges(guestsSaved, waiting), [guestsSaved, waiting]);
   const tablesBase = useMemo(() => overlayChairs(tablesSaved, waiting), [tablesSaved, waiting]);
   const [guests, applyGuestOpt] = useOptimistic(guestsBase, (state: SeatingGuest[], op: GuestSeatOp) =>
     // The seat ops are the waiting list's own reducer (`applySeatOp`), a priority included (seat plan 2a).
@@ -3000,6 +3013,8 @@ export function SeatingEditor({
     fd.set('lock_id', lock.lockId ?? '');
     fd.set('table_id', tableId);
     fd.set('table_label', trimmed.slice(0, 64));
+    // The name this plan shows for it: seats not saved yet can name a table differently from what the server reads.
+    fd.set('shown', shownNames.get(tableId) ?? '');
     startTransition(async () => {
       await runGated(() => updateTableLabel(fd));
     });
@@ -7573,7 +7588,7 @@ export function SeatingEditor({
   /** Done's own line when it could not save everything (with Try again), and a kept draft's line on return. */
   const [doneSay, setDoneSay] = useState<SeatToastSay | null>(null);
   /** ⏱ The one seat write the last Done gave up on: which change, which of its calls, and the answer still awaited. */
-  const hungSave = useRef<{ id: string; at: number; answer: Promise<unknown> } | null>(null);
+  const hungSave = useRef<{ id: string; at: number; answer: Promise<unknown>; calls: string } | null>(null);
   /** The writes the list sends, by the call's own name — the ONE resolver's (`useSeatingWrites`). */
   const seatWrites: Record<Exclude<PendingCallName, 'acceptArrange'>, (fd: FormData) => Promise<unknown>> = {
     assignGuest,
@@ -7597,6 +7612,8 @@ export function SeatingEditor({
     let reason: string | null = null;
     let lost = false;
     let timedOut = false;
+    /** Guests the server left off because they declined after this window last read them. */
+    let declined = 0;
     // ⏱ The call the last Done gave up on (`lib/seat-save-gives-up.ts`): its own answer is read first, never sent twice.
     const held = hungSave.current;
     hungSave.current = null;
@@ -7605,7 +7622,8 @@ export function SeatingEditor({
       try {
         for (let i = 0; i < c.calls.length; i++) {
           const call = c.calls[i]!;
-          const resume = held && held.id === c.id ? held : null;
+          // …only while the change still sends what it did (a table deleted since rewrites it: `settleSeatChanges`).
+          const resume = held && held.id === c.id && held.calls === JSON.stringify(c.calls) ? held : null;
           if (resume && i < resume.at) continue; // answered before the one that hung
           const send = (): Promise<unknown> => {
             const fd = pendingForm(call, lock.lockId);
@@ -7618,7 +7636,7 @@ export function SeatingEditor({
           const got = await answerWithin(asked);
           if (!got.answered) {
             asked.catch(() => undefined);
-            hungSave.current = { id: c.id, at: i, answer: asked };
+            hungSave.current = { id: c.id, at: i, answer: asked, calls: JSON.stringify(c.calls) };
             timedOut = true;
             refused = NOT_THROUGH;
             break;
@@ -7627,6 +7645,7 @@ export function SeatingEditor({
           if (isSeatLockedRefusal(res)) refused = SEAT_LOCKED_WORDS;
           else if (res && typeof res === 'object' && typeof (res as { refusedWhy?: unknown }).refusedWhy === 'string') refused = (res as { refusedWhy: string }).refusedWhy;
           if (refused) break;
+          declined += notComingOf(res);
         }
       } catch (err) {
         lost = isSeatingLockLost(err);
@@ -7639,7 +7658,7 @@ export function SeatingEditor({
       sent.add(c.id);
     }
     if (sent.size > 0) setWaiting((w) => w.filter((c) => !sent.has(c.id)));
-    return { list, sent: sent.size, failed: list.length - sent.size, reason, lost, timedOut };
+    return { list, sent: sent.size, failed: list.length - sent.size, reason, lost, timedOut, declined };
   };
   /* ✅ DONE · ⌘S · SAVE (owner 10 Dec 2026): Done saves everything — the waiting seat changes in order, then the layout —
      and gives the plan back (the lock is released; the next touch takes it again). ⌘S, the chip's sheet and the leave
@@ -7699,9 +7718,9 @@ export function SeatingEditor({
       setSeatNotice(null);
       if (opts.release) {
         lock.release();
-        setNotice(r.list.length > 0 || hadLayout ? doneWords(r.list.length, 0, null) : 'Done. Others can edit the plan now.');
+        setNotice(`${r.list.length > 0 || hadLayout ? doneWords(r.list.length, 0, null) : 'Done. Others can edit the plan now.'}${notComingWords(r.declined)}`);
       } else if (r.list.length > 0 || hadLayout) {
-        setNotice('Saved.');
+        setNotice(`Saved.${notComingWords(r.declined)}`);
       }
       opts.then?.();
     });
@@ -7773,6 +7792,8 @@ export function SeatingEditor({
     const kept = new Date(draft.keptAt);
     const when = manilaDayKey(kept) === manilaDayKey() ? manilaTime(kept) : manilaStamp(kept);
     if (draftOutcome(draft, savedSeatsStamp(guestsSaved, tablesSaved)) === 'restore') {
+      // The stamp says these are the tables it was made on, so one it names that is not here was deleted.
+      for (const c of draft.changes) for (const id of tablesNamed(c)) seenTables.current.add(id);
       setWaiting(draft.changes);
       setDoneSay({ text: draftLine(draft.changes.length, when, 'restore', formatCount), onUndo: () => setAskDiscard(true), actionLabel: 'Discard', lasting: true, onDismiss: () => setDoneSay(null) });
     } else {

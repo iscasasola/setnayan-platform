@@ -36,6 +36,7 @@
 import {
   isRemovableItem,
   keptItems,
+  type EventVendorPackageRow,
   type VendorPackageItemRow,
   type VendorPackageWithItems,
 } from '@/lib/vendor-packages';
@@ -103,4 +104,14 @@ export function receiptSections(
       (i) => removedSet.has(i.item_id) && isRemovableItem(i),
     ),
   };
+}
+
+/**
+ * What the total on this page is. Only a booking is "booked": an ask still waits for the supplier, and a booking that
+ * was let go keeps the total it ended with, changes included.
+ */
+export function totalWords(status: EventVendorPackageRow['status'], changed: boolean): string {
+  if (status === 'considering') return 'Total asked for';
+  if (status === 'released') return 'Total when it was released';
+  return changed ? 'Agreed total now' : 'Total booked';
 }

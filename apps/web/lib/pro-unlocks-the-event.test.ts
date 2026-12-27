@@ -290,7 +290,7 @@ const EVENT_LEVEL_BY_OWN_GATE: Record<string, string> = {
   // (studio/papic/actions.ts left this list 2026-10-23: its three camera-sale actions, the only reads it
   //  held here, now refuse before reading anything — Papic sells credits only.)
   'app/dashboard/[eventId]/website/widgets/actions.ts':
-    'every action calls requireHostMembershipOrThrow first, then reads on the service client',
+    'every action calls requireActingSeatOrThrow first, then reads on the service client',
   'app/dashboard/[eventId]/story/actions.ts': 'service client after the action’s own host gate',
   'app/dashboard/[eventId]/studio/pakanta/actions.ts': 'service client re-verify after the action’s own row check',
   'app/dashboard/[eventId]/studio/patiktok/actions.ts':

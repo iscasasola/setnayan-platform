@@ -32,7 +32,11 @@ function body(src: string, fn: string): string {
 }
 
 test('the invite asks the one rule, as an invite, and counts no heads of its own', () => {
-  const invite = body(ACTIONS, 'inviteVendorTeamMember');
+  // The rule moved into `inviteSeatRefusal` (Dec 2026): the invite asks it, and so does the invited person's yes.
+  const at = ACTIONS.indexOf('async function inviteSeatRefusal(');
+  assert.ok(at >= 0, 'inviteSeatRefusal not found');
+  const invite = ACTIONS.slice(at, ACTIONS.indexOf('\nexport async function ', at));
+  assert.match(body(ACTIONS, 'inviteVendorTeamMember'), /inviteSeatRefusal\(supabase, ctx, duty\)/);
   // 🧑‍🤝‍🧑 Six roles (owner 19 Nov 2026): the invite names the role too — the free seat is the Helper ROLE, not its rank.
   assert.match(invite, /canSeat\(\{[\s\S]*?change:\s*\{\s*kind:\s*'invite',\s*role,\s*duty\s*\}/);
   assert.doesNotMatch(invite, /count:\s*'exact',\s*head:\s*true/, 'a head-count of members is back — it cannot see the free Helper');

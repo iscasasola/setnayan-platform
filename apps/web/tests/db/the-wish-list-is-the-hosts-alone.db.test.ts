@@ -237,10 +237,15 @@ test('the couple read their own wishes and gifts — and not another event’s',
   assert.ok(!seen.wishes.includes(WISH_ELSEWHERE));
 });
 
-test('an accepted co-host reads the same; admin reads every event', async () => {
+test('an accepted seat reads the wishes, and the gifts once Budget is open to it; admin reads every event', async () => {
   const cohost = await seenBy(COHOST);
   assert.deepEqual(cohost.wishes, [WISH_AIR, WISH_ANY].sort());
-  assert.deepEqual(cohost.gifts, [GIFT_1]);
+  assert.deepEqual(cohost.gifts, [], 'the amount, giver and message follow Budget & payments (20271408214673)');
+  const budget = (level: string | null) =>
+    db.query(`UPDATE public.event_moderators SET permissions_json = COALESCE(permissions_json, '{}'::jsonb) || jsonb_build_object('areas', jsonb_build_object('budget', $2::text)) WHERE user_id = $1`, [COHOST, level]);
+  await budget('view');
+  assert.deepEqual((await seenBy(COHOST)).gifts, [GIFT_1]);
+  await budget(null);
 
   const admin = await seenBy(ADMIN);
   assert.equal(admin.wishes.length, 3);
@@ -533,11 +538,33 @@ test('both host policies carry exactly the E-Gifts ways-to-give predicate', asyn
   );
   // A DOOR is a PERMISSIVE policy. The RESTRICTIVE ones only narrow — and the only kind allowed here is the
   // limited-seat refusal (migration 20271302707661: a Limited coordinator or a limited helper changes nothing), and, to read,
-  // the seat of a supplier (migration 20271403505218: gifts belong to no part the hosts open to one).
+  // the seat of a supplier (migration 20271403505218: gifts belong to no part the hosts open to one), and a helper whose
+  // Budget the hosts turned off, for the gift records (20271404008570). How a gift is sent stays open to a helper with
+  // every part Off (20271407312786).
   const pol = { rows: all.rows.filter((p) => p.permissive === 'PERMISSIVE') };
   const NOT_A_SUPPLIERS_SEAT = /^\s*\(?NOT \(event_id IN \( SELECT seat_closed_event_ids\(NULL::text\) AS seat_closed_event_ids\)\)\)?\s*$/i;
+  const BUDGET_IS_OFF = /^\s*\(?NOT \(event_id IN \( SELECT helper_off_event_ids\('budget'::text\) AS helper_off_event_ids\)\)\)?\s*$/i;
+  const OR_EVERY_PART_OFF = /^\s*\(?\(?NOT \(event_id IN \( SELECT seat_closed_event_ids\(NULL::text\) AS seat_closed_event_ids\)\)\) OR \(event_id IN \( SELECT helper_off_event_ids\(NULL::text\) AS helper_off_event_ids\)\)\)?\s*$/i;
+  const EGIFT_OPEN = '(NOT (event_id IN ( SELECT egift_methods_closed_event_ids() AS egift_methods_closed_event_ids)))';
+  const NOT_A_HELPER = '(NOT (event_id IN ( SELECT helper_seat_event_ids() AS helper_seat_event_ids)))';
+  const WAYS_TO_GIVE_CHANGED_BY: Record<string, (r: { qual: string; with_check: string }) => boolean> = {
+    INSERT: (r) => r.qual === null && r.with_check === EGIFT_OPEN,
+    UPDATE: (r) => r.qual === EGIFT_OPEN && r.with_check === EGIFT_OPEN,
+    DELETE: (r) => r.qual === EGIFT_OPEN && r.with_check === null,
+  };
   for (const r of all.rows.filter((p) => p.permissive !== 'PERMISSIVE')) {
+    if (r.tablename === 'event_egift_methods' && r.cmd === 'SELECT' && OR_EVERY_PART_OFF.test(r.qual ?? '')) continue;
     if (r.cmd === 'SELECT' && NOT_A_SUPPLIERS_SEAT.test(r.qual ?? '')) continue;
+    // The amount, giver and message follow Budget & payments (20271408214673).
+    if (r.tablename === 'event_gift_records' && r.cmd === 'SELECT' && /^\s*\(?NOT \(event_id IN \( SELECT money_hidden_event_ids\(\) AS money_hidden_event_ids\)\)\)?\s*$/i.test(r.qual ?? '')) continue;
+    if (r.tablename === 'event_gift_records' && r.cmd === 'SELECT' && BUDGET_IS_OFF.test(r.qual ?? '')) continue;
+    // Who changes the ways to give: the hosts, and a working coordinator with Budget & payments (20271408397215).
+    if (r.tablename === 'event_egift_methods' && WAYS_TO_GIVE_CHANGED_BY[r.cmd]?.(r)) continue;
+    // A gift record is corrected by the same seats, and a wish is changed by no helper (20271408419736). USING alone also
+    // holds the changed row of an UPDATE.
+    if (r.tablename === 'event_gift_records' && r.cmd === 'UPDATE' && r.qual === EGIFT_OPEN && r.with_check === null) continue;
+    if (r.tablename === 'event_wish_items' && r.cmd === 'INSERT' && r.qual === null && r.with_check === NOT_A_HELPER) continue;
+    if (r.tablename === 'event_wish_items' && (r.cmd === 'UPDATE' || r.cmd === 'DELETE') && r.qual === NOT_A_HELPER && r.with_check === null) continue;
     assert.match(`${r.qual ?? ''} ${r.with_check ?? ''}`, /^\s*\(?NOT is_limited_helper\(event_id\)\)?\s*(null)?\s*$/i, `${r.tablename} ${r.cmd}: a RESTRICTIVE policy that is not the limited-seat refusal`);
   }
   assert.equal(pol.rows.length, 3, 'one policy per table — no second door');

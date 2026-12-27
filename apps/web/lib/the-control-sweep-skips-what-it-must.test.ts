@@ -16,6 +16,7 @@ import {
   skipReason,
   type ScreenRow,
 } from '../tests/rehearsal/sweep-rules';
+import { MISSING_FILE_WORDS } from '@/lib/stale-bundle';
 
 /**
  * THE CONTROL SWEEP (tests/rehearsal/sweep.spec.ts) PRESSES EVERY CONTROL ON
@@ -66,10 +67,12 @@ test('every error boundary heading in the app is recognised as the error screen'
     // `[data-error-boundary] h3` (ERROR_SCREEN_HEADINGS); the others keep their <h1>.
     const errorState = /<ErrorState\b/.test(src);
     if (errorState) assert.match(src, /data-error-boundary=""/, `${file}: the sweep cannot find the error screen`);
-    const heading = (errorState ? /\btitle="([^"]+)"/ : /<h1[^>]*>\s*([^<{]+?)\s*<\/h1>/).exec(src)?.[1]?.replace(/\s+/g, ' ');
+    const heading = (errorState ? /\btitle="([^"]+)"/ : /<h1[^>]*>\s*(?:\{words \? words\.title : <>)?([^<{]+?)\s*<\//).exec(src)?.[1]?.replace(/\s+/g, ' ');
     assert.ok(heading, `${file} has a heading`);
     assert.match(heading!, ERROR_SCREEN_TEXT, `${file}: "${heading}" is not recognised as an error screen`);
   }
+  // The same screens' words when one of the page's own files did not arrive (lib/stale-bundle.ts).
+  for (const w of Object.values(MISSING_FILE_WORDS)) assert.match(w.title, ERROR_SCREEN_TEXT, `"${w.title}" is not recognised`);
 });
 
 test('the rehearsal stubs are noise; everything else is a failure', () => {

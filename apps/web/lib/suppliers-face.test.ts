@@ -17,6 +17,7 @@
  * `.filter((l) => l.booked == null)` dropped (2) · the date band compared descending (3) · the page's `groupOfTile`
  * swapped for `() => null` (4).
  */
+import { SUPPLIERS_MODE_TAB, suppliersOpeningTab } from './suppliers-shell';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -128,7 +129,8 @@ test('4 · wired (re-pointed 3 Dec 2026): the face is retired from the page — 
   assert.doesNotMatch(page, /readChecklistItems|event_checklist_items/, 'the page reads the plan’s tasks around the one list');
   assert.doesNotMatch(page, /readStillNeededTaskDates|stillNeededOf/, 'the page reads the retired face’s dates — a trip nothing draws');
   assert.match(page, /bookedSlot=\{teamSlotWith\(null\)\}/, 'My list’s Booked row no longer draws the shipped booked rows');
-  assert.match(page, /: SUPPLIERS_MODE_TAB\.find;/, 'no ?tab= no longer opens Find');
+  assert.equal(suppliersOpeningTab({ named: null, asksFind: false, addsOpen: false }), SUPPLIERS_MODE_TAB.find, 'no ?tab= no longer opens Find');
+  assert.match(page, /const initialTab = suppliersOpeningTab\(\{/, 'the page picks its opening tab some other way');
   const body = read('app', 'dashboard', '[eventId]', 'vendors', '_components', 'booked-body.tsx');
   // The chapters sheet stays as it is (brief: it already remembers "Not now").
   assert.match(body, /<WhereAsk eventId=\{eventId\} rows=\{booked\} \/>/);

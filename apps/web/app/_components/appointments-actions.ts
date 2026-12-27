@@ -22,9 +22,11 @@
 // added — the WHERE precondition is the guard.
 // ============================================================================
 
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -122,13 +124,12 @@ async function notifyOtherParty(opts: {
     if (opts.party === 'couple') {
       let relatedUrl = routes.dashboard.vendors.index(opts.eventId);
       if (opts.vendorProfileId) {
-        const { data: evRow } = await admin
-          .from('event_vendors')
-          .select('vendor_id')
-          .eq('event_id', opts.eventId)
-          .eq('marketplace_vendor_id', opts.vendorProfileId)
-          .maybeSingle();
-        const eventVendorId = (evRow as { vendor_id?: string } | null)?.vendor_id ?? null;
+        const { row } = await readShopsMainLine<{ vendor_id: string }>(
+          admin,
+          { eventId: opts.eventId, vendorProfileId: opts.vendorProfileId },
+          'vendor_id',
+        );
+        const eventVendorId = row?.vendor_id ?? null;
         if (eventVendorId) {
           relatedUrl = `${routes.dashboard.vendors.workspace(opts.eventId, eventVendorId)}?tab=schedule`;
         }
@@ -238,7 +239,12 @@ export async function proposeAppointment(formData: FormData): Promise<void> {
     note: str(formData.get('note'), 1000),
   });
 
-  if (!error) {
+  // Said, never swallowed: the form keeps what was typed and shows its one plain line.
+  if (error) {
+    logQueryError('proposeAppointment', error, { event_id: eventId }, 'will_throw');
+    throw new Error('The meeting was not proposed.');
+  }
+  {
     const label = str(formData.get('label'), 120) ?? customLabel ?? type;
     await notifyOtherParty({
       party: initiatedBy === 'vendor' ? 'couple' : 'vendor',

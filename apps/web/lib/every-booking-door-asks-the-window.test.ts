@@ -164,9 +164,9 @@ function at(src: string, needle: string, from = 0): number {
 }
 
 test('3 · every door asks the ONE helper before its write — and none computes the window itself', () => {
-  const doors: { file: string; start?: string; call?: string }[] = [
+  const doors: { file: string; start?: string; call?: string; write?: string }[] = [
     { file: 'app/dashboard/[eventId]/vendors/actions.ts', start: 'export async function finalizeVendor(' },
-    { file: 'app/dashboard/[eventId]/vendors/packages/actions.ts' },
+    { file: 'app/dashboard/[eventId]/vendors/packages/actions.ts', write: "rpc('book_package'" },
     { file: 'app/dashboard/[eventId]/wizard-actions.ts' },
     { file: 'lib/chat-lock-booking.server.ts', call: 'await windowRefusal({' },
   ];
@@ -174,7 +174,7 @@ test('3 · every door asks the ONE helper before its write — and none computes
     const src = read(d.file);
     const from = d.start ? at(src, d.start) : 0;
     const check = at(src, d.call ?? 'bookingWindowRefusal(', from);
-    assert.ok(check < at(src, "lock_request_state: 'pending'", from), `${d.file}: the window is asked before the ask is written`);
+    assert.ok(check < at(src, d.write ?? "lock_request_state: 'pending'", from), `${d.file}: the window is asked before the ask is written`);
     assert.doesNotMatch(src, /readBookingWindow\(|outsideBookingWindow\(/, `${d.file}: one helper, never a second reading`);
   }
   const fin = read('app/dashboard/[eventId]/vendors/actions.ts');

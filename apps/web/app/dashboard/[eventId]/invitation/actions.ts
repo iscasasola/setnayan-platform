@@ -12,14 +12,6 @@ import { renameEventSlug } from '@/lib/event-slug-rename.server';
 import { eventHubPartActive } from '@/lib/couple-website-pro';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 
-function randomHex(bytes = 16): string {
-  const buf = new Uint8Array(bytes);
-  crypto.getRandomValues(buf);
-  return Array.from(buf)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
 type RotateRpcResult = {
   ok: boolean;
   reason?: string;
@@ -57,26 +49,7 @@ export async function reissueGuestToken(
 
   let failure: string | null = null;
   if (rpcError) {
-    // Deploy-order race only: on merge, the Vercel deploy and the migration
-    // workflow run in parallel — if this code goes live seconds before the
-    // RPC exists, fall back to the legacy direct UPDATE (RLS-gated: only
-    // couple/admin can touch the row) rather than breaking the button.
-    const missingFn = rpcError.code === 'PGRST202' || rpcError.code === '42883';
-    if (missingFn) {
-      // .select() distinguishes a real rotation from an RLS-blocked 0-row
-      // update — a 0-row "success" must NOT fall through to the success
-      // banner + guest email (that would claim a rotation that never happened).
-      const { data, error } = await supabase
-        .from('guests')
-        .update({ qr_token: randomHex(16), updated_at: new Date().toISOString() })
-        .eq('event_id', eventId)
-        .eq('guest_id', guestId)
-        .select('guest_id');
-      if (error) failure = error.message;
-      else if (!data || data.length === 0) failure = 'Not allowed for this guest.';
-    } else {
-      failure = rpcError.message;
-    }
+    failure = rpcError.message;
   } else {
     const res = rpcData as RotateRpcResult | null;
     if (!res?.ok) {

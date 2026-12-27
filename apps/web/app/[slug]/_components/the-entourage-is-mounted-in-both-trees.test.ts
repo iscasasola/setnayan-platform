@@ -27,12 +27,17 @@ test('the entourage is mounted in BOTH of site-body’s trees', () => {
   /* At a TAG BOUNDARY, never as a bare substring: `<EntourageSection` also
      matches `<EntourageSectionHeader`, and a rename to a wrapper would pass a
      substring count while rendering nothing. */
+  /* 🔁 RE-AIMED 2026-12-26 (the host's day Details tab, `the-host-sees-every-tab-a-guest-sees.test.ts`): 2 → 3. The
+     host/stranger tree has two places now, either/or: on The Day the host's walk is on their Welcome (as a guest's is),
+     else under Details as before (`hostMarchOnWelcome`). One is drawn per page; both trees still mount it. */
   const mounts = src.match(/<EntourageSection[\s/>]/g) ?? [];
-  assert.equal(mounts.length, 2, `expected 2 mounts, found ${mounts.length}`);
+  assert.equal(mounts.length, 3, `expected 3 mounts, found ${mounts.length}`);
   /* The anchor is what makes it linkable from the dashboard and from the
-     couple's own copy. Both mounts carry it. */
+     couple's own copy. Every mount carries it. */
   const anchors = src.match(/id="site-entourage"/g) ?? [];
-  assert.equal(anchors.length, 2, `expected 2 anchors, found ${anchors.length}`);
+  assert.equal(anchors.length, 3, `expected 3 anchors, found ${anchors.length}`);
+  /* Either/or on the host/stranger tree, never both on one page. */
+  assert.match(src, /\{hostMarchOnWelcome \? null : group\(at\('f:entourage', scenesTab\)/);
 });
 
 test('the bottom bar did not quietly grow a sixth slot', () => {
@@ -116,9 +121,9 @@ test('🔑 every column the entourage renders from is named in ONE place, and bo
     // (`rsvp_status` — "Also coming" is the guests who said yes). It still reads the ONE list, plus one column
     // only it uses, asked for by that read itself — the pattern `ENTOURAGE_COLUMNS`' own note prescribes.
     // (A4-30, 25 Nov: + who COUNTS toward the event — entry_source, passed_away, represented_by_guest_id.)
-    const uses = (src.match(/\.select\((?:ENTOURAGE_COLUMNS|`\$\{ENTOURAGE_COLUMNS\}, \$\{ENTOURAGE_COUPLE_FIELDS\}, \$\{ENTOURAGE_PARENT_FIELDS\}`|`\$\{ENTOURAGE_COLUMNS\}, rsvp_status, entry_source, passed_away, represented_by_guest_id`)\)/g) ?? []).length;
+    const uses = (src.match(/\.select\((?:ENTOURAGE_COLUMNS|`\$\{ENTOURAGE_COLUMNS\}, \$\{ENTOURAGE_COUPLE_FIELDS\}, \$\{ENTOURAGE_PARENT_FIELDS\}`|`\$\{ENTOURAGE_COLUMNS\}, rsvp_status, entry_source, passed_away, represented_by_guest_id`)(?:, \{ count: 'exact' \})?\)/g) ?? []).length;
     assert.equal(
-      (src.match(/\.select\(`\$\{ENTOURAGE_COLUMNS\}, \$\{ENTOURAGE_COUPLE_FIELDS\}, \$\{ENTOURAGE_PARENT_FIELDS\}`\)/g) ?? []).length,
+      (src.match(/\.select\(`\$\{ENTOURAGE_COLUMNS\}, \$\{ENTOURAGE_COUPLE_FIELDS\}, \$\{ENTOURAGE_PARENT_FIELDS\}`(?:, \{ count: 'exact' \})?\)/g) ?? []).length,
       1,
       `${file}'s entourage read no longer asks who is a couple`,
     );

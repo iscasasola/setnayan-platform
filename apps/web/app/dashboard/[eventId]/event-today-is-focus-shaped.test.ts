@@ -168,7 +168,7 @@ test('5 · the event day leads with the mast and the list; after the day keeps i
   assert.match(page, /\{afterActive \? todayAsks : null\}/, 'the after screen lost its Today lines');
   // (Composed by the event's one Today reader (`lib/event-today-read.server.ts`).)
   assert.match(src('lib', 'event-today-read.server.ts'), /const todayRows = afterActive\s*\? \{ asks: \[\], bodies: \{\} \}/, 'after the day the list would repeat the lines above it');
-  assert.match(page, /todayList=\{\{ asks: todayRows\.asks, bodies: todayRows\.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames\(guests\), done: todayDone \}\}/, 'the first screen is not handed the asks as rows and what was done today');
+  assert.match(page, /todayList=\{\{ asks: todayRows\.asks, bodies: todayRows\.bodies, putOffs: todayPutOffs, todayIso, inviteNames: toInviteNames\(guests\), done: todayDone, closed: planClosed \}\}/, 'the first screen is not handed the asks as rows and what was done today');
 });
 
 /*

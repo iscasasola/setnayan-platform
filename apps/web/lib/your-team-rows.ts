@@ -36,9 +36,11 @@
  *
  * Pure: no React, no I/O, no env. The flag arrives as a parameter.
  */
+import { WORKED_YOUR_EVENT } from './registered-after';
 import { shopInitials } from '@/lib/shop-initials';
 import { lockRequestStateOf, lockRequestFuseLabel } from '@/lib/lock-request-state';
 import { depositStepHref, type DepositStep } from '@/lib/deposit-pay-step';
+import { partOfPackageLabel, type PackagePart } from '@/lib/package-part';
 import { formatPhpRounded } from '@/lib/php';
 import type { BlockedLockReason } from '@/lib/bench-card-actions';
 import { BLOCKED_LOCK_ROW } from '@/lib/explore-info-copy';
@@ -75,6 +77,8 @@ export type TeamRowFacts = {
   pricePhp: number | null;
   /** Present only for a `contracted` supplier (the page's `depositStepOf` map). */
   depositStep: DepositStep | null;
+  /** 📦 The booked package this row is a line of: its payment is the main line's. */
+  partOf?: PackagePart | null;
   /** The page's review map: 'open' may be written now; 'submitted' already was; 'confirm' — the supplier marked the
    *  job done and waits for the couple to say they got everything (`reviewState` → `awaiting_confirm`). */
   reviewStatus: 'open' | 'submitted' | 'confirm' | null;
@@ -124,6 +128,10 @@ export type TeamRow = {
   isVerified?: boolean;
   notYetVerified: boolean;
   papersRenewing: boolean;
+  /** 🤝 Registered after the event: no payment step, and nothing here is called paid. */
+  registeredAfter?: boolean;
+  /** 📦 A line of a booked package: its price and its payment are the main line's. */
+  inPackage?: boolean;
 };
 
 /**
@@ -136,6 +144,8 @@ export type TeamRow = {
 export const BOOK_STATUS_ASKED = 'Waiting for their answer';
 export const BOOK_STATUS_PAY = 'Waiting for your first payment';
 export const BOOK_STATUS_BOOKED = 'Booked ✓';
+/** 🤝 Registered after the event (`lib/registered-after.ts`). */
+export const BOOK_STATUS_WORKED = WORKED_YOUR_EVENT;
 /** The supplier said the first payment never arrived — send it again. */
 export const BOOK_PAYMENT_REFUSED = 'Payment not received';
 
@@ -177,7 +187,14 @@ export function teamRowOf(
 
   // ── 1 · Booked ───────────────────────────────────────────────────────────
   if (state === 'locked') {
-    const booked = { ...base, group: 'booked' as const, pill: { text: BOOK_STATUS_BOOKED, tone: 'ok' as const } };
+    const registeredAfter = f.depositStep === 'none';
+    const booked = {
+      ...base,
+      group: 'booked' as const,
+      pill: { text: registeredAfter ? BOOK_STATUS_WORKED : BOOK_STATUS_BOOKED, tone: 'ok' as const },
+      ...(registeredAfter ? { registeredAfter } : {}),
+      ...(f.partOf ? { inPackage: true } : {}),
+    };
     // Their yes, before the first payment is confirmed, is not "Booked ✓" yet (Q10).
     const owed = { ...booked, pill: { text: BOOK_STATUS_PAY, tone: 'warn' as const } };
     // After the day: the review window, when (and only when) it is open.
@@ -202,6 +219,10 @@ export function teamRowOf(
         action: { kind: 'review', label: 'Review', href: `/dashboard/${ctx.eventId}/vendors/${f.vendorId}/review` },
         needsYou: true,
       };
+    }
+    // 📦 Paid on the package's main line. Money that was logged here and waits for an answer still says so below.
+    if (f.partOf && !registeredAfter && f.depositStep !== 'sent') {
+      return { ...booked, next: partOfPackageLabel(f.partOf), action: null, needsYou: false };
     }
     // The deposit — read ONLY for `contracted`, exactly as the page reads it.
     if (f.status === 'contracted' && f.depositStep) {
@@ -237,6 +258,7 @@ export function teamRowOf(
             needsYou: false,
           };
         case 'confirmed':
+        case 'none':
           break;
       }
     }

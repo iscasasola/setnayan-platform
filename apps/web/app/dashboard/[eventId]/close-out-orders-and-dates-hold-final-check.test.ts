@@ -71,9 +71,9 @@ test('A2-H13: "long weekend" only when the span really touches a Saturday or Sun
   assert.equal(spanTouchesWeekend(new Date(2027, 5, 16), new Date(2027, 5, 14)), false, 'Wed ↔ Mon');
   assert.equal(spanTouchesWeekend(new Date(2027, 5, 12), new Date(2027, 5, 14)), true, 'Sat ↔ Mon');
   assert.equal(spanTouchesWeekend(new Date(2027, 5, 11), new Date(2027, 5, 14)), true, 'Fri ↔ Mon bridges one');
-  const page = src('app/dashboard/[eventId]/date-selection/page.tsx');
-  assert.doesNotMatch(page, /Math\.abs\(delta\) <= 2/);
-  assert.match(page, /spanTouchesWeekend\(base, probe\)/);
+  const note = src('lib/date-page-voice.ts');
+  assert.doesNotMatch(note, /Math\.abs\(delta\) <= 2/);
+  assert.match(note, /spanTouchesWeekend\(dayOf\(dateKey\), dayOf\(probe\)\)/);
 });
 
 test('A2-H16: Find your date offers the date settings only to the couple, in plain words', () => {

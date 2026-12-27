@@ -170,12 +170,18 @@ type GiftKind = (typeof STUDIO_GIFT_KINDS)[number];
 export function StudioEgifts({
   eventId,
   methods,
+  readOnlyWhy,
+  mayTypeRegistry,
   thanks,
   registryUrl,
   openWishes,
 }: {
   eventId: string;
   methods: readonly ManagerMethod[];
+  /** Said in place of the ways' switches and fields when this seat reads them only; null = they are drawn. */
+  readOnlyWhy: string | null;
+  /** The registry link's field is the hosts' (`events` takes it from nobody else). */
+  mayTypeRegistry: boolean;
   /** The thank-you line's shipped editor (`PabuyaMessageEditor`) — absent where the form draws it as its own item. */
   thanks?: ReactNode;
   /**
@@ -327,6 +333,8 @@ export function StudioEgifts({
       return { ok: false, error: GIFT_NOT_SAVED };
     }
   };
+  /* The ways drawn with their switch and fields: every one, or none for a seat that only reads them. */
+  const waysToChange: readonly GiftKind[] = readOnlyWhy ? [] : STUDIO_GIFT_KINDS;
   const shownLink = cleanGiftRegistryUrl(registry);
   /* 🎁 The wish list as guests see it — only while a way to give is on (the one-setting rule). */
   const wishSeen = wishListSeenLine(openWishes ?? 0, methods);
@@ -342,7 +350,7 @@ export function StudioEgifts({
     <div data-studio-egifts="" className="flex flex-col">
       <StudioHeading title="What guests see" data="egifts-preview" />
       <div data-studio-egifts-preview="" className="pointer-events-none">
-        <PabuyaCardList methods={seen} emptyHint="Switch on a way to give below" />
+        <PabuyaCardList methods={seen} emptyHint={readOnlyWhy ? 'No way to give is on yet' : 'Switch on a way to give below'} />
         {shownLink ? (
           <p data-studio-egifts-registry-preview="" className="pt-2 text-[13px] text-ink/75">
             Registry · <span className="underline underline-offset-2">{new URL(shownLink).hostname}</span>
@@ -354,10 +362,15 @@ export function StudioEgifts({
           </p>
         ) : null}
       </div>
-      <StudioHeading title="Ways to give" line="switch on what you have" />
+      <StudioHeading title="Ways to give" line={readOnlyWhy ? undefined : 'switch on what you have'} />
+      {readOnlyWhy ? (
+        <p data-studio-egifts-read-only="" className="px-1.5 pb-2 text-sn-md text-ink/75">
+          {readOnlyWhy}
+        </p>
+      ) : null}
       <div className={STUDIO_GROUP}>
         <FormRows data="egifts-ways">
-          {STUDIO_GIFT_KINDS.map((k) => {
+          {waysToChange.map((k) => {
             const meta = EGIFT_KIND_META[k];
             const row = rows[k];
             return (
@@ -412,7 +425,7 @@ export function StudioEgifts({
               />
             );
           })}
-          {registryUrl !== undefined ? (
+          {mayTypeRegistry && registryUrl !== undefined ? (
             <TypedRow
               name="Registry link"
               data="gift-registry"

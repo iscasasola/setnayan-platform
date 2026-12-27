@@ -9,7 +9,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { PillButton, PillTrack } from '@/app/_components/pill-track';
 import { PickMenu, type PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { SubmitButton } from '@/app/_components/submit-button';
-import { AREA_LEVEL_WORD, DELEGATE_AREA_DOES, type AreaChoice } from '@/lib/delegate-areas';
+import { AREA_LEVEL_WORD, AREA_UNSET_WORD, DELEGATE_AREA_DOES, type AreaChoice } from '@/lib/delegate-areas';
 import { ACCESS_LEVEL_LABEL, accessWordFor, type GuestAccessLevel } from '@/lib/guest-access';
 import {
   ACCESS_GROUPS,
@@ -23,7 +23,7 @@ import {
   accessGroupOf,
   askedRowWords,
   seatWaitsLine,
-  coordinatorHasHostAccess,
+  coordinatorSwitchIsOn,
   coordinatorSwitchWrites,
   type AreaCell,
   type PersonRow,
@@ -107,7 +107,8 @@ function AreaToggle({
   onPick,
 }: {
   label: string;
-  choice: AreaChoice;
+  /** Null: no host has answered this part yet — no position is picked, and the word says so. */
+  choice: AreaChoice | null;
   choices: readonly AreaChoice[] | null;
   disabled: boolean;
   onPick: (next: AreaChoice) => void;
@@ -137,6 +138,9 @@ function AreaToggle({
   );
 }
 
+const AREA_UNSET_WHY = 'Nobody has set this part yet, so it is closed to them.';
+const AREA_UNSET_SUPPLIERS_WHY = 'Nobody has set this part yet: the supplier list is closed to them, and they can still read your supplier chats. Pick Off to close those too.';
+
 function AreaPicks({
   eventId,
   row,
@@ -146,14 +150,14 @@ function AreaPicks({
   row: PersonRow & { areas: AreaCell[] };
   readOnly: boolean;
 }) {
-  const [shown, setShown] = useState<Record<string, AreaChoice>>(() =>
-    Object.fromEntries(row.areas.map((c) => [c.area, c.choice])),
+  const [shown, setShown] = useState<Record<string, AreaChoice | null>>(() =>
+    Object.fromEntries(row.areas.map((c) => [c.area, c.unset ? null : c.choice])),
   );
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   const pick = (cell: AreaCell, next: AreaChoice) => {
-    const before = shown[cell.area];
+    const before = shown[cell.area] ?? null;
     if (next === before || !row.moderatorId) return;
     setShown((s) => ({ ...s, [cell.area]: next }));
     setError(null);
@@ -162,7 +166,7 @@ function AreaPicks({
       // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`)
       const res = await setDelegateArea(eventId, moderatorId, cell.area, next).catch(unheard);
       if (!res.ok) {
-        setShown((s) => ({ ...s, [cell.area]: before as AreaChoice }));
+        setShown((s) => ({ ...s, [cell.area]: before }));
         setError(res.error);
       }
     });
@@ -172,7 +176,7 @@ function AreaPicks({
     <div className="space-y-1">
       <ul className="divide-y divide-ink/5" data-person-areas="">
         {row.areas.map((cell) => {
-          const choice = row.ended ? 'off' : (shown[cell.area] ?? cell.choice);
+          const choice = row.ended ? 'off' : (shown[cell.area] ?? (cell.unset ? null : cell.choice));
           const fixed = !cell.choices;
           return (
             <li key={cell.area} className="flex min-h-11 items-center justify-between gap-3 py-1" data-area={cell.area}>
@@ -185,9 +189,10 @@ function AreaPicks({
                   className="inline-flex min-w-0 items-center gap-1"
                 >
                   {fixed ? `${DELEGATE_AREA_DOES[cell.area]} ${FIXED_AREA_WHY}` : DELEGATE_AREA_DOES[cell.area]}
+                  {choice === null ? ` ${cell.area === 'vendors' ? AREA_UNSET_SUPPLIERS_WHY : AREA_UNSET_WHY}` : ''}
                 </InfoTip>
                 {/* Said while Guests is Off, so the hosts read it before they press: a press saves at once. */}
-                {cell.area === 'seat_plan' && !row.ended && shown.guest_list === 'off' ? (
+                {cell.area === 'seat_plan' && !row.ended && (shown.guest_list ?? 'off') === 'off' ? (
                   <p className="text-sn-sm text-ink/70" data-seats-need-guests="">
                     {SEATS_WAIT_LINE}
                   </p>
@@ -198,6 +203,8 @@ function AreaPicks({
                   </p>
                 ) : null}
               </div>
+              <span className="flex shrink-0 items-center gap-2">
+              {choice === null ? <span className="text-sn-sm text-ink/70" data-area-unset="">{AREA_UNSET_WORD}</span> : null}
               <AreaToggle
                 label={`${row.name} · ${cell.label}`}
                 choice={choice}
@@ -205,6 +212,7 @@ function AreaPicks({
                 disabled={readOnly || fixed || row.ended}
                 onPick={(next) => pick(cell, next)}
               />
+              </span>
             </li>
           );
         })}
@@ -228,7 +236,7 @@ function AreaPicks({
  */
 function CoordinatorSwitch({ eventId, row, readOnly }: { eventId: string; row: PersonRow; readOnly: boolean }) {
   const router = useRouter();
-  const [on, setOn] = useState(() => coordinatorHasHostAccess(row.areas));
+  const [on, setOn] = useState(() => coordinatorSwitchIsOn(row.areas));
   const [error, setError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
   if (!row.areas || !row.moderatorId) return null;

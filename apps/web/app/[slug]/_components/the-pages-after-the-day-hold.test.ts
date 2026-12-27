@@ -5,16 +5,16 @@
  * data) found the hub offering that for ONE day of the thirty, and three more faults on the same page:
  *
  *   A  the phone-photo door stands on the hub until the one gate closes it, not only while the galleries are drawn
- *   B  the memento stops saying "Your photos from the day are on this page" once they have left the page
+ *   B  the memento stops saying the photos "are on this page" once they have left the page
  *   C  "Your photos" is readable (light words had been put on the card's white paper) and makes no promise about a day
  *      that has passed
- *   D  "Save the ones you want now" is said only over photos that are there
+ *   D  where the photos go is said only over photos that are there
  *   E  the supplier rows stay inside their card on a phone
  *   F  (25 Dec 2026) the page opened on the guest's table map, with the photos near its foot: the photos now follow the
  *      story, or lead when it is not theirs to read yet, and the table closes the page
  *   G  (25 Dec 2026) Details on the day gave the address twice: "Getting there" stands down for the Venue scene
  *
- * SABOTAGE: drop the `laterPhoneDoor` arm · drop the `!important` on `.sn-gal` · drop `photos.length > 0` · `grid gap-2`.
+ * SABOTAGE: drop the `seesOwnPhotosLater` arm · drop the `!important` on `.sn-gal` · drop `photos.length > 0` · `grid gap-2`.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,7 +35,7 @@ test('A · the phone-photo door outlives the galleries, on the one gate', () => 
     BODY,
     /const laterPhoneDoor =\s*!isLive && !isPost && papicGuest && guest\.qr_token && guestCameraHref \? phoneDoorAfterTheDay\(event, guestCameraHref\) : null;/,
   );
-  assert.match(BODY, /\) : laterPhoneDoor \? \([\s\S]{0,1200}?<AddPhonePhotosLink href=\{laterPhoneDoor\.href\} untilWords=\{laterPhoneDoor\.untilWords\} \/>/);
+  assert.match(BODY, /\) : seesOwnPhotosLater \? \([\s\S]{0,1200}?\{laterPhoneDoor \? <AddPhonePhotosLink href=\{laterPhoneDoor\.href\} untilWords=\{laterPhoneDoor\.untilWords\} \/>/);
 });
 
 test('B · the memento says where the photos are', () => {
@@ -60,7 +60,7 @@ test('C · "Your photos" keeps its dark card, and promises nothing about a day t
   assert.match(read('hideable-widget-render.tsx'), /over=\{guestView && stage === 'editorial'\}/);
 });
 
-test('D · "Save the ones you want now" needs photos to save', () => {
+test('D · where the photos go is said only over photos that are there', () => {
   assert.match(read('photos-of-you-gallery.tsx'), /\{isPost && showClaimAccountCta && photos\.length > 0 \? \(/);
 });
 

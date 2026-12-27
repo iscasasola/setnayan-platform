@@ -164,7 +164,7 @@ test('7 · the read proves the viewer first, honours repeats, asks the lock, and
   const readAt = body.search(/readBlocks\(|readCalendarTruth\(|readMeetings\(/);
   assert.ok(proofAt > 0 && readAt > proofAt, 'the admin reads start before the viewer is proven');
   assert.match(body, /if \(!\(await proveMeetingViewer\([^)]*\)\)\) return null;/, 'an unproven viewer is not refused');
-  assert.match(src, /getHostUserId\(eventId\)/, 'a host is not proven by the house host gate');
+  assert.match(src, /mayChangePart\(eventId, 'vendors'\)/, 'the hosts’ side is not proven by the Suppliers part');
   assert.match(src, /from\('vendor_profiles_self'\)/, "a supplier is not proven by their own shop's view");
   assert.match(src, /from\('chat_threads'\)/, 'the two sides are not proven to share a thread');
   assert.match(src, /NOT_AVAILABLE_COLUMNS/, 'the blocks read drops repeats and hours');

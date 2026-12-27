@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readCalendarTruth } from '@/lib/calendar-truth.server';
-import { getHostUserId } from '@/lib/host-gate';
+import { mayChangePart } from '@/lib/host-gate';
 import { resolveAppointmentLabel } from '@/lib/appointments';
 import { NOT_AVAILABLE_COLUMNS, notAvailableShapeOf, notAvailableWindowFilter } from '@/lib/not-available';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -26,7 +26,7 @@ import {
  * No new table, no new RPC: every source is already read elsewhere the same way.
  *
  * 🔒 WHO MAY ASK. The viewer is PROVEN here on the caller's own session before anything is read with the admin client:
- *   host       `getHostUserId` (an accepted, non-viewer moderator or the couple row) — the house host gate;
+ *   host       `mayChangePart(…, 'vendors')`: the hosts, their coordinator, or a seat with Suppliers on Edit;
  *   supplier   their shop (`vendor_profiles_self`, the owner/member view) — so nobody reads a shop's day but the shop;
  *   both       the two share a thread (`chat_threads`, RLS: each side sees only its own).
  * Not proven → null, and the caller draws no availability (never "free for everyone").
@@ -94,7 +94,7 @@ export async function proveMeetingViewer(args: {
   const { supabase, viewer, eventId, vendorProfileId } = args;
   try {
     if (viewer === 'host') {
-      if ((await getHostUserId(eventId)) === null) return false;
+      if (!(await mayChangePart(eventId, 'vendors'))) return false;
     } else {
       const { data, error } = await supabase.from('vendor_profiles_self').select('vendor_profile_id').eq('vendor_profile_id', vendorProfileId).maybeSingle();
       if (error) {

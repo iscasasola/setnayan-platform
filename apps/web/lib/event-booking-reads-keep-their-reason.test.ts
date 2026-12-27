@@ -81,11 +81,14 @@ async function records(fn: () => Promise<unknown>): Promise<unknown[][]> {
   return logs.filter((a) => String(a[0]).startsWith('[supabase-error] '));
 }
 
+/** The shop's own session, on which the package is its own. */
+const OWN = stubClient({ data: { package_id: 'pk_1' }, error: null });
+
 const READERS: { name: string; run: (c: SupabaseClient) => Promise<unknown> }[] = [
   { name: 'getConfirmedVendorCount', run: (c) => events.getConfirmedVendorCount(c, 'ev_1') },
   { name: 'fetchEventUnreadCounts', run: (c) => decisions.fetchEventUnreadCounts(c) },
   { name: 'fetchVendorUnreadCounts', run: (c) => decisions.fetchVendorUnreadCounts(c) },
-  { name: 'countActiveBookings', run: (c) => drafts.countActiveBookings(c, 'pk_1') },
+  { name: 'countActiveBookings', run: (c) => drafts.countActiveBookings(OWN, c, 'v_1', 'pk_1') },
   { name: 'resolveStdFinalizedVenues', run: (c) => std.resolveStdFinalizedVenues(c, 'ev_1') },
   { name: 'fetchBookedVenueRoomSize', run: (c) => room.fetchBookedVenueRoomSize(c, 'ev_1') },
 ];

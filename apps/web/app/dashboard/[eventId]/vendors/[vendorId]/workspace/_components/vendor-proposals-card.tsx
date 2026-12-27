@@ -49,6 +49,7 @@ export async function VendorProposalsCard({
   marketplaceVendorId,
   displayName,
   whenEmpty = null,
+  registeredAfter = false,
 }: {
   eventId: string;
   marketplaceVendorId: string | null;
@@ -58,6 +59,8 @@ export async function VendorProposalsCard({
    * "renders BLANK"): the picked page hands its one honest line + its one action; the flag-off long page hands none.
    */
   whenEmpty?: ReactNode;
+  /** 🤝 The booking was registered after the event: a quote on it waits for nobody. */
+  registeredAfter?: boolean;
 }) {
   if (!marketplaceVendorId) return whenEmpty;
 
@@ -120,7 +123,7 @@ export async function VendorProposalsCard({
                   <span className="text-[15px] font-bold tabular-nums">{formatCentavos(p.total_centavos)}</span>
                 ) : null}
                 <Badge tone={PROPOSAL_BADGE_TONE[p.status]}>
-                  {p.status === 'sent' ? 'Awaiting your reply' : proposalStatusWord(p.status, cancelledIds.has(p.proposal_id))}
+                  {p.status === 'sent' && !registeredAfter ? 'Awaiting your reply' : proposalStatusWord(p.status, cancelledIds.has(p.proposal_id))}
                 </Badge>
               </span>
               <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-sn-accent" strokeWidth={1.75} />

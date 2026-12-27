@@ -51,6 +51,7 @@ import { CHAT_FILE_EXPIRED_LABEL } from '@/lib/chat-file-rules';
 
 import type { ThreadView } from '@/lib/thread-view';
 import { formatCount } from '@/lib/format-number';
+import { useChatReadOnly } from './chat/chat-read-only';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 export type { ThreadView } from '@/lib/thread-view';
 
@@ -316,6 +317,8 @@ const QUIET =
 // Exported for the picked client's Details page (Build 2 #42): its Decisions answer through THESE controls — the same
 // forms, the same actions — so there is still ONE way to answer each request.
 export function ReplyControls({ reply, ctx }: { reply: DecisionReply; ctx: ReplyContext }) {
+  const readOnly = useChatReadOnly();
+  if (readOnly && reply.kind !== 'quote_review') return null;
   switch (reply.kind) {
     case 'meeting':
       return <MeetingReply reply={reply} ctx={ctx} />;

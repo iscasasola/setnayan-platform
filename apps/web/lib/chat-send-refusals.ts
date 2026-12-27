@@ -24,6 +24,7 @@ export const CHAT_RULE_REFUSALS = [
   'not_accepted',
   'declined',
   'too_long',
+  'read_only',
   'whisper_refused',
 ] as const satisfies readonly SendMessageError[];
 

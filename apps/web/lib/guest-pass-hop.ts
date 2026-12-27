@@ -45,6 +45,11 @@ import { deviceOs } from './apple-device';
 /** The second path segment, under `/{slug}/…`, of a route that writes or clears the pass. */
 const SLUG_PASS_ROUTES: ReadonlySet<string> = new Set(['redeem', 'sign-out']);
 
+/** A sign-out: `/{slug}/sign-out` (or `/{username}/{slug}/sign-out`), or the account's own. */
+export function isGuestSignOut(pathname: string): boolean {
+  return /\/sign-out(-all)?\/?$/.test(pathname);
+}
+
 export function isGuestPassHop(pathname: string, search: string | URLSearchParams): boolean {
   const params = typeof search === 'string' ? new URLSearchParams(search) : search;
   // A personal link, before it has been redeemed — whatever path it rides on.

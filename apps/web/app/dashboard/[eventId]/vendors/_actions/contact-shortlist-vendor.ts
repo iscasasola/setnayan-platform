@@ -24,7 +24,9 @@ import {
   startServiceInquiry,
   type StartServiceInquiryResult,
 } from '@/app/v/[slug]/inquiry-actions';
+import { followVendor } from '@/lib/follow-actions';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { partOfAnAskWords, readAskedPackages } from '@/lib/booked-packages';
 
 export type ContactShortlistVendorResult =
   | StartServiceInquiryResult
@@ -79,6 +81,41 @@ function rowWasBroughtBySupplier(source: unknown): boolean {
   return typeof source === 'string' && SUPPLIER_BROUGHT_SOURCES.has(source);
 }
 
+type Session = Awaited<ReturnType<typeof createClient>>;
+
+async function readThreadWith(supabase: Session, eventId: string, vendorProfileId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('chat_threads')
+    .select('thread_id')
+    .eq('event_id', eventId)
+    .eq('vendor_profile_id', vendorProfileId)
+    .maybeSingle();
+  if (error) console.error('[supabase-error] contactShortlistVendor · from:chat_threads.select', error);
+  return data?.thread_id ?? null;
+}
+
+/** The conversation as it is, or a new one with nothing in it. Written by the couple's own session, so their rules hold. */
+async function openQuietly(
+  supabase: Session,
+  { eventId, vendorProfileId, userId }: { eventId: string; vendorProfileId: string; userId: string },
+): Promise<ContactShortlistVendorResult> {
+  const open = await readThreadWith(supabase, eventId, vendorProfileId);
+  if (open) return { status: 'ok', eventId, threadId: open, isExisting: true, listed: true, posted: false };
+  // Pressing it is the follow the first insert asks for, as at every other chat door.
+  const followed = await followVendor(vendorProfileId);
+  if (!followed.ok) console.error('[contactShortlistVendor] the follow did not land:', followed.message);
+  const { data: made, error } = await supabase
+    .from('chat_threads')
+    .upsert({ event_id: eventId, vendor_profile_id: vendorProfileId, created_by_user_id: userId }, { onConflict: 'event_id,vendor_profile_id' })
+    .select('thread_id')
+    .maybeSingle();
+  if (error || !made) {
+    console.error('[supabase-error] contactShortlistVendor · from:chat_threads.upsert', error);
+    return { status: 'error', message: 'Could not open the conversation. Check your connection and try again.' };
+  }
+  return { status: 'ok', eventId, threadId: made.thread_id, isExisting: false, listed: true, posted: false };
+}
+
 export async function contactShortlistVendor(input: {
   eventId: string;
   /** event_vendors.vendor_id — the couple's shortlist row for this vendor. */
@@ -93,6 +130,8 @@ export async function contactShortlistVendor(input: {
    * follow-up, and a second nudge is refused in the core's own words.
    */
   nudgeThreadId?: string;
+  /** Just the chat, for a shop that is already booked: opens the conversation, or an empty one, and posts nothing. */
+  openOnly?: boolean;
 }): Promise<ContactShortlistVendorResult> {
   await refuseLimitedHelper(input.eventId, 'vendors');
   const eventId = String(input.eventId ?? '').trim();
@@ -138,14 +177,21 @@ export async function contactShortlistVendor(input: {
     ? String(row.marketplace_vendor_id)
     : null;
   if (!vendorProfileId) return { status: 'not_marketplace' };
+  if (input.openOnly) return openQuietly(supabase, { eventId, vendorProfileId, userId: user.id });
 
   const admin = createAdminClient();
+  // A line of a package that was asked for is in that ask already.
+  const asked = (await readAskedPackages(admin, { eventId })).get(vendorId);
+  if (asked) return { status: 'error', message: partOfAnAskWords(asked.name) };
   const resolved = await resolveActiveServiceForVendor(
     admin,
     vendorProfileId,
     row?.service_id ? String(row.service_id) : null,
   );
   if (!resolved) {
+    // A shop that has paused every service still has the conversation the couple already started: open that one.
+    const open = await readThreadWith(supabase, eventId, vendorProfileId);
+    if (open) return { status: 'ok', eventId, threadId: open, isExisting: true, listed: true, posted: false };
     return {
       status: 'error',
       message: 'This supplier has no services to inquire about yet.',
@@ -191,7 +237,7 @@ export async function contactVendorProfile(input: {
   vendorProfileId: string;
   /** 🔁 "Ask this shop again" on a cancelled booking's quote. `serviceIds` = that quote's own cards, tried first. */
   askAgain?: { serviceIds?: readonly string[] | null };
-}): Promise<StartServiceInquiryResult> {
+}): Promise<ContactShortlistVendorResult> {
   await refuseLimitedHelper(input.eventId, 'vendors');
   const eventId = String(input.eventId ?? '').trim();
   const vendorProfileId = String(input.vendorProfileId ?? '').trim();
@@ -205,7 +251,28 @@ export async function contactVendorProfile(input: {
   } = await supabase.auth.getUser();
   if (!user) return { status: 'not_signed_in' };
 
+  // The person's own seat on the event, under their own rights, before anything is read for it. No seat: `no_event`, the
+  // answer an unknown event gets from `startServiceInquiry`.
+  const { data: seat, error: seatError } = await supabase
+    .from('event_members')
+    .select('event_id')
+    .eq('event_id', eventId)
+    .eq('user_id', user.id)
+    .eq('member_type', 'couple')
+    .maybeSingle();
+  if (seatError) {
+    console.error('[supabase-error] contactVendorProfile · from:event_members.select', seatError);
+    return { status: 'error', message: 'Could not open the conversation. Check your connection and try again.' };
+  }
+  if (!seat) return { status: 'no_event' };
+
   const admin = createAdminClient();
+  // This shop is answering a package ask: Message opens the chat with nothing posted, and a new quote waits for that answer.
+  const asked = [...(await readAskedPackages(admin, { eventId })).values()].find((p) => p.shopId === vendorProfileId);
+  if (asked) {
+    if (input.askAgain) return { status: 'error', message: partOfAnAskWords(asked.name) };
+    return openQuietly(supabase, { eventId, vendorProfileId, userId: user.id });
+  }
   const resolved = await resolveActiveServiceForVendor(admin, vendorProfileId, input.askAgain?.serviceIds?.[0] ?? null);
   if (!resolved) {
     return {

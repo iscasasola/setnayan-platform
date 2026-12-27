@@ -238,7 +238,7 @@ test('a shop cannot write its own add-on counts; the paid activation path can', 
     );
   }
   // An ordinary edit still saves.
-  await asUser(ultra.uid, () => db.query(`UPDATE public.vendor_profiles SET tagline = 'Renamed' WHERE vendor_profile_id = $1`, [ultra.vpid]));
+  await asUser(ultra.uid, () => db.query(`UPDATE public.vendor_profiles SET business_owner_name = 'Ana Reyes' WHERE vendor_profile_id = $1`, [ultra.vpid]));
   await asService(() => db.query(`UPDATE public.vendor_profiles SET extra_services_per_leaf = 2 WHERE vendor_profile_id = $1`, [ultra.vpid]));
   const r = await db.query<{ n: number }>(`SELECT extra_services_per_leaf AS n FROM public.vendor_profiles WHERE vendor_profile_id = $1`, [ultra.vpid]);
   assert.equal(r.rows[0]!.n, 2);

@@ -21,6 +21,7 @@
  * `lib/couple-inbox.ts` — the one rule the Suppliers header's badge also reads,
  * so the badge and the dots cannot disagree.
  */
+import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -32,9 +33,9 @@ import { fetchCoupleThreads, formatChatTimestamp } from '@/lib/chat';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ThreadListAvatar } from '@/app/_components/chat/thread-list-card';
+import { limitedHelperRefusal } from '@/lib/host-gate';
 import { ThreadArchiveToggle } from '@/app/_components/chat/thread-archive-toggle';
-import { SUPPLIER_SEAT_CHATS } from '@/lib/supplier-seat';
-import { readSupplierSeatKind } from '@/lib/supplier-seat.server';
+import { readClosedChatsWords } from '@/lib/closed-chats.server';
 import { nameForThread, readCoupleThreadSupplierNames } from '@/lib/chat-supplier-names';
 import { displayLogoUrl } from '@/lib/uploads';
 import { readHostsSideWriters } from '@/lib/chat-thread-receipts.server';
@@ -84,8 +85,9 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   const namesRead = readCoupleThreadSupplierNames(supabase, eventId);
   const threadIds = threads.map((t) => t.thread_id);
   const returnTo = `/dashboard/${eventId}/messages`;
-  // 🧩 No chat at all: is this a supplier's seat, which the other suppliers' chats are not open to? (Asked only then.)
-  const supplierSeatRead = threads.length === 0 ? readSupplierSeatKind(eventId, user.id).catch(() => null) : Promise.resolve(null);
+  // 🔒 No chat at all: are they closed to this person, and by what? (Asked only then.)
+  const archiveRead = limitedHelperRefusal(eventId, 'vendors');
+  const closedRead = threads.length === 0 ? readClosedChatsWords(supabase, eventId, user.id).catch(() => null) : Promise.resolve(null);
 
   // ── Who the couple can start a conversation with: the suppliers on Your
   // Team (the same `event_vendors` rows the Suppliers page reads). See
@@ -155,14 +157,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
 
   const [unread, lastRes, interestRes, picksRes] = await Promise.all([
     readCoupleUnread(supabase, user.id, threadIds),
-    threadIds.length > 0
-      ? supabase
-          .from('chat_messages')
-          .select('thread_id, sender_role, sender_user_id, body, created_at')
-          .in('thread_id', threadIds)
-          .order('created_at', { ascending: false })
-          .limit(600)
-      : Promise.resolve({ data: [], error: null }),
+    readChatLastLines(supabase, threadIds),
     threadIds.length > 0
       ? supabase
           .from('thread_service_interests')
@@ -257,6 +252,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   const unreadCount = coupleUnreadCount(unread, threads);
 
   const eventRes = await eventRowRead;
+  const mayArchive = (await archiveRead) === null;
   if (eventRes.error) {
     logQueryError('CoupleMessagesPage.event', eventRes.error, { event_id: eventId }, 'graceful_degrade');
   }
@@ -291,7 +287,8 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
       unread: r.unread,
       eventLine,
       archived: archivedRow,
-      archive: <ThreadArchiveToggle threadId={r.threadId} returnTo={returnTo} archived={archivedRow} />,
+      // Whoever may not change Suppliers puts no chat away; one they put away before still comes back.
+      archive: mayArchive || archivedRow ? <ThreadArchiveToggle threadId={r.threadId} returnTo={returnTo} archived={archivedRow} /> : null,
       // 🖥 From 701 the row opens its thread beside this list (`ChatPanes`), never the picked page over it.
       paneHref: `/dashboard/${eventId}/messages/${r.threadId}`,
       // 🚦 TODO(Build 3 · Lane B): `needsYou: needsYouLevel(...)` — the one rule; no row guesses a level meanwhile.
@@ -309,7 +306,7 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
       ? null
       : (inboxRows.find((r) => !r.archived)?.paneHref ?? null);
 
-  const supplierSeat = await supplierSeatRead;
+  const closed = await closedRead;
   const list = (
     <section className="mx-auto w-full max-w-2xl" data-chats-list="">
       <PageMasthead title="Chats" />
@@ -341,14 +338,14 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
         /* 🔌 A refused unread read is never "Nothing unread." (reads-are-honest, 2026-11-02 audit #11). */
         unreadMeasured={unread.measured}
         viewerId={user.id}
-        empty={<CoupleChatsEmpty eventId={eventId} supplierSeat={supplierSeat} />}
+        empty={<CoupleChatsEmpty eventId={eventId} closed={closed} />}
         newMessage={
           <>
             <p className="mb-2 mt-1 text-[13px] text-ink/60" data-new-message-scope="">
               {eventLineLong ? `${eventLineLong} — ` : ''}this event&rsquo;s suppliers only
             </p>
-            {supplierSeat ? (
-              <p className="text-sm text-ink/70">{SUPPLIER_SEAT_CHATS[supplierSeat]}</p>
+            {closed ? (
+              <p className="text-sm text-ink/70">{closed}</p>
             ) : teamReadFailed ? (
               <p role="alert" className="text-sm text-ink/70">
                 We couldn&rsquo;t load your suppliers just now &mdash; this does not mean it is

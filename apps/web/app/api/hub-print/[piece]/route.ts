@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getHostUserId } from '@/lib/host-gate';
+import { getHostUserId, INVITATIONS_SENT_BY, mayChangePart, mayLookAtPart, maySendInvitations } from '@/lib/host-gate';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { loadGuestPasses, loadPrintSet, printInputsVersion, printOwnsPro, printThemeFor, readPrintEvent, type LoadedPrintSet } from '@/lib/print-set.server';
+import type { DelegateArea } from '@/lib/delegate-areas';
 import { PRINT_VERSION_HEADER } from '@/lib/printed-stamp';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests } from '@/lib/print-picked-guests';
 import { bytesStream } from '@/lib/stream-file';
@@ -114,15 +115,23 @@ type Gate =
   | { ok: true; eventId: string }
   | { ok: false; res: NextResponse };
 
-async function gate(eventId: string | null): Promise<Gate> {
+/** The set as this reader may have it: the ways to give are printed for the hosts and their coordinator only. */
+async function loadSetForReader(eventId: string, ...rest: [Parameters<typeof loadPrintSet>[1], Parameters<typeof loadPrintSet>[2]]): Promise<LoadedPrintSet | null> {
+  const [set, host] = await Promise.all([loadPrintSet(eventId, ...rest), getHostUserId(eventId)]);
+  return set && host === null ? { ...set, data: { ...set.data, details: { ...set.data.details, giftLines: [] } } } : set;
+}
+
+/** Which part a piece belongs to: the reception list is the guest list's, everything else the Event Hub's. */
+const partOfPiece = (piece: string): DelegateArea => (piece === 'guest-registry' ? 'guest_list' : 'invitations');
+
+async function gate(eventId: string | null, part: DelegateArea, may: typeof mayLookAtPart): Promise<Gate> {
   if (!eventId || !UUID.test(eventId)) return { ok: false, res: new NextResponse('Which event?', { status: 400 }) };
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, res: new NextResponse('Sign in to download your prints.', { status: 401 }) };
-  const host = await getHostUserId(eventId);
-  if (!host) return { ok: false, res: new NextResponse('Only the hosts of this event can download its prints.', { status: 403 }) };
+  if (!(await may(eventId, part))) return { ok: false, res: new NextResponse('Only the hosts, and anyone they opened this part of the event to, can use its prints.', { status: 403 }) };
   return { ok: true, eventId };
 }
 
@@ -359,7 +368,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
   const { piece: rawPiece } = await ctx.params;
   const url = new URL(req.url);
   if (url.searchParams.get('sample') === '1') return sampleView(rawPiece, url);
-  const g = await gate(url.searchParams.get('event'));
+  const g = await gate(url.searchParams.get('event'), partOfPiece(rawPiece), mayLookAtPart);
   if (!g.ok) return g.res;
   const eventId = g.eventId;
   /* 🖼 THE OUR DAY POSTER — its own preview and its own gate (`dayPosterLock`), after the same host gate
@@ -372,6 +381,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
   const wantsSet = rawPiece === 'set' || wantsEverything;
   if (!wantsSet && !isPrintPieceKey(rawPiece)) return new NextResponse('No such piece.', { status: 404 });
   const piece = (wantsSet ? 'invitation' : rawPiece) as PrintPieceKey;
+  /* 🔗 A file with the guests' own codes is for who may send the invitations, like the send run (`maySendInvitations`). */
+  const holdsGuestCodes = wantsEverything || piece === 'passes' || piece === 'qr-codes' || url.searchParams.has('pass_guest');
+  if (holdsGuestCodes && !(await maySendInvitations(eventId))) return new NextResponse(INVITATIONS_SENT_BY, { status: 403 });
   /* 🎟 PICK GUESTS (owner 2026-10-25): `guests=<id>,<id>,…` narrows the two all-guests files — every guest's pass (`passes`) and the
      Guest QR sheet (`qr-codes`) — to the guests picked. Read AFTER the host gate above; each id is then checked against THIS event's
      own list by the loader (`pickGuestRows`) and one unknown id refuses the file. Absent: every guest, exactly as before. The
@@ -478,7 +490,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
     // The pass batch and the print file lay out (and fetch their still) at
     // print resolution; the on-screen view is the same design, unmarked.
     const drawMode: PrintMode = mode === 'screen' ? 'screen' : 'print';
-    const set = await loadPrintSet(eventId, { mode: drawMode, previewTheme: theme }, drawMode === 'screen' ? draft : null);
+    const set = await loadSetForReader(eventId, { mode: drawMode, previewTheme: theme }, drawMode === 'screen' ? draft : null);
     if (!set) return new NextResponse('Event not found.', { status: 404 });
     const spot = spotLayersFor(set.theme);
     const input = { look: set.look, data: withPassDesign(set.data, url), mode: drawMode, foil: spot.foil, whiteInk: spot.whiteInk };
@@ -583,7 +595,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
   // JPEG with placeholder QRs — never a PDF, never a vector. This is also what
   // a free couple's Maker shows on screen.
   if (!isPrintSetKey(piece) && !wantsSet) return new NextResponse('No such piece.', { status: 404 });
-  const set = await loadPrintSet(eventId, { mode: 'sample', previewTheme: theme }, draft);
+  const set = await loadSetForReader(eventId, { mode: 'sample', previewTheme: theme }, draft);
   if (!set) return new NextResponse('Event not found.', { status: 404 });
   const spot = spotLayersFor(set.theme);
   const input = { look: set.look, data: withPassDesign(set.data, url), mode: 'sample' as const, foil: spot.foil };
@@ -635,7 +647,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ piece: string 
   if (origin && host && new URL(origin).host !== host) return new NextResponse('Refused.', { status: 403 });
 
   const form = await req.formData();
-  const g = await gate(String(form.get('event_id') ?? ''));
+  const g = await gate(String(form.get('event_id') ?? ''), piece === 'seating-fold' ? 'seat_plan' : 'invitations', mayChangePart);
   if (!g.ok) return g.res;
   const eventId = g.eventId;
   // 🖼 The Our Day poster's builder saves its whole record here, quietly (JSON) — `dayPosterPost`.

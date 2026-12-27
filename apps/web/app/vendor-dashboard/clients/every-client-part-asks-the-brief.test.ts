@@ -32,7 +32,10 @@ test('every part of a client page asks a gated read first', () => {
 test('photos and clips: the brief is asked, and answered, before the service client is made', () => {
   const code = stripComments(readFileSync(join(ROOT, 'editorial-media/page.tsx'), 'utf8'));
   const brief = code.indexOf("rpc('get_vendor_event_brief'");
-  const back = code.indexOf("briefRead === 'gate') redirect(");
+  // 🤝 A shop the hosts credited ("They worked our event") has no brief. Only that lets it past the gate, and it is asked
+  // on the shop's own session, never with the service client.
+  const back = code.indexOf("briefRead === 'gate' && !credited) redirect(");
+  assert.match(code, /ownAcceptedCredit\(supabase, eventId, profile\.vendor_profile_id\)/);
   const admin = code.indexOf('createAdminClient()');
   assert.ok(brief > 0 && back > brief && admin > back, `${brief} ${back} ${admin}`);
 });

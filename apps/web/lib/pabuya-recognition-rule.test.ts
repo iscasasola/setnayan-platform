@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { viewerIsRecognised } from '@/lib/pabuya-recognition-rule';
-import { HOST_MEMBER_TYPES } from '@/app/[slug]/_lib/host-scope';
 import { stripComments } from '@/lib/strip-comments';
 
 /**
@@ -53,13 +52,9 @@ test('🔒 a passer-by holding the link is not recognised — deliberately', () 
   );
 });
 
-test('every host member type is recognised', () => {
-  for (const t of HOST_MEMBER_TYPES) {
-    assert.equal(
-      recognised({ guestSessionEventId: null, eventId: EVENT, memberType: t, hostsEvent: false }),
-      true,
-      `${t} is a host type and was refused — a co-host would be locked out of their own page`,
-    );
+test('the couple’s membership is recognised; every other seat’s, by what the seat is', () => {
+  for (const [memberType, hostsEvent, answer] of [['couple', false, true], ['coordinator', true, true], ['coordinator', false, false]] as const) {
+    assert.equal(recognised({ guestSessionEventId: null, eventId: EVENT, memberType, hostsEvent }), answer, `${memberType} ${hostsEvent}`);
   }
 });
 
@@ -130,8 +125,8 @@ test('the server module gathers facts and decides NOTHING', () => {
   // The third arm must come from the SHARED definition, not a local re-derivation.
   assert.match(
     src,
-    /hostsEvent = await userHostsEvent\(/,
-    'hostsEvent is not computed by userHostsEvent — the two doors can drift again',
+    /hostsEvent = \(await standingOnEvent\([^;]*=== 'host'/,
+    'hostsEvent is not the shared answer — the two doors can drift again',
   );
 });
 
@@ -150,8 +145,7 @@ test('⚖ AN ACCEPTED MODERATOR IS RECOGNISED — owner ruling 2026-09-17', () =
     A co-host invited as a moderator used to open their own celebration's gift
     page and be told "payment details are shown to invited guests" — the product
     contradicting itself about who they are. `hostsEvent` comes from
-    `userHostsEvent`, the SAME definition the dashboard and the QR route use, so
-    this converges the doors rather than adding a third answer.
+    `standingOnEvent`, the one answer the event's own pages ask, so this converges the doors rather than adding a third answer.
 
     🔢 Measured before the change: 6 accepted moderators, 0 without a host member
     row. Nobody was affected — which made it the cheapest moment to agree it.
@@ -188,8 +182,6 @@ test('🔒 the third arm does not open anything to a stranger', () => {
       `member_type ${JSON.stringify(memberType)} was recognised with hostsEvent false`,
     );
   }
-  const hostTypes = [...HOST_MEMBER_TYPES].sort();
-  assert.deepEqual(hostTypes, ['coordinator', 'couple'], 'HOST_MEMBER_TYPES moved — where is the ruling?');
 });
 
 test('case count', () => {
@@ -197,47 +189,9 @@ test('case count', () => {
   assert.ok(ran >= 15, `expected >= 15 executed decisions, ran ${ran}`);
 });
 
-test('⚖ TWO DEFINITIONS OF "HOST" EXIST, AND CONVERGING THEM IS AN OWNER CALL', () => {
-  /*
-    The gift surfaces ask "is this a host?" in two places, with two answers:
-
-      · RECOGNITION (this rule) — `isHostMemberType`: an `event_members` row of
-        type couple | coordinator. Decides whether IDENTIFIERS are disclosed.
-      · THE QR ROUTE's host arm — `userHostsEvent`: `event_members` type couple,
-        OR an accepted, non-removed `event_moderators` row in a primary host
-        role. Decides whether a DISABLED method's image may be fetched.
-
-    They diverge both ways. A COORDINATOR is recognised but is not a
-    userHostsEvent host. An ACCEPTED MODERATOR with no host `event_members` row
-    is a userHostsEvent host but is NOT recognised — so a co-host invited that
-    way would have the account number withheld on their own celebration's page.
-
-    🔢 MEASURED IN PRODUCTION 2026-09-17: 6 accepted moderators, **0** without a
-    matching host member row; 1 coordinator. Reachable by construction, nobody
-    affected today. Re-measure before acting — do not cite this number.
-
-    ⚖ DELIBERATELY NOT CONVERGED HERE. Making recognition accept moderators
-    WIDENS a disclosure rule, and DECISION_LOG 2026-09-15 records why that is
-    not a session's call: the wallet-handle ruling was issued separately rather
-    than inferred from the bank one, precisely because "widening a disclosure
-    rule past what was asked is how the next person inherits a decision nobody
-    made". Narrowing the route instead would lock a moderator out of their own
-    dashboard thumbnail. Both directions are product decisions.
-
-    This test exists so the divergence cannot be "tidied up" silently in either
-    direction — a change to either definition must come with a ruling.
-  */
-  const hostTypes = [...HOST_MEMBER_TYPES].sort();
-  assert.deepEqual(
-    hostTypes,
-    ['coordinator', 'couple'],
-    'HOST_MEMBER_TYPES changed — recognition just widened or narrowed; where is the ruling?',
-  );
-  // A moderator is not an event_members type at all, so recognition cannot see
-  // one. Pinned as a FACT about the current rule, not as an endorsement.
-  assert.equal(
-    recognised({ guestSessionEventId: null, eventId: EVENT, memberType: 'moderator', hostsEvent: false }),
-    false,
-    'recognition started accepting a moderator type — that is the widening that needs a ruling',
-  );
+test('a membership word alone never recognises a seat', () => {
+  // One answer (`standingOnEvent`, lib/events.ts) says what a seat is; the rule reads that answer, never the word.
+  for (const memberType of ['coordinator', 'moderator']) {
+    assert.equal(recognised({ guestSessionEventId: null, eventId: EVENT, memberType, hostsEvent: false }), false, memberType);
+  }
 });

@@ -410,7 +410,7 @@ test('a floor keeps its "+", and a partial ledger says so where "left of target"
     readFileSync(join(HERE, '..', 'app/dashboard/[eventId]/budget/_components/budget-summary.tsx'), 'utf8'),
   );
   // ✂ THE ONE BUILD (8 Nov): the Owed cell is handed to `BudgetFigures`, which draws the floor's "+".
-  assert.match(summary, /\{ key: 'owed', label: 'Owed', value: owedPhp, id: 'budget-owed', tone: 'wine' \}/);
+  assert.match(summary, /\{\s*key: 'owed',\s*label: 'Owed',\s*value: owedPhp,\s*id: 'budget-owed',\s*tone: 'wine',/);
   const figures = stripComments(
     readFileSync(join(HERE, '..', 'app/dashboard/[eventId]/budget/_components/budget-figures.tsx'), 'utf8'),
   );

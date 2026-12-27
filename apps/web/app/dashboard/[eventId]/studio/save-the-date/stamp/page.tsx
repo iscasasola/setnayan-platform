@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
 import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
@@ -38,6 +40,7 @@ export default async function StampMakerPage({ params }: Props) {
   const supabase = await createClient();
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  if (await toolIsClosed(eventId, 'invitations')) return <PartClosed part="invitations" />;
 
   // Same event-type backstop as the Save-the-Date index: a sub-route is its own
   // URL, so gating the parent does not gate this one.

@@ -62,6 +62,12 @@ export const PIN_JUMP_ANCHOR: Partial<Record<PinKind, string>> = {
   confirm_payment: MONEY_STEP_ANCHOR,
 };
 
+/** The word at the end of a due row: "Answer ›", or "See ›" for somebody who only reads it — and none when it opens nothing. */
+export function pinAction(fact: Pick<PinFact, 'kind' | 'seeOnly'>, hasBody: boolean): string {
+  if (!fact.seeOnly) return 'Answer ›';
+  return pinPress(fact.kind, hasBody) ? 'See ›' : '';
+}
+
 /** Where a pin's press goes: its body in place, else its card in the chat, else nothing to open. */
 export function pinPress(kind: PinKind, hasBody: boolean): { open: 'body' } | { jump: string } | null {
   if (hasBody) return { open: 'body' };
@@ -105,6 +111,8 @@ export type PinFact = {
   filedCount?: number | null;
   /** 🗓 A schedule change only: how many OLDER changes are unanswered too ("+ 2 older changes · Seen answers them all"). */
   olderCount?: number;
+  /** 👀 The answer is somebody else's on this side: the row reads "See ›" and never takes the screen. */
+  seeOnly?: boolean;
 };
 
 export type NeedsYouLevel = 'blocker' | 'due' | 'waiting';
@@ -130,10 +138,11 @@ function manilaDayStartMs(ms: number): number {
  * 🚦 THE ONE RULE for how loudly a thing asks. Lane A's Chats-row dot and this chat's pins both read it.
  */
 export function needsYouLevel(
-  fact: Pick<PinFact, 'kind' | 'answerer'>,
+  fact: Pick<PinFact, 'kind' | 'answerer' | 'seeOnly'>,
   ctx: { nowMs: number; eventDate?: string | null },
 ): NeedsYouLevel {
   if (fact.answerer === 'them') return 'waiting';
+  if (fact.seeOnly) return 'due';
   switch (fact.kind) {
     case 'booking_ask':
     case 'booking_fee':
@@ -164,7 +173,7 @@ const RANK: Record<NeedsYouLevel, number> = { blocker: 3, due: 2, waiting: 1 };
 
 /** The loudest level among a thread's facts, for the Chats row (lane A): null = nothing asks. */
 export function threadNeedsYouLevel(
-  facts: readonly Pick<PinFact, 'kind' | 'answerer'>[],
+  facts: readonly Pick<PinFact, 'kind' | 'answerer' | 'seeOnly'>[],
   ctx: { nowMs: number; eventDate?: string | null },
 ): NeedsYouLevel | null {
   let best: NeedsYouLevel | null = null;

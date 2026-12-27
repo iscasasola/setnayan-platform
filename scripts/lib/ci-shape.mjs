@@ -202,7 +202,7 @@ export const GATE_NAME = 'typecheck + lint';
  * 📝 DRAFT PRs SKIP THE HEAVY JOBS (owner, 16 Nov 2026 — runners are spent on PRs that are ready).
  *
  * DRAFT_CLAUSE is the EVENT PAYLOAD's draft flag: frozen when the event fired, and replayed unchanged by every re-run.
- * e2e.yml and lighthouse.yml still use it (a skipped job there reads as passed, so it can never strand a PR red).
+ * No workflow uses it since 2026-12-26 (e2e.yml and lighthouse.yml did; their work is in ci.yml's build job). A new one may.
  * ci.yml may NOT (rule i): its gate goes RED on a draft, and a red gate built from a frozen "draft" stays on the head
  * commit after the PR is ready — measured 24 Nov on #8252, #8259 and #8261, where `opened`-as-draft and
  * `ready_for_review` ran a second apart, the draft run landed last, and re-running it failed again.

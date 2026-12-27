@@ -38,7 +38,9 @@ test('every event_members COUNT on the event dashboard constrains member_type', 
     let i = 0;
     while ((i = src.indexOf(".from('event_members')", i)) !== -1) {
       const win = src.slice(i, i + WINDOW).split(/;|\.from\(/).slice(0, 2).join('');
-      if (/count:\s*'exact'/.test(win)) {
+      // A LIST read to its end (`readWhole`) asks for a count only to know where the list stops; nobody is counted by it.
+      const list = /readWhole\(\(\) =>\s*[\w.()]*$/.test(src.slice(Math.max(0, i - 80), i).trimEnd());
+      if (/count:\s*'exact'/.test(win) && !list) {
         counts++;
         if (!/\.(in|eq|neq)\(\s*'member_type'/.test(win)) offenders.push(`${relative(DASH, file)}:${src.slice(0, i).split('\n').length}`);
       }

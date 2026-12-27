@@ -32,10 +32,13 @@ export function HomeTodayList({
   eventId,
   today,
   bodies = {},
+  closed = false,
 }: {
   eventId: string;
   today: EventToday;
   bodies?: Record<string, ReactNode>;
+  /** The hosts' to-do list is not open to this person: an empty list says so, never that nothing is left. */
+  closed?: boolean;
 }) {
   const planUnread = today.list.some((r) => r.key === 'unread:plan');
   const nothing = today.list.length === 0 && !today.more;
@@ -80,7 +83,7 @@ export function HomeTodayList({
           ) : null}
           {nothing && !today.unread && !today.allDone ? (
             <li className="list-none py-3 text-[14px] text-ink/60" data-event-today-none="" role="status">
-              {today.tomorrow.length > 0 ? 'Nothing else needs you today.' : 'Nothing needs you today.'}
+              {closed ? 'The hosts’ to-do list isn’t open to you.' : today.tomorrow.length > 0 ? 'Nothing else needs you today.' : 'Nothing needs you today.'}
             </li>
           ) : null}
           {/* ✓ DONE TODAY — greyed and struck, at the end, until midnight (answer 7, 1 Dec 2026). Not pressable: done. */}

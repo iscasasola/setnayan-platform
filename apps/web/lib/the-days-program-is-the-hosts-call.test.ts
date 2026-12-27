@@ -110,7 +110,7 @@ test('2 · every writer that can turn a moment on for guests is the hosts’ cal
   }
   // The Maker's Apply — the one caller of `placeCeremonyBlock` — checks host membership first.
   const apply = code('app/dashboard/[eventId]/website/hub-draft-actions.ts');
-  const host = apply.indexOf('await requireHostMembershipOrThrow(eventId, FORBIDDEN)');
+  const host = apply.indexOf('await requireActingSeatOrThrow(eventId, FORBIDDEN)');
   const place = apply.indexOf('placeCeremonyBlock({');
   assert.ok(host > 0 && place > host, 'the Maker’s Apply writes the Ceremony before it checks the host');
   // The seeds are the only callers of the template insert helper.

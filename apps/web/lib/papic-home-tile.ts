@@ -115,6 +115,7 @@ async function countLiveCameras(
       .from('paparazzi_seats')
       .select('seat_id', { count: 'exact', head: true })
       .eq('event_id', eventId)
+      .gte('seat_index', 0) // a supplier's own camera sits below zero: never the couple's
       .is('revoked_at', null);
     if (error) {
       console.error('[supabase-error] lib/papic-home-tile.ts · from:paparazzi_seats.select', error);

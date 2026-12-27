@@ -283,7 +283,7 @@ async function resolveVendorFrameCover(
   try {
     const { data, error } = await admin
       .from('editorial_vendor_media')
-      .select('media_id, event_vendor_id, still_r2_key')
+      .select('media_id, event_vendor_id, vendor_profile_id, still_r2_key')
       .eq('event_id', eventId)
       .eq('media_id', mediaId)
       .eq('moderation_state', 'clean')
@@ -295,7 +295,22 @@ async function resolveVendorFrameCover(
     const row = data as Record<string, unknown>;
     const still = trimmed(row.still_r2_key);
     const eventVendorId = trimmed(row.event_vendor_id);
-    if (!still || !eventVendorId) return null;
+    if (!still) return null;
+
+    // 🤝 A shop the hosts credited that said yes ("They worked our event") is publishable without a booking.
+    const shopId = trimmed(row.vendor_profile_id);
+    if (shopId) {
+      const { data: credit, error: creditError } = await admin
+        .from('event_work_credits')
+        .select('credit_id')
+        .eq('event_id', eventId)
+        .eq('vendor_profile_id', shopId)
+        .eq('status', 'accepted')
+        .maybeSingle();
+      if (creditError) console.error('[supabase-error] lib/story-cover.ts · from:event_work_credits.select', creditError);
+      else if (credit) return { kind: 'vendor_frame', key: still };
+    }
+    if (!eventVendorId) return null;
 
     const { data: vendor, error: vendorError } = await admin
       .from('event_vendors')

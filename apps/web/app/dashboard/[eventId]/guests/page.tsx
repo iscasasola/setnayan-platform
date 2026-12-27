@@ -13,6 +13,7 @@ import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
 import { fetchEventViewer, isDelegateWithoutArea, viewerAreaLevel, type EventViewer } from '@/lib/event-viewer.server';
+import { maySendInvitations } from '@/lib/host-gate';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveProfileByEvent, resolveRoleSetKeyForEvent, surfaceEnabled } from '@/lib/event-type-profile';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
@@ -586,6 +587,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     storeShell,
     inviteTagsByGuest,
     invitedModel,
+    sendsInvites,
   ] = await Promise.all([
     userRead,
     roleSetKeyRead,
@@ -604,6 +606,8 @@ export default async function GuestsPage({ params, searchParams }: Props) {
     readInviteTagsByGuest(supabase, eventId),
     // 🎉 The "Invited to" filter's model — the event's chapters or the five words, as the guest card draws them.
     readInvitedModel(supabase, eventId),
+    // ✉ The doors to the send run are for who may send (`maySendInvitations`); the couple is known without asking.
+    viewerRead.then((v) => v.isCouple || v.delegatePermissions === null || maySendInvitations(eventId)),
   ]);
   if (!user) redirect('/login');
   /*
@@ -1209,6 +1213,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       initialQuery={search.select === 'to-invite' ? 'to invite' : (search.q ?? '')}
       initialSelect={!guestsViewOnly && search.select === 'to-invite'}
       viewOnly={guestsViewOnly}
+      sendsInvites={sendsInvites}
       // ⚙ GUESTS SETTINGS — the couple's (the panel's own rule): drawn with the page and streamed, so the ⚙ opens it
       // in place. The page's own guest read is handed in (one read of the list, not two).
       setup={

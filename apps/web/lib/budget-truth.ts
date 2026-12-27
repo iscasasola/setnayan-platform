@@ -73,13 +73,15 @@
  * centavos column and is converted on the way in.
  */
 
-import { paidToVendorCentavos, paymentCounts } from './paid-to-vendor';
+import { countedOnMainLine, mainLinesOf, type CountedPayment } from './package-money';
+import { paidToVendorCentavos, paymentCounts, paidOnBookingCentavos } from './paid-to-vendor';
 import { withBookedByPayment } from './booked-by-payment';
 import { mergeBookingMoney, readBookingMoney } from './event-vendor-money';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   buildVendorPricingLookup,
+  isPackageAnchorRow,
   type VendorControlledLineItem,
   type VendorPricingLookup,
   type VendorPriceSource,
@@ -104,6 +106,7 @@ import type { EventVendorRow, VendorCategory } from './vendors';
 import { formatCentavosPhp, formatPhp } from './php';
 import { logQueryError } from './supabase/error-detect';
 import { orderTotalShown } from './orders';
+import { readRegisteredAfter } from './registered-after';
 import { getEffectiveVatRatePct } from './platform-settings';
 
 // ── Public shape ─────────────────────────────────────────────────────────────
@@ -194,6 +197,8 @@ export type MoneyLine = {
    * milestone overdue.
    */
   dueState: MoneyDueState;
+  /** 🤝 A booking registered after the event (`lib/registered-after.ts`): counted, owed nothing, and not called paid. */
+  notTracked?: true;
 };
 
 /** @see MoneyLine.dueState */
@@ -375,6 +380,8 @@ export type EventMoney = {
   stillOwed: number;
   /** Money handed over beyond what was agreed. §18.5 rule 6. */
   overpaid: number;
+  /** 🤝 Agreed money nobody tracks (`MoneyLine.notTracked`): in `committed`, in neither `paid` nor `stillOwed`. Absent = 0. */
+  notTracked?: number;
   /**
    * §18.5 rule 4 — the ONE meaning of "over budget": what the couple has
    * actually agreed exceeds their target. Not a shortlist range, not a
@@ -406,6 +413,8 @@ export type VendorMoneyRow = Pick<
   event_vendor_package_id?: string | null;
   marketplace_vendor_id?: string | null;
   manual_vendor_id?: string | null;
+  /** 🤝 Registered after the event (`readRegisteredAfter`). */
+  registered_after?: boolean;
 };
 
 export type LineItemMoneyRow = {
@@ -729,6 +738,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
   let estimatedC = 0;
   let paidC = 0;
   let owedC = 0;
+  let notTrackedC = 0;
   let overpaidC = 0;
 
   const buckets = new Map<string, BucketAcc>();
@@ -837,6 +847,8 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
   }
 
   const liveVendorIds = new Set(liveVendors.map((v) => v.vendor_id));
+  // 📦 A payment on a line of a booked package counts on the package's main line, once.
+  const mainLines = mainLinesOf(inputs.vendors);
   const lineItemsByVendor = new Map<string, LineItemMoneyRow[]>();
   for (const li of inputs.lineItems) {
     if (!liveVendorIds.has(li.vendor_id)) continue;
@@ -844,9 +856,9 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     if (arr) arr.push(li);
     else lineItemsByVendor.set(li.vendor_id, [li]);
   }
-  const paymentsByVendor = new Map<string, PaymentMoneyRow[]>();
-  for (const p of inputs.payments) {
-    if (!liveVendorIds.has(p.vendor_id)) continue;
+  const paymentsByVendor = new Map<string, CountedPayment<PaymentMoneyRow>[]>();
+  for (const p of countedOnMainLine(inputs.payments, mainLines)) {
+    if (!liveVendorIds.has(p.vendor_id) && mainLines.get(p.vendor_id) !== null) continue;
     const arr = paymentsByVendor.get(p.vendor_id);
     if (arr) arr.push(p);
     else paymentsByVendor.set(p.vendor_id, [p]);
@@ -1028,10 +1040,11 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     //    6 Dec 2026). A supplier the host added (no `marketplace_vendor_id`) has nobody to confirm: the log counts.
     const supplierConfirms = Boolean(v.marketplace_vendor_id);
     const countedPayments = myPayments.filter((p) => paymentCounts(p, supplierConfirms));
-    const paymentsC = countedPayments.reduce((acc, p) => acc + toCentavos(p.amount_php), 0);
+    const ownCount = myPayments.filter((p) => !p.logged_on).length;
+    const paymentsC = countedPayments.reduce((acc, p) => acc + (p.logged_on ? 0 : toCentavos(p.amount_php)), 0);
     const depositC = toCentavos(v.deposit_paid_php);
-    const vendorPaidC = paidToVendorCentavos(myPayments, v.deposit_paid_php, supplierConfirms);
-    if (myPayments.length > 0 && depositC > paymentsC) {
+    const vendorPaidC = paidOnBookingCentavos(myPayments, v.deposit_paid_php, supplierConfirms);
+    if (ownCount > 0 && depositC > paymentsC) {
       warnings.push({
         code: 'unreconciled_deposit',
         message:
@@ -1072,19 +1085,22 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     const changesC = changeLines.reduce((acc, li) => acc + toCentavos(li.amount_php), 0);
     const headlineC = toCentavos(v.total_cost_php);
     const controlledC = controlled.reduce((acc, it) => acc + toCentavos(it.amount_php), 0);
-    const isPackageAnchor =
-      v.package_role === 'anchor' ||
-      (priceSource === 'package' && Boolean(v.event_vendor_package_id));
-    const listingEstimate = priceSource === 'service' && controlledC !== 0 && !isCommitted;
+    const isPackageAnchor = isPackageAnchorRow(v, priceSource);
+    // Booked, and no total was agreed: priced as an estimate and settled like a supplier not booked yet, so nothing is
+    // owed and a recorded payment is counted without ever reading as overpaid.
+    const noTotal = Boolean(pricing?.noAgreedTotal);
+    const listingEstimate = priceSource === 'service' && controlledC !== 0 && (!isCommitted || noTotal);
 
+    const packageLocked = inputs.packageLockedCentavos.get(v.event_vendor_package_id ?? '') ?? 0;
     const agreed = resolveAgreedTotal({
       headline: headlineC,
       catalogue: controlledC,
       breakdown: manualC,
       changes: changesC,
       isPackageAnchor,
-      packageLocked: inputs.packageLockedCentavos.get(v.event_vendor_package_id ?? '') ?? 0,
+      packageLocked,
       listingEstimate,
+      agreedTotalStands: pricing?.agreedTotalStands,
     });
 
     const priceC = agreed.pricePart;
@@ -1100,7 +1116,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       priceKind = 'vendor_package';
       priceLabel = `${v.vendor_name} — package`;
       priceReadOnly = true;
-      if (priceC === 0) {
+      if (headlineC === 0 && packageLocked === 0) {
         warnings.push({
           code: 'package_total_missing',
           message: `${v.vendor_name}'s booked package has no agreed total recorded.`,
@@ -1125,7 +1141,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     // Otherwise the price is the breakdown itself (priceC === 0, no price row)
     // or the legacy headline — both keep the defaults above.
 
-    const kind: MoneyKind = isCommitted ? 'committed' : 'estimated';
+    const kind: MoneyKind = isCommitted && !noTotal ? 'committed' : 'estimated';
     const vendorLines: WorkingLine[] = [];
 
     if (priceC !== 0) {
@@ -1260,10 +1276,19 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     }
 
     // ── Not booked yet → the money is an ESTIMATE (§18.5 rule 3) ───────────
-    if (!isCommitted) {
+    if (!isCommitted || noTotal) {
       const estC = vendorLines.reduce((acc, l) => acc + l.amountC, 0);
       estimatedC += estC;
       b.estimatedC += estC;
+      if (noTotal) {
+        warnings.push({
+          code: 'committed_without_price',
+          message: `${v.vendor_name} is booked, with no agreed total yet.`,
+          vendorId: v.vendor_id,
+          vendorName: v.vendor_name,
+          bucket: bucketId,
+        });
+      }
 
       if (vendorPaidC > 0) {
         // Money handed to a vendor the couple hasn't marked as booked. The
@@ -1290,7 +1315,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
         paidC += vendorPaidC;
         b.committedC += vendorPaidC;
         b.paidC += vendorPaidC;
-        warnings.push({
+        if (!noTotal) warnings.push({
           code: 'payment_without_commitment',
           message:
             `You've paid ${v.vendor_name} but they aren't marked as booked yet — ` +
@@ -1333,7 +1358,10 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     // invariant exact for every sign of every input:
     //     committed + overpaid === paid + stillOwed
     // (max(0, c−p) + c ≡ max(0, p−c) + p for all real c, p.)
-    const vendorOwedC = Math.max(0, vendorCommittedC - vendorPaidC);
+    // 🤝 Registered after the event: what is not logged is not tracked, so it is not owed. Whichever price won above.
+    const vendorUntrackedC = v.registered_after ? Math.max(0, vendorCommittedC - vendorPaidC) : 0;
+    notTrackedC += vendorUntrackedC;
+    const vendorOwedC = Math.max(0, vendorCommittedC - vendorPaidC) - vendorUntrackedC;
     const vendorOverpaidC = Math.max(0, vendorPaidC - vendorCommittedC);
     committedC += vendorCommittedC;
     paidC += vendorPaidC;
@@ -1389,7 +1417,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     }
     // Only when the itemized log is empty does the legacy single-number field
     // stand in — never additive (see the double-count note above).
-    if (myPayments.length === 0 && depositC > 0) pool += depositC;
+    if (ownCount === 0 && depositC > 0) pool += depositC;
 
     // A payment attributed to one line can itself exceed it; spill the excess.
     for (const l of charges) {
@@ -1407,10 +1435,40 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
       pool -= take;
     }
     for (const l of vendorLines) {
-      l.owedC = Math.max(0, l.amountC - l.creditC - l.paidC);
+      l.owedC = v.registered_after ? 0 : Math.max(0, l.amountC - l.creditC - l.paidC);
+      if (v.registered_after) l.notTracked = true;
       l.paidPhp = toPhp(l.paidC);
       l.stillOwedPhp = toPhp(l.owedC);
     }
+  }
+
+  // 📦 A line whose package has no main line here: what was paid on it is said as its own row, never dropped or guessed at.
+  for (const v of inputs.vendors) {
+    if (mainLines.get(v.vendor_id) !== null) continue;
+    const linePaidC = paidToVendorCentavos(paymentsByVendor.get(v.vendor_id) ?? [], null, Boolean(v.marketplace_vendor_id));
+    if (linePaidC <= 0) continue;
+    const bucketId = bucketForVendor(v);
+    const b = bucket(bucketId);
+    pushLine({
+      costKey: `vendor:${v.vendor_id}:paid-unbooked`,
+      label: `${v.vendor_name} — already paid`,
+      bucket: bucketId,
+      amountC: linePaidC,
+      kind: 'committed',
+      paidC: linePaidC,
+      owedC: 0,
+      creditC: 0,
+      source: 'vendor_unbooked_payment',
+      sourceRef: v.vendor_id,
+      vendorId: v.vendor_id,
+      vendorName: v.vendor_name,
+      readOnly: true,
+      dueDate: null,
+    });
+    committedC += linePaidC;
+    paidC += linePaidC;
+    b.committedC += linePaidC;
+    b.paidC += linePaidC;
   }
 
   // ── 3b · The dated ledger — what is late, and what is about to be ────────
@@ -1577,6 +1635,7 @@ export function computeEventMoney(inputs: MoneyInputs): EventMoney {
     paid: toPhp(paidC),
     stillOwed: toPhp(owedC),
     overpaid: toPhp(overpaidC),
+    notTracked: toPhp(notTrackedC),
     // §18.5 rule 4 — the ONE meaning, said in exactly one place.
     isOverBudget: targetPhp !== null && overBudgetBy > 0,
     overBudgetByPhp: Math.max(0, Math.round(overBudgetBy * 100) / 100),
@@ -1658,7 +1717,7 @@ function stripWorking(l: WorkingLine): MoneyLine {
 }
 
 /**
- * THE INVARIANT — `committed + overpaid === paid + stillOwed`.
+ * THE INVARIANT — `committed + overpaid === paid + stillOwed + notTracked`.
  *
  * Returns null when the totals reconcile, or a human-readable description of
  * the discrepancy. Never throws: a render must not die because the arithmetic
@@ -1671,7 +1730,7 @@ function stripWorking(l: WorkingLine): MoneyLine {
  */
 export function checkMoneyInvariant(money: EventMoney): string | null {
   const lhs = Math.round((money.committed + money.overpaid) * 100);
-  const rhs = Math.round((money.paid + money.stillOwed) * 100);
+  const rhs = Math.round((money.paid + money.stillOwed + (money.notTracked ?? 0)) * 100);
   if (lhs === rhs) return null;
   return (
     `Budget totals do not reconcile: committed ${formatPhp(money.committed)} + overpaid ` +
@@ -1741,7 +1800,7 @@ export async function resolveEventMoney(
   supabase: SupabaseClient,
   eventId: string,
 ): Promise<EventMoney> {
-  const [eventRes, vendorsRes, lineItemsRes, paymentsRes, ordersRes, benchmarksRes, costsRes, moneyRes, vatRatePct] =
+  const [eventRes, vendorsRes, lineItemsRes, paymentsRes, ordersRes, benchmarksRes, costsRes, moneyRes, vatRatePct, registered] =
     await Promise.all([
       // SEC-2b: events_host, not events — estimated_budget_centavos is
       // SELECT-denied to `authenticated` on the base table by 20271008731642.
@@ -1791,6 +1850,8 @@ export async function resolveEventMoney(
       ),
       // A Setnayan order counts at what the couple pays, VAT included, as on Orders (owner, 25 Dec 2026).
       getEffectiveVatRatePct(supabase),
+      // 🤝 The bookings registered after the event owe nothing.
+      readRegisteredAfter(supabase, { eventId }),
     ]);
 
   // ── WHICH SOURCES ANSWERED (B0 · 2026-10-08) ─────────────────────────────
@@ -1820,8 +1881,10 @@ export async function resolveEventMoney(
   if (moneyRes.error) {
     refused('event_vendor_money_read', moneyRes.error);
     vendorRows = null;
+  } else if (registered === null) {
+    vendorRows = null; // logged by its reader; a total that might ask for money nobody owes is not shown
   } else if (vendorRows && moneyRes.money) {
-    vendorRows = mergeBookingMoney(vendorRows, moneyRes.money) as unknown as VendorMoneyRow[];
+    vendorRows = (mergeBookingMoney(vendorRows, moneyRes.money) as unknown as VendorMoneyRow[]).map((v) => ({ ...v, registered_after: registered.has(v.vendor_id) }));
   }
 
   const lineItemRows = rowsOrRefused<LineItemMoneyRow>(lineItemsRes, (e) =>

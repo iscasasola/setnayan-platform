@@ -544,6 +544,8 @@ export type PackageCustomizationsStored = {
    * `readPricingSnapshot`, which validates every field rather than casting.
    */
   pricing_snapshot?: unknown;
+  /** The package as agreed: name, lines, values, gift. Read only through `./package-agreed-copy`. */
+  agreed_package?: unknown;
   credit_additions?: Array<{
     service_id: string;
     quantity: number;

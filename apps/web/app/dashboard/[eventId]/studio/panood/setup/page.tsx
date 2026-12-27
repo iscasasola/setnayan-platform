@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitlement-client.server';
@@ -152,6 +154,7 @@ export default async function PanoodSetupPage({ params, searchParams }: Props) {
   if (!user) redirect('/login');
   // 🚪 A non-host gets the layout's own answer, never a crash (`viewerHostsThisEvent`, lib/event-entitlement-client.server.ts).
   if (!(await viewerHostsThisEvent(eventId))) notFound();
+  if (await toolIsClosed(eventId, 'photos')) return <PartClosed part="photos" />;
 
   const { data: event } = await eventRowOnce(supabase, eventId, 'event_id, display_name', () =>
       supabase
@@ -1130,7 +1133,7 @@ function YouTubeDelivery({
           You stream to <em>your</em> own YouTube — from your phone or from OBS on a
           laptop — and Setnayan embeds that live broadcast on your event page, dressed in
           your colors. Viewers watching on your Setnayan landing page and viewers watching
-          on YouTube directly see the same broadcast served from YouTube&rsquo;s CDN.
+          on YouTube directly see the same broadcast, from YouTube.
         </p>
       </div>
 
@@ -1143,7 +1146,7 @@ function YouTubeDelivery({
         <DeliveryFact
           label="Audience cap"
           value="Unlimited"
-          sub="YouTube&rsquo;s CDN handles 100 or 100,000 viewers at no extra cost"
+          sub="YouTube handles 100 or 100,000 viewers at no extra cost"
         />
         <DeliveryFact
           label="Auto-archive"

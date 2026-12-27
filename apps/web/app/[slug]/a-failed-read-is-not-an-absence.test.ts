@@ -167,15 +167,18 @@ function readsOf(file: string): Read[] {
     const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
 
     // `guestRead('…', () => chain)` — thrown.  `withSchemaRetry(() => chain)` — look at what binds IT.
+    // `readWhole(() => chain)` — the same: its `error` is also said when the list did not come whole.
     let expr: ts.Node = unwrap(top);
-    const arrow = expr.parent;
-    if (arrow && ts.isArrowFunction(arrow) && arrow.body === expr && ts.isCallExpression(arrow.parent) && ts.isIdentifier(arrow.parent.expression)) {
+    for (;;) {
+      const arrow = expr.parent;
+      if (!(arrow && ts.isArrowFunction(arrow) && arrow.body === expr && ts.isCallExpression(arrow.parent) && ts.isIdentifier(arrow.parent.expression))) break;
       const callee = arrow.parent.expression.text;
       if (callee === 'guestRead') {
         out.push({ file, table, line, bound: 'guestRead', verdict: 'thrown' });
         return;
       }
-      if (callee === 'withSchemaRetry') expr = unwrap(arrow.parent);
+      if (callee !== 'withSchemaRetry' && callee !== 'readWhole') break;
+      expr = unwrap(arrow.parent);
     }
 
     /* ⚡ Started ahead (`lib/start-ahead.ts`): `const x = cond ? startAhead(Promise.resolve(chain)) : null` — the read is
@@ -286,8 +289,13 @@ test('2 · the reads this work changed decide something on failure — a throw, 
   // The public table view says "No one has been seated here yet." only of a table it read.
   const seat = src('seat/page.tsx');
   for (const name of ['assignmentsErr', 'occupantsErr']) {
-    assert.match(seat, new RegExp(`if \\(${name}\\) \\{[\\s\\S]{0,260}?return <SeatCouldNotLoad `), `seat: ${name} is not answered with "We couldn't load"`);
+    // (27 Dec 2026: the reads are asked beside the room, in `seatedAtTable` — a refused one answers null, never `[]`.)
+    assert.match(seat, new RegExp(`if \\(${name}\\) \\{\\s*console\\.error\\([^;]*\\);\\s*return null;\\s*\\}`), `seat: ${name} is not answered as unread`);
   }
+  assert.match(seat, /async function seatedAtTable\([^)]*\): Promise<string\[\] \| null>/);
+  assert.match(seat, /seated=\{await seatedAhead\}/, 'seat: the sign is handed something other than what was read');
+  // …and null is answered with "We couldn't load" before anything else the sign draws.
+  assert.match(seat, /seated: occupants,[\s\S]*?\}\) \{\s*if \(!occupants\) return <SeatCouldNotLoad /, 'seat: an unread table is not answered with "We couldn\'t load"');
   assert.ok(seat.indexOf('if (occupantsErr)') > -1 && seat.indexOf('if (occupantsErr)') < seat.indexOf('No one has been seated here yet.'), 'the "nobody seated" sentence is reached before the failed read is ruled out');
 
   // Where a page reaches `notFound()` for the event, the event came through `guestRead`.

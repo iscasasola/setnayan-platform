@@ -857,6 +857,13 @@ export function businessLine(f: { views: number | null; asked: number | null }):
 export function feeRowCopy(bill: DueFeeBill, todayPh: string): FeeDisclosure {
   const stage = feeDueStage(bill.dueOn, todayPh);
   const when = bill.dueOn ? shortDay(bill.dueOn) : null;
+  if (bill.afterEvent) {
+    return {
+      headline: bill.coupleName?.trim() ? `Booking fee · ${bill.coupleName.trim()}` : 'Booking fee',
+      detail: join([feePesos(bill.amountPhp), when ? `last day to pay ${when}` : null]),
+      tone: 'due',
+    };
+  }
   const detail =
     stage === 'overdue'
       ? join([feePesos(bill.amountPhp), when ? `overdue since ${when}` : 'overdue'])
@@ -876,7 +883,8 @@ export function feeRowCopy(bill: DueFeeBill, todayPh: string): FeeDisclosure {
  * the due date (checklist D2 X1 — the prototype drew it only when overdue, which is not what the gate does), so it
  * is said whenever a bill is on screen. Not enforced: said only once a bill is overdue, as the overdue bill always has.
  */
-export function feeLockLine(bills: readonly DueFeeBill[], todayPh: string, enforced: boolean): string | null {
+export function feeLockLine(all: readonly DueFeeBill[], todayPh: string, enforced: boolean): string | null {
+  const bills = all.filter((b) => !b.afterEvent); // registered after the event: no booking yet, so nothing is locked
   if (bills.length === 0) return null;
   if (enforced) return feeEnforcementSentence({ enforced });
   return bills.some((b) => feeDueStage(b.dueOn, todayPh) === 'overdue') ? feeEnforcementSentence({ enforced }) : null;

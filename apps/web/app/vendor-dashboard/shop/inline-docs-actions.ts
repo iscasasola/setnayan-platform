@@ -1,5 +1,6 @@
 'use server';
 
+import { shopRefusal } from '@/lib/shop-refusal';
 import { shopSaveRefused } from '@/lib/shop-save-refused';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
@@ -393,7 +394,7 @@ async function resolveEditableDraft(
     .select('application_id')
     .maybeSingle();
   if (error || !inserted) {
-    return { ok: false, error: error?.message ?? 'Could not start your application.' };
+    return { ok: false, error: shopRefusal('startApplication', error) };
   }
   const applicationId = (inserted as { application_id: string }).application_id;
   // The shop's own session starts the application; its fee is the server's to write.
@@ -988,27 +989,23 @@ export async function submitInlineForReview(
     return { ok: false, error: shopSaveRefused('shop/inline-docs-actions.ts · submit papers', updErr) };
   }
 
-  // Audit + admin fan-out — best-effort, never blocks the submit that landed.
-  await auth.supabase
-    .from('admin_audit_log')
-    .insert({
-      action: 'vendor_verification_submit',
-      target_table: 'vendor_verification_applications',
-      target_id: app.application_id,
-      before_json: { status: 'draft', verification_state: fromState },
-      after_json: {
-        status: 'pending_review',
-        // A renewal from an already-verified shop keeps its badge — record the
-        // state the profile ACTUALLY reads now, not an assumed value.
-        verification_state: flip.changed ? 'pending_review' : fromState,
-      },
-      actor_user_id: auth.userId,
-      reason: null,
-    })
-    .then(
-      () => undefined,
-      () => undefined,
-    );
+  // Audit + admin fan-out — never blocks the submit that landed. Written with the server's access, because the log
+  // takes no line from a shop's own session; the shop and the person are the ones `requireVendorId` proved.
+  const { error: logErr } = await createAdminClient().from('admin_audit_log').insert({
+    action: 'vendor_verification_submit',
+    target_table: 'vendor_verification_applications',
+    target_id: app.application_id,
+    before_json: { status: 'draft', verification_state: fromState },
+    after_json: {
+      status: 'pending_review',
+      // A renewal from an already-verified shop keeps its badge — record the
+      // state the profile ACTUALLY reads now, not an assumed value.
+      verification_state: flip.changed ? 'pending_review' : fromState,
+    },
+    actor_user_id: auth.userId,
+    reason: null,
+  });
+  if (logErr) console.error('[submitInlineForReview] could not log the submit for the admin', logErr);
   await notifyAdminsApplicationSubmitted({
     vendorProfileId: auth.vendorProfileId,
     applicationId: app.application_id,

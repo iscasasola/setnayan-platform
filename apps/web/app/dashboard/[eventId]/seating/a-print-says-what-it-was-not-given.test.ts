@@ -25,6 +25,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { PDFPage } from 'pdf-lib';
 import {
   GUEST_NAMES_NOT_GIVEN,
@@ -35,7 +36,7 @@ import {
   seatPlanWithheld,
 } from '@/lib/guest-names-not-given';
 import type { PrintDoc } from '@/lib/print-layout';
-import { PRINT_PAPER_HEADER, parsePrintPaper } from '@/lib/print-paper';
+import { PRINT_PAPER_HEADER, PAPER_EMPTY, parsePrintPaper } from '@/lib/print-paper';
 
 const EVENT = '11111111-2222-4333-8444-555555555555';
 const ANA = '00000000-0000-4000-8000-000000000101';
@@ -90,7 +91,7 @@ const state = {
 };
 const answers = (rows: () => unknown): unknown =>
   new Proxy(function () {}, {
-    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows(), error: null }) : answers(rows)),
+    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows(), error: null, count: [rows()].flat().length }) : answers(rows)),
     apply: () => answers(rows),
   });
 const USER_DB = {
@@ -104,6 +105,8 @@ const USER_DB = {
           ? state.tableRows
           : table === 'event_seat_assignments'
             ? state.seatRows
+            : table === 'guest_group_memberships'
+              ? [] // nobody is in a group: an empty list, which the server counts as 0
             : table === 'guests'
               ? state.guestRows
               : table === 'event_members'
@@ -160,13 +163,13 @@ function words(docs: readonly PrintDoc[]): string[] {
 }
 const says = (docs: readonly PrintDoc[], s: string) => words(docs).some((w) => w.includes(s));
 
-async function call(route: 'export' | 'caterer', query: string): Promise<{ status: number; body: string; how: string | null }> {
-  const { GET } = route === 'export' ? await import('./export/route') : await import('./caterer/route');
+async function call(route: 'export' | 'caterer' | 'print', query: string): Promise<{ status: number; body: string; how: string | null; empty: string | null }> {
+  const { GET } = route === 'export' ? await import('./export/route') : route === 'print' ? await import('./print/route') : await import('./caterer/route');
   state.docs = [];
   state.words = [];
   const res = await GET(new Request(`https://x.test/dashboard/${EVENT}/seating/${route}${query}`), { params: Promise.resolve({ eventId: EVENT }) });
   const type = res.headers.get('content-type') ?? '';
-  return { status: res.status, body: type.includes('pdf') ? '' : await res.text(), how: parsePrintPaper(res.headers.get(PRINT_PAPER_HEADER))?.how ?? null };
+  return { status: res.status, body: type.includes('pdf') ? '' : await res.text(), how: parsePrintPaper(res.headers.get(PRINT_PAPER_HEADER))?.how ?? null, empty: parsePrintPaper(res.headers.get(PRINT_PAPER_HEADER))?.empty ?? null };
 }
 /** d's helper: the seat plan, not the guest list — their guest read is zero rows. */
 const asSeatHelper = () => Object.assign(state, { member: 'coordinator', perms: SEAT_ONLY, guestRows: [], tableRows: TABLES, seatRows: SEATS });
@@ -243,4 +246,32 @@ test('e · the caterer’s sheet for a helper not given the seat plan: meals cou
   assert.ok(couple.body.includes('Sampaguita') && !couple.body.includes(SEAT_PLAN_NOT_GIVEN), 'the couple’s caterer sheet changed');
   const coupleCsv = await call('caterer', '?format=csv');
   assert.match(coupleCsv.body, /Ana Abad,Sampaguita/, 'the couple’s spreadsheet lost a table');
+});
+
+test('f · a sheet that is nothing but the seat plan: not made for a helper not given it, and the answer says why', async () => {
+  const SHEETS = [['print', ''], ['print', '?format=pdf'], ['print', '?chart=table&format=pdf'], ['print', '?sheet=blank&format=pdf'], ['export', '']] as const;
+  asListHelper();
+  for (const [route, query] of SHEETS) {
+    const r = await call(route, query);
+    assert.deepEqual([r.status, r.body], [403, SEAT_PLAN_NOT_GIVEN], `${route}${query}`);
+    // Its picture on the Prints screen: an empty paper with the same reason, and no door to a seat plan they cannot open.
+    const p = await call(route, `${query ? `${query.replace('&format=pdf', '').replace('?format=pdf', '')}` : ''}`.replace(/^$/, '?') + '&format=preview');
+    assert.deepEqual([p.status, p.empty], [200, 'not-given'], `${route}${query} preview`);
+  }
+  assert.deepEqual([PAPER_EMPTY['not-given'].title, PAPER_EMPTY['not-given'].door], [SEAT_PLAN_NOT_GIVEN, null]);
+  asSeatHelper();
+  for (const [route, query] of SHEETS) assert.equal((await call(route, query)).status, 200, `the seat plan WAS given: ${route}${query}`);
+});
+
+test('g · the guest list file of somebody not given the seat plan has no Table column, so uploading it moves no seat', async () => {
+  const { guestListWorkbook } = await import('@/lib/guest-export-workbook');
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load((await guestListWorkbook(ROWS as never, { hasSides: true, roleNames: undefined, tableByGuest: null, tables: null, seatPlanNotGiven: true } as never)) as never);
+  const all = JSON.stringify(wb.worksheets.map((w) => w.getSheetValues()));
+  assert.ok(all.includes(SEAT_PLAN_NOT_GIVEN) && !all.includes("couldn't read your seat plan"), 'the file does not say why it has no tables');
+  const headings = JSON.stringify(wb.getWorksheet('Guests')!.getRow(1).values);
+  assert.ok(headings.includes('First name') && !headings.includes('"Table"'), headings);
+  const route = readFileSync(new URL('../guests/export/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /if \(!seatPlanNotGiven && assignmentsRead\.measured && tablesRead\.measured\) \{/);
 });

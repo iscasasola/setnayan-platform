@@ -379,7 +379,7 @@ export function buildEventToday(i: {
   /* ── What the board under the list used to say, as rows (owner 1 Dec 2026, simpler event dashboard: the board
         leaves Today; its to-dos stay here) — each from the widget's own read, each gone once done. ── */
   const g = control.guests && control.guests !== 'unread' ? control.guests : null;
-  if (g && g.toInvite > 0 && !rows.some((r) => r.key === 'setup:invite')) {
+  if (g && g.sendsInvites !== false && g.toInvite > 0 && !rows.some((r) => r.key === 'setup:invite')) {
     const href = `/dashboard/${e}/guests/send`;
     rows.push({
       key: 'setup:send-invites',

@@ -31,6 +31,7 @@ import {
   withArea,
   type ModeratorPermissions,
 } from './delegate-areas';
+import { areaCells } from './people-with-access';
 
 /** What the couple's invite door actually writes for a ninong today. */
 const INVITED_HOST: ModeratorPermissions = {
@@ -124,7 +125,16 @@ test('a coordinator row — which already has a map — is untouched in every ot
   assert.equal(after.seat_plan, 'view', 'nor may she lose the one line she was given');
 });
 
-test('materialising writes every area down, and writes down what was already true', () => {
+test('a part nobody named stays unnamed when another part changes', () => {
+  const after = withArea(COORDINATOR, 'photos', 'view');
+  assert.deepEqual(after.areas, { seat_plan: 'view', photos: 'view' }, '"not set" must never be saved as an Off');
+  const cells = areaCells(after);
+  assert.equal(cells.find((c) => c.area === 'vendors')?.unset, true, 'the screen says "Not set", not Off');
+  const off = areaCells(withArea(after, 'vendors', null)).find((c) => c.area === 'vendors');
+  assert.deepEqual([off?.choice, off?.unset ?? false], ['off', false], 'an Off a host picked is an Off');
+});
+
+test('materialising a row with no map writes every area down, and writes down what was already true', () => {
   const map = materializeAreas(INVITED_HOST);
   assert.deepEqual(
     Object.keys(map).sort(),

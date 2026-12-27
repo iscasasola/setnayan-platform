@@ -47,9 +47,17 @@ export function supplierInquiryBody(
      * "no date yet" (walk 13 Nov 2026: a birthday with one candidate told the supplier it had no date).
      */
     candidateDays?: string | null;
+    /** 🕰 The event is over (`eventIsOver`): it says so, and never that it is still being planned. */
+    over?: boolean;
   } = {},
 ): string {
   const { eventWord, register } = profile.terminology;
+  if (opts.over) {
+    return register === 'solemn'
+      ? `Hello. Our ${eventWord} has already taken place. We would like to ask about your availability and rates. Thank you.`
+      : `Hi! Our ${eventWord} has already taken place, and we'd like to ask about your availability. ` +
+          "Could you share your rates and what's included?";
+  }
   const candidates = opts.candidateDays?.trim() || null;
   const undated = opts.dated === false && !candidates;
   if (opts.dated === false && candidates) {

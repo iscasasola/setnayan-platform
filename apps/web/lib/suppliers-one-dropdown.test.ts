@@ -33,7 +33,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { BUDGET_BUILD_TABS } from './budget-build';
-import { SUPPLIERS_MODES, SUPPLIERS_MODE_TAB, suppliersModeOfTab } from './suppliers-shell';
+import { SUPPLIERS_MODES, SUPPLIERS_MODE_TAB, suppliersModeOfTab, suppliersOpeningTab } from './suppliers-shell';
 
 const V = join(process.cwd(), 'app', 'dashboard', '[eventId]', 'vendors');
 const read = (...p: string[]) => stripComments(readFileSync(join(...p), 'utf8'));
@@ -72,7 +72,10 @@ test('2 · Builds left ⚙ — the saved builds are Sets on My list; the tab ope
   assert.doesNotMatch(rows, /Plan and compare builds|goToBuildTab\('build'\)/, '⚙ points at a Build body that is gone');
   const page = read(V, 'page.tsx');
   // No `?tab=` opens Find (README Q1, the drawing's choice).
-  assert.match(page, /\? \(sp\.tab as BudgetBuildTab\)\s*: SUPPLIERS_MODE_TAB\.find;/, 'the page no longer opens on Find');
+  // The one exception: while hosts can still name who worked the event, a bare open lands on My list, where that is.
+  assert.match(page, /const initialTab = suppliersOpeningTab\(\{/, 'the page picks its opening tab some other way');
+  assert.equal(suppliersOpeningTab({ named: null, asksFind: false, addsOpen: false }), SUPPLIERS_MODE_TAB.find, 'the page no longer opens on Find');
+  assert.equal(suppliersOpeningTab({ named: null, asksFind: true, addsOpen: true }), SUPPLIERS_MODE_TAB.find, 'an address that asks for Find opens elsewhere');
   assert.doesNotMatch(page, /buildLine=|buildSettingsLine/, 'the ⚙ Builds row came back');
   assert.match(page, /setsSlot=\{/, 'Sets ▾ left My list');
 });

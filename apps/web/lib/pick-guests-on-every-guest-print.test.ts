@@ -103,7 +103,7 @@ test('1 · the picked file is the all-guests file narrowed to exactly the ticked
 /* ── stand-ins: the database and the session, nothing else ── */
 const answers = (rows: unknown): unknown =>
   new Proxy(function () {}, {
-    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows, error: null }) : answers(rows)),
+    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows, error: null, count: [rows].flat().length }) : answers(rows)),
     apply: () => answers(rows),
   });
 const ADMIN = { from: (table: string) => (table === 'guests' ? answers(ROWS) : answers(null)) };
@@ -120,6 +120,8 @@ const USER_DB = {
           ? SEAT.tables
           : table === 'event_seat_assignments'
             ? SEAT.assignments
+            : table === 'guest_group_memberships'
+              ? [] // nobody is in a group: an empty list, which the server counts as 0
             : table === 'guests'
               ? ROWS
               : null,
@@ -134,7 +136,7 @@ const state = { ownsPro: true, drawnCards: [] as string[], drawnDocs: 0 };
     'client-only': {},
     '@/lib/supabase/server': { createClient: async () => USER_DB },
     '@/lib/supabase/admin': { createAdminClient: () => ADMIN },
-    '@/lib/host-gate': { getHostUserId: async () => 'host' },
+    '@/lib/host-gate': { getHostUserId: async () => 'host', maySendInvitations: async () => true, mayHandOutGuestCodes: async () => true, mayLookAtPart: async () => true, mayChangePart: async () => true, INVITATIONS_SENT_BY: '' },
     '@/lib/request-platform': { isStoreShellRequest: async () => false },
     '@/lib/qr': { renderStyledUrlQrPng: async () => Buffer.from('png'), renderStyledUrlQrSvg: async () => '<svg/>' },
     '@/lib/qr-look.server': { QR_LOOK_COLUMNS: 'qr_style', resolveEventQrLook: async () => ({ shape: 'square' }) },

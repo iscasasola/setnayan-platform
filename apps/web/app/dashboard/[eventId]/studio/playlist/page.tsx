@@ -26,6 +26,8 @@
  * moment a Music vendor locks.
  */
 
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
@@ -65,6 +67,7 @@ export default async function PlaylistPage({ params }: Props) {
 
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+  if (await toolIsClosed(eventId, 'schedule')) return <PartClosed part="schedule" />;
 
   // Fetch event + booked Music vendor (if any) in parallel with picks.
   // Music vendor detection: scan event_vendors for confirmed bookings

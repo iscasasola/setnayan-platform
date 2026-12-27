@@ -70,6 +70,7 @@ const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8');
 
 const SHARED_GATE = 'lib/slug-access.ts';
+const ONE_ANSWER = 'lib/events.ts';
 const CACHED_TWIN = join('app', '[slug]', '_lib', 'loaders.ts');
 const PAGE = join('app', '[slug]', 'page.tsx');
 
@@ -245,24 +246,23 @@ test('NO event_members read asks for member_type and then never compares it', ()
 
 // ── THE POSITIVE PINS ───────────────────────────────────────────────────────
 
-test('both shared host reads FILTER on member_type, not merely select it', () => {
+test('the shared host read FILTERS on member_type, not merely selects it', () => {
   const filter = ".in('member_type', [...HOST_MEMBER_TYPES])";
-  const found = [SHARED_GATE, CACHED_TWIN].map((f) => count(read(f), filter));
-  assert.deepEqual(
-    found,
-    [1, 1],
-    `each of ${SHARED_GATE} and ${CACHED_TWIN} must filter event_members on ` +
+  assert.equal(
+    count(read(ONE_ANSWER), filter),
+    1,
+    `${ONE_ANSWER} must filter event_members on ` +
       'HOST_MEMBER_TYPES. A read that selects member_type without comparing it ' +
       'treats a QR-scan guest as a host — the bug host-scope.ts was written to kill.',
   );
 });
 
-test('both shared host reads import the ONE definition, never a retyped literal', () => {
+test('both shared gates ask the ONE answer, and it imports the ONE definition', () => {
+  assert.match(read(ONE_ANSWER), /import\s*\{[^}]*HOST_MEMBER_TYPES/);
   for (const file of [SHARED_GATE, CACHED_TWIN]) {
-    assert.ok(
-      /import\s*\{[^}]*HOST_MEMBER_TYPES/.test(read(file)),
-      `${file} must import HOST_MEMBER_TYPES rather than retype 'couple'/'coordinator'`,
-    );
+    const src = stripComments(read(file));
+    assert.match(src, /import\s*\{[^}]*standingOnEvent[^}]*\} from '@\/lib\/events'/, file);
+    assert.match(src, /opensTheHostsPages\(createClient, eventId, await /, file);
   }
 });
 

@@ -1,5 +1,3 @@
-import { isHostMemberType } from '@/app/[slug]/_lib/host-scope';
-
 /**
  * lib/pabuya-recognition-rule.ts — DOES THIS CELEBRATION RECOGNISE THE READER?
  * The decision, alone. PURE: no I/O, no `server-only`, so a test EXECUTES it.
@@ -37,7 +35,7 @@ export type RecognitionFacts = {
   /**
    * Does the platform already consider this user a HOST of this event?
    *
-   * ⚠ NOT a `Boolean(row)`. This is the answer from `userHostsEvent` — the
+   * ⚠ NOT a `Boolean(row)`. This is the answer from `standingOnEvent` — the
    * shared definition the dashboard and the QR route already use, which
    * requires an `event_members` couple row OR an `event_moderators` row that is
    * ACCEPTED, not removed, and in a primary host role. Passing that decision in
@@ -52,10 +50,9 @@ export type RecognitionFacts = {
  * THREE arms (the third added 2026-09-17 by owner ruling):
  *   · a guest session for THIS event — she opened her own invitation link or
  *     scanned her QR on this device; or
- *   · a signed-in member whose `event_members` type is a HOST type
- *     (couple · coordinator); or
- *   · a user the platform already calls a host of this event — which is how an
- *     accepted MODERATOR is recognised on their own celebration.
+ *   · a signed-in member whose `event_members` type is `couple`; or
+ *   · a user the platform already calls a host of this event (`standingOnEvent`):
+ *     a co-host, a parent, the hosts' working coordinator.
  *
  * ⚠ Somebody the couple forwarded the link to is a PASSER-BY, deliberately.
  * Holding the link is how a relative abroad reaches the page at all; it is not
@@ -67,8 +64,8 @@ export function viewerIsRecognised(facts: RecognitionFacts): boolean {
   if (facts.guestSessionEventId !== null && facts.guestSessionEventId === facts.eventId) {
     return true;
   }
-  // An `event_members` host row: couple or coordinator.
-  if (isHostMemberType(facts.memberType)) return true;
+  // The couple's own membership. A `coordinator` one is every other seat's: what the seat opens is `hostsEvent`.
+  if (facts.memberType === 'couple') return true;
   /*
     ⚖ OWNER RULING 2026-09-17 — AN ACCEPTED MODERATOR IS A CO-HOST AND IS
     RECOGNISED ON THEIR OWN CELEBRATION.

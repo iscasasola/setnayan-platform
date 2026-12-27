@@ -114,7 +114,9 @@ test('the rename writes who named the table, and refuses a name another table sh
   const actions = read('app/dashboard/[eventId]/seating/actions.ts');
   assert.match(actions, /label_is_auto: typed\.length === 0/);
   assert.match(actions, /hostNameClash\(tableId, typed, names\)/);
-  assert.match(actions, /renameWrites\(own, typed, names\.get\(tableId\)\) === 'none'\) return;/, 'an unchanged name writes nothing on the server');
+  assert.match(actions, /renameWrites\(own, typed, shown\) === 'none'\) return;/, 'an unchanged name writes nothing on the server');
+  assert.match(actions, /const shown = typeof shownRaw === 'string' && shownRaw\.length > 0 \? shownRaw : names\.get\(tableId\);/, 'the server judges "unchanged" by the name the host was looking at');
+  assert.match(read('app/dashboard/[eventId]/seating/_components/seating-editor.tsx'), /fd\.set\('shown', shownNames\.get\(tableId\) \?\? ''\);/, 'the editor says which name it showed');
   assert.match(actions, /label_is_auto: isDefaultTableLabel\(trimmed\)/, 'a new table typed by the host keeps its name');
 });
 

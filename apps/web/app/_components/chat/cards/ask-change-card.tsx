@@ -25,6 +25,7 @@ import { patchPlus } from '@/lib/chat-plus-store';
 import { askForAChange, askNoteWithPart, askPartWords, ASK_SUBJECT_WORD, type AskPart, type AskSubject } from '@/lib/chat-cards';
 import { QuoteCardLines, type QuoteCardLine } from '@/app/_components/quote-card-lines';
 import { QuoteTermsLine } from './quote-terms-line';
+import { useChatReadOnly } from '../chat-read-only';
 import { ChatStepCard, type ChatCardStep } from '../chat-step-card';
 import { answerChangeAskFromChat, askForAChangeFromChat, loadChangeAsks, type ChangeAskRow } from './card-calls';
 import { CouldNotLoad, EqualRow, KindCard, Loading, Problem, type Read } from './card-bits';
@@ -53,6 +54,7 @@ export function AskChangeDoor({
   returnPath: string;
 }) {
   const offered: AskSubject[] = (formId ? ['form'] : ['quote', 'plan']).filter((s) => askForAChange({ readerIsSupplier: false, locked: locks[s as AskSubject] === true, supplierName }).show) as AskSubject[];
+  const readOnly = useChatReadOnly();
   const [part, setPart] = useState<AskPart | null>(null);
   const [sent, setSent] = useState(false);
   const quoteOpen = offered.includes('quote');
@@ -61,10 +63,12 @@ export function AskChangeDoor({
   // 📜 Terms at Accept (Unichat part H2): the quote's own terms sit under its lines, above the Accept, on every face.
   const lineList = lines ? (
     <>
-      <QuoteCardLines items={lines} onAsk={quoteOpen && !part && !sent ? (name) => setPart({ subject: 'quote', name }) : undefined} />
+      <QuoteCardLines items={lines} onAsk={quoteOpen && !readOnly && !part && !sent ? (name) => setPart({ subject: 'quote', name }) : undefined} />
       {proposalId ? <QuoteTermsLine proposalId={proposalId} supplierName={supplierName} /> : null}
     </>
   ) : null;
+  // 👀 A reader sees the lines; nothing here opens an ask.
+  if (readOnly) return lineList;
   if (offered.length === 0) {
     return (
       <>
@@ -154,7 +158,7 @@ function AskSteps({
           <p className="text-[13px] text-ink/60" data-ask-part-attached={part.subject}>
             About · {askPartWords(part)}
           </p>
-          <TypedRow name="Note" long value={note} empty="Add" placeholder="A short note" maxLength={900} openAsk={1} onType={setNote} onKeep={(v) => setNote(v)} />
+          <TypedRow name="Note" long value={note} empty="Add" placeholder="A short note" maxLength={900} openNow onType={setNote} onKeep={(v) => setNote(v)} />
           <Problem text={problem} />
         </div>
       ),

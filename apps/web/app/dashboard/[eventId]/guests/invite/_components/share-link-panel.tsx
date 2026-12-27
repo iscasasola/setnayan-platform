@@ -6,6 +6,7 @@ import { QR_LOOK_COLUMNS, qrLookFromRow } from '@/lib/qr-look.server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
+import { INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { sharedJoinLinkState, sharedJoinUrl } from '@/lib/shared-join-link';
@@ -43,12 +44,9 @@ import { ownsHubGate } from '@/lib/hub-parts';
  * found"), the "not ready" notice names the real reason, the Pro looks are
  * offered only on weddings, and a zero-row save says it did not save.
  *
- * 🔒 THE COUPLE CHECK TRAVELS WITH IT. The invite page is couple-only — anyone
- * else is sent back to the dashboard. The guest list is not necessarily
- * couple-only, and this panel holds REGENERATE, which kills the current link and
- * every printed QR. So it asks for itself, and a non-couple viewer gets a note —
- * never the button. It returns rather than redirects: a panel must not throw the
- * host off the page it sits in.
+ * 🔒 IT ASKS FOR ITSELF. Whoever may send invitations (`maySendInvitations`) gets the link; anybody else a note. REGENERATE
+ * kills the current link and every printed QR: it stays the hosts' own, so the button is drawn for them only. It returns
+ * rather than redirects: a panel must not throw the host off the page it sits in.
  */
 export async function ShareLinkPanel({
   eventId,
@@ -57,19 +55,22 @@ export async function ShareLinkPanel({
 }) {
   const user = await getCurrentUser();
   const supabase = await createClient();
-  const { data: membership } = user
-    ? await supabase
-        .from('event_members')
-        .select('member_type')
-        .eq('event_id', eventId)
-        .eq('user_id', user.id)
-        .eq('member_type', 'couple')
-        .maybeSingle()
-    : { data: null };
-  if (!membership) {
+  const [{ data: membership }, maySend] = user
+    ? await Promise.all([
+        supabase
+          .from('event_members')
+          .select('member_type')
+          .eq('event_id', eventId)
+          .eq('user_id', user.id)
+          .eq('member_type', 'couple')
+          .maybeSingle(),
+        maySendInvitations(eventId),
+      ])
+    : ([{ data: null }, false] as const);
+  if (!membership && !maySend) {
     return (
       <div className="mt-6 rounded-xl border border-ink/10 bg-ink/[0.02] p-6 text-center text-sm text-ink/70">
-        Only the couple can share the invite link.
+        {INVITATIONS_SENT_BY}
       </div>
     );
   }
@@ -102,7 +103,8 @@ export async function ShareLinkPanel({
   const liveTheme = resolveInviteTheme({ saved: lookRow?.invite_theme ?? null, ownsPro: ownsStyle });
 
   const [tokenRes, pendingRes, eventRes, askRes] = await Promise.all([
-    supabase
+    // The hosts' own client reads the token; whoever sends for them is let through by the question above.
+    (membership ? supabase : lookAdmin)
       .from('event_join_tokens')
       .select('token, revoked_at, expires_at')
       .eq('event_id', eventId)
@@ -264,13 +266,15 @@ export async function ShareLinkPanel({
                   <CopyButton value={groupMessage} label="Copy message" copiedLabel="Copied ✓" />
                 </div>
               ) : null}
-              <div className="border-t border-ink/10 pt-3">
-                <RegenerateQrButton eventId={eventId} />
-                <p className="mt-1.5 text-xs leading-relaxed text-ink/45">
-                  Shared the link too widely, or want to shut off an old printed QR? Regenerate to
-                  get a fresh one — the previous link stops working.
-                </p>
-              </div>
+              {membership ? (
+                <div className="border-t border-ink/10 pt-3">
+                  <RegenerateQrButton eventId={eventId} />
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink/45">
+                    Shared the link too widely, or want to shut off an old printed QR? Regenerate to
+                    get a fresh one — the previous link stops working.
+                  </p>
+                </div>
+              ) : null}
             </div>
         </div>
       ) : (

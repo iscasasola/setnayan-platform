@@ -43,6 +43,10 @@ const SKIP = new Set(['node_modules', '.next', '.turbo', 'dist', 'build']);
 const GATED: Record<string, { load: number; apply: number; answersFailure: boolean }> = {
   'lib/guest-live-gallery.ts': { load: 1, apply: 1, answersFailure: true },
   'lib/guest-stories.ts': { load: 1, apply: 3, answersFailure: false },
+  // One shot of the page, asked for again (app/api/papic/my-shots-save): the picture, and a video before its still.
+  'lib/fresh-shot-address.server.ts': { load: 1, apply: 2, answersFailure: true },
+  // What "Save all" counts and saves: each one through the gate, in the size it is given.
+  'lib/guest-save-all.server.ts': { load: 1, apply: 1, answersFailure: true },
   'app/papic/me/[token]/download/route.ts': { load: 1, apply: 1, answersFailure: true },
   'app/papic/me/[token]/photo/route.ts': { load: 1, apply: 1, answersFailure: true },
 };
@@ -52,10 +56,10 @@ const GATED: Record<string, { load: number; apply: number; answersFailure: boole
  * reason, because a bare allowlist is a bill nobody re-reads.
  */
 const NOT_A_GUEST_READ: Record<string, string> = {
+  'lib/guest-photo-seen.server.ts':
+    "writes when a guest opened a photo already on their screen (photo_tags.seen_at): reads no row and no key",
   'app/dashboard/[eventId]/memories/photo-tag-actions.ts':
     "the host's and coordinator's own tag editor (memoriesManagerRole proved first): reads photo_tags rows and guest names, never a capture's image or key",
-  'lib/papic-gallery.ts':
-    "the COUPLE's own studio gallery — ruling 1 keeps the couple's album unblurred",
   'lib/life-story-moment-graph.ts':
     "own celebrations only (event_members.member_type = 'couple'); attended events are Phase 1.5",
   'lib/alaala-wall-data.ts':

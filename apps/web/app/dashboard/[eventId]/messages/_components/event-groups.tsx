@@ -111,7 +111,7 @@ export function GroupsList({
           {rows.map((g) => {
             const left = g.left_at !== null;
             const Icon = g.group_kind === 'general' ? Users : Hash;
-            const preview = left ? 'You left this chat' : groupListPreview(g);
+            const preview = left ? 'You’re no longer in this chat' : groupListPreview(g);
             return (
               <li key={g.thread_id}>
                 <Link

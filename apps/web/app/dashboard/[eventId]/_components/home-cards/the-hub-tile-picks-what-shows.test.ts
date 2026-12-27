@@ -16,7 +16,7 @@
  *   4 · A press inside the sheet (portalled to <body>, but still inside the tile in React's tree) never swipes the tile.
  *
  * SABOTAGE (seen red, then restored): the hub-next face back on `/launch?stage=` (1 red) · the part switches put back
- * in the body (3 red) · the rows put back behind a PickMenu (3 red) · the action without `requireHostMembershipOrThrow` (3 red) · Home's stage reading the date
+ * in the body (3 red) · the rows put back behind a PickMenu (3 red) · the action without `requireActingSeatOrThrow` (3 red) · Home's stage reading the date
  * only (3 red) · the `outside(e)` check removed from the tile's pointer handler (4 red).
  *
  * RE-AIMED 1 Dec 2026 (owner, *"Approve it"* on the simpler event dashboard — drawing
@@ -97,7 +97,7 @@ test('3 · the sheet is four stage rows, one choice, written by the shipped setL
   assert.doesNotMatch(body, /HubPartsSwitches|HubDraftToolbar|hubDraftAction|role="switch"/, 'parts are back in the sheet — they stay in the Maker');
   const action = read('_components/home-cards/hub-pick-actions.ts');
   assert.match(action, /^'use server';/, 'the read is not a server action');
-  assert.match(action, /await requireHostMembershipOrThrow\(eventId\)/, 'the read is not hosts-only');
+  assert.match(action, /if \(!\(await mayChangePart\(eventId, 'invitations'\)/, 'the read does not ask what the write asks');
   assert.match(action, /pinned: manualLaunchPhase\(e\.launch_mode, e\.manual_phase\)/, 'the read does not know the pin');
   assert.doesNotMatch(action, /loadHubDraftBarData/, 'the tap\'s server action reads the view switch');
   assert.doesNotMatch(read('page.tsx'), /readHomeHubPick|HubDraftDock/, 'Home reads the sheet, or draws an Apply bar, on every view');

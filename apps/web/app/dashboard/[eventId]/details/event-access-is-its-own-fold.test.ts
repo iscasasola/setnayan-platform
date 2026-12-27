@@ -34,6 +34,7 @@ import {
   accessGroupOf,
   areaCells,
   coordinatorHasHostAccess,
+  coordinatorSwitchIsOn,
   coordinatorSwitchWrites,
   type PersonRow,
 } from '@/lib/people-with-access';
@@ -113,13 +114,20 @@ test('the coordinator is ONE switch on the same per-area grant — YES by defaul
   const off = coordinatorSwitchWrites(fresh, false);
   assert.deepEqual(
     off.map((w) => `${w.area}:${w.choice}`),
-    ['guest_list:off', 'seat_plan:off', 'schedule:off', 'vendors:off', 'mood_board:view', 'budget:off', 'payments:off'],
+    ['guest_list:off', 'seat_plan:off', 'schedule:off', 'vendors:off', 'mood_board:view', 'budget:off', 'payments:off', 'photos:off'],
   );
   const allOff = fresh.map((c) => {
     const lowest = c.choices ? (c.choices.includes('off') ? ('off' as const) : ('view' as const)) : c.choice;
     return { ...c, choice: lowest };
   });
   assert.equal(coordinatorHasHostAccess(allOff), false);
+  // The switch the hosts see says Off only when the whole of it is off: one closed part leaves it On.
+  assert.equal(coordinatorSwitchIsOn(fresh), true);
+  assert.equal(coordinatorSwitchIsOn(allOff), false);
+  assert.equal(coordinatorSwitchIsOn(fresh.map((c) => (c.area === 'vendors' ? { ...c, choice: 'off' as const } : c))), true);
+  // …and pressing it Off answers the parts nobody had set.
+  assert.deepEqual(coordinatorSwitchWrites(areaCells({ edit_all: false, checkout: false, invite_hosts: false, remove_hosts: false, areas: { vendors: 'view' } }), false).map((w) => w.area),
+    ['guest_list', 'seat_plan', 'schedule', 'vendors', 'budget', 'payments', 'photos']);
   assert.deepEqual(
     coordinatorSwitchWrites(allOff, true).map((w) => `${w.area}:${w.choice}`),
     ['guest_list:edit', 'seat_plan:edit', 'schedule:edit', 'vendors:edit', 'mood_board:edit', 'budget:view', 'payments:view'],

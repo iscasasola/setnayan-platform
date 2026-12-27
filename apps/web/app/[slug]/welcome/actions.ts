@@ -231,6 +231,7 @@ export async function abandonPlusOneInvite(
 ): Promise<void> {
   // "This isn't me — I scanned the wrong code". Clear THIS event's pass so no row
   // is mutated (a pass for another event stays), then drop them on the public landing.
-  await clearGuestSession({ slug });
+  // `notMe`: they are not that guest, so nothing of that guest's may follow from this press.
+  await clearGuestSession({ slug, notMe: true });
   redirect(`/${slug}`);
 }

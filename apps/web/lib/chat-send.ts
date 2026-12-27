@@ -42,6 +42,7 @@ import {
 import { CHAT_PRIVATE_RECIPIENT_COLUMN, CHAT_PRIVATE_RECIPIENTS_COLUMN, PRIVATE_WORDS_ONLY_MESSAGE } from './chat-private';
 import type { ChatSentAs } from './chat-sent-as';
 import { voiceLength } from './chat-message-extras';
+import { CHAT_IS_READ_ONLY, mayWriteInChat } from './chat-write-right';
 
 /**
  * The allowlist and the size ceilings now live in `lib/chat-attachment-limits.ts`
@@ -114,6 +115,7 @@ export type SendMessageError =
   | 'thread_not_found'
   | 'not_member'
   | 'declined'
+  | 'read_only'
   | 'followup_used'
   | 'not_accepted'
   | 'tier_free'
@@ -267,6 +269,10 @@ export async function sendChatMessageCore(
     });
     return shopPeople;
   };
+  // 👀 A view-only helper reads this chat and does not write in it — said in words; the insert refuses it too.
+  if (!(await mayWriteInChat(supabase, thread.thread_id))) {
+    return { ok: false, code: 'read_only', message: CHAT_IS_READ_ONLY };
+  }
   let senderRole: 'couple' | 'vendor';
   let senderIsCoordinator = false;
   const asSide = input.asSide ?? null;

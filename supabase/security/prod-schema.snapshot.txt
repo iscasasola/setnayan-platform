@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2165
-# tables: 594
-# columns: 7064
-# notnull: 4248
+# ledger: 2211
+# tables: 601
+# columns: 7128
+# notnull: 4277
 [ledger]
 20260512000000
 20260513000000
@@ -2172,11 +2172,57 @@
 20271401202636
 20271401975584
 20271402568674
+20271402836021
+20271403082714
 20271403190852
 20271403211000
 20271403505218
 20271403560427
 20271403590418
+20271403602277
+20271403608614
+20271403615161
+20271403650233
+20271403913278
+20271404008570
+20271404454332
+20271404611873
+20271405118263
+20271405302741
+20271405388127
+20271406046089
+20271406271849
+20271406574265
+20271406933718
+20271406978189
+20271407231904
+20271407312786
+20271407405318
+20271407498237
+20271407514620
+20271407538216
+20271408058269
+20271408214673
+20271408391257
+20271408397215
+20271408402963
+20271408419736
+20271408436528
+20271409359487
+20271409412067
+20271409478336
+20271409491853
+20271409498217
+20271409903936
+20271410195659
+20271410361071
+20271410469023
+20271410869045
+20271411420454
+20271411591495
+20271412373451
+20271413244138
+20271413512609
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2487,6 +2533,7 @@ booking_fee_charges.source
 booking_fee_charges.status
 booking_fee_charges.updated_at
 booking_fee_charges.vendor_profile_id
+booking_fee_charges.work_credit_id
 booking_fee_disputes.charge_id
 booking_fee_disputes.created_at
 booking_fee_disputes.decided_at
@@ -3465,6 +3512,11 @@ event_editorial.status
 event_editorial.story_version_at
 event_editorial.unlocked_for_couple_at
 event_editorial.updated_at
+event_egift_method_stamps.added_at
+event_egift_method_stamps.added_by_user_id
+event_egift_method_stamps.changed_at
+event_egift_method_stamps.changed_by_user_id
+event_egift_method_stamps.egift_method_id
 event_egift_methods.account_name
 event_egift_methods.created_at
 event_egift_methods.created_by_user_id
@@ -3695,6 +3747,7 @@ event_moderators.created_at
 event_moderators.display_label
 event_moderators.event_id
 event_moderators.guest_id
+event_moderators.hosts_changed_at
 event_moderators.invitation_email
 event_moderators.invitation_expires_at
 event_moderators.invitation_phone
@@ -4153,6 +4206,7 @@ event_vendor_packages.created_at
 event_vendor_packages.customizations_json
 event_vendor_packages.event_id
 event_vendor_packages.locked_at
+event_vendor_packages.main_line_before
 event_vendor_packages.package_id
 event_vendor_packages.primary_event_vendor_id
 event_vendor_packages.released_at
@@ -4325,6 +4379,7 @@ event_vendors.updated_at
 event_vendors.vendor_id
 event_vendors.vendor_name
 event_vendors.voided_by_fraud
+event_vendors.work_credit_id
 event_vendors.workspace_status
 event_walkthrough_zones.created_at
 event_walkthrough_zones.duration_seconds
@@ -4352,6 +4407,34 @@ event_wish_items.public_id
 event_wish_items.sort_order
 event_wish_items.updated_at
 event_wish_items.wish_item_id
+event_work_credit_bookings.booked_at
+event_work_credit_bookings.credit_id
+event_work_credit_bookings.event_vendor_id
+event_work_credit_bookings.gift_codes
+event_work_credit_bookings.held_up
+event_work_credit_bookings.met_at
+event_work_credit_bookings.met_by
+event_work_credit_bookings.pay_by
+event_work_credit_bookings.price_centavos
+event_work_credit_bookings.price_confirmed_at
+event_work_credit_bookings.price_confirmed_by
+event_work_credit_bookings.price_doubt_at
+event_work_credit_bookings.price_doubt_note
+event_work_credit_bookings.price_from
+event_work_credit_bookings.price_set_at
+event_work_credit_bookings.yes_at
+event_work_credit_bookings.yes_by
+event_work_credit_looks.credit_id
+event_work_credit_looks.looked_at
+event_work_credits.answered_at
+event_work_credits.answered_by
+event_work_credits.asked_at
+event_work_credits.asked_by
+event_work_credits.credit_id
+event_work_credits.event_id
+event_work_credits.review_opened_at
+event_work_credits.status
+event_work_credits.vendor_profile_id
 events.adaptive_pricing_mode
 events.anchor_date
 events.anchor_kind
@@ -5812,6 +5895,7 @@ papic_guest_captures.faceblock_baked_at
 papic_guest_captures.faceblock_faces_found
 papic_guest_captures.full_res_drop_deferred_at
 papic_guest_captures.full_res_dropped_at
+papic_guest_captures.guest_deleted_at
 papic_guest_captures.guest_id
 papic_guest_captures.hidden_at
 papic_guest_captures.id
@@ -5960,6 +6044,7 @@ papic_photos.geo_accuracy_m
 papic_photos.geo_lat
 papic_photos.geo_lon
 papic_photos.geo_unavailable
+papic_photos.guest_deleted_at
 papic_photos.height_px
 papic_photos.hidden_at
 papic_photos.id
@@ -6263,6 +6348,7 @@ photo_tags.guest_id
 photo_tags.id
 photo_tags.removed_at
 photo_tags.removed_by
+photo_tags.seen_at
 photo_tags.source
 photo_tags.source_id
 photo_tags.source_table
@@ -7198,6 +7284,16 @@ supplier_scan_settings.stub_line
 supplier_scan_settings.updated_at
 supplier_scan_settings.updated_by_user_id
 supplier_scan_settings.vendor_profile_id
+supplier_shot_cameras.created_at
+supplier_shot_cameras.event_id
+supplier_shot_cameras.seat_id
+supplier_shot_cameras.user_id
+supplier_shot_cameras.vendor_profile_id
+supplier_shot_photos.created_at
+supplier_shot_photos.event_id
+supplier_shot_photos.photo_id
+supplier_shot_photos.session_id
+supplier_shot_photos.vendor_profile_id
 supplier_storage_records.chat_bytes
 supplier_storage_records.measured_at
 supplier_storage_records.records_bytes
@@ -7520,6 +7616,7 @@ vendor_bag_makers.vendor_profile_id
 vendor_billing_catalog.created_at
 vendor_billing_catalog.description
 vendor_billing_catalog.display_order
+vendor_billing_catalog.included_papic_credits
 vendor_billing_catalog.is_active
 vendor_billing_catalog.max_categories
 vendor_billing_catalog.max_sub_seats
@@ -9016,6 +9113,19 @@ vendor_subscriptions.sku_code
 vendor_subscriptions.status
 vendor_subscriptions.tier
 vendor_subscriptions.vendor_id
+vendor_team_invites.answered_at
+vendor_team_invites.answered_by
+vendor_team_invites.branch_id
+vendor_team_invites.created_at
+vendor_team_invites.duty
+vendor_team_invites.email
+vendor_team_invites.expires_at
+vendor_team_invites.invite_id
+vendor_team_invites.invited_by
+vendor_team_invites.sent_at
+vendor_team_invites.status
+vendor_team_invites.team_label
+vendor_team_invites.vendor_profile_id
 vendor_team_members.branch_id
 vendor_team_members.created_at
 vendor_team_members.deactivated_at
@@ -10033,6 +10143,7 @@ event_editorial.scan_flags
 event_editorial.scan_status
 event_editorial.status
 event_editorial.updated_at
+event_egift_method_stamps.egift_method_id
 event_egift_methods.created_at
 event_egift_methods.egift_method_id
 event_egift_methods.event_id
@@ -10539,6 +10650,16 @@ event_wish_items.public_id
 event_wish_items.sort_order
 event_wish_items.updated_at
 event_wish_items.wish_item_id
+event_work_credit_bookings.credit_id
+event_work_credit_bookings.met_at
+event_work_credit_bookings.met_by
+event_work_credit_looks.credit_id
+event_work_credit_looks.looked_at
+event_work_credits.asked_at
+event_work_credits.credit_id
+event_work_credits.event_id
+event_work_credits.status
+event_work_credits.vendor_profile_id
 events.adaptive_pricing_mode
 events.archived
 events.auspicious_reasons
@@ -12254,6 +12375,16 @@ supplier_scan_settings.enabled
 supplier_scan_settings.mode
 supplier_scan_settings.updated_at
 supplier_scan_settings.vendor_profile_id
+supplier_shot_cameras.created_at
+supplier_shot_cameras.event_id
+supplier_shot_cameras.seat_id
+supplier_shot_cameras.user_id
+supplier_shot_cameras.vendor_profile_id
+supplier_shot_photos.created_at
+supplier_shot_photos.event_id
+supplier_shot_photos.photo_id
+supplier_shot_photos.session_id
+supplier_shot_photos.vendor_profile_id
 supplier_storage_records.chat_bytes
 supplier_storage_records.measured_at
 supplier_storage_records.records_bytes
@@ -13358,6 +13489,14 @@ vendor_subscriptions.sku_code
 vendor_subscriptions.status
 vendor_subscriptions.tier
 vendor_subscriptions.vendor_id
+vendor_team_invites.created_at
+vendor_team_invites.duty
+vendor_team_invites.email
+vendor_team_invites.expires_at
+vendor_team_invites.invite_id
+vendor_team_invites.sent_at
+vendor_team_invites.status
+vendor_team_invites.vendor_profile_id
 vendor_team_members.created_at
 vendor_team_members.duty
 vendor_team_members.public_id

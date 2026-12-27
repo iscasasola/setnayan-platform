@@ -5,6 +5,8 @@ import { readHomeLiveCard } from '@/lib/home-live-card.server';
 import { liveStudioControlPath } from '@/lib/live-studio-control';
 import { formatCount } from '@/lib/format-number';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
+import { StayForm } from '@/app/_components/stay-form';
+import type { StayDoor } from '@/lib/stay-doors';
 import { CopyButton } from '@/app/_components/copy-button';
 import { LiveStudioRecordingsCard } from '@/app/_components/live-studio-recordings-card';
 import { cutToMainStage, setEventQrOverlay, setGuestPick, setLowerThird, setMonogramOverlay } from '@/app/panood/control/[eventId]/actions';
@@ -16,8 +18,7 @@ import { LiveAirButton } from './live-air-button';
  *
  *   QUICK VIEW   On air / Off air · "N of 12 channels · M cameras connected" · Go live (or End) · Copy watch link.
  *   OPEN         the channels (a tap puts that camera on Channel 1 — `cutToMainStage`) · Guests choose their view ·
- *                Monogram · Lower third · Event QR (the controller's own switches, landing back on Home with
- *                `return_to=home`) · the recordings, once there are some · "Open controller ›".
+ *                Monogram · Lower third · Event QR (the controller's own switches, saved in place) · the recordings, once there are some · "Open controller ›".
  *
  * Nothing counts viewers, so no viewer line (the controller's own note); no schedule field exists, so no "starts at".
  */
@@ -32,21 +33,21 @@ export async function HomeLiveCard({ eventId, name, brand }: { eventId: string; 
   if (!read.ok) return <HomeServiceCard name={name} brand={brand} icon={icon} dots={[]} door={door} failed marker={marker} />;
 
   const connected = read.channels.filter((c) => c.live).length;
-  const toggle = (action: (fd: FormData) => Promise<void>, on: boolean, label: string, hint: string | null, key: string) => (
+  const toggle = (door: StayDoor, action: (fd: FormData) => Promise<void>, on: boolean, label: string, hint: string | null, key: string) => (
     <HomeCardRow
       key={key}
       label={label}
       hint={hint}
       marker={key}
       control={
-        <form action={action}>
+        <StayForm door={door} action={action}>
           <input type="hidden" name="event_id" value={eventId} />
           <input type="hidden" name="enabled" value={on ? 'false' : 'true'} />
           <input type="hidden" name="return_to" value="home" />
           <button type="submit" role="switch" aria-checked={on} aria-label={label} className={SWITCH_BUTTON}>
             <SwitchTrack on={on} />
           </button>
-        </form>
+        </StayForm>
       }
     />
   );
@@ -75,7 +76,7 @@ export async function HomeLiveCard({ eventId, name, brand }: { eventId: string; 
               <span className="text-[13px] text-ink/75">Tap a camera to put it on Channel 1.</span>
               <div className="grid grid-cols-2 gap-2">
                 {read.channels.map((c) => (
-                  <form key={c.id} action={cutToMainStage}>
+                  <StayForm key={c.id} door="pubPanood.cutToMainStage" action={cutToMainStage}>
                     <input type="hidden" name="event_id" value={eventId} />
                     <input type="hidden" name="zone_id" value={String(c.id)} />
                     <input type="hidden" name="return_to" value="home" />
@@ -88,15 +89,15 @@ export async function HomeLiveCard({ eventId, name, brand }: { eventId: string; 
                       <span className="text-[13.5px] font-medium">{c.label}</span>
                       <span className="text-[13px] text-ink/75">{c.mainStage ? 'On Channel 1' : c.caption}</span>
                     </button>
-                  </form>
+                  </StayForm>
                 ))}
               </div>
             </div>
           ) : null}
-          {toggle(setGuestPick, read.guestPick, 'Guests choose their view', read.guestPick ? null : 'Everyone sees your cut', 'guest-pick')}
-          {toggle(setMonogramOverlay, read.overlays.monogramEnabled, 'Monogram', null, 'monogram')}
-          {toggle(setLowerThird, read.overlays.lowerThirdEnabled, 'Lower third', read.overlays.lowerThirdTitle || null, 'lower-third')}
-          {toggle(setEventQrOverlay, read.overlays.eventQrEnabled, 'Event QR', null, 'event-qr')}
+          {toggle('pubPanood.setGuestPick', setGuestPick, read.guestPick, 'Guests choose their view', read.guestPick ? null : 'Everyone sees your cut', 'guest-pick')}
+          {toggle('pubPanood.setMonogramOverlay', setMonogramOverlay, read.overlays.monogramEnabled, 'Monogram', null, 'monogram')}
+          {toggle('pubPanood.setLowerThird', setLowerThird, read.overlays.lowerThirdEnabled, 'Lower third', read.overlays.lowerThirdTitle || null, 'lower-third')}
+          {toggle('pubPanood.setEventQrOverlay', setEventQrOverlay, read.overlays.eventQrEnabled, 'Event QR', null, 'event-qr')}
           {read.recordings.length > 0 ? (
             <div className="py-3" data-home-card-row="recordings">
               <LiveStudioRecordingsCard recordings={read.recordings} compact />

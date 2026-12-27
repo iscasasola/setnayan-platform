@@ -206,7 +206,7 @@ export function FileToDecisionMenu({
                 name="Name it, short"
                 value={naming}
                 maxLength={DECISION_TITLE_MAX}
-                openAsk={1}
+                openNow
                 onType={setNaming}
                 onKeep={(text) => {
                   setNaming(text);

@@ -1,3 +1,5 @@
+import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
+import { toolIsClosed } from '@/lib/part-closed.server';
 import Link from 'next/link';
 import { Share } from 'lucide-react';
 import { SaveFileLink } from '@/app/_components/save-file-link';
@@ -19,6 +21,7 @@ type Props = {
 
 export default async function ImportGuestsPage({ params }: Props) {
   const { eventId } = await params;
+  if (await toolIsClosed(eventId, 'guest_list')) return <PartClosed part="guest_list" />;
 
   const supabase = await createClient();
   // One batched read: the gate, the event's type, and whether there is a list to download yet.

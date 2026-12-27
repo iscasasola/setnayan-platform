@@ -23,6 +23,7 @@
 // exercise it with a stub client. See editorial/data.ts for the read sites.
 
 import type { createAdminClient } from '@/lib/supabase/admin';
+import { readAllByKey, readAllByKeyFor, readInChunks } from '@/lib/read-all-pages';
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -210,16 +211,25 @@ export async function loadConsentVetoedPapicIds(
     for (const src of CAPTURE_SOURCES) {
       let rows: Array<Record<string, unknown>>;
       try {
-        const { data, error } = await admin
-          .from(src.table)
-          .select(
-            `${src.idCol}, ${src.typeCol}, faceblock_baked_at, safe_display_r2_key, wall_safe_r2_key`,
-          )
-          .eq('event_id', eventId)
-          .limit(FACEBLOCK_ENUMERATION_CEILING);
+        // To its END: one answer carries at most 1,000 rows and says nothing about the rest.
+        const { rows: all, error, complete } = await readAllByKey<Record<string, unknown>>(
+          src.idCol,
+          (after, size) => {
+            let q = admin
+              .from(src.table)
+              .select(
+                `${src.idCol}, ${src.typeCol}, faceblock_baked_at, safe_display_r2_key, wall_safe_r2_key`,
+                { count: 'exact' },
+              )
+              .eq('event_id', eventId);
+            if (after) q = q.gt(src.idCol, after);
+            return q.order(src.idCol).limit(size);
+          },
+          { maxPages: FACEBLOCK_ENUMERATION_CEILING / 1000 },
+        );
         if (error) console.error(`[supabase-error] app/[slug]/_components/editorial/consent-veto.ts · from:${src.table}.select`, error);
-        if (error) return { ids, safeKeyById, failed: true };
-        rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
+        if (!complete) return { ids: new Set(), safeKeyById: new Map(), failed: true };
+        rows = all;
       } catch {
         return { ids, safeKeyById, failed: true };
       }
@@ -247,14 +257,19 @@ export async function loadConsentVetoedPapicIds(
   // and is NOT changed here") and is not decided in this PR either.
   let optedOutGuestIds: string[] = [];
   try {
-    const { data, error } = await admin
-      .from('guests')
-      .select('guest_id')
-      .eq('event_id', eventId)
-      .eq('photo_consent', false)
-      .is('deleted_at', null);
-    if (error) return { ids: new Set(), safeKeyById: new Map(), failed: true };
-    optedOutGuestIds = ((data ?? []) as Array<Record<string, unknown>>)
+    const { rows, complete } = await readAllByKey<Record<string, unknown>>('guest_id', (after, size) => {
+      let q = admin
+        .from('guests')
+        .select('guest_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .eq('photo_consent', false)
+        .is('deleted_at', null);
+      if (after) q = q.gt('guest_id', after);
+      return q.order('guest_id').limit(size);
+    });
+    // Not read to its end = not known, like a refused read.
+    if (!complete) return { ids: new Set(), safeKeyById: new Map(), failed: true };
+    optedOutGuestIds = rows
       .map((r) => asString(r.guest_id))
       .filter((v): v is string => Boolean(v));
   } catch {
@@ -274,14 +289,22 @@ export async function loadConsentVetoedPapicIds(
   // is a change to the withdrawal half and belongs in its own PR.
   const tagged = new Set<string>();
   try {
-    const { data, error } = await admin
-      .from('photo_tags')
-      .select('source_id')
-      .eq('event_id', eventId)
-      .eq('source_table', 'papic_photos')
-      .in('guest_id', optedOutGuestIds);
-    if (error) return { ids: new Set(), safeKeyById: new Map(), failed: true };
-    for (const r of (data ?? []) as Array<Record<string, unknown>>) {
+    const { rows, complete } = await readAllByKeyFor<Record<string, unknown>>(
+      optedOutGuestIds,
+      'tag_id',
+      (part, after, size) => {
+        let q = admin
+          .from('photo_tags')
+          .select('tag_id, source_id', { count: 'exact' })
+          .eq('event_id', eventId)
+          .eq('source_table', 'papic_photos')
+          .in('guest_id', part);
+        if (after) q = q.gt('tag_id', after);
+        return q.order('tag_id').limit(size);
+      },
+    );
+    if (!complete) return { ids: new Set(), safeKeyById: new Map(), failed: true };
+    for (const r of rows) {
       const id = asString(r.source_id);
       if (id && !ids.has(id)) tagged.add(id);
       if (id) ids.add(id);
@@ -315,17 +338,19 @@ export async function loadConsentVetoedPapicIds(
   if (tagged.size === 0) return { ids, safeKeyById, failed: false };
   const src = CAPTURE_SOURCES[0]!; // arm 2 is papic_photos only
   try {
-    const { data, error } = await admin
-      .from(src.table)
-      .select(
-        `${src.idCol}, ${src.typeCol}, faceblock_baked_at, safe_display_r2_key, wall_safe_r2_key`,
-      )
-      .eq('event_id', eventId)
-      .in(src.idCol, [...tagged])
-      .not('faceblock_baked_at', 'is', null);
+    const { rows, error } = await readInChunks<Record<string, unknown>>([...tagged], (part) =>
+      admin
+        .from(src.table)
+        .select(
+          `${src.idCol}, ${src.typeCol}, faceblock_baked_at, safe_display_r2_key, wall_safe_r2_key`,
+        )
+        .eq('event_id', eventId)
+        .in(src.idCol, part)
+        .not('faceblock_baked_at', 'is', null),
+    );
     if (error) console.error(`[supabase-error] app/[slug]/_components/editorial/consent-veto.ts · from:${src.table}.select`, error);
     if (!error) {
-      for (const r of (data ?? []) as unknown as Array<Record<string, unknown>>) {
+      for (const r of rows) {
         const id = asString(r[src.idCol]);
         const safe = trustedStandIn(r, src);
         if (id && safe) safeKeyById.set(id, safe);

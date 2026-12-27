@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { isLiveStudioSetupHost } from '@/lib/panood-control-room-access';
+import { mayRunLiveStudio } from '@/lib/panood-control-room-access';
 import { mintEncoderToken } from '@/lib/live-studio-encoder-tokens';
 
 /**
  * POST /api/live-studio/encoder/token   body: { eventId: string }
  *
  * S5 — mint a single-use token that authorizes ONE `encoder_start` call
- * (build-sessions/encoder/S5.md § ACL). Host-gated the SAME way
- * `/api/live-studio/ingest-health` is (`isLiveStudioSetupHost` against
+ * (build-sessions/encoder/S5.md § ACL). Gated like the control room's own
+ * controls (`mayRunLiveStudio` against
  * `supabase.auth.getUser()`), rather than `getHostUserId`'s redirect-on-
  * anonymous behavior used by the S8 claim route: this is called from the
  * desktop webview's own fetch, not a page action, so a clean 401/403 JSON
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
   }
-  if (!(await isLiveStudioSetupHost(eventId, user.id))) {
+  if (!(await mayRunLiveStudio(eventId, user.id))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 

@@ -35,7 +35,7 @@ test('a refused delete brings the row back with its own reason; without `sayWhy`
 
 test('the swipe hands the action’s answer on, so a refusal is never read as deleted', () => {
   const swipe = read('app/dashboard/[eventId]/_components/confirm-swipe.tsx');
-  assert.match(swipe, /return action\(fd\);\s*\},\s*sayWhy: true,/);
+  assert.match(swipe, /const answer = await action\(fd\);[\s\S]{0,220}router\.refresh\(\);\s*return answer;\s*\},\s*sayWhy: true,/);
 });
 
 test('adding and deleting a line answer in words; nothing with a reason is thrown', () => {

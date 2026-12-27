@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo, type CommitResult } from '@/app/_components/undo/delete-with-undo';
@@ -45,6 +46,7 @@ export function ConfirmSwipe({
   children: ReactNode;
 }) {
   const { confirm, dialog } = useConfirm();
+  const router = useRouter();
   const [gone, setGone] = useState(false);
   if (readOnly) return <li className={className}>{children}</li>;
   if (gone) return <li hidden data-swipe-gone="" />;
@@ -68,7 +70,10 @@ export function ConfirmSwipe({
             commit: async () => {
               const fd = new FormData();
               for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-              return action(fd);
+              const answer = await action(fd);
+              // Refused because something moved since the page was drawn: draw the row as it is now.
+              if (answer && !('ok' in answer && answer.ok)) router.refresh();
+              return answer;
             },
             sayWhy: true,
           });

@@ -5,7 +5,7 @@ import { eventEntitlementClient, viewerHostsThisEvent } from '@/lib/event-entitl
 import Link from 'next/link';
 import { studioHubHref } from '@/lib/studio-hub';
 import { notFound, redirect } from 'next/navigation';
-import { AlertCircle, ArrowLeft, CheckCircle2, LockOpen, Unlink2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, LockOpen, MonitorPlay, Unlink2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { formatPhp } from '@/lib/orders';
@@ -210,7 +210,7 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
   let fine: ReactNode[] = [];
   if (offersNoPrice) {
     // Somebody who could not place the order: no price and no buy, only who can, and the room they can open.
-    action = <ActionButton tone="brand" main filled label="Open control room" href={controllerHref} />;
+    action = <ActionButton tone="brand" main filled icon={<MonitorPlay aria-hidden strokeWidth={1.9} />} label="Open control room" href={controllerHref} />;
     fine = [<span key="who" role="status">The hosts can unlock Live Watch for this event.</span>];
   } else if (stateCtx.state === 'add' && (stateCtx.ordersUnread || priceUnread)) {
     // L-08 (owner ruling, final check Add 45): a refused orders read, or a price we could not read, offers no buy:

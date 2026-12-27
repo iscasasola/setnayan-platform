@@ -10,12 +10,13 @@ import {
   PEEK_TOAST_PILL,
   PEEK_TOAST_PLACE,
   PEEK_TOAST_TONE,
-  PEEK_TOAST_WORDS,
+  PEEK_TOAST_WORDS_ALL,
   PeekToast,
 } from '@/app/_components/toast/peek-toast';
 import { uploadDetail, usePapicUploads } from '@/app/papic/_components/upload-chip';
 import { papicUploader } from '@/lib/papic-upload/browser';
-import { chipLabel } from '@/lib/papic-upload/schedule';
+import { ORIGINAL_EXPIRED, chipLabel, shotLandedForTheChip } from '@/lib/papic-upload/schedule';
+import { waitingWhere } from '@/lib/papic-upload/waiting';
 
 /**
  * 📤 THE ONE SENDING LINE OFF THE CAMERA (the Event Hub, the couple's dashboard) (live fault 6 Dec 2026) — shown only while this phone's shots wait: "Sending 2 of
@@ -36,6 +37,10 @@ export function PapicSendLine({ eventId }: { eventId: string }) {
   if (!label) return null;
   // Shots of another event wait for their own hub or camera; this line speaks for this event only.
   const mine = snap.shots.some((s) => s.eventId === eventId);
+  // A photo that was lost is said by its own note, once and until it is read (`papic-waiting.tsx`).
+  if (kind === 'refused' && snap.chip.kind === 'refused' && snap.chip.reason !== ORIGINAL_EXPIRED) return null;
+  const waiting = snap.shots.filter((s) => s.eventId === eventId && !shotLandedForTheChip(s));
+  const where = waiting.length > 0 ? waitingWhere(waiting, Date.now()) : null;
   if (kind === 'saved') {
     if (savedGone) return null;
     return (
@@ -57,10 +62,16 @@ export function PapicSendLine({ eventId }: { eventId: string }) {
         <Icon aria-hidden className={PEEK_TOAST_MARK} strokeWidth={2.4} />
         {/* The ⓘ is drawn for a light ground; on the failure's dark red it wears the pill's own words colour (as the
             camera's chip does over the camera). */}
-        <span className={`${PEEK_TOAST_WORDS}${quiet ? '' : ' [&_button]:border-current [&_button]:text-current'}`}>
+        <span className={`${PEEK_TOAST_WORDS_ALL}${quiet ? '' : ' [&_button]:border-current [&_button]:text-current'}`}>
           <InfoTip label={label} align="center">
             {uploadDetail(snap.chip)}
           </InfoTip>
+          {/* While it is really sending, only a day that is near is worth the line. */}
+          {where && (kind !== 'sending' || where.day) ? (
+            <span data-papic-only-here="" className="block text-xs font-normal">
+              {where.words}
+            </span>
+          ) : null}
         </span>
         {kind === 'stuck' ? (
           <button

@@ -303,6 +303,38 @@ test('only BLOCKED drops a shot — and the drop is counted, never shown as save
   assert.equal(chipLabel(u.snapshot().chip), 'Couldn’t save 1');
 });
 
+test('📣 a photo that leaves the phone without reaching the event is told, with its reason — and nothing else is', async () => {
+  const told: string[] = [];
+  const listen = (u: PapicUploader) => {
+    (u as unknown as { deps: UploaderDeps }).deps.outcomes = { note: () => {}, read: () => null, lost: (s, code) => void told.push(`${s.media}:${code}`) };
+  };
+  // A week without an answer.
+  const week = harness();
+  listen(week.u);
+  await week.u.addShot(clip(1));
+  week.advance(7 * 24 * 60 * 60 * 1000 - 60_000);
+  await week.settle(1);
+  assert.deepEqual([week.u.pending(), told], [1, []], 'gone before its seven days');
+  week.advance(120_000);
+  await week.settle(1);
+  assert.deepEqual([week.u.pending(), told], [0, ['clip:expired']]);
+  // The event takes nothing more from this guest.
+  const shut = harness();
+  listen(shut.u);
+  shut.server.st.online = true;
+  shut.server.st.blocked = true;
+  await shut.u.addShot(photo(1));
+  await shut.settle(10);
+  assert.deepEqual(told, ['clip:expired', 'photo:blocked']);
+  // One that lands is not lost.
+  const fine = harness();
+  listen(fine.u);
+  fine.server.st.online = true;
+  await fine.u.addShot(photo(1));
+  await fine.settle();
+  assert.deepEqual([fine.server.st.rowsCreated, told.length], [1, 2]);
+});
+
 test('🔒 a shot of another event or another person waits — never sent from a camera that is not its own', async () => {
   const { u, server, settle } = harness();
   server.st.online = true;

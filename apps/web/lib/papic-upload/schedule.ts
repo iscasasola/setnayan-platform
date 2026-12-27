@@ -105,6 +105,15 @@ export interface QueuedShot {
   lastError?: string | null;
 }
 
+/** How long a saved shot may wait before the phone gives up on it (= the old queue's TTL). */
+export const SHOT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Is this shot deleted from the phone once it has waited `SHOT_TTL_MS`? One KEPT for a refusal (the window, put-away),
+ *  or waiting for its own camera, never is: "kept on this phone" means kept. */
+export function agesOut(shot: Pick<QueuedShot, 'hold' | 'keptReason' | 'adopted'>): boolean {
+  return !(shot.hold === 'kept' || shot.hold === 'context' || shot.keptReason || shot.adopted);
+}
+
 export type UploadJob =
   | { kind: 'put'; shotId: string; tier: CaptureTier }
   | { kind: 'settle'; shotId: string; phase: CapturePhase };

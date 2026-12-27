@@ -175,6 +175,24 @@ test('within one booking nothing changes: "Not received", then "Record payment" 
   assert.deepEqual(await pays(w), [{ php: 17_500, first: true, why: null, refused: false, confirmed: true }]);
 });
 
+test('a supplier who was never booked: "Record payment" again is the same payment sent again, also where a payment books', async () => {
+  const w = await booked('waiting');
+  // Never asked and never booked, a first payment marked; the couple's own card, approved for the shop (a payment books it).
+  await asLeft(`UPDATE public.event_vendors SET status = 'considering', lock_request_state = NULL, lock_requested_at = NULL, lock_requested_by_user_id = NULL, lock_request_expires_at = NULL, lock_agreed_at = NULL, lock_answered_by_user_id = NULL, manual_vendor_id = gen_random_uuid() WHERE vendor_id = $1`, [w.v]);
+  await asLeft(`INSERT INTO public.event_access_requests (event_id, vendor_profile_id, event_vendor_id, requester_user_id, requested_areas, kind, status, decisions) VALUES ($1, $2, $3, $4, '{}', 'claim', 'answered', '{"access":"granted"}')`, [w.event, shop, w.v, owner]);
+  await notReceived(w);
+  assert.equal(await status(w), 'considering');
+  await run(w.couple, `UPDATE public.event_vendors SET deposit_recorded_at = COALESCE(deposit_recorded_at, now()), updated_at = now() WHERE vendor_id = $1`, [w.v]);
+  await run(w.couple, `UPDATE public.event_vendor_payments SET amount_php = 17500 WHERE vendor_id = $1 AND is_deposit_record AND vendor_confirmed_at IS NULL`, [w.v]);
+  assert.equal((await run<{ r: { status: string } }>(null, `SELECT public.resend_vendor_deposit($1, $2) AS r`, [w.v, w.couple]))[0]!.r.status, 'ok');
+  assert.deepEqual(await pays(w), [{ php: 17_500, first: true, why: null, refused: false, confirmed: false }], 'sent again, it became two');
+  assert.deepEqual(await closedBy(w), ['couple_resent: Nothing arrived']);
+  assert.equal(await status(w), 'considering', 'the row that was sent again is updated, not added, so it books nobody');
+  // Booked after that: the payment that now waits for its answer stays the first one.
+  await run(null, `UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [w.v]);
+  assert.deepEqual(await pays(w), [{ php: 17_500, first: true, why: null, refused: false, confirmed: false }]);
+});
+
 test('a supplier let go before this: set aside when a new ask or a new booking begins, and on no other write', async () => {
   const before = async () => {
     const w = await booked('not received');

@@ -267,10 +267,23 @@ function sceneRow(type: WidgetType, label: string, given: GuestsSeeTableInput, n
 }
 
 /** THE TABLE for one event — every cell read from `sceneOnStage`, or from the page's own gates for a fixed row. */
+/**
+ * 💍 A ROW THIS KIND OF EVENT NEVER SHOWS IS NOT A ROW (owner 2026-12-27: "fix the wedding rows in What guests see for
+ * non-weddings"). The type's wedding-only parts (`resolveWeddingOnlyParts`) already keep these off the guest page — a
+ * debut's Love Story is refused on every stage ("Not part of this kind of event."), and its opening never plays without
+ * the Save-the-Date film (`cinematicRevealPlays`). Drawn anyway, the table showed a debut, a christening or a wake a
+ * "Love Story" row of dashes and a "Reveal" row: wedding rows. Absent answers (a wedding, an older caller) keep them.
+ */
+function rowNotThisType(r: RowSpec, input: GuestsSeeTableInput): boolean {
+  if ('scene' in r) return r.scene === 'our_love_story' && input.weddingOnlyParts?.love_story === false;
+  return r.fixed === 'reveal' && input.weddingOnlyParts?.save_the_date_film === false;
+}
+
 export function buildGuestsSeeTable(input: GuestsSeeTableInput): GuestsSeeTable {
   const groups: GuestsSeeGroup[] = GROUPS.map((g) => ({
     title: g.title,
     rows: g.rows.flatMap((r) => {
+      if (rowNotThisType(r, input)) return [];
       const row = 'fixed' in r ? fixedRow(r.fixed, input) : sceneRow(r.scene, r.label, input, r.note ?? null);
       return row ? [row] : [];
     }),

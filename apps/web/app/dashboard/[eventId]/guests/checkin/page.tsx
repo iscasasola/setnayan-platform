@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { readWhole } from '@/lib/read-whole';
 import { shownTableRows } from '@/lib/table-auto-name.server';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
 import { redirect } from 'next/navigation';
@@ -108,34 +109,47 @@ export default async function CheckinDeskPage({ params }: Props) {
     { data: couplesRaw, error: couplesRawError },
   ] = await Promise.all([
     mayWork ? readGuestCodes(supabase, eventId) : Promise.resolve(null),
-    supabase
-      .from('guests')
-      .select(
-        // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
-        'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
-      )
-      .eq('event_id', eventId)
-      .is('deleted_at', null)
-      // 🛂 A request is not inside until Keep or Link.
-      .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-      .order('last_name'),
-    supabase
-      .from('event_seat_assignments')
-      .select('guest_id, table_id')
-      .eq('event_id', eventId),
+    readWhole(() =>
+      supabase
+        .from('guests')
+        .select(
+          // 🪑 The +1 columns: who each guest brings is read off their seat rows in this same list (`companionNames`).
+          'guest_id, first_name, last_name, display_name, side, role, rsvp_status, photo_url, plus_one_name, plus_one_allowed, plus_one_of_guest_id, plus_one_name_confirmed_at, created_at',
+          { count: 'exact' },
+        )
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        // 🛂 A request is not inside until Keep or Link.
+        .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
+        .order('last_name')
+        // Within one surname: as they were added (`id` runs on; an import shares one `created_at`).
+        .order('id'),
+    ),
+    readWhole(() =>
+      supabase
+        .from('event_seat_assignments')
+        .select('guest_id, table_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('assignment_id'),
+    ),
     // 🪑 Each table under the name it SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
     shownTableRows(supabase, eventId),
-    supabase
-      .from('guest_checkins')
-      // 🛂 `checked_in_by_user_id` — who worked the door: the Team part reads it (no second read of this table).
-      .select('guest_id, checked_in_at, method, checked_in_by_user_id')
-      .eq('event_id', eventId),
+    readWhole(() =>
+      supabase
+        .from('guest_checkins')
+        // 🛂 `checked_in_by_user_id` — who worked the door: the Team part reads it (no second read of this table).
+        .select('guest_id, checked_in_at, method, checked_in_by_user_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('guest_id'),
+    ),
     supabase.from('events').select(EVENT_CLOCK_COLUMNS).eq('event_id', eventId).maybeSingle(),
     // ── 🛂 THE DESK'S THREE PARTS (owner 16 Nov 2026) — in the SAME batch, every one an existing fact ──
     // Which parts this person may open (their seat, the two booked-supplier answers, the hosts' choice).
     readDeskViewer(supabase, eventId, user.id, { isCouple: viewer.isCouple, isCoordinatorMember: membership.member_type === 'coordinator' }),
     // Team: who handed a souvenir (the souvenir table is part of the desk).
-    supabase.from('guest_souvenir_claims').select('claimed_at, claimed_by_user_id').eq('event_id', eventId),
+    readWhole(() =>
+      supabase.from('guest_souvenir_claims').select('claimed_at, claimed_by_user_id', { count: 'exact' }).eq('event_id', eventId).order('guest_id'),
+    ),
     // Suppliers: their OWN shipped status presets (lib/day-requests.ts) — the vendor lane, arrival presets only.
     supabase
       .from('event_day_requests')

@@ -120,6 +120,45 @@ test('the shops of a removed seat are the ones the shipped question says, asked 
   for (const r of rules.rows) assert.doesNotMatch(r.qual, /chat_shop_seat_is_lost/, `${r.tablename} asks for every row`);
 });
 
+/** What `lib/newest-line-from-others.ts` asks, in the words the API gives the database: each chat's newest line by somebody else. */
+const waiting = (who: string) =>
+  as(who, async () =>
+    said(
+      (
+        await db.query<Line>(
+          `SELECT t.thread_id, l.body FROM public.chat_threads t
+            CROSS JOIN LATERAL (SELECT m.body, m.created_at FROM public.chat_messages m
+                                 WHERE m.thread_id = t.thread_id AND m.sender_user_id IS NOT NULL AND m.sender_user_id <> $2::uuid
+                                 ORDER BY m.created_at DESC LIMIT 1) l
+             LEFT JOIN public.chat_thread_reads r ON r.thread_id = t.thread_id AND r.user_id = $2::uuid
+            WHERE t.thread_id = ANY ($1::uuid[]) AND l.created_at > COALESCE(r.last_read_at, 'epoch')`,
+          [Object.values(thread), uid[who]],
+        )
+      ).rows,
+    ),
+  );
+const badge = (who: string) => as(who, async () => Number((await db.query<{ n: number }>(`SELECT public.count_unread_message_threads() AS n`)).rows[0]!.n));
+
+test('what waits is said per chat, as the badge counts it, and a line somebody may not read neither waits nor hides', async () => {
+  const none = { busy: null, quiet: null, empty: null };
+  assert.deepEqual(await waiting('both'), { busy: 'for one', quiet: 'quiet 1', empty: null });
+  assert.deepEqual(await waiting('owner'), { ...none, busy: 'busy 1' }, 'the private line hid the older one that waits');
+  assert.deepEqual(await waiting('coord'), { ...none, busy: 'busy 1', quiet: 'quiet 1' });
+  for (const who of ['both', 'owner', 'coord', 'host']) assert.equal(Object.values(await waiting(who)).filter(Boolean).length, await badge(who), who);
+  // Everyone has read up to just before the private line.
+  await db.exec('SAVEPOINT marks');
+  for (const who of ['both', 'owner', 'coord'])
+    await db.query(
+      `INSERT INTO public.chat_thread_reads (thread_id, user_id, last_read_at) VALUES ($1, $2, now() - interval '30 seconds') ON CONFLICT (thread_id, user_id) DO UPDATE SET last_read_at = EXCLUDED.last_read_at`,
+      [thread.busy, uid[who]],
+    );
+  assert.equal((await waiting('both')).busy, 'for one', 'the one it was written to is not told');
+  assert.deepEqual(await waiting('owner'), none, 'a line the shop may not read made its chat wait');
+  assert.deepEqual(await waiting('coord'), { ...none, quiet: 'quiet 1' });
+  for (const who of ['both', 'owner', 'coord']) assert.equal(Object.values(await waiting(who)).filter(Boolean).length, await badge(who), who);
+  await db.exec('ROLLBACK TO SAVEPOINT marks');
+});
+
 test('the last lines are read as the caller, under every chat rule', async () => {
   assert.equal(await one(`SELECT prosecdef::text AS v FROM pg_proc WHERE oid = 'public.chat_last_lines(uuid[])'::regprocedure`), 'false');
 });

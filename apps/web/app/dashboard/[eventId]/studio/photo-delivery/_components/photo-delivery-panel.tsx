@@ -57,6 +57,8 @@ type JobRollup = {
   uploaded_files: number;
   total_bytes: number;
   uploaded_bytes: number;
+  /** Files no longer to be sent when their turn came. `null`: not read. A count alone: never why, never whose. */
+  left_out: number | null;
 };
 
 type Props = {
@@ -164,6 +166,12 @@ export function PhotoDeliveryPanel({
     />
     </>
   );
+}
+
+/** "3 sent. 1 left out." — the counts alone: never why, never whose. */
+function leftOutSentence(job: JobRollup): string {
+  if (job.left_out === null) return 'We couldn’t check whether any files were left out. Refresh the page to look again.';
+  return `${formatCount(job.uploaded_files)} sent. ${formatCount(job.left_out)} left out.`;
 }
 
 function buildFolderNamePreview(
@@ -310,6 +318,8 @@ function ConnectedState({
   const isFailed = status === 'failed';
   const isConnectedIdle = status === 'connected' || status === 'paused';
 
+  const leftOutLine = job && job.left_out !== 0 ? <p className="text-sm" data-files-left-out="">{leftOutSentence(job)}</p> : null;
+
   const driveFolderUrl = folderId
     ? `https://drive.google.com/drive/folders/${folderId}`
     : null;
@@ -448,14 +458,15 @@ function ConnectedState({
               Delivery complete{completedAt ? ` · ${formatCompletedAt(completedAt)}` : ''}
             </p>
             <h3 className="text-base font-semibold text-success-950">
-              All photos are in your Drive
+              {job && job.left_out !== 0 ? 'Your photos are in your Drive' : 'All photos are in your Drive'}
             </h3>
-            <InfoTip labelAs="p" label="files · $ delivered.` : 'Your folder is ready.'} Your Drive folder holds the originals" labelNode={<>{job ? `${job.uploaded_files.toLocaleString('en-US')} files · ${formatBytes(job.uploaded_bytes)} delivered.` : 'Your folder is ready.'}{' '} {/* ⚠ Was "Setnayan keeps a 5-year backup" — untrue. We hold the full-resolution originals for six months. Said here because this is the screen where a couple decides they are done. ⚠ AMENDED 2026-08-07: the fix stopped one clause too early. "The copy that lasts" told them OURS does not, and ending at "6 months" omitted the half that matters — the gallery is kept for good. Now matches the step copy at line ~221 verbatim, so the two cannot drift. Nothing is ever deleted; the full-resolution original is replaced by a compressed copy. */} Your Drive folder holds the originals</>} labelClassName="text-sm text-success-900/85" align="start">
+            <InfoTip labelAs="p" label="files · $ delivered.` : 'Your folder is ready.'} Your Drive folder holds the originals" labelNode={<>{job && job.uploaded_files > 0 ? `${formatCount(job.uploaded_files)} file${job.uploaded_files === 1 ? '' : 's'} · ${formatBytes(job.uploaded_bytes)} delivered.` : 'Your folder is ready.'}{' '} {/* ⚠ Was "Setnayan keeps a 5-year backup" — untrue. We hold the full-resolution originals for six months. Said here because this is the screen where a couple decides they are done. ⚠ AMENDED 2026-08-07: the fix stopped one clause too early. "The copy that lasts" told them OURS does not, and ending at "6 months" omitted the half that matters — the gallery is kept for good. Now matches the step copy at line ~221 verbatim, so the two cannot drift. Nothing is ever deleted; the full-resolution original is replaced by a compressed copy. */} Your Drive folder holds the originals</>} labelClassName="text-sm text-success-900/85" align="start">
               that folder is yours.
               Setnayan holds the full-resolution originals until 3 months after
               your event&rsquo;s last day, then keeps the 720p copy in your
               Memories for life.
             </InfoTip>
+            {leftOutLine}
           </header>
           <div className="flex flex-wrap gap-2">
             {driveFolderUrl ? (
@@ -500,8 +511,9 @@ function ConnectedState({
               {failedCount > 0
                 ? `${formatCount(failedCount)} file${failedCount === 1 ? '' : 's'} couldn't make it after several retries. `
                 : ''}
-              Setnayan still has your photos safely in R2 — retry whenever you&rsquo;re ready.
+              Setnayan still has your photos safely. Try again whenever you&rsquo;re ready.
             </p>
+            {leftOutLine}
           </header>
           <StayForm door="photoDelivery.releasePhotoDelivery" action={releasePhotoDelivery}>
             <input type="hidden" name="event_id" value={eventId} />
@@ -534,7 +546,7 @@ function ModeBanner({
         className="inline-flex items-center gap-1.5 rounded-md bg-ink/5 px-3 py-1.5 text-xs font-medium text-ink/75"
       >
         <Radio aria-hidden className="h-3.5 w-3.5 text-terracotta" strokeWidth={1.75} />
-        Live sync active · photos stream to your Drive as they land in R2
+        Live sync active · photos go to your Drive as they arrive
       </p>
     );
   }

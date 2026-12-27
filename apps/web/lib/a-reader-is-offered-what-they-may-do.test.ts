@@ -27,7 +27,7 @@ test('a quote not shared with somebody on the team is said in a line, and its do
 
 test('the control room’s controls are drawn for whoever may run the broadcast, and their actions ask the same', () => {
   const page = read('app/panood/control/[eventId]/page.tsx');
-  assert.match(page, /const runs = await mayRunLiveStudio\(eventId, user\.id\);/);
+  assert.match(page, /const mayRun = await readMayRunLiveStudio\(eventId, user\.id\);[\s\S]{0,80}const runs = mayRun === 'yes';/);
   assert.match(page, /streamingEnabled=\{streamingOn && runs\}/, 'a second screen takes the pictures from whoever runs the show');
   for (const piece of ['<ProgramBridgeHost', '<DesktopEncoderHost', '<SetupSheet>']) assert.ok(page.includes(`{runs ? ${piece}`), piece);
   assert.match(page, /\{!runs \? \([\s\S]{0,400}\) : \([\s\S]{0,900}<TransportRow/);
@@ -85,4 +85,25 @@ test('the invite page opens for who may send invitations; only the hosts may rep
   assert.match(panel, /\{membership \? \(\s*<div[^>]*>\s*<RegenerateQrButton /);
   const asked = panel.indexOf('if (!membership && !maySend)');
   assert.ok(asked > 0 && asked < panel.indexOf('createAdminClient()'), 'nothing is read before the question');
+});
+
+test('whoever may not change Suppliers puts no supplier chat away and asks no shop again', () => {
+  const list = read('app/dashboard/[eventId]/messages/page.tsx');
+  assert.match(list, /const archiveRead = limitedHelperRefusal\(eventId, 'vendors'\);/);
+  assert.match(list, /archive: mayArchive \|\| archivedRow \? <ThreadArchiveToggle [^>]*\/> : null,/, 'a chat put away before still comes back');
+  assert.match(read('app/dashboard/[eventId]/messages/_components/chat-inbox.tsx'), /\{r\.archive \? \(\s*<SwipeToDelete/);
+  const action = read('lib/chat-actions.ts').split('async function setThreadArchived')[1]!.split(/^}/m)[0]!;
+  assert.match(action, /\?\? \(await worksForTheHosts\(supabase, thread\.event_id, user\.id\)\);/, 'the button is drawn for a coordinator and a helper with Suppliers on Edit, so their press must go through');
+  const blocks = read('lib/chat-actions.ts').split('export async function blockUser')[1]!.split(/^}/m)[0]!;
+  assert.doesNotMatch(blocks, /worksForTheHosts/, 'blocking a shop stays with the two sides of the chat');
+  const asked = action.indexOf("if (archived && role !== 'vendor') await refuseLimitedHelper(thread.event_id, 'vendors');");
+  assert.ok(asked > 0 && asked < action.indexOf(".from('chat_thread_reads')"), 'the action does not ask first');
+  assert.match(read('app/_components/chat-message-stream.tsx'), /const askAgain = viewerRole === 'couple' && !readOnly && mayAskAgain\(quoteFacts\);/);
+  assert.match(read('app/proposals/[publicId]/page.tsx'), /askAgain = !isVendorSide && mayAskAgain\(facts\) && \(await limitedHelperRefusal\(proposal\.event_id, 'vendors'\)\) === null;/);
+});
+
+test('a quote reads as opened when a host, or the coordinator who works for them, opens it', () => {
+  const page = read('app/proposals/[publicId]/page.tsx');
+  assert.match(page, /if \(!isVendorSide && proposal\.status === 'sent' && proposal\.event_id && \(await getHostUserId\(proposal\.event_id\)\) !== null\) \{\s*after\(\(\) => markProposalViewed\(/);
+  assert.equal(page.split('markProposalViewed(').length, 2, 'one place says it');
 });

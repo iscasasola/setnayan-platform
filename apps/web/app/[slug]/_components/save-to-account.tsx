@@ -429,9 +429,10 @@ export function SaveOfferHead({
   names?: string | null;
 }) {
   return (
-    <div className="flex items-center gap-3.5 text-left" data-save-heading="">
+    <div className="flex flex-wrap items-center gap-3.5 text-left" data-save-heading="">
       <KeepTicketArt names={names} />
-      <div className="min-w-0 flex-1">
+      {/* 🔎 In the reader's own text size: with large text the words take a line of their own under the picture. */}
+      <div className="min-w-0 flex-[1_1_9rem]">
         <InfoTip label={title} labelAs={as} align="end" labelClassName="font-pahina text-xl leading-tight text-ink" ariaLabel={tipLabel}>
           {tip}
         </InfoTip>

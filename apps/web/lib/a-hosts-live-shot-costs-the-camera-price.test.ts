@@ -90,9 +90,9 @@ test('3 · ONLY the Add-photos door says "added" — on the presign and on the r
   ]) {
     const src = code(lane);
     assert.doesNotMatch(src, /papicAdded/, `${lane} says its captures were added by hand — a live shot would cost × the multiplier`);
-    // No recordSeatCapture call there reaches the ninth argument.
+    // The ninth argument is "added by hand": no recordSeatCapture call there may say it (one after it, a supplier's shot, may).
     for (const call of src.match(/recordSeatCapture\(\s*(?:[^()]|\([^()]*\))*\)/g) ?? []) {
-      assert.ok(call.split(',').length <= 9 && !/,\s*true\s*,?\s*\)$/.test(call), `${lane}: ${call.slice(0, 80)}… declares "added by hand"`);
+      assert.ok(['', 'false', 'undefined'].includes((call.split(',')[8] ?? '').replace(/\)$/, '').trim()) && !/,\s*true\s*,?\s*\)$/.test(call), `${lane}: ${call.slice(0, 80)}… declares "added by hand"`);
     }
   }
 });

@@ -413,7 +413,9 @@ export async function getEventDeletionImpact(
       admin
         .from('event_vendor_payments')
         .select('vendor_id')
-        .eq('event_id', trimmed),
+        .eq('event_id', trimmed)
+        // A payment that was "Not received" holds nothing, as `supplierWasPaid` says of the first payment.
+        .is('payment_refused_at', null),
       admin
         .from('events')
         .select('event_date, event_end_date')
@@ -618,11 +620,21 @@ export async function deleteOwnEvent(formData: FormData): Promise<DeleteResult> 
     rule for the same reason. The keys live on `papic_photos` and on the event
     itself, and both are gone the moment the DELETE lands.
 
-    A collection FAILURE returns null, and null is not an empty list: it means
-    we could not read what to remove. The delete still proceeds — the couple
-    asked for it, and refusing at this point would leave them unable to remove
-    anything because of a storage read — but nothing is reported as swept.
+    A collection that FAILED or did not reach its end returns null, and null is
+    not an empty list. Then nothing is removed, no order is cancelled and no
+    reason is written: the event is still whole, and the person tries again.
+    Decided 27 Dec 2026 while building, in place of the older choice to go on without the list:
+    once the rows are gone nothing can name the files. Keep the stop.
   */
+  const mediaRefs = await collectEventMediaRefs(eventId);
+  if (mediaRefs === null) {
+    return {
+      ok: false,
+      code: 'failed',
+      message: 'We couldn’t delete it just now. Nothing was removed. Please try again.',
+    };
+  }
+
   /*
     ── WHY THEY LEFT, WRITTEN BEFORE THE CELEBRATION IS ──────────────────────
     Owner 2026-08-28: *"they can pick a reason for deleting. or they state
@@ -660,8 +672,6 @@ export async function deleteOwnEvent(formData: FormData): Promise<DeleteResult> 
       console.error('[delete-event] could not record the reason', reasonErr);
     }
   }
-
-  const mediaRefs = await collectEventMediaRefs(eventId);
 
   /*
     🚨 CANCEL THE UNPAID ORDERS FIRST, OR THEY OUTLIVE THE EVENT INVISIBLY.
@@ -755,7 +765,7 @@ export async function deleteOwnEvent(formData: FormData): Promise<DeleteResult> 
     file delete leaves an orphaned object, never lost data, and must not turn a
     successful removal into an error message.
   */
-  if (mediaRefs && mediaRefs.length > 0) {
+  if (mediaRefs.length > 0) {
     const swept = await sweepEventMedia(mediaRefs);
     if (swept.failed > 0) {
       console.error(

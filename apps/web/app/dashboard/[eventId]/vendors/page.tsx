@@ -29,6 +29,8 @@ import { profileSetup, resolveProfileByEvent } from '@/lib/event-type-profile';
 import { getCurrentUser } from '@/lib/auth';
 import { startRead } from '@/lib/start-read';
 import { readAskedPackages, readBookedPackages } from '@/lib/booked-packages';
+import { partOfPackageLabel } from '@/lib/package-part';
+import { readPackageParts } from '@/lib/package-part.server';
 import { readServiceLabels } from '@/lib/service-labels';
 import { getIapGate, isStoreShellRequest } from '@/lib/request-platform';
 import { setnayanAiTierInApp } from '@/lib/iap/setnayan-ai-in-app.server';
@@ -501,8 +503,9 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // (`suppliers-opens-fast.test.ts`).
   // The packages booked now. Their rows are not cancelled one by one, whoever looks; "See the package" is for a host,
   // whose own page it is.
-  const bookedPackagesRead = startRead(readBookedPackages(createAdminClient(), eventId));
-  const askedPackagesRead = startRead(readAskedPackages(createAdminClient(), { eventId }));
+  // Both start only once this viewer is one of the event's own: a host, or somebody the host gave a seat.
+  const bookedPackagesRead = startRead(viewer.hostsEvent ? readBookedPackages(createAdminClient(), eventId) : Promise.resolve(new Map<string, string>()));
+  const askedPackagesRead = startRead(viewer.hostsEvent ? readAskedPackages(createAdminClient(), { eventId }) : Promise.resolve(undefined));
   const paywallRead = startRead(resolveSetnayanAiPaywallEnabled());
   const storeShellRead = startRead(isStoreShellRequest());
   // 🍎 Apple sells Setnayan AI in this app (`getIapGate().iap`, owner 2026-10-23) — false everywhere else.
@@ -555,6 +558,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // The three blocks below are declared further down, where their reasons are
   // written; they are function declarations, so they can be STARTED here.
   const depositStepsRead = startRead(readDepositSteps());
+  const packagePartsRead = startRead(readPackageParts(createAdminClient(), { eventId }));
   const reviewStatusRead = startRead(readReviewStatus());
   const excludedTilesRead = startRead(readExcludedTiles());
   // Where each self-added supplier's claim link stands (owner 2026-10-10: the couple is told when the supplier declines
@@ -1532,6 +1536,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // refused read becomes `unknown` for every row — never `due`, which would tell
   // a couple who already paid to pay again.
   const depositStepByVendorId = await depositStepsRead;
+  // 📦 null = refused: a first payment still due is then not asked for, on any row.
+  const packageParts = await packagePartsRead;
   async function readDepositSteps(): Promise<Map<string, DepositStep>> {
     const m = new Map<string, DepositStep>();
     // ONLY `contracted` — the state the supplier's agree writes. `deposit_paid`
@@ -2274,7 +2280,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         inquiryStatus: ext?.inquiry_status ?? card?.v.inquiryStatus ?? null,
         threadId: ext?.thread_id ?? card?.v.threadId ?? null,
         pricePhp: where?.pricePhp ?? card?.v.totalCostPhp ?? null,
-        depositStep: depositStepByVendorId.get(row.vendor_id) ?? null,
+        depositStep: packageParts === null && (depositStep === 'due' || depositStep === 'refused') ? 'unknown' : depositStep,
+        partOf: packageParts?.get(row.vendor_id) ?? null,
         reviewStatus: reviewStatusByVendorId.get(row.vendor_id) ?? null,
         quoteWaitingOnCouple: standingsByVendorId[row.vendor_id]?.needsYou === true,
         isVerified: where?.isVerified,
@@ -2741,6 +2748,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
             teamRowList.flatMap((r) => (r.action?.kind === 'pay' ? [[r.vendorId, r.action.href] as const] : [])),
           )
         : {},
+      partOfByVendorId: Object.fromEntries([...(packageParts ?? [])].map(([id, part]) => [id, partOfPackageLabel(part)])),
       // …and every booking with money still owed, from the one money reader (only a host pays).
       owedVendorIds: viewer.isCouple ? owedVendorIdsOf(toPay.money) : undefined,
       // 🤝 Registered after the event: "Worked your event", and the review is what is next.

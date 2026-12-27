@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { readWhole } from '@/lib/read-whole';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
@@ -292,13 +293,17 @@ export async function matchPatiktokFace(input: {
   // Admin read of the enrollment vectors (RLS keeps them out of client reach).
   const admin = createAdminClient();
   if ((await resolveFaceTagging(admin, input.eventId)).mode !== 'mode_a') return null;
-  const { data: enr } = await admin
-    .from('guest_face_enrollments')
-    .select('guest_id, face_vector')
-    .eq('event_id', input.eventId)
-    .is('revoked_at', null)
-    .not('consent_at', 'is', null)
-    .not('face_vector', 'is', null);
+  const { data: enr, error: enrError } = await readWhole(() =>
+    admin
+      .from('guest_face_enrollments')
+      .select('guest_id, face_vector', { count: 'exact' })
+      .eq('event_id', input.eventId)
+      .is('revoked_at', null)
+      .not('consent_at', 'is', null)
+      .not('face_vector', 'is', null)
+      .order('id'),
+  );
+  if (enrError) console.error('[supabase-error] patiktok/actions.ts · from:guest_face_enrollments.select', enrError);
 
   const enrollments: EnrollmentVec[] = [];
   for (const r of enr ?? []) {

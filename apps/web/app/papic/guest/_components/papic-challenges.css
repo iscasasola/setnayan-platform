@@ -715,3 +715,35 @@ button.pc-tile:active { transform: scale(0.96); transition-duration: var(--sn-m-
 .pc-sup .pc-panel { flex: none; padding: 16px 16px max(20px, env(safe-area-inset-bottom, 0px)); }
 /* 📷 Roaming: the number on the camera, the one button over the bottom of the picture */
 .pc-sup .pc-over { position: absolute; z-index: 10; left: 0; right: 0; bottom: 0; display: grid; gap: 12px; padding: 56px 16px max(32px, env(safe-area-inset-bottom, 0px)); color: var(--pc-cream); background: linear-gradient(180deg, transparent, var(--pc-veil) 44%); }
+
+/* 📸 THE SHOT'S PHOTOS OVER THE SCANNER'S CAMERA (approved 27 Dec 2026, `photobooth_prints_and_shots_2026-12-27`):
+   `shot-stages.tsx`. The shutter, thumb and badge are the camera's own above; these add the corners, the poses, the look
+   pill and the print. */
+.pc-sup .pc-stage { position: absolute; inset: 0; z-index: 5; overflow: hidden; }
+.pc-guide { position: absolute; box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--pc-ink) 38%, transparent); }
+.pc-guide i { position: absolute; width: 22px; height: 22px; border: solid var(--pc-cream); border-width: 0; }
+.pc-guide i:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
+.pc-guide i:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
+.pc-guide i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
+.pc-guide i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+.pc-shoot { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 12px; padding: 0 max(16px, var(--sn-safe-r)) max(28px, env(safe-area-inset-bottom, 0px)) max(16px, var(--sn-safe-l)); }
+.pc-poses { display: flex; justify-content: center; gap: 8px; }
+.pc-poses li { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--m-r-full); background: var(--pc-glass); color: var(--pc-cream); font-size: 14px; font-weight: 700; }
+.pc-poses li[data-on] { background: var(--pc-cream); color: var(--pc-ink); }
+.pc-poses svg { width: 16px; height: 16px; color: var(--pc-ok); }
+.pc-sup .pc-lookpick { position: absolute; right: 0; top: 50%; margin-top: -22px; height: 44px; display: inline-flex; align-items: center; color: var(--pc-cream); }
+.pc-sup .pc-lookpick > i { height: 40px; padding: 0 12px 0 16px; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--m-r-full); background: var(--pc-glass); font-style: normal; font-size: 14px; font-weight: 700; }
+.pc-sup .pc-lookpick svg { width: 16px; height: 16px; }
+.pc-proof { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px 12px; }
+.pc-print { min-height: 0; flex: 0 1 auto; height: 100%; max-width: 100%; display: grid; place-items: center; }
+.pc-print > img { width: 100%; height: 100%; object-fit: contain; }
+.pc-print > div { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; color: var(--pc-cream); font-size: 14px; }
+.pc-print > div[aria-busy] { place-content: stretch; }
+.pc-redo { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--pc-cream); }
+.pc-redo button { position: relative; width: 52px; height: 48px; flex: none; }
+.pc-redo button img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--m-r-sm); }
+.pc-redo em { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; height: 20px; border-radius: var(--m-r-full); background: color-mix(in srgb, var(--pc-ink) 78%, transparent); font-style: normal; font-size: 12px; font-weight: 700; }
+.pc-redo em svg { width: 12px; height: 12px; }
+.pc-redo p { max-width: 128px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.pc-sup .pc-panel [data-tone] { width: 100%; justify-content: center; }
+.pc-sup .pc-panel > *, .pc-sup .pc-over > * { width: 100%; max-width: 560px; margin-inline: auto; }

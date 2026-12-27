@@ -32,7 +32,7 @@ async function uploadProof(file: File): Promise<string> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ bucket: 'media', pathPrefix: 'locked-qr-proof', filename: file.name, contentType: file.type, sizeBytes: file.size }),
   });
-  if (!res.ok) throw new Error('presign failed');
+  if (!res.ok) throw new Error('The upload could not start.');
   const { uploadUrl, r2Ref } = (await res.json()) as { uploadUrl: string; r2Ref: string };
   const put = await fetch(uploadUrl, { method: 'PUT', headers: { 'content-type': file.type }, body: file });
   if (!put.ok) throw new Error('upload failed');

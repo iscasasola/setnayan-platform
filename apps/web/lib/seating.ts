@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readWhole } from '@/lib/read-whole';
 import type { PlanTableShape } from './seat-plan-engine/plan';
 import { venuePartZonesPct } from './seat-plan-engine/venue-parts';
 import { parseGuestSeatView, type GuestSeatView } from './guest-seat-view';
@@ -303,10 +304,15 @@ export async function fetchAssignments(
   supabase: SupabaseClient,
   eventId: string,
 ): Promise<SeatAssignmentRow[]> {
-  const { data, error } = await supabase
-    .from('event_seat_assignments')
-    .select('assignment_id,table_id,guest_id,seat_number,locked,placed_by,placed_at')
-    .eq('event_id', eventId);
+  const { data, error } = await readWhole(() =>
+    supabase
+      .from('event_seat_assignments')
+      .select('assignment_id,table_id,guest_id,seat_number,locked,placed_by,placed_at', { count: 'exact' })
+      .eq('event_id', eventId)
+      // As they were seated: the prints put a guest without a chair number on the next free chair, in this order.
+      .order('created_at')
+      .order('assignment_id'),
+  );
   if (error) throw new Error(`fetchAssignments failed: ${error.message}`);
   // Coalesce locked → false so a pre-migration read never yields undefined.
   return (data ?? []).map((a) => ({

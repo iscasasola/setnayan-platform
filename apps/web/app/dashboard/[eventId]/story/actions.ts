@@ -11,6 +11,7 @@
 // preserved by merging rather than replacing.
 
 import { revalidatePath } from 'next/cache';
+import { readWhole } from '@/lib/read-whole';
 import { clearHomeShelf } from '@/lib/home-shelf-clear';
 
 import { everyCopyIsNowStale } from '@/lib/a-withdrawal-reaches-every-copy.server';
@@ -253,10 +254,13 @@ async function freezeTheSeating(
   const drawn = new Set(room.tables.map((t) => t.id));
   if (drawn.size === 0) return null;
   try {
-    const { data, error } = await admin
-      .from('event_seat_assignments')
-      .select('guest_id, event_tables!inner(public_id)')
-      .eq('event_id', eventId);
+    const { data, error } = await readWhole(() =>
+      admin
+        .from('event_seat_assignments')
+        .select('guest_id, event_tables!inner(public_id)', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('assignment_id'),
+    );
     if (error) console.error('[supabase-error] app/dashboard/[eventId]/story/actions.ts · from:event_seat_assignments.select', error);
     if (error || !data) return null;
     const seats = new Map<string, string>();

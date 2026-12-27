@@ -67,7 +67,7 @@ test('computeGuestStats leaves a guest who passed away out of every number', () 
 test('the guest list reads the LIVING list by default; only the roster and the desk registry list them', () => {
   const guests = read('lib/guests.ts');
   const fetch = guests.slice(guests.indexOf('export async function fetchGuestsByEventMeasured'));
-  assert.match(fetch.slice(0, 1200), /if \(!opts\.includePassedAway\) q = q\.eq\(PASSED_AWAY, false\);/);
+  assert.match(fetch.slice(0, 1500), /if \(!opts\.includePassedAway\) q = q\.eq\(PASSED_AWAY, false\);/);
   const count = guests.slice(guests.indexOf('export async function countGuestsByEvent'));
   assert.match(count.slice(0, 800), /\.eq\(PASSED_AWAY, false\)/, 'the sidebar guest total counts a guest who passed away');
 
@@ -158,7 +158,7 @@ test('the prints: "the late <name>" in the parents’ lines, and "In loving memo
   const set = read('lib/print-set.server.ts');
   assert.match(set, /deceased: p\.id !== null && passedAway\.has\(p\.id\)/, 'the parents’ lines never read the flag');
   // (+ `${ENTOURAGE_COUPLE_FIELDS}` after it since 2026-09-30 — who is a real couple.)
-  assert.match(set, /\.select\(`\$\{ENTOURAGE_COLUMNS\}, \$\{PASSED_AWAY\}[^`]*`\)/, 'the entourage read for the prints does not select the flag');
+  assert.match(set, /\.select\(`\$\{ENTOURAGE_COLUMNS\}, \$\{PASSED_AWAY\}[^`]*`, \{ count: 'exact' \}\)/, 'the entourage read for the prints does not select the flag');
 
   const g = (id: string, first: string, passed: boolean): RegistryGuest => ({
     guest_id: id,

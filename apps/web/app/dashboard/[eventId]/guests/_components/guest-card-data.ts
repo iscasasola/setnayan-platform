@@ -1,5 +1,6 @@
 import 'server-only';
 import { seatPlacedBy } from '@/lib/seat-why';
+import { readWhole } from '@/lib/read-whole';
 import { readChairNumbering } from '@/lib/chair-numbers.server';
 import { getCurrentUser } from '@/lib/auth';
 import { eventRowOnce } from '@/lib/event-row-once';
@@ -559,13 +560,16 @@ export async function loadGuestCard(
       : Promise.resolve({ data: null, error: null }),
     // 🧍 Who may stand in — only read for a guest the card offers "Proxy ▾" to.
     offerProxy
-      ? supabase
-          .from('guests')
-          .select('guest_id, first_name, last_name, display_name, role, plus_one_of_guest_id, represented_by_guest_id, entry_source, passed_away')
-          .eq('event_id', eventId)
-          .is('deleted_at', null)
-          .neq('guest_id', guestId)
-          .order('first_name', { ascending: true })
+      ? readWhole(() =>
+          supabase
+            .from('guests')
+            .select('guest_id, first_name, last_name, display_name, role, plus_one_of_guest_id, represented_by_guest_id, entry_source, passed_away', { count: 'exact' })
+            .eq('event_id', eventId)
+            .is('deleted_at', null)
+            .neq('guest_id', guestId)
+            .order('first_name', { ascending: true })
+            .order('id'),
+        )
       : Promise.resolve({ data: [], error: null }),
     // 🍽 "Not counted for ▾" — started with the first batch above, joined here (no wait of its own).
     notCountedRead,

@@ -236,8 +236,8 @@ test('a failed collection is not treated as "nothing to remove"', () => {
   );
   assert.match(
     read(ACTION),
-    /if \(mediaRefs && mediaRefs\.length > 0\)/,
-    'The sweep no longer guards against a null collection.',
+    /if \(mediaRefs === null\) \{\s*return \{\s*ok: false,/,
+    'A list that was not read no longer stops the removal.',
   );
 });
 
@@ -295,7 +295,7 @@ test('a refused capture read is not an empty one', () => {
   const src = read(SWEEP);
   assert.match(
     src,
-    /if \(captureErr\) return null;/,
+    /if \(captures === null\) return null;/,
     'A failed capture read now degrades to "no supplier files", which is a ' +
       'claim the query never earned.',
   );

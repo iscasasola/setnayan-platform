@@ -142,7 +142,7 @@ function BeforeTheDay(p: Seated) {
       <section className="px-6 pt-3 text-center lg:order-1 lg:px-0 lg:text-left">
         <Eyebrow>✦ &nbsp;Your seat</Eyebrow>
         <ScriptWord>you&rsquo;re at</ScriptWord>
-        <h1 className="m-0 font-serif text-[4.875rem] font-medium leading-[1.02] tracking-[-0.01em] text-ink">
+        <h1 className="m-0 font-serif text-[min(4.875rem,24vw)] font-medium leading-[1.02] tracking-[-0.01em] text-ink">
           {p.table.table_label}
         </h1>
         {p.occasionLine ? (
@@ -209,7 +209,7 @@ function OnTheDay(p: Seated) {
           {p.doorsOpenLabel ?? 'Today'}
         </span>
         <ScriptWord className="mt-3">welcome, {p.firstName}</ScriptWord>
-        <h1 className="m-0 font-serif text-[4.875rem] font-medium leading-[1.02] tracking-[-0.01em] text-ink">
+        <h1 className="m-0 font-serif text-[min(4.875rem,24vw)] font-medium leading-[1.02] tracking-[-0.01em] text-ink">
           {p.table.table_label}
         </h1>
       </section>

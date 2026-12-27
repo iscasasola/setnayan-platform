@@ -1,3 +1,4 @@
+import { SelectArrow } from '@/app/_components/select-arrow';
 import type { ChangeEvent, FormEvent } from 'react';
 import {
   FORMAL_NAME_FIELDS,
@@ -132,20 +133,23 @@ export function PrefixSelect({
 }) {
   const current = value ?? defaultValue;
   return (
-    <select
-      id={id}
-      name={name}
-      {...(value !== undefined ? { value: value.trim(), onChange } : { defaultValue: (defaultValue ?? '').trim(), onChange })}
-      autoComplete={autoComplete}
-      data-prefix-select=""
-      className={className}
-    >
-      <option value="">—</option>
-      {prefixChoicesFor(current).map((p) => (
-        <option key={p} value={p}>
-          {p}
-        </option>
-      ))}
-    </select>
+    <div className="relative">
+      <select
+        id={id}
+        name={name}
+        {...(value !== undefined ? { value: value.trim(), onChange } : { defaultValue: (defaultValue ?? '').trim(), onChange })}
+        autoComplete={autoComplete}
+        data-prefix-select=""
+        className={className}
+      >
+        <option value="">—</option>
+        {prefixChoicesFor(current).map((p) => (
+          <option key={p} value={p}>
+            {p}
+          </option>
+        ))}
+      </select>
+      <SelectArrow />
+    </div>
   );
 }

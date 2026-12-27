@@ -121,9 +121,9 @@ test('🔑 every column the entourage renders from is named in ONE place, and bo
     // (`rsvp_status` — "Also coming" is the guests who said yes). It still reads the ONE list, plus one column
     // only it uses, asked for by that read itself — the pattern `ENTOURAGE_COLUMNS`' own note prescribes.
     // (A4-30, 25 Nov: + who COUNTS toward the event — entry_source, passed_away, represented_by_guest_id.)
-    const uses = (src.match(/\.select\((?:ENTOURAGE_COLUMNS|`\$\{ENTOURAGE_COLUMNS\}, \$\{ENTOURAGE_COUPLE_FIELDS\}, \$\{ENTOURAGE_PARENT_FIELDS\}`|`\$\{ENTOURAGE_COLUMNS\}, rsvp_status, entry_source, passed_away, represented_by_guest_id`)\)/g) ?? []).length;
+    const uses = (src.match(/\.select\((?:ENTOURAGE_COLUMNS|`\$\{ENTOURAGE_COLUMNS\}, \$\{ENTOURAGE_COUPLE_FIELDS\}, \$\{ENTOURAGE_PARENT_FIELDS\}`|`\$\{ENTOURAGE_COLUMNS\}, rsvp_status, entry_source, passed_away, represented_by_guest_id`)(?:, \{ count: 'exact' \})?\)/g) ?? []).length;
     assert.equal(
-      (src.match(/\.select\(`\$\{ENTOURAGE_COLUMNS\}, \$\{ENTOURAGE_COUPLE_FIELDS\}, \$\{ENTOURAGE_PARENT_FIELDS\}`\)/g) ?? []).length,
+      (src.match(/\.select\(`\$\{ENTOURAGE_COLUMNS\}, \$\{ENTOURAGE_COUPLE_FIELDS\}, \$\{ENTOURAGE_PARENT_FIELDS\}`(?:, \{ count: 'exact' \})?\)/g) ?? []).length,
       1,
       `${file}'s entourage read no longer asks who is a couple`,
     );

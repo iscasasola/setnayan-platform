@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { GUEST_SESSION_COOKIE_NAME, verifyGuestSessionToken } from '@/lib/guest-session';
+import { verifyActivePass } from '@/lib/guest-session';
 import { eventPulse } from '@/lib/event-pulse.server';
 import { canViewSlugEvent } from '@/lib/slug-access';
 import { liveEdgeHeaders, NOT_HELD } from '@/lib/live-day-cache';
@@ -28,15 +28,14 @@ export const dynamic = 'force-dynamic';
 const EDGE = liveEdgeHeaders(5);
 
 /**
- * The guest's own pass for THIS event, checked by its SIGNATURE only (`verifyGuestSessionToken`, the middleware's
+ * The guest's own pass for THIS event, checked by its SIGNATURE only (`verifyActivePass`, the middleware's
  * check). ⚖ Deliberately lighter than `readGuestSession`'s database re-check: what this door guards is a change stamp
  * — no name, no content — and the full check is one database read per phone per poll, the very cost this route
  * exists to remove. Anyone else (a host, a signed-in seat-holder) goes through `canViewSlugEvent`, unchanged.
  */
 async function holdsThisEventsPass(eventId: string): Promise<boolean> {
-  const token = (await cookies()).get(GUEST_SESSION_COOKIE_NAME)?.value;
-  if (!token) return false;
-  const verified = await verifyGuestSessionToken(token);
+  const jar = await cookies();
+  const verified = await verifyActivePass((name) => jar.get(name)?.value);
   return verified?.payload.event_id === eventId && verified.expiresAtSeconds > Date.now() / 1000;
 }
 

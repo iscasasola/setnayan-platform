@@ -207,7 +207,7 @@ const CLOSES: Record<DelegateArea, string> = {
   mood_board: 'event_colour_changes event_inspiration_assets',
   budget: 'event_costs event_gift_records event_vendor_line_items event_vendor_payments orders vendor_change_orders vendor_payment_asks',
   payments: 'vendor_payment_asks',
-  photos: 'event_recaps event_shot_list_items kwento_assignments live_studio_highlights live_studio_overlay_settings live_studio_roam_zones live_watch_venue_checks panood_camera_operators panood_control_state panood_moments panood_screens papic_guest_captures papic_mission_completions papic_missions papic_photos patiktok_render_job_clips patiktok_render_jobs patiktok_source_clips photo_messages photo_tags render_jobs wall_display_sessions wall_feed',
+  photos: 'event_recaps event_shot_list_items kwento_assignments live_studio_highlights live_studio_overlay_settings live_studio_roam_zones live_watch_venue_checks panood_camera_operators panood_control_state panood_moments panood_screens papic_guest_captures papic_mission_completions papic_missions papic_photos patiktok_render_job_clips patiktok_render_jobs patiktok_source_clips photo_messages photo_tags render_jobs supplier_shot_photos wall_display_sessions wall_feed',
 };
 
 for (const area of DELEGATE_AREAS)

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { theDayIsOpenAt, theDayWhenKey, type TheDayWhen } from '@/lib/event-clock';
 import { herdDelay, jittered } from '@/lib/live-day-timing';
-import { ourServerAnswered, withSignal } from '@/lib/signal-back';
+import { ourServerAnswered, ourServerMissed, withSignal } from '@/lib/signal-back';
 import {
   PULSE_AWAY_MS,
   PULSE_MISSES_BEFORE_REFRESH,
@@ -96,6 +96,7 @@ export function useEventPulse(
         // After the line above, so a re-draw still owed and this one are one.
         ourServerAnswered();
       } catch {
+        ourServerMissed();
         misses += 1;
         if (misses >= PULSE_MISSES_BEFORE_REFRESH) {
           misses = 0;

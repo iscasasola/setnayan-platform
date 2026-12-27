@@ -1,9 +1,11 @@
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readWhole } from '@/lib/read-whole';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { guestColumnsActive } from '@/lib/guest-columns-gate';
 import { bylineFor } from '@/lib/guest-columns';
+import { readAllByKey, readAllByKeyFor } from '@/lib/read-all-pages';
 import { acceptedCredits } from '@/lib/work-credits.server';
 import {
   captureHeldBack,
@@ -68,33 +70,42 @@ function str(v: unknown): string | null {
  * → withhold everything."* A veto that cannot be read must never resolve to
  * "nobody objected".
  */
-async function vetoedCaptureIds(
+export async function vetoedCaptureIds(
   admin: ReturnType<typeof createAdminClient>,
   eventId: string,
 ): Promise<Set<string> | null> {
   try {
-    const { data: optedOut, error } = await admin
-      .from('guests')
-      .select('guest_id')
-      .eq('event_id', eventId)
-      .eq('photo_consent', false)
-      .is('deleted_at', null);
-    if (error) return null;
-    const ids = (optedOut ?? []).map((r) => str((r as Row).guest_id)).filter((v): v is string => !!v);
+    // Both lists to their END; one that did not get there is not known, like a refused read.
+    const optedOut = await readAllByKey<Row>('guest_id', (after, size) => {
+      let q = admin
+        .from('guests')
+        .select('guest_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .eq('photo_consent', false)
+        .is('deleted_at', null);
+      if (after) q = q.gt('guest_id', after);
+      return q.order('guest_id').limit(size);
+    });
+    if (!optedOut.complete) return null;
+    const ids = optedOut.rows.map((r) => str(r.guest_id)).filter((v): v is string => !!v);
     if (ids.length === 0) return new Set();
 
-    const { data: tags, error: tErr } = await admin
-      .from('photo_tags')
-      .select('source_id')
-      .eq('event_id', eventId)
-      .eq('source_table', 'papic_guest_captures')
-      .is('removed_at', null)
-      .in('guest_id', ids);
+    const { rows: tags, error: tErr, complete } = await readAllByKeyFor<Row>(ids, 'tag_id', (part, after, size) => {
+      let q = admin
+        .from('photo_tags')
+        .select('tag_id, source_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .eq('source_table', 'papic_guest_captures')
+        .is('removed_at', null)
+        .in('guest_id', part);
+      if (after) q = q.gt('tag_id', after);
+      return q.order('tag_id').limit(size);
+    });
     if (tErr) console.error('[supabase-error] app/dashboard/[eventId]/story/_lib/load-desk.ts · from:photo_tags.select', tErr);
-    if (tErr) return null;
+    if (!complete) return null;
     const out = new Set<string>();
-    for (const t of tags ?? []) {
-      const id = str((t as Row).source_id);
+    for (const t of tags) {
+      const id = str(t.source_id);
       if (id) out.add(id);
     }
     return out;
@@ -148,11 +159,14 @@ export async function loadDesk(
       fallback order below is PORTED from the shipped public reader rather than
       re-invented, so the desk and the story agree on what a person is called.
     */
-    const { data, error } = await admin
-      .from('guests')
-      .select('guest_id, display_name, first_name, last_name')
-      .eq('event_id', eventId)
-      .is('deleted_at', null);
+    const { data, error } = await readWhole(() =>
+      admin
+        .from('guests')
+        .select('guest_id, display_name, first_name, last_name', { count: 'exact' })
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        .order('id'),
+    );
     if (error) {
       logQueryError('storyDesk.guestNames', error, { event_id: eventId }, 'graceful_degrade');
       unreadable.push('your guests’ names');

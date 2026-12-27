@@ -104,6 +104,7 @@ export function PanoodProgramSurface({
       bound = bridge;
       boundRef.current = bridge;
       bridge.saySilent?.(silentRef.current);
+      bridge.sayOpen?.(true);
       unsubscribe?.();
       setFailure(null);
       setFrame(bridge.get());
@@ -137,7 +138,10 @@ export function PanoodProgramSurface({
 
     poll();
     const timer = setInterval(poll, 2_000);
-    const closing = () => boundRef.current?.saySilent?.(false);
+    const closing = () => {
+      boundRef.current?.saySilent?.(false);
+      boundRef.current?.sayOpen?.(false);
+    };
     window.addEventListener('pagehide', closing);
     return () => {
       window.removeEventListener('pagehide', closing);
@@ -180,7 +184,8 @@ export function PanoodProgramSurface({
     // `h-[100dvh]` (not `fixed`) because this page owns the whole window — and because a
     // view-transition-named ancestor once turned `fixed` into a zero-height containing block
     // and silently rendered nothing at all.
-    <div className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-black">
+    // `data-keeps-page`: a new version of the site never reloads this window, and never speaks on the picture.
+    <div data-keeps-page="" className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-black">
       {failure ? (
         <BridgeFailureCard failure={failure} />
       ) : (

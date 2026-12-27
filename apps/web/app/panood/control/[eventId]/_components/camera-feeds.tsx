@@ -9,6 +9,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { RunnerRole, SendsBy } from '@/lib/panood-one-runner';
+import { useLastKnown } from '@/lib/use-last-known';
 import { watchPanoodCameras, type PeerConnectionState } from '@/lib/panood-webrtc';
 import { getPanoodIceServers } from '@/app/panood/actions';
 
@@ -38,9 +40,9 @@ import { getPanoodIceServers } from '@/app/panood/actions';
  * The same constraint is why the OBS program pop-out reaches through
  * `window.opener` instead of connecting itself (lib/panood-program-bridge.ts).
  *
- * ⚠ COROLLARY, worth knowing before opening two tabs: this controller and the
- * legacy control room are two viewers on one event. Whichever answered last holds
- * the cameras. Don't run both during a real event.
+ * COROLLARY for two open control rooms (or two tabs): one of them runs the show and
+ * has the cameras, the others stand by and say so (`lib/panood-one-runner.ts`,
+ * `run-here.tsx`).
  *
  * ── NOTHING IS FAKED ───────────────────────────────────────────────────────
  * When `streamingEnabled` is false (the prod default —
@@ -80,6 +82,23 @@ type FeedMap = Record<string, CameraFeed>;
 
 const CameraFeedsContext = createContext<FeedMap>({});
 
+/** Which of several open control rooms has the cameras (lib/panood-one-runner.ts). Without cameras at all: this one. */
+type Runner = {
+  role: RunnerRole;
+  runHere: () => void;
+  /** Standing by: how the screen that runs the show sends it to the viewers. */
+  otherSends: SendsBy;
+  /** How this one does, or would if it ran the show. */
+  mySends: SendsBy;
+  /** The desktop app's encoder and the program window say when they start and stop. */
+  saySends: (by: 'app' | 'window', yes: boolean) => void;
+};
+const RunnerContext = createContext<Runner>({ role: 'runs', runHere: () => {}, otherSends: null, mySends: null, saySends: () => {} });
+
+export function useRunner() {
+  return useContext(RunnerContext);
+}
+
 /**
  * Subscribe to one camera slot (`cam{index}` — see `cameraSlotForIndex`).
  *
@@ -101,12 +120,15 @@ export function useCameraFeeds(): Readonly<Record<string, CameraFeed>> {
 export function CameraFeedsProvider({
   eventId,
   streamingEnabled,
-  slots,
+  slots: slotsNow,
+  slotsUnread,
   children,
 }: {
   eventId: string;
   /** The cameras the event has now. One that was taken off the list is not asked back. */
   slots: readonly string[];
+  /** The list could not be read this time: the last one stands. */
+  slotsUnread: boolean;
   /**
    * NEXT_PUBLIC_PANOOD_STREAMING_ENABLED, resolved server-side and handed down —
    * the same flag the joining phone reads, so the two halves of the transport can
@@ -115,7 +137,20 @@ export function CameraFeedsProvider({
   streamingEnabled: boolean;
   children: React.ReactNode;
 }) {
+  const slots = useLastKnown(slotsNow, slotsUnread);
   const [feeds, setFeeds] = useState<FeedMap>({});
+  const [role, setRole] = useState<RunnerRole>(streamingEnabled ? 'asking' : 'runs');
+
+  const [otherSends, setOtherSends] = useState<SendsBy>(null);
+  const [mySends, setMySends] = useState<SendsBy>(null);
+  const sending = useRef({ app: false, window: false });
+  const sendsNow = (): SendsBy => (sending.current.app ? 'app' : sending.current.window ? 'window' : null);
+  const saySends = useCallback((by: 'app' | 'window', yes: boolean) => {
+    if (sending.current[by] === yes) return;
+    sending.current[by] = yes;
+    setMySends(sendsNow());
+    viewerRef.current?.sendsChanged();
+  }, []);
 
   /**
    * Forget a camera's picture.
@@ -147,6 +182,7 @@ export function CameraFeedsProvider({
   }, [slotsKey]);
 
   useEffect(() => {
+    setRole(streamingEnabled ? 'asking' : 'runs');
     if (!streamingEnabled) return;
     let viewer: ReturnType<typeof watchPanoodCameras> | null = null;
     let cancelled = false;
@@ -188,6 +224,14 @@ export function CameraFeedsProvider({
                 ? prev
                 : { ...prev, [slot]: { ...(prev[slot] ?? EMPTY_FEED), comingBack } },
             ),
+          sends: sendsNow,
+          onOther: setOtherSends,
+          onRole: (next) => {
+            setRole(next);
+            if (next !== 'stands-by') return;
+            latest.clear();
+            setFeeds({}); // the pictures are on the other screen now
+          },
           onSignalRefused: (status) => {
             // The control room can reach no camera at all. Logged rather than
             // rendered here: each tile already shows its honest placeholder, and a
@@ -219,7 +263,16 @@ export function CameraFeedsProvider({
 
   const value = useMemo(() => feeds, [feeds]);
 
-  return <CameraFeedsContext.Provider value={value}>{children}</CameraFeedsContext.Provider>;
+  const runner = useMemo(
+    () => ({ role, runHere: () => viewerRef.current?.runHere(), otherSends, mySends, saySends }),
+    [role, otherSends, mySends, saySends],
+  );
+
+  return (
+    <RunnerContext.Provider value={runner}>
+      <CameraFeedsContext.Provider value={value}>{children}</CameraFeedsContext.Provider>
+    </RunnerContext.Provider>
+  );
 }
 
 /**

@@ -10,12 +10,14 @@ import {
   PEEK_TOAST_PILL,
   PEEK_TOAST_PLACE,
   PEEK_TOAST_TONE,
-  PEEK_TOAST_WORDS,
+  PEEK_TOAST_WORDS_ALL,
   PeekToast,
 } from '@/app/_components/toast/peek-toast';
 import { uploadDetail, usePapicUploads } from '@/app/papic/_components/upload-chip';
 import { papicUploader } from '@/lib/papic-upload/browser';
-import { chipLabel } from '@/lib/papic-upload/schedule';
+import { ORIGINAL_EXPIRED, chipLabel, shotLandedForTheChip } from '@/lib/papic-upload/schedule';
+import { notAdded, notAddedTitle, onlyHere, waitingWhere } from '@/lib/papic-upload/waiting';
+import { PapicNotAdded } from './papic-not-added';
 
 /**
  * 📤 THE ONE SENDING LINE OFF THE CAMERA (the Event Hub, the couple's dashboard) (live fault 6 Dec 2026) — shown only while this phone's shots wait: "Sending 2 of
@@ -36,6 +38,17 @@ export function PapicSendLine({ eventId }: { eventId: string }) {
   if (!label) return null;
   // Shots of another event wait for their own hub or camera; this line speaks for this event only.
   const mine = snap.shots.some((s) => s.eventId === eventId);
+  // A photo that was lost is said by its own note, once and until it is read (`papic-waiting.tsx`).
+  if (kind === 'refused' && snap.chip.kind === 'refused' && snap.chip.reason !== ORIGINAL_EXPIRED) return null;
+  const waiting = snap.shots.filter((s) => s.eventId === eventId && !shotLandedForTheChip(s));
+  // Ones the event refused do not "wait": alone they get their own words, Save and Remove; beside others, a line. Only
+  // where this page speaks for whoever took them — someone else's photos on a shared phone are never offered.
+  const refused = waiting.filter((s) => notAdded(s) && papicUploader().canSend(s));
+  if (refused.length > 0 && refused.length === waiting.length) return <PapicNotAdded shots={refused} />;
+  // None of them is for this page to send: the count and the place, with no word on whose they are or why.
+  const notOurs = waiting.length > 0 && kind === 'kept' && !waiting.some((s) => s.adopted || papicUploader().canSend(s)) ? onlyHere(waiting) : null;
+  const going = waiting.filter((s) => !notAdded(s));
+  const where = going.length > 0 ? waitingWhere(going, Date.now()) : null;
   if (kind === 'saved') {
     if (savedGone) return null;
     return (
@@ -57,10 +70,22 @@ export function PapicSendLine({ eventId }: { eventId: string }) {
         <Icon aria-hidden className={PEEK_TOAST_MARK} strokeWidth={2.4} />
         {/* The ⓘ is drawn for a light ground; on the failure's dark red it wears the pill's own words colour (as the
             camera's chip does over the camera). */}
-        <span className={`${PEEK_TOAST_WORDS}${quiet ? '' : ' [&_button]:border-current [&_button]:text-current'}`}>
-          <InfoTip label={label} align="center">
-            {uploadDetail(snap.chip)}
-          </InfoTip>
+        <span className={`${PEEK_TOAST_WORDS_ALL}${quiet ? '' : ' [&_button]:border-current [&_button]:text-current'}`}>
+          {notOurs ? (
+            notOurs.head
+          ) : (
+            <InfoTip label={label} align="center">
+              {uploadDetail(snap.chip)}
+            </InfoTip>
+          )}
+          {/* While it is really sending, only a day that is near is worth the line. */}
+          {notOurs && !where?.day ? <span className="block text-xs font-normal">{notOurs.line}</span> : null}
+          {where && (where.day || (kind !== 'sending' && !notOurs)) ? (
+            <span data-papic-only-here="" className="block text-xs font-normal">
+              {where.words}
+            </span>
+          ) : null}
+          {refused.length > 0 ? <span className="block text-xs font-normal">{notAddedTitle(refused)}</span> : null}
         </span>
         {kind === 'stuck' ? (
           <button

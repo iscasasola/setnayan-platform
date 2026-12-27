@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!isR2Configured()) {
-    return bad('storage not configured — R2 credentials are not set', 503);
+    return bad('Uploads are not working right now. Please message Setnayan.', 503);
   }
 
   const supabase = await createClient();
@@ -114,6 +114,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ uploadUrl, bucket, key });
   } catch (err) {
     Sentry.captureException(err);
-    return bad('could not presign upload', 500);
+    return bad('The upload could not start. Please try again.', 500);
   }
 }

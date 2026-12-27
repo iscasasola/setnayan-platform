@@ -1,5 +1,6 @@
 import { DoorOpen, MapPin } from 'lucide-react';
 
+import { PinchPicture } from '@/app/_components/pinch-picture';
 import { tableLabelParts } from '@/lib/scene-style-text';
 import { hubTabHref } from '../_lib/hub-tabs';
 
@@ -32,26 +33,9 @@ export type YourSeatProps = {
   arrived: boolean;
 };
 
-/**
- * The floor plan, read-only. `data-allow-zoom` hands pinch back to the browser
- * here (`app/_components/zoom-guard.tsx` keeps it off everywhere else), so the
- * caption's "Pinch to zoom" is true. Server markup: no client code.
- */
+/** The floor plan, read-only: two fingers bring it closer (`PinchPicture`). The drawing is still made on the server. */
 export function SeatFloorPlan({ plan, tableLabel }: { plan: string; tableLabel: string }) {
-  return (
-    <figure data-allow-zoom="" data-seat-floor-plan="" className="space-y-2">
-      <div
-        role="img"
-        aria-label={`The floor plan — ${tableLabel} is marked You`}
-        className="overflow-hidden rounded-xl shadow-sm"
-        dangerouslySetInnerHTML={{ __html: plan }}
-      />
-      <figcaption className="flex items-center justify-between gap-3 text-xs text-ink/70">
-        <span>{tableLabel} · you</span>
-        <span>Pinch to zoom</span>
-      </figcaption>
-    </figure>
-  );
+  return <PinchPicture html={plan} label={`The floor plan — ${tableLabel} is marked You`} caption={`${tableLabel} · you`} />;
 }
 
 /** "It's on your ticket in Me" — the full ticket lives on Me (owner 2026-10-01, answer 3). */

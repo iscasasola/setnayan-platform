@@ -60,9 +60,12 @@ function stubClient(by: (table: string) => Result): SupabaseClient {
   return {
     from(table: string) {
       const b: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'neq', 'is', 'not', 'in', 'order', 'limit']) b[m] = () => b;
+      for (const m of ['select', 'eq', 'neq', 'is', 'not', 'in', 'order', 'limit', 'range']) b[m] = () => b;
       b.maybeSingle = () => Promise.resolve(by(table));
-      b.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(by(table)).then(resolve, reject);
+      b.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(by(table))
+          // A list asked for page by page comes with how many rows there are.
+          .then((r) => ({ ...(r as object), count: Array.isArray((r as { data?: unknown }).data) ? ((r as { data: unknown[] }).data).length : null }))
+          .then(resolve, reject);
       return b;
     },
   } as unknown as SupabaseClient;

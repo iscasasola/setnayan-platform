@@ -49,6 +49,7 @@ export async function readPapicStandings(
       .from('paparazzi_seats')
       .select('seat_index', { count: 'exact', head: true })
       .eq('event_id', eventId)
+      .gte('seat_index', 0) // a supplier's own camera sits below zero: never the couple's
       .is('revoked_at', null),
     admin
       .from('papic_photos')

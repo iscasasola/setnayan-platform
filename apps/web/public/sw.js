@@ -147,6 +147,8 @@ const SHELL_ASSETS = [
   '/manifest.json',
   '/icon-192.svg',
   '/icon-512.svg',
+  // The mark in every page's header. A page kept for no signal may be opened before the picture itself was kept.
+  '/brand/setnayan-mark.svg',
   '/offline.html',
 ];
 
@@ -437,7 +439,15 @@ async function cacheFirst(cacheName, request) {
     recordAccess(cacheName, request.url);
     return cached;
   }
-  const response = await fetch(request);
+  let response;
+  try {
+    response = await fetch(request);
+  } catch (err) {
+    // No signal: a file kept since the install (SHELL_ASSETS — the header's mark) answers. Nothing kept: as before.
+    const shell = await caches.match(request);
+    if (shell) return shell;
+    throw err;
+  }
   if (response && response.ok) {
     cache.put(request, response.clone()).then(() => {
       recordAccess(cacheName, request.url);
@@ -1054,6 +1064,16 @@ async function forgetOfflineCopies() {
   }
 }
 
+// Our own server answers — not a venue's sign-in page, which answers anything.
+async function ourServerIsThere() {
+  try {
+    const res = await fetch('/health', { cache: 'no-store' });
+    return res.ok && (await res.json()).ok === true;
+  } catch {
+    return false;
+  }
+}
+
 // 📶 SIGN-OUT ERASES THE SUPPLIER'S OFFLINE WORK ON THIS PHONE (owner 2026-11-24, "signing out wipes the phone's offline
 // copy and unused codes"): the queued supplier actions and the phone's QR signing keys, in the daemon's own database
 // (`lib/offline/db.ts` · `supplier_queue` + `supplier_keys`). Opened with no version, so it never upgrades or creates
@@ -1178,6 +1198,17 @@ function signOutForget(request, url) {
   if (parts.length === 2) return isGuestWord(parts[0]) ? parts[0] : null;
   if (parts.length === 3 && isGuestWord(parts[0]) && isGuestWord(parts[1]) && !HUB_PAGE_WORDS.has(parts[1])) return parts[1];
   return null;
+}
+
+// The erasing itself, for one event's key or `'*'`: the same whether the sign-out was sent or only confirmed (no signal).
+function eraseForSignOut(forget) {
+  return Promise.all([
+    withOfflineLock(() => (forget === '*' ? forgetOfflineCopies() : forgetOfflineEvent(forget))).catch(() => undefined),
+    forgetGuestPages(forget === '*' ? null : forget).catch(() => undefined),
+    // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers — once our
+    // server is really there to sign them out: with no answer the sign-out never happened, and the work stays.
+    forget === '*' ? ourServerIsThere().then((there) => there && forgetSupplierOffline()) : Promise.resolve(false),
+  ]);
 }
 
 // When the copy of `path` was saved, if a live (not yet erased) event of the CURRENT viewer keeps it; else null.
@@ -2101,6 +2132,16 @@ self.addEventListener('message', (event) => {
     return;
   }
 
+  // 🧹 A guest's sign-out confirmed with no signal: nothing goes by, so the page says which one (`sign-out-holds.tsx`).
+  if (data.type === 'GUEST_SIGNED_OUT') {
+    const port = event.ports && event.ports[0];
+    const at = typeof data.path === 'string' ? sameOriginUrl(data.path) : null;
+    const forget = !DEV_HOST && at ? signOutForget({ mode: 'navigate' }, at) : null;
+    const done = () => port && port.postMessage({ ok: true });
+    event.waitUntil((forget && forget !== '*' ? eraseForSignOut(forget) : Promise.resolve()).then(done, done));
+    return;
+  }
+
   // 📶 THE SAVED COPY (see "THE SAVED COPY FOR A NO-SIGNAL VENUE"). Each answers on the message's port, if it sent one.
   if (data.type === 'OFFLINE_SAVE' || data.type === 'OFFLINE_CODE' || data.type === 'OFFLINE_VIEWER' || data.type === 'OFFLINE_FORGET') {
     const port = event.ports && event.ports[0];
@@ -2213,16 +2254,7 @@ self.addEventListener('fetch', (event) => {
 
   // 🧹 A sign-out goes by (any method — the guest's is a POST): erase what it signs out of. Never answered here.
   const forget = signOutForget(request, url);
-  if (forget) {
-    event.waitUntil(
-      Promise.all([
-        withOfflineLock(() => (forget === '*' ? forgetOfflineCopies() : forgetOfflineEvent(forget))).catch(() => undefined),
-        forgetGuestPages(forget === '*' ? null : forget).catch(() => undefined),
-        // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers.
-        forget === '*' ? forgetSupplierOffline() : Promise.resolve(false),
-      ]),
-    );
-  }
+  if (forget) event.waitUntil(eraseForSignOut(forget));
 
   if (request.method !== 'GET') return;
 

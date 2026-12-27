@@ -13,6 +13,7 @@
  * part, every time it is read or written.
  */
 import { guestOutfitOf, seatPlanOutfitOf, type GuestOutfit, type GuestOutfitPerson } from './guest-outfit';
+import { readWhole } from '@/lib/read-whole';
 import type { GuestAttire, GuestRole } from './guests';
 import { logQueryError } from './supabase/error-detect';
 import type { RolePalette } from './mood-board';
@@ -62,15 +63,13 @@ export function seatLookOf(place: SeatLookPlace, stored: unknown): SeatLook {
 }
 
 /** The few columns a seat-look read needs (a Supabase client: the caller's own, or the server's for a guest link). */
-type SeatLookReader = {
-  from: (t: 'guests') => {
-    select: (c: string) => {
-      eq: (col: string, v: string) => PromiseLike<{ data: unknown; error: unknown }> & {
-        eq: (col: string, v: string) => PromiseLike<{ data: unknown; error: unknown }>;
-      };
-    };
-  };
+type SeatLookRow = { guest_id: string; seat_look: unknown };
+type SeatLookList = {
+  eq: (col: string, v: string) => SeatLookList;
+  order: (col: string) => SeatLookList;
+  range: (from: number, to: number) => PromiseLike<{ data: SeatLookRow[] | null; error: { message: string } | null; count: number | null }>;
 };
+type SeatLookReader = { from: (t: 'guests') => { select: (c: string, o: { count: 'exact' }) => SeatLookList } };
 
 /**
  * The saved picks of one event's guests (or one guest), guest id → stored value.
@@ -86,8 +85,10 @@ export async function fetchSeatLooks(
   guestId?: string,
 ): Promise<{ measured: boolean; byGuest: ReadonlyMap<string, unknown> }> {
   try {
-    const q = (client as SeatLookReader).from('guests').select('guest_id, seat_look').eq('event_id', eventId);
-    const { data, error } = await (guestId ? q.eq('guest_id', guestId) : q);
+    const { data, error } = await readWhole(() => {
+      const q = (client as SeatLookReader).from('guests').select('guest_id, seat_look', { count: 'exact' }).eq('event_id', eventId);
+      return (guestId ? q.eq('guest_id', guestId) : q).order('id');
+    });
     if (error || !Array.isArray(data)) {
       logQueryError('fetchSeatLooks', error, { event_id: eventId });
       return { measured: false, byGuest: new Map() };

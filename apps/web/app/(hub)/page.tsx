@@ -89,6 +89,9 @@ const HOME_TITLE = 'Setnayan · Plan any event free. Every photo in one album.';
 const HOME_DESCRIPTION =
   'Plan any Filipino event free — wedding, debut, christening, birthday, graduation, anniversary, reunion, corporate and more — with every guest’s photo in one album. Verified supplier marketplace.';
 
+// The selfie clean-up works for up to 40 s behind the answer (lib/face-selfie-erase.ts), and it is not the only job there.
+export const maxDuration = 300;
+
 export const metadata = {
   // The title already opens with the brand, so the layout template must not add it again (final check A1-161).
   title: { absolute: HOME_TITLE },

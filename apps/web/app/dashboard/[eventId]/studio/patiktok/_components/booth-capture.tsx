@@ -203,7 +203,7 @@ export function BoothCapture({
         ? new MediaRecorder(stream, { mimeType })
         : new MediaRecorder(stream);
     } catch {
-      setErrorMsg('This browser cannot record video (MediaRecorder failed).');
+      setErrorMsg('This browser cannot record video.');
       setPhase('error');
       return;
     }
@@ -297,7 +297,7 @@ export function BoothCapture({
       });
       if (!presignRes.ok) {
         const body = (await presignRes.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error ?? `upload presign failed (${presignRes.status})`);
+        throw new Error(body.error ?? 'The upload could not start. Please try again.');
       }
       const { uploadUrl, bucket, key } = (await presignRes.json()) as {
         uploadUrl: string;
@@ -311,7 +311,7 @@ export function BoothCapture({
         body: blob,
       });
       if (!putRes.ok) {
-        throw new Error(`clip upload to storage failed (${putRes.status})`);
+        throw new Error('The upload did not finish. Please try again.');
       }
       // 3) record the clip row (RLS-scoped insert), carrying the tag set
       // before recording (guest / table / free-text) — server validates the

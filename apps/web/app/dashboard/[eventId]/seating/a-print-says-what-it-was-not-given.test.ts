@@ -91,7 +91,7 @@ const state = {
 };
 const answers = (rows: () => unknown): unknown =>
   new Proxy(function () {}, {
-    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows(), error: null }) : answers(rows)),
+    get: (_t, k) => (k === 'then' ? (ok: (v: unknown) => void) => ok({ data: rows(), error: null, count: [rows()].flat().length }) : answers(rows)),
     apply: () => answers(rows),
   });
 const USER_DB = {
@@ -105,6 +105,8 @@ const USER_DB = {
           ? state.tableRows
           : table === 'event_seat_assignments'
             ? state.seatRows
+            : table === 'guest_group_memberships'
+              ? [] // nobody is in a group: an empty list, which the server counts as 0
             : table === 'guests'
               ? state.guestRows
               : table === 'event_members'

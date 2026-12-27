@@ -2062,14 +2062,15 @@ export async function SiteBody({
     // guest at the venue without a session cookie still sees "happening now".
     // ONE "Happening now" (owner 2026-10-05: it showed twice, overlapping the
     // card) — when the live spotlight card already says it, the masthead does not.
+    // A pill as wide as its words: the masthead's column would stretch it to both sides.
     const dayOfBadge =
       dayOfPhase === 'live' && plan.spotlight?.kind !== 'watch_live' ? (
-        <p className="inline-flex items-center gap-2 rounded-full border border-terracotta px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-terracotta">
+        <p className="inline-flex w-fit self-center justify-self-center items-center gap-2 rounded-full border border-terracotta px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-terracotta">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-terracotta" />
           Happening now
         </p>
       ) : dayOfPhase === 'post' ? (
-        <p className="inline-flex rounded-full bg-ink/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-ink/70">
+        <p className="inline-flex w-fit self-center justify-self-center rounded-full bg-ink/10 px-3 py-1 font-mono text-xs uppercase tracking-[0.15em] text-ink/70">
           {clientWords.solemn ? 'Thank you for being here' : 'Thank you for celebrating'}
         </p>
       ) : null;
@@ -3433,6 +3434,7 @@ export async function SiteBody({
                   timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
                   sceneStyle={fixedStyle('photos_of_you')}
                   selfieLine={guest.photo_source === 'selfie' ? SELFIE_LIFETIME_LINE : null}
+                  qrToken={guest.qr_token || null}
                 />
                 </>
               ) : null}

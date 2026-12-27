@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { readWhole } from '@/lib/read-whole';
 import { OpenMyInvitation } from '@/app/_components/door/open-my-invitation';
 import { cache } from 'react';
 import { entourageWithProxies } from '@/lib/guest-proxy';
@@ -160,17 +161,18 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
   // 🔌 "The entourage hasn't been shared yet." is a statement about the couple.
   // It is made only when the read ANSWERED with nobody in it; a read that
   // failed throws instead (the guest boundary).
-  const { data: castRows, error: castError } = await withSchemaRetry(() =>
+  const { data: castRows, error: castError } = await withSchemaRetry(() => readWhole(() =>
     admin
       .from('guests')
       // + who is a real couple — the same read as the invitation's section.
-      .select(`${ENTOURAGE_COLUMNS}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`)
+      .select(`${ENTOURAGE_COLUMNS}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`, { count: 'exact' })
       .eq('event_id', event.event_id)
       .is('deleted_at', null)
       .or(
         `role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`,
-      ),
-  );
+      )
+      .order('guest_id'),
+  ));
   if (castError) throw new GuestReadError('everyone (entourage)', castError);
   // Same section order the invitation prints — the couple's, when they set one.
   const castGroups = entourageWithProxies(
@@ -201,13 +203,14 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
     // 🔌 The same for "No one else has said yes yet." — said of a list that
     // was read, never of one that could not be. (Kept a plain statement under
     // `if (recognised)`: the gate above must stay visible to a source guard.)
-    const { data: guestRows, error: guestRowsError } = await admin
+    const { data: guestRows, error: guestRowsError } = await readWhole(() => admin
       .from('guests')
       // + each guest's own answer: "Also coming" is the people who said yes.
       // + who COUNTS toward the event (A4-30): a pending request's own Yes is not "Also coming".
-      .select(`${ENTOURAGE_COLUMNS}, rsvp_status, entry_source, passed_away, represented_by_guest_id`)
+      .select(`${ENTOURAGE_COLUMNS}, rsvp_status, entry_source, passed_away, represented_by_guest_id`, { count: 'exact' })
       .eq('event_id', event.event_id)
-      .is('deleted_at', null);
+      .is('deleted_at', null)
+      .order('id'));
     if (guestRowsError) throw new GuestReadError('everyone (guest list)', guestRowsError);
     /* ✅ ONLY A GUEST'S OWN YES PUTS THEM UNDER "ALSO COMING" (a guest's walk
        2026-10-11: the list held people who had not replied, the reader among

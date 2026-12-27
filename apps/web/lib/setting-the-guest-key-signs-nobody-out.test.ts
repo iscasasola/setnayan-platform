@@ -169,7 +169,8 @@ test('(c) with no dedicated key nothing changes: one verifier, no re-seal, cooki
     assert.equal(await verifiesUnder(jwt, SERVICE_ROLE), true);
     const verified = await verifyGuestSessionToken(jwt);
     assert.equal(verified!.legacySeal, false, 'with no dedicated key there is nothing to migrate to');
-    const { value: next, info } = await quietly(() => guestPassRefreshFor({ jar: { active: jwt } }));
+    const settled = await signGuestSessionUntil(PAYLOAD, verified!.expiresAtSeconds, true);
+    const { value: next, info } = await quietly(() => guestPassRefreshFor({ jar: { active: settled } }));
     assert.equal(next.active, null, 'a fresh pass was rewritten with no dedicated key set');
     assert.equal(next.book, 'keep');
     assert.equal(info.length, 0);

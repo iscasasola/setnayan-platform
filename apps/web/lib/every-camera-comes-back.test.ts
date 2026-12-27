@@ -28,6 +28,8 @@ const WEB = join(__dirname, '..');
  * line here is a decision, not a way to go green.
  */
 const EXEMPT: Record<string, string> = {
+  // One tap, one answer, on a bare page with no React, removed after the check; "Do it again" opens it anew.
+  'lib/admin/camera-check.ts': 'the one-time iPhone check (27 Dec 2026)',
   'app/_components/thread-call-room.tsx':
     'a live 1:1 call — reopening means leaving and re-joining, and its teardown ends the call row (endThreadCall); needs a replaceTrack path in lib/call-webrtc.ts, not a restart',
   'lib/camera-bridge/internal-bridge.ts':

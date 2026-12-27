@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventGroupMemberships } from '@/lib/guests';
+import { readWhole } from '@/lib/read-whole';
 import { tableDisplayNames, withDisplayNames, type NameGroups, type NameSeat, type NameTable } from '@/lib/table-auto-name';
 
 /**
@@ -19,7 +20,9 @@ export async function readTableNameGroups(
   const [groupsRes, membersRes, guestsRes] = await Promise.all([
     supabase.from('guest_groups').select('group_id,label').eq('event_id', eventId),
     readEventGroupMemberships(supabase, eventId),
-    supabase.from('guests').select('guest_id,plus_one_of_guest_id').eq('event_id', eventId).is('deleted_at', null),
+    readWhole(() =>
+      supabase.from('guests').select('guest_id,plus_one_of_guest_id', { count: 'exact' }).eq('event_id', eventId).is('deleted_at', null).order('guest_id'),
+    ),
   ]);
   if (groupsRes.error) throw new Error(`readTableNameGroups (groups) failed: ${groupsRes.error.message}`);
   if (membersRes.error) throw new Error(`readTableNameGroups (memberships) failed: ${membersRes.error.message}`);
@@ -77,7 +80,7 @@ export async function guestTablesWithShownNames<T extends NameTable>(
 ): Promise<Array<Omit<T, 'label_is_auto'>>> {
   if (tables.length === 0) return [];
   const [seatsRes, groups, linksRes] = await Promise.all([
-    supabase.from('event_seat_assignments').select('guest_id,table_id').eq('event_id', eventId),
+    readWhole(() => supabase.from('event_seat_assignments').select('guest_id,table_id', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
     readTableNameGroups(supabase, eventId),
     // 🔗 Which tables are one linked run — read only to NAME them; the link fields never reach the guest's page.
     supabase.from('event_tables').select('table_id,link_group_id,link_group_label').eq('event_id', eventId),
@@ -127,7 +130,7 @@ export async function shownLabelsForSlug(supabase: SupabaseClient, slug: string)
 export async function shownLabelsByStored(supabase: SupabaseClient, eventId: string): Promise<Map<string, string>> {
   const [tablesRes, seatsRes, groups] = await Promise.all([
     supabase.from('event_tables').select('table_id,table_label,label_is_auto,sort_order,link_group_id,link_group_label').eq('event_id', eventId),
-    supabase.from('event_seat_assignments').select('guest_id,table_id').eq('event_id', eventId),
+    readWhole(() => supabase.from('event_seat_assignments').select('guest_id,table_id', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
     readTableNameGroups(supabase, eventId),
   ]);
   if (tablesRes.error) throw new Error(`shownLabelsByStored (tables) failed: ${tablesRes.error.message}`);
@@ -152,7 +155,7 @@ export async function shownLabelsByStored(supabase: SupabaseClient, eventId: str
 export async function readShownTableNames(supabase: SupabaseClient, eventId: string): Promise<Map<string, string>> {
   const [tablesRes, seatsRes, groups] = await Promise.all([
     supabase.from('event_tables').select('table_id,table_label,label_is_auto,sort_order,link_group_id,link_group_label').eq('event_id', eventId),
-    supabase.from('event_seat_assignments').select('guest_id,table_id').eq('event_id', eventId),
+    readWhole(() => supabase.from('event_seat_assignments').select('guest_id,table_id', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
     readTableNameGroups(supabase, eventId),
   ]);
   if (tablesRes.error) throw new Error(`readShownTableNames (tables) failed: ${tablesRes.error.message}`);
@@ -175,7 +178,7 @@ export async function shownTableRows(
 ): Promise<{ data: ShownTableRow[] | null; error: { message: string } | null }> {
   const [tablesRes, seatsRes, groups] = await Promise.all([
     supabase.from('event_tables').select('table_id,table_label,label_is_auto,sort_order,link_group_id,link_group_label').eq('event_id', eventId),
-    supabase.from('event_seat_assignments').select('guest_id,table_id').eq('event_id', eventId),
+    readWhole(() => supabase.from('event_seat_assignments').select('guest_id,table_id', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
     readTableNameGroups(supabase, eventId).catch((e: unknown) => e as Error),
   ]);
   if (tablesRes.error) return { data: null, error: tablesRes.error };

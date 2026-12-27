@@ -7,7 +7,10 @@ import { SettingRow } from './setting-row';
 import { InfoTip } from '@/app/_components/info-tip';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveFaceTagging } from '@/lib/face-tagging-gate';
+import { faceSelfiesLeft } from '@/lib/face-selfie-erase';
+import { SELFIES_LEFT_LINE, SELFIES_UNREAD_LINE } from './selfies-left';
 import { setCoupleFaceTaggingDeclined } from '../face-tagging-actions';
 import type { PapicCardSeat } from '@/lib/papic-home-href';
 
@@ -125,6 +128,16 @@ export async function FaceTaggingChoice({
     </>
   );
 
+  // "Off" erases every selfie; while some are left the card says so, and it never says "done" on a count it could not read.
+  // Counted by the server's own client, after the read above showed the event is theirs to see. Only the couple may
+  // read the selfie rows; anybody else's own count would say "none" while some are left. Only the number leaves here.
+  const left = declined ? await faceSelfiesLeft(createAdminClient(), eventId) : 0;
+  const erasing = left === 0 ? null : (
+    <p role="status" className="max-w-prose text-xs text-ink/70" data-selfies-left="">
+      {left === null ? SELFIES_UNREAD_LINE : SELFIES_LEFT_LINE}
+    </p>
+  );
+
   const control = (
     <PapicStayForm door="setCoupleFaceTaggingDeclined" action={setCoupleFaceTaggingDeclined}>
       <input type="hidden" name="event_id" value={eventId} />
@@ -149,6 +162,7 @@ export async function FaceTaggingChoice({
           <span className="block text-[12.5px] text-ink/70">
             {declined ? 'Off' : 'On'} · {subLine}
           </span>
+          {erasing}
         </span>
         <PapicStayForm door="setCoupleFaceTaggingDeclined" action={setCoupleFaceTaggingDeclined} className="shrink-0">
           <input type="hidden" name="event_id" value={eventId} />
@@ -185,6 +199,7 @@ export async function FaceTaggingChoice({
         switchControl={control}
       >
         <p className="mb-4 text-sm text-ink/70">{explanation}</p>
+        {erasing}
       </SettingRow>
     );
   }
@@ -197,6 +212,7 @@ export async function FaceTaggingChoice({
           Finding people in photos
         </h2>
         <p className="max-w-prose text-sm text-ink/70">{explanation}</p>
+        {erasing}
       </div>
 
       {control}

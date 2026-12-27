@@ -1,5 +1,6 @@
 'use client';
 
+import { SelectArrow } from '@/app/_components/select-arrow';
 import { useState, type FormEvent } from 'react';
 import { RSVP_STEP_QUESTION_CLASS } from './rsvp-question-class';
 import { LINKED_NAME_WORDS, plusOneNameSlots } from '@/lib/extra-seats';
@@ -322,18 +323,21 @@ function PlusOneSeatRow({
           <label htmlFor={`${idPrefix}plus_one_meal_${n}`} className="block text-sm font-medium text-ink">
             Meal preference
           </label>
-          <select
-            id={`${idPrefix}plus_one_meal_${n}`}
-            name={`plus_one_meal_${n}`}
-            defaultValue={slot.meal}
-            className="input-field appearance-none bg-cream pr-8"
-          >
-            {MEAL_ORDER.map((m) => (
-              <option key={m} value={m}>
-                {MEAL_LABELS[m]}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              id={`${idPrefix}plus_one_meal_${n}`}
+              name={`plus_one_meal_${n}`}
+              defaultValue={slot.meal}
+              className="input-field appearance-none bg-cream pr-8"
+            >
+              {MEAL_ORDER.map((m) => (
+                <option key={m} value={m}>
+                  {MEAL_LABELS[m]}
+                </option>
+              ))}
+            </select>
+            <SelectArrow />
+          </div>
         </div>
       ) : null}
       {askDietary ? (

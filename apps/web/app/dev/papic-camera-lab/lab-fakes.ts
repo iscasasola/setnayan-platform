@@ -175,7 +175,9 @@ function install() {
     // mid-session (the walk's "host changed the look"); `?look=fail` answers 500 (a failed read keeps the last look).
     if (path === '/api/papic/event-look') {
       const look = (window as unknown as { __labLook?: string }).__labLook ?? q?.get('look') ?? 'ORIG';
-      return look === 'fail' ? json({ error: 'unreadable' }, 500) : json({ style: look });
+      // 🔁 A shut camera asks too: `window.__labAgain` is the server's answer (lib/papic-camera-again.ts).
+      const camera = (window as unknown as { __labAgain?: unknown }).__labAgain ?? { again: false };
+      return look === 'fail' ? json({ error: 'unreadable' }, 500) : json({ style: look, camera });
     }
     if (path === '/api/papic/guest-share-choice') {
       const b = JSON.parse(String(init?.body ?? '{}')) as { share?: boolean };

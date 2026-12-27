@@ -1,5 +1,6 @@
 import 'server-only';
 import { readTableNameGroups, shownNamesFrom, shownTableRows } from '@/lib/table-auto-name.server';
+import { readWhole } from '@/lib/read-whole';
 import { withDisplayNames } from '@/lib/table-auto-name';
 
 import { eventSetnayanMark } from '@/lib/setnayan-mark-by-plan.server';
@@ -257,16 +258,17 @@ async function readEntourage(
   /** The event's Name style (owner 2026-09-30) — the card prints the names in it. */
   style?: NameStyle,
 ): Promise<{ groups: ReturnType<typeof buildEntourage>; passedAway: ReadonlySet<string> }> {
-  const { data, error } = await admin
+  const { data, error } = await readWhole(() => admin
     .from('guests')
     // + `passed_away` for THIS reader only (ENTOURAGE_COLUMNS' own rule: never
     // widen the shared list for one reader) — the parents' "the late …".
     // + who is a real couple — the card prints a pair line exactly as the page does.
     // (the couple fields carry `represented_by_guest_id` — "… (represented by …)", owner 2026-10-27)
-    .select(`${ENTOURAGE_COLUMNS}, ${PASSED_AWAY}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`)
+    .select(`${ENTOURAGE_COLUMNS}, ${PASSED_AWAY}, ${ENTOURAGE_COUPLE_FIELDS}, ${ENTOURAGE_PARENT_FIELDS}`, { count: 'exact' })
     .eq('event_id', eventId)
     .is('deleted_at', null)
-    .or(`role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`);
+    .or(`role.in.(${ENTOURAGE_ROLES.join(',')}),extra_roles.ov.{${ENTOURAGE_ROLES.join(',')}}`)
+    .order('id'));
   if (error) {
     logQueryError('print-set.readEntourage', error, { event_id: eventId }, 'graceful_degrade');
     return { groups: [], passedAway: new Set() };
@@ -995,16 +997,18 @@ export async function passGuestRows(eventId: string, ticketsOnly: boolean): Prom
   /* ⚡ ONE read per render (speed pass 2026-11-14): the pass list and the QR list ask the SAME query — `ticketsOnly`
      only filters afterwards — so both share one answer (`askedOnce`; a failure is handed to both, each still logs). */
   const { data, error } = await askedOnce(admin, 'print-set.passGuestRows', [eventId], () =>
-    Promise.resolve(
+    readWhole(() =>
       admin
         .from('guests')
         // The canonical entourage columns (the dup-rule guard's reference list) + the QR token.
-        .select(`${ENTOURAGE_COLUMNS}, qr_token, event_id, rsvp_status, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, passed_away, deleted_at, side, group_category`)
+        .select(`${ENTOURAGE_COLUMNS}, qr_token, event_id, rsvp_status, plus_one_of_guest_id, plus_one_name_confirmed_at, entry_source, passed_away, deleted_at, side, group_category`, { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
         // 🛂 No pass for a request until Keep or Link.
         .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
-        .order('last_name', { ascending: true }),
+        .order('last_name', { ascending: true })
+        // Within one surname: as they were added.
+        .order('id'),
     ),
   );
   if (error) {
@@ -1206,7 +1210,7 @@ export async function loadGuestPasses(
   // (`ticketShowsTable`), never the couple's "show early" switch.
   if (await guestsMaySeeSeatsFor(admin, eventId, { ticket: true })) {
     const [{ data: seats }, { data: tables }, chairs] = await Promise.all([
-      admin.from('event_seat_assignments').select('guest_id, table_id, seat_number').eq('event_id', eventId),
+      readWhole(() => admin.from('event_seat_assignments').select('guest_id, table_id, seat_number', { count: 'exact' }).eq('event_id', eventId).order('assignment_id')),
       // 🪑 The name each table SHOWS (the ONE reader, `tableDisplayNames` — lib/table-auto-name.ts).
       shownTableRows(admin, eventId),
       // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`); a refused read prints none.

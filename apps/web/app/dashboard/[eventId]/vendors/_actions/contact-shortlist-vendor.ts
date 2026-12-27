@@ -251,6 +251,21 @@ export async function contactVendorProfile(input: {
   } = await supabase.auth.getUser();
   if (!user) return { status: 'not_signed_in' };
 
+  // The person's own seat on the event, under their own rights, before anything is read for it. No seat: `no_event`, the
+  // answer an unknown event gets from `startServiceInquiry`.
+  const { data: seat, error: seatError } = await supabase
+    .from('event_members')
+    .select('event_id')
+    .eq('event_id', eventId)
+    .eq('user_id', user.id)
+    .eq('member_type', 'couple')
+    .maybeSingle();
+  if (seatError) {
+    console.error('[supabase-error] contactVendorProfile · from:event_members.select', seatError);
+    return { status: 'error', message: 'Could not open the conversation. Check your connection and try again.' };
+  }
+  if (!seat) return { status: 'no_event' };
+
   const admin = createAdminClient();
   // This shop is answering a package ask: Message opens the chat with nothing posted, and a new quote waits for that answer.
   const asked = [...(await readAskedPackages(admin, { eventId })).values()].find((p) => p.shopId === vendorProfileId);

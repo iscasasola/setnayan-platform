@@ -292,6 +292,19 @@ export function unverifiedBookingFeeScheduleSummary(
 }
 
 /**
+ * The Plan row's booking fee, for a verified shop or one that is not yet, as whole sentences (owner, 27 Dec 2026). When a booking is free is
+ * `lib/booking-fee-who-words.ts`'s rule; every figure comes from the live schedule, so a changed setting moves them.
+ */
+export function planBookingFeeSentence(schedule: BookingFeeSchedule, unverified?: boolean): string {
+  const range = `The fee is at least ${formatPhpAmount(schedule.minPhp)} and at most ${formatPhpAmount(bookingFeeCapPhp(schedule))}.`;
+  if (unverified) {
+    return `${formatRatePct(schedule.rate)} of every booking, except when the couple's own invite brought you to Setnayan for their own event. ${range} Once you are verified, clients you bring from then on are free.`;
+  }
+  const pct = `${formatRatePct(schedule.rate)} of the first ${formatPhpAmount(schedule.tier1LimitPhp)} of the booking, then ${formatRatePct(schedule.tailRate)}`;
+  return `Free when you bring the client. Otherwise ${pct}. ${range}`;
+}
+
+/**
  * The two bands as the short public line — today `5% up to ₱100,000, 3% above`.
  *
  * Owner, 2026-11-04, rewording the /for-suppliers fee line: the visible

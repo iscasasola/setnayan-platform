@@ -369,7 +369,8 @@ async function resetGuestToFresh(eventId: string, guestId: string): Promise<SetR
     .eq('event_id', eventId)
     .eq('plus_one_of_guest_id', guestId)
     .is('deleted_at', null)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .order('guest_id', { ascending: true });
   if (seatErr) return { ok: false, error: seatErr.message };
   const live = seatRows ?? [];
   const { data: linkedRows, error: linkedErr } = live.length

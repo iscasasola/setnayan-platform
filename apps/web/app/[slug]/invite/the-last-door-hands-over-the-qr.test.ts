@@ -249,7 +249,7 @@ test('"save the code" is a real download, not a button that does nothing', async
 
 test('the Reply door gives an answered guest a way on, gated on having answered', () => {
   assert.match(REPLY, /const hasAnswered = /, 'the Reply door no longer distinguishes a guest who has replied');
-  assert.match(REPLY, /rsvp_status[^\n]*!== 'pending'/, 'the way onward is no longer gated on an actual answer');
+  assert.match(REPLY, /const hasAnswered = gate\.kind === 'inside' && \(guest\.rsvp_status === 'attending' \|\| guest\.rsvp_status === 'declined'\)/, 'the way onward is no longer gated on an actual answer');
   assert.match(REPLY, /\{hasAnswered \? \(/, 'the block is rendered unconditionally, or not at all');
   assert.match(REPLY, /href=\{inviteEnterPath\(home\)\}/, 'the way onward does not lead to the door that holds the QR');
   // `home` is the DATABASE slug, never the route param — the open-redirect

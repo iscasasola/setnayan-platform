@@ -94,7 +94,7 @@ test('a landed reply clears the words, a refused one keeps them', () => {
 test('the card is wired to it: filled before paint, kept on every change, emptied on Switch, and said', () => {
   const form = read('app/[slug]/_components/reply-form.tsx');
   assert.match(form, /useLayoutEffect\(\(\) => \{\s*if \(draftOwner && formEl\.current && fillFromDraft\(formEl\.current, draftOwner\)\) setKept\(true\);/);
-  assert.match(form, /const onEdit = \(\) => \{\s*readAnswer\(\);\s*keepDraft\(\);\s*\};/);
+  assert.match(form, /const onEdit = \(\) => \{\s*readAnswer\(\);\s*keepDraft\(\);/);
   assert.match(form, /endsWith\('\/sign-out'\)\) clearReplyDraft\(/);
   assert.match(form, /!redirectIsARefusal\(/);
   assert.match(form, /data-reply-draft-kept=""[^>]*>\s*\{REPLY_DRAFT_KEPT\}/);

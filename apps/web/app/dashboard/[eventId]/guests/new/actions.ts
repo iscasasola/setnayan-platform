@@ -255,6 +255,7 @@ export async function createGuest(eventId: string, formData: FormData) {
         .is('deleted_at', null)
         .is('plus_one_name_confirmed_at', null)
         .order('created_at', { ascending: true })
+        .order('guest_id', { ascending: true })
         .limit(1)
         .maybeSingle()
     : { data: null };

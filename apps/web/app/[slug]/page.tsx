@@ -136,6 +136,7 @@ import { stdOpeningsActiveCached } from './_components/reveal/reveal-overlay-ser
 import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { storedStdLead, type StdLead } from '@/lib/stage-scenes';
 import { GuestTicket } from './_components/guest-ticket';
+import { guestCalendarFile } from '@/lib/guest-calendar';
 import { MeKeepInvitation } from './_components/me-keep-invitation';
 import { SpatialBackdrop } from '@/app/_components/spatial-backdrop';
 import {
@@ -2762,6 +2763,15 @@ async function invitationBody({
           qrSrc={passRouteForEvent(GUEST_QR_ROUTE, event.event_id)}
           replyHref={me.inMe ? null : replyHref}
           appleWallet={meAppleWallet}
+          calendar={guestCalendarFile({
+            displayName: event.display_name,
+            dateIso: event.event_date,
+            datePrecision: event.event_date_precision,
+            venueName: event.venue_name,
+            publicId: event.public_id,
+            rsvpStatus: guest.rsvp_status,
+            dayOver: eventIsPast,
+          })}
           replyChangeable={repliesNow.state === 'open'}
           keep={keepOnTicket ? keepNode : null}
           stubs={meStubStrip ? { strip: meStubStrip, href: `#${STUB_YOUR_STUBS_ID}` } : null}

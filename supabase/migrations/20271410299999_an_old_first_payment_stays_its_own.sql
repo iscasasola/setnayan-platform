@@ -12,9 +12,15 @@
 --   3. `book_package` and `release_package` had this step written out in them. It is taken out of both: the rows they
 --      change meet 2. Nothing else in them moved.
 --
+-- The history of refusals gets a word of its own for it, `set_aside`: the one ending that also ends the booking's round.
 -- Within one booking nothing changes: "Not received", then "Record payment" again, is `resend_vendor_deposit` as before.
 -- Nothing is said in the chat: which payment is the first one is bookkeeping (`tg_vendor_payments_chat_record`).
 -- No row is rewritten here.
+
+ALTER TABLE public.event_vendor_deposit_refusals DROP CONSTRAINT IF EXISTS event_vendor_deposit_refusals_closed_by_check;
+ALTER TABLE public.event_vendor_deposit_refusals ADD CONSTRAINT event_vendor_deposit_refusals_closed_by_check
+  CHECK (closed_by IN ('couple_resent', 'supplier_confirmed', 'setnayan_ruled_it_stands',
+                       'booking_deleted', 'cleared_by_service', 'later_payment_counts', 'set_aside'));
 
 CREATE OR REPLACE FUNCTION public.set_aside_first_payment_not_received(p_event_vendor_id UUID)
 RETURNS VOID
@@ -23,6 +29,16 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $function$
 BEGIN
+  -- How this refusal ended, in a word of its own; `archive_deposit_refusal` then finds it written.
+  INSERT INTO public.event_vendor_deposit_refusals
+    (event_vendor_id, event_id, vendor_name, refused_at, reason, refused_by_user_id,
+     dispute_settled_at, dispute_outcome, dispute_note, dispute_settled_by_user_id, closed_by, closed_by_user_id)
+  SELECT ev.vendor_id, ev.event_id, ev.vendor_name, ev.deposit_declined_at, ev.deposit_decline_reason, ev.deposit_declined_by_user_id,
+         ev.deposit_dispute_settled_at, ev.deposit_dispute_outcome, ev.deposit_dispute_note, ev.deposit_dispute_settled_by_user_id,
+         'set_aside', auth.uid()
+    FROM public.event_vendors ev
+   WHERE ev.vendor_id = p_event_vendor_id AND ev.deposit_declined_at IS NOT NULL AND ev.deposit_acknowledged_at IS NULL
+  ON CONFLICT (event_vendor_id, refused_at) DO NOTHING;
   UPDATE public.event_vendor_payments p
      SET is_deposit_record = FALSE, payment_refused_at = ev.deposit_declined_at,
          payment_refusal_reason = left(ev.deposit_decline_reason, 240), payment_refused_by_user_id = ev.deposit_declined_by_user_id,

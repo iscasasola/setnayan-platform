@@ -58,7 +58,7 @@ const { NextRequest } = require('next/server') as typeof import('next/server');
 const gs = require('./guest-session') as typeof import('./guest-session');
 const { forgetHubStampsForTest } = require('./hub-view-route') as typeof import('./hub-view-route');
 const { middleware } = require('../middleware') as typeof import('../middleware');
-const { PASS_HERE_PREFIX, PASS_LEFT_PREFIX, PASS_LEFT_SECONDS, endPassHere, passHereName, passHereValue, signsOutNow } = require('./guest-pass-here') as typeof import('./guest-pass-here');
+const { PASS_HERE_PREFIX, PASS_LEFT_PREFIX, PASS_LEFT_SECONDS, endPassHere, passHereName, notTheirPress, passHereValue, signsOutNow } = require('./guest-pass-here') as typeof import('./guest-pass-here');
 
 const pass = (n: number, event: string) => ({ guest_id: `00000000-0000-4000-8000-00000000a00${n}`, event_id: event, qr_token: `qr_tok_${n}_aaaaaaaaaaaaaaaaaaaaaaaa` });
 const EVENT = '00000000-0000-4000-8000-0000000000e1';
@@ -241,6 +241,44 @@ test('…a companion the browser lost: the pass may stop counting, nothing else 
   jar.set(PASS_LEFT_PREFIX + EVENT, { value: await passHereValue(SECOND) });
   await through('/ana-and-ben');
   assert.deepEqual(await finished(), []);
+});
+
+test('"This isn’t me": the pass ends on this phone, a late page brings nothing back, and nothing of that guest’s follows', async () => {
+  assert.match(readFileSync(join(process.cwd(), 'app/[slug]/welcome/actions.ts'), 'utf8'), /async function abandonPlusOneInvite[\s\S]{0,600}clearGuestSession\(\{ slug, notMe: true \}\);/);
+  const renewal = async () => {
+    jar = new Map([[gs.GUEST_SESSION_COOKIE_NAME, { value: await gs.signGuestSessionUntil(FIRST, inDays(5), true), httpOnly: true }], [passHereName(EVENT), { value: await passHereValue(FIRST) }]]);
+  };
+  for (const phone of [() => oldPhone(), renewal]) {
+    calls = [];
+    await phone();
+    const late = await send('/ana-and-ben');
+    await through('/ana-and-ben/welcome', 'POST');
+    await gs.clearGuestSession({ eventId: EVENT, notMe: true });
+    assert.deepEqual([...jar.keys()].filter((k) => /^setnayan_(guest|here)/.test(k)), []);
+    assert.equal(jar.get(PASS_LEFT_PREFIX + EVENT)?.value, notTheirPress(await passHereValue(FIRST)));
+    arrives(late);
+    assert.ok(jar.has(gs.GUEST_SESSION_COOKIE_NAME), 'the late page did bring the pass');
+    for (const [method, path] of ADDRESSES) {
+      await through(path, method);
+      assert.equal(await whoAsks(), null, `${method} ${path}`);
+      assert.deepEqual(await finished(), [], `${method} ${path}`);
+    }
+    // The guest it stands for, with their own link: in again, and their own press is theirs.
+    await opensLink(FIRST);
+    await through('/ana-and-ben');
+    assert.equal(await whoAsks(), FIRST.guest_id);
+    assert.equal(endPassHere(EVENT, page), true);
+    await through('/ana-and-ben');
+    assert.deepEqual(await finished(), [`${SITE}/ana-and-ben/sign-out`]);
+  }
+});
+
+test('"This isn’t me" never takes the place of the guest’s own press', async () => {
+  await opensLink(FIRST);
+  endPassHere(EVENT, page);
+  asked = new Map([...jar].map(([k, c]) => [k, c.value]));
+  await gs.clearGuestSession({ eventId: EVENT, notMe: true });
+  assert.equal(jar.get(PASS_LEFT_PREFIX + EVENT)?.value, await passHereValue(FIRST));
 });
 
 test('somebody who opens their own link afterwards gets their own pass and keeps it', async () => {

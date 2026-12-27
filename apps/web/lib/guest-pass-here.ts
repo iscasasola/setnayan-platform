@@ -30,6 +30,12 @@ export async function passHereValue(pass: { guest_id: string; event_id: string; 
   return Array.from(sum.subarray(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * The note after "This isn't me": the pass ended on this phone, but not by the person it stands for. It keeps a late page
+ * from bringing the pass back like the other one, and nothing further follows from it.
+ */
+export const notTheirPress = (value: string) => `${value}-other`;
+
 /** Is this press a guest sign-out that goes through now? (The Me button's own first press only asks: `data-asked`.) */
 export function signsOutNow(form: HTMLFormElement): boolean {
   return /^\/(?!auth\/).+\/sign-out$/.test(form.getAttribute('action') ?? '') && !(form.hasAttribute('data-sign-out') && form.dataset.asked !== '1');

@@ -29,3 +29,13 @@ test('the Tagalog Features line says the fee as the English one does', () => {
   assert.match(cta, /May booking fee lang kapag may napagkasunduang booking, at libre ito kapag verified supplier ang nagdala ng kliyente\./);
   assert.doesNotMatch(cta, /kapag kami ang nagdala/);
 });
+
+test('the page about a shop’s codes says who the free booking is for, in both languages', () => {
+  const page = read('lib/feature-pages/suppliers-b.ts');
+  const lines = page.split('\n').filter((l) => /never carries a booking fee|stay free of the booking fee|booking fee never applies|hindi kailanman may booking fee|Walang booking fee/.test(l));
+  assert.equal(lines.length, 5);
+  for (const l of lines) {
+    if (/[a-z] (fee|plan|applies)\./.test(l) && /never|stay free/.test(l)) assert.match(l, /Verified shops only\./);
+    if (/hindi kailanman|Walang booking fee/.test(l)) assert.match(l, /Para lang sa verified na shops\./);
+  }
+});

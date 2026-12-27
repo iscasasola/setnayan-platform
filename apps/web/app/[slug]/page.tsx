@@ -29,7 +29,7 @@ import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
-import { waitingRequestOf } from '@/lib/waiting-request.server';
+import { invitationWaitsFor, waitingRequestOf } from '@/lib/waiting-request.server';
 import { ServerTimer } from '@/lib/server-timing';
 import { Suspense } from 'react';
 import { resolveProfile, resolveRoleSetForEvent, surfaceEnabled } from '@/lib/event-type-profile';
@@ -1339,6 +1339,7 @@ async function invitationBody({
         throw new Error(`EventPage: could not read the signed-in viewer's seat on ${event.event_id}`);
       }
       const asker = await getCurrentUser();
+      const invited = asker ? await invitationWaitsFor(admin, event.event_id, asker) : false;
       return (
         <PrivateLanding
           event={event}
@@ -1347,7 +1348,8 @@ async function invitationBody({
           bespokeSvg={bespokeSvg}
           proWatermarkHidden={proWatermarkHidden}
           setnayanMark={setnayanMark}
-          waitingRequest={asker ? await waitingRequestOf(admin, event.event_id, asker) : null}
+          invited={invited}
+          waitingRequest={asker && !invited ? await waitingRequestOf(admin, event.event_id, asker) : null}
         />
       );
     }

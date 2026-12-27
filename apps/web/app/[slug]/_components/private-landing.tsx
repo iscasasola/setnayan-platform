@@ -30,6 +30,7 @@ export async function PrivateLanding({
   proWatermarkHidden,
   setnayanMark = null,
   waitingRequest = null,
+  invited = false,
 }: {
   event: EventRow;
   monogram: MonogramConfig;
@@ -47,6 +48,8 @@ export async function PrivateLanding({
   setnayanMark?: SetnayanMark | null;
   /** ⏳ This signed-in account already asked to join (`lib/waiting-request.server.ts`). Only THAT it waits is known here. */
   waitingRequest?: WaitingRequest;
+  /** 💌 The hosts have this signed-in account on the list and its invitation is not opened yet (`invitationWaitsFor`). */
+  invited?: boolean;
 }) {
   // This screen is the FIRST thing anyone sees on a private event, and it told
   // a movie night it was a wedding: "This wedding's page is private · Only the
@@ -106,10 +109,19 @@ export async function PrivateLanding({
           <h2 className="font-serif text-2xl italic tracking-tight">{privatePageLine(words.eventWord)}</h2>
           <p className="text-sm text-ink/70">
             Only {words.theOrganizerPossessive} guests and moderators can view it.{' '}
-            {waitingRequest
+            {invited
+              ? 'The hosts have invited you.'
+              : waitingRequest
               ? 'A request for you to join is waiting for the hosts to answer.'
               : 'If you should have access, please ask your hosts to add you to the guest list.'}
           </p>
+          {invited ? (
+            <p className="text-sm">
+              <Link href={`/join/${event.event_id}/connect`} prefetch={false} className="font-medium text-link underline-offset-2 hover:underline">
+                Open your invitation
+              </Link>
+            </p>
+          ) : null}
           {waitingRequest?.here && event.slug ? (
             <p className="text-sm">
               <Link href={`${publicEventPath(event.slug)}/request`} className="font-medium text-link underline-offset-2 hover:underline">
@@ -127,7 +139,7 @@ export async function PrivateLanding({
             Their account's seat opens this page once they are signed in (the gate
             above admits a seat-holder), but nothing on this screen said so — it
             only asked for a link or a QR they may not have with them. */}
-        {event.slug && !waitingRequest ? (
+        {event.slug && !waitingRequest && !invited ? (
           <p className="text-sm text-ink/70">
             Kept this invitation in your Setnayan account?{' '}
             <Link

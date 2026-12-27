@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import type { SeatToConnect } from '@/lib/event-account-link';
 import type { RequestKeyRead } from '@/lib/request-key.server';
 
 type Row = Record<string, unknown>;
@@ -14,6 +15,8 @@ let remembered: Pick<RequestKeyRead, 'state'> | null = null;
 let rows: Record<string, Row[]> = {};
 let failing = '';
 const picked: string[] = [];
+/** What the invitation's own door would find for this account (`findSeatToConnect`). */
+let seat: Pick<SeatToConnect, 'via' | 'refusal' | 'name'> | null = null;
 
 {
   const Mod = require('node:module');
@@ -21,6 +24,7 @@ const picked: string[] = [];
   const stubs: Record<string, unknown> = {
     'server-only': {},
     '@/lib/request-key.server': { readRememberedRequest: async () => remembered },
+    '@/lib/event-account-link': { findSeatToConnect: async () => seat },
     '@/lib/supabase/error-detect': { logQueryError: () => undefined },
   };
   Mod._load = function (request: string, ...rest: unknown[]) {
@@ -85,4 +89,22 @@ test('5 · signed out with no live link, the join page answers before it draws a
   assert.ok(said > 0 && said < page.indexOf('<JoinFlow\n'));
   const landing = readFileSync('app/[slug]/_components/private-landing.tsx', 'utf8');
   assert.match(landing, /waitingRequest\?\.here && event\.slug/, 'the door to the request is for the browser that sent it');
+});
+
+test('6 · an account on the list whose invitation is not opened is told so, only where the door would open', async () => {
+  const invited = async (user: Row) => (await import('./waiting-request.server')).invitationWaitsFor(db as never, EVENT, user as never);
+  rows = {};
+  seat = { via: 'email', refusal: null, name: 'Ana Lab' };
+  assert.equal(await invited(ana), true, 'a yes, and nothing of the seat');
+  assert.equal(await invited({ ...ana, email_confirmed_at: null }), false, 'an address nobody confirmed');
+  rows = { event_members: [{ id: 'm1', event_id: EVENT, user_id: 'u1' }] };
+  assert.equal(await invited(ana), false, 'already inside, or left: that door sends them straight back');
+  rows = {};
+  failing = 'event_members';
+  assert.equal(await invited(ana), false, 'a read that fails');
+  failing = '';
+  for (const none of [null, { ...seat, via: 'cookie' as const }, { ...seat, refusal: 'manager' as const }]) {
+    seat = none;
+    assert.equal(await invited(ana), false);
+  }
 });

@@ -63,7 +63,7 @@ test('3 · an ordinary event is drawn exactly as before: nothing is sized, every
   for (const n of [1, 10, 15, 20, 30]) {
     const { html, marks } = await draw(n, 't1');
     assert.ok(marks.every((m) => m.w === 64 && m.name !== ''), `${n} tables`);
-    assert.doesNotMatch(html, /data-allow-zoom|color-cream\) \/ 0\.92/);
+    assert.doesNotMatch(html, /data-allow-zoom|bg-cream\/90/);
   }
 });
 

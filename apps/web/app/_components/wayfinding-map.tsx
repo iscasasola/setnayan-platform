@@ -349,7 +349,7 @@ export function WayfindingMap({ tables, entrance, targetTableId, look = 'plain',
         >
           <span className="relative flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-terracotta bg-cream text-terracotta-700">
             <DoorIcon />
-            <span className="absolute left-full top-1/2 ml-1.5 -translate-y-1/2 whitespace-nowrap text-xs text-ink/80" style={crowded ? OVER_TABLES : undefined}>
+            <span className={`absolute left-full top-1/2 ml-1.5 -translate-y-1/2 whitespace-nowrap text-xs text-ink/80${crowded ? OVER_TABLES : ''}`}>
               Entrance
             </span>
           </span>
@@ -495,8 +495,7 @@ function TableMarker({
           <span
             aria-hidden
             data-you-pin={pin}
-            className={`absolute flex items-center text-[0.625rem] font-bold uppercase leading-none tracking-[0.2em] text-[var(--hub-accent,rgb(var(--color-ink)))] ${YOU_PIN_PLACE[pin]}`}
-            style={sized && !nameFitsAll ? OVER_TABLES : undefined}
+            className={`absolute flex items-center text-[0.625rem] font-bold uppercase leading-none tracking-[0.2em] text-[var(--hub-accent,rgb(var(--color-ink)))] ${YOU_PIN_PLACE[pin]}${sized && !nameFitsAll ? OVER_TABLES : ''}`}
           >
             You
             <svg width="12" height="14" viewBox="0 0 24 28" className={`fill-current ${YOU_PIN_TURN[pin]}`}>
@@ -565,7 +564,7 @@ export const WAY_MARK_PX: Record<ReturnType<typeof wayfindingShapeFor>, readonly
 };
 
 /** Paper behind a word that stands over a crowd of small tables. */
-const OVER_TABLES = { background: 'rgb(var(--color-cream) / 0.92)', borderRadius: 4, padding: '1px 3px' } as const;
+const OVER_TABLES = ' rounded bg-cream/90 px-1';
 
 /** A name inside a table on the map: the usual small size, a sixth larger at most. */
 const MARK_TEXT = 'text-[min(0.75rem,14px)]';

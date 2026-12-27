@@ -1190,6 +1190,17 @@ function signOutForget(request, url) {
   return null;
 }
 
+// The erasing itself, for one event's key or `'*'`: the same whether the sign-out was sent or only confirmed (no signal).
+function eraseForSignOut(forget) {
+  return Promise.all([
+    withOfflineLock(() => (forget === '*' ? forgetOfflineCopies() : forgetOfflineEvent(forget))).catch(() => undefined),
+    forgetGuestPages(forget === '*' ? null : forget).catch(() => undefined),
+    // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers — once our
+    // server is really there to sign them out: with no answer the sign-out never happened, and the work stays.
+    forget === '*' ? ourServerIsThere().then((there) => there && forgetSupplierOffline()) : Promise.resolve(false),
+  ]);
+}
+
 // When the copy of `path` was saved, if a live (not yet erased) event of the CURRENT viewer keeps it; else null.
 function offlineCopySavedAt(reg, path, now) {
   if (!reg || !reg.viewer) return null;
@@ -2111,6 +2122,16 @@ self.addEventListener('message', (event) => {
     return;
   }
 
+  // 🧹 A guest's sign-out confirmed with no signal: nothing goes by, so the page says which one (`sign-out-holds.tsx`).
+  if (data.type === 'GUEST_SIGNED_OUT') {
+    const port = event.ports && event.ports[0];
+    const at = typeof data.path === 'string' ? sameOriginUrl(data.path) : null;
+    const forget = !DEV_HOST && at ? signOutForget({ mode: 'navigate' }, at) : null;
+    const done = () => port && port.postMessage({ ok: true });
+    event.waitUntil((forget && forget !== '*' ? eraseForSignOut(forget) : Promise.resolve()).then(done, done));
+    return;
+  }
+
   // 📶 THE SAVED COPY (see "THE SAVED COPY FOR A NO-SIGNAL VENUE"). Each answers on the message's port, if it sent one.
   if (data.type === 'OFFLINE_SAVE' || data.type === 'OFFLINE_CODE' || data.type === 'OFFLINE_VIEWER' || data.type === 'OFFLINE_FORGET') {
     const port = event.ports && event.ports[0];
@@ -2223,17 +2244,7 @@ self.addEventListener('fetch', (event) => {
 
   // 🧹 A sign-out goes by (any method — the guest's is a POST): erase what it signs out of. Never answered here.
   const forget = signOutForget(request, url);
-  if (forget) {
-    event.waitUntil(
-      Promise.all([
-        withOfflineLock(() => (forget === '*' ? forgetOfflineCopies() : forgetOfflineEvent(forget))).catch(() => undefined),
-        forgetGuestPages(forget === '*' ? null : forget).catch(() => undefined),
-        // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers — once our
-        // server is really there to sign them out: with no answer the sign-out never happened, and the work stays.
-        forget === '*' ? ourServerIsThere().then((there) => there && forgetSupplierOffline()) : Promise.resolve(false),
-      ]),
-    );
-  }
+  if (forget) event.waitUntil(eraseForSignOut(forget));
 
   if (request.method !== 'GET') return;
 

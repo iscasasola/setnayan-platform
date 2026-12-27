@@ -76,9 +76,10 @@ test('3 · a pick of many: the others go on, and whoever still asks is named', a
   assert.equal((await pick(['on'])).ok, false);
   const { leftOutWords } = await import('./let-in-first');
   assert.equal(leftOutWords([]), '');
-  assert.equal(leftOutWords(['Ana Lab']), 'Ana Lab is still asking to join, so nothing was changed for them. Let them in first.');
-  assert.match(leftOutWords(['Ana', 'Ben', 'Caz']), /^Ana, Ben and Caz are still asking to join/);
-  assert.match(leftOutWords(['Ana', 'Ben', 'Caz', 'Dan', 'Eve']), /^Ana, Ben and 3 more are still asking/);
+  assert.equal(leftOutWords(['Ana Lab']), 'Ana Lab is still asking to join. Let them in first.');
+  assert.equal(leftOutWords(['Ana', 'Ben', 'Caz']), '3 people are still asking to join. Let them in first.');
+  const long = leftOutWords(['Maria Concepcion Macapagal-Dela Cruz']);
+  assert.equal(long, 'Maria Concepcion Ma… is still asking to join. Let them in first.', 'the name is cut, never the advice');
 });
 
 test('4 · a long pick is asked to its end', async () => {
@@ -252,7 +253,7 @@ test('11 · the pickers and the reminder leave out whoever still asks', () => {
 
 test('8 · a save of many counts whom it reached, and names whoever still asks', async () => {
   const { savedForWords } = await import('./let-in-first');
-  const asks = 'Ana Lab is still asking to join, so nothing was changed for them. Let them in first.';
+  const asks = 'Ana Lab is still asking to join. Let them in first.';
   assert.equal(savedForWords(3, [], 'Groom’s side'), '3 guests · Groom’s side');
   assert.equal(savedForWords(3, ['Ana Lab'], 'Groom’s side'), `2 guests · Groom’s side. ${asks}`);
   assert.equal(savedForWords(3, ['Ana Lab'], 'Table 1', '1 not coming or not placed were left as they were.'), `1 not coming or not placed were left as they were. ${asks}`);
@@ -268,4 +269,10 @@ test('8 · the list hears whom a save left out: side and group, a new group, a t
   assert.match(read('app/_actions/stay-registry/guests.ts'), /leftOut: \(q\) => \(q\.get\('left_out'\)/);
   assert.equal((read('app/dashboard/[eventId]/guests/groups-actions.ts').match(/\.\.\.leftOutParam\(/g) ?? []).length, 3);
   assert.equal((read('app/dashboard/[eventId]/guests/_components/guests-screen.tsx').match(/savedForWords\(/g) ?? []).length, 2);
+});
+
+test('a phone without an e-mail is not told whom it is signed in as', () => {
+  for (const page of ['app/papic/claim/[token]/page.tsx', 'app/panood/cam/[token]/page.tsx']) {
+    assert.match(readFileSync(join(process.cwd(), page), 'utf8'), /const showSignedInAs = Boolean\(user\?\.email && !isPlaceholderEmail\(user\.email\)\);/, page);
+  }
 });

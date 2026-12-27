@@ -60,6 +60,23 @@ test('the shared box refuses through the shared rule and gives the held amount b
   assert.match(src, /else if \(r\.kind === 'amount'\) onLeave\?\.\(r\.text\)/);
 });
 
+test('a form never goes out around a refused amount: not with Enter, not with the button', () => {
+  const src = stripComments(readFileSync('app/_components/pesos-input.tsx', 'utf8'));
+  // Typing: a text that does not read hands back the amount the box had, never its good beginning, and makes the box
+  // not valid, which is what holds the form's own Enter and submit press.
+  assert.match(src, /setCustomValidity\(r\.kind === 'wrong' \? r\.words : ''\);[\s\S]{0,80}tell\(r\.kind === 'amount' \? r\.text : start\.current\);/);
+  // The reason is said in our words, under the box.
+  assert.match(src, /validity\.customError\) \{\s*e\.preventDefault\(\);\s*setWrong\(e\.currentTarget\.validationMessage\);/);
+  // Leaving the box by pressing the button is one press: still held, then free again.
+  assert.match(src, /box\.setCustomValidity\(r\.words\);\s*over\.current = window\.setTimeout\(\(\) => box\.setCustomValidity\(''\), PRESS_MS\);/);
+  assert.match(src, /onFocus=\{\(e\) => \{\s*start\.current = value;\s*window\.clearTimeout\(over\.current\);\s*e\.currentTarget\.setCustomValidity\(''\);/);
+  // No form that holds such a box switches the browser's check off.
+  for (const f of files('app')) {
+    const code = readFileSync(f, 'utf8');
+    if (code.includes('<PesosInput')) assert.doesNotMatch(code, /\bnoValidate\b/, f);
+  }
+});
+
 test('the tour’s Done keeps the sheet open when the box refuses its amount, and closes it otherwise', () => {
   const src = readFileSync(join(process.cwd(), 'app/tour/budget/_components/tour-budget-planner.tsx'), 'utf8');
   assert.match(src, /stay\.current = box instanceof HTMLInputElement && box\.id === 'tour-tilt-amount' && !readsAsAmount\(box\.value\);/);

@@ -59,8 +59,10 @@ test('"See your photos" stays after the last day to add; only the add button lea
 });
 
 test('the link is called a ticket at the door only while there is a door', () => {
-  assert.match(copy.COPY_MY_LINK_NOTE, /ticket at the door/);
-  assert.doesNotMatch(copy.COPY_MY_LINK_NOTE_AFTER, /ticket|door/);
-  assert.match(src('_components/save-to-account.tsx'), /note=\{dayOver \? COPY_MY_LINK_NOTE_AFTER : COPY_MY_LINK_NOTE\}/);
+  const line = (dayOver: boolean) => renderToStaticMarkup(createElement(copy.CopyMyLink, { link: 'https://x.test/a', dayOver }));
+  assert.match(line(false), /ticket at the door/);
+  assert.match(line(true), /it’s just for you\./);
+  assert.doesNotMatch(line(true), /ticket|door/);
+  assert.match(src('_components/save-to-account.tsx'), /<CopyMyLink link=\{personalLink\} dayOver=\{dayOver\} \/>/);
   assert.match(src('page.tsx'), /<MeKeepInvitation[\s\S]{0,500}dayOver=\{eventIsPast\}/);
 });

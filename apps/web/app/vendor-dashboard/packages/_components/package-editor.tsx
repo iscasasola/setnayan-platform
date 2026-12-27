@@ -346,7 +346,7 @@ export function PackageEditor({
         return;
       }
       if (res.status === 'changed_since') {
-        setServerError('This bundle was changed after you opened it here, so nothing was saved. Reload this page to see it as it is now, then make your change again.');
+        setServerError('This bundle was saved again after you opened it here, so this change was not saved. What you typed is still on this page: copy what you need, then reload to see the bundle as it is now.');
         return;
       }
       if (res.status === 'frozen') {

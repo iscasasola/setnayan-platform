@@ -209,7 +209,7 @@ test('with nobody else on the phone, both sign-outs on the sheet are the plain /
   assert.equal(signOutAllAction(undefined), '/auth/sign-out');
   assert.equal(signOutAllAction([{ uid: CLAIRE, email: 'c@x', name: null }]), '/auth/accounts/sign-out-all');
   const sheet = code('app/_components/account-switcher/account-switcher.tsx');
-  assert.match(sheet, /<form action="\/auth\/sign-out" method="post" className="flex flex-1 basis-0">/, 'the Sign out tile no longer posts straight to /auth/sign-out');
+  assert.match(sheet, /<form action="\/auth\/sign-out" method="post" className="flex flex-1 basis-0" onSubmit=\{signOut\.onSubmit\}>/, 'the Sign out tile no longer posts straight to /auth/sign-out');
   assert.match(sheet, /<form action=\{signOutAllAction\(data\.otherAccounts\)\}/);
 });
 

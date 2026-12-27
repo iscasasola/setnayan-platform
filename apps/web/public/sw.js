@@ -1054,6 +1054,16 @@ async function forgetOfflineCopies() {
   }
 }
 
+// Our own server answers — not a venue's sign-in page, which answers anything.
+async function ourServerIsThere() {
+  try {
+    const res = await fetch('/health', { cache: 'no-store' });
+    return res.ok && (await res.json()).ok === true;
+  } catch {
+    return false;
+  }
+}
+
 // 📶 SIGN-OUT ERASES THE SUPPLIER'S OFFLINE WORK ON THIS PHONE (owner 2026-11-24, "signing out wipes the phone's offline
 // copy and unused codes"): the queued supplier actions and the phone's QR signing keys, in the daemon's own database
 // (`lib/offline/db.ts` · `supplier_queue` + `supplier_keys`). Opened with no version, so it never upgrades or creates
@@ -2218,8 +2228,9 @@ self.addEventListener('fetch', (event) => {
       Promise.all([
         withOfflineLock(() => (forget === '*' ? forgetOfflineCopies() : forgetOfflineEvent(forget))).catch(() => undefined),
         forgetGuestPages(forget === '*' ? null : forget).catch(() => undefined),
-        // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers.
-        forget === '*' ? forgetSupplierOffline() : Promise.resolve(false),
+        // 📶 A DELIBERATE sign-out (`/auth/sign-out`) also erases the supplier's queued work, keys and answers — once our
+        // server is really there to sign them out: with no answer the sign-out never happened, and the work stays.
+        forget === '*' ? ourServerIsThere().then((there) => there && forgetSupplierOffline()) : Promise.resolve(false),
       ]),
     );
   }

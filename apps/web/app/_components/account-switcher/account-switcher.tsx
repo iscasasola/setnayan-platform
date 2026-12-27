@@ -35,6 +35,7 @@ import { useModalA11y } from '@/lib/use-modal-a11y';
 import { ReadFailedLine } from '@/app/_components/states/read-failed-line';
 import { newLabel, readSheetUnreadUrls, splitSheetUnread, type SheetUnread } from '@/lib/avatar-sheet-counts';
 // ⚡ Not from lib/account-jars: that module names `Buffer`, which ships the buffer polyfill to the browser.
+import { useSignOutPress } from '@/app/_components/account-sign-out';
 import { signOutAllAction } from '@/lib/account-sign-out-path';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { ActionButton } from '@/components/action-button';
@@ -268,6 +269,8 @@ export function SwitcherPanelBody({
   /** The per-row counts — null until read, and null for good when the read failed (nothing is drawn). */
   unread?: SheetUnread | null;
 }) {
+  const signOut = useSignOutPress();
+  const signOutAll = useSignOutPress();
   const shops = data.context.shops ?? [];
   const showHQ = data.context.isAdmin;
   const name = data.displayName?.trim() || data.email || 'Guest — draft plan';
@@ -623,12 +626,12 @@ export function SwitcherPanelBody({
             Secure your plan
           </Link>
         ) : (
-          <form action="/auth/sign-out" method="post" className="flex flex-1 basis-0">
+          <form action="/auth/sign-out" method="post" className="flex flex-1 basis-0" onSubmit={signOut.onSubmit}>
             <button type="submit" className={`${TILE} text-red-600 dark:text-red-400`}>
               <span aria-hidden className={`${TILE_MARK} bg-red-600/10`}>
                 <LogOut className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              Sign out
+              {signOut.words('Sign out')}
             </button>
           </form>
         )}
@@ -637,16 +640,18 @@ export function SwitcherPanelBody({
       {/* ── 5 · Sign out of all accounts — one quiet line: every account on this phone (their jars revoked and
           expired, lib/account-jars.ts), then the one you are on. ── */}
       {!data.isAnonymous ? (
-        <form action={signOutAllAction(data.otherAccounts)} method="post" className="flex justify-center pt-1.5">
+        <form action={signOutAllAction(data.otherAccounts)} method="post" className="flex justify-center pt-1.5" onSubmit={signOutAll.onSubmit}>
           <button
             type="submit"
             data-sheet-sign-out-all=""
             className="min-h-[44px] px-4 text-[12.5px] font-medium text-[var(--m-slate-2)] hover:text-ink"
           >
-            Sign out of all accounts
+            {signOutAll.words('Sign out of all accounts')}
           </button>
         </form>
       ) : null}
+      {signOut.question}
+      {signOutAll.question}
     </div>
   );
 }

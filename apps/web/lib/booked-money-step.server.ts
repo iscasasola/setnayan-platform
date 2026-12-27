@@ -223,6 +223,7 @@ export async function readBookedMoney(
     step: registered === null || parts === null ? { kind: 'unknown' } : moneyStep({
       notTracked: registered.has(booking.vendor_id),
       part: parts.get(booking.vendor_id) ?? null,
+      ofPackage: booking.package_role === 'anchor',
       terms,
       booked: CONFIRMED.has(booking.status ?? ''),
       // TODAY IN MANILA — the one clock that decides "not due yet". Never

@@ -18,6 +18,7 @@ import {
   SEAT_LOOKUP_DEVICE_LIMIT,
   SEAT_LOOKUP_DEVICE_WINDOW_SECS,
 } from '@/lib/find-your-seat';
+import { wholeSlug } from '@/lib/whole-slug';
 
 // GET /api/seat-lookup/[slug]?q=<name> — the FREE, public guest seat finder
 // (seat-finding PR 1). No session, no SKU: a guest who scanned the shared
@@ -83,7 +84,7 @@ export async function GET(
 
   const admin = createAdminClient();
   const { data, error } = await admin.rpc('public_seat_lookup', {
-    p_slug: slug,
+    p_slug: wholeSlug(slug),
     p_query: query,
   });
   // 🔴 A FAILED READ IS NOT "NO TABLE FOR THAT NAME". This used to answer an

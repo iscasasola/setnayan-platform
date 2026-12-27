@@ -315,7 +315,7 @@ test('6c · each invite door awaits the one read first, and asks only for column
   const inHand = new Set<string>([...SHELL_COLUMNS, ...EVENT_ROW_ONCE_EXTRA_COLUMNS]);
   for (const door of ['enter', 'reply']) {
     const src = readFileSync(join(WEB, 'app', '[slug]', 'invite', door, 'page.tsx'), 'utf8');
-    const m = /await loadEventShell\(slug\)\.catch\(\(\) => null\);\s*const \{ data: liveEvent, error: eventError \} = await eventRowOnceBySlug\(admin, slug, \(\) =>\s*admin\s*\.from\('events'\)\s*\.select\(\s*(?:\/\/[^\n]*\n\s*)*`([^`]*)`,?\s*\)\s*(?:\/\/[^\n]*\n\s*)*\.ilike\('slug', slug\)\s*\.maybeSingle\(\),\s*\);/.exec(src);
+    const m = /await loadEventShell\(slug\)\.catch\(\(\) => null\);\s*const \{ data: liveEvent, error: eventError \} = await eventRowOnceBySlug\(admin, slug, \(\) =>\s*admin\s*\.from\('events'\)\s*\.select\(\s*(?:\/\/[^\n]*\n\s*)*`([^`]*)`,?\s*\)\s*(?:\/\/[^\n]*\n\s*)*\.ilike\('slug', wholeSlug\(slug\)\)\s*\.maybeSingle\(\),\s*\);/.exec(src);
     assert.ok(m, `invite/${door}: the door no longer awaits the one read and then asks the held row — update this guard, do not delete it`);
     const columns = (m[1] ?? '').replace(/\$\{(\w+)\}/g, (_, name: string) => {
       assert.ok(constants[name], `invite/${door}: unknown column constant ${name} — add it to this guard`);

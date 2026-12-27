@@ -494,6 +494,12 @@ const nextConfig: NextConfig = {
         use: path.join(__dirname, 'lib', 'react-keeps-a-ping.loader.cjs'),
       });
     }
+    // 🎨 The public pages' sheet is globals.css with its own Tailwind config (lib/public-pages-sheet.loader.cjs).
+    config.module.rules.push({
+      test: /[\\/]app[\\/]public-pages\.css$/,
+      enforce: 'pre',
+      use: path.join(__dirname, 'lib', 'public-pages-sheet.loader.cjs'),
+    });
     // ⏱ NO WEBPACK DISK CACHE IN A PRODUCTION BUILD (2026-11-04).
     // Next writes webpack's filesystem cache to .next/cache/webpack when the
     // compile ends. Measured on main 78112195 (clean build, 4 cores): the

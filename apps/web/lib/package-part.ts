@@ -19,6 +19,35 @@ export function partOfPackageWords(part: PackagePart): string {
   return part.main ? `${first} It is paid on ${who ? `${who}’s` : 'the package’s'} main line.` : first;
 }
 
+/** Where that line's price is, for a page that would otherwise ask for one. */
+export function pricedInPackageWords(part: PackagePart): string {
+  return `Its price is in ${part.packageName || 'the package'}, on the package’s main line.`;
+}
+
+/** What a package's main line is priced by, and whether it can be taken back or only changed by a change order. */
+export type PackagePrice = 'booked' | 'asked';
+
+/**
+ * Whether the package on this row settles its price, as an accepted quote does. Only the package's own main line, only
+ * from a shop on Setnayan, and only while it is booked or waits for the shop's answer.
+ */
+export function packagePriceOf(row: {
+  packageRole: string | null;
+  fromShop: boolean;
+  packageStatus: string | null;
+  lockRequestState: string | null;
+}): PackagePrice | null {
+  if (row.packageRole !== 'anchor' || !row.fromShop) return null;
+  if (row.packageStatus === 'locked') return 'booked';
+  return row.packageStatus !== null && row.packageStatus !== 'released' && row.lockRequestState === 'pending' ? 'asked' : null;
+}
+
+/** Said where that price is shown; the button for it stands beside the sentence, or above it for a change order. */
+export const PACKAGE_PRICE_WORDS: Record<PackagePrice, string> = {
+  booked: 'To change it, use “Propose a change” above.',
+  asked: 'The shop hasn’t answered yet. To change it, take the package back first, or ask the shop in the chat.',
+};
+
 /** The same, on a row that has room for a few words. */
 export function partOfPackageLabel(part: PackagePart): string {
   return part.packageName ? `part of ${part.packageName}` : 'part of a package';

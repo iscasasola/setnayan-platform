@@ -4,6 +4,7 @@ import { isSlugTaken, isValidSlug } from '@/lib/slugs';
 import { isSlugForwarding } from '@/lib/slug-availability';
 import { clientIp } from '@/lib/client-ip';
 import { enforceRateLimit, rateLimited429 } from '@/lib/with-rate-limit';
+import { wholeSlug } from '@/lib/whole-slug';
 
 // Live-availability endpoint for the slug field per spec § Customer slug.
 // Anon DB-hitting availability oracle → rate-limited 60/min per IP. (Vercel does
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const { data: clash } = await admin
     .from('events')
     .select('event_id, slug')
-    .ilike('slug', slug)
+    .ilike('slug', wholeSlug(slug))
     .maybeSingle();
 
   if (!clash) {

@@ -100,3 +100,42 @@ test('finalize_guest_claim is the server’s alone', async () => {
   const may = (role: string) => one<boolean>(`SELECT has_function_privilege($1, 'public.finalize_guest_claim(uuid,uuid,uuid)', 'EXECUTE')`, [role]);
   assert.deepEqual([await may('anon'), await may('authenticated'), await may('service_role')], [false, false, true]);
 });
+
+test('a shop’s real guests are people on the list who answered: a request is not counted', async () => {
+  const shop = await one<string>(`SELECT vendor_profile_id FROM public.vendor_profiles LIMIT 1`);
+  await db.query(`UPDATE public.guests SET rsvp_status = 'attending', rsvp_responded_at = now() WHERE guest_id = $1`, [guest]);
+  assert.deepEqual(await through(() => one(`SELECT public.event_real_guest_count($1, $2)`, [event, shop])), [1, 0, 1]);
+});
+
+test('a photo is tagged with somebody on the list, by their own code and by their table’s', async () => {
+  const crew = await account('crew@onlist.test');
+  const seat = await one<string>(
+    `INSERT INTO public.paparazzi_seats (event_id, seat_index, sku_code, claim_qr_token, claimer_user_id) VALUES ($1, 1, 'PAPARAZZI', 'lab-camera', $2) RETURNING seat_id`,
+    [event, crew],
+  );
+  const code = await one<string>(`SELECT qr_token FROM public.guests WHERE guest_id = $1`, [guest]);
+  const table = await one<string>(`INSERT INTO public.event_tables (event_id, table_label, table_type, capacity) VALUES ($1, 'Table 1', 'round_8', 8) RETURNING table_id`, [event]);
+  await db.query(`INSERT INTO public.event_seat_assignments (event_id, table_id, guest_id) VALUES ($1, $2, $3)`, [event, table, guest]);
+  const tableCode = await one<string>(`SELECT public_id FROM public.event_tables WHERE table_id = $1`, [table]);
+  /** Each tag on its own photo, so an earlier tag never answers for a later one. */
+  const tag = async (guestCode: string | null, tableRef: string | null) => {
+    const photo = await one<string>(`INSERT INTO public.papic_photos (event_id, paparazzi_seat_id, r2_object_key) VALUES ($1, $2, 'lab/' || gen_random_uuid()) RETURNING photo_id`, [event, seat]);
+    await setAuthUid(db, crew);
+    try {
+      return await one<{ ok: boolean; error?: string; added?: number }>(`SELECT public.papic_tag_capture('lab-camera', $1, $2, $3)`, [photo, guestCode, tableRef]);
+    } finally {
+      await setAuthUid(db, null);
+    }
+  };
+  assert.deepEqual((await through(() => tag(code, null))).map((r) => r.error ?? r.added), [1, 'guest_not_found', 1]);
+  assert.deepEqual((await through(() => tag(null, tableCode))).map((r) => r.added), [1, 0, 1]);
+});
+
+test('each function that writes is run by the roles that call it', async () => {
+  const may = (role: string, fn: string) => one<boolean>(`SELECT has_function_privilege($1, $2, 'EXECUTE')`, [role, `public.${fn}`]);
+  for (const fn of ['guest_link_capture(uuid,text,uuid)', 'guest_unlink_capture(uuid,text,uuid)', 'claim_anon_mint_slot(text,integer,integer)', 'refresh_identity_clusters()', '_resolve_vendor_admin_motion(uuid)', 'generate_screen_name_for_vendor(uuid)']) {
+    assert.deepEqual([await may('anon', fn), await may('authenticated', fn), await may('service_role', fn)], [false, false, true], fn);
+  }
+  const sweep = 'sweep_vendor_tier_expiry(uuid)';
+  assert.deepEqual([await may('anon', sweep), await may('authenticated', sweep), await may('service_role', sweep)], [false, true, true]);
+});

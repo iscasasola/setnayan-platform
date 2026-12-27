@@ -379,7 +379,12 @@ test('there is ONE worker: sw-offline.js is gone and nothing registers any worke
     for (const m of readFileSync(f, 'utf8').matchAll(/serviceWorker\s*\.register\(\s*([^,)]+)/g)) calls.push(`${path.relative(WEB, f)}: ${m[1]!.trim()}`);
   }
   assert.ok(calls.length >= 1, 'the layout registers /sw.js');
-  assert.deepEqual(calls.filter((c) => !/:\s*'\/sw\.js'$/.test(c)), []);
+  // 📷 One exception, for one check on an iPhone, then removed (27 Dec 2026): a worker that holds only the addresses under
+  // the admins' check page, so it can never take the app's place. A second worker for the app itself is still refused.
+  const check = "lib/admin/camera-check.ts: '${CAMERA_CHECK}/worker'";
+  assert.ok(calls.includes(check), 'the check is gone: take this exception out');
+  assert.match(readFileSync(path.join(WEB, 'lib/admin/camera-check.ts'), 'utf8'), /\/worker',\{scope:'\$\{CAMERA_CHECK\}\/'\}/);
+  assert.deepEqual(calls.filter((c) => c !== check && !/:\s*'\/sw\.js'$/.test(c)), []);
 });
 
 test('every keep arms the background send — not left to the daemon mount, which is off in production', () => {

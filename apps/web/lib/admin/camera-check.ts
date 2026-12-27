@@ -6,7 +6,8 @@
  *   · the second (`/admin/camera-check/kept`) exists nowhere on our server: a small worker of its own, which holds only the
  *     addresses under this one, answers it. `public/sw.js` is not touched.
  * No event, no name, no picture kept or sent. "Finish" takes the worker away again, and it ends by itself after END.
- * To remove: this file, its test, `app/admin/camera-check/`, the `match` in `admin-pages.ts`, the link in the offline surface.
+ * To remove: this file, its test, `app/admin/camera-check/`, the `match` in `admin-pages.ts`, the link in the offline surface,
+ * and its line in two tests (`every-camera-comes-back`, `offline/the-queue-is-sent-with-the-app-closed`), which ask for it.
  */
 export const CAMERA_CHECK = '/admin/camera-check';
 /** The check is over after this day, also when nobody removed it. */

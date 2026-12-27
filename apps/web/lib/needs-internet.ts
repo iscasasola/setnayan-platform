@@ -87,7 +87,7 @@ export const NEEDS_OUR_SERVER = /^\/papic\//;
 /** …of which these open the camera itself. */
 const CAMERA_DOOR = /^\/papic\/(?:guest(?:[/?#]|$)|seat\/|me\/[^/?#]+\/session\?(?:[^#]*&)?next=guest(?:&|$))/;
 /** How long a press waits for our server before it says so. */
-export const PRESS_WAIT_MS = 2_500;
+export const PRESS_WAIT_MS = 6_000;
 /** Set while a pressed door asks our server. */
 export const NI_ASKING_ATTR = 'data-sn-ni-asking';
 /** The shots waiting on this phone, on the camera's door. */
@@ -106,10 +106,11 @@ export function photosAddedLater(days: EventDaysSpan | null | undefined, today: 
 
 const waitingWords = (n: number) => (n === 1 ? '1 photo is waiting on this phone' : `${formatCount(n)} photos are waiting on this phone`);
 
-/** What a press on a camera's door says when our server does not answer. */
+/** What a press on a camera's door says when our server does not answer. The note holds two short lines on a phone and cuts
+ *  the rest, so it says one thing; how many shots wait stands on the door itself (`NI_WAITING_ATTR`). */
 export function cameraDoorWords(o: { addLater: boolean; waiting: number }): string {
-  const later = o.addLater ? 'Needs internet. Your phone’s own camera still works: you can add those photos here later.' : NEEDS_INTERNET_TAP;
-  return o.waiting > 0 ? `${later}${o.addLater ? '' : '.'} ${waitingWords(o.waiting)}.` : later;
+  if (o.addLater) return 'Needs internet. Use your phone’s camera, add photos here later.';
+  return o.waiting > 0 ? `${NEEDS_INTERNET_WORD}. ${waitingWords(o.waiting)}.` : NEEDS_INTERNET_TAP;
 }
 
 /** What the guard asks about our server and this phone. Absent: the camera's doors are left alone. */

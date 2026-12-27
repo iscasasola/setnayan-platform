@@ -30,6 +30,7 @@ import { LOCK_AGREE_FEE_HELD, lockAgreeHallsParam, lockAnswerReturnTo } from '@/
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
 import { closedDayOfAsk } from '@/lib/closed-day.server';
 import { fullSchedulesOfAsk } from '@/lib/schedule-pools';
+import { readTwice } from '@/lib/read-twice';
 import { shortDayWords, waitlistMessage } from '@/lib/day-check';
 import { sendChatMessageCore } from '@/lib/chat-send';
 import { tellCoupleLockRequestExpired } from '@/lib/lock-request-notices.server';
@@ -1625,7 +1626,11 @@ export async function vendorAgreeToLock(formData: FormData) {
   // seat, so a card using Hall A + B over a taken Hall A would book a wedding the venue cannot hold. Refused with the
   // names — which hall is taken, which are free to offer. A card with no halls answers `no_halls` and goes on as before.
   {
-    const { data: hallsOn } = await supabase.rpc('vendor_card_halls_on', { p_event_vendor_id: eventVendorId });
+    const { data: hallsOn, error: hallsErr } = await readTwice(() => supabase.rpc('vendor_card_halls_on', { p_event_vendor_id: eventVendorId }));
+    if (hallsErr) {
+      console.error('[supabase-error] vendorAgreeToLock · rpc:vendor_card_halls_on', eventVendorId, hallsErr.message);
+      redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=date_not_checked`);
+    }
     const h = (hallsOn ?? {}) as { status?: string; taken?: string[]; free?: string[] };
     if (h.status === 'hall_taken') {
       const backTo = lockAnswerReturnTo(formData.get('return_to'));
@@ -1653,9 +1658,10 @@ export async function vendorAgreeToLock(formData: FormData) {
 
   // ⬜ A DAY YOU CLOSED TAKES NO BOOKING (owner 2026-11-14, "Grey: no ask, no book" — `lib/closed-day.server.ts`). The
   // couple's ask is refused on it too; this catches an ask made before the day was closed. The same closed-day source
-  // the date sheet reads. Before the RPC: nothing booked, no fee minted. Fails open on a read error.
-  if ((await closedDayOfAsk(supabase, eventVendorId)) === 'closed') {
-    redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=day_closed`);
+  // the date sheet reads. Before the RPC: nothing booked, no fee minted. A day that could not be checked is not agreed.
+  const closedDay = await closedDayOfAsk(supabase, eventVendorId);
+  if (closedDay) {
+    redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=${closedDay === 'closed' ? 'day_closed' : 'date_not_checked'}`);
   }
 
   // 💸 THE CARRY-OVER (owner 2026-11-12, booking-fee top-up rule 4): while a top-up from another booking is OVERDUE

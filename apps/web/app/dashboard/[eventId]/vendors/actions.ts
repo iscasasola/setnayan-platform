@@ -5185,7 +5185,8 @@ export async function acknowledgeHandover(
         fd.set('vendor_id', eventVendorId);
         fd.set('status', 'delivered');
         await updateVendorStatus(fd);
-      } catch {
+      } catch (e) {
+        console.error('[acknowledgeHandover] the booking was not moved to delivered', eventVendorId, e);
         // Best-effort — a failed status advance never undoes the acknowledge
         // (the receipt is already recorded). The couple can mark delivered
         // manually from the vendor row if needed.

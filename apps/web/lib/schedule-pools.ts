@@ -24,7 +24,8 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readOwnAsk } from './own-ask';
+import { ASK_UNREAD, readOwnAsk } from './own-ask';
+import { readTwice } from './read-twice';
 
 export type PoolAcquireResult =
   | { status: 'ok'; poolIds: string[]; bookedDate: string }
@@ -91,8 +92,8 @@ export async function resolvePoolIdsForService(
   // halls; this LIFTS the 2026-06-20 one-card-one-schedule lock for halls). A card on halls is on EXACTLY its halls:
   // never also its named schedule or category pool, or two cards on different halls would collide on that pool.
   const [{ data: svc, error: svcErr }, { data: hallRows, error: hallErr }] = await Promise.all([
-    supabase.from('vendor_services').select('category').eq('vendor_service_id', serviceId).maybeSingle(),
-    supabase.from('vendor_service_halls').select('pool_id').eq('vendor_service_id', serviceId),
+    readTwice(() => supabase.from('vendor_services').select('category').eq('vendor_service_id', serviceId).maybeSingle()),
+    readTwice(() => supabase.from('vendor_service_halls').select('pool_id').eq('vendor_service_id', serviceId)),
   ]);
   if (svcErr) return unread('from:vendor_services.select', svcErr);
   if (hallErr) return unread('from:vendor_service_halls.select', hallErr);
@@ -101,10 +102,12 @@ export async function resolvePoolIdsForService(
 
   /** False = the calendar could not be read. */
   const resolveCategory = async (categoryKey: string): Promise<boolean> => {
-    const { data, error } = await supabase.rpc('resolve_schedule_pool', {
-      p_vendor_profile_id: marketplaceVendorId,
-      p_category_key: categoryKey,
-    });
+    const { data, error } = await readTwice(() =>
+      supabase.rpc('resolve_schedule_pool', {
+        p_vendor_profile_id: marketplaceVendorId,
+        p_category_key: categoryKey,
+      }),
+    );
     if (error) {
       unread('rpc:resolve_schedule_pool', error);
       return false;
@@ -119,11 +122,9 @@ export async function resolvePoolIdsForService(
   if (halls.length > 0) {
     for (const h of halls) poolIds.add(h);
   } else if (namedCalendars) {
-    const { data: membership, error: membershipErr } = await supabase
-      .from('vendor_schedule_calendar_services')
-      .select('pool_id')
-      .eq('vendor_service_id', serviceId)
-      .maybeSingle();
+    const { data: membership, error: membershipErr } = await readTwice(() =>
+      supabase.from('vendor_schedule_calendar_services').select('pool_id').eq('vendor_service_id', serviceId).maybeSingle(),
+    );
     if (membershipErr) return unread('from:vendor_schedule_calendar_services.select', membershipErr);
     const calendarPoolId =
       (membership as { pool_id?: string | null } | null)?.pool_id ?? null;
@@ -142,10 +143,9 @@ export async function resolvePoolIdsForService(
   }
 
   // ── Bundle "comes with" legs (always category-resolved) ─────────────────
-  const { data: links, error: linksErr } = await supabase
-    .from('vendor_service_links')
-    .select('linked_canonical_service')
-    .eq('vendor_service_id', serviceId);
+  const { data: links, error: linksErr } = await readTwice(() =>
+    supabase.from('vendor_service_links').select('linked_canonical_service').eq('vendor_service_id', serviceId),
+  );
   if (linksErr) return unread('from:vendor_service_links.select', linksErr);
   const linkedCategories = new Set<string>();
   for (const row of (links ?? []) as { linked_canonical_service: string | null }[]) {
@@ -183,10 +183,12 @@ export async function resolvePoolIdsForCategory(
   category: string | null | undefined,
 ): Promise<string[] | null> {
   if (!category) return [];
-  const { data, error } = await supabase.rpc('resolve_schedule_pool', {
-    p_vendor_profile_id: marketplaceVendorId,
-    p_category_key: category,
-  });
+  const { data, error } = await readTwice(() =>
+    supabase.rpc('resolve_schedule_pool', {
+      p_vendor_profile_id: marketplaceVendorId,
+      p_category_key: category,
+    }),
+  );
   if (error) return unread('rpc:resolve_schedule_pool', error);
   return typeof data === 'string' && data.length > 0 ? [data] : [];
 }
@@ -203,11 +205,14 @@ export async function acquireSchedulePools(
   poolIds: string[],
 ): Promise<PoolAcquireResult> {
   if (poolIds.length === 0) return { status: 'no_pools' };
-  const { data, error } = await supabase.rpc('acquire_schedule_pools', {
-    p_event_id: eventId,
-    p_event_vendor_id: eventVendorId,
-    p_pool_ids: poolIds,
-  });
+  // Asking twice holds one seat: the same booking on the same schedule is a no-op (`ON CONFLICT … DO NOTHING`).
+  const { data, error } = await readTwice(() =>
+    supabase.rpc('acquire_schedule_pools', {
+      p_event_id: eventId,
+      p_event_vendor_id: eventVendorId,
+      p_pool_ids: poolIds,
+    }),
+  );
   if (error) return { status: 'error', message: error.message };
   const env = (data ?? {}) as {
     status?: string;
@@ -308,11 +313,9 @@ export async function acquireSchedulePoolsForBooking(
   eventId: string,
   eventVendorId: string,
 ): Promise<PoolAcquireResult> {
-  const { data, error } = await admin
-    .from('event_vendors')
-    .select('marketplace_vendor_id, service_id, category')
-    .eq('vendor_id', eventVendorId)
-    .maybeSingle();
+  const { data, error } = await readTwice(() =>
+    admin.from('event_vendors').select('marketplace_vendor_id, service_id, category').eq('vendor_id', eventVendorId).maybeSingle(),
+  );
   if (error) console.error('[supabase-error] lib/schedule-pools.ts · from:event_vendors.select', error);
   if (error) return { status: 'error', message: 'the booking could not be read' };
   if (!data) return { status: 'no_pools' };
@@ -361,14 +364,17 @@ export async function fullSchedulesOfAsk(
   admin: SupabaseClient,
 ): Promise<string[] | null> {
   const ask = await readOwnAsk(supabase, eventVendorId, admin);
+  if (ask === ASK_UNREAD) return null;
   if (!ask) return [];
   const poolIds = await poolIdsOfBooking(admin, ask);
   if (!poolIds) return null;
   if (poolIds.length === 0) return [];
-  const { data: on, error: onErr } = await supabase.rpc('vendor_card_schedules_on', {
-    p_event_vendor_id: eventVendorId,
-    p_pool_ids: poolIds,
-  });
+  const { data: on, error: onErr } = await readTwice(() =>
+    supabase.rpc('vendor_card_schedules_on', {
+      p_event_vendor_id: eventVendorId,
+      p_pool_ids: poolIds,
+    }),
+  );
   if (onErr) {
     console.error('[fullSchedulesOfAsk] the schedules could not be read', eventVendorId, onErr.message);
     return null;

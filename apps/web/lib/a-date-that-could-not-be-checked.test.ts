@@ -11,6 +11,7 @@ import { stripComments } from './strip-comments';
 import {
   DATE_NOT_CHECKED_NOTHING_RECORDED,
   acquireSchedulePoolsForBooking,
+  fullSchedulesOfAsk,
   poolIdsOfBooking,
   resolvePoolIdsForCategory,
   resolvePoolIdsForService,
@@ -20,14 +21,21 @@ import { lockAgreeNotice } from './lock-answer-notice';
 type Answer = { data: unknown; error: unknown };
 const FAILED: Answer = { data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } };
 
-/** Each table or function answers what `answers` says; `rpcs` keeps what was called. */
-function client(answers: Record<string, Answer>) {
+/** Each table or function answers what `answers` says; `blip` fails once, then answers; `rpcs` keeps what was called. */
+function client(answers: Record<string, Answer>, blip = '') {
   const rpcs: string[] = [];
-  const say = (name: string): Answer => answers[name] ?? { data: null, error: null };
+  let failed = false;
+  const say = (name: string): Answer => {
+    if (name === blip && !failed) {
+      failed = true;
+      return FAILED;
+    }
+    return answers[name] ?? { data: null, error: null };
+  };
   const c = {
     from(table: string) {
       const q: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'maybeSingle']) q[m] = () => q;
+      for (const m of ['select', 'eq', 'in', 'maybeSingle']) q[m] = () => q;
       q.then = (ok: (v: Answer) => unknown) => Promise.resolve(say(table)).then(ok);
       return q;
     },
@@ -69,6 +77,11 @@ test('a whole answer holds its calendars, and a service with none has none', asy
 });
 
 for (const read of Object.keys(WHOLE)) {
+  test(`${read}: one blip does not stop a booking`, async () => {
+    const { value, said } = await quietly(() => resolvePoolIdsForService(client(WHOLE, read).c, 'shop', 'card'));
+    assert.deepEqual([value, said], [['pool-1'], []]);
+  });
+
   test(`${read} that could not be read is no answer, and is logged`, async () => {
     const { value, said } = await quietly(() => resolvePoolIdsForService(client({ ...WHOLE, [read]: FAILED }).c, 'shop', 'card'));
     assert.equal(value, null);
@@ -94,6 +107,41 @@ test('the deposit step records a failure, and never "no calendar", when a read f
   assert.deepEqual(await acquireSchedulePoolsForBooking(client({}).c, 'event', 'booking'), { status: 'no_pools' });
 });
 
+test('a schedule that could not hold the seat is asked twice, then said', async () => {
+  const answers = { ...WHOLE, event_vendors: { data: BOOKING, error: null }, acquire_schedule_pools: { data: { status: 'ok' }, error: null } };
+  const once = client(answers, 'acquire_schedule_pools');
+  assert.equal((await quietly(() => acquireSchedulePoolsForBooking(once.c, 'event', 'booking'))).value.status, 'ok');
+  assert.equal(once.rpcs.filter((r) => r === 'acquire_schedule_pools').length, 2);
+  const never = client({ ...answers, acquire_schedule_pools: FAILED });
+  assert.equal((await quietly(() => acquireSchedulePoolsForBooking(never.c, 'event', 'booking'))).value.status, 'error');
+});
+
+const ASK = {
+  event_vendors: { data: { ...BOOKING, event_id: 'event', requested_service_ids: null, service_time_slot_id: null, booked_quantity: null }, error: null },
+  current_vendor_profile_ids: { data: ['shop'], error: null },
+};
+test('the supplier’s yes: full, none full, not theirs, and could not be read are four answers', async () => {
+  const asked = async (more: Record<string, Answer>) => {
+    const { c } = client({ ...WHOLE, ...ASK, ...more });
+    return (await quietly(() => fullSchedulesOfAsk(c, 'booking', c))).value;
+  };
+  assert.deepEqual(await asked({ vendor_card_schedules_on: { data: { status: 'schedule_full', full: ['Crew A'] }, error: null } }), ['Crew A']);
+  assert.deepEqual(await asked({ vendor_card_schedules_on: { data: { status: 'ok' }, error: null } }), []);
+  assert.deepEqual(await asked({ current_vendor_profile_ids: { data: ['another'], error: null }, agent_assigned_service_ids: { data: [], error: null } }), []);
+  for (const read of ['event_vendors', 'current_vendor_profile_ids', 'vendor_service_halls', 'resolve_schedule_pool', 'vendor_card_schedules_on']) {
+    assert.equal(await asked({ [read]: FAILED }), null, read);
+  }
+});
+
+test('a refused payment keeps what was typed and the proof that was picked', () => {
+  const form = stripComments(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation.tsx'), 'utf8'));
+  const press = form.slice(form.indexOf('function handleSubmit('), form.indexOf('const heroCentavos'));
+  assert.match(press, /e\.preventDefault\(\)/, 'the browser does not take the form away');
+  assert.match(press, /if \(result\.status === 'ok'\) \{\s*setOpen\(false\);\s*\}/, 'the form closes only when it was recorded');
+  assert.equal([...press.matchAll(/setOpen\(/g)].length, 1);
+  assert.doesNotMatch(form, /\.reset\(\)|<form action=/, 'nothing empties the form');
+});
+
 test('every door that asks refuses on it, before it writes', () => {
   const read = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
   const host = read('app/dashboard/[eventId]/vendors/actions.ts');
@@ -103,7 +151,12 @@ test('every door that asks refuses on it, before it writes', () => {
   const yes = read('app/vendor-dashboard/clients/[eventId]/actions.ts');
   const asked = yes.indexOf('await fullSchedulesOfAsk(');
   assert.match(yes.slice(asked, asked + 260), /if \(!full\) redirect\([^\n]*lock_agree=date_not_checked/);
-  assert.ok(asked < yes.indexOf("supabase.rpc('vendor_agree_to_lock'"));
+  const agree = yes.indexOf("supabase.rpc('vendor_agree_to_lock'");
+  const halls = yes.indexOf("supabase.rpc('vendor_card_halls_on'");
+  assert.match(yes.slice(halls, halls + 420), /if \(hallsErr\) \{[\s\S]*lock_agree=date_not_checked/);
+  const closed = yes.indexOf('await closedDayOfAsk(');
+  assert.match(yes.slice(closed, closed + 320), /if \(closedDay\) \{\s*redirect\([^\n]*'day_closed' : 'date_not_checked'/);
+  assert.ok([halls, asked, closed].every((at) => at > 0 && at < agree));
   for (const words of [DATE_NOT_CHECKED_NOTHING_RECORDED, lockAgreeNotice('date_not_checked', {})?.text ?? '']) {
     assert.match(words, /^We couldn['’]t check the date just now, so nothing was (?:booked|recorded)\. Please try again\.$/);
   }

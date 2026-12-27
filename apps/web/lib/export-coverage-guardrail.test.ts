@@ -204,6 +204,9 @@ const DELIBERATE_EXCLUSIONS: Record<string, string> = {
     'Admin configuration (which shop may use a word). The only user column is granted_by — the ADMIN who allowed it, an actor stamp; the row is about a shop and a word, not the exporting person.',
 
   // ── added 2026-11-04 with the table itself (the supplier claim scanner, slice 1) ──
+  supplier_shot_cameras:
+    'Which Papic camera a supplier’s crew member holds at one event (added 2026-12-27). user_id is the crew member; the ' +
+    'row is a join of ids with no content, and the photos taken are the event’s.',
   supplier_scan_sessions:
     'A supplier’s group shot (one number, its prints). opened_by_user_id is the crew member who tapped New shot — a ' +
     'staff actor stamp; the shot carries no guest name and nothing of the opener’s own.',

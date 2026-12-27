@@ -51,6 +51,8 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveCapturerNames } from '@/lib/capture-credit';
+import { readShotCredits } from '@/lib/supplier-shot-credit.server';
+import { SUPPLIER_CAMERA_SKU } from '@/lib/supplier-shot-photos';
 import { readGuestWallStates, wallTileKey, type WallTileState } from '@/lib/guest-wall-unpost';
 import {
   loadGuestBlurGate,
@@ -317,7 +319,7 @@ export async function getGuestLiveGallery(
       ? ((
           await admin
             .from('paparazzi_seats')
-            .select('seat_id, claimer_user_id, guest_id')
+            .select('seat_id, claimer_user_id, sku_code, guest_id')
             .eq('event_id', eventId)
             .in('seat_id', [...seatIdsForCredit])
         ).data ?? [])
@@ -335,9 +337,17 @@ export async function getGuestLiveGallery(
       userIds: [...seatById.values()].map((r) => r.claimer_user_id),
     });
 
+    // 📸 A photo from a supplier's shot says where it came from, never the crew member's own name.
+    const shotSeats = new Set(
+      (seatRows as { seat_id: string; sku_code?: string | null }[]).filter((r) => r.sku_code === SUPPLIER_CAMERA_SKU).map((r) => r.seat_id),
+    );
+    const shotIds = [...creditKeyById].filter(([, k]) => k.seat && shotSeats.has(k.seat)).map(([id]) => id);
+    const shotCredits = await readShotCredits(admin, eventId, shotIds);
+
     const creditFor = (id: string): string | null => {
       const k = creditKeyById.get(id);
       if (!k) return null;
+      if (k.seat && shotSeats.has(k.seat)) return shotCredits.get(id) ?? null;
       // 🔒 Asked not to be shown ⇒ not named, whichever id we hold them by.
       if (k.person && credits.hidden.has(k.person)) return null;
       if (k.guest && credits.hidden.has(k.guest)) return null;

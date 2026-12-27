@@ -246,6 +246,8 @@ export interface NewShot {
   adopted?: boolean;
   /** 📷 The chapter the camera showed at the shutter (see QueuedShot.chapterId). */
   chapterId?: string | null;
+  /** 📸 The supplier's shot this photo is for (see QueuedShot.scan). */
+  scan?: QueuedShot['scan'];
   /** 📲 Added from the phone's gallery (see QueuedShot.source). */
   source?: 'phone' | null;
   /** 📍 Seat lane: the location at the shutter (see QueuedShot.geo). */
@@ -510,6 +512,7 @@ export class PapicUploader {
       chapterId: input.chapterId ?? null,
       source: input.source === 'phone' ? 'phone' : null,
       ...(input.lane === 'seat' && input.geo ? { geo: input.geo } : {}),
+      ...(input.lane === 'seat' && input.scan ? { scan: input.scan } : {}),
     };
     const type = input.primary.type || (input.media === 'clip' ? 'video/mp4' : 'image/jpeg');
     const kept = this.memBlobs.size;

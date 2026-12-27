@@ -25,6 +25,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { guestSessionVerifyMaterials, resolveGuestSessionSecret } from '@/lib/guest-session';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveCapturerNames } from '@/lib/capture-credit';
+import { readShotCredits } from '@/lib/supplier-shot-credit.server';
+import { SUPPLIER_CAMERA_SKU } from '@/lib/supplier-shot-photos';
 import { eventClockOf } from '@/lib/event-clock.server';
 import { eventSkuActive } from '@/lib/entitlements';
 import { eventPapicActive } from '@/lib/papic-seats';
@@ -271,7 +273,7 @@ async function attachWallCredits(
       ? ((
           await admin
             .from('paparazzi_seats')
-            .select('seat_id, claimer_user_id, guest_id')
+            .select('seat_id, claimer_user_id, sku_code, guest_id')
             .eq('event_id', eventId)
             .in('seat_id', seatIds)
         ).data ?? [])
@@ -291,11 +293,21 @@ async function attachWallCredits(
       userIds: [...seatById.values()].map((r) => r.claimer_user_id),
     });
 
+    // 📸 A photo from a supplier's shot says where it came from, never the crew member's own name.
+    const shotSeats = new Set(
+      (seatRows as { seat_id: string; sku_code?: string | null }[]).filter((r) => r.sku_code === SUPPLIER_CAMERA_SKU).map((r) => r.seat_id),
+    );
+    const shotIds = [...originById].filter(([, o]) => o.seat && shotSeats.has(o.seat)).map(([id]) => id);
+    const shotCredits = await readShotCredits(admin, eventId, shotIds);
+
     return tiles.map((tile) => {
       const row = bySource.get(tile.feedId);
       const origin = row?.source_id ? originById.get(row.source_id) : undefined;
       if (!origin) return tile;
       const seat = origin.seat ? seatById.get(origin.seat) : undefined;
+      if (origin.seat && shotSeats.has(origin.seat)) {
+        return { ...tile, capturedBy: shotCredits.get(row!.source_id as string) ?? null, capturedAt: origin.capturedAt };
+      }
       const hidden =
         (origin.person && credits.hidden.has(origin.person)) ||
         (origin.guest && credits.hidden.has(origin.guest)) ||

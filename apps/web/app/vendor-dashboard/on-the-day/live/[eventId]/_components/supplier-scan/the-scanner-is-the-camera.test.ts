@@ -225,7 +225,7 @@ test('7 · Group session keeps its ✕ and the shot under the picture; Roaming i
   const r = panel('roaming');
   assert.match(r, /class="pc-over"[^>]*data-shot-look="roaming"[\s\S]*#0231[\s\S]*Shots 64 · Ready 8 · Claimed 57[\s\S]*Next group/, 'the Roaming camera lost its number, count or button');
   assert.doesNotMatch(r, /Prints/, 'Roaming shows Prints (the 7 Dec camera has none)');
-  assert.match(SCANNER, /session=\{look === 'one' \? null : shot\(look\)\}/);
+  assert.match(SCANNER, /session=\{look === 'one' \|\| \(look === 'group' && shots\.ready && shots\.stage === 'pose'\) \? null : shot\(look\)\}/);
 });
 
 test('8 · a short phone: the window shrinks with the viewfinder and the caption follows it', () => {
@@ -384,7 +384,7 @@ test('13 · Roaming: Next group closes this shot and opens the next in one press
   assert.doesNotMatch(panel({ look: 'page' }), /Prints/, 'Roaming shows Prints on the page');
 
   // Finish closes the shot; Back and Escape (the screen's own close) only close the camera.
-  assert.match(SCANNER, /onFinish=\{finishRoaming\}\s*finishWaits=\{busy \|\| finishing \|\| shotWorking\}\s*onDone=\{done\}/);
+  assert.match(SCANNER, /onFinish=\{finishRoaming\}\s*finishWaits=\{busy \|\| finishing \|\| shotWorking \|\| shots\.making\}\s*onDone=\{done\}/);
   assert.match(SCANNER, /toast\.error\('The last shot is still open/, 'a Finish that did not close the shot says nothing');
   assert.match(CAMERA, /await onFinish\?\.\(\);[\s\S]{0,120}if \(up\.current\) close\(\);/, 'the camera leaves before the last shot is closed — the page can show it still open');
   assert.match(await camera({ look: 'roaming', mode: 'roaming', finishWaits: true, session: null }), /class="pc-tx" disabled=""/, 'Finish can be pressed while a shot is still closing');

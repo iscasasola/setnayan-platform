@@ -173,6 +173,7 @@ const READERS: Record<string, readonly [kind: 'carries' | 'via' | 'host' | 'edit
   'lib/papic-photo-mark-of-event.ts': ['resolver', "the Papic photo mark on a Pro event, through resolveEventMonogramSvg (both callers' rows carry logo_wanted)"],
   'lib/print-set.server.ts': ['carries', 'the print set'],
   'lib/qr-look.server.ts': ['carries', 'every QR centre (QR_LOOK_COLUMNS)'],
+  'lib/supplier-shot-photos.server.ts': ['carries', 'the frame around a photo booth or roaming photo'],
 };
 /** For a `via` reader: the file whose read must name the column. */
 const VIA_SOURCE: Record<string, string> = {

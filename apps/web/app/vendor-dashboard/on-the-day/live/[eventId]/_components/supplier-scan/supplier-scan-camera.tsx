@@ -85,6 +85,8 @@ function CameraStage({
   onNoteOk,
   numbers,
   session,
+  onFinish,
+  finishWaits = false,
   onDone,
 }: {
   look: CameraLook;
@@ -121,12 +123,30 @@ function CameraStage({
   numbers: () => ReactNode;
   /** Group session / Roaming: the shot (`ShotPanel` in its camera look); null when the count could not be read. */
   session: ReactNode;
+  /** Roaming's Finish: the last shot closes FIRST, then the camera. Leaving steps the page back, and a step back can
+   *  overtake an answer still on its way — the page would show a closed shot as open. Back and Escape only close the
+   *  camera — the shot stays open. */
+  onFinish?: () => Promise<void>;
+  /** A shot is closing or opening, or a scan is on its way: Finish waits for it. */
+  finishWaits?: boolean;
   onDone: () => void;
 }) {
   const [sheet, setSheet] = useState<'numbers' | 'about' | null>(null);
   // ← Done, ✕, Finish, Escape and the phone's Back all leave through the screen's one close (the reverse, the Back entry);
   // outside a screen (a test's render) Done is the caller's own.
   const close = useRiseClose() ?? onDone;
+  const up = useRef(true);
+  useEffect(() => {
+    up.current = true;
+    return () => {
+      up.current = false;
+    };
+  }, []);
+  const finish = async () => {
+    await onFinish?.();
+    // Back may have closed the camera while the shot was closing — never leave twice.
+    if (up.current) close();
+  };
 
   // ⏳ Checking: the chip's own shape in grey — only if Setnayan is still answering after 150 ms, and once shown it stays
   // 400 ms, so it never blinks (the one load gate, lib/load-rules.ts).
@@ -217,7 +237,13 @@ function CameraStage({
             </i>
           </button>
         ) : look === 'roaming' ? (
-          <button type="button" className="pc-tx" onClick={close} data-supplier-scan-close="">
+          <button
+            type="button"
+            className="pc-tx"
+            disabled={finishWaits}
+            onClick={() => void finish()}
+            data-supplier-scan-close=""
+          >
             Finish
           </button>
         ) : (

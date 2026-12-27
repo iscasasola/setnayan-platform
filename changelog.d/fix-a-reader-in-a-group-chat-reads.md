@@ -2,6 +2,6 @@
 
 - The hosts and the coordinator add people to a group chat, as approved on 12 Nov. The ＋ is drawn for them; a helper reads and writes in the chats they were put in.
 - A host who left a group and presses Join chat goes straight back in.
-- Migration `20271411523701` (safe to run again). The app works with and without it.
+- Migration `20271413512609` (safe to run again). The app works with and without it.
 
 SPEC IMPACT: None.

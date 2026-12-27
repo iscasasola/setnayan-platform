@@ -27,7 +27,7 @@ import { shopInitials } from '@/lib/shop-initials';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { BOOKINGS_CLOSED_COUPLE_MESSAGE, BOOKINGS_OPEN_SOON } from '@/lib/bookings-open';
 import Link from 'next/link';
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ChevronDown, ChevronUp, MoreHorizontal, Paperclip, Search, X } from 'lucide-react';
@@ -41,8 +41,11 @@ import { patchKinds, useKinds } from '@/lib/chat-kind-store';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import {
+  CHAT_PAGE,
   fetchMessages,
   fetchMessagesMasked,
+  withEarlier,
+  withFreshPage,
   formatChatTimestamp,
   type ChatMessageRow,
 } from '@/lib/chat';
@@ -679,7 +682,8 @@ export function ChatMessageStream({
   );
   // 🔒 One read for the whole thread: through the masking reader when the server says the amounts are hidden.
   const readThread = useCallback(
-    (client: typeof supabase, id: string) => (moneyHidden ? fetchMessagesMasked(client, id) : fetchMessages(client, id)),
+    (client: typeof supabase, id: string, before?: string) =>
+      moneyHidden ? fetchMessagesMasked(client, id, before) : fetchMessages(client, id, before),
     [moneyHidden],
   );
   /** Who is IN this chat now — the keys of this stream's own presence channel (`chat-presence-${threadId}`). */
@@ -1604,6 +1608,34 @@ export function ChatMessageStream({
     el.scrollTo({ top: el.scrollHeight, behavior });
   }, []);
 
+  // ⬆ A chat longer than one read opens at its newest; the earlier messages come a page at a time, at a press.
+  const [earlier, setEarlier] = useState<'none' | 'more' | 'reading' | 'failed'>(initialMessages.length >= CHAT_PAGE ? 'more' : 'none');
+  const fromBottomRef = useRef<number | null>(null);
+  const showEarlier = async () => {
+    const first = messagesRef.current[0];
+    if (!first || earlier === 'reading') return;
+    setEarlier('reading');
+    try {
+      const page = await readThread(supabase, threadId, first.created_at);
+      // They are not news: no "read" is sent and nothing around the chat is drawn again for them.
+      for (const m of page) knownIdsRef.current?.add(m.message_id);
+      const el = listRef.current;
+      fromBottomRef.current = el ? el.scrollHeight - el.scrollTop : null;
+      stickToBottomRef.current = false;
+      setMessages((prev) => withEarlier(page, prev));
+      setEarlier(page.length >= CHAT_PAGE ? 'more' : 'none');
+    } catch (err) {
+      console.error('[chat] earlier messages not read', err);
+      setEarlier('failed');
+    }
+  };
+  // The line being read stays where it is when the earlier ones are drawn above it.
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (el && fromBottomRef.current !== null) el.scrollTop = el.scrollHeight - fromBottomRef.current;
+    fromBottomRef.current = null;
+  }, [messages]);
+
   // Pin to the bottom on initial mount (no animation) so the user lands on
   // the latest message instead of the top of an old thread.
   useEffect(() => {
@@ -1662,7 +1694,7 @@ export function ChatMessageStream({
       try {
         const fresh = await readThread(supabase, threadId);
         if (cancelled) return;
-        setMessages(fresh);
+        setMessages((prev) => withFreshPage(prev, fresh));
       } catch (err) {
         // Silent — Supabase auto-reconnects, the next event or refetch
         // will heal the gap. We don't want to render a scary error toast
@@ -2156,7 +2188,10 @@ export function ChatMessageStream({
             }
             return prev.map((x) => (x.tempId === d.tempId ? { ...x, state: 'failed' } : x));
           });
-          if (fresh) setMessages(fresh);
+          if (fresh) {
+            const page = fresh;
+            setMessages((prev) => withFreshPage(prev, page));
+          }
         })();
       }, CONFIRM_WINDOW_MS);
     };
@@ -2364,6 +2399,23 @@ export function ChatMessageStream({
         // 💬 Chat or Private picked: only what people typed; the cards are hidden, and the line says so.
         <li className="pb-1 pt-1 text-center text-[13px] text-[color:var(--m-slate-2)]" role="status" data-chat-filter-line={talkView}>
           {talkView === 'private' ? privateFilterLine(talkCounts.private, privateFilterWho) : talkLine(talkView, talkCounts[talkView])}
+        </li>
+      ) : null}
+      {earlier !== 'none' ? (
+        <li className="text-center" data-chat-earlier={earlier}>
+          {earlier === 'failed' ? (
+            <p role="alert" className="text-[13px] text-[color:var(--m-slate-2)]">
+              Earlier messages didn&rsquo;t load.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void showEarlier()}
+            disabled={earlier === 'reading'}
+            className="sn-press min-h-11 px-4 text-[13px] font-semibold text-ink underline underline-offset-4 disabled:no-underline disabled:opacity-60"
+          >
+            {earlier === 'reading' ? 'Loading…' : earlier === 'failed' ? 'Try again' : 'Show earlier messages'}
+          </button>
         </li>
       ) : null}
       {messages.length === 0 ? (

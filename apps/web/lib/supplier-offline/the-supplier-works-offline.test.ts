@@ -396,7 +396,7 @@ test('13 · a held day is said: as a closed day to the couple at every door, as 
   const doors: [string, RegExp][] = [
     ['app/dashboard/[eventId]/vendors/actions.ts', /return \{ status: 'error', message: couplesWordsForBookingRefusal\(lockErr\.message\) \};/],
     ['app/dashboard/[eventId]/vendors/actions.ts', /throw new Error\(couplesWordsForBookingRefusal\(error\.message\)\);/],
-    ['app/dashboard/[eventId]/vendors/packages/actions.ts', /return \{ status: 'error', message: couplesWordsForBookingRefusal\(cascadeErr\.message\) \};/],
+    ['app/dashboard/[eventId]/vendors/packages/actions.ts', /return \{ status: 'error', message: couplesWordsForBookingRefusal\(bookErr\.message\) \};/],
     ['app/dashboard/[eventId]/wizard-actions.ts', /if \(insertErr\) throw new Error\(couplesWordsForBookingRefusal\(insertErr\.message\)\);/],
     ['lib/chat-lock-booking.server.ts', /if \(isDateHeldRefusal\(error\.message\)\) return \{ status: 'date_closed' \};/],
   ];

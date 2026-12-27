@@ -48,6 +48,7 @@ import { RevealDetailsOnOpen } from './_components/reveal-on-open';
 import { Providers } from './providers';
 import { themeBootstrapScript } from './_components/theme-bootstrap-script';
 import { THEME_COLOR } from '@/lib/appearance';
+import { rememberEveryLoadScript } from '@/lib/loaded-code';
 import { stylesheetRecoveryScript } from '@/lib/stylesheet-recovery';
 import { storeShellMarkScript } from '@/lib/store-shell';
 import { appTextSizeScript } from '@/lib/app-text-size';
@@ -665,6 +666,8 @@ export default async function RootLayout({
       className={`${cormorant.variable} ${fraunces.variable} ${manrope.variable} ${dmMono.variable} ${hanken.variable} ${spaceMono.variable} ${cinzel.variable} ${playfairDisplay.variable} ${greatVibes.variable} ${libreCaslon.variable} ${tangerine.variable} ${luxuriousScript.variable} ${vidaloka.variable} ${HUB_CHOICE_FACES_CLASS}`}
     >
       <head>
+        {/* First of all: the browser remembers every file this page loads (lib/loaded-code.ts — what a saved page holds). */}
+        <script dangerouslySetInnerHTML={{ __html: rememberEveryLoadScript }} />
         {/*
           FOUC-safe theme bootstrap — Appearance = Light · Dark (2026-10-13).
           Runs synchronously before first paint: `.dark` only for a signed-in

@@ -67,7 +67,7 @@ import { LockAnswerForms } from './lock-answer-forms';
 import { QuoteCardLines } from './quote-card-lines';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
-import { ASK_AGAIN_MESSAGE, ASK_THIS_SHOP_AGAIN, ASKED_AGAIN_LINE, mayAskAgain, quoteWasCancelled } from '@/lib/cancelled-quote';
+import { ASK_AGAIN_MESSAGES, ASK_THIS_SHOP_AGAIN, ASKED_AGAIN_LINE, mayAskAgain, quoteWasCancelled } from '@/lib/cancelled-quote';
 import { DepositReservation } from '@/app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation';
 import { moneyStepLine, type MoneyStep } from '@/lib/accepted-quote-terms';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
@@ -2445,7 +2445,7 @@ export function ChatMessageStream({
             const quoteFacts = { status: card?.status ?? '', isLatest: isLatestProposal, handshake: lockHandshake };
             const cancelled = quoteWasCancelled(quoteFacts);
             const askAgain = viewerRole === 'couple' && mayAskAgain(quoteFacts);
-            const askedAgain = askAgain && messages.some((x) => x.body === ASK_AGAIN_MESSAGE && x.created_at > m.created_at);
+            const askedAgain = askAgain && messages.some((x) => ASK_AGAIN_MESSAGES.includes(x.body ?? '') && x.created_at > m.created_at);
             const quoteState = card
               ? quoteCardState({
                   status: card.status,

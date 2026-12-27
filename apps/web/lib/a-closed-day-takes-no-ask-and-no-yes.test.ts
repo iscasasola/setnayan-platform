@@ -188,7 +188,7 @@ test('3 · every ask door asks the closed-day check before its write', () => {
   // lockPackage — before the rows are written.
   const pkg = read('app/dashboard/[eventId]/vendors/packages/actions.ts');
   const pCheck = at(pkg, 'closedDayRefusal({');
-  assert.ok(pCheck < at(pkg, "lock_request_state: 'pending'"), 'lockPackage: check before the ask is written');
+  assert.ok(pCheck < at(pkg, "rpc('book_package'"), 'lockPackage: check before the ask is written');
 
   // The wizard's [Lock this vendor] — before the insert.
   const wiz = read('app/dashboard/[eventId]/wizard-actions.ts');

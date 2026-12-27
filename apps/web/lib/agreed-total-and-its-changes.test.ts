@@ -939,7 +939,6 @@ const NOT_A_PRICE_SHOWN: Record<string, string> = {
     'WRITES a chat quote into the Service price field — the headline the couple edits',
   'app/dashboard/[eventId]/budget/actions.ts':
     'suggest-a-split runs only when the supplier has NO line item at all, so there is no change line to add',
-  'app/dashboard/[eventId]/vendors/packages/actions.ts': 'WRITES the package total at lock (CLEANUPS’ file)',
   'app/vendor-dashboard/messages/[threadId]/pax-actions.ts':
     'WRITES a guest-count surcharge into the headline it adjusts',
   'lib/chat-lock-booking.server.ts':

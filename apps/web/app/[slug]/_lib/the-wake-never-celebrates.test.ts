@@ -554,7 +554,7 @@ test('the seat pass does not bloom at a wake, and the page hands it the register
   );
   assert.match(bloom, /className=\{solemn \? undefined : 'seatpass-bloom'\}/, 'the wrapper blooms at a wake');
   assert.match(bloom, /hasAnimatedMonogram && !solemn \?/, 'the animated monogram blooms at a wake');
-  assert.match(bloom, /\{solemn \? null : \(\s*<button/, 'the replay-the-bloom button shows at a wake');
+  assert.match(bloom, /\{solemn \|\| !tableLabel \? null : \(\s*<button/, 'the replay-the-bloom button shows at a wake');
   assert.match(
     src('seat/page.tsx'),
     /<ArrivalBloom[\s\S]{0,600}?solemn=\{words\.solemn\}/,

@@ -16,6 +16,7 @@
 import { EGIFT_KIND_META, isEgiftMethodKind } from '@/lib/egift-kinds';
 import { formatCount } from '@/lib/format-number';
 import { formatPhp } from '@/lib/php';
+import { PESOS_NOT_A_NUMBER, readPesos } from '@/lib/read-pesos';
 import { giftsAreOn } from '@/lib/event-answers';
 import {
   countSent,
@@ -357,11 +358,15 @@ export function wishListSeenLine(openWishes: number, methods: readonly { is_enab
 export function cleanWishPrice(raw: unknown): number | null | undefined {
   if (raw === null || raw === undefined) return null;
   if (typeof raw !== 'string') return undefined;
-  const digits = raw.replace(/[\s,₱]/g, '');
-  if (digits === '') return null;
-  if (!/^\d{1,9}$/.test(digits)) return undefined;
-  const n = Number(digits);
-  return n > 0 ? n : undefined;
+  const read = readPesos(raw);
+  return read.kind === 'empty' ? null : read.kind === 'amount' ? read.php : undefined;
+}
+
+/** What is wrong with a price as typed, in plain words; null when it reads as a price or is left empty. */
+export function wishPriceWrong(raw: unknown): string | null {
+  const read = readPesos(raw);
+  if (read.kind !== 'wrong') return null;
+  return read.words === PESOS_NOT_A_NUMBER ? 'Type the price as a number, or leave it empty for any amount.' : read.words;
 }
 
 /* ── the rows → the view ─────────────────────────────────────────────────── */

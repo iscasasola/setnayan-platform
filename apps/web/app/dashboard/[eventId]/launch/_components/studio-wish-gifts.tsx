@@ -5,7 +5,7 @@ import { Check, ChevronRight, Image as ShotGlyph, RotateCcw, RotateCw, Trash2 } 
 import { InfoTip } from '@/app/_components/info-tip';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu, type PickOption } from '../../website/editor/_components/pick-menu';
-import { cleanGiftAmount } from '@/lib/gift-record';
+import { cleanGiftAmount, giftAmountWrong } from '@/lib/gift-record';
 import { formatPhp } from '@/lib/php';
 import { STUDIO_DONE_BUTTON } from '@/lib/studio-skin';
 import {
@@ -243,7 +243,7 @@ export function OpenGift({
   const keep = async (): Promise<boolean> => {
     const next = cleanGiftAmount(typed);
     if (next === undefined) {
-      setRefused(GIFT_AMOUNT_NOT_A_NUMBER);
+      setRefused(typed.trim() === '' ? GIFT_AMOUNT_NOT_A_NUMBER : giftAmountWrong(typed));
       return false;
     }
     if (next === kept.current) return true;
@@ -327,7 +327,7 @@ export function OpenGift({
                 data-gift-field="amount"
                 inputMode="numeric"
                 value={typed}
-                onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, '').slice(0, 9))}
+                onChange={(e) => setTyped(e.target.value)}
                 onBlur={() => void keep()}
                 className={`${FIELD} pl-8`}
               />

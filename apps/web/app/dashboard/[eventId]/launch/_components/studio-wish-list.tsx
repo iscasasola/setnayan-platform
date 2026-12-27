@@ -22,6 +22,7 @@ import {
   WISH_SHEET_KEEPS,
   aWayToGiveIsOn,
   cleanWishPrice,
+  wishPriceWrong,
   giftTotals,
   giftWhenLine,
   giftsSentLine,
@@ -698,7 +699,7 @@ function WishFields({
             data-wish-field="price"
             inputMode="numeric"
             value={draft.price}
-            onChange={(e) => set({ price: e.target.value.replace(/[^\d]/g, '').slice(0, 9) })}
+            onChange={(e) => set({ price: e.target.value })}
             onBlur={onLeave}
             placeholder="any amount"
             className={`${FIELD} pl-8`}
@@ -818,8 +819,9 @@ function OpenWish({
   const keep = async (next: Draft = draft): Promise<boolean> => {
     const send = { ...next, name: next.name.trim() === '' ? kept.current.name : next.name };
     if (sameDraft(send, kept.current)) return true;
-    if (cleanWishPrice(send.price) === undefined) {
-      setRefused('Type the price as a number, or leave it empty for any amount.');
+    const wrongPrice = wishPriceWrong(send.price);
+    if (wrongPrice) {
+      setRefused(wrongPrice);
       return false;
     }
     setRefused(null);

@@ -230,7 +230,14 @@ test('9 · a pick of many hands back who was left out, on every way it can end w
   }
 });
 
-test('10 · the pickers and the reminder leave out whoever still asks', () => {
+test('10 · a camera refused is said in words on every surface that sets one', () => {
+  for (const file of ['lib/papic-guest-camera.ts', 'app/dashboard/[eventId]/studio/papic/_lib/papic-in-place.ts', 'app/dashboard/[eventId]/studio/papic/_components/papic-outcome-banners.tsx']) {
+    const src = read(file);
+    for (const code of ['still_asking', 'list_unread']) assert.match(src, new RegExp(code), `${file} has no words for ${code}`);
+  }
+});
+
+test('11 · the pickers and the reminder leave out whoever still asks', () => {
   for (const file of [
     'lib/people-with-access.server.ts',
     'lib/change-requests.server.ts',

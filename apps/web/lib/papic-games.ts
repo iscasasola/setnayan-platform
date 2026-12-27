@@ -124,6 +124,59 @@ export async function completeMission(
   return typeof data === 'string' ? data : null;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The challenge a recorded shot names (`mission_id`), or null: absent (a shot from an older page) or not an id. */
+export function readMissionId(v: unknown): string | null {
+  return typeof v === 'string' && UUID_RE.test(v) ? v : null;
+}
+
+/**
+ * 🏆 THE SHOT THAT PLAYED A CHALLENGE HAS LANDED — count it (28 Dec 2026). Called by the guest lane's record, so it
+ * counts from whichever page sent the shot, however late. The rules are the RPC's own, asked as they always were: this
+ * guest's event, a live and approved challenge, theirs to play. Sharing starts private, as it always did.
+ *
+ * One completion however often it is told: the same shot again changes nothing (a "yes, share" given in between
+ * stays), and a shot taken BEFORE the one already counted never replaces it (a late retry behind a retake).
+ *
+ * Returns whether it is counted. Never throws: a shot is recorded whatever happens here.
+ */
+export async function completeMissionWithShot(
+  admin: SupabaseClient,
+  input: { guestId: string; missionId: string; captureId: string },
+): Promise<boolean> {
+  try {
+    if (!papicGamesEnabled()) return false;
+    const { data: had, error: hadErr } = await admin
+      .from('papic_mission_completions')
+      .select('capture_id')
+      .eq('mission_id', input.missionId)
+      .eq('guest_id', input.guestId)
+      .maybeSingle();
+    if (hadErr) {
+      console.error('[supabase-error] lib/papic-games.ts · from:papic_mission_completions.select', hadErr);
+      return false;
+    }
+    const counted = (had?.capture_id as string | null | undefined) ?? null;
+    if (counted === input.captureId) return true;
+    if (counted) {
+      const { data: shots, error: shotsErr } = await admin
+        .from('papic_guest_captures')
+        .select('capture_id, captured_at')
+        .in('capture_id', [counted, input.captureId]);
+      if (shotsErr) {
+        console.error('[supabase-error] lib/papic-games.ts · from:papic_guest_captures.select', shotsErr);
+        return false;
+      }
+      const takenAt = (id: string) => Date.parse(String(shots?.find((s) => s.capture_id === id)?.captured_at ?? ''));
+      if (takenAt(counted) > takenAt(input.captureId)) return true;
+    }
+    return (await completeMission(admin, { ...input, consentToShare: false })) !== null;
+  } catch {
+    return false;
+  }
+}
+
 // A guest grants OR withdraws the §4.1 per-vendor share consent on a completed
 // mission (the RA 10173 §16 withdrawal path). Returns the effective share state
 // (always false for a vendorless mission / on failure / flag off).

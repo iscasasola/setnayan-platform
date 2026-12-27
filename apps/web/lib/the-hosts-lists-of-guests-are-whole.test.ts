@@ -106,7 +106,7 @@ test('every list of guests here ends its order with the running number, never a 
   const E = 'app/dashboard/[eventId]/';
   let seen = 0;
   for (const f of [`${E}alaala/assignments/page.tsx`, `${E}guests/_components/guest-card-data.ts`, `${E}guests/claims/page.tsx`, `${E}invitation/page.tsx`, `${E}story/_lib/load-desk.ts`, `${E}studio/papic/_components/guest-allotments-choice.tsx`, `${E}website/editor/page.tsx`, 'lib/chat-groups.ts', 'lib/entourage-write.ts', 'lib/people-with-access.server.ts', 'lib/people-you-can-invite.ts', 'lib/print-set.server.ts', 'lib/seat-plan-look-of-guest.ts', 'lib/sponsor-guests.ts'])
-    for (const part of readFileSync(join(process.cwd(), f), 'utf8').split('readWhole(').slice(1)) {
+    for (const part of readFileSync(join(process.cwd(), f), 'utf8').replace(/^\s*\/\/.*\n/gm, '').split('readWhole(').slice(1)) {
       const table = /\.from\('(\w+)'\)/.exec(part.slice(0, 200))?.[1];
       if (table !== 'guests') continue;
       seen += 1;

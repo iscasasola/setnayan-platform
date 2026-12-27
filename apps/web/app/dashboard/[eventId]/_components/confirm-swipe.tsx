@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
-import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
+import { deleteWithUndo, type CommitResult } from '@/app/_components/undo/delete-with-undo';
 import { useConfirm } from '@/app/_components/confirm-dialog';
 import { UndoToastHost } from '../guests/_components/undo-toast';
 
@@ -29,7 +29,7 @@ export function ConfirmSwipe({
   /** This person only reads the list: a plain row, nothing to swipe to that the server would refuse. */
   readOnly?: boolean;
   /** The server action the old `<ConfirmForm action>` posted to. */
-  action: (fd: FormData) => Promise<unknown>;
+  action: (fd: FormData) => Promise<CommitResult>;
   /** The old form's hidden inputs, name → value. */
   fields: Record<string, string>;
   title: string;
@@ -68,8 +68,9 @@ export function ConfirmSwipe({
             commit: async () => {
               const fd = new FormData();
               for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-              await action(fd);
+              return action(fd);
             },
+            sayWhy: true,
           });
           })()
         }

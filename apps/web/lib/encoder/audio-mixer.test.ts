@@ -323,6 +323,68 @@ test('a camera with a mic gets a source node; a mic-less one gets none but is st
   await mixer.stop();
 });
 
+test('without a press the sound stands still, the graph is built all the same, and a press starts it', async () => {
+  const engine = fakeEngine();
+  let state: AudioContextState = 'suspended';
+  let pressed = false;
+  const ctx = new Proxy(engine.ctx, {
+    get(target, key) {
+      if (key === 'state') return state;
+      if (key === 'resume') return () => (pressed ? ((state = 'running'), Promise.resolve()) : new Promise(() => {}));
+      const value = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const mixer = createAudioMixer({ deps: { createContext: () => ctx } });
+  mixer.setCamera('cam1', camera(440));
+  mixer.cut('cam1');
+  await mixer.start();
+  assert.equal(mixer.stats().contextState, 'suspended');
+  assert.equal(mixer.stats().onAirHasSound, true, 'its sound is wired and waits');
+  pressed = true;
+  await mixer.resume();
+  assert.equal(mixer.stats().contextState, 'running');
+  await mixer.stop();
+});
+
+test('a sound that could not start is tried again at the next press; a camera that came meanwhile is wired once', async () => {
+  const engine = fakeEngine();
+  let broken = true;
+  const ctx = new Proxy(engine.ctx, {
+    get(target, key) {
+      if (key === 'audioWorklet' && broken) return { addModule: () => Promise.reject(new Error('offline')) };
+      const value = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const mixer = createAudioMixer({ deps: { createContext: () => ctx } });
+  const first = mixer.start();
+  mixer.setCamera('cam1', camera(440));
+  mixer.cut('cam1');
+  await assert.rejects(first);
+  assert.equal(mixer.stats().contextState, 'closed');
+  broken = false;
+  await mixer.resume();
+  assert.equal(engine.nodes.filter((n) => n.kind === 'media-source').length, 1);
+  assert.equal(mixer.stats().onAirHasSound, true);
+  await mixer.stop();
+  await mixer.resume();
+  assert.equal(mixer.stats().contextState, 'closed', 'a press after the show starts nothing');
+});
+
+test('sound that a camera adds to the same stream later is heard; a camera without any says so', async () => {
+  const engine = fakeEngine();
+  const mixer = await mixerOn(engine);
+  const stream = camera(null);
+  mixer.setCamera('cam1', stream);
+  mixer.cut('cam1');
+  assert.equal(mixer.stats().onAirHasSound, false);
+  Object.assign(stream, { getAudioTracks: () => [{ id: 'late' }], tone: () => 0.5 });
+  mixer.setCamera('cam1', stream);
+  assert.equal(mixer.stats().onAirHasSound, true);
+  await mixer.stop();
+});
+
 test('a cut is a 5 ms linear cross-fade on gains — no rewiring, no click, half-way at 2.5 ms', async () => {
   const engine = fakeEngine();
   const mixer = await mixerOn(engine);
@@ -378,9 +440,11 @@ test('lib/encoder carries no Tauri gate in the S3 files either (rule 22 — S5 o
   }
 });
 
-test('the canvas worker has no timer left — the audio thread is the only clock (S3 guard)', () => {
+test('the canvas worker has one timer, and it only writes silence while no sound comes (S3 guard)', () => {
   const src = code('program-canvas.worker.ts');
-  assert.equal(src.match(/\bsetInterval\s*\(/g)?.length ?? 0, 0);
+  assert.deepEqual(src.match(/\bsetInterval\s*\(.*/g), [
+    'setInterval(() => running && timeline.idle(performance.now()), IDLE_EVERY_MS);',
+  ]);
   assert.equal(src.match(/\brequestAnimationFrame\s*\(/g)?.length ?? 0, 0);
   assert.equal(src.match(/\bsetTimeout\s*\(/g)?.length ?? 0, 0);
   assert.match(src, /createAudioMasterClock/);

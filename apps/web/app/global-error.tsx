@@ -3,13 +3,17 @@
 import { useEffect } from 'react';
 
 import {
+  MISSING_FILE_WORDS,
   isDeploymentSkewError,
   isInterruptedRequestError,
   isStaleBundleError,
+  missingFileState,
+  noSignalNow,
   reloadForDeploymentSkew,
   reloadForInterruptedRequest,
   reloadForStaleBundle,
 } from '@/lib/stale-bundle';
+import { onSignalBack } from '@/lib/signal-back';
 
 // Global error boundary — Next.js mounts this when the root layout itself
 // throws (the only error class root error.tsx can't catch, because it lives
@@ -53,8 +57,7 @@ export default function GlobalError({ error, reset }: Props) {
         // A request the phone cut off (lib/stale-bundle.ts's fourth shape — "Load failed",
         // 2026-10-06): one reload, and never into an offline page.
         const reload = () => window.location.reload();
-        const whenOnline = (go: () => void) => window.addEventListener('online', go, { once: true });
-        if (reloadForInterruptedRequest(window.sessionStorage, reload, navigator.onLine !== false, whenOnline)) return;
+        if (reloadForInterruptedRequest(window.sessionStorage, reload, !noSignalNow(), (go) => void onSignalBack(go))) return;
       }
     }
     if (process.env.NODE_ENV === 'development') {
@@ -87,8 +90,12 @@ export default function GlobalError({ error, reset }: Props) {
       .catch(() => {});
   }, [error]);
 
+  // 📶 One of the page's own files did not arrive: said plainly, and the button loads the page again.
+  const missing = missingFileState(error);
+  const words = missing ? MISSING_FILE_WORDS[missing] : null;
+
   return (
-    <html lang="en">
+    <html lang="en" data-missing-file={missing ?? undefined}>
       <body
         style={{
           margin: 0,
@@ -131,7 +138,7 @@ export default function GlobalError({ error, reset }: Props) {
               marginBottom: '1.5rem',
             }}
           >
-            Something on our end didn&rsquo;t work.
+            {words ? words.title : <>Something on our end didn&rsquo;t work.</>}
           </h1>
           <p
             style={{
@@ -142,8 +149,7 @@ export default function GlobalError({ error, reset }: Props) {
               margin: '0 auto 2.5rem',
             }}
           >
-            We&rsquo;ve logged the issue and our team will look at it. Please
-            try again in a moment.
+            {words ? words.body : <>We&rsquo;ve logged the issue and our team will look at it. Please try again in a moment.</>}
           </p>
           <div
             style={{
@@ -156,7 +162,7 @@ export default function GlobalError({ error, reset }: Props) {
           >
             <button
               type="button"
-              onClick={() => reset()}
+              onClick={() => (words ? window.location.reload() : reset())}
               style={{
                 padding: '0.75rem 1.5rem',
                 // 2026-05-30 Clean Editorial unification: Rich Mulberry CTA
@@ -176,30 +182,30 @@ export default function GlobalError({ error, reset }: Props) {
                 cursor: 'pointer',
               }}
             >
-              Try again
+              {words ? words.button : 'Try again'}
             </button>
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages --
-                global-error mounts when the root layout itself has crashed.
-                The Next.js router context may not be available, so a raw <a>
-                with full-page navigation is the safe fallback. <Link> would
-                depend on the same machinery that just died. */}
-            <a
-              href="/"
-              style={{
-                padding: '0.75rem 1.5rem',
-                color: '#1B1A17',
-                fontSize: '0.875rem',
-                fontWeight: 500,
-                letterSpacing: '0.025em',
-                border: '1px solid rgba(30, 26, 18, 0.2)',
-                borderRadius: 'var(--m-r-xs)',
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-              }}
-            >
-              Take me home
-            </a>
+            {words ? null : (
+              // global-error mounts when the root layout itself has crashed. The Next.js router context may not be available, so a
+              // raw <a> with full-page navigation is the safe fallback. <Link> would depend on the same machinery that just died.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
+              <a
+                href="/"
+                style={{
+                  padding: '0.75rem 1.5rem',
+                  color: '#1B1A17',
+                  fontSize: '0.875rem',
+                  fontWeight: 500,
+                  letterSpacing: '0.025em',
+                  border: '1px solid rgba(30, 26, 18, 0.2)',
+                  borderRadius: 'var(--m-r-xs)',
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                Take me home
+              </a>
+            )}
           </div>
           {error?.digest && (
             <p

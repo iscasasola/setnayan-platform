@@ -30,6 +30,9 @@ import type { GuestAccessState } from '@/lib/guest-access';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { publicEventPath, resolveEventOwnerSlug } from '@/lib/public-event-url';
 import { readSeatAccount } from '@/lib/seat-unlink';
+import { eventMemberTypeOnce } from '@/lib/event-membership-once';
+import { readGuestCodes } from '@/lib/guest-codes.server';
+import { INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
 import { accountNamesByGuest } from '@/lib/linked-profile-names';
 import { withProfileName } from '@/lib/formal-name';
 import { offersThisIsMe } from '@/lib/creator-couple-row';
@@ -90,6 +93,8 @@ const asTeamSide = (v: string | null | undefined): GroupChip['teamSide'] => (v =
 
 export type GuestCardData = {
   guest: GuestRow;
+  /** Why their invitation is not handed out here — this person may not send it, or the code was not read. Null: it is. */
+  inviteClosed?: string | null;
   /** Bride & groom: renamable, never deletable, always attending, role locked. */
   isCouple: boolean;
   /** Sides are a wedding idea — the role set decides whether we ask at all. */
@@ -254,6 +259,19 @@ export type GuestProxyCard = {
   unread: boolean;
 };
 
+/** 🔗 The guest's own code, only for who may send invitations: their link, tag and ticket hang on it. Else why it is not here. */
+async function guestCodeFor(supabase: SupabaseClient, eventId: string, guestId: string): Promise<{ code: string | null; closed: string | null }> {
+  // Read beside the question, and handed over only once it is answered: the couple is known from the render's one
+  // membership read, anybody else is asked (`maySendInvitations`).
+  const [codes, member] = await Promise.all([
+    readGuestCodes(supabase, eventId, [guestId]),
+    getCurrentUser().then((u) => (u ? eventMemberTypeOnce(supabase, eventId, u.id) : null)),
+  ]);
+  const isCouple = !member?.error && (member?.data as { member_type?: string } | null | undefined)?.member_type === 'couple';
+  if (!isCouple && !(await maySendInvitations(eventId))) return { code: null, closed: INVITATIONS_SENT_BY };
+  return codes ? { code: codes.get(guestId) ?? null, closed: null } : { code: null, closed: 'Their link didn’t load. Reload to try again.' };
+}
+
 export async function loadGuestCard(
   supabase: SupabaseClient,
   eventId: string,
@@ -289,6 +307,7 @@ export async function loadGuestCard(
     { data: holderRow, error: holderRowError },
     inviteChapterRead,
     chairs,
+    invite,
   ] = await Promise.all([
     fetchGuestById(supabase, eventId, guestId),
     // 👤 Linked to an account with a formal name → the card wears the profile's
@@ -354,6 +373,7 @@ export async function loadGuestCard(
     // 🪑 The chair's number on its whole table, in walking order (`readChairNumbering`, the plan's own reader): a
     // serpentine's pieces are numbered end to end. A refused read shows the table alone.
     readChairNumbering(supabase, eventId).catch(() => null),
+    guestCodeFor(supabase, eventId, guestId),
   ]);
   if (!stored) return null;
   const guest = withProfileName(stored, profileNames);
@@ -661,7 +681,8 @@ export async function loadGuestCard(
     seatTableId: (seatRow?.table_id as string | null | undefined) ?? null,
     seatPlaced: seatPlacedBy(seatRow?.placed_by) ? { by: seatPlacedBy(seatRow?.placed_by)!, at: (seatRow?.placed_at as string | null | undefined) ?? null } : null,
     groupChoices,
-    guest,
+    guest: { ...guest, qr_token: invite.code },
+    inviteClosed: invite.closed,
     isCouple,
     hasSides,
     availableRoles,

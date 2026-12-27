@@ -308,7 +308,9 @@ export type GuestRow = {
    *  guest card alone (`fetchGuestById`, `GUEST_CARD_FIELDS`), never by the list (`GUEST_FIELDS`), so it reaches no
    *  roster, print or export. Optional: every list row and fixture is without it. */
   host_note_for_guest?: string | null;
-  qr_token: string;
+  /** The guest's own code. NOT in the list (`GUEST_FIELDS`): the card alone carries it, for somebody who may send that
+   *  guest their invitation (`loadGuestCard`). Everything else that needs codes: `lib/guest-codes.server.ts`. */
+  qr_token?: string | null;
   custom_tags: string[];
   // Explicit seating-priority tier override (1–4); null = derive from role +
   // group via lib/seating guestTier(). Written by the seat-plan editor.
@@ -643,8 +645,9 @@ export type GuestStats = {
   plus_ones: number;
 };
 
+/** ⚠ Never `qr_token`: whoever holds it opens the event as that guest (`lib/guest-codes.server.ts`). */
 const GUEST_FIELDS =
-  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,qr_token,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest';
+  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest';
 
 // Bride & groom are the foundation of the event — always Attending, never
 // Pending (owner directive 2026-06-03). The DB trigger from migration
@@ -895,7 +898,7 @@ export async function countGuestsByEvent(
  * reads as `guests.*`. That it is exactly GUEST_FIELDS + the note is held by `a-note-reaches-only-its-guest.test.ts`.
  */
 const GUEST_CARD_FIELDS =
-  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,qr_token,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest,host_note_for_guest';
+  'guest_id,public_id,event_id,first_name,last_name,name_prefix,middle_name,name_suffix,pair_with_guest_id,display_name,side,group_category,role,extra_roles,plus_one_allowed,plus_one_count,plus_one_name,plus_one_of_guest_id,plus_one_mode,email,mobile,meal_preference,dietary_restrictions,photo_consent,faceblock_enabled,face_recognition_excluded,photo_url,photo_source,photo_updated_at,invited_to_blocks,rsvp_status,notes,guest_note,custom_tags,seating_priority,attire,gender,seniority_rank,relation,created_at,rsvp_responded_at,invitation_sent_at,entry_source,passed_away,plus_one_name_confirmed_at,rsvp_set_by,represented_by_guest_id,represented_since,proxy_named_by_guest,host_note_for_guest';
 
 export async function fetchGuestById(
   supabase: SupabaseClient,

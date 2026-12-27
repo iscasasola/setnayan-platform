@@ -55,7 +55,25 @@ export type EncoderSessionDeps = {
   invoke: EncoderInvoke;
   /** POSTs `/api/live-studio/encoder/token` and returns the minted token. */
   mintToken: (eventId: string) => Promise<string>;
+  now?: () => number;
+  /** The desktop app says it has no session any more: nothing is sent until `start` succeeds again. Once per loss. */
+  onLost?: () => void;
 };
+
+/**
+ * Does the desktop app still hold a session, from before a reload of this page? Asked with a chunk that is no chunk: a
+ * session refuses it for what it is, and without one the app says `not_authorized` first. Nothing reaches the show.
+ */
+export async function sessionStillRuns(invoke: EncoderInvoke): Promise<boolean> {
+  try {
+    await invoke('encoder_config', { chunk: '' });
+    return true;
+  } catch (error) {
+    return !isLost(error);
+  }
+}
+
+const isLost = (error: unknown) => String(error instanceof Error ? error.message : error).includes('not_authorized');
 
 /** What the caller learns when a session ends. */
 export type EncoderSessionOutcome = {
@@ -133,6 +151,14 @@ export function bufferMedia(
 export type EncoderSession = {
   /** Mints a token and calls `encoder_start`. Throws with the Rust error name. */
   start(eventId: string): Promise<void>;
+  /** Go on in a session the desktop app still holds (`sessionStillRuns`), instead of starting one over it. */
+  adopt(): void;
+  /** Everything from now on is stamped this much later (show-memory.ts). */
+  continueAt(micros: number): void;
+  /** The furthest moment handed to the app, in microseconds; null: none yet. */
+  sentTo(): number | null;
+  /** Pictures the app refused, or that referred to one it refused: the line is slower than the show. */
+  picturesRefused(): number;
   /** Feed one config half as it arrives from the worker. */
   acceptConfig(config: ProgramConfig): void;
   /** Feed one tick's drained media. Never throws; push failures are counted. */
@@ -141,6 +167,8 @@ export type EncoderSession = {
   stop(): Promise<EncoderSessionOutcome>;
   /** True once the Config chunk has gone and media is flowing. */
   isSending(): boolean;
+  /** When the desktop app last ACCEPTED a picture frame (not when one was handed over); null: never. */
+  pictureAcceptedAt(): number | null;
 };
 
 export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
@@ -151,6 +179,20 @@ export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
   let chunksPushed = 0;
   let chunksDroppedAwaitingConfig = 0;
   let pushErrors = 0;
+  let acceptedAt: number | null = null;
+  let offset = 0;
+  let sentTo: number | null = null;
+  let picturesRefused = 0;
+  /** A refused picture is missing for every one after it, until the next that stands alone. */
+  let awaitKeyframe = false;
+
+  function lose(): void {
+    if (!sending) return;
+    sending = false;
+    started = false;
+    waiting.length = 0;
+    deps.onLost?.();
+  }
 
   /**
    * Fire-and-count. `encoder_push` is `try_send` on the Rust side and returns
@@ -173,17 +215,35 @@ export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
       .invoke(command, { chunk: chunkToBase64(chunk) })
       .then(() => {
         chunksPushed += 1;
+        if (chunk.header.kind === ChunkKind.Video) acceptedAt = (deps.now ?? Date.now)();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         pushErrors += 1;
+        if (isLost(error)) return lose();
+        if (chunk.header.kind !== ChunkKind.Video) return;
+        picturesRefused += 1;
+        awaitKeyframe = true;
       });
+  }
+
+  function pushMedia(chunk: EncodedChunk): void {
+    if (chunk.header.kind === ChunkKind.Video && awaitKeyframe) {
+      if (!chunk.header.keyframe) {
+        picturesRefused += 1;
+        return;
+      }
+      awaitKeyframe = false;
+    }
+    sentTo = Math.max(sentTo ?? 0, Number(chunk.header.tsUs));
+    push('encoder_push', chunk);
   }
 
   function releaseIfReady(): void {
     if (sending || !started || !configComplete(held)) return;
     sending = true;
+    awaitKeyframe = false;
     push('encoder_config', buildConfigChunk(held));
-    for (const chunk of waiting) push('encoder_push', chunk);
+    for (const chunk of waiting) pushMedia(chunk);
     waiting.length = 0;
   }
 
@@ -192,23 +252,36 @@ export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
       const token = await deps.mintToken(eventId);
       await deps.invoke('encoder_start', { token });
       started = true;
+      sending = false; // a session started over another knows no config yet
       // A config may have arrived while the token round-trip was in flight.
       releaseIfReady();
+    },
+
+    adopt() {
+      started = true;
+      releaseIfReady();
+    },
+
+    continueAt(micros) {
+      offset = micros;
     },
 
     acceptConfig(config) {
       if (config.kind === 'video') held.avcC = new Uint8Array(config.description);
       else held.asc = new Uint8Array(config.description);
+      // The encoder was replaced while sending: its pictures need the new half before them.
+      if (sending && configComplete(held)) push('encoder_config', buildConfigChunk(held));
       releaseIfReady();
     },
 
     acceptMedia(media) {
+      const later = (wire: MediaChunkWire) => ({ ...wire, timestampMicros: wire.timestampMicros + offset });
       const chunks = [
-        ...media.video.map((wire) => toEncodedChunk(wire, 'video')),
-        ...media.audio.map((wire) => toEncodedChunk(wire, 'audio')),
+        ...media.video.map((wire) => toEncodedChunk(later(wire), 'video')),
+        ...media.audio.map((wire) => toEncodedChunk(later(wire), 'audio')),
       ];
       if (sending) {
-        for (const chunk of chunks) push('encoder_push', chunk);
+        for (const chunk of chunks) pushMedia(chunk);
         return;
       }
       chunksDroppedAwaitingConfig += bufferMedia(waiting, chunks);
@@ -241,5 +314,8 @@ export function createEncoderSession(deps: EncoderSessionDeps): EncoderSession {
     },
 
     isSending: () => sending,
+    pictureAcceptedAt: () => acceptedAt,
+    sentTo: () => sentTo,
+    picturesRefused: () => picturesRefused,
   };
 }

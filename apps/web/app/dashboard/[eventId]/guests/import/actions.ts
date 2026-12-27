@@ -26,6 +26,7 @@ import {
   fileHasTableColumn,
   planSeatChanges,
   seatRowsFromImport,
+  tableColumnTakesEverybodyOff,
   writeSeatMoves,
   type SeatChange,
   type SeatFileRow,
@@ -44,11 +45,13 @@ import { swapSeats } from '@/app/dashboard/[eventId]/seating/actions';
  * included; `lib/guest-import-seats.ts`):
  *   none   — the file has no Table column: no seat changes;
  *   unread — the seat plan could not be read, so the column was NOT checked (never "no changes");
+ *   blank  — every Table cell is empty while guests are seated: no seat changes, and the preview says so;
  *   ready  — the changes and the per-row problems; `wait` = the seat plan is being edited, so the seat part waits.
  */
 export type GuestImportSeats =
   | { stage: 'none' }
   | { stage: 'unread' }
+  | { stage: 'blank' }
   | { stage: 'ready'; changes: SeatChange[]; problems: SeatProblem[]; wait: string | null };
 
 /**
@@ -120,7 +123,9 @@ async function planFor(eventId: string, csv: string) {
     ? { stage: 'none' }
     : !world
       ? { stage: 'unread' }
-      : { stage: 'ready', ...planSeatChanges(seatRows, world), wait: null };
+      : tableColumnTakesEverybodyOff(rows, world)
+        ? { stage: 'blank' }
+        : { stage: 'ready', ...planSeatChanges(seatRows, world), wait: null };
   // 📏 One run writes at most 200 guests and 200 seats (`importSizeRefusal`); a row that changes nothing is not counted,
   // so the event's own downloaded list uploads whole however long it is.
   const tooMuch = importSizeRefusal({

@@ -14,6 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { BookedMoney } from './booked-money-step.server';
 import { mayWriteInChat } from './chat-write-right';
+import { mayLookAtPart } from './host-gate';
 import { mayAnswerQuotes, mayProposePrice } from './quote-answer-right';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from './booking-fee-disclosure.server';
 import { resolveBudgetVisibility } from './budget-visibility';
@@ -104,7 +105,8 @@ export async function readChatPinFacts(
   // 🕕 Cut 5 (2026-11-14): a call time the supplier kept BEFORE the hosts' program exists counts as set, so the pin
   // turns Done. Read beside the shipped RPC (both sides' own RLS reads `supplier_own_times`); a refused read of it is
   // not "set" — the pin keeps what the RPC says.
-  const callTimeRead = booked
+  // On the hosts' side it is the Schedule's: somebody who may not look at the Schedule gets no pin about it, set or unset.
+  const callTimeRead = booked && (args.side === 'vendor' || (await mayLookAtPart(args.eventId, 'schedule')))
     ? Promise.all([
         supabase.rpc('chat_call_time_for', { p_event_id: args.eventId, p_vendor_profile_id: args.vendorProfileId }),
         supabase

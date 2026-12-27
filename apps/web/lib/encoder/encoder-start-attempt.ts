@@ -36,6 +36,14 @@ export type StartAttemptState = {
   starting: boolean;
 };
 
+/**
+ * How long before the next attempt. The first wait is for the app: when one session replaced another, both must have ended
+ * before a third can live. After that it slows down to every half minute and never stops, because the event goes on.
+ */
+export function retryDelayMs(attemptsBefore: number): number {
+  return [3_000, 5_000, 10_000, 20_000][attemptsBefore] ?? 30_000;
+}
+
 export function shouldAttemptStart(state: StartAttemptState): boolean {
   return !state.cancelled && !state.started && !state.starting;
 }

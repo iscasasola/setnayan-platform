@@ -81,16 +81,20 @@ test("3 · the part's own page takes the exit it already had", () => {
      sign's code, and the clean address a guest's own code lands on after the claim hop. Each asks before a table is
      read; the claim hop itself is NOT gated, so a guest's own scan still signs them in and is still recorded. */
   const SEAT = src('app/[slug]/seat/page.tsx');
-  assert.equal((SEAT.match(/if \(await partDoorHidden\(admin, event\.event_id, 'seat'\)\) redirect\(`\/\$\{slug\}`\);/g) ?? []).length, 2);
+  // (27 Dec 2026: the door is asked once, ahead, beside the other questions that let somebody in; both ways in still wait
+  // for its answer before the room, or whose pass it is, is used — lib/guest-hub-speed.test.ts draws both refusals.)
+  assert.match(SEAT, /const hiddenAhead = startAhead\(partDoorHidden\(admin, event\.event_id, 'seat'\)\);/);
+  assert.equal((SEAT.match(/if \(await hiddenAhead\) redirect\(`\/\$\{slug\}`\);/g) ?? []).length, 2);
   const claimHop = SEAT.indexOf('redirect(`/${slug}/seat/claim?t=');
-  const firstGate = SEAT.indexOf("partDoorHidden(admin, event.event_id, 'seat')");
-  const secondGate = SEAT.indexOf("partDoorHidden(admin, event.event_id, 'seat')", firstGate + 1);
+  const firstGate = SEAT.indexOf('if (await hiddenAhead) redirect');
+  const secondGate = SEAT.indexOf('if (await hiddenAhead) redirect', firstGate + 1);
   // (A4-34, 25 Nov: /seat reads its tables through `readTables`, a wrapper on the guest-safe lib/seating.ts fetchPublicTables.)
-  const tableRead = SEAT.indexOf('await readTables(admin, event.event_id)');
+  const tableRead = SEAT.indexOf('readRoom(admin, event.event_id)');
+  const seatedRead = SEAT.indexOf('seatedAtTable(admin, event.event_id');
   // (A4-B11, 25 Nov: the personal pass reads the cookie or the signed-in account's own seat — `readGuestSessionForEvent`.)
-  const sessionRead = SEAT.indexOf('await readGuestSessionForEvent(event.event_id)');
+  const sessionRead = SEAT.indexOf('const session = await sessionAhead;');
   assert.ok(claimHop > 0 && claimHop < firstGate, 'the gate stands before the claim hop — a hidden seat would stop a guest signing in');
-  assert.ok(firstGate < tableRead, 'a table is read before the door is asked (the table sign)');
+  assert.ok(firstGate < tableRead && firstGate < seatedRead, 'a table is read before the door is asked (the table sign)');
   assert.ok(secondGate > tableRead && secondGate < sessionRead, 'the personal pass is reached before the door is asked');
   assert.doesNotMatch(src('app/[slug]/seat/claim/route.ts'), /partDoorHidden|hiddenPartDoors/);
   // Entourage: the page keeps its own "hasn't been shared yet" line — its state for no entourage.

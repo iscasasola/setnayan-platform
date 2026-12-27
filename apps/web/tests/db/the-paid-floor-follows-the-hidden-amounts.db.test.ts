@@ -169,8 +169,8 @@ test('the rules read the number themselves, never through the masked reader', as
          AND regexp_replace(prosrc, '--[^\\n]*', '', 'g') ~ 'paid_quote_floor_centavos|quote_floor_of' ORDER BY 1`,
     )
   ).rows.map((r) => r.n);
-  assert.deepEqual(readers, ['ask_for_a_change', 'paid_quote_floor_centavos', 'tg_vendor_proposals_money_rules']);
-  for (const fn of ['ask_for_a_change', 'tg_vendor_proposals_money_rules'])
+  assert.deepEqual(readers, ['ask_for_a_change', 'paid_quote_floor_centavos', 'take_package_line_out', 'tg_vendor_proposals_money_rules']);
+  for (const fn of ['ask_for_a_change', 'take_package_line_out', 'tg_vendor_proposals_money_rules'])
     assert.doesNotMatch((await one<string>(`SELECT prosrc AS v FROM pg_proc WHERE proname = $1 AND pronamespace = 'public'::regnamespace`, [fn]))!, /paid_quote_floor_centavos/, fn);
 });
 

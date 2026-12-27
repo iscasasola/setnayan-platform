@@ -9,12 +9,12 @@
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
 import { keepsDateReasons } from '@/lib/date-reasons.server';
-import { MANILA_TZ } from '@/lib/manila-clock';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
 import { FINDABLE_SHOP_GATE } from '@/lib/findable-shop';
 import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
-import { bookingMoneyMoved } from '@/lib/booking-money-moved';
+import { whyBookingNotTakenBack, whyNotTakenBack, type CancelRefusal } from '@/lib/booking-cancel-refusal';
+import { tellShopBookingCancelled } from '@/lib/booking-cancelled-notice.server';
 import {
   ACCEPTED_QUOTE_SELECT,
   acceptedQuoteTerms,
@@ -35,7 +35,6 @@ import { hasClaimAsk } from '@/lib/move-supplier-category.server';
 import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
-import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
@@ -588,8 +587,8 @@ export async function deleteVendor(formData: FormData) {
   // costs (locked at `contracted`, money in the log). The database refuses it
   // either way (`event_vendors_refuse_delete_with_payments`); asking here is
   // what lets the couple read why instead of a constraint name.
-  const loggedPaymentsRefusal = await refusalForLoggedPayments(supabase, vendorId);
-  if (loggedPaymentsRefusal) throw new Error(loggedPaymentsRefusal);
+  const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'remove');
+  if (refusal) throw new Error(refusal.message);
 
   // Defensive release of any stray live pool reservations before the row
   // goes away (a hard delete would CASCADE them silently — release first
@@ -1298,6 +1297,14 @@ export async function finalizeVendor(
     }
   }
 
+  if (existingLocked) {
+    // Switching takes the booked one back, so it is asked first: where that is refused, Switch is never offered.
+    const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId: existingLocked.vendor_id }, 'undo');
+    if (refusal) {
+      return { status: 'error', message: `${existingLocked.vendor_name} is already booked for this. ${refusal.message}` };
+    }
+  }
+
   if (existingLocked && !overrideExisting) {
     // Surface the conflict to the UI for the Switch / Cancel modal.
     // Use the canonical group label (defer to the call site if it wants
@@ -1325,7 +1332,15 @@ export async function finalizeVendor(
       .eq('vendor_id', existingLocked.vendor_id)
       .eq('event_id', eventId);
     if (revertErr) {
-      return { status: 'error', message: revertErr.message };
+      // Refused after the question above said yes: a payment may have been confirmed in between, so it is asked again.
+      console.error('[supabase-error] finalizeVendor · switch from:event_vendors.update', revertErr);
+      const since = await whyBookingNotTakenBack(supabase, eventId, { vendorId: existingLocked.vendor_id }, 'undo');
+      return {
+        status: 'error',
+        message: since
+          ? `${existingLocked.vendor_name} is already booked for this. ${since.message}`
+          : `We couldn’t switch from ${existingLocked.vendor_name}, so nothing was changed. Try again.`,
+      };
     }
   }
 
@@ -3076,6 +3091,7 @@ export type RevertVendorResult =
   | { status: 'not_signed_in' }
   | { status: 'not_found' }
   | { status: 'not_locked' }
+  | { status: 'refused'; refusal: CancelRefusal }
   | { status: 'error'; message: string };
 
 /**
@@ -3209,7 +3225,7 @@ export async function revertVendorToConsidering(
 
   const { data: current, error: readErr } = await supabase
     .from('event_vendors')
-    .select('status, marketplace_vendor_id, category, lock_request_state')
+    .select('status, marketplace_vendor_id, category, lock_request_state, deposit_declined_at')
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -3228,6 +3244,10 @@ export async function revertVendorToConsidering(
     // vendor tracker), don't silently roll back to 'considering'.
     return { status: 'not_locked' };
   }
+
+  // A paid booking ends through the same steps whichever button is pressed (`lib/booking-cancel-refusal.ts`).
+  const refusal = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
+  if (refusal) return { status: 'refused', refusal };
 
   // Explore Replan slice A: undoing a lock reopens the category — clear any
   // 'complete' decision (the auto hard-single one or a toast-answered one).
@@ -3289,7 +3309,10 @@ export async function revertVendorToConsidering(
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId);
   if (revertErr) {
-    return { status: 'error', message: revertErr.message };
+    // As in Switch: refused after the question said yes, so it is asked again.
+    console.error('[supabase-error] revertVendorToConsidering · from:event_vendors.update', revertErr);
+    const since = await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo');
+    return since ? { status: 'refused', refusal: since } : { status: 'error', message: 'We couldn’t undo this booking, so it stands. Try again.' };
   }
 
   // A booking the shop had AGREED to is now cancelled: its accepted quote is retired with it (owner, 25 Dec 2026).
@@ -3299,6 +3322,13 @@ export async function revertVendorToConsidering(
       vendorProfileId: (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id ?? null,
       cancelled: true,
     });
+  }
+
+  // The place it held goes back to the shop's calendar, and a shop that had answered this booking is told, as in a cancel.
+  await releaseSchedulePools(supabase, vendorId, 'host_cancelled');
+  const answeredBy = (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id;
+  if (answeredBy && (current.lock_request_state === 'agreed' || current.deposit_declined_at)) {
+    await tellShopBookingCancelled(createAdminClient(), { eventId, vendorProfileId: answeredBy, hostUserId: user.id });
   }
 
   // ── UN-ARCHIVE the picks THIS lock displaced ─────────────────────────────
@@ -4458,40 +4488,6 @@ export type CancelBookingAsHostResult =
   | { status: 'has_logged_payments'; message: string }
   | { status: 'error'; message: string };
 
-/**
- * SUP-67 — a supplier with ANY logged payment cannot be deleted, whatever its
- * status says. `event_vendor_payments` cascades off `event_vendors`, so a
- * delete would silently erase the couple's record of real money. The rule
- * itself is enforced by the database (`event_vendors_refuse_delete_with_payments`,
- * migration 20271233096294); this read exists to tell the couple WHY, and how
- * through, in words. Returns null when nothing is logged.
- *
- * Fails CLOSED: if the ledger cannot be read, it refuses rather than guessing
- * "no payments" — an absence here would authorise a destructive write.
- */
-async function refusalForLoggedPayments(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  vendorId: string,
-): Promise<string | null> {
-  const { data, error } = await supabase
-    .from('event_vendor_payments')
-    .select('amount_php')
-    .eq('vendor_id', vendorId);
-  if (error) {
-    console.error('[supabase-error] vendors/actions: supplier payments before removal', error, { vendor_id: vendorId });
-    return 'We could not check this supplier\'s payments, so nothing was removed. Please try again.';
-  }
-  const rows = (data ?? []) as { amount_php: number | string | null }[];
-  if (rows.length === 0) return null;
-  const total = rows.reduce((sum, r) => sum + (Number(r.amount_php) || 0), 0);
-  const noun = rows.length === 1 ? 'a payment' : `${rows.length} payments`;
-  return (
-    `You've logged ${noun} to this supplier (₱${total.toLocaleString('en-PH')}), ` +
-    `so removing them would erase that record. If it was entered by mistake, ` +
-    `delete the payment on your Budget page first, then remove the supplier.`
-  );
-}
-
 const DOWNPAID_STATUSES = new Set<VendorStatus>([
   'deposit_paid',
   'delivered',
@@ -4545,7 +4541,7 @@ export async function cancelBookingAsHost(
   const { data: vendorRaw, error: readErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, vendor_name, status, deposit_recorded_at, marketplace_vendor_id, event_id',
+      'vendor_id, vendor_name, status, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, marketplace_vendor_id, event_id',
     )
     .eq('vendor_id', vendorIdRaw)
     .eq('event_id', eventIdRaw)
@@ -4568,108 +4564,19 @@ export async function cancelBookingAsHost(
     status: VendorStatus;
     deposit_paid_php: number | string | null;
     deposit_recorded_at: string | null;
+    deposit_acknowledged_at: string | null;
+    deposit_declined_at: string | null;
     marketplace_vendor_id: string | null;
     event_id: string;
   };
 
-  // Downpayment gate. Any of three signals routes the host to the
-  // dispute flow instead of the silent hard-delete:
-  //   (a) Status reached deposit_paid / delivered / complete (the
-  //       canonical workspace-stepper signal — set by the vendor
-  //       tracker or the workspace surface when payment confirmed).
-  //   (b) deposit_paid_php > 0 — belt-and-suspenders for hosts who
-  //       enter a deposit figure via the inline contact form on the
-  //       vendors list WITHOUT flipping the status pill. Real money
-  //       has moved even if the enum lags behind.
-  //   (b2) deposit_recorded_at — the couple's own "Record deposit", which
-  //       writes the payment log and this marker but NEVER deposit_paid_php.
-  //       All three live in `bookingMoneyMoved`, the same helper the
-  //       workspace uses to pick its button, so the two cannot disagree.
-  if (bookingMoneyMoved(ev)) {
-    return { status: 'downpaid_use_dispute_flow' };
-  }
-  //   (c) SUP-67 — ANY row in the payment log. The two signals above miss
-  //       the budget page's recorded costs (locked at `contracted`, money in
-  //       the log, `deposit_paid_php` untouched), and the hard delete below
-  //       would cascade that log away. The database refuses it too; this is
-  //       the half that tells the couple why.
-  const loggedPaymentsRefusal = await refusalForLoggedPayments(supabase, ev.vendor_id);
-  if (loggedPaymentsRefusal) {
-    return { status: 'has_logged_payments', message: loggedPaymentsRefusal };
-  }
-
-  // Resolve host display name BEFORE the delete so the notification copy
-  // reads "Maria Santos cancelled..." not "Someone cancelled...". With no name
-  // on file it is the event's own name (below), never the first half of their
-  // email address: the reader is a shop, and that address is not theirs to have.
-  let hostDisplay: string = '';
-  {
-    const { data: hostRow } = await supabase
-      .from('users')
-      .select('display_name')
-      .eq('user_id', user.id)
-      .maybeSingle();
-    if (hostRow) {
-      hostDisplay = (hostRow as { display_name: string | null }).display_name?.trim() || '';
-    }
-  }
-
-  // Pre-resolve the event display name + date for the email body. The
-  // vendor needs context — "cancelled their booking with you for Maria
-  // & Juan's wedding on Aug 15" is more useful than the bare cancel
-  // notice. Event read is via the host's RLS — they already have
-  // membership on this event so the select succeeds.
-  let eventDisplay: string = 'their event';
-  let eventDateIso: string | null = null;
-  {
-    const { data: eventRow } = await supabase
-      .from('events')
-      .select('display_name, event_date')
-      .eq('event_id', ev.event_id)
-      .maybeSingle();
-    if (eventRow) {
-      const row = eventRow as {
-        display_name: string;
-        event_date: string | null;
-      };
-      eventDisplay = row.display_name;
-      eventDateIso = row.event_date;
-    }
-  }
-
-  if (!hostDisplay) hostDisplay = eventDisplay === 'their event' ? 'A host' : eventDisplay;
-
-  // Pre-resolve chat thread (when marketplace-linked) so the
-  // notification deep-links the vendor straight to the conversation
-  // where they negotiated the booking. Best-effort: missing thread
-  // just falls back to /vendor-dashboard.
-  let vendorChatThreadId: string | null = null;
-  let vendorPrimaryUserId: string | null = null;
-  if (ev.marketplace_vendor_id) {
-    // adminClient bypasses chat_threads RLS — same pattern as
-    // notification-emit.ts uses for cross-account writes. We only
-    // need the thread_id + the vendor's user_id; no sensitive data.
-    const adminClient = createAdminClient();
-    const { data: threadRow } = await adminClient
-      .from('chat_threads')
-      .select('thread_id')
-      .eq('event_id', ev.event_id)
-      .eq('vendor_profile_id', ev.marketplace_vendor_id)
-      .maybeSingle();
-    if (threadRow) {
-      vendorChatThreadId = (threadRow as { thread_id: string }).thread_id;
-    }
-
-    const { data: profileRow } = await adminClient
-      .from('vendor_profiles')
-      .select('user_id')
-      .eq('vendor_profile_id', ev.marketplace_vendor_id)
-      .maybeSingle();
-    if (profileRow) {
-      vendorPrimaryUserId =
-        (profileRow as { user_id: string | null }).user_id ?? null;
-    }
-  }
+  // MAY IT BE CANCELLED BY A BUTTON? The one shared question (`lib/booking-cancel-refusal.ts`): the statuses past
+  // `contracted`, a typed deposit, the couple's own "Record deposit" (`deposit_recorded_at`), and ANY row in the payment
+  // log (SUP-67: the Budget page records one without touching the status, and the delete below would cascade it away; the
+  // database refuses that too). Money that moved goes to the dispute path; the rest is said in words.
+  const refusal = await whyNotTakenBack(supabase, [ev], 'remove');
+  if (refusal?.way === 'dispute') return { status: 'downpaid_use_dispute_flow' };
+  if (refusal) return { status: 'has_logged_payments', message: refusal.message };
 
   // Free any stray live schedule-pool reservations with an auditable
   // reason BEFORE the row delete cascades them away. Pre-payment rows
@@ -4707,70 +4614,8 @@ export async function cancelBookingAsHost(
   // The accepted quote is retired with the booking, so it reads "Cancelled" and its price books nothing (owner, 25 Dec 2026).
   await retireQuoteOfCancelledBooking(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id, cancelled: true });
 
-  // 💬 THE CHAT SAYS IT TOO (walk, 24 Dec 2026). The shop's chat went on ending with "Booked · The booking is
-  // confirmed." after the couple had cancelled. The shared line, never blocking the cancel.
   if (ev.marketplace_vendor_id) {
-    await postThreadSystemLine(createAdminClient(), {
-      eventId: eventIdRaw,
-      vendorProfileId: ev.marketplace_vendor_id,
-      body: 'Booking cancelled by the hosts · no payment was recorded',
-    });
-  }
-
-  // BEST-EFFORT NOTIFICATION — fire-and-forget. Any failure here (vendor
-  // user missing, Resend rate-limited, etc.) MUST NOT roll back the cancel;
-  // the host's action has already succeeded. Now that the
-  // 'booking_cancelled' enum value exists (migration
-  // 20260907000000_notification_types_cross_actor_signals.sql) this is
-  // consolidated onto the canonical dual-channel emitNotification (in-app
-  // row + Resend email) instead of the prior email-only direct send — so
-  // the cancellation also lands in the vendor's notification tray, not just
-  // their inbox. emitNotification resolves the recipient email + prefixes
-  // the app URL internally, so the manual users-table lookup is gone.
-  //
-  // ⚠ THAT PARAGRAPH IS FALSE ABOUT THE EMAIL. `booking_cancelled` was never
-  // added to the email allowlist, so the "consolidation" REMOVED the supplier's
-  // direct email and kept only the tray row. That is how it stays: owner
-  // 2026-10-11, "we manage without emails" — the type is declared app-only in
-  // lib/couple-supplier-notices.ts and the guard fails if it is emailed.
-  // `eventId` records which event the notice belongs to (the link is a
-  // supplier-side path the emitter cannot read one out of).
-  if (vendorPrimaryUserId) {
-    const formattedDate = (() => {
-      if (!eventDateIso) return null;
-      try {
-        return new Date(eventDateIso).toLocaleDateString('en-PH', {
-          month: 'long',
-          day: 'numeric',
-          year: 'numeric',
-          timeZone: MANILA_TZ,
-        });
-      } catch {
-        return null;
-      }
-    })();
-    const dateClause = formattedDate ? ` on ${formattedDate}` : '';
-    const deepLinkPath = vendorChatThreadId
-      ? supplierChatHref(eventIdRaw, vendorChatThreadId)
-      : '/vendor-dashboard';
-
-    try {
-      await emitNotification({
-        userId: vendorPrimaryUserId,
-        type: 'booking_cancelled',
-        title: `${hostDisplay} cancelled their booking with you`,
-        body: `${hostDisplay} cancelled their booking with you for ${eventDisplay}${dateClause}. This happened before any payment was made — your soft hold has been released and the date is open on your calendar again.`,
-        relatedUrl: deepLinkPath,
-        eventId: eventIdRaw,
-      });
-    } catch (e) {
-      // Silent — the cancel itself succeeded. Log for ops visibility.
-      // eslint-disable-next-line no-console
-      console.error(
-        `[cancelBookingAsHost] vendor notification failed for vendor_id=${vendorIdRaw} event_id=${eventIdRaw}:`,
-        e,
-      );
-    }
+    await tellShopBookingCancelled(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id, hostUserId: user.id });
   }
 
   // Revalidate both surfaces — event home + vendor tracker — so the
@@ -4965,7 +4810,9 @@ export async function recordDeposit(
       .from('event_vendor_payments')
       .select('amount_php')
       .eq('event_id', eventId)
-      .eq('vendor_id', vendorId);
+      .eq('vendor_id', vendorId)
+      // A payment that was "Not received" is not money on the ledger, and it can't be deleted either.
+      .is('payment_refused_at', null);
     if (ledgerErr) {
       // eslint-disable-next-line no-console
       console.error(`[recordDeposit] ledger read failed for vendor_id=${vendorId}:`, ledgerErr.message);

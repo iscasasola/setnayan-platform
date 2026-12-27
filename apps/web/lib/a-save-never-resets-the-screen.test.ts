@@ -202,6 +202,7 @@ test('(4) a redirect is read as an answer — saved, refused (said), or let thro
  */
 const RELOAD_ALLOWED: Readonly<Record<string, string>> = {
   'app/[slug]/_components/provider-stall.tsx': 'a stalled sign-in provider: "Try again", and a page restored from the back cache',
+  'app/[slug]/error.tsx': 'the error screen: "Try again" when one of the page\'s own files did not arrive',
   'app/_components/account-switcher/account-switcher.tsx': 'another account signed in in another tab — the page belongs to someone else now',
   'app/_components/last-seen/last-seen-mark.tsx': '"Try again" on a read that failed',
   'app/_components/offline-ready/use-offline-copy.ts': 'the offline copy finished — the new build is loaded',
@@ -221,6 +222,7 @@ const RELOAD_ALLOWED: Readonly<Record<string, string>> = {
   'app/global-error.tsx': 'the error screen: a new deployment or a stale bundle',
   'app/open-shop/_components/open-shop-wizard.tsx': '"Tap Reload to keep going" on a new build — the draft is saved first',
   'app/papic/guest/_components/papic-guest-capture.tsx': '"Try again" when the camera failed to start',
+  'app/vendor-dashboard/error.tsx': 'the error screen: "Try again" when one of the page\'s own files did not arrive',
   'components/sd-loader/sd-loader.tsx': '"Try again" when a page never answered in 12 s (the loader\'s failed state) — nothing was saved, the load itself failed',
   'lib/stale-bundle.ts': 'recoverStaleTab(): an out-of-date tab hit a missing chunk — reload once onto the new build (every error boundary)',
   'lib/stylesheet-recovery.ts': 'a stylesheet failed to load — the page is unstyled',

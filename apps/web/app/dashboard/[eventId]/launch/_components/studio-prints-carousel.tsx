@@ -501,7 +501,7 @@ function Slide({
   const facts = first.loaded?.facts ?? null;
   const empty = slide?.paper?.empty ?? (facts?.empty ? PAPER_EMPTY[facts.empty] : null);
   const emptyDoor: StudioPaperDoor | null =
-    slide?.paper?.empty?.door ?? (facts?.empty ? (PAPER_EMPTY[facts.empty].door === 'seating' ? { kind: 'item', item: 'seating', label: 'Open Seat plan' } : { kind: 'guests', label: 'Open Guest list' }) : null);
+    slide?.paper?.empty?.door ?? (facts?.empty && PAPER_EMPTY[facts.empty].door ? (PAPER_EMPTY[facts.empty].door === 'seating' ? { kind: 'item', item: 'seating', label: 'Open Seat plan' } : { kind: 'guests', label: 'Open Guest list' }) : null);
   /* The paper's largest box at its shape (prototype `fitPaper`): the slide's room, never past 346 px wide (landscape) / 300 (portrait) on a phone. */
   const cap = desk ? 620 : aspect >= 1 ? 346 : 300;
   const name = (slide?.name ?? piece.label).replace(/^the\s+/i, '');

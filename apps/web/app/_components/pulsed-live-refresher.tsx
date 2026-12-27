@@ -20,9 +20,10 @@ export async function PulsedLiveRefresher({
   slug: string;
   eventDate: TheDayWhen;
   guest?: { eventId: string; guestId: string } | null;
-  /** When the page's render began (ISO). Defaults to now. */
-  renderedAt?: string;
+  /** When the page's render BEGAN (ISO), taken before its first read — never when this is drawn: a guest's arrival
+   *  recorded in between would be on neither the page nor the list of changes since. */
+  renderedAt: string;
 }) {
-  const pulse = await pulseBaseline(slug, guest, renderedAt ?? new Date().toISOString());
+  const pulse = await pulseBaseline(slug, guest, renderedAt);
   return <LiveRefresher eventDate={eventDate} slug={slug} pulse={pulse} />;
 }

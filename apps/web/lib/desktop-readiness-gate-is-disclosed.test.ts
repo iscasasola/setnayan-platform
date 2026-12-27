@@ -1,11 +1,8 @@
 /**
  * desktop-readiness-gate-is-disclosed.test.ts
  *
- * S10's readiness gate — "Streaming Live Watch from this computer needs an
- * Apple-silicon Mac on macOS 14 or later with the Safari 26 update, or Windows
- * 10/11 with hardware video encoding. Older computers can stream with OBS
- * instead." (owner 24 Nov: worded as a Live Watch requirement, so a host who
- * only plans never reads it as "my Mac may not work") — has to say the same thing everywhere it
+ * The readiness gate — "To stream your event today, use OBS on the same computer. Sending straight from the desktop app
+ * is not ready yet." — has to say the same thing everywhere it
  * appears, and it has to actually APPEAR everywhere someone deciding whether to
  * download or wire up the encoder would look: `/download` (before the click)
  * and the `encoderNotice`/readiness surface (`BroadcastReadiness`, after
@@ -35,12 +32,15 @@ const src = (p: string) => stripComments(readFileSync(resolve(HERE, '..', p), 'u
 const DOWNLOAD_PAGE = 'app/(shell)/download/page.tsx';
 const READINESS_SURFACE = 'app/_components/live-studio/broadcast-readiness.tsx';
 
-test('⭐ the sentence itself names both floors and the fallback', () => {
-  assert.match(DESKTOP_ENCODER_READINESS_NOTICE, /^Streaming Live Watch\b/, 'must lead with Live Watch streaming — a planning host must not read it as a rule for the whole app');
-  assert.match(DESKTOP_ENCODER_READINESS_NOTICE, /macOS 14/, 'must name the macOS floor');
-  assert.match(DESKTOP_ENCODER_READINESS_NOTICE, /Safari 26/, 'must name the WebKit floor S0 measured');
-  assert.match(DESKTOP_ENCODER_READINESS_NOTICE, /Windows 10\/11/, 'must name the Windows floor');
-  assert.match(DESKTOP_ENCODER_READINESS_NOTICE, /OBS/, 'must name the fallback for machines below the floor');
+test('⭐ the sentence names what sends the show today and promises nothing of the app', () => {
+  assert.match(DESKTOP_ENCODER_READINESS_NOTICE, /use OBS/);
+  assert.match(DESKTOP_ENCODER_READINESS_NOTICE, /not ready yet/);
+});
+
+test('/download keeps the requirements the app’s own sending will have', () => {
+  const page = src(DOWNLOAD_PAGE);
+  assert.match(page, /macOS 14 or later, with the Safari 26 update/);
+  assert.match(page, /Windows 10\/11 with hardware video encoding/);
 });
 
 test('⭐ /download renders the readiness gate, verbatim, before the download buttons', () => {

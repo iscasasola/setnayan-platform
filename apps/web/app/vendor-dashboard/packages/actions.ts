@@ -30,8 +30,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { shopRefusal, someRefused } from '@/lib/shop-refusal';
-import { swapPackageItems } from '@/lib/package-item-swap';
+import { NOTHING_CHANGED, shopRefusal } from '@/lib/shop-refusal';
+import { packageItemsForSave } from '@/lib/package-save-items';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -40,7 +40,6 @@ import {
   validatePackageDraft,
   editScopeForPackage,
   structuralChanges,
-  planItemInsertOrder,
   type DraftPackage,
   type DraftProblem,
 } from '@/lib/package-authoring';
@@ -48,7 +47,6 @@ import {
   loadPackageDraft,
   countActiveBookings,
 } from '@/lib/package-draft-loader';
-import { type VendorPackageItemOptionRow } from '@/lib/vendor-packages';
 import { autoName, findVendorTextViolation } from '@/lib/service-text-integrity';
 import { fairPresentationRefusal } from '@/lib/fair-presentation.server';
 import { packageGiftColumns, PACKAGE_GIFT_SETNAYAN } from '@/lib/package-gift';
@@ -94,10 +92,8 @@ async function ensureProfile() {
 /**
  * Create a package, or replace an existing one's contents.
  *
- * Items and options are REPLACED wholesale rather than diffed, the new written before the old are removed. That is safe
- * precisely because it is only reachable at `full` scope — no booking points at
- * the rows being dropped. Once a booking exists the write is refused before it
- * gets here.
+ * Items and options are REPLACED wholesale rather than diffed, in one step in the database (`writePackage`). Only at
+ * `full` scope: once a booking exists the database refuses it, whatever this file counted before.
  */
 export async function savePackage(
   input: DraftPackage & {
@@ -263,34 +259,9 @@ export async function savePackage(
       if (short) return { status: 'error', message: short };
     }
 
-    const draft = input;
-    const saveRow = () =>
-      supabase
-        .from('vendor_packages')
-        .update({
-          package_name: draft.package_name.trim(),
-          total_price_centavos: draft.total_price_centavos,
-          consumable_budget_centavos: draft.consumable_budget_centavos,
-          is_consumable_flexible: draft.is_consumable_flexible,
-          ...giftCols,
-          ...bundleCols(draft, isBundle),
-          updated_at: new Date().toISOString(),
-        })
-        .eq('package_id', packageId)
-        .eq('vendor_profile_id', vendorProfileId);
-
-    if (scope === 'full') {
-      // The old items go last, once the new ones and the row are saved (options cascade from their item).
-      const refusal = await swapPackageItems<SavePackageResult>(supabase, packageId, {
-        writeNew: (wrote) => writeItems(supabase, packageId, draft, wrote),
-        saveRow,
-        refused: { nothing: shopRefusal, some: someRefused },
-      });
-      if (refusal) return refusal;
-    } else {
-      const { error: upErr } = await saveRow();
-      if (upErr) return { status: 'error', message: shopRefusal('savePackage', upErr) };
-    }
+    // A booked package saves its name; an open one its lines too, all of it in one step.
+    const saved = await writePackage(supabase, vendorProfileId, packageId, { ...packageRow(input, isBundle), ...giftCols }, scope === 'full' ? input : null);
+    if (saved.status !== 'ok') return saved;
 
     revalidateShopPage(vendorProfileId);
     revalidatePath('/vendor-dashboard/packages');
@@ -303,41 +274,62 @@ export async function savePackage(
     if (short) return { status: 'error', message: short };
   }
 
-  const { data: created, error: insErr } = await supabase
-    .from('vendor_packages')
-    .insert({
-      vendor_profile_id: vendorProfileId,
-      package_name: input.package_name.trim(),
-      total_price_centavos: input.total_price_centavos,
-      consumable_budget_centavos: input.consumable_budget_centavos,
-      is_consumable_flexible: input.is_consumable_flexible,
+  // A new package starts UNLISTED (the database writes it so): a half-built package must never appear on a live card.
+  // The card this package was minted for, or NULL for a standalone one. Ownership is enforced in the database.
+  const saved = await writePackage(
+    supabase,
+    vendorProfileId,
+    null,
+    {
+      ...packageRow(input, isBundle),
       ...giftCols,
-      ...bundleCols(input, isBundle),
-      primary_canonical_service:
-        input.primary_canonical_service ?? input.items[0]?.canonical_service ?? null,
-      // The card this package was minted for, or NULL for a standalone one.
-      // Ownership is enforced in the database, not here.
+      primary_canonical_service: input.primary_canonical_service ?? input.items[0]?.canonical_service ?? null,
       vendor_service_id: input.vendorServiceId ?? null,
-      // A new package starts UNLISTED. The vendor publishes it deliberately —
-      // a half-built package must never appear on a live card mid-edit.
-      is_active: false,
-    })
-    .select('package_id')
-    .single();
-  if (insErr || !created) {
-    return { status: 'error', message: shopRefusal('savePackage', insErr) };
-  }
-
-  const wrote = await writeItems(supabase, created.package_id, input);
-  if (wrote) {
-    // Roll back rather than leave a package with no inclusions — the couple
-    // side would render an empty configurator.
-    await supabase.from('vendor_packages').delete().eq('package_id', created.package_id);
-    return wrote;
-  }
+    },
+    input,
+  );
+  if (saved.status !== 'ok') return saved;
 
   revalidatePath('/vendor-dashboard/packages');
-  return { status: 'ok', packageId: created.package_id };
+  return saved;
+}
+
+/** The package's own row, as a save writes it. */
+function packageRow(draft: DraftPackage, isBundle: boolean): Record<string, unknown> {
+  return {
+    package_name: draft.package_name.trim(),
+    total_price_centavos: draft.total_price_centavos,
+    consumable_budget_centavos: draft.consumable_budget_centavos,
+    is_consumable_flexible: draft.is_consumable_flexible,
+    ...bundleCols(draft, isBundle),
+  };
+}
+
+/**
+ * The one write of a package: its row, its lines and their choices together, or nothing (`save_vendor_package`, as the
+ * shop's own session). `draft` null = the row only. The database counts the bookings again while it holds the package,
+ * so a couple who booked it since this page opened keeps what they booked.
+ */
+async function writePackage(
+  supabase: SupabaseClient,
+  vendorProfileId: string,
+  packageId: string | null,
+  row: Record<string, unknown>,
+  draft: DraftPackage | null,
+): Promise<SavePackageResult> {
+  const lines = draft ? packageItemsForSave(draft) : null;
+  if (lines && !lines.ok) return { status: 'invalid', problems: lines.problems };
+  const { data, error } = await supabase.rpc('save_vendor_package', {
+    p_vendor_profile_id: vendorProfileId,
+    p_package_id: packageId,
+    p_package: row,
+    p_items: lines ? lines.items : null,
+  });
+  const said = (data ?? {}) as { status?: string; package_id?: string };
+  if (!error && said.status === 'ok' && said.package_id) return { status: 'ok', packageId: said.package_id };
+  if (!error && said.status === 'booked') return { status: 'frozen', changed: ['has_open_bookings'] };
+  if (!error && said.status === 'not_found') return { status: 'not_found' };
+  return { status: 'error', message: shopRefusal('savePackage', error ?? { message: `save_vendor_package answered ${said.status}` }, NOTHING_CHANGED) };
 }
 
 /** The two bundle-only columns (migration 20271336630678) — written only for a bundle, so every other caller's SQL is unchanged. */
@@ -418,155 +410,6 @@ async function giftStockRefusal(
   if (!free || (freeOfPack(free, pack) ?? 0) < 1) {
     return 'Not enough of that gift in your stock — buy it first on Shop › Promote › Your gifts.';
   }
-  return null;
-}
-
-/**
- * Insert items + their options. Returns an error result, or null on success.
- *
- * ── WHY THIS IS NOT ONE INSERT ANY MORE ─────────────────────────────────────
- * A follow-up line stores `parent_option_id`, an OPTION id — and this function
- * mints every option id fresh on every save, because `savePackage` replaces a
- * package's rows wholesale rather than diffing them. So a follow-up cannot be
- * written until its parent's options exist and their new ids have been read
- * back. `planItemInsertOrder` groups the draft into levels for exactly that:
- *
- *     level 0 items → level 0 options → level 1 items → level 1 options → …
- *
- * Sorting the array by depth and issuing ONE insert would not be enough, for a
- * second and less obvious reason: a BEFORE-ROW trigger sees the statement's own
- * snapshot, so rows inserted earlier in the same multi-row INSERT are invisible
- * to it. The database's cycle guard would look for the parent, not find it, and
- * raise `package_followup_parent_missing` on a perfectly ordered array.
- *
- * `display_order` stays the item's index in the ORIGINAL draft array, not its
- * index within a level, so the vendor's authored order survives the regrouping
- * and remains the key that maps inserted rows back to draft refs.
- */
-async function writeItems(
-  supabase: SupabaseClient,
-  packageId: string,
-  draft: DraftPackage,
-  /** Filled with the id of each item written, so a save that stops part way can take them back. */
-  wrote: string[] = [],
-): Promise<SavePackageResult | null> {
-  if (draft.items.length === 0) return null;
-
-  const plan = planItemInsertOrder(draft.items);
-  if (!plan.ok) {
-    // A parentRef that names nothing, or an item inside a cycle. FAIL — the
-    // alternative is inserting it with a NULL parent, which PROMOTES a
-    // follow-up into a line every couple sees on every booking.
-    // `validatePackageDraft` already refuses both shapes; this is the backstop
-    // for a payload that never went through it.
-    return {
-      status: 'invalid',
-      problems: plan.unresolvedRefs.map((ref) => ({
-        code: 'followup_parent_unknown' as const,
-        itemRef: ref,
-        message:
-          'This follow-up points at a choice that is not in the package. Re-attach it or delete it.',
-      })),
-    };
-  }
-
-  const orderOfRef = new Map(draft.items.map((i, idx) => [i.ref, idx]));
-  /** draft optionRef → the option id this save just minted for it. */
-  const optionIdByRef = new Map<string, string>();
-
-  for (const level of plan.levels) {
-    const itemRows = level.map((i) => {
-      const parentOptionId = i.parentRef
-        ? optionIdByRef.get(i.parentRef.optionRef)
-        : undefined;
-      return {
-        package_id: packageId,
-        canonical_service: i.canonical_service,
-        service_description: i.service_description.trim(),
-        is_default_included: i.is_default_included,
-        is_required: i.is_required,
-        replacement_value_centavos: i.replacement_value_centavos,
-        display_order: orderOfRef.get(i.ref) ?? 0,
-        // The branching columns are written ONLY when the vendor set them, so a
-        // package with no branching produces byte-identical SQL to before this
-        // change — and cannot 400 on a deployment where the migration has not
-        // landed yet. NULL is the column default in every one of these cases.
-        ...(parentOptionId ? { parent_option_id: parentOptionId } : {}),
-        ...(i.pickMin != null && i.pickMax != null
-          ? { pick_min: i.pickMin, pick_max: i.pickMax }
-          : {}),
-        ...(i.maxExtraHours != null ? { max_extra_hours: i.maxExtraHours } : {}),
-        // 🔒 A card line names its card; the database refuses another shop's (trg_vendor_package_item_service_same_owner).
-        ...(i.vendorServiceId ? { vendor_service_id: i.vendorServiceId } : {}),
-      };
-    });
-
-    // Unreachable via the plan, which only places an item once its parent's
-    // level is done — but a missing id here would silently write a top-level
-    // line, so it is checked rather than assumed.
-    const orphan = level.find(
-      (i) => i.parentRef && !optionIdByRef.has(i.parentRef.optionRef),
-    );
-    if (orphan) {
-      return {
-        status: 'error',
-        message: `Could not resolve the parent choice for "${orphan.service_description}".`,
-      };
-    }
-
-    const { data: inserted, error: itemErr } = await supabase
-      .from('vendor_package_items')
-      .insert(itemRows)
-      .select('item_id, display_order');
-    if (itemErr || !inserted) {
-      return { status: 'error', message: shopRefusal('savePackage.items', itemErr) };
-    }
-    wrote.push(...inserted.map((r) => r.item_id as string));
-
-    // Re-key by display_order — the insert preserves it, and it is the only
-    // link back to the draft's client-side refs.
-    const itemIdByOrder = new Map(inserted.map((r) => [r.display_order, r.item_id]));
-
-    // Typed as the real row so a mis-named column is a compile error, not a
-    // PostgREST 400 at runtime — writing `label` here (the column is
-    // `option_label`) silently saved every choice line with no options at all.
-    const optionRows: ReadonlyArray<
-      Omit<VendorPackageItemOptionRow, 'option_id'> & { __ref: string }
-    > = level.flatMap((i) => {
-      const itemId = itemIdByOrder.get(orderOfRef.get(i.ref) ?? -1);
-      if (!itemId) return [];
-      return i.options.map((o, oIdx) => ({
-        item_id: itemId,
-        option_label: o.label.trim(),
-        price_delta_centavos: o.price_delta_centavos,
-        is_default: o.is_default,
-        is_available: o.is_available,
-        display_order: oIdx,
-        __ref: o.ref,
-      }));
-    });
-
-    if (optionRows.length === 0) continue;
-
-    const { data: insertedOptions, error: optErr } = await supabase
-      .from('vendor_package_item_options')
-      .insert(optionRows.map(({ __ref, ...row }) => row))
-      .select('option_id, item_id, display_order');
-    if (optErr || !insertedOptions) {
-      return { status: 'error', message: shopRefusal('savePackage.options', optErr) };
-    }
-
-    // (item_id, display_order) is unique within one save, so it is a safe key
-    // back to the draft ref that produced the row.
-    const refByKey = new Map(
-      optionRows.map((r) => [`${r.item_id}:${r.display_order}`, r.__ref]),
-    );
-    for (const row of insertedOptions) {
-      const ref = refByKey.get(`${row.item_id}:${row.display_order}`);
-      if (ref) optionIdByRef.set(ref, row.option_id);
-    }
-  }
-
   return null;
 }
 

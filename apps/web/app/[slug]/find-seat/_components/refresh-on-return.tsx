@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useWithSignal } from '@/lib/use-with-signal';
 
 /**
  * Re-reads the page when the guest comes BACK to it — the tab or the app
@@ -19,6 +20,8 @@ import { useRouter } from 'next/navigation';
 export function RefreshOnReturn({ minAwayMs = 60_000 }: { minAwayMs?: number }) {
   const router = useRouter();
   const hiddenAt = useRef<number | null>(null);
+  // one-render: keep (realtime) — the tab came back after a while away; nothing was pressed here.
+  const redraw = useWithSignal(() => router.refresh());
 
   useEffect(() => {
     const onChange = () => {
@@ -28,12 +31,11 @@ export function RefreshOnReturn({ minAwayMs = 60_000 }: { minAwayMs?: number }) 
       }
       const since = hiddenAt.current;
       hiddenAt.current = null;
-      // one-render: keep (realtime) — the tab came back after a while away; nothing was pressed here.
-      if (since !== null && Date.now() - since >= minAwayMs) router.refresh();
+      if (since !== null && Date.now() - since >= minAwayMs) redraw();
     };
     document.addEventListener('visibilitychange', onChange);
     return () => document.removeEventListener('visibilitychange', onChange);
-  }, [router, minAwayMs]);
+  }, [redraw, minAwayMs]);
 
   return null;
 }

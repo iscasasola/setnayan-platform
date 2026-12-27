@@ -38,7 +38,9 @@ import { resolveAgreedTotal, splitVendorLines, sumAmountPhp } from '@/lib/agreed
 import { bookedPackage, readAgreedPackage } from '@/lib/package-agreed-copy';
 import { formatPhp } from '@/lib/php';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
+import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { SubmitButton } from '@/app/_components/submit-button';
+import { CancelRefusalNote } from '../../_components/cancel-refusal-note';
 import { ContactShortlistVendorButton } from '../../_components/contact-shortlist-vendor-button';
 import { SafeForm } from '@/app/dashboard/[eventId]/_components/safe-form';
 
@@ -66,7 +68,7 @@ async function readAgreedAndChanges(supabase: Awaited<ReturnType<typeof createCl
     const { total_cost_php: headline } = await readOneBookingMoney(supabase, eventId, row.vendor_id);
     if (headline == null) return null;
     const changes = splitVendorLines(row.lines ?? []).changes.sort((a, b) => a.created_at.localeCompare(b.created_at));
-    return { total: resolveAgreedTotal({ headline, catalogue: 0, breakdown: 0, changes: sumAmountPhp(changes), isPackageAnchor: true }), changes };
+    return { mainLine: row.vendor_id, total: resolveAgreedTotal({ headline, catalogue: 0, breakdown: 0, changes: sumAmountPhp(changes), isPackageAnchor: true }), changes };
   } catch (error) {
     logQueryError('CouplePackageBookingPage.money', error, { event_id: eventId, booking_id: bookingId }, 'graceful_degrade');
     return null;
@@ -215,6 +217,10 @@ export default async function PackageBookingPage({ params }: Props) {
   // package's money. A booking that was let go has no such row, and one that could not be read says so in the log: both
   // show the booking's own total and no change beside it, because that total already has them.
   const agreed = isLocked ? await readAgreedAndChanges(supabase, eventId, typedBooking.booking_id) : null;
+  // The same question the press asks: where it would refuse, the page says why instead of offering the button.
+  const refusal = isLocked ? await whyBookingNotTakenBack(supabase, eventId, { packageBookingId: typedBooking.booking_id }, 'release') : null;
+  // A booking can name no main line; the row that carries its money is the same supplier.
+  const refusalAbout = typedBooking.primary_event_vendor_id ?? agreed?.mainLine ?? null;
   const totalPhp = agreed?.total.agreed ?? Number(typedBooking.total_locked_centavos ?? 0) / 100;
   const changeLines = agreed?.changes ?? [];
 
@@ -557,7 +563,11 @@ export default async function PackageBookingPage({ params }: Props) {
           )}
         </div>
 
-        {isLocked ? (
+        {refusal && refusalAbout ? (
+          <CancelRefusalNote eventId={eventId} vendorId={refusalAbout} refusal={refusal} />
+        ) : refusal ? (
+          <p className="text-sm text-ink/70">{refusal.message}</p>
+        ) : isLocked ? (
           <SafeForm action={releasePackage}>
             <input type="hidden" name="event_id" value={eventId} />
             <input

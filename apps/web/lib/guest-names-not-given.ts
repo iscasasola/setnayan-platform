@@ -21,6 +21,9 @@
  */
 import { isDelegateWithoutArea, type EventViewer } from './event-viewer';
 
+/** The line on place cards printed by somebody who is not handed the guests' codes (`mayHandOutGuestCodes`). */
+export const CARDS_WITHOUT_CODES = 'These cards are without the guests’ codes. A host can print them with the codes.';
+
 /** The line a print carries in place of the names it was not given. */
 export const GUEST_NAMES_NOT_GIVEN = 'Guest names not shown — you were not given the guest list.';
 

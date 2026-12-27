@@ -23,7 +23,7 @@
  */
 import { priceDueText, priceSummaryOf, priceToday, type PriceSummary } from '@/lib/price-summary';
 import type { StepperInstallment } from '@/lib/vendor-service-payment-schedules';
-import type { BookingMoney } from '@/lib/vendor-cashflow';
+import { awaitsConfirmation, type BookingMoney, type PaydayInstallmentRow } from '@/lib/vendor-cashflow';
 
 export type ClientPaymentInput = {
   /** The frozen plan with the couple's payments folded in (`computeStepper`), or null when there is no plan. */
@@ -113,8 +113,10 @@ function grossPaymentView(input: ClientPaymentInput): ClientPaymentView {
     return { plan: null, agreedPhp: null, paidPhp: null, collectPhp: null, collectAtLeast: false, partial: false, meter: { agreedPct: 0, paidPct: 0, overPct: 0 }, next: null };
   }
   const collect = Math.max(0, Math.round((m.expectedPhp - m.receivedPhp) * 100) / 100);
+  // A payment they logged waits on the shop's own check: it is said first and as one sum, and never asked for again.
+  const waiting = m.rows.filter((r) => awaitsConfirmation(r) && r.amount_php !== null);
   const firstDue = [...m.rows]
-    .filter((r) => !r.confirmed && r.amount_php !== null)
+    .filter((r) => !r.confirmed && !awaitsConfirmation(r) && r.amount_php !== null)
     .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || a.seq - b.seq)[0];
   return {
     plan: null,
@@ -124,7 +126,7 @@ function grossPaymentView(input: ClientPaymentInput): ClientPaymentView {
     collectAtLeast: false,
     partial: false,
     meter: { agreedPct: m.expectedPhp > 0 ? 100 : 0, paidPct: m.expectedPhp > 0 ? Math.min(100, (m.receivedPhp / m.expectedPhp) * 100) : 0, overPct: 0 },
-    next: firstDue ? ledgerNext(firstDue.amount_php!, firstDue.label, firstDue.due_date, today) : null,
+    next: waiting.length > 0 ? ledgerWaiting(waiting) : firstDue ? ledgerNext(firstDue.amount_php!, firstDue.label, firstDue.due_date, today) : null,
   };
 }
 
@@ -132,4 +134,11 @@ function grossPaymentView(input: ClientPaymentInput): ClientPaymentView {
 function ledgerNext(amountPhp: number, name: string, dueDate: string | null, today: string): NonNullable<ClientPaymentView['next']> {
   const late = dueDate !== null && dueDate < today;
   return { amountPhp, name, dueDate, check: false, late, dueText: dueDate ? `${late ? 'Was due' : 'Due'} ${priceDueText(dueDate, today)}` : null };
+}
+
+/** What they logged and the shop has not answered yet. The badge beside it says "to confirm", so the name does not. */
+function ledgerWaiting(rows: readonly PaydayInstallmentRow[]): NonNullable<ClientPaymentView['next']> {
+  const amountPhp = Math.round(rows.reduce((sum, r) => sum + (r.amount_php ?? 0), 0) * 100) / 100;
+  const name = rows.length > 1 ? `${rows.length} payments` : (rows[0]!.label.split(' · ')[0] ?? rows[0]!.label);
+  return { amountPhp, name, dueDate: null, check: true, late: false, dueText: null };
 }

@@ -57,7 +57,7 @@ export function InquiryCard({
     : plus.sent;
   const service = inquiryServiceOf(body);
   const day = facts.date && /^\d{4}-\d{2}-\d{2}/.test(facts.date) ? facts.date.slice(0, 10) : null;
-  const date = day ? `${dayMonth(day)} ${day.slice(0, 4)}` : null;
+  const date = day ? `${dayMonth(day)} ${day.slice(0, 4)}` : dayMonth(facts.date); // or the month or year, when that is all they said
   const reply = () => {
     // ONE (+) card at a time (owner 8 Nov): with one open, say which and go to it.
     const gate = plusGate(running ?? null);

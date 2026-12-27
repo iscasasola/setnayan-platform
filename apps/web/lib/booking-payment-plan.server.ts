@@ -293,7 +293,8 @@ export async function freezePaymentPlanAtBooking(
     return { status: 'failed', reason: planErr.message };
   }
 
-  // Tell the host their payment info is ready. Deep-link to the per-vendor
+  // Tell the host their payment plan is ready — the plan, never "how to pay": the shop may have no way to be paid set
+  // up yet, and the page it opens says so. Deep-link to the per-vendor
   // workspace Payments section. On the direct path that is the person who
   // pressed Book; at the supplier's yes it is the person who pressed the ask.
   const vendorName = booking.vendor_name ?? 'your supplier';
@@ -302,12 +303,12 @@ export async function freezePaymentPlanAtBooking(
     await deps.emit({
       userId: args.tellUserId,
       type: 'payment_info_sent',
-      title: 'Your payment info is ready',
+      title: 'Your payment plan is ready',
       body: seededDefault
-        ? `Your booking with ${vendorName} is confirmed. We've prepared an estimated payment plan — open the workspace to review it and confirm the terms with your supplier.`
+        ? `Your booking with ${vendorName} is confirmed. We've prepared an estimated payment plan — open the booking to review it and confirm the terms with your supplier.`
         : instances.length > 0
-          ? `Your booking is confirmed. We've prepared the payment plan for ${vendorName} — open the workspace to see each payment and how to pay.`
-          : `Your booking with ${vendorName} is confirmed. Open the workspace to see how to pay them directly.`,
+          ? `Your booking is confirmed. We've prepared the payment plan for ${vendorName} — open the booking to see each payment.`
+          : `Your booking with ${vendorName} is confirmed. Open the booking to see its payments.`,
       relatedUrl: `${routes.dashboard.vendors.workspace(eventId, vendorId)}?tab=payments`,
     });
     told = true;

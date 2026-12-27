@@ -704,6 +704,7 @@ const WEEKDAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 export function shortDay(iso: string | null | undefined): string | null {
   const dm = dayMonth(iso?.slice(0, 10));
   if (!iso || !dm) return null;
+  if (iso.length < 10) return dm; // only a year or a month is known
   const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
   return `${WEEKDAY3[d.getUTCDay()]} ${dm}`;
 }
@@ -797,7 +798,7 @@ export function todayNextSecond(
   if (live) return live;
   if (next.kind === 'fee' && fee?.bill.eventId) return { label: 'See the event', to: 'card', eventId: fee.bill.eventId };
   if (next.kind !== 'answer' || !answer) return null;
-  if (answer.kind === 'inquiry' && answer.eventDate) {
+  if (answer.kind === 'inquiry' && answer.eventDate?.length === 10) {
     return { label: 'See the day', to: 'given', href: `/vendor-dashboard/customers?seg=dates&day=${answer.eventDate}` };
   }
   if (answer.kind === 'lock_request' && answer.threadId) {

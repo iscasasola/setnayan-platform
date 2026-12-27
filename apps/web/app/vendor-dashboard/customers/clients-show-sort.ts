@@ -85,11 +85,14 @@ export const CLIENTS_MONTH_EVENT = 'customers:month';
 /** The heading a client sits under on the plain list. */
 export function clientDateHead(date: string | null, today: string): string {
   if (!date) return 'No date yet';
-  if (date < today) return 'Earlier';
-  if (date < addDays(today, 7)) return 'This week';
+  if (isBefore(date, today)) return 'Earlier';
+  if (date.length === 4) return date; // only the year is known
+  if (date.length === 10 && date < addDays(today, 7)) return 'This week';
   const name = MONTH_NAMES[Number(date.slice(5, 7)) - 1] ?? date.slice(0, 7);
   return date.slice(0, 4) === today.slice(0, 4) ? name : `${name} ${date.slice(0, 4)}`;
 }
+/** A year or a month is before today only once all of it has passed. */
+const isBefore = (date: string, today: string) => date < today.slice(0, date.length);
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function addDays(iso: string, n: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -234,7 +237,7 @@ export function narrowClients<R extends PipelineCustomer>(rows: readonly R[], c:
     if (c.client && r.eventId !== c.client) return false;
     if (c.from) {
       const d = clientFilingDate(r);
-      if (!d || d < c.from) return false;
+      if (!d || isBefore(d, c.from)) return false;
     }
     if (seat) {
       const seats = ctx.seatsOf(r.eventId);
@@ -274,7 +277,7 @@ export function orderClients<R extends PipelineCustomer>(rows: readonly R[], c: 
   const soon = (a: R, b: R): number => {
     const da = clientFilingDate(a);
     const db = clientFilingDate(b);
-    const bucket = (d: string | null) => (d === null ? 1 : d < today ? 2 : 0);
+    const bucket = (d: string | null) => (d === null ? 1 : isBefore(d, today) ? 2 : 0);
     const ba = bucket(da);
     const bb = bucket(db);
     if (ba !== bb) return ba - bb;

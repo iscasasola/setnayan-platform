@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { knownEventDate } from './format-date';
+import { lastDayOf, type FloorPrecision } from './event-date-floor';
 import { isNewInquiry } from '@/lib/new-inquiry';
 import { readAskedPackages, type AskedPackage } from '@/lib/booked-packages';
 import { bookedThisMonthCount } from '@/lib/booked-this-month';
@@ -710,7 +712,7 @@ export async function fetchVendorOverviewData(
         threadId: t.thread_id,
         eventId: t.event_id,
         createdAt: t.created_at,
-        eventDate: t.event?.event_date ?? meta?.eventDate ?? null,
+        eventDate: meta?.eventDate ?? t.event?.event_date ?? null,
         eventType: meta?.eventType ?? null,
         region: meta?.region ?? null,
         category: requestLabel(askedNames, t.event_id, services),
@@ -825,7 +827,7 @@ export async function fetchVendorOverviewData(
     if (
       !needsCompletionMark({
         status: b.status,
-        eventDate: meta?.eventDate ?? null,
+        eventDate: meta?.lastDay ?? null,
         serviceMarkedCompleteAt: b.service_marked_complete_at,
       })
     ) {
@@ -840,8 +842,8 @@ export async function fetchVendorOverviewData(
       eventDate: meta?.eventDate ?? null,
       // The day after the event is when this started waiting — not now, or it
       // would sort to the top of an oldest-first desk forever.
-      createdAt: meta?.eventDate
-        ? new Date(new Date(`${meta.eventDate}T00:00:00+08:00`).getTime() + 86_400_000).toISOString()
+      createdAt: meta?.lastDay
+        ? new Date(new Date(`${meta.lastDay}T00:00:00+08:00`).getTime() + 86_400_000).toISOString()
         : new Date().toISOString(),
     });
   }
@@ -1282,7 +1284,10 @@ function awaitingChip(sinceIso: string): string {
 
 type EventMeta = {
   displayName: string;
+  /** As far as it is known: a day, a month ("2027-08") or a year ("2027") — `knownEventDate`. */
   eventDate: string | null;
+  /** The last day it can still be: the day itself, or the end of the month or year. */
+  lastDay: string | null;
   region: string | null;
   venue: string | null;
   eventType: string | null;
@@ -1306,7 +1311,7 @@ async function fetchEventMeta(
   const { rows: data, error } = await readInChunks<Record<string, unknown>>(eventIds, (part) =>
     admin
       .from('events')
-      .select('event_id, display_name, event_date, region, venue_name, event_type, estimated_pax, final_pax')
+      .select('event_id, display_name, event_date, event_date_precision, region, venue_name, event_type, estimated_pax, final_pax')
       .in('event_id', part),
   );
   if (error) {
@@ -1318,6 +1323,7 @@ async function fetchEventMeta(
     event_id: string;
     display_name: string | null;
     event_date: string | null;
+    event_date_precision?: string | null;
     region: string | null;
     venue_name: string | null;
     event_type: string | null;
@@ -1326,7 +1332,8 @@ async function fetchEventMeta(
   }>) {
     out.set(row.event_id, {
       displayName: row.display_name ?? 'A couple',
-      eventDate: row.event_date,
+      eventDate: knownEventDate(row.event_date, row.event_date_precision),
+      lastDay: row.event_date ? lastDayOf(row.event_date.slice(0, 10), row.event_date_precision as FloorPrecision | null | undefined) : null,
       region: row.region,
       venue: row.venue_name,
       eventType: row.event_type,

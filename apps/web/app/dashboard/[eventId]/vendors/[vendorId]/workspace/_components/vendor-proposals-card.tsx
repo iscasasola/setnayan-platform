@@ -1,3 +1,4 @@
+import { manilaDay } from '@/lib/manila-clock';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
@@ -114,7 +115,7 @@ export async function VendorProposalsCard({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">{p.title}</span>
                 <span className="block text-[13px] text-ink/70">
-                  {p.sent_at ? `Sent ${fmtDate(p.sent_at)}` : 'Sent'}
+                  {p.sent_at ? `Sent ${manilaDay(p.sent_at)}` : 'Sent'}
                   {p.valid_until ? ` · valid until ${fmtDate(p.valid_until)}` : ''}
                 </span>
               </span>

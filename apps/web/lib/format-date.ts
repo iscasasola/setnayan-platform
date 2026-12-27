@@ -25,6 +25,29 @@
  */
 
 /**
+ * 📅 AN EVENT'S DATE, ONLY AS FAR AS IT IS KNOWN. `events.event_date` holds a full day even when the host only said a
+ * year or a month (the first day of it); shown as is, "2027" read "Jan 1". This cuts it to what was said — "2027",
+ * "2027-08" or the day, the same short forms `booking_changes` keeps — and the formatters below print each of them.
+ * An unread precision (`undefined`) and a row from before it existed (`null`) stay the day.
+ */
+export function knownEventDate(date: string | null | undefined, precision: string | null | undefined): string | null {
+  if (!date) return null;
+  const day = date.slice(0, 10);
+  return precision === 'year' ? day.slice(0, 4) : precision === 'month' ? day.slice(0, 7) : day;
+}
+
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "2027" · "August 2027" · "Aug 2027" for a date known only that far; null for anything else. */
+export function partDateWords(value: string, months: 'long' | 'short'): string | null {
+  const m = /^(\d{4})(?:-(0[1-9]|1[0-2]))?$/.exec(value);
+  if (!m) return null;
+  if (!m[2]) return m[1]!;
+  const name = LONG_MONTHS[Number(m[2]) - 1]!;
+  return `${months === 'long' ? name : name.slice(0, 3)} ${m[1]}`;
+}
+
+/**
  * A `YYYY-MM-DD` key as "December 18, 2026". Returns "—" for null, and the
  * input unchanged when it is not a parseable date — a screen must never print
  * "Invalid Date" at a supplier.
@@ -36,6 +59,8 @@
  */
 export function formatLongDate(value: string | null | undefined): string {
   if (!value) return '—';
+  const part = partDateWords(value, 'long');
+  if (part) return part;
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   const d = iso
     ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
@@ -79,6 +104,8 @@ const SHORT_MONTHS = [
  */
 export function dayMonth(value: string | null | undefined): string | null {
   if (!value) return null;
+  const part = partDateWords(value, 'short');
+  if (part) return part;
   const d = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
   if (Number.isNaN(d.getTime())) return null;
   return `${d.getUTCDate()} ${SHORT_MONTHS[d.getUTCMonth()]}`;
@@ -107,6 +134,8 @@ export function dayMonth(value: string | null | undefined): string | null {
  */
 export function monthDay(value: string | null | undefined): string | null {
   if (!value) return null;
+  const part = partDateWords(value, 'short');
+  if (part) return part;
   const d = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
   if (Number.isNaN(d.getTime())) return null;
   return `${SHORT_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;

@@ -18,6 +18,7 @@
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { routes } from '@/lib/routes';
 import { revalidatePath } from 'next/cache';
+import { quotedWords } from '@/lib/quoted-words';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
@@ -228,7 +229,7 @@ export async function refuseVendorPayment(formData: FormData): Promise<void> {
             ? `${vendorName} couldn't confirm your first payment`
             : `${vendorName} says your ${amount} payment hasn't reached them`,
           body: reason
-            ? `Their words: “${reason}”. Nothing you sent is deleted — Setnayan checks it with both of you.`
+            ? `Their words: ${quotedWords(reason)}. Nothing you sent is deleted — Setnayan checks it with both of you.`
             : 'Nothing you sent is deleted — Setnayan checks it with both of you.',
           // The deposit's answer lives on the workspace card; an installment's
           // on the conversation's Decisions line.

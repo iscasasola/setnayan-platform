@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -304,7 +305,7 @@ async function readWalletSheet(
 function legacyRow(r: PayoutRow): MoneyLegacyPayout {
   const stage: PayoutStage = (r.payout_stage ?? legacyStageToPayoutStage(r.stage)) as PayoutStage;
   const cents = r.vendor_net_centavos ?? r.amount_centavos;
-  const when = r.scheduled_at ? monthDay(r.scheduled_at.slice(0, 10)) : null;
+  const when = r.scheduled_at ? monthDay(manilaDayKey(r.scheduled_at)) : null;
   return {
     key: r.payout_id,
     reference: r.order?.reference_code ?? 'Payout',

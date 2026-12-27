@@ -38,6 +38,7 @@ import {
   currentPhase,
   jobKey,
   nextJobs,
+  waitingForTheLine,
   ORIGINAL_EXPIRED,
   shotFinished,
   tiersInPhase,
@@ -270,6 +271,11 @@ export class PapicUploader {
   private shots = new Map<string, QueuedShot>();
   private inFlight = new Set<string>();
   private doneThisVisit = 0;
+  /** When a phase of any shot last landed (see `stuckReason`). */
+  private landedAtMs = 0;
+  /** When the line came back with shots waiting. Set once until something lands: a line that never sends stays red. */
+  private lineBackAtMs = 0;
+  private lineWasDown = true;
   private refused: { count: number; reason: string } | null = null;
   private listeners = new Set<(s: UploaderSnapshot) => void>();
   private eventListeners = new Set<(e: UploaderEvent) => void>();
@@ -442,6 +448,8 @@ export class PapicUploader {
         canSend: (s) => this.canSend(s),
         nowMs: this.deps.now(),
         sender: this.sender,
+        landedAtMs: this.landedAtMs,
+        lineBackAtMs: this.lineBackAtMs,
         inFlight: (s) => [...this.inFlight].some((k) => k.includes(`:${s.id}:`) || k.endsWith(`:${s.id}`)),
       }),
     };
@@ -471,7 +479,15 @@ export class PapicUploader {
     return this.netFailedAt === 0;
   }
 
+  private noteTheLine(): void {
+    const online = this.isOnline();
+    if (this.shots.size === 0) this.lineBackAtMs = 0;
+    else if (online && this.lineWasDown && this.lineBackAtMs <= this.landedAtMs) this.lineBackAtMs = this.deps.now();
+    this.lineWasDown = !online;
+  }
+
   private notify(): void {
+    this.noteTheLine();
     // 📤 Level 1 (app 1.1): while shots wait, iOS is asked to keep the app awake a little when it is left.
     this.deps.transport().phases?.busy(this.shots.size > 0);
     const snap = this.snapshot();
@@ -1108,6 +1124,10 @@ export class PapicUploader {
     shot.attempts = 0;
     shot.lastError = null;
     this.netFailedAt = 0;
+    this.landedAtMs = this.deps.now();
+    // 📶 The line works: the next few that waited for it go now, not at the end of their pause.
+    const few = { nowMs: this.landedAtMs, few: PARALLEL_PUTS, canSend: (s: QueuedShot) => this.canSend(s) };
+    for (const s of waitingForTheLine([...this.shots.values()], few)) s.nextAttemptAtMs = 0;
     for (const t of tiers) await this.dropBlob(shot.id, t);
     this.emit({ type: 'settled', shot, phase });
     if (phase === 'record') {

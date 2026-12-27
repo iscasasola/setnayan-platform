@@ -216,6 +216,62 @@ const clip = (n: number): NewShot => ({
   poster: new Blob([new Uint8Array(900)], { type: 'image/jpeg' }),
 });
 
+// ── a line that comes back (28 Dec 2026) ────────────────────────────────────
+
+test('📶 when the line is back the waiting shots go one after another, not at the end of their long pauses', async () => {
+  const { u, server, advance, runTimers } = harness({}, { timers: true });
+  server.st.online = true;
+  for (let i = 1; i <= 8; i++) await u.addShot(photo(i));
+  // Every shot is prepared and has failed the line many times: minutes to wait, except the first, whose turn comes now.
+  for (let k = 0; k < 10; k++) { advance(3_000); await runTimers(); }
+  const shots = (u as unknown as { shots: Map<string, QueuedShot> }).shots;
+  assert.equal(shots.size, 0, 'a good line sends all of them (positive control)');
+  server.st.online = false;
+  for (let i = 11; i <= 18; i++) await u.addShot(photo(i));
+  for (let k = 0; k < 10; k++) { advance(3_000); await runTimers(); }
+  assert.equal(shots.size, 8);
+  for (const s of shots.values()) Object.assign(s, { attempts: 9, lastError: 'network', nextAttemptAtMs: Number.MAX_SAFE_INTEGER });
+  const stays = shots.get(CCID(18))!;
+  Object.assign(stays, { lastError: 'record_failed' });
+  server.st.online = true;
+  shots.get(CCID(11))!.nextAttemptAtMs = 0;
+  u.kick();
+  // No clock moves here: whatever goes, goes because another shot landed.
+  for (let k = 0; k < 40; k++) await runTimers();
+  const landed = [...shots.values()].filter((s) => s.settled.display).map((s) => s.id);
+  assert.deepEqual(landed, [11, 12, 13, 14, 15, 16, 17].map(CCID));
+  assert.equal(stays.settled.record, undefined, 'a server fault keeps its own pause');
+  assert.equal(u.snapshot().chip.kind, 'sending');
+  advance(21_000);
+  assert.equal(u.snapshot().chip.kind, 'stuck');
+});
+
+test('📶 the line comes back: what failed before does not turn the count red, but twenty seconds of nothing does, however often it comes and goes', async () => {
+  const { u, server, advance } = harness();
+  server.st.online = false;
+  for (let i = 1; i <= 3; i++) await u.addShot(photo(i));
+  const inner = u as unknown as { shots: Map<string, QueuedShot>; netFailedAt: number; notify(): void; landedAtMs: number };
+  const failed = () => { for (const s of inner.shots.values()) Object.assign(s, { prepared: true, attempts: 5, lastError: 'network', nextAttemptAtMs: 0 }); };
+  const down = () => { inner.netFailedAt = 1; inner.notify(); failed(); };
+  const back = () => { server.st.online = true; inner.netFailedAt = 0; inner.notify(); };
+  down();
+  advance(600_000);
+  assert.equal(u.snapshot().chip.kind, 'offline');
+  back();
+  assert.equal(u.snapshot().chip.kind, 'sending');
+  // A line that answers and still lets nothing through gets that wait once.
+  advance(15_000); down(); advance(6_000); back();
+  assert.equal(u.snapshot().chip.kind, 'stuck');
+  // Something landed since: the next return is new again.
+  inner.landedAtMs = (inner as unknown as { lineBackAtMs: number }).lineBackAtMs;
+  advance(60_000);
+  down(); back();
+  assert.equal(u.snapshot().chip.kind, 'sending');
+  // The server's own fault is not the line's.
+  for (const s of inner.shots.values()) s.lastError = 'record_failed';
+  assert.equal(u.snapshot().chip.kind, 'stuck');
+});
+
 test('offline: 10 photos + 2 clips are all kept on the phone, and the shutter never waits on the network', async () => {
   const { u, store, server } = harness();
   server.st.online = false;

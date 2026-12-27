@@ -1010,14 +1010,7 @@ export function LaterPaymentBody({
       <Fold data="answer-no" title="It hasn’t reached you?" className="mt-1">
         <NotThroughForm action={refuse} className="mb-1 flex flex-wrap items-center gap-2">
           {id}
-          <input
-            type="text"
-            name="reason"
-            maxLength={200}
-            placeholder="Why? (optional — they see this)"
-            className="h-11 min-w-0 flex-1 rounded-full border px-4 text-sm"
-            style={{ borderColor: 'var(--sn-line)' }}
-          />
+          <WhyRow />
           <SupplierSubmit tone="danger" icon={<X {...ico} />} label="It never arrived" pendingLabel="Sending…" />
         </NotThroughForm>
       </Fold>
@@ -1051,7 +1044,7 @@ export function ChangeOrderBody({
         {' · '}
         <AgeLine since={card.askedAt} />
       </p>
-      {money ? <p className="mt-2 text-[15px] tabular-nums text-ink">{`It ${money}.`}</p> : null}
+      {money ? <p className="mt-2 text-sn-lg tabular-nums text-ink">{`It ${money}.`}</p> : null}
       {card.description?.trim() ? <p className="mt-1 whitespace-pre-line text-sm text-ink/75">{card.description.trim()}</p> : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {form('accept', <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Accept" pendingLabel="Accepting…" />)}

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { Check, X } from 'lucide-react';
+import { AskSubmit } from '@/app/_components/ask-submit';
 import { useState } from 'react';
 import { ProposeNewTimeForm } from './propose-new-time-form';
 import { NotReceivedForm } from './not-received-form';
@@ -378,16 +380,12 @@ export function ReplyControls({ reply, ctx }: { reply: DecisionReply; ctx: Reply
           <NotThroughForm action={answer}>
             {hidden}
             <input type="hidden" name="decision" value="accept" />
-            <SubmitButton className={PRIMARY} pendingLabel="Accepting…">
-              Accept
-            </SubmitButton>
+            <AskSubmit tone="brand" main icon={<Check aria-hidden strokeWidth={1.9} />} label="Accept" pendingLabel="Accepting…" />
           </NotThroughForm>
           <NotThroughForm action={answer}>
             {hidden}
             <input type="hidden" name="decision" value="decline" />
-            <SubmitButton className={QUIET} pendingLabel="Declining…">
-              Decline
-            </SubmitButton>
+            <AskSubmit tone="neutral" icon={<X aria-hidden strokeWidth={1.9} />} label="Decline" pendingLabel="Declining…" />
           </NotThroughForm>
         </div>
       );

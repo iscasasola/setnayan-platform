@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
-import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -69,6 +69,34 @@ test('a query that names the code is refused, the same query without it is not',
   assert.equal(await asSession("SELECT guest_id FROM public.guests WHERE qr_token = 'x'"), '42501');
   assert.equal(await asSession("UPDATE public.guests SET notes = notes WHERE false"), 'ok');
   assert.equal(await asSession("UPDATE public.guests SET qr_token = 'x' WHERE false"), '42501');
+});
+
+test('a guest a signed-in host adds gets a code, and the host cannot choose it', async () => {
+  const user = (
+    await db.query<{ id: string }>(
+      `INSERT INTO auth.users (email, raw_user_meta_data) VALUES ('host@guest-code.test', jsonb_build_object('account_type', 'customer')) RETURNING id`,
+    )
+  ).rows[0]!.id;
+  const event = (
+    await db.query<{ event_id: string }>(`INSERT INTO public.events (display_name, event_type) VALUES ('Guest Code Event', 'birthday') RETURNING event_id`)
+  ).rows[0]!.event_id;
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple') ON CONFLICT DO NOTHING`, [event, user]);
+  const chosen = '0'.repeat(32);
+  const add = (name: string, more = '', value = '') =>
+    `INSERT INTO public.guests (event_id, first_name, last_name, side, group_category${more})
+     VALUES ('${event}', '${name}', 'Lab', 'both', 'friends'${value}) RETURNING guest_id`;
+  await setAuthUid(db, user);
+  try {
+    assert.equal(await asSession(add('Ana')), 'ok');
+    assert.equal(await asSession(add('Berta', ', qr_token', `, '${chosen}'`)), '42501');
+    assert.equal(await asSession(`UPDATE public.guests SET qr_token = '${chosen}' WHERE event_id = '${event}'`), '42501');
+  } finally {
+    await setAuthUid(db, null);
+  }
+  const { rows } = await db.query<{ first_name: string; qr_token: string }>(`SELECT first_name, qr_token FROM public.guests WHERE event_id = $1`, [event]);
+  assert.deepEqual(rows.map((r) => r.first_name), ['Ana']);
+  assert.match(rows[0]!.qr_token, /^[0-9a-f]{32}$/);
+  assert.notEqual(rows[0]!.qr_token, chosen);
 });
 
 test('running it again changes nothing', async () => {

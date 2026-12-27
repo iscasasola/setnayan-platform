@@ -8,6 +8,11 @@
 --   GRANT SELECT (new_column), INSERT (new_column), UPDATE (new_column) ON public.guests TO authenticated;
 -- tests/db/a-guests-code-is-read-by-the-server.db.test.ts names any column that lacks it.
 --
+-- To undo it:
+--   GRANT SELECT, INSERT, UPDATE ON public.guests TO authenticated, anon;
+--   NOTIFY pgrst, 'reload schema';
+-- An app version older than 6601399 reads the column as the person, so going back to one needs the undo first.
+--
 -- Idempotent: the lists are taken from the table as it is, and running it again gives the same rights.
 
 DO $$

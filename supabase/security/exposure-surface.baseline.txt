@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9051
+# facts: 9052
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     704
-#   col       6391
+#   col       6392
 #   policy    1473
 #   view      9
 #   func      470
@@ -5460,6 +5460,7 @@ col	public.vendor_bag_makers.vendor_profile_id	anon=- authenticated=S
 col	public.vendor_billing_catalog.created_at	anon=SIU authenticated=SIU
 col	public.vendor_billing_catalog.description	anon=SIU authenticated=SIU
 col	public.vendor_billing_catalog.display_order	anon=SIU authenticated=SIU
+col	public.vendor_billing_catalog.included_papic_credits	anon=SIU authenticated=SIU
 col	public.vendor_billing_catalog.is_active	anon=SIU authenticated=SIU
 col	public.vendor_billing_catalog.max_categories	anon=SIU authenticated=SIU
 col	public.vendor_billing_catalog.max_sub_seats	anon=SIU authenticated=SIU

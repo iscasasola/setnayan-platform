@@ -263,7 +263,7 @@ async function readWalletSheet(
   vendorProfileId: string,
   wallet: Awaited<ReturnType<typeof fetchShopWallet>>,
 ): Promise<ShopWalletSheetData> {
-  const packOrderIds = wallet.entries.filter((e) => e.kind === 'pack_order' && e.orderId).map((e) => e.orderId as string);
+  const packOrderIds = wallet.entries.filter((e) => e.orderId).map((e) => e.orderId as string);
   const [packMeta, rooms, packs, settings, storeShell, papicOn] = await Promise.all([
     fetchShopWalletPackMeta(supabase, packOrderIds),
     fetchVendorRoomEvents(supabase, vendorProfileId).catch(() => null),

@@ -7,9 +7,9 @@ import { composeBoothPrint, withoutCineBars, type ShotLook } from '@/lib/booth-f
 
 /** The approved drawing's sample mark, in the event's own ink; its letters are drawn with a system serif here. */
 const MARK =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="#9A7B43"><circle cx="100" cy="100" r="94" stroke-width="2.4"/><circle cx="100" cy="100" r="87" stroke-width="1"/><path d="M100 48V152" stroke-width="1.6"/><g fill="#9A7B43" stroke="none" font-family="Georgia" text-anchor="middle"><text x="57" y="122" font-size="60">M</text><text x="138" y="122" font-size="60">J</text></g></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="rgb(154,123,67)"><circle cx="100" cy="100" r="94" stroke-width="2.4"/><circle cx="100" cy="100" r="87" stroke-width="1"/><path d="M100 48V152" stroke-width="1.6"/><g fill="rgb(154,123,67)" stroke="none" font-family="Georgia" text-anchor="middle"><text x="57" y="122" font-size="60">M</text><text x="138" y="122" font-size="60">J</text></g></svg>';
 const LOGO = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 48 48" fill="none" stroke="#5C5344" stroke-width="2.4"><circle cx="24" cy="24" r="21"/><path d="M24 3 33 19M45 24H27M35.5 42 27 26M12.5 42 21 29M3 24h18M12.5 6 21 22"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 48 48" fill="none" stroke="rgb(92,83,68)" stroke-width="2.4"><circle cx="24" cy="24" r="21"/><path d="M24 3 33 19M45 24H27M35.5 42 27 26M12.5 42 21 29M3 24h18M12.5 6 21 22"/></svg>',
 )}`;
 
 const APPROVED: ShotLook = {

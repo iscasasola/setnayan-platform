@@ -97,7 +97,7 @@ export function PoseStage({ shots, videoRef }: { shots: ShotPhotos; videoRef: Vi
       ) : null}
       <div className="pc-shoot">
         {many ? (
-          <ol className="pc-poses" aria-label={`Pose ${shots.at + 1} of ${shots.frame.poses}`}>
+          <ol className="pc-poses" aria-label={`Pose ${formatCount(shots.at + 1)} of ${formatCount(shots.frame.poses)}`}>
             {shots.poses.map((p, i) => (
               <li key={i} data-on={i === shots.at ? '' : undefined}>
                 {p && i !== shots.at ? <Check aria-hidden strokeWidth={3} /> : i + 1}
@@ -114,7 +114,7 @@ export function PoseStage({ shots, videoRef }: { shots: ShotPhotos; videoRef: Vi
               </span>
             </span>
           ) : null}
-          <Shutter label={many ? `Take pose ${shots.at + 1} of ${shots.frame.poses}` : 'Take the photo'} onShoot={() => void shots.pose(videoRef.current, size, guide)} />
+          <Shutter label={many ? `Take pose ${formatCount(shots.at + 1)} of ${formatCount(shots.frame.poses)}` : 'Take the photo'} onShoot={() => void shots.pose(videoRef.current, size, guide)} />
           <LookPick shots={shots} />
         </div>
       </div>
@@ -190,7 +190,7 @@ export function RoamingShoot({ shots, videoRef, open }: { shots: ShotPhotos; vid
         <Shutter label="Take a photo" disabled={!open || open.guests === 0} onShoot={snap} />
         <LookPick shots={shots} />
       </div>
-      <ScanSheet open={sheet && last !== null} onClose={() => setSheet(false)} title={last ? `${scanNumberLabel(last.number)} · photo ${count}` : ''} data="photo">
+      <ScanSheet open={sheet && last !== null} onClose={() => setSheet(false)} title={last ? `${scanNumberLabel(last.number)} · photo ${formatCount(count)}` : ''} data="photo">
         {last ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- the photo held on this phone (blob URL) */}

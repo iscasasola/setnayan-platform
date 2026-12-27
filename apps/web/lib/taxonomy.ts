@@ -673,7 +673,7 @@ export const WEDDING_TILE_LABEL: Record<WeddingTile, string> = {
   filipiniana_barongs: 'Filipiniana & Barongs',
   hmua: 'Hair & Make-up (HMUA)',
   grooming: 'Grooming',
-  wellness_fitness: 'Bridal Spa',
+  wellness_fitness: 'Spa & Wellness',
   jewelleries_accessories: 'Jewellers & Accessories',
   ceremony_essentials: 'Ceremony Essentials',
   mobile_bar: 'Mobile Bar',

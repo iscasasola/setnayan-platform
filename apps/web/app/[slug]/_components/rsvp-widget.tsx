@@ -1,3 +1,4 @@
+import { SelectArrow } from '@/app/_components/select-arrow';
 import type { EventWords } from '../_lib/event-words';
 import { GuestToHostCta } from '@/app/_components/guest-to-host-cta';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
@@ -1409,18 +1410,21 @@ function Select({
       <label htmlFor={id} className={questionClass(question)}>
         {label}
       </label>
-      <select
-        id={id}
-        name={id}
-        defaultValue={defaultValue}
-        className="input-field appearance-none bg-cream pr-8"
-      >
-        {options.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id={id}
+          name={id}
+          defaultValue={defaultValue}
+          className="input-field appearance-none bg-cream pr-8"
+        >
+          {options.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <SelectArrow />
+      </div>
     </div>
   );
 }

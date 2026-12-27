@@ -1,6 +1,6 @@
 'use server';
 
-import { mayAnswerQuotes, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
+import { mayAnswerQuotes, PACKAGE_PRICE_NOTICE, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 
 import { revalidatePath } from 'next/cache';
@@ -358,7 +358,9 @@ export async function respondToProposal(formData: FormData) {
   const failNotice = error
     ? /quote_is_the_hosts_to_answer/.test(error.message ?? '')
       ? QUOTE_IS_THE_HOSTS_NOTICE
-      : /QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed'
+      : /PACKAGE_PRICE_STANDS/.test(error.message ?? '')
+        ? PACKAGE_PRICE_NOTICE
+        : /QUOTE_EXPIRED/.test(error.message ?? '') ? 'quote_expired' : 'respond_failed'
     : null;
   // 4 Nov 2026 · "Accept the update" on the chat's quote card answers IN the conversation
   // (a save never resets the screen). Only this app's own thread paths are honoured —

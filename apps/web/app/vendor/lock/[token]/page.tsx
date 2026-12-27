@@ -60,6 +60,9 @@ const STATUS_COPY: Record<string, string> = {
   // registered first, so this one booked nothing. The code is still the supplier's to move to another date.
   date_full:
     'Someone booked this supplier for this date just before you. Nothing was booked. Ask the supplier for another date, or see their other options.',
+  // 📦 The shop's package is on this event: its price stays, and the code stays unused.
+  package_here:
+    'You already have a package with this shop on that event. Nothing was changed. To add something, send the shop a change order.',
   // 📅 A finished event keeps its date (20271405118263): a code for another day books nothing, and stays unused.
   event_finished:
     'That event is already over, so this code can’t change its date. Nothing was booked. You can still add the supplier on your Suppliers page.',

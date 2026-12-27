@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LIVE_SCREEN_POLL_MS, VENUE_SCREEN_LOCKED_TV_MESSAGE } from '@/lib/live-screens';
+import { VENUE_SCREEN_LOCKED_TV_MESSAGE } from '@/lib/live-screens';
 import type { LoadedScreen } from '../_lib/load-screen';
+import { useScreenNow } from './use-screen-now';
 import { CoupleLogo } from '@/app/_components/couple-logo';
 import { coupleLogoPlays } from '@/lib/couple-logo-plays';
 
@@ -12,14 +13,15 @@ type Ready = Extract<LoadedScreen, { state: 'ready' }>;
 /**
  * The venue screen's stage (DAY-12).
  *
- * POLLING: `router.refresh()` every LIVE_SCREEN_POLL_MS re-runs the server
- * loader, which re-checks the device token against the row and returns the
- * current mode. A mirror iframe keeps the same `src` across refreshes, so React
- * leaves it mounted and the stream does not restart on every poll.
+ * POLLING: `useScreenNow` asks every LIVE_SCREEN_POLL_MS whether anything changed
+ * — the same loader, which re-checks the device token against the row and
+ * returns the current mode. A mirror iframe keeps the same `src` across
+ * answers, so React leaves it mounted and the stream does not restart.
  *
- * A BLIP KEEPS THE PICTURE. When the loader returns `down` (a refused read),
- * the stage keeps showing the last good picture with a small "reconnecting"
- * mark, rather than replacing a room's screen with an error.
+ * A BLIP KEEPS THE PICTURE. When the loader returns `down` (a refused read), or
+ * the hall's internet gives no answer at all, the stage keeps showing the last
+ * good picture with a small "reconnecting" mark, rather than replacing a room's
+ * screen with an error.
  *
  * `locked` IS THE OPPOSITE ON PURPOSE (owner ruling 2026-09-20: screens come
  * WITH the paid Live Studio unlock). It never falls through to `lastGood` —
@@ -27,23 +29,19 @@ type Ready = Extract<LoadedScreen, { state: 'ready' }>;
  * showing content from when it was. Polling continues underneath, so the TV
  * recovers on its own the moment the event unlocks; nobody has to touch it.
  */
-export function ScreenStage({ loaded }: { loaded: Extract<LoadedScreen, { state: 'ready' | 'down' | 'locked' }> }) {
+export function ScreenStage({ loaded: drawn, stamp }: { loaded: Extract<LoadedScreen, { state: 'ready' | 'down' | 'locked' }>; stamp: string }) {
   const router = useRouter();
+  // one-render: keep (realtime) — the live screen draws its whole page again every few minutes; nothing is pressed on it.
+  const { now: loaded, unanswered } = useScreenNow(drawn, stamp, () => router.refresh());
   const [lastGood, setLastGood] = useState<Ready | null>(loaded.state === 'ready' ? loaded : null);
   useEffect(() => {
     if (loaded.state === 'ready') setLastGood(loaded);
   }, [loaded]);
 
-  useEffect(() => {
-    // one-render: keep (realtime) — the live screen polls; nothing is pressed on it.
-    const t = window.setInterval(() => router.refresh(), LIVE_SCREEN_POLL_MS);
-    return () => window.clearInterval(t);
-  }, [router]);
-
   if (loaded.state === 'locked') return <Locked />;
 
   const shown = loaded.state === 'ready' ? loaded : lastGood;
-  const reconnecting = loaded.state === 'down';
+  const reconnecting = unanswered || loaded.state === 'down';
 
   return (
     <main data-keeps-page="day" className="relative h-screen w-screen overflow-hidden bg-black text-[#F5EFE6]" data-testid="live-screen">

@@ -11,7 +11,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readOwnAsk } from '@/lib/own-ask';
+import { ASK_UNREAD, readOwnAsk } from '@/lib/own-ask';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
 
 let db: PGlite;
@@ -100,14 +100,21 @@ test('the shop’s own session reads no booking row — nothing, and no error to
   assert.equal(data, null);
 });
 
+/** The ask as it was read: "it could not be read" is another answer, and fails here. */
+async function askRead(uid: string) {
+  const read = await ask(uid);
+  assert.ok(read !== ASK_UNREAD, 'the ask could not be read');
+  return read;
+}
+
 test('the shop that was asked reads its ask', async () => {
-  const mine = await ask(F.owner);
+  const mine = await askRead(F.owner);
   assert.equal(mine?.marketplace_vendor_id, F.shop);
   assert.equal(mine?.service_id, F.card);
 });
 
 test('a team member assigned to the card reads it; one who is not, does not', async () => {
-  assert.equal((await ask(F.agent))?.service_id, F.card);
+  assert.equal((await askRead(F.agent))?.service_id, F.card);
   assert.equal(await ask(F.idle), null);
 });
 

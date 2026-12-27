@@ -16,6 +16,7 @@ import { NOT_AVAILABLE_COLUMNS, notAvailableShapeOf, notAvailableWindowFilter } 
 import { checkDateAnswer, checkDateWindow, checkDateWindowFor, withBookingWindow, type CheckDateInput, type CheckDateService } from '@/lib/check-a-date';
 import { bookingWindowOf, type BookingWindow } from '@/lib/booking-window';
 import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * check-a-date.server — THE ONE READ BEHIND `/v/[slug]/dates` (owner 2026-10-28 ✅ "index.html approve").
@@ -111,7 +112,7 @@ export const readCheckADate = cache((slug: string): Promise<CheckDateRead> => re
 
 export async function readCheckADateFresh(slug: string, now: Date = new Date()): Promise<CheckDateRead> {
   const admin = createAdminClient();
-  const shopRead = await admin.from('vendor_profiles').select(SHOP_COLS).ilike('business_slug', slug).maybeSingle();
+  const shopRead = await admin.from('vendor_profiles').select(SHOP_COLS).ilike('business_slug', wholeSlug(slug)).maybeSingle();
   if (shopRead.error) {
     logQueryError('readCheckADate.shop', shopRead.error, { slug }, 'graceful_degrade');
     return { kind: 'unreadable' };

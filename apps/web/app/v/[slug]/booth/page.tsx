@@ -30,6 +30,7 @@ import { resolveVendorDisplayName } from '@/lib/vendors';
 import { isTrueNameTier } from '@/lib/vendor-tier-caps';
 import { BoothShowcaseLoader } from './booth-showcase-loader';
 import { envFlagEnabled } from '@/lib/env-flag';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,7 @@ async function fetchBoothVendor(
     .select(
       'vendor_profile_id, business_name, business_slug, services, location_city, logo_url, tier_state, tier_expires_at, public_visibility, verification_state, name_revealed_at, screen_name',
     )
-    .ilike('business_slug', slug)
+    .ilike('business_slug', wholeSlug(slug))
     .maybeSingle();
   if (error) {
     console.error('[booth] supplier read refused', error);

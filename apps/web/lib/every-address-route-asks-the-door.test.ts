@@ -72,6 +72,14 @@ test('1 · the app icon and its file read the event through a reader that asks t
   for (const f of ['app/[slug]/icon/[spec]/route.ts', 'app/[slug]/manifest.webmanifest/route.ts']) assert.match(read(f), /await loadEventIconSource\(slug\)/);
 });
 
+test('1 · the run of show takes the event’s id and asks the same door', () => {
+  const route = read('app/api/live/run-of-show/[eventId]/route.ts');
+  const asked = route.indexOf('await askTheDoorOf({ eventId, visibility, liveMediaPublic: false })');
+  assert.ok(asked > 0 && asked < route.indexOf('rememberedLiveRead(`run-of-show'), 'the door is asked before the lines are read');
+  assert.match(route, /door\.kind === 'unread'\)[^;]*503[^;]*;\s*if \(door\.kind === 'no'\)[^;]*404/);
+  assert.doesNotMatch(route, /verifyActivePass|canViewSlugEvent/, 'no second door beside it');
+});
+
 // ── 2 · the door ─────────────────────────────────────────────────────────────
 
 const world = {

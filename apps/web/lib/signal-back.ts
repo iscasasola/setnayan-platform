@@ -18,9 +18,9 @@ const GIVE_UP_MS = 8_000;
 const LATEST_MS = 20_000;
 /** An answer of ours this recent is the answer: a full room is not asked twice (`ourServerAnswered`). */
 const STILL_GOOD_MS = 10_000;
-/** An answer slower than this comes after a press has already said "Needs internet" (`PRESS_WAIT_MS`)… */
+/** An answer slower than this has kept a press waiting (`PRESS_WAIT_MS`)… */
 const SLOW_MS = 2_000;
-/** …so it counts longer for the next press, or a slow line would say it at every press. */
+/** …so it counts longer for the next press, or a slow line would hold up every press. */
 const SLOW_STILL_GOOD_MS = 60_000;
 
 const waiting = new Set<() => void>();

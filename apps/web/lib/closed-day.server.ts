@@ -3,7 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CLOSED_DAY_COUPLE_MESSAGE, civilDay, isClosedDay, monthOf } from '@/lib/closed-day';
 import { checkDateToday, readShopDateFacts } from '@/lib/check-a-date.server';
-import { readOwnAsk } from '@/lib/own-ask';
+import { ASK_UNREAD, readOwnAsk } from '@/lib/own-ask';
+import { readTwice } from '@/lib/read-twice';
 
 /**
  * 🔒 A DAY THE SUPPLIER CLOSED TAKES NO ASK AND NO YES.
@@ -17,15 +18,15 @@ import { readOwnAsk } from '@/lib/own-ask';
  * (`checkDateAnswer`), never a second reading of the calendar. The rule — closed, not merely full; only blocks the
  * supplier chose; held days — is pure, in `lib/closed-day.ts`.
  *
- * ⚖ FAILS OPEN, LOGGED. A read the couple cannot act on must not block their ask (the same rule as every capacity read
- * in `finalizeVendor`); the deposit-time gate (`acquire_schedule_pools`) still refuses the closed day after.
+ * ⚖ A CALENDAR THAT COULD NOT BE READ (asked twice) is `'unread'`, logged. The couple's ASK goes on: it books nothing (the
+ * same rule as every capacity read in `finalizeVendor`). The supplier's YES books, so it waits for an answer.
  */
 
 export { CLOSED_DAY_COUPLE_MESSAGE };
 
 /**
  * Is `day` closed by the shop for this card? `'closed'` when it is, `null` when it is open, when the day is in the
- * past, when the ask books a time slot (the slot path answers that), or when the calendar could not be read.
+ * past or when the ask books a time slot (the slot path answers that), `'unread'` when the calendar could not be read.
  */
 export async function closedDayRefusal(args: {
   vendorProfileId: string | null | undefined;
@@ -37,7 +38,7 @@ export async function closedDayRefusal(args: {
   slotted?: boolean;
   admin?: SupabaseClient;
   now?: Date;
-}): Promise<'closed' | null> {
+}): Promise<'closed' | 'unread' | null> {
   const day = civilDay(args.day);
   if (!args.vendorProfileId || !day || args.slotted) return null;
   const today = checkDateToday(args.now);
@@ -45,13 +46,15 @@ export async function closedDayRefusal(args: {
 
   const admin = args.admin ?? createAdminClient();
   const span = monthOf(day);
-  const facts = await readShopDateFacts(admin, args.vendorProfileId, { today, from: span.from, to: span.to });
+  const window = { today, from: span.from, to: span.to };
+  let facts = await readShopDateFacts(admin, args.vendorProfileId, window);
+  if (facts.kind !== 'ok') facts = await readShopDateFacts(admin, args.vendorProfileId, window);
   if (facts.kind !== 'ok') {
-    console.error('[closedDayRefusal] the calendar could not be read — not refused here', {
+    console.error('[closedDayRefusal] the calendar could not be read', {
       vendor_profile_id: args.vendorProfileId,
       day,
     });
-    return null;
+    return 'unread';
   }
 
   return isClosedDay(facts, { serviceId: args.serviceId ?? null, day, today }) ? 'closed' : null;
@@ -61,23 +64,22 @@ export async function closedDayRefusal(args: {
  * The supplier's yes (`vendorAgreeToLock`): is the day of THIS ask one the shop closed? The ask is read by
  * `readOwnAsk`, which answers only for the supplier's own ask, so a stranger's id reads nothing and is refused nothing
  * here (the RPC refuses it). Only then is the event's day read on the service role: a fact the supplier's
- * brief already carries for an ask, and it never leaves this function — only `'closed'` or `null` does.
+ * brief already carries for an ask, and it never leaves this function — only `'closed'`, `'unread'` or `null` does.
  */
 export async function closedDayOfAsk(
   supabase: SupabaseClient,
   eventVendorId: string,
   admin: SupabaseClient = createAdminClient(),
-): Promise<'closed' | null> {
+): Promise<'closed' | 'unread' | null> {
   const row = await readOwnAsk(supabase, eventVendorId, admin);
+  if (row === ASK_UNREAD) return 'unread';
   if (!row) return null;
-  const { data: e, error: eErr } = await admin
-    .from('events')
-    .select('event_date, event_date_precision')
-    .eq('event_id', row.event_id)
-    .maybeSingle();
+  const { data: e, error: eErr } = await readTwice(() =>
+    admin.from('events').select('event_date, event_date_precision').eq('event_id', row.event_id).maybeSingle(),
+  );
   if (eErr) {
-    console.error('[closedDayOfAsk] event day unreadable — not refused here', eventVendorId, eErr.message);
-    return null;
+    console.error('[closedDayOfAsk] event day unreadable', eventVendorId, eErr.message);
+    return 'unread';
   }
   const d = e as { event_date?: string | null; event_date_precision?: string | null } | null;
   if (d?.event_date_precision !== 'day') return null;

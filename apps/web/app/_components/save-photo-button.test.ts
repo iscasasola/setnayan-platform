@@ -84,6 +84,13 @@ test('⚠ the WORD survives too — icon-only was explicitly rejected', () => {
   assert.match(CODE, /'Save'/, 'and it must still say Save when idle');
 });
 
+test('a save that did not land says so on the button, for long enough to read it', () => {
+  assert.match(CODE, /state === 'failed' \? 'Not saved'/);
+  assert.match(CODE, /setState\(r === 'failed' \? 'failed' : 'done'\)/);
+  assert.match(CODE, /r === 'failed' \? 4000 : 1500/);
+  assert.match(CODE, /role="alert"/);
+});
+
 test('it still says what it is doing, and confirms when done', () => {
   assert.match(CODE, /'Saving…'/);
   assert.match(CODE, /'Saved'/);

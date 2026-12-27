@@ -1,0 +1,2 @@
+- **A Photo Challenge counts when its photo arrives.** The photo or clip carries the challenge it plays, so it is counted from whichever page sends it, also when the guest has left the camera. Without a signal the card says "It counts when your photo is sent." The photo is kept whatever happens to the challenge.
+- **"Make yours" asks for a signal before it leaves the camera.** Without one it says "Needs internet" and the camera stays open.

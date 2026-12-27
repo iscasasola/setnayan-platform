@@ -89,6 +89,7 @@ import {
 } from '@/lib/vendor-time-slots';
 import {
   acquireSchedulePools,
+  DATE_NOT_CHECKED_NOTHING_RECORDED,
   releaseSchedulePools,
   resolvePoolIdsForService,
   resolvePoolIdsForCategory,
@@ -454,6 +455,7 @@ async function updateVendorStatus(formData: FormData) {
           prevRow.marketplace_vendor_id,
           prevRow.category,
         );
+    if (!poolIds) throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
     if (poolIds.length > 0) {
       const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
       if (acq.status === 'full') {
@@ -475,7 +477,8 @@ async function updateVendorStatus(formData: FormData) {
         );
       }
       if (acq.status === 'error') {
-        throw new Error(acq.message);
+        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (status)', acq.message);
+        throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
       }
       // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
       // no_date/no_pools = degrade open (eventual-consistency doctrine);
@@ -4881,6 +4884,7 @@ export async function recordDeposit(
     const poolIds = ev.service_id
       ? await resolvePoolIdsForService(supabase, ev.marketplace_vendor_id, ev.service_id)
       : await resolvePoolIdsForCategory(supabase, ev.marketplace_vendor_id, ev.category);
+    if (!poolIds) return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
     if (poolIds.length > 0) {
       const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
       if (acq.status === 'full') {
@@ -4905,7 +4909,8 @@ export async function recordDeposit(
         };
       }
       if (acq.status === 'error') {
-        return { status: 'error', message: acq.message };
+        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (payment)', acq.message);
+        return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
       }
       // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
       // no_date/no_pools degrade open; not_authorized can't happen past the
@@ -5194,7 +5199,8 @@ export async function acknowledgeHandover(
         fd.set('vendor_id', eventVendorId);
         fd.set('status', 'delivered');
         await updateVendorStatus(fd);
-      } catch {
+      } catch (e) {
+        console.error('[acknowledgeHandover] the booking was not moved to delivered', eventVendorId, e);
         // Best-effort — a failed status advance never undoes the acknowledge
         // (the receipt is already recorded). The couple can mark delivered
         // manually from the vendor row if needed.

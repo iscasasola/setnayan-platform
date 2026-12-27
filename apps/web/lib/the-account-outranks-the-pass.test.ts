@@ -282,8 +282,6 @@ const MAY_TOUCH_THE_PASS_COOKIES: Record<string, string> = {
   'lib/guest-pass-book.ts': 'defines the pass book cookie name and its wire format',
   'middleware.ts': 'slides the pass’s expiry and swaps the active pass per path — never decides who is looking',
   'app/[slug]/live-pulse/route.ts': 'a change stamp with no name, id or content — the signature is the whole door',
-  'app/api/live/run-of-show/[eventId]/route.ts':
-    "a closed event's run-of-show door, live-pulse's rule — the lines every guest sees alike, nothing about who asks (EV1)",
   'app/[slug]/_lib/latest-announcement.server.ts':
     "the announcement's door: is this a CURRENT pass for this event (signature + seal set, else the DB check); a signed-in viewer goes through readGuestSession itself (EV1)",
   'app/[slug]/_lib/event-door.server.ts':

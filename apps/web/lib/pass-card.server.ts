@@ -493,7 +493,7 @@ export async function eligiblePassCardGuests(
       .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
       .order('last_name', { ascending: true })
       .order('first_name', { ascending: true })
-      .order('guest_id'),
+      .order('id'),
   );
   if (error) {
     logQueryError('pass-card.eligible', error, { event_id: eventId }, 'graceful_degrade');

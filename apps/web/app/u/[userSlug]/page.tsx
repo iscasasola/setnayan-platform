@@ -1,4 +1,5 @@
 import { routes } from '@/lib/routes';
+import { loadFacesEarly } from '@/app/_fonts/early-faces';
 import { shopPath } from '@/lib/shop-address';
 import { ProfileHeader, PROFILE_HEADER_CSS } from '../_components/profile-header';
 import { ShopLink } from '@/app/_components/shop-link';
@@ -152,6 +153,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function AccountProfilePage({ params }: Props) {
+  loadFacesEarly('cormorant');
   const { userSlug } = await params;
   const resolved = await resolvePublicProfile(userSlug);
   // Retired-handle forwarding. The handle field on Profile promises the old

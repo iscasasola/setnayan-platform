@@ -18,11 +18,16 @@ const GIVE_UP_MS = 8_000;
 const LATEST_MS = 20_000;
 /** An answer of ours this recent is the answer: a full room is not asked twice (`ourServerAnswered`). */
 const STILL_GOOD_MS = 10_000;
+/** An answer slower than this comes after a press has already said "Needs internet" (`PRESS_WAIT_MS`)… */
+const SLOW_MS = 2_000;
+/** …so it counts longer for the next press, or a slow line would say it at every press. */
+const SLOW_STILL_GOOD_MS = 60_000;
 
 const waiting = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let asking = false;
 let answeredAt = -Infinity;
+let slowGoodUntil = -Infinity;
 
 /** Calls `go` once, when a request really gets through. Returns the way to stop waiting. */
 export function onSignalBack(go: () => void): () => void {
@@ -126,14 +131,20 @@ export function answeredJustNow(): boolean {
   return Date.now() - answeredAt < STILL_GOOD_MS;
 }
 
+/** May a press go on without asking? Our server just answered, or answered slowly within the last minute and nothing missed since. */
+export function aPressMayGo(): boolean {
+  return answeredJustNow() || Date.now() < slowGoodUntil;
+}
+
 /** Does our server answer, within `ms`? For a press that waits for it. */
 export function ourServerAnswers(ms: number): Promise<boolean> {
-  return answeredJustNow() ? Promise.resolve(true) : within(askHealth().sure, ms);
+  return aPressMayGo() ? Promise.resolve(true) : within(askHealth().sure, ms);
 }
 
 const onMissed = new Set<() => void>();
 /** A request this page made anyway got no answer of ours. */
 export function ourServerMissed(): void {
+  slowGoodUntil = -Infinity;
   for (const go of [...onMissed]) go();
 }
 
@@ -185,14 +196,17 @@ function within(p: Promise<boolean>, ms: number): Promise<boolean> {
 
 /** Our own server answered — not a venue's sign-in page, which answers anything with a page of its own. */
 async function healthAnswers(): Promise<boolean> {
+  const from = Date.now();
   const stop = new AbortController();
   const late = setTimeout(() => stop.abort(), LATEST_MS);
   try {
     const res = await fetch('/health', { cache: 'no-store', signal: stop.signal });
     const ours = res.ok && ((await res.json()) as { ok?: unknown }).ok === true;
+    slowGoodUntil = ours && Date.now() - from > SLOW_MS ? Date.now() + SLOW_STILL_GOOD_MS : -Infinity;
     if (ours) ourServerAnswered();
     return ours;
   } catch {
+    slowGoodUntil = -Infinity;
     return false;
   } finally {
     clearTimeout(late);

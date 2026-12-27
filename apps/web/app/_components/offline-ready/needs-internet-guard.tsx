@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { photosAddedLater, startNeedsInternetGuard, type EventDaysSpan } from '@/lib/needs-internet';
 import { savedCopyOnScreen } from '@/lib/offline-copies';
-import { answeredJustNow, ourServerAnswers, watchSilence } from '@/lib/signal-back';
+import { aPressMayGo, ourServerAnswers, watchSilence } from '@/lib/signal-back';
 
 /**
  * 📶 R15 — NEEDS INTERNET, ON THIS PAGE. Mounted once on the guest Event Hub (`app/[slug]/layout.tsx`) and on the
@@ -27,7 +27,7 @@ export function NeedsInternetGuard({ eventId = null, photosDays = null }: { even
     () =>
       startNeedsInternetGuard(document, window, (words) => toast.info(words), {
         watch: watchSilence,
-        answeredJustNow,
+        answeredJustNow: aPressMayGo,
         answers: ourServerAnswers,
         onCopy: () => savedCopyOnScreen() !== null,
         addLater: () => photosAddedLater(first && last ? { first, last } : null, new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })),

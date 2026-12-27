@@ -47,6 +47,7 @@ import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ShutterIris, type ShutterIrisHandle } from './shutter-iris';
 import { CameraSettingsSheet, type FlashSetting } from './camera-settings-sheet';
 import { AddFromPhoneSheet } from './add-from-phone-sheet';
+import { ADD_PHONE_PHOTOS_PARAM } from '@/lib/after-the-day-adds';
 import { CameraPhotoMoments } from './camera-photo-moments';
 import type { PhotoMomentsConfig } from '@/app/dashboard/[eventId]/website/photo-moments/config';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
@@ -399,6 +400,9 @@ type Props = {
    * "Add from your phone" — are not drawn for a seat (the seat page passes them off).
    */
   seat?: { token: string; geoEnabled: boolean; isAnon?: boolean } | null;
+  /** 👆 "Add photos from your phone" was pressed on the page before, and this camera is still open: its own "Add from your
+   *  phone" opens by itself, as the closed screen's door does (`ADD_PHONE_PHOTOS_PARAM`). */
+  addPhonePressed?: boolean;
   /**
    * 🏆 A seat camera's challenges (live fault 1 Dec 2026), read by the seat page through `fetchSeatChallenges`: drawn
    * as the same pill, as prompts for the next shot. Null on a seat = the board could not be read (no pill, no guess).
@@ -485,6 +489,7 @@ export function PapicGuestCapture({
   remainingUnread = false,
   total: totalAtOpen,
   termsAccepted,
+  addPhonePressed = false,
   needsFaceEnroll = false,
   faceTaggingWish = null,
   canKwento = false,
@@ -1230,7 +1235,14 @@ export function PapicGuestCapture({
   const closeShots = useCallback(() => setShotsOpen(false), []);
   // 📲 Add from your phone (guest upload v2, approved 2026-11-13) — opened from My shots' head; the files join THIS
   // camera's queue (same owner tag, same mark), priced at the upload price by the route.
-  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(addPhonePressed && Boolean(uploadOwner) && !seat);
+  useEffect(() => {
+    if (!addPhonePressed) return;
+    // Spent: a reload, or coming Back to the camera, does not open it again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete(ADD_PHONE_PHOTOS_PARAM);
+    window.history.replaceState(window.history.state, '', url);
+  }, [addPhonePressed]);
   // 🔌 A4-63: never a popup on top of a popup — "Add from your phone" takes the place of My shots.
   const openPhone = useCallback(() => {
     setShotsOpen(false);

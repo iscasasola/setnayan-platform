@@ -157,7 +157,7 @@ export function EditSponsorModal({
 
               <div className="text-xs text-ink/70">
                 <InfoTip label="Their role and side stay as they are." labelAs="span" labelClassName="text-ink/70" align="start">
-                  Moving someone to a different slot means removing them and adding them there.
+                  To change either, remove them and add them again. A principal sponsor’s walk is picked on their card.
                 </InfoTip>
               </div>
 

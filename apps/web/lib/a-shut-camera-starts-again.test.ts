@@ -58,7 +58,8 @@ test('2 · while nothing changed one read ends it: a thousand guests may wait', 
   assert.deepEqual(await readCameraAgain(closed.client, 'e', 'g', 'host'), { again: false });
   assert.deepEqual(closed.reads, ['papic_guest_spend_ceiling']);
   const used = db({ papic_guest_spend_ceiling: 5, papic_guest_ceiling_spend: 5 });
-  assert.deepEqual(await readCameraAgain(used.client, 'e', 'g', 'host'), { again: false });
+  assert.deepEqual(await readCameraAgain(used.client, 'e', 'g', 'host'), { again: false, usedUp: 5 }, 'opened and all used: the camera is told');
+  assert.equal(used.reads.length, 2);
 });
 
 test('2 · a failed read keeps the camera as it is, never opens it', async () => {
@@ -97,6 +98,7 @@ test('4 · the camera asks when online again, on a press and by itself, and send
   const start = cam.slice(cam.indexOf('const startAgain'), cam.indexOf('const checkAgain'));
   assert.match(start, /setPoolEmpty\(count\?\.poolEmpty === true\);/);
   assert.match(start, /setCapReached\(false\);/);
+  assert.match(start, /else if \(answer\.usedUp\) \{\s+setLimit\(\{ total: answer\.usedUp, capApplies: true \}\);\s+setRemaining\(0\);/, 'used up is said as used up, not as "not opened yet"');
   assert.match(start, /papicUploader\(\)\.wake\(\);/);
   assert.doesNotMatch(start + cam.slice(cam.indexOf('const checkAgain'), cam.indexOf('const low =')), /location\.reload|router\.refresh/, 'one small request, no page load');
 });

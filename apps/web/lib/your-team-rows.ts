@@ -130,6 +130,8 @@ export type TeamRow = {
   papersRenewing: boolean;
   /** 🤝 Registered after the event: no payment step, and nothing here is called paid. */
   registeredAfter?: boolean;
+  /** 📦 A line of a booked package: its price and its payment are the main line's. */
+  inPackage?: boolean;
 };
 
 /**
@@ -191,6 +193,7 @@ export function teamRowOf(
       group: 'booked' as const,
       pill: { text: registeredAfter ? BOOK_STATUS_WORKED : BOOK_STATUS_BOOKED, tone: 'ok' as const },
       ...(registeredAfter ? { registeredAfter } : {}),
+      ...(f.partOf ? { inPackage: true } : {}),
     };
     // Their yes, before the first payment is confirmed, is not "Booked ✓" yet (Q10).
     const owed = { ...booked, pill: { text: BOOK_STATUS_PAY, tone: 'warn' as const } };

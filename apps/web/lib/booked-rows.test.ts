@@ -436,3 +436,15 @@ test('🧾 the first-payment pill stands down while the Next line already says t
   // Plain words: what to do, never "buffer".
   assert.doesNotMatch(NEXT_SET_PRICE, /buffer/);
 });
+
+test('a line of a booked package is asked for no price and no payment, and is not counted as one without a price', () => {
+  const partOf = { packageName: 'Garden table', main: { vendorId: 'm', name: 'Lantern Table' } };
+  const view = (part: typeof partOf | null) =>
+    bookedView({ rows: rowsOf([team({ vendorId: 'l', name: 'Lantern Table', depositStep: 'due', partOf: part })]), facts: [fact({ vendorId: 'l', shopId: 's' })], money: ledger({}), now: NOW });
+  const line = view(partOf);
+  assert.deepEqual(line.booked[0]?.next, { kind: 'said', text: 'part of Garden table', needsYou: false });
+  assert.equal(line.booked[0]?.verbs[0]?.key, 'payments');
+  assert.equal(line.unpriced, 0);
+  const alone = view(null);
+  assert.deepEqual([alone.booked[0]?.next.kind, alone.unpriced], ['set_price', 1]);
+});

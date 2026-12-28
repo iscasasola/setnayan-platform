@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { datesBookingsForWire } from '../app/vendor-dashboard/customers/dates-wire';
-import { dayGroupsOf } from './vendor-dates';
 import { readShopDays, type ShopDaysAnswer } from './shop-days-read';
 import { hallsOnDay, holdsAsClosures } from './vendor-halls';
 import { dayAnswerOfGroups, dayGroupsOf, seatsByPool } from './vendor-dates';

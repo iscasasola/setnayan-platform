@@ -40,6 +40,24 @@ function lookUp(sql: string): string {
   return v;
 }
 
+/**
+ * Waits until the controls on screen answer: a page is drawn before React has taken its buttons over, and a press in
+ * between does nothing. A control React never owns must not hold the walk, so the wait ends by itself.
+ */
+async function awake(page: Page): Promise<void> {
+  await page.waitForLoadState('load').catch(() => {});
+  await page
+    .waitForFunction(
+      () => {
+        const shown = [...document.querySelectorAll('button, input:not([type="hidden"]), textarea, [role="switch"]')].filter((el) => el.checkVisibility());
+        return shown.length > 0 && shown.every((el) => Object.keys(el).some((k) => k.startsWith('__reactProps$')));
+      },
+      undefined,
+      { timeout: 10_000 },
+    )
+    .catch(() => {});
+}
+
 test('one whole event, both sides', async ({ browser }) => {
   test.setTimeout(35 * 60_000);
   expect(PASSWORD, 'the workflow hands the password in by env').not.toBe('');
@@ -58,6 +76,11 @@ test('one whole event, both sides', async ({ browser }) => {
 
   const open = async (page: Page, path: string) => {
     await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
+    await awake(page);
+  };
+  const again = async (page: Page) => {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await awake(page);
   };
   const button = (page: Page, name: string | RegExp) =>
     page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name }).filter({ visible: true }).first();
@@ -146,7 +169,8 @@ test('one whole event, both sides', async ({ browser }) => {
   await walk.step(BOOK, 'The couple reads the quote and accepts it', () => couple, async (check) => {
     await open(couple, `${event}/messages/${thread}`);
     await couple.getByRole('link', { name: 'See the quote' }).filter({ visible: true }).first().click();
-    await couple.waitForURL((u) => u.pathname.startsWith('/proposals/'), LONG);
+    // It rises over the chat as a sheet; the address keeps which quote it is.
+    await couple.waitForURL((u) => (u.searchParams.get('panel') ?? u.pathname).startsWith('/proposals/'), LONG);
     await expect(couple.getByText('30,000').filter({ visible: true }).first()).toBeVisible(LONG);
     check('the quote shows ₱30,000');
     await button(couple, 'Accept quote').click();
@@ -179,7 +203,7 @@ test('one whole event, both sides', async ({ browser }) => {
     booking = lookUp(`SELECT vendor_id FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}' AND archived_at IS NULL LIMIT 1`);
   });
   await walk.step(BOOK, 'The couple sees it is booked', () => couple, async (check) => {
-    await couple.reload();
+    await again(couple);
     await expect(couple.getByText(/^Booked/).filter({ visible: true }).first()).toBeVisible(LONG);
     check('their quote now reads Booked');
   });
@@ -207,7 +231,7 @@ test('one whole event, both sides', async ({ browser }) => {
     check('confirmed: nothing is left waiting');
   });
   await walk.step(PAY, 'The couple sees it confirmed', () => couple, async (check) => {
-    await couple.reload();
+    await again(couple);
     await expect(couple.getByText(/Confirmed by/).filter({ visible: true }).first()).toBeVisible(LONG);
     check('their payment reads Confirmed');
   });
@@ -223,7 +247,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await say(supplier, `Yes, one hour early. ${run}`);
   }, [ASK]);
   await walk.step(CHAT, 'The couple reads the answer', () => couple, async (check) => {
-    await couple.reload();
+    await again(couple);
     await expect(couple.getByText(`Yes, one hour early. ${run}`).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the supplier’s answer reached the couple');
   });

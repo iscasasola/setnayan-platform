@@ -72,7 +72,10 @@ test('3 · the price is computed, never typed — on the client and again on the
 test('4 · the extra discount is pesos only; the plan is the shipped resolver from the one default', () => {
   const at = EDITOR.indexOf('id="pkg-extra"');
   assert.ok(at > 0, 'the extra bundle discount field is gone');
-  assert.match(EDITOR.slice(at, at + 900), /inputMode="numeric"/, 'the extra discount takes more than whole pesos');
+  // The shared amount box takes centavos only when it is asked to; without it "2,500.50" is refused.
+  const extra = EDITOR.slice(EDITOR.lastIndexOf('<', at), EDITOR.indexOf('/>', at));
+  assert.match(extra, /^<PesosInput\b/, 'the extra discount no longer uses the shared amount box');
+  assert.doesNotMatch(extra, /\bcentavos\b/, 'the extra discount takes more than whole pesos');
   assert.doesNotMatch(EDITOR, /extra[^\n]{0,60}%/i, 'the extra discount offers a percent — pesos only (owner 9 Nov)');
   assert.match(EDITOR, /resolveBundlePlan\(plan, sums\.newTotalPhp\)/, 'the plan no longer balances against the new total');
   assert.match(EDITOR, /planDraftsOrDefault\(initial\.plan\)/, 'the plan no longer starts from a copy of the default');

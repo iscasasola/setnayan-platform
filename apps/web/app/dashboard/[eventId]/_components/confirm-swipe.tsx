@@ -1,8 +1,9 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
-import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
+import { deleteWithUndo, type CommitResult } from '@/app/_components/undo/delete-with-undo';
 import { useConfirm } from '@/app/_components/confirm-dialog';
 import { UndoToastHost } from '../guests/_components/undo-toast';
 
@@ -29,7 +30,7 @@ export function ConfirmSwipe({
   /** This person only reads the list: a plain row, nothing to swipe to that the server would refuse. */
   readOnly?: boolean;
   /** The server action the old `<ConfirmForm action>` posted to. */
-  action: (fd: FormData) => Promise<unknown>;
+  action: (fd: FormData) => Promise<CommitResult>;
   /** The old form's hidden inputs, name → value. */
   fields: Record<string, string>;
   title: string;
@@ -45,6 +46,7 @@ export function ConfirmSwipe({
   children: ReactNode;
 }) {
   const { confirm, dialog } = useConfirm();
+  const router = useRouter();
   const [gone, setGone] = useState(false);
   if (readOnly) return <li className={className}>{children}</li>;
   if (gone) return <li hidden data-swipe-gone="" />;
@@ -68,8 +70,15 @@ export function ConfirmSwipe({
             commit: async () => {
               const fd = new FormData();
               for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-              await action(fd);
+              const answer = await action(fd);
+              // Refused because something moved since the page was drawn: draw the row as it is now.
+              if (answer && !('ok' in answer && answer.ok)) {
+                // one-render: keep (no-revalidate) — a refused delete saved nothing and revalidated nothing; the row must show what changed.
+                router.refresh();
+              }
+              return answer;
             },
+            sayWhy: true,
           });
           })()
         }

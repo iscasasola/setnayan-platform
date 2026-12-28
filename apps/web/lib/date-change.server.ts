@@ -20,6 +20,7 @@ import {
   type SupplierDateAnswer,
 } from '@/lib/date-change';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import type { SeatNotHeld } from '@/lib/picked-day-seats.server';
 import { routes } from '@/lib/routes';
 
 /**
@@ -461,11 +462,14 @@ export async function afterDateApplied({
   eventId,
   next,
   requestId,
+  notHeld = [],
 }: {
   supabase: Client;
   eventId: string;
   next: { date: string; precision: EventDatePrecision };
   requestId: string | null;
+  /** The bookings whose picked day could not be held (`holdPickedDay`): their shop reads it in this same notice. */
+  notHeld?: SeatNotHeld[];
 }): Promise<void> {
   if (requestId) {
     await safely('applied', async () => {
@@ -491,11 +495,12 @@ export async function afterDateApplied({
     for (const vp of vps) {
       const userId = users.get(vp);
       if (!userId) continue;
+      const words = notHeld.filter((n) => n.shopId === vp).map((n) => n.toShop);
       await emitNotification({
         userId,
         type: 'date_moved',
         title: dateMovedNotice(next.date, next.precision),
-        body: `${who} moved their event to ${dateChangeWhen(next.date, next.precision)}. Your calendar moved with it.`,
+        body: [`${who} moved their event to ${dateChangeWhen(next.date, next.precision)}.`, ...(words.length > 0 ? words : ['Your calendar moved with it.'])].join(' '),
         relatedUrl: routes.vendorDashboard.clients.detail(eventId),
         eventId,
       });

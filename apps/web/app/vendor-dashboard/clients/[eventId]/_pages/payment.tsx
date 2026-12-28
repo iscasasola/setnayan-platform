@@ -177,6 +177,11 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
               <BudgetLegendRight>
                 <Peso value={view.collectPhp} id={`cp-left-${ctx.eventId}`} />
                 {view.collectAtLeast ? '+' : ''} left to collect
+                {view.waitingPhp > 0 ? (
+                  <span className="block font-normal text-ink/70" data-client-payment-waiting="">
+                    {formatPhp(view.waitingPhp)} {view.waitingPhp <= view.collectPhp ? 'of it ' : ''}to confirm
+                  </span>
+                ) : null}
               </BudgetLegendRight>
             )
           }

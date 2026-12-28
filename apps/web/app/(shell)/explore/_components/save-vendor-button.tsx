@@ -6,6 +6,7 @@ import { Bookmark, Check, AlertCircle, ChevronDown, Heart } from 'lucide-react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { pickArrowClass, pickButtonClass } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-place';
+import { createPortal } from 'react-dom';
 import { PeekToast } from '@/app/_components/toast/peek-toast';
 import { favoriteDay } from '@/lib/favorites';
 import { thrownWords } from '@/lib/thrown-words';
@@ -329,9 +330,13 @@ export function SaveVendorButton({
     */}
     {/* A phone has no tooltip: the reason is on the screen — under a button with words, on the toast for an icon. */}
     {state.kind !== 'error' ? null : iconOnly || onPhoto ? (
-      <PeekToast key={state.at} tone="bad" data="save-supplier">
-        {state.message}
-      </PeekToast>
+      /* On <body>: a card in the list is a layer of its own, and the next cards were drawn over the toast. */
+      createPortal(
+        <PeekToast key={state.at} tone="bad" data="save-supplier">
+          {state.message}
+        </PeekToast>,
+        document.body,
+      )
     ) : (
       <p role="alert" className="basis-full text-sm text-danger-900" data-save-supplier-failed="">
         {state.message}

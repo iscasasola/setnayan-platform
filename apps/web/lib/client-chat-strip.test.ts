@@ -90,6 +90,10 @@ test('2 · never a bar, "of ₱0" or "All paid" when no amount was agreed', () =
   assert.equal(all.progress, 1);
   const check = chatStrip({ ...booked, paid: { paidPhp: 9000, agreedPhp: 45000, next: { amountPhp: 9000, dueText: null, check: true, late: false } } })[0]!;
   assert.deepEqual(check.sub, { text: '₱9,000 to confirm', tone: 'needs' }, 'a payment waiting on the supplier is said as theirs to confirm');
+  const two = chatStrip({ ...booked, paid: { paidPhp: 0, agreedPhp: 80000, waitingPhp: 23000, next: { amountPhp: 20000, dueText: null, check: true, late: false } } })[0]!;
+  assert.deepEqual(two.sub, { text: '₱23,000 to confirm', tone: 'needs' }, 'two waiting are one sum, as on the plan row');
+  const beside = chatStrip({ ...booked, paid: { paidPhp: 45000, agreedPhp: 45000, waitingPhp: 2000, next: null } })[0]!;
+  assert.deepEqual(beside.sub, { text: '₱2,000 to confirm', tone: 'needs' }, 'every line is paid and one more waits: never "All paid" over it');
 });
 
 test('3 · before booking: Quote → Deal once the hosts counter; a counter that could not be read is said', () => {

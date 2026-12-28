@@ -94,9 +94,9 @@ export type StartServiceInquiryResult =
    * new words on a conversation already under way); `false` only when the conversation already existed and there was
    * nothing new to say, so the picks were added to it as interests. `listed` = the shop is on the event's Suppliers (an `event_vendors` row
    * this action saw written, or already there). It is never assumed: a refused write leaves it `false`, and a sheet
-   * then does not say "They're on your event's Suppliers now."
+   * then does not say "They're on your event's Suppliers now." `listUnread` = the list could not be read, so no row was written.
    */
-  | { status: 'ok'; threadId: string; eventId: string; isExisting: boolean; listed: boolean; posted: boolean }
+  | { status: 'ok'; threadId: string; eventId: string; isExisting: boolean; listed: boolean; posted: boolean; listUnread?: true }
   /**
    * The thread opened (or resumed) and the interests were recorded, but the
    * message carrying the couple's PACKAGE BUILD did not post.
@@ -751,6 +751,7 @@ export async function startServiceInquiry(input: {
   // and shop (`event_vendors_unique_marketplace_pick_per_event`): a shop already on the event stays where it is.
   // 📨 Whether the shop is on the event's Suppliers — set only by a write (or a row) this action SAW, never assumed.
   let listed = false;
+  let listUnread = false;
   if (keyed) {
     const anchorKey = providedKeys[0] as string;
     try {
@@ -934,6 +935,7 @@ export async function startServiceInquiry(input: {
 
     if (evRowError) {
       // Not known whether the shop is on the event: no row is written, and the answer does not say it is listed.
+      listUnread = true;
       reportEventVendorFault('read', evRowError, null);
     } else if (evRow?.vendor_id) {
       // The row is there, so the shop is on the event's Suppliers whatever the merge below does.
@@ -1081,5 +1083,6 @@ export async function startServiceInquiry(input: {
       message: buildDelivery.message,
     };
   }
-  return { status: 'ok', threadId, eventId, isExisting, listed, posted };
+  const listNote = listUnread ? { listUnread: true as const } : {};
+  return { status: 'ok', ...listNote, threadId, eventId, isExisting, listed, posted };
 }

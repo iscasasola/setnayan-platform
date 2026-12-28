@@ -481,7 +481,7 @@ test('8c · the check is the SHIPPED availability read — no second one — ask
   for (const [what, src] of [['date-fits-booked', fits], ['date-clash.server', server], ['the date finder', read(`${L}details-date-finder.tsx`)]] as const) {
     assert.doesNotMatch(src, /budget|price|cost|php|afford/i, `${what} lets money narrow a date choice`);
   }
-  assert.match(server, /buildScheduleMatrix\(\{ admin, eventDate: date, precision, picks: schedulePicksFromVendors\(booked\) \}, \{ failClosed \}\)/, 'the matrix the date finder and Compare read (fail-closed when Apply asks)');
+  assert.match(server, /buildScheduleMatrix\(\s*\{ admin, eventDate: date, precision, picks: schedulePicksFromVendors\(booked\) \},\s*\{ failClosed, refusedLines: \(days\) => linesRefusedOn\(admin, eventId, booked, days\) \},/, 'one matrix, answered by what the seat will be asked (fail-closed when Apply asks)');
   assert.match(server, /CONFIRMED_VENDOR_STATUSES/, 'only BOOKED suppliers — the set eventDateRefusal governs by');
   assert.match(server, /routes\.dashboard\.vendors\.workspace\(eventId, c\.key\)\}\?tab=chat/, 'Ask … to move or unlock opens that supplier’s own conversation');
   // The date's one door (`updateEventDate`, owner 2026-11-05) asks BEFORE the event is written — and answers with the

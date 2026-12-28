@@ -206,9 +206,12 @@ export function inquiryNotSentLine(reason: BuildNotSentReason, serverMessage?: s
   return `Your message didn’t send. ${said}`;
 }
 
+/** Said under "Sent" when the message went but it could not be read whether the shop is on the event's list. */
+export const LIST_NOT_CHECKED = 'We couldn’t check your suppliers list just now.';
+
 /** What a shop sheet shows after its one send: the Sent step, or a failure note with the couple's words kept. */
 export type InquireSendOutcome =
-  | { sent: true; eventId: string; threadId: string; listed: boolean; posted: boolean }
+  | { sent: true; eventId: string; threadId: string; listed: boolean; posted: boolean; listUnread?: true }
   | { sent: false; note: string };
 
 /**
@@ -218,7 +221,7 @@ export type InquireSendOutcome =
  */
 export function inquireSendOutcome(
   res:
-    | { status: 'ok'; threadId: string; eventId: string; listed: boolean; posted: boolean }
+    | { status: 'ok'; threadId: string; eventId: string; listed: boolean; posted: boolean; listUnread?: boolean }
     | { status: 'ok_build_not_sent'; reason: BuildNotSentReason; message: string }
     | { status: 'not_signed_in' }
     | { status: 'not_secured' }
@@ -228,7 +231,7 @@ export function inquireSendOutcome(
 ): InquireSendOutcome {
   switch (res.status) {
     case 'ok':
-      return { sent: true, eventId: res.eventId, threadId: res.threadId, listed: res.listed === true, posted: res.posted === true };
+      return { sent: true, eventId: res.eventId, threadId: res.threadId, listed: res.listed === true, posted: res.posted === true, ...(res.listUnread && res.posted === true ? { listUnread: true as const } : {}) };
     case 'not_signed_in':
     case 'not_secured':
       return { sent: false, note: signInLine };

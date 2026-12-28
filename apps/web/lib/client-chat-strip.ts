@@ -70,6 +70,8 @@ export type StripInputs = {
     paidPhp: number | null;
     agreedPhp: number | null;
     next: { amountPhp: number; dueText: string | null; check: boolean; late: boolean } | null;
+    /** Everything they logged that waits for this shop (`clientPaymentView`), so this box and the plan row say one sum. */
+    waitingPhp?: number;
   } | null;
   /** 🤝 Booked, registered after the event: nothing is to collect, so the box says that and no figure. */
   notTracked?: boolean;
@@ -108,9 +110,11 @@ function moneyBox(i: StripInputs): StripBox {
     const { paidPhp, agreedPhp, next } = i.paid;
     const sub = next
       ? next.check
-        ? { text: `${i.peso(next.amountPhp)} to confirm`, tone: 'needs' as const }
+        ? { text: `${i.peso(i.paid.waitingPhp || next.amountPhp)} to confirm`, tone: 'needs' as const }
         : { text: `${i.peso(next.amountPhp)} · ${next.dueText ?? 'to collect'}`, tone: next.late ? ('danger' as const) : ('quiet' as const) }
-      : null;
+      : i.paid.waitingPhp
+        ? { text: `${i.peso(i.paid.waitingPhp)} to confirm`, tone: 'needs' as const }
+        : null;
     // 🛑 Never a bar, and never "of ₱0", when no amount was ever agreed — nothing owed is not everything paid.
     if (agreedPhp === null || agreedPhp <= 0) return { key: 'money', label: 'Paid', value: `${i.peso(paidPhp)} received`, tone: 'plain', sub, door: 'payments', failed: false };
     const all = paidPhp >= agreedPhp;

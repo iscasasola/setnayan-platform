@@ -16,7 +16,7 @@ import {
   inquireResumeHref,
   inquireResumeOf,
   inquireRowNote,
-  inquireSendOutcome,
+  inquireSendOutcome, LIST_NOT_CHECKED,
   inquireSendPicks,
   INQUIRY_NOT_SENT,
   NO_SERVICES_LINE,
@@ -95,7 +95,7 @@ export function InquireSheet({
   // 📨 The note is a failure (the send did not land) — drawn in the danger colour, the couple's words kept in the box.
   const [noteFailed, setNoteFailed] = useState(false);
   const [left, setLeft] = useState(0);
-  const [sent, setSent] = useState<{ eventId: string; threadId: string; listed: boolean; posted: boolean } | null>(null);
+  const [sent, setSent] = useState<{ eventId: string; threadId: string; listed: boolean; posted: boolean; listUnread?: true } | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const { openSignIn, panel } = useSignInPanel();
 
@@ -220,7 +220,7 @@ export function InquireSheet({
       // to this step with the reason — the typed words stay in the box (`message` is never cleared on a failure).
       const outcome = inquireSendOutcome(res, 'Sign in to send this — your picks are kept.');
       if (outcome.sent) {
-        setSent({ eventId: outcome.eventId, threadId: outcome.threadId, listed: outcome.listed, posted: outcome.posted });
+        setSent({ eventId: outcome.eventId, threadId: outcome.threadId, listed: outcome.listed, posted: outcome.posted, listUnread: outcome.listUnread });
         setStep('sent');
         // Sent: the ask leaves the address, so a reload does not open it again.
         window.history.replaceState(window.history.state, '', inquireClearedHref(window.location.href));
@@ -273,7 +273,7 @@ export function InquireSheet({
   // 📨 The Sent step's line — each part said only when it happened (see the heading below).
   const sentLine = [
     sent?.posted === false ? `You already have a chat with ${shop.name}. Your picks were added to it.` : `${shop.name} will reply in your chat.`,
-    sent?.listed ? 'They’re on your event’s Suppliers now.' : '',
+    sent?.listed ? 'They’re on your event’s Suppliers now.' : sent?.listUnread ? LIST_NOT_CHECKED : '',
   ]
     .filter(Boolean)
     .join(' ');

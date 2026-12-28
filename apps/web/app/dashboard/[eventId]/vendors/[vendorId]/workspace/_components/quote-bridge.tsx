@@ -28,6 +28,7 @@ import { X, Receipt, Sparkles } from 'lucide-react';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { InfoTip } from '@/app/_components/info-tip';
 import { Sheet } from '@/app/_components/sheet';
+import { refusalWords } from '@/lib/safe-form';
 import { updateVendorCosts } from '../../../actions';
 import { useSaveLoader } from '@/components/sd-loader';
 import { thrownWords } from '@/lib/thrown-words';
@@ -149,7 +150,11 @@ export function QuoteBridge({
     if (food.trim()) form.set('food_allowance_php', food.trim());
     startTransition(async () => {
       try {
-        await save.run(() => updateVendorCosts(form), {
+        const saveCosts = async () => {
+          const refused = refusalWords(await updateVendorCosts(form));
+          if (refused) throw new Error(refused);
+        };
+        await save.run(saveCosts, {
           steps: ['Saving the quote'],
           hint: 'Saving',
         });

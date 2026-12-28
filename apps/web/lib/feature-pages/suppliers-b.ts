@@ -37,13 +37,13 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
     },
     different: {
       en: [
-        'A couple who comes through your one-use Booked code is your own client, and never carries a booking fee.',
+        'A couple who comes through your one-use Booked code is your own client, and never carries a booking fee. Verified shops only.',
         'The Booked code creates the client’s event with you already booked on it, and works once.',
         'Your crew joins an event only after you tap Allow, and the code ends when the event ends.',
         'Every code is free on every plan.',
       ],
       tl: [
-        'Ang couple na dumaan sa isang-gamit na Booked code mo ay sarili mong kliyente, at hindi kailanman may booking fee.',
+        'Ang couple na dumaan sa isang-gamit na Booked code mo ay sarili mong kliyente, at hindi kailanman may booking fee. Para lang sa verified na shops.',
         'Ginagawa ng Booked code ang event ng kliyente na naka-book ka na, at isang beses lang gumagana.',
         'Makakasali lang ang crew mo sa event kapag pinindot mo ang Allow, at natatapos ang code pag tapos na ang event.',
         'Libre ang bawat code sa bawat plan.',
@@ -52,17 +52,17 @@ export const SUPPLIERS_B_FEATURES: readonly FeaturePageEntry[] = [
     worksWith: [
       { slug: 'supplier-calendar', how: { en: 'Check a date opens your free days.', tl: 'Binubuksan ng Check a date ang bakante mong araw.' } },
       { slug: 'supplier-page', how: { en: 'My page opens your supplier page.', tl: 'Binubuksan ng My page ang supplier page mo.' } },
-      { slug: 'supplier-plans', how: { en: 'Clients you bring with your own codes stay free of the booking fee on every plan.', tl: 'Walang booking fee ang kliyenteng dala mo gamit ang sarili mong code, sa bawat plan.' } },
+      { slug: 'supplier-plans', how: { en: 'Clients you bring with your own codes stay free of the booking fee on every plan. Verified shops only.', tl: 'Walang booking fee ang kliyenteng dala mo gamit ang sarili mong code, sa bawat plan. Para lang sa verified na shops.' } },
     ],
     faq: {
       en: [
         { q: 'Are supplier QR codes free?', a: 'Yes. Every code is free on every plan.' },
-        { q: 'Does a client from my own QR code pay a booking fee?', a: 'No. A couple you bring through your own invite, your Booked code or your own link is your own client, and the booking fee never applies.' },
+        { q: 'Does a client from my own QR code pay a booking fee?', a: 'No. A couple you bring through your own invite, your Booked code or your own link is your own client, and the booking fee never applies. Verified shops only.' },
         { q: 'Where do I find my codes?', a: 'Shortlist, Check a date, My page and Reviews are in Shop › Promote. Booked and Crew are in Customers › QR codes.' },
       ],
       tl: [
         { q: 'Libre ba ang QR codes ng supplier?', a: 'Oo. Libre ang bawat code sa bawat plan.' },
-        { q: 'May booking fee ba ang kliyenteng galing sa sarili kong QR code?', a: 'Wala. Ang couple na dala mo sa sarili mong invite, Booked code o link ay sarili mong kliyente, at hindi kailanman may booking fee.' },
+        { q: 'May booking fee ba ang kliyenteng galing sa sarili kong QR code?', a: 'Wala. Ang couple na dala mo sa sarili mong invite, Booked code o link ay sarili mong kliyente, at hindi kailanman may booking fee. Para lang sa verified na shops.' },
         { q: 'Saan ko makikita ang mga code ko?', a: 'Nasa Shop › Promote ang Shortlist, Check a date, My page at Reviews. Nasa Customers › QR codes ang Booked at Crew.' },
       ],
     },

@@ -300,7 +300,7 @@ test('a single supplier’s page offers the way back the shared question gives',
   assert.ok(page.indexOf('if (!hasWayBack || wayBack) return report;') < page.indexOf('<ChangePickButton'), 'offered only when nothing stands in the way');
   const actions = readFileSync('app/dashboard/[eventId]/vendors/actions.ts', 'utf8');
   const revert = actions.slice(actions.indexOf('export async function revertVendorToConsidering('));
-  assert.ok(revert.indexOf('releaseSchedulePools(') > revert.indexOf("status: 'considering',") && revert.indexOf('tellShopBookingCancelled(') < revert.indexOf('UN-ARCHIVE'));
+  assert.ok(revert.indexOf('releaseSchedulePoolsForBooking(') > revert.indexOf("status: 'considering',") && revert.indexOf('tellShopBookingCancelled(') < revert.indexOf('UN-ARCHIVE'));
 });
 
 // SABOTAGE: drop the question from any of these, or ask it after the write → RED.

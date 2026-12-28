@@ -114,6 +114,8 @@ async function windowRefusal(session: GuestSession, admin: Admin, shotAtMs: numb
     const gate = guestCaptureGate({
       earlyAllowed: gateRow.papic_guest_capture_early,
       eventDate: gateRow.event_date,
+      eventDatePrecision: gateRow.event_date_precision,
+      eventEndDate: gateRow.event_end_date,
       windowStart: gateRow.papic_window_start,
       windowEnd: gateRow.papic_window_end,
       nowMs: shotAtMs,

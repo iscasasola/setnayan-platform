@@ -1246,13 +1246,16 @@ export async function loadScheduleTemplate(formData: FormData) {
   }
 
   const eventDate = (ev?.event_date as string | null | undefined) ?? null;
+  // 👁 A template's moments follow the rule of one added by hand: only the hosts and the coordinator show them to guests.
+  const shown = await mayShowToGuests(supabase, user.id, eventId);
+  const forGuests = <T extends { is_public: boolean }>(row: T): T => ({ ...row, is_public: row.is_public && shown });
   if (template.id === FAITH_TEMPLATE_ID) {
     // ⛪ The ceremony's own day: `buildScheduleSeed`'s two passes — the
     // top-level blocks, then each one's parts under the ids just returned.
     const seed = buildScheduleSeed((rites.ceremony_type as SeedCeremonyType | null) ?? null, eventDate, rites);
     const { data: parents, error: parentErr } = await supabase
       .from('event_schedule_blocks')
-      .insert(seed.topLevel.map(({ key: _key, ...row }) => ({ ...row, event_id: eventId, parent_block_id: null })))
+      .insert(seed.topLevel.map(({ key: _key, ...row }) => ({ ...forGuests(row), event_id: eventId, parent_block_id: null })))
       .select('block_id, sort_order');
     if (parentErr) throw new Error(parentErr.message);
     const idOf = (key: string) => {
@@ -1263,7 +1266,7 @@ export async function loadScheduleTemplate(formData: FormData) {
       .buildChildren({ ceremony: idOf('ceremony') ?? '', reception: idOf('reception') ?? '' })
       .flatMap(({ parent_key, ...row }) => {
         const parent = idOf(parent_key);
-        return parent ? [{ ...row, event_id: eventId, parent_block_id: parent }] : [];
+        return parent ? [{ ...forGuests(row), event_id: eventId, parent_block_id: parent }] : [];
       });
     if (children.length > 0) {
       const { error: childErr } = await supabase.from('event_schedule_blocks').insert(children);
@@ -1277,7 +1280,7 @@ export async function loadScheduleTemplate(formData: FormData) {
   const rows = buildTemplateInsertRows(
     template,
     eventDate,
-  ).map((row) => ({ ...row, event_id: eventId }));
+  ).map((row) => ({ ...forGuests(row), event_id: eventId }));
 
   const { error } = await supabase.from('event_schedule_blocks').insert(rows);
   if (error) throw new Error(error.message);

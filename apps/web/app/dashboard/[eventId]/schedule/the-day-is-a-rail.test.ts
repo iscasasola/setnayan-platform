@@ -367,3 +367,10 @@ test('10 · the schedule lab drives the real rail and is dev-only', () => {
   assert.match(client, /from '@\/app\/dashboard\/\[eventId\]\/schedule\/_components\/day-rail'/);
   assert.doesNotMatch(client, /@\/lib\/supabase|createClient/, 'the lab opens no database');
 });
+
+test('3d · a template loaded by a helper starts hidden from guests, as a moment they add does', () => {
+  const load = read('actions.ts').split('export async function loadScheduleTemplate')[1]!;
+  assert.match(load, /const shown = await mayShowToGuests\(supabase, user\.id, eventId\);/);
+  assert.equal((load.match(/\.\.\.forGuests\(row\)/g) ?? []).length, 3, 'the ceremony’s moments, their parts, and a plain template');
+  assert.doesNotMatch(load, /\{ \.\.\.row, event_id/);
+});

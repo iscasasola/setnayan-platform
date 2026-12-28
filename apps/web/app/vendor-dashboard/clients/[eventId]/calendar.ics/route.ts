@@ -1,3 +1,4 @@
+import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
@@ -83,6 +84,12 @@ export async function GET(req: Request, { params }: Params) {
     const { data: brief, error: briefError } = await supabase.rpc('get_vendor_event_brief', {
       p_event_id: eventId,
     });
+    if (briefError?.message === NOT_YOUR_CLIENT) {
+      return new NextResponse('This client wasn’t given to you, so no file was made.', {
+        status: 403,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
     if (briefError) console.error('[calendar.ics] brief refused; writing the whole timeline:', briefError.message);
     const categories = ((brief as { booked_categories?: string[] } | null)?.booked_categories ??
       []) as string[];

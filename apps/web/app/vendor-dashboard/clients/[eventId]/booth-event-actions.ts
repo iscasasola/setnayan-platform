@@ -1,5 +1,6 @@
 'use server';
 
+import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { payPath } from '@/lib/pay-path';
@@ -98,6 +99,7 @@ export async function buyBoothBrandingForEvent(
     p_event_id: eventId,
   });
   const stage = (brief as { stage?: string } | null)?.stage ?? null;
+  if (briefErr?.message === NOT_YOUR_CLIENT) return err('This client wasn’t given to you. Ask the owner or a manager of your shop.');
   if (briefErr || stage !== 'booked') {
     return err('You can brand a booth once the couple has booked you for this event.');
   }

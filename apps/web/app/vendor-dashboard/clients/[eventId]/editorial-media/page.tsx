@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { partReadOutcome } from '@/lib/vendor-part-read';
+import { NOT_YOUR_CLIENT, partReadOutcome } from '@/lib/vendor-part-read';
 import { routes } from '@/lib/routes';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
 import { storyAddsClosedWords, storyAddsOpensWords, storyAddsUntilWords } from '@/lib/story-photo-adds';
@@ -57,6 +57,8 @@ export default async function VendorEditorialMediaPage({
   // back to Clients, as always. A brief that did not answer is SAID, with no event name on the line.
   const { data: brief, error: briefErr } = await supabase.rpc('get_vendor_event_brief', { p_event_id: eventId });
   const briefRead = partReadOutcome(briefErr, brief);
+  // Somebody else's client: the client page says so, and who can open it.
+  if (briefErr?.message === NOT_YOUR_CLIENT && !credited) redirect(`/vendor-dashboard/clients/${eventId}`);
   if (briefRead === 'gate' && !credited) redirect(routes.vendorDashboard.customersList());
   if (briefRead === 'failed') {
     logQueryError('VendorEditorialMedia.brief', briefErr!, { eventId }, 'graceful_degrade');

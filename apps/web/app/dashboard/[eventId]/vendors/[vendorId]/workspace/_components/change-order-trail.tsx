@@ -243,6 +243,10 @@ export function ChangeOrderTrail({
               <p role="alert" className="pb-2 text-[13px] font-medium text-[rgb(var(--color-danger))]">
                 {errorMsg}
               </p>
+            ) : kind === 'removal' && floor ? (
+              <p id="co_floor" className={`pb-2 text-sn-md ${tooLow ? 'font-medium text-[rgb(var(--color-danger))]' : 'text-ink/70'}`}>
+                {tooLow ?? lowestTotalLine(floor, 'hosts')}
+              </p>
             ) : null}
             <EqualRow>
               <ActionButton
@@ -337,12 +341,6 @@ export function ChangeOrderTrail({
               />
             </div>
           </div>
-
-          {kind === 'removal' && floor ? (
-            <p id="co_floor" className={`text-sn-md ${tooLow ? 'font-medium text-[rgb(var(--color-danger))]' : 'text-ink/70'}`}>
-              {tooLow ?? lowestTotalLine(floor, 'hosts')}
-            </p>
-          ) : null}
 
           <div className="space-y-1">
             <label htmlFor="co_desc" className="block text-[13px] font-semibold text-ink">

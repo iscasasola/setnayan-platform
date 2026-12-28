@@ -90,6 +90,7 @@ export function AddMomentSheet({
   dateKey,
   startMin,
   canStage,
+  mayShow,
   nextMoment,
 }: {
   open: boolean;
@@ -100,6 +101,8 @@ export function AddMomentSheet({
   dateKey: string | null;
   startMin: number;
   canStage: boolean;
+  /** May show a moment to guests (`dayMayShowGuests`); without it a new one starts hidden. */
+  mayShow: boolean;
   /** The first moment after the chosen time — for "fits the gap before …". */
   nextMoment: DayMoment | null;
 }) {
@@ -108,7 +111,7 @@ export function AddMomentSheet({
   const [type, setType] = useState<ScheduleBlockType>('custom');
   const [start, setStart] = useState(startMin);
   const [runs, setRuns] = useState(60);
-  const [isPublic, setIsPublic] = useState(true);
+  const [isPublic, setIsPublic] = useState(mayShow);
   const [staged, setStaged] = useState(false);
   const [where, setWhere] = useState('');
   const [date, setDate] = useState(dateKey ?? '');
@@ -122,12 +125,12 @@ export function AddMomentSheet({
     setType('custom');
     setStart(startMin);
     setRuns(60);
-    setIsPublic(true);
+    setIsPublic(mayShow);
     setStaged(false);
     setWhere('');
     setDate(dateKey ?? '');
     setError(null);
-  }, [open, startMin, dateKey]);
+  }, [open, startMin, dateKey, mayShow]);
 
   const fits =
     nextMoment && start + runs <= wallMinutes(nextMoment.start_at)
@@ -266,9 +269,9 @@ export function AddMomentSheet({
           <Switch
             on={isPublic && !staged}
             onChange={setIsPublic}
-            disabled={staged}
+            disabled={staged || !mayShow}
             label="Visible to guests"
-            hint="Shows on the Event Hub"
+            hint={mayShow ? 'Shows on the Event Hub' : 'Starts hidden. The hosts or the coordinator can show it.'}
           />
           {canStage ? (
             <Switch

@@ -9,7 +9,7 @@ import { ensureChecklistSeeded } from '../checklist-actions';
 import { fetchEventViewer, isDelegateWithoutArea, viewerAreaLevel } from '@/lib/event-viewer.server';
 import { NotSharedWithYou } from '../_components/not-shared-with-you';
 import { eventNoun } from '@/lib/event-noun';
-import { applyDelegateAccessWindow } from '@/lib/delegate-access-window.server';
+import { mayAdvance } from '@/lib/run-of-show-advance';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { TimelineReadProblem } from '@/app/_components/timeline-read-problem';
 import { LastSeenCapture } from '@/app/_components/last-seen/last-seen-capture';
@@ -73,7 +73,6 @@ import { parseNoteFlash } from './_components/note-flash';
 import { PreparationAgendaView, preparationLegendWords } from './_components/preparation-agenda';
 import { RunOfShowHeader } from './_components/schedule-lazy';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
-import { resolveAreaLevel, type ModeratorPermissions } from '@/lib/event-moderators';
 // Coordinator P2 — filtered run-of-show. Gated by the Data Privacy board
 // control 'coordinator_run_of_show', NOT by an env var. This comment claimed
 // NEXT_PUBLIC_SCHEDULE_ROS_P2_ENABLED was the gate; nothing reads it. The
@@ -137,7 +136,7 @@ import { readViewAsExtras } from '@/lib/schedule-view-as.server';
 import { readTradeChapters, suggestedChapters } from '@/lib/trade-chapters';
 import { guestsArriveTime } from '@/lib/guests-arrive';
 import type { ViewMoment } from '@/lib/schedule-view-as';
-import type { DayMoment, DayRequest, DayRole } from './_components/day-types';
+import { dayMayShowGuests, type DayMoment, type DayRequest, type DayRole } from './_components/day-types';
 import { scheduleLensFromParam } from './_components/day-types';
 import { MiniTour } from '@/app/_components/mini-tour';
 import {
@@ -150,7 +149,6 @@ import type { CoordinatorBroadcastItem } from '@/lib/coordinator-broadcasts';
 import { eventClockNow } from '@/lib/event-clock.server';
 import { findBookedHost } from '@/lib/booked-host';
 import { startAhead } from '@/lib/start-ahead';
-import { eventDelegateGrantOnce } from '@/lib/event-delegate-once';
 import { fetchEmceeRecipients } from '@/lib/stage-notes-recipients';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { wholeMarchLabel } from '@/lib/schedule-chapters';
@@ -360,22 +358,6 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   const profileRead = startAhead(resolveProfile(eventRow?.event_type ?? 'wedding'));
   const rosEnabledRead = startAhead(isDataPrivacyControlActive('coordinator_run_of_show'));
   const prepEnabledRead = startAhead(isCoordinatorPrepReleaseEnabled());
-  const advRolesRead = startAhead(
-    Promise.all([
-      Promise.resolve(
-        supabase
-          .from('event_members')
-          // `user_id`, not `member_type`: the comment above the advance rule states the rule is ANY event_members row,
-          // and the type was requested and never compared — the shape `host-means-host.test.ts` sweeps for.
-          .select('user_id')
-          .eq('event_id', eventId)
-          .eq('user_id', user.id)
-          .maybeSingle(),
-      ),
-      // The render's one delegate-grant read (lib/event-delegate-once.ts) — `fetchEventViewer` above asked it already.
-      eventDelegateGrantOnce(supabase, eventId, user.id),
-    ]),
-  );
   const announceRead = startAhead(Promise.all([resolveBroadcastAuthority(supabase, eventId, user.id), isCoordinatorP3Enabled()]));
   const hostLookupRead = isTravel ? null : startAhead(findBookedHost(supabase, eventId, 'SchedulePage.hostTool'));
   const apptRead = chatNegotiationEnabled()
@@ -523,28 +505,6 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
         ? 'preparation'
         : 'event-day';
 
-  // Run-of-show advance permission, derived server-side (was hardcoded true —
-  // a view-only delegate admitted by the layout saw the button and got a 42501
-  // from the RPC on tap). Mirrors the widened advance_schedule_block gate
-  // (migration 20270917100000): any event_members row (current_event_ids) OR a
-  // delegate whose permission grid resolves schedule:'edit' (the coordinator
-  // the owner directive admits). Both reads are the caller's own rows (RLS-
-  // safe); errors degrade to "no button", never a crash.
-  // Both reads started above, beside the page's first reads (`advRolesRead`).
-  const [advMemberRes, advDelegateRes] = await advRolesRead;
-  // The access window (owner 2026-09-14): a delegate seven days past the event
-  // is not a coordinator any more. An event_members row is the couple/host and
-  // never expires, which is why it stays the first arm of this `||`.
-  const advDelegatePermissions = await applyDelegateAccessWindow(
-    supabase,
-    eventId,
-    (advDelegateRes.data?.permissions_json ?? null) as ModeratorPermissions | null,
-    Boolean(advMemberRes.data),
-  );
-  const canAdvanceRunOfShow =
-    Boolean(advMemberRes.data) ||
-    resolveAreaLevel(advDelegatePermissions, 'schedule') === 'edit';
-
   // Run-of-show header rows (now/next/±N) off the shared run-state. Top-level
   // blocks only — the header tracks the headline timeline, not sub-parts.
   const runOfShowBlocks: RunOfShowBlock[] = scheduleBlocks
@@ -622,7 +582,14 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
     ? authority.role === 'couple'
       ? 'host'
       : 'coordinator'
-    : 'view';
+    : viewerAreaLevel(viewer, 'schedule') === 'edit'
+      ? 'helper' // the hosts set this helper's Schedule to Edit: they change the day, and never what guests are shown
+      : 'view';
+  // The header's Start / End buttons: the very question the press asks (`mayAdvance`), so none is drawn to be refused.
+  const canAdvanceRunOfShow =
+    authority.canSend || (await mayAdvance({ user: supabase as never, admin: createAdminClient() as never }, user.id, eventId));
+  // A line to the host is written by whoever runs the day or may change its schedule, as its own action asks.
+  const canTellHost = canAdvanceRunOfShow || dayRole === 'helper';
   const canAnnounce = authority.canSend && announceEnabled;
   // `null` = the read was refused — the sheet says so rather than "nothing yet".
   let recentAnnouncements: CoordinatorBroadcastItem[] | null = [];
@@ -663,7 +630,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   if (hostLookupRead) {
     const lookup = await hostLookupRead;
     hasHost = lookup.state !== 'none';
-    if (!hasHost && canAdvanceRunOfShow) {
+    if (!hasHost && canTellHost) {
       hasHost = (await fetchEmceeRecipients(supabase, eventId, createAdminClient())).length > 0;
     }
   }
@@ -815,7 +782,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             canEdit: dayRole !== 'view',
             // Putting a chapter on the invitation is the hosts' and the coordinator's — the people who edit the day
             // here; the door checks again (`mayShowToGuests`).
-            mayInvite: dayRole !== 'view',
+            mayInvite: dayMayShowGuests(dayRole),
             replyCounts,
             viewAs: viewAsExtras
               ? {
@@ -899,7 +866,9 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
       ? 'You can edit'
       : dayRole === 'coordinator'
         ? 'You can edit · coordinator'
-        : 'View only';
+        : dayRole === 'helper'
+          ? 'You can edit · helper'
+          : 'View only';
   const viewNote =
     active === 'preparation'
       ? 'Every dated step still ahead — gathered from your payments, paperwork and supplier meetings, sorted by month. Tap an item to manage it where it lives.'
@@ -994,7 +963,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
           <TellTheHost
             supabase={supabase}
             eventId={eventId}
-            canSend={canAdvanceRunOfShow}
+            canSend={canTellHost}
             flash={noteFlash}
           />
           {/* Emcee script — compiles this timeline + the wedding-party names
@@ -1158,7 +1127,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
                   <TellTheHost
                     supabase={supabase}
                     eventId={eventId}
-                    canSend={canAdvanceRunOfShow}
+                    canSend={canTellHost}
                     flash={noteFlash}
                   />
                 </>

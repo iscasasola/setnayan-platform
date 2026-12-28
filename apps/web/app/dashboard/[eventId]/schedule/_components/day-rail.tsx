@@ -78,7 +78,7 @@ import type {
   DaySupplier,
   DayTemplate,
 } from './day-types';
-import { supplierOnItem } from './day-types';
+import { dayMayShowGuests, supplierOnItem } from './day-types';
 import { DayActionsContext, PHASE_TINT, Eyebrow, PickMenu, Tip, ToolButton, toFormData } from './day-ui';
 import { MomentInspector } from './moment-inspector';
 import { UndoToastHost } from '../../guests/_components/undo-toast';
@@ -202,6 +202,7 @@ export function ScheduleDay({
   hostPanel: ReactNode | null;
 }) {
   const canEdit = role !== 'view';
+  const mayShow = dayMayShowGuests(role);
   const booked = frame === 'line' && inspectorSlot === null;
   /* ⚡ IN THE MAKER EVERY EDIT IS QUIET (`schedule-live.ts`): written with no
      revalidate — so no whole render of the Maker comes back with it — shown on
@@ -411,7 +412,7 @@ export function ScheduleDay({
   }
 
   function toggleEye(m: DayMoment) {
-    if (!canEdit) return;
+    if (!canEdit || (!m.is_public && !mayShow)) return;
     override(m.block_id, { is_public: !m.is_public });
     write([m.block_id], () =>
       toggleBlockVisibility(
@@ -573,7 +574,7 @@ export function ScheduleDay({
         end_at: isoAt(dateKey, input.endMin),
         location: null,
         notes: null,
-        is_public: true,
+        is_public: mayShow,
         parent_block_id: null,
         run_state: 'upcoming',
         staged: false,
@@ -676,6 +677,7 @@ export function ScheduleDay({
         dateKey={sheet?.kind === 'add' ? sheet.dateKey : null}
         startMin={sheet?.kind === 'add' ? sheet.startMin : 14 * 60}
         canStage={canStage}
+        mayShow={mayShow}
         nextMoment={
           sheet?.kind === 'add'
             ? (topLevel
@@ -1421,9 +1423,9 @@ export function ScheduleDay({
                         {!m.staged ? (
                           <button
                             type="button"
-                            aria-label={m.is_public ? 'Shown to guests — tap to hide' : 'Hidden from guests — tap to show'}
-                            title={m.is_public ? 'Shown to guests · tap to hide' : 'Hidden from guests · tap to show'}
-                            disabled={!canEdit}
+                            aria-label={m.is_public ? 'Shown to guests — tap to hide' : canEdit && !mayShow ? 'Hidden from guests — the hosts show it' : 'Hidden from guests — tap to show'}
+                            title={m.is_public ? 'Shown to guests · tap to hide' : canEdit && !mayShow ? 'Hidden from guests · the hosts show it' : 'Hidden from guests · tap to show'}
+                            disabled={!canEdit || (!m.is_public && !mayShow)}
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -1509,6 +1511,7 @@ export function ScheduleDay({
             suppliers={suppliers}
             rosEnabled={rosEnabled}
             canEdit={canEdit}
+            mayShow={mayShow}
             canStage={canStage}
             request={requests.find((r) => r.block_id === selected.block_id) ?? null}
             onClose={() => setSelectedId(null)}

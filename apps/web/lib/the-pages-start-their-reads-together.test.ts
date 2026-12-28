@@ -21,7 +21,6 @@ const CASES: Array<[string, string, string, string]> = [
   ['app/dashboard/[eventId]/schedule/page.tsx', 'profileRead', 'resolveProfile(', 'const profile = await profileRead;'],
   ['app/dashboard/[eventId]/schedule/page.tsx', 'rosEnabledRead', "isDataPrivacyControlActive('coordinator_run_of_show')", 'const rosEnabled = await rosEnabledRead;'],
   ['app/dashboard/[eventId]/schedule/page.tsx', 'prepEnabledRead', 'isCoordinatorPrepReleaseEnabled(', 'const prepEnabled = await prepEnabledRead;'],
-  ['app/dashboard/[eventId]/schedule/page.tsx', 'advRolesRead', ".from('event_members')", 'const [advMemberRes, advDelegateRes] = await advRolesRead;'],
   ['app/dashboard/[eventId]/schedule/page.tsx', 'announceRead', 'resolveBroadcastAuthority(', 'const [authority, announceEnabled] = await announceRead;'],
   ['app/dashboard/[eventId]/schedule/page.tsx', 'hostLookupRead', 'findBookedHost(', 'const lookup = await hostLookupRead;'],
   ['app/dashboard/[eventId]/schedule/page.tsx', 'apptRead', ".from('event_appointments')", 'await apptRead;'],

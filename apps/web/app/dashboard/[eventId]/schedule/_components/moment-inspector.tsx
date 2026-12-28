@@ -55,6 +55,7 @@ export function MomentInspector({
   suppliers,
   rosEnabled,
   canEdit,
+  mayShow = true,
   canStage,
   request,
   onClose,
@@ -76,6 +77,8 @@ export function MomentInspector({
   suppliers: DaySupplier[];
   rosEnabled: boolean;
   canEdit: boolean;
+  /** May turn a moment on for guests (`dayMayShowGuests`). */
+  mayShow?: boolean;
   canStage: boolean;
   /** An open supplier request against this moment, if any. */
   request: DayRequest | null;
@@ -469,9 +472,15 @@ export function MomentInspector({
           <Switch
             on={m.is_public}
             onChange={setPublic}
-            disabled={readOnly}
+            disabled={readOnly || (!m.is_public && !mayShow)}
             label="Visible to guests"
-            hint={m.is_public ? 'Shows on the Event Hub · "happening now" on the day' : 'Hidden — only you and your suppliers see it'}
+            hint={
+              m.is_public
+                ? 'Shows on the Event Hub · "happening now" on the day'
+                : readOnly || mayShow
+                  ? 'Hidden — only you and your suppliers see it'
+                  : 'Hidden from guests. The hosts or the coordinator can show it.'
+            }
           />
         </div>
       )}

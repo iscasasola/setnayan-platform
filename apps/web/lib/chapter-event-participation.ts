@@ -58,7 +58,7 @@ export async function loadLinkableEvents(
   const { data: hosted, error: hostedErr } = await admin
     .from('event_members')
     .select(
-      'event_id, member_type, events:event_id ( display_name, event_date, event_end_date, archived, event_type )',
+      'event_id, member_type, events:event_id ( display_name, event_date, event_date_precision, event_end_date, archived, event_type )',
     )
     .eq('user_id', userId)
     .eq('member_type', 'couple');
@@ -82,7 +82,7 @@ export async function loadLinkableEvents(
     const { data: booked, error: bookedErr } = await admin
       .from('event_vendors')
       .select(
-        'event_id, events:event_id ( display_name, event_date, event_end_date, archived, event_type )',
+        'event_id, events:event_id ( display_name, event_date, event_date_precision, event_end_date, archived, event_type )',
       )
       .in('linked_vendor_profile_id', shopIds);
     if (bookedErr) console.error('[supabase-error] lib/chapter-event-participation.ts · from:event_vendors.select', bookedErr);
@@ -128,12 +128,12 @@ export async function loadLinkableEvents(
  * concluded test needs. They are stripped on the way out — a picker entry has
  * no business teaching a caller how "finished" is decided.
  */
-type Candidate = LinkableEvent & { endDay: string | null; archived: boolean };
+type Candidate = LinkableEvent & { endDay: string | null; precision: string | null; archived: boolean };
 
 /** Concluded = the same question the events board's Finished shelf asks. */
 function hasConcluded(e: Candidate, todayISO: string): boolean {
   return isFinishedEvent(
-    { event_date: e.day, event_end_date: e.endDay, archived: e.archived },
+    { event_date: e.day, event_date_precision: e.precision, event_end_date: e.endDay, archived: e.archived },
     todayISO,
   );
 }
@@ -146,6 +146,7 @@ function entry(row: unknown, tie: EventTie): [string, Candidate] {
         display_name?: string | null;
         event_date?: string | null;
         event_end_date?: string | null;
+        event_date_precision?: string | null;
         archived?: boolean | null;
         event_type?: string | null;
       }
@@ -164,6 +165,7 @@ function entry(row: unknown, tie: EventTie): [string, Candidate] {
       label: `${name || `Your ${kind}`}${dayLabel}${suffix}`,
       tie,
       day,
+      precision: ev?.event_date_precision ?? null,
       endDay: ev?.event_end_date ? ev.event_end_date.slice(0, 10) : null,
       archived: ev?.archived === true,
     },

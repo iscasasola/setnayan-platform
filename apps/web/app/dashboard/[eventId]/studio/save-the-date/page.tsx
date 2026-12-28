@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
 import { toolIsClosed } from '@/lib/part-closed.server';
 import { getCurrentUser } from '@/lib/auth';
@@ -108,7 +109,7 @@ export default async function SaveTheDatePage({ params }: Props) {
   const { data: event, error: eventError } = await supabase
     .from('events')
     .select(
-      'public_id, slug, display_name, event_date, venue_name, venue_address, ceremony_type, secondary_ceremony_type, love_story, monogram_text, monogram_color, monogram_style, monogram_font_key, monogram_frame_key, monogram_custom_svg, monogram_uploaded_svg, monogram_motion_key, monogram_studio_config, role_palette, wax_seal_config, std_reveal_template, std_reveal_effects, std_invitation_launch_date, std_theme, std_film_date, std_film_venue_name, std_film_venue_city, std_film_ceremony_name, std_film_story, std_film_accent_hex, std_background, site_bg_color, invite_theme, std_media, our_photos, site_bg_music_enabled, site_bg_music_r2_key, landing_page_hero_image_url, date_candidates, date_mode, landing_page_visibility, std_launched_at, scheduled_launch_at',
+      'public_id, slug, display_name, event_date, event_date_precision, venue_name, venue_address, ceremony_type, secondary_ceremony_type, love_story, monogram_text, monogram_color, monogram_style, monogram_font_key, monogram_frame_key, monogram_custom_svg, monogram_uploaded_svg, monogram_motion_key, monogram_studio_config, role_palette, wax_seal_config, std_reveal_template, std_reveal_effects, std_invitation_launch_date, std_theme, std_film_date, std_film_venue_name, std_film_venue_city, std_film_ceremony_name, std_film_story, std_film_accent_hex, std_background, site_bg_color, invite_theme, std_media, our_photos, site_bg_music_enabled, site_bg_music_r2_key, landing_page_hero_image_url, date_candidates, date_mode, landing_page_visibility, std_launched_at, scheduled_launch_at',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -349,8 +350,10 @@ export default async function SaveTheDatePage({ params }: Props) {
   const dateCandidates = (rawCandidates as unknown[]).filter(
     (d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d),
   );
-  const dateOptions: string[] = event?.event_date
-    ? [event.event_date.slice(0, 10)]
+  // 📅 Only a month or a year picked is no single option: its stored first day is never offered as the film's date.
+  const knownDay = knownEventDay(event?.event_date, event?.event_date_precision);
+  const dateOptions: string[] = knownDay
+    ? [knownDay]
     : event?.date_mode === 'specific'
       ? Array.from(new Set(dateCandidates))
       : [];
@@ -368,6 +371,7 @@ export default async function SaveTheDatePage({ params }: Props) {
     monogramText: event?.monogram_text,
     monogramSvg: markSvg,
     dateIso: stdDate ?? event?.event_date ?? null,
+    datePrecision: stdDate ? 'day' : event?.event_date_precision,
     launchDateIso: event?.std_invitation_launch_date,
     ceremonyVenue,
     receptionVenue,
@@ -592,7 +596,7 @@ export default async function SaveTheDatePage({ params }: Props) {
         initialAccentDefault={accentDefault}
         isChinese={isChinese}
         displayName={event?.display_name ?? ''}
-        dateIso={event?.event_date ?? null}
+        dateIso={knownDay}
         markSvg={markSvg}
         animatedMonogram={heroMonogram?.animatedMonogram ?? false}
         studioAnim={heroMonogram?.studioAnim}

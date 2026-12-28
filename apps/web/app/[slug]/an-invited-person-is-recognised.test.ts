@@ -361,7 +361,7 @@ test('the countdown and the shelf reduce "now" with the SAME clock', () => {
   const src = read(LAUNCHER);
   assert.match(
     src,
-    /const days = daysUntilEventDay\(event\.event_date, todayISO\);/,
+    /const days = daysUntilEventDay\(day, todayISO\);/,
     'The countdown went back to a helper that reduces "now" with the server ' +
       "clock, while the shelf reduces it in the venue's. Two clocks on one card.",
   );

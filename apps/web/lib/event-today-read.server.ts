@@ -21,6 +21,7 @@
  * Each read keeps its own graceful degrade exactly as the page had it: a refusal is 'unread' / null and the list SAYS
  * so ("Couldn't load …"), never a quiet 0. 🔒 app/dashboard/(launcher)/unihome-is-the-drawing.test.ts (test 7, 8)
  */
+import { knownEventDay } from '@/lib/event-date-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventNeedsFor } from '@/lib/event-needs-read.server';
 import { switchOnRows } from '@/lib/event-needs';
@@ -336,7 +337,7 @@ export function startEventTodayReads(
           show: plans,
           tz: str('timezone'),
           // 📅 F-W2-01: no event date → the schedule's days are placeholders; say the clock only.
-          undated: !str('event_date'),
+          undated: !knownEventDay(str('event_date'), str('event_date_precision')),
         }),
       )
       .catch((): 'unread' => 'unread'),
@@ -465,6 +466,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
   const { iap } = raw.iapGate;
   const { rows: guests, measured: guestsMeasured, stats: guestStats } = raw.guests;
   const isDay = phase === 'dayof';
+  const knownDay = knownEventDay(str('event_date'), str('event_date_precision'));
   const afterActive = phase === 'after';
 
   /* 📍 PAPIC AT A GLANCE (owner "Yes", 2026-10-13): from the tile already read + the row's own window and switch. */
@@ -481,7 +483,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     permitted: canViewPapicCounts,
     tile: raw.papicTile,
     window: { startDate: papicWin.startDate, endIso: papicWin.endIso },
-    eventDate: str('event_date'),
+    eventDate: knownDay,
     papicOn: papicSwitch === undefined ? null : papicIsOn(papicSwitch),
   });
   const papicNudgeVisible = papicNow.moment === 'ready';
@@ -633,7 +635,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
         access: accessAsks,
         mood: moodAsks,
         dateChange,
-        prep: isInPrepWindow(str('event_date'), now) ? { eventDate: str('event_date') } : null,
+        prep: isInPrepWindow(knownDay, now) ? { eventDate: knownDay } : null,
         now: now.getTime(),
       });
   /* 🧭 THE GUIDED FIRST LOGIN'S ROWS (DECISION_LOG 2026-12-07): the wizard's leftovers, the pinned Love Story row and

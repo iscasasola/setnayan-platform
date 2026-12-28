@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { getCurrentUser } from '@/lib/auth';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { notFound } from 'next/navigation';
@@ -91,7 +92,7 @@ export default async function EditorialEditorPage({
   const { data: event, error } = await supabase
     .from('events')
     .select(
-      'event_id, display_name, slug, landing_page_visibility, event_type, event_date, event_end_date, archived, role_palette, moodboard_theme_name, special_message, story_cover_kind, story_cover_ref, landing_page_hero_image_url, monogram_text, monogram_color, venue_name',
+      'event_id, display_name, slug, landing_page_visibility, event_type, event_date, event_date_precision, event_end_date, archived, role_palette, moodboard_theme_name, special_message, story_cover_kind, story_cover_ref, landing_page_hero_image_url, monogram_text, monogram_color, venue_name',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -118,6 +119,7 @@ export default async function EditorialEditorPage({
   */
   const gate = storyGate({
     event_date: (event.event_date as string | null) ?? null,
+    event_date_precision: (event.event_date_precision as string | null) ?? null,
     event_end_date: (event.event_end_date as string | null) ?? null,
     archived: (event.archived as boolean | null) ?? false,
   });
@@ -141,7 +143,7 @@ export default async function EditorialEditorPage({
               <>
                 Yours is{' '}
                 <strong className="font-semibold text-ink">
-                  {formatEventDate(gate.opensAfter)}
+                  {event.event_end_date || knownEventDay(event.event_date as string | null, event.event_date_precision as string | null) ? formatEventDate(gate.opensAfter) : eventDateWords(event.event_date as string | null, event.event_date_precision as string | null)}
                 </strong>
                 .{' '}
               </>
@@ -569,7 +571,7 @@ export default async function EditorialEditorPage({
     }
   }
   const nextOffered = nextCandidates({
-    eventDateISO: (event.event_date as string | null) ?? null,
+    eventDateISO: knownEventDay(event.event_date as string | null, event.event_date_precision as string | null),
     todayISO: manilaTodayISO(),
     roster,
     formatDate: formatEventDate,
@@ -724,7 +726,7 @@ export default async function EditorialEditorPage({
               monogramText={(event.monogram_text as string | null) ?? null}
               monogramColor={(event.monogram_color as string | null) ?? null}
               metaLine={[
-                event.event_date ? formatEventDate(event.event_date as string) : null,
+                eventDateWords(event.event_date as string | null, event.event_date_precision as string | null) || null,
                 (event.venue_name as string | null) ?? null,
               ]
                 .filter(Boolean)

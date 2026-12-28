@@ -13,7 +13,7 @@
  *  · no `onPress` → the status over the box while whispering (E's look: sky tint, sky words, the lock before the word),
  *    with WHO it reaches beside it and the dispute ⓘ (safety review F7).
  *
- * `line` is what sits beside the status chip: who it reaches ("Only you, Jose and your coordinator" · "You and the
+ * `line` is what sits beside the status chip: who it reaches ("Only you, Jose and Liza" · "You and the
  * hosts" · "Only your team"), or — when the read of who is here FAILED — "Couldn't load…", said as a failure and never
  * as "no one" (`lib/a-failed-whisper-read-is-not-nobody.test.ts`). The lock is the 20 Nov drawing's icon before the
  * word (controller, owner delegation 20 Nov, call 5). Private stays sky in dark too (DARK_MODE_STANDARD §2).

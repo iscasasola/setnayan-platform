@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { MANILA_TZ } from '@/lib/manila-clock';
 import Link from 'next/link';
 import type { LoveStoryBlob } from '../../our-story/_components/story-fields';
@@ -96,12 +97,14 @@ export function StoryPanel({
 export function SchedulePeekPanel({
   eventId,
   eventDate,
+  datePrecision,
   venueName,
   venueAddress,
   blocks,
 }: {
   eventId: string;
   eventDate: string | null;
+  datePrecision?: string | null;
   venueName: string | null;
   venueAddress: string | null;
   blocks: Array<{ block_id: string; label: string; start_at: string; location: string | null }>;
@@ -115,7 +118,7 @@ export function SchedulePeekPanel({
         {eventDate ? (
           <div className="flex gap-2">
             <dt className="w-14 shrink-0 font-semibold text-ink/75">When</dt>
-            <dd>{new Date(eventDate).toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: MANILA_TZ })}</dd>
+            <dd>{knownEventDay(eventDate, datePrecision) ? new Date(eventDate).toLocaleDateString('en-PH', { dateStyle: 'long', timeZone: MANILA_TZ }) : eventDateWords(eventDate, datePrecision, 'en-PH')}</dd>
           </div>
         ) : null}
         {venueName || venueAddress ? (

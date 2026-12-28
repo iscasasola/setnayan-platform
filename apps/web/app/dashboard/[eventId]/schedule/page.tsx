@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
 import { ChangeRequestsQueue } from '@/app/_components/change-requests/change-requests-queue';
@@ -611,16 +612,19 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   const isEventDay = clock.theDayOpen;
   const eventDateKey = eventDate ? eventDate.slice(0, 10) : null;
   // 🔢 W4 B4: the ONE days-to-go calculation (`daysToGoCount`) — the same number Home prints.
-  const daysLeft = eventDateKey ? daysToGoCount(eventDate, eventRow?.timezone, Date.now()) : null;
-  const dateLabel = eventDateKey
-    ? new Date(`${eventDateKey}T00:00:00Z`).toLocaleDateString('en-GB', {
+  // 📅 The day the hosts chose. The moments still stand on the stored date; the words and the count do not.
+  const knownDay = knownEventDay(eventDate, eventRow?.event_date_precision);
+  const dateWords = eventDateWords(eventDate, eventRow?.event_date_precision);
+  const daysLeft = knownDay ? daysToGoCount(knownDay, eventRow?.timezone, Date.now()) : null;
+  const dateLabel = knownDay
+    ? new Date(`${knownDay}T00:00:00Z`).toLocaleDateString('en-GB', {
         timeZone: 'UTC',
         weekday: 'short',
         day: 'numeric',
         month: 'short',
         year: 'numeric',
       })
-    : null;
+    : dateWords || null;
 
   // The host / MC tool shows only when a host is booked. Two lookups, UNION:
   // `findBookedHost` is what the segments and questions use, and
@@ -1145,15 +1149,15 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   const topLevelCount = scheduleBlocks.filter((b) => !b.parent_block_id).length;
   /** "Friday 18 December 2026 · 50 days to go" — the page's date line (frame 19); the rest is in its ⓘ. */
   const dateLine = [
-    eventDateKey
-      ? new Date(`${eventDateKey}T00:00:00Z`).toLocaleDateString('en-GB', {
+    knownDay
+      ? new Date(`${knownDay}T00:00:00Z`).toLocaleDateString('en-GB', {
           timeZone: 'UTC',
           weekday: 'long',
           day: 'numeric',
           month: 'long',
           year: 'numeric',
         }).replace(',', '')
-      : 'No date yet',
+      : dateWords || 'No date yet',
     isEventDay ? 'today' : daysLeft !== null && daysLeft > 0 ? `${formatCount(daysLeft)} day${daysLeft === 1 ? '' : 's'} to go` : null,
   ]
     .filter(Boolean)
@@ -1179,7 +1183,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
           data-sn-copy-viewer={user.id}
           data-sn-copy-event={eventId}
           data-sn-copy-path={scheduleCopyPath}
-          data-sn-copy-day={eventDate ?? ''}
+          data-sn-copy-day={knownDay ?? ''}
           data-sn-copy-day-end={eventRow?.event_end_date ?? ''}
         />
       )}

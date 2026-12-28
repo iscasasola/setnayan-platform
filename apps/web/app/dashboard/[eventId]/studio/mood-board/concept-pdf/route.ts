@@ -39,7 +39,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   const { data: event } = await supabase
     .from('events')
     .select(
-      'display_name, slug, event_date, monogram_text, monogram_color, monogram_style, monogram_font_key, monogram_frame_key, monogram_custom_svg, monogram_uploaded_svg, role_palette, style_preferences, logo_wanted, reception_design, moodboard_theme_name, moodboard_theme_description',
+      'display_name, slug, event_date, event_date_precision, monogram_text, monogram_color, monogram_style, monogram_font_key, monogram_frame_key, monogram_custom_svg, monogram_uploaded_svg, role_palette, style_preferences, logo_wanted, reception_design, moodboard_theme_name, moodboard_theme_description',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -165,6 +165,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       display_name: event.display_name,
       slug: event.slug,
       event_date: event.event_date,
+      event_date_precision: event.event_date_precision,
       monogram_text: event.monogram_text,
       monogram_color: event.monogram_color,
       monogram_style: event.monogram_style,

@@ -4,6 +4,7 @@ import { eventRowOnce } from '@/lib/event-row-once';
 import { PLAN_NAME } from '@/lib/plan-buy-doors';
 import { papicCardHref } from '@/lib/papic-home-href';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
+import { knownEventDay } from '@/lib/event-date-words';
 import { venueTimezone } from '@/lib/event-clock.server';
 import { PRINTS_PAGE_SURFACE, isPrintsPageSurface, printsForward, printsForwardHref } from '@/lib/prints-page';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
@@ -1656,11 +1657,11 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
                 ? null
                 : resolveReplyBy({
                     deadline: deadlineNow,
-                    eventDate: printEvent.event_date,
+                    eventDate: knownEventDay(printEvent.event_date, printEvent.event_date_precision),
                   })
             }
             /* The 30-days-before default the field shows while no date of their own is set. */
-            replyByFallback={resolveReplyBy({ deadline: null, eventDate: printEvent.event_date })?.date ?? null}
+            replyByFallback={resolveReplyBy({ deadline: null, eventDate: knownEventDay(printEvent.event_date, printEvent.event_date_precision) })?.date ?? null}
             /* ✍ Typed right here (no link out): the couple's own date and the
                pricing view its one writer (`updatePaxSettings`) posts beside it. */
             replyByOwn={
@@ -1701,7 +1702,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
             solemn={eventWordsFromProfile(detailsProfile).solemn}
             current={rsvpAsk}
             drafted={rsvpAskDrafted}
-            replyBy={deadlineRes.error ? null : resolveReplyBy({ deadline: ownDeadline, eventDate: printEvent.event_date })}
+            replyBy={deadlineRes.error ? null : resolveReplyBy({ deadline: ownDeadline, eventDate: knownEventDay(printEvent.event_date, printEvent.event_date_precision) })}
             replyByOwn={
               deadlineRes.error
                 ? null
@@ -1713,7 +1714,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
                         : 'realtime',
                   }
             }
-            replyByFallback={resolveReplyBy({ deadline: null, eventDate: printEvent.event_date })?.date ?? null}
+            replyByFallback={resolveReplyBy({ deadline: null, eventDate: knownEventDay(printEvent.event_date, printEvent.event_date_precision) })?.date ?? null}
             /* 🎉 When yes's Celebration ▾ — its ◆ marks ask the SAME measured
                Pro the QR look asks (`printPro`); its previews wear the board. */
             celebration={{ ownsPro: ownsPart('motion'), colours: celebrationColours(boardSwatches(printEvent.role_palette)) }}

@@ -941,7 +941,7 @@ export default async function EventLayout({ children, panel, params }: Props) {
                   eventId={eventId}
                   words={homeCoverWords(
                     withPickedDate(
-                      event as { event_type?: string | null; event_date?: string | null; date_candidates?: string[] | null; display_name?: string | null },
+                      event as { event_type?: string | null; event_date?: string | null; event_date_precision?: string | null; date_candidates?: string[] | null; display_name?: string | null },
                     ),
                   )}
                 >

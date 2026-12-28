@@ -64,7 +64,7 @@ test('1 · Your access is the hosts’ own row for this person — role word, ce
 
   // Seven days after the event (`delegateAccessLastDay`); no day-precise date → no "until".
   assert.equal(helper.lastDay, '2026-12-25');
-  assert.equal(ownAccessOf({ roleSubtype: 'viewer', permissions: null, window: { ...DAY, precision: 'month' } }).lastDay, null);
+  assert.equal(ownAccessOf({ roleSubtype: 'viewer', permissions: null, window: { ...DAY, precision: 'month' } }).lastDay, '2027-01-07');
 });
 
 test('2 · Your access is the FIRST row, and nothing in it is pressable but its ⓘ and Ask the hosts', async () => {

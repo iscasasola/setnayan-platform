@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { getSwitcherData } from '@/app/_components/account-switcher/get-switcher-data';
 import { LEFT_EVENT_PARAM } from '@/lib/leave-event';
 import { LeftEventLine } from '@/app/dashboard/(launcher)/_components/left-event-line';
@@ -58,6 +59,7 @@ import {
   splitPlanningShelves,
   boardFinished,
   type EventStance,
+  lastDayOf,
 } from '@/lib/event-board';
 import { fetchUserRoleSummary } from '@/lib/roles';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -386,6 +388,7 @@ async function UnihomeHome({
             isCouple: false,
             eventDate: e.event_date,
             eventEndDate: e.event_end_date ?? null,
+            precision: e.event_date_precision ?? null,
             now: new Date(),
           }),
         });
@@ -396,7 +399,7 @@ async function UnihomeHome({
       story: organiser
         ? {
             href: routes.dashboard.story(e.event_id, 'publish'),
-            open: storyGate({ event_date: e.event_date, event_end_date: e.event_end_date ?? null, archived: e.archived }).open,
+            open: storyGate({ event_date: e.event_date, event_date_precision: e.event_date_precision, event_end_date: e.event_end_date ?? null, archived: e.archived }).open,
           }
         : null,
       canPutAway: organiser,
@@ -424,7 +427,7 @@ async function UnihomeHome({
         phase,
         dateISO: e.event_date?.slice(0, 10) ?? null,
         // 🎉 All keeps it for 30 days after its last day (`celebratedRecently`, owner 19 Dec 2026).
-        recent: phase === 'celebrated' && celebratedRecently(e.event_end_date?.slice(0, 10) || e.event_date?.slice(0, 10), todayISO),
+        recent: phase === 'celebrated' && celebratedRecently(lastDayOf(e), todayISO),
       },
       // 🔢 Q4 "N need you" = the event's OWN Today count (`readEventTodayCount`); absent from the map = not asked
       // (invited, past, put away) → null, nothing drawn.
@@ -469,7 +472,7 @@ async function UnihomeHome({
   // retired full board (simpler My Home, 2 Dec) — the ruling is about Home, not about the board.
   const quietNow = Date.now();
   const quietCopies: QuietCopy[] = invitedEvents
-    .filter((e) => e.slug && offlineSavingOpen(e.event_date ?? null, quietNow, e.event_end_date ?? null))
+    .filter((e) => e.slug && offlineSavingOpen(knownEventDay(e.event_date, e.event_date_precision), quietNow, e.event_end_date ?? null))
     .flatMap((e) => {
       const path = guestMePath(e.slug as string);
       return path
@@ -490,6 +493,7 @@ async function UnihomeHome({
             public_id: e.public_id,
             member_type: e.member_type,
             event_date: e.event_date ?? null,
+            event_date_precision: e.event_date_precision ?? null,
             event_end_date: e.event_end_date ?? null,
             archived: e.archived ?? null,
           }))}
@@ -621,9 +625,11 @@ function deriveEventView(
   // the card read "Tomorrow" ON THE MORNING OF THE WEDDING. Measured under both
   // timezones; correct on a PH laptop, wrong in production. See
   // lib/event-board.daysUntilEventDay.
-  const days = daysUntilEventDay(event.event_date, todayISO);
+  // 📅 A month or a year is said as such and counts down to nothing (lib/event-date-words.ts).
+  const day = knownEventDay(event.event_date, event.event_date_precision);
+  const days = daysUntilEventDay(day, todayISO);
   const place = placeLabel(event);
-  const dateLabel = shortDate(event.event_date);
+  const dateLabel = shortDate(event.event_date, event.event_date_precision);
   // WHEN + WHERE on one line — the date leads, place trails. Never blank: an
   // event with neither reads "Date to be set" so the card is self-explanatory.
   const dateMeta =
@@ -632,7 +638,7 @@ function deriveEventView(
   // finished / status branches.
   // 🔢 "N days to go" is the countdown's own rule (`daysToGo`, Manila — the
   // clock `todayISO` is in): whole days of real time left, never a day more.
-  const left = days != null && days > 1 ? daysToGo(event.event_date, null, Date.now()) : null;
+  const left = days != null && days > 1 ? daysToGo(day, null, Date.now()) : null;
   const countdown =
     days == null
       ? null

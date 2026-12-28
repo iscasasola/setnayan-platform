@@ -38,6 +38,12 @@ too and may not show — a staging artefact. Server reads of the public media bu
 `pg_cron` job off on the copy, and refuses to go on if the chat notify webhook could reach production (its secret
 set while its URL is unset or names setnayan.com). And the seed itself refuses a database that holds real people.
 
+**Stand an event on another day (28 Dec 2026, testing only).** On the copy, any seeded event can be moved to Planning,
+Invitation, the week before, The Day, the morning after or a month after, so a checker need not wait for its date:
+`STAGING=1 STAGING_DB_URL=… pnpm exec tsx scripts/staging/day-jump.ts <event-slug> the_day`. It refuses production, moves
+only that event's own rows, and `planning` puts it back to 120 days before. The free way to walk a whole event is the
+`release-rehearsal` workflow ("One whole event" in its report).
+
 ---
 
 ## 2 · Controller steps — in this order, on the day

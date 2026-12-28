@@ -16,6 +16,7 @@
  *
  * ₱0 marginal cost: everything is drawn from data the couple already created.
  */
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import {
   PDFDocument,
   StandardFonts,
@@ -33,6 +34,8 @@ export type ConceptPdfEvent = {
   display_name: string;
   slug: string | null;
   event_date: string | null;
+  /** A month or a year picked prints as such (lib/event-date-words.ts); not given = the day itself. */
+  event_date_precision?: string | null;
   monogram_text: string | null;
   monogram_color: string | null;
   // Monogram design columns — present when the couple designed a lockup, so the
@@ -185,7 +188,9 @@ export async function buildConceptPdf(input: ConceptPdfInput): Promise<Uint8Arra
   const lockupLabel = event.monogram_text?.trim() || deriveMonogram(event.display_name);
   const lockup = lockupForEvent(event, lockupLabel);
   const names = ascii(event.display_name || 'Your Wedding');
-  const dateStr = formatDate(event.event_date);
+  const dateStr = knownEventDay(event.event_date, event.event_date_precision)
+      ? formatDate(event.event_date)
+      : eventDateWords(event.event_date, event.event_date_precision, 'en-US');
 
   // ---- small text helpers -------------------------------------------------
   const center = (

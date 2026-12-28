@@ -83,3 +83,10 @@ test('presses that are the hosts’ alone are offered to a host', () => {
   assert.match(src('app/dashboard/[eventId]/messages/_components/event-groups.tsx'), /const opener = me === 'host';/);
   assert.match(src('app/dashboard/[eventId]/guests/checkin/_components/checkin-desk.tsx'), /<p role="status" data-desk-looks-only[^>]*>\{closedWhy\}</, 'the door');
 });
+
+test('closing out the day and the nikah details are drawn ready only for a seat whose press is taken', () => {
+  const page = (rel: string) => stripComments(readFileSync(join(process.cwd(), 'app/dashboard/[eventId]', rel), 'utf8'));
+  assert.match(page('clearance/page.tsx'), /<PartControls area=\{null\} say className="mt-6">\s*<ConfirmForm[\s\S]*?<\/ConfirmForm>\s*<\/PartControls>/);
+  assert.match(page('nikah/page.tsx'), /<PartControls area=\{null\} say>\s*<NikahEssentialsCard/);
+  assert.match(page('_components/day-of-mode/grid.tsx'), /<DoorWhenOpen area=\{null\}>\s*<ActionButton[\s\S]*?\/clearance`\}[\s\S]*?<\/DoorWhenOpen>/);
+});

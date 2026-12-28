@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { askGiftLine, askPriceLine } from './ask-facts';
 import type { AgreeGiftBasis } from './agree-gifts';
-import { dayMonth, formatLongDate, knownEventDate, monthDay } from './format-date';
+import { knownEventDate, lastPossibleEventDay } from './event-date-words';
+import { dayMonth, formatLongDate, monthDay } from './format-date';
 import { shortDay } from './supplier-today';
 import { eventChatDate } from './event-chat-title';
 import { clientDateHead } from '../app/vendor-dashboard/customers/clients-show-sort';
@@ -18,7 +19,8 @@ import { QUOTE_REVISION_SELECT, seedQuoteRevision } from './quote-revision-seed'
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('a date is shown only as far as it is known', () => {
-  assert.equal(knownEventDate('2027-01-01', 'year'), '2027');
+  assert.equal(knownEventDate('2027-12-12', 'year'), '2027-12-12', "'year' is only the column's default on a day somebody picked");
+  assert.equal(lastPossibleEventDay('2027-12-12', 'year'), '2027-12-12');
   assert.equal(knownEventDate('2027-08-01', 'month'), '2027-08');
   assert.equal(knownEventDate('2027-08-14', 'day'), '2027-08-14');
   assert.equal(knownEventDate('2027-08-14', undefined), '2027-08-14', 'an unread precision keeps the day');
@@ -35,8 +37,62 @@ test('a client dated only by a year is not filed under a month, nor as gone befo
   assert.equal(clientDateHead('2026-12', '2026-12-28'), 'December');
 });
 
-test('no day is offered as free when only a year or a month is known', () => {
-  assert.match(read('app/vendor-dashboard/messages/[threadId]/page.tsx'), /knownEventDate\(ev\.event_date, ev\.event_date_precision\)\?\.length !== 10\) return null/);
+test("Today: a 'year' row reads and counts as its own day; a month waits until it is over", async () => {
+  const Mod = require('node:module');
+  const load = Mod._load;
+  const booked = (vendor_id: string, event_id: string) => ({ vendor_id, event_id, vendor_name: 'x', status: 'contracted', service_marked_complete_at: null });
+  const event = (event_id: string, event_date: string, event_date_precision: string) => ({ event_id, display_name: event_id, event_date, event_date_precision });
+  const lastMonth = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 7);
+  const thisMonth = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 7);
+  const EVENTS = [event('asks', '2027-12-12', 'year'), event('picked', '2026-01-10', 'year'), event('month-over', `${lastMonth}-01`, 'month'), event('month-open', `${thisMonth}-01`, 'month')];
+  const client = {
+    rpc: async () => ({ data: [], error: null }),
+    from: (table: string) => {
+      const q: unknown = new Proxy({}, {
+        get: (_t, k) =>
+          k === 'then'
+            ? (ok: (v: unknown) => unknown) => Promise.resolve({ data: table === 'events' ? EVENTS : [], error: null, count: 0 }).then(ok)
+            : k === 'maybeSingle' || k === 'single' ? async () => ({ data: null, error: null }) : () => q,
+      });
+      return q;
+    },
+  };
+  const whole = <T,>(rows: T[]) => ({ rows, complete: true, error: null });
+  Mod._load = function (request: string, ...rest: unknown[]) {
+    if (request === 'server-only') return {};
+    const real = load.call(this, request, ...rest);
+    if (/supabase\/admin$/.test(request)) return { ...real, createAdminClient: () => client };
+    if (/lock-handshake-flag$/.test(request)) return { ...real, isLockHandshakeEnabled: () => true };
+    if (/vendor-room-access$/.test(request))
+      return { ...real, fetchVendorRoomEventsDetailed: async () => ({ complete: true, events: [{ eventId: 'other', bookedDate: '2027-12-12', poolId: 'main', createdAt: '2026-12-01T00:00:00Z' }] }) };
+    if (/vendor-overview-desk-reads$/.test(request))
+      return {
+        ...real,
+        readLockAgreementRequests: async () => whole([{ event_id: 'asks', vendor_id: 'ask-row', lock_requested_at: new Date().toISOString(), lock_request_expires_at: new Date(Date.now() + 86_400_000).toISOString() }]),
+        readBookingsAwaitingCompletion: async () => whole(EVENTS.slice(1).map((e) => booked(`row-${e.event_id}`, e.event_id))),
+      };
+    return real;
+  };
+  const { error } = console;
+  console.error = () => {};
+  try {
+    const { fetchVendorOverviewData } = await import('./vendor-overview');
+    const data = await fetchVendorOverviewData(client as never, 'shop', []);
+    const card = (kind: string) => data.whatsNew.filter((c) => c.kind === kind) as unknown as { eventId: string; eventDate: string; createdAt: string }[];
+    assert.equal(card('lock_request')[0]!.eventDate, '2027-12-12');
+    assert.deepEqual(data.askDayHolds, { 'ask-row': ['main'] }, 'what is booked that day is counted');
+    const done = new Map(card('mark_complete').map((c) => [c.eventId, c]));
+    assert.deepEqual([...done.keys()].sort(), ['month-over', 'picked'], 'not on 31 December, and not while the month runs');
+    assert.equal(done.get('picked')!.createdAt.slice(0, 10), '2026-01-10', 'the day after, in Manila');
+    assert.equal(done.get('month-over')!.eventDate, lastMonth);
+  } finally {
+    console.error = error;
+    Mod._load = load;
+  }
+});
+
+test('no day is offered as free when only a month is known', () => {
+  assert.match(read('app/vendor-dashboard/messages/[threadId]/page.tsx'), /!knownEventDay\(ev\.event_date, ev\.event_date_precision\)\) return null/);
 });
 
 const plan = { planMadeAt: '2026-12-01T00:00:00Z', dateMovedAt: '2026-12-20T00:00:00Z', eventDay: '2026-12-26', todayIso: '2026-12-22' };
@@ -55,6 +111,13 @@ test('a due date that stayed while the event moved says so, at that payment only
   assert.equal(isDateMove('2027', '2026-12-26'), true);
   assert.equal(isDateMove('2027', '2027-06-04'), false, 'picking the day inside the year they said is not a move');
   assert.equal(isDateMove(null, '2027-06-04'), false);
+});
+
+test('one rule says when the day is known: the pins and the due date line ask it too', () => {
+  for (const p of ['app/vendor-dashboard/messages/[threadId]/page.tsx', 'app/dashboard/[eventId]/messages/[threadId]/page.tsx', 'lib/plan-date-moved.server.ts']) {
+    assert.match(read(p), /eventDay(?: =|:) knownEventDay\(/, p);
+    assert.doesNotMatch(read(p), /event_date_precision[^\n]*=== 'day'/, p);
+  }
 });
 
 test('both sides draw that line from the same stepper', () => {

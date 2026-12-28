@@ -4,7 +4,8 @@ import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_component
 import { PartPage } from '../../_components/set-two/parts';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { dayMonth, knownEventDate, partDateWords, weekdayDateWithYear } from '@/lib/format-date';
+import { knownEventDate } from '@/lib/event-date-words';
+import { dayMonth, partDateWords, weekdayDateWithYear } from '@/lib/format-date';
 import { bookingFeeAttribution, SETNAYAN_SAVE_SOURCES, SUPPLIER_BROUGHT_SOURCES } from '@/lib/booking-fee-gate';
 import { customerLandingHref } from '../../customers/anchors';
 import { CoupleLogo } from '@/app/_components/couple-logo';

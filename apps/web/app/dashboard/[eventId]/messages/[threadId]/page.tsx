@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -618,7 +619,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       themName: label,
       supplierName: label,
       bookedMoney: booked.bookedMoney,
-      eventDay: day?.event_date_precision === 'day' ? date : null,
+      eventDay: knownEventDay(date, day?.event_date_precision),
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[couple thread] pin facts read failed', e);

@@ -29,7 +29,7 @@ export default async function HelpTopicsPage({ searchParams }: Props) {
   const topics = tilesFor(place.account, topicsForCoverage(helpTopicsFor(HELP_TOPICS, storeShell), place.coverage));
 
   return (
-    <main className="min-h-dvh bg-page pb-24 lg:pb-0">
+    <main className="min-h-dvh pb-24 lg:pb-0">
       <div className="mx-auto w-full max-w-xl px-4 pb-12 pt-3 sm:px-6 sm:pt-6" data-help-topics="" data-help-coverage={place.coverage}>
         <BackButton route="/help/topics" variant="chat" className="-ml-2" />
         <h1 className="mt-2 text-sn-title text-ink">Topics</h1>

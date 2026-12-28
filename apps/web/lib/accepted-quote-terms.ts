@@ -568,6 +568,36 @@ export function decideDepositRecord(args: {
   return { ok: true, insertLedgerRow: true };
 }
 
+/** The booking's saved plan as far as its dates go: its payments in order, null = none to read from, 'unread' = refused. */
+export type AgreedPlanDates = readonly { label: string; due_date: string | null }[] | null | 'unread';
+
+/**
+ * 📅 A BOOKED QUOTE KEEPS THE DUE DATES BOTH SIDES AGREED TO (28 Dec 2026). The plan saved at booking does not move with
+ * the event (`lib/plan-date-moved.ts`), but the quote worked its days out again from the event's new day, so the same
+ * balance read "due Apr 13" on the plan and "due May 1" on the quote card. The plan's day is the one said.
+ *
+ * A payment is the plan's when the name matches, in order. "On booking" has no day to keep, and a payment the plan does
+ * not know (its plan came from the service, not this quote) stays as the quote wrote it. Unread: the terms, with no day.
+ */
+export function withAgreedDueDates(terms: AcceptedQuoteTerms, plan: AgreedPlanDates): AcceptedQuoteTerms {
+  if (plan === null) return terms;
+  if (plan === 'unread') {
+    const schedule = terms.schedule.map((r) => ({ ...r, dueText: installmentDueText(r.due, r.offsetDays, null), dueOn: null, dueOnISO: null }));
+    return { ...terms, schedule };
+  }
+  const left = [...plan];
+  const schedule = terms.schedule.map((r) => {
+    const at = left.findIndex((p) => p.label.trim() === r.label);
+    if (at < 0) return r;
+    const day = left.splice(at, 1)[0]!.due_date?.slice(0, 10) ?? null;
+    if (r.due === 'on_lock' || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day === r.dueOnISO) return r;
+    const words = shortDate(new Date(`${day}T00:00:00Z`));
+    // "14 days before the event" is no longer true of this day: the day alone is said.
+    return { ...r, dueText: words, dueOn: words, dueOnISO: day };
+  });
+  return { ...terms, schedule };
+}
+
 export type NextQuoteInstallment = {
   label: string;
   /** What is still owed on THIS installment, after what is already paid. */

@@ -23,6 +23,8 @@ import {
   acceptedQuoteTerms,
   moneyStep,
   quoteTermsNow,
+  withAgreedDueDates,
+  type AgreedPlanDates,
   type AcceptedQuoteRow,
   type AcceptedQuoteTerms,
   type MoneyStep,
@@ -43,6 +45,8 @@ export type BookedMoney = {
   step: MoneyStep;
   terms: AcceptedQuoteTerms | null;
   termsUnreadable: boolean;
+  /** The due dates both sides agreed to at booking, already in `terms`; for a caller holding terms of its own. */
+  agreedDates: AgreedPlanDates;
   /** `event_vendors.vendor_id` — the booking the actions post against. */
   eventVendorId: string | null;
   /** The booking's deposit markers, for the card that renders them. null = unread. */
@@ -85,7 +89,7 @@ export type BookedMoney = {
   history: PaymentHistory | null;
 };
 
-const NONE = { deposit: null, firstPaymentRowId: null, history: null } as const;
+const NONE = { agreedDates: null, deposit: null, firstPaymentRowId: null, history: null } as const;
 
 const CONFIRMED = new Set<string>(CONFIRMED_VENDOR_STATUSES as readonly string[]);
 
@@ -149,7 +153,7 @@ export async function readBookedMoney(
   const booked = CONFIRMED.has(booking.status ?? '');
   // ⚡ The accepted quote and the ledger each need only the booking — asked together (speed pass 2026-11-14; was one
   // after the other). Each keeps its own refusal branch below, unchanged.
-  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines, dayHeld, now] = await Promise.all([
+  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines, dayHeld, now, agreedDates] = await Promise.all([
     booking.marketplace_vendor_id
       ? db
           .from('vendor_proposals')
@@ -181,6 +185,7 @@ export async function readBookedMoney(
         })
       : false,
     booked && booking.marketplace_vendor_id ? readAgreedNow(db, args.eventId, booking.vendor_id) : null,
+    booked && booking.marketplace_vendor_id ? readAgreedDates(db, args.eventId, booking.vendor_id) : null,
   ]);
   if (quoteRead) {
     const { data: quoteRows, error: quoteErr } = quoteRead;
@@ -189,6 +194,8 @@ export async function readBookedMoney(
       termsUnreadable = true;
     } else {
       terms = acceptedQuoteTerms((quoteRows ?? []) as AcceptedQuoteRow[], args.eventDate ?? null);
+      // 📅 Booked: the days are the plan's, which stayed when the event moved.
+      if (terms) terms = withAgreedDueDates(terms, agreedDates);
     }
   }
 
@@ -256,8 +263,8 @@ export async function readBookedMoney(
     });
 
   return {
-    // Whether it is asked for at all could not be read: nothing is asked.
-    step: totalUnread && terms && (step.kind === 'installment_due' || step.kind === 'installment_not_due_yet' || step.kind === 'paid_in_full') ? { kind: 'unknown' } : step,
+    // Whether it is asked for at all, or when, could not be read: nothing is asked.
+    step: (totalUnread || agreedDates === 'unread') && terms && (step.kind === 'installment_due' || step.kind === 'installment_not_due_yet' || step.kind === 'paid_in_full') ? { kind: 'unknown' } : step,
     history: paymentHistory({
       rowsOrNull: historyRows,
       totalCentavos: totalUnread ? null : (terms?.totalCentavos ?? null),
@@ -267,6 +274,7 @@ export async function readBookedMoney(
     }),
     terms,
     termsUnreadable,
+    agreedDates,
     eventVendorId: booking.vendor_id,
     deposit: {
       recordedAt: booking.deposit_recorded_at,
@@ -280,6 +288,26 @@ export async function readBookedMoney(
     },
     firstPaymentRowId,
   };
+}
+
+/** The saved plan's payments and their days. An estimated plan (nobody agreed to it) has none to keep. */
+async function readAgreedDates(db: SupabaseClient, eventId: string, vendorId: string): Promise<AgreedPlanDates> {
+  const { data, error } = await db
+    .from('event_vendor_payment_plan')
+    .select('instances_json, is_default_seeded')
+    .eq('event_id', eventId)
+    .eq('event_vendor_id', vendorId)
+    .limit(1);
+  if (error) {
+    console.error('[readBookedMoney] the agreed due dates were refused', error.message, { event_id: eventId });
+    return 'unread';
+  }
+  const plan = ((data ?? []) as { instances_json: unknown; is_default_seeded: boolean | null }[])[0];
+  if (!plan || plan.is_default_seeded || !Array.isArray(plan.instances_json)) return null;
+  return (plan.instances_json as { seq?: number; label?: string | null; due_date?: string | null }[])
+    .slice()
+    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
+    .map((i) => ({ label: i.label ?? '', due_date: i.due_date ?? null }));
 }
 
 /** The booking's price and the changes accepted on it. `pricePhp` null = this viewer is not shown it; the quote's stands. */

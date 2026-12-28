@@ -276,6 +276,7 @@ import {
 } from '@/lib/vendor-client-return';
 import {
   acceptedQuoteTerms,
+  withAgreedDueDates,
   firstPaymentSentence,
   pesoFromCentavos,
   supplierFirstPaymentStatus,
@@ -1370,7 +1371,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           sentence: firstPaymentSentenceText,
           status: firstPaymentStatus,
           nextLine: supplierNextLine,
-          laterRows: acceptedTerms.schedule
+          laterRows: withAgreedDueDates(acceptedTerms, supplierMoney?.agreedDates ?? null).schedule
             .filter((r) => !r.isFirstPayment)
             .map((r) => ({ label: r.label, amount: pesoFromCentavos(r.amountCentavos), dueText: r.dueText })),
         }

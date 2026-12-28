@@ -220,6 +220,12 @@ export function ChangeOrderTrail({
         rise
         foot={
           <div className="px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
+            {/* Beside the button that was pressed: at the end of a long form it sat below the fold. */}
+            {errorMsg ? (
+              <p role="alert" className="pb-2 text-[13px] font-medium text-[rgb(var(--color-danger))]">
+                {errorMsg}
+              </p>
+            ) : null}
             <EqualRow>
               <ActionButton
                 tone="neutral"
@@ -321,11 +327,6 @@ export function ChangeOrderTrail({
             />
           </div>
 
-          {errorMsg ? (
-            <p role="alert" className="text-[13px] font-medium text-[rgb(var(--color-danger))]">
-              {errorMsg}
-            </p>
-          ) : null}
         </form>
       </Sheet>
 

@@ -70,7 +70,7 @@ test('4 · Papic: waits for the exact day, says so, and names the picked day', (
   assert.equal(papicWaitsForTheDayWords({}), 'Switches on when you pick the day');
   const card = src('app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings.tsx');
   assert.doesNotMatch(card, /when your date is set/);
-  const sel = /\.select\(\s*'event_type, event_date, papic_window_start[\s\S]*?\)/.exec(card)?.[0] ?? '';
+  const sel = /\.select\(\s*'event_type, event_date, event_date_precision, event_end_date, papic_window_start[\s\S]*?\)/.exec(card)?.[0] ?? '';
   for (const c of ['date_mode', 'date_candidates', 'date_window_start', 'date_window_end', 'event_days']) {
     assert.ok(new RegExp(`\\b${c}\\b`).test(sel), `Papic's read must select ${c}`);
   }

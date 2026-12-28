@@ -7,7 +7,6 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { readGuestSession } from '@/lib/guest-session';
 import { resolveGuestCamera } from '@/lib/papic-limited';
 import { eventPapicGuestAccess } from '@/lib/papic-guest';
-import { newYearThatMayBeTheDay } from '@/lib/event-date-words';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
 import { papicCameraChapter } from '@/lib/papic-chapter.server';
 import { guestGateWords } from '@/lib/papic-guest-gate-words';
@@ -338,12 +337,10 @@ export default async function PapicMyCameraPage({ params }: Props) {
         const words = guestGateWords(gate.state === 'closed' ? 'closed' : 'not_open_yet', gate.eventDay, guest.eventName, gate.opensDay);
         // 📲 The door after the day (owner 20 Dec 2026, 30 days) — the ONE gate; it leads to the closed camera screen,
         // where the guest adds the day's photos from their phone. After the 30 days: no door, and the words say so.
-        // ⏳ A 'year' on 1 January may be a real day (`newYearThatMayBeTheDay`): its door shows after it, as it always has.
-        const asked =
-          gate.state === 'closed' || newYearThatMayBeTheDay(guest.gate.eventDate, guest.gate.eventDatePrecision)
+        const adds =
+          gate.state === 'closed'
             ? afterTheDayAdds({ eventDate: guest.gate.eventDate, eventEndDate: guest.adds.eventEndDate, archived: guest.adds.archived })
             : null;
-        const adds = gate.state === 'closed' || asked?.state === 'open' ? asked : null;
         return (
           <DoorShell
             tone="dead_end"

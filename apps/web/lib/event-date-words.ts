@@ -133,21 +133,10 @@ export function formatEventDateWithPrecision(
  */
 export function knownEventDay(iso: string | null | undefined, precision: string | null | undefined): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  // ⏳ Until the older rows are marked, a 'year' row is its day: no screen writes 'year', it is only the column's default on a
+  // day somebody picked. The database's `known_event_day` says the same. A true year waits for the marking migration.
   if (!m || precision === 'month') return null;
-  // ⏳ Until the older rows are marked: no screen writes a year's stand-in, and older doors saved a PICKED day with the
-  // column's default 'year'. So a 'year' on any day but 1 January is that picked day. This line leaves with the migration.
-  if (precision === 'year' && m[2] === '01' && m[3] === '01') return null;
   return m[0];
-}
-
-/**
- * ⏳ A 'year' ON 1 JANUARY MAY BE A REAL CELEBRATION OF THAT DAY (see `knownEventDay`: older doors kept the default 'year' on a
- * picked day). `knownEventDay` says no day, which is right for words. A DOOR that would refuse or hide something on the
- * day itself asks this too, so that such a day works as it always has. Leaves with the migration.
- */
-export function newYearThatMayBeTheDay(iso: string | null | undefined, precision: string | null | undefined): string | null {
-  const m = /^\d{4}-01-01/.exec(iso ?? '');
-  return m && precision === 'year' ? m[0] : null;
 }
 
 /**

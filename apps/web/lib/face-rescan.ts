@@ -99,7 +99,7 @@ function parseRef(ref: string): { bucket: R2BucketName; key: string } {
 async function dueEvents(admin: Admin, nowMs: number): Promise<string[]> {
   const { data, error } = await admin
     .from('guest_face_enrollments')
-    .select('event_id, events!inner(event_date, event_end_date, papic_window_end)')
+    .select('event_id, events!inner(event_date, event_date_precision, event_end_date, papic_window_end)')
     .is('revoked_at', null)
     .not('face_vector', 'is', null)
     .limit(2000);
@@ -107,10 +107,10 @@ async function dueEvents(admin: Admin, nowMs: number): Promise<string[]> {
   const due = new Set<string>();
   for (const r of (data ?? []) as unknown as Array<{
     event_id: string | null;
-    events: { event_date: string | null; event_end_date: string | null; papic_window_end: string | null } | null;
+    events: { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_window_end: string | null } | null;
   }>) {
     if (!r.event_id || !r.events || due.has(r.event_id)) continue;
-    if (faceRescanWindowOpen({ eventDate: r.events.event_date, eventEndDate: r.events.event_end_date, windowEnd: r.events.papic_window_end }, nowMs)) {
+    if (faceRescanWindowOpen({ eventDate: r.events.event_date, eventDatePrecision: r.events.event_date_precision, eventEndDate: r.events.event_end_date, windowEnd: r.events.papic_window_end }, nowMs)) {
       due.add(r.event_id);
     }
   }

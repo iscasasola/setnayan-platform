@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { NextResponse, after } from 'next/server';
 import { readGuestSession } from '@/lib/guest-session';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -55,14 +56,15 @@ export async function GET(req: Request) {
   const row = data as {
     display_name: string | null;
     event_date: string | null;
+    event_date_precision: string | null;
     event_end_date: string | null;
     archived: boolean | null;
     papic_uploads_open: boolean | null;
     papic_phone_uploads_held: boolean | null;
   };
-  const days = eventDaysOf(row.event_date, row.event_end_date);
+  const days = eventDaysOf(knownEventDay(row.event_date, row.event_date_precision), row.event_end_date);
   // 📅 The ONE gate the capture route refuses by (owner 20 Dec 2026, 30 days after the day — lib/after-the-day-adds.ts).
-  const adds = afterTheDayAdds({ eventDate: row.event_date, eventEndDate: row.event_end_date, archived: row.archived });
+  const adds = afterTheDayAdds({ eventDate: row.event_date, eventDatePrecision: row.event_date_precision, eventEndDate: row.event_end_date, archived: row.archived });
   return json({
     ok: true,
     open: row.papic_uploads_open !== false && days !== null && addsStillTaken(adds),

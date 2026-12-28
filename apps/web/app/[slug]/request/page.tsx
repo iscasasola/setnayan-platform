@@ -59,7 +59,7 @@ export default async function RequestPage({ params, searchParams }: Props) {
     .from('events')
     .select(
       // + the clock's own columns (the LAST day, the venue's coordinates): "is the day over?" is asked of the one clock.
-      `event_id, slug, display_name, event_date_precision, venue_name, ${EVENT_CLOCK_COLUMNS}, ${INVITE_LOOK_COLUMNS}, ${INVITE_MARK_COLUMNS}`,
+      `event_id, slug, display_name, venue_name, ${EVENT_CLOCK_COLUMNS}, ${INVITE_LOOK_COLUMNS}, ${INVITE_MARK_COLUMNS}`,
     )
     .ilike('slug', wholeSlug(slug))
     .maybeSingle();

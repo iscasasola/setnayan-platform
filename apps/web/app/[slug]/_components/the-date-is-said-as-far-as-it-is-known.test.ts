@@ -170,7 +170,8 @@ test('no page of the Event Hub prints the stored day by itself', () => {
 
 test('the reminder letters and the screen on the wall read the precision', () => {
   const letters = read('lib/guest-reminder-emails.ts');
-  assert.match(letters, /event_date_precision, \$\{EVENT_CLOCK_COLUMNS\}/);
+  assert.match(letters, /\$\{EVENT_CLOCK_COLUMNS\}/, 'the clock’s columns carry the precision');
+  assert.match(read('lib/event-clock.ts'), /EVENT_CLOCK_COLUMNS =[^;]*event_date_precision/);
   const one = letters.slice(letters.indexOf('async function remindOneEvent('));
   const stop = one.indexOf('if (!knownEventDay(ev.event_date, ev.event_date_precision)) return null;');
   assert.ok(stop > 0 && stop < one.indexOf('dueMilestone('), 'asked before a milestone is counted');

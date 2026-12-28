@@ -19,6 +19,8 @@
  *
  * PURE — no I/O.
  */
+import { knownEventDay, lastPossibleEventDay } from '@/lib/event-date-words';
+import { eventLastDay } from '@/lib/face-data-retention-core';
 import { manilaTodayISO } from './event-board';
 import { eventDaysOf } from './papic-phone-uploads';
 import { formatPapicDayInWords } from './papic-window';
@@ -50,13 +52,20 @@ function addDays(day: string, n: number): string {
 /** The ONE gate. `todayISO` is Manila's day (defaults to now). */
 export function afterTheDayAdds(opts: {
   eventDate: string | null | undefined;
+  /** `events.event_date_precision` — a month or a year has no last day to count from. */
+  eventDatePrecision: string | null | undefined;
   eventEndDate?: string | null;
   /** `events.archived` — a put-away event has no door. */
   archived?: boolean | null;
   todayISO?: string;
 }): AfterTheDayAdds {
-  const days = eventDaysOf(opts.eventDate, opts.eventEndDate);
-  if (!days) return { state: 'no_date', lastDay: null, closesDay: null };
+  const days = eventDaysOf(knownEventDay(opts.eventDate, opts.eventDatePrecision), opts.eventEndDate);
+  if (!days) {
+    // 📅 A month or a year: the thirty days are counted from the last day it can still be. Until then, as with no date.
+    const last = eventLastDay(lastPossibleEventDay(opts.eventDate, opts.eventDatePrecision), opts.eventEndDate);
+    const over = last !== null && (opts.todayISO ?? manilaTodayISO()) > addDays(last, AFTER_THE_DAY_ADD_DAYS);
+    return { state: over ? 'over' : 'no_date', lastDay: null, closesDay: null };
+  }
   const closesDay = addDays(days.last, AFTER_THE_DAY_ADD_DAYS);
   const base = { lastDay: days.last, closesDay };
   const today = opts.todayISO ?? manilaTodayISO();
@@ -71,7 +80,7 @@ export function addsStillTaken(gate: AfterTheDayAdds): boolean {
 }
 
 /** The columns every caller of {@link afterTheDayAdds} must select. */
-export const AFTER_THE_DAY_ADD_COLUMNS = 'event_date, event_end_date, archived' as const;
+export const AFTER_THE_DAY_ADD_COLUMNS = 'event_date, event_date_precision, event_end_date, archived' as const;
 
 /** The door's own words — one wording for every place it is drawn. */
 export const ADD_PHONE_PHOTOS_LABEL = 'Add photos from your phone';
@@ -105,10 +114,10 @@ export const ADD_PHONE_PHOTOS_OVER_WORDS = 'Photos can no longer be added.';
  * gate again with everything it knows (the couple's adding switch, a blocked guest), and the route enforces.
  */
 export function phoneDoorAfterTheDay(
-  event: { event_date?: string | null; event_end_date?: string | null; archived?: boolean | null },
+  event: { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null; archived?: boolean | null },
   href: string,
   todayISO?: string,
 ): { href: string; untilWords: string } | null {
-  const gate = afterTheDayAdds({ eventDate: event.event_date, eventEndDate: event.event_end_date, archived: event.archived, todayISO });
+  const gate = afterTheDayAdds({ eventDate: event.event_date, eventDatePrecision: event.event_date_precision, eventEndDate: event.event_end_date, archived: event.archived, todayISO });
   return gate.state === 'open' ? { href, untilWords: addPhonePhotosUntilWords(gate) } : null;
 }

@@ -51,6 +51,7 @@ test('a pin moves the arrival door with the page', () => {
   const base = {
     profile: WEDDING_PROFILE,
     eventDate: farOut,
+    datePrecision: 'day',
     eventEndDate: null,
     invitationLaunchDate: null,
     venueTz: 'Asia/Manila',

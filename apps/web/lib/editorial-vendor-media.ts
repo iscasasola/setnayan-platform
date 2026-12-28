@@ -166,7 +166,7 @@ async function bookedEligibility(
     if (eventError) logQueryError('getEditorialEligibility.event', eventError, { eventId }, 'graceful_degrade');
     return { ...none, unread: true };
   }
-  const event = eventRow as { event_date: string | null; event_end_date: string | null; archived: boolean | null };
+  const event = eventRow as { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; archived: boolean | null };
   const eventDate = event.event_date;
 
   // No database gate sits behind this one, so a refused read answers "couldn't read", never "confirmed".
@@ -175,7 +175,7 @@ async function bookedEligibility(
   const completionConfirmed = isReviewable(withPart[0]!, eventDate);
 
   const isDisputed = match.completion_status === 'disputed';
-  const gate = afterTheDayAdds({ eventDate, eventEndDate: event.event_end_date, archived: event.archived });
+  const gate = afterTheDayAdds({ eventDate, eventDatePrecision: event.event_date_precision, eventEndDate: event.event_end_date, archived: event.archived });
 
   return {
     isRecommendedPick: true,
@@ -210,9 +210,9 @@ async function acceptedCreditOf(
     logQueryError('acceptedCreditOf', error, { eventId }, 'graceful_degrade');
     return { creditId: null, gate: null, unread: true };
   }
-  const row = data as unknown as { credit_id: string; events: { event_date: string | null; event_end_date: string | null; archived: boolean | null } | null } | null;
+  const row = data as unknown as { credit_id: string; events: { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; archived: boolean | null } | null } | null;
   if (!row?.events) return { creditId: null, gate: null, unread: false };
-  return { creditId: row.credit_id, gate: afterTheDayAdds({ eventDate: row.events.event_date, eventEndDate: row.events.event_end_date, archived: row.events.archived }), unread: false };
+  return { creditId: row.credit_id, gate: afterTheDayAdds({ eventDate: row.events.event_date, eventDatePrecision: row.events.event_date_precision, eventEndDate: row.events.event_end_date, archived: row.events.archived }), unread: false };
 }
 
 /**

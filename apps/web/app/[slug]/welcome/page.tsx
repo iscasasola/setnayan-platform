@@ -93,7 +93,7 @@ export default async function WelcomePage({ params, searchParams }: Props) {
       .from('events')
       .select(
         // + the clock's own columns: after the day this door asks no meal and promises no door (round 3, 20 Dec 2026).
-        `event_id, display_name, slug, event_type, event_date_precision, rsvp_ask_config, guest_count_locked_at, guest_list_edit_deadline, ${EVENT_CLOCK_COLUMNS}, ${QR_LOOK_COLUMNS}`,
+        `event_id, display_name, slug, event_type, rsvp_ask_config, guest_count_locked_at, guest_list_edit_deadline, ${EVENT_CLOCK_COLUMNS}, ${QR_LOOK_COLUMNS}`,
       )
       .ilike('slug', wholeSlug(slug))
       .maybeSingle(),

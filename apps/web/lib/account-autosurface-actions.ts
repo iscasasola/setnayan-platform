@@ -1,5 +1,6 @@
 'use server';
 
+import { knownEventDay } from '@/lib/event-date-words';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -100,18 +101,20 @@ async function leaveThisEvent(eventId: string, userId: string, note: string | nu
   const ev = eventRes.data as unknown as {
     slug: string | null;
     event_date: string | null;
+    event_date_precision: string | null;
     event_end_date: string | null;
     venue_latitude: number | null;
     venue_longitude: number | null;
   };
   const tz = eventTimezoneFromCoords(ev.venue_latitude, ev.venue_longitude);
+  const day = knownEventDay(ev.event_date, ev.event_date_precision);
   const offered = leaveIsOffered({
     signedIn: true,
     ownSeat: seatRead.seat !== null,
     // Anybody on the event's team, whatever their seat opens.
     isHost: standing !== null,
     canvas: false,
-    dayOpensMs: ev.event_date ? theDayWindow(ev.event_date, tz, ev.event_end_date).opensMs : Number.NaN,
+    dayOpensMs: day ? theDayWindow(day, tz, ev.event_end_date).opensMs : Number.NaN,
     nowMs: Date.now(),
   });
   if (!offered || !seatRead.seat) throw new Error('leave refused');

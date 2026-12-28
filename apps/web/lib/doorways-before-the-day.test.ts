@@ -312,7 +312,7 @@ test('the personal token reaches the 3D room from the guest tier', () => {
 test('the event date reaches the notice resolver', () => {
   // Without it, `inactive` cannot tell "months before" from "the week after"
   // and the notice returns after the wedding.
-  assert.match(BODY, /eventDate: event\.event_date,/);
+  assert.match(BODY, /eventDate: knownEventDay\(event\.event_date, event\.event_date_precision\),/);
 });
 
 test('the notice is suppressed by the player the OTHER tier renders', () => {

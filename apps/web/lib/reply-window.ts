@@ -42,8 +42,9 @@
  *
  * Pure: `now` and the zone are handed in, so every branch runs under a test.
  */
+import { knownEventDay } from './event-date-words';
 import { withPickedDate } from './event-anchor';
-import { getLifecyclePhase, isWebsitePhasesEnabled, manualLaunchPhase } from './invitation-widgets';
+import { eventIsOver, getLifecyclePhase, isWebsitePhasesEnabled, manualLaunchPhase } from './invitation-widgets';
 import { invitationOpensOn, venueDayOf, ymdOf } from './invitation-opens-on';
 import { sanitizeRsvpAskConfig, type RepliesClose, type RepliesOpen } from './rsvp-ask';
 import { surfaceEnabled, type EventTypeProfile } from './event-type-profile';
@@ -84,6 +85,8 @@ export const OPEN_REPLY_WINDOW: ReplyWindow = { state: 'open', reason: 'open', o
 /** The event facts the window reads — every one a plain column of `public.events`. */
 export type ReplyWindowEvent = {
   event_date: string | null;
+  /** A month or a year closes the replies only after its last day, and no opening day is promised from it. */
+  event_date_precision?: string | null;
   event_end_date?: string | null;
   launch_mode?: string | null;
   manual_phase?: string | null;
@@ -98,7 +101,7 @@ export type ReplyWindowEvent = {
 
 /** The columns `ReplyWindowEvent` names, for a select that must carry them (the zone comes from the venue). */
 export const REPLY_WINDOW_EVENT_COLUMNS =
-  'event_type, event_date, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, guest_list_edit_deadline, rsvp_ask_config, venue_latitude, venue_longitude, date_candidates' as const;
+  'event_type, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, guest_list_edit_deadline, rsvp_ask_config, venue_latitude, venue_longitude, date_candidates' as const;
 
 /** What of the event's TYPE the window needs: does it have a Save the Date face, and is it solemn. */
 export type ReplyFace = { phasesEnabled: boolean; solemn: boolean };
@@ -134,7 +137,7 @@ function invitationStage(event: ReplyWindowEvent, nowMs: number, tz: string | un
   const pinned = face.phasesEnabled ? manualLaunchPhase(event.launch_mode, event.manual_phase) : null;
   const phase = solemnAdjustedPhase(
     pinned ??
-      getLifecyclePhase(dayOf(event.event_date), tz, dayOf(event.event_end_date), nowMs, dayOf(event.std_invitation_launch_date)),
+      getLifecyclePhase(dayOf(event.event_date), tz, dayOf(event.event_end_date), nowMs, dayOf(event.std_invitation_launch_date), null, event.event_date_precision),
     face.solemn,
   );
   if (phase === 'event' || phase === 'editorial') return 'after';
@@ -158,7 +161,7 @@ export function replyWindow(eventIn: ReplyWindowEvent, now: Date | number, tz: s
   const pick = readRepliesWindow(event.rsvp_ask_config);
   const stage = invitationStage(event, nowMs, zone, face);
   const pinnedBefore = face.phasesEnabled && manualLaunchPhase(event.launch_mode, event.manual_phase) === 'save_the_date';
-  const invitationDay = pinnedBefore ? null : invitationOpensOn(event.event_date, event.std_invitation_launch_date);
+  const invitationDay = pinnedBefore ? null : invitationOpensOn(knownEventDay(event.event_date, event.event_date_precision), event.std_invitation_launch_date);
 
   if (pick.open === 'closed') return { state: 'closed', reason: 'closed_by_couple', opensOn: null, closesOn: null };
   /* 🚪 THE DAY IS OVER (guest walk, 20 Dec 2026). The couple's pin stands after the day (owner 20 Dec 2026: "we need
@@ -166,9 +169,10 @@ export function replyWindow(eventIn: ReplyWindowEvent, now: Date | number, tz: s
      the morning after the wedding a guest could still send "I'm coming". A reply to a day that has happened is not a
      reply: closed, whatever the pin and whatever "Now" says — asked BEFORE the page's face, so every door says the
      one sentence ("Replies have closed.") whether the page wears the story or a pinned Invitation. Asked of the DATE alone
-     (`getLifecyclePhase` — the one "has it happened?", 06:00 the morning after the last day, at the venue). The
+     (`eventIsOver` — the one "has it happened?", 06:00 the morning after the last day, at the venue). The
      couple's own edits on the Guest list never ask this window. */
-  if (getLifecyclePhase(dayOf(event.event_date), zone, dayOf(event.event_end_date), nowMs, dayOf(event.std_invitation_launch_date)) === 'editorial') {
+  // 📅 With a month or a year picked, "over" is the last day it can still be: never early, never open for good.
+  if (eventIsOver(event, zone, nowMs)) {
     return { state: 'closed', reason: 'after_the_day', opensOn: null, closesOn: null };
   }
   if (stage === 'after') return { state: 'closed', reason: 'the_day', opensOn: null, closesOn: null };

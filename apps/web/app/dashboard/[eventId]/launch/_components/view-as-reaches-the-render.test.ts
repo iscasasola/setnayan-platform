@@ -58,6 +58,7 @@ async function paint(opts: {
   const read = {
     measured: true,
     eventDate: '2026-12-12',
+    datePrecision: 'day',
     eventEndDate: null,
     clearedAt: null,
     timezone: MNL,

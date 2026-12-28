@@ -12,7 +12,7 @@ import { storyAdds, storyAddsClosedWords, storyAddsOpensWords, storyAddsRefusal,
 
 const NOW = Date.parse('2027-01-05T00:00:00+08:00');
 const gate = (todayISO: string, o: { end?: string; date?: string | null; archived?: boolean } = {}) =>
-  afterTheDayAdds({ eventDate: o.date === undefined ? '2026-12-18' : o.date, eventEndDate: o.end, archived: o.archived, todayISO });
+  afterTheDayAdds({ eventDate: o.date === undefined ? '2026-12-18' : o.date, eventDatePrecision: 'day', eventEndDate: o.end, archived: o.archived, todayISO });
 const ask = (g: ReturnType<typeof gate>, o: Partial<{ booked: boolean; confirmed: boolean; disputed: boolean }> = {}) =>
   storyAdds({ gate: g, booked: true, confirmed: false, disputed: false, ...o });
 

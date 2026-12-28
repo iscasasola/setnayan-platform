@@ -151,17 +151,17 @@ test('R1 · the one gate asks eventPapicGuestActive, and every asking surface re
 test('R4 · Papic closes 12 h after the last Manila day — or at a later stored window end', async () => {
   const { papicCloseMs, papicHasClosed } = await import('./face-selfie-lifetime');
   const close = Date.parse('2026-12-21T11:59:59+08:00');
-  assert.equal(papicCloseMs({ eventDate: '2026-12-20', eventEndDate: null }), close);
-  assert.equal(papicHasClosed({ eventDate: '2026-12-20', eventEndDate: null }, close - 1000), false, 'erased before Papic closed');
-  assert.equal(papicHasClosed({ eventDate: '2026-12-20', eventEndDate: null }, close + 1000), true, 'still held after Papic closed');
+  assert.equal(papicCloseMs({ eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null }), close);
+  assert.equal(papicHasClosed({ eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null }, close - 1000), false, 'erased before Papic closed');
+  assert.equal(papicHasClosed({ eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null }, close + 1000), true, 'still held after Papic closed');
   // A multi-day celebration closes after its LAST day.
-  assert.equal(papicCloseMs({ eventDate: '2026-12-20', eventEndDate: '2026-12-22' }), Date.parse('2026-12-23T11:59:59+08:00'));
+  assert.equal(papicCloseMs({ eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: '2026-12-22' }), Date.parse('2026-12-23T11:59:59+08:00'));
   // A host-opened longer window wins — the selfie never dies while a camera can shoot.
   const later = '2026-12-25T11:59:59+08:00';
-  assert.equal(papicCloseMs({ eventDate: '2026-12-20', eventEndDate: null, windowEnd: later }), Date.parse(later));
+  assert.equal(papicCloseMs({ eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null, windowEnd: later }), Date.parse(later));
   // No clock → "we cannot say" → never erased by the close sweep.
-  assert.equal(papicCloseMs({ eventDate: null, eventEndDate: null }), null);
-  assert.equal(papicHasClosed({ eventDate: null, eventEndDate: null }, Date.parse('2099-01-01')), false);
+  assert.equal(papicCloseMs({ eventDate: null, eventDatePrecision: 'day', eventEndDate: null }), null);
+  assert.equal(papicHasClosed({ eventDate: null, eventDatePrecision: 'day', eventEndDate: null }, Date.parse('2099-01-01')), false);
 });
 
 test('R4 · the narrow erase takes the image, the vector and the avatar — and KEEPS every tag', async () => {

@@ -370,7 +370,7 @@ test('the words: photos can be added later only on the event’s own day, and on
   for (const addLater of [true, false]) for (const waiting of [0, 1, 12]) assert.ok(cameraDoorWords({ addLater, waiting }).length <= 63);
   // The gate the promise stands on: the same days, the hosts' switch, and no promise when it was not read.
   const layout = readFileSync(path.join(import.meta.dirname, '../app/[slug]/layout.tsx'), 'utf8');
-  assert.match(layout, /if \(adding !== undefined && adding !== false\) photosDays = eventDaysOf\(event\.event_date, event\.event_end_date\);/);
+  assert.match(layout, /if \(adding !== undefined && adding !== false\) photosDays = eventDaysOf\(knownEventDay\(event\.event_date, event\.event_date_precision\), event\.event_end_date\);/);
   assert.match(layout, /<NeedsInternetGuard eventId=\{eventId\} photosDays=\{photosDays\} \/>/);
   const gate = readFileSync(path.join(import.meta.dirname, 'papic-upload/guest-lane.server.ts'), 'utf8');
   assert.match(gate, /papic_uploads_open === false\) return[\s\S]*phoneShotOnEventDay\(shotAtMs, eventDaysOf\(/);

@@ -1,6 +1,7 @@
 // lib/papic-upload/guest-lane.server.ts — the GUEST camera's sign · record · attach (moved here unchanged from
 // app/api/papic/guest-capture/route.ts so the cookie-less /api/papic/landed runs the SAME code; app 1.1 PR 2,
 // build-sessions/next-app-version-plan-2026-12-08/PLAN.md § 2.2). The route's header says what each op does.
+import { knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import { NextResponse, after } from 'next/server';
 import { tellTheCouplePapicPoolIsSpent } from '@/lib/papic-pool-spent-notice';
@@ -287,6 +288,7 @@ async function phoneUploadGate(
   }
   const row = data as {
     event_date: string | null;
+    event_date_precision: string | null;
     event_end_date: string | null;
     archived: boolean | null;
     papic_uploads_open: boolean | null;
@@ -295,11 +297,11 @@ async function phoneUploadGate(
   if (row.papic_uploads_open === false) return { res: json({ error: 'uploads_closed' }, 403), held: false };
   // 📅 THIRTY DAYS AFTER THE DAY, THEN NO MORE (owner 20 Dec 2026: "yes give guests 30 days for phone photos"). Asked of
   // the SERVER's clock (Manila's day), never the file's — the ONE gate every door reads (lib/after-the-day-adds.ts).
-  const adds = afterTheDayAdds({ eventDate: row.event_date, eventEndDate: row.event_end_date, archived: row.archived });
+  const adds = afterTheDayAdds({ eventDate: row.event_date, eventDatePrecision: row.event_date_precision, eventEndDate: row.event_end_date, archived: row.archived });
   if (!addsStillTaken(adds)) {
     return { res: json(adds.state === 'put_away' ? { status: 'event_put_away' } : { error: 'uploads_closed' }, adds.state === 'put_away' ? 409 : 403), held: false };
   }
-  if (!phoneShotOnEventDay(shotAtMs, eventDaysOf(row.event_date, row.event_end_date))) {
+  if (!phoneShotOnEventDay(shotAtMs, eventDaysOf(knownEventDay(row.event_date, row.event_date_precision), row.event_end_date))) {
     return { res: json({ error: 'not_event_day' }, 403), held: false };
   }
   return { res: null, held: row.papic_phone_uploads_held === true };

@@ -76,6 +76,8 @@ test('every handled flag leaves the address; everything else stays', () => {
 test('the component strips the address WITHOUT asking the server for the page again', () => {
   const code = read('app/_components/toast/toast-from-params.tsx');
   assert.match(code, /window\.history\.replaceState\(/, 'the flags leave via history.replaceState');
+  // With `window.history.state` Next's router keeps the old flags, and the same refusal pressed twice is silent.
+  assert.match(code, /replaceState\(null, ''/, 'the router must follow the clean address');
   assert.doesNotMatch(code, /router\.replace\(|useRouter\(/, 'router.replace re-draws the page from the server — without its ?error=');
   assert.match(code, /planParamToast\(/, 'one decision, the tested one');
   assert.match(code, /querySelectorAll\('\[role="alert"\]'\)/, 'it asks the page whether it already shows an error');

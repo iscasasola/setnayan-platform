@@ -42,6 +42,8 @@ export type TodayTaskMode = 'quick' | 'screen';
 export const TODAY_TASK_MODE: Readonly<Record<WhatsNewCard['kind'], TodayTaskMode>> = {
   review: 'quick',
   lock: 'quick',
+  later_payment: 'quick',
+  change_order: 'quick',
   date_change: 'quick',
   mark_complete: 'quick',
   meeting: 'quick',
@@ -661,9 +663,10 @@ export function roomToGrowRows(i: {
 
 /**
  * The desk kinds that may be a Today row: confirm a reservation fee (`lock`), agree to a booking or a hold about to end
- * (`lock_request`, amber "Soon" inside the owner's window), a date-change request, reply to a review.
+ * (`lock_request`, amber "Soon" inside the owner's window), a later payment to confirm, a change the couple proposed, a
+ * date-change request, reply to a review.
  */
-export const TODAY_DESK_KINDS: ReadonlySet<WhatsNewCard['kind']> = new Set<WhatsNewCard['kind']>(['lock', 'lock_request', 'date_change', 'review']);
+export const TODAY_DESK_KINDS: ReadonlySet<WhatsNewCard['kind']> = new Set<WhatsNewCard['kind']>(['lock', 'later_payment', 'lock_request', 'change_order', 'date_change', 'review']);
 
 /**
  * The shipped `needs` a Today row may come from: a desk card of an allowed kind, or the honest "couldn't load" row.

@@ -210,7 +210,8 @@ test('3b · the supplier’s yes asks the closed-day check before the RPC that b
   const check = at(src, 'await closedDayOfAsk(supabase, eventVendorId)', f0);
   const rpc = at(src, "supabase.rpc('vendor_agree_to_lock'", f0);
   assert.ok(check < rpc, 'the yes is refused on a closed day before vendor_agree_to_lock runs');
-  assert.match(src.slice(check, check + 200), /lock_agree=day_closed/);
+  // A calendar that could not be read is not "open": the same door says so (`a-date-that-could-not-be-checked.test.ts`).
+  assert.match(src.slice(check, check + 320), /lock_agree=\$\{closedDay === 'closed' \? 'day_closed' : 'date_not_checked'\}/);
   const notice = read('lib/lock-answer-notice.ts');
   assert.match(notice, /day_closed: \(\) => \(\{\s*tone: 'refused'/, 'the supplier is told why');
 });

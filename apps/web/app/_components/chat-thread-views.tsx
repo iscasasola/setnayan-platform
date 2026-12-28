@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { Check, X } from 'lucide-react';
+import { AskSubmit } from '@/app/_components/ask-submit';
 import { useState } from 'react';
 import { ProposeNewTimeForm } from './propose-new-time-form';
 import { NotReceivedForm } from './not-received-form';
@@ -177,11 +179,13 @@ function StandingLine({
  * so the couple's page, which never receives those replies, cannot offer them.
  */
 export type SupplierReplyActions = {
-  confirmPayment: (formData: FormData) => Promise<void>;
+  confirmPayment: (formData: FormData) => Promise<unknown>;
   /** H4 — "it never reached me" (`refuseVendorPayment`). */
-  refusePayment: (formData: FormData) => Promise<void>;
+  refusePayment: (formData: FormData) => Promise<unknown>;
   applySurcharge: (formData: FormData) => Promise<void>;
   holdPrice: (formData: FormData) => Promise<void>;
+  /** A change the couple asked for on an agreed booking (`vendorRespondChangeOrder`). */
+  answerChange?: (formData: FormData) => Promise<void>;
   /**
    * The answer to a booking ask, on the accepted quote card (2026-09-19) —
    * `vendorAgreeToLock` / `vendorDeclineLock`, the same two actions the
@@ -347,6 +351,41 @@ export function ReplyControls({ reply, ctx }: { reply: DecisionReply; ctx: Reply
             <SubmitButton className={QUIET} pendingLabel="Declining…">
               Decline
             </SubmitButton>
+          </NotThroughForm>
+        </div>
+      );
+    }
+
+    case 'change_order': {
+      const answer = ctx.supplierActions?.answerChange;
+      // The host answers where the change, its amount and its new due date are all shown.
+      if (!answer) {
+        return (
+          <div className="mt-2.5">
+            <Link href={`/dashboard/${ctx.eventId}/vendors/${reply.eventVendorId}/workspace?tab=payments`} className={PRIMARY}>
+              See the change
+            </Link>
+          </div>
+        );
+      }
+      const hidden = (
+        <>
+          <input type="hidden" name="event_id" value={ctx.eventId} />
+          <input type="hidden" name="change_order_id" value={reply.changeOrderId} />
+          <input type="hidden" name="return_to" value={ctx.returnPath} />
+        </>
+      );
+      return (
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <NotThroughForm action={answer}>
+            {hidden}
+            <input type="hidden" name="decision" value="accept" />
+            <AskSubmit tone="brand" main icon={<Check aria-hidden strokeWidth={1.9} />} label="Accept" pendingLabel="Accepting…" />
+          </NotThroughForm>
+          <NotThroughForm action={answer}>
+            {hidden}
+            <input type="hidden" name="decision" value="decline" />
+            <AskSubmit tone="neutral" icon={<X aria-hidden strokeWidth={1.9} />} label="Decline" pendingLabel="Declining…" />
           </NotThroughForm>
         </div>
       );

@@ -148,6 +148,7 @@ import {
   TemplateSection,
 } from '@/app/_components/template-rows';
 import { readBookedMoney } from '@/lib/booked-money-step.server';
+import { PACKAGE_PRICE_WORDS, packagePriceOf, pricedInPackageWords } from '@/lib/package-part';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { ColourAccessCard } from './_components/colour-access-card';
 import { PromoteCoordinatorCard, type PromoteCoordinatorFlash } from './_components/promote-coordinator-card';
@@ -218,6 +219,7 @@ import { VendorProposalsCard } from './_components/vendor-proposals-card';
 // component itself returns null with ZERO queries while the flag is off, so
 // today's page is byte-for-byte unchanged.
 import { WorkingFolderNotes } from './_components/working-folder-notes';
+import { WithdrawAskButton } from '../../_components/withdraw-ask-button';
 import { QuoteBridge, type QuoteCandidate } from './_components/quote-bridge';
 import {
   detectAmountsFromVendorMessages,
@@ -244,7 +246,7 @@ import { ContactShortlistVendorButton } from '../../_components/contact-shortlis
 import { actionButtonClass } from '@/components/action-button-class';
 import { ChangePickButton } from '../../_components/accordion-lock';
 import { CancelRefusalNote } from '../../_components/cancel-refusal-note';
-import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
+import { cancelRefusalForHelper, whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
   deriveBookingContractState,
@@ -392,7 +394,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const { data: vendorRaw, error: vendorErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, event_id, category, vendor_name, contact_email, contact_phone, status, workspace_status, lock_request_state, lock_request_expires_at, deposit_recorded_at, deposit_acknowledged_at, deposit_proof_url, notes, marketplace_vendor_id, manual_vendor_id, event_vendor_package_id, host_inclusions, covers_plan_groups, category_key, crew_size, crew_meal_covered, created_at, pricing_basis, pax_quote_base',
+      'vendor_id, event_id, category, vendor_name, contact_email, contact_phone, status, workspace_status, lock_request_state, lock_request_expires_at, deposit_recorded_at, deposit_acknowledged_at, deposit_proof_url, notes, marketplace_vendor_id, manual_vendor_id, event_vendor_package_id, package_role, host_inclusions, covers_plan_groups, category_key, crew_size, crew_meal_covered, created_at, pricing_basis, pax_quote_base',
     )
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
@@ -555,6 +557,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     marketplace_vendor_id: string | null;
     manual_vendor_id: string | null;
     event_vendor_package_id: string | null;
+    package_role: string | null;
     host_inclusions: string[] | null;
     covers_plan_groups: string[] | null;
     category_key?: string | null;
@@ -1105,6 +1108,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // A row keeps its link after the package was let go; the booking says whether it is still part of one.
   let inPackage = Boolean(ev.event_vendor_package_id);
   let packageBooked = false;
+  let packageStatus: string | null = null;
   let packageHeader: {
     name: string;
     description: string | null;
@@ -1137,6 +1141,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
 
     if (booking?.status === 'released') inPackage = false;
     packageBooked = booking?.status === 'locked';
+    packageStatus = booking?.status ?? null;
 
     if (booking && booking.status === 'locked' && booking.package_id) {
       const [{ data: pkgRowRaw, error: pkgRowRawError }, { data: itemsRaw, error: itemsRawError }] = await Promise.all([
@@ -1605,6 +1610,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const hasWayBack = isHost && moneyMoved && (ev.status === 'contracted' || ev.status === 'deposit_paid') && Boolean(shopId) && !inPackage;
   const wayBack = hasWayBack ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo') : null;
 
+  // CANCEL is offered only where the press would go through: the server's own question, logged payments included.
+  const offersCancel = !moneyMoved && ev.status === 'contracted' && !reads && !inPackage;
+  const cancelStands = offersCancel ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'remove') : null;
+
   const heroSection = (
       <section
         aria-labelledby="vendor-workspace-header"
@@ -1757,7 +1766,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               );
             }
             // A line of a booked package goes with its package: "See the package" stands above.
-            if (ev.status === 'contracted' && !reads && !inPackage) {
+            if (cancelStands) {
+              if (isHost) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
+              return <p className="text-sm text-ink/70">{cancelRefusalForHelper(cancelStands)}</p>;
+            }
+            if (offersCancel) {
               return (
                 <CancelBookingButton
                   eventId={eventId}
@@ -2047,6 +2060,13 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   ) : null;
   // 🤝 Registered after the event: the card says one line; no asks, no schedule, no progress to pay through.
   const paymentsNotTracked = bookedMoney.step.kind === 'not_tracked';
+  // 📦 The package settles this price, as an accepted quote does; the host's other costs stay theirs to type.
+  const packagePrice = packagePriceOf({
+    packageRole: ev.package_role,
+    fromShop: Boolean(ev.marketplace_vendor_id),
+    packageStatus,
+    lockRequestState: ev.lock_request_state,
+  });
   // 📦 A line of a booked package: paid on its main line, which only a host is led to.
   const paidOnMainLine = bookedMoney.step.kind === 'part_of_package' ? bookedMoney.step.part : null;
   const statusSection = (
@@ -2074,6 +2094,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           vendorName={displayName}
           depositRecordedAt={ev.deposit_recorded_at}
           depositAcknowledgedAt={ev.deposit_acknowledged_at}
+          dayHeld={bookedMoney.deposit?.dayHeld === true}
+          mayPay={isHost}
           depositProofUrl={depositProofUrl}
           depositDeclinedAt={depositRefusal?.declinedAt ?? null}
           depositDeclineReason={depositRefusal?.reason ?? null}
@@ -2084,6 +2106,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
           requestedTermsUnreadable={acceptedQuoteUnreadable}
           step={bookedMoney.step}
+          planShown={scheduleSource === 'plan'}
           mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}
           history={bookedMoney.history}
           logInSheet
@@ -2631,8 +2654,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               <span className="font-medium text-ink">
                 {coveredCrewMeals} meal{coveredCrewMeals === 1 ? '' : 's'}
               </span>{' '}
-              across the suppliers you&rsquo;ve marked as crew-meal covered. Set the Service
-              price above to your per-meal rate × this count.
+              across the suppliers you&rsquo;ve marked as crew-meal covered.
+              {packagePrice ? null : ' Set the Service price above to your per-meal rate × this count.'}
             </p>
             )
           ) : (
@@ -2677,7 +2700,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // they were a second writer of `total_cost_php` beside the quote. What is
   // left is one read-only line pointing at the quote, plus the crew fields.
   // `updateVendorCosts` enforces the same rule server-side.
-  const quoteCostingSection = acceptedQuote ? (
+  const quoteCostingSection = acceptedQuote || paidOnMainLine ? (
         <section
           aria-labelledby="costing-heading"
           className="rounded-2xl border border-ink/10 bg-raised/60 p-5 sm:p-6"
@@ -2685,7 +2708,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           <h2 id="costing-heading" className="mb-1 font-display text-lg italic text-ink">
             Costing
           </h2>
-          <p className="mb-4 text-sm text-ink/70">
+          {paidOnMainLine ? <p className="mb-4 text-sm text-ink/70">{pricedInPackageWords(paidOnMainLine)}</p> : acceptedQuote ? <p className="mb-4 text-sm text-ink/70">
             The price is set by {isHost ? 'the quote you accepted' : 'the accepted quote'}:{' '}
             <span className="font-medium text-ink">{pesoFromCentavos(acceptedQuote.totalCentavos)}</span>
             {acceptedQuote.publicId ? (
@@ -2702,7 +2725,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               </>
             ) : null}
             .{reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
-          </p>
+          </p> : null}
           <CostsForm className="space-y-3">
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="vendor_id" value={ev.vendor_id} />
@@ -2715,7 +2738,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         </section>
       ) : null;
 
-  const paymentModeSection = !showManualCosting ? quoteCostingSection : (
+  const paymentModeSection = paidOnMainLine || (!showManualCosting && !packagePrice) ? quoteCostingSection : (
         <section
           aria-labelledby="costing-heading"
           className="rounded-2xl border border-ink/10 bg-raised/60 p-5 sm:p-6"
@@ -2735,7 +2758,16 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
 
         {/* Vendor-authored quote bridge — calm, advisory chips that open an
             editable confirm modal; nothing saves without the couple's tap. */}
-        {reads ? null : <div className="mb-4">
+        {packagePrice && !reads ? (
+          <div className="mb-4 space-y-2 text-sm text-ink/70" data-package-price={packagePrice}>
+            <p>The price is the package’s.{isHost ? ` ${PACKAGE_PRICE_WORDS[packagePrice]}` : ''}</p>
+            {packagePrice === 'asked' && isHost ? (
+              <WithdrawAskButton vendorId={ev.vendor_id} vendorName={displayName} className={actionButtonClass('neutral')} wrapperClassName="block" errorClassName="mt-1 block text-sn-md text-[rgb(var(--color-danger))]" />
+            ) : null}
+          </div>
+        ) : null}
+
+        {reads || packagePrice ? null : <div className="mb-4">
           <QuoteBridge
             eventId={eventId}
             vendorId={ev.vendor_id}
@@ -2752,8 +2784,14 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           <input type="hidden" name="event_id" value={eventId} />
           <input type="hidden" name="vendor_id" value={ev.vendor_id} />
 
+          {packagePrice ? (
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-ink/65">Service price</span>
+              <span className="font-medium text-ink">{formatPHP(ev.total_cost_php) ?? '—'}</span>
+            </div>
+          ) : null}
           {[
-            { name: 'total_cost_php', label: 'Service price', value: ev.total_cost_php },
+            ...(packagePrice ? [] : [{ name: 'total_cost_php', label: 'Service price', value: ev.total_cost_php }]),
             { name: 'transport_php', label: 'Transport cost', value: ev.transport_php },
             { name: 'food_allowance_php', label: 'Food allowance', value: ev.food_allowance_php },
           ].map((line) => (

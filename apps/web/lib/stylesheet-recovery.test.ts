@@ -19,7 +19,7 @@ import {
 } from './stylesheet-recovery';
 
 type Sheet = { cssRules: unknown[] } | null;
-type FakeLink = { tagName: 'LINK'; rel: string; href: string; sheet: Sheet };
+type FakeLink = { tagName: 'LINK'; rel: string; href: string; sheet: Sheet; disabled?: boolean; snBackground?: boolean };
 
 function link(href: string, sheet: Sheet): FakeLink {
   return { tagName: 'LINK', rel: 'stylesheet', href, sheet };
@@ -145,6 +145,14 @@ test('a good load clears the marker, so a failure after a LATER deploy gets its 
   r.load();
   assert.equal(r.reloads(), 0);
   assert.equal(r.store.has(STYLESHEET_RELOAD_KEY), false);
+});
+
+test('a sheet that is switched off, or fetched in the background, is not one the page is waiting for', () => {
+  for (const mark of [{ disabled: true }, { snBackground: true }]) {
+    const r = run({ links: [link(APP_CSS, OK), { ...link(APP_CSS, null), ...mark }] });
+    r.load();
+    assert.equal(r.reloads(), 0);
+  }
 });
 
 test('a stylesheet that is not our build (a third party) never triggers a reload', () => {

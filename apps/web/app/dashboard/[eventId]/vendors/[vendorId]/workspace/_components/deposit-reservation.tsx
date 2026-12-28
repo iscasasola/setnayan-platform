@@ -44,7 +44,8 @@
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
 import { ArrowUpRight, CalendarCheck, FileText, Loader2, X } from 'lucide-react';
-import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
+import { ChatReadOnly, useChatReadOnly } from '@/app/_components/chat/chat-read-only';
+import { ONLY_A_HOST_PAYS } from '@/lib/coordinator-money-scope';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -72,6 +73,10 @@ type Props = {
   vendorName: string;
   depositRecordedAt: string | null;
   depositAcknowledgedAt: string | null;
+  /** 🔒 Is this a host? Only a host pays or records a payment; anybody else reads where it stands. */
+  mayPay: boolean;
+  /** 📅 A live seat holds the day. Only then is the date said to be held. */
+  dayHeld: boolean;
   depositProofUrl: string | null;
   /** When the supplier said the recorded deposit never reached them. */
   depositDeclinedAt: string | null;
@@ -108,6 +113,8 @@ type Props = {
    * first-payment card it always was.
    */
   step?: MoneyStep | null;
+  /** The payment plan is drawn beside this card, so it never says that no amount is set. */
+  planShown?: boolean;
   /** 📦 Where a line of a booked package is paid. Null for anybody who isn't a host. */
   mainLineHref?: string | null;
   /**
@@ -133,12 +140,22 @@ function fmtDate(iso: string | null): string {
   return manilaDay(iso);
 }
 
-export function DepositReservation({
+export function DepositReservation({ mayPay, ...props }: Props) {
+  const reads = useChatReadOnly();
+  return (
+    <ChatReadOnly value={reads || !mayPay}>
+      <AmountToPay {...props} />
+    </ChatReadOnly>
+  );
+}
+
+function AmountToPay({
   eventId,
   vendorId,
   vendorName,
   depositRecordedAt,
   depositAcknowledgedAt,
+  dayHeld,
   depositProofUrl,
   depositDeclinedAt,
   depositDeclineReason,
@@ -150,11 +167,12 @@ export function DepositReservation({
   requestedFirstPaymentSentence = null,
   requestedTermsUnreadable = false,
   step = null,
+  planShown = false,
   mainLineHref = null,
   history = null,
   compact = false,
   logInSheet = false,
-}: Props) {
+}: Omit<Props, 'mayPay'>) {
   const minimumPhp =
     requestedFirstPaymentCentavos && requestedFirstPaymentCentavos > 0
       ? requestedFirstPaymentCentavos / 100
@@ -190,7 +208,7 @@ export function DepositReservation({
   // The one sentence for this state — `moneyStepLine`, the same helper the
   // supplier's client page and both chat cards read. In the chat card the
   // frame already prints it, so it is not printed twice.
-  const stepLine = step && !compact ? moneyStepLine(step, 'couple', vendorName) : null;
+  const stepLine = step && !compact ? moneyStepLine(step, 'couple', vendorName, { planShown }) : null;
   // Money already on the ledger with no first payment recorded: the next step
   // is the next installment (`decideDepositRecord` will not re-record it), so
   // the first-payment form must not be offered on top of it.
@@ -388,7 +406,7 @@ export function DepositReservation({
           {notBookedYet
             ? `Accepting a quote is not a booking. Pay ${vendorName} once they confirm it. Setnayan never holds your money.`
             : recorded
-            ? `First payment recorded ${fmtDate(depositRecordedAt)} — your date is held on ${vendorName}’s schedule.`
+            ? `First payment recorded ${fmtDate(depositRecordedAt)}${dayHeld ? ` — your date is held on ${vendorName}’s schedule` : ''}.`
             : `Pay ${vendorName} directly, then record it here to hold your date on their schedule while they confirm. Setnayan never holds your money — this is your own record.`}
         </InfoTip>
 
@@ -414,7 +432,7 @@ export function DepositReservation({
         </p>
       ) : recorded ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
-          <b className="block text-[15px] font-semibold text-ink">First payment · your date is held</b>
+          <b className="block text-[15px] font-semibold text-ink">{dayHeld ? 'First payment · your date is held' : 'First payment recorded'}</b>
           {acked
             ? `Confirmed by ${vendorName} on ${fmtDate(depositAcknowledgedAt)}.`
             : declined
@@ -446,6 +464,11 @@ export function DepositReservation({
       {/* STEP 1 · PAY THEM — the supplier's own destinations, first in the
           reading order, only while a deposit is still owed. The disclosure
           rides inside VendorDirectPay (always-on line + the sheet's locked copy). */}
+      {readOnly && payDue ? (
+        <p role="note" className="text-sn-md leading-snug text-[color:var(--m-slate-2)]">
+          {ONLY_A_HOST_PAYS}
+        </p>
+      ) : null}
       {payDue && !readOnly ? (
         <div className="space-y-2 pt-1">
           {ownWaysShown ? (
@@ -550,7 +573,7 @@ export function DepositReservation({
           vendorId={vendorId}
           vendorName={vendorName}
           label={later.label}
-          line={stepLine}
+          line={stepLine ?? (compact ? null : '')}
           overdue={later.overdue}
           amountCentavos={later.amountCentavos}
         />
@@ -618,7 +641,7 @@ function LaterInstallment({
   vendorId: string;
   vendorName: string;
   label: string;
-  /** The state's sentence from `moneyStepLine`; falls back to `label`. */
+  /** The state's sentence from `moneyStepLine`; null falls back to `label`, '' says nothing (the plan beside it does). */
   line?: string | null;
   amountCentavos: number | null;
   notDueYet?: boolean;
@@ -657,12 +680,12 @@ function LaterInstallment({
 
   return (
     <div className="space-y-2 border-t border-[color:var(--m-line)] pt-2">
-      <p
+      {line === '' ? null : <p
         className="text-[13px] font-medium leading-snug text-[color:var(--m-slate-2)]"
         style={overdue && !notDueYet ? { color: 'rgb(var(--color-warn))' } : undefined}
       >
         {line ?? `${label}${amountCentavos !== null ? ` · ${pesoFromCentavos(amountCentavos)}` : ''}`}
-      </p>
+      </p>}
       {readOnly ? null : <p className="sr-only">Pay {vendorName}, then record it.</p>}
       {readOnly ? null : !open ? (
         notDueYet ? (

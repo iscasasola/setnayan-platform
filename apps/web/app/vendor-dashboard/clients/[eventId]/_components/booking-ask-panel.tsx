@@ -37,6 +37,7 @@ import type { LockAnswerNotice } from '@/lib/lock-answer-notice';
 import { ActionButton } from '@/components/action-button';
 import { HOLD_WORDS } from '@/lib/service-plan-hold';
 import { lockRequestFuseLabel } from '@/lib/lock-request-state';
+import { formatPhp } from '@/lib/php';
 import { AskSubmit } from '@/app/_components/ask-submit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { DeclineReasonFields } from '@/app/_components/decline-reason-fields';
@@ -79,6 +80,7 @@ export function LockRequestAnswer({
   dayCheck = null,
   waitlistAsk,
   heldService = null,
+  askedPackage = null,
   now = new Date(),
   layout = 'panel',
   carryOver = null,
@@ -113,6 +115,8 @@ export function LockRequestAnswer({
    * "Pick which stay on" takes its place. Null → Agree as always.
    */
   heldService?: string | null;
+  /** The package they asked for: its name and what it comes to, under the ask. Null for a single service. */
+  askedPackage?: { name: string; totalPhp: number | null } | null;
   /** The render instant (the lab pins it). */
   now?: Date;
   /**
@@ -167,6 +171,12 @@ export function LockRequestAnswer({
     >
     <div className="min-w-0">
       <p className="text-sm font-semibold text-ink">{askLine('requested', 'supplier')}</p>
+      {askedPackage ? (
+        <p className="mt-0.5 text-sm font-semibold text-ink" data-asked-package="">
+          {askedPackage.name}
+          {askedPackage.totalPhp === null ? null : ` · Total ${formatPhp(askedPackage.totalPhp)}`}
+        </p>
+      ) : null}
       <p className="mt-0.5 text-sm text-ink/70">{fuse}</p>
       {/* Saying WHY the page is thin is part of the answer: the venue address
           and the run-of-show arrive with the yes. */}

@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAgreedPackage } from '@/lib/package-agreed-copy';
-import { partOfPackageWords, type PackagePart } from '@/lib/package-part';
+import { packagePriceOf, partOfPackageWords, type PackagePart, type PackagePrice } from '@/lib/package-part';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 const NONE: ReadonlyMap<string, PackagePart> = new Map();
@@ -66,6 +66,38 @@ export async function readPackageParts(
       const part = partOf.get(r.event_vendor_package_id);
       return part ? [[r.vendor_id, part] as const] : [];
     }),
+  );
+}
+
+/** Which package settles this row's price: its own (`booked` / `asked`), the one it is a line of, or none. null = a read was refused. */
+export async function readPackagePrice(admin: SupabaseClient, eventVendorId: string): Promise<PackagePrice | 'covered' | 'none' | null> {
+  const { data, error } = await admin
+    .from('event_vendors')
+    .select('package_role, marketplace_vendor_id, lock_request_state, event_vendor_package_id')
+    .eq('vendor_id', eventVendorId)
+    .maybeSingle();
+  if (error) {
+    logQueryError('readPackagePrice.row', error, {}, 'graceful_degrade');
+    return null;
+  }
+  const row = data as { package_role: string | null; marketplace_vendor_id: string | null; lock_request_state: string | null; event_vendor_package_id: string | null } | null;
+  if (!row?.event_vendor_package_id || !row.package_role) return 'none';
+  if (row.package_role === 'covered') {
+    const parts = await readPackageParts(admin, { vendorIds: [eventVendorId] });
+    return parts === null ? null : parts.has(eventVendorId) ? 'covered' : 'none';
+  }
+  const pkg = await admin.from('event_vendor_packages').select('status').eq('booking_id', row.event_vendor_package_id).maybeSingle();
+  if (pkg.error) {
+    logQueryError('readPackagePrice.package', pkg.error, {}, 'graceful_degrade');
+    return null;
+  }
+  return (
+    packagePriceOf({
+      packageRole: row.package_role,
+      fromShop: row.marketplace_vendor_id !== null,
+      packageStatus: (pkg.data as { status: string | null } | null)?.status ?? null,
+      lockRequestState: row.lock_request_state,
+    }) ?? 'none'
   );
 }
 

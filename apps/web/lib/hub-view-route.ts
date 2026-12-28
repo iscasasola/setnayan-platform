@@ -16,6 +16,7 @@ import {
 } from '@/lib/hub-view-key';
 import { clockCode, clockRowOf, eventClock, type EventClockRow } from '@/lib/event-clock';
 import { venueZoneFromCoords } from '@/lib/venue-zone';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * lib/hub-view-route.ts — THE MIDDLEWARE'S HALF OF THE CACHED EVENT HUB (EV1, 2026-10-28). See `lib/hub-view-key.ts`.
@@ -96,7 +97,7 @@ async function hubStamp(slug: string, fetcher: typeof fetch): Promise<Stamp | un
     const res = await fetcher(`${url.replace(/\/$/, '')}/rest/v1/rpc/event_public_stamp`, {
       method: 'POST',
       headers: { apikey: service, Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_slug: key }),
+      body: JSON.stringify({ p_slug: wholeSlug(key) }),
       signal: AbortSignal.timeout(STAMP_TIMEOUT_MS),
       cache: 'no-store',
     });

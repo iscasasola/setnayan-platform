@@ -63,8 +63,9 @@ test('CHAT-19 · "use a change order" opens the shipped change orders', () => {
   const clients = read('vendor-dashboard/clients/[eventId]/page.tsx');
   assert.ok(clients.includes('vendorRaiseChangeOrder'), 'the change-order form moved — re-point supplierChangeOrderHref');
   const card = read('_components/chat/cards/quote-step-card.tsx');
-  const locked = card.slice(card.indexOf("q.requote === 'deal_locked'"), card.indexOf("q.requote === 'lock_requested'"));
-  assert.match(locked, /href=\{supplierChangeOrderHref\(q\.eventId\)\}/, 'the locked card names its door');
+  const locked = card.slice(card.indexOf('const refused ='), card.indexOf('// 🧾 No quote'));
+  assert.match(locked, /why === 'deal_locked' \?[\s\S]*href=\{supplierChangeOrderHref\(eventId\)\}/, 'the locked card names its door');
+  assert.match(card, /if \(q\.requote !== 'ok'\) return refused\(q\.requote, q\.eventId\);/);
   const recount = read('_components/chat/cards/guest-recount-card.tsx');
   assert.match(recount, /href=\{supplierChangeOrderHref\(q\.eventId\)\}/);
 });

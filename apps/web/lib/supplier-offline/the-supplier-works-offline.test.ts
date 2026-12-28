@@ -395,7 +395,7 @@ test('13 · a held day is said: as a closed day to the couple at every door, as 
   // Each couple door, at the error of the write that books (the one place `date_held` can come back):
   const doors: [string, RegExp][] = [
     ['app/dashboard/[eventId]/vendors/actions.ts', /return \{ status: 'error', message: couplesWordsForBookingRefusal\(lockErr\.message\) \};/],
-    ['app/dashboard/[eventId]/vendors/actions.ts', /throw new Error\(couplesWordsForBookingRefusal\(error\.message\)\);/],
+    ['app/dashboard/[eventId]/vendors/actions.ts', /throw new Error\(couplesWordsForBookingRefusal\(error\?\.message \?\? 'Could not change this booking, so it stands as it was\.'\)\);/],
     ['app/dashboard/[eventId]/vendors/packages/actions.ts', /return \{ status: 'error', message: couplesWordsForBookingRefusal\(bookErr\.message\) \};/],
     ['app/dashboard/[eventId]/wizard-actions.ts', /if \(insertErr\) throw new Error\(couplesWordsForBookingRefusal\(insertErr\.message\)\);/],
     ['lib/chat-lock-booking.server.ts', /if \(isDateHeldRefusal\(error\.message\)\) return \{ status: 'date_closed' \};/],

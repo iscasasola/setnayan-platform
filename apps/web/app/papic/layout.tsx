@@ -1,3 +1,4 @@
+import '@/app/_base-styles/full';
 import type { ReactNode } from 'react';
 
 /**

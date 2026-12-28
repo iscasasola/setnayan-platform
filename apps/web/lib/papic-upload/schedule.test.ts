@@ -17,6 +17,7 @@ import {
   currentPhase,
   jobKey,
   nextJobs,
+  waitingForTheLine,
   type QueuedShot,
 } from './schedule';
 import {
@@ -234,4 +235,26 @@ test('M4 · a shot whose photo is on Setnayan is saved — the chip stops saying
   const half = photo(2, { settled: { record: true } });
   assert.equal(chipLabel(chipState({ shots: [landed, half], online: true, doneThisVisit: 0, refused: null })), 'Sending 2 of 2');
   assert.equal(chipLabel(chipState({ shots: [half], online: false, doneThisVisit: 0, refused: null })), 'Offline · 1 waiting');
+});
+
+test('📶 a shot that lands lets the next few go that waited for the line — never all, never a refusal or a fault', () => {
+  const at = 1_000_000;
+  const waits = (n: number, over: Partial<QueuedShot> = {}): QueuedShot => ({
+    ...photo(n), attempts: 6, lastError: 'network', nextAttemptAtMs: at + 60_000, ...over,
+  });
+  const go = (shots: QueuedShot[], canSend = (_: QueuedShot) => true) =>
+    waitingForTheLine(shots, { nowMs: at, few: 2, canSend }).map((s) => s.id);
+  const [a, b, c] = [waits(1), waits(2, { lastError: 'put_timeout' }), waits(3)];
+  assert.deepEqual(go([c, b, a]), [a.id, b.id], 'the oldest two of three');
+  for (const kept of [
+    { lastError: 'too_fast' },
+    { lastError: 'record_failed' },
+    { lastError: 'http_502' },
+    { hold: 'credits' as const },
+    { hold: 'kept' as const },
+    { nextAttemptAtMs: at },
+  ]) {
+    assert.deepEqual(go([waits(1, kept)]), [], JSON.stringify(kept));
+  }
+  assert.deepEqual(go([a], () => false), [], 'another camera’s shot');
 });

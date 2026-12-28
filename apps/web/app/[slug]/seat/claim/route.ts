@@ -5,6 +5,7 @@ import { recordScan } from '@/lib/scan-trail';
 import { withSchemaRetry } from '@/lib/read-retry';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { didNotLoadAnswer } from '@/lib/guest-did-not-load';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * /[slug]/seat/claim?slug=&t=  — the personal-QR cookie-set hop for the Seat
@@ -77,7 +78,7 @@ async function claim(request: NextRequest, retry: { href: string | null }): Prom
   const admin = createAdminClient();
 
   const { data: event, error: eventError } = await withSchemaRetry(() =>
-    admin.from('events').select('event_id, slug').ilike('slug', slug).maybeSingle(),
+    admin.from('events').select('event_id, slug').ilike('slug', wholeSlug(slug)).maybeSingle(),
   );
   if (eventError) {
     logQueryError('seat claim (events)', eventError, { slug }, 'graceful_degrade');

@@ -1,3 +1,4 @@
+import { NO_NEW_QUOTE, noNewQuoteOf } from '@/lib/no-new-quote-words';
 import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 import { needsGuestCount } from '@/lib/quote-money';
 import { keepLineStructure, lineStructureOf } from '@/lib/quote-line-structure';
@@ -216,20 +217,8 @@ async function gateVendorProposalThread(
       console.error('[proposal-send] vendor_may_requote refused', blockerErr);
       return { ok: false, code: 'failed', message: 'Couldn’t check this booking just now. Please try again.' };
     }
-    if (blocker === 'deal_locked') {
-      return {
-        ok: false,
-        code: 'deal_locked',
-        message: 'This booking is already locked at the accepted quote — use a change order instead of a new quote.',
-      };
-    }
-    if (blocker === 'lock_requested') {
-      return {
-        ok: false,
-        code: 'lock_requested',
-        message: 'The couple has asked to lock at the quote they accepted. Answer that request first.',
-      };
-    }
+    const why = noNewQuoteOf(blocker);
+    if (why) return { ok: false, code: why, message: NO_NEW_QUOTE[why] };
   }
 
   // Inbox ungated (owner 2026-07-24) — the mirrored FREE-tier block that used to

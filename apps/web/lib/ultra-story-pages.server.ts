@@ -12,6 +12,7 @@ import { effectiveSeoTier } from '@/lib/vendor-seo-tier';
 import { displayServiceLabel } from '@/lib/vendors';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { hasStoryPages } from '@/lib/ultra-story-pages';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * ULTRA STORY PAGES — the reads (owner 2026-11-14, SIMPLER SUPPLIER PLANS item 8; pure half: `lib/ultra-story-pages.ts`).
@@ -84,7 +85,7 @@ export async function loadShopStoryPage(
     return { kind: 'failed' };
   }
 
-  const shopRead = await admin.from('vendor_profiles').select(SHOP_COLS).ilike('business_slug', shopSlug).maybeSingle();
+  const shopRead = await admin.from('vendor_profiles').select(SHOP_COLS).ilike('business_slug', wholeSlug(shopSlug)).maybeSingle();
   // A refused read is not a missing story (final check A1-128): the page says it couldn't open, never "not found".
   if (shopRead.error) {
     logQueryError('loadShopStoryPage.shop', shopRead.error, { shopSlug }, 'graceful_degrade');

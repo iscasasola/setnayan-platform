@@ -156,9 +156,11 @@ import {
 import { readDayCheck } from '@/lib/day-check.server';
 import { piecesAskOf, type PiecesAsk } from '@/lib/pieces-ask.server';
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
+import { readAskedPackages } from '@/lib/booked-packages';
 import { BookingAskOutcomeLine, LockAnswerLine, LockRequestAnswer } from './_components/booking-ask-panel';
 import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
+import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
 import { agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
@@ -1130,6 +1132,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         piecesAskOf(supabase, lockRequest.event_vendor_id),
       ]))
     : null;
+  // 📦 The package they asked for, by its name and total, as the notice and Today say it.
+  const askedPackageP = lockRequest?.event_vendor_id ? startRead(readAskedPackages(admin, { vendorIds: [lockRequest.event_vendor_id] })) : null;
   // 🎁 GIFT FOR SERVICES (owner 2026-11-15): the picker above Agree — read beside the forecast, null when no bill.
   const giftBasisP = lockRequest?.event_vendor_id
     ? startRead(fetchAgreeGiftBasis(admin, {
@@ -1233,6 +1237,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     : [null, null, null, null];
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
   const giftBasis = giftBasisP ? await giftBasisP : null;
+  const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
   const giftNeeded = await giftNeededP;
   const giftOutcome = agreeGiftOutcomeLine(typeof search.gift === 'string' ? search.gift : null);
   // Third of the three BOOKING_FEE_BILL_SURFACES — scoped to THIS event, so one
@@ -1329,6 +1334,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ? moneyStepLine(supplierMoney.step, 'vendor', 'the couple')
       : null;
   const supplierPaymentHistory = supplierMoney?.history ?? null;
+  const agreedNowPhp = supplierPaymentHistory?.state === 'rows' && supplierPaymentHistory.totalCentavos !== null ? supplierPaymentHistory.totalCentavos / 100 : null;
   const firstPayment =
     !paymentsNotTracked && firstPaymentStatus && acceptedTerms && firstPaymentSentenceText
       ? {
@@ -2153,6 +2159,11 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       {lockNotice && !(heldNotice && search.lock_agree === 'service_on_hold') ? <LockAnswerLine notice={lockNotice} /> : null}
       {heldNotice ? <LockAnswerLine notice={heldNotice} /> : null}
       {giftOutcome ? <LockAnswerLine notice={giftOutcome} /> : null}
+      {depositAcked ? (
+        <Suspense fallback={null}>
+          <UnheldDayOnBooking vendorProfileId={profile.vendor_profile_id} eventId={eventId} />
+        </Suspense>
+      ) : null}
       {giftNeeded ? (
         <GiftNeededRow
           eventVendorId={giftNeeded.eventVendorId}
@@ -2173,6 +2184,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           dayCheck={dayCheck}
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldService}
+          askedPackage={askedPackage}
           carryOver={carryOver}
           giftBasis={giftBasis}
           askPieces={askPieces}
@@ -2407,6 +2419,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? clientPaymentView({
         steps: planStepRows?.steps ?? null,
         clearedAt: planStepRows?.clearedAt ?? null,
+        agreedNowPhp,
         ledgerMoney,
         // ⚖ A plan read cut short (bookings, plans or payments refused) is not a booking with nothing paid: the whole
         // view says "couldn't load" — the same rule the Details tiles follow (`plan: !planReadComplete ? 'unread'`).
@@ -2844,6 +2857,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             eventId={eventId}
             initialPending={pendingPayments}
             initialPlans={planRowsAll}
+            agreedPhp={agreedNowPhp}
           />
         </div>
       )
@@ -3159,6 +3173,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         ? {
             steps: planStepRows?.steps ?? null,
             clearedAt: planStepRows?.clearedAt ?? null,
+            agreedNowPhp,
             pending: awaitingPayments,
             ledgerMoney,
             ledgerUnreadable,

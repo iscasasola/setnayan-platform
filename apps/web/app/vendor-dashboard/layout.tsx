@@ -388,7 +388,7 @@ export default async function VendorDashboardLayout({
   // Login-driven ghosting check (no cron) — after the response, once per login
   // (gated inside the helper). Vendor side: nudge if inquiries they received
   // sit unanswered past the threshold.
-  after(() => runLoginGhostingCheck(user.id, 'vendor'));
+  after(() => runLoginGhostingCheck(user.id));
   // Expired creator-offer sweep (Creator Economy P1) — CRON-FREE, same pattern:
   // an unanswered discount offer past its window RELEASES the vendor's held reach
   // token (refund). Global + idempotent; any vendor's visit sweeps the fleet.

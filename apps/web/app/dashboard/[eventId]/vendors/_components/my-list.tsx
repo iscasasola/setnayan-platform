@@ -23,6 +23,7 @@ import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, Clock, Columns2, List, Lock, Send, Star, Store } from 'lucide-react';
+import { useClosedReason, useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { ActionButton } from '@/components/action-button';
 import { Fold } from '@/app/_components/fold';
 import { INVITE_STATUS_UNREAD_LINE } from '@/lib/supplier-invite-status';
@@ -111,6 +112,10 @@ export function MyList({
 }) {
   // The bench's own read of it: unmeasured → no badge (`cardUnread` answers null), the words from the shared helpers.
   const benchUnread: BenchUnread = { countByThread: new Map(unread?.pairs ?? []), measured: unread?.measured === true };
+  // Somebody who only looks at the suppliers: the stars stay to be read, and nothing is offered that would be refused.
+  const closed = useClosedReason('vendors');
+  // A first question to a shop goes out in the hosts' name (`startServiceInquiry`): the hosts alone press it.
+  const mayAsk = useIsHost();
   const [stars, setStars] = useState<Readonly<Record<string, boolean>>>({});
   const [asking, setAsking] = useState(false);
   const [bookedOpen, setBookedOpen] = useState(false);
@@ -338,7 +343,8 @@ export function MyList({
                       className="sn-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:cursor-default"
                       aria-pressed={on}
                       aria-label={r.starLocked ? `${r.name} is in your set` : on ? `Take ${r.name} out of your set` : `Put ${r.name} in your set`}
-                      disabled={r.starLocked}
+                      disabled={r.starLocked || closed != null}
+                      title={closed ?? undefined}
                       data-list-star={on ? 'on' : 'off'}
                       onClick={() => pressStar(r, g.rows)}
                     >
@@ -373,9 +379,9 @@ export function MyList({
         </div>
       ) : null}
 
-      {endSlot}
+      {closed ? null : endSlot}
 
-      {view.askTargets.length > 0 ? (
+      {view.askTargets.length > 0 && mayAsk ? (
         <div
           className="sn-ambient sticky bottom-[var(--sn-ride-h,var(--sn-bottomdock-h,64px))] z-[5] -mx-4 flex items-center gap-3 px-4 py-2.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
           data-list-checkout=""

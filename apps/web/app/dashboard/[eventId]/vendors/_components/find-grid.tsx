@@ -36,6 +36,7 @@ import { LIST_ADDED_EVENT, addYourselfWords, findCountWords, findSearchPlacehold
 import { goToBuildTab } from '@/lib/budget-build';
 import { SUPPLIERS_MODE_TAB } from '@/lib/suppliers-shell';
 import { findGridEmptyWords } from '@/lib/supplier-find-empty';
+import { useClosedReason } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { INLINE_MORE_NOT_YOUR_EVENT } from '@/lib/explore-info-copy';
 import { CategoriesButton, FindChipRow, WordChips } from './find-categories';
 import { FIND_CATEGORY_WORDS, type FindCategoryModel } from '@/lib/find-categories';
@@ -67,6 +68,8 @@ export function FindGrid({
   addOwn: { categories: readonly AddOwnCategory[]; quotedShops: readonly AddOwnQuotedShop[] };
 }) {
   const router = useRouter();
+  // Somebody who only looks at the suppliers reads why, once, and is offered no button that would be refused.
+  const closed = useClosedReason('vendors');
   const pathname = usePathname();
   const params = useSearchParams();
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
@@ -109,6 +112,8 @@ export function FindGrid({
         } else if (res.status === 'not_your_event') {
           // The one refusal a couple can act on: never the catch-all, which reads as a database failure.
           setToast({ tone: 'bad', words: INLINE_MORE_NOT_YOUR_EVENT });
+        } else if (res.status === 'error') {
+          setToast({ tone: 'bad', words: `Couldn't add ${item.shop.name}. ${res.message}`, retry: () => add(item) });
         } else {
           setToast({ tone: 'bad', words: `Couldn't add ${item.shop.name}.`, retry: () => add(item) });
         }
@@ -139,6 +144,12 @@ export function FindGrid({
           </p>
         ) : null}
       </div>
+
+      {closed ? (
+        <p role="status" className="text-sn-sm text-ink/70" data-closed-controls="">
+          {closed}
+        </p>
+      ) : null}
 
       {/* S1 — up to 6 categories not booked yet; S15 — the categories a typed word found. Neither once one is chosen. */}
       {tile == null && !query.trim() && categories ? (
@@ -193,7 +204,7 @@ export function FindGrid({
                           data-find-in-list=""
                           onClick={() => goToBuildTab(SUPPLIERS_MODE_TAB.list)}
                         />
-                      ) : (
+                      ) : closed ? null : (
                         <ActionButton
                           tone="neutral"
                           icon={Plus}
@@ -215,7 +226,7 @@ export function FindGrid({
       )}
 
       {/* S3 — the last row of every search: a supplier they already know, through the shipped walk. */}
-      {read !== null ? (
+      {read !== null && !closed ? (
         <button
           type="button"
           className="sn-frame sn-row flex w-full items-center gap-3 px-4 py-3 text-left"

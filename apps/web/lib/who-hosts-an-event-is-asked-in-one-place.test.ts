@@ -5,6 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import Module from 'node:module';
 
 const EVENT = '11111111-1111-4111-8111-111111111111';
@@ -13,8 +14,8 @@ const SHOP = '33333333-3333-4333-8333-333333333333';
 const ME = '44444444-4444-4444-8444-444444444444';
 
 type Row = Record<string, unknown>;
-type Seat = { event_id?: string; role: string; supplier?: boolean | null; off?: boolean | null; primary?: boolean };
-type World = { member: { type: string; event_id?: string } | null; seats: Seat[]; broken?: boolean };
+type Seat = { event_id?: string; role: string; supplier?: boolean | null; off?: boolean | null; primary?: boolean; suppliers?: 'view' | 'edit' };
+type World = { member: { type: string; event_id?: string } | null; seats: Seat[]; broken?: boolean; booked?: boolean; noAnswer?: string };
 
 let world: World = { member: null, seats: [] };
 let writes: string[] = [];
@@ -55,8 +56,19 @@ function from(table: string) {
   return q;
 }
 
+// What the database answers about the caller's own seat (`is_limited_helper`, `moderator_area_level`, `supplier_proposes_only`).
+const rpc = async (fn: string) => {
+  if (world.noAnswer === fn) return { data: null, error: { message: 'no answer' } };
+  const seat = world.seats[0];
+  if (fn === 'is_limited_helper') return { data: Boolean(seat && (seat.role === 'viewer' || seat.supplier || seat.off)), error: null };
+  if (fn === 'supplier_proposes_only') return { data: world.booked === true, error: null };
+  if (fn === 'moderator_area_level') return { data: seat && !seat.off ? (world.booked && seat.suppliers === 'edit' ? 'view' : (seat.suppliers ?? null)) : null, error: null };
+  return { data: null, error: null };
+};
+
 const client = {
   from,
+  rpc,
   auth: { getUser: async () => ({ data: { user: { id: ME } } }) },
 };
 
@@ -146,7 +158,9 @@ for (const [who, w] of NOT_HOSTS) {
     assert.equal(await hosts(), false);
     assert.equal(await primary(), null);
     assert.equal((await picture()).status, 404);
-    assert.equal((await save(true)).status, 'not_your_event');
+    // Somebody with a seat here reads why; “not one of your events” is for nobody else.
+    const refused = await save(true);
+    assert.equal(refused.status, who === 'a guest' || who === 'a stranger' ? 'not_your_event' : 'error');
     assert.deepEqual(writes, []);
     assert.equal((await save(false)).status, 'no_primary_event');
     assert.deepEqual(writes, []);
@@ -169,4 +183,48 @@ test('the event they host is found behind one they only serve', async () => {
   assert.equal((await primary())?.event_id, EVENT);
   world = { member: { type: 'couple' }, seats: [{ role: PLANNER, supplier: true, primary: true, event_id: OTHER }] };
   assert.equal((await primary())?.event_id, EVENT);
+});
+
+const VIEW = 'You can view the suppliers but not change them.';
+const helper = (suppliers?: 'view' | 'edit'): World => ({ member: { type: 'coordinator' }, seats: [{ role: 'viewer', suppliers }] });
+const said = async (w: World) => {
+  world = w;
+  const res = await save(true);
+  return res.status === 'error' ? res.message : res.status;
+};
+
+test('a helper with Edit on the suppliers puts a shop on the list of the event the page names, and nowhere else', async () => {
+  world = helper('edit');
+  assert.equal((await save(true)).status, 'ok');
+  assert.ok(writes.includes('event_vendors.insert'));
+  assert.equal((await save(false)).status, 'no_primary_event');
+  assert.deepEqual(writes, []);
+});
+
+test('a venue a helper adds leaves the point distances are counted from where the hosts put it', () => {
+  assert.match(readFileSync('app/(shell)/explore/actions.ts', 'utf8'), /if \(category === 'venue' && !addedByHelper\) \{\s*await recomputeReceptionAnchor\(/);
+});
+
+test('a helper with View, and a switched-off coordinator, read why and nothing is written', async () => {
+  for (const w of [helper('view'), helper(), { member: { type: 'coordinator' }, seats: [{ role: PLANNER, off: true, suppliers: 'edit' as const }] }]) {
+    assert.equal(await said(w), VIEW);
+    assert.deepEqual(writes, []);
+  }
+});
+
+test('a supplier never puts a shop on the list, whatever their seat says', async () => {
+  const seat = { member: { type: 'coordinator' }, seats: [{ role: PLANNER, supplier: true, suppliers: 'edit' as const }] };
+  for (const w of [seat, { ...seat, booked: true }, { member: null, seats: [], booked: true }]) {
+    assert.match(await said(w), /propose it from your client page/);
+    assert.deepEqual(writes, []);
+  }
+});
+
+test('a check that did not answer is a no', async () => {
+  for (const noAnswer of ['is_limited_helper', 'moderator_area_level']) {
+    assert.match(await said({ ...helper('edit'), noAnswer }), /could not confirm your access/);
+    assert.deepEqual(writes, []);
+  }
+  assert.match(await said({ ...helper('edit'), broken: true }), /could not confirm your access/);
+  assert.deepEqual(writes, []);
 });

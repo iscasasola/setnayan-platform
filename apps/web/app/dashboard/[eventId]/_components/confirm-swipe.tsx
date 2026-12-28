@@ -72,7 +72,10 @@ export function ConfirmSwipe({
               for (const [k, v] of Object.entries(fields)) fd.set(k, v);
               const answer = await action(fd);
               // Refused because something moved since the page was drawn: draw the row as it is now.
-              if (answer && !('ok' in answer && answer.ok)) router.refresh();
+              if (answer && !('ok' in answer && answer.ok)) {
+                // one-render: keep (no-revalidate) — a refused delete saved nothing and revalidated nothing; the row must show what changed.
+                router.refresh();
+              }
               return answer;
             },
             sayWhy: true,

@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9044
+# facts: 9045
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     704
-#   col       6392
+#   col       6391
 #   policy    1473
 #   view      9
-#   func      462
+#   func      464
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -288,8 +288,8 @@ tpriv	public.guest_qr_rotations|authenticated	SIUD
 tpriv	public.guest_saved_vendors|anon	SIUD
 tpriv	public.guest_saved_vendors|authenticated	SIUD
 tpriv	public.guest_souvenir_claims|authenticated	SIUD
-tpriv	public.guests|anon	SIUD
-tpriv	public.guests|authenticated	SIUD
+tpriv	public.guests|anon	D
+tpriv	public.guests|authenticated	D
 tpriv	public.help_messages|anon	SIUD
 tpriv	public.help_messages|authenticated	SIUD
 tpriv	public.hiring_roadmap|anon	SIUD
@@ -3257,7 +3257,6 @@ col	public.guests.profile_photo_url	anon=SIU authenticated=SIU
 col	public.guests.proxy_named_by_guest	anon=SIU authenticated=SIU
 col	public.guests.public_id	anon=SIU authenticated=SIU
 col	public.guests.qr_rotation_count	anon=SIU authenticated=SIU
-col	public.guests.qr_token	anon=SIU authenticated=SIU
 col	public.guests.qr_token_rotated_at	anon=SIU authenticated=SIU
 col	public.guests.relation	anon=SIU authenticated=SIU
 col	public.guests.represented_by_guest_id	anon=SIU authenticated=SIU
@@ -8838,6 +8837,8 @@ func	public.is_platform_owner(p_user_id uuid)	secdef=yes exec=authenticated sear
 func	public.is_shop_file(p_vendor_profile_id uuid, p_ref text)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.join_entourage_line(p_event_id uuid, p_anchor uuid, p_joiner uuid)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.join_supplier_invite(p_inviter_slug text)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.known_event_day(p_date date, p_precision text)	secdef=no exec=authenticated search_path=pg_catalog
+func	public.last_possible_event_day(p_date date, p_precision text)	secdef=no exec=authenticated search_path=pg_catalog
 func	public.link_creator_offer_deliverable(p_offer_id uuid, p_chapter_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.live_studio_guest_rtc_can_access(p_topic text)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.lowest_total_after_a_change(p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp

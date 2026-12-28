@@ -217,12 +217,11 @@ test('🔒 the floor counts from the event\'s LAST day, not its first', () => {
 
   assert.match(
     bare,
-    /GREATEST\(\s*COALESCE\(\s*e\.event_end_date,\s*e\.event_date\s*\),\s*e\.event_date\s*\)\s+AS\s+event_last_day\b/,
-    'the last day must be GREATEST(COALESCE(event_end_date, event_date), ' +
-      'event_date). COALESCE is the owner\'s fallback (no end date → the start ' +
-      'date). GREATEST is the one-way valve: a malformed end date EARLIER than ' +
-      'the start can then only be ignored, never shorten the promise. Dropping ' +
-      'either half is how this silently goes back to flooring on day one.',
+    /GREATEST\(\s*e\.event_end_date,\s*public\.last_possible_event_day\(\s*e\.event_date,\s*e\.event_date_precision\s*\)\s*\)\s+AS\s+event_last_day\b/,
+    'the last day must be GREATEST(event_end_date, last_possible_event_day(event_date, event_date_precision)). ' +
+      'GREATEST ignores a missing end date (no end date → the start date) and is the one-way valve: a malformed end ' +
+      'date EARLIER than the start can only be ignored, never shorten the promise. The function is the other half: a ' +
+      'month is stored as its first day, and the promise counts from its last.',
   );
 
   // And the NULL branch must be about the SAME derived term. Flooring on

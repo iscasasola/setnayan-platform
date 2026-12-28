@@ -73,6 +73,10 @@ test('9 · the one late part of the supplier layout has its own boundary, so a p
   assert.doesNotMatch(layout, /^\s*\{rise\}\s*$/m, 'the slot stands bare in the <div>');
   // The page itself is a late child too: never directly in the entrance's <div>.
   assert.match(code('components/page-enter.tsx'), /<Arriving>\{children\}<\/Arriving>\s*<\/div>/);
+  // The shell around every signed-in page holds it the same way, in both of its shapes.
+  const shell = code('app/_components/frontdoor/front-door-shell.tsx');
+  assert.equal((shell.match(/'fd-col fd-bleed' : 'fd-col'\}>\s*<Arriving>\{children\}<\/Arriving>/g) ?? []).length, 2);
+  assert.equal((shell.match(/'fd-col fd-bleed' : 'fd-col'/g) ?? []).length, 2);
 });
 
 test('10 · a new inquiry has one answer bar: the card with the three answers, or the band when the card was not read', () => {

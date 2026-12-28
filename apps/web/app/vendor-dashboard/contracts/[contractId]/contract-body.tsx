@@ -47,6 +47,12 @@ export function ContractBody({
   eventFailed: boolean;
 }) {
   const contractId = contract.contract_id;
+  // With only a month known, the month.
+  const dateWords = !event?.event_date
+    ? null
+    : knownEventDay(event.event_date, event.event_date_precision)
+      ? formatCalendarDate(event.event_date, { year: 'numeric', month: 'short', day: 'numeric' })
+      : eventDateWords(event.event_date, event.event_date_precision);
   const isDraft = contract.status === 'draft';
   const isVisible = contract.status === 'sent_for_signature' || contract.status === 'fully_signed';
   const isCancelled = contract.status === 'cancelled';
@@ -70,13 +76,7 @@ export function ContractBody({
           <strong>
             {eventFailed ? 'an event we couldn’t load just now' : (event?.display_name ?? 'Unknown event')}
           </strong>
-          {event?.event_date
-            ? ` · ${
-                knownEventDay(event.event_date, event.event_date_precision)
-                  ? formatCalendarDate(event.event_date, { year: 'numeric', month: 'short', day: 'numeric' })
-                  : eventDateWords(event.event_date, event.event_date_precision)
-              }`
-            : null}
+          {dateWords ? ` · ${dateWords}` : null}
         </p>
       </PartTop>
       {contract.description ? <PartNote>{contract.description}</PartNote> : null}

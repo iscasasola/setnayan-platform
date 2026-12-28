@@ -22,7 +22,7 @@ export async function readBookedDayNotSetForAsk(
   if (!args.vendorProfileId) return null;
   const ask = await admin
     .from('event_vendors')
-    .select('event_id, events!inner(event_date)')
+    .select('event_id, events!event_vendors_event_id_fkey!inner(event_date)')
     .eq('vendor_id', args.eventVendorId)
     .eq('marketplace_vendor_id', args.vendorProfileId)
     .maybeSingle();
@@ -36,7 +36,7 @@ export async function readBookedDayNotSetForAsk(
   if (!row || !month) return [];
   const booked = await admin
     .from('event_vendors')
-    .select('event_id, status, events!inner(display_name, event_date, event_date_precision)')
+    .select('event_id, status, events!event_vendors_event_id_fkey!inner(display_name, event_date, event_date_precision)')
     .eq('marketplace_vendor_id', args.vendorProfileId)
     .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
     .is('archived_at', null)

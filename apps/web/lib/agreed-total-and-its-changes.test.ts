@@ -795,7 +795,8 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     // agreedTotalNow.
     // 11 since #5936 (PR #7560, Fix A): the three reads inside updateVendorCosts' payload — the hidden-total
     // compare and the two `total_cost_php: newTotal` writes — moved to lib/booking-cost-write.ts.
-    column: 11,
+    // 12: `updateVendorCosts` asks whether the FORM posted a total at all, for a price that stands (lib/agreed-price.ts).
+    column: 12,
   },
   'lib/booking-payment-plan.server.ts': {
     what: 'the payment plan amounts — frozen at the direct lock and at the supplier’s yes',
@@ -924,6 +925,7 @@ const ENTRY_CALLERS: Record<string, { folds: string[]; readsNoPrice: string[] }>
 
 /** NOT A PRICE SHOWN TO A PERSON — each with the reason that makes it so. */
 const NOT_A_PRICE_SHOWN: Record<string, string> = {
+  'lib/agreed-price.server.ts': 'asks whether a booking has a price at all, to say if it stands — no amount leaves it',
   'lib/booking-cancel-refusal.ts':
     'asks whether money moved before a booking is taken back; the money read brings the headline along and nothing here looks at it',
   'lib/cancelled-quote.server.ts':

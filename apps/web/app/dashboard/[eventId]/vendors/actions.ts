@@ -8,6 +8,8 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import { AGREED_PRICE_REFUSED, agreedPriceWords } from '@/lib/agreed-price';
+import { readAgreedPriceStands } from '@/lib/agreed-price.server';
 import { keepsDateReasons } from '@/lib/date-reasons.server';
 import { agree } from '@/lib/client-words';
 import { candidatesOnOrAfterFirstEventDay } from '@/lib/event-date-floor';
@@ -89,6 +91,7 @@ import {
 } from '@/lib/vendor-time-slots';
 import {
   acquireSchedulePools,
+  DATE_NOT_CHECKED_NOTHING_RECORDED,
   releaseSchedulePools,
   resolvePoolIdsForService,
   resolvePoolIdsForCategory,
@@ -176,7 +179,8 @@ import {
 import { geocodeAddressWithCity } from '@/lib/geo';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
-import { bookingCostWrite } from '@/lib/booking-cost-write';
+import { bookingCostWrite, totalDiffers } from '@/lib/booking-cost-write';
+import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { pieceBookingIdsOf } from '@/lib/piece-seats';
 import { routes } from '@/lib/routes';
 import {
@@ -305,6 +309,17 @@ export async function updateVendorCosts(formData: FormData) {
     if (by !== 'none') quoteSettlesPrice = by === 'covered';
   }
 
+  // 🤝 A price both sides agreed to stands (lib/agreed-price.ts): the page draws it as fixed and posts none. An older
+  // page that still posts another one is told, and nothing of it is saved.
+  if (!quoteSettlesPrice && !packageSettlesPrice && existing) {
+    const stands = await readAgreedPriceStands(createAdminClient(), vendorId);
+    if (stands === null) throw new Error('We couldn’t check the price you agreed to, so nothing was saved. Please try again.');
+    if (stands) {
+      if (formData.has('total_cost_php') && totalDiffers(existing, newTotal)) throw new Error(AGREED_PRICE_REFUSED);
+      packageSettlesPrice = true;
+    }
+  }
+
   // Crew-meal coverage (2026-07-09): when the couple marks this vendor's crew as
   // fed by the event's crew-meal provider, its own crew-meal line
   // (food_allowance_php) is SUPERSEDED — nulled here so the budget rollup counts
@@ -365,7 +380,7 @@ export async function updateVendorCosts(formData: FormData) {
     .update(updatePayload)
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(agreedPriceWords(error.message) ?? error.message);
 
   revalidatePath(`/dashboard/${eventId}/vendors`, 'layout');
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');
@@ -454,6 +469,7 @@ async function updateVendorStatus(formData: FormData) {
           prevRow.marketplace_vendor_id,
           prevRow.category,
         );
+    if (!poolIds) throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
     if (poolIds.length > 0) {
       const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
       if (acq.status === 'full') {
@@ -475,7 +491,8 @@ async function updateVendorStatus(formData: FormData) {
         );
       }
       if (acq.status === 'error') {
-        throw new Error(acq.message);
+        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (status)', acq.message);
+        throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
       }
       // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
       // no_date/no_pools = degrade open (eventual-consistency doctrine);
@@ -738,6 +755,13 @@ export type LockMilestone = {
   /** Set only when the new lock completed a downstream feature's prerequisites. */
   finalizeReady: { featureLabel: string; helper: string; href: string } | null;
 };
+
+/** A save the database turned down: its own words go to the log, and the person reads plain ones. */
+function notSaved(where: string, error: { message: string }, message: string): { status: 'error'; message: string } {
+  console.error(`[${where}] refused:`, error.message);
+  return { status: 'error', message };
+}
+const NOT_SENT = 'The change was not sent. Please try again.';
 
 export type FinalizeVendorResult =
   | {
@@ -4881,6 +4905,7 @@ export async function recordDeposit(
     const poolIds = ev.service_id
       ? await resolvePoolIdsForService(supabase, ev.marketplace_vendor_id, ev.service_id)
       : await resolvePoolIdsForCategory(supabase, ev.marketplace_vendor_id, ev.category);
+    if (!poolIds) return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
     if (poolIds.length > 0) {
       const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
       if (acq.status === 'full') {
@@ -4905,7 +4930,8 @@ export async function recordDeposit(
         };
       }
       if (acq.status === 'error') {
-        return { status: 'error', message: acq.message };
+        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (payment)', acq.message);
+        return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
       }
       // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
       // no_date/no_pools degrade open; not_authorized can't happen past the
@@ -5177,7 +5203,7 @@ export async function acknowledgeHandover(
   const { data, error } = await supabase.rpc('acknowledge_handover', {
     p_handover_id: handoverId,
   });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('acknowledgeHandover', error, 'That was not saved, so it still waits for you. Please try again.');
 
   const env = (data ?? {}) as { status?: string; event_vendor_id?: string | null };
 
@@ -5194,7 +5220,8 @@ export async function acknowledgeHandover(
         fd.set('vendor_id', eventVendorId);
         fd.set('status', 'delivered');
         await updateVendorStatus(fd);
-      } catch {
+      } catch (e) {
+        console.error('[acknowledgeHandover] the booking was not moved to delivered', eventVendorId, e);
         // Best-effort — a failed status advance never undoes the acknowledge
         // (the receipt is already recorded). The couple can mark delivered
         // manually from the vendor row if needed.
@@ -5287,7 +5314,7 @@ export async function raiseChangeOrder(
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
-  if (readErr) return { status: 'error', message: readErr.message };
+  if (readErr) return notSaved('raiseChangeOrder', readErr, NOT_SENT);
   if (!row) return { status: 'error', message: 'Supplier not found on this event.' };
   const ev = row as {
     vendor_id: string;
@@ -5323,7 +5350,7 @@ export async function raiseChangeOrder(
     status: 'proposed',
     proposed_by_user_id: user.id,
   });
-  if (insertErr) return { status: 'error', message: insertErr.message };
+  if (insertErr) return notSaved('raiseChangeOrder', insertErr, floorFlagWords(floorFlagOf(insertErr.message), 'ask', 'hosts') ?? NOT_SENT);
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
@@ -5403,7 +5430,10 @@ export async function respondChangeOrder(
           p_change_order_id: changeOrderId,
           p_reason: nullIfBlank(formData.get('reason')),
         });
-  if (error) return { status: 'error', message: error.message };
+  if (error) {
+    const under = floorFlagWords(floorFlagOf(error.message), 'accept', 'hosts');
+    return notSaved('respondChangeOrder', error, under ?? 'Your answer was not saved, so the change still waits for you. Please try again.');
+  }
   const env = (data ?? {}) as { status?: string };
 
   // Notify the vendor only on a fresh resolution (status 'ok'). Best-effort.
@@ -5478,7 +5508,7 @@ export async function withdrawChangeOrder(
   const { data, error } = await supabase.rpc('withdraw_change_order', {
     p_change_order_id: changeOrderId,
   });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('withdrawChangeOrder', error, 'The change was not taken back. Please try again.');
   const env = (data ?? {}) as { status?: string };
 
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');

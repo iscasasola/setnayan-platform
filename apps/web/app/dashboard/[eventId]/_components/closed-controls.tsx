@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import type { DelegateArea } from '@/lib/delegate-areas';
-import { limitedHelperAreaRefusal, supplierProposesRefusal } from '@/lib/limited-helper-gate';
+import { ONLY_HOSTS_WRITE_FIRST, limitedHelperAreaRefusal, supplierProposesRefusal } from '@/lib/limited-helper-gate';
 
 /**
  * closed-controls.tsx — a control the server would refuse is not drawn ready to press.
@@ -28,6 +28,11 @@ export function SeatMayChangeProvider({ seat, host = true, children }: { seat: S
 /** For the few presses that are the hosts' alone, whatever a seat opens (ticking their to-do list). */
 export function useIsHost(): boolean {
   return useContext(Host);
+}
+
+/** Why the first message to a supplier is closed to this reader, or null: it goes out in the hosts' name. */
+export function useFirstMessageClosed(): string | null {
+  return useContext(Host) ? null : ONLY_HOSTS_WRITE_FIRST;
 }
 
 /** Why this part's controls are closed to the seat, in the words the server refuses with; null = open. A null part is

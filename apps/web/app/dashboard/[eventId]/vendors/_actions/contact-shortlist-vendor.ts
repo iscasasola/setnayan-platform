@@ -26,6 +26,7 @@ import {
 } from '@/app/v/[slug]/inquiry-actions';
 import { followVendor } from '@/lib/follow-actions';
 import { refuseLimitedHelper } from '@/lib/host-gate';
+import { ONLY_HOSTS_WRITE_FIRST } from '@/lib/limited-helper-gate';
 import { partOfAnAskWords, readAskedPackages } from '@/lib/booked-packages';
 
 export type ContactShortlistVendorResult =
@@ -111,6 +112,7 @@ async function openQuietly(
     .maybeSingle();
   if (error || !made) {
     console.error('[supabase-error] contactShortlistVendor · from:chat_threads.upsert', error);
+    if (error?.code === '42501') return { status: 'error', message: ONLY_HOSTS_WRITE_FIRST };
     return { status: 'error', message: 'Could not open the conversation. Check your connection and try again.' };
   }
   return { status: 'ok', eventId, threadId: made.thread_id, isExisting: false, listed: true, posted: false };
@@ -198,7 +200,7 @@ export async function contactShortlistVendor(input: {
     };
   }
 
-  return startServiceInquiry({
+  const sent = await startServiceInquiry({
     vendorProfileId,
     eventId,
     initialServiceId: resolved.vendorServiceId,
@@ -215,6 +217,8 @@ export async function contactShortlistVendor(input: {
     // "APPROVE ALL" 2026-10-12 — it used to turn billable on the first tap).
     inquirySource: rowWasBroughtBySupplier(row?.source) ? null : 'shortlist',
   });
+  // The row above was read as the person themselves, so they are on this event and do not host it: said as it is.
+  return sent.status === 'no_event' ? { status: 'error', message: ONLY_HOSTS_WRITE_FIRST } : sent;
 }
 
 /**

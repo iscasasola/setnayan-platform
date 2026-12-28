@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { answersInPlace } from '@/lib/answer-in-place';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isUuid } from '@/lib/is-uuid';
+import { mayAddToSuppliers } from '@/lib/host-gate';
 import { createClient } from '@/lib/supabase/server';
 import {
   resolvePrimaryHostEvent,
@@ -210,11 +211,16 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
   const requestedEventId = String(formData.get('event_id') ?? '').trim();
 
   let primaryEvent: { event_id: string; display_name: string | null };
+  let addedByHelper = false;
   try {
     let resolvedEventId: string | null = null;
     if (requestedEventId) {
       if (!(await userHostsEvent(admin, user.id, requestedEventId))) {
-        return { status: 'not_your_event' };
+        // A helper the hosts gave Edit on the suppliers adds to the list too (owner, 26 Oct) — asked as the person
+        // themselves, for the event the page named, never for one worked out here.
+        const helper = isUuid(requestedEventId) ? await mayAddToSuppliers(requestedEventId, user.id) : { may: false as const, say: null };
+        if (!helper.may) return helper.say ? { status: 'error', message: helper.say } : { status: 'not_your_event' };
+        addedByHelper = true;
       }
       resolvedEventId = requestedEventId;
     } else {
@@ -380,7 +386,8 @@ export async function saveVendorToPicks(formData: FormData): Promise<SaveVendorR
   // 'considering' (stable first-saved-wins). recomputeReceptionAnchor also
   // resolves admin-seeded venues (venue_directory.hq_*), which the old inline
   // first-saved path missed. Best-effort — never throws.
-  if (category === 'venue') {
+  // A helper's save leaves the point where the hosts put it, as a venue a helper adds by hand does.
+  if (category === 'venue' && !addedByHelper) {
     await recomputeReceptionAnchor(admin, primaryEvent.event_id);
   }
 

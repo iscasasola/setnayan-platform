@@ -57,6 +57,7 @@
  * it and always takes the real actions.
  */
 
+import { ONLY_HOSTS_WRITE_FIRST } from '@/lib/limited-helper-gate';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { ArrowLeft, ArrowRight, Check, MessageCircle, MessagesSquare, Plus } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -313,6 +314,10 @@ export function AddYourOwnWalk({
       const asked = await contactShortlistVendor({ eventId, vendorId: attached.eventVendorId }).catch(() => ({ status: 'error' as const, message: '' }));
       if (asked.status === 'ok' || asked.status === 'ok_build_not_sent') {
         done();
+        return;
+      }
+      if (asked.status === 'error' && asked.message === ONLY_HOSTS_WRITE_FIRST) {
+        onDone({ kind: 'asked', name: shop.business_name, category: at.category, tile: at.tile, said: `${shop.business_name} is under ${at.label} now. ${ONLY_HOSTS_WRITE_FIRST}`, whole: true });
         return;
       }
       // They ARE under the category now — only the ask did not go. Say exactly

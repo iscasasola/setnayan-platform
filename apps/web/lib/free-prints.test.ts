@@ -126,7 +126,7 @@ test('file names follow the owner’s rule: <event slug>-<print>', () => {
   assert.deepEqual(byKey['blank-seating'], ['cale-ice-blank-seating-sheet.pdf']);
   // …and the routes name the file the same way when saved without the button.
   assert.match(read('app/dashboard/[eventId]/seating/export/route.ts'), /printFileName\(event\.slug, mode === 'blueprint' \? 'seat-plan-blueprint' : 'seat-plan'\)/);
-  assert.match(read('app/dashboard/[eventId]/seating/print/route.ts'), /printFileName\(event\.slug, picked \? `place-cards-\$\{[^`]+\}-picked` : oneGuest === null \? 'seating-pack' : `place-card-\$\{placeCardWord\(packUnits\)\}`\)/);
+  assert.match(read('app/dashboard/[eventId]/seating/print/route.ts'), /printFileName\(event\.slug, picked \? `place-cards-\$\{[^`]+\}-picked` : oneGuest === null \? `seating-pack\$\{[^`]*'-signs'[^`]+\}` : `place-card-\$\{placeCardWord\(packUnits\)\}`\)/);
   assert.match(read('app/dashboard/[eventId]/seating/caterer/route.ts'), /printFileName\(event\.slug, 'caterer-meal-counts'\)/);
   assert.match(read('app/dashboard/[eventId]/seating/print/route.ts'), /printFileName\(event\.slug, 'blank-seating-sheet'\)/);
 });

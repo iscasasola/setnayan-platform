@@ -141,7 +141,7 @@ AS $$
     FROM public.event_vendors ev
     CROSS JOIN LATERAL public.change_floor_of(ev.vendor_id) m
    WHERE ev.vendor_id = p_event_vendor_id
-     AND (ev.event_id IN (SELECT public.current_event_ids())
+     AND (ev.event_id IN (SELECT public.current_couple_or_coordinator_event_ids())
           OR ev.marketplace_vendor_id IN (SELECT public.current_vendor_profile_ids())
           OR (SELECT public.is_admin()))
      AND NOT (SELECT public.chat_money_hidden(ev.event_id, ev.marketplace_vendor_id));
@@ -149,6 +149,6 @@ $$;
 REVOKE ALL ON FUNCTION public.lowest_total_after_a_change(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.lowest_total_after_a_change(UUID) TO authenticated;
 COMMENT ON FUNCTION public.lowest_total_after_a_change(UUID) IS
-  'What a booking is agreed at now and the lowest its total may become through a change (centavos), for the change form. NULL for anybody outside the event and the shop, and for a reader whose amounts are withheld.';
+  'What a booking is agreed at now and the lowest its total may become through a change (centavos), for the change form. NULL for anybody but the hosts, their coordinators and the shop, and for a reader whose amounts are withheld.';
 
 COMMIT;

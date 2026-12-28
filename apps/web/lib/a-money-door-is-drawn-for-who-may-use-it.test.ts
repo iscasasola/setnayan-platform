@@ -66,6 +66,7 @@ test('every door to buy on the event’s own pages is a host’s', () => {
     [`${E}memories/page.tsx`, 4],
     [`${E}memories/countdown/page.tsx`, 3],
     [`${E}launch/_components/hub-face.tsx`, 1],
+    [`${E}launch/_components/hub-pro-offer.tsx`, 1],
     [`${E}launch/_components/day-poster-builder.tsx`, 1],
     [`${E}vendors/page.tsx`, 1],
     [`${E}vendors/_components/category-search-overlay.tsx`, 1],

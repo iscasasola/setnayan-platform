@@ -377,7 +377,7 @@ export function EventServicesView({
       {packs.length > 0 ? (
         <section className="es-part" aria-labelledby={`${infoHead}-packs`} data-event-services-packs="">
           <h2 id={`${infoHead}-packs`} className="es-sec">
-            {packsTitle}
+            {lookOnly ? 'Packs' : packsTitle}
           </h2>
           {packsTitle === 'Next pack' ? null : <p className="es-lede">Each pack costs less than its parts.</p>}
           <ul className="es-rows">
@@ -395,7 +395,7 @@ export function EventServicesView({
                   data-picked={picked ? '' : undefined}
                   data-state={p.state}
                 >
-                  <div className="es-row es-row-pack">
+                  <div className={`es-row es-row-pack${lookOnly ? ' es-row-look' : ''}`}>
                     {/* The whole row picks (a stretched button under the words); the ⓘ sits above it. */}
                     <button
                       type="button"

@@ -28,7 +28,7 @@ import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 import { PayoutMethodNudge } from './payout-method-nudge';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
-import { AskGiftLine, AskPriceLine } from '@/app/_components/ask-facts-lines';
+import { AskGiftLine, AskPriceLine, AskPriceSeen } from '@/app/_components/ask-facts-lines';
 import type { AskFacts } from '@/lib/ask-facts';
 import { reviewTemper, CLOSED_WINDOW_GRACE_DAYS } from '@/lib/answers-desk';
 import { VENDOR_REPLY_MAX_CHARS } from '@/lib/reviews';
@@ -788,6 +788,7 @@ export function LockRequestBody({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <NotThroughForm action={agreeLock}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
+          <AskPriceSeen bookedPhp={askFacts?.bookedPhp} />
           <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Agree to this booking" pendingLabel="Agreeing…" />
         </NotThroughForm>
       </div>

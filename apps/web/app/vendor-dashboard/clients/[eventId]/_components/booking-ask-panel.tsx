@@ -46,7 +46,7 @@ import { DayCheckLine } from './day-check-line';
 import { WaitlistForm } from './waitlist-form';
 import { TopUpCarryOver, type CarryOverTopUp } from './top-up-carry-over';
 import { AgreeGiftPicker } from './agree-gift-picker';
-import { AskGiftLine, AskPriceLine } from '@/app/_components/ask-facts-lines';
+import { AskGiftLine, AskPriceLine, AskPriceSeen } from '@/app/_components/ask-facts-lines';
 import { BookingValueList, BookingValueRow } from './booking-value-panel';
 import type { AgreeGiftBasis } from '@/lib/agree-gifts';
 import type { PiecesAsk } from '@/lib/pieces-ask.server';
@@ -88,6 +88,7 @@ export function LockRequestAnswer({
   giftBasis = null,
   askPieces = null,
   askTotalPhp,
+  askBookedPhp,
   valueBeside = false,
 }: {
   eventVendorId: string;
@@ -146,6 +147,8 @@ export function LockRequestAnswer({
   askPieces?: PiecesAsk | null;
   /** The price the yes agrees to (`feeBaseTotalPhp`). Null = none or unread, and it says so; left out → no line. */
   askTotalPhp?: number | null;
+  /** The booked price the panel was drawn with, posted with the yes (`AskPriceSeen`). */
+  askBookedPhp?: number | null;
   /**
    * 🧾 WHAT BOOKING HERE GETS YOU (owner 2026-12-09, plan #8939 § 8 item 6): the row under the fee and the gift opens the
    * panel in the shared Sheet. `valueBeside` (the customer card): from `lg` up the panel is drawn open in a right column
@@ -204,7 +207,7 @@ export function LockRequestAnswer({
         <>
           {/* 🎁 This row has no picker, so the gift its yes gives is named here. */}
           <AskGiftLine basis={giftBasis} />
-          <BlockerAskRow eventVendorId={eventVendorId} returnTo={returnTo} agreeLock={agreeLock} declineLock={declineLock} />
+          <BlockerAskRow eventVendorId={eventVendorId} returnTo={returnTo} agreeLock={agreeLock} declineLock={declineLock} bookedPhp={askBookedPhp} />
         </>
       ) : (
         <>
@@ -233,6 +236,7 @@ export function LockRequestAnswer({
         ) : (
           <NotThroughForm action={agreeLock}>
             <input type="hidden" name="vendor_id" value={eventVendorId} />
+            <AskPriceSeen bookedPhp={askBookedPhp} />
             <input type="hidden" name="return_to" value={returnTo} />
             {giftBasis ? <AgreeGiftPicker basis={giftBasis} /> : null}
             <div className={askPieces ? 'flex flex-wrap items-end gap-2' : 'contents'}>

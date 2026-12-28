@@ -1,3 +1,4 @@
+import { priceNowOf } from '@/lib/ask-facts';
 import { Suspense } from 'react';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { ActionButton } from '@/components/action-button';
@@ -173,6 +174,7 @@ export default async function VendorOverviewPage({
     gift_buy?: string;
     free?: string;
     competing?: string;
+    price_now?: string;
     date_answer?: string;
     /** `{serviceId}.{badge}` — the card-badge Today line's link (`cardBadgeCongratsHref`): open its congratulations. */
     card_badge?: string;
@@ -218,7 +220,7 @@ export default async function VendorOverviewPage({
       payHref: lockAgreePayHref(search.ref),
       // RW-38: the live gate, so the notice claims a gate only when there is one.
       feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false,
-      halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), storeShell: await isStoreShellRequest(),
+      halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), priceNow: priceNowOf(search.price_now), storeShell: await isStoreShellRequest(),
     }) ?? lockDeclineNotice(search.lock_decline);
   // ⚡ The layout already asked the auth server who this is (`getCurrentUser`,
   // remembered per request) — asking again here was a second auth round trip on

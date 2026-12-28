@@ -377,7 +377,7 @@ async function readBadgeFeeStanding(
 export async function feeBaseTotalPhp(
   admin: SupabaseClient,
   eventVendorId: string,
-): Promise<{ totalPhp: number | null; eventId: string | null }> {
+): Promise<{ totalPhp: number | null; eventId: string | null; /** The booked price alone, 0 when there is none; null = unread. */ bookedPhp: number | null }> {
   const { data: row, error } = await admin
     .from('event_vendors')
     .select('vendor_id,total_cost_php,event_id')
@@ -385,7 +385,7 @@ export async function feeBaseTotalPhp(
     .maybeSingle();
   if (error || !row) {
     if (error) logQueryError('booking-fee-disclosure: booking row', error);
-    return { totalPhp: null, eventId: null };
+    return { totalPhp: null, eventId: null, bookedPhp: null };
   }
   const r = row as { total_cost_php?: number | string | null; event_id?: string | null };
   const { data: lines, error: lErr } = await admin
@@ -395,11 +395,12 @@ export async function feeBaseTotalPhp(
     .eq('is_change_delta', true);
   if (lErr) {
     logQueryError('booking-fee-disclosure: change lines', lErr);
-    return { totalPhp: null, eventId: r.event_id ?? null };
+    return { totalPhp: null, eventId: r.event_id ?? null, bookedPhp: null };
   }
   return {
     totalPhp: agreedTotalNow(r.total_cost_php ?? null, (lines ?? []) as ChangeLineRow[]),
     eventId: r.event_id ?? null,
+    bookedPhp: Number(r.total_cost_php ?? 0),
   };
 }
 

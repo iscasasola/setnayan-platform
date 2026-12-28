@@ -181,8 +181,9 @@ test('one whole event, both sides', async ({ browser }) => {
     await button(couple, `Ask ${SHOP.name} to confirm your booking`).click();
     const sent = couple.getByText(/Booking requested/).filter({ visible: true }).first();
     // A confirm may come first (what the booking closes, the date it sets): say yes to each, a person would.
+    // The quote itself is a sheet too, and stays up behind them.
     for (let i = 0; i < 4 && !(await sent.isVisible().catch(() => false)); i++) {
-      const sheet = couple.locator('[role="dialog"]:visible, [data-lock-popup]:visible').last();
+      const sheet = couple.locator('[role="dialog"]:visible, [data-lock-popup]:visible').filter({ hasNotText: 'Total across payments' }).last();
       const shown = await Promise.race([
         sent.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'sent', () => 'none'),
         sheet.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'sheet', () => 'none'),
@@ -421,7 +422,7 @@ test('one whole event, both sides', async ({ browser }) => {
   });
   await walk.step(CLOSE, 'A month after: both dashboards still open', () => couple, async (check) => {
     await open(couple, event);
-    await expect(couple.locator('[data-home-cover] h1').first()).toContainText(E.eventName, LONG);
+    await expect(couple.getByText(/That.s a wrap/).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the couple’s Home');
     await open(supplier, client);
     await expect(supplier.getByText(/Elena|Marco/).filter({ visible: true }).first()).toBeVisible(LONG);

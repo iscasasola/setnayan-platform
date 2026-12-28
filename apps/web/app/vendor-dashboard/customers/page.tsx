@@ -1556,7 +1556,7 @@ async function customersMonth({
     head: (
       <>
         {!bookedRead.complete ? (
-          <p role="status" className="mb-3 text-[13px] text-warn" data-dates-booked-unread="">
+          <p role="status" className="mb-3 text-sn-md text-warn" data-dates-booked-unread="">
             Some of your booked days couldn&rsquo;t load, so a booked day may show as open here. Reload the page to try again.
           </p>
         ) : null}

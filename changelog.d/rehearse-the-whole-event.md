@@ -7,4 +7,6 @@ Owner, 28 Dec 2026: "we should have a way to be able to test all different parts
 - **The control sweep on any day**: `release-rehearsal` takes `event_day`.
 - **The rehearsal now runs with the live site's switches** (`flags.env`, and `WEBSITE_PHASES_ENABLED`). Before, it had one of them, so it walked an app without the booking ask or the supplier's client page.
 
+Fixed on the way: in Schedule settings, "Running late — shift the day" (and every other row that opens its own sheet) closed the settings and opened nothing; the row now runs first.
+
 SPEC IMPACT: DECISION_LOG row (testing only; no product change).

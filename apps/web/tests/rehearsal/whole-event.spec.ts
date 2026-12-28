@@ -133,12 +133,14 @@ test('one whole event, both sides', async ({ browser }) => {
   const BOOK = 'C · Quote and book';
   await walk.step(BOOK, 'The supplier sends a quote', () => supplier, async (check) => {
     await open(supplier, `/vendor-dashboard/messages/${thread}?compose=quote`);
-    const form = supplier.locator('form[data-make-quote]:visible').first();
-    await expect(form).toBeVisible(LONG);
-    const card = form.getByRole('button', { name: new RegExp(SHOP.cardTitle) }).first();
-    if ((await card.getAttribute('aria-pressed')) !== 'true') await card.click();
-    await form.getByRole('button', { name: 'Send quote', exact: true }).click();
-    await expect(supplier.locator('form[data-make-quote]:visible')).toHaveCount(0, LONG);
+    const form = supplier.locator('form[data-quote-one-screen]:visible').first();
+    await expect(form.locator('[data-quote-line-title]:visible').first()).toHaveValue(SHOP.cardTitle, LONG);
+    // The quote opens filled from the card; how long it stands is the supplier's to say, and Send waits for it.
+    await form.getByRole('button', { name: /^Valid until:/ }).click();
+    await supplier.locator('[role="option"]:visible', { hasText: '14 days' }).first().click();
+    const send = supplier.getByRole('button', { name: 'Send quote', exact: true }).filter({ visible: true }).first();
+    await send.click();
+    await expect(supplier.locator('form[data-quote-one-screen]:visible')).toHaveCount(0, LONG);
     check('the quote left the form');
   }, [ASK]);
   await walk.step(BOOK, 'The couple reads the quote and accepts it', () => couple, async (check) => {
@@ -337,13 +339,6 @@ test('one whole event, both sides', async ({ browser }) => {
     await open(couple, `${event}/schedule`);
     await couple.locator('[data-schedule-settings-open]:visible').first().click();
     await couple.getByText('Running late — shift the day').filter({ visible: true }).first().click();
-    // The settings sheet closes as this one rises: say what was on screen if it does not stay.
-    const seen: string[] = [];
-    for (let i = 0; i < 20; i++) {
-      seen.push(await couple.evaluate(() => `${[...document.querySelectorAll('[role="dialog"]')].map((d) => d.getAttribute('aria-labelledby')).join('+') || 'none'}/${JSON.stringify(history.state?.snLayer ?? null)}`));
-      await couple.waitForTimeout(100);
-    }
-    console.log(`running late sheet: ${seen.join(' ')}`);
     await button(couple, 'Shift the day').click();
     await expect.poll(at, LONG).not.toBe(was);
     check('the send-off moved');
@@ -395,7 +390,7 @@ test('one whole event, both sides', async ({ browser }) => {
   await walk.step(CLOSE, 'A month after: the guest’s page looks back', () => guest, async (check) => {
     check(moveTo('month_after'));
     await open(guest, `/${E.slug}`);
-    await expect(guest.locator('[data-post-event-look], [data-story-screen], [data-post-event-waiting]').first()).toBeAttached(LONG);
+    await expect(guest.getByText('You were there').filter({ visible: true }).first()).toBeVisible(LONG);
     check('the page is past the day, not still inviting');
     await expect(guest.locator('a[data-cover-rsvp]:visible')).toHaveCount(0);
     check('it no longer asks for a reply');

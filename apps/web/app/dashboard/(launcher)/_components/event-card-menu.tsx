@@ -928,9 +928,9 @@ export function EventCardMenu({
             {icsHref ? (
               <>
                 {/* 📥 Saved, never shown in place: the app's web view ignores `download` and renders the .ics with no way
-                    back (owner 2026-10-27). SaveFileLink runs the share sheet / download; the wrapper's capture still
-                    closes the menu on the same tap. */}
-                <div className="contents" onClickCapture={close}>
+                    back (owner 2026-10-27). SaveFileLink runs the share sheet / download; the wrapper
+                    closes the menu on the same tap, after the link has run (closing in capture can drop the press). */}
+                <div className="contents" onClick={close}>
                 <SaveFileLink
                   href={icsHref}
                   filename={`${eventName}.ics`}

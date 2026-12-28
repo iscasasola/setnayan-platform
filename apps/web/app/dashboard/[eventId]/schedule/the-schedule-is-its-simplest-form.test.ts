@@ -156,3 +156,10 @@ test('10 · the page uses the whole body and the row is full width', () => {
   const host = code('_components/chapters-host.tsx');
   assert.doesNotMatch(host, /data-schedule-day-pane/, 'the host still puts the row in the first column');
 });
+
+test('11 · a row of the settings runs its own press before the settings close', () => {
+  // Closing in the capture phase took the row off the page before its press ran: "Running late" opened nothing.
+  const host = code('_components/chapters-host.tsx');
+  assert.doesNotMatch(host, /onClickCapture/, 'a sheet closes before its row has run');
+  assert.equal(host.match(/onClick=\{\(e\) => \{\s*if \(\(e\.target as HTMLElement\)\.closest\('\[data-settings-closes\]'\)\)/g)?.length, 2);
+});

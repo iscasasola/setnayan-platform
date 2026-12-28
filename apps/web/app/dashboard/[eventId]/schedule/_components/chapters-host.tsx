@@ -813,8 +813,9 @@ export function ChaptersHost({
       {/* ⚙ SCHEDULE SETTINGS — the date line and its ⓘ, Announce, Share, and the day's tools, in one sheet. */}
       {settingsOpen ? (
         <Sheet open onClose={() => setSettingsOpen(false)} labelledById="schedule-settings-h" title="Schedule settings">
-          <div data-schedule-settings="" className="flex flex-col gap-3 px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2" onClickCapture={(e) => {
-            // A tool that opens its own sheet closes this one first.
+          <div data-schedule-settings="" className="flex flex-col gap-3 px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2" onClick={(e) => {
+            // A tool that opens its own sheet closes this one. On the way UP, never in the capture phase: closing in
+            // capture took the row off the page before its own press ran, so "Running late" opened nothing (28 Dec 2026).
             if ((e.target as HTMLElement).closest('[data-settings-closes]')) setSettingsOpen(false);
           }}>
             <h3 id="schedule-settings-h" className="sr-only">
@@ -911,7 +912,7 @@ export function ChaptersHost({
           <div
             data-schedule-needs-sheet=""
             className="flex flex-col gap-3 px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2"
-            onClickCapture={(e) => {
+            onClick={(e) => {
               if ((e.target as HTMLElement).closest('[data-settings-closes]')) setNeedsOpen(false);
             }}
           >

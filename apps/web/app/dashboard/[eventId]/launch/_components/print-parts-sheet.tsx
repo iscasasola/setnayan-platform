@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sheet } from '@/app/_components/sheet';
 import { formatCount } from '@/lib/format-number';
+import { useHydrated } from '@/lib/use-hydrated';
 import { partFile, type PrintPart } from '@/lib/print-parts';
 import { PrintSaveButton } from './print-save-button';
 
@@ -11,7 +12,8 @@ import { PrintSaveButton } from './print-save-button';
 export function PrintPartsSheet({ parts, href, file }: { parts: readonly PrintPart[]; href: string; file: string }) {
   const headId = useId();
   const [open, setOpen] = useState(true);
-  if (!open || typeof document === 'undefined') return null;
+  const hydrated = useHydrated();
+  if (!open || !hydrated) return null;
   // Above the Maker's own layer, as Pick guests is (`print-guest-sheet.tsx`).
   return createPortal(
     <div data-print-parts-layer="" className="relative z-[96]">

@@ -8,7 +8,7 @@
  * saves. This hook is its counterpart for the ~onClick + useState/useTransition
  * saves that don't go through a form: wrap the async write in `run()` and the
  * branded blocking overlay covers the screen, narrates, and clears with a
- * "Saved ✓" beat — or hides cleanly on error.
+ * "Saved ✓" beat — or hides cleanly on error, and when the answer is a refusal (`lib/saved-or-refused.ts`).
  *
  *   const save = useSaveLoader();
  *   // in a click handler:
@@ -20,6 +20,7 @@
  */
 
 import { useCallback } from 'react';
+import { saveLanded } from '@/lib/saved-or-refused';
 import { useLoader } from './loader-overlay';
 import { LOADER_STEPS } from './loader-steps';
 
@@ -46,7 +47,8 @@ export function useSaveLoader() {
       });
       try {
         const result = await fn();
-        if (opts?.showDone === false) hide();
+        // An answer that says no is not a save: the caller says why, and nothing here says "Saved" over it.
+        if (opts?.showDone === false || !saveLanded(result)) hide();
         else complete();
         return result;
       } catch (err) {

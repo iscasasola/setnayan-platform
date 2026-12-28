@@ -739,6 +739,13 @@ export type LockMilestone = {
   finalizeReady: { featureLabel: string; helper: string; href: string } | null;
 };
 
+/** A save the database turned down: its own words go to the log, and the person reads plain ones. */
+function notSaved(where: string, error: { message: string }, message: string): { status: 'error'; message: string } {
+  console.error(`[${where}] refused:`, error.message);
+  return { status: 'error', message };
+}
+const NOT_SENT = 'The change was not sent. Please try again.';
+
 export type FinalizeVendorResult =
   | {
       status: 'ok';
@@ -5179,7 +5186,7 @@ export async function acknowledgeHandover(
   const { data, error } = await supabase.rpc('acknowledge_handover', {
     p_handover_id: handoverId,
   });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('acknowledgeHandover', error, 'That was not saved, so it still waits for you. Please try again.');
 
   const env = (data ?? {}) as { status?: string; event_vendor_id?: string | null };
 
@@ -5290,7 +5297,7 @@ export async function raiseChangeOrder(
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
-  if (readErr) return { status: 'error', message: readErr.message };
+  if (readErr) return notSaved('raiseChangeOrder', readErr, NOT_SENT);
   if (!row) return { status: 'error', message: 'Supplier not found on this event.' };
   const ev = row as {
     vendor_id: string;
@@ -5326,7 +5333,7 @@ export async function raiseChangeOrder(
     status: 'proposed',
     proposed_by_user_id: user.id,
   });
-  if (insertErr) return { status: 'error', message: insertErr.message };
+  if (insertErr) return notSaved('raiseChangeOrder', insertErr, NOT_SENT);
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
@@ -5403,7 +5410,7 @@ export async function respondChangeOrder(
           p_change_order_id: changeOrderId,
           p_reason: nullIfBlank(formData.get('reason')),
         });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('respondChangeOrder', error, 'Your answer was not saved, so the change still waits for you. Please try again.');
   const env = (data ?? {}) as { status?: string };
 
   // Notify the vendor only on a fresh resolution (status 'ok'). Best-effort.
@@ -5473,7 +5480,7 @@ export async function withdrawChangeOrder(
   const { data, error } = await supabase.rpc('withdraw_change_order', {
     p_change_order_id: changeOrderId,
   });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('withdrawChangeOrder', error, 'The change was not taken back. Please try again.');
   const env = (data ?? {}) as { status?: string };
 
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');

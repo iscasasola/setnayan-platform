@@ -6,5 +6,7 @@
 - A long seating pack has the table list and signs as its first part and the place cards, in table order, in the others.
 - A part of a list that has changed since the parts were shown is refused, so nobody falls between two parts.
 - Everything in one file says plainly that the list is too long for it, and never leaves a piece out.
+- After a pick of many, the sentence about somebody who still asks to join fits a phone: a long name is cut, never the advice.
+- "Signed in as" is left out where there is no e-mail to show.
 
 SPEC IMPACT: None.

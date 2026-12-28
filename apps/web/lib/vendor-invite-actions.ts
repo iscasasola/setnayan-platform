@@ -1,5 +1,6 @@
 'use server';
 
+import { onEventDate } from '@/lib/event-date-words';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -196,7 +197,7 @@ async function sendVendorInvite(formData: FormData): Promise<SendInviteResult> {
     businessName: parent.vendor_name,
     coupleDisplayName: await resolveCoupleDisplayName(supabase, parent.event_id),
     serviceCategory: parent.category as string,
-    eventDate: await resolveEventDate(supabase, parent.event_id),
+    onDate: await eventDateSentence(supabase, parent.event_id),
     claimUrl,
     eventWord: (await eventWordsForEvent(parent.event_id).catch(() => null))?.eventWord,
   });
@@ -586,14 +587,15 @@ async function resolveCoupleDisplayName(
   return name || 'A Setnayan couple';
 }
 
-async function resolveEventDate(
+/** The date as the email's sentence says it: "on July 18, 2027" · "in July 2027". */
+async function eventDateSentence(
   supabase: Awaited<ReturnType<typeof createClient>>,
   eventId: string,
 ): Promise<string | null> {
   const { data } = await supabase
     .from('events')
-    .select('event_date')
+    .select('event_date, event_date_precision')
     .eq('event_id', eventId)
     .maybeSingle();
-  return (data?.event_date as string | null) ?? null;
+  return onEventDate(data?.event_date as string | null, data?.event_date_precision as string | null, 'en-PH') || null;
 }

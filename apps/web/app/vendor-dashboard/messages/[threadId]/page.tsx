@@ -1477,7 +1477,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     eventTypeLabel: event?.event_type ? eventTypeLabel(event.event_type) : null,
     eventName: event?.display_name ?? null,
     createdAt: event?.created_at ?? null,
-    targetDate: event?.event_date ?? null,
+    targetDate: knownEventDate(event?.event_date, event?.event_date_precision),
     targetDateOptions: dateOptions,
     pax: headerPax ?? null,
     paxAtInquiry: thread.pax_at_inquiry ?? null,
@@ -1662,7 +1662,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           initialMode={cm === 'deal' ? 'deal' : null}
           threadId={threadId}
           returnPath={supplierThreadPageHref(threadId)}
-          eventDate={event?.event_date ?? null}
+          // Only a chosen day closes the calendar for meetings.
+          eventDate={knownEventDay(event?.event_date, event?.event_date_precision)}
         />
     ),
     // ❓ Questions for the couple — every supplier (owner 2026-11-04, "Yes, every supplier"): their own set, sent
@@ -1703,7 +1704,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       ? askPin
       : firstBlocker(
           chatPins.facts,
-          { nowMs: Date.now(), eventDate: event?.event_date ?? null },
+          { nowMs: Date.now(), eventDate: knownEventDay(event?.event_date, event?.event_date_precision) },
           callTimeShown ? ['quote_expired', 'booking_fee', 'change_approval'] : ['quote_expired', 'booking_fee', 'call_time', 'change_approval'],
         );
   // 🔗 THE COMPOSE DOORS ARE ABSOLUTE INSIDE THE PICKED CLIENT (supplier dashboard audit, 2026-11-17). This chat box
@@ -1914,7 +1915,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   if (pendingUnread) toolsState.paymentsToConfirm = Math.max(1, pendingPayments.length);
 
   /* THE ANSWER LINE — the couple's initials, their date and the day's answer (`ThreadAnswerLine`). */
-  const eventDay = event?.event_date ? String(event.event_date).slice(0, 10) : null;
+  const eventDay = knownEventDay(event?.event_date, event?.event_date_precision);
   /* 📅 CHAT-09 (DECISION_LOG 2026-11-16): the date and the day's word sit UNDER THE TITLE in the head — the separate row
      ("TW · Mon, Nov 16 · ✓ Free") goes. Inside the picked client they go into the shell's head line (`PickedHeadLine`);
      full screen, the head's own line already says the date, so only the word joins it. While their booking ask is open,
@@ -1958,7 +1959,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // 🕰 Live walk M8 (9 Dec 2026): "EVENT DAY SOON · Prepare for event day" was still drawn the day AFTER. The one event
   // clock (`eventClockOf`, the same instants as `EVENT_CLOCK_COLUMNS`) says when The Day closed; after that, never.
   const theDayIsOver = event ? theDayClosed(eventClockOf(event)) : false;
-  const showDayPrep = railStage === 'booked' && Boolean(event?.event_date) && !theDayIsOver;
+  const showDayPrep = railStage === 'booked' && eventDay !== null && !theDayIsOver;
 
   /*
     ── ONE CHAT BOX (owner-approved layout, 2026-09-18) ─────────────────────
@@ -2226,7 +2227,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           threadId={threadId}
           eventId={thread.event_id}
           eventDisplayName={coupleLabel}
-          eventDate={event?.event_date ?? null}
+          eventDate={eventDay}
         />
       ) : null}
 

@@ -219,7 +219,7 @@ export async function readSupplierEventLines(
     returningAskers.length > 0
       ? admin
           .from('chat_threads')
-          .select('thread_id, event_id, created_by_user_id, created_at, event:events(display_name, event_type, event_date)')
+          .select('thread_id, event_id, created_by_user_id, created_at, event:events(display_name, event_type, event_date, event_date_precision)')
           .eq('vendor_profile_id', me)
           .in('created_by_user_id', returningAskers)
           .order('created_at', { ascending: true })
@@ -299,7 +299,7 @@ export async function readSupplierEventLines(
     thread_id: string;
     event_id: string;
     created_by_user_id: string | null;
-    event: { display_name: string | null; event_type: string | null; event_date: string | null } | null;
+    event: { display_name: string | null; event_type: string | null; event_date: string | null; event_date_precision: string | null } | null;
   }>;
 
   /*
@@ -403,7 +403,7 @@ export async function readSupplierEventLines(
       forYou: forYourServicePages({ eventId, stage, shopServices: input.shopServices, eventTiles, onTheirList: mine.length > 0 }),
       firstEvent: first
         ? {
-            title: [first.event?.display_name?.trim(), first.event?.event_type && first.event.event_type !== 'unspecified' ? eventTypeLabel(first.event.event_type) : null, eventDayWords(first.event?.event_date ?? null)]
+            title: [first.event?.display_name?.trim(), first.event?.event_type && first.event.event_type !== 'unspecified' ? eventTypeLabel(first.event.event_type) : null, eventDayWords(first.event?.event_date ?? null, first.event?.event_date_precision ?? null)]
               .filter(Boolean)
               .join(' · ') || 'Their first event',
             // The same chat address every supplier chat door uses (CHAT-07/15) — the picked client on Chat.

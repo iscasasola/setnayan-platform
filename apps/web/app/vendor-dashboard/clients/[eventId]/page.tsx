@@ -1844,7 +1844,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         supabase,
         vendorProfileId: profile.vendor_profile_id,
         eventId,
-        eventDate: factsRow?.event_date ?? null,
+        eventDate: saidDay,
         here: crewHere,
       });
   const supplierPart = {
@@ -1852,7 +1852,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     autoAgree: factsRow?.supplier_requests_auto_agree === true,
     marks: scheduleMarks,
     changed: supplierDay ? changedSinceSeen(supplierDay.stamps, scheduleMarks?.seenAt ?? null) : false,
-    finalWeek: inFinalWeek(factsRow?.event_date ?? null, manilaToday()),
+    finalWeek: inFinalWeek(saidDay, manilaToday()),
     tasksRead: !myTasksRes.error,
     answered: suggestions.filter((r) => r.status !== 'open').slice(0, 6),
     asked: askedOfThem,
@@ -1865,7 +1865,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           const r = myOwnTimesRes.data as { call_clock: string | null; arrive_clock: string | null; done_clock: string | null; filed_at: string | null } | null;
           return { call: r?.call_clock ?? null, arrive: r?.arrive_clock ?? null, done: r?.done_clock ?? null, filedAt: r?.filed_at ?? null };
         })(),
-    eventDate: factsRow?.event_date ?? null,
+    eventDate: saidDay,
   };
   // The couple's invitation to arrange the cocktail area is a WORKING control
   // (ruling item 7): its own page is gated, so the door to it is too — a link
@@ -3007,7 +3007,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
                 eventId={eventId}
                 vendorProfileId={profile.vendor_profile_id}
                 coupleName={eventName}
-                eventDate={brief.event.event_date}
+                eventDate={saidDate}
               />
             ) : null}
             {badgesRow}
@@ -3050,7 +3050,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const nextDueRollup = computePlanRollup(nextStepSteps).next;
   const crewCalls = myTasksRes.error
     ? undefined
-    : crewHere.map((c) => c.startIso).filter((at) => at.slice(0, 10) === (brief.event.event_date ?? '').slice(0, 10)).sort();
+    : crewHere.map((c) => c.startIso).filter((at) => at.slice(0, 10) === saidDay).sort();
   const nextStep = clientNextStep({
     todayIso: manilaTodayIso(),
     eventDate: saidDay,

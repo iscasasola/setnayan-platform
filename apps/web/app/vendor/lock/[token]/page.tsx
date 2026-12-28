@@ -18,7 +18,7 @@ import { formatPhp } from '@/lib/orders';
 import { pctOfTotalPhp } from '@/lib/vendor-service-payment-schedules';
 import { DUE_ANCHOR_LABELS, type DueAnchor } from '@/lib/vendor-service-payment-schedules';
 import { getEventTypeVocab } from '@/lib/event-types-db';
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords, formatEventDate, knownEventDay } from '@/lib/event-date-words';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { eventClockOf } from '@/lib/event-clock.server';
 import { getVendorAvailableDays, formatDayKey } from '@/lib/vendor-availability';
@@ -450,7 +450,8 @@ async function ClaimForm({
   }
   const resolutions = await Promise.all(
     hostEvents.map(async (ev) => {
-      if (!agreedDate || ev.event_date === agreedDate) return null;
+      const chosenDay = knownEventDay(ev.event_date, ev.event_date_precision);
+      if (!agreedDate || chosenDay === agreedDate) return null;
       const refusal = refused.get(ev.event_id);
       if (refusal) return { message: refusal, warn: null };
       const fmt = formatEventDate(agreedDate, 'en-PH');
@@ -465,7 +466,7 @@ async function ClaimForm({
         ? `Locking in sets your event date to ${fmt}. We couldn’t check it against your date options.`
         : inOptions
           ? `Locking in finalizes your date to ${fmt} — one of your options.`
-          : ev.event_date
+          : chosenDay
             ? `Locking in changes your date to ${fmt}.`
             : `Locking in sets your event date to ${fmt}.`;
       const compat = await countIncompatibleShortlist(adminClient, ev.event_id, agreedDate);
@@ -507,7 +508,7 @@ async function ClaimForm({
                 </span>
                 <span className={`mt-0.5 flex items-center gap-1 ${TEMPLATE_SUBLINE}`}>
                   <CalendarDays aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  {ev.event_date ? formatEventDate(ev.event_date, 'en-PH') : 'Date TBD'}
+                  {eventDateWords(ev.event_date, ev.event_date_precision, 'en-PH') || 'Date TBD'}
                 </span>
                 {r ? (
                   <span className={`mt-1.5 block ${TEMPLATE_SUBLINE}`}>

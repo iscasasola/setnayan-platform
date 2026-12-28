@@ -10,6 +10,7 @@
  */
 import 'server-only';
 
+import { knownEventDate } from '@/lib/event-date-words';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -24,7 +25,7 @@ import { ChangedRow } from './changed-row';
 import { agreedEventFact, type AgreedFact } from '@/lib/agreed-facts';
 
 /** The event's facts this card reads — the locked day AND the couple's still-open date options (EB-286). */
-const EVENT_COLS = 'event_date, estimated_pax, final_pax, date_mode, date_candidates, date_window_start, date_window_end, date_months, event_days, event_type';
+const EVENT_COLS = 'event_date, estimated_pax, final_pax, event_date_precision, date_mode, date_candidates, date_window_start, date_window_end, date_months, event_days, event_type';
 
 export async function AgreedNow({
   eventId,
@@ -102,6 +103,7 @@ export async function AgreedNow({
     : null;
   const event = ev.data as {
     event_date: string | null;
+    event_date_precision: string | null;
     estimated_pax: number | null;
     final_pax: number | null;
     date_mode: string | null;
@@ -118,7 +120,7 @@ export async function AgreedNow({
     viewerUserId,
     quotes: versions,
     event: {
-      eventDate: event.event_date,
+      eventDate: knownEventDate(event.event_date, event.event_date_precision),
       estimatedPax: event.estimated_pax,
       finalPax: event.final_pax,
       dateOptions: {
@@ -149,7 +151,7 @@ export async function AgreedNow({
       outcome={outcome}
       rows={rows}
       historyLoaded={changes !== null}
-      facts={facts ? [agreedEventFact(event.event_type, event.event_date), ...facts] : undefined}
+      facts={facts ? [agreedEventFact(event.event_type, knownEventDate(event.event_date, event.event_date_precision)), ...facts] : undefined}
     />
   );
 }

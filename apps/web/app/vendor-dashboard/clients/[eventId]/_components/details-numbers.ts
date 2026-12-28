@@ -65,6 +65,8 @@ const DAY_MS = 86_400_000;
 function eventCell(i: DetailsNumbersInput): DetailsNumber {
   const base = { key: 'event' as const, label: 'Event day', page: 'schedule' as const };
   if (!i.eventDate) return { ...base, value: '—', sub: 'no date yet' };
+  // Only a year or a month is known: no day is made up and nothing is counted down to.
+  if (i.eventDate.length < 10) return { ...base, value: monthDay(i.eventDate) ?? '—', sub: 'no day yet' };
   const d = new Date(`${i.eventDate.slice(0, 10)}T00:00:00Z`);
   // The app's own short date ("Nov 8", `monthDay`) — one way to say a date across the supplier app.
   const value = monthDay(i.eventDate.slice(0, 10)) ?? '—';

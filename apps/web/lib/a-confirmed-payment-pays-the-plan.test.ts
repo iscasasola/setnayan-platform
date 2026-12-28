@@ -161,5 +161,5 @@ test("the supplier page's payment rows say the answer, and a confirmed one has n
 test('the opened plan in the chat gets room under the pins, as an opened pin does', () => {
   const live = readFileSync('app/vendor-dashboard/messages/[threadId]/_components/vendor-payment-live.tsx', 'utf8');
   assert.match(live, /data-chat-pin-open=\{foldOpen \? '' : undefined\}/);
-  assert.match(live, /Paid \{formatLongDate\(p\.paidAt\)\}/, 'the day a payment was made is a raw date again');
+  assert.match(live, /Paid \{formatLongTimestamp\(p\.paidAt\)\}/, 'the day a payment was made is a raw date again');
 });

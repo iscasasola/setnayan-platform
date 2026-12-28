@@ -1,3 +1,4 @@
+import { PageNameRow } from '../panel-name';
 import Link from 'next/link';
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
@@ -49,7 +50,7 @@ export function PartPin({
 }) {
   const back = pageBackLink(route, params);
   return (
-    <div className={s.pin} data-set-two-pin="">
+    <PageNameRow title={typeof title === 'string' ? title : ''} whole={!end} className={s.pin}>
       {back ? (
         <Link href={back.href} aria-label={`Back to ${back.label}`} className={s.round} data-set-two-back="">
           <ArrowLeft aria-hidden strokeWidth={1.75} />
@@ -60,7 +61,7 @@ export function PartPin({
         {back ? <small>Back to {back.label}</small> : null}
       </h1>
       {end}
-    </div>
+    </PageNameRow>
   );
 }
 

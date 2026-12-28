@@ -40,6 +40,8 @@ export type PinFactInputs = {
   money: { step: MoneyStep; schedule: readonly QuoteScheduleRow[] } | null;
   /** Booked + the call time read: `at` null = none set. Null = not booked or not read. */
   callTime: { at: string | null } | null;
+  /** The event's day (yyyy-mm-dd); null when none is set, or only its month or year. */
+  eventDay?: string | null;
   /** This shop's pending access asks on the event. */
   accessAsks: readonly { requestId: string; createdAt: string }[] | null;
   /** The shop's fee bills for THIS event (supplier side only). */
@@ -140,7 +142,9 @@ export function buildPinFacts(i: PinFactInputs): PinFact[] {
   // 🔒 A payment is money: whoever may not read the amounts gets no line about one.
   if (i.mayReadMoney) push(paymentDuePin(i));
 
-  if (i.callTime && i.callTime.at == null) {
+  // Once the day has passed there is no call time left to set: nothing to ask of either side.
+  const dayPassed = i.eventDay != null && i.eventDay.slice(0, 10) < i.todayPh;
+  if (i.callTime && i.callTime.at == null && !dayPassed) {
     push({
       key: 'call_time:unset',
       kind: 'call_time',

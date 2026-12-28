@@ -63,7 +63,7 @@ import {
 } from '@/lib/budget';
 import { manilaTodayISO } from '@/lib/event-board';
 import { formatPhp } from '@/lib/orders';
-import { formatLongDate } from '@/lib/format-date';
+import { formatLongDate, formatLongTimestamp } from '@/lib/format-date';
 import { paymentNoteLabel, paymentNoteWords } from '@/lib/payment-note-words';
 import { paymentRemovable, paymentStanding, standingWords } from '@/lib/budget-page-view';
 import {
@@ -1041,7 +1041,7 @@ function PaymentSection({
                     {line ? line.label : fallbackLabel}
                   </p>
                   <p className="text-[13px] text-ink/70">
-                    {formatLongDate(p.paid_at)}
+                    {formatLongTimestamp(p.paid_at)}
                     {p.method ? `${DOT}${p.method}` : ''}
                     {p.reference ? `${DOT}ref ${p.reference}` : ''}
                   </p>

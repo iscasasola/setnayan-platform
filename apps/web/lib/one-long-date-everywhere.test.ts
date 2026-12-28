@@ -83,7 +83,7 @@ test('the Accept/Decline chip does not show a raw database value', () => {
   const chip = thread.slice(i, i + 900);
   assert.match(
     chip,
-    /formatLongDate\(event\.event_date\)/,
+    /formatLongDate\(knownEventDate\(event\.event_date, event\.event_date_precision\)\)/,
     'the inquiry chip prints the raw ISO key again — the one field a supplier ' +
       'reads before accepting or declining',
   );
@@ -105,7 +105,7 @@ test('the summary builder formats BOTH of its dates, and the right way round', (
 test('the thread header uses the same formatter', () => {
   assert.match(
     thread,
-    /formatLongDate\(event\.event_date\)/,
+    /formatLongDate\(knownEventDate\(event\.event_date, event\.event_date_precision\)\)/,
     'the header date drifted back to its own rendering',
   );
 });
@@ -131,7 +131,7 @@ test('🔑 NO site on this page renders the date raw — counted, not merely pre
 
   // And the count itself, so that DELETING a date rather than formatting it
   // cannot read as a pass.
-  const formatted = [...thread.matchAll(/formatLongDate\(event\.event_date\)/g)];
+  const formatted = [...thread.matchAll(/formatLongDate\(knownEventDate\(event\.event_date, event\.event_date_precision\)\)/g)];
   assert.equal(
     formatted.length,
     2,

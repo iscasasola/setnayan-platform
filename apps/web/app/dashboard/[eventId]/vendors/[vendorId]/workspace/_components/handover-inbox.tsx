@@ -83,7 +83,7 @@ export function HandoverInbox({
           labelClassName="text-xs font-semibold uppercase tracking-[0.06em] text-ink/70"
           align="start"
         >
-          {vendorName} sent these. Confirm receipt once you have everything — it records that the work was delivered.
+          {vendorName} sent these. Confirm receipt once you have everything.
         </InfoTip>
       </p>
       <ul className="divide-y divide-ink/10">

@@ -7,7 +7,7 @@ import { guestRead } from '@/lib/guest-read';
 import { composeFormalName } from '@/lib/formal-name';
 import { createClient } from '@/lib/supabase/server';
 import { readGuestSession } from '@/lib/guest-session';
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords } from '@/lib/event-date-words';
 import { resolveRsvpAsk } from '@/lib/rsvp-ask';
 import { EVENT_CLOCK_COLUMNS, theDayIsOverAt } from '@/lib/event-clock';
 import { theDayFor } from '@/lib/event-clock.server';
@@ -93,7 +93,7 @@ export default async function WelcomePage({ params, searchParams }: Props) {
       .from('events')
       .select(
         // + the clock's own columns: after the day this door asks no meal and promises no door (round 3, 20 Dec 2026).
-        `event_id, display_name, slug, event_type, rsvp_ask_config, guest_count_locked_at, guest_list_edit_deadline, ${EVENT_CLOCK_COLUMNS}, ${QR_LOOK_COLUMNS}`,
+        `event_id, display_name, slug, event_type, event_date_precision, rsvp_ask_config, guest_count_locked_at, guest_list_edit_deadline, ${EVENT_CLOCK_COLUMNS}, ${QR_LOOK_COLUMNS}`,
       )
       .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
@@ -238,7 +238,7 @@ export default async function WelcomePage({ params, searchParams }: Props) {
       title={formalName ?? `You are the +1 of ${primaryName}`}
       sub={<>{dayOver ? `${primaryName} brought you as their guest.` : `${primaryName} is bringing you as their guest.`}</>}
       /* 📅 No date yet → the name alone, never "Marco & Marga · " with nothing after the dot. */
-      meta={[event.display_name, formatEventDate(event.event_date as string | null)].filter(Boolean).join(' · ')}
+      meta={[event.display_name, eventDateWords(event.event_date as string | null, event.event_date_precision as string | null)].filter(Boolean).join(' · ')}
     >
       {errorMessage ? <DoorNotice kind="alert">{errorMessage}</DoorNotice> : null}
       <PlusOneDoor

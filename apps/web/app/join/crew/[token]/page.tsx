@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { getCurrentUser } from '@/lib/auth';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
@@ -102,7 +103,7 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
   const admin = createAdminClient();
   const member = crewRoleReadsRunOfShow(role);
   const [eventRes, shopRes, blocksRes, doorRes] = await Promise.all([
-    admin.from('events').select('display_name, event_date, venue_name').eq('event_id', eventId).maybeSingle(),
+    admin.from('events').select('display_name, event_date, event_date_precision, venue_name').eq('event_id', eventId).maybeSingle(),
     admin.from('vendor_profiles').select('business_name, services').eq('vendor_profile_id', pass.vendor_profile_id).maybeSingle(),
     crewRoleReadsRunOfShow(role)
       ? onlyWhatABookedShopMaySee(
@@ -145,14 +146,14 @@ export default async function CrewJoinPage({ params }: { params: Promise<{ token
     }
     skipAsked = ((asksRes.data ?? []) as { block_id: string | null }[]).flatMap((a) => (a.block_id ? [a.block_id] : []));
   }
-  const ev = eventRes.data as { display_name: string | null; event_date: string | null; venue_name: string | null } | null;
+  const ev = eventRes.data as { display_name: string | null; event_date: string | null; event_date_precision: string | null; venue_name: string | null } | null;
   const ends = new Date(pass.ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   return (
     <CrewEventHub
       scanner={<SeatScanner eventId={eventId} via="crew" />}
       eventName={ev?.display_name?.trim() || 'This event'}
       shopName={shop?.business_name ?? 'The shop'}
-      dayWords={hubDayWords(ev?.event_date ?? null, true)}
+      dayWords={hubDayWords(knownEventDay(ev?.event_date, ev?.event_date_precision), true) ?? (eventDateWords(ev?.event_date, ev?.event_date_precision) || null)}
       place={ev?.venue_name ?? null}
       name={pass.display_name}
       role={role}

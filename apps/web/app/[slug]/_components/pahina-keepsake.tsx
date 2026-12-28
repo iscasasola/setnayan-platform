@@ -1,4 +1,4 @@
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 
 /**
  * PahinaKeepsake — the punched reply-card ticket (design 2026-07-25 §11).
@@ -78,6 +78,7 @@ export function PahinaKeepsake({
   tableLabel,
   venueName,
   eventDate,
+  datePrecision,
   photosHere = true,
 }: {
   /** 'accepted' = the RSVPed reward state; 'attended' = the after-event memento. */
@@ -87,12 +88,13 @@ export function PahinaKeepsake({
   tableLabel: string | null;
   venueName: string | null;
   eventDate: string | null;
+  datePrecision?: string | null;
   /** The page still draws the guest's photos (the day and the day after); after that they are under Me. */
   photosHere?: boolean;
 }) {
   const stamp = variant === 'accepted' ? 'Joyfully accepted' : 'You were there';
-  const roman = romanDate(eventDate);
-  const dateLabel = formatEventDate(eventDate);
+  const roman = romanDate(knownEventDay(eventDate, datePrecision));
+  const dateLabel = eventDateWords(eventDate, datePrecision);
 
   return (
     <section className="space-y-5" aria-label="Your keepsake">

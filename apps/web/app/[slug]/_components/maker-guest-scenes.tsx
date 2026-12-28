@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { formatEventDate } from '@/lib/events';
+import type { GreetingWhen } from '../_lib/day-words';
 import { SceneSample } from './maker-scene-samples';
 
 /**
@@ -23,17 +23,17 @@ const EACH = 'Each guest sees their own';
 
 export function MakerGuestScenes({
   show,
-  eventDate,
+  when,
   solemn,
   mark,
 }: {
   show: { greeting: boolean; pass: boolean; rsvp: boolean };
-  eventDate: string | null;
+  /** The greeting's own when (`greetingWhen`): a day, "in July 2027", or none. */
+  when: GreetingWhen;
   solemn: boolean;
   mark: (key: string) => ReactNode;
 }) {
   if (!show.greeting && !show.pass && !show.rsvp) return null;
-  const date = formatEventDate(eventDate);
   return (
     <div className="mt-10 space-y-8" data-maker-guest-scenes="">
       {show.greeting ? (
@@ -43,7 +43,7 @@ export function MakerGuestScenes({
             {/* 🎩 No "Hi, …" — no casual greetings (owner 2026-09-30). */}
             <p className="max-w-prose text-base leading-relaxed text-ink/70">
               {solemn ? 'We hope you can be with us' : 'We’d love to celebrate with you'}
-              {date ? ` on ${date}` : ''}.
+              {when ? ` ${when.day ? `on ${when.day}` : when.loosely}` : ''}.
             </p>
             <p className="text-xs uppercase tracking-[0.2em] text-ink/70">{EACH}</p>
           </section>

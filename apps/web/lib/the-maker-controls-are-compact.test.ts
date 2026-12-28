@@ -71,7 +71,7 @@ test('B · the canvas draws them as "Your guest", with no sample content, and on
   const html = renderToStaticMarkup(
     React.createElement(MakerGuestScenes, {
       show: { greeting: true, pass: true, rsvp: true },
-      eventDate: '2026-12-18',
+      when: { day: 'December 18, 2026' },
       solemn: false,
       mark: (key: string) => React.createElement('span', { hidden: true, 'data-maker-section': key }),
     }),

@@ -205,7 +205,7 @@ export default async function PapicGuestPage({
     eventPapicGuestAccess(admin, session.event_id),
     admin
       .from('events')
-      .select(`display_name, slug, papic_face_mode, event_type, face_tagging_declined_by_couple, venue_latitude, venue_longitude, event_end_date, archived, papic_uploads_open, ${GUEST_CAPTURE_GATE_COLUMNS}`)
+      .select(`display_name, slug, papic_face_mode, event_type, face_tagging_declined_by_couple, venue_latitude, venue_longitude, archived, papic_uploads_open, ${GUEST_CAPTURE_GATE_COLUMNS}`)
       .eq('event_id', session.event_id)
       .maybeSingle(),
     // Resolved only for spec § 7b's "change your mind" offer. The buy panel
@@ -287,6 +287,8 @@ export default async function PapicGuestPage({
     earlyAllowed: (ev as { papic_guest_capture_early?: boolean | null } | null)
       ?.papic_guest_capture_early,
     eventDate: (ev as { event_date?: string | null } | null)?.event_date,
+    eventDatePrecision: (ev as { event_date_precision?: string | null } | null)?.event_date_precision,
+    eventEndDate: (ev as { event_end_date?: string | null } | null)?.event_end_date,
     windowStart: (ev as { papic_window_start?: string | null } | null)?.papic_window_start,
     windowEnd: (ev as { papic_window_end?: string | null } | null)?.papic_window_end,
   });

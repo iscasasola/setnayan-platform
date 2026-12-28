@@ -40,7 +40,8 @@ import {
 } from '@/lib/papic-exhaustion-truth';
 import { papicGuestBuyEnabled } from '@/lib/papic-guest-buy-flag';
 import { tellTheCouplePapicPoolIsSpent } from '@/lib/papic-pool-spent-notice';
-import { captureWindowState, seatWindowRefusal } from '@/lib/papic-window';
+import { seatWindowRefusal } from '@/lib/papic-window';
+import { seatCameraWindow } from '@/lib/papic-seat-window.server';
 import { COUPLE_MEDIA_FULL_CODE, coupleMediaFullMessage, isCoupleMediaMeterPath } from '@/lib/couple-media-allowance';
 import { reserveCoupleMediaBytes } from '@/lib/couple-media-allowance.server';
 import {
@@ -407,7 +408,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         // captureWindowState() for the full story.
         const vf = (seat as { valid_from?: string | null }).valid_from;
         const vu = (seat as { valid_until?: string | null }).valid_until;
-        const windowState = captureWindowState(vf, vu);
+        const { state: windowState, opensDay } = await seatCameraWindow({ event_id: seat.event_id as string, valid_from: vf, valid_until: vu });
         // 📤 A hand-added file is not held back by the window's START (owner 13 Dec 2026) — the record step asks the
         // same `seatWindowRefusal`, so the URL and the record can never disagree.
         const windowRefused = seatWindowRefusal(windowState, captureSource);
@@ -429,7 +430,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
               // that it hasn't — the same 'YYYY-MM-DD' this gate itself
               // compared against, never re-derived on the client. See
               // lib/papic-seat-capture-refusal-copy.ts.
-              windowStartsAt: vf ?? null,
+              windowStartsAt: opensDay,
             },
             { status: 403 },
           );

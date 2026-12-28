@@ -22,7 +22,7 @@ import { envFlagEnabled } from '@/lib/env-flag';
 import { CAMERA_BRIDGE_SHOWN_ON_CAMERA } from '@/lib/hidden-guest-extras';
 import { papicCameraChapter } from '@/lib/papic-chapter.server';
 import { cameraPhotoMoments } from '@/lib/camera-photo-moments.server';
-import { captureWindowState } from '@/lib/papic-window';
+import { seatCameraWindow } from '@/lib/papic-seat-window.server';
 import { eventAcceptsNewCaptures } from '@/lib/event-accepts-captures';
 import { seatGateWords } from '@/lib/papic-guest-gate-words';
 import { fetchSeatChallenges } from '@/lib/papic-games';
@@ -127,14 +127,14 @@ export default async function PapicSeatPage({ params, searchParams }: Props) {
   // 📷 CLOSED SAYS SO BEFORE THE FIRST SHOT (live fault 1 Dec 2026). The shutter's own fence (`recordSeatCapture`)
   // refuses outside the seat's window and on a put-away event; a camera drawn anyway took the shot and then could not
   // send it. The same two rules, asked here first — a courtesy, the record step still enforces.
-  const windowState = captureWindowState(more.valid_from ?? null, more.valid_until ?? null);
+  const { state: windowState, opensDay } = await seatCameraWindow({ event_id: seat.event_id as string, valid_from: more.valid_from, valid_until: more.valid_until });
   const gate: 'not_started' | 'closed' | 'put_away' | null = !acceptsCaptures
     ? 'put_away'
     : windowState === 'open'
       ? null
       : windowState;
   if (gate) {
-    return <SeatCameraClosed words={seatGateWords(gate, more.valid_from ?? null, eventName)} hubSlug={hubSlug} />;
+    return <SeatCameraClosed words={seatGateWords(gate, opensDay, eventName)} hubSlug={hubSlug} />;
   }
 
   const eventStyle = asPapicStyle(

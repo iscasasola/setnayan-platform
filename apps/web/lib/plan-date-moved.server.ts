@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
+import { knownEventDay } from '@/lib/event-date-words';
 import { isDateMove, stayedDueDates } from '@/lib/plan-date-moved';
 
 type PlanFacts = { planMadeAt: string | null; steps: Parameters<typeof stayedDueDates>[0]['steps'] };
@@ -31,7 +32,7 @@ export async function readStayedDueDates(client: SupabaseClient, eventId: string
   const ev = event.data as { event_date: string | null; event_date_precision: string | null } | null;
   const moves = (changes.data ?? []) as { from_value: string | null; to_value: string | null; changed_at: string }[];
   const dateMovedAt = moves.find((m) => isDateMove(m.from_value, m.to_value))?.changed_at ?? null;
-  const eventDay = ev?.event_date && (ev.event_date_precision ?? 'day') === 'day' ? ev.event_date.slice(0, 10) : null;
+  const eventDay = knownEventDay(ev?.event_date, ev?.event_date_precision);
   const todayIso = manilaTodayIso();
   return plans.map((p) => stayedDueDates({ ...p, dateMovedAt, eventDay, todayIso }));
 }

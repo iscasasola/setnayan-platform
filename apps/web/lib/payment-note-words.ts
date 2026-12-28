@@ -11,7 +11,7 @@ const DATE_HELD_NOTE = 'Deposit (date held · awaiting ' + 'vendor confirmation)
 const LOCK_NOTE = 'Downpayment (lock · awaiting ' + 'vendor confirmation)';
 
 export function paymentNoteWords(note: string): string {
-  if (note === DATE_HELD_NOTE) return 'First payment · date held · waiting for the supplier to confirm';
+  if (note === DATE_HELD_NOTE) return 'First payment · waiting for the supplier to confirm';
   if (note === LOCK_NOTE) return 'First payment · waiting for the supplier to confirm';
   return note;
 }

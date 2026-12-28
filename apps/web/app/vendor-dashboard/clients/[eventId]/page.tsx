@@ -5,7 +5,8 @@ import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_component
 import { PartPage } from '../../_components/set-two/parts';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { dayMonth, knownEventDate, partDateWords, weekdayDateWithYear } from '@/lib/format-date';
+import { knownEventDate } from '@/lib/event-date-words';
+import { dayMonth, partDateWords, weekdayDateWithYear } from '@/lib/format-date';
 import { bookingFeeAttribution, SETNAYAN_SAVE_SOURCES, SUPPLIER_BROUGHT_SOURCES } from '@/lib/booking-fee-gate';
 import { customerLandingHref } from '../../customers/anchors';
 import { CoupleLogo } from '@/app/_components/couple-logo';
@@ -163,6 +164,7 @@ import { readAskedPackages } from '@/lib/booked-packages';
 import { BookingAskOutcomeLine, LockAnswerLine, LockRequestAnswer } from './_components/booking-ask-panel';
 import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
+import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
 import { agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
@@ -2173,6 +2175,11 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       {lockNotice && !(heldNotice && search.lock_agree === 'service_on_hold') ? <LockAnswerLine notice={lockNotice} /> : null}
       {heldNotice ? <LockAnswerLine notice={heldNotice} /> : null}
       {giftOutcome ? <LockAnswerLine notice={giftOutcome} /> : null}
+      {depositAcked ? (
+        <Suspense fallback={null}>
+          <UnheldDayOnBooking vendorProfileId={profile.vendor_profile_id} eventId={eventId} />
+        </Suspense>
+      ) : null}
       {giftNeeded ? (
         <GiftNeededRow
           eventVendorId={giftNeeded.eventVendorId}

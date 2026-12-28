@@ -26,6 +26,7 @@
  * client component that needs a piece's name.
  */
 import { formatWallClock } from '@/lib/schedule-datetime-local';
+import { knownEventDay } from '@/lib/event-date-words';
 import { TIME_TBA } from '@/lib/time-tba';
 import { isOnTheGuestsSchedule } from '@/lib/schedule-audience';
 import { INVITE_THEMES, type InviteThemeId } from '@/lib/invite-themes';
@@ -1106,8 +1107,10 @@ export function printedDate(eventDate: string | null | undefined, precision?: st
   if (!eventDate || !/^\d{4}-\d{2}-\d{2}/.test(eventDate)) return null;
   const [y, m, d] = eventDate.slice(0, 10).split('-').map(Number) as [number, number, number];
   const date = new Date(Date.UTC(y, m - 1, d));
-  if (precision === 'year') return String(y);
-  if (precision === 'month') return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  // 📅 A paper names a day only when the hosts chose one (`knownEventDay`), as the cover does.
+  const known = knownEventDay(eventDate, precision);
+  if (!known && precision === 'year') return String(y);
+  if (!known) return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
   const md = date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   return `${weekday} · ${md}`;

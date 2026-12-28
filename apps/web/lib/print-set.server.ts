@@ -13,6 +13,7 @@ import { originalForPrint } from '@/lib/old-photo-copies.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eventHubPartActive } from '@/lib/couple-website-pro';
+import { knownEventDay } from '@/lib/event-date-words';
 import { asViewed } from '@/lib/view-as-free.server';
 import { INVITE_THEMES, normalizeThemeId, themeMediaKey, type InviteThemeId } from '@/lib/invite-themes';
 import { publicUrlForStoredAsset } from '@/lib/uploads';
@@ -876,10 +877,7 @@ export async function loadPrintSet(
   ]);
   const inc = stored.include;
   // 🕒 A drafted ceremony time stands where Apply will put it (`blocksWithDraftedCeremony`).
-  const draftDay =
-    typeof event.event_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(event.event_date) && (event.event_date_precision ?? 'day') === 'day'
-      ? event.event_date.slice(0, 10)
-      : null;
+  const draftDay = knownEventDay(event.event_date as string | null, event.event_date_precision as string | null);
   const blocks = draft && 'ceremony_time' in draft ? blocksWithDraftedCeremony(liveBlocks, draft.ceremony_time, draftDay) : liveBlocks;
 
   const ceremony = ceremonyBlock(blocks);

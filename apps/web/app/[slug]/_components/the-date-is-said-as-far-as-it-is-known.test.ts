@@ -15,6 +15,9 @@ import { renderToString } from 'react-dom/server';
 import { eventDateWords, formatEventDate, knownEventDay } from '@/lib/event-date-words';
 import { resolveStdFilmContent, defaultInvitationLaunchIso } from '@/lib/save-the-date-content';
 import { passCardFileName, passCardsZipFileNameOf } from '@/lib/pass-card';
+import { greetingDateLine } from '@/lib/guest-greeting';
+import { joinDoorMeta } from '@/lib/join-door-meta';
+import { printedDate } from '@/lib/print-pieces';
 import { greetingWhen } from '../_lib/day-words';
 
 (globalThis as { React?: unknown }).React = React;
@@ -127,6 +130,17 @@ test('the greeting on the canvas says the month, with its own words', async () =
     words(draw(h(MakerGuestScenes, { show: { greeting: true, pass: false, rsvp: false }, when: greetingWhen(date, precision), solemn: false, mark: () => null })));
   assert.match(says(MONTH.date, 'month'), /celebrate with you in July 2027/);
   assert.match(says('2027-07-18', 'day'), /celebrate with you on July 18, 2027/);
+});
+
+test('one page, one answer: for every kind of row the cover, the greeting, its date line, the door and the prints agree', () => {
+  for (const [date, precision] of [['2027-12-12', 'day'], ['2027-12-12', 'year'], ['2027-01-01', 'year'], ['2027-12-01', 'month']] as const) {
+    const cover = eventDateWords(date, precision);
+    const when = greetingWhen(date, precision);
+    assert.equal(when?.day ?? when?.loosely?.replace(/^in /, ''), cover, `the greeting, ${precision}`);
+    assert.equal(greetingDateLine(date, precision), cover, `its date line, ${precision}`);
+    assert.ok(joinDoorMeta({ event_date: date, event_date_precision: precision, venue_name: null })?.includes(cover), `the door, ${precision}`);
+    assert.ok(printedDate(date, precision)?.includes(cover), `the prints, ${precision}`);
+  }
 });
 
 test('a saved file is named by the day only when there is one', () => {

@@ -73,6 +73,14 @@ BEGIN
          'attending', 'guest', now() - interval '1 day', now() - interval '3 days', 'no_preference', true, '{}', md5('whole-event-guest-' || g)
     FROM generate_series(1, 6) AS g;
 
+  -- One table with the guest at it, so their pass has a seat to show at the door.
+  WITH t AS (
+    INSERT INTO public.event_tables (event_id, table_label, capacity, table_type, x_pos, y_pos, sort_order)
+    VALUES (v_event, 'Table 1', 8, 'round_8', 280, 300, 1) RETURNING table_id
+  )
+  INSERT INTO public.event_seat_assignments (event_id, table_id, guest_id, seat_number, placed_by, placed_at)
+  SELECT v_event, t.table_id, (v_guest->>'id')::uuid, 1, 'couple', now() FROM t;
+
   -- The day's programme, so The Day has something to run (and to run late). The schedule keeps the clock on the wall
   -- as if it were UTC (the app reads it back the same way).
   INSERT INTO public.event_schedule_blocks (event_id, label, block_type, start_at, end_at, sort_order)

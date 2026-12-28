@@ -60,7 +60,8 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { VENDOR_PACKAGE_SELECT } from '@/lib/vendor-packages';
 import { fetchOwnPaymentMethods } from '@/lib/vendor-payment-methods';
 import { sendChatMessage, acceptInquiry, declineInquiry, markThreadRead } from '@/lib/chat-actions';
-import { formatLongDate, knownEventDate } from '@/lib/format-date';
+import { knownEventDate, knownEventDay } from '@/lib/event-date-words';
+import { formatLongDate } from '@/lib/format-date';
 import { fetchPipelinePressure } from '@/lib/vendor-pipeline-pressure';
 import { PipelinePressureLine } from '../../_components/pipeline-pressure-line';
 import { getThreadBlockState } from '@/lib/chat-block';
@@ -862,8 +863,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     return fetchVendorDateDemand({
       adminClient: paxAdmin,
       vendorProfileId: profile.vendor_profile_id,
-      // A year or a month is not a day anybody else can be asking for.
-      eventDate: event && knownEventDate(event.event_date, event.event_date_precision)?.length === 10 ? event.event_date : null,
+      // A month is not a day anybody else can be asking for.
+      eventDate: knownEventDay(event?.event_date, event?.event_date_precision),
       excludeThreadId: threadId,
     });
   })();
@@ -1026,7 +1027,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       themName: ev?.display_name ?? 'the couple',
       supplierName: profile.business_name,
       bookedMoney: money,
-      eventDay: ev?.event_date_precision === 'day' ? ev.event_date : null,
+      eventDay: knownEventDay(ev?.event_date, ev?.event_date_precision),
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[vendor thread] pin facts read failed', e);
@@ -1067,8 +1068,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     }
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
-    // Only a year or a month is known: there is no day to be free on, so nothing is answered.
-    if (knownEventDate(ev.event_date, ev.event_date_precision)?.length !== 10) return null;
+    // Only a month is known: there is no day to be free on, so nothing is answered.
+    if (!knownEventDay(ev.event_date, ev.event_date_precision)) return null;
     return readThreadDayAnswer(supabase, {
       vendorProfileId: profile.vendor_profile_id,
       date: String(ev.event_date).slice(0, 10),

@@ -1,7 +1,6 @@
 import 'server-only';
 
-import { knownEventDate } from './format-date';
-import { lastDayOf, type FloorPrecision } from './event-date-floor';
+import { knownEventDate, lastPossibleEventDay } from './event-date-words';
 import { isNewInquiry } from '@/lib/new-inquiry';
 import { readAskedPackages, type AskedPackage } from '@/lib/booked-packages';
 import { bookedThisMonthCount } from '@/lib/booked-this-month';
@@ -1356,9 +1355,9 @@ function awaitingChip(sinceIso: string): string {
 
 type EventMeta = {
   displayName: string;
-  /** As far as it is known: a day, a month ("2027-08") or a year ("2027") — `knownEventDate`. */
+  /** As far as it is known: a day, or a month ("2027-08") — `knownEventDate`. */
   eventDate: string | null;
-  /** The last day it can still be: the day itself, or the end of the month or year. */
+  /** The last day it can still be: the day itself, or the end of the month. */
   lastDay: string | null;
   region: string | null;
   venue: string | null;
@@ -1405,7 +1404,7 @@ async function fetchEventMeta(
     out.set(row.event_id, {
       displayName: row.display_name ?? 'A couple',
       eventDate: knownEventDate(row.event_date, row.event_date_precision),
-      lastDay: row.event_date ? lastDayOf(row.event_date.slice(0, 10), row.event_date_precision as FloorPrecision | null | undefined) : null,
+      lastDay: lastPossibleEventDay(row.event_date, row.event_date_precision),
       region: row.region,
       venue: row.venue_name,
       eventType: row.event_type,

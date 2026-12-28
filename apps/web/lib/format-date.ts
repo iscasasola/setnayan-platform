@@ -24,18 +24,6 @@
  * importer keeps working.
  */
 
-/**
- * 📅 AN EVENT'S DATE, ONLY AS FAR AS IT IS KNOWN. `events.event_date` holds a full day even when the host only said a
- * year or a month (the first day of it); shown as is, "2027" read "Jan 1". This cuts it to what was said — "2027",
- * "2027-08" or the day, the same short forms `booking_changes` keeps — and the formatters below print each of them.
- * An unread precision (`undefined`) and a row from before it existed (`null`) stay the day.
- */
-export function knownEventDate(date: string | null | undefined, precision: string | null | undefined): string | null {
-  if (!date) return null;
-  const day = date.slice(0, 10);
-  return precision === 'year' ? day.slice(0, 4) : precision === 'month' ? day.slice(0, 7) : day;
-}
-
 const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "2027" · "August 2027" · "Aug 2027" for a date known only that far; null for anything else. */

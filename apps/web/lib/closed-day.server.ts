@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { CLOSED_DAY_COUPLE_MESSAGE, civilDay, isClosedDay, monthOf } from '@/lib/closed-day';
 import { checkDateToday, readShopDateFacts } from '@/lib/check-a-date.server';
 import { ASK_UNREAD, readOwnAsk } from '@/lib/own-ask';
-import { readTwice } from '@/lib/read-twice';
+import { askTwice, readTwice } from '@/lib/read-twice';
 
 /**
  * 🔒 A DAY THE SUPPLIER CLOSED TAKES NO ASK AND NO YES.
@@ -18,7 +18,7 @@ import { readTwice } from '@/lib/read-twice';
  * (`checkDateAnswer`), never a second reading of the calendar. The rule — closed, not merely full; only blocks the
  * supplier chose; held days — is pure, in `lib/closed-day.ts`.
  *
- * ⚖ A CALENDAR THAT COULD NOT BE READ (asked twice) is `'unread'`, logged. The couple's ASK goes on: it books nothing (the
+ * ⚖ A CALENDAR THAT COULD NOT BE READ (`askTwice`) is `'unread'`, logged. The couple's ASK goes on: it books nothing (the
  * same rule as every capacity read in `finalizeVendor`). The supplier's YES books, so it waits for an answer.
  */
 
@@ -47,8 +47,8 @@ export async function closedDayRefusal(args: {
   const admin = args.admin ?? createAdminClient();
   const span = monthOf(day);
   const window = { today, from: span.from, to: span.to };
-  let facts = await readShopDateFacts(admin, args.vendorProfileId, window);
-  if (facts.kind !== 'ok') facts = await readShopDateFacts(admin, args.vendorProfileId, window);
+  const shop = args.vendorProfileId;
+  const facts = await askTwice(() => readShopDateFacts(admin, shop, window), (read) => read.kind !== 'ok');
   if (facts.kind !== 'ok') {
     console.error('[closedDayRefusal] the calendar could not be read', {
       vendor_profile_id: args.vendorProfileId,

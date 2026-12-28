@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
-import { knownEventDate } from '@/lib/format-date';
+import { knownEventDate } from '@/lib/event-date-words';
 import Link from 'next/link';
 import { startAhead } from '@/lib/start-ahead';
 import { readHandledByForShop, currentHandlerOf } from '@/lib/handled-by.server';

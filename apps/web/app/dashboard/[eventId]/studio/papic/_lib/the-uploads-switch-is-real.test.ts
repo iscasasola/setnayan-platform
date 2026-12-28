@@ -145,7 +145,8 @@ test('7 · the value the picker branches on is actually SELECTED from the databa
   // so folding the column into the main event read counted as ZERO selects and
   // the rule passed on the arrangement it exists to forbid. Measured, not
   // assumed: the sabotage went 1 → 1 and stayed green.
-  const selects = src.match(/\.select\(\s*'[^']*papic_uploads_open[^']*'\s*,?\s*\)/g) ?? [];
+  // A select is a quoted list, or a template around the clock's own list (`${EVENT_CLOCK_COLUMNS}`): both kinds count.
+  const selects = src.match(/\.select\(\s*(?:'[^']*\bpapic_uploads_open\b[^']*'|`[^`]*\bpapic_uploads_open\b[^`]*`)\s*,?\s*\)/g) ?? [];
   assert.equal(
     selects.length,
     1,

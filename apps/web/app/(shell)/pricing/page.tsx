@@ -435,7 +435,7 @@ export default async function PricingPage() {
               <h2 className={H2}>Make it even more yours.</h2>
               <p className={LINE}>Each one is its own purchase, for this event and everyone on it.</p>
             </div>
-            <div className="relative h-[78px] w-[104px] shrink-0 overflow-hidden rounded-xl border border-terracotta-700/20">
+            <div className="relative h-[78px] w-[104px] shrink-0 overflow-hidden rounded-xl shadow-sn-frame">
               <Shot src="/feature-shots/event-hub-0.jpg" y="28%" zoom={1.1} sizes="104px" />
             </div>
           </div>

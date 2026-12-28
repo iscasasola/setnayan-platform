@@ -173,5 +173,5 @@ test('(7) the landing page draws the Save the Date form on the rule’s "no", fr
   // 📬 …and with the couple's window shut, the window's words stand in the button's place (owner 2026-10-14).
   assert.match(page, /\{unreplied \? \(\s*!replyAsked \|\| lockedBeforeReply \? null : repliesShut \? \(\s*<div data-landing="reply" data-reply-window=\{replies\.state\}[\s\S]{0,400}?\) : \(\s*<div data-landing="reply">/);
   // The time comes through the guests' own schedule read, and only for a real day.
-  assert.match(page, /if \(precision === 'day' && event\.event_date\) \{\s*try \{\s*ceremonyTime = blockTime\(\s*ceremonyBlock\(await fetchPublicScheduleBlocks\(/);
+  assert.match(page, /const day = knownEventDay\(event\.event_date as string \| null, precision\);\s*if \(day\) \{\s*try \{\s*ceremonyTime = blockTime\(\s*ceremonyBlock\(await fetchPublicScheduleBlocks\(/);
 });

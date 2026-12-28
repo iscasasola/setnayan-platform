@@ -117,7 +117,7 @@ import {
   publishSaveTheDate,
 } from '@/lib/launch-save-the-date';
 import { publicTicketUrl } from '@/lib/ticket-url';
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { getDayOfPhase, morningAfterInstantMs, theDayWindow, type DayOfPhase } from '@/lib/day-of-mode';
 import { eventCalled, leaveIsOffered, replyGoesTo } from '@/lib/leave-event';
 import { LeaveThisEvent } from './_components/leave-this-event';
@@ -419,8 +419,9 @@ async function invitationMetadata({ params, searchParams }: Props) {
       monogramColor: event.monogram_color ?? null,
     }),
   );
+  const dateSaid = eventDateWords(event.event_date, event.event_date_precision);
   const description = `You're invited — ${event.display_name}${
-    event.event_date ? `, ${formatEventDate(event.event_date)}` : ''
+    dateSaid ? `, ${dateSaid}` : ''
   }. RSVP on Setnayan.`;
   // 🖼 The Maker's "Preview the whole stage" tab names itself, so a couple with
   // three stages open can tell them apart. The display name is already the
@@ -763,6 +764,7 @@ async function publicInvitationPage({ params, searchParams }: Props) {
           phaseLabel={skeletonPhaseLabel}
           words={eventWordsFromProfile(eventTypeProfile)}
           eventDate={event.event_date}
+          datePrecision={event.event_date_precision}
           heroMedia={skeletonHero.photoRef !== null || skeletonHero.guestVideoRef !== null}
           venueName={venueNamesLine(event)}
           design={skeletonHeroDesignId}
@@ -2397,7 +2399,7 @@ async function invitationBody({
         .maybeSingle(),
     );
   let checklistAhead: ReturnType<typeof readTicks> | null = null;
-  if (checklistShows({ eventDate: event.event_date, today: manilaToday(), rsvpStatus: guest.rsvp_status })) {
+  if (checklistShows({ eventDate: knownEventDay(event.event_date, event.event_date_precision), today: manilaToday(), rsvpStatus: guest.rsvp_status })) {
     checklistAhead = startAhead(readTicks());
   }
   const myGuestsAhead =
@@ -2827,6 +2829,7 @@ async function invitationBody({
         eventWord: eventTypeProfile.terminology.eventWord,
         solemn: eventTypeProfile.terminology.register === 'solemn',
         eventDate: event.event_date ?? null,
+        datePrecision: event.event_date_precision ?? null,
       }}
       celebrants={celebrants}
       canAddCelebrants={peopleConnectionsEnabled()}

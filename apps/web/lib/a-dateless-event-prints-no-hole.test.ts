@@ -34,6 +34,7 @@ import { join } from 'node:path';
 import { renderSiteBodyFixture } from './site-body-fixture-render';
 import { FIXTURE_EVENT, FIXTURE_WORDS } from './site-body-fixture';
 import { stripComments } from './strip-comments';
+import { eventDateWords } from './event-date-words';
 import { DATE_STILL_TO_BE_CONFIRMED, greetingWhen, withDayNote } from '../app/[slug]/_lib/day-words';
 
 const WEB = join(__dirname, '..');
@@ -108,22 +109,25 @@ test('(1b) only a month or a year decided: the greeting says that much, and neve
   assert.deepEqual(greetingWhen('2026-12-12', 'day'), { day: FIXTURE_WORDS.dateWords });
   assert.deepEqual(greetingWhen('2026-12-12', undefined), { day: FIXTURE_WORDS.dateWords }, 'a caller that never read the column changed');
   assert.deepEqual(greetingWhen('2026-12-01', 'month'), { loosely: 'in December 2026' });
-  assert.deepEqual(greetingWhen('2027-03-09', 'year'), { loosely: 'sometime in 2027' });
+  // A "year" row is its day until the older rows are marked (`knownEventDay`): the greeting and the cover give one answer.
+  assert.deepEqual(greetingWhen('2027-03-09', 'year'), { day: eventDateWords('2027-03-09', 'year') });
   for (const none of [greetingWhen(null, 'day'), greetingWhen('', 'year'), greetingWhen('2026-12-12', 'week'), greetingWhen('2026-12-12', null)]) {
     assert.equal(none, null, 'a when is said that nobody decided');
   }
   // The real page — since 2026-10-24 the greeting's own DATE LINE (`data-greeting-date`, `greetingDateLine`): the day
   // alone, or only as much as the hosts decided; never the placeholder day.
   const lineOf = (html: string) => /data-greeting-date=""[^>]*>([^<]*)</.exec(html)?.[1] ?? '';
-  for (const [precision, says] of [['month', 'December 2026'], ['year', '2026']] as const) {
+  for (const [precision, says] of [['month', 'December 2026']] as const) {
     const html = await renderSiteBodyFixture({ event: { ...FIXTURE_EVENT, event_date_precision: precision } });
     const line = lineOf(html);
     assert.ok(line.includes(says), `${precision}: the greeting's date reads ${JSON.stringify(line)}`);
     assert.ok(!line.includes('December 12'), `${precision}: the greeting prints the placeholder day`);
     assert.deepEqual(holesIn(`<p>${line}</p>`), [], `${precision}: the greeting has a hole in it`);
   }
-  const day = lineOf(await renderSiteBodyFixture({ event: { ...FIXTURE_EVENT, event_date_precision: 'day' } }));
-  assert.equal(day, FIXTURE_WORDS.dateWords, `a real day is no longer printed: ${JSON.stringify(day)}`);
+  for (const precision of ['day', 'year']) {
+    const html = await renderSiteBodyFixture({ event: { ...FIXTURE_EVENT, event_date_precision: precision } });
+    assert.equal(lineOf(html), FIXTURE_WORDS.dateWords, `${precision}: a day the cover says is not in the greeting`);
+  }
 });
 
 test('(2) "on the day" is followed by one plain sentence when the event has no date — and left alone when it has one', () => {
@@ -152,15 +156,16 @@ test('(3) every place a guest page formats the event’s date is a shape that ca
   /* The shapes: the call is the arm of a condition on the date · it falls back with `||` · it is one of a list
      joined after `.filter(Boolean)` · or it is kept in a name first (and each such name is listed below, with the
      line that tests it before it is printed). */
+  // Two functions write an event's date: `formatEventDate` (a day) and `eventDateWords` (as far as it is chosen).
   const SAFE = [
-    /\?\s*(?:`[^`]*\$\{)?formatEventDate\(/, // `x ? formatEventDate(x) : null` · `x ? `, ${formatEventDate(x)}` : ''`
-    /formatEventDate\([^)]*\)\s*\|\|/, // `formatEventDate(x) || null`
-    /formatEventDate\([^)]*\)[^\n]*\.filter\(Boolean\)/, // `[formatEventDate(x), venue].filter(Boolean)`
-    /\?\?\s*formatEventDate\(/, // `formatHubDate(…) ?? formatEventDate(x)` — kept in a name (below)
+    /\?\s*(?:`[^`]*\$\{)?(?:formatEventDate|eventDateWords)\(/, // `x ? formatEventDate(x) : null` · `x ? `, ${formatEventDate(x)}` : ''`
+    /(?:formatEventDate|eventDateWords)\((?:[^()]|\([^()]*\))*\)\s*\|\|/, // `formatEventDate(x) || null`
+    /(?:formatEventDate|eventDateWords)\([^)]*\)[^\n]*\.filter\(Boolean\)/, // `[formatEventDate(x), venue].filter(Boolean)`
+    /\?\?\s*(?:formatEventDate|eventDateWords)\(/, // `formatHubDate(…) ?? formatEventDate(x)` — kept in a name (below)
   ];
   /** A date kept in a name: the name, and what must stand in front of every place it is printed. */
   const NAMED: Record<string, { name: string; guard: RegExp }> = {
-    'app/[slug]/_components/maker-guest-scenes.tsx': { name: 'date', guard: /\{date \? ` on \$\{date\}` : ''\}/ },
+    'app/[slug]/page.tsx': { name: 'dateSaid', guard: /dateSaid \? `, \$\{dateSaid\}` : ''/ },
     'app/[slug]/_components/pahina-keepsake.tsx': { name: 'dateLabel', guard: /\{dateLabel \? \(/ },
     'app/[slug]/_components/pahina-masthead.tsx': { name: 'dateLabel', guard: /dateLabel \? / },
     'app/[slug]/_lib/supplier-desk.server.ts': { name: 'eventDateLabel', guard: /eventDateLabel: formatEventDate\(/ },
@@ -171,13 +176,13 @@ test('(3) every place a guest page formats the event’s date is a shape that ca
     const src = stripComments(readFileSync(join(WEB, rel), 'utf8'));
     const lines = src.split('\n');
     lines.forEach((line, i) => {
-      if (!/\bformatEventDate\(/.test(line) || /^\s*import\b/.test(line)) return;
+      if (!/\b(?:formatEventDate|eventDateWords)\(/.test(line) || /^\s*import\b/.test(line)) return;
       sites.push(`${rel}:${line.trim().slice(0, 90)}`);
       if (SAFE.some((re) => re.test(line))) return;
       // …or the JSX around it is the arm of `{event.event_date ? (` a line or two up.
       if (lines.slice(Math.max(0, i - 3), i).some((l) => /event_date \? \(\s*$/.test(l))) return;
       const named = NAMED[rel];
-      const keeps = new RegExp(`\\b${named?.name ?? '\\u0000'}\\b\\s*[:=]\\s*(?:formatHubDate\\([^)]*\\)\\s*\\?\\?\\s*)?formatEventDate\\(`);
+      const keeps = new RegExp(`\\b${named?.name ?? '\\u0000'}\\b\\s*[:=]\\s*(?:formatHubDate\\([^)]*\\)\\s*\\?\\?\\s*)?(?:formatEventDate|eventDateWords)\\(`);
       if (named && keeps.test(line) && named.guard.test(src)) return;
       bare.push(`${rel} line ${i + 1}: ${line.trim().slice(0, 120)}`);
     });

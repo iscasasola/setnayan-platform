@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Lock } from 'lucide-react';
 import { resolveHubTheme } from '../_lib/hub-look';
 import { HeroMonogram } from '@/app/_components/hero-monogram';
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords } from '@/lib/event-date-words';
 import type { MonogramConfig } from '@/lib/monogram';
 import type { MonogramMotionKey } from '@/lib/monogram-motion';
 import type { EventRow } from '../_lib/types';
@@ -91,7 +91,7 @@ export async function PrivateLanding({
           </h1>
           {event.event_date ? (
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-ink/70">
-              {formatEventDate(event.event_date)}
+              {eventDateWords(event.event_date, event.event_date_precision)}
             </p>
           ) : null}
         </div>

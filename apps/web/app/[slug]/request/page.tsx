@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { knownEventDay } from '@/lib/event-date-words';
 import { SITE_URL } from '@/lib/feature-pages/seo';
 import { notFound, redirect } from 'next/navigation';
 import { Clock, Send } from 'lucide-react';
@@ -159,7 +160,7 @@ export default async function RequestPage({ params, searchParams }: Props) {
             <TicketRow
               href={REQUEST_TICKET_ROUTE}
               name={key.name}
-              sub={passCardFileName({ guestName: key.name, eventName: hosts, eventDate: event.event_date as string | null })}
+              sub={passCardFileName({ guestName: key.name, eventName: hosts, eventDate: knownEventDay(event.event_date as string | null, event.event_date_precision as string | null) })}
             />
           </section>
           <CopyMyLink link={link} heading={null} note={REQUEST_WORDS.saveThis(words.theOrganizer)} />

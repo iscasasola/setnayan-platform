@@ -1,3 +1,4 @@
+import { readBillsSent } from '@/lib/payment-so-far.server';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
@@ -80,7 +81,9 @@ export default async function VendorBookingFeesPage() {
   // `null` when ANY due order's total could not be read — the banner then names
   // the count and says the amount is unreadable, instead of printing a sum that
   // silently counted the unreadable one as ₱0.
-  const totalDue = sumFeeOrderTotalsPhp(due);
+  // What was already sent leaves the sum: a payment we are checking is not one to make.
+  const sent = await readBillsSent(supabase, due);
+  const totalDue = sumFeeOrderTotalsPhp(due.filter((o) => sent.get(o.order_id) !== 'checking'));
 
   // The owner's LIVE rate for the fee line below (`feeSchedule`, read in the batch) — null prints no rate, never the
   // code default. 🎁 F-W1-30: the launch offer, said where the supplier reads their fees — from the live settings.
@@ -93,6 +96,7 @@ export default async function VendorBookingFeesPage() {
       settled={settled}
       closed={closed}
       totalDue={totalDue}
+      sent={sent}
       waived={waivedRead === FEE_BILLS_UNREADABLE ? null : waived}
       schedule={feeSchedule}
       launchLine={launchLine}

@@ -1,3 +1,4 @@
+import { BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
 import { Check, Info, ReceiptText } from 'lucide-react';
 import { ORDER_STATUS_LABEL, formatPhp, type OrderRow, type OrderStatus } from '@/lib/orders';
 import { feeOrderDescriptionNow, feeOrderTotalPhp, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
@@ -46,6 +47,7 @@ export function BookingFeesBody({
   launchLine,
   freeRule,
   carryWaiting = 0,
+  sent = new Map(),
 }: {
   orders: readonly OrderRow[] | null;
   due: readonly OrderRow[];
@@ -60,7 +62,13 @@ export function BookingFeesBody({
   freeRule?: string;
   /** ♻ Centavos paid on a cancelled booking, waiting for the next fee. null = could not be read, and is said. */
   carryWaiting?: number | null;
+  /** What was already sent for a due bill (`readBillsSent`). */
+  sent?: ReadonlyMap<string, BillSent>;
 }) {
+  // A bill whose payment we are checking is not one to pay: it has its own heading and no part in the total.
+  const checking = due.filter((o) => sent.get(o.order_id) === 'checking');
+  const toPay = due.filter((o) => sent.get(o.order_id) !== 'checking');
+  const unsure = toPay.some((o) => sent.get(o.order_id) === 'unread');
   const carryLine = carryWaiting === null ? null : carryWaitingLine(carryWaiting);
   // A fee an earlier one paid is not a waiver, so it has its own heading.
   const nothingOwed = [
@@ -97,11 +105,11 @@ export function BookingFeesBody({
         </ReadFailedNote>
       ) : null}
 
-      {due.length > 0 ? (
+      {toPay.length > 0 ? (
         <PartNote tone="warn" icon={ReceiptText}>
           You have{' '}
           <strong>
-            {due.length} unpaid {due.length === 1 ? 'fee' : 'fees'}
+            {toPay.length} unpaid {toPay.length === 1 ? 'fee' : 'fees'}
           </strong>
           {totalDue === null ? (
             <> — we couldn&rsquo;t load the total. Open each one below for the exact amount.</>
@@ -111,6 +119,7 @@ export function BookingFeesBody({
               totalling <strong>{formatPhp(totalDue)}</strong>.
             </>
           )}
+          {unsure ? <> {BILL_SENT_WORDS.unread.line}</> : null}
         </PartNote>
       ) : null}
 
@@ -126,7 +135,8 @@ export function BookingFeesBody({
         </PartNote>
       ) : (
         <>
-          <FeeGroup title="Due" tone="warn" orders={due} />
+          <FeeGroup title="Due" tone="warn" orders={toPay} sent={sent} />
+          <FeeGroup title="Being checked" tone="warn" orders={checking} sent={sent} />
           <FeeGroup title="Paid" tone="ok" orders={settled} />
           <FeeGroup title="Closed" orders={closed.filter((o) => !paidByCredit.has(chargeIdFromBookingFeeLockServiceKey(o.service_key) ?? ''))} />
         </>
@@ -158,7 +168,11 @@ export function BookingFeesBody({
   );
 }
 
-function FeeGroup({ title, tone, orders }: { title: string; tone?: 'warn' | 'ok'; orders: readonly OrderRow[] }) {
+function FeeGroup({ title, tone, orders, sent }: { title: string; tone?: 'warn' | 'ok'; orders: readonly OrderRow[]; sent?: ReadonlyMap<string, BillSent> }) {
+  const said = (o: OrderRow) => {
+    const at = sent?.get(o.order_id);
+    return at ? BILL_SENT_WORDS[at].pill : null;
+  };
   if (orders.length === 0) return null;
   return (
     <section>
@@ -176,7 +190,7 @@ function FeeGroup({ title, tone, orders }: { title: string; tone?: 'warn' | 'ok'
               </>
             }
             sub={`${feeOrderDescriptionNow(o.description, o.status) || 'Setnayan booking fee'} · ${fmtDate(o.created_at)}`}
-            end={<ShopPill tone={feeStatusTone(o.status)}>{ORDER_STATUS_LABEL[o.status]}</ShopPill>}
+            end={<ShopPill tone={feeStatusTone(o.status)}>{said(o) ?? ORDER_STATUS_LABEL[o.status]}</ShopPill>}
           />
         ))}
       </PartList>

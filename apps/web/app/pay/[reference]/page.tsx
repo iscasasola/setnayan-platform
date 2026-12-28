@@ -11,7 +11,8 @@ import { ActionButton } from '@/components/action-button';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { qrWords, everyOpenRailCarriesAmount } from '@/lib/qr-amount-truth';
 import { mintedQrImage } from '@/lib/qr-image.server';
-import { parseStage } from '@/lib/pay-stages';
+import { parseStage, PROOF_STAGE } from '@/lib/pay-stages';
+import { DO_NOT_SEND_AGAIN } from '@/lib/payment-so-far';
 import { payAmount } from '@/lib/pay-amount';
 import { PayPanel, type ChannelInfo } from './_components/pay-panel';
 import { removeSetupExtras } from './actions';
@@ -166,6 +167,8 @@ export default async function PayPage({ params, searchParams }: Props) {
     admin_resubmit_notice?: string | null;
   } | null;
   const latestStatus = latestRow?.status ?? null;
+  /** Only the receipt is missing: the page opens where it is uploaded, and asks for no money (no Maya, no first step). */
+  const receiptOnly = latestStatus === 'resubmit_requested';
   const needsBetterProof = latestStatus === 'resubmit_requested' || latestStatus === 'rejected';
   const carriesProof = Boolean(
     latestRow?.screenshot_url?.trim() || latestRow?.reference_number?.trim(),
@@ -197,8 +200,12 @@ export default async function PayPage({ params, searchParams }: Props) {
   const setup = search.setup === '1';
   const resubmitNotice =
     needsBetterProof
-      ? (latestRow?.admin_resubmit_notice?.trim() ||
-        'We could not read the last picture you sent. Please send a clearer one.')
+      ? [
+          latestRow?.admin_resubmit_notice?.trim() || 'We could not read the last picture you sent. Please send a clearer one.',
+          receiptOnly ? DO_NOT_SEND_AGAIN : null,
+        ]
+          .filter(Boolean)
+          .join(' ')
       : null;
 
   /**
@@ -500,7 +507,7 @@ export default async function PayPage({ params, searchParams }: Props) {
       </main>
     );
   }
-  const mayaOpen = !waiting && !overCeiling && (await maya.railOpenFor(payable.amountPhp));
+  const mayaOpen = !waiting && !overCeiling && !receiptOnly && (await maya.railOpenFor(payable.amountPhp));
   // 💳 THE YES LANDS HERE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; drawing C): a booking fee reached straight
   // from the supplier's yes says one line on top and offers "Pay later" back to where the yes was pressed. Only a booking
   // fee still awaiting payment; the way back is re-validated (`payLaterHref` → `lockAnswerReturnTo`), never trusted.
@@ -722,7 +729,7 @@ export default async function PayPage({ params, searchParams }: Props) {
         rails={rails}
         activatesLine={activates}
         summary={summaryFor(false)}
-        initialStage={parseStage(search.step)}
+        initialStage={parseStage(search.step ?? (receiptOnly || search.recheck || search.error ? String(PROOF_STAGE) : undefined))}
         /*
           ⚠ EVERY OTHER PARAMETER RIDES ALONG. `?setup=1` is what tells this
           page it is the last step of setting a celebration up — a Continue

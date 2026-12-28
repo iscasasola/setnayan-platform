@@ -2217,7 +2217,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         copyFor={(b) => feeDueCopy(b, manilaToday(), feeEnforced)}
         payDoorFor={(b) => {
           // 💸 A top-up's door opens its settle sheet, with WHERE to pay in it (owner 13 Nov).
-          const pay = b.topUp ? settlePays.get(b.orderId) : undefined;
+          const pay = b.topUp && !b.sent ? settlePays.get(b.orderId) : undefined;
           if (!pay) return null;
           const copy = feeDueCopy(b, manilaToday(), feeEnforced);
           return function topUpSettleDoor(accent: string) {

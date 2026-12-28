@@ -29,6 +29,35 @@ export function paymentSoFar(
   return { sentPhp: sent / 100, receivedPhp: received / 100, leftPhp: Math.max(0, Math.round(duePhp * 100) - received - sent) / 100 };
 }
 
+/**
+ * We looked at what they sent and asked for a clearer receipt, and nothing newer came. The money may well be with us, so
+ * the bill asks for the RECEIPT, never for the money. `null` = nothing was asked. Expects any order. PURE.
+ */
+export function receiptAskedAgain(
+  payments: ReadonlyArray<PaymentEvidence & { created_at: string; admin_resubmit_notice?: string | null }>,
+): { notice: string | null } | null {
+  const newest = payments.filter(paymentWasLogged).reduce<(typeof payments)[number] | null>((a, p) => (a && a.created_at >= p.created_at ? a : p), null);
+  return newest?.status === 'resubmit_requested' ? { notice: newest.admin_resubmit_notice?.trim() || null } : null;
+}
+
+/** Where a bill's payment stands on a list: being checked, a clearer receipt asked for, or it could not be read. */
+export type BillSent = 'checking' | 'receipt' | 'unread';
+
+export function billSent(payments: ReadonlyArray<PaymentEvidence & { amount_php: number | string; created_at: string }>, duePhp: number): BillSent | null {
+  if ((paymentSoFar(payments, duePhp)?.sentPhp ?? 0) > 0) return 'checking';
+  return receiptAskedAgain(payments) ? 'receipt' : null;
+}
+
+export const RECEIPT_AGAIN = 'We need a clearer receipt of your payment.';
+export const DO_NOT_SEND_AGAIN = 'If the money was already sent, don’t send it again.';
+
+/** What a list says beside such a bill, and its button. PURE. */
+export const BILL_SENT_WORDS: Record<BillSent, { line: string; button: string; pill: string }> = {
+  checking: { line: 'Payment sent. We check it within 24 hours.', button: 'Open the bill', pill: 'Being checked' },
+  receipt: { line: `${RECEIPT_AGAIN} ${DO_NOT_SEND_AGAIN}`, button: 'Send the receipt', pill: 'Receipt needed' },
+  unread: { line: 'We couldn’t check whether you already sent this. Open the bill before you pay.', button: 'Open the bill', pill: 'Not checked' },
+};
+
 /** The one sentence both bills say about it. PURE. */
 export function paymentSoFarWords({ sentPhp, receivedPhp, leftPhp }: PaymentSoFar): string {
   const received = receivedPhp > 0 ? `${formatPhp(receivedPhp)} received.` : null;

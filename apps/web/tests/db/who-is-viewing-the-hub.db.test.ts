@@ -161,13 +161,21 @@ test('🔒 the writer cannot stamp another event’s guest, a removed guest, or 
 
 test('a stranger is +1 on ONE row per event per quarter-hour — 50 opens, one row', async () => {
   const before = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.hub_visitor_buckets WHERE event_id = $1`, [eventId]);
-  for (let i = 0; i < 50; i++) assert.equal(await record(eventId, null), 'visitor');
+  // One transaction: `now()` is its start for every open, so the clock cannot pass a quarter between two of them.
+  await db.exec('BEGIN');
+  try {
+    for (let i = 0; i < 50; i++) assert.equal(await record(eventId, null), 'visitor');
+    await db.exec('COMMIT');
+  } catch (e) {
+    await db.exec('ROLLBACK');
+    throw e;
+  }
   const after = await db.query<{ n: number; opens: number }>(
     `SELECT count(*)::int AS n, coalesce(sum(opens),0)::int AS opens FROM public.hub_visitor_buckets WHERE event_id = $1`,
     [eventId],
   );
-  assert.ok(after.rows[0]!.n - before.rows[0]!.n <= 1, 'at most one new row (a quarter-hour may tick over mid-test)');
-  assert.ok(after.rows[0]!.n <= 2);
+  assert.equal(before.rows[0]!.n, 0, 'premise: no stranger was here yet');
+  assert.equal(after.rows[0]!.n, 1, 'fifty opens, exactly one row');
   assert.equal(after.rows[0]!.opens, 50);
   const cols = (
     await db.query<{ column_name: string }>(

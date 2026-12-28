@@ -17,6 +17,7 @@
 
 import { fitDateScope, type EventFitDates } from '@/lib/bench-bookable-days';
 import { dateMonthsWords } from '@/lib/event-date-options';
+import { partDateWords } from '@/lib/format-date';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
@@ -91,6 +92,8 @@ export function eventHostsWords(name: string | null | undefined): string | null 
 
 /** "(Dec 18)" · "(Dec 18, 2027)" · "(date not set)" — Manila calendar year. */
 export function eventChatDate(date: string | null | undefined, nowMs: number): string {
+  const part = partDateWords(date ?? '', 'short'); // only a year or a month is known
+  if (part) return `(${part})`;
   const iso = (date ?? '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '(date not set)';
   const thisYear = new Date(nowMs + 8 * 3_600_000).toISOString().slice(0, 4);

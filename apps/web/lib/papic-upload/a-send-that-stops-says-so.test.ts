@@ -251,6 +251,11 @@ test('4 · the chip says "Sending" only while something moves — then the reaso
   assert.match(stuckWords('other_tab'), /Another Setnayan tab/);
   assert.match(stuckWords('put_timeout'), /stalled/);
   assert.match(stuckWords('record_failed'), /kept on this phone/);
+  // 📶 A poor line: one shot fails while others land. That is sending, for as long as shots really land — then it says why.
+  const failing = { ...base, attempts: 5, lastError: 'network', nextAttemptAtMs: 90_000 };
+  assert.equal(at(50_000, failing, { landedAtMs: 50_000 - STUCK_AFTER_MS }).kind, 'sending');
+  assert.deepEqual(at(50_001, failing, { landedAtMs: 50_000 - STUCK_AFTER_MS }), { kind: 'stuck', waiting: 1, reason: 'network' });
+  assert.equal(at(1000, failing, { landedAtMs: 0 }).kind, 'stuck', 'nothing landed yet: never "Sending" for good');
   // No clock handed in (an older caller): never judged stuck by time.
   assert.equal(chipState({ shots: [base], online: true, doneThisVisit: 0, refused: null }).kind, 'sending');
 });

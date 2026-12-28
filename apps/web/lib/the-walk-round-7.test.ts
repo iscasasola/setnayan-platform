@@ -43,7 +43,7 @@ test('RW-87 · before the event day the run of show says when it starts, never "
   assert.equal((h.match(/notStarted && startsOnWords \? 'Starts' : 'Now'/g) ?? []).length, 2, 'both labels say Starts before the day');
   assert.match(
     code('app/vendor-dashboard/clients/[eventId]/page.tsx'),
-    /props\.brief\.event\.event_date\.slice\(0, 10\) > manilaToday\(\)\s*\?\s*weekdayDateWithYear\(props\.brief\.event\.event_date\)/,
+    /props\.saidDate\?\.length === 10 && props\.saidDate > manilaToday\(\)\s*\?\s*weekdayDateWithYear\(props\.saidDate\)/,
   );
 });
 

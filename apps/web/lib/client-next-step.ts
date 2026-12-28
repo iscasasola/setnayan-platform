@@ -6,7 +6,7 @@
  *   · not booked  → "Quote sent · no answer yet"          → Book & Budget (the quote)
  *   · booked      → "₱242,830 due Wed, Dec 9"             → Book & Budget (the payments)
  *   · event week  → "Sat, Dec 12 · crew in 1:00 PM"       → Schedule      (an unpaid due outranks it)
- *   · after it    → "Send the handover"                   → Files
+ *   · after it    → "Send the handover"                   → Schedule (where the supplier's handover is)
  *
  * 🔑 NEVER A WRONG NEXT STEP: a stage whose data could not be read gives NOTHING (null), not the next stage down. A
  * refused plan read is not "nothing due"; a refused crew read is not "no call time"; a refused handover read is not
@@ -58,7 +58,7 @@ export function clientNextStep(i: NextStepInputs): ClientNextStep | null {
   const after = day !== null && i.todayIso > day;
   const eventWeek = day !== null && !after && i.todayIso >= addDays(day, -EVENT_WEEK_DAYS);
   if (after) {
-    if (i.handoverSent === false) return { line: 'Send the handover', page: 'files', anchor: null };
+    if (i.handoverSent === false) return { line: 'Send the handover', page: 'schedule', anchor: null };
     return null;
   }
   // Booked, before or in the event week: an unpaid due outranks everything.

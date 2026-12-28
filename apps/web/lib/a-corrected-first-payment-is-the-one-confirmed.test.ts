@@ -25,7 +25,7 @@ test('sending it again after "Not received" puts the new amount on the one depos
 
 test('the app’s own notes are never read out as the couple’s words', () => {
   const held = 'Deposit (date held · awaiting ' + 'vendor confirmation)';
-  assert.equal(paymentNoteLabel(held), 'Reservation fee');
+  assert.equal(paymentNoteLabel(held), 'First payment');
   assert.equal(paymentNoteLabel('For the prenup'), 'For the prenup');
   assert.equal(paymentNoteLabel(null), null);
   assert.equal(isStoredPaymentNote('For the prenup'), false);

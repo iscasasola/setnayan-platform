@@ -1,3 +1,4 @@
+import { manilaDay } from '@/lib/manila-clock';
 import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { Wallet, X } from 'lucide-react';
 import { AskSubmit } from '@/app/_components/ask-submit';
@@ -171,7 +172,7 @@ export function PaymentAsksPanel({
                 <p className="truncate text-[13px] text-ink/70">
                   {a.note ? `${a.note} · ` : ''}
                   {a.dueDate ? `by ${dayLabel(a.dueDate)} · ` : ''}
-                  asked {dayLabel(a.createdAt.slice(0, 10))}
+                  asked {manilaDay(a.createdAt)}
                 </p>
               </div>
               <StayForm door="supClients.vendorWithdrawPaymentAsk" action={vendorWithdrawPaymentAsk} className="shrink-0">

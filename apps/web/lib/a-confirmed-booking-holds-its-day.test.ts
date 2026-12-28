@@ -138,7 +138,7 @@ test('“your date is held” is said only of a day that is', () => {
   assert.match(card, /\{dayHeld \? 'First payment · your date is held' : 'First payment recorded'\}/);
   for (const said of card.match(/.{0,60}your date is held/g) ?? []) assert.match(said, /dayHeld \?/);
   for (const said of ACTIONS.match(/.{0,30} and the date is held/g) ?? []) assert.match(said, /dayHeld \?/);
-  assert.equal(paymentNoteWords('Deposit (date held · awaiting ' + 'vendor confirmation)'), 'Reservation fee · waiting for the supplier to confirm');
+  assert.equal(paymentNoteWords('Deposit (date held · awaiting ' + 'vendor confirmation)'), 'First payment · waiting for the supplier to confirm');
 });
 
 test('only a host is offered “Record payment”: anybody else reads who can', () => {

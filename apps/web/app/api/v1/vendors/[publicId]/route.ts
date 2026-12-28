@@ -3,6 +3,7 @@ import { isPublicApiEnabled, publicApiDisabledResponse } from "@/lib/public-api-
 import { createAdminClient } from '@/lib/supabase/admin';
 import { apiErrorResponse } from '@/lib/api-auth';
 import { PUBLIC_SURFACE_VISIBILITIES } from '@/lib/vendor-visibility';
+import { wholeSlug } from '@/lib/whole-slug';
 
 type Params = { params: Promise<{ publicId: string }> };
 
@@ -63,7 +64,7 @@ export async function GET(req: Request, { params }: Params) {
     const { data } = await admin
       .from('vendor_profiles')
       .select(SELECT_COLUMNS)
-      .ilike('business_slug', publicId)
+      .ilike('business_slug', wholeSlug(publicId))
       .in('public_visibility', PUBLIC_SURFACE_VISIBILITIES as readonly string[])
       .eq('verification_state', 'verified')
       .eq('is_demo', false) // 404 a demo shop, as /v/[slug] does (2026-09-30)

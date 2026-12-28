@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { createAdminClient } from '@/lib/supabase/admin';
-import { readOwnAsk } from '@/lib/own-ask';
+import { ASK_UNREAD, readOwnAsk } from '@/lib/own-ask';
 import { getCoverageTaxonomy } from '@/lib/vendor-coverages';
 import { parentsOfKind } from '@/lib/vendor-category-parents';
 import { buildLeafIndex, EMPTY_LEAF_INDEX, type LeafIndex } from '@/lib/service-card-kind';
@@ -193,7 +193,7 @@ export async function heldServiceOfAsk(
 ): Promise<string | null> {
   try {
     const row = await readOwnAsk(supabase, eventVendorId, admin);
-    if (!row) return null;
+    if (!row || row === ASK_UNREAD) return null;
     const ids = [row.service_id, ...(row.requested_service_ids ?? [])].filter((x): x is string => typeof x === 'string');
     if (ids.length === 0) return null;
     const { data: held, error: heldErr } = await admin

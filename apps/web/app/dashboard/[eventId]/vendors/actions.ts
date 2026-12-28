@@ -90,6 +90,7 @@ import {
 } from '@/lib/vendor-time-slots';
 import {
   acquireSchedulePools,
+  DATE_NOT_CHECKED_NOTHING_RECORDED,
   releaseSchedulePools,
   resolvePoolIdsForService,
   resolvePoolIdsForCategory,
@@ -453,6 +454,7 @@ async function updateVendorStatus(formData: FormData) {
           prevRow.marketplace_vendor_id,
           prevRow.category,
         );
+    if (!poolIds) throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
     if (poolIds.length > 0) {
       const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
       if (acq.status === 'full') {
@@ -474,7 +476,8 @@ async function updateVendorStatus(formData: FormData) {
         );
       }
       if (acq.status === 'error') {
-        throw new Error(acq.message);
+        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (status)', acq.message);
+        throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
       }
       // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
       // no_date/no_pools = degrade open (eventual-consistency doctrine);
@@ -737,6 +740,13 @@ export type LockMilestone = {
   /** Set only when the new lock completed a downstream feature's prerequisites. */
   finalizeReady: { featureLabel: string; helper: string; href: string } | null;
 };
+
+/** A save the database turned down: its own words go to the log, and the person reads plain ones. */
+function notSaved(where: string, error: { message: string }, message: string): { status: 'error'; message: string } {
+  console.error(`[${where}] refused:`, error.message);
+  return { status: 'error', message };
+}
+const NOT_SENT = 'The change was not sent. Please try again.';
 
 export type FinalizeVendorResult =
   | {
@@ -4880,6 +4890,7 @@ export async function recordDeposit(
     const poolIds = ev.service_id
       ? await resolvePoolIdsForService(supabase, ev.marketplace_vendor_id, ev.service_id)
       : await resolvePoolIdsForCategory(supabase, ev.marketplace_vendor_id, ev.category);
+    if (!poolIds) return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
     if (poolIds.length > 0) {
       const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
       if (acq.status === 'full') {
@@ -4904,7 +4915,8 @@ export async function recordDeposit(
         };
       }
       if (acq.status === 'error') {
-        return { status: 'error', message: acq.message };
+        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (payment)', acq.message);
+        return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
       }
       // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
       // no_date/no_pools degrade open; not_authorized can't happen past the
@@ -5176,7 +5188,7 @@ export async function acknowledgeHandover(
   const { data, error } = await supabase.rpc('acknowledge_handover', {
     p_handover_id: handoverId,
   });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('acknowledgeHandover', error, 'That was not saved, so it still waits for you. Please try again.');
 
   const env = (data ?? {}) as { status?: string; event_vendor_id?: string | null };
 
@@ -5193,7 +5205,8 @@ export async function acknowledgeHandover(
         fd.set('vendor_id', eventVendorId);
         fd.set('status', 'delivered');
         await updateVendorStatus(fd);
-      } catch {
+      } catch (e) {
+        console.error('[acknowledgeHandover] the booking was not moved to delivered', eventVendorId, e);
         // Best-effort — a failed status advance never undoes the acknowledge
         // (the receipt is already recorded). The couple can mark delivered
         // manually from the vendor row if needed.
@@ -5286,7 +5299,7 @@ export async function raiseChangeOrder(
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
-  if (readErr) return { status: 'error', message: readErr.message };
+  if (readErr) return notSaved('raiseChangeOrder', readErr, NOT_SENT);
   if (!row) return { status: 'error', message: 'Supplier not found on this event.' };
   const ev = row as {
     vendor_id: string;
@@ -5322,7 +5335,7 @@ export async function raiseChangeOrder(
     status: 'proposed',
     proposed_by_user_id: user.id,
   });
-  if (insertErr) return { status: 'error', message: insertErr.message };
+  if (insertErr) return notSaved('raiseChangeOrder', insertErr, NOT_SENT);
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
@@ -5399,7 +5412,7 @@ export async function respondChangeOrder(
           p_change_order_id: changeOrderId,
           p_reason: nullIfBlank(formData.get('reason')),
         });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('respondChangeOrder', error, 'Your answer was not saved, so the change still waits for you. Please try again.');
   const env = (data ?? {}) as { status?: string };
 
   // Notify the vendor only on a fresh resolution (status 'ok'). Best-effort.
@@ -5469,7 +5482,7 @@ export async function withdrawChangeOrder(
   const { data, error } = await supabase.rpc('withdraw_change_order', {
     p_change_order_id: changeOrderId,
   });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('withdrawChangeOrder', error, 'The change was not taken back. Please try again.');
   const env = (data ?? {}) as { status?: string };
 
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');

@@ -68,6 +68,8 @@ export function recordBody(shot: QueuedShot): Record<string, unknown> {
     if (shot.subjectCenter) body.subject_center = shot.subjectCenter;
     // 🏷 The phone burned the event's mark into the copies it sent — else the server marks its own.
     if (shot.copiesMarked) body.copies_marked = true;
+    // 🏆 The challenge it plays: counted with the record itself, never by a second call a weak line can lose.
+    if (shot.missionId) body.mission_id = shot.missionId;
   } else {
     if (shot.deviceModel) body.device_model = shot.deviceModel;
     if (shot.lane === 'seat') {

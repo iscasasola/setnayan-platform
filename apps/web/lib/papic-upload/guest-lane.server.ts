@@ -16,6 +16,7 @@ import {
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
 import { beforePapicFloor, papicCaptureFloor } from '@/lib/papic-window';
 import { ingestToWall } from '@/lib/live-wall';
+import { completeMissionWithShot, readMissionId } from '@/lib/papic-games';
 import { papicCaptureCost } from '@/lib/papic-cameras';
 import { papicEventPoolPreCheckExhausted } from '@/lib/papic-event-pool-gate';
 import { resolveGuestOwnCamera } from '@/lib/papic-guest-own-camera';
@@ -444,6 +445,21 @@ async function rowNeedsRaw(prior: CaptureRow): Promise<boolean> {
   return recordedClipNeedsRaw(prior, (ref) => probeMp4DurationMs(ref, Number.MAX_SAFE_INTEGER));
 }
 
+/**
+ * 🏆 A shot that carries a challenge (`mission_id`) counts it here, once its row exists. The answer says whether it was
+ * counted; the shot is recorded either way. A body without one (every other shot, an older page) asks nothing.
+ */
+async function missionAnswer(
+  session: GuestSession,
+  admin: Admin,
+  body: Body,
+  captureId: string | null,
+): Promise<{ missionDone?: boolean }> {
+  const missionId = readMissionId(body.mission_id);
+  if (!missionId || !captureId) return {};
+  return { missionDone: await completeMissionWithShot(admin, { guestId: session.guest_id, missionId, captureId }) };
+}
+
 async function handleRecord(
   session: GuestSession,
   admin: Admin,
@@ -476,6 +492,7 @@ async function handleRecord(
       // The SAME answer the first record gave: keep-full-res OR a web copy not
       // (yet) verified playable — never the event's setting alone.
       wantFull: (await eventKeepsFullRes(admin, session.event_id)) || (await rowNeedsRaw(prior)),
+      ...(await missionAnswer(session, admin, body, prior.capture_id)),
     });
   }
 
@@ -665,7 +682,7 @@ async function handleRecord(
     // Another attempt of this shutter won the race: the row points at ITS
     // copies, so this attempt's are nobody's (major 3).
     await discardPromoted(admin, neededIntents, finals);
-    return json({ ...result, captureId, wantFull });
+    return json({ ...result, captureId, wantFull, ...(await missionAnswer(session, admin, body, captureId)) });
   }
 
   // The first piece's own columns: a photo's thumbnail IS its thumb_r2_key; a
@@ -750,7 +767,7 @@ async function handleRecord(
     await handOffToDrive(session, r2Ref, 'image/jpeg', captureId);
   }
 
-  return json({ ...result, captureId, wantFull });
+  return json({ ...result, captureId, wantFull, ...(await missionAnswer(session, admin, body, captureId)) });
 }
 
 /** FaceBlock bake, then the wall gate (the wall is an allowlist — only 'clean'). */

@@ -13,9 +13,11 @@ import {
 } from '@/lib/printed-stamp';
 import { Share, Loader2 } from 'lucide-react';
 import { ActionButton, type ActionTone } from '@/components/action-button';
+import dynamic from 'next/dynamic';
 import { usePrintFetch } from './print-fetch-context';
 import { STUDIO_SAVE_CHIP } from '@/lib/studio-skin';
 import { StatusLine } from '@/app/_components/status-line';
+import { partsOf, type PrintPart } from '@/lib/print-parts';
 import { saveInDesktopApp, savesThroughDesktopApp } from '@/lib/desktop-save';
 
 /**
@@ -50,8 +52,16 @@ import { saveInDesktopApp, savesThroughDesktopApp } from '@/lib/desktop-save';
  * `href` + `download` stay on the anchor so a click before hydration (or with
  * scripting off) still gets the file the old way.
  */
-export type PrintSaveState = { k: 'idle' } | { k: 'working' } | { k: 'ready'; file: File } | { k: 'saved'; via: 'share' | 'download' | 'desktop'; file: File } | { k: 'error'; message: string };
+export type PrintSaveState = { k: 'idle' } | { k: 'working' } | { k: 'ready'; file: File } | { k: 'saved'; via: 'share' | 'download' | 'desktop'; file: File } | { k: 'parts'; parts: readonly PrintPart[]; href: string; file: string } | { k: 'error'; message: string };
 type State = PrintSaveState;
+
+/** Loaded with the first list that needs it: most never do. */
+const PrintPartsSheet = dynamic(() => import('./print-parts-sheet').then((m) => m.PrintPartsSheet), { ssr: false });
+
+/** The parts of a long list, once a save was answered with them. A new press lists them again. */
+export function PrintParts({ state }: { state: PrintSaveState }) {
+  return state.k === 'parts' ? <PrintPartsSheet key={state.parts.map((p) => p.query).join()} parts={state.parts} href={state.href} file={state.file} /> : null;
+}
 
 /** What a finished save says, by how it went. `desktop` is the app's own write, confirmed by Rust. */
 export function savedWords(via: 'share' | 'download' | 'desktop'): string {
@@ -140,6 +150,12 @@ export function usePrintSave(): { state: PrintSaveState; save: (href: string, fi
     try {
       const res = await printFetch(href, body === undefined ? { credentials: 'same-origin' } : { credentials: 'same-origin', method: 'POST', body, headers: { 'Content-Type': 'application/json' } });
       if (!res.ok) {
+        // A list too long for one file is answered with its parts: they are listed, each with its own Save.
+        const parts = partsOf(res);
+        if (parts) {
+          setState({ k: 'parts', parts, href, file: fileName });
+          return;
+        }
         const text = (await res.text().catch(() => '')).trim();
         setState({ k: 'error', message: text && text.length < 200 && !text.startsWith('<') ? text : 'That file could not be made just now. Please try again.' });
         return;
@@ -234,6 +250,7 @@ export function PrintSaveButton({
             {savedWords(state.via)}
           </span>
         ) : null}
+        <PrintParts state={state} />
       </span>
     );
   }
@@ -277,6 +294,7 @@ export function PrintSaveButton({
           {savedWords(state.via)}
         </span>
       ) : null}
+      <PrintParts state={state} />
     </span>
   );
 }

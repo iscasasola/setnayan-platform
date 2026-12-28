@@ -6,6 +6,10 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb } from './replay-migrations';
+import { knownEventDay } from '../../lib/event-date-words';
+import { acceptedQuoteTerms, withAgreedDueDates, type AcceptedQuoteRow, type AgreedPlanDates } from '../../lib/accepted-quote-terms';
+import { computePlanInstances, computeStepper, type PaymentScheduleItemRow } from '../../lib/vendor-service-payment-schedules';
+import { priceSummaryOf } from '../../lib/price-summary';
 
 let db: PGlite;
 let n = 0;
@@ -90,6 +94,55 @@ test('already past: an open payment is due today in Manila, a paid one keeps its
   assert.deepEqual(paid.rows.map((r) => r.seq), [1], 'the first one is paid');
   await choose(event, day);
   assert.deepEqual(await dates(id), [await shift(-20), await shift(0)]);
+});
+
+// The quote's card and pay sheet (`withAgreedDueDates`, what `readBookedMoney` hands every screen) beside the plan's own rows.
+const quoteBesidePlan = async (event: string, id: string) => {
+  const ev = await one<{ d: string; p: string }>(`SELECT event_date::text AS d, event_date_precision AS p FROM public.events WHERE event_id=$1`, [event]);
+  const plan = (await one<{ i: Inst[] }>(`SELECT instances_json AS i FROM public.event_vendor_payment_plan WHERE event_vendor_id=$1`, [id])).i;
+  const installments = [
+    { seq: 0, label: 'First payment', due: 'on_lock', offset_days: 0, is_downpayment: true },
+    { seq: 1, label: 'Final balance', due: 'before_event', offset_days: 30, is_downpayment: false },
+  ].map((r) => ({ ...r, kind: 'fixed', value: 1000, amount_centavos: 100_000, is_auto_balance: false }));
+  const quote = { status: 'accepted', public_id: 'q', title: 'Food', total_centavos: 200_000, line_items: [], payment_schedule: { version: 1, total_centavos: 200_000, installments } };
+  const terms = withAgreedDueDates(acceptedQuoteTerms([quote as unknown as AcceptedQuoteRow], knownEventDay(ev.d, ev.p))!, plan as unknown as AgreedPlanDates);
+  const rows = priceSummaryOf(computeStepper(plan as never, []), 'couple', { today: '2030-01-03' });
+  return {
+    quote: terms.schedule.map((r) => [r.dueOnISO, r.dueText]), quoteWaits: terms.datesWait,
+    plan: rows.rows.map((r) => [r.dueDate, r.badge.text]), planWaits: rows.datesWait,
+  };
+};
+const frozenWithAMonth = () =>
+  computePlanInstances({
+    scheduleRows: [['First payment', 'on_lock', 0], ['Final balance', 'before_event', 30]].map(([label, due_anchor, due_offset_days], seq) =>
+      ({ seq, label, amount_kind: 'percent', percent_bps: 5000, amount_centavos: null, due_anchor, due_offset_days }) as unknown as PaymentScheduleItemRow),
+    totalCostPhp: 2000, lockDateIso: '2030-01-02', eventDateIso: null,
+  }) as unknown as Inst[];
+
+test('the quote and the plan say the same: the rule with a month, one day once it is chosen, and that day after a move', async () => {
+  const { event } = await monthEvent();
+  const id = await booking(event, frozenWithAMonth());
+  const month = await quoteBesidePlan(event, id);
+  assert.deepEqual(month.quote[1], [null, '30 days before the event'], 'never a day counted from the 1st');
+  assert.deepEqual(month.plan[1], [null, '30 days before the event']);
+  assert.ok(month.quoteWaits);
+  assert.equal(month.quoteWaits, month.planWaits);
+
+  await choose(event, '2030-07-18');
+  const day = await quoteBesidePlan(event, id);
+  assert.deepEqual([day.quote[1]![0], day.plan[1]![0]], ['2030-06-18', '2030-06-18']);
+  assert.deepEqual([day.quoteWaits, day.planWaits], [null, null]);
+
+  for (const [date, precision] of [['2030-09-20', 'day'], ['2030-10-01', 'month']] as const) {
+    await choose(event, date, precision);
+    const later = await quoteBesidePlan(event, id);
+    assert.deepEqual([later.quote[1]![0], later.plan[1]![0]], ['2030-06-18', '2030-06-18'], `${date} ${precision}: the agreed day stays`);
+    assert.deepEqual([later.quoteWaits, later.planWaits], [null, null], 'and nothing says it still waits');
+  }
+  for (const seen of [month, day]) {
+    assert.deepEqual(seen.quote[0], [null, 'on booking']);
+    assert.equal(seen.plan[0]![0], '2030-01-02', 'the first payment keeps its day');
+  }
 });
 
 test('a cancelled booking is left alone', async () => {

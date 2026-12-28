@@ -604,7 +604,8 @@ export function withAgreedDueDates(terms: AcceptedQuoteTerms, plan: AgreedPlanDa
     // "14 days before the event" is no longer true of this day: the day alone is said.
     return { ...r, dueText: words, dueOn: words, dueOnISO: day };
   });
-  return { ...terms, schedule };
+  // A payment the plan has dated waits for nothing; one with no day yet keeps its rule and the reason.
+  return { ...terms, schedule, datesWait: schedule.some(paymentWaits) ? terms.datesWait : null };
 }
 
 export type NextQuoteInstallment = {

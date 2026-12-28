@@ -1367,16 +1367,17 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       : null;
   const supplierPaymentHistory = supplierMoney?.history ?? null;
   const agreedNowPhp = supplierPaymentHistory?.state === 'rows' && supplierPaymentHistory.totalCentavos !== null ? supplierPaymentHistory.totalCentavos / 100 : null;
+  const datedTerms = acceptedTerms ? withAgreedDueDates(acceptedTerms, supplierMoney?.agreedDates ?? null) : null;
   const firstPayment =
-    !paymentsNotTracked && firstPaymentStatus && acceptedTerms && firstPaymentSentenceText
+    !paymentsNotTracked && firstPaymentStatus && datedTerms && firstPaymentSentenceText
       ? {
           sentence: firstPaymentSentenceText,
           status: firstPaymentStatus,
           nextLine: supplierNextLine,
-          laterRows: withAgreedDueDates(acceptedTerms, supplierMoney?.agreedDates ?? null).schedule
+          laterRows: datedTerms.schedule
             .filter((r) => !r.isFirstPayment)
             .map((r) => ({ label: r.label, amount: pesoFromCentavos(r.amountCentavos), dueText: r.dueText })),
-          datesWait: acceptedTerms.datesWait,
+          datesWait: datedTerms.datesWait,
         }
       : null;
   const contracts = (contractRows ?? []) as ContractRow[];

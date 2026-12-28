@@ -42,6 +42,11 @@ export function useClosedReason(area: DelegateArea | null): string | null {
   return closedReason(useContext(Seat), area);
 }
 
+/** A door to a page that is one single press: drawn only for a seat whose press is taken. */
+export function DoorWhenOpen({ area, children }: { area: DelegateArea | null; children: ReactNode }) {
+  return useClosedReason(area) ? null : children;
+}
+
 /** The part's controls: as they are, or switched off as a group. `say` puts the reason above them (once per page). */
 export function PartControls({ area, say = false, className = '', children }: { area: DelegateArea | null; say?: boolean; className?: string; children: ReactNode }) {
   const reason = useClosedReason(area);

@@ -13,6 +13,7 @@ import { eventClockOf } from '@/lib/event-clock.server';
 import { closeOutOpen } from '@/lib/close-out-open';
 import { liveStudioControllerHref } from '@/lib/live-studio-control';
 import { eventNoun } from '@/lib/event-noun';
+import { PartControls } from '../_components/closed-controls';
 
 export const metadata = { title: 'Close out the day' };
 
@@ -150,9 +151,9 @@ export default async function ClearancePage({ params, searchParams }: Props) {
       {/* A2-P8: the irreversible button is offered only once The Day has opened at the venue (`closeOutOpen`). */}
       {open ? (
         // A2-G19: irreversible, so one confirm asks first (confirm only for the irreversible).
+        <PartControls area={null} say className="mt-6">
         <ConfirmForm
           action={closeOutTheDay.bind(null, eventId)}
-          className="mt-6"
           title="Close out the day?"
           message="Your dashboard moves to the summary of the day. This can’t be undone from here."
           confirmLabel="Close out the day"
@@ -164,6 +165,7 @@ export default async function ClearancePage({ params, searchParams }: Props) {
             It can&rsquo;t be undone from here, so wrap up the live services first.
           </p>
         </ConfirmForm>
+        </PartControls>
       ) : (
         <p className="mt-6 text-sm text-ink/70" data-close-out-not-yet="">
           Close out opens on the day itself. Until then there is nothing to wrap up.

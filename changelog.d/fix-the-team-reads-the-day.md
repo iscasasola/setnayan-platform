@@ -4,6 +4,6 @@
 - A client of somebody else on the team keeps the day as "Another client", without a page to open.
 - A day that could not be read in full says so and is never called free.
 - A hall on a day the shop holds is not free any more, on the day and in Spaces.
-- Migration `20271416650310`: three read functions for the shop's days and read rules for its open schedules. Safe to run twice; the pages read the tables as before until it is in.
+- Migration `20271416650330`: three read functions for the shop's days and read rules for its open schedules. Safe to run twice; the pages read the tables as before until it is in.
 
 SPEC IMPACT: None.

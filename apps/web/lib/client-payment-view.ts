@@ -107,7 +107,7 @@ function grossPaymentView(input: ClientPaymentInput): Omit<ClientPaymentView, 'w
             check: first.state === 'pending',
             late: first.badge.tone === 'late',
             // A due row's badge IS its due words. A waiting row (Check ›) keeps the bare day, as shipped.
-            dueText: first.state === 'due' && first.dueDate ? first.badge.text : null,
+            dueText: first.state === 'due' && (first.dueDate || first.waits) ? first.badge.text : null,
           }
         : null,
     };

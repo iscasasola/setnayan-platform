@@ -81,6 +81,11 @@ export function PriceSummary({
           </li>
         ))}
       </ol>
+      {summary.datesWait ? (
+        <p className="pb-2 text-[12.5px] text-ink/60" data-dates-wait="">
+          {summary.datesWait}
+        </p>
+      ) : null}
       <p
         className="mt-1 flex items-baseline justify-between gap-3 border-t border-ink/15 pt-2.5 text-[15px]"
         data-price-total={summary.totalPhp === null ? 'unresolved' : 'whole'}

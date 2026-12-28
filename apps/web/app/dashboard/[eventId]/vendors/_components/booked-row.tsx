@@ -559,7 +559,9 @@ function PlanRows({ plan, own }: { plan: NonNullable<BookedPlan>; own: boolean }
                     ? 'Recorded · waiting for their confirmation'
                     : r.dueDate
                       ? `${r.late ? 'Was due' : 'Due'} ${shortDate(r.dueDate)}`
-                      : 'No date yet'}
+                      : r.waits
+                        ? `Due ${r.waits}`
+                        : 'No date yet'}
               </span>
             </span>
             <b

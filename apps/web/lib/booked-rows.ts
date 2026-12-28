@@ -35,6 +35,7 @@
  */
 import { keysForGroup, suggestedChapters } from '@/lib/trade-chapters';
 import type { DefaultChapterKey } from '@/lib/schedule';
+import { waitingDueWords } from './payment-day-waits';
 import { priceToday } from './price-summary';
 import { timesMarkLine, timesMarkOf, type ScheduleMarkFacts } from './supplier-schedule-marks';
 import { bookedTimesLines, type BookedTimesLine, type OwnClocks } from './supplier-own-times';
@@ -251,6 +252,8 @@ export type BookedPlanRow = {
   /** Null = the plan has not resolved an amount (a share of a total nobody set) — never guessed. */
   amountPhp: number | null;
   dueDate: string | null;
+  /** "30 days before the event" while it waits for the event's day (`waitingDueWords`). */
+  waits?: string | null;
   /** paid = they confirmed it · pending = recorded, waiting on them · due = still to pay. */
   state: 'paid' | 'pending' | 'due';
   /** The instalment the Next line names. */
@@ -781,6 +784,7 @@ export function planFor(
         label: s.label,
         amountPhp: s.amount_php,
         dueDate: s.due_date,
+        waits: waitingDueWords(s),
         state: s.state,
         next: s.seq === nextSeq,
         late: s.state === 'due' && late(s.due_date),

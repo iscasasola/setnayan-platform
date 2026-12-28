@@ -112,6 +112,8 @@ import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { tellSupplierLockRequestWithdrawn } from '@/lib/lock-request-notices.server';
 import { lockRequestStateOf } from '@/lib/lock-request-state';
 import { closingCopy } from '@/lib/thread-closing-copy';
+import { knownEventDay } from '@/lib/event-date-words';
+import type { PlanDates } from '@/lib/record-card-plan';
 import { freezePaymentPlanAtBooking } from '@/lib/booking-payment-plan.server';
 import {
   changeOrderAnsweredNotice,
@@ -5959,7 +5961,7 @@ export type SelfAddedSupplierPrefill = {
    * rule opens as the day it falls on, and a typed day posts back as the rule that lands on it
    * (`lib/record-card-plan.ts`). Absent (an older caller) → the card draws the plan as it is and can still save it.
    */
-  planDates?: { lockIso: string; eventIso: string | null };
+  planDates?: PlanDates;
   /** Each plan row's stored `seq`, in `planRows` order — posted back so a payment stays on its instalment. */
   planSeqs?: Array<number | null>;
   /** Instalments the money logged (and not refused) covers — the card keeps them as they are. */
@@ -6041,7 +6043,7 @@ export async function loadSelfAddedSupplier(
       .eq('event_vendor_id', vendorId)
       .maybeSingle(),
     hasClaimAsk(supabase, eventId, vendorId),
-    supabase.from('events').select('event_date').eq('event_id', eventId).maybeSingle(),
+    supabase.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
     // What the money covers (the re-plot's own reading, `planMoney`). Nobody can refuse a payment to them: no account.
     supabase
       .from('event_vendor_payments')
@@ -6114,7 +6116,8 @@ export async function loadSelfAddedSupplier(
       planSaved: planRes.data != null,
       planDates: {
         lockIso: onLockAnchorIso(planRow?.on_lock_anchor_date, manilaTodayIso()),
-        eventIso: eventRes.error ? null : ((eventRes.data as { event_date: string | null } | null)?.event_date ?? null) || null,
+        eventIso: eventRes.error ? null : knownEventDay((eventRes.data as { event_date: string | null } | null)?.event_date, (eventRes.data as { event_date_precision: string | null } | null)?.event_date_precision),
+        dayToCome: Boolean((eventRes.data as { event_date: string | null } | null)?.event_date),
       },
       planSeqs: planInstanceSeqs(planRow?.instances_json),
       settledSeqs: money.coveredSeqs,

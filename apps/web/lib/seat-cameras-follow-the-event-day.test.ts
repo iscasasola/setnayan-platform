@@ -113,7 +113,7 @@ test('a seat’s dates are only ever written from the event’s window — no wr
   assert.ok(writers.length >= 4, 'the writers were not found');
   for (const f of writers) {
     for (const m of code(f).matchAll(/valid_until: ([^,}\n]+)/g)) {
-      if (/string \| null|^\(?seat\.|^more\.|^vu$/.test(m[1]!)) continue; // a type, or a read handed on
+      if (m[1]!.trim() === 'vu' || /string \| null|^\(?seat\.|^more\.|^vu$/.test(m[1]!)) continue; // a type, or a read handed on
       assert.match(m[1]!.trim(), /^(validUntil|window\?\.validUntil \?\? null|win\.endIso)/, `${f}: ${m[0]}`);
     }
   }

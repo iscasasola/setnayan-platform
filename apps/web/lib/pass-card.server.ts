@@ -1,4 +1,5 @@
 import 'server-only';
+import { knownEventDay } from '@/lib/event-date-words';
 import { shownTableRows } from '@/lib/table-auto-name.server';
 import { readInChunks } from '@/lib/read-all-pages';
 import { readWhole } from '@/lib/read-whole';
@@ -377,7 +378,7 @@ export function passCardDesignFor(kit: PassCardKit, asked?: string | null): Pass
 }
 
 export function passCardFileNameFor(kit: PassCardKit, g: PassCardGuest): string {
-  return passCardFileName({ guestName: passCardGuestName(g, nameStyleOfPrintDetails(kit.set.event.print_details)), eventName: kit.set.event.display_name, eventDate: kit.set.event.event_date });
+  return passCardFileName({ guestName: passCardGuestName(g, nameStyleOfPrintDetails(kit.set.event.print_details)), eventName: kit.set.event.display_name, eventDate: knownEventDay(kit.set.event.event_date, kit.set.event.event_date_precision) });
 }
 
 /**

@@ -32,6 +32,7 @@ import { ENTOURAGE_ROLES, entourageGroupOfRole } from '@/lib/entourage';
 import type { EventItemKey } from '@/lib/maker-details-items';
 import { openDateWords } from './event-date-options';
 import { onePickedDay } from './event-anchor';
+import { knownEventDay } from './event-date-words';
 
 /** What an event type says about itself, as these items need it. */
 export type YourEventKind = {
@@ -174,8 +175,10 @@ export function dateDisplayOf(value: string | null | undefined, precision: strin
   if (!value || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
   const [y, m, d] = value.slice(0, 10).split('-').map(Number) as [number, number, number];
   const at = new Date(Date.UTC(y, m - 1, d));
-  if (precision === 'year') return String(y);
-  if (precision === 'month') return at.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  // 📅 Which rows hold a chosen day is one question (`knownEventDay`): the Maker, the cover and the prints agree.
+  const known = knownEventDay(value, precision);
+  if (!known && precision === 'year') return String(y);
+  if (!known) return at.toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return at.toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 

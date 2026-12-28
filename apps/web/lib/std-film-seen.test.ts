@@ -25,7 +25,7 @@
  *
  * SABOTAGE RUN 2026-10-11 (committed first, put back by `git checkout`): `exitCountsAsSeen` made to answer true
  * always → (1) (2) red; `stagePressPx` made to return 44 → (5) red; the `closing` slot's condition dropped
- * (`!event.event_date`) → (6) red.
+ * (`!knownEventDay(…)`) → (6) red.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -191,7 +191,7 @@ test('(5) "See our page" is 44px on the glass at every scale, on both controls, 
 
 test('(6) no date: the film’s closing card is the top of the page — and is whole', async () => {
   const body = code('app/[slug]/_components/site-body.tsx');
-  assert.match(body, /closing=\{!isMakerCanvas && stdFilm && !event\.event_date \? stdStillView\(\) : null\}/, 'the closing card is not kept for an event with no date (or is drawn with one)');
+  assert.match(body, /closing=\{!isMakerCanvas && stdFilm && !knownEventDay\(event\.event_date, event\.event_date_precision\) \? stdStillView\(\) : null\}/, 'the closing card is not kept for an event with no date (or is drawn with one)');
   assert.match(body, /const stdStillView = \(\) => \(\s*<SaveTheDateView[\s\S]{0,700}?showTextHero\s+film=\{false\}\s*\/>/);
   const h = code('app/[slug]/_components/std-film-handoff.tsx');
   const closing = h.indexOf('{closing ? (');

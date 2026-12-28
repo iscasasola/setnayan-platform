@@ -1,3 +1,4 @@
+import { knownEventDay } from './event-date-words';
 import { formatEventDateWithPrecision, type EventDatePrecision } from './events';
 
 /**
@@ -9,16 +10,14 @@ import { formatEventDateWithPrecision, type EventDatePrecision } from './events'
  * is to make a stranger feel invited.
  *
  * 🔑 AND THE OBVIOUS FIX WOULD HAVE BEEN WORSE THAN THE BUG. `events.event_date`
- * is only a real day when `event_date_precision` says `'day'`. For 'month' and
- * 'year' the column holds a PLACEHOLDER — first of the month, first of the
- * year, or whatever day the couple happened to be nudged onto — and formatting
- * it prettily would announce a specific date the hosts have not picked.
- * Measured in production 2026-08-20: **4 of 9 events are 'year' precision while
- * holding a real-looking date** (one reads `2027-03-09`). A guest would have
- * been told "March 9, 2027" for a party with no date yet, and might book a
- * flight on it. `2027-03-09` is ugly; "March 9, 2027" is a lie.
+ * is not always a day somebody chose: for a month the column holds a
+ * PLACEHOLDER, the first of it, and formatting that prettily would announce a
+ * specific date the hosts have not picked. A guest might book a flight on it.
+ * Which rows hold a chosen day is one question with one answer for every page,
+ * `knownEventDay` (a 'year' row is its day until the older rows are marked:
+ * the reason is written there), so the door and the cover always agree.
  *
- * So this asks `formatEventDateWithPrecision`, which has always been right
+ * For the rest this asks `formatEventDateWithPrecision`, which has always been right
  * about this and says why in its own comment — "Sometime in 2027" for a year,
  * "August 2027" for a month, the full long form only for a real day. It is not
  * a second copy of the rule.
@@ -49,7 +48,8 @@ export function joinDoorMeta(event: JoinDoorMetaEvent): string | undefined {
   const precision = event.event_date_precision;
   const when =
     event.event_date && precision && PRECISIONS.has(precision as EventDatePrecision)
-      ? formatEventDateWithPrecision(event.event_date, precision as EventDatePrecision)
+      ? // 📅 The day the hosts chose first (`knownEventDay`), as the cover does; else only as far as it is decided.
+        formatEventDateWithPrecision(event.event_date, knownEventDay(event.event_date, precision) ? 'day' : (precision as EventDatePrecision))
       : null;
   return [when, event.venue_name].filter(Boolean).join(' · ') || undefined;
 }

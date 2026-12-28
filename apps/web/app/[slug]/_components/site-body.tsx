@@ -22,7 +22,9 @@ import { resolveDayOfLead } from '@/lib/day-of-lead';
 import { hasVenueContent } from '@/lib/website-section-content';
 import { firstVenue, receptionVenue, venueNamesLine } from '@/lib/event-venues';
 import { eventDayHasArrived, stdFilmPlaceLine } from '@/lib/venue-disclosure';
-import { formatEventDate, formatEventDateWithPrecision } from '@/lib/events';
+import { formatEventDateWithPrecision } from '@/lib/events';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
+import { greetingWhen } from '../_lib/day-words';
 import type { ChapterOnThisDay } from '@/lib/chapters-on-this-day';
 // The event hub's sanctioned column widths — a page-level column outside the
 // four is a defect, and `measures.test.ts` counts them.
@@ -1115,7 +1117,7 @@ export async function SiteBody({
       ).text,
     ),
     what_to_bring: Boolean(event.what_to_bring),
-    countdown: Boolean(event.event_date),
+    countdown: Boolean(knownEventDay(event.event_date, event.event_date_precision)),
     // The couple's own sections: their words are on their own rows, not on the
     // event. A slot that exists but is empty is dropped from the widened list;
     // one that was never added contributes no key, and `hasContent` fails open.
@@ -1786,10 +1788,10 @@ export async function SiteBody({
         /* 🎞 Once per phone (owner 2026-10-11) — keyed by the event, never by a guest; only where the film
            itself plays (its plain stand-in, `?film=0`, has nothing to remember). */
         seenKey={isMakerCanvas || !stdFilm ? null : event.public_id}
-        /* 🃏 An event with NO DATE has almost nothing under its film, so the film's closing card — the Save the
+        /* 🃏 An event with NO DAY YET has almost nothing under its film, so the film's closing card — the Save the
            Date's own still view — is the top of the page (owner 2026-10-11). With a date the page has its own
            scenes (the countdown, the photos), and nothing is added. Never in the Maker's canvas. */
-        closing={!isMakerCanvas && stdFilm && !event.event_date ? stdStillView() : null}
+        closing={!isMakerCanvas && stdFilm && !knownEventDay(event.event_date, event.event_date_precision) ? stdStillView() : null}
         /* 📜 Me is its own page on the one-page Save the Date (owner 2026-10-15): opened there, the film is lifted. */
         liftOnLanding={onePage && pageTabs.active !== hubPageOf('home', onePage)}
       >
@@ -1805,6 +1807,7 @@ export async function SiteBody({
       <SaveTheDateView
         displayName={event.display_name}
         dateIso={event.event_date}
+        datePrecision={event.event_date_precision}
         venueName={firstPlace ? firstPlace.name : event.venue_name}
         venueAddress={firstPlace ? firstPlace.address : event.venue_address}
         publicId={event.public_id}
@@ -1844,7 +1847,7 @@ export async function SiteBody({
                 : []
             : []
         }
-        launchDateIso={event.std_invitation_launch_date ?? defaultInvitationLaunchIso(event.event_date)}
+        launchDateIso={event.std_invitation_launch_date ?? defaultInvitationLaunchIso(event.event_date, event.event_date_precision)}
         themeId={event.std_theme}
         accentHex={stdAccentColor(event)}
         // Always escapable. See the handoff note above.
@@ -1864,6 +1867,7 @@ export async function SiteBody({
     <SaveTheDateView
       displayName={event.display_name}
       dateIso={event.event_date}
+      datePrecision={event.event_date_precision}
       venueName={firstPlace ? firstPlace.name : event.venue_name}
       venueAddress={firstPlace ? firstPlace.address : event.venue_address}
       publicId={event.public_id}
@@ -2412,6 +2416,7 @@ export async function SiteBody({
             kitSlot={kitCover}
             twoPeople={clientWords.twoPeople}
             eventDate={event.event_date}
+            datePrecision={event.event_date_precision}
             venueName={venueLine}
             badgeSlot={dayOfBadge}
             door={footDoor}
@@ -2459,6 +2464,7 @@ export async function SiteBody({
                   linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || storySceneShown })}
                   twoPeople={clientWords.twoPeople}
                   eventDate={event.event_date}
+                  datePrecision={event.event_date_precision}
                   venueName={venueLine}
                   badgeSlot={dayOfBadge}
                   door={footDoor}
@@ -2660,15 +2666,15 @@ export async function SiteBody({
             {stagesPages ? (
               <>
                 {plan.rsvpShouldRender
-                  ? group(at('f:rsvp', 'home'), <MakerGuestScenes show={{ greeting: false, pass: false, rsvp: true }} eventDate={event.event_date} solemn={clientWords.solemn} mark={makerMark} />)
+                  ? group(at('f:rsvp', 'home'), <MakerGuestScenes show={{ greeting: false, pass: false, rsvp: true }} when={greetingWhen(event.event_date, event.event_date_precision)} solemn={clientWords.solemn} mark={makerMark} />)
                   : null}
                 {scenesByPage(stagesLeadCut < 0 ? stagesLead : stagesLead.slice(0, stagesLeadCut), 'mt-12')}
                 {plan.greetingShouldRender
-                  ? group(at('f:greeting', leadTab), <MakerGuestScenes show={{ greeting: true, pass: false, rsvp: false }} eventDate={event.event_date} solemn={clientWords.solemn} mark={makerMark} />)
+                  ? group(at('f:greeting', leadTab), <MakerGuestScenes show={{ greeting: true, pass: false, rsvp: false }} when={greetingWhen(event.event_date, event.event_date_precision)} solemn={clientWords.solemn} mark={makerMark} />)
                   : null}
                 {scenesByPage(stagesLeadCut < 0 ? [] : stagesLead.slice(stagesLeadCut), 'mt-12')}
                 {plan.qrCardShouldRender
-                  ? group(at('f:pass', 'me'), <MakerGuestScenes show={{ greeting: false, pass: true, rsvp: false }} eventDate={event.event_date} solemn={clientWords.solemn} mark={guestSceneMark} />)
+                  ? group(at('f:pass', 'me'), <MakerGuestScenes show={{ greeting: false, pass: true, rsvp: false }} when={greetingWhen(event.event_date, event.event_date_precision)} solemn={clientWords.solemn} mark={guestSceneMark} />)
                   : null}
               </>
             ) : null}
@@ -2681,7 +2687,7 @@ export async function SiteBody({
                     ? { greeting: false, pass: false, rsvp: false }
                     : { greeting: plan.greetingShouldRender, pass: plan.qrCardShouldRender, rsvp: plan.rsvpShouldRender }
                 }
-                eventDate={event.event_date}
+                when={greetingWhen(event.event_date, event.event_date_precision)}
                 solemn={clientWords.solemn}
                 mark={guestSceneMark}
               />
@@ -3798,6 +3804,7 @@ export async function SiteBody({
               kitSlot={kitCover}
               twoPeople={clientWords.twoPeople}
               eventDate={event.event_date}
+              datePrecision={event.event_date_precision}
               venueName={venueLine}
               monogramSlot={coverLogoOff ? null : (
                 <HeroMonogram
@@ -3825,6 +3832,7 @@ export async function SiteBody({
               linkWords={hubLinkWords({ place: openBrowseContent.venue_map && detailsSceneList.some((w) => w.widget_type === 'venue_map'), story: menuSections.story || storySceneShown })}
               twoPeople={clientWords.twoPeople}
               eventDate={event.event_date}
+              datePrecision={event.event_date_precision}
               venueName={venueLine}
               monogramSlot={coverLogoOff ? null : (
                 <HeroMonogram
@@ -3960,12 +3968,12 @@ export async function SiteBody({
                  time left, so this never reads a day more than the countdown
                  tile beside it. On the eve and the day it draws no number. */
               daysLeft={(() => {
-                const left = daysToGo(event.event_date, eventTzForDay, Date.now());
+                const left = daysToGo(knownEventDay(event.event_date, event.event_date_precision), eventTzForDay, Date.now());
                 return left?.kind === 'days' ? left.days : null;
               })()}
-              dateLabel={event.event_date ? formatEventDate(event.event_date) : null}
+              dateLabel={eventDateWords(event.event_date, event.event_date_precision) || null}
               /* 🌙 The eve (owner 2026-12-07, C1): the same clock as the countdown, so the line and the number agree. */
-              eve={daysToGo(event.event_date, eventTzForDay, Date.now())?.kind === 'tomorrow'}
+              eve={daysToGo(knownEventDay(event.event_date, event.event_date_precision), eventTzForDay, Date.now())?.kind === 'tomorrow'}
               /* 🎟 Only promise a ticket Me will actually show: a guest still owing a reply gets the
                  reply card on Me, not the ticket (review of #8877, 2026-12-08), and the ticket
                  widget must be on. */
@@ -4598,6 +4606,7 @@ export async function SiteBody({
               tableLabel={guestHubData.tableLabel}
               venueName={venueLine}
               eventDate={event.event_date}
+              datePrecision={event.event_date_precision}
               photosHere={isLive || isPost}
             />
           ) : null}
@@ -4926,7 +4935,7 @@ export async function SiteBody({
           ? {
               kit: artKit,
               names: event.display_name,
-              date: formatEventDate(event.event_date) || null,
+              date: eventDateWords(event.event_date, event.event_date_precision) || null,
               photoUrl: heroPhotoUrl ?? null,
               mark: hubLook.monogram,
               twoPeople: clientWords.twoPeople,
@@ -5120,7 +5129,8 @@ export async function SiteBody({
           }
           wishes={doorways.wishes}
           broadcast={broadcastNotice}
-          dateLabel={event.event_date ? formatEventDate(event.event_date) : null}
+          // "…on <the day>" — with a month or a year the sentence stands without it.
+          dateLabel={eventDateWords(knownEventDay(event.event_date, event.event_date_precision), 'day') || null}
         />
       )}
       {/* STORIES ABOUT THIS DAY — the surface the middle privacy answer needed.

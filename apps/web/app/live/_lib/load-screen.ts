@@ -1,4 +1,5 @@
 import 'server-only';
+import { eventDateWords } from '@/lib/event-date-words';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { HERO_MONOGRAM_COLUMNS } from '@/lib/hero-monogram-data';
@@ -49,7 +50,8 @@ export type ScreenBrand = {
   markSvg: string | null;
   markPlays: boolean;
   color: string | null;
-  eventDate: string | null;
+  /** The date in words, as far as the hosts chose it (`eventDateWords`). */
+  dateWords: string | null;
 };
 
 export type LoadedScreen =
@@ -123,7 +125,7 @@ export async function loadLiveScreen(): Promise<LoadedScreen> {
   const [{ data: eventRaw, error: eventError }, urls] = await Promise.all([
     admin
       .from('events')
-      .select(`event_id, event_date, ${HERO_MONOGRAM_COLUMNS}, logo_wanted`)
+      .select(`event_id, event_date, event_date_precision, ${HERO_MONOGRAM_COLUMNS}, logo_wanted`)
       .eq('event_id', row.event_id)
       .maybeSingle(),
     readEventWatchUrls(admin, row.event_id),
@@ -135,6 +137,7 @@ export async function loadLiveScreen(): Promise<LoadedScreen> {
   const event = eventRaw as Record<string, unknown> & {
     display_name?: string | null;
     event_date?: string | null;
+    event_date_precision?: string | null;
     monogram_text?: string | null;
     monogram_color?: string | null;
     monogram_uploaded_svg?: string | null;
@@ -158,7 +161,7 @@ export async function loadLiveScreen(): Promise<LoadedScreen> {
       markSvg: markPlays ? markSvg : null,
       markPlays,
       color,
-      eventDate: event.event_date ?? null,
+      dateWords: eventDateWords(event.event_date, event.event_date_precision, 'en-PH') || null,
     },
   };
 }

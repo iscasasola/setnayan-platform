@@ -29,6 +29,7 @@ import {
   type EntourageGuestRow,
 } from '@/lib/entourage';
 import { EntourageSection } from '../_components/entourage-section';
+import { knownEventDay } from '@/lib/event-date-words';
 import { withDayNote } from '../_lib/day-words';
 import { RoomSavedMark } from '../_components/room-saved-mark';
 import { wholeSlug } from '@/lib/whole-slug';
@@ -72,7 +73,7 @@ const fetchEvent = cache(async (slug: string) => {
     admin
       .from('events')
       // + the clock's own columns (the LAST day, the venue's coordinates): after the day the page speaks in the past.
-      .select(`event_id, slug, display_name, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
+      .select(`event_id, slug, display_name, event_date_precision, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
       .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
@@ -82,6 +83,7 @@ const fetchEvent = cache(async (slug: string) => {
     display_name: string | null;
     landing_page_visibility: string | null;
     event_date: string | null;
+    event_date_precision?: string | null;
     event_end_date?: string | null;
     venue_latitude?: number | null;
     venue_longitude?: number | null;
@@ -261,7 +263,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
           ) : (
             <>
               The entourage hasn&rsquo;t been shared yet.{' '}
-              {withDayNote('Check back closer to the day.', event.event_date)}
+              {withDayNote('Check back closer to the day.', knownEventDay(event.event_date, event.event_date_precision))}
             </>
           )}
         </p>

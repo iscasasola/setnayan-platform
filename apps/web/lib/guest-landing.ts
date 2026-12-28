@@ -206,7 +206,7 @@ export function landingMessage(input: InviteEventFacts & {
 export function landingWhenWhere(input: {
   /** `joinDoorMeta({ …, venue_name: null })` — the date as far as it is decided. */
   when: string | null | undefined;
-  /** The date is a real day (`event_date_precision === 'day'`). */
+  /** The date is a day the hosts chose (`knownEventDay`). */
   realDay: boolean;
   /** "2:30 PM" — the ceremony's start as guests see it; null when there is none. */
   time: string | null | undefined;

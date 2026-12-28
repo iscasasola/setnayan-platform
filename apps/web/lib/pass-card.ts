@@ -26,6 +26,7 @@
  *
  * Pure: no I/O, no clock — the Node test runner executes every branch.
  */
+import { knownEventDay } from '@/lib/event-date-words';
 
 /** Where a guest's (or a host's) card is fetched — `?guest=<id>` for a plus-one. */
 export const PASS_CARD_ROUTE = '/api/guest/pass-card';
@@ -362,8 +363,8 @@ export function passCardsZipFileName(eventName: string | null | undefined, event
 }
 
 /** The same, read off an event row. */
-export function passCardsZipFileNameOf(ev: { display_name: string | null; event_date: string | null }): string {
-  return passCardsZipFileName(ev.display_name, ev.event_date);
+export function passCardsZipFileNameOf(ev: { display_name: string | null; event_date: string | null; event_date_precision?: string | null }): string {
+  return passCardsZipFileName(ev.display_name, knownEventDay(ev.event_date, ev.event_date_precision));
 }
 
 /**

@@ -2,6 +2,7 @@ import type { EventWords } from '../_lib/event-words';
 import type { RoleNames } from '@/lib/role-names';
 import { dressRiteOf, isChineseWedding } from '@/lib/chinese-wedding';
 import { hubSetupApplies } from '@/lib/hub-setup-locks';
+import { knownEventDay } from '@/lib/event-date-words';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { isGuestNowTriggerEnabled } from '@/lib/guest-now-trigger';
 import type { InvitationWidgetRow } from '@/lib/invitation-widgets';
@@ -153,9 +154,9 @@ function PublicHideableWidgetBody({
       // (the funeral) skips it unconditionally — the widget also guards
       // itself client-side, but this server gate holds even outside the
       // words provider.
-      return event.event_date && !words.solemn ? (
+      return knownEventDay(event.event_date, event.event_date_precision) && !words.solemn ? (
         <CountdownWidget
-          targetIso={event.event_date}
+          targetIso={event.event_date!}
           timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
           bare={bare}
           sceneStyle={sceneStyle}

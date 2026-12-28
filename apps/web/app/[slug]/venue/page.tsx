@@ -13,6 +13,7 @@ import { sanitizeRolePalette } from '@/lib/mood-board';
 import { displayUrlForGuestPhoto, displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveBoothStudioContent } from '@/lib/booth-studio';
 import type { VenueScene } from './_components/guest-venue-3d';
+import { knownEventDay } from '@/lib/event-date-words';
 import { withDayNote } from '../_lib/day-words';
 import { venueNotPostedWords } from './_lib/venue-not-posted';
 import { EVENT_CLOCK_COLUMNS, theDayIsOverAt } from '@/lib/event-clock';
@@ -282,7 +283,7 @@ export default async function VenuePage({
         <div className="max-w-sm">
           <p className="text-lg font-medium text-white">{notPosted.title}</p>
           <p className="mt-2 text-sm text-white/60">
-            {notPosted.line ?? withDayNote('Come back on the day to walk the room and find your seat.', eventRow.event_date)}
+            {notPosted.line ?? withDayNote('Come back on the day to walk the room and find your seat.', knownEventDay(eventRow.event_date, eventRow.event_date_precision))}
           </p>
           <Link href={`/${slug}`} className="mt-5 inline-flex min-h-[44px] items-center rounded-xl bg-white/10 px-4 py-2 text-sm text-white hover:bg-white/20">
             ← Back to the invitation

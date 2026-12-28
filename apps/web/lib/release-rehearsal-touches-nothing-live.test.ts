@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from './strip-comments';
@@ -80,7 +80,7 @@ test('a refusal never repeats the password it was handed', () => {
 });
 
 test('every rehearsal script that is handed an address passes it through the guard', () => {
-  for (const file of ['apply-migrations.mts', 'count-proxy.mts', 'seed.mts', 'journey.spec.ts', 'sweep.spec.ts']) {
+  for (const file of ['apply-migrations.mts', 'count-proxy.mts', 'seed.mts', 'journey.spec.ts', 'whole-event.spec.ts', 'day-jump.mts', 'sweep.spec.ts']) {
     const code = stripComments(readFileSync(join(REHEARSAL, file), 'utf8'));
     assert.match(code, /assertLocalUrl\(/, `${file} no longer guards its address with assertLocalUrl`);
   }
@@ -150,4 +150,31 @@ test('the required e2e check does not pick the rehearsal walk up', () => {
   // e2e config ever globbed tests/rehearsal, every pull request would go red.
   const e2e = stripComments(readFileSync(join(WEB, 'playwright.config.ts'), 'utf8'));
   assert.match(e2e, /testDir:\s*'\.\/tests\/e2e'/);
+});
+
+/**
+ * THE DAY JUMP IS A TEST TOOL AND NOTHING ELSE (owner, 28 Dec 2026: "exclusively for the purpose of being able to
+ * test all the features of our app"). It rewrites every date an event holds with the triggers off. On a real wedding
+ * that is damage, so the app must have no way to reach it.
+ */
+test('nothing in the app can reach the day jump, and no migration carries it', () => {
+  const found: string[] = [];
+  const look = (dir: string, ext: RegExp) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+      const p = join(dir, e.name);
+      if (e.isDirectory()) look(p, ext);
+      else if (ext.test(e.name) && !/\.test\.tsx?$/.test(e.name) && /rehearsal\/day-jump|runDayJump|dayJumpSettingsSql|day_jump\./.test(readFileSync(p, 'utf8'))) found.push(p);
+    }
+  };
+  for (const d of ['app', 'lib']) look(join(WEB, d), /\.(ts|tsx|mts|js|mjs)$/);
+  look(join(WEB, '..', '..', 'supabase', 'migrations'), /\.sql$/);
+  assert.deepEqual(found, []);
+});
+
+test('the staging day jump asks the staging guard before it connects', () => {
+  const code = stripComments(readFileSync(join(WEB, '..', '..', 'scripts', 'staging', 'day-jump.ts'), 'utf8'));
+  const guard = code.indexOf('stagingTarget({');
+  assert.ok(guard > 0 && guard < code.indexOf("spawnSync('psql'") && guard < code.indexOf('runDayJump(db'), 'the guard comes first');
+  assert.match(code, /if \(!target\.ok\) fail\(/);
 });

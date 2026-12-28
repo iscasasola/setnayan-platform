@@ -23,7 +23,7 @@ test('the Home cover', () => {
     return [w.eyebrow, w.shortDate];
   };
   assert.deepEqual(of('2027-07-01', 'month'), ['Wedding · July 2027', 'July 2027']);
-  assert.deepEqual(of('2027-01-01', 'year'), ['Wedding · 2027', '2027']);
+  assert.deepEqual(of('2027-01-01', 'year'), ['Wedding · January 1, 2027', 'Jan 1']);
   assert.deepEqual(of('2027-07-18', 'day'), ['Wedding · July 18, 2027', 'Jul 18']);
   assert.deepEqual(of('2027-07-18'), ['Wedding · July 18, 2027', 'Jul 18']);
   assert.deepEqual(of(null, 'year'), ['Wedding', undefined]);
@@ -34,8 +34,7 @@ test('the board: not over before the last day it can be, never "now", never a cl
   assert.equal(isFinishedEvent(july, '2027-07-31'), false);
   assert.equal(isFinishedEvent(july, '2027-08-01'), true);
   assert.equal(isFinishedEvent(row('2028-02-01', 'month'), '2028-02-29'), false);
-  assert.equal(isFinishedEvent(row('2027-01-01', 'year'), '2027-12-31'), false);
-  assert.equal(isFinishedEvent(row('2027-01-01', 'year'), '2028-01-01'), true);
+  for (const [today, over] of [['2027-01-01', false], ['2027-01-02', true]] as const) assert.equal(isFinishedEvent(row('2027-01-01', 'year'), today), over, 'a year row is its day until it is marked');
   for (const p of ['day', null, undefined]) assert.equal(isFinishedEvent(row('2027-07-01', p), '2027-07-02'), true);
   assert.equal(isHappeningNow(july, '2027-07-01'), false);
   assert.equal(isHappeningNow(row('2027-07-01', 'day'), '2027-07-01'), true);
@@ -48,7 +47,7 @@ test('the board: not over before the last day it can be, never "now", never a cl
 
 test('printed lists and the starting words of the invitation', () => {
   assert.equal(registryDate('2027-07-01', 'month'), 'July 2027');
-  assert.equal(registryDate('2027-01-01', 'year'), '2027');
+  assert.equal(registryDate('2027-01-01', 'year'), registryDate('2027-01-01', 'day'));
   assert.equal(registryDate('2027-07-18', 'day'), 'July 18, 2027');
   assert.equal(registryDate('2027-07-18'), 'July 18, 2027');
   const words = (eventDate: string, datePrecision?: string) =>

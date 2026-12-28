@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useEffect, useRef, type ReactNode } from 'react';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
@@ -26,18 +28,27 @@ export function NotReceivedForm({
   fieldClassName,
   submit,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<unknown>;
   /** The payment's identity fields, exactly as the caller's other forms post them. */
   hidden: ReactNode;
   fieldClassName: string;
   submit: ReactNode;
 }) {
+  // It opens under the button that was pressed, which on a phone is often below the edge of its card: bring it in view.
+  const words = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const box = words.current;
+    if (!box) return;
+    (box.form ?? box).scrollIntoView({ block: 'nearest' });
+    box.focus({ preventScroll: true });
+  }, []);
   return (
     <NotThroughForm action={action} className="mt-2 flex w-full flex-col gap-2">
       {hidden}
       <label className="flex flex-col gap-1 text-[11px] font-medium text-ink/60">
         What you see on your side (optional — the couple is shown this)
         <textarea
+          ref={words}
           name="reason"
           rows={2}
           maxLength={NOT_RECEIVED_REASON_MAX}

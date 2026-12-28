@@ -39,9 +39,9 @@ test('3 · event week: the crew call → Schedule, but an unpaid due outranks it
   assert.equal(clientNextStep({ ...wk, nextDue: { amountPhp: 1000, dueDate: '2026-12-09' } })?.page, 'quote');
 });
 
-test('4 · after the event: no handover yet → Files; one sent → nothing', () => {
+test('4 · after the event: no handover yet → Schedule, where it is; one sent → nothing', () => {
   const after = { ...base, todayIso: '2026-12-13' };
-  assert.deepEqual(clientNextStep(after), { line: 'Send the handover', page: 'files', anchor: null });
+  assert.deepEqual(clientNextStep(after), { line: 'Send the handover', page: 'schedule', anchor: null });
   assert.equal(clientNextStep({ ...after, handoverSent: true }), null);
 });
 

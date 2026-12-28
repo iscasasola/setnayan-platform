@@ -47,6 +47,7 @@ import {
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { GiftReturnBanner } from '@/app/vendor-dashboard/shop/promote/_components/gift-return-banner';
 import { shopFindability, findabilityNotice } from '@/lib/vendor-shop-findable';
+import { readAskFacts } from '@/lib/agree-gifts.server';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
 import { billsForSurface, type DueFeeBill } from '@/lib/booking-fee-disclosure';
 import { SupplierTodayScreen } from './_components/supplier-today-screen';
@@ -441,7 +442,7 @@ export default async function VendorOverviewPage({
           }
         : null;
 
-  const [v2r, aside, feeForecasts, fair, couplePhotos, alertsOn] = await Promise.all([
+  const [v2r, aside, feeForecasts, askFacts, fair, couplePhotos, alertsOn] = await Promise.all([
     v2ReadsP,
     asideP,
     Promise.all(
@@ -450,6 +451,13 @@ export default async function VendorOverviewPage({
         .slice(0, 5)
         .map(async (c) => [c.eventVendorId, await forecastForBooking(admin, { vendorProfileId, eventVendorId: c.eventVendorId }).catch(() => null)] as const),
     ).then((pairs) => Object.fromEntries(pairs) as Record<string, FeeDisclosure | null>),
+    // The price and the gift of each yes, for the same asks.
+    Promise.all(
+      needsAnswer
+        .filter((c): c is Extract<typeof c, { kind: 'lock_request' }> => c.kind === 'lock_request')
+        .slice(0, 5)
+        .map(async (c) => [c.eventVendorId, await readAskFacts(admin, { vendorProfileId, eventVendorId: c.eventVendorId })] as const),
+    ).then((pairs) => Object.fromEntries(pairs)),
     fairP,
     couplePhotosP,
     alertsOnP,
@@ -465,6 +473,7 @@ export default async function VendorOverviewPage({
     reads: v2r,
     aside,
     feeForecasts,
+    askFacts,
     payoutReadiness,
     todayIso,
     // The event that is today is a row; it opens the live console.

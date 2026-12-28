@@ -46,6 +46,7 @@ import { DayCheckLine } from './day-check-line';
 import { WaitlistForm } from './waitlist-form';
 import { TopUpCarryOver, type CarryOverTopUp } from './top-up-carry-over';
 import { AgreeGiftPicker } from './agree-gift-picker';
+import { AskGiftLine, AskPriceLine } from '@/app/_components/ask-facts-lines';
 import { BookingValueList, BookingValueRow } from './booking-value-panel';
 import type { AgreeGiftBasis } from '@/lib/agree-gifts';
 import type { PiecesAsk } from '@/lib/pieces-ask.server';
@@ -86,6 +87,7 @@ export function LockRequestAnswer({
   carryOver = null,
   giftBasis = null,
   askPieces = null,
+  askTotalPhp,
   valueBeside = false,
 }: {
   eventVendorId: string;
@@ -142,6 +144,8 @@ export function LockRequestAnswer({
    * or nothing by `set_booked_quantity`. Null → Agree as always. Set → the panel layout, so the field is beside Agree.
    */
   askPieces?: PiecesAsk | null;
+  /** The price the yes agrees to (`feeBaseTotalPhp`). Null = none or unread, and it says so; left out → no line. */
+  askTotalPhp?: number | null;
   /**
    * 🧾 WHAT BOOKING HERE GETS YOU (owner 2026-12-09, plan #8939 § 8 item 6): the row under the fee and the gift opens the
    * panel in the shared Sheet. `valueBeside` (the customer card): from `lg` up the panel is drawn open in a right column
@@ -178,6 +182,8 @@ export function LockRequestAnswer({
         </p>
       ) : null}
       <p className="mt-0.5 text-sm text-ink/70">{fuse}</p>
+      {/* A package's total is on its own line above. */}
+      {askedPackage && askedPackage.totalPhp !== null ? null : <AskPriceLine totalPhp={askTotalPhp} />}
       {/* Saying WHY the page is thin is part of the answer: the venue address
           and the run-of-show arrive with the yes. */}
       <div className="mt-2 text-[13px] text-ink/70">
@@ -195,7 +201,11 @@ export function LockRequestAnswer({
       {/* 🧾 What the booking opens, named where the supplier decides (drawing A, the fourth row). */}
       <BookingValueRow free={valueFree} beside={valueBeside} />
       {layout === 'blocker' && !askPieces && !heldService && !(dayFull && waitlistAsk) && !carryOver ? (
-        <BlockerAskRow eventVendorId={eventVendorId} returnTo={returnTo} agreeLock={agreeLock} declineLock={declineLock} />
+        <>
+          {/* 🎁 This row has no picker, so the gift its yes gives is named here. */}
+          <AskGiftLine basis={giftBasis} />
+          <BlockerAskRow eventVendorId={eventVendorId} returnTo={returnTo} agreeLock={agreeLock} declineLock={declineLock} />
+        </>
       ) : (
         <>
       <div className="mt-3 flex flex-wrap items-center gap-2">

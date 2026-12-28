@@ -60,7 +60,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { VENDOR_PACKAGE_SELECT } from '@/lib/vendor-packages';
 import { fetchOwnPaymentMethods } from '@/lib/vendor-payment-methods';
 import { sendChatMessage, acceptInquiry, declineInquiry, markThreadRead } from '@/lib/chat-actions';
-import { formatLongDate } from '@/lib/format-date';
+import { formatLongDate, knownEventDate } from '@/lib/format-date';
 import { fetchPipelinePressure } from '@/lib/vendor-pipeline-pressure';
 import { PipelinePressureLine } from '../../_components/pipeline-pressure-line';
 import { getThreadBlockState } from '@/lib/chat-block';
@@ -177,7 +177,7 @@ import { QuickReplies, quickRepliesFor, ThreadAnswerLine, ThreadAskRow } from '.
 import { PickedHeadLine } from '@/app/_components/picked/picked-head-line';
 import { BlockerChangeRow } from '@/app/_components/chat/blocker-change-row';
 import { LockAnswerLine, LockRequestAnswer } from '../../clients/[eventId]/_components/booking-ask-panel';
-import { fetchAgreeGiftBasis } from '@/lib/agree-gifts.server';
+import { readAskFacts } from '@/lib/agree-gifts.server';
 import { agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { readThreadDayAnswer } from '@/lib/thread-day-answer.server';
 import { threadDayIsOpen, type ThreadDayAnswer } from '@/lib/thread-day-answer';
@@ -544,7 +544,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const eventRead = (async () => {
     return await paxAdmin
       .from('events')
-      .select('display_name, event_date, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude')
+      .select('display_name, event_date, event_date_precision, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude')
       .eq('event_id', thread.event_id)
       .maybeSingle();
   })();
@@ -862,7 +862,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     return fetchVendorDateDemand({
       adminClient: paxAdmin,
       vendorProfileId: profile.vendor_profile_id,
-      eventDate: event?.event_date ?? null,
+      // A year or a month is not a day anybody else can be asking for.
+      eventDate: event && knownEventDate(event.event_date, event.event_date_precision)?.length === 10 ? event.event_date : null,
       excludeThreadId: threadId,
     });
   })();
@@ -951,10 +952,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   })();
 
   // 🎁 GIFT FOR SERVICES (owner 2026-11-15): the picker above Agree, read beside the forecast. Null when no bill.
-  const agreeGiftBasisRead = (async () => {
+  const askFactsRead = (async () => {
     const lockHandshake = await lockHandshakeRead;
     return lockHandshake?.eventVendorId
-      ? await fetchAgreeGiftBasis(paxAdmin, {
+      ? await readAskFacts(paxAdmin, {
           vendorProfileId: profile.vendor_profile_id,
           eventVendorId: lockHandshake.eventVendorId,
         })
@@ -1025,6 +1026,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       themName: ev?.display_name ?? 'the couple',
       supplierName: profile.business_name,
       bookedMoney: money,
+      eventDay: ev?.event_date_precision === 'day' ? ev.event_date : null,
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[vendor thread] pin facts read failed', e);
@@ -1065,6 +1067,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     }
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
+    // Only a year or a month is known: there is no day to be free on, so nothing is answered.
+    if (knownEventDate(ev.event_date, ev.event_date_precision)?.length !== 10) return null;
     return readThreadDayAnswer(supabase, {
       vendorProfileId: profile.vendor_profile_id,
       date: String(ev.event_date).slice(0, 10),
@@ -1288,7 +1292,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const planProgress = plansUnread || bookedMoney.step.kind === 'not_tracked' ? [] : planRead.plans;
   const heldAskService = await heldServiceRead;
   const askedPackage = await askedPackageRead;
-  const agreeGiftBasis = await agreeGiftBasisRead;
+  const askFacts = await askFactsRead;
   const [chatPins, callTimeShown] = await Promise.all([chatPinsRead, callTimeShownRead]);
 
   const composerGiftBasis = giftBasisFrom(composerPapicStanding);
@@ -1632,7 +1636,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldAskService}
           askedPackage={askedPackage}
-          giftBasis={agreeGiftBasis}
+          giftBasis={askFacts?.giftBasis ?? null}
+          askTotalPhp={askFacts?.totalPhp ?? null}
         />
       ) : null,
     'offer-service': <VendorOfferService threadId={threadId} options={offerOptions} />,
@@ -1724,6 +1729,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               waitlistAsk={vendorWaitlistTheAsk}
               heldService={heldAskService}
               askedPackage={askedPackage}
+              giftBasis={askFacts?.giftBasis ?? null}
+              askTotalPhp={askFacts?.totalPhp ?? null}
             />
           </>
         ),
@@ -2061,7 +2068,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                   {eventChatTitle({
                     name: event?.display_name ?? null,
                     kind: event?.event_type && event.event_type !== 'unspecified' ? eventTypeLabel(event.event_type) : null,
-                    date: event?.event_date ?? null,
+                    date: knownEventDate(event?.event_date, event?.event_date_precision),
                     nowMs: Date.now(),
                     options: dateOptions,
                   })}
@@ -2079,7 +2086,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               line={
                 <>
                   <ThreadInterestChips supabase={supabase} threadId={threadId} compact />
-                  {event?.event_date ? <span>{formatLongDate(event.event_date)}</span> : dateOptions ? <span>{dateOptions}</span> : null}
+                  {event?.event_date ? <span>{formatLongDate(knownEventDate(event.event_date, event.event_date_precision))}</span> : dateOptions ? <span>{dateOptions}</span> : null}
                   {answerInHead(false)}
                   {livePaxUnread ? <span className="font-semibold text-ink">{PAX_UNREAD_WORDS}</span> : null}
                   {guestCountLine(guestCounts) ? (
@@ -2402,7 +2409,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                       the raw ISO key while the line below it said "18 Dec." and
                       the header said something else again — three renderings of
                       one wedding day on one screen (owner 2026-09-08). */}
-                  {formatLongDate(event.event_date)}
+                  {formatLongDate(knownEventDate(event.event_date, event.event_date_precision))}
                 </span>
               ) : dateOptions ? (
                 <span>

@@ -870,6 +870,14 @@ function offlineReducedKey(address) {
   return g && isGuestHubPage(g) ? g.key : null;
 }
 
+// 🚪 A page of the hub this phone does not keep (before The Day the Invitation is ONE page, yet the camera's ✕ goes back
+// to `?tab=home`) opens the arrival page it does keep. Same event, same viewer; returns the arrival page's key, or null.
+function offlineArrivalKey(address) {
+  const q = address.indexOf('?');
+  const g = q === -1 ? null : guestHubAddress(address.slice(0, q));
+  return g && g.suffix === '' ? g.key : null;
+}
+
 // An event key: an event id the address names, or a guest page's event word (3–32, lib/slugs.ts).
 const OFFLINE_EVENT_ID = /^[A-Za-z0-9-]{3,64}$/;
 // 🧾 THE COPY'S VERSION (lib/offline-copies.ts `copyVersionOf`): a "Your schedule" page renders
@@ -1730,9 +1738,10 @@ async function saveOfflineCopies(data, onFirst = null) {
 // The copy of `path` the current viewer keeps, or null. It is marked on its <html> element
 // (`data-sn-saved-copy="<saved at ms>"`; the root <html> carries suppressHydrationWarning) so the page KNOWS it is the
 // copy: its mark says so, and its day-of refresh tick stands still instead of reloading the copy every 45 s.
-async function offlineCopyResponse(path) {
+async function offlineCopyResponse(path, arrival = null) {
   const reg = await loadOfflineRegistry();
   const at = offlineCopySavedAt(reg, path, Date.now());
+  if (at === null && arrival && arrival !== path) return offlineCopyResponse(arrival);
   if (at === null) return null;
   try {
     const cache = await caches.open(OFFLINE_PAGES_CACHE);
@@ -1755,6 +1764,7 @@ async function offlineCopyNavigation(request, url, after, clientId = null) {
   // 🔌 A4-70: an address with extra parameters opens its reduced address's copy, and never writes one.
   const reduced = exact === null ? offlineReducedKey(address) : null;
   const path = exact || reduced || address;
+  const arrival = offlineArrivalKey(address);
   const guest = guestHubAddress(address);
   // 🎟 The page this navigation becomes is the viewer's saved copy: its ticket may be opened to it.
   const opened = (copy) => {
@@ -1762,7 +1772,7 @@ async function offlineCopyNavigation(request, url, after, clientId = null) {
     return copy;
   };
   if (browserSaysOffline()) {
-    const copy = opened(await offlineCopyResponse(path));
+    const copy = opened(await offlineCopyResponse(path, arrival));
     if (copy) return copy;
   }
   // 📶 LIE-FI AT THE VENUE (day-of hardening, 13 Dec 2026). Venue Wi-Fi often says "connected" while nothing gets
@@ -1777,7 +1787,7 @@ async function offlineCopyNavigation(request, url, after, clientId = null) {
   try {
     const first = await settleWithin(net, OFFLINE_SLOW_NAV_MS);
     if (first === SLOW_NETWORK) {
-      const copy = opened(await offlineCopyResponse(path));
+      const copy = opened(await offlineCopyResponse(path, arrival));
       if (copy) {
         after.push(net.then((late) => keepFreshCopy(late)).catch(() => undefined));
         return copy;
@@ -1787,7 +1797,7 @@ async function offlineCopyNavigation(request, url, after, clientId = null) {
       response = first;
     }
   } catch (err) {
-    const copy = opened(await offlineCopyResponse(path));
+    const copy = opened(await offlineCopyResponse(path, arrival));
     if (copy) return copy;
     const shell = await caches.match('/offline.html');
     if (shell) return shell;
@@ -1926,7 +1936,8 @@ function maybeServeOfflineCopy(event, request, url) {
   // 🔑 THE MAKER ASKS ONCE — a GUEST page the host's app opens (from /dashboard/ or /site-editor/) is the browser's
   // alone, exactly as before R18. A coordinator's own pages (Home → Check-in desk) are still answered.
   if (guestHubAddress(address) && isHostAppNavigation(request, url)) return false;
-  const listed = offlineRegistry ? offlineCopySavedAt(offlineRegistry, key, Date.now()) !== null : null;
+  const keeps = (k) => k !== null && offlineCopySavedAt(offlineRegistry, k, Date.now()) !== null;
+  const listed = offlineRegistry ? keeps(key) || keeps(offlineArrivalKey(address)) : null;
   if (!(listed === true || (listed === null && (browserSaysOffline() || !IS_WEBKIT)))) return false;
   const after = [];
   let release;

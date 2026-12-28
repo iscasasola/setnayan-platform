@@ -331,7 +331,7 @@ test('a press on a camera door asks first and shows it is working: answered, it 
   await settle();
   assert.deepEqual(p.went, ['/papic/me/ab12/session?next=guest&from=ana-ben&back=live'], 'pressed twice, it goes once — to its own address');
   assert.deepEqual([s.waits, p.said], [[PRESS_WAIT_MS], []]);
-  assert.ok(PRESS_WAIT_MS >= 2_000 && PRESS_WAIT_MS <= 3_000);
+  assert.equal(PRESS_WAIT_MS, 6_000);
 
   const none = ourServer({ waiting: 1, addLater: true });
   none.state.answers = false;
@@ -340,7 +340,7 @@ test('a press on a camera door asks first and shows it is working: answered, it 
   await settle();
   assert.deepEqual(q.went, []);
   assert.equal(none.d.tab.hasAttribute('aria-busy'), false, 'the door is still working');
-  assert.deepEqual(q.said, ['Needs internet. Your phone’s own camera still works: you can add those photos here later. 1 photo is waiting on this phone.']);
+  assert.deepEqual(q.said, ['Needs internet. Use your phone’s camera, add photos here later.']);
   assert.equal(none.checks(), 1, 'a press without an answer asks properly, so the door greys');
   // Greyed, a press still asks: the line may be back.
   await none.silence(true);
@@ -366,6 +366,8 @@ test('the words: photos can be added later only on the event’s own day, and on
   assert.equal(cameraDoorWords({ addLater: false, waiting: 0 }), NEEDS_INTERNET_TAP);
   for (const waiting of [0, 3]) assert.doesNotMatch(cameraDoorWords({ addLater: false, waiting }), /add/i, 'a promise the hosts did not make');
   assert.match(cameraDoorWords({ addLater: false, waiting: 3 }), /3 photos are waiting on this phone\.$/);
+  // Two lines of about 32 letters on a 360 px phone: a longer sentence loses its end.
+  for (const addLater of [true, false]) for (const waiting of [0, 1, 12]) assert.ok(cameraDoorWords({ addLater, waiting }).length <= 63);
   // The gate the promise stands on: the same days, the hosts' switch, and no promise when it was not read.
   const layout = readFileSync(path.join(import.meta.dirname, '../app/[slug]/layout.tsx'), 'utf8');
   assert.match(layout, /if \(adding !== undefined && adding !== false\) photosDays = eventDaysOf\(event\.event_date, event\.event_end_date\);/);

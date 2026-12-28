@@ -199,7 +199,7 @@ export function LabPickedChat({ threadId, side, counterpartyLabel, actions, host
     : whisper === 'fail'
       ? { supplierName: side === 'couple' ? counterpartyLabel : 'the hosts', coHosts: 0, unread: true, side: side === 'couple' ? ('hosts' as const) : ('team' as const), reach: null }
       : side === 'couple'
-        ? { supplierName: counterpartyLabel, coHosts: 2, side: 'hosts' as const, reach: 'Only you, Jose and your coordinator' }
+        ? { supplierName: counterpartyLabel, coHosts: 2, side: 'hosts' as const, reach: 'Only you, Jose and Liza' }
         : { supplierName: 'the hosts', coHosts: 1, side: 'team' as const, reach: 'Only your team' };
   return (
     <div data-picked-lab-chat={side} className="flex min-h-0 flex-1 flex-col">
@@ -239,7 +239,7 @@ export function LabPickedChat({ threadId, side, counterpartyLabel, actions, host
             whisper === 'fail'
               ? { who: null, unread: true }
               : side === 'couple'
-                ? { who: whisperFilterWho({ side: 'hosts', coordinatorNames: ['Liza'] }), unread: false }
+                ? { who: whisperFilterWho({ side: 'hosts', helperNames: ['Liza'] }), unread: false }
                 : { who: whisperFilterWho({ side: 'team' }), unread: false }
           }
           // 🏪 The supplier lab's shop name (the real page passes `profile.business_name`).

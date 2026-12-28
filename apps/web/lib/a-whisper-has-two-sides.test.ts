@@ -7,7 +7,7 @@
  * `tests/db/a-whisper-stays-on-its-side.db.test.ts`. This file holds the APP half:
  *
  *   1 · the hosts' list carries the coordinator and never a shop login; the team's list is the shop's own people;
- *   2 · the reach line ("Only you, Ana and your coordinator" · "Only your team") and the strip, by side;
+ *   2 · the reach line ("Only you, Ana and Liza" · "Only your team") and the strip, by side;
  *   3 · a line's side is the STORED one; only a line from before the column is inferred, and only on the hosts' side;
  *   4 · a failed read is said as a failure on both sides — never "no one" — in words distinct from the empty case;
  *   5 · the page reads (stubbed clients): a coordinator gets the hosts' whisper; a team member the team's; a stranger none;
@@ -29,6 +29,7 @@ import {
   WHISPER_TEAM_UNREAD_LINE,
   WHISPER_UNREAD_LINE,
   hostsWhisperReach,
+  whisperReachUnnamed,
   WHISPER_COORDINATOR_REACH,
   leftWhisperAskBody,
   PRIVATE_FILTER_UNREAD,
@@ -112,16 +113,22 @@ test('1 · the hosts’ list carries the coordinator, never a shop login; the te
 });
 
 test('2 · the reach line and the strip, by side', () => {
-  assert.equal(hostsWhisperReach({ names: ['Ana'], coordinators: 1 }), 'Only you, Ana and your coordinator');
-  assert.equal(hostsWhisperReach({ names: ['Ana'], coordinators: 0 }), 'Only you and Ana');
-  assert.equal(hostsWhisperReach({ names: [], coordinators: 1 }), 'Only you and your coordinator');
-  assert.equal(hostsWhisperReach({ names: ['Ana', 'Ben'], coordinators: 2 }), 'Only you, Ana, Ben and your coordinators');
-  assert.equal(hostsWhisperReach({ names: [], coordinators: 0 }), null, 'nobody is said as somebody');
-  // A coordinator writing: the drawing's words exactly — "You and the hosts" (controller, under owner delegation 20 Nov).
+  assert.equal(hostsWhisperReach({ names: ['Ana'], helpers: ['Liza'] }), 'Only you, Ana and Liza');
+  assert.equal(hostsWhisperReach({ names: ['Ana'], helpers: [] }), 'Only you and Ana');
+  assert.equal(hostsWhisperReach({ names: [], helpers: ['Liza'] }), 'Only you and Liza');
+  assert.equal(hostsWhisperReach({ names: ['Ana', 'Ben'], helpers: ['Liza', 'Grace'] }), 'Only you, Ana, Ben, Liza and Grace');
+  assert.equal(hostsWhisperReach({ names: [], helpers: [] }), null, 'nobody is said as somebody');
+  // Many helpers: three by name, the rest counted. Nobody is left out.
+  assert.equal(hostsWhisperReach({ names: ['Ana'], helpers: ['A', 'B', 'C', 'D'] }), 'Only you, Ana, A, B, C and D');
+  assert.equal(hostsWhisperReach({ names: ['Ana'], helpers: ['A', 'B', 'C', 'D', 'E'] }), 'Only you, Ana, A, B, C and 2 more who help the hosts');
+  // A coordinator writing: "You and the hosts" (the drawing), and whoever else reads it by name.
   assert.equal(WHISPER_COORDINATOR_REACH, 'You and the hosts');
-  assert.equal(hostsWhisperReach({ names: ['Ana', 'Ben'], coordinators: 0, viewerIsCoordinator: true }), 'You and the hosts');
-  assert.equal(hostsWhisperReach({ names: ['Ana'], coordinators: 1, viewerIsCoordinator: true }), 'You and the hosts');
-  assert.equal(hostsWhisperReach({ names: [], coordinators: 0, viewerIsCoordinator: true }), null, 'a coordinator alone is told nobody, not "the hosts"');
+  assert.equal(hostsWhisperReach({ names: ['Ana', 'Ben'], helpers: [], viewerIsCoordinator: true }), 'You and the hosts');
+  assert.equal(hostsWhisperReach({ names: ['Ana'], helpers: ['Grace'], viewerIsCoordinator: true }), 'You, the hosts and Grace');
+  assert.equal(hostsWhisperReach({ names: [], helpers: ['Grace'], viewerIsCoordinator: true }), 'You and Grace', 'no host is in this chat');
+  assert.equal(hostsWhisperReach({ names: [], helpers: [], viewerIsCoordinator: true }), null, 'a coordinator alone is told nobody, not "the hosts"');
+  assert.equal(whisperReachUnnamed(1), 'You and 1 other. Couldn’t load the name.');
+  assert.equal(whisperReachUnnamed(3), 'You and 3 others. Couldn’t load their names.');
   assert.equal(WHISPER_TEAM_REACH, 'Only your team');
   assert.equal(whisperStrip('team', 'Lumina'), 'Whisper · your team only');
   assert.equal(whisperStrip('hosts', 'Lumina'), 'Whisper · Lumina can’t see');
@@ -164,13 +171,22 @@ test('5 · the page reads: a coordinator gets the hosts’ whisper; a team membe
   const HOSTS = {
     chat_thread_members: { data: [{ user_id: 'ana', left_at: null }, { user_id: 'ben', left_at: null }], error: null },
     event_members: { data: [{ user_id: 'ana', member_type: 'couple' }, { user_id: 'ben', member_type: 'couple' }, { user_id: 'liza', member_type: 'coordinator' }], error: null },
-    users: { data: [{ user_id: 'ben', first_name: 'Ben', display_name: null }], error: null },
+    users: { data: [{ user_id: 'ben', first_name: 'Ben', display_name: null }, { user_id: 'liza', first_name: 'Liza', display_name: null }], error: null },
   };
   const at = { threadId: 't', eventId: 'e', vendorProfileId: 'v' };
 
   const host = await readHostsWhisper(stubClient({ ...SHOP_OK, ...HOSTS }), { ...at, viewerId: 'ana' });
   assert.deepEqual(host?.ids, ['ben', 'liza']);
-  assert.equal(host?.reach, 'Only you, Ben and your coordinator');
+  assert.equal(host?.reach, 'Only you, Ben and Liza');
+  assert.equal(host?.filterWho, 'the hosts and Liza only');
+  const unnamed = await readHostsWhisper(stubClient({ ...SHOP_OK, ...HOSTS, users: REFUSED }), { ...at, viewerId: 'ana' });
+  assert.deepEqual([unnamed?.ids, unnamed?.reach, unnamed?.filterWho], [['ben', 'liza'], 'You and 2 others. Couldn’t load their names.', PRIVATE_FILTER_UNREAD], 'names that did not load are said as a whole list');
+  // Everybody on the database's list is said, whatever their role; somebody it leaves out is not.
+  const WITH_HELPERS = { ...HOSTS, event_members: { data: [...HOSTS.event_members.data, { user_id: 'grace', member_type: 'coordinator' }, { user_id: 'olive', member_type: 'coordinator' }], error: null }, 'rpc:chat_coordinator_ids': { data: ['liza', 'grace'], error: null }, users: { data: [...HOSTS.users.data, { user_id: 'grace', first_name: 'Grace', display_name: null }, { user_id: 'olive', first_name: 'Olive', display_name: null }], error: null } };
+  const withHelpers = await readHostsWhisper(stubClient({ ...SHOP_OK, ...WITH_HELPERS }), { ...at, viewerId: 'ana' });
+  assert.deepEqual([withHelpers?.reach, withHelpers?.filterWho], ['Only you, Ben, Liza and Grace', 'the hosts, Liza and Grace only']);
+  const lizaReads = await readHostsWhisper(stubClient({ ...SHOP_OK, ...WITH_HELPERS }), { ...at, viewerId: 'liza' });
+  assert.deepEqual([lizaReads?.reach, lizaReads?.filterWho], ['You, the hosts and Grace', 'you, the hosts and Grace only']);
   assert.deepEqual(host?.legacyCoHostIds, ['ben'], 'old whispers are labelled from the co-hosts, never the coordinator');
 
   const coordinator = await readHostsWhisper(stubClient({ ...SHOP_OK, ...HOSTS, users: { data: [{ user_id: 'ana', first_name: 'Ana', display_name: null }, { user_id: 'ben', first_name: 'Ben', display_name: null }], error: null } }), { ...at, viewerId: 'liza' });
@@ -223,13 +239,13 @@ test('6 · the composer: the sky Private chip, who it reaches, and the dispute �
   setPrivateTo(T, null);
   setWhisper(T, true);
   const hosts = renderToStaticMarkup(
-    h(ChatSendForm, { threadId: T, sendAction: send, whisper: { supplierName: 'Lumina', coHosts: 2, side: 'hosts', reach: 'Only you, Ana and your coordinator' } }),
+    h(ChatSendForm, { threadId: T, sendAction: send, whisper: { supplierName: 'Lumina', coHosts: 2, side: 'hosts', reach: 'Only you, Ana and Liza' } }),
   );
   const team = renderToStaticMarkup(
     h(ChatSendForm, { threadId: T, sendAction: send, sentAs: 'vendor', whisper: { supplierName: 'the hosts', coHosts: 1, side: 'team', reach: 'Only your team' } }),
   );
   setWhisper(T, false);
-  for (const [name, m, reach] of [['hosts', hosts, 'Only you, Ana and your coordinator'], ['team', team, 'Only your team']] as const) {
+  for (const [name, m, reach] of [['hosts', hosts, 'Only you, Ana and Liza'], ['team', team, 'Only your team']] as const) {
     assert.match(m, /data-chat-private-chip=""/, `${name}: no Private chip while whispering`);
     assert.ok(m.includes(reach), `${name}: the line does not say who it reaches`);
     assert.match(m, /color-private/, `${name}: the chip is not the sky private look`);
@@ -281,11 +297,11 @@ test('9 · #8071: a refused side reads in plain words — never the raw WHISPER_
 
 test('10 · #8071: the Private filter line is the drawing’s — "Private · N whispers · who it reaches"', () => {
   // Hosts and names — from the same read as the reach line.
-  assert.equal(whisperFilterWho({ side: 'hosts', coordinatorNames: ['Liza'] }), 'the hosts and Liza only');
-  assert.equal(whisperFilterWho({ side: 'hosts', coordinatorNames: ['Liza', 'Ramon'] }), 'the hosts and Liza and Ramon only');
-  assert.equal(whisperFilterWho({ side: 'hosts', coordinatorNames: [] }), 'the hosts only');
-  assert.equal(whisperFilterWho({ side: 'hosts', coordinatorNames: ['Liza'], viewerIsCoordinator: true }), 'you and the hosts only');
-  assert.equal(privateFilterLine(3, { who: whisperFilterWho({ side: 'hosts', coordinatorNames: ['Liza'] }), unread: false }), 'Private · 3 whispers · the hosts and Liza only');
+  assert.equal(whisperFilterWho({ side: 'hosts', helperNames: ['Liza'] }), 'the hosts and Liza only');
+  assert.equal(whisperFilterWho({ side: 'hosts', helperNames: ['Liza', 'Ramon'] }), 'the hosts, Liza and Ramon only');
+  assert.equal(whisperFilterWho({ side: 'hosts', helperNames: [] }), 'the hosts only');
+  assert.equal(whisperFilterWho({ side: 'hosts', helperNames: [], viewerIsCoordinator: true }), 'you and the hosts only');
+  assert.equal(privateFilterLine(3, { who: whisperFilterWho({ side: 'hosts', helperNames: ['Liza'] }), unread: false }), 'Private · 3 whispers · the hosts and Liza only');
   assert.equal(privateFilterLine(1, { who: 'the hosts and Liza only', unread: false }), 'Private · 1 whisper · the hosts and Liza only');
   // The team.
   assert.equal(privateFilterLine(2, { who: whisperFilterWho({ side: 'team' }), unread: false }), 'Private · 2 whispers · your team only');

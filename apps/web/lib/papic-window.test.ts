@@ -124,7 +124,8 @@ test('resolveStoredWindow: window set → inclusive days', () => {
     // migration has not reached yet. It must still read as six days, or a
     // legacy event's price label moves the moment this file changes.
     windowEnd: '2026-07-15T23:59:59+08:00',
-    eventDate: '2026-07-01', eventDatePrecision: 'day', eventEndDate: null,
+    // The day lies inside the window the hosts chose, so the window reads as they stored it.
+    eventDate: '2026-07-12', eventDatePrecision: 'day', eventEndDate: null,
   });
   assert.equal(w.days, 6);
   assert.equal(w.endDate, '2026-07-15');
@@ -135,7 +136,8 @@ test('resolveStoredWindow: a window written WITH the tail reads the same days', 
   const w = resolveStoredWindow({
     windowStart: '2026-07-10T09:00:00+08:00',
     windowEnd: manilaCaptureCloseIso('2026-07-15'),
-    eventDate: '2026-07-01', eventDatePrecision: 'day', eventEndDate: null,
+    // The day lies inside the window the hosts chose, so the window reads as they stored it.
+    eventDate: '2026-07-12', eventDatePrecision: 'day', eventEndDate: null,
   });
   assert.equal(w.days, 6, 'the close instant added a phantom day to every label');
   assert.equal(w.endDate, '2026-07-15');

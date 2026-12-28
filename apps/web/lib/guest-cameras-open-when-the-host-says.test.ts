@@ -79,8 +79,8 @@ test('🪤 the day boundary is MANILA, not UTC — the seat-window bug, again', 
 test('switch ON: the event window governs instead', () => {
   const start = '2026-06-20T09:00:00+08:00';
   // Deliberately the PRE-TAIL shape — a row the 2026-09-22 migration has not
-  // reached. The gate honours a stored instant verbatim, so a legacy event
-  // keeps closing exactly where it always did.
+  // reached. The cameras close at the later of this and the event day's own
+  // end, which carries the twelve hours after the day.
   const end = '2026-12-20T23:59:59+08:00';
   const g = (nowMs: number) =>
     guestCaptureGate({
@@ -106,7 +106,8 @@ test('switch ON: the event window governs instead', () => {
   // floor (20 Jun 00:00 Manila here), so the before-the-start check moved inside it; before it is not open yet.
   assert.equal(g(ms('2026-06-20T08:00:00+08:00')), 'open', 'before the stored start — the host said now');
   assert.equal(g(ms('2026-06-19T09:00:00+08:00')), 'not_open_yet', 'before the six-month floor');
-  assert.equal(g(ms('2026-12-21T00:00:01+08:00')), 'closed', 'after the window');
+  assert.equal(g(ms('2026-12-21T11:58:00+08:00')), 'open', 'the twelve hours after the event day');
+  assert.equal(g(ms('2026-12-21T12:00:01+08:00')), 'closed', 'after the window');
 });
 
 test('📷 "On — everyone, now" opens NOW even when the capture days start on the event day (owner 2026-11-22)', () => {

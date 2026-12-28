@@ -341,6 +341,16 @@ test('6 · the old day route forwards to the day; its Not available switch is a 
   );
   assert.match(shut, /role="switch" aria-checked="true" aria-label="Not available"/);
   assert.match(shut, /Family trip · Oct 14–15/);
+  // Only the owner and a manager open or close a day: everyone else is told, with no control the database would refuse.
+  const hold = { key: 'd1', scope: 'org', title: 'Held by you', line: 'Every schedule' };
+  const closure = { blockId: 'b1', label: 'Family trip', startDate: '2026-10-14', endDate: '2026-10-15', scope: 'every schedule', repeatWords: '' };
+  assert.match(await paint(h(DaySheet, { data: { ...base, closures: [], holds: [hold] }, actions })), /Held by you[\s\S]*Reopen/);
+  for (const closures of [[], [closure], [closure, { ...closure, blockId: 'b2' }]]) {
+    const told = await paint(h(DaySheet, { data: { ...base, closures, holds: [hold], looksOnly: true }, actions }));
+    assert.match(told, /Held by you/);
+    if (closures.length) assert.match(told, /Family trip/);
+    assert.doesNotMatch(told, /<button|<form/, 'a control only the owner or a manager can use is drawn for somebody else');
+  }
   assert.match(DAY, /This opens the whole block — \$\{rangeWords/, 'opening a multi-day block does not say it opens them all');
   assert.match(DAY, /This removes “\$\{c\.repeatWords\}” — every one of those days opens again\./, 'opening a repeat does not say every day opens');
   assert.match(DAY, /Who works it/);

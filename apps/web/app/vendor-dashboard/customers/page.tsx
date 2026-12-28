@@ -97,7 +97,7 @@ import { ClientsMonthSheet } from './_components/clients-month-sheet';
 import { readClientsUnread } from './clients-unread.server';
 import { readClientsGivenToMe } from '@/lib/clients-given-to-me.server';
 import { ReadFailedBody } from '../_components/set-two/read-failed';
-import { resolveVendorStanding } from '@/lib/vendor-role';
+import { canManageVendor, resolveVendorStanding } from '@/lib/vendor-role';
 import { EventsYouRunRows } from '../_components/events-you-run-rows';
 import { readEventsYouRunWithNeeds } from '@/lib/events-you-run.server';
 import { OPEN_MEETING_STATUSES, openMeetingsWindow, type ClientMeeting } from './clients-tiles';
@@ -1753,6 +1753,9 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
     const d = iso.slice(0, 10);
     return `asked ${rangeWords(d, d, todayIso)}`;
   };
+  // Who closes and opens a day: the owner and a manager. A standing that could not be read keeps the controls.
+  const standing = await resolveVendorStanding(supabase, user.id).catch(() => null);
+  const looksOnly = standing !== null && !canManageVendor(standing.role);
   // 🔴 G7: a refused day-state read is said over the day (below), never read as "no hold on this day".
   const holds = (dayStates ?? []).filter((s) => s.stateDate === day);
   // The day, schedule by schedule — every block through the ONE rule (`lib/not-available.ts`, repeats + hours).
@@ -1879,6 +1882,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
       title: s.dayState === 'locked' ? 'Held by you' : 'You approve each ask',
       line: s.poolId === null ? 'Every schedule' : (poolLabel.get(s.poolId) ?? 'One schedule'),
     })),
+    looksOnly,
     whoWorks,
     qrHref: `/vendor-dashboard/invite?mode=locked&date=${day}`,
     // 🖥 Step 4: on a computer the right column lists the tapped group's bookings (`?grp=`); the first group by default.

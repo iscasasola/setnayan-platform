@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { datesBookingsForWire } from '../app/vendor-dashboard/customers/dates-wire';
+import { dayGroupsOf } from './vendor-dates';
 import { readShopDays, type ShopDaysAnswer } from './shop-days-read';
 import { hallsOnDay, holdsAsClosures } from './vendor-halls';
 import { dayAnswerOfGroups, dayGroupsOf, seatsByPool } from './vendor-dates';
@@ -102,4 +103,14 @@ test("every screen that says whether a day is free counts the other people's cli
     assert.match(src(p), /readShopDays\(supabase, 'booked'/, p);
     assert.doesNotMatch(src(p), /from\('vendor_(schedule_pool_bookings|calendar_blocks|calendar_day_states)'\)/, p);
   }
+});
+
+test('a held day with nothing on it says it is held, never Free', () => {
+  const pool = { poolId: 'p', label: 'Photographer', capacity: 1 };
+  const row = (holds: { poolId: string | null; stateDate: string; dayState: string }[]) =>
+    dayGroupsOf('2099-12-18', { today: '2099-01-01', pools: [pool], bookings: [], blocks: [], holds } as unknown as Parameters<typeof dayGroupsOf>[1])[0]!.rows[0]!;
+  assert.deepEqual([row([]).badge?.word, row([]).line], ['Free', '1 event fits']);
+  const held = row([{ poolId: null, stateDate: '2099-12-18', dayState: 'locked' }]);
+  assert.deepEqual([held.badge?.word, held.line], ['Not available', 'The day is held']);
+  assert.equal(row([{ poolId: 'p', stateDate: '2099-12-18', dayState: 'whitelist' }]).badge?.word, 'Free', 'approve first is open');
 });

@@ -542,6 +542,10 @@ export function dayGroupsOf(
     if (rows.length === 0 && unreadQty) {
       rows.push({ key: 'nothing', kind: 'nothing', title: 'Couldn\u2019t read this day', line: 'Open it again to try once more', badge: { tone: 'wait', word: 'Not read' } });
     }
+    // A day the shop holds has no closure row of its own: nothing is on it, and it is not free.
+    if (rows.length === 0 && closed) {
+      rows.push({ key: 'nothing', kind: 'nothing', title: 'Nothing yet', line: 'The day is held', badge: { tone: 'quiet', word: 'Not available' } });
+    }
     if (rows.length === 0) {
       rows.push({ key: 'nothing', kind: 'nothing', title: 'Nothing yet', line: `${plural(p.capacity, 'event fits', 'events fit')}`, badge: { tone: 'ok', word: 'Free' } });
     }

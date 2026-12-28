@@ -219,7 +219,7 @@ export default async function HelpPage({ searchParams }: Props) {
     */
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(FAQ_JSONLD) }} />
-      <main className="min-h-dvh bg-page pb-24 lg:pb-0">
+      <main className="min-h-dvh pb-24 lg:pb-0">
         <div className="mx-auto w-full max-w-xl px-4 pb-12 pt-6 sm:px-6 sm:pt-10" data-help-coverage={coverage}>
           <h1 className="text-sn-title text-ink">Help</h1>
           {q ? null : <p className="mt-1 text-sn-lg text-ink/65">Ask it your way. English or Tagalog.</p>}

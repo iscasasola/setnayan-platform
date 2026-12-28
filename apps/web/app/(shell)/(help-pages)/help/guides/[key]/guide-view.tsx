@@ -20,7 +20,7 @@ export function HelpGuideView({ place, guide }: { place: HelpPlace; guide: HelpG
   const askHref = inHelp(help, place, { topic: 'couple', subject: `Question about the guide: ${guide.title}` }, 'contact');
 
   return (
-    <main className="min-h-dvh bg-page pb-32 lg:pb-0">
+    <main className="min-h-dvh pb-32 lg:pb-0">
       <div className="mx-auto w-full max-w-xl px-4 pb-12 pt-3 sm:px-6 sm:pt-6" data-help-guide={guide.key}>
         <div className="-mx-2 flex items-center justify-between">
           <BackButton route="/help/guides/[key]" variant="chat" />

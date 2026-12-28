@@ -1784,7 +1784,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
           line: [piece && quantity !== null ? `${formatCount(quantity)} ${quantity === 1 ? 'piece' : 'pieces'}` : '', ...eventWords(eventById.get(b.eventId)), 'Booked here']
             .filter(Boolean)
             .join(' · '),
-          href: `/vendor-dashboard/clients/${b.eventId}`,
+          href: `/vendor-dashboard/clients/${b.eventId}` as string | null,
           quantity,
           // 🔢 Pieces never take a seat (owner 2c): a chair booking is LISTED on its schedule's day but never counted
           // against the schedule's seats — the same rule as `schedule_pool_taken_on`.

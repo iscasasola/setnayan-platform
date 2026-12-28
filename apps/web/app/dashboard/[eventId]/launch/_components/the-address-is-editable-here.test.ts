@@ -41,6 +41,7 @@ async function paint(opts: { slug: string | null; wired: boolean }): Promise<str
   const read = {
     measured: true,
     eventDate: '2026-12-12',
+    datePrecision: 'day',
     eventEndDate: null,
     clearedAt: null,
     timezone: 'Asia/Manila',

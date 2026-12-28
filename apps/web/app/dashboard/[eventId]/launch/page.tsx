@@ -518,6 +518,7 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
   const eventRow = eventRes.data as {
     slug?: string | null;
     event_date?: string | null;
+    event_date_precision?: string | null;
     event_end_date?: string | null;
     cleared_at?: string | null;
     timezone?: string | null;

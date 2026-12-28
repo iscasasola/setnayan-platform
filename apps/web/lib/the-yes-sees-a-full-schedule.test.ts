@@ -38,7 +38,7 @@ test('1 · the yes asks for a full schedule before the RPC that books, and names
 test('2 · ONE pool list for the deposit and the yes', () => {
   const pools = read('lib/schedule-pools.ts');
   const dep = pools.slice(at(pools, 'export async function acquireSchedulePoolsForBooking('), at(pools, 'export async function poolIdsOfBooking('));
-  assert.match(dep, /await poolIdsOfBooking\(admin, row\)/, 'the deposit reads the one list');
+  assert.match(dep, /await poolIdsOfBooking\(client, row\)/, 'the deposit reads the one list');
   const yes = pools.slice(at(pools, 'export async function fullSchedulesOfAsk('));
   assert.match(yes, /await poolIdsOfBooking\(admin,/, 'the yes reads the same list');
   assert.match(yes, /supabase\.rpc\('vendor_card_schedules_on'/, 'asked through the supplier’s own session');

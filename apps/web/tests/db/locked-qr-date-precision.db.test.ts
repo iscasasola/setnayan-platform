@@ -362,12 +362,11 @@ async function aclOf(): Promise<{
   return r.rows[0]!;
 }
 
-test('EXECUTE reach is unchanged: anon + authenticated + service_role, never PUBLIC', async () => {
+test('it is run by somebody signed in and by the server, never by PUBLIC', async () => {
   const acl = await aclOf();
-  // 20271031571953 refuted the case for revoking anon here: the 128-bit token IS
-  // the credential. Narrowing would break the guest surface; widening to PUBLIC
-  // would undo 20270414692373. Both directions fail this assertion.
-  assert.equal(acl.anon, true, 'anon lost EXECUTE — 20271031571953 kept it deliberately');
+  // The page sends whoever is not signed in to sign up first, and the claim needs an event of their own
+  // (…_a_function_that_writes_names_who_runs_it.sql).
+  assert.equal(acl.anon, false, 'a claim is made by somebody signed in');
   assert.equal(acl.authed, true, 'authenticated lost EXECUTE');
   assert.equal(acl.svc, true, 'service_role lost EXECUTE');
   assert.equal(acl.public_granted, false, 'PUBLIC must never hold EXECUTE (20270414692373)');

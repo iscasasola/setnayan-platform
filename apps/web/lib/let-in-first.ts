@@ -11,15 +11,21 @@ export function letInFirstWords(howMany: number, thing?: string): string {
   return thing ? `Let them in first, then ${thing}.` : 'They are still asking to join. Let them in first.';
 }
 
-/** After a pick of many: the others are done, and whoever still asks is named ("" when nobody was left out). */
+/** The longest a name may be in these lines: a phone shows two lines of a message, and the advice must stay on them. */
+const NAME_FITS = 20;
+const fits = (name: string) => {
+  const letters = Array.from(name);
+  return letters.length > NAME_FITS ? `${letters.slice(0, NAME_FITS - 1).join('').trimEnd()}…` : name;
+};
+
+/** After a pick of many: the others are done, and it says who still asks ("" when nobody was left out). */
 export function leftOutWords(names: readonly string[]): string {
   if (names.length === 0) return '';
-  if (names.length === 1) return `${names[0]} is still asking to join, so nothing was changed for them. Let them in first.`;
-  const who = names.length <= 3 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : `${names.slice(0, 2).join(', ')} and ${formatCount(names.length - 2)} more`;
-  return `${who} are still asking to join, so nothing was changed for them. Let them in first.`;
+  const who = names.length === 1 ? `${fits(names[0]!)} is` : `${formatCount(names.length)} people are`;
+  return `${who} still asking to join. Let them in first.`;
 }
 
-/** What a save of many says: how many it reached and what they got, the rest as `note`, then whoever still asks, by name. */
+/** What a save of many says: how many it reached and what they got, the rest as `note`, then who still asks. */
 export function savedForWords(picked: number, leftOut: readonly string[], got: string | null, note?: string): string {
   const n = picked - leftOut.length;
   const said = note ?? (got && n > 0 ? `${formatCount(n)} ${n === 1 ? 'guest' : 'guests'} · ${got}` : '');

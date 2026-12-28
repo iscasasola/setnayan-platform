@@ -40,7 +40,7 @@ type Snapshot = {
   entries: readonly NoticeEntry[];
   /** undefined = not read yet; null = never closed. */
   closes: ReadonlyMap<string, CloseRecord | null>;
-  slots: { top: number; end: number; guest: number };
+  slots: { top: number; end: number; guest: number; asksOnly: number };
   bells: number;
   trayOpen: boolean;
 };
@@ -48,7 +48,7 @@ type Snapshot = {
 let state: Snapshot = {
   entries: [],
   closes: new Map(),
-  slots: { top: 0, end: 0, guest: 0 },
+  slots: { top: 0, end: 0, guest: 0, asksOnly: 0 },
   bells: 0,
   trayOpen: false,
 };
@@ -101,10 +101,11 @@ export function register(e: NoticeEntry) {
   return () => set({ entries: state.entries.filter((x) => x.id !== e.id) });
 }
 
-export function slotMounted(place: 'top' | 'end', guest: boolean) {
+export function slotMounted(place: 'top' | 'end', guest: boolean, asksOnly = false) {
   const bump = (d: number) => {
     const slots = { ...state.slots, [place]: state.slots[place] + d };
     if (guest) slots.guest += d;
+    if (asksOnly) slots.asksOnly += d;
     set({ slots });
   };
   bump(1);
@@ -145,7 +146,7 @@ export function arranged(s: Snapshot): Arranged<NoticeEntry> {
     if (!s.closes.has(e.key)) return false; // not read yet — never flash a closed notice
     return !isClosedNow(e, s.closes.get(e.key), now);
   });
-  const out = arrange(open, { hasTop: s.slots.top > 0, hasEnd: s.slots.end > 0, guest: s.slots.guest > 0 });
+  const out = arrange(open, { hasTop: s.slots.top > 0, hasEnd: s.slots.end > 0, guest: s.slots.guest > 0, asksOnly: s.slots.asksOnly > 0 });
   memo = { from: s, at: now, out };
   return out;
 }

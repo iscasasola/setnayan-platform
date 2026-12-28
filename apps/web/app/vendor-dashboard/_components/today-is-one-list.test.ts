@@ -44,7 +44,7 @@ test('1 · Today is the date, one title and one list — the old parts are not m
   }
   // The date and the day's sentence share ONE line — no title row (owner 11 Dec 2026); the h1 is screen-reader-only.
   assert.match(FIRST, /<PageMasthead title="Today" \/>/);
-  assert.match(FIRST, /data-today-date="">\s*\{shortDay\(todayIso\)\} · <span[^>]*data-today-title="">\{title\}<\/span>/, 'the day’s sentence left the date line');
+  assert.match(FIRST, /data-today-date="">\s*\{shortDay\(todayIso\)\}[\s\S]*?\{' · '\}\s*<span[^>]*data-today-title="">\{title\}<\/span>/, 'the day’s sentence left the date line');
   assert.match(FIRST, /className="sn-frame[^"]*"[^>]*data-today-needs=""/, 'the list is not one frame');
 });
 

@@ -37,6 +37,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
+import { selectListsIn } from '@/lib/select-lists';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SLUG_ROOT = join(HERE, '..', 'app', '[slug]');
@@ -89,7 +90,8 @@ test('the venue door SELECTS the visibility column it gates on', () => {
   // the SELECT — the exact regression — left it GREEN, because the gate call
   // itself names the column when it casts the row. **A file-level substring
   // cannot say where a name is used.** Read the select list.
-  const selects = [...code!.matchAll(/\.select\(\s*(['"`])([\s\S]*?)\1/g)].map((m) => m[2] ?? '');
+  // A select that names its list is followed to that list (`selectListsIn`), and only that one.
+  const selects = selectListsIn(code!);
   assert.ok(selects.length > 0, 'the venue door no longer selects anything — guard is blind');
   assert.ok(
     selects.some((cols) => cols.includes('landing_page_visibility')),

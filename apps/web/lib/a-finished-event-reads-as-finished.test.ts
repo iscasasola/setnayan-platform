@@ -24,6 +24,15 @@ import { stripComments } from '@/lib/strip-comments';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = (p: string) => readFileSync(join(WEB, p), 'utf8');
+/** One call, from its name to its own closing bracket. */
+const callAt = (body: string, from: number): string => {
+  let depth = 0;
+  for (let i = body.indexOf('(', from); i < body.length; i++) {
+    if (body[i] === '(') depth++;
+    else if (body[i] === ')' && --depth === 0) return body.slice(from, i + 1);
+  }
+  return body.slice(from);
+};
 
 const MNL = 'Asia/Manila';
 const DAY = '2026-08-20';
@@ -196,9 +205,11 @@ test('no call site asks a UTC server what time it is at the venue', () => {
       a guard.
     */
     const body = stripComments(src(f));
-    const i = body.indexOf('getLifecyclePhase(');
-    assert.ok(i >= 0, `${f} no longer calls getLifecyclePhase — update this list`);
-    const call = body.slice(i, i + 400);
+    // `eventIsOver(event, tz)` is the other right question: the same clock, asked only whether the day is over.
+    const i = body.search(/\b(?:getLifecyclePhase|eventIsOver)\(/);
+    assert.ok(i >= 0, `${f} no longer calls getLifecyclePhase or eventIsOver — update this list`);
+    // The call itself, to its closing bracket — a zone named in the lines after it proves nothing.
+    const call = callAt(body, i);
     assert.match(call, /tz|timezone|venueTz|eventTz|venueTimezone/, `${f} resolves the phase without a timezone`);
   }
 });

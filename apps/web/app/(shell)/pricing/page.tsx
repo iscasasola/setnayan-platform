@@ -319,7 +319,7 @@ export default async function PricingPage() {
       The shared shell (front-door-shell). ⚠ THIS PAGE OWNS NO <main> of the shell's — the doorway variant yields the
       landmark to the host, so the wrapper below becomes one.
     */
-    <main className="min-h-screen bg-page text-ink">
+    <main className="min-h-screen text-ink">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(pricingJsonLd) }} />
 
       {/* 1 · HERO */}
@@ -435,7 +435,7 @@ export default async function PricingPage() {
               <h2 className={H2}>Make it even more yours.</h2>
               <p className={LINE}>Each one is its own purchase, for this event and everyone on it.</p>
             </div>
-            <div className="relative h-[78px] w-[104px] shrink-0 overflow-hidden rounded-xl">
+            <div className="relative h-[78px] w-[104px] shrink-0 overflow-hidden rounded-xl border border-terracotta-700/20">
               <Shot src="/feature-shots/event-hub-0.jpg" y="28%" zoom={1.1} sizes="104px" />
             </div>
           </div>

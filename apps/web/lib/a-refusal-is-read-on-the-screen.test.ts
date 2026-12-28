@@ -21,7 +21,8 @@ test('the Costing form: the reason comes back as an answer, and every caller rea
   assert.ok(calls.length >= 2);
   assert.equal(read_.length, calls.length, 'a caller drops the answer and reads a refusal as saved');
   const W = 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/';
-  for (const f of ['costs-form.tsx', 'quote-bridge.tsx']) assert.match(read(W + f), /refusalWords\(await updateVendorCosts\(/, f);
+  assert.match(read(W + 'quote-bridge.tsx'), /refusalWords\(await updateVendorCosts\(/);
+  assert.match(read(W + 'costs-form.tsx'), /const answer = await updateVendorCosts\(formData\);\s*setFailed\(refusalWords\(answer\)\);/);
   assert.match(read(W + 'costs-form.tsx'), /\{failed\}/);
 });
 

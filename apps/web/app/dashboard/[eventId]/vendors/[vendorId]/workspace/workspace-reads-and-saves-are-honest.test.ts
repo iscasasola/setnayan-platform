@@ -20,7 +20,9 @@ const FORM = stripComments(readFileSync(join(HERE, '_components/costs-form.tsx')
 test('A7-27: the costing forms keep the row and say it did not save', () => {
   assert.doesNotMatch(PAGE, /<form action=\{updateVendorCosts\}/, 'a bare form lets the action throw the screen away');
   assert.equal((PAGE.match(/<CostsForm className=/g) ?? []).length, 2, 'both Save costs and Save crew go through CostsForm');
-  assert.match(FORM, /setFailed\(refusalWords\(await updateVendorCosts\(formData\)\)\)/, 'a refusal says its own words');
+  assert.match(FORM, /const answer = await updateVendorCosts\(formData\);\s*setFailed\(refusalWords\(answer\)\);\s*setDone\(saveLanded\(answer\)\);/, 'a refusal says its own words, and only a save that landed says "Saved"');
+  assert.match(FORM, /pending=\{pending\} done=\{done\}/);
+  assert.match(FORM, /setFailed\(null\);\s*setDone\(false\);\s*start\(/, 'a second save says "Saved" again');
   assert.match(FORM, /catch \(err\) \{\s*unstable_rethrow\(err\);\s*setFailed\(COSTS_NOT_SAVED\);/);
   // Typed values survive a failure: onSubmit + preventDefault + a transition, never a form `action` (React resets a
   // form whose action resolved — and a caught failure resolves).

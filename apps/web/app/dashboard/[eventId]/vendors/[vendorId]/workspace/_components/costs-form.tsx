@@ -7,33 +7,39 @@
  * a transition — never as a form `action`, which React resets as "done" even after a caught failure — so on a failure
  * the typed values stay in the fields and the house line says so (HOUSE F4). A redirect (signed out) still goes
  * through: `unstable_rethrow` re-throws Next's own control errors, as the guest reply form does. The pending state is
- * handed to the form's button through `CostsFormPending` (SubmitButton's `pending`).
+ * handed to the form's button through `CostsFormPending` (SubmitButton's `pending`), and so is a save that landed
+ * (`saveLanded`, the one rule): the button then says "Saved" for a moment.
  */
 import { createContext, useContext, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { refusalWords } from '@/lib/safe-form';
+import { saveLanded } from '@/lib/saved-or-refused';
 import { updateVendorCosts } from '../../../actions';
 
 export const COSTS_NOT_SAVED = 'That did not save. Nothing changed — please try again.';
 
-/** True while this form's save is running — read by its SubmitButton (`pending`), since `useFormStatus` sees no action. */
-export const CostsFormPending = createContext(false);
+/** This form's save, running or landed — read by its SubmitButton, since `useFormStatus` sees no action. */
+export const CostsFormPending = createContext({ pending: false, done: false });
 
 export function CostsForm({ className, children }: { className?: string; children: ReactNode }) {
   const [failed, setFailed] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
   const [pending, start] = useTransition();
   const readOnly = useChatReadOnly();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     setFailed(null);
+    setDone(false);
     start(async () => {
       try {
         // ⚡ No refresh: `updateVendorCosts` revalidates the workspace, and an action that revalidates answers WITH the
         // page's new render (lib/a-save-renders-once.test.ts). A refresh here would draw the page twice.
-        setFailed(refusalWords(await updateVendorCosts(formData)));
+        const answer = await updateVendorCosts(formData);
+        setFailed(refusalWords(answer));
+        setDone(saveLanded(answer));
       } catch (err) {
         unstable_rethrow(err);
         setFailed(COSTS_NOT_SAVED);
@@ -44,7 +50,7 @@ export function CostsForm({ className, children }: { className?: string; childre
   if (readOnly) return <fieldset disabled className={className}>{children}</fieldset>;
   return (
     <form className={className} onSubmit={onSubmit} aria-busy={pending}>
-      <CostsFormPending.Provider value={pending}>{children}</CostsFormPending.Provider>
+      <CostsFormPending.Provider value={{ pending, done }}>{children}</CostsFormPending.Provider>
       {failed ? (
         <p role="alert" className="text-sm font-medium text-ink" data-costs-not-saved="">
           {failed}
@@ -56,10 +62,10 @@ export function CostsForm({ className, children }: { className?: string; childre
 
 /** The form's save button: the shared SubmitButton, told it is pending by the form (no form action to read). */
 export function CostsSubmit({ className, children }: { className?: string; children: ReactNode }) {
-  const pending = useContext(CostsFormPending);
+  const { pending, done } = useContext(CostsFormPending);
   if (useChatReadOnly()) return null;
   return (
-    <SubmitButton pendingLabel="Saving…" pending={pending} className={className}>
+    <SubmitButton pendingLabel="Saving…" pending={pending} done={done} className={className}>
       {children}
     </SubmitButton>
   );

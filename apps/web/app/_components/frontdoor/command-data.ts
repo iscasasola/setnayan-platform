@@ -39,6 +39,7 @@
  * were not made before — named, measured, and the price of the bar carrying
  * a real index instead of a link.
  */
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import { cache } from 'react';
 
@@ -87,7 +88,9 @@ import { formatCount } from '@/lib/format-number';
  * Greenwich — the bug that printed a 12 Dec wedding as 11 Dec on 41 screens
  * (`DECISION_LOG.md` 2026-08-04).
  */
-export function shortDate(iso: string | null): string | null {
+export function shortDate(iso: string | null, precision?: string | null): string | null {
+  // Only a month or a year picked: "July 2027" · "2027", never the first day it is stored as.
+  if (iso && !knownEventDay(iso, precision)) return eventDateWords(iso, precision) || null;
   // ONE PARSER for this column — see `parseEventDate`. A second copy of the
   // field-by-field rule here is how the UTC off-by-one comes back.
   return (
@@ -171,7 +174,7 @@ async function loadCommandItems(userId: string): Promise<HomeCommandItem[]> {
           .map((e) => ({ e, href: eventBoardHref(e) }))
           .filter((x): x is { e: EventWithRole; href: string } => x.href !== null)
           .map(({ e, href }): HomeCommandItem => {
-            const dateLabel = shortDate(e.event_date);
+            const dateLabel = shortDate(e.event_date, e.event_date_precision);
             const place = placeLabel(e);
             const stance = eventStance(e.member_type);
             return {

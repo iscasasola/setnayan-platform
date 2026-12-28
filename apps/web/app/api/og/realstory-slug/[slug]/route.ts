@@ -1,9 +1,9 @@
+import { eventDateWords } from '@/lib/event-date-words';
 import { type NextRequest } from 'next/server';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ogCardVisibleToStrangers } from '@/lib/social/og-card-audience';
 import type { EventVisibility } from '@/lib/event-visibility';
-import { formatEventDate } from '@/lib/events';
 import { resolveStoryCover } from '@/lib/story-cover';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { siteMediaServeRef } from '@/lib/site-media-ref';
@@ -86,7 +86,7 @@ export async function GET(
       // The couple's mark through the canonical list (HERO_MONOGRAM_COLUMNS — names, initials, colour, both logo
       // columns), plus the two the cover's resolver also reads: the mood-board ink and the Logo switch.
       .select(
-        `${HERO_MONOGRAM_COLUMNS}, event_id, event_date, role_palette, logo_wanted, story_cover_kind, story_cover_ref, landing_page_hero_image_url, landing_page_visibility, scheduled_launch_at, std_launched_at`,
+        `${HERO_MONOGRAM_COLUMNS}, event_id, event_date, event_date_precision, role_palette, logo_wanted, story_cover_kind, story_cover_ref, landing_page_hero_image_url, landing_page_visibility, scheduled_launch_at, std_launched_at`,
       )
       .eq('slug', slug)
       .maybeSingle();
@@ -94,6 +94,7 @@ export async function GET(
       event_id?: string;
       display_name?: string | null;
       event_date?: string | null;
+      event_date_precision?: string | null;
       monogram_text?: string | null;
       monogram_color?: string | null;
       monogram_custom_svg?: string | null;
@@ -207,7 +208,7 @@ export async function GET(
       return jpegResponse(
         await renderCoupleMonogramOgJpeg({
           coupleNames: event.display_name ?? '',
-          dateLabel: event.event_date ? formatEventDate(event.event_date) : '',
+          dateLabel: eventDateWords(event.event_date, event.event_date_precision),
           monogramText: event.monogram_text ?? null,
           monogramColor: event.monogram_color ?? null,
           logoSvg,
@@ -241,7 +242,7 @@ export async function GET(
     // (owner 2026-06-21 "why is the cover photo … not the look of the page").
     const jpeg = await renderCoupleMonogramOgJpeg({
       coupleNames: event.display_name ?? '',
-      dateLabel: event.event_date ? formatEventDate(event.event_date) : '',
+      dateLabel: eventDateWords(event.event_date, event.event_date_precision),
       monogramText: event.monogram_text ?? null,
       monogramColor: event.monogram_color ?? null,
       logoSvg,

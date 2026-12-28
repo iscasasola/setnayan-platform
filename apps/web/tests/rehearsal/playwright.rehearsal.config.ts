@@ -8,11 +8,13 @@ import { defineConfig, devices } from '@playwright/test';
  * (the `e2e` workflow, a required check on every PR) must never pick this up —
  * it needs a seeded database, which only the rehearsal workflow has.
  *
- * Two projects, run as two workflow steps:
+ * Three projects, run as three workflow steps:
  *   · `journey` — the walk (`journey.spec.ts`). One worker, no retries: it is
  *     ONE story in order (the guest's reply must exist before the host can see
  *     it), and a retry would hide a step that only works the second time —
  *     which is exactly what a rehearsal is for.
+ *   · `whole-event` — one wedding from the first question to the review, on its
+ *     own event (`whole-event.spec.ts`). One worker, no retries, same reason.
  *   · `sweep` — every control on every dashboard screen (`sweep.spec.ts`), run
  *     AFTER the walk with `--workers` from the workflow (each persona × width is
  *     its own test, phone ones first). No retries either. It sets its own
@@ -43,6 +45,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'journey', testMatch: /journey\.spec\.ts$/ },
+    { name: 'whole-event', testMatch: /whole-event\.spec\.ts$/ },
     {
       name: 'sweep',
       testMatch: /sweep\.spec\.ts$/,

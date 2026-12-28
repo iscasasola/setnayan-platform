@@ -199,16 +199,21 @@ export function whisperSideRefusal(errorMessage: string, side: WhisperSide | nul
 /**
  * 🔎 WHO SEES THE PRIVATE FILTER'S WHISPERS — the drawing's words ("the hosts and Liza only"), built by the SAME read
  * as the who-it-reaches line (`readHostsWhisper` · `readTeamWhisper`, the ONE team rule): the hosts' side names its
- * coordinators (a coordinator reading it: "you and the hosts only"); the team's side is `TEAM_FILTER_WHO` (lib/chat-whisper-team.ts).
+ * coordinator and every helper who reads it (a coordinator reading it: "you and the hosts only"); the team's side is `TEAM_FILTER_WHO` (lib/chat-whisper-team.ts).
  */
-export function whisperFilterWho(input: { side: WhisperSide; coordinatorNames?: readonly string[]; viewerIsCoordinator?: boolean }): string {
+export function whisperFilterWho(input: { side: WhisperSide; helperNames?: readonly string[]; viewerIsCoordinator?: boolean }): string {
   if (input.side === 'team') return TEAM_FILTER_WHO;
-  // A coordinator reading it: the drawing's own coordinator words, "You and the hosts".
-  if (input.viewerIsCoordinator) return 'you and the hosts only';
-  const names = (input.coordinatorNames ?? []).filter((n) => n.trim().length > 0);
-  if (names.length === 0) return 'the hosts only';
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `the hosts and ${list} only`;
+  return `${namesInALine([...(input.viewerIsCoordinator ? ['you'] : []), 'the hosts', ...helpersNamed(input.helperNames ?? [])])} only`;
+}
+
+/** How many of the people who help the hosts are named one by one; the rest are counted, never left out. */
+const HELPERS_NAMED = 3;
+function helpersNamed(names: readonly string[]): string[] {
+  const all = names.filter((n) => n.trim().length > 0);
+  return all.length <= HELPERS_NAMED + 1 ? all : [...all.slice(0, HELPERS_NAMED), `${formatCount(all.length - HELPERS_NAMED)} more who help the hosts`];
+}
+function namesInALine(parts: readonly string[]): string {
+  return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 /** What the stream knows about who sees its whispers: the words, or that the read failed (never "no one"). */
@@ -235,26 +240,30 @@ export function privateFilterLine(n: number, audience: PrivateFilterWho): string
 export const WHISPER_DISPUTE_NOTE = 'Setnayan staff can read it only while a dispute about this booking is open.';
 
 /**
- * "Only you, Ana and your coordinator" — who a hosts' whisper reaches, said to the person about to whisper. `names` =
- * the OTHER hosts in this chat by first name; `coordinators` = how many coordinators (other than the viewer) hear it.
- * A coordinator whispering sees the hosts by name. Nobody → `null` (the box says so in its own words).
+ * "Only you, Ana and Liza" — who a hosts' whisper reaches, said to the person about to whisper. `names` = the OTHER
+ * hosts in this chat by first name; `helpers` = everybody else who can read it: the coordinator, and a helper with a
+ * seat in the chats. They are the database's list (`chat_coordinator_ids`), not a list of roles, and each is said by
+ * name: somebody who helps the hosts is not "your coordinator". Nobody → `null` (the box says so in its own words).
  */
-/** The coordinator's line, word for word from the drawing (UNICHAT-LIVE 20 Nov; controller under owner delegation 20 Nov). */
+/** The coordinator's line when nobody else helps the hosts, word for word from the drawing (UNICHAT-LIVE 20 Nov). */
 export const WHISPER_COORDINATOR_REACH = 'You and the hosts';
 
 export function hostsWhisperReach(input: {
   names: readonly string[];
-  coordinators: number;
-  /** The writer IS a coordinator: the drawing's line, "You and the hosts" — never names, never "your coordinator". */
+  helpers: readonly string[];
+  /** The writer is not a host: "You and the hosts" stands for the hosts' names. */
   viewerIsCoordinator?: boolean;
 }): string | null {
-  const parts = input.names.filter((n) => n.trim().length > 0);
+  const hosts = input.names.filter((n) => n.trim().length > 0);
+  const helpers = helpersNamed(input.helpers);
   // Nobody to hear it is still nobody, for a coordinator too (the box then says so — never "the hosts").
-  if (input.viewerIsCoordinator) return parts.length + input.coordinators > 0 ? WHISPER_COORDINATOR_REACH : null;
-  if (input.coordinators === 1) parts.push('your coordinator');
-  else if (input.coordinators > 1) parts.push('your coordinators');
-  if (parts.length === 0) return null;
-  return parts.length === 1 ? `Only you and ${parts[0]}` : `Only you, ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  if (hosts.length + helpers.length === 0) return null;
+  if (!input.viewerIsCoordinator) return `Only ${namesInALine(['you', ...hosts, ...helpers])}`;
+  return hosts.length === 0 ? namesInALine(['You', ...helpers]) : helpers.length === 0 ? WHISPER_COORDINATOR_REACH : namesInALine(['You', 'the hosts', ...helpers]);
+}
+/** Who it reaches is known, their names did not load: how many, and that it failed. It never says "only". */
+export function whisperReachUnnamed(others: number): string {
+  return `You and ${formatCount(others)} ${others === 1 ? 'other' : 'others'}. Couldn’t load ${others === 1 ? 'the name' : 'their names'}.`;
 }
 
 /** The strip across a whispered bubble, by side. The hosts' names the supplier who cannot see it. */

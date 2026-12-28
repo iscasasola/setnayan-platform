@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -58,7 +59,7 @@ export async function InvitePanel({
   const [eventRes, draft, guests, finalize, oneLink, livePax] = await Promise.all([
     supabase
       .from('events')
-      .select('rsvp_ask_config, guest_list_edit_deadline, adaptive_pricing_mode, event_date')
+      .select('rsvp_ask_config, guest_list_edit_deadline, adaptive_pricing_mode, event_date, event_date_precision')
       .eq('event_id', eventId)
       .maybeSingle(),
     readHubDraft(supabase, eventId).catch(() => undefined),
@@ -80,6 +81,7 @@ export async function InvitePanel({
     guest_list_edit_deadline: string | null;
     adaptive_pricing_mode: string | null;
     event_date: string | null;
+    event_date_precision: string | null;
   };
   /* The Maker's own reading: the draft's config when it holds one, else the live one. */
   const drafted = Boolean(draft && 'rsvp_ask_config' in draft.events);
@@ -100,7 +102,7 @@ export async function InvitePanel({
         reply={{
           own: row.guest_list_edit_deadline,
           pricingMode: row.adaptive_pricing_mode === 'final_only' ? 'final_only' : 'realtime',
-          fallback: resolveReplyBy({ deadline: null, eventDate: row.event_date })?.date ?? null,
+          fallback: resolveReplyBy({ deadline: null, eventDate: knownEventDay(row.event_date, row.event_date_precision) })?.date ?? null,
         }}
         oneLink={oneLink}
         headcount={{ locked: finalize.locked, attending, heads: finalize.locked ? finalize.finalPax : priceablePax(livePax) }}

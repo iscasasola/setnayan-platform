@@ -8,7 +8,7 @@
  * that says how far it got — a missing section is written as "did not run",
  * never left out, and never rendered as a pass.
  *
- * Usage: node summary.mjs <out-dir> <walk-outcome> [<sweep-outcome>]
+ * Usage: node summary.mjs <out-dir> <walk-outcome> [<sweep-outcome>] [<whole-event-outcome>]
  *
  * The control sweep's own report (every screen, every failure) is written to
  * SWEEP.md beside REHEARSAL.md, and summarised in REHEARSAL.md.
@@ -19,6 +19,7 @@ import { join } from 'node:path';
 const out = process.argv[2] ?? 'rehearsal-out';
 const walkOutcome = process.argv[3] ?? '';
 const sweepOutcome = process.argv[4] ?? '';
+const wholeOutcome = process.argv[5] ?? '';
 
 const read = (f) => (existsSync(join(out, f)) ? readFileSync(join(out, f), 'utf8') : null);
 const readJson = (f) => {
@@ -42,6 +43,7 @@ const release = envFile('release.env');
 const timings = envFile('timings.env');
 const migrations = readJson('migrations.json');
 const steps = readJson('steps.json');
+const whole = readJson('whole-steps.json');
 const requests = readJson('requests.json');
 const blocked = readJson('blocked-requests.json');
 const upload = (read('in-this-upload.txt') ?? '').split('\n').filter(Boolean);
@@ -59,6 +61,8 @@ const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const stepList = Array.isArray(steps?.steps) ? steps.steps : [];
 const failedStep = stepList.find((s) => s.ok === false);
 const walked = stepList.length > 0;
+const wholeList = Array.isArray(whole?.steps) ? whole.steps : [];
+const wholeBroken = wholeList.filter((s) => s.ok === false);
 // One report per persona × width × part: sweep-<persona>-<width>[-<n>of<m>].json — phone first.
 const sweepFiles = existsSync(out) ? readdirSync(out).filter((f) => /^sweep-(couple|supplier)-(phone|desktop)(-\d+of\d+)?\.json$/.test(f)) : [];
 const sweepOrder = (f) => (f.includes('-phone') ? 0 : 2) + (f.includes('-supplier') ? 1 : 0);
@@ -73,7 +77,8 @@ const sweepFailures = sweeps.flatMap((x) => x.r?.failures ?? []);
 // A sweep that was switched off (0 minutes) is "skipped"; one that ran must be clean and complete.
 const sweepGreen = sweepOutcome === 'skipped' || sweepOutcome === '' ? !sweepRan || sweepFailures.length === 0 : sweepOutcome === 'success';
 const walkGreen = walkOutcome === 'success' && walked && !failedStep && steps?.finished === true;
-const allGreen = walkGreen && sweepGreen;
+const wholeGreen = wholeOutcome === 'success' && whole?.finished === true && wholeList.length > 0 && wholeList.every((s) => s.ok === true);
+const allGreen = walkGreen && wholeGreen && sweepGreen;
 
 const lines = [];
 const say = (s = '') => lines.push(s);
@@ -88,6 +93,13 @@ if (!allGreen) {
     say('**The walk did not run** — the rehearsal stopped before the app was up. See the red step on the run page.');
   } else if (!walkGreen) {
     say(`**The walk ended as "${walkOutcome || 'unknown'}"** without finishing every step.`);
+  }
+  if (!wholeGreen) {
+    say(
+      wholeBroken.length > 0
+        ? `**The whole event broke at ${wholeBroken.length} place${wholeBroken.length === 1 ? '' : 's'}:** ${wholeBroken.map((s) => `"${s.title}"`).join(', ')} — see "One whole event" below.`
+        : `**The whole event ended as "${wholeOutcome || 'did not run'}"** without finishing every step.`,
+    );
   }
   if (!sweepGreen) {
     say(
@@ -104,6 +116,7 @@ if (!allGreen) {
 say('## What was rehearsed');
 say();
 say(`- Ref: \`${release.ref ?? '?'}\` at \`${short(release.ref_sha) || '?'}\``);
+if (release.event_day) say(`- The control sweep ran with the event moved to: **${release.event_day.replace(/_/g, ' ')}**`);
 if (release.live_sha) {
   say(`- The site is on: \`${release.live_ref}\` at \`${short(release.live_sha)}\``);
   say(`- **In this upload: ${upload.length} commit${upload.length === 1 ? '' : 's'}**`);
@@ -162,18 +175,26 @@ say();
 
 say('## The walk (375×812)');
 say();
-if (!walked) {
-  say('**Did not run.**');
-} else {
+const walkTable = (list) => {
+  if (list.length === 0) {
+    say('**Did not run.**');
+    return;
+  }
   say('| # | Step | Result | What was checked | Screenshot |');
   say('|---|---|---|---|---|');
-  stepList.forEach((s, i) => {
+  list.forEach((s, i) => {
     const result = s.ok === true ? '✅' : s.ok === false ? '❌' : '— not reached';
     say(
-      `| ${i + 1} | ${cell(s.title)} | ${result} | ${cell((s.checks ?? []).join(' · ') || (s.error ?? ''))} | ${s.screenshot ? `\`${s.screenshot}\`` : ''} |`,
+      `| ${i + 1} | ${cell(s.title)} | ${result} | ${cell([...(s.checks ?? []), ...(s.error ? [s.error] : [])].join(' · '))} | ${s.screenshot ? `\`${s.screenshot}\`` : ''} |`,
     );
   });
-}
+};
+walkTable(stepList);
+say();
+
+say('## One whole event — couple, guest, supplier, coordinator');
+say();
+walkTable(wholeList);
 say();
 
 // ── THE CONTROL SWEEP ────────────────────────────────────────────────────

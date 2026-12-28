@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { eventWordsFromProfile } from '@/app/[slug]/_lib/event-words';
 import { guestLookFrom, type EventShellRow } from '@/app/[slug]/_lib/loaders';
+import { knownEventDay } from '@/lib/event-date-words';
 import { profileSetup, type EventTypeProfile } from '@/lib/event-type-profile';
 import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { normalizeThemeId } from '@/lib/invite-themes';
@@ -153,7 +154,7 @@ export async function RecordEditor({ editor, ctx }: { editor: RecordEditorKey; c
       const [eventRes, requestsRes] = await Promise.all([
         supabase
           .from('events')
-          .select('rsvp_ask_config, guest_list_edit_deadline, adaptive_pricing_mode, event_date')
+          .select('rsvp_ask_config, guest_list_edit_deadline, adaptive_pricing_mode, event_date, event_date_precision')
           .eq('event_id', eventId)
           .maybeSingle(),
         requestsCountRead,
@@ -168,6 +169,7 @@ export async function RecordEditor({ editor, ctx }: { editor: RecordEditorKey; c
         guest_list_edit_deadline: string | null;
         adaptive_pricing_mode: string | null;
         event_date: string | null;
+        event_date_precision: string | null;
       };
       const drafted = Boolean(draft && 'rsvp_ask_config' in draft.events);
       return (
@@ -176,7 +178,7 @@ export async function RecordEditor({ editor, ctx }: { editor: RecordEditorKey; c
           current={sanitizeRsvpAskConfig(drafted ? draft!.events.rsvp_ask_config : row.rsvp_ask_config)}
           drafted={drafted}
           solemn={eventWordsFromProfile(ctx.profile).solemn}
-          replyBy={resolveReplyBy({ deadline: row.guest_list_edit_deadline, eventDate: row.event_date })}
+          replyBy={resolveReplyBy({ deadline: row.guest_list_edit_deadline, eventDate: knownEventDay(row.event_date, row.event_date_precision) })}
           replyByOwn={{ deadline: row.guest_list_edit_deadline, pricingMode: row.adaptive_pricing_mode === 'final_only' ? 'final_only' : 'realtime' }}
           requests={{
             count: !requestsRes || requestsRes.error ? null : (requestsRes.count ?? 0),

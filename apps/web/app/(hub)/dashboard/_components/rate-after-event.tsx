@@ -22,6 +22,7 @@ export type RateEventFacts = {
   member_type: string;
   event_date: string | null;
   event_end_date: string | null;
+  event_date_precision?: string | null;
   archived: boolean | null;
 };
 
@@ -38,7 +39,7 @@ export function pickFinishedEventToRate(
         !e.archived &&
         Boolean(e.public_id) &&
         // The DATE half of the Finished shelf's own reader: `archived` is answered above, so it is passed as false.
-        isFinishedEvent({ event_date: e.event_date, event_end_date: e.event_end_date, archived: false }, todayISO) &&
+        isFinishedEvent({ event_date: e.event_date, event_end_date: e.event_end_date, event_date_precision: e.event_date_precision, archived: false }, todayISO) &&
         !asked(rateAskedEventKey(e.public_id)),
     ) ?? null
   );

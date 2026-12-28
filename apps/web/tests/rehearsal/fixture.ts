@@ -93,3 +93,47 @@ export const FIXTURE = {
     shopSlug: 'rehearsal-shop-03',
   },
 } as const;
+
+/**
+ * THE CAST OF THE WHOLE-EVENT WALK (`whole-event.spec.ts`, seeded by `whole-event-seed.sql`): its own wedding and its
+ * own accounts, so neither the journey nor the control sweep can lean on what it did. No real person or address.
+ */
+export const WHOLE_EVENT = {
+  eventId: 'e0e0e0e0-0000-4000-8000-0000000000a1',
+  slug: 'whole-event-elena-marco',
+  eventName: 'Elena & Marco',
+  brideName: 'Elena Navarro',
+  accounts: {
+    couple: { email: 'whole-couple@rehearsal.test', fullName: 'Marco Villareal' },
+    supplier: { email: 'whole-supplier@rehearsal.test', fullName: 'Paz Ocampo' },
+    coordinator: { email: 'whole-coordinator@rehearsal.test', fullName: 'Tina Salonga' },
+  },
+  guest: {
+    id: '60606060-0000-4000-8000-0000000000a1',
+    firstName: 'Benigno',
+    lastName: 'Whole',
+    fullName: 'Benigno Whole',
+    qrToken: 'c0ffee000000000000000000000000a1',
+  },
+  shops: {
+    supplier: {
+      id: '5a5a5a5a-0000-4000-8000-0000000000a1', cardId: '5c5c5c5c-0000-4000-8000-0000000000a1',
+      name: 'Whole Event Photos', slug: 'whole-event-photos', category: 'photographer', cardTitle: 'Whole day photos', pricePhp: 30000,
+    },
+    coordinator: {
+      id: '5a5a5a5a-0000-4000-8000-0000000000a2', cardId: '5c5c5c5c-0000-4000-8000-0000000000a2',
+      name: 'Whole Event Coordination', slug: 'whole-event-coordination', category: 'planner_coordinator', cardTitle: 'On the day coordination', pricePhp: 20000,
+    },
+  },
+  /** What a booked coordinator's seat opens (`COORDINATOR_AREAS`), held equal by the seed's own db test. */
+  coordinatorAreas: {
+    guest_list: 'edit', seat_plan: 'edit', schedule: 'edit', vendors: 'edit', invitations: 'edit', mood_board: 'edit',
+    budget: 'view', payments: 'view', photos: null,
+  },
+} as const;
+
+/** The one setting `whole-event-seed.sql` reads. */
+export function wholeEventSettingsSql(termsVersion: string): string {
+  const cast = JSON.stringify({ ...WHOLE_EVENT, termsVersion, toursSeen: TOURS_SEEN });
+  return `SELECT set_config('whole.cast', '${cast.replace(/'/g, "''")}', false);`;
+}

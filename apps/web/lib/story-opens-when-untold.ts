@@ -1,3 +1,4 @@
+import { lastPossibleEventDay } from '@/lib/event-date-words';
 import { isFinishedEvent, manilaTodayISO } from '@/lib/event-board';
 
 /**
@@ -38,6 +39,7 @@ export function storyGate(
   event: {
     event_date: string | null;
     event_end_date?: string | null;
+    event_date_precision?: string | null;
     archived?: boolean | null;
   },
   now: Date = new Date(),
@@ -59,6 +61,7 @@ export function storyGate(
     {
       event_date: event.event_date,
       event_end_date: event.event_end_date ?? null,
+      event_date_precision: event.event_date_precision ?? null,
       archived: event.archived ?? false,
     } as Parameters<typeof isFinishedEvent>[0],
     manilaTodayISO(now),
@@ -69,6 +72,6 @@ export function storyGate(
     : {
         open: false,
         reason: 'not_yet',
-        opensAfter: event.event_end_date ?? event.event_date,
+        opensAfter: event.event_end_date ?? lastPossibleEventDay(event.event_date, event.event_date_precision),
       };
 }

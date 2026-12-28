@@ -164,6 +164,8 @@ function readScreens(): ScreenRow[] {
 }
 
 function eventDateYmd(): string {
+  // The workflow moved the event before the sweep (day-jump.mts) and says where to.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(process.env.SWEEP_EVENT_DATE ?? '')) return process.env.SWEEP_EVENT_DATE as string;
   // seed.sql: event_date = current_date + 60 (the database's date; Manila is close enough at a day's grain).
   const d = new Date(Date.now() + 60 * 86_400_000);
   return d.toISOString().slice(0, 10);

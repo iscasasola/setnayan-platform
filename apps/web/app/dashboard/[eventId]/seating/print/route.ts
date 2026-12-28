@@ -1,4 +1,3 @@
-import { MANILA_TZ } from '@/lib/manila-clock';
 import { NextResponse } from 'next/server';
 import { renderStyledUrlQrPng, renderStyledUrlQrSvg } from '@/lib/qr';
 import { QR_LOOK_COLUMNS, resolveEventQrLook } from '@/lib/qr-look.server';
@@ -111,7 +110,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     .from('events')
     // + the QR look's columns: every code on the pack (table signs, place
     // cards) wears the event's look — lib/qr-look.ts.
-    .select(`display_name, slug, event_date, event_type, invite_theme, print_details, ${QR_LOOK_COLUMNS}`)
+    .select(`display_name, slug, event_date, event_date_precision, event_type, invite_theme, print_details, ${QR_LOOK_COLUMNS}`)
     .eq('event_id', eventId)
     .maybeSingle();
   if (!event) return new NextResponse('Event not found', { status: 404 });
@@ -170,7 +169,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const sheetTitle = event.monogram_text || event.display_name || untitledSheet;
     const docs = layoutBlankSeatingSheet({
       title: sheetTitle,
-      dateLabel: registryDate(event.event_date as string | null),
+      dateLabel: registryDate(event.event_date as string | null, event.event_date_precision as string | null),
       paper: sheetPoints(paperKey),
       units,
       names,
@@ -235,7 +234,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     const coupleName = event.monogram_text || event.display_name || untitledChart;
     const result = layoutEntranceChart({
       coupleName,
-      dateLabel: registryDate(event.event_date as string | null),
+      dateLabel: registryDate(event.event_date as string | null, event.event_date_precision as string | null),
       layout: chart,
       size,
       units: chartUnits(cUnits),
@@ -335,11 +334,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // A nameless event's pack says "Our Wedding" only on a wedding.
   const untitled = ((event as { event_type?: string | null }).event_type ?? 'wedding') === 'wedding' ? 'Our Wedding' : 'Our Event';
   const coupleNameEarly = event.monogram_text || event.display_name || untitled;
-  const dateLabelEarly = (() => {
-    if (!event.event_date) return null;
-    const d = new Date(event.event_date as string);
-    return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: MANILA_TZ });
-  })();
+  const dateLabelEarly = registryDate(event.event_date as string | null, event.event_date_precision as string | null);
 
   // ── THE FILE (owner 2026-09-25, "PRINTS & TICKETS HOLDS EVERY PRINT": every
   // free print SAVES a file). `?format=pdf` is the same pack as a PDF — a phone
@@ -465,13 +460,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   const withoutCodes = !withCodes && placeCards.length > 0;
 
   const coupleName = event.monogram_text || event.display_name || untitled;
-  const dateStr = (() => {
-    if (!event.event_date) return '';
-    const d = new Date(event.event_date as string);
-    return Number.isNaN(d.getTime())
-      ? ''
-      : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: MANILA_TZ });
-  })();
+  const dateStr = registryDate(event.event_date as string | null, event.event_date_precision as string | null) ?? '';
   const totalSeated = placeCards.length;
 
   const directoryRows = units

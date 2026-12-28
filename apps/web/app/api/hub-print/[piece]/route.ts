@@ -274,7 +274,7 @@ async function freeSheet(
       if (l) tableOf.set(s.guest_id, l);
     }
     const rows = registryRows(guests.rows, tableOf);
-    docs = layoutGuestRegistry({ title: event.display_name ?? 'Guest list', dateLabel: registryDate(event.event_date), rows });
+    docs = layoutGuestRegistry({ title: event.display_name ?? 'Guest list', dateLabel: registryDate(event.event_date, event.event_date_precision), rows });
     subject = `${rows.filter((r) => r.counted).length} guests`;
     const listed = rows.length;
     paper = (pages, page) => ({ pages, page, how: PAPER_HOW.registry(listed, pages), empty: listed === 0 ? 'guests' : null });

@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readShopChatPeople, readThreadHostPeople } from './chat-shop-people.server';
-import { WHISPER_TEAM_REACH, hostsWhisperReach, isOnHostsSide, teamSideOf, whisperFilterWho, teamWhisperRecipients, whisperRecipients, type WhisperSide } from './chat-whisper';
+import { PRIVATE_FILTER_UNREAD, WHISPER_TEAM_REACH, hostsWhisperReach, isOnHostsSide, teamSideOf, whisperFilterWho, whisperReachUnnamed, teamWhisperRecipients, whisperRecipients, type WhisperSide } from './chat-whisper';
 
 /**
  * 🤫 WHO A WHISPER WOULD REACH, for the thread pages (DECISION_LOG 2026-11-19 "MESSAGE ⇄ WHISPER APPROVED"; Unichat
@@ -21,7 +21,7 @@ export type WhisperCoHosts = { ids: string[]; unread: boolean } | null;
 
 export const WHISPER_CO_HOSTS_UNREAD: NonNullable<WhisperCoHosts> = { ids: [], unread: true };
 
-/** The page's whole picture: the side, the list, and the line under the Private chip ("Only you, Ana and your coordinator"). */
+/** The page's whole picture: the side, the list, and the line under the Private chip ("Only you, Ana and Liza"). */
 export type WhisperAudience = {
   side: WhisperSide;
   ids: string[];
@@ -43,7 +43,7 @@ export const WHISPER_AUDIENCE_UNREAD = (side: WhisperSide): NonNullable<WhisperA
   legacyCoHostIds: [],
 });
 
-/** First names by id, in ONE read — `null` when the read failed (the callers then say "your co-host(s)" / "your coordinator(s)"). */
+/** First names by id, in ONE read — `null` when the read failed (the lines then say how many, and that it failed). */
 async function readFirstNamesById(admin: SupabaseClient, ids: readonly string[]): Promise<Map<string, string> | null> {
   if (ids.length === 0) return new Map();
   const res = await admin.from('users').select('user_id, first_name, display_name').in('user_id', [...ids]);
@@ -53,13 +53,6 @@ async function readFirstNamesById(admin: SupabaseClient, ids: readonly string[])
   }
   const rows = (res.data ?? []) as Array<{ user_id: string; first_name: string | null; display_name: string | null }>;
   return new Map(rows.map((r) => [r.user_id, (r.first_name ?? '').trim() || (r.display_name ?? '').trim().split(/\s+/)[0] || '']));
-}
-
-/** Names for the reach and filter lines; a failed read says "your co-host(s)" rather than inventing or dropping anyone. */
-function namesFor(byId: Map<string, string> | null, ids: readonly string[], one: string, many: string, each: string): string[] {
-  if (ids.length === 0) return [];
-  if (!byId) return [ids.length === 1 ? one : many];
-  return ids.map((id) => byId.get(id) || each);
 }
 
 /** The hosts' side: the hosts seated in this chat + the event's coordinators; a coordinator may whisper too (20 Nov). */
@@ -86,22 +79,17 @@ export async function readHostsWhisper(
     shopUserIds,
     senderUserId: args.viewerId,
   });
-  const hostIds = ids.filter((id) => hostPeople.members.includes(id));
-  const coordinatorIds = ids.filter((id) => !hostPeople.members.includes(id));
   const byId = await readFirstNamesById(admin, ids);
-  const names = namesFor(byId, hostIds, 'your co-host', 'your co-hosts', 'a co-host');
   const viewerIsCoordinator = isCoordinator && !isHost;
+  const named = (host: boolean, unnamed: string) => ids.filter((id) => hostPeople.members.includes(id) === host).map((id) => byId?.get(id) || unnamed);
+  // 🔎 Everybody on the list is said: the coordinator, and a helper whose seat reads this chat. Both lines, one list.
+  const helpers = named(false, 'someone who helps the hosts');
   return {
     side: 'hosts',
     ids,
     unread: false,
-    reach: hostsWhisperReach({ names, coordinators: coordinatorIds.length, viewerIsCoordinator }),
-    // 🔎 The Private filter's "the hosts and Liza only" — the same list, the same read.
-    filterWho: whisperFilterWho({
-      side: 'hosts',
-      coordinatorNames: namesFor(byId, coordinatorIds, 'your coordinator', 'your coordinators', 'your coordinator'),
-      viewerIsCoordinator,
-    }),
+    reach: byId || ids.length === 0 ? hostsWhisperReach({ names: named(true, 'a co-host'), helpers, viewerIsCoordinator }) : whisperReachUnnamed(ids.length),
+    filterWho: byId ? whisperFilterWho({ side: 'hosts', helperNames: helpers, viewerIsCoordinator }) : PRIVATE_FILTER_UNREAD,
     legacyCoHostIds: whisperRecipients({ hostMemberIds: hostPeople.members, shopUserIds, senderUserId: args.viewerId }),
   };
 }

@@ -80,7 +80,7 @@ test('G1 · one number, one gate: 30 days from the event’s last day, on Manila
   assert.equal(on('2027-01-18', { eventEndDate: '2026-12-19' }).state, 'open');
   assert.equal(on('2027-01-19', { eventEndDate: '2026-12-19' }).state, 'over');
   // No date: nothing is decided here.
-  assert.equal(afterTheDayAdds({ eventDate: null, todayISO: '2027-01-01' }).state, 'no_date');
+  assert.equal(afterTheDayAdds({ eventDate: null, eventDatePrecision: null, todayISO: '2027-01-01' }).state, 'no_date');
   // The number is written once — every caller reads the constant.
   const lib = read('lib/after-the-day-adds.ts');
   assert.equal((lib.match(/\b30\b/g) ?? []).length, 1, 'a second 30 is typed in the gate’s own file');

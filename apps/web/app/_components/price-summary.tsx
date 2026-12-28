@@ -82,7 +82,7 @@ export function PriceSummary({
         ))}
       </ol>
       {summary.datesWait ? (
-        <p className="pb-2 text-[12.5px] text-ink/60" data-dates-wait="">
+        <p className="pb-2 text-sn-sm text-ink/60" data-dates-wait="">
           {summary.datesWait}
         </p>
       ) : null}

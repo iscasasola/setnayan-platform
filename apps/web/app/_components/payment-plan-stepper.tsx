@@ -171,7 +171,7 @@ export function PaymentPlanStepper({
         </ol>
       )}
       {wait ? (
-        <p className="text-[11px] text-ink/60" data-dates-wait="">
+        <p className="text-sn-xs text-ink/60" data-dates-wait="">
           {wait}
         </p>
       ) : null}

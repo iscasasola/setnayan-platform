@@ -206,9 +206,10 @@ export async function addLineItem(formData: FormData): Promise<void | { status: 
   }
   const trimmedLabel = label.trim();
   if (trimmedLabel.length === 0 || trimmedLabel.length > 64) {
-    throw new Error('Label must be 1–64 chars');
+    return { status: 'error', message: 'Give this line a name of 1 to 64 letters.' };
   }
-  const amount = parseRequiredMoney(formData.get('amount_php'));
+  const amount = parseMoney(formData.get('amount_php'));
+  if (amount === null || amount <= 0) return { status: 'error', message: 'Type an amount above ₱0.' };
   const dueDate =
     typeof dueDateRaw === 'string' && dueDateRaw.length > 0 && isIsoDate(dueDateRaw)
       ? dueDateRaw
@@ -232,7 +233,10 @@ export async function addLineItem(formData: FormData): Promise<void | { status: 
     amount_php: amount,
     due_date: dueDate,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    logQueryError('addLineItem', error, { eventId, vendorId });
+    return { status: 'error', message: 'We couldn’t add this line. Nothing changed. Try again.' };
+  }
 
   // Both surfaces share the same VendorItemizationCard component since the
   // 2026-05-22 extraction. Revalidating /budget alone left the workspace
@@ -378,12 +382,12 @@ export async function addSuggestedMilestones(
   return { ok: true, created: 2 };
 }
 
-export async function deleteLineItem(formData: FormData) {
+export async function deleteLineItem(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'budget');
   const eventId = formData.get('event_id');
   const lineItemId = formData.get('line_item_id');
   if (typeof eventId !== 'string' || typeof lineItemId !== 'string') {
-    throw new Error('Invalid input');
+    return { ok: false, error: 'Something was missing. Refresh and try again.' };
   }
 
   const supabase = await createClient();
@@ -407,12 +411,16 @@ export async function deleteLineItem(formData: FormData) {
     .delete()
     .eq('line_item_id', lineItemId)
     .eq('event_id', eventId);
-  if (error) throw new Error(error.message);
+  if (error) {
+    logQueryError('deleteLineItem', error, { eventId, lineItemId });
+    return { ok: false, error: 'We couldn’t delete that line. Nothing changed. Try again.' };
+  }
 
   revalidatePath(`/dashboard/${eventId}/budget`);
   if (lineRow?.vendor_id) {
     revalidatePath(`/dashboard/${eventId}/vendors/${lineRow.vendor_id}/workspace`);
   }
+  return { ok: true };
 }
 
 export async function logPayment(formData: FormData) {

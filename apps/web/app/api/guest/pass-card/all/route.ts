@@ -7,7 +7,7 @@ import { INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
 import { PASS_CARD_WORDS, PASS_CARD_ZIP_MAX, passCardsZipFileNameOf, uniqueFileNames } from '@/lib/pass-card';
 import { eligiblePassCardGuests, loadPassCardKit, passCardDesignFor, passCardFileNameFor, renderPassCardFor } from '@/lib/pass-card.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { formatCount } from '@/lib/format-number';
+import { askedPart, partMovedResponse, partsResponse, printParts } from '@/lib/print-parts';
 import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests, pickGuestRows } from '@/lib/print-picked-guests';
 
 /**
@@ -43,8 +43,8 @@ import { PICKED_GUESTS_PARAM, PICKED_GUEST_REFUSAL, parsePickedGuests, pickGuest
  * ⚡ STREAMED, the shipped way (`app/papic/me/[token]/download/route.ts`):
  * archiver in `store` mode (PNGs are already compressed), the zip leaves as it
  * is built, cards drawn a few at a time and appended in order.
- * 🚫 NEVER A SILENTLY SHORT ZIP. Past `PASS_CARD_ZIP_MAX` the route refuses up
- * front, in words. A card that cannot be drawn (after one retry) DESTROYS the
+ * 🚫 NEVER A SILENTLY SHORT ZIP. Past `PASS_CARD_ZIP_MAX` the route lists the
+ * parts instead, each its own zip. A card that cannot be drawn (after one retry) DESTROYS the
  * stream — the download fails loudly rather than ending as a zip that looks
  * whole and is missing a guest.
  */
@@ -77,16 +77,14 @@ export async function GET(req: Request) {
   if (!read.measured) return new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 });
   const pick = pickGuestRows(read.guests, pickedParam.ids);
   if (!pick.ok) return new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 });
-  const guests = pick.rows;
-  if (guests.length === 0) {
+  if (pick.rows.length === 0) {
     return new NextResponse(`No guest has a ${PASS_CARD_WORDS.noun} yet — a ${PASS_CARD_WORDS.noun} appears once a guest is on your list and coming.`, { status: 409 });
   }
-  if (guests.length > PASS_CARD_ZIP_MAX) {
-    return new NextResponse(
-      `That is ${formatCount(guests.length)} passes — more than one download can carry (${formatCount(PASS_CARD_ZIP_MAX)}). Download them from each guest's card, or ask us to raise the limit.`,
-      { status: 413 },
-    );
-  }
+  /* Past what one zip carries, the list is answered with its parts, each its own zip (`lib/print-parts.ts`). */
+  const cut = pickedParam.ids ? null : askedPart(pick.rows, url.searchParams, PASS_CARD_ZIP_MAX);
+  if (cut?.k === 'parts') return partsResponse(printParts(pick.rows, 'Tickets', undefined, PASS_CARD_ZIP_MAX));
+  if (cut?.k === 'moved') return partMovedResponse();
+  const guests = cut ? [...cut.rows] : pick.rows;
 
   const kit = await loadPassCardKit(admin, eventId);
   if (!kit?.set.event.slug) return new NextResponse('Event not found.', { status: 404 });
@@ -117,7 +115,7 @@ export async function GET(req: Request) {
   return new Response(body, {
     headers: {
       'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${pickedParam.ids ? passCardsZipFileNameOf(kit.set.event).replace(/\.zip$/, `-${guests.length}-picked.zip`) : passCardsZipFileNameOf(kit.set.event)}"`,
+      'Content-Disposition': `attachment; filename="${pickedParam.ids ? passCardsZipFileNameOf(kit.set.event).replace(/\.zip$/, `-${guests.length}-picked.zip`) : passCardsZipFileNameOf(kit.set.event).replace(/\.zip$/, `${cut?.tag ?? ''}.zip`)}"`,
       'Cache-Control': 'private, no-store',
     },
   });

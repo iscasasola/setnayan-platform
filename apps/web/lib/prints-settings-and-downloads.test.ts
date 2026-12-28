@@ -190,7 +190,7 @@ test('4 · one guest’s place card is that card alone; an unseated guest is sai
   assert.match(route, /if \(oneGuest !== null && !GUEST_ID\.test\(oneGuest\)\) return new NextResponse\('Which guest\?', \{ status: 400 \}\);/);
   assert.match(route, /\.filter\(\(g\) => oneGuest === null \|\| g\.guest_id === oneGuest\)/, 'the card is not filtered to the guest asked');
   assert.match(route, /return new NextResponse\('That guest has no seat yet[^']*', \{ status: 404 \}\)/, 'an unseated guest is not said in words');
-  assert.match(route, /const cardsOnly = oneGuest !== null \|\| picked !== null;[\s\S]*layoutSeatingPack\(\{[^}]*cardsOnly \}\)/, 'one guest’s card (or a pick) is drawn with the directory and signs');
+  assert.match(route, /const cardsOnly = oneGuest !== null \|\| picked !== null \|\| partIds !== null;[\s\S]*layoutSeatingPack\(\{[^}]*cardsOnly, signsOnly \}\)/, 'one guest’s card (or a pick) is drawn with the directory and signs');
   /* The pack's whole PDF is free in Plain (5 Dec 2026; Event Pro 2026-10-17 → 5 Dec): it asks the plan only for its LOOK. */
   assert.doesNotMatch(route, /printOwnsPro|allInOneRefusal/, 'the pack’s whole PDF asks the Pro question again');
   assert.ok(route.indexOf('const tier = await seatingPackTier(') < route.indexOf('const docs = layoutSeatingPack('), 'the pack is drawn before its plan picks its look');

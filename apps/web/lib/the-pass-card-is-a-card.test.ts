@@ -369,7 +369,7 @@ test('the zip: whoever may send the invitations — on the SERVER, before a sing
   assert.ok(host > 0 && list > host && draw > list, 'member → the eligible list → draw');
   assert.match(r, /archiver\('zip', \{ store: true \}\)/, 'the shipped streaming zip');
   assert.match(r, /uniqueFileNames\(guests\.map\(\(g\) => passCardFileNameFor\(kit, g\)\)\)/, 'the same names as a guest’s own save');
-  assert.match(r, /PASS_CARD_ZIP_MAX[\s\S]{0,400}status: 413/, 'too many → said plainly, never a short zip');
+  assert.match(r, /askedPart\(pick\.rows, url\.searchParams, PASS_CARD_ZIP_MAX\);\s*if \(cut\?\.k === 'parts'\) return partsResponse\(/, 'too many → its parts are listed, never a short zip');
   assert.match(r, /archive\.destroy\(/, 'a card that cannot be drawn breaks the download loudly');
 });
 

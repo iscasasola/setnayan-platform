@@ -119,13 +119,19 @@ export function isAsk(n: Pick<NoticeFacts, 'kind' | 'ask'>): boolean {
   return n.kind === 'todo' && n.ask === true;
 }
 
+/** Does it ask for a hand? News only tells (a badge earned, papers checked): it can wait in the bell. */
+export function asksForAHand(n: Pick<NoticeFacts, 'kind'>): boolean {
+  return n.kind !== 'news';
+}
+
 /**
  * Arrange the OPEN notices of one page. `hasTop` / `hasEnd` say whether the page put a slot there; a page with no
- * slot sends everything to "more" (the bell's tray).
+ * slot sends everything to "more" (the bell's tray). `asksOnly` = the page is a list of what to do (supplier Today): news
+ * never takes a line there and waits in the bell.
  */
 export function arrange<T extends NoticeFacts>(
   open: readonly T[],
-  opts: { hasTop: boolean; hasEnd: boolean; guest?: boolean },
+  opts: { hasTop: boolean; hasEnd: boolean; guest?: boolean; asksOnly?: boolean },
 ): Arranged<T> {
   const float = open.filter(isAsk);
   const lines = open
@@ -139,7 +145,7 @@ export function arrange<T extends NoticeFacts>(
   const more: T[] = [];
   let liveTaken = false;
   for (const n of lines) {
-    const fits = opts.hasTop && top.length < max && !(n.kind === 'live' && liveTaken);
+    const fits = opts.hasTop && !(opts.asksOnly && !asksForAHand(n)) && top.length < max && !(n.kind === 'live' && liveTaken);
     if (fits) {
       top.push(n);
       if (n.kind === 'live') liveTaken = true;

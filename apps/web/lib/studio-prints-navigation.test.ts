@@ -252,7 +252,7 @@ test('5 · the Event pass is a guest print: View as ▾ · Download (that guest,
   const route = read('app/api/hub-print/[piece]/route.ts');
   assert.match(route, /if \(!docs\.length\) return new NextResponse\('No guest has a ticket yet[^']*', \{ status: 409 \}\)/, 'with nobody coming, the passes route no longer refuses in words');
   const button = read(`${L}/print-save-button.tsx`);
-  assert.match(button, /if \(!res\.ok\) \{\s*const text = \(await res\.text\(\)/, 'a refused file’s words are no longer shown in place');
+  assert.match(button, /if \(!res\.ok\) \{\s*const parts = partsOf\(res\);\s*if \(parts\) \{[^}]*\}\);\s*return;\s*\}\s*const text = \(await res\.text\(\)/, 'a refused file’s words are no longer shown in place');
 });
 
 test('6 · the all-guests line says what the FILE holds — its passes, how many are coming and how many have not replied — from the file’s own rule', async () => {

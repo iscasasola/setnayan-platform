@@ -48,4 +48,5 @@ test('adding and deleting a line answer in words; nothing with a reason is throw
   assert.equal(refusalWords({ status: 'error', message: 'Give this line a name of 1 to 64 letters.' }), 'Give this line a name of 1 to 64 letters.');
   const card = read('app/dashboard/[eventId]/_components/vendor-itemization-card.tsx');
   assert.equal((card.match(/<SafeForm\s+action=\{addLineItem\}/g) ?? []).length, 2, 'the form that keeps what was typed');
+  assert.match(card, /: 'Delete this payment'\}/, 'a payment without a note is not "the payment Payment"');
 });

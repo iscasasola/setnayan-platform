@@ -136,7 +136,7 @@ test('W5 · the supplier marked the job done → the couple’s row asks for the
   assert.deepEqual(r.action, { kind: 'review', label: 'Review', href: '/dashboard/E/vendors/v1/review' });
   assert.equal(teamRowOf(FACTS, CTX)!.next, 'nothing — all set', 'premise: with no word from the supplier the row is quiet');
   const page = read('app/dashboard/[eventId]/vendors/page.tsx');
-  assert.match(page, /reviewState\(c, eventDate\) === 'awaiting_confirm'\) m\.set\(v\.vendor_id, 'confirm'\);/, 'the page never reads the waiting confirm');
+  assert.match(page, /const countsFrom = completionDay\(ev\);[\s\S]*reviewState\(c, countsFrom\) === 'awaiting_confirm'\) m\.set\(v\.vendor_id, 'confirm'\);/, 'the page never reads the waiting confirm');
   assert.match(read('app/dashboard/[eventId]/vendors/[vendorId]/review/page.tsx'), /handshake === 'awaiting_confirm'[\s\S]{0,80}<ConfirmReceiptState/, 'premise: the review page draws the confirm step');
 });
 

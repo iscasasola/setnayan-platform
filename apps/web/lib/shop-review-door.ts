@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { reviewState, type CompletionFields, type ReviewState } from '@/lib/completion-handshake';
+import { completionDay, reviewState, type CompletionEvent, type CompletionFields, type ReviewState } from '@/lib/completion-handshake';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { myPagePath, OWN_LINK_SRC } from '@/lib/supplier-qr-codes';
@@ -134,7 +134,7 @@ export async function readReviewDoor(
     // 2 · The events this person HOSTS (the only events whose review page they can open).
     const { data: members, error: membersError } = await supabase
       .from('event_members')
-      .select('event_id, events:event_id ( event_id, event_date )')
+      .select('event_id, events:event_id ( event_id, event_date, event_date_precision, event_end_date )')
       .eq('user_id', userId)
       .eq('member_type', 'couple');
     if (membersError) {
@@ -144,10 +144,10 @@ export async function readReviewDoor(
     const eventDates = new Map<string, string | null>();
     for (const m of (members ?? []) as Array<{
       event_id: string;
-      events: { event_date: string | null } | Array<{ event_date: string | null }> | null;
+      events: CompletionEvent | CompletionEvent[] | null;
     }>) {
       const ev = Array.isArray(m.events) ? m.events[0] : m.events;
-      eventDates.set(m.event_id, ev?.event_date ?? null);
+      eventDates.set(m.event_id, completionDay(ev));
     }
     if (!eventDates.size) return { kind: 'read', slug: shopSlug, reason: 'no_booking' };
 

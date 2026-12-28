@@ -11,6 +11,8 @@
  * future galleries surface can all import it.
  */
 
+import { lastPossibleEventDay } from './event-date-words';
+
 export type CompletionStatus =
   | 'awaiting_vendor'
   | 'vendor_marked'
@@ -51,21 +53,35 @@ function olderThan(iso: string | null, days: number, now: number): boolean {
   return Number.isFinite(t) && now >= t + days * DAY_MS;
 }
 
-/** 🕰 The event's LAST day (its end date when it spans several) is before the cutoff's day. No date → false. */
-export function lastDayIsBefore(event: { event_date: string | null; event_end_date: string | null } | null | undefined, cutoffIso: string): boolean {
-  const first = event?.event_date?.slice(0, 10) ?? null;
+export type CompletionEvent = { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null };
+
+/** The columns every caller of {@link completionDay} must select. */
+export const COMPLETION_EVENT_COLUMNS = 'event_date, event_date_precision, event_end_date' as const;
+
+/**
+ * 📅 THE DAY A COMPLETION COUNTS FROM: the last day the event can still be (a month → its last day), or its end date when
+ * that is later. Null with no date. The database counts the same way (`host_review_booking_is_complete`).
+ */
+export function completionDay(event: CompletionEvent | null | undefined): string | null {
+  const last = lastPossibleEventDay(event?.event_date, event?.event_date_precision);
+  if (!last) return null;
   const end = event?.event_end_date?.slice(0, 10) ?? null;
-  if (!first) return false;
-  return (end && end > first ? end : first) < cutoffIso.slice(0, 10);
+  return end && end > last ? end : last;
 }
 
-/** The event is N=30 days past, so the date alone may complete a booking (once the supplier took part). */
+/** 🕰 The event's LAST day is before the cutoff's day. No date → false. */
+export function lastDayIsBefore(event: CompletionEvent | null | undefined, cutoffIso: string): boolean {
+  const last = completionDay(event);
+  return last !== null && last < cutoffIso.slice(0, 10);
+}
+
+/** The event (its `completionDay`) is N=30 days past, so the date alone may complete a booking (once the supplier took part). */
 export function eventDateCompletes(eventDate: string | null | undefined, now: number = Date.now()): boolean {
   return eventDate ? olderThan(eventDate, N_COMPLETE_DAYS, now) : false;
 }
 
 /**
- * Resolve the couple-facing handshake state. `eventDate` (events.event_date)
+ * Resolve the couple-facing handshake state. `eventDate` (`completionDay` of the event)
  * drives the N=30d auto-complete, which counts only once the supplier took
  * part; `now` is injected for determinism/testability.
  */

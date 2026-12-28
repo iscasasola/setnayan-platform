@@ -25,12 +25,13 @@ const base = {
   customer_confirmed_received_at: null as string | null,
   supplier_took_part: true,
 };
+const on = (day: string) => ({ event_date: day });
 const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
 
 test('not marked: the button from the event day, words before it', () => {
-  assert.equal(supplierCompletionStage(base, '2026-12-21', TODAY, NOW), 'before_day');
-  assert.equal(supplierCompletionStage(base, '2026-12-20', TODAY, NOW), 'ready');
-  assert.equal(supplierCompletionStage(base, '2026-12-18', TODAY, NOW), 'ready');
+  assert.equal(supplierCompletionStage(base, on('2026-12-21'), TODAY, NOW), 'before_day');
+  assert.equal(supplierCompletionStage(base, on('2026-12-20'), TODAY, NOW), 'ready');
+  assert.equal(supplierCompletionStage(base, on('2026-12-18'), TODAY, NOW), 'ready');
   assert.equal(supplierCompletionStage(base, null, TODAY, NOW), 'ready', 'an event with no date is not held back');
   assert.equal(SUPPLIER_COMPLETION_WORDS.before_day, 'You can mark it complete from the event day.');
 });
@@ -45,32 +46,32 @@ test('the day is the Manila day, not the UTC day', () => {
 
 test('marked: waiting inside 7 days, confirmed by time after — never "waiting" for ever', () => {
   const marked = (d: number) => ({ ...base, completion_status: 'vendor_marked', service_marked_complete_at: ago(d) });
-  assert.equal(supplierCompletionStage(marked(1), '2026-12-18', TODAY, NOW), 'waiting');
-  assert.equal(supplierCompletionStage(marked(6.9), '2026-12-10', TODAY, NOW), 'waiting');
-  assert.equal(supplierCompletionStage(marked(7), '2026-12-10', TODAY, NOW), 'auto_confirmed');
-  assert.equal(supplierCompletionStage(marked(40), '2026-12-10', TODAY, NOW), 'auto_confirmed');
+  assert.equal(supplierCompletionStage(marked(1), on('2026-12-18'), TODAY, NOW), 'waiting');
+  assert.equal(supplierCompletionStage(marked(6.9), on('2026-12-10'), TODAY, NOW), 'waiting');
+  assert.equal(supplierCompletionStage(marked(7), on('2026-12-10'), TODAY, NOW), 'auto_confirmed');
+  assert.equal(supplierCompletionStage(marked(40), on('2026-12-10'), TODAY, NOW), 'auto_confirmed');
   assert.doesNotMatch(SUPPLIER_COMPLETION_WORDS.waiting, /auto-confirms/);
   assert.match(SUPPLIER_COMPLETION_WORDS.auto_confirmed, /their review is open/);
 });
 
 test('the review is already open: the card says so, marked or not', () => {
   // The 30-day fallback flipped the booking to delivered.
-  assert.equal(supplierCompletionStage({ ...base, status: 'delivered' }, '2026-11-01', TODAY, NOW), 'review_open');
+  assert.equal(supplierCompletionStage({ ...base, status: 'delivered' }, on('2026-11-01'), TODAY, NOW), 'review_open');
   // 30 days past the event and the supplier took part — the date alone opens it.
-  assert.equal(supplierCompletionStage(base, '2026-11-01', TODAY, NOW), 'review_open');
-  assert.equal(supplierCompletionStage({ ...base, supplier_took_part: false }, '2026-11-01', TODAY, NOW), 'ready');
+  assert.equal(supplierCompletionStage(base, on('2026-11-01'), TODAY, NOW), 'review_open');
+  assert.equal(supplierCompletionStage({ ...base, supplier_took_part: false }, on('2026-11-01'), TODAY, NOW), 'ready');
   assert.equal(
-    supplierCompletionStage({ ...base, status: 'delivered', completion_status: 'vendor_marked', service_marked_complete_at: ago(1) }, '2026-11-01', TODAY, NOW),
+    supplierCompletionStage({ ...base, status: 'delivered', completion_status: 'vendor_marked', service_marked_complete_at: ago(1) }, on('2026-11-01'), TODAY, NOW),
     'marked_review_open',
   );
   assert.match(SUPPLIER_COMPLETION_WORDS.review_open, /already open/);
 });
 
 test('the couple’s own answer wins', () => {
-  assert.equal(supplierCompletionStage({ ...base, completion_status: 'confirmed' }, '2026-12-18', TODAY, NOW), 'confirmed');
-  assert.equal(supplierCompletionStage({ ...base, customer_confirmed_received_at: ago(1) }, '2026-12-18', TODAY, NOW), 'confirmed');
+  assert.equal(supplierCompletionStage({ ...base, completion_status: 'confirmed' }, on('2026-12-18'), TODAY, NOW), 'confirmed');
+  assert.equal(supplierCompletionStage({ ...base, customer_confirmed_received_at: ago(1) }, on('2026-12-18'), TODAY, NOW), 'confirmed');
   assert.equal(
-    supplierCompletionStage({ ...base, completion_status: 'disputed', service_marked_complete_at: ago(30) }, '2026-11-01', TODAY, NOW),
+    supplierCompletionStage({ ...base, completion_status: 'disputed', service_marked_complete_at: ago(30) }, on('2026-11-01'), TODAY, NOW),
     'disputed',
   );
 });

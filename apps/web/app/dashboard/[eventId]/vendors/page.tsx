@@ -130,7 +130,7 @@ import { readInviteStatusByVendorId } from '@/lib/supplier-invite-status.server'
 import type { WeddingFolder } from '@/lib/taxonomy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PlanBudgetAccordion, type VendorReviewStatus } from './_components/plan-budget-accordion';
-import { lastDayIsBefore, reviewState } from '@/lib/completion-handshake';
+import { completionDay, lastDayIsBefore, reviewState, type CompletionEvent } from '@/lib/completion-handshake';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { FindInspirationStrip, InspirationBoardSheet } from './_components/find-inspiration';
 import { findBoardHref } from '@/lib/find-inspiration';
@@ -1627,20 +1627,21 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         service_marked_complete_at: string | null;
         customer_confirmed_received_at: string | null;
       };
-      const { rows: withPart } = await withSupplierPart(admin, (completionRows ?? []) as CompletionRow[], () => eventDate);
+      const countsFrom = completionDay(ev);
+      const { rows: withPart } = await withSupplierPart(admin, (completionRows ?? []) as CompletionRow[], () => countsFrom);
       const completionByVendorId = new Map(withPart.map((r) => [r.vendor_id, r] as const));
 
       // 🤝 The supplier marked the job done and waits on the couple's word (`awaiting_confirm`) — said on the row,
       // with the review page (its confirm step) as the door. Post-wedding walk, 19 Dec 2026.
       for (const v of candidates) {
         const c = completionByVendorId.get(v.vendor_id);
-        if (c && reviewState(c, eventDate) === 'awaiting_confirm') m.set(v.vendor_id, 'confirm');
+        if (c && reviewState(c, countsFrom) === 'awaiting_confirm') m.set(v.vendor_id, 'confirm');
       }
 
       // Keep only bookings whose review window is actually open right now.
       const eligible = candidates.filter((v) => {
         const c = completionByVendorId.get(v.vendor_id);
-        return c ? reviewState(c, eventDate) === 'reviewable' : false;
+        return c ? reviewState(c, countsFrom) === 'reviewable' : false;
       });
       if (eligible.length === 0) return m;
 
@@ -3206,7 +3207,7 @@ async function sweepRipeReviewRequests(
           The alias mirrors ghosting.ts so the FILTER below names `event.`,
           the shape already proven in this codebase.
         */
-        'vendor_id, vendor_name, event:events!event_vendors_event_id_fkey!inner(event_date, event_end_date)',
+        'vendor_id, vendor_name, event:events!event_vendors_event_id_fkey!inner(event_date, event_date_precision, event_end_date)',
       )
       .eq('event_id', eventId)
       .in('status', ['contracted', 'deposit_paid'])
@@ -3220,7 +3221,7 @@ async function sweepRipeReviewRequests(
     const rows = ((ripe ?? []) as unknown as Array<{
       vendor_id: string;
       vendor_name: string | null;
-      event: { event_date: string | null; event_end_date: string | null } | null;
+      event: CompletionEvent | null;
     }>).filter((r) => lastDayIsBefore(r.event, cutoffIso));
     for (const v of rows) {
       const { data: updated, error: updErr } = await admin

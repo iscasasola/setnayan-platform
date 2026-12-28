@@ -85,6 +85,7 @@ import type { AccountSubRows, AccountTabLabels } from './account-rail-tabs';
    them (the Maker's ceiling, `scripts/check-maker-js-budget.mjs`, 2 Dec 2026). Server-rendered, so no flash. */
 const AccountRailTabsLive = dynamic(() => import('./account-rail-tabs').then((m) => m.AccountRailTabsLive));
 import { useSignOutPress } from '@/app/_components/account-sign-out';
+import { Arriving } from '@/components/page-enter';
 import { RailHomeCreate } from './rail-home-create';
 import type { EventMenuIconName } from '@/lib/customer-menu';
 /*
@@ -1277,7 +1278,7 @@ export function FrontDoorShell({
           <div className="fd-body">
             <MainEl className={isBleed ? 'fd-main fd-bleed' : 'fd-main'}>
               <div className={isBleed ? 'fd-col fd-bleed' : 'fd-col'}>
-                {children}
+                <Arriving>{children}</Arriving>
                 <footer className="fd-doorfoot">
                   <span>© 2026 Setnayan</span>
                   <nav aria-label="Legal">
@@ -1812,7 +1813,10 @@ export function FrontDoorShell({
           {ownsHeading ? null : (heading ?? (
             <h1 className="fd-sr-only">Setnayan — plan your event, keep it together</h1>
           ))}
-          <div className={isBleed ? 'fd-col fd-bleed' : 'fd-col'}>{children}</div>
+          {/* ⚠ Never bare in this <div>: on a first load the page can come late (see `Arriving`). */}
+          <div className={isBleed ? 'fd-col fd-bleed' : 'fd-col'}>
+            <Arriving>{children}</Arriving>
+          </div>
         </MainEl>
       </div>
       {/* The sign-in panel, when it is open. It portals to <body>, so where it

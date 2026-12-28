@@ -4,12 +4,12 @@ import { usePathname } from 'next/navigation';
 import { NoticeSlot } from '@/app/_components/notices/notices';
 
 /**
- * 🔔 The supplier pages' top slot (one notice system, owner approved 14 Nov 2026). A page has exactly ONE top slot, and
- * Today already draws its own under the photo (owner 13 Nov, `badge-earned-line.tsx`) — so the layout's stands down
- * there. Everywhere else in the supplier dashboard the top notices draw here, under the header.
+ * 🔔 The supplier pages' ONE top slot (one notice system, owner approved 14 Nov 2026), under the header on every page.
+ *
+ * Today is one list of what needs the shop's hand (owner 1 Dec 2026), so only a notice that asks for something stands there:
+ * which services stay on, papers to renew. News (a badge earned) waits in the bell.
  */
 export function VendorNoticeTop() {
-  const path = usePathname();
-  if (path === '/vendor-dashboard') return null;
-  return <NoticeSlot place="top" className="px-4 pt-3 sm:px-6" />;
+  const today = usePathname() === '/vendor-dashboard';
+  return <NoticeSlot place="top" asksOnly={today} className="px-4 pt-3 sm:px-6" />;
 }

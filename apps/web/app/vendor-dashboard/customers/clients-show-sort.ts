@@ -215,6 +215,8 @@ export type ClientsContext = {
   meSeat: string | null;
   /** An agent sees only their own clients. */
   agent: boolean;
+  /** For that agent: the clients that open for them, the page's own question. Given → it narrows, not the seat. */
+  given?: ReadonlySet<string>;
   /** The chat's last activity, for "Newest message". */
   lastActivity: (eventId: string) => string | null;
   /** PH civil today — Day headings put the coming days first, then no date, then the past (newest first). */
@@ -230,8 +232,9 @@ function seatChosen(c: ClientsChoice, ctx: ClientsContext): string | null {
 
 /** Narrow every event by Service · Status · Client · Handled by. */
 export function narrowClients<R extends PipelineCustomer>(rows: readonly R[], c: ClientsChoice, ctx: ClientsContext): R[] {
-  const seat = seatChosen(c, ctx);
+  const seat = ctx.given ? null : seatChosen(c, ctx);
   return rows.filter((r) => {
+    if (ctx.given && !ctx.given.has(r.eventId)) return false;
     if (c.svc && ctx.serviceOf(r.eventId) !== c.svc) return false;
     if (c.st && r.lane !== c.st) return false;
     if (c.client && r.eventId !== c.client) return false;

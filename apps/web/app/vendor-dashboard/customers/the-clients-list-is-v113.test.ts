@@ -191,6 +191,10 @@ test('6 · Show & sort narrows by Service · Status · Client · Handled by — 
   assert.deepEqual(ids({ who: s.NO_SEAT }), ['b'], '"Not given to a seat" is not the unassigned events');
   // An agent is held to their own seat, whatever the address says.
   assert.deepEqual(ids({ who: 'seatA' }, { ...ctx, agent: true }), ['c'], 'an agent sees another seat’s clients');
+  // …and where the database says which clients open for them, that is the list, whatever the seat or the address says.
+  assert.deepEqual(ids({ who: 'seatA' }, { ...ctx, agent: true, given: new Set(['b', 'c']) } as never), ['b', 'c']);
+  assert.deepEqual(ids({}, { ...ctx, agent: true, given: new Set() } as never), [], 'somebody given nothing sees a client');
+  assert.match(PAGE, /if \(givenToMe === null\) return <ReadFailedBody/, 'a failed read of whose clients open is drawn as a list');
   assert.equal(s.clientsChoiceApplied(s.clientsChoiceOf({ who: 'me' }), true), 0, 'an agent’s own seat counts as a choice');
   // Group by Day: days together, in date order, no date last; Sort Name inside.
   const key = s.groupKeyOf('day', ctx, (x: string) => x)!;

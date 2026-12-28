@@ -3,6 +3,8 @@ import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplie
 import { CopyButton } from '@/app/_components/copy-button';
 import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_components/set-two/read-failed';
 import { PartPage } from '../../_components/set-two/parts';
+import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
+import { NotYourClient } from './_components/not-your-client';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { knownEventDate } from '@/lib/event-date-words';
@@ -716,6 +718,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       </PartPage>
     );
   }
+  // 🔒 A client of the shop that somebody else on the team handles: said, with who can open it — never a bounce.
+  if (error?.message === NOT_YOUR_CLIENT) return <NotYourClient eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
   if (error || !data) redirect(routes.vendorDashboard.customersList());
   const rawBrief = data as Brief;
   const isBooked = rawBrief.stage === 'booked';

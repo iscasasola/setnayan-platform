@@ -1,3 +1,4 @@
+import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
@@ -63,9 +64,11 @@ export async function fetchBookedTiles(
   supabase: SupabaseClient,
   eventId: string,
 ): Promise<string[] | null> {
-  const { data: brief } = await supabase.rpc('get_vendor_event_brief', {
+  const { data: brief, error } = await supabase.rpc('get_vendor_event_brief', {
     p_event_id: eventId,
   });
+  // Somebody else's client: no part of it is this person's, which is not "decline to narrow".
+  if (error?.message === NOT_YOUR_CLIENT) return [];
   const raw = (brief as { booked_categories?: unknown } | null)?.booked_categories;
   return tilesForVendorCategories(Array.isArray(raw) ? (raw as string[]) : null);
 }

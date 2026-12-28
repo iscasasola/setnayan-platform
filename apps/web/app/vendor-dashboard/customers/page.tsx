@@ -46,7 +46,7 @@ import { hallGuests, hallsAnswer, hallsOnDay, joinedCardOnDay } from '@/lib/vend
 import { vendorAllowance } from '@/lib/vendor-feature-gate';
 import { entryTierAllowance, tierCaps } from '@/lib/vendor-tier-caps';
 import { fetchCapsWithAddOns } from '@/lib/vendor-ultra-addons';
-import { bookedDayNotSet, type BookedDayNotSet } from '@/lib/booked-day-not-set';
+import { bookedDayNotSet } from '@/lib/booked-day-not-set';
 import { datesBlocksForWire, datesBookingsForWire } from './dates-wire';
 import { readBookedDayHours } from '@/lib/booked-day-hours.server';
 import { fetchVendorWaitlist, fetchVendorWaitlistRead } from '@/lib/vendor-waitlist';
@@ -96,6 +96,9 @@ import { readShopCredits } from '@/lib/work-credits.server';
 import { ClientsUnreadRows, type UnreadClientRow } from './_components/clients-unread-rows';
 import { ClientsMonthSheet } from './_components/clients-month-sheet';
 import { readClientsUnread } from './clients-unread.server';
+import { readClientsGivenToMe } from '@/lib/clients-given-to-me.server';
+import { ReadFailedBody } from '../_components/set-two/read-failed';
+import { resolveVendorStanding } from '@/lib/vendor-role';
 import { EventsYouRunRows } from '../_components/events-you-run-rows';
 import { readEventsYouRunWithNeeds } from '@/lib/events-you-run.server';
 import { OPEN_MEETING_STATUSES, openMeetingsWindow, type ClientMeeting } from './clients-tiles';
@@ -310,6 +313,9 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       fetchVendorServices(supabase, vendorProfileId).catch(() => null),
     ]),
   );
+  // 🔒 The clients that open for somebody who works their own clients: the page's own question (`lib/clients-given-to-me.server.ts`).
+  const givenToMeRead = startAhead(readClientsGivenToMe(supabase, vendorProfileId));
+  const standingRead = startAhead(resolveVendorStanding(supabase, user.id).catch(() => null));
   /*
     ⚡ THE SHOP'S OWN `event_vendors` ROWS start now too (speed pass 2026-11-18): the read is scoped by this caller's
     profile id alone, so it needs nothing from the reads beside it. Why it uses the admin client, and why it is paged,
@@ -526,7 +532,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     ...new Set([...bookedByEvent.keys(), ...bookingByEvent.keys(), ...threadByEvent.keys()]),
   ];
   // 📅 Booked, with a month and no day yet: said under that month.
-  let dayNotSet: BookedDayNotSet[] = [];
+  let bookedRowsWithDates: Parameters<typeof bookedDayNotSet>[0] = [];
   let eventRowsErrorSeen = false;
   if (rosterEventIds.length > 0) {
     // Chunked: one `in.()` over every customer is a URL, and past ~600 UUIDs
@@ -548,7 +554,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       logQueryError('VendorCustomersPage.eventRows', eventRowsError, {}, 'graceful_degrade');
     }
     const eventById = new Map(((eventRows ?? []) as { event_id: string; display_name: string | null; event_date: string | null; event_date_precision?: string | null }[]).map((e) => [e.event_id, e]));
-    dayNotSet = bookedDayNotSet(bookingRows.flatMap((b) => (eventById.has(b.event_id) ? [{ ...eventById.get(b.event_id)!, status: b.status }] : [])));
+    bookedRowsWithDates = bookingRows.flatMap((b) => (eventById.has(b.event_id) ? [{ ...eventById.get(b.event_id)!, status: b.status }] : []));
     for (const e of (eventRows ?? []) as {
       event_id: string;
       display_name: string | null;
@@ -660,7 +666,11 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   */
   const choice = clientsChoiceOf(search as Record<string, string | undefined>);
   const meRow = teamRead?.find((m) => m.user_id === user.id) ?? null;
-  const viewerIsAgent = meRow?.role === 'agent';
+  const viewerIsAgent = (meRow?.role ?? (await standingRead)?.role) === 'agent';
+  const givenToMe = viewerIsAgent ? await givenToMeRead : 'before';
+  if (givenToMe === null) return <ReadFailedBody mark="clients">We couldn&rsquo;t load your clients right now.</ReadFailedBody>;
+  // A booking of somebody else's client keeps its place in the month without its name.
+  const dayNotSet = bookedDayNotSet(bookedRowsWithDates, givenToMe === 'before' ? undefined : givenToMe);
   const handledBy = await handledByRead;
   const seatsByService = new Map<string, string[]>();
   for (const [memberId, serviceIds] of Object.entries(assignmentsRead ?? {})) {
@@ -684,10 +694,11 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     meSeat: meRow?.vendor_team_member_id ?? null,
     // An agent is held to their own seat only when the team was read — never narrowed by a refused read.
     agent: teamKnown && viewerIsAgent,
+    given: givenToMe === 'before' ? undefined : givenToMe,
     lastActivity: (eventId) => threadByEvent.get(eventId)?.updated_at ?? null,
     today: todayIso,
   };
-  const narrowed = teamKnown || !choice.who ? narrowClients(listed, choice, clientsCtx) : narrowClients(listed, { ...choice, who: null }, clientsCtx);
+  const narrowed = teamKnown || !choice.who || clientsCtx.given ? narrowClients(listed, choice, clientsCtx) : narrowClients(listed, { ...choice, who: null }, clientsCtx);
   // 👤 d–h (f): a Handled by heading is the role in the shop's own words, the person and their branch —
   // "Lead Stylist · Bea Santos · Makati"; Branch and Card group by where the client's card is filed.
   const [branchesRes, roleNames] = await rolesWhereRead;

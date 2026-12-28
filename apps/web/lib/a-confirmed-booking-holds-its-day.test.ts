@@ -212,7 +212,7 @@ test('the visit asks for the confirmed bookings once, holds what was never held,
 test('a day that is not held is written on Today itself, not only behind the bell', () => {
   const line = src('app/vendor-dashboard/_components/unheld-day-lines.tsx');
   assert.doesNotMatch(line, /<Notice\b/);
-  assert.match(line, /UnheldDaysOnToday[\s\S]*<UnheldDayLines lines=\{await holdUnheldDays\(vendorProfileId\)\} named/);
+  assert.match(line, /UnheldDaysOnToday[\s\S]*const lines = await holdUnheldDays\(vendorProfileId\);[\s\S]*<UnheldDayLines lines=\{lines\} named/);
 });
 
 test('“Cancel booking” is offered only where the press goes through, and a helper reads what they can do', () => {

@@ -15,7 +15,12 @@ export function UnheldDayLines({ lines, named = false }: { lines: UnheldDayLine[
 
 /** 📅 Today: each confirmed booking whose day is not held. Mounted under Suspense, so the page never waits for it. */
 export async function UnheldDaysOnToday({ vendorProfileId }: { vendorProfileId: string }) {
-  return <UnheldDayLines lines={await holdUnheldDays(vendorProfileId)} named />;
+  const lines = await holdUnheldDays(vendorProfileId);
+  return lines.length > 0 ? (
+    <div className="mb-3 space-y-2">
+      <UnheldDayLines lines={lines} named />
+    </div>
+  ) : null;
 }
 
 /** 📅 The booking's own page: mounted under Suspense too. */

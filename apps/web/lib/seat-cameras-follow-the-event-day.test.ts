@@ -12,13 +12,13 @@ import { captureWindowState, laterClose, resolvePapicWindow, resolveStoredWindow
 import { guestCaptureGate } from './papic-guest-window';
 
 const code = (p: string) => stripComments(readFileSync(join(import.meta.dirname, '..', p), 'utf8'));
-type Ev = { event_date: string | null; event_date_precision: string | null; papic_window_start: string | null; papic_window_end: string | null };
-const ev = (event_date: string | null, event_date_precision: string | null = 'day', start: string | null = null, end: string | null = null): Ev => ({
-  event_date, event_date_precision, papic_window_start: start, papic_window_end: end,
+type Ev = { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_window_start: string | null; papic_window_end: string | null };
+const ev = (event_date: string | null, event_date_precision: string | null = 'day', start: string | null = null, end: string | null = null, event_end_date: string | null = null): Ev => ({
+  event_date, event_date_precision, event_end_date, papic_window_start: start, papic_window_end: end,
 });
 /** The dates a seat is given when its camera is made (`valid_from` is a DATE). */
 const made = (e: Ev) => {
-  const w = resolveStoredWindow({ windowStart: e.papic_window_start, windowEnd: e.papic_window_end, eventDate: e.event_date, eventDatePrecision: e.event_date_precision });
+  const w = resolveStoredWindow({ windowStart: e.papic_window_start, windowEnd: e.papic_window_end, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, eventEndDate: e.event_end_date });
   return { validFrom: w.startDate, validUntil: w.endIso };
 };
 const at = (day: string, time = '21:00') => Date.parse(`${day}T${time}:00+08:00`);
@@ -66,7 +66,7 @@ test('the hosts’ own start stays theirs, unless the day moved in front of it; 
   assert.equal(state(seat, earlier, at('2027-05-01')), 'not_started');
   assert.equal(made(earlier).validUntil, saved.papic_window_end, 'never closes earlier than what was saved');
   // Saved while only July is picked: it ends with the month.
-  const r = resolvePapicWindow({ eventType: 'wedding', eventDate: '2027-07-01', eventDatePrecision: 'month', startDate: '2027-06-01' });
+  const r = resolvePapicWindow({ eventType: 'wedding', eventDate: '2027-07-01', eventDatePrecision: 'month', eventEndDate: null, startDate: '2027-06-01' });
   assert.equal(r.ok && r.window.endIso, '2027-08-01T11:59:59+08:00');
   // A trip’s two ends are both the hosts’.
   const trip = ev('2027-05-15', 'day', '2027-05-15T00:00:00+08:00', '2027-05-20T11:59:59+08:00');
@@ -85,10 +85,34 @@ test('nothing changes for a day that never moved, a seat without dates, or an ev
 
 test('the guests’ cameras close with the event’s day too', () => {
   const gate = (nowMs: number, eventDate: string) =>
-    guestCaptureGate({ earlyAllowed: true, eventDate, windowStart: '2027-05-10T08:00:00+08:00', windowEnd: '2027-05-16T11:59:59+08:00', nowMs }).state;
+    guestCaptureGate({ earlyAllowed: true, eventDate, eventDatePrecision: 'day', eventEndDate: null, windowStart: '2027-05-10T08:00:00+08:00', windowEnd: '2027-05-16T11:59:59+08:00', nowMs }).state;
   assert.equal(gate(at('2027-06-20'), '2027-06-20'), 'open');
   assert.equal(gate(at('2027-06-21', '12:01'), '2027-06-20'), 'closed');
   assert.equal(gate(at('2027-05-16', '12:01'), '2027-05-15'), 'closed');
+});
+
+test('a celebration over several days: every camera shoots through the last one, and twelve hours more', () => {
+  const three = ev('2027-06-18', 'day', null, null, '2027-06-20');
+  const oldStamp = { validFrom: '2026-12-18', validUntil: '2027-06-19T11:59:59+08:00' }; // the first day only
+  assert.equal(state(oldStamp, three, at('2027-06-20')), 'open');
+  assert.equal(state(oldStamp, three, at('2027-06-21', '12:01')), 'closed');
+  assert.equal(made(three).validFrom, '2026-12-18', 'the opening is counted from the first day, as it was');
+  for (const earlyAllowed of [true, false]) {
+    const gate = (nowMs: number) => guestCaptureGate({ earlyAllowed, eventDate: '2027-06-18', eventDatePrecision: 'day', eventEndDate: '2027-06-20', nowMs }).state;
+    assert.equal(gate(at('2027-06-20')), 'open');
+    assert.equal(gate(at('2027-06-21', '12:01')), 'closed');
+    assert.equal(gate(at('2027-06-17')), earlyAllowed ? 'open' : 'not_open_yet');
+  }
+  // An end date before the day (the day moved later) counts for nothing.
+  assert.equal(made(ev('2027-07-18', 'day', null, null, '2027-06-20')).validUntil, '2027-07-19T11:59:59+08:00');
+});
+
+test('guests with only a month picked: "on the day" waits for the day, and nothing closes before the month is over', () => {
+  const gate = (earlyAllowed: boolean, nowMs: number) => guestCaptureGate({ earlyAllowed, eventDate: '2027-07-01', eventDatePrecision: 'month', eventEndDate: null, nowMs });
+  assert.deepEqual(gate(false, at('2027-07-01')), { state: 'not_open_yet', eventDay: null, opensDay: null });
+  assert.equal(gate(true, at('2027-07-20')).state, 'open');
+  assert.equal(gate(true, at('2027-08-01', '12:01')).state, 'closed');
+  assert.equal(gate(false, at('2027-08-01', '12:01')).state, 'closed');
 });
 
 test('all three doors ask the one function, and none compares the seat’s own dates by itself', () => {

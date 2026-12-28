@@ -41,14 +41,14 @@ test('no readable date → no floor (fail open, like the gates)', () => {
 });
 
 test('"On — everyone, now" does not open the cameras before the floor, and says the day they open', () => {
-  const g = (iso: string) => guestCaptureGate({ earlyAllowed: true, eventDate: '2027-08-31', nowMs: ms(iso) });
+  const g = (iso: string) => guestCaptureGate({ earlyAllowed: true, eventDate: '2027-08-31', eventDatePrecision: 'day', eventEndDate: null, nowMs: ms(iso) });
   assert.deepEqual(g('2027-02-27T23:59:59+08:00'), { state: 'not_open_yet', eventDay: '2027-08-31', opensDay: '2027-02-28' });
   assert.equal(g('2026-12-13T12:00:00+08:00').state, 'not_open_yet', 'eight and a half months out');
   assert.equal(g('2027-02-28T00:00:00+08:00').state, 'open', 'the floor itself is open');
 });
 
 test('switch OFF is unchanged: the event day, and its opening day is the event day', () => {
-  const gate = guestCaptureGate({ earlyAllowed: false, eventDate: '2027-08-31', nowMs: ms('2027-05-01T12:00:00+08:00') });
+  const gate = guestCaptureGate({ earlyAllowed: false, eventDate: '2027-08-31', eventDatePrecision: 'day', eventEndDate: null, nowMs: ms('2027-05-01T12:00:00+08:00') });
   assert.deepEqual(gate, { state: 'not_open_yet', eventDay: '2027-08-31', opensDay: '2027-08-31' });
 });
 
@@ -58,15 +58,15 @@ test('the host copy: the computed floor date, the six months, and Memories', () 
     papicFloorLine('2027-02-28', now),
     'Cameras can open from Sun 28 Feb 2027, 6 months before your event. Older photos? Add them in Memories.',
   );
-  const line = papicGuestCamerasLine({ live: true, early: true }, { eventDate: '2027-08-31', windowStart: null, windowEnd: null }, now);
+  const line = papicGuestCamerasLine({ live: true, early: true }, { eventDate: '2027-08-31', eventDatePrecision: 'day', eventEndDate: null, windowStart: null, windowEnd: null }, now);
   assert.equal(line, papicFloorLine('2027-02-28', now));
 });
 
 test('a stored window start earlier than the floor reads AS the floor', () => {
-  const w = resolveStoredWindow({ windowStart: '2026-01-01T00:00:00+08:00', windowEnd: '2026-12-19T12:00:00+08:00', eventDate: '2026-12-18' });
+  const w = resolveStoredWindow({ windowStart: '2026-01-01T00:00:00+08:00', windowEnd: '2026-12-19T12:00:00+08:00', eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null });
   assert.equal(w.startIso, '2026-06-18T00:00:00+08:00');
   assert.equal(w.startDate, '2026-06-18');
-  const ok = resolveStoredWindow({ windowStart: '2026-09-01T00:00:00+08:00', windowEnd: '2026-12-19T12:00:00+08:00', eventDate: '2026-12-18' });
+  const ok = resolveStoredWindow({ windowStart: '2026-09-01T00:00:00+08:00', windowEnd: '2026-12-19T12:00:00+08:00', eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null });
   assert.equal(ok.startIso, '2026-09-01T00:00:00+08:00', 'a start inside the six months is kept as stored');
 });
 
@@ -82,11 +82,11 @@ test('🔒 cale-ice (shower 13 Dec, wedding 18 Dec 2026, early ON): nothing abou
   assert.equal(papicCaptureFloor(eventDate)!.day, '2026-06-18', 'the floor is six months behind the event');
   for (const iso of ['2026-12-13T19:00:00+08:00', '2026-12-13T23:59:00+08:00', '2026-12-16T09:00:00+08:00', '2026-12-18T15:00:00+08:00']) {
     assert.equal(beforePapicFloor(eventDate, ms(iso)), false, iso);
-    assert.equal(guestCaptureGate({ earlyAllowed: true, eventDate, nowMs: ms(iso) }).state, 'open', `early ON at ${iso}`);
+    assert.equal(guestCaptureGate({ earlyAllowed: true, eventDate, eventDatePrecision: 'day', eventEndDate: null, nowMs: ms(iso) }).state, 'open', `early ON at ${iso}`);
   }
   // The day-of switch keeps its own day, exactly as before.
-  assert.equal(guestCaptureGate({ earlyAllowed: false, eventDate, nowMs: ms('2026-12-13T19:00:00+08:00') }).state, 'not_open_yet');
-  assert.equal(guestCaptureGate({ earlyAllowed: false, eventDate, nowMs: ms('2026-12-18T15:00:00+08:00') }).state, 'open');
+  assert.equal(guestCaptureGate({ earlyAllowed: false, eventDate, eventDatePrecision: 'day', eventEndDate: null, nowMs: ms('2026-12-13T19:00:00+08:00') }).state, 'not_open_yet');
+  assert.equal(guestCaptureGate({ earlyAllowed: false, eventDate, eventDatePrecision: 'day', eventEndDate: null, nowMs: ms('2026-12-18T15:00:00+08:00') }).state, 'open');
 });
 
 test('wiring: the routes enforce the same floor the page shows', () => {

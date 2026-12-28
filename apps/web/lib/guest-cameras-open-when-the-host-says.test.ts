@@ -43,7 +43,7 @@ const ms = (iso: string) => Date.parse(iso);
 
 test('switch OFF: open all of the event day in Manila, plus the capture tail', () => {
   const g = (nowMs: number) =>
-    guestCaptureGate({ earlyAllowed: false, eventDate: DAY, nowMs }).state;
+    guestCaptureGate({ earlyAllowed: false, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, nowMs }).state;
 
   assert.equal(g(ms(`${DAY}T00:00:00+08:00`)), 'open', 'midnight Manila');
   assert.equal(g(ms(`${DAY}T14:00:00+08:00`)), 'open', 'the ceremony');
@@ -70,7 +70,7 @@ test('🪤 the day boundary is MANILA, not UTC — the seat-window bug, again', 
   // would be refused while the couple were already at the salon.
   const eightAm = ms(`${DAY}T07:00:00+08:00`); // 23:00 UTC the PREVIOUS day
   assert.equal(
-    guestCaptureGate({ earlyAllowed: false, eventDate: DAY, nowMs: eightAm }).state,
+    guestCaptureGate({ earlyAllowed: false, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, nowMs: eightAm }).state,
     'open',
     '7 AM on the event day is the event day, whatever UTC thinks',
   );
@@ -85,7 +85,7 @@ test('switch ON: the event window governs instead', () => {
   const g = (nowMs: number) =>
     guestCaptureGate({
       earlyAllowed: true,
-      eventDate: DAY,
+      eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null,
       windowStart: start,
       windowEnd: end,
       nowMs,
@@ -95,7 +95,7 @@ test('switch ON: the event window governs instead', () => {
   // it on. If these two ever agree, the button does nothing.
   const julyAfternoon = ms('2026-07-04T15:00:00+08:00');
   assert.equal(
-    guestCaptureGate({ earlyAllowed: false, eventDate: DAY, nowMs: julyAfternoon }).state,
+    guestCaptureGate({ earlyAllowed: false, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, nowMs: julyAfternoon }).state,
     'not_open_yet',
   );
   assert.equal(g(julyAfternoon), 'open', 'the host opened the cameras — this must differ');
@@ -112,7 +112,7 @@ test('switch ON: the event window governs instead', () => {
 test('📷 "On — everyone, now" opens NOW even when the capture days start on the event day (owner 2026-11-22)', () => {
   // The owner's own shape: event Fri 18 Dec, the couple's capture days begin that morning, today is 22 Nov.
   const dates = {
-    eventDate: '2026-12-18',
+    eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null,
     windowStart: '2026-12-18T00:00:00+08:00',
     windowEnd: '2026-12-19T11:59:59+08:00',
     nowMs: ms('2026-11-22T10:00:00+08:00'),
@@ -128,20 +128,20 @@ test('missing data FAILS OPEN — never brick a camera at a live party', () => {
   // An event with no date has no "event day"; refusing there would silence a
   // guest standing at a real celebration over a field the couple never filled
   // in. Whether guest cameras exist at all is a different check.
-  assert.equal(guestCaptureGate({ earlyAllowed: false, eventDate: null }).state, 'open');
-  assert.equal(guestCaptureGate({ earlyAllowed: null, eventDate: undefined }).state, 'open');
+  assert.equal(guestCaptureGate({ earlyAllowed: false, eventDate: null, eventDatePrecision: 'day', eventEndDate: null }).state, 'open');
+  assert.equal(guestCaptureGate({ earlyAllowed: null, eventDate: undefined, eventDatePrecision: 'day', eventEndDate: null }).state, 'open');
   assert.equal(
-    guestCaptureGate({ earlyAllowed: false, eventDate: 'not-a-date' }).state,
+    guestCaptureGate({ earlyAllowed: false, eventDate: 'not-a-date', eventDatePrecision: 'day', eventEndDate: null }).state,
     'open',
   );
   assert.equal(
-    guestCaptureGate({ earlyAllowed: true, eventDate: DAY, windowStart: null, windowEnd: null, nowMs: ms(`${DAY}T20:00:00+08:00`) })
+    guestCaptureGate({ earlyAllowed: true, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, windowStart: null, windowEnd: null, nowMs: ms(`${DAY}T20:00:00+08:00`) })
       .state,
     'open',
     'switch on with no stored window must not close the camera',
   );
   // …and with no event day either there is nothing to close on — open, as it always was.
-  assert.equal(guestCaptureGate({ earlyAllowed: true, eventDate: null, windowStart: null, windowEnd: null }).state, 'open');
+  assert.equal(guestCaptureGate({ earlyAllowed: true, eventDate: null, eventDatePrecision: 'day', eventEndDate: null, windowStart: null, windowEnd: null }).state, 'open');
 });
 
 test('🔑 the UPLOAD ROUTE enforces it — the page is only a courtesy', () => {

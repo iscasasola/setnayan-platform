@@ -1251,7 +1251,7 @@ export async function setPapicWindow(formData: FormData) {
   const admin = createAdminClient();
   const { data: ev } = await admin
     .from('events')
-    .select('event_type, event_date, event_date_precision')
+    .select('event_type, event_date, event_date_precision, event_end_date')
     .eq('event_id', eventId)
     .maybeSingle();
 
@@ -1259,6 +1259,7 @@ export async function setPapicWindow(formData: FormData) {
     eventType: (ev?.event_type as string | null) ?? null,
     eventDate: (ev?.event_date as string | null) ?? null,
     eventDatePrecision: (ev?.event_date_precision as string | null) ?? null,
+    eventEndDate: (ev?.event_end_date as string | null) ?? null,
     startDate,
     startTime,
     endDate,

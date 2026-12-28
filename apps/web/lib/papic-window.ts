@@ -363,6 +363,8 @@ export type PapicWindowInput = {
   eventDate: string | null | undefined;
   /** `events.event_date_precision` — with only a month or a year the end is its last possible day. */
   eventDatePrecision: string | null | undefined;
+  /** `events.event_end_date` — a celebration over several days ends on its last one. */
+  eventEndDate: string | null | undefined;
   /** picked start day 'YYYY-MM-DD' */
   startDate: string | null | undefined;
   /** picked start time 'HH:MM' (24h); defaults to 00:00 */
@@ -414,7 +416,7 @@ export function resolvePapicWindow(input: PapicWindowInput): PapicWindowResult {
   if (Date.parse(`${startDate}T00:00:00Z`) < Date.parse(`${earliestCaptureDate(anchor)}T00:00:00Z`)) {
     return { ok: false, error: 'start_too_early' };
   }
-  const lastDay = lastPossibleEventDay(anchor, input.eventDatePrecision) ?? anchor;
+  const lastDay = papicLastDay(input) ?? anchor;
   return {
     ok: true,
     window: {
@@ -466,10 +468,12 @@ export function resolveStoredWindow(args: {
   eventDate: string | null | undefined;
   /** `events.event_date_precision`. */
   eventDatePrecision: string | null | undefined;
+  /** `events.event_end_date`. */
+  eventEndDate: string | null | undefined;
 }): StoredWindow {
   const { windowStart, windowEnd, eventDate, eventDatePrecision } = args;
   const firstDay = manilaDate(eventDate);
-  const lastDay = isValidDateStr(firstDay) ? lastPossibleEventDay(firstDay, eventDatePrecision) : null;
+  const lastDay = papicLastDay(args);
   const dayKnown = knownEventDay(firstDay, eventDatePrecision) !== null;
   if (windowStart && windowEnd) {
     // ⚠ THE END DAY IS RECOVERED, NEVER READ OFF `windowEnd`. A stored close
@@ -523,6 +527,16 @@ export function resolveStoredWindow(args: {
   return { startIso: null, endIso: null, dayKnown, days: 1, startDate: null, endDate: null };
 }
 
+/**
+ * The last day the cameras follow: the last day the event can still be, or its end date when that is later (a celebration
+ * over several days). `days` prices nothing — Papic is flat — so a longer window only lets the cameras shoot on.
+ */
+export function papicLastDay(e: { eventDate: string | null | undefined; eventDatePrecision: string | null | undefined; eventEndDate: string | null | undefined }): string | null {
+  const last = lastPossibleEventDay(manilaDate(e.eventDate), e.eventDatePrecision);
+  const end = manilaDate(e.eventEndDate);
+  return last && isValidDateStr(end) && end > last ? end : last;
+}
+
 /** The later of two closing instants, as it was written; an unreadable one does not count. */
 export function laterClose(a: string | null | undefined, b: string | null | undefined): string | null {
   const [am, bm] = [captureEndMs(a), captureEndMs(b)];
@@ -534,6 +548,7 @@ export function laterClose(a: string | null | undefined, b: string | null | unde
 export type PapicWindowEvent = {
   event_date?: string | null;
   event_date_precision?: string | null;
+  event_end_date?: string | null;
   papic_window_start?: string | null;
   papic_window_end?: string | null;
 };
@@ -562,6 +577,7 @@ export function seatWindowNow(
     windowEnd: event.papic_window_end,
     eventDate: event.event_date,
     eventDatePrecision: event.event_date_precision,
+    eventEndDate: event.event_end_date,
   });
   return {
     validFrom: validFrom && now.startDate && now.startDate < validFrom ? now.startDate : validFrom,

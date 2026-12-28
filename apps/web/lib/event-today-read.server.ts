@@ -473,6 +473,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     windowEnd: str('papic_window_end'),
     eventDate: str('event_date'),
     eventDatePrecision: str('event_date_precision'),
+    eventEndDate: str('event_end_date'),
   });
   const papicNow = papicGlance({
     permitted: canViewPapicCounts,

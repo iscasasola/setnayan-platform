@@ -17,6 +17,7 @@ import {
   PAPIC_CAPTURE_GRACE_HOURS,
   PAPIC_CAPTURE_MONTHS_BEFORE,
   earliestCaptureDate,
+  papicLastDay,
 } from '@/lib/papic-window';
 
 /**
@@ -45,6 +46,7 @@ export default function PapicWindowPicker({
   eventType,
   eventDate,
   eventDatePrecision,
+  eventEndDate,
   windowStart,
   windowEnd,
   windowIsSet,
@@ -59,6 +61,8 @@ export default function PapicWindowPicker({
   eventDate: string | null;
   /** `events.event_date_precision` — with only a month or a year the end is said as that, never as a day. */
   eventDatePrecision: string | null;
+  /** `events.event_end_date` — the last day of a celebration over several days. */
+  eventEndDate: string | null;
   windowStart: string | null;
   windowEnd: string | null;
   windowIsSet: boolean;
@@ -69,7 +73,8 @@ export default function PapicWindowPicker({
   const anchor = manilaDate(eventDate); // pinned end for non-travel
   // Only a month or a year picked: said as such, and no closing day or day count from it.
   const dayKnown = travel || knownEventDay(anchor, eventDatePrecision) !== null;
-  const eventDayWords = dayKnown ? anchor : eventDateWords(anchor, eventDatePrecision) || null;
+  const lastDay = papicLastDay({ eventDate, eventDatePrecision, eventEndDate });
+  const eventDayWords = dayKnown ? lastDay : eventDateWords(anchor, eventDatePrecision) || null;
 
   // Seed from the saved window, else from the AUTOMATIC one (owner 2026-10-13):
   // 6 months before the day, from midnight — `resolveStoredWindow`'s default,
@@ -90,12 +95,13 @@ export default function PapicWindowPicker({
   const [endDate, setEndDate] = useState(seedEndDate);
 
   // For non-travel the end is always the event day, regardless of the field.
-  const effectiveEnd = travel ? endDate : anchor ?? endDate;
+  const effectiveEnd = travel ? endDate : lastDay ?? endDate;
 
   const preview = resolvePapicWindow({
     eventType,
     eventDate,
     eventDatePrecision,
+    eventEndDate,
     startDate,
     startTime,
     endDate: effectiveEnd,
@@ -112,7 +118,7 @@ export default function PapicWindowPicker({
     ? preview.error === 'start_after_end'
       ? 'The end date is before the start date.'
       : preview.error === 'end_after_event_date'
-        ? `Capture has to cover your event day — start on or before ${eventDayWords ?? 'the event date'}.`
+        ? `Capture has to cover your event day — start on or before ${(dayKnown ? anchor : eventDayWords) ?? 'the event date'}.`
         : preview.error === 'missing_event_date'
           ? 'Set your event date first, then choose a window.'
           : // A start earlier than the cap. The generic fallback used to say

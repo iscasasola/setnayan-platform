@@ -31,7 +31,7 @@ const read = (rel: string) => stripComments(readFileSync(join(WEB, rel), 'utf8')
 const ms = (iso: string) => Date.parse(iso);
 
 const DAY = '2026-12-18';
-const NOW_ON = { earlyAllowed: true, eventDate: DAY, windowStart: null, windowEnd: null } as const;
+const NOW_ON = { earlyAllowed: true, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, windowStart: null, windowEnd: null } as const;
 
 test('X1 · "everyone, now" with no stored window closes with the day — the event day plus its twelve hours', () => {
   // Before the day and on it: open, exactly as the host asked.
@@ -44,7 +44,7 @@ test('X1 · "everyone, now" with no stored window closes with the day — the ev
   assert.equal(guestCaptureGate({ ...NOW_ON, nowMs: ms('2026-12-26T09:00:00+08:00') }).state, 'closed');
   // The end is the one such an event already has everywhere else — never a second number.
   const closes = ms(manilaCaptureCloseIso(DAY));
-  assert.equal(ms(resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: DAY }).endIso!), closes);
+  assert.equal(ms(resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null }).endIso!), closes);
   assert.equal(guestCaptureGate({ ...NOW_ON, nowMs: closes }).state, 'open');
   assert.equal(guestCaptureGate({ ...NOW_ON, nowMs: closes + 1 }).state, 'closed');
 });
@@ -53,11 +53,11 @@ test('X1 · a stored window still decides, and no date at all still fails open',
   const stored = { ...NOW_ON, windowEnd: '2026-12-21T11:59:59+08:00' };
   assert.equal(guestCaptureGate({ ...stored, nowMs: ms('2026-12-20T09:00:00+08:00') }).state, 'open', 'a longer stored window was cut to the event day');
   assert.equal(guestCaptureGate({ ...stored, nowMs: ms('2026-12-21T12:00:00+08:00') }).state, 'closed');
-  assert.equal(guestCaptureGate({ earlyAllowed: true, eventDate: null, windowEnd: null, nowMs: ms('2030-01-01T00:00:00+08:00') }).state, 'open');
+  assert.equal(guestCaptureGate({ earlyAllowed: true, eventDate: null, eventDatePrecision: 'day', eventEndDate: null, windowEnd: null, nowMs: ms('2030-01-01T00:00:00+08:00') }).state, 'open');
 });
 
 test('X1 · the host’s own card stops saying "open now" the day after', () => {
-  const dates = { eventDate: DAY, windowStart: null, windowEnd: null };
+  const dates = { eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, windowStart: null, windowEnd: null };
   assert.equal(papicGuestCamerasLine({ live: true, early: true }, dates, ms('2026-12-18T15:00:00+08:00')), 'Guests’ cameras are open now');
   assert.equal(papicGuestCamerasLine({ live: true, early: true }, dates, ms('2026-12-20T09:00:00+08:00')), 'Guests’ cameras have closed');
 });

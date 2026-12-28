@@ -73,7 +73,7 @@ export async function PapicCameraSettings({
   const { data: ev, error } = await supabase
     .from('events')
     .select(
-      'event_type, event_date, event_date_precision, papic_window_start, papic_window_end, papic_style, papic_on, date_mode, date_candidates, date_window_start, date_window_end, date_months, event_days',
+      'event_type, event_date, event_date_precision, event_end_date, papic_window_start, papic_window_end, papic_style, papic_on, date_mode, date_candidates, date_window_start, date_window_end, date_months, event_days',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -90,6 +90,7 @@ export async function PapicCameraSettings({
     windowEnd: (ev.papic_window_end as string | null) ?? null,
     eventDate: (ev.event_date as string | null) ?? null,
     eventDatePrecision: (ev.event_date_precision as string | null) ?? null,
+    eventEndDate: (ev.event_end_date as string | null) ?? null,
   });
   const windowState = win.startDate ? captureWindowState(win.startDate, win.endIso) : null;
   // The window's line under the counter (the approved controller: "● Open now · until 12 hours after your day").
@@ -136,6 +137,7 @@ export async function PapicCameraSettings({
                 eventType={(ev.event_type as string | null) ?? null}
                 eventDate={(ev.event_date as string | null) ?? null}
                 eventDatePrecision={(ev.event_date_precision as string | null) ?? null}
+                eventEndDate={(ev.event_end_date as string | null) ?? null}
                 windowStart={(ev.papic_window_start as string | null) ?? null}
                 windowEnd={(ev.papic_window_end as string | null) ?? null}
                 windowIsSet={!!(ev.papic_window_start && ev.papic_window_end)}

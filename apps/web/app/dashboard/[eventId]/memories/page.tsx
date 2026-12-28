@@ -113,7 +113,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
   const [eventRes, membershipRes, seesAll, count, iap] = await Promise.all([
     supabase
       .from('events')
-      .select('event_id, event_date, event_date_precision, papic_on, papic_window_start, papic_window_end, papic_uploads_open, venue_latitude, venue_longitude')
+      .select('event_id, event_date, event_date_precision, event_end_date, papic_on, papic_window_start, papic_window_end, papic_uploads_open, venue_latitude, venue_longitude')
       .eq('event_id', eventId)
       .maybeSingle(),
     supabase.from('event_members').select('member_type').eq('event_id', eventId).eq('user_id', user.id).maybeSingle(),
@@ -128,6 +128,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
     | {
         event_date: string | null;
         event_date_precision: string | null;
+        event_end_date: string | null;
         papic_on?: unknown;
         papic_window_start: string | null;
         papic_window_end: string | null;
@@ -166,7 +167,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
   managerRoleRead.catch(() => undefined);
 
   const win = ev
-    ? resolveStoredWindow({ windowStart: ev.papic_window_start, windowEnd: ev.papic_window_end, eventDate: ev.event_date, eventDatePrecision: ev.event_date_precision })
+    ? resolveStoredWindow({ windowStart: ev.papic_window_start, windowEnd: ev.papic_window_end, eventDate: ev.event_date, eventDatePrecision: ev.event_date_precision, eventEndDate: ev.event_end_date })
     : null;
   // 🍎 In the app — whether or not Apple sells there yet — the sheet names no web price and offers no web checkout
   // (Keep full resolution, the photo wall): `storeShell` OR the Apple gate, never only the gate (review 2026-10-24).

@@ -38,7 +38,7 @@ export async function PapicSelfHeal({ eventId }: { eventId: string }) {
   const supabase = await createClient();
   const { data: ev, error } = await supabase
     .from('events')
-    .select('event_id, event_date, event_date_precision, papic_window_start, papic_window_end')
+    .select('event_id, event_date, event_date_precision, event_end_date, papic_window_start, papic_window_end')
     .eq('event_id', eventId)
     .maybeSingle();
   if (error) logQueryError('PapicSelfHeal.event', error, { eventId }, 'graceful_degrade');
@@ -48,6 +48,7 @@ export async function PapicSelfHeal({ eventId }: { eventId: string }) {
     windowEnd: (ev.papic_window_end as string | null) ?? null,
     eventDate: (ev.event_date as string | null) ?? null,
     eventDatePrecision: (ev.event_date_precision as string | null) ?? null,
+    eventEndDate: (ev.event_end_date as string | null) ?? null,
   });
   const admin = createAdminClient();
   try {

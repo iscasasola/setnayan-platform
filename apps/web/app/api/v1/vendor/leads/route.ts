@@ -1,3 +1,4 @@
+import { apiEventDate } from '@/lib/event-date-words';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
   apiErrorResponse,
@@ -27,7 +28,7 @@ type InterestRow = {
   status: string | null;
 };
 
-type EventDateRow = { event_id: string; event_date: string | null };
+type EventDateRow = { event_id: string; event_date: string | null; event_date_precision: string | null };
 
 /**
  * GET /api/v1/vendor/leads?limit=&cursor=
@@ -42,6 +43,9 @@ type EventDateRow = { event_id: string; event_date: string | null };
  * phone) and the venue — those live inside the accepted chat thread, never in
  * the lead feed. event_id is an opaque correlation key (same value the bookings
  * feed uses), not PII.
+ *
+ * `event_date` is a day the hosts chose, or null while they have not. `event_month` ("2027-07") says how far the date is
+ * known either way.
  */
 export async function GET(req: Request) {
   const auth = await authenticateApiRequest(req);
@@ -97,14 +101,14 @@ export async function GET(req: Request) {
   }
 
   // Event DATE only — never venue (inquiry-stage disclosure).
-  const dateByEvent = new Map<string, string | null>();
+  const dateByEvent = new Map<string, EventDateRow>();
   if (eventIds.length > 0) {
     const { data: events } = await admin
       .from('events')
-      .select('event_id, event_date')
+      .select('event_id, event_date, event_date_precision')
       .in('event_id', eventIds);
     for (const e of (events ?? []) as EventDateRow[]) {
-      dateByEvent.set(e.event_id, e.event_date);
+      dateByEvent.set(e.event_id, e);
     }
   }
 
@@ -112,7 +116,7 @@ export async function GET(req: Request) {
     data: pageRows.map((r) => ({
       public_id: r.public_id,
       event_id: r.event_id,
-      event_date: dateByEvent.get(r.event_id) ?? null,
+      ...apiEventDate(dateByEvent.get(r.event_id)),
       inquiry_status: r.inquiry_status,
       pax: r.pax_current ?? r.pax_at_inquiry ?? null,
       requested_services: interestsByThread.get(r.thread_id) ?? [],

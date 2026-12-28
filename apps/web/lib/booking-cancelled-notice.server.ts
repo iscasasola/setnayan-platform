@@ -1,8 +1,8 @@
 import 'server-only';
+import { knownEventDay, onEventDate } from '@/lib/event-date-words';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
-import { MANILA_TZ } from '@/lib/manila-clock';
 import { emitNotification } from '@/lib/notification-emit';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 
@@ -28,24 +28,25 @@ export async function tellShopBookingCancelled(
   try {
     const [{ data: host }, { data: event }, { data: thread }, { data: shop }] = await Promise.all([
       admin.from('users').select('display_name').eq('user_id', hostUserId).maybeSingle(),
-      admin.from('events').select('display_name, event_date').eq('event_id', eventId).maybeSingle(),
+      admin.from('events').select('display_name, event_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
       admin.from('chat_threads').select('thread_id').eq('event_id', eventId).eq('vendor_profile_id', vendorProfileId).maybeSingle(),
       admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', vendorProfileId).maybeSingle(),
     ]);
     const userId = (shop as { user_id: string | null } | null)?.user_id;
     if (!userId) return;
-    const ev = event as { display_name: string; event_date: string | null } | null;
+    const ev = event as { display_name: string; event_date: string | null; event_date_precision: string | null } | null;
     const who = (host as { display_name: string | null } | null)?.display_name?.trim() || ev?.display_name || 'A host';
-    const day = ev?.event_date
-      ? ` on ${new Date(ev.event_date).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric', timeZone: MANILA_TZ })}`
-      : '';
+    const on = onEventDate(ev?.event_date, ev?.event_date_precision, 'en-PH');
+    const day = on ? ` ${on}` : '';
+    // Only a chosen day was held on the calendar, so only that day opens again.
+    const opens = knownEventDay(ev?.event_date, ev?.event_date_precision) ? ' and the date is open on your calendar again' : '';
     const what = packageName ? `booking of your ${packageName} package` : 'booking with you';
     const threadId = (thread as { thread_id: string } | null)?.thread_id;
     await emitNotification({
       userId,
       type: 'booking_cancelled',
       title: `${who} cancelled their ${what}`,
-      body: `${who} cancelled their ${what} for ${ev?.display_name ?? 'their event'}${day}. This happened before any payment was confirmed — your soft hold has been released and the date is open on your calendar again.`,
+      body: `${who} cancelled their ${what} for ${ev?.display_name ?? 'their event'}${day}. This happened before any payment was confirmed — your soft hold has been released${opens}.`,
       relatedUrl: threadId ? supplierChatHref(eventId, threadId) : '/vendor-dashboard',
       eventId,
     });

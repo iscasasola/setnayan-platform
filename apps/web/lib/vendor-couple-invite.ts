@@ -99,6 +99,7 @@ export type HostEvent = {
   event_id: string;
   display_name: string | null;
   event_date: string | null;
+  event_date_precision: string | null;
   is_primary: boolean;
 };
 
@@ -106,6 +107,7 @@ type EventStub = {
   event_id: string;
   display_name: string | null;
   event_date: string | null;
+  event_date_precision: string | null;
   is_primary: boolean;
   archived: boolean;
 };
@@ -139,13 +141,13 @@ export async function readHostEvents(
 ): Promise<HostEvent[] | null> {
   const { data: memberRows, error: memberError } = await client
     .from('event_members')
-    .select('event_id, events:event_id(event_id, display_name, event_date, is_primary, archived)')
+    .select('event_id, events:event_id(event_id, display_name, event_date, event_date_precision, is_primary, archived)')
     .eq('user_id', userId)
     .eq('member_type', 'couple');
 
   const { data: modRows, error: modError } = await client
     .from('event_moderators')
-    .select('event_id, events:event_id(event_id, display_name, event_date, is_primary, archived)')
+    .select('event_id, events:event_id(event_id, display_name, event_date, event_date_precision, is_primary, archived)')
     .eq('user_id', userId)
     .is('removed_at', null)
     .not('accepted_at', 'is', null)
@@ -176,6 +178,7 @@ export async function readHostEvents(
       event_id: e.event_id,
       display_name: e.display_name,
       event_date: e.event_date,
+      event_date_precision: e.event_date_precision ?? null,
       is_primary: e.is_primary,
     }));
 }

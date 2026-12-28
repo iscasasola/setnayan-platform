@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { getCurrentUser } from '@/lib/auth';
 import { ReadFailedBody } from '../../../_components/set-two/read-failed';
 import { PartPage } from '../../../_components/set-two/parts';
@@ -159,6 +160,8 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         .eq('state', 'waiting')
         .order('created_at', { ascending: true }),
       supabase.rpc('get_vendor_event_brief', { p_event_id: eventId }),
+      // How far the brief's date is known; the brief itself says only the stored day.
+      createAdminClient().from('events').select('event_date_precision').eq('event_id', eventId).maybeSingle(),
     ]),
   ]);
 
@@ -317,7 +320,9 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
   //
   // ⚠ A REFUSED READ OF ITS OWN WAITING PHOTOS IS SAID ON THE BOARD (`mine = null`) — drawn as "none sent", the
   // supplier would send the same photo twice and never know the first was waiting.
-  const [mineRes, briefRes] = settledValue(suggestionsRead);
+  const [mineRes, briefRes, precisionRes] = settledValue(suggestionsRead);
+  if (precisionRes.error) logQueryError('vendorMoodBoard.datePrecision', precisionRes.error, { eventId }, 'graceful_degrade');
+  const datePrecision = (precisionRes.data as { event_date_precision: string | null } | null)?.event_date_precision ?? null;
   if (mineRes.error) logQueryError('vendorMoodBoard.suggestions', mineRes.error, { eventId }, 'graceful_degrade');
   const mine: SupplierSuggestion[] | null = mineRes.error
     ? null
@@ -328,9 +333,9 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
   const briefEvent = (briefRes.data as { event?: { event_date?: string | null; venue_name?: string | null; region?: string | null } } | null)?.event ?? null;
   const eventLine =
     [
-      briefEvent?.event_date
-        ? new Date(briefEvent.event_date).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })
-        : null,
+      knownEventDay(briefEvent?.event_date, datePrecision)
+        ? new Date(briefEvent!.event_date!).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })
+        : eventDateWords(briefEvent?.event_date, datePrecision) || null,
       briefEvent?.venue_name ?? briefEvent?.region ?? null,
     ]
       .filter(Boolean)

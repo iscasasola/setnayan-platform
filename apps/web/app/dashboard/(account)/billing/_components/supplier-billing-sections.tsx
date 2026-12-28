@@ -1,3 +1,4 @@
+import { partDateWords } from '@/lib/format-date';
 import type { ReactNode } from 'react';
 import { InfoTip } from '@/app/_components/info-tip';
 import { formatPhp } from '@/lib/orders';
@@ -124,7 +125,7 @@ export function SupplierBillingSections({
                   title={g.client ?? 'A client'}
                   sub={
                     <>
-                      {[g.eventDate ? manilaDay(g.eventDate) : null, g.gift].filter(Boolean).join(' · ')} ·{' '}
+                      {[g.eventDate ? (partDateWords(g.eventDate, 'short') ?? manilaDay(g.eventDate)) : null, g.gift].filter(Boolean).join(' · ')} ·{' '}
                       <span className={g.state === 'given' ? ok : g.state === 'refunded' ? wine : ''}>{g.state}</span>
                       {g.state === 'held' ? ' · until they accept the quote' : g.state === 'refunded' ? ' · back in your stock' : ''}
                       {g.fromBadgeReward ? ' · your badge reward' : ''}

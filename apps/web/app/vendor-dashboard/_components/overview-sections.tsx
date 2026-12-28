@@ -30,6 +30,7 @@ import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
 import { AskGiftLine, AskPriceLine, AskPriceSeen } from '@/app/_components/ask-facts-lines';
 import type { AskFacts } from '@/lib/ask-facts';
+import { BookedDayNotSetLine } from '@/app/_components/booked-day-not-set-line';
 import { reviewTemper, CLOSED_WINDOW_GRACE_DAYS } from '@/lib/answers-desk';
 import { VENDOR_REPLY_MAX_CHARS } from '@/lib/reviews';
 import { APPOINTMENT_KIND_LABEL } from '@/lib/appointments';
@@ -785,6 +786,7 @@ export function LockRequestBody({
       {/* ⚠ ABOVE THE BUTTON. A fee named after the press is a receipt. */}
       <BookingFeeNotice disclosure={feeForecast} />
       {askFacts ? <AskGiftLine basis={askFacts.giftBasis} /> : null}
+      <BookedDayNotSetLine names={askFacts?.dayNotSet} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <NotThroughForm action={agreeLock}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />

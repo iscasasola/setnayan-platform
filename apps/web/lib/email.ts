@@ -173,7 +173,8 @@ export type VendorInviteEmailArgs = {
   businessName: string;
   coupleDisplayName: string;
   serviceCategory: string;
-  eventDate: string | null;
+  /** Inside the sentence, with its small word: "on July 18, 2027" · "in July 2027"; null = no date. */
+  onDate: string | null;
   claimUrl: string;
   /** The event's own word (EventWords.eventWord) — 'wedding', 'birthday',
    *  'wake'… A supplier invited to a birthday is never told "their wedding". */
@@ -183,16 +184,9 @@ export type VendorInviteEmailArgs = {
 export async function sendVendorInviteEmail(
   args: VendorInviteEmailArgs,
 ): Promise<SendEmailResult> {
-  const dateLine = args.eventDate
-    ? new Date(args.eventDate).toLocaleDateString('en-PH', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : null;
   const eventWord = args.eventWord?.trim() || 'wedding';
-  const planning = dateLine
-    ? `${args.coupleDisplayName} is planning their ${eventWord} on ${dateLine} using Setnayan`
+  const planning = args.onDate
+    ? `${args.coupleDisplayName} is planning their ${eventWord} ${args.onDate} using Setnayan`
     : `${args.coupleDisplayName} is planning their upcoming ${eventWord} using Setnayan`;
 
   return sendEmail({

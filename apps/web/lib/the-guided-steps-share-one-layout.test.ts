@@ -381,7 +381,7 @@ test('(13) Reply by: one date line, the date in the field, one date format', () 
   assert.match(part, /value=\{value \|\| fallback \|\| ''\}/, 'the field is empty while a date is in force');
   assert.match(part, /toLocaleDateString\('en-US', \{\s*day: 'numeric',\s*month: 'long',/, 'not the Maker’s one date format');
   // Both RSVP panels (Details' settings and the RSVP stage) are handed the default the field shows.
-  assert.equal((read('app/dashboard/[eventId]/launch/page.tsx').match(/replyByFallback=\{resolveReplyBy\(\{ deadline: null, eventDate: printEvent\.event_date \}\)\?\.date \?\? null\}/g) ?? []).length, 2);
+  assert.equal((read('app/dashboard/[eventId]/launch/page.tsx').match(/replyByFallback=\{resolveReplyBy\(\{ deadline: null, eventDate: knownEventDay\(printEvent\.event_date, printEvent\.event_date_precision\) \}\)\?\.date \?\? null\}/g) ?? []).length, 2);
 });
 
 test('(14) the March has no caption in the step; the cover has no "made once" line; the cover’s dropdown says the step’s word', () => {

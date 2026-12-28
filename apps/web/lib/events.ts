@@ -37,6 +37,8 @@ export type EventRow = {
    * floor already uses.
    */
   event_end_date?: string | null;
+  /** How much of `event_date` the hosts chose — a month or a year is stored as its first day (lib/event-date-words.ts). */
+  event_date_precision?: string | null;
   is_primary: boolean;
   archived: boolean;
   venue_name: string | null;
@@ -289,7 +291,7 @@ export async function readYoursEventIds(
 
 /** What a shelf card draws. One list: the hosts' embed and the invited rows' server read below ask the same. */
 const SHELF_EVENT_COLUMNS = [
-  'event_id, public_id, event_type, display_name, event_date, event_end_date, is_primary, archived',
+  'event_id, public_id, event_type, display_name, event_date, event_date_precision, event_end_date, is_primary, archived',
   'venue_name, venue_address, monogram_text, monogram_color, monogram_frame_key, monogram_font_key, monogram_style',
   'monogram_custom_svg, monogram_uploaded_svg, concierge_status, created_at, date_candidates, date_window_start, slug',
 ].join(', ');

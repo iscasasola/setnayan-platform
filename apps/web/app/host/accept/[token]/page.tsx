@@ -1,3 +1,4 @@
+import { eventDateWords } from '@/lib/event-date-words';
 import { getCurrentUser } from '@/lib/auth';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -100,7 +101,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
   const [{ data: eventRow }, { data: inviterRow }] = await Promise.all([
     admin
       .from('events')
-      .select('display_name, event_date')
+      .select('display_name, event_date, event_date_precision')
       .eq('event_id', invite.event_id)
       .maybeSingle(),
     invite.invited_by_user_id
@@ -136,7 +137,8 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
   const eventName =
     (eventRow as { display_name?: string | null } | null)?.display_name ??
     `${articleFor(w.eventWord)} ${w.eventWord}`;
-  const eventDate = (eventRow as { event_date?: string | null } | null)?.event_date ?? null;
+  const dated = eventRow as { event_date?: string | null; event_date_precision?: string | null } | null;
+  const eventDate = eventDateWords(dated?.event_date, dated?.event_date_precision, 'en-PH') || null;
   // "Wedding date:" · "Wake date:" · "Birthday date:" — only the article-less
   // first letter is capitalised, matching the guest tree's own convention.
   const dateLabel = `${w.eventWord.charAt(0).toUpperCase()}${w.eventWord.slice(1)} date`;
@@ -217,7 +219,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
             </span>
             {invite.display_label ? ` · ${invite.display_label}` : ''}
             {eventDate
-              ? ` · ${new Date(eventDate).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })}`
+              ? ` · ${eventDate}`
               : ''}
             . Sign in or create a free account to accept — we&apos;ll send you straight to
             the event dashboard once you&apos;re in.
@@ -311,11 +313,7 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
       }
       meta={
         eventDate
-          ? `${dateLabel}: ${new Date(eventDate).toLocaleDateString('en-PH', {
-              month: 'long',
-              day: 'numeric',
-              year: 'numeric',
-            })}`
+          ? `${dateLabel}: ${eventDate}`
           : undefined
       }
     >

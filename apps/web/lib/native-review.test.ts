@@ -102,7 +102,7 @@ test('2 · only My Home and the supplier Bookings ask for a rating', () => {
 test('3 · the host’s "successful" is isFinishedEvent + manilaTodayISO, never a re-computed date', () => {
   const src = code(HOST);
   assert.match(src, /import \{ isFinishedEvent, manilaTodayISO \} from '@\/lib\/event-board';/);
-  assert.match(src, /isFinishedEvent\(\{ event_date: e\.event_date, event_end_date: e\.event_end_date, archived: false \}, todayISO\)/);
+  assert.match(src, /isFinishedEvent\(\{ event_date: e\.event_date, event_end_date: e\.event_end_date, event_date_precision: e\.event_date_precision, archived: false \}, todayISO\)/);
   assert.match(src, /pickFinishedEventToRate\(events, manilaTodayISO\(\), ratingAlreadyAsked\)/);
   assert.doesNotMatch(src, /[<>]=?\s*todayISO|todayISO\s*[<>]|\.slice\(0,\s*10\)|toLocaleDateString|new Date\(/, 'the host check re-computes the date');
   assert.match(src, /e\.member_type === 'couple'/, 'a guest or helper may be asked');

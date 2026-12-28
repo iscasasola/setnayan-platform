@@ -101,9 +101,9 @@ test('the instants this round met go through the one Manila clock', () => {
   const authoring = code(`${EVENT}/website/editor/_components/authoring-panels.tsx`);
   assert.equal((authoring.match(/dateStyle: 'long', timeZone: MANILA_TZ/g) ?? []).length, 2);
   for (const f of [`${EVENT}/seating/caterer/route.ts`, `${EVENT}/seating/print/route.ts`]) {
-    const calls = formatterCalls(code(f)).filter((c) => /month: 'long'/.test(c));
-    assert.equal(calls.length, 2, f);
-    for (const c of calls) assert.match(c, /timeZone: MANILA_TZ/, f);
+    // The two seating files say the event's date with the guest list's own function, which reads the calendar day in UTC.
+    assert.deepEqual(formatterCalls(code(f)).filter((c) => /month: 'long'/.test(c)), [], `${f} words the date by itself`);
+    assert.equal((code(f).match(/registryDate\(event\.event_date as string \| null, event\.event_date_precision as string \| null\)/g) ?? []).length >= 2, true, f);
   }
 });
 

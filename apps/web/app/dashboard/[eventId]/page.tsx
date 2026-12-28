@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { type PapicOutcomes } from './studio/papic/_components/papic-outcome-banners';
 import { withDisplayNames } from '@/lib/table-auto-name';
@@ -43,7 +44,6 @@ import { addOnOfferedForEvent } from '@/lib/add-on-event-scope';
 import { isStoreShellHiddenAddon } from '@/lib/store-shell';
 import { isChineseWedding } from '@/lib/chinese-wedding';
 import { loadAfterSummary, type AfterSummary } from '@/lib/after-summary';
-import { formatEventDate } from '@/lib/events';
 import { homeCoverWords } from '@/lib/home-cover-words';
 import { readForTags } from '@/lib/event-for-tag.server';
 import { eventNoun } from '@/lib/event-noun';
@@ -613,11 +613,14 @@ export default async function EventHomePage({
   // 📷 Papic on the event day (owner 22 Oct 2026) — the console draws Your services' OWN Papic entry,
   // so the day and the plan Home can never say two things about one pool. None in the store shell.
   const dayPapicSvc = homeServiceRowAll.find((s) => s.key === 'papic');
+  // 📅 The day the hosts chose; null while only a month or a year is picked (nothing is counted from its first day).
+  const knownDay = knownEventDay(event.event_date as string | null, event.event_date_precision as string | null);
   // The cover's words — the ONE function the event layout also hands the loading screen.
   const homeFor = await homeForRead;
   const homeCover0 = homeCoverWords({
     event_type: (event.event_type as string | null) ?? null,
     event_date: (event.event_date as string | null) ?? null,
+    event_date_precision: (event.event_date_precision as string | null) ?? null,
     display_name: (event as { display_name?: string | null }).display_name ?? null,
     for_tag: homeFor,
   });
@@ -659,7 +662,7 @@ export default async function EventHomePage({
       <DateChangeDoorway eventId={eventId} read={dateChange} />
       {/* "EVENT DAY SOON" was rendering for a full day AFTER the celebration — its own window is T-3d..T+1d and it
           never asked whether the day had been and gone. It is TOLD, from the one resolver. */}
-      <EventDayPrepCta eventId={eventId} eventDate={event.event_date} finished={afterActive} />
+      <EventDayPrepCta eventId={eventId} eventDate={knownDay} finished={afterActive} />
     </>
   );
   /*
@@ -933,13 +936,13 @@ export default async function EventHomePage({
                 number line and the one list — its asks are rows, and on the day Go live and Open the video booth are
                 rows of it (answer 5), so the console no longer draws the asks as lines or Your services below. */}
             {homeFirstScreen}
-            <AutoPreloadOnEventDay eventId={eventId} eventDate={event.event_date} finished={afterActive} />
+            <AutoPreloadOnEventDay eventId={eventId} eventDate={knownDay} finished={afterActive} />
             {/* 📶 READY FOR NO SIGNAL — Home › Today, the event day only (EV3, owner 2026-10-28, DECISION_LOG "OFFLINE
                 SAVING IS ALWAYS ON"). Every count is what this render READ: a refused read says "Couldn’t read", never ✓. */}
             <ReadyForNoSignal
               viewer={user.id}
               eventId={eventId}
-              eventDate={event.event_date as string | null}
+              eventDate={knownDay}
               eventEndDate={(event as { event_end_date?: string | null }).event_end_date ?? null}
               checkin={doorCrew}
               host={viewerMemberType === 'couple'}
@@ -1057,12 +1060,12 @@ export default async function EventHomePage({
             {todayAsks}
             {/* 🔔 Today's own top slot — the layout's stands down on Today (`event-notice-top.tsx`). No band here. */}
             <TodayNoticeTop className="mb-4 tab:mb-0" />
-            <AutoPreloadOnEventDay eventId={eventId} eventDate={event.event_date} finished={afterActive} />
+            <AutoPreloadOnEventDay eventId={eventId} eventDate={knownDay} finished={afterActive} />
             <FinishedEventSummary
               eventId={eventId}
               noun={eventNoun(event.event_type as string | null)}
               dateLabel={
-                event.event_date ? formatEventDate(event.event_date as string) || null : null
+                eventDateWords(event.event_date as string | null, event.event_date_precision as string | null) || null
               }
               slug={(event as { slug?: string | null }).slug ?? null}
               summary={afterSummary}
@@ -1121,7 +1124,7 @@ export default async function EventHomePage({
          *  (day-of · after the day) — never here. */
         <>
           {afterActive ? todayAsks : null}
-          <AutoPreloadOnEventDay eventId={eventId} eventDate={event.event_date} finished={afterActive} />
+          <AutoPreloadOnEventDay eventId={eventId} eventDate={knownDay} finished={afterActive} />
           {homeFirstScreen}
         </>
       )}

@@ -1,3 +1,5 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
+
 /**
  * invitation-words-draft — the couple's note to their guests, started for them.
  *
@@ -45,6 +47,8 @@ export type InvitationWordsInput = {
   displayName: string | null;
   /** ISO date, or null when it is not settled. */
   eventDate: string | null;
+  /** `events.event_date_precision`; not given = the day itself. */
+  datePrecision?: string | null;
   /** Where it happens, or null. */
   venueName: string | null;
   /** The type's own word for the occasion ('celebration' / 'gathering'). */
@@ -88,7 +92,9 @@ export function invitationWordsDraft(input: InvitationWordsInput): string | null
 
   const names = clean(input.displayName);
   const venue = clean(input.venueName);
-  const date = readableDate(input.eventDate);
+  // Only a month or a year picked: "July 2027" · "2027", never the first day it is stored as.
+  const day = knownEventDay(input.eventDate, input.datePrecision);
+  const date = day ? readableDate(day) : eventDateWords(input.eventDate, input.datePrecision) || null;
   const occasion = clean(input.occasionNoun) || 'celebration';
 
   // Nothing known ⇒ nothing offered. A draft made of placeholders is worse

@@ -44,6 +44,7 @@ export type AddToEventOption = {
   /** 'wedding' | 'celebration' … — the profile's OWN word, never invented here */
   kindWord: string;
   dateISO: string | null;
+  datePrecision?: string | null;
   /** where pressing it goes: this service, inside that celebration */
   href: string;
 };
@@ -125,6 +126,7 @@ export const resolveAddToEvent = cache(
         eventId: e.event_id,
         title: e.display_name,
         eventDate: e.event_date,
+        eventDatePrecision: e.event_date_precision ?? null,
         eventEndDate: e.event_end_date ?? null,
         archived: e.archived,
         memberType: e.member_type,
@@ -143,6 +145,7 @@ export const resolveAddToEvent = cache(
           // the neutral one rather than to a guessed label.
           kindWord: e.profile?.terminology?.eventWord ?? 'event',
           dateISO: e.eventDate,
+          datePrecision: e.eventDatePrecision ?? null,
           // The same order as the studio rail (`lib/studio-rail.ts`): a free tool's own room (`eventHref`, e.g. the
           // marketplace → that event's Suppliers desk), then the add-on, then the event itself — so every row lands
           // where the service lives (final check A1-045).

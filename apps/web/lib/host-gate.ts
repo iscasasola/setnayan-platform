@@ -30,6 +30,7 @@ import {
   limitedHelperRefusalWith,
   ownSeatLevelReader,
   refuseLimitedHelperWith,
+  supplierProposesRefusal,
   type LimitedHelperRpcClient,
   type OwnSeatClient,
 } from '@/lib/limited-helper-gate';
@@ -200,6 +201,24 @@ export async function mayLookAtPart(eventId: string, part: DelegateArea): Promis
 /** May the signed-in person change this part of the event? A read that failed does not open it. */
 export async function mayChangePart(eventId: string, part: DelegateArea): Promise<boolean> {
   return (await partLevel(eventId, part)) === 'edit';
+}
+
+/**
+ * May somebody who does not host this event put a shop on its suppliers list? A helper the hosts gave Edit on the
+ * suppliers may. A supplier may not, whatever seat they were let in on, their own shop included. `say` is what the person
+ * reads; null = they have no seat here at all. A check that did not answer is a no.
+ */
+export async function mayAddToSuppliers(eventId: string, userId: string): Promise<{ may: true } | { may: false; say: string | null }> {
+  const refusal = await limitedHelperRefusal(eventId, 'vendors');
+  if (refusal) return { may: false, say: refusal };
+  if (!(await mayChangePart(eventId, 'vendors'))) return { may: false, say: null };
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const { data, error } = await createAdminClient().rpc('seat_is_a_suppliers', { p_event_id: eventId, p_user_id: userId });
+  if (error) {
+    logQueryError('host-gate/seat_is_a_suppliers', error, { event_id: eventId });
+    return { may: false, say: LIMITED_HELPER_CHECK_FAILED };
+  }
+  return data === false ? { may: true } : { may: false, say: supplierProposesRefusal('vendors') };
 }
 
 /**

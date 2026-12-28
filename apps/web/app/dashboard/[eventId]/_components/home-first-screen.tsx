@@ -34,6 +34,7 @@ import { seePhotosWord } from '@/lib/papic-glance';
 import type { PoolRung } from '@/lib/papic-pool-rungs';
 import { SWITCH_ON_LABEL, type SwitchOnNeed } from '@/lib/event-needs';
 import { switchOnNeed } from '../switch-on-actions';
+import { BuyDoor } from './closed-controls';
 
 /** 📷 What Home hands Papic's card: its head switch, and the camera settings it opens under itself (owner 2026-10-26). */
 export type PapicCardInput = {
@@ -453,7 +454,7 @@ export function YourServices({
               row
             );
           }
-          return (
+          const tile = (
             <Link key={svc.key} href={serviceHref(svc.key, eventId, svc.status)} data-home-service={svc.key} className="home-tile">
               <span className="home-t">
                 <Icon aria-hidden strokeWidth={1.9} />
@@ -464,9 +465,12 @@ export function YourServices({
               <span className="block truncate text-[12.5px] text-ink/60">{svc.status}</span>
             </Link>
           );
+          // Setnayan AI not switched on opens Event services: a door to buy.
+          return svc.key === 'ai' && svc.status !== aiStatus(true) ? <BuyDoor key={svc.key}>{tile}</BuyDoor> : tile;
         })}
         {/* 🛒 Event services — the LAST row, tagged New (v5 drawing `12-today-proposed`: "one new row at the end"). */}
         {eventServices ? (
+          <BuyDoor>
           <ServiceGlanceRow
             href={routes.dashboard.eventServices(eventId)}
             name="Event services"
@@ -479,6 +483,7 @@ export function YourServices({
             meterLabel=""
             marker={{ 'data-home-service': 'event-services' }}
           />
+          </BuyDoor>
         ) : null}
       </div>
     </nav>

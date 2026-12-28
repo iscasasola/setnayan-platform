@@ -121,7 +121,7 @@ import {
   forecastForBooking,
   resolveBookingFeeStanding,
 } from '@/lib/booking-fee-disclosure.server';
-import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockDeclineNotice } from '@/lib/lock-answer-notice';
+import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockAnswerFor, lockDeclineNotice } from '@/lib/lock-answer-notice';
 import { parseThreadView } from '@/lib/thread-view';
 import { VendorPaymentLive } from './_components/vendor-payment-live';
 import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-flag';
@@ -179,7 +179,7 @@ import { PickedHeadLine } from '@/app/_components/picked/picked-head-line';
 import { BlockerChangeRow } from '@/app/_components/chat/blocker-change-row';
 import { LockAnswerLine, LockRequestAnswer } from '../../clients/[eventId]/_components/booking-ask-panel';
 import { readAskFacts } from '@/lib/agree-gifts.server';
-import { agreeGiftOutcomeLine } from '@/lib/agree-gifts';
+import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { readThreadDayAnswer } from '@/lib/thread-day-answer.server';
 import { threadDayIsOpen, type ThreadDayAnswer } from '@/lib/thread-day-answer';
 import { manilaDate } from '@/lib/vendor-schedule';
@@ -342,7 +342,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // with the Agree button still sitting on the card: a failure that looks
   // exactly like a dead button.
   const lockCompeting = Number.parseInt(sp?.lock_agree ? (sp?.competing ?? '') : '', 10);
-  const lockAnswer =
+  const lockAnswerRead =
     lockAgreeNotice(sp?.lock_agree, {
       competing: Number.isFinite(lockCompeting) ? lockCompeting : null,
       feeHeld: lockAgreeFeeHeld(sp?.fee),
@@ -1445,6 +1445,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // the tool panels below can use them. Before a quote is out, the composer's
   // 🧾 is "Send a quote" (#build-quote) and "Send a deal" is not offered.
   const canAnswer = await canAnswerRead;
+  // The same people change how the shop is paid and buy its gifts, so nobody else gets a door the server would refuse.
+  const lockAnswer = lockAnswerFor(lockAnswerRead, canAnswer);
+  const payoutDoor: PayoutReadiness = canAnswer ? payoutReadiness : 'unreadable';
+  const askGiftBasis = agreeGiftBasisFor(askFacts?.giftBasis ?? null, canAnswer);
   const dealEntry = dealEntryFor({
     side: 'vendor',
     hasQuote: threadHasQuote({ stage: railStage, liveQuoteTotalPhp }),
@@ -1631,7 +1635,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         <LockRequestAnswer
           eventVendorId={lockHandshake.eventVendorId}
           expiresAt={lockHandshake.expiresAt}
-          payoutReadiness={payoutReadiness}
+          payoutReadiness={payoutDoor}
           feeForecast={chatFeeForecast}
           returnTo={supplierThreadPageHref(threadId)}
           agreeLock={vendorAgreeToLock}
@@ -1640,7 +1644,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldAskService}
           askedPackage={askedPackage}
-          giftBasis={askFacts?.giftBasis ?? null}
+          giftBasis={askGiftBasis}
           askTotalPhp={askFacts?.totalPhp ?? null}
         />
       ) : null,
@@ -1724,7 +1728,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               layout="blocker"
               eventVendorId={lockHandshake.eventVendorId}
               expiresAt={lockHandshake.expiresAt}
-              payoutReadiness={payoutReadiness}
+              payoutReadiness={payoutDoor}
               feeForecast={chatFeeForecast}
               returnTo={supplierThreadPageHref(threadId)}
               agreeLock={vendorAgreeToLock}
@@ -1733,7 +1737,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               waitlistAsk={vendorWaitlistTheAsk}
               heldService={heldAskService}
               askedPackage={askedPackage}
-              giftBasis={askFacts?.giftBasis ?? null}
+              giftBasis={askGiftBasis}
               askTotalPhp={askFacts?.totalPhp ?? null}
             />
           </>
@@ -2618,7 +2622,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             /* The receipt the couple attached, signed through the scoped
                private signer — see the prop in chat-message-stream.tsx. */
             paymentProofUrl={bookedMoney.deposit?.proofUrl ?? null}
-            payoutReadiness={payoutReadiness}
+            payoutReadiness={payoutDoor}
             theirLastReadAt={receipts.theirLastReadAt}
             fileExpiry={{
               eventDate: event?.event_date ?? null,

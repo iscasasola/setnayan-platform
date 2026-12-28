@@ -23,6 +23,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, RotateCcw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { useFirstMessageClosed } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { haptic } from '@/lib/haptics';
 import {
   contactShortlistVendor,
@@ -68,6 +69,9 @@ export function ContactShortlistVendorButton({
   errorClassName?: string;
 }) {
   const router = useRouter();
+  const closed = useFirstMessageClosed();
+  // A booked shop's chat may be there already; opening it is not a first message.
+  const notYours = openOnly ? null : closed;
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   // A fault the couple can try again (not a refusal that stays true).
@@ -109,7 +113,7 @@ export function ContactShortlistVendorButton({
       <button
         type="button"
         onClick={contact}
-        disabled={pending}
+        disabled={pending || notYours != null}
         aria-label={ariaLabel}
         className={className}
       >
@@ -117,6 +121,7 @@ export function ContactShortlistVendorButton({
         <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden />
         <span className="lbl">{pending ? pendingLabel : label}</span>
       </button>
+      {notYours ? <p className="mt-1 text-xs text-ink/70" data-first-message-closed="">{notYours}</p> : null}
       {err ? (
         <p className={errorClassName}>
           {err}

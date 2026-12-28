@@ -99,6 +99,9 @@ export function supplierProposesRefusal(area: DelegateArea | null): string {
     : 'Changes to this event are the host’s and the coordinator’s. Ask them from your client page.';
 }
 
+/** A supplier's first message goes out in the hosts' name; a chat that is open is written in as before. */
+export const ONLY_HOSTS_WRITE_FIRST = 'Only the hosts can send a supplier the first message.';
+
 /** The access check itself did not happen (network, 5xx). Retryable — never read as "allowed". */
 export const LIMITED_HELPER_CHECK_FAILED = 'We could not confirm your access just now. Please try again.';
 

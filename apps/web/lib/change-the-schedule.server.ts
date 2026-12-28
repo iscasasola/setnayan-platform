@@ -173,6 +173,7 @@ export async function changeTheSchedule(
     if (error) {
       const locked = lockedShopOf(error);
       if (locked) return { ok: false, error: error.message, locked };
+      if (error.code === '42501') return { ok: false, error: 'Only the hosts and the coordinator can skip a part of the day.' };
       logQueryError('changeTheSchedule.skip', error, { eventId }, 'graceful_degrade');
       return { ok: false, error: 'Nothing changed — try again.' };
     }

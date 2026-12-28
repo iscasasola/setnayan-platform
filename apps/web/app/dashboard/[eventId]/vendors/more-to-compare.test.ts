@@ -85,7 +85,7 @@ test('the Find words say supplier, never vendor', () => {
     findCountWords({ items: [], availability: 'unknown' as never, days: [], more: false }),
     addYourselfWords(''),
     addYourselfWords('Rosas'),
-    ...[...GRID.matchAll(/'([^']*)'|`([^`]*)`|>([^<>{}]+)</g)].map((m) => m[1] ?? m[2] ?? m[3] ?? ''),
+    ...[...GRID.replace("useClosedReason('vendors')", '').matchAll(/'([^']*)'|`([^`]*)`|>([^<>{}]+)</g)].map((m) => m[1] ?? m[2] ?? m[3] ?? ''),
   ];
   for (const s of said) assert.ok(!/\bvendor/i.test(s) || /vendor_profile_id/.test(s), `"${s}" says vendor`);
 });

@@ -29,6 +29,7 @@
  * plan or "no payments". When the page's own figures for this supplier change
  * (a payment was just recorded) it asks again.
  */
+import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { useCallback, useContext, useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCw } from 'lucide-react';
@@ -83,6 +84,7 @@ export function PaySheet({
     else setState({ kind: 'failed' });
   }, [eventId, vendorId, vendorName, standIn]);
 
+  const isHost = useIsHost();
   useEffect(() => {
     void load();
   }, [load, version]);
@@ -176,7 +178,7 @@ export function PaySheet({
               state.data.step.amountCentavos === null &&
               !state.data.step.resend ? null : (
                 <p className="text-sn-base font-medium leading-snug text-ink empty:hidden" data-pay-step={state.data.step.kind}>
-                  {moneyStepLine(state.data.step, 'couple', vendorName, { planShown: state.data.scheduleSource === 'plan' })}
+                  {moneyStepLine(state.data.step, 'couple', vendorName, { planShown: state.data.scheduleSource === 'plan', records: isHost })}
                 </p>
               )}
               <DepositReservation

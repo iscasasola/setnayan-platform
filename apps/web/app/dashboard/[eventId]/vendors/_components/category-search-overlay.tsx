@@ -45,6 +45,7 @@ import { Chips } from '@/app/_components/chips';
 import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { findNoneListedWords } from '@/lib/explore-info-copy';
+import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 const CSS = `
 /* 2026-10-12 look sweep — every colour is a FLIPPING token (html.dark turns them), no hand-typed hex or white: the page ground
@@ -658,13 +659,15 @@ export function CategorySearchOverlay({
               Your date is close, so {label.toLowerCase()} suppliers who book
               last-minute appear with Setnayan AI on.
             </p>
-            <ActionButton
-              tone="brand"
-              main
-              icon={Sparkles}
-              label="Unlock with Setnayan AI"
-              href={routes.dashboard.eventServices(eventId, 'ai')}
-            />
+            <BuyDoor>
+              <ActionButton
+                tone="brand"
+                main
+                icon={Sparkles}
+                label="Unlock with Setnayan AI"
+                href={routes.dashboard.eventServices(eventId, 'ai')}
+              />
+            </BuyDoor>
           </div>
         ) : results.length === 0 && nobodyFree ? (
           // 2026-11-13 "we only show what fits": the date hide emptied the list — say WHO is missing and WHY.

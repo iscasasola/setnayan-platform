@@ -373,7 +373,7 @@ test('both chat cards MOUNT the existing controls on a booked quote', () => {
   assert.ok(block.length > 0, 'the money step block is gone');
   const end = block.indexOf('</>');
   const money = block.slice(0, end);
-  assert.match(money, /moneyStepLine\(bookedStep, viewerRole, counterpartyLabel\)/);
+  assert.match(money, /moneyStepLine\(bookedStep, viewerRole, counterpartyLabel, \{ records: isHost \}\)/);
   assert.match(money, /<DepositReservation \{\.\.\.couplePay\} step=\{bookedStep\} compact \/>/);
   assert.match(money, /<NotThroughForm action=\{supplierReplyActions\.confirmPayment\}>/);
   assert.match(money, /name="payment_id" value=\{supplierFirstPaymentRowId\}/);

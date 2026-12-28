@@ -475,12 +475,14 @@ test('10b · every dashboard asker names only columns the one read carries — o
   const carried = new Set<string>(DASHBOARD_ROW_CARRIES);
   const sites = callSites().filter(({ file }) => file.startsWith('app/dashboard/') || DASHBOARD_LIBS.includes(file));
   assert.ok(sites.length >= 10, `only ${sites.length} dashboard askers were found — the scan is not seeing them`);
+  // The list every page of days shares is named where it lives.
+  const sharedDays = readFileSync(join(WEB, 'lib', 'event-date-words.ts'), 'utf8');
   for (const { file, call } of sites) {
     const named = /^eventRowOnce\(\s*[\w.]+,\s*[\w.]+,\s*('[^']*'|[A-Z_]+),/.exec(call)?.[1] ?? '';
     let columns = named.startsWith("'") ? named.slice(1, -1) : '';
     if (!columns) {
       const src = readFileSync(join(WEB, file), 'utf8');
-      columns = new RegExp(`const ${named} =\\s*'([^']+)'`).exec(src)?.[1] ?? '';
+      columns = new RegExp(`const ${named} =\\s*'([^']+)'`).exec(src + sharedDays)?.[1] ?? '';
       assert.ok(columns, `${file}: the column constant ${named} was not found — update this guard`);
     }
     for (const c of columns.split(',').map((x) => x.trim())) {

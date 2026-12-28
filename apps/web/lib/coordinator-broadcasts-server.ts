@@ -5,6 +5,7 @@ import {
   resolveAreaLevel,
   type ModeratorPermissions,
 } from '@/lib/event-moderators';
+import { PRIMARY_HOST_ROLE_SUBTYPES } from '@/lib/delegate-areas';
 import type {
   BroadcastSenderRole,
   CoordinatorBroadcastItem,
@@ -123,6 +124,7 @@ export async function resolveBroadcastAuthority(
       .eq('user_id', userId)
       .not('accepted_at', 'is', null)
       .neq('role_subtype', 'viewer') // a limited helper views, never edits (owner 2026-09-28)
+      .in('role_subtype', [...PRIMARY_HOST_ROLE_SUBTYPES])
       .is('removed_at', null)
       .limit(1)
       .maybeSingle();

@@ -60,11 +60,13 @@ export default async function EventServicesPage({ params, searchParams }: Props)
   // The order's own action takes none from a helper with a seat of their own, so the shop is not drawn for them either.
   const kept = await hostsOnlyPage(eventId, { title: 'Event services', kicker: 'Event services', why: EVENT_SERVICES_KEPT_WHY });
   if (kept) return kept;
-  // 📸 In the app, Papic is the couple's alone (`startAppStorePurchase` refuses anyone else — a co-host is stored as
-  // 'coordinator'), so the same membership read decides whether the photo buy is offered at all.
-  const [read, coupleHere] = await Promise.all([readEventServices(eventId), gate.storeShell ? isCoupleOf(eventId, user.id) : Promise.resolve<boolean | null>(true)]);
+  // 📸 In the app, Papic is the couple's alone (`startAppStorePurchase` refuses anyone else), so the same membership read
+  // decides whether the photo buy is offered at all.
+  // 👀 Only a host orders (`coordinatorMoneyScopeAllowed`): a coordinator looks at what is on sale and picks nothing. An
+  // answer that did not arrive takes nothing away: the order itself still asks.
+  const [read, coupleHere] = await Promise.all([readEventServices(eventId), isCoupleOf(eventId, user.id)]);
   const appleProducts = gate.storeShell ? appleProductsFor(coupleHere === true) : null;
-  const papicRefusal = coupleHere === true ? null : coupleHere === false ? startRefusalLine('couple_only') : PHOTOS_UNREAD;
+  const papicRefusal = !gate.storeShell || coupleHere === true ? null : coupleHere === false ? startRefusalLine('couple_only') : PHOTOS_UNREAD;
   const facts = appleProducts ? withoutWebFigures(read) : read;
   /* 💎 From the Maker's Apply sheet (`?from=maker`, owner 2026-09-28): the way back is the Maker, where the draft waits
      untouched; "Unlock … and Apply" (`then=apply`) comes back with `?apply=1`, which applies the draft once its parts
@@ -86,6 +88,7 @@ export default async function EventServicesPage({ params, searchParams }: Props)
   const add = typeof search.add === 'string' && (ADD_KEYS as readonly string[]).includes(search.add) ? search.add : null;
   const addSingle = add && add !== 'photos' ? (add as SingleKey) : null;
   const single = addSingle ? facts.singles.find((s) => s.key === addSingle) : undefined;
+  const lookOnly = coupleHere === false;
   const initialPick: EventServicesPick = {
     pack,
     singles: single && singleTickable(single, singlesInPlan(facts.plan, pack)) ? [single.key] : [],
@@ -100,7 +103,8 @@ export default async function EventServicesPage({ params, searchParams }: Props)
         eventId={eventId}
         facts={facts}
         ordersHref={routes.dashboard.orders.index(eventId)}
-        initialPick={initialPick}
+        initialPick={lookOnly ? undefined : initialPick}
+        lookOnly={lookOnly}
         initialOpen={add !== null}
         back={back}
         appleProducts={appleProducts}

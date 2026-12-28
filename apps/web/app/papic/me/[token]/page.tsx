@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Camera, CircleAlert, Clock, Share, Images, Sparkles } from 'lucide-react';
@@ -255,7 +256,7 @@ export default async function PapicMyCameraPage({ params }: Props) {
         first_name: (data.first_name as string | null) ?? null,
         slug: (ev?.slug as string | null) ?? null,
         chapters: {
-          eventDateIso: (ev?.event_date as string | null) ?? null,
+          eventDateIso: knownEventDay(ev?.event_date as string | null, ev?.event_date_precision as string | null),
           mode: (ev?.event_type as string | null) === 'travel' ? 'trip' : 'countdown',
           tripStartIso: (ev?.papic_window_start as string | null) ?? null,
         },
@@ -339,7 +340,7 @@ export default async function PapicMyCameraPage({ params }: Props) {
         // where the guest adds the day's photos from their phone. After the 30 days: no door, and the words say so.
         const adds =
           gate.state === 'closed'
-            ? afterTheDayAdds({ eventDate: guest.gate.eventDate, eventEndDate: guest.adds.eventEndDate, archived: guest.adds.archived })
+            ? afterTheDayAdds({ eventDate: guest.gate.eventDate, eventDatePrecision: guest.gate.eventDatePrecision, eventEndDate: guest.adds.eventEndDate, archived: guest.adds.archived })
             : null;
         return (
           <DoorShell

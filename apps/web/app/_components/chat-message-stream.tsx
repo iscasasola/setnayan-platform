@@ -66,6 +66,7 @@ import type { CoupleLockTarget } from '@/lib/lock-door';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { isCoordinatorProposeLockEnabled } from '@/lib/coordinator-propose-lock';
 import { AccordionLockButton } from '@/app/dashboard/[eventId]/vendors/_components/accordion-lock';
+import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { LockAnswerForms } from './lock-answer-forms';
 import { QuoteCardLines } from './quote-card-lines';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
@@ -581,6 +582,7 @@ export function ChatMessageStream({
   inquiryCalendar = null,
   inquiryPending = false,
 }: Props) {
+  const isHost = useIsHost();
   // Single Supabase client instance per mount — createClient is cheap but
   // the channel objects we attach to it must outlive each render.
   const supabase = useMemo(() => createClient(), []);
@@ -2794,7 +2796,7 @@ export function ChatMessageStream({
                         // 💳 The money pins jump here ("Due now · Answer ›", CHAT-27).
                         <div id={MONEY_STEP_ANCHOR} className="mt-3 scroll-mt-3 space-y-2 border-t border-terracotta/20 pt-2">
                           <p className="text-sm font-medium text-ink">
-                            {moneyStepLine(bookedStep, viewerRole, counterpartyLabel)}
+                            {moneyStepLine(bookedStep, viewerRole, counterpartyLabel, { records: isHost })}
                           </p>
                           {viewerRole === 'couple' && couplePay ? (
                             <DepositReservation {...couplePay} step={bookedStep} compact />

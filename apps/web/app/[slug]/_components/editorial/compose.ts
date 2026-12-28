@@ -171,7 +171,7 @@ function composeLede(d: EditorialData, story: LoveStory): string[] {
   // Closing — the day itself, framed by the archetype + venue + reach.
   const closing: string[] = [];
   const guests = d.metrics.guests;
-  const dayWord = d.eventDateFormatted ? `On ${d.eventDateFormatted}` : 'On the day';
+  const dayWord = d.eventDateFormatted ? `${d.eventDate ? 'On' : 'In'} ${d.eventDateFormatted}` : 'On the day';
   // The same split as the headline: a wedding announces a marriage, every other
   // event announces the gathering. "Celebrated" carries a birthday, a
   // graduation and a reunion without pretending any of them is a wedding.
@@ -199,7 +199,7 @@ function composeLede(d: EditorialData, story: LoveStory): string[] {
   if (out.length === 0) {
     out.push(
       d.eventDateFormatted
-        ? `${d.firstNames} ${didWord} on ${d.eventDateFormatted}${where ? `, at ${where}` : ''} — a celebration their guests won't soon forget.`
+        ? `${d.firstNames} ${didWord} ${d.eventDate ? 'on' : 'in'} ${d.eventDateFormatted}${where ? `, at ${where}` : ''} — a celebration their guests won't soon forget.`
         : `${d.firstNames} ${isWeddingRecap(d) ? 'are married' : 'celebrated'} — a celebration their guests won't soon forget.`,
     );
   }

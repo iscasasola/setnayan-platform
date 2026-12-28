@@ -42,6 +42,8 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
 import { startRead } from '@/lib/start-read';
+import { floorFlagWords, lowestTotalLine, type ChangeFloor } from '@/lib/change-floor';
+import { readChangeFloor } from '@/lib/change-floor-read';
 import { ServerTimer } from '@/lib/server-timing';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { mainLineOf } from '@/lib/package-part';
@@ -162,7 +164,8 @@ import { BookingAskOutcomeLine, LockAnswerLine, LockRequestAnswer } from './_com
 import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
 import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
-import { agreeGiftOutcomeLine } from '@/lib/agree-gifts';
+import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
+import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
 import { overdueTopUps, topUpOwedPhp, topUpStage } from '@/lib/booking-fee-top-up';
@@ -172,7 +175,7 @@ import type { SettlePay } from '@/app/_components/payment/settle-pay-by';
 import { TopUpSettleSheet } from '@/app/_components/top-up-settle-sheet';
 import { feePayHref } from '@/lib/vendor-booking-fees';
 import { ASKED, supplierAskOutcomeOf, type SupplierAskRow } from '@/lib/booking-ask-words';
-import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockDeclineNotice } from '@/lib/lock-answer-notice';
+import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockAnswerFor, lockDeclineNotice } from '@/lib/lock-answer-notice';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { PaymentAsksPanel } from './_components/payment-asks-panel';
@@ -1043,9 +1046,14 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const askOutcome =
     isBooked || lockRequest ? null : supplierAskOutcomeOf(completionRow, isLockHandshakeEnabled());
   // The answer to Agree / Decline pressed HERE lands back here (`return_to`).
-  const lockNotice =
+  // 🔑 Who may change how the shop is paid and buy its gifts: the Shop Manager (the layout asked this same question, so
+  // this is its answer). Somebody they put on the client gets no door the server would refuse; no answer opens none.
+  const mayBuy = await resolveVendorRole(supabase, user.id).then(canManageVendor, () => false);
+  const lockNotice = lockAnswerFor(
     lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), storeShell: await isStoreShellRequest() }) ??
-    lockDeclineNotice(search.lock_decline);
+    lockDeclineNotice(search.lock_decline),
+    mayBuy,
+  );
   // 🔒 The couple's deposit receipt is a PRIVATE file. What reaches the card is
   // a short-lived link scoped to THIS event's deposit folder — never the stored
   // value, which the couple's session can write (a `https://wa.me/…` there
@@ -1116,7 +1124,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
      the last. They START here, on the same conditions as before, and each is still AWAITED where it was, so every
      refusal branch below reads exactly as it did (`startRead` keeps an early failure for its await). The same
      requests, in one wave — none added, none dropped. */
-  const payoutReadinessP: Promise<PayoutReadiness> = payoutMatters
+  const payoutReadinessP: Promise<PayoutReadiness> = payoutMatters && mayBuy
     ? startRead(readSupplierPayoutReadiness({
         adminClient: admin,
         vendorProfileId: profile.vendor_profile_id,
@@ -1208,6 +1216,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         )
         .eq('event_vendor_id', eventVendorId)
         .order('created_at', { ascending: false })) : null;
+  const changeFloorP = eventVendorId ? startRead(readChangeFloor(supabase, eventVendorId)) : null;
   const openAsksP = isBooked && eventVendorId ? startRead(readOpenPaymentAsks(supabase, eventVendorId)) : null;
   const handoversP = isBooked ? startRead(supabase
         .from('booking_handovers')
@@ -1222,7 +1231,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .eq('event_id', eventId)
     .order('created_at', { ascending: false }));
-  const payoutReadiness: PayoutReadiness = payoutMatters
+  const payoutReadiness: PayoutReadiness = payoutMatters && mayBuy
     ? await payoutReadinessP
     : 'unreadable';
 
@@ -1243,7 +1252,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? await askReadsP!
     : [null, null, null, null];
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
-  const giftBasis = giftBasisP ? await giftBasisP : null;
+  const giftBasis = agreeGiftBasisFor(giftBasisP ? await giftBasisP : null, mayBuy);
   const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
   const askTotalPhp = askTotalP ? await askTotalP : null;
   const giftNeeded = await giftNeededP;
@@ -2178,7 +2187,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       {giftNeeded ? (
         <GiftNeededRow
           eventVendorId={giftNeeded.eventVendorId}
-          basis={giftNeeded.basis}
+          basis={agreeGiftBasisFor(giftNeeded.basis, mayBuy)}
           returnTo={`/vendor-dashboard/clients/${eventId}`}
           action={vendorAgreeToLock}
         />
@@ -2670,6 +2679,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventVendorId={eventVendorId}
         changeOrders={changeOrders}
         changeOrdersMeasured={changeOrdersMeasured}
+        changeFloor={changeFloorP ? await changeFloorP : null}
         search={search}
         // 🗓 v113's Schedule order (owner 2026-11-08): your part (Where · Hours · Asked of you · the chapters) and then
         // Appointments, BEFORE the handover and change requests — so the meetings sit with the day, not under the paperwork.
@@ -4299,6 +4309,8 @@ function ScheduleTab(props: {
   changeOrders: VendorChangeOrderRow[];
   /** false = the change-order read was refused, so "none raised" is not a fact. */
   changeOrdersMeasured: boolean;
+  /** The lowest the agreed total may become; null = nothing to say. */
+  changeFloor: ChangeFloor | null;
   search: { suggest?: string; handover?: string; change_order?: string; change_order_resp?: string };
   /** Appointments, drawn right after the supplier's part (v113 Schedule order); null before booking. */
   appointments?: React.ReactNode;
@@ -4317,8 +4329,10 @@ function ScheduleTab(props: {
     eventVendorId,
     changeOrders,
     changeOrdersMeasured,
+    changeFloor,
     search,
   } = props;
+  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
 
   // PRE-AGREEMENT (an inquiry, a shortlist row, or an outstanding ask). The
   // run-of-show itself is theirs from first contact (owner, 2026-09-20 —
@@ -4605,9 +4619,9 @@ function ScheduleTab(props: {
               Done — the couple has been notified.
             </p>
           ) : null}
-          {search.change_order === 'error' || search.change_order_resp === 'error' ? (
+          {changeRefused || search.change_order === 'error' || search.change_order_resp === 'error' ? (
             <p role="alert" className="mb-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-warn-900">
-              That didn&rsquo;t go through — try again.
+              {changeRefused ?? 'That didn’t go through — try again.'}
             </p>
           ) : null}
 
@@ -4656,6 +4670,7 @@ function ScheduleTab(props: {
                   />
                 </label>
               </div>
+              {changeFloor ? <p className="text-xs text-ink/70">{lowestTotalLine(changeFloor, 'shop')}</p> : null}
               <label className="block text-xs font-medium text-ink/70">
                 Due date <span className="text-ink/40">(optional)</span>
                 <input

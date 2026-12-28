@@ -1,4 +1,5 @@
 import 'server-only';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
 import { eventUltraActive } from '@/lib/event-ultra-gates';
@@ -31,7 +32,7 @@ export async function countdownUploadsOpen(eventId: string): Promise<'open' | 'c
     const [eventRes, ultra] = await Promise.all([
       supabase
         .from('events')
-        .select('event_date, event_end_date, event_date_precision')
+        .select(EVENT_DAYS_COLUMNS)
         .eq('event_id', eventId)
         .maybeSingle(),
       eventUltraActive(supabase, eventId),

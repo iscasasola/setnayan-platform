@@ -71,7 +71,12 @@ export type EventServicesBodyProps = {
    * `startAppStorePurchase` refuses anyone else): the photo row shows this line instead of its sizes. Null = the buy.
    */
   papicRefusal?: string | null;
+  /** Not a host: the packs, the prices and what each holds, with nothing to pick and no Pay (`ONLY_A_HOST_ORDERS`). */
+  lookOnly?: boolean;
 };
+
+/** Who can order, said to somebody who may only look. */
+export const ONLY_A_HOST_ORDERS = 'Only a host orders and pays. You can see what each one holds.';
 
 /** The ONE order's post — `submitOrderAction` with the Event services intent (handed in by the page's body). */
 export type SubmitEventServices = (
@@ -187,6 +192,7 @@ export function EventServicesView({
   initialInfo = null,
   back = null,
   papicRefusal = null,
+  lookOnly = false,
   Dock = PlainDock,
   submit,
   apple = null,
@@ -348,6 +354,12 @@ export function EventServicesView({
         </div>
       ) : null}
 
+      {lookOnly ? (
+        <div className="es-note" role="note" data-event-services-look-only="">
+          <p>{ONLY_A_HOST_ORDERS}</p>
+        </div>
+      ) : null}
+
       {/* ── Your plan: a plan row — name and its line left, the plan right ── */}
       <div className="es-rows es-plan" data-event-services-your-plan="">
         <div className="es-row es-row-plan">
@@ -365,13 +377,13 @@ export function EventServicesView({
       {packs.length > 0 ? (
         <section className="es-part" aria-labelledby={`${infoHead}-packs`} data-event-services-packs="">
           <h2 id={`${infoHead}-packs`} className="es-sec">
-            {packsTitle}
+            {lookOnly ? 'Packs' : packsTitle}
           </h2>
           {packsTitle === 'Next pack' ? null : <p className="es-lede">Each pack costs less than its parts.</p>}
           <ul className="es-rows">
             {packs.map((p) => {
               const picked = pick.pack === p.key;
-              const buyable = p.state === 'buy' && p.php !== null;
+              const buyable = p.state === 'buy' && p.php !== null && !lookOnly;
               const next = packsTitle === 'Next pack';
               const opened = info === p.key;
               const noteId = `${infoHead}-info-${p.key}`;
@@ -383,7 +395,7 @@ export function EventServicesView({
                   data-picked={picked ? '' : undefined}
                   data-state={p.state}
                 >
-                  <div className="es-row es-row-pack">
+                  <div className={`es-row es-row-pack${lookOnly ? ' es-row-look' : ''}`}>
                     {/* The whole row picks (a stretched button under the words); the ⓘ sits above it. */}
                     <button
                       type="button"
@@ -393,7 +405,7 @@ export function EventServicesView({
                       disabled={!buyable}
                       onClick={() => togglePack(p.key)}
                     />
-                    <Tick />
+                    {lookOnly ? null : <Tick />}
                     <span className="es-words">
                       <b className="es-name">
                         {p.name}
@@ -446,7 +458,7 @@ export function EventServicesView({
             </h2>
             <ul className="es-rows">
               {facts.singles.map((s) => (
-                <SingleRow key={s.key} s={s} inPlan={inPlan.has(s.key)} picked={pick.singles.includes(s.key) && singleTickable(s, inPlan)} onToggle={() => toggleSingle(s.key)} />
+                <SingleRow key={s.key} s={s} lookOnly={lookOnly} inPlan={inPlan.has(s.key)} picked={pick.singles.includes(s.key) && singleTickable(s, inPlan)} onToggle={() => toggleSingle(s.key)} />
               ))}
               {/* More guest photos · Papic — the sizes on sale, as the website's chips */}
               <li className={`es-item${pick.photos ? ' es-on' : ''}`} data-event-services-photos="">
@@ -459,11 +471,11 @@ export function EventServicesView({
                     <b className="es-name">More guest photos</b>
                     <span className="es-line">Papic · every guest’s phone is a camera.</span>
                   </span>
-                  {papicRefusal ? null : (
+                  {papicRefusal || lookOnly ? null : (
                     <span className="es-end">{photoSize ? <Price php={photoSize.php} code={photoSize.code} /> : <small className="es-small">pick a size</small>}</span>
                   )}
                 </div>
-                {papicRefusal ? (
+                {lookOnly ? null : papicRefusal ? (
                   <p className="es-fine es-indent" data-event-services-photos-refused="">
                     {papicRefusal}
                   </p>
@@ -556,7 +568,7 @@ export function EventServicesView({
         : null}
 
       {/* ── the cart bar: ONE order, ONE Pay — flat on the page, a hairline above (no floating pill) ── */}
-      {cart.lines.length > 0 ? (
+      {cart.lines.length > 0 && !lookOnly ? (
         <Dock>
           <div className="es-paybar" data-event-services-cart="">
             <span className="es-paybar-t">
@@ -590,9 +602,9 @@ export function EventServicesView({
   );
 }
 
-function SingleRow({ s, inPlan, picked, onToggle }: { s: SingleFact; inPlan: boolean; picked: boolean; onToggle: () => void }) {
+function SingleRow({ s, lookOnly, inPlan, picked, onToggle }: { s: SingleFact; lookOnly: boolean; inPlan: boolean; picked: boolean; onToggle: () => void }) {
   const words = SINGLE_WORDS[s.key];
-  const tickable = s.state === 'buy' && s.php !== null && !inPlan;
+  const tickable = s.state === 'buy' && s.php !== null && !inPlan && !lookOnly;
   return (
     <li className={`es-item${picked ? ' es-on' : ''}`} data-event-services-single={s.key} data-picked={picked ? '' : undefined}>
       <div className="es-row es-row-x">

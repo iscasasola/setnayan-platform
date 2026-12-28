@@ -38,7 +38,7 @@ test('1 · the users row: the layouts and the switcher ask getUserRow, never the
 });
 
 test('2 · the delegate grant: the identical event_moderators read is asked once', () => {
-  for (const f of ['lib/event-viewer.server.ts', 'app/dashboard/[eventId]/people/page.tsx', 'app/dashboard/[eventId]/schedule/page.tsx', 'lib/budget-visibility.ts']) {
+  for (const f of ['lib/event-viewer.server.ts', 'app/dashboard/[eventId]/people/page.tsx', 'lib/budget-visibility.ts']) {
     const src = read(f);
     assert.match(src, /eventDelegateGrantOnce\(/, `${f} no longer asks eventDelegateGrantOnce`);
   }

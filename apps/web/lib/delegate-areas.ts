@@ -405,3 +405,22 @@ export function coordinatorSwitchedOff(permissions: ModeratorPermissions | null)
     ([area, level]) => !level || (level !== 'edit' && (area === 'invitations' || area === 'mood_board')) || (area === 'invitations' && planningSaved),
   );
 }
+
+// Role subtypes that grant "primary host" status — equivalent to the
+// legacy member_type='couple' for plan-ownership purposes. Excludes
+// viewer / family_helper / ninong / ninang / maid_of_honor / man_of_honor / best_man /
+// best_woman —
+// those roles can co-plan but aren't the canonical event-owner host.
+// Per iteration 0048 spec § Permission templates, only these subtypes
+// default to full edit+checkout permissions.
+// Also who runs the day and speaks to everybody (`mayAdvance`, `resolveBroadcastAuthority`): any other seat with Edit on
+// the Schedule changes the schedule itself.
+export const PRIMARY_HOST_ROLE_SUBTYPES = [
+  'bride',
+  'groom',
+  'partner1',
+  'partner2',
+  'parent_of_bride',
+  'parent_of_groom',
+  'wedding_planner_external',
+] as const;

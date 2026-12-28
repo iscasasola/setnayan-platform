@@ -821,7 +821,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
               : `Booked — this quote is your agreement with ${businessName}.`}
           </p>
           <p className="mt-1 text-sm text-ink/80">
-            {moneyStepLine(bookedMoney.step, isVendorSide ? 'vendor' : 'couple', businessName)}
+            {moneyStepLine(bookedMoney.step, isVendorSide ? 'vendor' : 'couple', businessName, { records: mayAnswer })}
           </p>
           {!isVendorSide && mayAnswer && bookedMoney.step.kind !== 'not_tracked' && bookedMoney.eventVendorId && proposal.event_id ? (
             <Link

@@ -22,6 +22,9 @@ import { withYourTableName } from '@/lib/venue-your-table';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
 import { wholeSlug } from '@/lib/whole-slug';
 
+const VENUE_PAGE_EVENT_COLUMNS =
+  `event_id, event_type, role_palette, slug, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}` as const;
+
 // Guest-facing 3D venue explorer (owner 2026-06-26, Sims-style). Public, no
 // session: a guest opens this from their invite (the `?t=` personal token
 // surfaces their own seat) or directly. All data + privacy scoping lives in the
@@ -53,7 +56,7 @@ export default async function VenuePage({
       // on an existing query, not a second round trip.
       // 🕯 + the clock's own columns (`EVENT_CLOCK_COLUMNS`: `event_date`, the LAST day, the venue's coordinates): the
       // "no room plan" plate asks whether The Day has closed, and a several-day event closes after its last day.
-      .select(`event_id, event_type, role_palette, event_date_precision, slug, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
+      .select(VENUE_PAGE_EVENT_COLUMNS)
       .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   ]);

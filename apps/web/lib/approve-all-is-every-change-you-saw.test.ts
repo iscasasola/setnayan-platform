@@ -55,7 +55,7 @@ test('1 · every change, never a suggestion in words, and only from two', () => 
 
 test('2 · the sheet pins Approve all behind the house confirm, with the ids it shows; a note gets Noted', () => {
   const sheet = body(read('_components', 'day-sheets.tsx'), 'RequestsSheet');
-  assert.match(sheet, /const together = approvableTogether\(requests\)/, 'Approve all counts something other than the changes on the sheet');
+  assert.match(sheet, /const together = approvableTogether\(mayRun \? requests : requests\.filter\(\(r\) => r\.kind !== 'skip'\)\)/, 'Approve all counts something other than the changes on the sheet');
   const foot = sheet.slice(sheet.indexOf('together.length > 0 ?'));
   assert.ok(foot.length > 0 && /sticky bottom-0/.test(foot), 'Approve all is not pinned at the foot');
   // 🔁 Saved in place since 2026-11-02 (audit #15): the confirm's action reads the door's answer instead of redirecting.

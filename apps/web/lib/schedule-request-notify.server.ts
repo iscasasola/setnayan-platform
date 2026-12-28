@@ -1,4 +1,5 @@
 import 'server-only';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
@@ -112,7 +113,7 @@ async function scheduleHosts(eventId: string): Promise<string[]> {
       .is('removed_at', null),
     admin
       .from('events')
-      .select('event_date, event_end_date, event_date_precision')
+      .select(EVENT_DAYS_COLUMNS)
       .eq('event_id', input.eventId)
       .maybeSingle(),
     // 🧭 Who on this event is a booked supplier, and who is the booked coordinator — a supplier's seat proposes and

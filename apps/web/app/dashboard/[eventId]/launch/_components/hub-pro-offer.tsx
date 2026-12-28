@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { NOTICE_ACTION } from '@/app/_components/notices/notice-styles';
 import { InlineNotice } from '@/app/_components/notices/inline-notice';
+import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import type { HubProOffer } from '@/lib/event-hub-pro';
 
 /**
@@ -60,6 +61,7 @@ export function HubProOffer({
   // 2026: #26–28 "Merge"), drawn where it stands in the Maker. The headline is the line; the price, the blurb and THE SEVEN (with the one they are standing
   // on lit — one price seven times, not seven prices) are behind the ⓘ.
   return (
+    <BuyDoor>
     <InlineNotice
       kind="offer"
       noticeKey={`hub-pro:maker:${channelName ?? 'page'}`}
@@ -96,5 +98,6 @@ export function HubProOffer({
         </Link>
       }
     />
+    </BuyDoor>
   );
 }

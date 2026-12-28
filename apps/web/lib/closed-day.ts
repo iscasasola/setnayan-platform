@@ -9,6 +9,7 @@
  *     booked date and an `external_client` block a client booked elsewhere: both mean full, not closed;
  *   · a held day (`day_state = 'locked'`) closes it, as on the sheet.
  */
+import { agreedPriceWords } from './agreed-price';
 import { checkDateAnswer, type CheckDateInput } from '@/lib/check-a-date';
 
 export const CLOSING_BLOCK_SOURCES: ReadonlySet<string> = new Set(['manual', 'synced_calendar']);
@@ -23,7 +24,7 @@ export const CLOSED_DAY_COUPLE_MESSAGE =
  * never told who or why — to them the day is closed, in the closed-day sentence. Any other message passes through.
  */
 export function couplesWordsForBookingRefusal(message: string | null | undefined): string {
-  return isDateHeldRefusal(message) ? CLOSED_DAY_COUPLE_MESSAGE : (message ?? '');
+  return isDateHeldRefusal(message) ? CLOSED_DAY_COUPLE_MESSAGE : (agreedPriceWords(message) ?? message ?? '');
 }
 export function isDateHeldRefusal(message: string | null | undefined): boolean {
   return /\bdate_held\b/.test(message ?? '');

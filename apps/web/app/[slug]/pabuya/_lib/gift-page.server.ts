@@ -1,3 +1,4 @@
+import { lastPossibleEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { guestRead } from '@/lib/guest-read';
@@ -43,6 +44,7 @@ export type GiftPageEvent = {
   gift_registry_url?: string | null;
   /** The event's day (`events.event_date`), for the empty state's after-the-day words (`giftPageAfterTheDay`). */
   event_date?: string | null;
+  event_date_precision?: string | null;
 };
 
 export async function loadGiftPage(admin: SupabaseClient, event: GiftPageEvent): Promise<GiftPageContent> {
@@ -149,7 +151,7 @@ export async function loadGiftPage(admin: SupabaseClient, event: GiftPageEvent):
     cards,
     identifiersWithheld,
     howToSend,
-    afterTheDay: giftPageAfterTheDay(event.event_date),
+    afterTheDay: giftPageAfterTheDay(lastPossibleEventDay(event.event_date, event.event_date_precision)),
     reader: giftReader,
   };
 }

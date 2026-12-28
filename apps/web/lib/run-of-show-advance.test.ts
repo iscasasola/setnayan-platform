@@ -48,9 +48,15 @@ function stub(rows: Rows) {
       excluded.push([col, val]);
       return self;
     };
+    // `.in` too: only the seats that host run the day.
+    const only: Array<[string, unknown[]]> = [];
+    self.in = (col: string, vals: unknown[]) => {
+      only.push([col, vals]);
+      return self;
+    };
     self.maybeSingle = async () => {
       const row = result.data as Record<string, unknown> | null;
-      const out = row && excluded.some(([c, v]) => row[c] === v) ? null : row;
+      const out = row && (excluded.some(([c, v]) => row[c] === v) || only.some(([c, v]) => c in row && !v.includes(row[c]))) ? null : row;
       return { data: out, error: result.error ?? null };
     };
     return self;
@@ -186,4 +192,14 @@ test('every refusal carries a sentence for the caller to show', async () => {
     typeof res.message === 'string' && res.message.length > 10,
     'a refusal with no message renders as a generic error, or as "Saved"',
   );
+});
+
+test('an older seat kind with Edit on the Schedule changes the schedule and does not run the day; a planner does', async () => {
+  const seat = (role_subtype: string) => stub({ member: { member_type: 'coordinator' }, moderator: { permissions_json: { areas: { schedule: 'edit' } }, role_subtype } });
+  for (const kind of ['family_helper', 'ninong', 'maid_of_honor', 'best_man']) {
+    const { clients, rpcCalls } = seat(kind);
+    assert.equal((await runAdvance(clients, USER, EVENT, BLOCK)).status, ADVANCE_REFUSED_NOT_COORDINATOR, kind);
+    assert.ok(!advanced(rpcCalls), kind);
+  }
+  assert.equal((await runAdvance(seat('wedding_planner_external').clients, USER, EVENT, BLOCK)).status, 'ok');
 });

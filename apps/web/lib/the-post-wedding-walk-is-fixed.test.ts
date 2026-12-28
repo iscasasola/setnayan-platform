@@ -87,7 +87,7 @@ test('W2 · the recap line stops promising "after the day" once the day is behin
   assert.doesNotMatch(STORY_NOT_OUT_WORDS, /after the day|opens|soon|tomorrow/i);
   assert.match(
     read('app/[slug]/page.tsx'),
-    /storyDayOver: event\.event_date \? morningAfterInstantMs\(event\.event_date, venueTz, event\.event_end_date \?\? null\) <= Date\.now\(\) : false,/,
+    /const eventOver = eventIsOver\(event, venueTz\);[\s\S]*storyDayOver: eventOver,/,
     'the page does not read The Day’s own closing instant',
   );
 });

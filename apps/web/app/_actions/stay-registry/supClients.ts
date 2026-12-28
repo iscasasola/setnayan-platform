@@ -1,6 +1,7 @@
 import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import 'server-only';
 import type { SupClientsStayDoor } from '@/lib/stay-doors/supClients';
+import { floorFlagWords } from '@/lib/change-floor';
 import type { StayWords } from '@/lib/save-in-place';
 import {
   createClientNote,
@@ -51,9 +52,10 @@ const SUP_CLIENT_CARD_WORDS: StayWords = {
     if (q.get('note') === 'error') return 'Couldn’t save that — try again.';
     const handover = q.get('handover');
     if (handover && handover !== 'sent') return HANDOVER_REFUSED[handover] ?? 'That didn’t send — try again.';
-    if (q.get('change_order') === 'error') return CHANGE_ORDER_REFUSED;
+    const asked = q.get('change_order');
+    if (asked && asked !== 'sent') return floorFlagWords(asked, 'ask', 'shop') ?? CHANGE_ORDER_REFUSED;
     const resp = q.get('change_order_resp');
-    if (resp && resp !== 'ok') return CHANGE_ORDER_REFUSED;
+    if (resp && resp !== 'ok') return floorFlagWords(resp, 'accept', 'shop') ?? CHANGE_ORDER_REFUSED;
     const ask = q.get('ask');
     if (ask && ASK_REFUSED[ask]) return ASK_REFUSED[ask];
     return null;

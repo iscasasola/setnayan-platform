@@ -219,7 +219,7 @@ test('3b · the supplier’s yes asks the closed-day check before the RPC that b
 test('4 · one source: the date sheet’s reads and month builder', () => {
   const server = read('lib/closed-day.server.ts');
   assert.match(read('lib/chat-lock-booking.server.ts'), /closedDay: typeof closedDayRefusal = closedDayRefusal/, 'the chat lock defaults to the real check');
-  assert.match(server, /readShopDateFacts\(admin, args\.vendorProfileId/);
+  assert.match(server, /readShopDateFacts\(admin, shop, window/);
   assert.match(server, /isClosedDay\(facts,/);
   const rule = read('lib/closed-day.ts');
   assert.match(rule, /checkDateAnswer\(\{[\s\S]*closedOnly: true/);

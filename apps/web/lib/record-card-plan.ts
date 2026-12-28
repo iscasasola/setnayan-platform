@@ -21,7 +21,7 @@
  */
 
 import { pctToBps, pctOfTotalPhp, shiftIsoDate } from '@/lib/vendor-service-payment-schedules';
-import { planAmountNumber, type EditablePlanRow } from '@/lib/self-added-payment-plan';
+import { planAmountNumber, planPesosNumber, type EditablePlanRow } from '@/lib/self-added-payment-plan';
 
 export type PlanDates = {
   /** What "after you book" counts from — the lock day once booked, else today (`onLockAnchorIso`). */
@@ -120,7 +120,7 @@ export function dateToAnchor(
 
 /** The rule one card row posts. `totalPhp` = the price on the card now. */
 export function postedRule(row: DatedRow, dates: PlanDates, totalPhp: number | null): PostedRule {
-  const typed = planAmountNumber(row.amount);
+  const typed = planPesosNumber(row.amount);
   const r = row.rule;
   // ── amount ──
   let kind: 'percent' | 'fixed' = 'fixed';
@@ -160,7 +160,7 @@ export function byDue(rows: ReadonlyArray<DatedRow>): DatedRow[] {
 /** The honest line under the rows (prototype v4): what the payments add up to against the price. */
 export function addsUpLine(rows: ReadonlyArray<DatedRow>, totalPhp: number | null, peso: (n: number) => string): { text: string; off: boolean } {
   const sum = rows.reduce((s, r) => {
-    const n = planAmountNumber(r.amount);
+    const n = planPesosNumber(r.amount);
     return Number.isFinite(n) && n > 0 ? s + n : s;
   }, 0);
   if (totalPhp == null || !(totalPhp > 0)) return { text: `Adds up to ${peso(sum)} · set the price to check it`, off: false };

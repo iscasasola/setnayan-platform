@@ -29,6 +29,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { didNotLoadAnswer } from '@/lib/guest-did-not-load';
 import { startAhead } from '@/lib/start-ahead';
 import { ServerTimer } from '@/lib/server-timing';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /** One Problems-log row for a personal-link visit that will not land on the
  *  invitation (lib/guest-pass-hop.ts `passHopMissFault` — no token, no code,
@@ -216,7 +217,7 @@ async function redeem(request: NextRequest, retry: { href: string | null }): Pro
   const admin = createAdminClient();
 
   const { data: event, error: eventError } = await withSchemaRetry(() =>
-    admin.from('events').select('event_id, slug').ilike('slug', slug).maybeSingle(),
+    admin.from('events').select('event_id, slug').ilike('slug', wholeSlug(slug)).maybeSingle(),
   );
   if (eventError) {
     logQueryError('redeem (events)', eventError, { slug }, 'graceful_degrade');

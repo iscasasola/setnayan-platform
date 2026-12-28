@@ -46,6 +46,7 @@ import {
   type PapicMissionType,
 } from '@/lib/papic-missions';
 import { formatCount } from '@/lib/format-number';
+import { StoryDoor } from './story-door';
 import { EASE_SETTLE, MOVE_MS, RISE_MS_STANDARD } from '@/lib/motion-table';
 // The `.pc-*` stylesheet is imported by every ROUTE that draws these pieces (guest and seat camera, the Event Hub's
 // layout, Memories, the dev lab) — never here: the Event Hub body is server-rendered by plain `tsx` in e2e, which cannot
@@ -237,9 +238,15 @@ export function useGuestChallenges({ onArmedChange, seatBoard = null }: Input) {
     [refresh],
   );
 
+  /** The challenge a shot of this kind plays right now, or null: the camera keeps it with the shot. */
+  const plays = useCallback(
+    (kind: 'photo' | 'clip'): string | null => (!promptOnly && !paused && armed?.need.kind === kind ? armed.missionId : null),
+    [armed, paused, promptOnly],
+  );
+
   /**
    * The shutter fired. With a live challenge of this kind the shot plays it: the win shows now, and the completion
-   * is posted when this shot is recorded. Returns true when the shot won (the camera plays the green ripple).
+   * is counted when this shot is recorded. Returns true when the shot won (the camera plays the green ripple).
    */
   const shot = useCallback(
     (kind: 'photo' | 'clip', shotId: string): boolean => {
@@ -274,15 +281,18 @@ export function useGuestChallenges({ onArmedChange, seatBoard = null }: Input) {
     [armed, paused, promptOnly, missions, later],
   );
 
-  /** The uploader recorded a shot. If that shot played a challenge, post its completion now. */
+  /**
+   * The uploader recorded a shot. `counted`: the server counted its challenge with the shot, so only the board is read
+   * again. A shot this page played that was not counted is posted once, as before (it says so if that is refused).
+   */
   const recorded = useCallback(
-    (shotId: string, captureId: string) => {
+    (shotId: string, captureId: string, counted: boolean) => {
       const target = pendingRef.current.get(shotId);
-      if (!target) return;
       pendingRef.current.delete(shotId);
-      void post(target, captureId);
+      if (counted) void refresh();
+      else if (target) void post(target, captureId);
     },
-    [post],
+    [post, refresh],
   );
 
   // Grant OR withdraw the per-vendor share on a completed mission (§4.1 / §16).
@@ -342,6 +352,7 @@ export function useGuestChallenges({ onArmedChange, seatBoard = null }: Input) {
     disarm,
     tuck,
     showBanner,
+    plays,
     shot,
     recorded,
     setShare,
@@ -999,7 +1010,18 @@ function Medal() {
  * private the small text under it); otherwise Next up + See the board. Closing it hands back to the camera (which
  * offers the tag chip for the challenge shot).
  */
-export function ChallengeWin({ c, storyHref, onClosed }: { c: GuestChallenges; storyHref?: string | null; onClosed?: () => void }) {
+export function ChallengeWin({
+  c,
+  storyHref,
+  noSignal = false,
+  onClosed,
+}: {
+  c: GuestChallenges;
+  storyHref?: string | null;
+  /** Nothing gets through right now: the card says when the challenge counts. */
+  noSignal?: boolean;
+  onClosed?: () => void;
+}) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const [answered, setAnswered] = useState<boolean | null>(null);
@@ -1041,6 +1063,11 @@ export function ChallengeWin({ c, storyHref, onClosed }: { c: GuestChallenges; s
         <Medal />
         <h2 id={titleId}>{won.isNew ? 'Challenge done!' : 'Retake saved!'}</h2>
         <p className="pc-what">{challengeTitle(m)}</p>
+        {noSignal ? (
+          <p className="pc-tally" role="status">
+            It counts when your {challengeNeed(m).kind === 'clip' ? 'clip' : 'photo'} is sent.
+          </p>
+        ) : null}
         <p className="pc-tally">
           {formatCount(done)} of {formatCount(total)} · {boardPhrase(done, total)}
         </p>
@@ -1088,9 +1115,7 @@ export function ChallengeWin({ c, storyHref, onClosed }: { c: GuestChallenges; s
         </div>
         {/* The completion REWARD (owner 2026-07-23): a free client-side Story. */}
         {storyHref && !asking ? (
-          <a href={storyHref} className="pc-reward">
-            You earned a Story. Make yours
-          </a>
+          <StoryDoor href={storyHref} />
         ) : null}
         {c.error ? (
           <p className="pc-tally" role="alert">

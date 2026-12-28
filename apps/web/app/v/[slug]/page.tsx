@@ -295,6 +295,7 @@ import { VerifiedAwardButton } from './_components/verified-award-button';
 import { ShopCanDoPanel } from './_components/shop-can-do-panel';
 import { SaveVendorButton } from '@/app/(shell)/explore/_components/save-vendor-button';
 import { jsonLdText } from '@/lib/json-ld';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const dynamic = 'force-dynamic';
 
@@ -570,7 +571,7 @@ export const fetchVendorRead = cache(async function fetchVendorRead(
   let { data, error } = await admin
     .from('vendor_profiles')
     .select(fullSelect)
-    .ilike('business_slug', slug)
+    .ilike('business_slug', wholeSlug(slug))
     .maybeSingle();
   if (
     error &&
@@ -581,7 +582,7 @@ export const fetchVendorRead = cache(async function fetchVendorRead(
     ({ data, error } = await admin
       .from('vendor_profiles')
       .select(legacySelect)
-      .ilike('business_slug', slug)
+      .ilike('business_slug', wholeSlug(slug))
       .maybeSingle());
   }
   if (error) {

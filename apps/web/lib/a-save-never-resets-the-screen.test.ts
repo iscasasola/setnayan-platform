@@ -224,6 +224,7 @@ const RELOAD_ALLOWED: Readonly<Record<string, string>> = {
   'app/papic/guest/_components/papic-guest-capture.tsx': '"Try again" when the camera failed to start',
   'app/vendor-dashboard/error.tsx': 'the error screen: "Try again" when one of the page\'s own files did not arrive',
   'components/sd-loader/sd-loader.tsx': '"Try again" when a page never answered in 12 s (the loader\'s failed state) — nothing was saved, the load itself failed',
+  'lib/fresh-when-signal-back.ts': 'freshThisPage(): the saved copy is on screen and our server answers again — loads the latest once, never over typing or an open sheet',
   'lib/stale-bundle.ts': 'recoverStaleTab(): an out-of-date tab hit a missing chunk — reload once onto the new build (every error boundary)',
   'lib/stylesheet-recovery.ts': 'a stylesheet failed to load — the page is unstyled',
 };

@@ -6,6 +6,7 @@ import { guestRead } from '@/lib/guest-read';
 import { resolveProfile, surfaceEnabled } from '@/lib/event-type-profile';
 import { guestAvatarsEnabled } from '@/lib/venue-avatars';
 import { AvatarMakerLoader } from './_components/avatar-maker-loader';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /**
  * THE AVATAR MAKER — `/{slug}/avatar`.
@@ -53,7 +54,7 @@ export default async function AvatarMakerPage({
   const { data: event, error } = await admin
     .from('events')
     .select('event_id, slug, event_type, display_name')
-    .ilike('slug', slug)
+    .ilike('slug', wholeSlug(slug))
     .maybeSingle();
 
   // A failed read is NOT a missing event — the rule the rest of the guest site

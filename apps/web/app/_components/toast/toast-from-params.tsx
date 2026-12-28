@@ -102,7 +102,10 @@ export function ToastFromParams() {
       // and useSearchParams update) WITHOUT asking the server for the page again. `router.replace` did ask — and
       // the page came back drawn without its `?error=`, so the door's own specific error vanished the moment it
       // appeared (measured on /signup?error=password_leaked, 2026-11-06).
-      window.history.replaceState(window.history.state, '', `${pathname}${plan.search}${window.location.hash}`);
+      // ⚠ The state handed over is `null`: with `window.history.state` (which carries Next's own `__NA` mark) the router
+      // does NOT follow, so the address on screen was clean while the router still held `?error=1` — and the same
+      // refusal a second time changed nothing here and was never said. Next copies its own state back onto the entry.
+      window.history.replaceState(null, '', `${pathname}${plan.search}${window.location.hash}`);
     };
     decide();
     return () => {

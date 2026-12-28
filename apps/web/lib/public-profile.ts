@@ -9,6 +9,7 @@ import {
   surfaceEnabled,
   type EventTypeProfile,
 } from '@/lib/event-type-profile';
+import { wholeSlug } from '@/lib/whole-slug';
 
 // Shared resolver for the public account profile at setnayan.com/u/[user-slug].
 //
@@ -258,7 +259,7 @@ export const resolvePublicProfile = cache(async function resolvePublicProfile(
       */
       PROFILE_USER_COLUMNS,
     )
-    .ilike('slug', userSlug)
+    .ilike('slug', wholeSlug(userSlug))
     .maybeSingle();
   if (userError) throw new PublicProfileReadError('users by slug', userError);
   let row = userRow;

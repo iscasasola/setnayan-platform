@@ -134,7 +134,8 @@ test('4 · the photo is the ONE taxonomy source: picked from categoryPhotos, fol
   assert.equal(pickFindHeaderPhotos(list, { reception: '  ', catering: '' }).groups.venue_church, undefined);
 
   const read = src('lib/supplier-find-read.ts');
-  assert.match(read, /pickFindHeaderPhotos\(list, taxonomy\.categoryPhotos\)/, 'the read does not take the photos from the taxonomy it was handed');
+  // …through one filter only: another type's header never wears a wedding scene (`findHeaderPhotosFor`, owner 2026-12-27).
+  assert.match(read, /pickFindHeaderPhotos\(list, findHeaderPhotosFor\(eventType, taxonomy\.categoryPhotos\)\)/, 'the read does not take the photos from the taxonomy it was handed');
   assert.match(read, /displayUrlForCatalogueArt/, 'the read does not resolve the photo the way Explore does');
   for (const f of ['lib/supplier-find.ts', 'lib/supplier-find-read.ts', 'app/dashboard/[eventId]/vendors/_components/find-category-list.tsx', 'app/_components/photo-group-header.tsx']) {
     assert.doesNotMatch(src(f), /taxonomy\/tiles\/|\.webp['"`]/, `${f} carries a photo path of its own`);

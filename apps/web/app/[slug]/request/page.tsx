@@ -19,6 +19,7 @@ import { CopyMyLink } from '../_components/copy-my-link';
 import { TicketRow } from '../_components/ticket-row';
 import { INVITE_LOOK_COLUMNS, INVITE_MARK_COLUMNS, doorMarkFor, loadInviteLook } from '../invite/_lib/load-invite-look';
 import { hubDoorSkin } from '../invite/_components/hub-door-skin';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const metadata = { title: 'Your request', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -59,7 +60,7 @@ export default async function RequestPage({ params, searchParams }: Props) {
       // + the clock's own columns (the LAST day, the venue's coordinates): "is the day over?" is asked of the one clock.
       `event_id, slug, display_name, event_date_precision, venue_name, ${EVENT_CLOCK_COLUMNS}, ${INVITE_LOOK_COLUMNS}, ${INVITE_MARK_COLUMNS}`,
     )
-    .ilike('slug', slug)
+    .ilike('slug', wholeSlug(slug))
     .maybeSingle();
   if (error) throw new Error(`request: could not read the event for "${slug}": ${error.message}`);
   if (!event?.slug) notFound();

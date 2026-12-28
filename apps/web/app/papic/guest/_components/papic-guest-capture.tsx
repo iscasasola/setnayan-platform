@@ -718,6 +718,9 @@ export function PapicGuestCapture({
   const challengesRef = useRef(challenges);
   challengesRef.current = challenges;
   const armedChallenge = challenges.armed;
+  // 📶 Nothing gets through: a challenge played now counts when its shot is sent (the win card says so).
+  const [noSignal, setNoSignal] = useState(false);
+  useEffect(() => papicUploader().subscribe((s) => setNoSignal(!s.online)), []);
   const [tagging, setTagging] = useState(false);
   const [tagCount, setTagCount] = useState(0);
   // Each scan that tagged somebody, in order: the hint line lists them, and the
@@ -1311,6 +1314,8 @@ export function PapicGuestCapture({
       canvas: HTMLCanvasElement,
       meta: {
         clientCaptureId: string;
+        /** 🏆 The challenge this shot plays, or null — kept with it (QueuedShot.missionId). */
+        missionId: string | null;
         capturedAtMs: number;
         sharePublicly: boolean;
         /** The look this shot develops with — the event's latest (a stale copy is re-read, briefly, here). */
@@ -1395,6 +1400,7 @@ export function PapicGuestCapture({
           // when the guest opted in; the server sets consent_to_public from it.
           sharePublicly: meta.sharePublicly,
           primary: blob,
+          missionId: meta.missionId,
           faceSource,
           ownerTag: shotOwner,
           mark,
@@ -1472,6 +1478,8 @@ export function PapicGuestCapture({
     // (lib/papic-client-capture-id.ts).
     const clientCaptureId = newClientCaptureId();
     latestShotRef.current = clientCaptureId;
+    // 🏆 The challenge this photo plays, read before the shutter clears it: it is kept with the photo.
+    const missionId = challengesRef.current.plays('photo');
     // 📳 One firm tick with every photo, and the shutter's own motion: a flash ring — or the green win ripple when the
     // shot plays the live challenge (the win card follows; the completion posts once this shot is recorded).
     haptic('select');
@@ -1496,7 +1504,7 @@ export function PapicGuestCapture({
       style === 'RETRO' && frameBrightness(canvas) < TRAIL_DARK_BELOW
         ? shutterTrail(video, { sx, sy, sw, sh })
         : Promise.resolve(null);
-    const meta = { clientCaptureId, capturedAtMs, sharePublicly, style: shotLook, faceMode, trail };
+    const meta = { clientCaptureId, missionId, capturedAtMs, sharePublicly, style: shotLook, faceMode, trail };
     developChainRef.current = developChainRef.current
       .then(() => developPhoto(canvas, meta))
       .catch(() => {})
@@ -1541,7 +1549,7 @@ export function PapicGuestCapture({
     return uploader.on((e) => {
       if (e.shot.lane !== lane || e.shot.eventId !== eventId) return;
       if (e.type === 'recorded') {
-        const b = e.body as { remaining?: number; captureId?: string | null; poolLow?: boolean };
+        const b = e.body as { remaining?: number; captureId?: string | null; poolLow?: boolean; missionDone?: boolean };
         setAdded((n) => n + 1);
         if (b.poolLow === true) setPoolLow(true);
         if (typeof b.remaining === 'number') {
@@ -1556,7 +1564,7 @@ export function PapicGuestCapture({
         const sentId = b.captureId;
         if (sentId) setSentAs((was) => ({ ...was, [e.shot.id]: sentId }));
         // 🏆 A shot that played a challenge completes it now that the event has it (any shot, not only the latest).
-        if (b.captureId) challengesRef.current.recorded(e.shot.id, b.captureId);
+        if (b.captureId) challengesRef.current.recorded(e.shot.id, b.captureId, b.missionDone === true);
         // Kwento + scan-to-tag anchor on the LATEST shot only.
         if (b.captureId && e.shot.id === latestShotRef.current) {
           onSavedCapture(b.captureId, e.shot.media === 'photo', e.shot.id);
@@ -1645,6 +1653,8 @@ export function PapicGuestCapture({
           // Same public-sharing opt-in as photos (Alaala orb gate).
           sharePublicly,
           primary: clip,
+          // 🏆 The clip that plays the live challenge carries it (with `shot` below, once the phone holds it).
+          missionId: challengesRef.current.plays('clip'),
           poster,
           ownerTag: shotOwner,
           mark,
@@ -2961,6 +2971,7 @@ export function PapicGuestCapture({
       <ChallengeWin
         c={challenges}
         storyHref={storyHref}
+        noSignal={noSignal}
         onClosed={() => {
           holdTagChipRef.current = false;
           if (lastCaptureId) showTagChip();

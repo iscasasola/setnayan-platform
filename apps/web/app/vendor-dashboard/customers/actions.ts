@@ -5,7 +5,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import {
   fetchVendorBlocksDetailed,
   fetchVendorMonthDayStates,
-  fetchVendorPoolBookings,
+  fetchVendorPoolBookingsDetailed,
   fetchVendorPools,
   type SchedulePool,
   type VendorCalendarDayState,
@@ -77,17 +77,18 @@ export async function fetchCustomerCalendarMonth(month: string, opts?: { whole?:
     return { dayStates: dayStates ?? [], dayStatesRead: dayStates !== null, waitlist };
   }
   try {
-    const [pools, bookings, blocksRead, dayStates, waitlist, threadsRead] = await Promise.all([
+    const [pools, bookedRead, blocksRead, dayStates, waitlist, threadsRead] = await Promise.all([
       fetchVendorPools(supabase, vendorProfileId),
-      fetchVendorPoolBookings(supabase, vendorProfileId),
+      fetchVendorPoolBookingsDetailed(supabase, vendorProfileId),
       fetchVendorBlocksDetailed(supabase, vendorProfileId),
       fetchVendorMonthDayStates(supabase, vendorProfileId, month),
       fetchVendorWaitlist(supabase, vendorProfileId, `${month}-01`),
       // A refused threads read is not "nobody asked" — it becomes `inquiries: null` below.
       fetchVendorThreadsDetailed(supabase, vendorProfileId).catch(() => null),
     ]);
-    // The Schedule page's month has no partial state: refused held days ⇒ the whole read is refused, and it SAYS so.
-    if (dayStates === null) return null;
+    // The Schedule page's month has no partial state: refused held or booked days ⇒ the whole read is refused, and it SAYS so.
+    if (dayStates === null || !bookedRead.complete) return null;
+    const { bookings, others } = bookedRead;
     const [asks, bookedHours] = await Promise.all([
       threadsRead && threadsRead.complete
         ? readOpenAsks(threadsRead.threads, new Set(bookings.map((b) => b.eventId)), vendorProfileId).catch(() => null)
@@ -101,7 +102,7 @@ export async function fetchCustomerCalendarMonth(month: string, opts?: { whole?:
       waitlist,
       whole: {
         pools,
-        bookings: datesBookingsForWire(bookings, bookedHours),
+        bookings: datesBookingsForWire([...bookings, ...others], bookedHours),
         blocks: datesBlocksForWire(blocksRead.blocks),
         closuresComplete: blocksRead.complete,
         inquiries: asks && asks.measured ? asksByDate(asks.asks) : null,

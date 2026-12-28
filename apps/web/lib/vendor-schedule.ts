@@ -9,6 +9,8 @@
  * category shows a new schedule" rule made visible.
  */
 
+import { ANOTHER_CLIENT } from '@/lib/booked-day-not-set';
+import { readShopDays } from '@/lib/shop-days-read';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -63,6 +65,9 @@ export type PoolBookingEntry = {
   /** 🔢 false = a by-the-piece booking: listed on its day, never counted as a seat (`lib/piece-seats.ts`). */
   seat?: boolean;
 };
+
+/** A day held by a client who opens for somebody else on the team: the day and its schedule, no event and no name. */
+export type TakenDayEntry = Pick<PoolBookingEntry, 'poolBookingId' | 'poolId' | 'bookedDate' | 'eventName' | 'seat'> & { eventId: null };
 
 export type CalendarBlockEntry = {
   blockId: string;
@@ -120,13 +125,11 @@ export async function fetchVendorDayStates(
   fromDate?: string,
   toDate?: string,
 ): Promise<VendorCalendarDayState[] | null> {
-  let q = supabase
-    .from('vendor_calendar_day_states')
-    .select('day_state_id, pool_id, state_date, day_state, note')
-    .eq('vendor_profile_id', vendorProfileId);
-  if (fromDate) q = q.gte('state_date', fromDate);
-  if (toDate) q = q.lte('state_date', toDate);
-  const { data, error } = await q.order('state_date', { ascending: true });
+  const { data, error } = await readShopDays(supabase, 'held', vendorProfileId, 'day_state_id, pool_id, state_date, day_state, note', (q) => {
+    if (fromDate) q = q.gte('state_date', fromDate);
+    if (toDate) q = q.lte('state_date', toDate);
+    return q.order('state_date', { ascending: true });
+  });
   if (error || !data) {
     logQueryError(
       'fetchVendorDayStates',
@@ -405,25 +408,23 @@ export async function fetchVendorPoolBookings(
  * `fetchVendorPoolBookings`, plus whether the pool read reached the server's exact count (`complete`). A refused or
  * short read keeps the rows it got and says `complete: false` — so a caller asking "is this shop booked HERE?" can
  * tell "not booked" from "we could not look" (the Papic desk, supplier pages set two, 21 Nov 2026).
+ *
+ * `bookings` = the clients that open for whoever is reading; `others` = the days somebody else's client holds. A screen
+ * that says whether a day is free counts BOTH.
  */
 export async function fetchVendorPoolBookingsDetailed(
   supabase: SupabaseClient,
   vendorProfileId: string,
-): Promise<{ bookings: PoolBookingEntry[]; complete: boolean }> {
+): Promise<{ bookings: PoolBookingEntry[]; others: TakenDayEntry[]; complete: boolean }> {
   // ⚠ PAGED TO THE SERVER'S COUNT, NOT ONE UN-RANGED SELECT. PostgREST caps a
   // single response (Supabase default 1000), so a busy shop's later bookings
   // fell off the calendar and the roster's booked floor with `error: null`.
   // A read that cannot prove it finished is logged; the rows it did get stand.
   const read = await readAllPages(
     async (from, to) => {
-      const { data, error, count } = await supabase
-        .from('vendor_schedule_pool_bookings')
-        .select('pool_booking_id, pool_id, event_id, booked_date, event_vendor_id', { count: 'exact' })
-        .eq('vendor_profile_id', vendorProfileId)
-        .is('released_at', null)
-        .order('booked_date', { ascending: true })
-        .order('pool_booking_id', { ascending: true })
-        .range(from, to);
+      const { data, error, count } = await readShopDays(supabase, 'booked', vendorProfileId, 'pool_booking_id, pool_id, event_id, booked_date, event_vendor_id', (q) =>
+        q.order('booked_date', { ascending: true }).order('pool_booking_id', { ascending: true }).range(from, to),
+      );
       return { rows: data ?? null, error: error ? error.message : null, total: count };
     },
     { pageSize: 1000 },
@@ -436,15 +437,20 @@ export async function fetchVendorPoolBookingsDetailed(
       'graceful_degrade',
     );
   }
-  const rows = read.rows;
-  const bookings = (rows ?? []) as {
-    pool_booking_id: string;
-    pool_id: string;
-    event_id: string;
-    booked_date: string;
-    event_vendor_id?: string | null;
-  }[];
-  if (bookings.length === 0) return { bookings: [], complete: read.complete };
+  type Row = { pool_booking_id: string; pool_id: string; event_id: string; booked_date: string; event_vendor_id?: string | null; takes_seat?: boolean };
+  const rows = (read.rows ?? []) as (Omit<Row, 'event_id'> & { event_id: string | null })[];
+  const others = rows
+    .filter((b) => !b.event_id)
+    .map((b) => ({
+      poolBookingId: b.pool_booking_id,
+      poolId: b.pool_id,
+      bookedDate: b.booked_date,
+      eventId: null,
+      eventName: ANOTHER_CLIENT,
+      ...(b.takes_seat === false ? { seat: false } : {}),
+    }));
+  const bookings = rows.filter((b): b is Row => Boolean(b.event_id));
+  if (bookings.length === 0) return { bookings: [], others, complete: read.complete };
 
   const eventIds = [...new Set(bookings.map((b) => b.event_id))];
   const admin = createAdminClient();
@@ -489,7 +495,7 @@ export async function fetchVendorPoolBookingsDetailed(
     eventVendorId: b.event_vendor_id ?? null,
     ...(b.event_vendor_id && pieceIds.has(b.event_vendor_id) ? { seat: false } : {}),
   }));
-  return { bookings: entries, complete: read.complete };
+  return { bookings: entries, others, complete: read.complete };
 }
 
 /** All calendar blocks for the vendor, normalized to PH civil-day ranges. */
@@ -516,16 +522,13 @@ export async function fetchVendorBlocksDetailed(
 ): Promise<{ blocks: CalendarBlockEntry[]; complete: boolean }> {
   const read = await readAllPages(
     async (from, to) => {
-      const { data, error, count } = await supabase
-        .from('vendor_calendar_blocks')
-        .select(
-          `block_id, pool_id, block_source, block_label, client_name, client_contact, client_note, client_time, blocked_at, blocked_until, ${NOT_AVAILABLE_COLUMNS}`,
-          { count: 'exact' },
-        )
-        .eq('vendor_profile_id', vendorProfileId)
-        .order('blocked_at', { ascending: true })
-        .order('block_id', { ascending: true })
-        .range(from, to);
+      const { data, error, count } = await readShopDays(
+        supabase,
+        'closed',
+        vendorProfileId,
+        `block_id, pool_id, block_source, block_label, client_name, client_contact, client_note, client_time, blocked_at, blocked_until, ${NOT_AVAILABLE_COLUMNS}`,
+        (q) => q.order('blocked_at', { ascending: true }).order('block_id', { ascending: true }).range(from, to),
+      );
       return { rows: data ?? null, error: error ? error.message : null, total: count };
     },
     { pageSize: 1000 },

@@ -42,7 +42,7 @@ function fakeClient(result: { data: unknown; error: unknown }) {
     lte: (_c: string, v: string) => ((asked.to = v), chain),
     order: () => Promise.resolve(result),
   };
-  return { client: { from: () => chain } as never, asked };
+  return { client: { from: () => chain, rpc: () => chain } as never, asked };
 }
 
 test('the month read asks the 1st to the real last day — never the 31st of November', async () => {
@@ -75,7 +75,7 @@ test('the screens say a refused month or day — never draw it as free', () => {
   // …a month paged to says it too…
   assert.equal((actions.match(/fetchVendorMonthDayStates\(supabase, vendorProfileId, month\)/g) ?? []).length, 2, 'a month action read is not the real-last-day read');
   assert.match(actions, /dayStatesRead: dayStates !== null/, 'a paged-to month does not say its day states were refused');
-  assert.match(actions, /if \(dayStates === null\) return null;/, "the Schedule page's month draws refused held days as free");
+  assert.match(actions, /if \(dayStates === null \|\| !bookedRead\.complete\) return null;/, "the Schedule page's month draws refused held days as free");
   // …and the calendar says it on screen.
   assert.match(calendar, /const dayStatesUnread = monthInputs\.get\(month\)\?\.dayStatesRead === false;/);
   assert.match(calendar, /\{dayStatesUnread \? \([\s\S]{0,200}couldn&rsquo;t load/, 'a refused month is drawn without a word');

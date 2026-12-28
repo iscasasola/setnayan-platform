@@ -55,6 +55,13 @@ export function hallsOnDay(
   });
 }
 
+/** A day the shop holds is not free: it closes its halls as a day off does, in the hold's own words. */
+export function holdsAsClosures(holds: readonly { poolId: string | null; stateDate: string; dayState: string }[]): HallBlock[] {
+  return holds
+    .filter((h) => h.dayState === 'locked')
+    .map((h) => ({ poolId: h.poolId, source: 'manual', startDate: h.stateDate, endDate: h.stateDate, label: 'Held by you' }));
+}
+
 const andList = (a: string[]) => (a.length <= 1 ? (a[0] ?? '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 
 /** The day's answer for a venue: "All halls free" · "Hall B · Hall C free · Hall A booked" · "All halls taken". */

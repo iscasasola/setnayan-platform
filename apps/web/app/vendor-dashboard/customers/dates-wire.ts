@@ -1,4 +1,4 @@
-import type { CalendarBlockEntry, PoolBookingEntry } from '@/lib/vendor-schedule';
+import type { CalendarBlockEntry, PoolBookingEntry, TakenDayEntry } from '@/lib/vendor-schedule';
 import type { DatesBlock, DatesBooking } from '@/lib/vendor-dates';
 
 /**
@@ -7,7 +7,7 @@ import type { DatesBlock, DatesBooking } from '@/lib/vendor-dates';
  * read crosses the wire: a block's contact and note never do, an outside booking's id never does.
  */
 export function datesBookingsForWire(
-  bookings: PoolBookingEntry[],
+  bookings: readonly (PoolBookingEntry | TakenDayEntry)[],
   /** 🗓 The booked day's hours and the shop's own arrive · done (`readBookedDayHours`); absent = the plain row. */
   hours?: ReadonlyMap<string, { hours: string | null; mine: string | null; unread?: true }>,
 ): DatesBooking[] {

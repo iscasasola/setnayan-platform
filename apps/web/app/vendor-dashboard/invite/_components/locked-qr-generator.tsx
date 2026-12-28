@@ -99,6 +99,8 @@ function describeDateStatus(
       icon: AlertTriangle,
       text: `Already booked on this date (${s.bookedCount})`,
     };
+  if (s.unread)
+    return { tone: 'amber', icon: AlertTriangle, text: 'Couldn’t read your calendar for this date. Pick it again to try once more' };
   if (s.whitelist)
     return { tone: 'sky', icon: Info, text: 'Whitelisted — you’re keeping this date open' };
   return { tone: 'green', icon: Check, text: 'This date looks available' };

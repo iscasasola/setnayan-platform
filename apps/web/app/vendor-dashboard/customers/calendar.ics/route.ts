@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { fetchVendorBlocksDetailed, fetchVendorPoolBookings } from '@/lib/vendor-schedule';
+import { fetchVendorBlocksDetailed, fetchVendorPoolBookingsDetailed } from '@/lib/vendor-schedule';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 import { icsDocument, icsEscape } from '@/lib/ics-text';
@@ -36,12 +36,12 @@ export async function GET() {
   const today = manilaTodayIso();
   const [y, m, d] = today.split('-').map(Number);
   const from = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) - 30)).toISOString().slice(0, 10);
-  const [bookings, blocksRead] = await Promise.all([
-    fetchVendorPoolBookings(supabase, vendorProfileId),
+  const [booked, blocksRead] = await Promise.all([
+    fetchVendorPoolBookingsDetailed(supabase, vendorProfileId),
     fetchVendorBlocksDetailed(supabase, vendorProfileId),
   ]);
   // A read that did not reach the end is said, never a file that imports "fine" with bookings missing from it.
-  if (!blocksRead.complete) {
+  if (!blocksRead.complete || !booked.complete) {
     return new NextResponse('Your bookings could not all be read just now, so no file was made. Please try again.', {
       status: 503,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
@@ -54,9 +54,10 @@ export async function GET() {
     'BEGIN:VTIMEZONE', `TZID:${DEFAULT_EVENT_TZ}`, 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0800', 'TZOFFSETTO:+0800', 'TZNAME:PST', 'END:STANDARD', 'END:VTIMEZONE'];
   // One booking per event (a joined hall holds several seats for one wedding).
   const seen = new Set<string>();
-  for (const b of bookings) {
-    if (b.bookedDate < from || seen.has(`${b.eventId}@${b.bookedDate}`)) continue;
-    seen.add(`${b.eventId}@${b.bookedDate}`);
+  for (const b of [...booked.bookings, ...booked.others]) {
+    const key = `${b.eventId ?? b.poolBookingId}@${b.bookedDate}`;
+    if (b.bookedDate < from || seen.has(key)) continue;
+    seen.add(key);
     lines.push(
       'BEGIN:VEVENT',
       `UID:${b.poolBookingId}@setnayan.com`,

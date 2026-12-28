@@ -143,7 +143,7 @@ test('🔑 4 · the day read runs only for an unbooked thread with a date — fo
   const readAt = block.indexOf('readThreadDayAnswer(');
   assert.ok(noDate > 0 && booked > noDate && readAt > booked, 'the read is no longer behind the no-date and booked answers');
   const server = read('lib/thread-day-answer.server.ts');
-  assert.equal(count(server, /\.from\('/g), 4, 'the day read is no longer four narrow reads');
+  assert.equal(count(server, /\.from\('|readShopDays\(/g), 4, 'the day read is no longer four narrow reads');
   assert.match(server, /buildCustomerCalendarMonth\(/, 'the day is no longer derived by the Dates screen\'s own builder');
   assert.doesNotMatch(server, /fetchVendorPools|fetchVendorPoolBookings|fetchVendorBlocks/, 'a whole-history fetcher is back on the thread');
 });

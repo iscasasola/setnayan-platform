@@ -67,6 +67,7 @@
  * `booking_fee_open_lock_charge` + `collectBookingFeeAtLock`, untouched.
  */
 
+import { BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
 import { isBookingFeeEnabled } from '@/lib/booking-fee-gate';
 import { TOP_UP_CHARGE_KIND, TOP_UP_WORDS, topUpIsHeld } from '@/lib/booking-fee-top-up';
 import { formatPhp } from './php';
@@ -127,6 +128,8 @@ export type BookingFeeChargeFacts =
       orderId: string | null;
       /** That order's `reference_code`, so the lock's Pay opens the fee's own pay page (plan #8939 § 8 item 1). */
       referenceCode?: string | null;
+      /** What was already sent for that order (`billSent`): the lock then asks for no money. */
+      sent?: BillSent | null;
       /**
        * `booking_fee_charges.kind` — `amendment_delta` is a TOP-UP (owner 2026-11-12): HELD, not owed, through its
        * due day (the event day). Absent → read as an ordinary charge, exactly as before.
@@ -204,6 +207,7 @@ export type EventAccessDecision = {
     dueAt: string | null;
     orderId: string | null;
     referenceCode?: string | null;
+    sent?: BillSent | null;
     topUp?: boolean;
   } | null;
 };
@@ -269,6 +273,7 @@ export function eventAccessUnlocked(args: {
       dueAt: charge.dueAt,
       orderId: charge.orderId,
       ...(charge.referenceCode ? { referenceCode: charge.referenceCode } : {}),
+      ...(charge.sent ? { sent: charge.sent } : {}),
       ...(topUp ? { topUp: true } : {}),
     },
   };
@@ -647,6 +652,20 @@ export function feeLockCopy(args: {
         listed.charAt(0).toUpperCase() + listed.slice(1)
       } — and this event’s day-of tools — open once you accept this booking on Setnayan and its booking fee is settled. Your conversation with the couple stays open.`,
       cta: null,
+    };
+  }
+
+  // Something was already sent: the lock stays until it is checked, and it says so instead of asking to pay.
+  if (args.owed?.sent) {
+    const w = BILL_SENT_WORDS[args.owed.sent];
+    return {
+      headline: args.owed.sent === 'checking' ? 'We’re checking your payment' : FEE_LOCK_WORDS.headline,
+      lead: w.line,
+      amountLine: `Booking fee ${formatPhp(args.owed.amountPhp)}`,
+      opens: [...list.map((l) => l.charAt(0).toUpperCase() + l.slice(1)), FEE_LOCK_WORDS.dayOf],
+      openNow: FEE_LOCK_WORDS.openNow,
+      detail: w.line,
+      cta: w.button,
     };
   }
 

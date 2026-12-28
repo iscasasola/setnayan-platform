@@ -11,7 +11,8 @@ import { ActionButton } from '@/components/action-button';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { qrWords, everyOpenRailCarriesAmount } from '@/lib/qr-amount-truth';
 import { mintedQrImage } from '@/lib/qr-image.server';
-import { parseStage } from '@/lib/pay-stages';
+import { parseStage, PROOF_STAGE } from '@/lib/pay-stages';
+import { DO_NOT_SEND_AGAIN, paymentRefusedWords } from '@/lib/payment-so-far';
 import { payAmount } from '@/lib/pay-amount';
 import { PayPanel, type ChannelInfo } from './_components/pay-panel';
 import { removeSetupExtras } from './actions';
@@ -153,7 +154,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // is whether THEY have told us something: a picture, or a number.
   const { data: paymentRows, error: paymentsError } = await supabase
     .from('payments')
-    .select('payment_id,status,admin_resubmit_notice,screenshot_url,reference_number,created_at,channel')
+    .select('payment_id,status,admin_resubmit_notice,admin_notes,screenshot_url,reference_number,created_at,channel')
     .eq('order_id', payable.orderId)
     .order('created_at', { ascending: false })
     .limit(1);
@@ -164,8 +165,12 @@ export default async function PayPage({ params, searchParams }: Props) {
     screenshot_url?: string | null;
     reference_number?: string | null;
     admin_resubmit_notice?: string | null;
+    admin_notes?: string | null;
+    created_at?: string;
   } | null;
   const latestStatus = latestRow?.status ?? null;
+  /** Only the receipt is missing: the page opens where it is uploaded, and asks for no money (no Maya, no first step). */
+  const receiptOnly = latestStatus === 'resubmit_requested';
   const needsBetterProof = latestStatus === 'resubmit_requested' || latestStatus === 'rejected';
   const carriesProof = Boolean(
     latestRow?.screenshot_url?.trim() || latestRow?.reference_number?.trim(),
@@ -195,10 +200,14 @@ export default async function PayPage({ params, searchParams }: Props) {
    * screen the thing that decides whether somebody's birthday exists.
    */
   const setup = search.setup === '1';
+  // Not confirmed: said at the top, whatever route is on, with the reason; the page then asks for the payment as before.
+  const refused = latestStatus === 'rejected' && latestRow ? paymentRefusedWords([{ status: 'rejected', reference_number: latestRow.reference_number ?? null, screenshot_url: latestRow.screenshot_url ?? null, admin_notes: latestRow.admin_notes, created_at: latestRow.created_at ?? '' }]) : null;
   const resubmitNotice =
-    needsBetterProof
-      ? (latestRow?.admin_resubmit_notice?.trim() ||
-        'We could not read the last picture you sent. Please send a clearer one.')
+    receiptOnly
+      ? [
+          latestRow?.admin_resubmit_notice?.trim() || 'We could not read the last picture you sent. Please send a clearer one.',
+          DO_NOT_SEND_AGAIN,
+        ].join(' ')
       : null;
 
   /**
@@ -500,7 +509,7 @@ export default async function PayPage({ params, searchParams }: Props) {
       </main>
     );
   }
-  const mayaOpen = !waiting && !overCeiling && (await maya.railOpenFor(payable.amountPhp));
+  const mayaOpen = !waiting && !overCeiling && !receiptOnly && (await maya.railOpenFor(payable.amountPhp));
   // 💳 THE YES LANDS HERE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; drawing C): a booking fee reached straight
   // from the supplier's yes says one line on top and offers "Pay later" back to where the yes was pressed. Only a booking
   // fee still awaiting payment; the way back is re-validated (`payLaterHref` → `lockAnswerReturnTo`), never trusted.
@@ -576,6 +585,11 @@ export default async function PayPage({ params, searchParams }: Props) {
       {search.error && (
         <p role="alert" className="mt-4 text-sm font-medium text-danger-700">{search.error}</p>
       )}
+      {refused && !waiting ? (
+        <p role="status" data-payment-refused="" className="mt-4 whitespace-pre-wrap rounded-card bg-[var(--sn-warning-soft)] p-4 text-sm text-[color:var(--sn-warning-deep)]">
+          {refused}
+        </p>
+      ) : null}
       {maya.line && !waiting && !mayaOpen && maya.phase !== 'busy' && (
         <p role="status" data-pay-maya-line="" className="mt-4 text-sm text-ink/75">{maya.line}</p>
       )}
@@ -722,7 +736,7 @@ export default async function PayPage({ params, searchParams }: Props) {
         rails={rails}
         activatesLine={activates}
         summary={summaryFor(false)}
-        initialStage={parseStage(search.step)}
+        initialStage={parseStage(search.step ?? (receiptOnly || search.recheck || search.error ? String(PROOF_STAGE) : undefined))}
         /*
           ⚠ EVERY OTHER PARAMETER RIDES ALONG. `?setup=1` is what tells this
           page it is the last step of setting a celebration up — a Continue

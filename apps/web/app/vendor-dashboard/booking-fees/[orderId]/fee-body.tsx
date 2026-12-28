@@ -17,7 +17,7 @@ import { TOP_UP_WORDS, topUpPayLabel, type TopUpStage } from '@/lib/booking-fee-
 import { formatDueDate } from '@/lib/booking-fee-disclosure';
 import { manilaToday } from '@/lib/std-views';
 import { PAID_BY_CREDIT } from '@/lib/booking-fee-carry';
-import { paymentSoFar, paymentSoFarWords, REST_WORDS } from '@/lib/payment-so-far';
+import { BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
@@ -105,10 +105,16 @@ export function BookingFeeBody({
   // What was sent or received already. While a payment is being checked the bill asks for nothing; once a part was
   // received it asks for the rest only. Neither has a button: the payment page is closed, or would ask for the full bill.
   const soFar = payable ? paymentSoFar(loggedPayments, totals.headlineTotal) : null;
+  // We asked for a clearer receipt: the bill asks for that alone, never for the money again.
+  const again = payable && !soFar ? receiptAskedAgain(loggedPayments) : null;
+  // The last payment was not confirmed: the bill says why, and is to pay again.
+  const refused = payable ? paymentRefusedWords(loggedPayments) : null;
   const covered = soFar !== null && soFar.leftPhp === 0;
   const asksRest = soFar !== null && soFar.sentPhp === 0 && !covered;
   const toSendPhp = asksRest ? soFar.leftPhp : totals.headlineTotal;
-  const sendLabel = topUp
+  const sendLabel = again
+    ? BILL_SENT_WORDS.receipt.button
+    : topUp
     ? topUpPayLabel(topUp.dueOn, manilaToday())
     : mayaOpen
       ? `Pay ${formatPhp(totals.headlineTotal)}`
@@ -135,7 +141,20 @@ export function BookingFeeBody({
           <span data-paid-so-far={covered ? 'covers' : asksRest ? 'received' : 'sent'}>{paymentSoFarWords(soFar)}</span>
         </PartNote>
       ) : null}
-      {search.logged === '1' && !soFar ? (
+      {again ? (
+        <PartNote tone="warn" icon={Info} role="status">
+          <span data-receipt-again="">
+            <strong>{RECEIPT_AGAIN}</strong> {again.notice ? <span className="whitespace-pre-wrap">{again.notice} </span> : null}
+            {DO_NOT_SEND_AGAIN}
+          </span>
+        </PartNote>
+      ) : null}
+      {refused ? (
+        <PartNote tone="warn" icon={Info} role="status">
+          <span data-payment-refused="" className="whitespace-pre-wrap">{refused}</span>
+        </PartNote>
+      ) : null}
+      {search.logged === '1' && !soFar && !again && !refused ? (
         <PartNote tone="ok" icon={Check} role="status">
           Payment logged. Our team reconciles within 24 hours and your fee moves to paid — no action needed on your end.
         </PartNote>
@@ -169,10 +188,10 @@ export function BookingFeeBody({
               </p>
             ) : null}
             <div className="mt-3">
-              <span className={setTwo.kicker}>{soFar ? 'Booking fee' : 'Amount to send'}</span>
+              <span className={setTwo.kicker}>{payable && !soFar && !again ? 'Amount to send' : 'Booking fee'}</span>
               <div className={setTwo.big}>{formatPhp(totals.headlineTotal)}</div>
             </div>
-            {payable && !mayaOpen && !soFar ? (
+            {payable && !mayaOpen && !soFar && !again ? (
               <p className="mt-1.5">
                 Up for verification — once you pay and we confirm it (within 24 hours), this fee moves to paid
                 automatically.
@@ -203,7 +222,7 @@ export function BookingFeeBody({
             </PartCard>
           ) : null}
 
-          {asksRest || (payable && !mayaOpen && !soFar) ? (
+          {asksRest || (payable && !mayaOpen && !soFar && !again) ? (
             <section>
               <PartSec>Payment instructions</PartSec>
               <PartList>
@@ -243,8 +262,10 @@ export function BookingFeeBody({
               reference is REQUIRED on this lane — travels with it: `requiresReference` makes it mandatory there. */}
           {payable && !soFar ? (
             <section>
-              <PartSec>Paying this fee</PartSec>
-              {mayaOpen ? (
+              <PartSec>{again ? 'Your receipt' : 'Paying this fee'}</PartSec>
+              {again ? (
+                <PartText>Send the whole receipt of the payment you made. The page opens where you upload it.</PartText>
+              ) : mayaOpen ? (
                 // 💳 Maya is the route (plan #8939 § 8 item 4, drawing C): QR Ph first, card second; Maya answers by itself.
                 <PartText>{MAYA_ROUTE_LINE}</PartText>
               ) : (
@@ -253,7 +274,7 @@ export function BookingFeeBody({
                   confirmation to hand — we need its reference number to match your payment.
                 </PartText>
               )}
-              <PartFoot mark="booking-fee-pay" label="Pay this fee">
+              <PartFoot mark="booking-fee-pay" label={again ? 'Send the receipt' : 'Pay this fee'}>
                 <ActionButton
                   href={payPath(order.reference_code)}
                   tone="brand"

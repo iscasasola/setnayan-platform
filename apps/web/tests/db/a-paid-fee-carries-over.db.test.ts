@@ -343,6 +343,51 @@ test('money already sent when the booking ends: approved it carries, refused the
   }
 });
 
+test('a rejected payment of a booking that stands: the fee stays owed, its bill open, and it is paid again', async () => {
+  const c = await yes((await book(await shop(), 50_000)).evId);
+  await sendProof(c.charge_id);
+  const reject = () =>
+    db.query(
+      `UPDATE public.payments p SET status = 'rejected' FROM public.orders o
+        WHERE o.order_id = p.order_id AND p.status = 'pending' AND o.service_key = 'vendor_booking_fee__' || $1::text RETURNING p.payment_id`,
+      [c.charge_id],
+    );
+  assert.equal((await reject()).rows.length, 1);
+  // What the desk then writes (`rejectPayment`): the order is closed unless it is a booking fee bill.
+  const close = (where: string, args: unknown[]) =>
+    db.query(
+      `UPDATE public.orders SET status = 'cancelled' WHERE ${where} AND status IN ('draft','submitted','awaiting_payment')
+          AND (service_key IS NULL OR service_key NOT LIKE 'vendor_booking_fee__%') RETURNING order_id`,
+      args,
+    );
+  assert.equal((await close(`service_key = 'vendor_booking_fee__' || $1::text`, [c.charge_id])).rows.length, 0);
+  assert.deepEqual([(await charge(c.charge_id)).status, await orderStatus(c.charge_id)], ['pending', 'submitted']);
+  const after = await charge(c.charge_id);
+  assert.deepEqual([after.computed, after.cash], [c.computed, c.cash], 'the fee moved');
+  assert.equal((await reject()).rows.length, 0, 'a second press finds nothing to reject');
+
+  const o = await one<{ order_id: string; event_id: string; user_id: string }>(
+    `SELECT order_id, event_id, user_id FROM public.orders WHERE service_key = 'vendor_booking_fee__' || $1::text`, [c.charge_id]);
+  await db.query(
+    `INSERT INTO public.payments (order_id, user_id, amount_php, channel, paid_at, reference_number) VALUES ($1,$2,2500,'bdo',CURRENT_DATE,'GC-2')`,
+    [o.order_id, o.user_id],
+  );
+  assert.equal((await pay(c.charge_id)).settled, true);
+  assert.deepEqual([(await charge(c.charge_id)).status, await orderStatus(c.charge_id)], ['paid', 'paid']);
+
+  // A customer's order is closed as before, with a service key or without one.
+  for (const key of ['papic_pack', null]) {
+    const id = (
+      await one<{ order_id: string }>(
+        `INSERT INTO public.orders (event_id, user_id, service_key, description, requested_total_php, status, reference_code)
+         VALUES ($1,$2,$3,'A pack',500,'submitted',$4) RETURNING order_id`,
+        [o.event_id, o.user_id, key, `LAB${++seq}`],
+      )
+    ).order_id;
+    assert.equal((await close('order_id = $1', [id])).rows.length, 1);
+  }
+});
+
 test('a payment that lands after the bill closed is not lost', async () => {
   const v = await shop();
   const b = await book(v, 50_000);

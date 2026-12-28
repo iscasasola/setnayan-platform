@@ -140,6 +140,14 @@ export function knownEventDay(iso: string | null | undefined, precision: string 
 }
 
 /**
+ * 📅 THE EVENT'S DATE AS A VALUE, ONLY AS FAR AS IT IS KNOWN — the chosen day (`knownEventDay`), else the short form the
+ * change history keeps: "2027-08", and "2027" once a year is a year. The formatters in `lib/format-date.ts` print each.
+ */
+export function knownEventDate(iso: string | null | undefined, precision: string | null | undefined): string | null {
+  return knownEventDay(iso, precision) ?? /^\d{4}-\d{2}/.exec(iso ?? '')?.[0].slice(0, precision === 'year' ? 4 : 7) ?? null;
+}
+
+/**
  * 📅 THE LAST DAY IT CAN STILL BE — the chosen day; the last day of a month; 31 December of a year; null with no date.
  *
  * Two kinds of things hang on the date. What STARTS or is SAID asks `knownEventDay`, and waits for a chosen day. What

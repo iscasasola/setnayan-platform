@@ -41,6 +41,7 @@ import { appendLedger } from '@/lib/ledger';
 // registers `concierge_complete`, `SETNAYAN_AI`, and the branch-prefix hook —
 // so main's inline imports/constants are dropped here (typecheck confirms
 // nothing else references them).
+import { NOT_A_BOOKING_FEE_BILL } from '@/lib/vendor-booking-fees';
 import { deactivateOrderSku } from '@/lib/sku-activation';
 import { mayaPaymentIdForOrder, readMayaReversalLive, reverseOnMaya } from '@/lib/maya-reversal.server';
 import { MAYA_NO_LONGER_LINE, MAYA_UNREACHABLE_LINE } from '@/lib/maya-reversal';
@@ -597,11 +598,17 @@ export async function rejectPayment(formData: FormData) {
     // never stomp a 'paid'/'fulfilled' order (e.g. a later payment already
     // settled it) or one already 'cancelled'/'refunded'/'lapsed'. The .in()
     // WHERE makes this idempotent + race-safe.
+    //
+    // 🧾 A BOOKING FEE BILL STAYS OPEN. It unlocks nothing (the event opens on the settled fee), it is the only bill its
+    // fee can ever have, and the fee is still owed: the shop pays it again. A bill of a booking that already ended is
+    // closed by the database as the payment is rejected (`booking_fee_refused_payment_closes_an_ended_bill`). The
+    // condition sits in the write itself, so it holds when the order could not be read above.
     const { data: cancelledOrder, error: cancelErr } = await admin
       .from('orders')
       .update({ status: 'cancelled', updated_at: new Date().toISOString() })
       .eq('order_id', payment.order_id)
       .in('status', ['draft', 'submitted', 'awaiting_payment'])
+      .or(NOT_A_BOOKING_FEE_BILL)
       .select('order_id')
       .maybeSingle();
     if (cancelErr) {

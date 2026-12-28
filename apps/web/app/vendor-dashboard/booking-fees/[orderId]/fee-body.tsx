@@ -17,7 +17,7 @@ import { TOP_UP_WORDS, topUpPayLabel, type TopUpStage } from '@/lib/booking-fee-
 import { formatDueDate } from '@/lib/booking-fee-disclosure';
 import { manilaToday } from '@/lib/std-views';
 import { PAID_BY_CREDIT } from '@/lib/booking-fee-carry';
-import { BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
+import { BILL_SENT_WORDS, DO_NOT_SEND_AGAIN, paymentRefusedWords, paymentSoFar, paymentSoFarWords, RECEIPT_AGAIN, receiptAskedAgain, REST_WORDS } from '@/lib/payment-so-far';
 import { ShopPill } from '../../_components/kit';
 import { PartCard, PartFoot, PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText, PartTop, setTwo } from '../../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedBody } from '../../_components/set-two/read-failed';
@@ -107,6 +107,8 @@ export function BookingFeeBody({
   const soFar = payable ? paymentSoFar(loggedPayments, totals.headlineTotal) : null;
   // We asked for a clearer receipt: the bill asks for that alone, never for the money again.
   const again = payable && !soFar ? receiptAskedAgain(loggedPayments) : null;
+  // The last payment was not confirmed: the bill says why, and is to pay again.
+  const refused = payable ? paymentRefusedWords(loggedPayments) : null;
   const covered = soFar !== null && soFar.leftPhp === 0;
   const asksRest = soFar !== null && soFar.sentPhp === 0 && !covered;
   const toSendPhp = asksRest ? soFar.leftPhp : totals.headlineTotal;
@@ -147,7 +149,12 @@ export function BookingFeeBody({
           </span>
         </PartNote>
       ) : null}
-      {search.logged === '1' && !soFar && !again ? (
+      {refused ? (
+        <PartNote tone="warn" icon={Info} role="status">
+          <span data-payment-refused="" className="whitespace-pre-wrap">{refused}</span>
+        </PartNote>
+      ) : null}
+      {search.logged === '1' && !soFar && !again && !refused ? (
         <PartNote tone="ok" icon={Check} role="status">
           Payment logged. Our team reconciles within 24 hours and your fee moves to paid — no action needed on your end.
         </PartNote>

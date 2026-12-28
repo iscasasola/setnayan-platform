@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
-import { BILL_SENT_WORDS, billSent, DO_NOT_SEND_AGAIN, RECEIPT_AGAIN, receiptAskedAgain } from '@/lib/payment-so-far';
+import { BILL_SENT_WORDS, billSent, DO_NOT_SEND_AGAIN, paymentRefusedWords, RECEIPT_AGAIN, receiptAskedAgain } from '@/lib/payment-so-far';
 import { feeDueCopy, type DueFeeBill } from '@/lib/booking-fee-disclosure';
 import { eventAccessUnlocked, feeLockCopy } from '@/lib/event-access-stage';
 import { feeRowCopy } from '@/lib/supplier-today';
 import { feeRowLine } from '@/lib/supplier-today-v2';
-import { feePayHref } from '@/lib/vendor-booking-fees';
+import { feePayHref, NOT_A_BOOKING_FEE_BILL } from '@/lib/vendor-booking-fees';
 
 (globalThis as unknown as { React: unknown }).React = React;
 {
@@ -26,7 +26,7 @@ import { feePayHref } from '@/lib/vendor-booking-fees';
 
 const pay = (status: string, at = '2026-12-28T01:00:00Z', over: Record<string, unknown> = {}) => ({
   payment_id: `p-${status}-${at}`, order_id: 'o1', amount_php: 1845, status, channel: 'bdo', reference_number: 'R1', screenshot_url: null,
-  paid_at: '2026-12-28', reviewed_at: null, created_at: at, admin_resubmit_notice: status === 'resubmit_requested' ? 'The picture is cut off.' : null, ...over,
+  paid_at: '2026-12-28', reviewed_at: null, created_at: at, admin_notes: status === 'rejected' ? 'It did not reach our account' : null, admin_resubmit_notice: status === 'resubmit_requested' ? 'The picture is cut off.' : null, ...over,
 });
 
 test('where a payment stands: being checked, a receipt asked for, or nothing sent', () => {
@@ -61,7 +61,7 @@ test('Today lists no bill that waits for us, and a failed read marks every bill,
   assert.match(today, /const toPay = input\.feeBills\.filter\(\(b\) => b\.sent !== 'checking'\);/);
   assert.match(today, /const allBills = \[\.\.\.toPay\];/);
   const read = readFileSync('lib/payment-so-far.server.ts', 'utf8');
-  assert.match(read, /const at = error \? 'unread' : billSent\(/);
+  assert.match(read, /const sent = error \? 'unread' : billSent\(/);
   assert.match(readFileSync('lib/chat-pin-facts.server.ts', 'utf8'), /b\.eventId === args\.eventId && b\.sent !== 'checking'/);
 });
 
@@ -120,4 +120,40 @@ test('the payment page opens on the receipt when only that is missing, whatever 
   assert.match(page, /const mayaOpen = !waiting && !overCeiling && !receiptOnly &&/);
   assert.match(readFileSync('app/pay/[reference]/_components/pay-panel.tsx', 'utf8'), /proofSent \? 'Checking' : last \? 'Amount' : 'To pay'/);
   assert.match(page, /initialStage=\{parseStage\(search\.step \?\? \(receiptOnly \|\| search\.recheck \|\| search\.error \? String\(PROOF_STAGE\) : undefined\)\)\}/);
+});
+
+test('a payment that was not confirmed: the reason is said, and the whole bill is to pay again', async () => {
+  const words = 'Your last payment was not confirmed: It did not reach our account.';
+  assert.equal(paymentRefusedWords([pay('rejected')]), words);
+  assert.equal(paymentRefusedWords([pay('rejected', undefined, { admin_notes: null })]), 'Your last payment was not confirmed.');
+  assert.equal(paymentRefusedWords([pay('rejected'), pay('pending', '2026-12-29T00:00:00Z')]), null, 'the new payment is being checked');
+  const bill = row({ refused: words });
+  assert.ok(feeRowCopy(bill, '2026-12-28').detail.endsWith(words));
+  assert.match(feeRowCopy(bill, '2026-12-28').detail, /due/);
+  assert.ok(feeDueCopy(bill, '2026-12-28', true).detail.startsWith(words));
+  assert.equal(feePayHref(bill), '/pay/SN-LAB-1');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { BookingFeeBody } = await import('./[orderId]/fee-body');
+  const html = renderToStaticMarkup(
+    createElement(BookingFeeBody as never, {
+      orderId: 'o1',
+      order: { order_id: 'o1', public_id: 'S89O-LAB', reference_code: 'SN-LAB-1', status: 'submitted', description: 'Booking fee', admin_notes: null },
+      headlineTotal: 1845, payable: true, foundLine: null, topUp: null, pointer: 'Pay on the payment page.', settings: {},
+      disputeStatus: null, disputeViewCount: null, decisionNote: null, canDispute: false, loggedPayments: [pay('rejected')], screenshots: {}, search: { logged: '1' }, mayaOpen: false,
+    } as never),
+  );
+  for (const said of [words, 'Amount to send', 'Send your payment']) assert.ok(html.includes(said), said);
+  assert.doesNotMatch(html, /Payment logged/);
+  const page = readFileSync('app/pay/[reference]/page.tsx', 'utf8');
+  assert.match(page, /\{refused && !waiting \? \(/);
+});
+
+test('rejecting a payment closes a customer’s order as before, and never a booking fee bill', () => {
+  assert.equal(NOT_A_BOOKING_FEE_BILL, 'service_key.is.null,service_key.not.like.vendor_booking_fee__%');
+  const src = readFileSync('app/admin/payments/actions.ts', 'utf8');
+  const reject = src.slice(src.indexOf('export async function rejectPayment'), src.indexOf('export async function requestPaymentResubmit'));
+  // A second press, or a press after an approval, finds no pending payment and stops before anything else is written.
+  assert.match(reject, /\.eq\('payment_id', paymentId\)\s*\.eq\('status', 'pending'\)[\s\S]*?if \(!payment\) \{[\s\S]*?throw new Error\([\s\S]*?\.update\(\{ status: 'cancelled'/);
+  assert.match(reject, /\.update\(\{ status: 'cancelled'[^;]*\.in\('status', \['draft', 'submitted', 'awaiting_payment'\]\)\s*\.or\(NOT_A_BOOKING_FEE_BILL\)/);
+  assert.equal(reject.match(/notifyBuyerIfAny\(/g)?.length, 1, 'told once');
 });

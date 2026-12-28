@@ -64,6 +64,7 @@ import {
   type ChannelSettings,
   type ReceivingAccount,
 } from '@/lib/payment-channels';
+import { isVendorBookingFeeServiceKey } from '@/lib/vendor-booking-fees';
 import { isMayaPayment } from '@/lib/maya-checkout';
 import { MAYA_NO_LONGER_LINE, MAYA_UNREACHABLE_LINE, type MayaReversalRead } from '@/lib/maya-reversal';
 
@@ -75,6 +76,9 @@ import type { RemedyDesk, RemedyDeskRow } from '@/lib/admin/service-remedies.ser
 import { manilaDayLabel } from '@/lib/admin/manila-stamp';
 import { KeptForm } from '@/app/admin/_components/kept-form';
 import { AreaFence } from '@/app/admin/_components/area-fence';
+
+const BOOKING_FEE_REJECT_WORDS =
+  'This rejects the payment. The booking fee bill stays open: the supplier is notified with your reason and can pay again. For a payment that only needs a clearer receipt use Request resubmit instead.';
 
 /** 💳 A payment Maya's API confirmed (owner 2026-11-21) — the Maya id is its reference. */
 const MAYA_TAG = 'Paid via Maya';
@@ -1227,13 +1231,13 @@ export function PendingDecision({
           </KeptForm>
         </AreaFence>
       </Fold>
-      <Fold title="Reject" line="Cancels the linked order" data="payment-reject" danger>
+      <Fold title="Reject" line={isVendorBookingFeeServiceKey(p.order?.service_key) ? 'The bill stays open to pay again' : 'Cancels the linked order'} data="payment-reject" danger>
         <AreaFence area="payments" level="basic">
           <ConfirmForm
             action={rejectPayment}
             title="Reject this payment?"
             confirmLabel="Reject"
-            message="This rejects the payment and CANCELS the linked order — the couple loses any access it unlocked and is notified with your reason. For a 'needs more proof' case use Request resubmit instead."
+            message={isVendorBookingFeeServiceKey(p.order?.service_key) ? BOOKING_FEE_REJECT_WORDS : "This rejects the payment and CANCELS the linked order — the couple loses any access it unlocked and is notified with your reason. For a 'needs more proof' case use Request resubmit instead."}
             className="space-y-2"
           >
             <input type="hidden" name="payment_id" value={p.payment_id} />

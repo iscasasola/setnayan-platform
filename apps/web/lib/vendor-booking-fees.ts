@@ -42,6 +42,9 @@ export function isVendorBookingFeeServiceKey(
  */
 export const VENDOR_BOOKING_FEE_SERVICE_KEY_LIKE = `${BOOKING_FEE_LOCK_SERVICE_PREFIX}%`;
 
+/** Every order but a booking fee bill, as a filter on a write. An order with no `service_key` is not one. */
+export const NOT_A_BOOKING_FEE_BILL = `service_key.is.null,service_key.not.like.${VENDOR_BOOKING_FEE_SERVICE_KEY_LIKE}`;
+
 /**
  * The vendor-facing pay/detail page for a fee order. Kept in one place so the
  * list rows, the notification deep-link, and the redirect targets can't drift.

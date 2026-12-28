@@ -36,8 +36,22 @@ export function paymentSoFar(
 export function receiptAskedAgain(
   payments: ReadonlyArray<PaymentEvidence & { created_at: string; admin_resubmit_notice?: string | null }>,
 ): { notice: string | null } | null {
-  const newest = payments.filter(paymentWasLogged).reduce<(typeof payments)[number] | null>((a, p) => (a && a.created_at >= p.created_at ? a : p), null);
+  const newest = newestLogged(payments);
   return newest?.status === 'resubmit_requested' ? { notice: newest.admin_resubmit_notice?.trim() || null } : null;
+}
+
+function newestLogged<P extends PaymentEvidence & { created_at: string }>(payments: ReadonlyArray<P>): P | null {
+  return payments.filter(paymentWasLogged).reduce<P | null>((a, p) => (a && a.created_at >= p.created_at ? a : p), null);
+}
+
+/** The last payment they sent was not confirmed, and nothing newer came: the bill is to pay again, and says why. PURE. */
+export function paymentRefusedWords(
+  payments: ReadonlyArray<PaymentEvidence & { created_at: string; admin_notes?: string | null }>,
+): string | null {
+  const newest = newestLogged(payments);
+  if (newest?.status !== 'rejected') return null;
+  const why = newest.admin_notes?.trim();
+  return why ? `Your last payment was not confirmed: ${/[.!?]$/.test(why) ? why : `${why}.`}` : 'Your last payment was not confirmed.';
 }
 
 /** Where a bill's payment stands on a list: being checked, a clearer receipt asked for, or it could not be read. */

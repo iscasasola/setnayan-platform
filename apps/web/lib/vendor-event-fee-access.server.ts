@@ -6,8 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readInChunks } from '@/lib/read-all-pages';
 import { bookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
-import type { BillSent } from '@/lib/payment-so-far';
-import { readBillsSent } from '@/lib/payment-so-far.server';
+import { readBillsSent, type BillState } from '@/lib/payment-so-far.server';
 import {
   eventAccessUnlocked,
   FEE_VOID_STATUSES,
@@ -270,7 +269,7 @@ export async function readWaivedEventIds(admin: SupabaseClient, eventIds: readon
   return out;
 }
 
-function chargeFacts(row: ChargeRow, order: FeeOrder | null, sent?: ReadonlyMap<string, BillSent>): BookingFeeChargeFacts {
+function chargeFacts(row: ChargeRow, order: FeeOrder | null, sent?: ReadonlyMap<string, BillState>): BookingFeeChargeFacts {
   return {
     kind: 'charge',
     status: row.status ?? '',
@@ -278,7 +277,7 @@ function chargeFacts(row: ChargeRow, order: FeeOrder | null, sent?: ReadonlyMap<
     dueAt: row.expires_at,
     orderId: order?.orderId ?? null,
     referenceCode: order?.referenceCode ?? null,
-    sent: order ? (sent?.get(order.orderId) ?? null) : null,
+    sent: order ? (sent?.get(order.orderId)?.sent ?? null) : null,
     // 💸 A top-up (`amendment_delta`) is HELD through the event day (owner 2026-11-12) — the rule reads the kind.
     chargeKind: row.kind ?? null,
   };

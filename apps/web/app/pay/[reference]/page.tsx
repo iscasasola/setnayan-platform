@@ -12,7 +12,7 @@ import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { qrWords, everyOpenRailCarriesAmount } from '@/lib/qr-amount-truth';
 import { mintedQrImage } from '@/lib/qr-image.server';
 import { parseStage, PROOF_STAGE } from '@/lib/pay-stages';
-import { DO_NOT_SEND_AGAIN } from '@/lib/payment-so-far';
+import { DO_NOT_SEND_AGAIN, paymentRefusedWords } from '@/lib/payment-so-far';
 import { payAmount } from '@/lib/pay-amount';
 import { PayPanel, type ChannelInfo } from './_components/pay-panel';
 import { removeSetupExtras } from './actions';
@@ -154,7 +154,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // is whether THEY have told us something: a picture, or a number.
   const { data: paymentRows, error: paymentsError } = await supabase
     .from('payments')
-    .select('payment_id,status,admin_resubmit_notice,screenshot_url,reference_number,created_at,channel')
+    .select('payment_id,status,admin_resubmit_notice,admin_notes,screenshot_url,reference_number,created_at,channel')
     .eq('order_id', payable.orderId)
     .order('created_at', { ascending: false })
     .limit(1);
@@ -165,6 +165,8 @@ export default async function PayPage({ params, searchParams }: Props) {
     screenshot_url?: string | null;
     reference_number?: string | null;
     admin_resubmit_notice?: string | null;
+    admin_notes?: string | null;
+    created_at?: string;
   } | null;
   const latestStatus = latestRow?.status ?? null;
   /** Only the receipt is missing: the page opens where it is uploaded, and asks for no money (no Maya, no first step). */
@@ -198,14 +200,14 @@ export default async function PayPage({ params, searchParams }: Props) {
    * screen the thing that decides whether somebody's birthday exists.
    */
   const setup = search.setup === '1';
+  // Not confirmed: said at the top, whatever route is on, with the reason; the page then asks for the payment as before.
+  const refused = latestStatus === 'rejected' && latestRow ? paymentRefusedWords([{ status: 'rejected', reference_number: latestRow.reference_number ?? null, screenshot_url: latestRow.screenshot_url ?? null, admin_notes: latestRow.admin_notes, created_at: latestRow.created_at ?? '' }]) : null;
   const resubmitNotice =
-    needsBetterProof
+    receiptOnly
       ? [
           latestRow?.admin_resubmit_notice?.trim() || 'We could not read the last picture you sent. Please send a clearer one.',
-          receiptOnly ? DO_NOT_SEND_AGAIN : null,
-        ]
-          .filter(Boolean)
-          .join(' ')
+          DO_NOT_SEND_AGAIN,
+        ].join(' ')
       : null;
 
   /**
@@ -583,6 +585,11 @@ export default async function PayPage({ params, searchParams }: Props) {
       {search.error && (
         <p role="alert" className="mt-4 text-sm font-medium text-danger-700">{search.error}</p>
       )}
+      {refused && !waiting ? (
+        <p role="status" data-payment-refused="" className="mt-4 whitespace-pre-wrap rounded-card bg-[var(--sn-warning-soft)] p-4 text-sm text-[color:var(--sn-warning-deep)]">
+          {refused}
+        </p>
+      ) : null}
       {maya.line && !waiting && !mayaOpen && maya.phase !== 'busy' && (
         <p role="status" data-pay-maya-line="" className="mt-4 text-sm text-ink/75">{maya.line}</p>
       )}

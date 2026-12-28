@@ -1025,7 +1025,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
           ) : null}
           {/* Coordinator P2 chrome — filtered views, templates, bulk retime.
               All of it flag-gated; flag-off renders none of these branches. */}
-          {rosEnabled && scheduleBlocks.length === 0 && rosTemplates.length > 0 ? (
+          {dayRole !== 'view' && rosEnabled && scheduleBlocks.length === 0 && rosTemplates.length > 0 ? (
             <TemplatePicker eventId={eventId} templates={rosTemplates} />
           ) : null}
           {rosEnabled && scheduleBlocks.length > 0 ? (

@@ -938,6 +938,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
             eventId={eventId}
             suggestions={openSuggestions}
             blocks={scheduleBlocks}
+            mayRun={dayMayShowGuests(dayRole)}
           />
           {/* ✍️ Supplier changes to the guest list, the seat plan and the suppliers (owner 8 Nov 2026) — answered
               beside the schedule requests, where the hosts and the coordinator already answer suppliers. */}
@@ -1367,10 +1368,13 @@ function VendorSuggestionsQueue({
   eventId,
   suggestions,
   blocks,
+  mayRun,
 }: {
   eventId: string;
   suggestions: VendorSuggestion[];
   blocks: { block_id: string; label: string }[];
+  /** The hosts and the coordinator skip a part. */
+  mayRun: boolean;
 }) {
   if (suggestions.length === 0) return null;
   const blockLabel = new Map(blocks.map((b) => [b.block_id, b.label]));
@@ -1428,7 +1432,11 @@ function VendorSuggestionsQueue({
                 <p className="text-xs text-ink/70">Location: {s.proposed_location}</p>
               ) : null}
               <div className="pt-0.5">
-                <RequestDecision eventId={eventId} suggestionId={s.suggestion_id} noteOnly={isNoteOnlySuggestion(s)} decide={resolveScheduleSuggestion} />
+                {s.kind === 'skip' && !mayRun ? (
+                  <p className="text-xs text-ink/70">The hosts or the coordinator answer this one.</p>
+                ) : (
+                  <RequestDecision eventId={eventId} suggestionId={s.suggestion_id} noteOnly={isNoteOnlySuggestion(s)} decide={resolveScheduleSuggestion} />
+                )}
               </div>
             </li>
           );

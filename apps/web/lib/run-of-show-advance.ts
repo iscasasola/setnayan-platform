@@ -20,7 +20,7 @@
  * revalidating paths.
  */
 
-import { resolveAreaLevel, type ModeratorPermissions } from '@/lib/delegate-areas';
+import { PRIMARY_HOST_ROLE_SUBTYPES, resolveAreaLevel, type ModeratorPermissions } from '@/lib/delegate-areas';
 import { applyDelegateAccessWindow } from './delegate-access-window.server';
 import { isAdminProfile } from '@/lib/admin/admin-predicate';
 import { decideMayAdvance } from '@/lib/run-of-show-advance-gate';
@@ -99,6 +99,7 @@ export async function mayAdvance(
       .eq('user_id', userId)
       .not('accepted_at', 'is', null)
       .neq('role_subtype', 'viewer') // a limited helper views, never edits (owner 2026-09-28)
+      .in('role_subtype', [...PRIMARY_HOST_ROLE_SUBTYPES])
       .is('removed_at', null)
       .maybeSingle(),
   ]);

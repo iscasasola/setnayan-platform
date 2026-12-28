@@ -1,6 +1,6 @@
 'use server';
 
-import { scheduleAudienceForWrite } from '@/lib/schedule-audience';
+import { isOnTheGuestsSchedule, scheduleAudienceForWrite } from '@/lib/schedule-audience';
 import { revalidatePath } from 'next/cache';
 import { makerQuietWrite } from '@/lib/maker-live-preview';
 import { fromDatetimeLocalValue } from '@/lib/schedule-datetime-local';
@@ -512,6 +512,19 @@ export async function updateScheduleBlock(formData: FormData) {
     const audience = scheduleAudienceForWrite(audienceRaw);
     if (audience === undefined) throw new Error('Invalid audience');
     patch.audience = audience;
+    // 👁 A moment that is shown, but only for some, opened up to Everyone: that shows it to guests, so it is the hosts'
+    // and the coordinator's too. Making it for fewer people, or any choice on a hidden moment, is anyone's who may edit.
+    if (audience === null && !(await mayShowToGuests(supabase, user.id, eventId))) {
+      const { data: was, error: wasError } = await supabase
+        .from('event_schedule_blocks')
+        .select('is_public, visibility, audience')
+        .eq('block_id', blockId)
+        .eq('event_id', eventId)
+        .maybeSingle();
+      if (wasError) throw new Error('Couldn’t check who sees this moment, so nothing was saved. Try again.');
+      const row = was as { is_public: boolean; visibility: string | null; audience: string | null } | null;
+      if (row && row.audience !== null && isOnTheGuestsSchedule({ ...row, audience: null })) throw new Error(ONLY_HOSTS_SHOW_GUESTS);
+    }
   }
 
   // The Schedule rail's inspector changes a moment's phase in place (Schedule

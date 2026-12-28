@@ -825,6 +825,7 @@ export function ScheduleDay({
           requests={requests}
           unread={requestsUnread}
           moments={merged}
+          mayRun={mayShow}
         />
         {/* ↩ The Undo toast a swiped-away part or moment leaves (owner 2026-11-03) — mounted with the day, so it outlives the inspector. */}
       <UndoToastHost />
@@ -1557,6 +1558,7 @@ export function ScheduleDay({
         requests={requests}
         unread={requestsUnread}
         moments={merged}
+        mayRun={mayShow}
       />
       {hostPanel ? (
         <Sheet open={sheet?.kind === 'host'} onClose={() => setSheet(null)} labelledById="host-mc-title" wide rise>

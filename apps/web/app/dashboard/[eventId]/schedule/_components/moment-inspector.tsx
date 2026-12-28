@@ -388,7 +388,7 @@ export function MomentInspector({
                 label="Who this moment is for"
                 value={audience}
                 dataAttr="data-moment-for-pick"
-                options={SCHEDULE_AUDIENCE_OPTIONS}
+                options={SCHEDULE_AUDIENCE_OPTIONS.filter((o) => o.key !== 'everyone' || mayShow || audience === 'everyone' || !m.is_public || m.staged)}
                 onPick={(key) => {
                   const stored = scheduleAudienceForWrite(key);
                   if (stored === undefined || key === audience) return;

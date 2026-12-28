@@ -332,6 +332,7 @@ test('one whole event, both sides', async ({ browser }) => {
   }, [REPLY]);
   await walk.step(DAY, 'The guest’s pass says they are checked in', () => guest, async (check) => {
     await open(guest, `/${E.slug}/find-seat`);
+    await guest.locator('[data-door-pass-open]:visible').first().click();
     await expect(guest.getByText(/checked in/i).filter({ visible: true }).first()).toBeVisible(LONG);
     check('Checked in');
   });

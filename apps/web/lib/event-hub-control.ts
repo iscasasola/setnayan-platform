@@ -50,7 +50,8 @@
  * 🔑 A LOG LINE NEVER CHANGED A PIXEL: the measurement has to reach the RENDER.
  * The shipped pattern this copies: `lib/guests.ts` + `guests-read-is-honest.test.ts`.
  */
-import { getLifecyclePhase, type LifecyclePhase } from '@/lib/invitation-widgets';
+import { knownEventDay } from './event-date-words';
+import { eventIsOver, getLifecyclePhase, type LifecyclePhase } from '@/lib/invitation-widgets';
 import { getMenuLifecyclePhase, type MenuLifecyclePhase } from '@/lib/day-of-mode';
 import { daysUntilEventDay } from '@/lib/event-board';
 import { isHostMemberType } from '@/app/[slug]/_lib/host-scope';
@@ -71,6 +72,8 @@ export type HubEventRead = {
    */
   measured: boolean;
   eventDate: string | null;
+  /** `events.event_date_precision` — a month or a year opens no Day (`knownEventDay`). */
+  datePrecision: string | null;
   eventEndDate?: string | null;
   clearedAt?: string | null;
   /** The VENUE's IANA zone (`venueTimezone(row)`, lib/event-clock.server.ts) — never `events.timezone`, which defaults
@@ -149,6 +152,8 @@ export function resolveHubStage(read: HubEventRead, nowMs?: number): LifecyclePh
     read.eventEndDate ?? null,
     nowMs,
     read.invitationLaunchDate ?? null,
+    null,
+    read.datePrecision,
   );
 }
 
@@ -163,12 +168,15 @@ export function resolveHubStage(read: HubEventRead, nowMs?: number): LifecyclePh
  */
 export function resolveHubPhase(read: HubEventRead, nowMs?: number): MenuLifecyclePhase | null {
   if (!read.measured) return null;
+  const day = knownEventDay(read.eventDate, read.datePrecision);
+  // Only a month was picked: there is no Day, and once the month has passed it is over all the same.
+  if (!day && eventIsOver({ event_date: read.eventDate, event_date_precision: read.datePrecision, event_end_date: read.eventEndDate }, read.venueTz ?? undefined, nowMs)) return 'after';
   return getMenuLifecyclePhase(
-    read.eventDate,
+    day,
     read.clearedAt ?? null,
     read.venueTz ?? undefined,
     nowMs,
-    read.eventEndDate ?? null,
+    day ? (read.eventEndDate ?? null) : null,
   );
 }
 

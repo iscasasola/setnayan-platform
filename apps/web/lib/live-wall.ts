@@ -56,7 +56,7 @@ function getSecret(): Uint8Array {
 /** The wall's event columns: its name and override, and the ONE clock's columns (`EVENT_CLOCK_COLUMNS`, typed out so
  *  the held-row guard can read it — `lib/the-event-has-one-clock.test.ts` holds the two equal). */
 const WALL_EVENT_COLUMNS =
-  'display_name, live_mode_override, event_date, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
+  'display_name, live_mode_override, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
 
 export type WallDisplaySession = { session_id: string; event_id: string };
 

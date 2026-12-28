@@ -46,7 +46,7 @@ type ClockInputs = EventClockRow & { venue_latitude: number | null; venue_longit
 /** The clock's columns, per `{eventId}:{rev}` — a write to the event moves the stamp, so a remembered row never lies. */
 const clockMemo = new Map<string, ClockInputs>();
 /** `EVENT_CLOCK_COLUMNS` without `cleared_at` (the dashboard's, never the guests' page). */
-const CLOCK_SELECT = 'event_date,event_end_date,launch_mode,manual_phase,std_invitation_launch_date,venue_latitude,venue_longitude';
+const CLOCK_SELECT = 'event_date,event_date_precision,event_end_date,launch_mode,manual_phase,std_invitation_launch_date,venue_latitude,venue_longitude';
 
 /** TEST ONLY. */
 export function forgetHubStampsForTest(): void {

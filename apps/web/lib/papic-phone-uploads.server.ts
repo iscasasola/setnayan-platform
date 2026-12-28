@@ -1,3 +1,4 @@
+import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 /**
  * 📲 GUEST PHONE UPLOADS — the couple's reads (guest upload v2; owner 2026-11-13, rulings 2026-11-14 on #7607).
@@ -16,21 +17,24 @@ import { memoriesRefs } from '@/lib/papic-display-ref';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { eventDaysOf, eventDaysWords, type EventDays, type WaitingPhoneUpload } from '@/lib/papic-phone-uploads';
 
+const PHONE_UPLOAD_EVENT_COLUMNS =
+  `${EVENT_DAYS_COLUMNS}, papic_phone_uploads_held` as const;
+
 export type PhoneUploadsSetting = { held: boolean; days: EventDays | null; daysWords: string | null };
 
 /** The couple's choice ("Right away" / "After I check") and the event day(s). Null = could not read. */
 export async function readPhoneUploadsSetting(eventId: string): Promise<PhoneUploadsSetting | null> {
   const { data, error } = await createAdminClient()
     .from('events')
-    .select('event_date, event_end_date, papic_phone_uploads_held')
+    .select(PHONE_UPLOAD_EVENT_COLUMNS)
     .eq('event_id', eventId)
     .maybeSingle();
   if (error || !data) {
     if (error) console.error('[supabase-error] lib/papic-phone-uploads.server.ts · events', error);
     return null;
   }
-  const row = data as { event_date: string | null; event_end_date: string | null; papic_phone_uploads_held: boolean | null };
-  const days = eventDaysOf(row.event_date, row.event_end_date);
+  const row = data as { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_phone_uploads_held: boolean | null };
+  const days = eventDaysOf(knownEventDay(row.event_date, row.event_date_precision), row.event_end_date);
   return { held: row.papic_phone_uploads_held === true, days, daysWords: days ? eventDaysWords(days) : null };
 }
 

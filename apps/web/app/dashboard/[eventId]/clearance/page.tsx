@@ -51,10 +51,10 @@ export default async function ClearancePage({ params, searchParams }: Props) {
     redirect(`/dashboard/${eventId}`);
   }
 
-  const { data: event, error: eventError } = await eventRowOnce(supabase, eventId, 'event_type, event_date, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude', () =>
+  const { data: event, error: eventError } = await eventRowOnce(supabase, eventId, 'event_type, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude', () =>
       supabase
     .from('events')
-    .select('event_type, event_date, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude')
+    .select('event_type, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude')
     .eq('event_id', eventId)
     .maybeSingle());
   if (eventError) {

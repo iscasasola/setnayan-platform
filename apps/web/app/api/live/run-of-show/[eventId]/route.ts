@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -91,7 +92,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ eventId
     // 🔒 ONE ANSWER FOR EVERY PHONE, so it carries a typed place only once the venue is open to everyone — the day
     // itself (`venueIsOpen`, lib/venue-disclosure.ts). Before it, a phone that already holds the places keeps them.
     const dayIsHere = venueIsOpen({
-      eventDate: event.event_date as string | null,
+      eventDate: knownEventDay(event.event_date as string | null, event.event_date_precision as string | null),
       timeZone: eventTimezoneFromCoords(event.venue_latitude as number | null, event.venue_longitude as number | null),
     });
     if (!dayIsHere) return NextResponse.json({ blocks: withheldPlaces(blocks) }, { headers: door.open ? EDGE : NOT_HELD });

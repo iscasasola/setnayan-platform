@@ -24,6 +24,15 @@ import { stripComments } from '@/lib/strip-comments';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = (p: string) => readFileSync(join(WEB, p), 'utf8');
+/** One call, from its name to its own closing bracket. */
+const callAt = (body: string, from: number): string => {
+  let depth = 0;
+  for (let i = body.indexOf('(', from); i < body.length; i++) {
+    if (body[i] === '(') depth++;
+    else if (body[i] === ')' && --depth === 0) return body.slice(from, i + 1);
+  }
+  return body.slice(from);
+};
 
 const MNL = 'Asia/Manila';
 const DAY = '2026-08-20';
@@ -196,9 +205,11 @@ test('no call site asks a UTC server what time it is at the venue', () => {
       a guard.
     */
     const body = stripComments(src(f));
-    const i = body.indexOf('getLifecyclePhase(');
-    assert.ok(i >= 0, `${f} no longer calls getLifecyclePhase — update this list`);
-    const call = body.slice(i, i + 400);
+    // `eventIsOver(event, tz)` is the other right question: the same clock, asked only whether the day is over.
+    const i = body.search(/\b(?:getLifecyclePhase|eventIsOver)\(/);
+    assert.ok(i >= 0, `${f} no longer calls getLifecyclePhase or eventIsOver — update this list`);
+    // The call itself, to its closing bracket — a zone named in the lines after it proves nothing.
+    const call = callAt(body, i);
     assert.match(call, /tz|timezone|venueTz|eventTz|venueTimezone/, `${f} resolves the phase without a timezone`);
   }
 });
@@ -232,7 +243,7 @@ test('the guest list knows the event happened, and nothing is taken away', () =>
   const g = src('app/dashboard/[eventId]/guests/page.tsx');
   // ⏱ The one clock (lib/event-clock.ts) — `eventClockOf(row).menu` IS `getMenuLifecyclePhase` on the venue's zone.
   assert.match(g, /eventClockOf\(eventRow\.data\)\.menu/, 'the Guests page must resolve the phase');
-  assert.match(g, /const GUESTS_EVENT_COLUMNS =\s*'role_palette, estimated_pax, timezone, slug, event_date, event_end_date,/, 'it must read the date');
+  assert.match(g, /const GUESTS_EVENT_COLUMNS =\s*'role_palette, estimated_pax, timezone, slug, event_date, event_date_precision, event_end_date,/, 'it must read the date');
   // ⤷ Maker PR 4f: the round + and its "Still adding someone?" left with the
   // phone title; the thumb row's "Search or add" is drawn after the event too
   // (no phase gate on it), and its Add opens the same sheet, which holds the

@@ -12,6 +12,7 @@ import { eventClockNow } from '@/lib/event-clock.server';
  */
 export function announcementStageOf(event: {
   event_date: string | null;
+  event_date_precision?: string | null;
   event_end_date?: string | null;
   venue_latitude: number | null;
   venue_longitude: number | null;

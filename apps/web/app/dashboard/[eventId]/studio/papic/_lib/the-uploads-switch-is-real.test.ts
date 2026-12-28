@@ -44,6 +44,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { selectListsIn } from '@/lib/select-lists';
 
 const PAPIC = dirname(dirname(fileURLToPath(import.meta.url)));
 /* 🗂 THE SWITCH MOVED WITH THE FILES (owner 2026-10-23, PR-B): the Papic page is the camera only, and + Add photos —
@@ -145,8 +146,8 @@ test('7 · the value the picker branches on is actually SELECTED from the databa
   // so folding the column into the main event read counted as ZERO selects and
   // the rule passed on the arrangement it exists to forbid. Measured, not
   // assumed: the sabotage went 1 → 1 and stayed green.
-  // A select is a quoted list, or a template around the clock's own list (`${EVENT_CLOCK_COLUMNS}`): both kinds count.
-  const selects = src.match(/\.select\(\s*(?:'[^']*\bpapic_uploads_open\b[^']*'|`[^`]*\bpapic_uploads_open\b[^`]*`)\s*,?\s*\)/g) ?? [];
+  // A select that names its list is followed to that list, and only that one: the name alone reads nothing.
+  const selects = selectListsIn(src).filter((cols) => /\bpapic_uploads_open\b/.test(cols));
   assert.equal(
     selects.length,
     1,

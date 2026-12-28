@@ -124,6 +124,9 @@ export function formatEventDateWithPrecision(
   });
 }
 
+/** What every reader of an event's days selects from `events`: a date read without its precision takes a stand-in for a day. */
+export const EVENT_DAYS_COLUMNS = 'event_date, event_date_precision, event_end_date';
+
 /**
  * 📅 THE ONE EXACT DAY THE HOSTS CHOSE — `YYYY-MM-DD` — or null while there is none.
  *

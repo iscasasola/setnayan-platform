@@ -22,7 +22,7 @@ export async function readHomeHubPick(eventId: string): Promise<HomeHubPickRead>
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('events')
-    .select('launch_mode, manual_phase, event_date, event_end_date, cleared_at, slug, std_invitation_launch_date, venue_latitude, venue_longitude')
+    .select('launch_mode, manual_phase, event_date, event_date_precision, event_end_date, cleared_at, slug, std_invitation_launch_date, venue_latitude, venue_longitude')
     .eq('event_id', eventId)
     .maybeSingle();
   if (error || !data) return { ok: false, reason: 'unread' };
@@ -33,6 +33,7 @@ export async function readHomeHubPick(eventId: string): Promise<HomeHubPickRead>
     byDate: resolveHubStage({
       measured: true,
       eventDate: e.event_date ?? null,
+      datePrecision: e.event_date_precision ?? null,
       eventEndDate: e.event_end_date ?? null,
       clearedAt: e.cleared_at ?? null,
       venueTz: venueTimezone(clockRowOf(data)),

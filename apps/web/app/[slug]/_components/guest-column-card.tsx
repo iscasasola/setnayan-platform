@@ -1,6 +1,6 @@
 import { eventWordsForEvent } from '../_lib/event-words';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getLifecyclePhase } from '@/lib/invitation-widgets';
+import { eventIsOver } from '@/lib/invitation-widgets';
 import {
   type OwnGuestColumn,
   type GuestColumnStatus,
@@ -32,7 +32,7 @@ import { GuestColumnForm } from './guest-column-form';
  *      couple-published surface).
  *   2. The submit/edit form (client) — compose · pending+edit · declined+
  *      resubmit · approved+withdraw states, with the editorial-phase
- *      close-state mirrored from getLifecyclePhase (the server-side cutoff
+ *      close-state mirrored from eventIsOver (the server-side cutoff
  *      lives in the guest_submit_column RPC; this is the courtesy mirror).
  *
  * Behind GUEST_COLUMNS_ENABLED (default OFF) AND the 'guest_columns' DPO
@@ -42,6 +42,7 @@ export async function GuestColumnCard({
   eventId,
   guestId,
   eventDate,
+  datePrecision,
   eventTz,
   eventEndDate,
   className,
@@ -49,6 +50,7 @@ export async function GuestColumnCard({
   eventId: string;
   guestId: string;
   eventDate: string | null;
+  datePrecision: string | null | undefined;
   /** The VENUE's zone. Without it the close-state below was resolved from a
    *  Vercel server in UTC, so a guest could be told the column had closed
    *  hours before it did at the wedding — or the reverse. */
@@ -61,8 +63,7 @@ export async function GuestColumnCard({
 
   const w = await eventWordsForEvent(eventId);
 
-  // The Invitation's opening date cannot move 'editorial' — only the Save the Date / Invitation split (`null`).
-  const closed = getLifecyclePhase(eventDate, eventTz, eventEndDate ?? null, undefined, null) === 'editorial';
+  const closed = eventIsOver({ event_date: eventDate, event_date_precision: datePrecision, event_end_date: eventEndDate }, eventTz);
   const admin = createAdminClient();
 
   // The guest's own column (any status — drives the form state). A withdrawn

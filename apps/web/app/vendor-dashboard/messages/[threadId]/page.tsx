@@ -83,7 +83,7 @@ import type { PinFact } from '@/lib/chat-pins';
 import { readChatPinFacts, type ChatPinRead } from '@/lib/chat-pin-facts.server';
 import { BLOCKER_OF, firstBlocker } from '@/lib/chat-pin-facts';
 import { eventClockOf } from '@/lib/event-clock.server';
-import { theDayClosed } from '@/lib/event-clock';
+import { EVENT_CLOCK_COLUMNS, theDayClosed } from '@/lib/event-clock';
 import { decisionPinBodies } from '@/app/_components/chat/decision-pin-bodies';
 import { callTimeHref, schedulePinBodies } from '@/app/_components/chat/schedule-pin-bodies';
 import { ActionButton } from '@/components/action-button';
@@ -210,6 +210,9 @@ import { cardKindLabeller } from '@/lib/card-kind-labeller';
 import { formatCount } from '@/lib/format-number';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
+
+const CHAT_EVENT_COLUMNS =
+  `display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}` as const;
 
 export const metadata = { title: 'Thread · Supplier' };
 
@@ -545,7 +548,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const eventRead = (async () => {
     return await paxAdmin
       .from('events')
-      .select('display_name, event_date, event_date_precision, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude')
+      .select(CHAT_EVENT_COLUMNS)
       .eq('event_id', thread.event_id)
       .maybeSingle();
   })();

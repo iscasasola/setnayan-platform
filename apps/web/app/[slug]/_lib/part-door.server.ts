@@ -69,6 +69,7 @@ export async function hiddenPartDoors(
 
 type EventStageRow = {
   event_date: string | null;
+  event_date_precision?: string | null;
   event_end_date: string | null;
   venue_latitude: number | null;
   venue_longitude: number | null;
@@ -81,7 +82,7 @@ type EventStageRow = {
 export function eventStageOf(e: EventStageRow, solemn: boolean): LifecyclePhase {
   return solemnAdjustedPhase(
     manualLaunchPhase(e.launch_mode, e.manual_phase) ??
-      getLifecyclePhase(e.event_date, eventTimezoneFromCoords(e.venue_latitude, e.venue_longitude), e.event_end_date ?? null, undefined, e.std_invitation_launch_date ?? null),
+      getLifecyclePhase(e.event_date, eventTimezoneFromCoords(e.venue_latitude, e.venue_longitude), e.event_end_date ?? null, undefined, e.std_invitation_launch_date ?? null, null, e.event_date_precision),
     solemn,
   );
 }

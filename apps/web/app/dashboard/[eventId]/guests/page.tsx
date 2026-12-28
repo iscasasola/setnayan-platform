@@ -122,7 +122,7 @@ import { tableDisplayNames, withDisplayNames } from '@/lib/table-auto-name';
  *  for "has this happened". Typed out so the held-row guard can read it; `lib/the-event-has-one-clock.test.ts` holds
  *  that it still carries the clock's whole list. */
 const GUESTS_EVENT_COLUMNS =
-  'role_palette, estimated_pax, timezone, slug, event_date, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
+  'role_palette, estimated_pax, timezone, slug, event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
 
 export const metadata = { title: 'Guests' };
 

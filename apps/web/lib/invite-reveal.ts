@@ -30,6 +30,8 @@ import { solemnAdjustedPhase } from '@/app/[slug]/_lib/event-words';
 export function inviteRevealPlays(input: {
   profile: EventTypeProfile;
   eventDate: string | null;
+  /** `events.event_date_precision`. */
+  datePrecision: string | null;
   eventEndDate: string | null;
   /** `eventTimezoneFromCoords(venue_latitude, venue_longitude)` — as the Event Hub page. */
   venueTz: string;
@@ -43,7 +45,7 @@ export function inviteRevealPlays(input: {
   return cinematicRevealPlays({
     phasesEnabled: isWebsitePhasesEnabled() || surfaceEnabled(profile, 'website'),
     lifecyclePhase: solemnAdjustedPhase(
-      getLifecyclePhase(input.eventDate, input.venueTz, input.eventEndDate, input.nowMs, input.invitationLaunchDate),
+      getLifecyclePhase(input.eventDate, input.venueTz, input.eventEndDate, input.nowMs, input.invitationLaunchDate, null, input.datePrecision),
       profile.terminology.register === 'solemn',
     ),
     weddingOnlyParts: resolveWeddingOnlyParts(profile),

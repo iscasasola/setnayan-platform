@@ -44,20 +44,22 @@ export function unheldBookings(rows: ConfirmedBookingRow[], today: string): Unhe
   return out.sort((a, b) => a.day.localeCompare(b.day));
 }
 
-const NOT_HELD = 'This booking’s date isn’t held in your calendar';
-
-/** What the shop reads after the hold was tried. `null` = nothing to say: it is held now, takes no seat, or was not checked. */
-export function unheldDayWords(answer: PoolAcquireResult['status'] | 'given_back'): string | null {
+/**
+ * What is read after the hold was tried. `null` = nothing to say: it is held now, takes no seat, or was not checked.
+ * The shop reads "your calendar"; where the hosts read it too, the shop is named, and so is the day.
+ */
+export function unheldDayWords(answer: PoolAcquireResult['status'] | 'given_back', both?: { shop: string; day: string }): string | null {
+  const notHeld = both ? `This booking’s date, ${both.day}, isn’t held in ${both.shop}’s calendar` : 'This booking’s date isn’t held in your calendar';
   switch (answer) {
     case 'full':
-      return `${NOT_HELD}: that day is already full.`;
+      return `${notHeld}: that day is already full.`;
     case 'blocked':
     case 'locked':
-      return `${NOT_HELD}: that day is closed.`;
+      return `${notHeld}: that day is closed.`;
     case 'whitelist':
-      return `${NOT_HELD}: you approve bookings on that day yourself.`;
+      return `${notHeld}: ${both ? 'they approve bookings on that day themselves' : 'you approve bookings on that day yourself'}.`;
     case 'given_back':
-      return `${NOT_HELD}.`;
+      return `${notHeld}.`;
     default:
       return null;
   }

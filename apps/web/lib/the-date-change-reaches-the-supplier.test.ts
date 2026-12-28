@@ -145,7 +145,7 @@ test('5 Â· one rule for "may the date go live": every clashing supplier moved â€
   const save = door.slice(door.indexOf('export async function updateEventDate'), door.indexOf('export async function setPlanningMode'));
   assert.match(save, /if \(refusal === 'locked' && eventDate\) \{[\s\S]{0,200}const clearance = await dateApplyClearance\(/);
   assert.match(save, /if \(!clearance\.ok\) return \{ ok: false, error:/, 'an unread calendar is not "everyone is free"');
-  assert.match(save, /await afterDateApplied\(\{ supabase, eventId, next: \{ date: eventDate, precision: newPrecision \}, requestId \}\)/);
+  assert.match(save, /await afterDateApplied\(\{ supabase, eventId, next: \{ date: eventDate, precision: newPrecision \}, requestId, notHeld \}\)/);
   const server = code('lib/date-change.server.ts');
   const clear = server.slice(server.indexOf('export async function dateApplyClearance('), server.indexOf('export async function afterDateApplied('));
   assert.match(clear, /failClosed: true/);

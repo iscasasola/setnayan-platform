@@ -34,7 +34,7 @@
 // Vendors-tab cards): #conversation · #documents · #payments.
 // ============================================================================
 
-import { knownEventDay } from '@/lib/event-date-words';
+import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { readChangeFloor } from '@/lib/change-floor-read';
@@ -754,7 +754,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // 📅 …AND ONLY ONCE THE DAY HAS PASSED (walk 13 Nov 2026, F-W1-72): it was offered — and pre-ticked — 179 days before
   // the event with nothing paid. A supplier cannot have delivered an event that has not happened; a refused or empty
   // date read offers nothing (never a guess). The box itself now starts unticked (`HandoverInbox`).
-  const { data: deliverDateRow, error: deliverDateError } = await eventRowOnce(supabase, eventId, 'event_date, event_date_precision, event_end_date', () => supabase.from('events').select('event_date, event_date_precision, event_end_date').eq('event_id', eventId).maybeSingle());
+  const { data: deliverDateRow, error: deliverDateError } = await eventRowOnce(supabase, eventId, EVENT_DAYS_COLUMNS, () => supabase.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle());
   // A refused read offers nothing (the box waits for a day it can prove has passed) — and is logged, never silent.
   if (deliverDateError) logQueryError('CoupleVendorWorkspace.deliverDate', deliverDateError, { eventId }, 'graceful_degrade');
   // 📅 With only a month known the day has passed once the month has.
@@ -1506,7 +1506,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         .eq('vendor_profile_id', ev.marketplace_vendor_id)
         .eq('status', 'accepted')
         .limit(1),
-      eventRowOnce(supabase, eventId, 'event_date, event_date_precision, event_end_date', () => supabase.from('events').select('event_date, event_date_precision, event_end_date').eq('event_id', eventId).maybeSingle()),
+      eventRowOnce(supabase, eventId, EVENT_DAYS_COLUMNS, () => supabase.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle()),
     ]);
     if (aqErr) {
       logQueryError('VendorWorkspacePage.acceptedQuote', aqErr, { eventId }, 'graceful_degrade');
@@ -3019,7 +3019,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         .eq('vendor_id', ev.vendor_id)
         .eq('event_id', eventId)
         .maybeSingle(),
-      eventRowOnce(supabase, eventId, 'event_date, event_date_precision, event_end_date', () => supabase.from('events').select('event_date, event_date_precision, event_end_date').eq('event_id', eventId).maybeSingle()),
+      eventRowOnce(supabase, eventId, EVENT_DAYS_COLUMNS, () => supabase.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle()),
     ]);
     if (complRowError) {
       logQueryError('VendorWorkspacePage.complRow', complRowError, { event_id: eventId }, 'graceful_degrade');

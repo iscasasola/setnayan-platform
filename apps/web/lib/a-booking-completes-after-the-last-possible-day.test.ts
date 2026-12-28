@@ -65,5 +65,5 @@ test('every reader hands in the day it counts from', () => {
     }
   }
   const mark = src('app/vendor-dashboard/clients/[eventId]/actions.ts');
-  assert.match(mark, /\.select\(COMPLETION_EVENT_COLUMNS\)[\s\S]{0,400}isBeforeEventDay\(markableFrom\(/);
+  assert.match(mark, /\.select\(EVENT_DAYS_COLUMNS\)[\s\S]{0,400}isBeforeEventDay\(markableFrom\(/);
 });

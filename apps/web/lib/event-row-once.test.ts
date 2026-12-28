@@ -482,7 +482,11 @@ test('10b · every dashboard asker names only columns the one read carries — o
     let columns = named.startsWith("'") ? named.slice(1, -1) : '';
     if (!columns) {
       const src = readFileSync(join(WEB, file), 'utf8');
-      columns = new RegExp(`const ${named} =\\s*'([^']+)'`).exec(src + sharedDays)?.[1] ?? '';
+      const listOf = (name: string): string => {
+        const list = new RegExp(`const ${name} =\\s*(['\`])([^'\`]+)\\1`).exec(src + sharedDays)?.[2] ?? '';
+        return list.replace(/\$\{([A-Z_]+)\}/g, (_, inner: string) => listOf(inner) || `unread ${inner}`);
+      };
+      columns = listOf(named);
       assert.ok(columns, `${file}: the column constant ${named} was not found — update this guard`);
     }
     for (const c of columns.split(',').map((x) => x.trim())) {

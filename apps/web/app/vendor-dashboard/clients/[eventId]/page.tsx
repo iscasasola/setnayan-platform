@@ -7,7 +7,7 @@ import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { NotYourClient } from './_components/not-your-client';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { knownEventDate, knownEventDay } from '@/lib/event-date-words';
+import { EVENT_DAYS_COLUMNS, knownEventDate, knownEventDay } from '@/lib/event-date-words';
 import { dayMonth, partDateWords, weekdayDateWithYear } from '@/lib/format-date';
 import { bookingFeeAttribution, SETNAYAN_SAVE_SOURCES, SUPPLIER_BROUGHT_SOURCES } from '@/lib/booking-fee-gate';
 import { customerLandingHref } from '../../customers/anchors';
@@ -992,7 +992,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .maybeSingle(),
       Promise.all([
-        admin.from('events').select('supplier_requests_auto_agree, event_date, event_date_precision, event_end_date').eq('event_id', eventId).maybeSingle(),
+        admin.from('events').select(`supplier_requests_auto_agree, ${EVENT_DAYS_COLUMNS}`).eq('event_id', eventId).maybeSingle(),
         admin
           .from('event_vendors')
           .select('vendor_id, category, status, vendor_name')

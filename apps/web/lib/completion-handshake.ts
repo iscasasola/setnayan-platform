@@ -53,10 +53,8 @@ function olderThan(iso: string | null, days: number, now: number): boolean {
   return Number.isFinite(t) && now >= t + days * DAY_MS;
 }
 
+/** Read with `EVENT_DAYS_COLUMNS`. */
 export type CompletionEvent = { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null };
-
-/** The columns every caller of {@link completionDay} must select. */
-export const COMPLETION_EVENT_COLUMNS = 'event_date, event_date_precision, event_end_date' as const;
 
 /**
  * 📅 THE DAY A COMPLETION COUNTS FROM: the last day the event can still be (a month → its last day), or its end date when

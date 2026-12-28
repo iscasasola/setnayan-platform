@@ -669,7 +669,7 @@ export async function EditorialContent({
   const wordsOf = (scene: string) => lookOf(scene).words ?? {};
   /* 🕰 Has the day happened? Compared by Manila calendar date — the scenes that
      wait for the day say so to the couple only (`hostPreview`). */
-  const lastDay = (data.eventEndDate ?? data.eventDate ?? '').slice(0, 10);
+  const lastDay = (data.eventLastDay ?? data.eventEndDate ?? data.eventDate ?? '').slice(0, 10);
   const todayManila = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   const dayHappened = /^\d{4}-\d{2}-\d{2}$/.test(lastDay) ? todayManila > lastDay : false;
   const placeholderOf = (scene: string) => (hostPreview && !dayHappened ? (POST_EVENT_WAITING[scene] ?? null) : null);

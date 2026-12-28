@@ -44,8 +44,8 @@ export async function ownAcceptedCredit(supabase: SupabaseClient, eventId: strin
   return Boolean(data);
 }
 
-type EventDays = { event_date: string | null; event_end_date: string | null; archived: boolean | null };
-const gateOf = (e: EventDays) => afterTheDayAdds({ eventDate: e.event_date, eventEndDate: e.event_end_date, archived: e.archived });
+type EventDays = { event_date: string | null; event_date_precision?: string | null; event_end_date: string | null; archived: boolean | null };
+const gateOf = (e: EventDays) => afterTheDayAdds({ eventDate: e.event_date, eventDatePrecision: e.event_date_precision, eventEndDate: e.event_end_date, archived: e.archived });
 
 /**
  * The hosts' group on Suppliers. `supabase` is the viewer's own session, so only a host gets rows. Null = nothing to

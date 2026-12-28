@@ -1,3 +1,5 @@
+import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
+import { knownEventDay } from '@/lib/event-date-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { fetchEventViewer, viewerAreaLevel } from '@/lib/event-viewer.server';
@@ -27,12 +29,12 @@ export async function addressForMember(
     member?.guest_id
       ? admin.from('guests').select('rsvp_status').eq('guest_id', member.guest_id).is('deleted_at', null).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    admin.from('events').select('venue_latitude, venue_longitude').eq('event_id', event.event_id).maybeSingle(),
+    admin.from('events').select(EVENT_CLOCK_COLUMNS).eq('event_id', event.event_id).maybeSingle(),
   ]);
   for (const r of [reply, pin]) if (r.error) console.error('[supabase-error] lib/api-event-access.ts · addressForMember', r.error);
   const open = venueIsOpen({
     rsvpStatus: (reply.data?.rsvp_status as RsvpStatus | undefined) ?? null,
-    eventDate: event.event_date,
+    eventDate: knownEventDay(event.event_date, pin.data?.event_date_precision),
     timeZone: eventTimezoneFromCoords(pin.data?.venue_latitude ?? null, pin.data?.venue_longitude ?? null),
   });
   return open ? event.venue_address : null;

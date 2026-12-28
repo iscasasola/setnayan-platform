@@ -126,3 +126,11 @@ test('"After N years together" is a couple\'s framing and stays on weddings', ()
   const b = composeCopy({ ...birthday(), togetherSince: '2019-01-01' } as EditorialData);
   assert.ok(!/together/i.test(b.deck), `a birthday counted years together:\n${b.deck}`);
 });
+
+test('with only a month picked the story says "in July 2027", never "on" it', () => {
+  const said = (over: Partial<EditorialData>) => JSON.stringify(composeCopy(story(over)));
+  const month = said({ eventDate: null, eventDateFormatted: 'July 2027' });
+  assert.match(month, /In July 2027/);
+  assert.doesNotMatch(month, /[Oo]n July 2027/);
+  assert.match(said({}), /On January 12, 2027/);
+});

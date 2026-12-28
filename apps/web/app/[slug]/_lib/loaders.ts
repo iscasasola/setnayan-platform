@@ -8,6 +8,7 @@
 //
 // The benefit is PER-REQUEST dedup + orchestrator shrinkage, NOT cross-route
 // sharing — do NOT import these loaders from other routes (`cache()` scopes to
+import { knownEventDay } from '@/lib/event-date-words';
 import { loadYourSeatPicture } from '@/lib/your-seat-picture.server';
 import { readWhole } from '@/lib/read-whole';
 import { venueSceneUrl } from '@/lib/your-seat-room';
@@ -1981,7 +1982,7 @@ export const loadGuestContext = cache(
         );
         if (gateErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(capture gate)', gateErr);
         const g = gateRow as { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
-        gateEventDate = gateErr ? null : (g?.event_date ?? null);
+        gateEventDate = gateErr ? null : knownEventDay(g?.event_date, g?.event_date_precision);
         faceStepOpen =
           !gateErr &&
           Boolean(g) &&

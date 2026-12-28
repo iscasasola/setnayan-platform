@@ -1,3 +1,4 @@
+import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { eventWordsForEvent } from '../_lib/event-words';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -56,17 +57,19 @@ async function readEventClock(
   try {
     const admin = createAdminClient();
     // From the row the render already holds (`lib/event-row-once.ts`); else this read, as before.
-    const { data, error } = await eventRowOnce(admin, eventId, 'event_date, event_end_date', () =>
+    const { data, error } = await eventRowOnce(admin, eventId, EVENT_DAYS_COLUMNS, () =>
       admin
         .from('events')
-        .select('event_date, event_end_date')
+        .select(EVENT_DAYS_COLUMNS)
         .eq('event_id', eventId)
         .maybeSingle(),
     );
     if (error) console.error('[supabase-error] app/[slug]/_components/face-data-notice.tsx · from:events.select', error);
     if (error) return { eventDate: null, eventEndDate: null };
-    const row = data as { event_date?: string | null; event_end_date?: string | null } | null;
-    return { eventDate: row?.event_date ?? null, eventEndDate: row?.event_end_date ?? null };
+    const row = data as { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null } | null;
+    const eventDate = knownEventDay(row?.event_date, row?.event_date_precision);
+    // No chosen day: the receipt says the period without a date, as when the read fails.
+    return { eventDate, eventEndDate: eventDate ? (row?.event_end_date ?? null) : null };
   } catch {
     return { eventDate: null, eventEndDate: null };
   }

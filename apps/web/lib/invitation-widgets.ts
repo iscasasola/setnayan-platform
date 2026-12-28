@@ -422,7 +422,7 @@ export function widgetShouldRender(row: InvitationWidgetRow | null): boolean {
  */
 // The type and its two resolvers live in `lib/lifecycle-stage.ts` (one-clock ruling, 10 Nov 2026).
 export type { LifecyclePhase } from './lifecycle-stage';
-export { getLifecyclePhase, manualLaunchPhase } from './lifecycle-stage';
+export { eventIsOver, getLifecyclePhase, manualLaunchPhase } from './lifecycle-stage';
 
 /**
  * Days-before-the-wedding cutoff that splits the pre-event window into the

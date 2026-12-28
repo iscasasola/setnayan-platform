@@ -39,6 +39,7 @@ import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
 import { packageLinePaymentRefusal, readPackagePrice } from '@/lib/package-part.server';
+import { refusalWords } from '@/lib/safe-form';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
@@ -238,7 +239,8 @@ function nullIfBlank(raw: FormDataEntryValue | null): string | null {
 // couple's own event; same auth + parseMoney pattern as the (since-removed) createVendor.
 // ============================================================================
 
-export async function updateVendorCosts(formData: FormData) {
+/** A refusal with a reason is the ANSWER (`refusalWords`): production hides the words of anything thrown. */
+export async function updateVendorCosts(formData: FormData): Promise<void | { status: 'error'; message: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'vendors');
   const eventId = formData.get('event_id');
   const vendorId = formData.get('vendor_id');
@@ -303,7 +305,7 @@ export async function updateVendorCosts(formData: FormData) {
   let packageSettlesPrice = false;
   if (existingRow) {
     const by = await readPackagePrice(createAdminClient(), vendorId);
-    if (by === null) throw new Error('We couldn’t check whether this supplier is part of a package, so nothing was saved. Please try again.');
+    if (by === null) return { status: 'error', message: 'We couldn’t check whether this supplier is part of a package, so nothing was saved. Please try again.' };
     packageSettlesPrice = by === 'booked' || by === 'asked';
     if (by !== 'none') quoteSettlesPrice = by === 'covered';
   }
@@ -363,7 +365,7 @@ export async function updateVendorCosts(formData: FormData) {
     // ⚖ OWNER ADD 35: an unread count prices nothing — the save is REFUSED with the words and nothing is written
     // (never a price saved with its guest-count base blanked to null, never the estimate).
     const livePaxRead = await resolveLivePax(supabase, eventId);
-    if (livePaxRead === PAX_UNREAD) throw new Error(PAX_UNREAD_WORDS);
+    if (livePaxRead === PAX_UNREAD) return { status: 'error', message: PAX_UNREAD_WORDS };
     const livePax = livePaxRead;
     updatePayload.pax_quote_base = livePax;
     updatePayload.pax_surcharge_php = 0;
@@ -5691,7 +5693,7 @@ export async function addManualSupplier(
       // Price only — the sheet carries no transport, food or crew, and must not
       // reset them (see the price-only note in updateVendorCosts).
       costFd.set('price_only', '1');
-      await updateVendorCosts(costFd);
+      if (refusalWords(await updateVendorCosts(costFd))) warnings.push('the price');
     } catch {
       warnings.push('the price');
     }
@@ -6197,7 +6199,7 @@ export async function updateSelfAddedSupplier(
       const p = formData.get('total_cost_php');
       costFd.set('total_cost_php', typeof p === 'string' ? p.replace(/,/g, '') : '');
       costFd.set('price_only', '1');
-      await updateVendorCosts(costFd);
+      if (refusalWords(await updateVendorCosts(costFd))) warnings.push({ what: 'the price' });
     } catch {
       warnings.push({ what: 'the price' });
     }

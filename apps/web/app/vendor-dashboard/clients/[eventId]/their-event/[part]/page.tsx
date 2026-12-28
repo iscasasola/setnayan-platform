@@ -1,3 +1,4 @@
+import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { redirect } from 'next/navigation';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { ReadFailedBody } from '../../../../_components/set-two/read-failed';
@@ -59,6 +60,8 @@ export default async function TheirEventPartPage({ params }: { params: Promise<{
       </PartPage>
     );
   }
+  // Somebody else's client: the client page says so, and who can open it.
+  if (error?.message === NOT_YOUR_CLIENT) redirect(clientHref);
   if (error || !data) redirect('/vendor-dashboard/customers');
   const brief = data as Brief;
   if (brief.stage !== 'booked') redirect(clientHref);

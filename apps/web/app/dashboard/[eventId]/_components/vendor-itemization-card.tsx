@@ -1073,7 +1073,7 @@ function PaymentSection({
                 title="Remove this logged payment?"
                 message="The running total updates — log it again if you remove it by mistake."
                 confirmLabel="Delete"
-                label={`Delete the payment ${line ? line.label : fallbackLabel}`}
+                label={line || fallbackLabel !== 'Payment' ? `Delete the payment ${line ? line.label : fallbackLabel}` : 'Delete this payment'}
                 undoLabel="Payment removed"
                 className={rowClass}
               >

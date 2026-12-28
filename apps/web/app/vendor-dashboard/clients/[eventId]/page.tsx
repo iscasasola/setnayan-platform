@@ -3,6 +3,8 @@ import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplie
 import { CopyButton } from '@/app/_components/copy-button';
 import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_components/set-two/read-failed';
 import { PartPage } from '../../_components/set-two/parts';
+import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
+import { NotYourClient } from './_components/not-your-client';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { knownEventDate } from '@/lib/event-date-words';
@@ -716,6 +718,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       </PartPage>
     );
   }
+  // 🔒 A client of the shop that somebody else on the team handles: said, with who can open it — never a bounce.
+  if (error?.message === NOT_YOUR_CLIENT) return <NotYourClient eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
   if (error || !data) redirect(routes.vendorDashboard.customersList());
   const rawBrief = data as Brief;
   const isBooked = rawBrief.stage === 'booked';
@@ -2456,6 +2460,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // view says "couldn't load" — the same rule the Details tiles follow (`plan: !planReadComplete ? 'unread'`).
         ledgerUnreadable: ledgerUnreadable || !planReadComplete,
         refundedPhp: clientRefunds ? (clientRefunds.measured ? refundedTotalPhp(clientRefunds.rows) : null) : bookingRowUnread ? null : 0,
+        pending: awaitingPayments,
       })
     : null;
   // 🧾 The agreed quotation (Details › Your booking names what it covers): the newest accepted one.
@@ -3096,7 +3101,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     peso: (php) => fmtPeso(php),
     notTracked: paymentsNotTracked,
     paid: stripPay && !(stripPay.partial && stripPay.paidPhp === null)
-      ? { paidPhp: stripPay.paidPhp, agreedPhp: stripPay.agreedPhp, next: stripPay.next }
+      ? { paidPhp: stripPay.paidPhp, agreedPhp: stripPay.agreedPhp, next: stripPay.next, waitingPhp: stripPay.waitingPhp }
       : null,
     quote: proposalRowsError ? null : sentQuote ? { totalPhp: sentQuote.total_centavos / 100, sentAt: sentQuote.sent_at ?? sentQuote.created_at ?? null, validUntil: sentQuote.valid_until ?? null } : undefined,
     theirAsk: !threadId ? undefined : stripAsks === null ? null : theirAskTotal != null ? theirAskTotal / 100 : undefined,

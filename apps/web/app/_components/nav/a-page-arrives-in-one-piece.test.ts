@@ -107,6 +107,8 @@ test('3 · every slide is the arrival, and a slow route is never faked with the 
  *  true; a layer that shows by itself when its page opens waits instead (`afterPageArrives`, `usePageArrived`,
  *  `PageLayer`). An entry that stops drawing into <body>, or starts waiting, must leave the list. */
 const OPENS_ON_PRESS = new Set([
+  // Why a shop was not saved, after the press on its card's icon.
+  'app/(shell)/explore/_components/save-vendor-button.tsx',
   'app/[slug]/_components/editorial/open-up-layer.tsx',
   'app/[slug]/_components/story/story-suppliers.tsx',
   'app/_components/account-switcher/account-switcher.tsx',

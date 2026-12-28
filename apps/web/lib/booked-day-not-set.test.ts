@@ -44,6 +44,18 @@ test('the words, and nothing when there is nobody or it was not read', () => {
   assert.equal(renderToStaticMarkup(createElement(BookedDayNotSetLine, { names: [] })), '');
 });
 
+test('a client who opens for somebody else on the team keeps its place, without its name', () => {
+  const rows = [row('a'), row('b'), row('c'), row('june', { event_date: '2027-06-01' })];
+  const read = bookedDayNotSet(rows, new Set(['b']));
+  assert.deepEqual(read.map((b) => [b.month, b.name]), [['2027-06', 'Another client'], ['2027-07', 'Another client'], ['2027-07', 'Another client'], ['2027-07', 'Event b']]);
+  assert.equal(bookedDayNotSetLine(read.filter((b) => b.month === '2027-07').map((b) => b.name)), 'Booked, day not set yet: Event b, 2 other clients');
+  assert.equal(bookedDayNotSetLine(read.filter((b) => b.month === '2027-06').map((b) => b.name)), 'Booked, day not set yet: another client');
+  assert.deepEqual(bookedDayNotSet(rows).map((b) => b.name), ['Event june', 'Event a', 'Event b', 'Event c'], 'the owner and a manager read the names');
+  const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.match(src('../app/vendor-dashboard/customers/page.tsx'), /const dayNotSet = bookedDayNotSet\(bookedRowsWithDates, givenToMe === 'before' \? undefined : givenToMe\)/, 'the month asks whose clients open');
+  assert.match(src('./booked-day-not-set.server.ts'), /readClientsOpenToMe\(await createClient\(\)[^;]*;\s*return bookedDayNotSet\(rows, open\)/, 'above a yes, it is asked as the reader');
+});
+
 test('every yes reads it: the client page, the chat and its full-screen ask, and Today; and the month', () => {
   const src = (p: string) => readFileSync(new URL(`../app/vendor-dashboard/${p}`, import.meta.url), 'utf8');
   for (const p of ['clients/[eventId]/page.tsx', 'messages/[threadId]/page.tsx']) {

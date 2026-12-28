@@ -87,3 +87,14 @@ test('🔗 the numbers the ledger counts by are the ones the database gives', ()
   assert.match(sql, /\(1000 \+ row_number\(\)/);
   assert.match(sql, /SELECT 9999, 'Balance'/);
 });
+
+test('what waits for the shop is one sum on every line: the list handed in, never the first row alone', () => {
+  const steps = [step(1, 'First payment', 20000, '2027-01-10', 'pending'), step(2, 'Balance', 60000, '2027-03-10', 'due')];
+  const v = clientPaymentView({ steps, clearedAt: null, ledgerMoney: NO_LEDGER, ledgerUnreadable: false, today: '2026-12-27', pending: [{ amountPhp: 20000 }, { amountPhp: 3000 }] });
+  assert.equal(v.waitingPhp, 23000);
+  assert.deepEqual([v.collectPhp, v.next?.amountPhp, v.next?.name], [80000, 20000, 'First payment'], 'the total stands, and Next names the one payment it shows');
+  assert.equal(clientPaymentView({ steps, clearedAt: null, ledgerMoney: NO_LEDGER, ledgerUnreadable: false }).waitingPhp, 0);
+  const page = readFileSync(join(__dirname, '..', 'app/vendor-dashboard/clients/[eventId]/_pages/payment.tsx'), 'utf8');
+  assert.match(page, /view\.waitingPhp > 0 \? \([\s\S]{0,260}to confirm/, 'said under the total, and only when something waits');
+  assert.match(readFileSync(join(__dirname, '..', 'app/vendor-dashboard/clients/[eventId]/page.tsx'), 'utf8'), /pending: awaitingPayments,/);
+});

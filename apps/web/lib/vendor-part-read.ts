@@ -24,3 +24,6 @@ export function partReadOutcome(error: { code?: string | null } | null | undefin
   if (error) return error.code && GATE_SQLSTATES.includes(error.code) ? 'gate' : 'failed';
   return data == null ? 'gate' : 'ok';
 }
+
+/** What the brief, the seat plan and the food numbers say of a client of the shop that somebody else on the team works. */
+export const NOT_YOUR_CLIENT = 'not_your_client';

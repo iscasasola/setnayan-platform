@@ -15,9 +15,9 @@
  *   ③ neither table ever got its `REVOKE` — both still granted `anon` SIUD from
  *      the default ACL, the root cause of the 368-table exposure.
  *
- * WHY THESE ARE ASSERTED ON THE POLICY TEXT AND THE PRIVILEGE CATALOG rather
- * than by acting as each role: PGlite has no JWT, so `auth.uid()` cannot be
- * impersonated here — the same reason `song-requests.db.test.ts` asserts
+ * WHY MOST OF THESE ARE ASSERTED ON THE POLICY TEXT AND THE PRIVILEGE CATALOG
+ * rather than by acting as each role: PGlite has no JWT, so a whole session
+ * cannot be impersonated here — the same reason `song-requests.db.test.ts` asserts
  * `has_table_privilege` / `pg_policies` instead of running as `anon`. What that
  * buys is still real: these are the exact predicates and grants Postgres will
  * enforce in prod, read back out of the catalog after a full migration replay.
@@ -27,7 +27,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
-import { createReplayedDb, type ReplayResult } from './replay-migrations';
+import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
 
 let replay: ReplayResult;
 let db: PGlite;
@@ -81,20 +81,35 @@ test('the playlist read delegates to the ONE shared definition of booked', async
   );
 });
 
-test('…and that shared definition really does include vendor TEAM MEMBERS', async () => {
-  // The property PR 1c actually cared about: crew read zero before, because this
-  // policy hand-rolled "profile owner". Now it inherits the helper, so the claim
-  // has to be checked where the helper defines it.
-  const r = await db.query<{ def: string }>(
-    `SELECT pg_get_functiondef(p.oid) AS def
-     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-     WHERE n.nspname='public' AND p.proname='current_vendor_booked_event_ids'`,
+test('…and that shared definition really does include vendor TEAM MEMBERS, while their seat is theirs', async () => {
+  // The property PR 1c actually cared about: crew read zero before, because this policy hand-rolled "profile owner".
+  // Asked of the helper itself, as each person, so it holds however the helper spells the team.
+  const id = async (sql: string, params: unknown[]) => (await db.query<{ id: string }>(sql, params)).rows[0]!.id;
+  const person = (name: string) =>
+    id(`INSERT INTO auth.users (email, raw_user_meta_data) VALUES ($1, jsonb_build_object('account_type','customer')) RETURNING id`, [`${name}@song-desk.test`]);
+  const [owner, crew, outsider] = [await person('owner'), await person('crew'), await person('outsider')];
+  const shop = await id(
+    `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services) VALUES ($1,'Sample Band','Manila',ARRAY['live_band']) RETURNING vendor_profile_id AS id`,
+    [owner],
   );
-  assert.equal(r.rows.length, 1);
-  assert.ok(
-    r.rows[0]!.def.includes('vendor_team_members'),
-    'crew would read zero playlist rows again — this is the regression PR 1c fixed',
+  const seat = await id(`INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role) VALUES ($1,$2,'agent') RETURNING vendor_team_member_id AS id`, [shop, crew]);
+  const eventId = await id(
+    `INSERT INTO public.events (display_name, event_type, ceremony_type, venue_setting) VALUES ('Sample Wedding','wedding','catholic','banquet_hall') RETURNING event_id AS id`,
+    [],
   );
+  await db.query(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id) VALUES ($1,'band_dj','Booked','contracted',$2)`, [eventId, shop]);
+  const booked = async (who: string) => {
+    await setAuthUid(db, who);
+    const r = await db.query<{ e: string }>(`SELECT public.current_vendor_booked_event_ids() AS e`);
+    await setAuthUid(db, null);
+    return r.rows.map((x) => x.e);
+  };
+  assert.deepEqual(await booked(owner), [eventId]);
+  assert.deepEqual(await booked(crew), [eventId], 'crew would read zero playlist rows again — this is the regression PR 1c fixed');
+  assert.deepEqual(await booked(outsider), []);
+  await db.query(`UPDATE public.vendor_team_members SET deactivated_at = NOW() WHERE vendor_team_member_id = $1`, [seat]);
+  assert.deepEqual(await booked(crew), [], 'a paused seat is not in the shop until it returns');
+  assert.deepEqual(await booked(owner), [eventId]);
 });
 
 // ─── ② · the grant is real authorisation ────────────────────────────────────

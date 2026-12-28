@@ -105,7 +105,7 @@ test('one whole event, both sides', async ({ browser }) => {
   await walk.step(ASK, 'The couple asks the photographer', () => couple, async (check) => {
     await open(couple, `/v/${SHOP.slug}`);
     await couple.locator('a[data-shop-main-inquire]:visible').first().click();
-    const card = couple.locator(`[data-inquire-service="${SHOP.cardId}"]:visible`).last();
+    const card = couple.locator(`[data-inquire-step="services"] [data-inquire-service="${SHOP.cardId}"] [role="switch"]:visible`).first();
     await expect(card).toBeVisible(LONG);
     const next = couple.locator('[data-testid="inquire-next"]:visible').first();
     if (await next.isDisabled()) await card.click();
@@ -290,8 +290,15 @@ test('one whole event, both sides', async ({ browser }) => {
   await walk.step(DAY, 'The coordinator checks the guest in at the door', () => coordinator, async (check) => {
     check(moveTo('the_day'));
     await open(coordinator, `${event}/guests/checkin`);
-    await coordinator.getByPlaceholder('No QR on hand? Search their name…').filter({ visible: true }).first().fill(E.guest.lastName);
-    await coordinator.getByRole('button', { name: new RegExp(E.guest.fullName) }).filter({ visible: true }).first().click();
+    const search = coordinator.getByPlaceholder('No QR on hand? Search their name…').filter({ visible: true }).first();
+    const found = coordinator.getByRole('button', { name: new RegExp(E.guest.fullName) }).filter({ visible: true }).first();
+    // The page may still be waking when the first letters go in: type again until the name is found.
+    await expect(async () => {
+      await search.fill('');
+      await search.fill(E.guest.lastName);
+      await expect(found).toBeVisible({ timeout: 3_000 });
+    }).toPass(LONG);
+    await found.click();
     await button(coordinator, 'Mark arrived').click();
     await expect(coordinator.locator('[data-desk-arrived]:visible').first()).toHaveText('1', LONG);
     check('one guest has arrived');
@@ -330,6 +337,13 @@ test('one whole event, both sides', async ({ browser }) => {
     await open(couple, `${event}/schedule`);
     await couple.locator('[data-schedule-settings-open]:visible').first().click();
     await couple.getByText('Running late — shift the day').filter({ visible: true }).first().click();
+    // The settings sheet closes as this one rises: say what was on screen if it does not stay.
+    const seen: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      seen.push(await couple.evaluate(() => `${[...document.querySelectorAll('[role="dialog"]')].map((d) => d.getAttribute('aria-labelledby')).join('+') || 'none'}/${JSON.stringify(history.state?.snLayer ?? null)}`));
+      await couple.waitForTimeout(100);
+    }
+    console.log(`running late sheet: ${seen.join(' ')}`);
     await button(couple, 'Shift the day').click();
     await expect.poll(at, LONG).not.toBe(was);
     check('the send-off moved');

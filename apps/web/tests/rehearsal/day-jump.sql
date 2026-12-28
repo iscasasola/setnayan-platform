@@ -125,6 +125,9 @@ BEGIN
     END LOOP;
   END IF;
   SET LOCAL session_replication_role = origin;
+  -- The guest page keeps a copy until the event's stamp moves. Real time moves that copy by the clock itself; a date
+  -- written past the triggers does not, so the stamp is moved here.
+  PERFORM public.event_public_rev_bump(v_event);
 
   DROP TABLE _dj;
   PERFORM set_config('day_jump.result', jsonb_build_object(

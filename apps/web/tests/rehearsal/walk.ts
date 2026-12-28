@@ -209,6 +209,8 @@ export class Walk {
     const waitingOn = this.blockedBy([chapter, ...needs]);
     if (waitingOn) {
       record.error = `not reached — an earlier step of "${waitingOn}" failed`;
+      // What follows in this chapter leans on this step: it is not reached either, rather than failing for no news.
+      this.broken.add(chapter);
       writeReports();
       return;
     }

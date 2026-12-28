@@ -73,10 +73,11 @@ BEGIN
          'attending', 'guest', now() - interval '1 day', now() - interval '3 days', 'no_preference', true, '{}', md5('whole-event-guest-' || g)
     FROM generate_series(1, 6) AS g;
 
-  -- The day's programme, so The Day has something to run (and to run late).
+  -- The day's programme, so The Day has something to run (and to run late). The schedule keeps the clock on the wall
+  -- as if it were UTC (the app reads it back the same way).
   INSERT INTO public.event_schedule_blocks (event_id, label, block_type, start_at, end_at, sort_order)
   SELECT v_event, x.label, 'custom',
-         (e.event_date + x.at) AT TIME ZONE 'Asia/Manila', (e.event_date + x.at + interval '1 hour') AT TIME ZONE 'Asia/Manila', x.n
+         (e.event_date + x.at) AT TIME ZONE 'UTC', (e.event_date + x.at + interval '1 hour') AT TIME ZONE 'UTC', x.n
     FROM public.events e,
          (VALUES (1, 'Whole event ceremony', time '15:00'), (2, 'Whole event dinner', time '18:00'), (3, 'Whole event send-off', time '21:00')) AS x(n, label, at)
    WHERE e.event_id = v_event;

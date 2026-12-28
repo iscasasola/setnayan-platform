@@ -475,6 +475,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
   const destination = arrivalDestinationFor({
     profile,
     eventDate: event.event_date as string | null,
+    datePrecision: (event.event_date_precision as string | null) ?? null,
     eventEndDate: (event.event_end_date as string | null) ?? null,
     launchMode: (event.launch_mode as string | null) ?? null,
     manualPhase: (event.manual_phase as string | null) ?? null,

@@ -17,6 +17,7 @@
  * only (the file upload, a later PR).
  */
 import 'server-only';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -28,6 +29,9 @@ import { isCountdownShape, COUNTDOWN_CAPTION_MAX } from '@/lib/countdown-video';
 import { countdownVideoWindow } from '@/lib/countdown-video-window';
 import { countdownRefAllowed, parseCountdownSetup } from '@/lib/countdown-video-photos';
 import { countdownVideoHref } from '@/lib/memories-keepsakes';
+
+const COUNTDOWN_SAVE_EVENT_COLUMNS =
+  `${EVENT_DAYS_COLUMNS}, our_photos` as const;
 
 export type CountdownSaveResult = { ok: true } | { ok: false; reason: string };
 
@@ -47,7 +51,7 @@ export async function saveCountdownSetup(eventId: string, raw: unknown): Promise
     eventUltraActive(service, eventId),
     service
       .from('events')
-      .select('event_date, event_end_date, event_date_precision, our_photos')
+      .select(COUNTDOWN_SAVE_EVENT_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle(),
   ]);

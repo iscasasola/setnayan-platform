@@ -17,6 +17,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
+import { useFirstMessageClosed } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { haptic } from '@/lib/haptics';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { contactShortlistVendor } from '../../vendors/_actions/contact-shortlist-vendor';
@@ -36,6 +37,7 @@ export function StartThreadPicker({
   variant?: 'menu' | 'rows';
 }) {
   const router = useRouter();
+  const closed = useFirstMessageClosed();
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -69,15 +71,17 @@ export function StartThreadPicker({
     });
   };
 
+  if (closed && variant === 'menu') return <p className="text-xs text-ink/70">{closed}</p>;
   if (variant === 'rows') {
     return (
       <div data-start-thread-picker="rows">
+        {closed ? <p className="pb-2 text-sm text-ink/70">{closed}</p> : null}
         <ul>
           {team.map((t) => (
             <li key={t.vendorId}>
               <button
                 type="button"
-                disabled={pending}
+                disabled={pending || closed != null}
                 onClick={() => open(t.vendorId)}
                 className="sn-press flex min-h-[60px] w-full items-center gap-3 py-2 text-left disabled:opacity-60"
               >

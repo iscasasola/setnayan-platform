@@ -9,6 +9,7 @@
  */
 import { MessageSquare, Send, Sparkles, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useClosedReason } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { ActionButton } from '@/components/action-button';
 import { RiseScreen } from '@/app/_components/rise/rise-screen';
 import { openSuppliersFactSheet } from '@/lib/suppliers-fact-sheets';
@@ -38,6 +39,7 @@ export function CategoryCompare({
   onStar: (r: ListRow) => void;
   onClose: () => void;
 }) {
+  const closed = useClosedReason('vendors');
   const hasDay = dateLabel != null;
   const cols = rows.map((r) => ({ row: r, col: compareColumnOf(r, r.quotePhp, facts[r.vendorId], nowMs) }));
   const lines: Array<{ key: string; name: string; cell: (c: (typeof cols)[number]['col']) => ReactNode }> = [
@@ -114,7 +116,7 @@ export function CategoryCompare({
                     className="sn-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:cursor-default"
                     aria-pressed={on}
                     aria-label={col.starLocked ? `${col.name} is in your set` : on ? `Take ${col.name} out of your set` : `Put ${col.name} in your set`}
-                    disabled={col.starLocked}
+                    disabled={col.starLocked || closed != null}
                     data-compare-star={on ? 'on' : 'off'}
                     onClick={() => onStar(row)}
                   >

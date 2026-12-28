@@ -118,7 +118,9 @@ test('a second payment that was refused in the booking before is not sent again 
 test('booked again without an ask: the moment the old first payment was set aside is where the new booking begins', async () => {
   const w = await booked('not received');
   await undo(w);
-  await run(w.couple, `UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [w.v]);
+  // From today the hosts ask again (an old yes books nothing); this is a booking as it was left before that.
+  await assert.rejects(run(w.couple, `UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [w.v]), /ASK_AGAIN/);
+  await asLeft(`UPDATE public.event_vendors SET status = 'contracted' WHERE vendor_id = $1`, [w.v]);
   await pay(w, 9_000);
   assert.equal(await again(await refusedOn(w.v)), 0);
 });

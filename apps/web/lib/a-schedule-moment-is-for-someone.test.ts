@@ -85,7 +85,7 @@ test('For ▾ is ONE PickMenu over the five, drawn only in the Studio', () => {
   assert.match(src, /const studio = useMaker\(\)\?\.stagesStudio === true;/);
   const at = src.indexOf('data-moment-for=""');
   assert.ok(at > 0, 'For ▾ is gone');
-  const block = src.slice(src.lastIndexOf('{studio ? (', at), at + 1400);
-  assert.match(block, /<PickMenu[\s\S]*options=\{SCHEDULE_AUDIENCE_OPTIONS\}/);
+  const block = src.slice(src.lastIndexOf('{studio ? (', at), at + 1700);
+  assert.match(block, /<PickMenu[\s\S]*options=\{SCHEDULE_AUDIENCE_OPTIONS\.filter\(\(o\) => o\.key !== 'everyone' \|\| mayShow/);
   assert.match(block, /updateScheduleBlock\(toFormData\(\{ event_id: eventId, block_id: m\.block_id, audience: key \}\)\)/);
 });

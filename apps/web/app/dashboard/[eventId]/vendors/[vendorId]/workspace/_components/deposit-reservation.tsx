@@ -41,6 +41,7 @@
 // never holds funds. Recording does NOT change the order status (orthogonal).
 // ==========================================================================
 
+import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
 import { ArrowUpRight, CalendarCheck, FileText, Loader2, X } from 'lucide-react';
@@ -185,6 +186,7 @@ function AmountToPay({
   const save = useSaveLoader();
   const logTitleId = useId();
 
+  const isHost = useIsHost();
   const recorded = Boolean(depositRecordedAt);
   const acked = Boolean(depositAcknowledgedAt);
   const declined = Boolean(depositDeclinedAt);
@@ -208,7 +210,7 @@ function AmountToPay({
   // The one sentence for this state — `moneyStepLine`, the same helper the
   // supplier's client page and both chat cards read. In the chat card the
   // frame already prints it, so it is not printed twice.
-  const stepLine = step && !compact ? moneyStepLine(step, 'couple', vendorName, { planShown }) : null;
+  const stepLine = step && !compact ? moneyStepLine(step, 'couple', vendorName, { planShown, records: isHost }) : null;
   // Money already on the ledger with no first payment recorded: the next step
   // is the next installment (`decideDepositRecord` will not re-record it), so
   // the first-payment form must not be offered on top of it.

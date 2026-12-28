@@ -90,5 +90,5 @@ test('the page reads the event date and hands the loader it; the loader sets aft
   assert.match(page, /\.select\(\s*'[^']*\bevent_date\b[^']*'/);
   assert.match(page, /<GiftPageBody content=\{content\} pageHref=\{`\/\$\{slug\}`\} \/>/);
   const loader = stripComments(readFileSync(join(HERE, '_lib/gift-page.server.ts'), 'utf8'));
-  assert.match(loader, /afterTheDay: giftPageAfterTheDay\(event\.event_date\)/);
+  assert.match(loader, /afterTheDay: giftPageAfterTheDay\(lastPossibleEventDay\(event\.event_date, event\.event_date_precision\)\)/);
 });

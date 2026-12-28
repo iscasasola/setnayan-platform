@@ -16,6 +16,7 @@ import { SupplierUpdatesCard, type SupplierUpdateCardLine } from './supplier-upd
 import { GuestMessagesCard } from './guest-messages-card';
 import type { DayRequestRow } from '@/lib/day-requests';
 import type { SameDayVendor } from '@/lib/same-day-vendors';
+import { DoorWhenOpen } from '../closed-controls';
 
 type Block = {
   block_id: string;
@@ -99,13 +100,15 @@ export function DayOfModeGrid({
           ⚠ It matters LESS than it did, and deliberately so: the phase now
           flips to After on its own at 06:00 the morning after. This is the
           "we finished early" switch, not the only way out. */}
-      <ActionButton
-        tone="brand"
-        href={`/dashboard/${eventId}/clearance`}
-        icon={ArrowRight}
-        label="When the day winds down, close it out"
-        className="w-full"
-      />
+      <DoorWhenOpen area={null}>
+        <ActionButton
+          tone="brand"
+          href={`/dashboard/${eventId}/clearance`}
+          icon={ArrowRight}
+          label="When the day winds down, close it out"
+          className="w-full"
+        />
+      </DoorWhenOpen>
 
       <div className="flex flex-col divide-y divide-ink/10 [&>*]:py-4 [&>*:first-child]:pt-0">
         <WhatsHappeningCard blocks={blocks} failed={blocksFailed} />

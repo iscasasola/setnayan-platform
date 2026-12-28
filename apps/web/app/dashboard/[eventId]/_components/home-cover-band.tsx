@@ -13,6 +13,7 @@ import { Count } from '@/components/count';
 import { DayTurns } from '@/app/_components/signature/day-turns';
 import { CalendarDays, ChevronRight, Star } from 'lucide-react';
 import type { EventTodayNumber } from '@/lib/event-today';
+import { BuyDoor } from './closed-controls';
 
 /**
  * home-cover-band.tsx — THE EVENT HOME'S COVER BAND (the name and the date line),
@@ -251,7 +252,17 @@ function GlanceValue({ x }: { x: HomeCardNumber }) {
   return <Count value={x.count.value} format={x.count.format} id={NUMBER_COUNT_ID[x.key] ?? `home-${x.key}`} />;
 }
 
+/** ⭐ Your plan opens the plans on sale: a door for whoever may buy, the same words with no door for a helper. */
 function GlanceFact({ x }: { x: HomeCardNumber }) {
+  if (x.key !== 'plan' || !x.href) return <GlanceFactDrawn x={x} />;
+  return (
+    <BuyDoor instead={<GlanceFactDrawn x={{ ...x, href: null }} />}>
+      <GlanceFactDrawn x={x} />
+    </BuyDoor>
+  );
+}
+
+function GlanceFactDrawn({ x }: { x: HomeCardNumber }) {
   const Icon = x.icon ? GLANCE_ICON[x.icon] : null;
   const inner = (
     <>
@@ -305,15 +316,18 @@ function HomeGlancePinFacts({ facts }: { facts: readonly HomeCardNumber[] }) {
           </span>
         );
         const phone = x.key === 'days' || x.key === 'coming' || x.key === 'pay';
-        return x.href ? (
-          <Link key={x.key} href={x.href} className="hc-pin-fact" data-home-pin-fact={x.key} data-phone={phone ? '' : undefined} aria-label={`${x.value} ${x.label}`}>
-            {chip}
-          </Link>
-        ) : (
+        const said = (
           <span key={x.key} className="hc-pin-fact" data-home-pin-fact={x.key} data-phone={phone ? '' : undefined}>
             {chip}
           </span>
         );
+        if (!x.href) return said;
+        const door = (
+          <Link key={x.key} href={x.href} className="hc-pin-fact" data-home-pin-fact={x.key} data-phone={phone ? '' : undefined} aria-label={`${x.value} ${x.label}`}>
+            {chip}
+          </Link>
+        );
+        return x.key === 'plan' ? <BuyDoor key={x.key} instead={said}>{door}</BuyDoor> : door;
       })}
     </span>
   );

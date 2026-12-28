@@ -43,7 +43,7 @@ test('the day after: where the photos go, and the real date of the full size', (
   assert.doesNotMatch(undated, /Full size/, 'no date is promised without one');
   assert.doesNotMatch(gallery({ keptUntil: 'x', gallery: { photos: [], total: 0 } }), /move to Me/);
   const body = src('_components/site-body.tsx');
-  assert.match(body, /keptUntil=\{isPost \? \(fullSizeKeptUntil\(event\.event_date, event\.event_end_date, Date\.now\(\)\)/, 'the date is the drop’s own clock');
+  assert.match(body, /keptUntil=\{isPost \? \(fullSizeKeptUntil\(knownEventDay\(event\.event_date, event\.event_date_precision\), event\.event_end_date, Date\.now\(\)\)/, 'the date is the drop’s own clock');
   assert.match(body, /photosHere=\{isLive \|\| isPost\}/, 'Me draws its door once the photos have left the page');
 });
 

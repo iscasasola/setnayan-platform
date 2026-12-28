@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { daysToGo as daysToGoRule } from '@/lib/countdown-target';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
 import { resolveMonogram } from '@/lib/monogram';
@@ -50,7 +51,7 @@ export function sceneFactsFor(event: EventRow, opts: { solemn: boolean; now?: nu
   // A solemn event (the funeral) never counts down — the countdown widget's own rule.
   if (!opts.solemn) {
     const left = daysToGoRule(
-      (e as { event_date?: string | null }).event_date ?? null,
+      knownEventDay((e as { event_date?: string | null }).event_date, (e as { event_date_precision?: string | null }).event_date_precision),
       eventTimezoneFromCoords(
         (e as { venue_latitude?: number | null }).venue_latitude ?? null,
         (e as { venue_longitude?: number | null }).venue_longitude ?? null,

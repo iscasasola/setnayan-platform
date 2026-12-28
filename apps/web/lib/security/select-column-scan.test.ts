@@ -247,7 +247,8 @@ test('T3 · KNOWN_PHANTOMS may only shrink', () => {
 
 test('T4 · no KNOWN_PHANTOMS entry has gone stale (the backlog must not rot)', () => {
   const reported = new Set(
-    findPhantomColumns(scanSelectSites(), readSchema()).map((p) => p.key),
+    // The same sites T1 reads: a list moved into a named constant is still a list.
+    findPhantomColumns(scanAllSelectSites().sites, readSchema()).map((p) => p.key),
   );
   const stale = Object.keys(KNOWN_PHANTOMS).filter((k) => !reported.has(k));
   assert.deepEqual(

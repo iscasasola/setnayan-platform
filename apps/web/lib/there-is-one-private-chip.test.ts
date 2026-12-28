@@ -48,7 +48,7 @@ test('2 · the row chip: the lock, sky when picked, its count through formatCoun
 });
 
 test('3 · while whispering: the chip, who it reaches, and the dispute ⓘ', () => {
-  for (const [side, reach] of [['hosts', 'Only you, Jose and your coordinator'], ['hosts', 'You and the hosts'], ['team', 'Only your team']] as const) {
+  for (const [side, reach] of [['hosts', 'Only you, Jose and Liza'], ['hosts', 'You and the hosts'], ['team', 'Only your team']] as const) {
     const m = renderToStaticMarkup(h(PrivateChip, { side, line: { kind: 'reach', text: reach } }));
     assert.match(m, /data-chat-private-chip=""[^>]*><svg[^>]*lucide-lock[^>]*>[\s\S]*?<\/svg>Private<\/span>/, `${side}: no lock before Private`);
     assert.ok(m.includes(reach), `${side}: the line does not say who it reaches`);

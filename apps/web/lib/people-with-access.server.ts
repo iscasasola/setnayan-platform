@@ -1,4 +1,5 @@
 import 'server-only';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readWhole } from '@/lib/read-whole';
@@ -71,7 +72,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       .eq('event_id', eventId)
       .is('archived_at', null)
       .in('status', BOOKED as unknown as string[]),
-    admin.from('events').select('event_date, event_end_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
+    admin.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle(),
     // 🪪 The helpers' asks this viewer was sent ("Ask the hosts", owner 2026-10-31) — their own notices, this event only.
     admin
       .from('notifications')

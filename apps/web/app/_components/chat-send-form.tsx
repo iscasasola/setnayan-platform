@@ -171,8 +171,8 @@ type Props = {
    * Send); `unread` = that read FAILED, so a drag says it could not load — never "no co-host". Absent → no drag, no whisper (a group chat): the box is exactly as before.
    * 🏪 Unichat part E (owner 19–20 Nov): `side` — 'hosts' (the hosts + their coordinator; the host's AND the
    * coordinator's page) or 'team' (the shop's own people; the supplier's page, where `supplierName` is the hosts' side
-   * the reminder names). `reach` — the line under the Private chip while whispering ("Only you, Ana and your
-   * coordinator" · "Only your team"); absent → the 19 Nov words.
+   * the reminder names). `reach` — the line under the Private chip while whispering ("Only you, Ana and Liza"
+   * · "Only your team"); absent → the 19 Nov words.
    */
   whisper?: { supplierName: string; coHosts: number; unread?: boolean; side?: WhisperSide; reach?: string | null } | null;
   /**

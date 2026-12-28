@@ -79,7 +79,7 @@ const fetchEvent = cache(async (slug: string) => {
   const { data, error } = await admin
     .from('events')
     .select(
-      `event_id, slug, display_name, event_type, event_date, event_end_date, timezone, venue_latitude, venue_longitude, landing_page_visibility, ${HERO_MONOGRAM_COLUMNS}, role_palette, logo_wanted, style_preferences, qr_shown`,
+      `event_id, slug, display_name, event_type, event_date, event_date_precision, event_end_date, timezone, venue_latitude, venue_longitude, landing_page_visibility, ${HERO_MONOGRAM_COLUMNS}, role_palette, logo_wanted, style_preferences, qr_shown`,
     )
     .ilike('slug', wholeSlug(slug))
     .maybeSingle();
@@ -139,6 +139,8 @@ export default async function EditorialPrintPage({
       undefined,
       // The Invitation's opening date cannot move 'editorial' — only the Save the Date / Invitation split.
       null,
+      null,
+      (event as { event_date_precision?: string | null }).event_date_precision,
     ) === 'editorial';
   if (!isEditorialPhase) {
     const hostPreview = await isSignedInEventHost(event.event_id);

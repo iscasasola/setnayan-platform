@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { Suspense } from 'react';
 import { guestDisplayName } from '@/lib/guests';
 import { realNameOrNull } from '@/lib/no-name';
@@ -545,7 +546,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
             placesForViewer(replyChapters[0], {
               isHost: canvas,
               rsvpStatus: guest.rsvp_status as RsvpStatus | null,
-              eventDate: event.event_date as string | null,
+              eventDate: knownEventDay(event.event_date as string | null, event.event_date_precision as string | null),
               timeZone: eventTimezoneFromCoords((event.venue_latitude as number | null) ?? null, (event.venue_longitude as number | null) ?? null),
             })
           }

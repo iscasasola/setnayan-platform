@@ -79,6 +79,9 @@ import type { MemoriesManagerRole } from '@/lib/memories-rules';
 import '@/app/papic/guest/_components/papic-challenges.css';
 import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
+const MEMORIES_PAGE_EVENT_COLUMNS =
+  `event_id, event_type, papic_on, papic_window_start, papic_window_end, papic_uploads_open, ${EVENT_CLOCK_COLUMNS}` as const;
+
 // "Turn off" on the face tagging row erases selfies for up to 15 s before it answers (lib/face-selfie-erase.ts).
 export const maxDuration = 300;
 
@@ -115,7 +118,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
   const [eventRes, membershipRes, seesAll, count, iap] = await Promise.all([
     supabase
       .from('events')
-      .select(`event_id, event_type, event_date_precision, papic_on, papic_window_start, papic_window_end, papic_uploads_open, ${EVENT_CLOCK_COLUMNS}`)
+      .select(MEMORIES_PAGE_EVENT_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle(),
     supabase.from('event_members').select('member_type').eq('event_id', eventId).eq('user_id', user.id).maybeSingle(),

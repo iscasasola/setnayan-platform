@@ -44,6 +44,7 @@ const NOW = at('2026-11-28T10:00:00+08:00');
 const EVENT: HubEventRead = {
   measured: true,
   eventDate: '2026-12-12',
+  datePrecision: 'day',
   eventEndDate: null,
   clearedAt: null,
   venueTz: MNL,

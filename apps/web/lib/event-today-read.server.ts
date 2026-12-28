@@ -350,6 +350,7 @@ export function startEventTodayReads(
             slug: str('slug'),
             landing_page_visibility: str('landing_page_visibility'),
             event_date: str('event_date'),
+            event_date_precision: str('event_date_precision'),
             event_end_date: str('event_end_date'),
             cleared_at: str('cleared_at'),
             timezone: str('timezone'),

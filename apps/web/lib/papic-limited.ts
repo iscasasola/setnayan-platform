@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import {
   PAPIC_CAMERA_ROLL_SKU,
   PAPIC_CAMERA_UNLIMITED_SKU,
@@ -10,6 +11,9 @@ import { resolveStoredWindow, type StoredWindow } from '@/lib/papic-window';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { IN_LIST_CHUNK, readAllPages, readInChunks } from '@/lib/read-all-pages';
+
+const LIMITED_EVENT_COLUMNS =
+  `${EVENT_DAYS_COLUMNS}, event_type` as const;
 
 /**
  * The event's Papic capture WINDOW (owner 2026-06-26), graceful pre-migration.
@@ -33,7 +37,7 @@ export async function fetchEventPapicWindow(
     // Pre-migration: window columns absent — read just the anchor date.
     const fb = await admin
       .from('events')
-      .select('event_date, event_date_precision, event_end_date, event_type')
+      .select(LIMITED_EVENT_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle();
     return resolveStoredWindow({

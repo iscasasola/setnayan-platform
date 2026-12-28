@@ -1,6 +1,7 @@
 'use server';
 
 import type { ReactNode } from 'react';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isUuid } from '@/lib/is-uuid';
@@ -165,7 +166,7 @@ async function yourAccessSheet(
       .eq('user_id', userId)
       .is('removed_at', null)
       .maybeSingle(),
-    supabase.from('events').select('event_date, event_end_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
+    supabase.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle(),
   ]);
   const accepted = Boolean((seatRes.data as { accepted_at?: string | null } | null)?.accepted_at);
   if (seatRes.error || datesRes.error || !seatRes.data || !accepted) {

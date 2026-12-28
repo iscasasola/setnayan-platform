@@ -238,10 +238,10 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
   // Defensive maybeSingle — a missing event row falls through to nulls,
   // which the agenda treats as "no wedding date yet".
   const [eventRes, blocks, suggestionsRes, chapterReadFirst, taskRead, peopleRead, marchRead, asksRes, contactRead, changeRequests] = await Promise.all([
-    eventRowOnce(supabase, eventId, 'event_id, event_date, event_end_date, ceremony_type, secondary_ceremony_type, event_type, created_at, display_name, date_candidates, date_window_start, cleared_at, timezone, venue_latitude, venue_longitude, launch_mode, manual_phase, std_invitation_launch_date', () =>
+    eventRowOnce(supabase, eventId, 'event_id, event_date, event_date_precision, event_end_date, ceremony_type, secondary_ceremony_type, event_type, created_at, display_name, date_candidates, date_window_start, cleared_at, timezone, venue_latitude, venue_longitude, launch_mode, manual_phase, std_invitation_launch_date', () =>
       supabase
       .from('events')
-      .select('event_id, event_date, event_end_date, ceremony_type, secondary_ceremony_type, event_type, created_at, display_name, date_candidates, date_window_start, cleared_at, timezone, venue_latitude, venue_longitude, launch_mode, manual_phase, std_invitation_launch_date')
+      .select('event_id, event_date, event_date_precision, event_end_date, ceremony_type, secondary_ceremony_type, event_type, created_at, display_name, date_candidates, date_window_start, cleared_at, timezone, venue_latitude, venue_longitude, launch_mode, manual_phase, std_invitation_launch_date')
       .eq('event_id', eventId)
       .maybeSingle()),
     /* 🛑 A REFUSED READ OF THE DAY IS SAID, NEVER DRAWN AS AN EMPTY DAY. Inside the Maker (Studio › Schedule) the
@@ -305,6 +305,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
     | {
         event_id: string;
         event_date: string | null;
+        event_date_precision: string | null;
         event_end_date: string | null;
         ceremony_type: string | null;
         secondary_ceremony_type: string | null;

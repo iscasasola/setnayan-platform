@@ -84,6 +84,8 @@ export function replyIsAsked(destination: ArrivalDestination): boolean {
 export function arrivalDestinationFor(input: {
   profile: EventTypeProfile;
   eventDate: string | null;
+  /** `events.event_date_precision`. */
+  datePrecision: string | null;
   eventEndDate: string | null;
   /** `eventTimezoneFromCoords(venue_latitude, venue_longitude)` — as the Event Hub page. */
   venueTz: string;
@@ -102,7 +104,7 @@ export function arrivalDestinationFor(input: {
     phasesEnabled,
     lifecyclePhase: solemnAdjustedPhase(
       (phasesEnabled ? manualLaunchPhase(input.launchMode, input.manualPhase) : null) ??
-        getLifecyclePhase(input.eventDate, input.venueTz, input.eventEndDate, input.nowMs, input.invitationLaunchDate),
+        getLifecyclePhase(input.eventDate, input.venueTz, input.eventEndDate, input.nowMs, input.invitationLaunchDate, null, input.datePrecision),
       profile.terminology.register === 'solemn',
     ),
   });

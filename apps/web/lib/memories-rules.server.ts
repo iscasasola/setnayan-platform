@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { delegateAccessHasExpired } from '@/lib/delegate-access-window';
 import { COORDINATOR_SEAT_ROLE } from '@/lib/events-you-run';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -32,7 +33,7 @@ export async function memoriesManagerRole(
       .not('accepted_at', 'is', null)
       .is('removed_at', null)
       .limit(1),
-    supabase.from('events').select('event_date, event_end_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
+    supabase.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle(),
   ]);
   const failed = memberRes.error ?? seatRes.error ?? eventRes.error;
   if (failed) {

@@ -49,12 +49,12 @@ export async function resolveFaceTagging(
       eventRowOnce(
         client,
         eventId,
-        'papic_face_mode, event_type, face_tagging_declined_by_couple, event_date, event_end_date, papic_window_end',
+        'papic_face_mode, event_type, face_tagging_declined_by_couple, event_date, event_date_precision, event_end_date, papic_window_end',
         () =>
           client
             .from('events')
             .select(
-              'papic_face_mode, event_type, face_tagging_declined_by_couple, event_date, event_end_date, papic_window_end',
+              'papic_face_mode, event_type, face_tagging_declined_by_couple, event_date, event_date_precision, event_end_date, papic_window_end',
             )
             .eq('event_id', eventId)
             .maybeSingle(),
@@ -68,6 +68,7 @@ export async function resolveFaceTagging(
       event_type?: string | null;
       face_tagging_declined_by_couple?: boolean | null;
       event_date?: string | null;
+      event_date_precision?: string | null;
       event_end_date?: string | null;
       papic_window_end?: string | null;
     };
@@ -79,6 +80,7 @@ export async function resolveFaceTagging(
     const available = resolveFaceMode(row.papic_face_mode, row.event_type, false, papicActive) === 'mode_a';
     const papicClosed = papicHasClosed({
       eventDate: row.event_date,
+      eventDatePrecision: row.event_date_precision,
       eventEndDate: row.event_end_date,
       windowEnd: row.papic_window_end,
     });

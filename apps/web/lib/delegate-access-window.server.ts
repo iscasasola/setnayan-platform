@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 import { permissionsWithinWindow } from './delegate-access-window';
@@ -66,7 +67,7 @@ const readEventWindowRow = cache(
   } | null> => {
     const { data, error } = await supabase
       .from('events')
-      .select('event_date, event_end_date, event_date_precision')
+      .select(EVENT_DAYS_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle();
     if (error) {

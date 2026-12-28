@@ -81,6 +81,8 @@ export async function POST(req: Request) {
       (event as { event_end_date?: string | null }).event_end_date ?? null,
       undefined,
       (event as { std_invitation_launch_date?: string | null }).std_invitation_launch_date ?? null,
+      null,
+      (event as { event_date_precision?: string | null }).event_date_precision,
     ) !== 'save_the_date'
   )
     return ok;

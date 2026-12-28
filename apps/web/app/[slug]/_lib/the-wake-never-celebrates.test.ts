@@ -159,7 +159,7 @@ test('the countdown returns nothing for a solemn event — in the widget AND at 
   ]) {
     assert.match(
       src(rel),
-      /event\.event_date && !words\.solemn \? \(\s*<CountdownWidget/,
+      /knownEventDay\(event\.event_date, event\.event_date_precision\) && !words\.solemn \? \(\s*<CountdownWidget/,
       `${rel} mounts the countdown without the solemn gate`,
     );
   }

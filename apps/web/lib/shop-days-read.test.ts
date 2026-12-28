@@ -104,12 +104,24 @@ test("every screen that says whether a day is free counts the other people's cli
   }
 });
 
-test('a held day with nothing on it says it is held, never Free', () => {
+test('a held day with nothing on it says it is held, never Free; only a hold says so', () => {
   const pool = { poolId: 'p', label: 'Photographer', capacity: 1 };
-  const row = (holds: { poolId: string | null; stateDate: string; dayState: string }[]) =>
-    dayGroupsOf('2099-12-18', { today: '2099-01-01', pools: [pool], bookings: [], blocks: [], holds } as unknown as Parameters<typeof dayGroupsOf>[1])[0]!.rows[0]!;
-  assert.deepEqual([row([]).badge?.word, row([]).line], ['Free', '1 event fits']);
-  const held = row([{ poolId: null, stateDate: '2099-12-18', dayState: 'locked' }]);
-  assert.deepEqual([held.badge?.word, held.line], ['Not available', 'The day is held']);
-  assert.equal(row([{ poolId: 'p', stateDate: '2099-12-18', dayState: 'whitelist' }]).badge?.word, 'Free', 'approve first is open');
+  const rows = (holds: object[], blocks: object[] = []) =>
+    dayGroupsOf('2099-12-18', { today: '2099-01-01', pools: [pool], bookings: [], blocks, holds } as unknown as Parameters<typeof dayGroupsOf>[1])[0]!.rows.map((r) => [r.title, r.line, r.badge?.word]);
+  const hold = (poolId: string | null, dayState: string) => ({ poolId, stateDate: '2099-12-18', dayState });
+  const free = [['Nothing yet', '1 event fits', 'Free']];
+  const isHeld = [['Nothing yet', 'The day is held', 'Not available']];
+  assert.deepEqual(rows([]), free);
+  assert.deepEqual(rows([hold(null, 'locked')]), isHeld);
+  assert.deepEqual(rows([hold('p', 'locked')]), isHeld);
+  // "You approve each ask" is an open day.
+  assert.deepEqual(rows([hold('p', 'whitelist')]), free);
+  assert.deepEqual(rows([hold(null, 'whitelist')]), free);
+  // A day off for one schedule, and a block from a synced calendar, are rows of their own.
+  const off = (source: string, label: string | null) => ({ blockId: 'b', poolId: 'p', startDate: '2099-12-18', endDate: '2099-12-18', source, label });
+  for (const blocks of [[off('manual', 'Family trip')], [off('synced_calendar', null)], [off('manual', null), off('synced_calendar', 'Dentist')]]) {
+    const said = rows([], blocks);
+    assert.equal(said.length, blocks.length);
+    assert.ok(said.every(([title, line]) => title !== 'Nothing yet' && line !== 'The day is held'), JSON.stringify(said));
+  }
 });

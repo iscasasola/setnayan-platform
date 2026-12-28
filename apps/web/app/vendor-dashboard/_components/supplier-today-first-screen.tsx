@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ActionButton } from '@/components/action-button';
+import { todayTitle } from '@/lib/supplier-today-v2';
 import { shortDay, type SupplierNextTarget, type TodayRowIcon } from '@/lib/supplier-today';
 import { feePayHref } from '@/lib/vendor-booking-fees';
 import { customerLandingHref } from '@/app/vendor-dashboard/customers/anchors';
@@ -270,7 +271,13 @@ export function SupplierTodayFirstScreen({ title, todayIso, rows, outcome = null
           rule: *"they take up a row with no function"*). The page's h1 stays, screen-reader-only. */}
       <PageMasthead title="Today" />
       <p className="text-sn-base text-[color:var(--m-slate-2)]" data-today-date="">
-        {shortDay(todayIso)} · <span className="font-semibold text-ink" data-today-title="">{title}</span>
+        {shortDay(todayIso)}
+        {/* A line above that asks for something (a notice, a day that is not held) comes after the page is drawn: while one
+            stands there, the day is not said to be done. */}
+        <span className={title === todayTitle(0, true) ? "[:root:has([data-notice-slot='top'],[data-today-asks])_&]:hidden" : undefined}>
+          {' · '}
+          <span className="font-semibold text-ink" data-today-title="">{title}</span>
+        </span>
       </p>
       {/* THE ANSWER'S STATUS LINE — the whole sentence of an answer that redirected here, with the door it asks for. */}
       {outcome ? (

@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { eventDateWords } from '@/lib/event-date-words';
 import { FEE_SETTLED_STATUSES } from '@/lib/event-access-stage';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { manilaDayKey } from '@/lib/manila-clock';
@@ -56,14 +57,17 @@ export async function holdPickedDay(eventId: string): Promise<SeatNotHeld[]> {
       if (hold.status === 'error' || hold.status === 'not_authorized') console.error('[holdPickedDay] the day could not be held', b.eventVendorId, hold);
       const line = lines.find((l) => l.vendor_id === b.eventVendorId)!;
       const toShop = unheldDayWords(hold.status);
-      const named = unheldDayWords(hold.status, line.vendor_name?.trim() || 'the supplier');
+      const named = unheldDayWords(hold.status, { shop: line.vendor_name?.trim() || 'the supplier', day: eventDateWords(b.day, 'day') });
       if (!toShop || !named) continue;
       const shopId = line.marketplace_vendor_id;
       // Once per shop and reason: two lines of one package are one booking to both sides.
       if (out.some((o) => o.shopId === shopId && o.toShop === toShop)) continue;
       out.push({ shopId, toShop, named });
-      // In their chat, where the hosts and the shop both read it, whichever door picked the day.
-      await postThreadSystemLine(admin, { eventId, vendorProfileId: shopId, body: named });
+      // In their chat, where the hosts and the shop both read it, whichever door picked the day. Once: the line names
+      // the shop and the day, so the same day picked again finds it there.
+      const said = await admin.from('chat_messages').select('message_id', { count: 'exact', head: true }).eq('event_id', eventId).eq('vendor_profile_id', shopId).eq('sender_role', 'system').eq('body', named);
+      if (said.error) console.error('[holdPickedDay] the chat could not be read', eventId, said.error.message);
+      if (!said.error && !said.count) await postThreadSystemLine(admin, { eventId, vendorProfileId: shopId, body: named });
     }
     return out;
   } catch (e) {

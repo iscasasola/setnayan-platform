@@ -27,7 +27,7 @@ const line = (vendor_id: string, status: string, seats: Seat[] = [], over: Recor
 });
 
 /** `holdPickedDay` over rows made here: which bookings asked for a seat, and what is told. */
-async function pick(rows: ReturnType<typeof line>[], fees: { event_vendor_id: string; status: string }[] = [], answer = 'ok') {
+async function pick(rows: ReturnType<typeof line>[], fees: { event_vendor_id: string; status: string }[] = [], answer = 'ok', saidBefore = 0) {
   const asked: string[] = [];
   const filters: unknown[][] = [];
   const chat: [string, string][] = [];
@@ -35,7 +35,7 @@ async function pick(rows: ReturnType<typeof line>[], fees: { event_vendor_id: st
     from(table: string) {
       const q: Record<string, unknown> = {};
       for (const m of ['select', 'eq', 'is', 'not', 'in']) q[m] = (...a: unknown[]) => (filters.push([table, m, ...a]), q);
-      q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: table === 'event_vendors' ? rows : fees, error: null }).then(ok);
+      q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: table === 'event_vendors' ? rows : fees, error: null, count: saidBefore }).then(ok);
       return q;
     },
   };
@@ -86,12 +86,14 @@ test('no chosen day, no seat', async () => {
 test('a refused seat is told to both sides, in the same words', async () => {
   for (const status of ['full', 'blocked', 'locked', 'whitelist'] as const) {
     const { told, chat } = await pick([line('a', 'deposit_paid'), line('b', 'deposit_paid', [], { marketplace_vendor_id: 'profile-a', vendor_name: 'Shop a' })], [], status);
-    const named = unheldDayWords(status, 'Shop a')!;
+    const named = unheldDayWords(status, { shop: 'Shop a', day: 'July 1, 2099' })!;
     assert.deepEqual(told, [{ shopId: 'profile-a', toShop: unheldDayWords(status), named }], status);
     assert.deepEqual(chat, [['profile-a', named]], 'once in their chat, where both read it');
     assert.doesNotMatch(named, /\byou/);
   }
-  assert.equal(unheldDayWords('full', 'Shop a'), 'This booking’s date isn’t held in Shop a’s calendar: that day is already full.');
+  assert.equal(unheldDayWords('full', { shop: 'Shop a', day: 'July 1, 2099' }), 'This booking’s date, July 1, 2099, isn’t held in Shop a’s calendar: that day is already full.');
+  const again = await pick([line('a', 'deposit_paid')], [], 'full', 1);
+  assert.deepEqual([again.told.length, again.chat], [1, []], 'the same day picked again is not said twice in the chat');
   assert.deepEqual((await pick([line('a', 'deposit_paid')])).chat, [], 'held: nothing to say');
 });
 

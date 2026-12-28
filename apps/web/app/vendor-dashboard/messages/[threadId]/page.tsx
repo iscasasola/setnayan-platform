@@ -1643,6 +1643,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           agreeLock={vendorAgreeToLock}
           declineLock={vendorDeclineLock}
           dayCheck={dayCheck}
+          dayNotSet={askFacts?.dayNotSet ?? null}
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldAskService}
           askedPackage={askedPackage}
@@ -1738,6 +1739,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               agreeLock={vendorAgreeToLock}
               declineLock={vendorDeclineLock}
               dayCheck={dayCheck}
+              dayNotSet={askFacts?.dayNotSet ?? null}
               waitlistAsk={vendorWaitlistTheAsk}
               heldService={heldAskService}
               askedPackage={askedPackage}

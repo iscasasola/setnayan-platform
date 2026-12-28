@@ -158,6 +158,7 @@ import {
   vendorWaitlistTheAsk,
 } from './actions';
 import { readDayCheck } from '@/lib/day-check.server';
+import { readBookedDayNotSetForAsk } from '@/lib/booked-day-not-set.server';
 import { piecesAskOf, type PiecesAsk } from '@/lib/pieces-ask.server';
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
 import { readAskedPackages } from '@/lib/booked-packages';
@@ -1158,6 +1159,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const askTotalP = lockRequest?.event_vendor_id
     ? startRead(feeBaseTotalPhp(admin, lockRequest.event_vendor_id).catch(() => null))
     : null;
+  // 📅 …and the shop's other bookings in that month whose day is not set yet.
+  const dayNotSetP = lockRequest?.event_vendor_id
+    ? startRead(readBookedDayNotSetForAsk(admin, { vendorProfileId: profile.vendor_profile_id, eventVendorId: lockRequest.event_vendor_id }))
+    : null;
   // 🎁 An agreed booking whose gift was cleared (its store payment refused or refunded): "Needs at least 1 gift."
   const giftNeededP = startRead(fetchGiftNeeded(admin, { vendorProfileId: profile.vendor_profile_id, eventId }));
   const feeBillsP = startRead(fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE));
@@ -1257,6 +1262,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const giftBasis = agreeGiftBasisFor(giftBasisP ? await giftBasisP : null, mayBuy);
   const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
   const askBase = askTotalP ? await askTotalP : null;
+  const dayNotSet = dayNotSetP ? await dayNotSetP : null;
   const giftNeeded = await giftNeededP;
   const giftOutcome = agreeGiftOutcomeLine(typeof search.gift === 'string' ? search.gift : null);
   // Third of the three BOOKING_FEE_BILL_SURFACES — scoped to THIS event, so one
@@ -2204,6 +2210,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           agreeLock={vendorAgreeToLock}
           declineLock={vendorDeclineLock}
           dayCheck={dayCheck}
+          dayNotSet={dayNotSet}
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldService}
           askedPackage={askedPackage}

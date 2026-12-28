@@ -1,5 +1,6 @@
 import 'server-only';
 import type { AskFacts } from './ask-facts';
+import { readBookedDayNotSetForAsk } from './booked-day-not-set.server';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -122,8 +123,12 @@ export async function readAskFacts(
   admin: SupabaseClient,
   args: { vendorProfileId: string | null | undefined; eventVendorId: string },
 ): Promise<AskFacts> {
-  const [base, giftBasis] = await Promise.all([feeBaseTotalPhp(admin, args.eventVendorId).catch(() => null), fetchAgreeGiftBasis(admin, args)]);
-  return { totalPhp: base?.totalPhp ?? null, giftBasis, bookedPhp: base?.bookedPhp ?? null };
+  const [base, giftBasis, dayNotSet] = await Promise.all([
+    feeBaseTotalPhp(admin, args.eventVendorId).catch(() => null),
+    fetchAgreeGiftBasis(admin, args),
+    readBookedDayNotSetForAsk(admin, args),
+  ]);
+  return { totalPhp: base?.totalPhp ?? null, giftBasis, bookedPhp: base?.bookedPhp ?? null, dayNotSet };
 }
 
 /** The SQL door's answers this file knows. Anything else is reported as `error`. */

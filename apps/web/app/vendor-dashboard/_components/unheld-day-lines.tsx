@@ -17,7 +17,7 @@ export function UnheldDayLines({ lines, named = false }: { lines: UnheldDayLine[
 export async function UnheldDaysOnToday({ vendorProfileId }: { vendorProfileId: string }) {
   const lines = await holdUnheldDays(vendorProfileId);
   return lines.length > 0 ? (
-    <div className="mb-3 space-y-2">
+    <div className="mb-3 space-y-2" data-today-asks="">
       <UnheldDayLines lines={lines} named />
     </div>
   ) : null;

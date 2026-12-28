@@ -71,7 +71,8 @@ async function count(table: string, where = 'TRUE'): Promise<number> {
 /** Refused BY THE DATABASE, and nothing written. */
 async function assertRefused(run: () => Promise<unknown>, table: string, why: string): Promise<void> {
   const before = await count(table);
-  await assert.rejects(run, /row-level security|violates|permission denied|not on/i, why);
+  // Refused for who they are (42501), whichever of the rules answers first; a constraint says so in words.
+  await assert.rejects(run, (e: Error & { code?: string }) => e.code === '42501' || /row-level security|violates|permission denied|not on/i.test(e.message), why);
   assert.equal(await count(table), before, `${why} — refused, but a row was written anyway`);
 }
 

@@ -19,7 +19,7 @@ import {
   type VendorCategory,
 } from '@/lib/vendors';
 import { getEventTypeVocab } from '@/lib/event-types-db';
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords } from '@/lib/event-date-words';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
 import { isShopLive } from '@/lib/vendor-visibility';
 import { isShopPaused, SHOP_PAUSED_DETAIL, SHOP_PAUSED_LINE } from '@/lib/shop-status';
@@ -253,7 +253,7 @@ export default async function VendorInvitePage({ params, searchParams }: Props) 
                 id: ev.event_id,
                 name: ev.display_name ?? 'Untitled event',
                 primary: Boolean(ev.is_primary),
-                date: ev.event_date ? formatEventDate(ev.event_date, 'en-PH') : 'Date TBD',
+                date: eventDateWords(ev.event_date, ev.event_date_precision, 'en-PH') || 'Date TBD',
               }))}
               submitLabel={lookShared ? 'Add and open the chat' : `Add ${vendor.business_name} to my plan`}
               createHref={`/dashboard/create-event?next=${encodeURIComponent(nextPath)}`}

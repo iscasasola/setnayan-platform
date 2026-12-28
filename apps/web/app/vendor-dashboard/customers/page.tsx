@@ -46,6 +46,7 @@ import { hallGuests, hallsAnswer, hallsOnDay, joinedCardOnDay } from '@/lib/vend
 import { vendorAllowance } from '@/lib/vendor-feature-gate';
 import { entryTierAllowance, tierCaps } from '@/lib/vendor-tier-caps';
 import { fetchCapsWithAddOns } from '@/lib/vendor-ultra-addons';
+import { bookedDayNotSet, type BookedDayNotSet } from '@/lib/booked-day-not-set';
 import { datesBlocksForWire, datesBookingsForWire } from './dates-wire';
 import { readBookedDayHours } from '@/lib/booked-day-hours.server';
 import { fetchVendorWaitlist, fetchVendorWaitlistRead } from '@/lib/vendor-waitlist';
@@ -524,6 +525,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const rosterEventIds = [
     ...new Set([...bookedByEvent.keys(), ...bookingByEvent.keys(), ...threadByEvent.keys()]),
   ];
+  // 📅 Booked, with a month and no day yet: said under that month.
+  let dayNotSet: BookedDayNotSet[] = [];
   let eventRowsErrorSeen = false;
   if (rosterEventIds.length > 0) {
     // Chunked: one `in.()` over every customer is a URL, and past ~600 UUIDs
@@ -544,6 +547,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       eventRowsErrorSeen = true;
       logQueryError('VendorCustomersPage.eventRows', eventRowsError, {}, 'graceful_degrade');
     }
+    const eventById = new Map(((eventRows ?? []) as { event_id: string; display_name: string | null; event_date: string | null; event_date_precision?: string | null }[]).map((e) => [e.event_id, e]));
+    dayNotSet = bookedDayNotSet(bookingRows.flatMap((b) => (eventById.has(b.event_id) ? [{ ...eventById.get(b.event_id)!, status: b.status }] : [])));
     for (const e of (eventRows ?? []) as {
       event_id: string;
       display_name: string | null;
@@ -1270,7 +1275,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
               {
                 node: (
                   <ClientsMonthSheet
-                    month={monthPart.month}
+                    month={{ ...monthPart.month, dayNotSet }}
                     keep={keepParamsFrom(sp, ['from', 'page', 'notice', 'add', 'gear', 'seg', 'cal', 'm'])}
                     startOpen={monthOnArrival(sp)}
                   />

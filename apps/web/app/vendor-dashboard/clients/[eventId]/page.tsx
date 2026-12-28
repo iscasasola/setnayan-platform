@@ -158,6 +158,7 @@ import {
   vendorWaitlistTheAsk,
 } from './actions';
 import { readDayCheck } from '@/lib/day-check.server';
+import { readBookedDayNotSetForAsk } from '@/lib/booked-day-not-set.server';
 import { piecesAskOf, type PiecesAsk } from '@/lib/pieces-ask.server';
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
 import { readAskedPackages } from '@/lib/booked-packages';
@@ -1158,6 +1159,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const askTotalP = lockRequest?.event_vendor_id
     ? startRead(feeBaseTotalPhp(admin, lockRequest.event_vendor_id).catch(() => null))
     : null;
+  // 📅 …and the shop's other bookings in that month whose day is not set yet.
+  const dayNotSetP = lockRequest?.event_vendor_id
+    ? startRead(readBookedDayNotSetForAsk(admin, { vendorProfileId: profile.vendor_profile_id, eventVendorId: lockRequest.event_vendor_id }))
+    : null;
   // 🎁 An agreed booking whose gift was cleared (its store payment refused or refunded): "Needs at least 1 gift."
   const giftNeededP = startRead(fetchGiftNeeded(admin, { vendorProfileId: profile.vendor_profile_id, eventId }));
   const feeBillsP = startRead(fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE));
@@ -1257,6 +1262,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const giftBasis = agreeGiftBasisFor(giftBasisP ? await giftBasisP : null, mayBuy);
   const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
   const askBase = askTotalP ? await askTotalP : null;
+  const dayNotSet = dayNotSetP ? await dayNotSetP : null;
   const giftNeeded = await giftNeededP;
   const giftOutcome = agreeGiftOutcomeLine(typeof search.gift === 'string' ? search.gift : null);
   // Third of the three BOOKING_FEE_BILL_SURFACES — scoped to THIS event, so one
@@ -1844,7 +1850,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         supabase,
         vendorProfileId: profile.vendor_profile_id,
         eventId,
-        eventDate: factsRow?.event_date ?? null,
+        eventDate: saidDay,
         here: crewHere,
       });
   const supplierPart = {
@@ -1852,7 +1858,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     autoAgree: factsRow?.supplier_requests_auto_agree === true,
     marks: scheduleMarks,
     changed: supplierDay ? changedSinceSeen(supplierDay.stamps, scheduleMarks?.seenAt ?? null) : false,
-    finalWeek: inFinalWeek(factsRow?.event_date ?? null, manilaToday()),
+    finalWeek: inFinalWeek(saidDay, manilaToday()),
     tasksRead: !myTasksRes.error,
     answered: suggestions.filter((r) => r.status !== 'open').slice(0, 6),
     asked: askedOfThem,
@@ -1865,7 +1871,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           const r = myOwnTimesRes.data as { call_clock: string | null; arrive_clock: string | null; done_clock: string | null; filed_at: string | null } | null;
           return { call: r?.call_clock ?? null, arrive: r?.arrive_clock ?? null, done: r?.done_clock ?? null, filedAt: r?.filed_at ?? null };
         })(),
-    eventDate: factsRow?.event_date ?? null,
+    eventDate: saidDay,
   };
   // The couple's invitation to arrange the cocktail area is a WORKING control
   // (ruling item 7): its own page is gated, so the door to it is too — a link
@@ -2204,6 +2210,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           agreeLock={vendorAgreeToLock}
           declineLock={vendorDeclineLock}
           dayCheck={dayCheck}
+          dayNotSet={dayNotSet}
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldService}
           askedPackage={askedPackage}
@@ -3008,7 +3015,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
                 eventId={eventId}
                 vendorProfileId={profile.vendor_profile_id}
                 coupleName={eventName}
-                eventDate={brief.event.event_date}
+                eventDate={saidDate}
               />
             ) : null}
             {badgesRow}
@@ -3051,7 +3058,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const nextDueRollup = computePlanRollup(nextStepSteps).next;
   const crewCalls = myTasksRes.error
     ? undefined
-    : crewHere.map((c) => c.startIso).filter((at) => at.slice(0, 10) === (brief.event.event_date ?? '').slice(0, 10)).sort();
+    : crewHere.map((c) => c.startIso).filter((at) => at.slice(0, 10) === saidDay).sort();
   const nextStep = clientNextStep({
     todayIso: manilaTodayIso(),
     eventDate: saidDay,

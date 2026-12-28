@@ -17,6 +17,8 @@ import { buildCustomerCalendarMonth, type CustomerCalendarMonth } from '@/lib/ve
 import { dayHeadWords, dayLongWords, dayRowsOf, daySheetHref, dayStateOf, nearWord, withAgreedDot, type DatesBlock, type DatesBooking, type DatesInquiry, type DayRow } from '@/lib/vendor-dates';
 import { fetchCustomerCalendarMonth } from '../actions';
 import { DatesRow } from './dates-row';
+import { BookedDayNotSetLine } from '@/app/_components/booked-day-not-set-line';
+import type { BookedDayNotSet } from '@/lib/booked-day-not-set';
 import { DayBar } from './day-bar';
 import { DATES_FIGURES_EVENT, DATES_JUMP_EVENT } from './customers-figures';
 import { datesDayIs, datesFiguresOf, type DatesFigureKey } from '../dates-figures';
@@ -94,6 +96,7 @@ export function CustomersCalendar({
   between = null,
   onPicked,
   asksRead = false,
+  dayNotSet = [],
   initialWholeMonth = false,
 }: {
   /**
@@ -102,6 +105,8 @@ export function CustomersCalendar({
    * the week strip. "Whole month" still folds it back.
    */
   initialWholeMonth?: boolean;
+  /** 📅 Booked events that have a month and no day (`bookedDayNotSet`): one line under the month they are in. */
+  dayNotSet?: readonly BookedDayNotSet[];
   /** Schedule place: the asks were read in the month's one request (Build 2 #43g) — the legend may say "Asking". */
   asksRead?: boolean;
   /**
@@ -661,6 +666,7 @@ export function CustomersCalendar({
           seat and colour legend on the calendar (14 Nov; shipped one-screen Clients hides the legend, so it now shows)").
           Its words stay the shipped plain words (2026-10-14); the drawing's own words are an owner question. */}
       {oneScreen ? null : <CalendarLegend dots={legendDots} blocked full mark="box" />}
+      <BookedDayNotSetLine names={dayNotSet.filter((b) => b.month === month).map((b) => b.name)} />
       {/* 📅 THE CHIP (prototype `.chipv`): one 44px pill under the month's legend saying which schedules it marks —
           "All schedules", or "Showing · Video team schedule" — and opening the SAME choices as Show & sort's row.
           A shop with one schedule has nothing to pick, so no chip. The ONE Clients screen draws no chip (owner

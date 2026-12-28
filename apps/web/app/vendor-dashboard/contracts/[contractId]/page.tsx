@@ -36,7 +36,7 @@ export default async function VendorContractDetailPage({ params }: Props) {
 
   const eventLookup = await supabase
     .from('events')
-    .select('event_id, display_name, event_date')
+    .select('event_id, display_name, event_date, event_date_precision')
     .eq('event_id', contract.event_id)
     .maybeSingle();
   if (eventLookup.error) {

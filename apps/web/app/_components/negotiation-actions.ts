@@ -19,6 +19,7 @@
 // behind NEXT_PUBLIC_CHAT_NEGOTIATION_V1 — a no-op when the flag is off.
 // ============================================================================
 
+import { knownEventDay } from '@/lib/event-date-words';
 import { agree } from '@/lib/client-words';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -136,10 +137,12 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
   );
   const { data: evRow } = await supabase
     .from('events')
-    .select('event_date')
+    .select('event_date, event_date_precision')
     .eq('event_id', thread.event_id)
     .maybeSingle();
-  const eventDate = (evRow as { event_date?: string | null } | null)?.event_date ?? null;
+  const ev = evRow as { event_date?: string | null; event_date_precision?: string | null } | null;
+  // Only a chosen day closes the calendar for meetings.
+  const eventDate = knownEventDay(ev?.event_date, ev?.event_date_precision);
   // 🪪 A ＋ tool needs a verified shop — the SHOP's side only; a couple asking for a meeting is never gated.
   if (role === 'vendor') {
     const refusal = plusGateRefusal(await shopPlusGate(supabase, thread.vendor_profile_id));

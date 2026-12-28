@@ -1,3 +1,4 @@
+import { apiEventDate } from '@/lib/event-date-words';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
@@ -17,6 +18,7 @@ type EventRow = {
   public_id: string;
   display_name: string;
   event_date: string | null;
+  event_date_precision: string | null;
   venue_name: string | null;
   created_at: string;
 };
@@ -37,6 +39,8 @@ type EventRow = {
  * Note: events.slug doesn't exist in V1 — public_id is the slug-equivalent
  * stable identifier ("E89G-..."). We surface public_id under the `slug`
  * field too so consumers have one canonical key.
+ *
+ * `event_date` is a day the hosts chose, or null while they have not; `event_month` ("2027-07") says how far the date is known.
  */
 export async function GET(req: Request) {
   const auth = await authenticateApiRequest(req);
@@ -81,7 +85,7 @@ export async function GET(req: Request) {
   // whether another page exists without a second count() query.
   let query = admin
     .from('events')
-    .select('event_id, public_id, display_name, event_date, venue_name, created_at')
+    .select('event_id, public_id, display_name, event_date, event_date_precision, venue_name, created_at')
     .in('event_id', eventIds)
     .eq('archived', false)
     .order('created_at', { ascending: false })
@@ -129,7 +133,7 @@ export async function GET(req: Request) {
       event_id: r.event_id,
       public_id: r.public_id,
       display_name: r.display_name,
-      event_date: r.event_date,
+      ...apiEventDate(r),
       // V1 has no separate slug column — surface public_id under both keys
       // so future migration to a real slug doesn't break the field name.
       slug: r.public_id,

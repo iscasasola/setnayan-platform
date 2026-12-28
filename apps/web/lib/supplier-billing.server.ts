@@ -1,4 +1,5 @@
 import 'server-only';
+import { knownEventDate } from '@/lib/event-date-words';
 import { CLIENT_REFUND_SELECT } from '@/lib/client-refunds';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -78,7 +79,7 @@ type PaymentRow = {
   payment_refused_at: string | null;
   is_deposit_record: boolean | null;
 };
-type NamedEvent = { display_name: string | null; event_date: string | null };
+type NamedEvent = { display_name: string | null; event_date: string | null; event_date_precision?: string | null };
 type BookingRow = { vendor_id: string; event_id: string; events: NamedEvent | NamedEvent[] | null };
 type QuoteRow = { proposal_id: string; event_id: string; events: NamedEvent | NamedEvent[] | null };
 
@@ -117,12 +118,12 @@ export async function fetchSupplierBillingMeasured(
       .limit(SUPPLIER_BILLING_ROW_LIMIT),
     admin
       .from('event_vendors')
-      .select('vendor_id, event_id, events!event_vendors_event_id_fkey(display_name, event_date)')
+      .select('vendor_id, event_id, events!event_vendors_event_id_fkey(display_name, event_date, event_date_precision)')
       .eq('marketplace_vendor_id', vendorProfileId)
       .eq('voided_by_fraud', false),
     admin
       .from('vendor_proposals')
-      .select('proposal_id, event_id, events!vendor_proposals_event_id_fkey(display_name, event_date), vendor_proposal_shop_gifts!inner(gift_line_id)')
+      .select('proposal_id, event_id, events!vendor_proposals_event_id_fkey(display_name, event_date, event_date_precision), vendor_proposal_shop_gifts!inner(gift_line_id)')
       .eq('vendor_profile_id', vendorProfileId),
     readRewardNames(admin).catch(() => FALLBACK_REWARD_NAMES),
     supabase
@@ -169,7 +170,7 @@ export async function fetchSupplierBillingMeasured(
           lineId: l.gift_line_id,
           eventId,
           client: ev?.display_name?.trim() || null,
-          eventDate: ev?.event_date ?? null,
+          eventDate: knownEventDate(ev?.event_date, ev?.event_date_precision),
           gift: l.title,
           amountPhp: Number(l.srp_php) || 0,
           state: giftStateOf({
@@ -198,7 +199,7 @@ export async function fetchSupplierBillingMeasured(
             paymentId: p.payment_id,
             eventId: p.event_id,
             client: ev?.display_name?.trim() || null,
-            eventDate: ev?.event_date ?? null,
+            eventDate: knownEventDate(ev?.event_date, ev?.event_date_precision),
             amountPhp: Number(p.amount_php) || 0,
             paidOn: p.paid_at,
             method: p.method?.trim() || null,

@@ -1,4 +1,5 @@
 import 'server-only';
+import { knownEventDate } from '@/lib/event-date-words';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readInChunks } from '@/lib/read-all-pages';
@@ -28,7 +29,7 @@ export async function readOpenAsks(
   ];
   if (ids.length === 0) return { asks: [], measured: true };
   const [{ rows, error }, agreedRead] = await Promise.all([
-    readInChunks(ids, (part) => createAdminClient().from('events').select('event_id, display_name, event_date').in('event_id', part)),
+    readInChunks(ids, (part) => createAdminClient().from('events').select('event_id, display_name, event_date, event_date_precision').in('event_id', part)),
     /* 📅 AGREED, NOT YET PAID (owner 13 Nov 2026, F-W1-68): the shop said yes — its booking row is `contracted` /
        `deposit_paid` — but no first payment holds the date yet (ruling 5, 27 Jul), so there is no pool booking and the
        thread is still open. That is Booked, never "Asking". A refused read leaves it an ask (the old words), logged. */
@@ -45,9 +46,9 @@ export async function readOpenAsks(
   const agreed = new Set(((agreedRead.rows ?? []) as { event_id: string }[]).map((r) => r.event_id));
   if (error) logQueryError('VendorCustomersPage.openAsks', error, {}, 'graceful_degrade');
   const events = new Map(
-    ((rows ?? []) as { event_id: string; display_name: string | null; event_date: string | null }[]).map((e) => [
+    ((rows ?? []) as { event_id: string; display_name: string | null; event_date: string | null; event_date_precision: string | null }[]).map((e) => [
       e.event_id,
-      { date: e.event_date, name: e.display_name },
+      { date: knownEventDate(e.event_date, e.event_date_precision), name: e.display_name },
     ]),
   );
   return { asks: openAsksOf(threads, events, bookedEventIds, agreed), measured: !error };

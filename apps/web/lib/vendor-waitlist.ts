@@ -1,4 +1,5 @@
 import 'server-only';
+import { knownEventDay } from '@/lib/event-date-words';
 
 /**
  * vendor-waitlist.ts — Booked-Out Waitlist (Wave 4 vendor benefit) data + notify.
@@ -175,10 +176,12 @@ export async function notifyWaitlistIfBookingReleased(
 
   const { data: eventRow } = await admin
     .from('events')
-    .select('event_date')
+    .select('event_date, event_date_precision')
     .eq('event_id', booking.event_id)
     .maybeSingle();
-  const eventDate = (eventRow as { event_date: string | null } | null)?.event_date;
+  // A month alone never held a day, so none is freed.
+  const ev = eventRow as { event_date: string | null; event_date_precision: string | null } | null;
+  const eventDate = knownEventDay(ev?.event_date, ev?.event_date_precision);
   if (!eventDate) return 0;
 
   return notifyWaitlistForFreedDate(booking.marketplace_vendor_id, eventDate);

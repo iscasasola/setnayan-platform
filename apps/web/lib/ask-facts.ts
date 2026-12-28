@@ -8,8 +8,9 @@
 import { AGREE_GIFT_NEEDED, agreeGiftItems, agreeGiftStart, judgeAgreeGifts, type AgreeGiftBasis } from './agree-gifts';
 import { formatPhp } from './php';
 
-/** `totalPhp` null = no price on the booking, or it could not be read. `giftBasis` null = the gifts could not be read. */
-export type AskFacts = { totalPhp: number | null; giftBasis: AgreeGiftBasis | null; bookedPhp?: number | null };
+/** `totalPhp` null = no price on the booking, or it could not be read. `giftBasis` null = the gifts could not be read.
+ *  `dayNotSet` = the shop's other bookings in that month whose day is not set yet, by name. */
+export type AskFacts = { totalPhp: number | null; giftBasis: AgreeGiftBasis | null; bookedPhp?: number | null; dayNotSet?: string[] | null };
 
 /**
  * THE YES IS TO THE PRICE THAT WAS SHOWN. Every Agree posts the booked price the page was drawn with (0 = none yet), and

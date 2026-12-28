@@ -68,6 +68,8 @@ export async function runSupplierNightBeforeEmailReminders(): Promise<{ scanned:
     .from('events')
     .select('event_id, display_name, event_date')
     .eq('event_date', tomorrow)
+    // "Tomorrow" is said only of a day somebody chose: a month is stored as its first day.
+    .neq('event_date_precision', 'month')
     .limit(NIGHT_BEFORE_MAX_BATCH);
   if (eventsError) console.error('[supabase-error] lib/supplier-night-before-email.ts · from:events.select', eventsError);
   if (eventsError || !events || events.length === 0) return { scanned: 0, sent: 0 };

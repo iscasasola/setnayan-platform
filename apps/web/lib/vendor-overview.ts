@@ -749,7 +749,7 @@ export async function fetchVendorOverviewData(
         threadId: t.thread_id,
         eventId: t.event_id,
         createdAt: t.created_at,
-        eventDate: meta?.eventDate ?? t.event?.event_date ?? null,
+        eventDate: meta?.eventDate ?? knownEventDate(t.event?.event_date, t.event?.event_date_precision),
         eventType: meta?.eventType ?? null,
         region: meta?.region ?? null,
         category: requestLabel(askedNames, t.event_id, services),

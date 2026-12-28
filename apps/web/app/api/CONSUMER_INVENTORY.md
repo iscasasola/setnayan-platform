@@ -83,7 +83,7 @@ they are deliberately external-consumer endpoints.
 | Route | Auth | Notes |
 | --- | --- | --- |
 | `/api/v1/me` | Bearer | Whoami |
-| `/api/v1/events` | Bearer | List events |
+| `/api/v1/events` | Bearer | List events. `event_date` = a chosen day or null; `event_month` = "2027-07" (the vendor leads and bookings answer the same) |
 | `/api/v1/events/[eventId]` | Bearer | Single event |
 | `/api/v1/events/[eventId]/guests` | Bearer | Event guests |
 | `/api/v1/vendors` | Public | Browse vendors |

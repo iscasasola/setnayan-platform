@@ -9,6 +9,7 @@
  * is already kept — quote VERSIONS (`lib/quote-versions.ts`, every sent quote is a row), and `booking_changes` for the
  * facts overwritten in place (event date · guest count · meeting time — `lib/booking-changes.ts`).
  */
+import { partDateWords } from './format-date';
 import { onePickedDay } from './event-anchor';
 import { dateMonthsWords } from './event-date-options';
 import { changesFor, type BookingChange } from './booking-changes';
@@ -89,9 +90,11 @@ const timeFmt = new Intl.DateTimeFormat('en-PH', {
   minute: '2-digit',
 });
 
-/** "Nov 23, 2026" from yyyy-mm-dd (read as a Manila day). */
+/** "Nov 23, 2026" from yyyy-mm-dd (read as a Manila day); "Nov 2026" when only the month is known (`knownEventDate`). */
 export function dayWords(iso: string | null | undefined): string | null {
   if (!iso) return null;
+  const part = partDateWords(iso, 'short');
+  if (part) return part;
   const m = /^(\d{4}-\d{2}-\d{2})/.exec(iso);
   if (!m) return null;
   const ms = Date.parse(`${m[1]}T12:00:00+08:00`);

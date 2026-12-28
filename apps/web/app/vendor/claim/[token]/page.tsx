@@ -1,3 +1,4 @@
+import { eventDateWords, onEventDate } from '@/lib/event-date-words';
 import { notFound, redirect } from 'next/navigation';
 import { LogIn, Mail, Phone, UserPlus, X } from 'lucide-react';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -69,13 +70,7 @@ export default async function VendorClaimPage({ params }: Props) {
   // the types whose organiser noun is the honoree — never the honoree itself,
   // which is why it reads `host` and not `organizer`.
   const inviterEyebrow = `${capitalise(words?.host ?? 'host')} invite`;
-  const eventDateLabel = event?.event_date
-    ? new Date(event.event_date).toLocaleDateString('en-PH', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      })
-    : `their upcoming ${eventWord}`;
+  const eventDateLabel = eventDateWords(event?.event_date, event?.event_date_precision, 'en-PH');
   const inviterName = event?.couple_display_name ?? 'Setnayan';
   // The date as the couple's own page states it — a day when they have set
   // one, a month or a year when that is all they have decided (owner
@@ -228,7 +223,7 @@ export default async function VendorClaimPage({ params }: Props) {
         sub={
           <>
             <strong className="text-ink">{inviterName}</strong> wants to connect their{' '}
-            {eventWord} ({eventDateLabel}) to your existing profile.
+            {eventWord} {eventDateLabel ? `(${eventDateLabel}) ` : ''}to your existing profile.
           </>
         }
       >
@@ -274,8 +269,14 @@ export default async function VendorClaimPage({ params }: Props) {
       sub={
         <>
           They&rsquo;ve added you as their{' '}
-          <strong className="text-ink">{categoryLabel}</strong> for their {eventWord} on{' '}
-          <strong className="text-ink">{eventDateLabel}</strong>.
+          <strong className="text-ink">{categoryLabel}</strong> for their {eventWord}
+          {eventDateLabel ? (
+            <>
+              {' '}
+              {onEventDate(event?.event_date, event?.event_date_precision, 'en-PH').slice(0, 2)} <strong className="text-ink">{eventDateLabel}</strong>
+            </>
+          ) : null}
+          .
         </>
       }
     >

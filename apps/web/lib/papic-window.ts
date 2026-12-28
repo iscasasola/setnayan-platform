@@ -470,6 +470,8 @@ export function resolveStoredWindow(args: {
   eventDatePrecision: string | null | undefined;
   /** `events.event_end_date`. */
   eventEndDate: string | null | undefined;
+  /** `events.event_type` — a trip's hosts choose their start freely, on any day of the trip. */
+  eventType: string | null | undefined;
 }): StoredWindow {
   const { windowStart, windowEnd, eventDate, eventDatePrecision } = args;
   const firstDay = manilaDate(eventDate);
@@ -485,15 +487,19 @@ export function resolveStoredWindow(args: {
     const floor = papicCaptureFloor(eventDate);
     const storedStartMs = Date.parse(windowStart);
     const storedStartDay = manilaDate(windowStart);
+    const endIso = laterClose(windowEnd, lastDay ? manilaCaptureCloseIso(lastDay) : null);
+    const endDay = captureCloseEndDate(endIso);
+    // A start after the event's own day can only come from a day that has moved in front of it: the picker never saves one.
+    // A trip's picker does (a trip from the 1st, its cameras from the 2nd), so there only a start after the trip's LAST day
+    // has been left behind. Without an end date the trip's length is the one the hosts saved here.
+    const mayStartUntil = isTravelEventType(args.eventType) ? (isValidDateStr(manilaDate(args.eventEndDate)) ? lastDay : endDay) : firstDay;
     const startIso =
       floor && Number.isFinite(storedStartMs) && storedStartMs < floor.startMs
         ? manilaStartIso(floor.day, '00:00')
-        : isValidDateStr(firstDay) && storedStartDay && storedStartDay > firstDay
+        : isValidDateStr(firstDay) && mayStartUntil && storedStartDay && storedStartDay > mayStartUntil
           ? manilaStartIso(firstDay, '00:00')
           : windowStart;
     const startDay = manilaDate(startIso);
-    const endIso = laterClose(windowEnd, lastDay ? manilaCaptureCloseIso(lastDay) : null);
-    const endDay = captureCloseEndDate(endIso);
     return {
       startIso,
       endIso,
@@ -546,6 +552,7 @@ export function laterClose(a: string | null | undefined, b: string | null | unde
 
 /** The event columns `seatWindowNow` counts with. */
 export type PapicWindowEvent = {
+  event_type?: string | null;
   event_date?: string | null;
   event_date_precision?: string | null;
   event_end_date?: string | null;
@@ -578,6 +585,7 @@ export function seatWindowNow(
     eventDate: event.event_date,
     eventDatePrecision: event.event_date_precision,
     eventEndDate: event.event_end_date,
+    eventType: event.event_type,
   });
   return {
     validFrom: validFrom && now.startDate && now.startDate < validFrom ? now.startDate : validFrom,

@@ -22,10 +22,10 @@ export async function fetchEventPapicWindow(
   eventId: string,
 ): Promise<StoredWindow> {
   // From the row the render already holds when there is one (`lib/event-row-once.ts`); else this read, as before.
-  const sel = await eventRowOnce(admin, eventId, 'papic_window_start, papic_window_end, event_date, event_date_precision, event_end_date', () =>
+  const sel = await eventRowOnce(admin, eventId, 'papic_window_start, papic_window_end, event_date, event_date_precision, event_end_date, event_type', () =>
     admin
       .from('events')
-      .select('papic_window_start, papic_window_end, event_date, event_date_precision, event_end_date')
+      .select('papic_window_start, papic_window_end, event_date, event_date_precision, event_end_date, event_type')
       .eq('event_id', eventId)
       .maybeSingle(),
   );
@@ -33,7 +33,7 @@ export async function fetchEventPapicWindow(
     // Pre-migration: window columns absent — read just the anchor date.
     const fb = await admin
       .from('events')
-      .select('event_date, event_date_precision, event_end_date')
+      .select('event_date, event_date_precision, event_end_date, event_type')
       .eq('event_id', eventId)
       .maybeSingle();
     return resolveStoredWindow({
@@ -42,6 +42,7 @@ export async function fetchEventPapicWindow(
       eventDate: (fb.data?.event_date as string | null) ?? null,
       eventDatePrecision: (fb.data?.event_date_precision as string | null) ?? null,
       eventEndDate: (fb.data?.event_end_date as string | null) ?? null,
+      eventType: (fb.data?.event_type as string | null) ?? null,
     });
   }
   return resolveStoredWindow({
@@ -50,6 +51,7 @@ export async function fetchEventPapicWindow(
     eventDate: (sel.data?.event_date as string | null) ?? null,
     eventDatePrecision: (sel.data?.event_date_precision as string | null) ?? null,
     eventEndDate: (sel.data?.event_end_date as string | null) ?? null,
+    eventType: (sel.data?.event_type as string | null) ?? null,
   });
 }
 

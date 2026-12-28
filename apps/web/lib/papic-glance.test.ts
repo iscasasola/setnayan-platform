@@ -22,7 +22,7 @@ const NOW = Date.parse('2026-10-14T12:00:00+08:00');
 const iso = (ms: number) => new Date(ms + 8 * 3_600_000).toISOString().slice(0, 10);
 
 function windowFor(eventDate: string) {
-  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate, eventDatePrecision: 'day', eventEndDate: null });
+  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' });
   return { startDate: w.startDate, endIso: w.endIso };
 }
 function glance(tile: PapicGlanceInput['tile'], eventDate = iso(NOW + 40 * DAY), over: Partial<PapicGlanceInput> = {}) {

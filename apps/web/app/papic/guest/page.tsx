@@ -18,6 +18,7 @@ import { readGuestViewerForEvent } from '@/lib/guest-one-path.server';
 import { AdoptSeatSession } from '@/app/[slug]/_components/adopt-seat-session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eventPapicGuestAccess, fetchGuestQuota } from '@/lib/papic-guest';
+import { newYearThatMayBeTheDay } from '@/lib/event-date-words';
 import { guestCaptureGate, GUEST_CAPTURE_GATE_COLUMNS } from '@/lib/papic-guest-window';
 import { eventKwentoEnabled } from '@/lib/kwento-access';
 import { asPapicStyle } from '@/lib/papic-photo-styles';
@@ -302,14 +303,17 @@ export default async function PapicGuestPage({
     // closed; for 30 days after the event's last day a guest can still add the day's photos from their phone — the ONE
     // gate (`afterTheDayAdds`), the same one the upload route refuses by. Before the day nothing changes; after the 30
     // days the door is gone and the words say so; a put-away event has no door.
-    const adds =
-      gate.state === 'closed'
+    // ⏳ A 'year' on 1 January may be a real day (`newYearThatMayBeTheDay`): its door shows after it, as it always has.
+    const newYear = newYearThatMayBeTheDay((ev as { event_date?: string | null } | null)?.event_date, (ev as { event_date_precision?: string | null } | null)?.event_date_precision);
+    const asked =
+      gate.state === 'closed' || newYear
         ? afterTheDayAdds({
             eventDate: (ev as { event_date?: string | null } | null)?.event_date,
             eventEndDate: (ev as { event_end_date?: string | null } | null)?.event_end_date,
             archived: (ev as { archived?: boolean | null } | null)?.archived,
           })
         : null;
+    const adds = gate.state === 'closed' || asked?.state === 'open' ? asked : null;
     const phoneDoor =
       adds?.state === 'open' && (ev as { papic_uploads_open?: boolean | null } | null)?.papic_uploads_open !== false
         ? await phonePhotosDoor(admin, session, eventName, addPhonePhotosUntilWords(adds), asksToAddPhonePhotos(sp?.add))
@@ -334,7 +338,7 @@ export default async function PapicGuestPage({
             and a guest who tapped Camera on the invitation the week before
             the wedding had only the browser's back button. The gallery is the
             guest's own personal-QR page, which the session already names. */}
-        {gate.state === 'closed' ? (
+        {gate.state === 'closed' || adds ? (
           <Link
             href={`/papic/me/${encodeURIComponent(session.qr_token)}`}
             /* One main action a screen: with the phone door drawn, "See your photos" steps back to the quiet button. */

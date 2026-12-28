@@ -10,15 +10,17 @@ import { join } from 'node:path';
 import { stripComments } from './strip-comments';
 import { captureWindowState, laterClose, resolvePapicWindow, resolveStoredWindow, seatWindowNow, type PapicWindowEvent } from './papic-window';
 import { guestCaptureGate } from './papic-guest-window';
+import { afterTheDayAdds } from './after-the-day-adds';
+import { newYearThatMayBeTheDay } from './event-date-words';
 
 const code = (p: string) => stripComments(readFileSync(join(import.meta.dirname, '..', p), 'utf8'));
-type Ev = { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_window_start: string | null; papic_window_end: string | null };
-const ev = (event_date: string | null, event_date_precision: string | null = 'day', start: string | null = null, end: string | null = null, event_end_date: string | null = null): Ev => ({
-  event_date, event_date_precision, event_end_date, papic_window_start: start, papic_window_end: end,
+type Ev = { event_type: string; event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_window_start: string | null; papic_window_end: string | null };
+const ev = (event_date: string | null, event_date_precision: string | null = 'day', start: string | null = null, end: string | null = null, event_end_date: string | null = null, event_type = 'wedding'): Ev => ({
+  event_type, event_date, event_date_precision, event_end_date, papic_window_start: start, papic_window_end: end,
 });
 /** The dates a seat is given when its camera is made (`valid_from` is a DATE). */
 const made = (e: Ev) => {
-  const w = resolveStoredWindow({ windowStart: e.papic_window_start, windowEnd: e.papic_window_end, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, eventEndDate: e.event_end_date });
+  const w = resolveStoredWindow({ windowStart: e.papic_window_start, windowEnd: e.papic_window_end, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, eventEndDate: e.event_end_date, eventType: e.event_type });
   return { validFrom: w.startDate, validUntil: w.endIso };
 };
 const at = (day: string, time = '21:00') => Date.parse(`${day}T${time}:00+08:00`);
@@ -68,9 +70,23 @@ test('the hosts’ own start stays theirs, unless the day moved in front of it; 
   // Saved while only July is picked: it ends with the month.
   const r = resolvePapicWindow({ eventType: 'wedding', eventDate: '2027-07-01', eventDatePrecision: 'month', eventEndDate: null, startDate: '2027-06-01' });
   assert.equal(r.ok && r.window.endIso, '2027-08-01T11:59:59+08:00');
-  // A trip’s two ends are both the hosts’.
-  const trip = ev('2027-05-15', 'day', '2027-05-15T00:00:00+08:00', '2027-05-20T11:59:59+08:00');
-  assert.deepEqual(made(trip), { validFrom: '2027-05-15', validUntil: '2027-05-20T11:59:59+08:00' });
+});
+
+test('a trip reads back the start its hosts saved, on any day of the trip', () => {
+  const second = '2027-05-02T09:00:00+08:00';
+  const until = '2027-05-06T11:59:59+08:00';
+  const trip = (end: string | null, start = second, day = '2027-05-01') => ev(day, 'day', start, until, end, 'travel');
+  // From the 1st, its cameras from the 2nd: what `resolvePapicWindow` accepts is what every page reads.
+  const saved = resolvePapicWindow({ eventType: 'travel', eventDate: '2027-05-01', eventDatePrecision: 'day', eventEndDate: '2027-05-05', startDate: '2027-05-02', startTime: '09:00', endDate: '2027-05-05' });
+  assert.ok(saved.ok && saved.window.startIso === second && saved.window.endIso === until);
+  for (const end of ['2027-05-05', null]) {
+    assert.deepEqual(made(trip(end)), { validFrom: '2027-05-02', validUntil: until });
+    assert.equal(state(made(trip(end)), trip(end), at('2027-05-01')), 'not_started', 'the hosts chose the 2nd');
+  }
+  // The trip moved to days before that start: the start was left behind, and the cameras open with the trip.
+  assert.equal(state(made(trip('2027-05-05')), trip('2027-04-12', second, '2027-04-10'), at('2027-04-10')), 'open');
+  // Any other event: a start after its day is a day that moved.
+  assert.equal(made(ev('2027-05-01', 'day', second, until)).validFrom, '2027-05-01');
 });
 
 test('nothing changes for a day that never moved, a seat without dates, or an event without one', () => {
@@ -115,6 +131,30 @@ test('guests with only a month picked: "on the day" waits for the day, and nothi
   assert.equal(gate(true, at('2027-07-20')).state, 'open');
   assert.equal(gate(true, at('2027-08-01', '12:01')).state, 'closed');
   assert.equal(gate(false, at('2027-08-01', '12:01')).state, 'closed');
+});
+
+test('a "year" on 1 January may be a real celebration of that day: every guest door opens on it', () => {
+  const gate = (precision: string, nowMs: number, earlyAllowed = false) => guestCaptureGate({ earlyAllowed, eventDate: '2027-01-01', eventDatePrecision: precision, eventEndDate: null, nowMs }).state;
+  assert.equal(gate('year', at('2027-01-01')), 'open');
+  assert.equal(gate('year', at('2027-01-01', '00:00')), 'open');
+  assert.equal(gate('year', at('2027-01-02', '11:59')), 'open', 'and its twelve hours');
+  assert.equal(gate('year', at('2026-12-31')), 'not_open_yet');
+  assert.equal(gate('year', at('2027-01-02', '12:01')), 'not_open_yet');
+  assert.equal(gate('year', at('2027-01-03')), 'not_open_yet', 'until the year is over');
+  assert.equal(gate('year', at('2028-01-01', '12:01')), 'closed');
+  assert.equal(gate('month', at('2027-01-01')), 'not_open_yet', 'a month is stored on its 1st by the picker itself');
+  assert.equal(gate('year', at('2027-01-03'), true), 'open', 'the hosts’ "now" is as it was');
+  // The page, the check before a shot, and the guest lane (the upload address and the record) ask that gate with the row's own precision.
+  for (const f of ['app/papic/guest/page.tsx', 'app/api/papic/event-look/route.ts', 'lib/papic-upload/guest-lane.server.ts']) {
+    assert.match(code(f), /guestCaptureGate\(\{[\s\S]{0,400}?eventDatePrecision: [^\n]*event_date_precision/, f);
+  }
+  const lane = code('lib/papic-upload/guest-lane.server.ts');
+  assert.equal((lane.match(/await chapterGate\(session, admin, body, /g) ?? []).length, 2, 'the address and the record');
+  // From the 2nd at noon the door for the phone's own photos shows, as it always has for such a day.
+  assert.equal(newYearThatMayBeTheDay('2027-01-01', 'year'), '2027-01-01');
+  for (const [iso, precision] of [['2027-01-01', 'month'], ['2027-01-01', 'day'], ['2027-07-18', 'year'], [null, 'year']] as const) assert.equal(newYearThatMayBeTheDay(iso, precision), null);
+  assert.equal(afterTheDayAdds({ eventDate: '2027-01-01', todayISO: '2027-01-03' }).state, 'open');
+  for (const f of ['app/papic/guest/page.tsx', 'app/papic/me/[token]/page.tsx']) assert.match(code(f), /const adds = gate\.state === 'closed' \|\| asked\?\.state === 'open' \? asked : null;/, f);
 });
 
 test('all three doors ask the one function, and none compares the seat’s own dates by itself', () => {

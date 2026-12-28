@@ -91,6 +91,7 @@ export async function PapicCameraSettings({
     eventDate: (ev.event_date as string | null) ?? null,
     eventDatePrecision: (ev.event_date_precision as string | null) ?? null,
     eventEndDate: (ev.event_end_date as string | null) ?? null,
+    eventType: (ev.event_type as string | null) ?? null,
   });
   const windowState = win.startDate ? captureWindowState(win.startDate, win.endIso) : null;
   // The window's line under the counter (the approved controller: "● Open now · until 12 hours after your day").

@@ -125,7 +125,7 @@ test('resolveStoredWindow: window set → inclusive days', () => {
     // legacy event's price label moves the moment this file changes.
     windowEnd: '2026-07-15T23:59:59+08:00',
     // The day lies inside the window the hosts chose, so the window reads as they stored it.
-    eventDate: '2026-07-12', eventDatePrecision: 'day', eventEndDate: null,
+    eventDate: '2026-07-12', eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding',
   });
   assert.equal(w.days, 6);
   assert.equal(w.endDate, '2026-07-15');
@@ -137,7 +137,7 @@ test('resolveStoredWindow: a window written WITH the tail reads the same days', 
     windowStart: '2026-07-10T09:00:00+08:00',
     windowEnd: manilaCaptureCloseIso('2026-07-15'),
     // The day lies inside the window the hosts chose, so the window reads as they stored it.
-    eventDate: '2026-07-12', eventDatePrecision: 'day', eventEndDate: null,
+    eventDate: '2026-07-12', eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding',
   });
   assert.equal(w.days, 6, 'the close instant added a phantom day to every label');
   assert.equal(w.endDate, '2026-07-15');
@@ -156,7 +156,7 @@ test('🔑 resolveStoredWindow: no window → SIX MONTHS before the event, not o
   const w = resolveStoredWindow({
     windowStart: null,
     windowEnd: null,
-    eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null,
+    eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding',
   });
   assert.equal(manilaDate(w.startIso), '2026-06-20', 'default start is 6 months before');
   assert.equal(
@@ -174,7 +174,7 @@ test('🔑 resolveStoredWindow: no window → SIX MONTHS before the event, not o
 });
 
 test('resolveStoredWindow: no window + no date → 1 day, null bounds', () => {
-  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: null, eventDatePrecision: 'day', eventEndDate: null });
+  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: null, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' });
   assert.equal(w.days, 1);
   assert.equal(w.startIso, null);
   assert.equal(w.endIso, null);

@@ -44,7 +44,7 @@ test('X1 · "everyone, now" with no stored window closes with the day — the ev
   assert.equal(guestCaptureGate({ ...NOW_ON, nowMs: ms('2026-12-26T09:00:00+08:00') }).state, 'closed');
   // The end is the one such an event already has everywhere else — never a second number.
   const closes = ms(manilaCaptureCloseIso(DAY));
-  assert.equal(ms(resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null }).endIso!), closes);
+  assert.equal(ms(resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' }).endIso!), closes);
   assert.equal(guestCaptureGate({ ...NOW_ON, nowMs: closes }).state, 'open');
   assert.equal(guestCaptureGate({ ...NOW_ON, nowMs: closes + 1 }).state, 'closed');
 });

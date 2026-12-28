@@ -573,7 +573,7 @@ export default async function HomeLab({
   };
   const ps = papicState ? PAPIC[papicState] ?? PAPIC.on! : null;
   const papicEventDate = iso(Date.now() + (ps?.days ?? 40) * dayMs);
-  const papicWin = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: papicEventDate, eventDatePrecision: 'day', eventEndDate: null });
+  const papicWin = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: papicEventDate, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' });
   const papicNow = papicGlance({
     permitted: true,
     tile: unread

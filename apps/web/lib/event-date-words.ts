@@ -141,6 +141,16 @@ export function knownEventDay(iso: string | null | undefined, precision: string 
 }
 
 /**
+ * ⏳ A 'year' ON 1 JANUARY MAY BE A REAL CELEBRATION OF THAT DAY (see `knownEventDay`: older doors kept the default 'year' on a
+ * picked day). `knownEventDay` says no day, which is right for words. A DOOR that would refuse or hide something on the
+ * day itself asks this too, so that such a day works as it always has. Leaves with the migration.
+ */
+export function newYearThatMayBeTheDay(iso: string | null | undefined, precision: string | null | undefined): string | null {
+  const m = /^\d{4}-01-01/.exec(iso ?? '');
+  return m && precision === 'year' ? m[0] : null;
+}
+
+/**
  * 📅 THE LAST DAY IT CAN STILL BE — the chosen day; the last day of a month; 31 December of a year; null with no date.
  *
  * Two kinds of things hang on the date. What STARTS or is SAID asks `knownEventDay`, and waits for a chosen day. What

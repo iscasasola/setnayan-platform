@@ -63,10 +63,10 @@ test('the host copy: the computed floor date, the six months, and Memories', () 
 });
 
 test('a stored window start earlier than the floor reads AS the floor', () => {
-  const w = resolveStoredWindow({ windowStart: '2026-01-01T00:00:00+08:00', windowEnd: '2026-12-19T12:00:00+08:00', eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null });
+  const w = resolveStoredWindow({ windowStart: '2026-01-01T00:00:00+08:00', windowEnd: '2026-12-19T12:00:00+08:00', eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' });
   assert.equal(w.startIso, '2026-06-18T00:00:00+08:00');
   assert.equal(w.startDate, '2026-06-18');
-  const ok = resolveStoredWindow({ windowStart: '2026-09-01T00:00:00+08:00', windowEnd: '2026-12-19T12:00:00+08:00', eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null });
+  const ok = resolveStoredWindow({ windowStart: '2026-09-01T00:00:00+08:00', windowEnd: '2026-12-19T12:00:00+08:00', eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' });
   assert.equal(ok.startIso, '2026-09-01T00:00:00+08:00', 'a start inside the six months is kept as stored');
 });
 

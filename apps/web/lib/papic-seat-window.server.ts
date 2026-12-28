@@ -23,7 +23,7 @@ export async function seatCameraWindow(seat: {
   try {
     const { data, error } = await createAdminClient()
       .from('events')
-      .select('event_date, event_date_precision, event_end_date, papic_window_start, papic_window_end')
+      .select('event_type, event_date, event_date_precision, event_end_date, papic_window_start, papic_window_end')
       .eq('event_id', seat.event_id)
       .maybeSingle();
     if (error) logQueryError('seatCameraWindow.event', error, { event_id: seat.event_id }, 'graceful_degrade');

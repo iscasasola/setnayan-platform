@@ -100,7 +100,7 @@ test('a trip’s last day gets the same twelve hours — one rule, no exception'
 });
 
 test('a celebration that never opened the picker gets the tail too', () => {
-  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null });
+  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' });
   assert.equal(w.endIso, manilaCaptureCloseIso(DAY));
   assert.equal(w.endDate, DAY, 'the fallback’s last day is still the event day');
 });
@@ -225,7 +225,7 @@ test('a stored window does not grow a phantom day on any label', () => {
   const w = resolveStoredWindow({
     windowStart: `${DAY}T14:00:00+08:00`,
     windowEnd: manilaCaptureCloseIso(DAY),
-    eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null,
+    eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding',
   });
   assert.equal(w.days, 1, 'the close instant added a day to the price label');
   assert.equal(w.endDate, DAY);

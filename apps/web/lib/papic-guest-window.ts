@@ -30,7 +30,7 @@
  * PURE + unit-testable. No DB, no I/O. Asia/Manila has no DST, so the fixed
  * +08:00 offset used by the shared window helpers is exact.
  */
-import { knownEventDay } from '@/lib/event-date-words';
+import { knownEventDay, newYearThatMayBeTheDay } from '@/lib/event-date-words';
 import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate, papicCaptureFloor, laterClose, papicLastDay } from '@/lib/papic-window';
 
 export type GuestCaptureState =
@@ -116,6 +116,12 @@ export function guestCaptureGate(opts: {
   // noon. The direction is OPEN — nothing that worked before stops working.
   // 📅 A month or a year is chosen, the day is not: "on the day" has not come, and no stand-in day opens it.
   if (!eventDay && lastDay) {
+    // ⏳ Until the older rows are marked: older doors saved a PICKED day with the column's default 'year', so a 'year' on
+    // 1 January may be a real celebration of that day. Its cameras open on it, with its twelve hours. Leaves with the migration.
+    const newYear = newYearThatMayBeTheDay(opts.eventDate, opts.eventDatePrecision);
+    if (newYear && nowMs >= Date.parse(`${newYear}T00:00:00${PAPIC_TZ_OFFSET}`) && nowMs <= Date.parse(manilaCaptureCloseIso(newYear))) {
+      return { state: 'open', eventDay: null, opensDay: null };
+    }
     return { state: nowMs > Date.parse(manilaCaptureCloseIso(lastDay)) ? 'closed' : 'not_open_yet', eventDay: null, opensDay: null };
   }
   if (!eventDay) return { state: 'open', eventDay: null, opensDay: null };

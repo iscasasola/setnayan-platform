@@ -16,7 +16,6 @@ const READS = {
 } as const;
 
 // The two builders share their filters but not a type.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Query = any;
 export type ShopDaysAnswer = { data: unknown[] | null; error: { message: string; code?: string } | null; count: number | null };
 

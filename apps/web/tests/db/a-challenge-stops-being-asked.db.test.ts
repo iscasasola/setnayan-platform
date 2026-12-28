@@ -215,11 +215,12 @@ test('a challenge closes when the celebration’s capture window passes', async 
   assert.equal((await armedFor(f.eventId))[0]?.mission_id, m);
 
   // ── MOVE PAST ITS END. Nothing about the challenge row changes: armed_at
-  // stands, closed_at stays NULL. The window is what moved, and that alone must
+  // stands, closed_at stays NULL. The window is what moved, with the day it belongs to (the later of the window's own
+  // end and the event's counts, as in the app's seatWindowNow), and that alone must
   // close the prompt — this is the whole meaning of "derived at read time".
   await db.query(
-    `UPDATE public.events SET papic_window_end = $2::timestamptz WHERE event_id = $1`,
-    [f.eventId, new Date(Date.now() - 60_000).toISOString()],
+    `UPDATE public.events SET papic_window_end = $2::timestamptz, event_date = $3::date WHERE event_id = $1`,
+    [f.eventId, new Date(Date.now() - 60_000).toISOString(), new Date(Date.now() - 2 * DAY).toISOString().slice(0, 10)],
   );
 
   const row = await db.query<{ armed_at: string | null; closed_at: string | null }>(
@@ -242,8 +243,8 @@ test('a closed challenge still accepts a guest’s photo', async () => {
   await armAsCouple(f.coupleUid, m);
 
   await db.query(
-    `UPDATE public.events SET papic_window_end = $2::timestamptz WHERE event_id = $1`,
-    [f.eventId, new Date(Date.now() - 60_000).toISOString()],
+    `UPDATE public.events SET papic_window_end = $2::timestamptz, event_date = $3::date WHERE event_id = $1`,
+    [f.eventId, new Date(Date.now() - 60_000).toISOString(), new Date(Date.now() - 2 * DAY).toISOString().slice(0, 10)],
   );
   assert.equal(await isOpen(m), false, 'precondition: the clock has closed this prompt');
 

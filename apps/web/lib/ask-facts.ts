@@ -9,7 +9,20 @@ import { AGREE_GIFT_NEEDED, agreeGiftItems, agreeGiftStart, judgeAgreeGifts, typ
 import { formatPhp } from './php';
 
 /** `totalPhp` null = no price on the booking, or it could not be read. `giftBasis` null = the gifts could not be read. */
-export type AskFacts = { totalPhp: number | null; giftBasis: AgreeGiftBasis | null };
+export type AskFacts = { totalPhp: number | null; giftBasis: AgreeGiftBasis | null; bookedPhp?: number | null };
+
+/**
+ * THE YES IS TO THE PRICE THAT WAS SHOWN. Every Agree posts the booked price the page was drawn with (0 = none yet), and
+ * the yes compares it with the row it locks (`vendor_agree_to_price`). Unread, or a page from before this field: nothing
+ * is posted, and the yes goes on as it always did.
+ */
+export const PRICE_SEEN_FIELD = 'price_seen';
+export function priceSeenOf(raw: unknown): number | null {
+  if (typeof raw !== 'string' || !/^\d{1,10}(\.\d{1,2})?$/.test(raw.trim())) return null;
+  return Number(raw.trim());
+}
+/** `?price_now=` back from the redirect: a price above nothing, or null. */
+export const priceNowOf = (raw: unknown): number | null => priceSeenOf(raw) || null;
 
 /** Null = say nothing here (the caller has no price fact at all). */
 export function askPriceLine(totalPhp: number | null | undefined): string | null {

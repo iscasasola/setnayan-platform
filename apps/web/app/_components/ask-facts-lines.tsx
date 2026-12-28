@@ -1,5 +1,5 @@
 import { Gift } from 'lucide-react';
-import { askGiftLine, askPriceLine, type AskFacts } from '@/lib/ask-facts';
+import { PRICE_SEEN_FIELD, askGiftLine, askPriceLine, type AskFacts } from '@/lib/ask-facts';
 
 /** The price a yes agrees to and the gift it gives, above a short Agree (`lib/ask-facts.ts`). */
 export function AskPriceLine({ totalPhp }: { totalPhp: number | null | undefined }) {
@@ -9,6 +9,11 @@ export function AskPriceLine({ totalPhp }: { totalPhp: number | null | undefined
       {line}
     </p>
   ) : null;
+}
+
+/** Inside every Agree form: the booked price this page was drawn with. Unread → no field, never a guess. */
+export function AskPriceSeen({ bookedPhp }: { bookedPhp: number | null | undefined }) {
+  return typeof bookedPhp === 'number' ? <input type="hidden" name={PRICE_SEEN_FIELD} value={bookedPhp} /> : null;
 }
 
 export function AskGiftLine({ basis }: { basis: AskFacts['giftBasis'] }) {

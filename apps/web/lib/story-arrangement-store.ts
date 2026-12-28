@@ -22,7 +22,7 @@
  * check (`save_story_arrangement`).
  */
 
-import { knownEventDay } from '@/lib/event-date-words';
+import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
@@ -321,7 +321,7 @@ export async function loadStoryArrangement(
   try {
     const { data, error } = await admin
       .from('events')
-      .select('event_date, event_date_precision, event_end_date')
+      .select(EVENT_DAYS_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle();
     if (error) console.error('[supabase-error] lib/story-arrangement-store.ts · from:events.select', error);

@@ -17,6 +17,7 @@
  * only (the file upload, a later PR).
  */
 import 'server-only';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth';
@@ -47,7 +48,7 @@ export async function saveCountdownSetup(eventId: string, raw: unknown): Promise
     eventUltraActive(service, eventId),
     service
       .from('events')
-      .select('event_date, event_end_date, event_date_precision, our_photos')
+      .select(`${EVENT_DAYS_COLUMNS}, our_photos`)
       .eq('event_id', eventId)
       .maybeSingle(),
   ]);

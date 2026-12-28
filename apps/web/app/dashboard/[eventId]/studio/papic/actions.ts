@@ -1,6 +1,7 @@
 'use server';
 
 import { papicCardHref, papicSeatBack, withQuery, hrefPath } from '@/lib/papic-home-href';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -1251,7 +1252,7 @@ export async function setPapicWindow(formData: FormData) {
   const admin = createAdminClient();
   const { data: ev } = await admin
     .from('events')
-    .select('event_type, event_date, event_date_precision, event_end_date')
+    .select(`event_type, ${EVENT_DAYS_COLUMNS}`)
     .eq('event_id', eventId)
     .maybeSingle();
 

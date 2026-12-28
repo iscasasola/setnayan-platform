@@ -1,4 +1,5 @@
 import 'server-only';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { runClaimedJob } from '@/lib/periodic-jobs';
 import { COUNTDOWN_VIDEO_GAP_MS } from '@/lib/periodic-job-registry';
@@ -160,7 +161,7 @@ export async function runCountdownVideoSweep(now: Date = new Date()): Promise<Co
   for (const part of chunks(ids, CHUNK)) {
     const evRes = await admin
       .from('events')
-      .select('event_id, event_date, event_end_date, event_date_precision')
+      .select(`event_id, ${EVENT_DAYS_COLUMNS}`)
       .in('event_id', part);
     if (evRes.error) throw new Error(`countdown video events: ${evRes.error.message}`);
     for (const e of (evRes.data ?? []) as EventDates[]) events.set(e.event_id, e);

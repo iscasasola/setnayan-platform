@@ -1,4 +1,4 @@
-import { knownEventDay } from '@/lib/event-date-words';
+import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { eventWordsForEvent } from '../_lib/event-words';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -57,10 +57,10 @@ async function readEventClock(
   try {
     const admin = createAdminClient();
     // From the row the render already holds (`lib/event-row-once.ts`); else this read, as before.
-    const { data, error } = await eventRowOnce(admin, eventId, 'event_date, event_date_precision, event_end_date', () =>
+    const { data, error } = await eventRowOnce(admin, eventId, EVENT_DAYS_COLUMNS, () =>
       admin
         .from('events')
-        .select('event_date, event_date_precision, event_end_date')
+        .select(EVENT_DAYS_COLUMNS)
         .eq('event_id', eventId)
         .maybeSingle(),
     );

@@ -14,7 +14,7 @@
 // yet" card.
 // ============================================================================
 
-import { knownEventDay } from '@/lib/event-date-words';
+import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { cache } from 'react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { startAhead } from '@/lib/start-ahead';
@@ -1094,7 +1094,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     const { data, error } = await admin
       .from('events')
       .select(
-        'event_id, slug, event_type, display_name, event_date, event_date_precision, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, pakanta_song_r2_key, event_end_date',
+        `event_id, slug, event_type, display_name, ${EVENT_DAYS_COLUMNS}, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, pakanta_song_r2_key`,
       )
       .eq('event_id', eventId)
       .maybeSingle();
@@ -1112,7 +1112,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
       const { data } = await admin
         .from('events')
         .select(
-          'event_id, slug, event_type, display_name, event_date, event_date_precision, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, event_end_date',
+          `event_id, slug, event_type, display_name, ${EVENT_DAYS_COLUMNS}, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos`,
         )
         .eq('event_id', eventId)
         .maybeSingle();
@@ -3171,7 +3171,7 @@ export async function loadEditorialChaptersForEditor(
   try {
     const { data: ev } = await admin
       .from('events')
-      .select('event_date, event_date_precision, event_end_date')
+      .select(EVENT_DAYS_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle();
     dayWindow = storyDayWindow(knownEventDay(asString(ev?.event_date), asString(ev?.event_date_precision)), asString(ev?.event_end_date));

@@ -1,4 +1,4 @@
-import { knownEventDay } from '@/lib/event-date-words';
+import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 /**
  * 📲 GUEST PHONE UPLOADS — the couple's reads (guest upload v2; owner 2026-11-13, rulings 2026-11-14 on #7607).
@@ -23,7 +23,7 @@ export type PhoneUploadsSetting = { held: boolean; days: EventDays | null; daysW
 export async function readPhoneUploadsSetting(eventId: string): Promise<PhoneUploadsSetting | null> {
   const { data, error } = await createAdminClient()
     .from('events')
-    .select('event_date, event_date_precision, event_end_date, papic_phone_uploads_held')
+    .select(`${EVENT_DAYS_COLUMNS}, papic_phone_uploads_held`)
     .eq('event_id', eventId)
     .maybeSingle();
   if (error || !data) {

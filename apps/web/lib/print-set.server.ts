@@ -1154,6 +1154,13 @@ export async function loadVipTableLabels(eventId: string): Promise<string[]> {
   return seatingUnits(tables, assignments, []).filter((u) => u.members.some(isVipTable)).map((u) => u.label);
 }
 
+/** Why there is no file of the guests: their list was not read, or one guest's code would not draw. Never a file without them. */
+export function guestFileRefusal(loaded: { undrawn?: true }): string {
+  return loaded.undrawn
+    ? 'A guest’s QR code could not be drawn just now, so nothing was saved. Please try again.'
+    : 'We could not read your guest list just now. Please try again.';
+}
+
 /**
  * Every guest's pass (the Pro batch) or every guest's QR (the free sheet) —
  * one QR per guest, the SAME invitation URL their own QR encodes
@@ -1199,7 +1206,7 @@ export async function loadGuestPasses(
      */
     part?: { params: URLSearchParams; many: string; most: number };
   },
-): Promise<{ passes: PrintPass[]; images: PrintImages; measured: boolean; refused?: string[]; instead?: Response; tag?: string }> {
+): Promise<{ passes: PrintPass[]; images: PrintImages; measured: boolean; undrawn?: true; refused?: string[]; instead?: Response; tag?: string }> {
   const admin = createAdminClient();
   const eventId = set.event.event_id;
   const read = await passGuestRows(eventId, Boolean(opts.ticketsOnly));
@@ -1252,8 +1259,8 @@ export async function loadGuestPasses(
       passes.push({ name, seat: seatOf.get(g.guest_id) ?? null, seatNumber: seatNumberOf.get(g.guest_id) ?? null, qrRef: ref, serial: `Nº ${String(n).padStart(4, '0')}` });
       continue;
     }
-    try {
-      const png = await renderInvitationQrPng({
+    const draw = () =>
+      renderInvitationQrPng({
         appUrl: set.appUrl,
         slug: set.event.slug ?? eventId,
         qrToken: g.qr_token!,
@@ -1261,10 +1268,13 @@ export async function loadGuestPasses(
         ownerSlug: set.ownerSlug,
         width: opts.width,
       });
+    try {
+      const png = await draw().catch(draw);
       images[ref] = { bytes: new Uint8Array(png), mime: 'image/png' };
     } catch (err) {
+      // Asked twice. A file without this guest would look whole, so there is no file (`guestFileRefusal`).
       console.error('[print-set] guest QR failed', { guest_id: g.guest_id, err: String(err) });
-      continue;
+      return { passes: [], images: {}, measured: false, undrawn: true };
     }
     passes.push({ name, seat: seatOf.get(g.guest_id) ?? null, seatNumber: seatNumberOf.get(g.guest_id) ?? null, qrRef: ref, serial: `Nº ${String(n).padStart(4, '0')}` });
   }

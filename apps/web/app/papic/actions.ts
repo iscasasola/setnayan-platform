@@ -49,7 +49,8 @@ import { venueDoorThrottleEnabled } from '@/lib/venue-door-flag';
 import { allowVenueDoorAttempt, VENUE_DOORS, VENUE_DOOR_STATE } from '@/lib/venue-door-throttle';
 import { clipWebKeyDistinct } from '@/lib/papic-display-ref';
 import { papicSeatCapturePolicy, parseClientRef } from '@/lib/r2-client-ref';
-import { captureWindowState, seatWindowRefusal } from '@/lib/papic-window';
+import { seatWindowRefusal } from '@/lib/papic-window';
+import { seatCameraWindow } from '@/lib/papic-seat-window.server';
 import { judgedTakenAtClaim } from '@/lib/photo-taken-at';
 import { takenAtFromStoredOriginal, writeHandAddedTakenAt } from '@/lib/photo-taken-at.server';
 import { eventAcceptsNewCaptures } from '@/lib/event-accepts-captures';
@@ -569,18 +570,24 @@ export async function recordSeatCapture(
   {
     if (cameraTier) {
       // ── Capture WINDOW gate (owner 2026-06-26) ──────────────────────────
-      // The camera only shoots inside the event's chosen window
-      // (paparazzi_seats.valid_from/valid_until, stamped from the event window).
+      // The camera only shoots inside the event's chosen window: the seat's own dates AND the event's as they are today
+      // (`seatCameraWindow` — a date that moved moves the cameras).
       // Closing the window ends CAPTURE only — the gallery + delivery stay open
       // forever. Fail-OPEN on absent/null bounds (legacy seats had none) so a
       // pre-window camera is never broken. Applies to per-camera seats only.
-      // ⚠ SHARED HELPER — see captureWindowState(). Parsing the DATE columns
+      // ⚠ SHARED HELPER — it reads the dates through captureWindowState(). Parsing the DATE columns
       // with Date.parse() reads them as midnight UTC (08:00 Manila) and makes a
       // one-day window zero-width.
       // 📤 A file the host ADDS BY HAND is not held back by the window's START (owner 13 Dec 2026: older photos and
       // preparations are added manually) — `seatWindowRefusal`, the one rule the presign asks too.
       const windowRefused = seatWindowRefusal(
-        captureWindowState(seat.valid_from as string | null, seat.valid_until as string | null),
+        (
+          await seatCameraWindow({
+            event_id: seat.event_id as string,
+            valid_from: seat.valid_from as string | null,
+            valid_until: seat.valid_until as string | null,
+          })
+        ).state,
         captureSource,
       );
       if (windowRefused === 'capture_not_started') return { ok: false, error: 'capture_not_started' };

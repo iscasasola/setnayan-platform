@@ -145,8 +145,8 @@ test('a refused payment keeps what was typed and the proof that was picked', () 
 test('every door that asks refuses on it, before it writes', () => {
   const read = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
   const host = read('app/dashboard/[eventId]/vendors/actions.ts');
-  assert.equal([...host.matchAll(/await resolvePoolIdsForService\(/g)].length, 2);
-  assert.equal([...host.matchAll(/if \(!poolIds\) (?:throw new Error\(DATE_NOT_CHECKED_NOTHING_RECORDED\)|return \{ status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED \})/g)].length, 2);
+  assert.doesNotMatch(host, /resolvePoolIdsFor/, 'one list: `acquireSchedulePoolsForBooking`');
+  assert.equal([...host.matchAll(/(?:throw new Error\(DATE_NOT_CHECKED_NOTHING_RECORDED\)|return \{ status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED \})/g)].length, 2);
   assert.doesNotMatch(host, /message: acq\.message|new Error\(acq\.message\)/, 'never the database’s own words');
   const yes = read('app/vendor-dashboard/clients/[eventId]/actions.ts');
   const asked = yes.indexOf('await fullSchedulesOfAsk(');

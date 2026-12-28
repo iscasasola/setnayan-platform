@@ -1,4 +1,5 @@
 import { Check, X } from 'lucide-react';
+import { AskPriceSeen } from '@/app/_components/ask-facts-lines';
 import { AskSubmit } from '@/app/_components/ask-submit';
 import dynamic from 'next/dynamic';
 import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
@@ -42,6 +43,7 @@ export function LockAnswerForms({
   agreeLock,
   declineLock,
   feeForecast = null,
+  bookedPhp,
 }: {
   eventVendorId: string;
   /** The supplier's own thread path — where the answer lands. */
@@ -54,12 +56,15 @@ export function LockAnswerForms({
    * not know i have to pay." `null` renders nothing.
    */
   feeForecast?: FeeDisclosure | null;
+  /** The booked price this card was drawn with (`AskPriceSeen`). */
+  bookedPhp?: number | null;
 }) {
   return (
     <div className="w-full">
       <BookingFeeNotice disclosure={feeForecast} />
       <NotThroughForm action={agreeLock}>
         <input type="hidden" name="vendor_id" value={eventVendorId} />
+        <AskPriceSeen bookedPhp={bookedPhp} />
         <input type="hidden" name="return_to" value={returnTo} />
         {/* 2026-10-12 look calls: the main answer is terracotta, 44 px — the
             customer card's Agree (`booking-ask-panel.tsx`) is the same button. */}

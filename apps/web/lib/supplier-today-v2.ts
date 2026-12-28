@@ -22,6 +22,7 @@
  *
  * 🔒 apps/web/lib/supplier-today-v2.test.ts
  */
+import { BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
 import { shortDay, type TodayNeed, type TodayRowIcon } from '@/lib/supplier-today';
 import { RENEW_PAPERS_HREF } from '@/lib/papers-renewal';
 import type { DemandRadar } from '@/lib/demand-radar';
@@ -168,7 +169,8 @@ export function feeUrgency(dueOn: string | null, todayIso: string): TodayUrgency
  * A fee bill's closed-row line, under its level word (drawing V3 · 3: "Overdue · since Sat 14 Nov"). The amount and
  * how to pay are in its open card (`feeRowCopy` detail) — the closed row never says "overdue" twice.
  */
-export function feeRowLine(bill: { dueOn: string | null; afterEvent?: boolean }, todayIso: string, detail: string): string {
+export function feeRowLine(bill: { dueOn: string | null; afterEvent?: boolean; sent?: BillSent | null }, todayIso: string, detail: string): string {
+  if (bill.sent) return BILL_SENT_WORDS[bill.sent].pill.toLowerCase();
   const stage = feeDueStage(bill.dueOn, todayIso);
   const when = bill.dueOn ? shortDay(bill.dueOn) : null;
   if (bill.afterEvent) return when ? `last day to pay ${when}` : detail;

@@ -19,6 +19,7 @@ import {
   FEE_ORDERS_UNREADABLE,
 } from '@/lib/vendor-booking-fees.server';
 import { isFeeOrderPayable } from '@/lib/vendor-booking-fees';
+import { readBillsSent } from '@/lib/payment-so-far.server';
 import {
   bookingFeeForecast,
   type BookingFeeStanding,
@@ -822,6 +823,8 @@ export async function fetchDueFeeBills(
     );
   }
 
+  const sent = await readBillsSent(admin, due);
+
   const eventIds = Array.from(
     new Set(due.map((o) => o.event_id).filter((id): id is string => !!id)),
   );
@@ -849,6 +852,7 @@ export async function fetchDueFeeBills(
       topUp: chargeId ? topUpCharges.has(chargeId) : false,
       afterEvent: chargeId ? afterEventCharges.has(chargeId) : false,
       referenceCode: o.reference_code ?? null,
+      ...sent.get(o.order_id),
     };
   });
   // 🤝 Past its last day it is closed and nothing is owed, whether or not the closing has run yet (`work_credit_tidy`).

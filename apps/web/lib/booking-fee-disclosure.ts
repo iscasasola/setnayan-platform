@@ -32,6 +32,7 @@
  * a guess: **"don't guess."** A label on an invention does not make it safe.
  */
 
+import { BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
 import {
   bookingFeePhpFor,
   bookingFeeScheduleSummary,
@@ -739,7 +740,24 @@ export type DueFeeBill = {
    * WHERE to pay (owner 13 Nov). Absent → the shipped door to the pay page.
    */
   referenceCode?: string | null;
+  /** What was already sent for this bill (`billSent`). Absent → nothing was, and the bill asks to be paid. */
+  sent?: BillSent | null;
+  /** The last payment was not confirmed, and why (`paymentRefusedWords`): said beside the bill, which is to pay again. */
+  refused?: string | null;
 };
+
+/** A bill something was already sent for: the same headline, what we wait for, and no word that asks for the money. */
+function sentCopy(bill: DueFeeBill, headline: string): FeeDisclosure | null {
+  if (!bill.sent) return null;
+  const w = BILL_SENT_WORDS[bill.sent];
+  return { tone: 'due', headline, detail: w.line, payLabel: w.button };
+}
+
+/** The same for Today's row, whose title carries no amount. */
+export function sentRowCopy(bill: DueFeeBill, headline: string): FeeDisclosure | null {
+  const copy = sentCopy(bill, headline);
+  return copy && { ...copy, detail: `${feePesos(bill.amountPhp)} · ${copy.detail}` };
+}
 
 /** The one line that tells a supplier why a booking the couple typed in carries a fee. Null = nothing to say. */
 export function feeIntroducedLine(bill: Pick<DueFeeBill, 'introducedOn'>): string | null {
@@ -854,6 +872,12 @@ export function feeDueCopy(
    */
   enforced: boolean,
 ): FeeDisclosure {
+  const sent = sentCopy(bill, `Booking fee${bill.sent ? ` · ${BILL_SENT_WORDS[bill.sent].pill.toLowerCase()}` : ''} — ${feePesos(bill.amountPhp)}${bill.coupleName?.trim() ? ` for ${bill.coupleName.trim()}` : ''}`);
+  if (sent) return sent;
+  if (bill.refused) {
+    const copy = feeDueCopy({ ...bill, refused: null }, todayPh, enforced);
+    return { ...copy, detail: `${bill.refused} ${copy.detail}` };
+  }
   // 💸 A TOP-UP speaks its own three stages (held · due today · overdue — `lib/booking-fee-top-up.ts`).
   if (bill.topUp) return topUpDueCopy(bill, todayPh, enforced);
   if (bill.afterEvent) {

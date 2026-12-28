@@ -57,7 +57,7 @@ test('3 · every shipped caller passes the gate’s own answer (`resolveFeeEnfor
   // 🧩 Today's call moved into its pure assembly (simpler Today 2026-10-14, `lib/supplier-today-view.ts`): it is
   // handed the page's `feeEnforced`, which the page reads from the gate — asserted on both ends below.
   const view = src('lib/supplier-today-view.ts');
-  assert.match(view, /feeDueCopy\(input\.feeBills\[0\], todayIso, input\.feeEnforced\)/, 'Today’s fee card is not handed the gate’s answer');
+  assert.match(view, /feeDueCopy\(toPay\[0\], todayIso, input\.feeEnforced\)/, 'Today’s fee card is not handed the gate’s answer');
   const today = src('app/vendor-dashboard/page.tsx');
   // ⚡ 2026-10-23 (speed pass): the gate's read is STARTED beside wave 1 and read in wave 2 — the value still comes
   // from `resolveFeeEnforcement()` and nothing else, which is what both halves below hold.

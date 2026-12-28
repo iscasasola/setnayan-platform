@@ -209,8 +209,10 @@ export function assembleSupplierToday(input: SupplierTodayInput): SupplierTodayV
   const setupStep = input.firstSteps?.current
     ? { title: input.firstSteps.current.title, body: input.firstSteps.current.body, cta: input.firstSteps.current.cta, href: input.firstSteps.current.href }
     : null;
-  const feeRule = input.feeBills[0]
-    ? { bill: input.feeBills[0], copy: feeDueCopy(input.feeBills[0], todayIso, input.feeEnforced) }
+  // A bill whose payment we are checking asks nothing of the shop, so it is no task here; its own page says where it stands.
+  const toPay = input.feeBills.filter((b) => b.sent !== 'checking');
+  const feeRule = toPay[0]
+    ? { bill: toPay[0], copy: feeDueCopy(toPay[0], todayIso, input.feeEnforced) }
     : null;
   const nextAnswer = nextAnswerOf(needsAnswer);
   const owedPhp = owedToYouPhp(input.earnings);
@@ -318,7 +320,7 @@ export function assembleSupplierToday(input: SupplierTodayInput): SupplierTodayV
     .filter((p): p is string => Boolean(p))
     .join(' · ');
 
-  const lockLine = feeLockLine(input.feeBills, todayIso, input.feeEnforced);
+  const lockLine = feeLockLine(toPay, todayIso, input.feeEnforced);
 
   // ✅ Before Agree, on the card's ask.
   const askOnCard = nextIsAnswer?.kind === 'lock_request' ? nextIsAnswer : null;
@@ -390,7 +392,7 @@ export function assembleSupplierToday(input: SupplierTodayInput): SupplierTodayV
   // approved "Papers renewal" design §1–§2) — one fact, said once, by the 30 March day and never the permit's date.
   needs.push(...doorWords.map(doorNeed));
   needs.push(...closed.map((card) => todayNeedOf(card, now)));
-  const allBills = [...input.feeBills];
+  const allBills = [...toPay];
   // An unread desk has no honest count (the "couldn't load" row is not a task, and asks may be missing) — no number.
   const needsCount = input.deskIncomplete ? null : needs.length + allBills.length;
 

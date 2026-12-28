@@ -719,7 +719,8 @@ function StickyBar({
       <div className="mx-auto flex max-w-[560px] items-center gap-3">
         <span className="whitespace-nowrap text-[17px] font-bold tabular-nums text-ink">
           <span className="block font-sans text-[11px] font-normal text-ink/55">
-            {proofSent ? 'Checking' : 'To pay'}
+            {/* On the receipt step the money is already on its way: the figure is what was sent, not what to send. */}
+            {proofSent ? 'Checking' : last ? 'Amount' : 'To pay'}
           </span>
           {payAmount(amountPhp)}
         </span>

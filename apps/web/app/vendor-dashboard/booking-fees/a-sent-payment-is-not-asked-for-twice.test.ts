@@ -110,7 +110,7 @@ test('a rejected payment does not count, nor one we asked to be sent again, nor 
   for (const p of [pay(1337.5, 'rejected'), pay(1337.5, 'resubmit_requested'), pay(1337.5, 'pending', { reference_number: null })]) {
     const html = await bill([p]);
     assert.doesNotMatch(html, /data-paid-so-far/);
-    assert.match(button(html), /Send your payment/);
+    assert.match(button(html), p.status === 'resubmit_requested' ? /Send the receipt/ : /Send your payment/);
   }
 });
 

@@ -59,3 +59,11 @@ export function PartControls({ area, say = false, className = '', children }: { 
     </div>
   );
 }
+
+/**
+ * A door to buy for the event. The order is refused to a seat of its own (`refuseLimitedHelper(…, null)` in checkout), so
+ * the button is not drawn for one. `instead` = what stands there for them, where a gap would say nothing.
+ */
+export function BuyDoor({ instead = null, children }: { instead?: ReactNode; children: ReactNode }) {
+  return <>{useClosedReason(null) === null ? children : instead}</>;
+}

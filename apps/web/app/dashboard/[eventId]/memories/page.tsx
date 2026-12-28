@@ -77,6 +77,7 @@ const SAID_BY_THE_NOTICE: ReadonlySet<string> = new Set([
 ]);
 import type { MemoriesManagerRole } from '@/lib/memories-rules';
 import '@/app/papic/guest/_components/papic-challenges.css';
+import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 // "Turn off" on the face tagging row erases selfies for up to 15 s before it answers (lib/face-selfie-erase.ts).
 export const maxDuration = 300;
@@ -402,7 +403,7 @@ async function HostAddToLibrary({
     <IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Get more credits" />
   ) : iap.storeShell ? null : (
     // 🛒 On the web, "Get more credits" opens Event services with the photo sizes ready (owner 2026-11-23: one place to buy).
-    <ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+    <BuyDoor><ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} /></BuyDoor>
   );
   return <AddToLibrary token={token} eventId={eventId} pot={pot} buy={buy} />;
 }
@@ -483,7 +484,7 @@ async function PapicCardRead({
     <IapPapicSheet eventId={eventId} left={now.count} label="Get more credits" />
   ) : (
     // 🛒 One place to buy (owner 2026-11-23): the web's "Get more credits" is Event services, photo sizes open.
-    <ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+    <BuyDoor><ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} /></BuyDoor>
   );
   const card: PapicCardInput = {
     phase: win ? papicCardPhase(win.startIso, win.endIso, Date.now()) : null,

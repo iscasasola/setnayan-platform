@@ -7,10 +7,10 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2223
-# tables: 601
-# columns: 7128
-# notnull: 4277
+# ledger: 2232
+# tables: 603
+# columns: 7136
+# notnull: 4285
 [ledger]
 20260512000000
 20260513000000
@@ -2235,6 +2235,15 @@
 20271416117384
 20271416130562
 20271416638758
+20271416650259
+20271416650260
+20271416650270
+20271416650280
+20271416650290
+20271416650300
+20271416650310
+20271416650320
+20271416650330
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -2609,6 +2618,10 @@ booking_handovers.label
 booking_handovers.payload
 booking_handovers.status
 booking_handovers.vendor_profile_id
+booking_week_email_told.event_date
+booking_week_email_told.event_id
+booking_week_email_told.told_at
+booking_week_email_told.vendor_profile_id
 bouquet_designs.config
 bouquet_designs.counts
 bouquet_designs.created_at
@@ -9297,6 +9310,10 @@ venue_directory.source_note
 venue_directory.venue_category
 venue_directory.venue_directory_id
 venue_directory.venue_type
+waiting_inquiry_told.side
+waiting_inquiry_told.thread_id
+waiting_inquiry_told.told_at
+waiting_inquiry_told.user_id
 wall_display_sessions.claimed_at
 wall_display_sessions.created_at
 wall_display_sessions.display_code
@@ -9586,6 +9603,10 @@ booking_handovers.event_vendor_id
 booking_handovers.handover_id
 booking_handovers.kind
 booking_handovers.status
+booking_week_email_told.event_date
+booking_week_email_told.event_id
+booking_week_email_told.told_at
+booking_week_email_told.vendor_profile_id
 bouquet_designs.config
 bouquet_designs.counts
 bouquet_designs.created_at
@@ -13595,6 +13616,10 @@ venue_directory.slug
 venue_directory.venue_category
 venue_directory.venue_directory_id
 venue_directory.venue_type
+waiting_inquiry_told.side
+waiting_inquiry_told.thread_id
+waiting_inquiry_told.told_at
+waiting_inquiry_told.user_id
 wall_display_sessions.created_at
 wall_display_sessions.display_code
 wall_display_sessions.event_id

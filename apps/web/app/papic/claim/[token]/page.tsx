@@ -107,7 +107,7 @@ export default async function PapicClaimPage({ params, searchParams }: Props) {
   // friend has no account, the action mints a native anonymous session on that
   // POST; otherwise it claims under their existing session. Shared by the
   // signed-in and the login-free (no-account) paths.
-  const showSignedInAs = Boolean(user && !isPlaceholderEmail(user.email));
+  const showSignedInAs = Boolean(user?.email && !isPlaceholderEmail(user.email));
   const claimCta = (
     <DoorShell
       eyebrow={
@@ -160,7 +160,7 @@ export default async function PapicClaimPage({ params, searchParams }: Props) {
         </SubmitButton>
       </form>
       {showSignedInAs ? (
-        <p className="text-xs text-ink/55">Signed in as {user?.email ?? 'your account'}.</p>
+        <p className="text-xs text-ink/55">Signed in as {user?.email}.</p>
       ) : null}
     </DoorShell>
   );

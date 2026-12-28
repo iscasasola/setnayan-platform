@@ -125,6 +125,8 @@ export type SeatingPackInput = {
    * signs. The route hands in the one guest (`/seating/print?guest=<id>`); the card is drawn exactly as the pack draws it.
    */
   cardsOnly?: boolean;
+  /** The first part of a long pack: the directory and the signs. The place cards are in the parts after it. */
+  signsOnly?: boolean;
   /** Fold ▾ — absent: Flat. */
   fold?: SeatingFold;
   /** The event's theme, when it holds it — absent: Plain. */
@@ -670,10 +672,8 @@ export function layoutSeatingPack(input: SeatingPackInput): PrintDoc[] {
     footnote: [
       !input.namesWithheld && input.units.some((u) => u.guests.some((g) => !g.qrRef)) ? CARDS_WITHOUT_CODES : null,
       // 🙈 No names given, no place cards follow — the footnote never promises pages the file does not hold.
-      input.namesWithheld
-        ? tent
-          ? 'One table tent per page follows: fold along the dotted line.'
-          : 'One table sign per page follows.'
+      input.namesWithheld || input.signsOnly
+        ? `${tent ? 'One table tent per page follows: fold along the dotted line.' : 'One table sign per page follows.'}${input.signsOnly ? ' The place cards are in the other parts.' : ''}`
         : tent
           ? 'One table tent per page follows: fold along the dotted line. Then the place tents, six to a page: cut along the dashed lines, fold along the dotted line.'
           : 'One table sign per page follows, then the place cards — eight to a page, cut along the dashed lines.',
@@ -686,7 +686,7 @@ export function layoutSeatingPack(input: SeatingPackInput): PrintDoc[] {
   const pages: PrintDoc[] = input.cardsOnly ? [] : directory.map((d) => (input.brand && input.brand !== 'line' ? stripLine(d, input) : d));
   for (const u of input.cardsOnly ? [] : input.units) pages.push(tent ? tableTentPage(input, u) : flatSignPage(input, u));
   // 🙈 A card is a guest's name — none print for a printer who was not given the names, whatever the units carry.
-  const cards = input.namesWithheld ? [] : seatingPackCards(input.units);
+  const cards = input.namesWithheld || input.signsOnly ? [] : seatingPackCards(input.units);
   pages.push(...(tent ? placeTentPages(input, cards) : flatCardPages(input, cards)));
   return pages;
 }

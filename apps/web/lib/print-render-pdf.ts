@@ -20,11 +20,14 @@
  * the page origin set to the sheet's top-left corner — no flipping by hand.
  */
 import {
+  PDFContentStream,
   PDFDict,
   PDFDocument,
   PDFName,
   PDFOperator,
   PDFOperatorNames,
+  PDFRawStream,
+  PDFRef,
   PDFString,
   clip,
   concatTransformationMatrix,
@@ -38,7 +41,6 @@ import {
   type PDFFont,
   type PDFImage,
   type PDFPage,
-  type PDFRef,
 } from 'pdf-lib';
 import { BLEED_MM, PT_PER_MM, isPlainPrintSheet } from '@/lib/print-pieces';
 import type { PrintDoc, PrintImages, PrintLayer, PrintOp } from '@/lib/print-layout';
@@ -103,6 +105,23 @@ function bindLayers(page: PDFPage, layers: Layers) {
   Resources.set(PDFName.of('Properties'), dict);
 }
 
+/**
+ * A finished page is packed at once, as `save` would pack it: until then each of its drawing steps is held as an object, and a
+ * guest list's file is many pages of outlined names. The same bytes in the file; only what is held while it is made is less.
+ * Call it last: a page drawn on again would need its steps back.
+ */
+function settlePage(page: PDFPage) {
+  const { context } = page.doc;
+  const contents = page.node.normalizedEntries().Contents;
+  for (let i = 0; contents && i < contents.size(); i += 1) {
+    const ref = contents.get(i);
+    if (!(ref instanceof PDFRef)) continue;
+    const stream = context.lookup(ref);
+    if (stream instanceof PDFContentStream) context.assign(ref, PDFRawStream.of(stream.dict, stream.getContents()));
+  }
+  (page as unknown as { contentStream?: PDFContentStream }).contentStream = undefined;
+}
+
 function beginLayer(page: PDFPage, layer: PrintLayer) {
   page.pushOperators(PDFOperator.of(PDFOperatorNames.BeginMarkedContentSequence, [PDFName.of('OC'), PDFName.of(`OC_${layer}`)]));
 }
@@ -114,7 +133,10 @@ async function embedImages(pdf: PDFDocument, images: PrintImages): Promise<Recor
   const out: Record<string, PDFImage> = {};
   for (const [ref, img] of Object.entries(images)) {
     if (!img) continue;
-    out[ref] = img.mime === 'image/png' ? await pdf.embedPng(img.bytes) : await pdf.embedJpg(img.bytes);
+    const held = img.mime === 'image/png' ? await pdf.embedPng(img.bytes) : await pdf.embedJpg(img.bytes);
+    // Written into the file now: until then the picture is held unpacked, and a list of guests is one picture each.
+    await held.embed();
+    out[ref] = held;
   }
   return out;
 }
@@ -281,6 +303,7 @@ function drawImposedPages(
       endLayer(page);
     });
     cutLines(page, g, font);
+    settlePage(page);
     // 🔁 THE BACKS — the next page, so a duplex printer puts each back behind its front (owner 2026-10-24: *"if we allow
     // the printer to do back to back. it needs to align properly. back part does not need cut lines. just front"*). The
     // grid is centred, so the same cell mirrored left to right is exactly behind its front after a flip: on the long
@@ -294,6 +317,7 @@ function drawImposedPages(
         const oy = g.y0 + Math.floor(i / opts.cols) * stepY;
         drawCell(back, doc.back, ox, oy, pageH, imgs);
       });
+      settlePage(back);
     }
   }
 }
@@ -442,6 +466,7 @@ function drawDocPages(pdf: PDFDocument, layers: Layers, imgs: Record<string, PDF
       endLayer(page);
       cropMarks(page, ox, oy, doc.w, doc.h, pageH, bleed);
     }
+    settlePage(page);
   }
 }
 

@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9046
+# facts: 9047
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6391
 #   policy    1473
 #   view      9
-#   func      465
+#   func      466
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8990,6 +8990,7 @@ func	public.unsend_my_chat_message(p_message_id uuid)	secdef=yes exec=authentica
 func	public.user_topic_is_mine(p_topic text)	secdef=no exec=authenticated search_path=public, pg_temp
 func	public.vendor_agree_to_lock(p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.vendor_agree_to_part(p_finalization_id uuid)	secdef=yes exec=authenticated search_path=public
+func	public.vendor_agree_to_price(p_event_vendor_id uuid, p_price_seen numeric)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.vendor_answer_couple_photo(p_share_id uuid, p_approve boolean, p_public_key text, p_copy_public boolean)	secdef=yes exec=authenticated search_path=public
 func	public.vendor_answer_event_deletion(p_event_vendor_id uuid, p_agree boolean, p_reason text)	secdef=yes exec=authenticated search_path=public
 func	public.vendor_answer_part_reopen(p_finalization_id uuid, p_agree boolean, p_reason text)	secdef=yes exec=authenticated search_path=public

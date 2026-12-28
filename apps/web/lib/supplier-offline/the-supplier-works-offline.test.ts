@@ -430,7 +430,7 @@ test('14 · each kind’s fields are pinned: nothing else reaches the shipped ac
     'payment.ask_withdraw': { schema: 1, fields: ['event_id', 'ask_id'] },
     'payment.confirm': { schema: 1, fields: ['payment_id', 'thread_id', 'vendor_id'] },
     'deposit.ack': { schema: 1, fields: ['event_id', 'vendor_id'] },
-    'booking.accept': { schema: 1, fields: ['event_id', 'vendor_id', 'booked_quantity', 'regift', 'gift'] },
+    'booking.accept': { schema: 2, fields: ['event_id', 'vendor_id', 'booked_quantity', 'regift', 'gift', 'price_seen'] },
   };
   assert.deepEqual(Object.keys(PIN).sort(), Object.keys(SUPPLIER_OFFLINE_KINDS).sort(), 'a kind has no pin');
   for (const [kind, pin] of Object.entries(PIN)) {

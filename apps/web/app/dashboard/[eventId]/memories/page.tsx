@@ -77,6 +77,7 @@ const SAID_BY_THE_NOTICE: ReadonlySet<string> = new Set([
 ]);
 import type { MemoriesManagerRole } from '@/lib/memories-rules';
 import '@/app/papic/guest/_components/papic-challenges.css';
+import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 // "Turn off" on the face tagging row erases selfies for up to 15 s before it answers (lib/face-selfie-erase.ts).
 export const maxDuration = 300;
@@ -399,10 +400,10 @@ async function HostAddToLibrary({
   // The ONE Get more credits (it read "Add more" until walkthrough 5 § 2c, 1 Dec 2026) — Apple's sheet in the app (it sells there), the web's sheet on the web; the app without Apple's
   // shop offers no web checkout (the rule `appleIap` above records), so no door there.
   const buy = iap.iap ? (
-    <IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Get more credits" />
+    <BuyDoor><IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Get more credits" /></BuyDoor>
   ) : iap.storeShell ? null : (
     // 🛒 On the web, "Get more credits" opens Event services with the photo sizes ready (owner 2026-11-23: one place to buy).
-    <ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+    <BuyDoor><ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} /></BuyDoor>
   );
   return <AddToLibrary token={token} eventId={eventId} pot={pot} buy={buy} />;
 }
@@ -480,10 +481,10 @@ async function PapicCardRead({
   // Get more credits is this page's own, exactly: Apple's sheet in the app · the web's sheet on the web — opened on
   // arrival when a purchase answered with an error or `?buy=1`. Beside "Add photos" (the main button) since 20 Nov.
   const cardBuy = iap.iap ? (
-    <IapPapicSheet eventId={eventId} left={now.count} label="Get more credits" />
+    <BuyDoor><IapPapicSheet eventId={eventId} left={now.count} label="Get more credits" /></BuyDoor>
   ) : (
     // 🛒 One place to buy (owner 2026-11-23): the web's "Get more credits" is Event services, photo sizes open.
-    <ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+    <BuyDoor><ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} /></BuyDoor>
   );
   const card: PapicCardInput = {
     phase: win ? papicCardPhase(win.startIso, win.endIso, Date.now()) : null,

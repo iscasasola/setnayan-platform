@@ -43,6 +43,7 @@ import { SideBySideView } from './side-by-side';
 import { SharePdfButton } from '@/app/_components/share-pdf-button';
 import { coordDay, personDay, printDayFromCard, printDayFromView, type PrintDay } from '@/lib/schedule-view-as-people';
 import type { YourSchedule } from '@/lib/guest-your-schedule';
+import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 /** More options than this and the list searches (unlimited guests and suppliers — plan §3 "Unlimited people"). */
 const SEARCH_FROM = 8;
@@ -64,8 +65,11 @@ export function ViewAsMenu({
 }) {
   const [query, setQuery] = useState('');
   // 💎 The ◆ PRO mark on the Free menu's door row — absent where no Pro is sold here (a store shell), never a lock.
-  const mark = input.pro ? null : paidMarkState({ owns: false, storeShell: input.proHref === null, tryable: true });
-  const proHref = mark ? input.proHref : null;
+  // Only a host orders, so nobody else gets a door to one.
+  const isHost = useIsHost();
+  const sold = isHost ? input.proHref : null;
+  const mark = input.pro ? null : paidMarkState({ owns: false, storeShell: sold === null, tryable: true });
+  const proHref = mark ? sold : null;
   const options = useMemo(
     () =>
       viewAsMenuOptions(input.data, input.pro, proHref !== null).map((o) =>

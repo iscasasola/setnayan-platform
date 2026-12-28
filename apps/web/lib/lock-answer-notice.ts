@@ -23,6 +23,7 @@
  */
 
 import { formatPhp } from '@/lib/php';
+import { MANAGER_ADDS_THE_GIFT } from '@/lib/agree-gifts';
 import { BOOKINGS_CLOSED_SUPPLIER_MESSAGE } from './bookings-open';
 import { HOLD_WORDS } from './service-plan-hold';
 import { payPath } from './pay-path';
@@ -83,6 +84,12 @@ export type LockAnswerContext = {
   /** The iPhone app (store shell) sells nothing: the gift door opens Your gifts without a Buy word. */
   storeShell?: boolean;
 };
+
+/** The answer as somebody who may not buy for the shop reads it: the same refusal, and who can add the gift. */
+export function lockAnswerFor(notice: LockAnswerNotice | null, mayBuy: boolean): LockAnswerNotice | null {
+  if (mayBuy || !notice?.door?.href.startsWith('/vendor-dashboard/shop/promote')) return notice;
+  return { ...notice, text: `${notice.text} ${MANAGER_ADDS_THE_GIFT}`, door: undefined };
+}
 
 /** The store door the action sent back (`&gift_buy=`), only if it is the store's own address. */
 export function lockAgreeGiftBuy(raw: unknown): string | null {

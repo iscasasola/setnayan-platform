@@ -881,11 +881,13 @@ export function moneyStepLine(
   step: MoneyStep,
   viewer: 'couple' | 'vendor',
   otherName: string,
-  /** `planShown`: the payment plan is drawn beside the sentence, so it does not say that no amount is set. */
-  beside: { planShown?: boolean } = {},
+  /** `planShown`: the payment plan is drawn beside the sentence, so it does not say that no amount is set.
+   *  `records`: does this person record the payments? The hosts do; anybody else reads the same facts, not asked to. */
+  beside: { planShown?: boolean; records?: boolean } = {},
 ): string | null {
   const amt = (c: number | null) => (c === null ? 'the payment' : pesoFromCentavos(c));
   const couple = viewer === 'couple';
+  const records = beside.records !== false;
   switch (step.kind) {
     case 'not_booked':
       return null;
@@ -932,11 +934,11 @@ export function moneyStepLine(
         // 📦 A package can be booked with no payment dates: say that, and what each side can do.
         if (step.ofPackage) {
           return couple
-            ? `${lead}This package has no payment dates yet. Record each payment as you make it, or ask ${otherName} when payments are due.`
+            ? `${lead}This package has no payment dates yet.${records ? ` Record each payment as you make it, or ask ${otherName} when payments are due.` : ''}`
             : `${lead}This package has no payment dates yet. You can ask for a payment when one is due.`;
         }
         return couple
-          ? `${lead}No payment amount is set yet. Record each payment as you make it.`
+          ? `${lead}No payment amount is set yet.${records ? ' Record each payment as you make it.' : ''}`
           : `${lead}No payment amount is set yet for the couple.`;
       }
       const what = step.amountCentavos === null ? step.label : `${step.label} · ${pesoFromCentavos(step.amountCentavos)}`;

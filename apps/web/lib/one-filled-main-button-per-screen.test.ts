@@ -115,5 +115,5 @@ test('2d · Suppliers: Find draws no fill, My list’s one fill is Ask; the face
   // (3 Dec, drawing S11/S12: the end slot also keeps the retired Build tab's extras — the offer stays its last piece.)
   assert.match(page, /<MyList\b[\s\S]{0,2000}?endSlot=\{\s*<>[\s\S]{0,900}?\{aiOfferBanner\}\s*<\/>\s*\}/, 'the AI upsell sits above the list again');
   const list = read('app/dashboard/[eventId]/vendors/_components/my-list.tsx');
-  assert.ok(list.indexOf('{endSlot}') > list.indexOf('groups.map('), 'the AI upsell sits above the list again');
+  assert.ok(list.indexOf(': endSlot}') > list.indexOf('groups.map('), 'the AI upsell sits above the list again');
 });

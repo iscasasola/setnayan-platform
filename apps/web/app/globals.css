@@ -11922,12 +11922,11 @@ html.dark .sn-acc-head[data-open] {
     background-color: rgb(var(--color-cream));
     padding-top: env(safe-area-inset-top, 0px);
   }
-  /* 🪞 A picked page (`--sn-z-pop`, portalled to <body>) opens OVER a full-screen Chats list — the supplier's ✉ Chats is
-     itself a takeover (z 45), which painted over the picked client (measured 9 Nov, the lab and the routed list alike).
-     While a picked page is open, the list underneath steps down to the raised layer; the picked page's own chat is
-     untouched. Held by `lib/the-pinned-stack-keeps-five-ninths.test.ts` (5). */
-  body:has([data-picked-client]) .sn-vt-page:has([data-chat-takeover]),
-  body:has([data-picked-client]) [data-chat-takeover]:not([data-picked-client] [data-chat-takeover]) {
+  /* 🪞 A page over a full-screen chat: a picked page and every `RiseScreen` a chat opens (Decision, Poll, a maker) sit on
+     `--sn-z-pop`, portalled to <body>; the chat (z 45) painted over them. While one is open the chat underneath steps down
+     to the raised layer; a chat drawn inside it is untouched. Held by `lib/the-pinned-stack-keeps-five-ninths.test.ts` (5). */
+  body:has([data-picked-client], [data-rise-screen]) .sn-vt-page:has([data-chat-takeover]),
+  body:has([data-picked-client], [data-rise-screen]) [data-chat-takeover]:not([data-picked-client] *, [data-rise-screen] *) {
     z-index: var(--sn-z-raised);
   }
 }

@@ -8,6 +8,7 @@ import { fetchGuestsByEventMeasured } from '@/lib/guests';
 import { fetchEventViewer, isDelegateWithoutArea } from '@/lib/event-viewer.server';
 import { isMuslimWedding } from '@/lib/chinese-wedding';
 import { NikahEssentialsCard } from '../_components/nikah-essentials-card';
+import { PartControls } from '../_components/closed-controls';
 import { readNikahImam } from '../_components/nikah-imam';
 import { NotSharedWithYou } from '../_components/not-shared-with-you';
 import { NIKAH_NAME } from '@/lib/nikah-essentials';
@@ -75,6 +76,7 @@ export default async function NikahEssentialsPage({ params }: { params: Promise<
       {/* A refused guest read is not "no wali and no witnesses yet" — the card
           would tick nothing and tell the couple to add people already there. */}
       {measured ? (
+        <PartControls area={null} say>
         <NikahEssentialsCard
           eventId={eventId}
           eventDateSet={!!row.event_date}
@@ -84,6 +86,7 @@ export default async function NikahEssentialsPage({ params }: { params: Promise<
           imamBooked={nikahImamBooked}
           imamNote={nikahImamNote}
         />
+        </PartControls>
       ) : (
         <div role="status">
           <InfoTip labelAs="p" label="We couldn&rsquo;t load your guest list just now, so we can&rsquo;t say which essentials are in place." labelClassName="sn-tile text-sm text-ink/70" align="start">

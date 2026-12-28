@@ -90,6 +90,7 @@ export function AddMomentSheet({
   dateKey,
   startMin,
   canStage,
+  mayShow,
   nextMoment,
 }: {
   open: boolean;
@@ -100,6 +101,8 @@ export function AddMomentSheet({
   dateKey: string | null;
   startMin: number;
   canStage: boolean;
+  /** May show a moment to guests (`dayMayShowGuests`); without it a new one starts hidden. */
+  mayShow: boolean;
   /** The first moment after the chosen time — for "fits the gap before …". */
   nextMoment: DayMoment | null;
 }) {
@@ -108,7 +111,7 @@ export function AddMomentSheet({
   const [type, setType] = useState<ScheduleBlockType>('custom');
   const [start, setStart] = useState(startMin);
   const [runs, setRuns] = useState(60);
-  const [isPublic, setIsPublic] = useState(true);
+  const [isPublic, setIsPublic] = useState(mayShow);
   const [staged, setStaged] = useState(false);
   const [where, setWhere] = useState('');
   const [date, setDate] = useState(dateKey ?? '');
@@ -122,12 +125,12 @@ export function AddMomentSheet({
     setType('custom');
     setStart(startMin);
     setRuns(60);
-    setIsPublic(true);
+    setIsPublic(mayShow);
     setStaged(false);
     setWhere('');
     setDate(dateKey ?? '');
     setError(null);
-  }, [open, startMin, dateKey]);
+  }, [open, startMin, dateKey, mayShow]);
 
   const fits =
     nextMoment && start + runs <= wallMinutes(nextMoment.start_at)
@@ -266,9 +269,9 @@ export function AddMomentSheet({
           <Switch
             on={isPublic && !staged}
             onChange={setIsPublic}
-            disabled={staged}
+            disabled={staged || !mayShow}
             label="Visible to guests"
-            hint="Shows on the Event Hub"
+            hint={mayShow ? 'Shows on the Event Hub' : 'Starts hidden. The hosts or the coordinator can show it.'}
           />
           {canStage ? (
             <Switch
@@ -518,6 +521,7 @@ export function RequestsSheet({
   requests,
   moments,
   unread = false,
+  mayRun = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -526,12 +530,14 @@ export function RequestsSheet({
   moments: DayMoment[];
   /** A2-I1: the requests could not be read — never "Nothing waiting". */
   unread?: boolean;
+  /** The hosts and the coordinator skip a part; a helper reads the ask and leaves the answer to them. */
+  mayRun?: boolean;
 }) {
   const { resolveScheduleSuggestion } = useDayActions();
   const [allProblem, setAllProblem] = useState<string | null>(null);
   const byId = new Map(moments.map((m) => [m.block_id, m]));
   /* ✅ APPROVE ALL (owner 2026-11-01) — every CHANGE on this sheet, never a suggestion in words; only from 2. */
-  const together = approvableTogether(requests);
+  const together = approvableTogether(mayRun ? requests : requests.filter((r) => r.kind !== 'skip'));
   const removals = together.filter((r) => r.kind === 'remove').length;
   const suppliersTold = new Set(together.map((r) => r.by)).size;
   return (
@@ -623,7 +629,13 @@ export function RequestsSheet({
                   {r.kind === 'where' ? null : <p className="mt-3 text-[13.5px] italic text-ink/65">“{r.note}”</p>}
                   <div className="mt-3.5">
                     {/* A suggestion in WORDS changes nothing to approve or decline — the host says they read it. */}
-                    <RequestDecision eventId={eventId} suggestionId={r.suggestion_id} acceptLabel={r.kind === 'where' ? 'OK' : undefined} noteOnly={isNoteOnlySuggestion(r)} decide={resolveScheduleSuggestion} />
+                    {r.kind === 'skip' && !mayRun ? (
+                      <p className="text-sn-sm text-ink/70" data-request-hosts-answer="">
+                        The hosts or the coordinator answer this one.
+                      </p>
+                    ) : (
+                      <RequestDecision eventId={eventId} suggestionId={r.suggestion_id} acceptLabel={r.kind === 'where' ? 'OK' : undefined} noteOnly={isNoteOnlySuggestion(r)} decide={resolveScheduleSuggestion} />
+                    )}
                     {r.kind === 'where' ? (
                       /* 📍 Change — set their chapters yourself, on their Suppliers row (`set_supplier_where`). */
                       <p className="mt-2 text-right">

@@ -65,7 +65,11 @@ export type DayTemplate = {
 };
 
 /** Who is looking — decides every edit control on the page. */
-export type DayRole = 'host' | 'coordinator' | 'view';
+export type DayRole = 'host' | 'coordinator' | 'helper' | 'view';
+
+/** Who turns a moment ON for guests: the hosts and the coordinator (`mayShowToGuests`, `../actions`). A helper who may
+ *  change the day hides one, and never shows one. */
+export const dayMayShowGuests = (role: DayRole): boolean => role === 'host' || role === 'coordinator';
 
 /**
  * The writes the rail may make — the EXISTING server actions in `../actions`,

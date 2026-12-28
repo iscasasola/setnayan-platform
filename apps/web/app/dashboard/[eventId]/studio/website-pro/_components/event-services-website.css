@@ -123,6 +123,10 @@ html:not(.dark):has([data-event-services]) {
 [data-event-services] .es-row-pack {
   grid-template-columns: 22px minmax(0, 1fr) auto 20px;
 }
+/* Somebody who may only look has no tick, so no column for it. */
+[data-event-services] .es-row-look {
+  grid-template-columns: minmax(0, 1fr) auto 20px;
+}
 [data-event-services] .es-row-x {
   grid-template-columns: 48px minmax(0, 1fr) auto;
   min-height: 72px;

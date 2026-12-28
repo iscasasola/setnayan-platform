@@ -53,6 +53,7 @@ import { useRegisterSlide, type PrintSlide } from './prints-view-store';
 import { PrintPreview } from './print-preview';
 import { PrintSaveButton } from './print-save-button';
 import { SHEET_LABEL } from '@/app/_components/sheet-groups';
+import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 /**
  * 🖼 THE OUR DAY POSTER BUILDER (owner 2026-11-13, DECISION_LOG "OUR DAY POSTER — DRAWING APPROVED … IT GETS ITS OWN
@@ -346,7 +347,9 @@ export function DayPosterBuilder({ boot, initial, onClose }: { boot: DayPosterBo
         </p>
         <div className="flex flex-wrap gap-2">
           {lock === 'pro-size' || lock === 'pro-canvas' || lock === 'pro-look' ? (
-            <ActionButton tone="brand" icon={Gem} label={`Get ${boot.planName}`} href={planScreenHref(boot.eventId, 'pro')} data-day-poster-get-pro="" />
+            <BuyDoor>
+              <ActionButton tone="brand" icon={Gem} label={`Get ${boot.planName}`} href={planScreenHref(boot.eventId, 'pro')} data-day-poster-get-pro="" />
+            </BuyDoor>
           ) : null}
           <ActionButton
             tone="neutral"

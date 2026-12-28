@@ -265,6 +265,11 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
       door: { label: 'Dates', href: '/vendor-dashboard/customers?seg=dates' },
     };
   },
+  // 📅 The schedules this booking uses could not be read (`fullSchedulesOfAsk` answered `null`): no yes on a guess.
+  date_not_checked: () => ({
+    tone: 'refused',
+    text: 'We couldn’t check the date just now, so nothing was booked. Please try again.',
+  }),
   // 🎁 EVERY BOOKING NEEDS AT LEAST 1 GIFT (owner 20 Nov), and out of a gift you buy it then come back (21 Nov).
   // Refused BEFORE the yes (a dry run), so nothing was booked.
   gift_needed: (ctx) => ({

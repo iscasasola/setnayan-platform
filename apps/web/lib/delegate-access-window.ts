@@ -48,15 +48,14 @@ export type AccessWindowInput = {
  * yet", not "long ago" — treating it as expired would lock a planner out of the very event they are helping to
  * schedule. A date nobody can read is the same: unknown, so open.
  *
- * ⚠ A MONTH OR A YEAR IS NOT A DAY. `event_date` then holds a stand-in inside it, and counting from that would take a
- * planner's access away months before the event. So a month counts from its last day and a year from 31 December: never
- * early, and it does end (owner 2026-09-14: "no access after").
+ * ⚠ A MONTH IS NOT A DAY. `event_date` then holds a stand-in inside it, and counting from that would take a planner's
+ * access away weeks before the event. So a month counts from its last day: never early, and it does end (owner
+ * 2026-09-14: "no access after").
  *
- * ⚠ A YEAR IS ALWAYS THE WHOLE YEAR HERE, also when the stored day is not 1 January. `lastPossibleEventDay` keeps such a
- * day until those older rows are marked; this rule waits for 31 December, because locking a working coordinator out is
- * worse than some weeks more.
+ * ⏳ A YEAR STILL CLOSES NOTHING, as it was. Such a row is a picked day or a true year (lib/event-date-words.ts), and until
+ * the older rows are marked nobody can tell: locking a working coordinator out is worse than access that stays open.
  *
- * With only a month or a year, the end date of an event over several days counts when it is the later one.
+ * With only a month, the end date of an event over several days counts when it is the later one.
  */
 function lastDayItCanBe(input: Omit<AccessWindowInput, 'now'>): string | null {
   const day = (v: string | null | undefined): string | null => {
@@ -67,8 +66,8 @@ function lastDayItCanBe(input: Omit<AccessWindowInput, 'now'>): string | null {
   const end = day(input.eventEndDate);
   const precision = input.precision || 'day';
   if (precision === 'day') return end ?? start;
-  if (precision !== 'month' && precision !== 'year') return null; // a word nobody knows here = open
-  const last = !start ? null : precision === 'year' ? `${start.slice(0, 4)}-12-31` : lastPossibleEventDay(start, 'month');
+  if (precision !== 'month') return null; // a year, or a word nobody knows here = open
+  const last = start ? lastPossibleEventDay(start, 'month') : null;
   return last && end ? (end > last ? end : last) : (last ?? end);
 }
 
@@ -113,8 +112,8 @@ export function permissionsWithinWindow<T>(
 
 /**
  * The LAST DAY a delegate's access is open (`YYYY-MM-DD`), or null when it
- * never closes on a date — the couple, or no date. A month or a year counts from its
- * last day. Same window as {@link delegateAccessHasExpired}: the seventh
+ * never closes on a date — the couple, or no date. A month counts from its last
+ * day; a year is open. Same window as {@link delegateAccessHasExpired}: the seventh
  * day after the event is still open. People with access shows it next to a
  * delegate's name (owner 2026-10-03: "A delegate's access ends 7 days after
  * the event; the hosts' never does").

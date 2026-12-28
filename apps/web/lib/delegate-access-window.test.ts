@@ -58,8 +58,8 @@ test('NO DATE means no expiry — one live event has event_date NULL', () => {
   }
 });
 
-test('a month or a year ends seven days after the last day it can be — never before, and it does end', () => {
-  // Its event_date is a stand-in inside the month or year, not a day anyone marries on.
+test('a month ends seven days after the last day it can be — never before, and it does end', () => {
+  // Its event_date is a stand-in inside the month, not a day anyone marries on.
   const last = (eventDate: string, precision: string, eventEndDate: string | null = null) => delegateAccessLastDay({ isCouple: false, eventDate, precision, eventEndDate });
   const out = (eventDate: string, precision: string, day: string) => delegateAccessHasExpired({ isCouple: false, eventDate, precision, now: at(day) });
   assert.equal(last('2027-07-01', 'month'), '2027-08-07');
@@ -67,11 +67,11 @@ test('a month or a year ends seven days after the last day it can be — never b
   assert.equal(out('2027-07-01', 'month', '2027-08-07'), false);
   assert.equal(out('2027-07-01', 'month', '2027-08-08'), true);
   assert.equal(last('2028-02-01', 'month'), '2028-03-07', '29 February + 7');
-  assert.equal(last('2027-01-01', 'year'), '2028-01-07');
-  assert.equal(out('2027-01-01', 'year', '2028-01-07'), false);
-  assert.equal(out('2027-01-01', 'year', '2028-01-08'), true);
-  // An older row says "year" with another day in it: still the whole year, never that day.
-  assert.equal(last('2027-06-19', 'year'), '2028-01-07');
+  // Until the older rows are marked a year closes nothing, as it was: 1 January or another day in it.
+  for (const day of ['2027-01-01', '2027-06-19']) {
+    assert.equal(last(day, 'year'), null);
+    assert.equal(out(day, 'year', '2028-06-01'), false);
+  }
   // The later of the two when there is an end date.
   assert.equal(last('2027-07-01', 'month', '2027-08-03'), '2027-08-10');
   assert.equal(last('2027-07-01', 'month', '2027-07-03'), '2027-08-07');

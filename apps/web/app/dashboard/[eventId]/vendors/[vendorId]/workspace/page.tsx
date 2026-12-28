@@ -247,7 +247,7 @@ import { ContactShortlistVendorButton } from '../../_components/contact-shortlis
 import { actionButtonClass } from '@/components/action-button-class';
 import { ChangePickButton } from '../../_components/accordion-lock';
 import { CancelRefusalNote } from '../../_components/cancel-refusal-note';
-import { whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
+import { cancelRefusalForHelper, whyBookingNotTakenBack } from '@/lib/booking-cancel-refusal';
 import { SubmitButton } from '@/app/_components/submit-button';
 import {
   deriveBookingContractState,
@@ -1614,6 +1614,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const hasWayBack = isHost && moneyMoved && (ev.status === 'contracted' || ev.status === 'deposit_paid') && Boolean(shopId) && !inPackage;
   const wayBack = hasWayBack ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'undo') : null;
 
+  // CANCEL is offered only where the press would go through: the server's own question, logged payments included.
+  const offersCancel = !moneyMoved && ev.status === 'contracted' && !reads && !inPackage;
+  const cancelStands = offersCancel ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'remove') : null;
+
   const heroSection = (
       <section
         aria-labelledby="vendor-workspace-header"
@@ -1766,7 +1770,11 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               );
             }
             // A line of a booked package goes with its package: "See the package" stands above.
-            if (ev.status === 'contracted' && !reads && !inPackage) {
+            if (cancelStands) {
+              if (isHost) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
+              return <p className="text-sm text-ink/70">{cancelRefusalForHelper(cancelStands)}</p>;
+            }
+            if (offersCancel) {
               return (
                 <CancelBookingButton
                   eventId={eventId}
@@ -2090,6 +2098,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           vendorName={displayName}
           depositRecordedAt={ev.deposit_recorded_at}
           depositAcknowledgedAt={ev.deposit_acknowledged_at}
+          dayHeld={bookedMoney.deposit?.dayHeld === true}
+          mayPay={isHost}
           depositProofUrl={depositProofUrl}
           depositDeclinedAt={depositRefusal?.declinedAt ?? null}
           depositDeclineReason={depositRefusal?.reason ?? null}

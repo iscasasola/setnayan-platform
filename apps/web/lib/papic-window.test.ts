@@ -32,7 +32,7 @@ test('inclusiveDays counts calendar-inclusive, floored at 1', () => {
 test('travel: free range, day 1 → end of trip, days = full span', () => {
   const r = resolvePapicWindow({
     eventType: 'travel',
-    eventDate: '2026-07-01', // ignored for travel
+    eventDate: '2026-07-01', eventDatePrecision: 'day', eventEndDate: null, // ignored for travel
     startDate: '2026-07-10',
     startTime: '09:00',
     endDate: '2026-07-15',
@@ -50,7 +50,7 @@ test('travel: free range, day 1 → end of trip, days = full span', () => {
 test('travel: end before start is rejected', () => {
   const r = resolvePapicWindow({
     eventType: 'travel',
-    eventDate: null,
+    eventDate: null, eventDatePrecision: 'day', eventEndDate: null,
     startDate: '2026-07-15',
     endDate: '2026-07-10',
   });
@@ -61,7 +61,7 @@ test('travel: end before start is rejected', () => {
 test('wedding: a same-day window is 1 day, end pinned to event_date', () => {
   const r = resolvePapicWindow({
     eventType: 'wedding',
-    eventDate: '2026-12-20',
+    eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null,
     startDate: '2026-12-20',
     startTime: '14:00',
     endDate: '2026-12-25', // must be ignored — end is pinned
@@ -77,7 +77,7 @@ test('wedding: a same-day window is 1 day, end pinned to event_date', () => {
 test('wedding: extending BEFORE the event day adds days', () => {
   const r = resolvePapicWindow({
     eventType: 'wedding',
-    eventDate: '2026-12-20',
+    eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null,
     startDate: '2026-12-18', // capture the prep two days early
   });
   assert.ok(r.ok);
@@ -90,7 +90,7 @@ test('wedding: extending BEFORE the event day adds days', () => {
 test('wedding: starting AFTER the event day is rejected (cannot cover it)', () => {
   const r = resolvePapicWindow({
     eventType: 'wedding',
-    eventDate: '2026-12-20',
+    eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null,
     startDate: '2026-12-21',
   });
   assert.equal(r.ok, false);
@@ -100,7 +100,7 @@ test('wedding: starting AFTER the event day is rejected (cannot cover it)', () =
 test('non-travel without an event_date errors', () => {
   const r = resolvePapicWindow({
     eventType: 'birthday',
-    eventDate: null,
+    eventDate: null, eventDatePrecision: 'day', eventEndDate: null,
     startDate: '2026-12-18',
   });
   assert.equal(r.ok, false);
@@ -110,7 +110,7 @@ test('non-travel without an event_date errors', () => {
 test('birthday (anchored, non-wedding) behaves like wedding — end pinned', () => {
   const r = resolvePapicWindow({
     eventType: 'birthday',
-    eventDate: '2026-09-09',
+    eventDate: '2026-09-09', eventDatePrecision: 'day', eventEndDate: null,
     startDate: '2026-09-09',
   });
   assert.ok(r.ok);
@@ -124,7 +124,8 @@ test('resolveStoredWindow: window set → inclusive days', () => {
     // migration has not reached yet. It must still read as six days, or a
     // legacy event's price label moves the moment this file changes.
     windowEnd: '2026-07-15T23:59:59+08:00',
-    eventDate: '2026-07-01',
+    // The day lies inside the window the hosts chose, so the window reads as they stored it.
+    eventDate: '2026-07-12', eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding',
   });
   assert.equal(w.days, 6);
   assert.equal(w.endDate, '2026-07-15');
@@ -135,7 +136,8 @@ test('resolveStoredWindow: a window written WITH the tail reads the same days', 
   const w = resolveStoredWindow({
     windowStart: '2026-07-10T09:00:00+08:00',
     windowEnd: manilaCaptureCloseIso('2026-07-15'),
-    eventDate: '2026-07-01',
+    // The day lies inside the window the hosts chose, so the window reads as they stored it.
+    eventDate: '2026-07-12', eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding',
   });
   assert.equal(w.days, 6, 'the close instant added a phantom day to every label');
   assert.equal(w.endDate, '2026-07-15');
@@ -154,7 +156,7 @@ test('🔑 resolveStoredWindow: no window → SIX MONTHS before the event, not o
   const w = resolveStoredWindow({
     windowStart: null,
     windowEnd: null,
-    eventDate: '2026-12-20',
+    eventDate: '2026-12-20', eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding',
   });
   assert.equal(manilaDate(w.startIso), '2026-06-20', 'default start is 6 months before');
   assert.equal(
@@ -172,7 +174,7 @@ test('🔑 resolveStoredWindow: no window → SIX MONTHS before the event, not o
 });
 
 test('resolveStoredWindow: no window + no date → 1 day, null bounds', () => {
-  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: null });
+  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: null, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' });
   assert.equal(w.days, 1);
   assert.equal(w.startIso, null);
   assert.equal(w.endIso, null);

@@ -95,6 +95,8 @@ export default async function PapicDecoratePage() {
   const gate = guestCaptureGate({
     earlyAllowed: ev?.papic_guest_capture_early,
     eventDate: ev?.event_date,
+    eventDatePrecision: ev?.event_date_precision,
+    eventEndDate: ev?.event_end_date,
     windowStart: ev?.papic_window_start,
     windowEnd: ev?.papic_window_end,
   });

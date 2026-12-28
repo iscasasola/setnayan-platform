@@ -30,13 +30,16 @@ export async function hostCameraDoor(slug: string): Promise<HostCameraDoor> {
     const admin = createAdminClient();
     const { data: ev, error: evErr } = await admin
       .from('events')
-      .select('event_id, event_date, papic_window_start, papic_window_end, papic_uploads_open')
+      .select('event_id, event_type, event_date, event_date_precision, event_end_date, papic_window_start, papic_window_end, papic_uploads_open')
       .eq('slug', slug)
       .maybeSingle();
     if (evErr) logQueryError('hostCameraDoor.event', evErr, { slug }, 'graceful_degrade');
     const row = ev as {
       event_id: string;
+      event_type: string | null;
       event_date: string | null;
+      event_date_precision: string | null;
+      event_end_date: string | null;
       papic_window_start: string | null;
       papic_window_end: string | null;
       papic_uploads_open: boolean | null;
@@ -60,7 +63,7 @@ export async function hostCameraDoor(slug: string): Promise<HostCameraDoor> {
     // The host camera follows the "adding photos" switch (`lib/papic-uploads-open-rule.ts`) — said, never a dead shutter.
     if ((row.papic_uploads_open ?? true) === false) return refused('adding_off');
 
-    const win = resolveStoredWindow({ windowStart: row.papic_window_start, windowEnd: row.papic_window_end, eventDate: row.event_date });
+    const win = resolveStoredWindow({ windowStart: row.papic_window_start, windowEnd: row.papic_window_end, eventDate: row.event_date, eventDatePrecision: row.event_date_precision, eventEndDate: row.event_end_date, eventType: row.event_type });
     await provisionUploadsCameraAdmin(admin, row.event_id, { validFrom: win.startIso, validUntil: win.endIso }, user.id);
 
     const claim = await startAddingPhotos(row.event_id);

@@ -279,7 +279,7 @@ test('the page reads the stage out of the address', () => {
   const page = stripComments(
     readFileSync(join(process.cwd(), 'app', 'pay', '[reference]', 'page.tsx'), 'utf8'),
   );
-  assert.match(page, /parseStage\(search\.step\)/, 'the server no longer paints the asked-for stage');
+  assert.match(page, /parseStage\(search\.step\b/, 'the server no longer paints the asked-for stage');
   assert.match(page, /carryQuery=\{\{/, 'the other query parameters are not carried');
 });
 

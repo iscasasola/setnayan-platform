@@ -37,7 +37,7 @@
  */
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import type { UpcomingEventRow, WhatsNewCard } from '@/lib/vendor-overview';
-import { feeDueStage, feePesos, type DueFeeBill, type FeeDisclosure } from '@/lib/booking-fee-disclosure';
+import { feeDueStage, feePesos, sentRowCopy, type DueFeeBill, type FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import { feeEnforcementSentence } from '@/lib/event-access-stage';
 import { formatCount } from '@/lib/format-number';
 import { dayMonth, formatLongDate } from '@/lib/format-date';
@@ -886,6 +886,12 @@ export function businessLine(f: { views: number | null; asked: number | null }):
  * centavo (`feePesos`), never a typed figure. The tone is the escalation `feeDueCopy` decides (`feeDueStage`).
  */
 export function feeRowCopy(bill: DueFeeBill, todayPh: string): FeeDisclosure {
+  const sent = sentRowCopy(bill, bill.coupleName?.trim() ? `Booking fee · ${bill.coupleName.trim()}` : 'Booking fee');
+  if (sent) return sent;
+  if (bill.refused) {
+    const copy = feeRowCopy({ ...bill, refused: null }, todayPh);
+    return { ...copy, detail: `${copy.detail}. ${bill.refused}` };
+  }
   const stage = feeDueStage(bill.dueOn, todayPh);
   const when = bill.dueOn ? shortDay(bill.dueOn) : null;
   if (bill.afterEvent) {

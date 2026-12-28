@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readInChunks } from '@/lib/read-all-pages';
 import { bookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
+import { readBillsSent, type BillState } from '@/lib/payment-so-far.server';
 import {
   eventAccessUnlocked,
   FEE_VOID_STATUSES,
@@ -222,6 +223,16 @@ export async function readEventFeeCharges(
   // orderId null, which degrades the CTA to the fees hub rather than the exact
   // bill — the supplier can still pay.
   const orderByCharge = await readFeeOrderIds(admin, [...best.values()].map((r) => r.charge_id));
+  // What was already sent, for the bills that lock something: the locked screen then says so and asks for no money.
+  const locking = [...best.values()].filter((r) => !eventAccessUnlocked({ charge: chargeFacts(r, null), enforced: true }).unlocked);
+  const sent = await readBillsSent(
+    admin,
+    locking.flatMap((r) => {
+      const order = orderByCharge.get(r.charge_id);
+      const php = Math.max(0, Number(r.amount_charged_centavos ?? 0)) / 100;
+      return order ? [{ order_id: order.orderId, requested_total_php: php, confirmed_total_php: null }] : [];
+    }),
+  );
 
   for (const id of unique) {
     // 🎉 A waived event is settled, with no bill, whatever its charges say (even none: the "no handshake" lock is about
@@ -231,7 +242,7 @@ export async function readEventFeeCharges(
       continue;
     }
     const row = best.get(id);
-    out.set(id, row ? chargeFacts(row, orderByCharge.get(row.charge_id) ?? null) : { kind: 'none' });
+    out.set(id, row ? chargeFacts(row, orderByCharge.get(row.charge_id) ?? null, sent) : { kind: 'none' });
   }
   return out;
 }
@@ -258,7 +269,7 @@ export async function readWaivedEventIds(admin: SupabaseClient, eventIds: readon
   return out;
 }
 
-function chargeFacts(row: ChargeRow, order: FeeOrder | null): BookingFeeChargeFacts {
+function chargeFacts(row: ChargeRow, order: FeeOrder | null, sent?: ReadonlyMap<string, BillState>): BookingFeeChargeFacts {
   return {
     kind: 'charge',
     status: row.status ?? '',
@@ -266,6 +277,7 @@ function chargeFacts(row: ChargeRow, order: FeeOrder | null): BookingFeeChargeFa
     dueAt: row.expires_at,
     orderId: order?.orderId ?? null,
     referenceCode: order?.referenceCode ?? null,
+    sent: order ? (sent?.get(order.orderId)?.sent ?? null) : null,
     // 💸 A top-up (`amendment_delta`) is HELD through the event day (owner 2026-11-12) — the rule reads the kind.
     chargeKind: row.kind ?? null,
   };

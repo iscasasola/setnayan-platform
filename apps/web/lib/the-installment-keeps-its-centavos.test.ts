@@ -477,7 +477,7 @@ test('no money surface maps an absent total to 0', () => {
 test('the fee hub says it could not load the total, instead of totalling it wrong', () => {
   // SABOTAGE: drop the null branch and the banner silently under-states the debt.
   const src = code(FEE_HUB) + '\n' + code(FEE_HUB_BODY);
-  assert.match(src, /sumFeeOrderTotalsPhp\(due\)/, 'the hub no longer sums honestly');
+  assert.match(src, /sumFeeOrderTotalsPhp\(due\.filter\(/, 'the hub no longer sums honestly');
   assert.match(src, /totalDue === null/, 'the hub has no branch for an unreadable total');
   assert.match(read(FEE_HUB_BODY), /couldn&rsquo;t load the total/, 'the hub does not say so in words');
 });

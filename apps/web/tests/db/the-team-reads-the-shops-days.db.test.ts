@@ -5,6 +5,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { admitRoomBookings, dedupe, type VendorRoomEvent } from '../../lib/vendor-room-access-rule';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
 
 let replay: ReplayResult;
@@ -126,6 +127,33 @@ test('somebody outside the team is refused, a paused seat and the client include
     )).rows[0]!;
     assert.deepEqual(may, { anon: false, signed: fn !== 'assert_reads_shop_days' }, fn);
   }
+});
+
+test('on the day, an event booked only on the schedule is the same event as one with an agreed ask', async () => {
+  const other = await one(`INSERT INTO public.events (display_name, event_type, event_date, event_date_precision) VALUES ('Agreed ask','birthday',DATE '2099-12-22','day') RETURNING event_id AS id`, []);
+  const card = await one(`SELECT service_id AS id FROM public.event_vendors WHERE vendor_id = $1`, [booked]);
+  await db.query(
+    `INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id, service_id, lock_request_state, lock_requested_at, lock_agreed_at) VALUES ($1,'misc','Sample shop','contracted',$2,$3,'agreed',NOW(),NOW())`,
+    [other, shop, card],
+  );
+  // The page: which events the shop may enter, by the rule every day-of page and action asks (`vendor-room-access.ts`).
+  const agreedRows = (await db.query<{ vendor_id: string; event_id: string; lock_request_state: string }>(`SELECT vendor_id, event_id, lock_request_state FROM public.event_vendors WHERE lock_request_state = 'agreed'`)).rows;
+  const facts = new Map([[other, { display_name: 'Agreed ask', event_date: '2099-12-22', event_date_precision: 'day' }]]);
+  const enters = async (who: Who) => {
+    const held = ((await bookedDays(who)) as { day: string; event_id: string | null }[]).filter((r) => r.event_id);
+    const pooled = held.map((r) => ({ eventId: r.event_id!, bookedDate: r.day, eventName: '', threadId: null, poolBookingId: null, poolId: pool, via: 'schedule_pool', eventVendorId: null }) satisfies VendorRoomEvent);
+    return dedupe([...pooled, ...admitRoomBookings(agreedRows, new Set(), facts, new Map())]).map((e) => e.eventId);
+  };
+  for (const who of ['owner', 'manager', 'helper'] as const) assert.deepEqual(await enters(who), [eventId, other], who);
+  // The page's own facts of the event, and an action a Helper may not do: giving somebody the day.
+  const brief = (who: Who, ev: string) => asWho(who, async () => (await db.query<{ s: string }>(`SELECT public.get_vendor_event_brief($1) ->> 'stage' AS s`, [ev])).rows[0]!.s);
+  const give = (who: Who, ev: string) =>
+    asWho(who, async () => (await db.query(`INSERT INTO public.vendor_event_access_grants (vendor_profile_id, event_id, grantee_user_id, granted_by) VALUES ($1,$2,$3,$4)`, [shop, ev, U.theirs, U[who]])).affectedRows);
+  assert.equal(await brief('helper', eventId), await brief('helper', other));
+  const refused = await give('helper', eventId);
+  assert.match(String(refused), /row-level security/);
+  assert.equal(refused, await give('helper', other));
+  assert.deepEqual([await give('manager', eventId), await give('manager', other)], [1, 1]);
 });
 
 test('an owner who has no seat of their own on the team reads everything', async () => {

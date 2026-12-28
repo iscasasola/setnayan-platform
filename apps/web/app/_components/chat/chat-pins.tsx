@@ -135,8 +135,9 @@ export type ChatPinsProps = {
   facts: readonly PinFact[];
   /** The answer drawn under a pin when it is opened (the shipped controls). Absent → the row jumps or opens the blocker. */
   bodies?: Readonly<Record<string, ReactNode>>;
-  /** A red row re-opens its full-screen blocker. */
+  /** A red row re-opens its full-screen blocker — the one the page drew (`blockerKey`), and any red row with no answer of its own. */
   onBlocker?: (key: string) => void;
+  blockerKey?: string | null;
   /** The ONE open (+) card, from either side. */
   running: RunningTopic | null;
   /** "Ask about it" / Return to chat — the topic the chat is now about. */
@@ -152,6 +153,7 @@ export function ChatPins({
   facts,
   bodies,
   onBlocker,
+  blockerKey,
   running,
   talking,
   onCloseTalking,
@@ -208,7 +210,8 @@ export function ChatPins({
           action={tone === 'waiting' ? `Waiting for ${f.themName ?? 'them'}` : tone === 'blocker' ? 'Open ›' : pinAction(f, Boolean(body))}
           expanded={body ? openKey === f.key : undefined}
           onPress={() => {
-            if (tone === 'blocker' && onBlocker) return onBlocker(f.key);
+            // A red row the page drew no blocker for (a change asked for near the day) opens its own answer in place.
+            if (tone === 'blocker' && onBlocker && (f.key === blockerKey || !body)) return onBlocker(f.key);
             // CHAT-27: no answer to open in place → its card in the chat (the money step), never a dead press.
             const press = pinPress(f.kind, Boolean(body));
             if (!press) return;

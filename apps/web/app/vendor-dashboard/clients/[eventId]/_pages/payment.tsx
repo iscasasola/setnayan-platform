@@ -76,6 +76,8 @@ export function ReservationLine({ acknowledgedAt }: { acknowledgedAt: string | n
 export type PaymentMoney = {
   steps: StepperInstallment[] | null;
   clearedAt: string | null;
+  /** The price agreed now, its accepted changes in it; null = not known (`clientPaymentView`). */
+  agreedNowPhp?: number | null;
   /** Couple-logged payments that still wait on THIS supplier (`awaitsTheSupplier`). */
   pending: PendingVendorPayment[];
   ledgerMoney: BookingMoney;

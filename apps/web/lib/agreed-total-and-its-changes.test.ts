@@ -724,6 +724,11 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     ],
     column: 2,
   },
+  'lib/booked-money-step.server.ts': {
+    what: 'the total, what is left and the next payment under a booked quote — the chat, the host’s page and the shop’s page',
+    needles: [[/agreedTotalNow\(now\.pricePhp \?\? /, 1], [/\.eq\('is_change_delta', true\)/, 1]],
+    column: 1,
+  },
   'lib/vendor-card-from-couple.ts': {
     what: 'the seed for a claimed supplier’s first card — the price they publish',
     needles: [

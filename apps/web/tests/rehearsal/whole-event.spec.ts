@@ -271,6 +271,14 @@ test('one whole event, both sides', async ({ browser }) => {
     await open(supplier, `/vendor-dashboard/messages/${thread}`);
     await expect(supplier.getByText(/date (changed|moved)|(changed|moved) the date/i).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the new date is in their chat');
+    // The balance keeps the day both sides agreed to: the plan's line and the quote card say the same one.
+    const words = await supplier.evaluate(() => (document.body.textContent ?? '').replace(/\s+/g, ' '));
+    const day = '([A-Z][a-z]{2} \\d{1,2}, \\d{4})';
+    const onPlan = new RegExp(`₱21,750 · Due ${day}`).exec(words)?.[1];
+    const onQuote = new RegExp(`Final balance ₱21,750 due ${day}`).exec(words)?.[1];
+    expect(onPlan, 'the plan says when the balance is due').toBeTruthy();
+    expect(onQuote, 'the quote card and the plan name one day').toBe(onPlan);
+    check(`the balance is still due ${onPlan}, on the plan and on the quote`);
   });
 
   // ── G · THE GUEST REPLIES ───────────────────────────────────────────────

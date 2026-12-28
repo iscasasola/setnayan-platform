@@ -22,7 +22,7 @@ import { createPortal } from 'react-dom';
 import { InfoTip } from '@/app/_components/info-tip';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { useModalA11y } from '@/lib/use-modal-a11y';
-import { closeWord, type CloseRecord, type NoticeKind, type NoticeTone } from '@/lib/notices';
+import { asksForAHand, closeWord, type CloseRecord, type NoticeKind, type NoticeTone } from '@/lib/notices';
 import {
   arranged,
   closeNotice,
@@ -221,14 +221,15 @@ export function NoticeLine({
 
 /**
  * Where the page's top (or end) is. A page decides where its top sits (on supplier Today it is under the photo, owner
- * 13 Nov). `guest` pages hold one line and, having no bell, open their own "For you" sheet.
+ * 13 Nov). `guest` pages hold one line and, having no bell, open their own "For you" sheet. `asksOnly`: only what asks for
+ * a hand stands here; news waits in the bell and "N more" does not count it.
  */
-export function NoticeSlot({ place, guest = false, className = '' }: { place: 'top' | 'end'; guest?: boolean; className?: string }) {
+export function NoticeSlot({ place, guest = false, asksOnly = false, className = '' }: { place: 'top' | 'end'; guest?: boolean; asksOnly?: boolean; className?: string }) {
   const s = useStore();
-  useEffect(() => slotMounted(place, guest), [place, guest]);
+  useEffect(() => slotMounted(place, guest, asksOnly), [place, guest, asksOnly]);
   const a = arranged(s);
   const lines = place === 'top' ? a.top : a.end;
-  const waiting = a.more.length;
+  const waiting = asksOnly ? a.more.filter(asksForAHand).length : a.more.length;
   const hasBell = s.bells > 0;
   // "N more" rides on the top slot's last line; with no line on top it stands alone.
   const showMore = place === 'top' && waiting > 0;

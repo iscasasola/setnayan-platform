@@ -118,5 +118,6 @@ test('the payment page opens on the receipt when only that is missing, whatever 
   const page = readFileSync('app/pay/[reference]/page.tsx', 'utf8');
   assert.match(page, /const receiptOnly = latestStatus === 'resubmit_requested';/);
   assert.match(page, /const mayaOpen = !waiting && !overCeiling && !receiptOnly &&/);
+  assert.match(readFileSync('app/pay/[reference]/_components/pay-panel.tsx', 'utf8'), /proofSent \? 'Checking' : last \? 'Amount' : 'To pay'/);
   assert.match(page, /initialStage=\{parseStage\(search\.step \?\? \(receiptOnly \|\| search\.recheck \|\| search\.error \? String\(PROOF_STAGE\) : undefined\)\)\}/);
 });

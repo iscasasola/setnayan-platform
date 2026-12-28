@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { ActionButton } from '@/components/action-button';
 import { RotateCw } from 'lucide-react';
@@ -27,6 +28,7 @@ import { parseCardBadgeCongratsParam } from '@/lib/card-badges';
 import { ClaimWaitLines } from './_components/claim-wait-lines';
 import { readClaimWaits } from '@/lib/claim-access-wait.server';
 import { PapersRenewalLine } from './_components/papers-renewal-line';
+import { UnheldDaysOnToday } from './_components/unheld-day-lines';
 import { StayOnTodayLine } from './_components/stay-on-today-line';
 import { SetnayanShopGiftLines } from './_components/setnayan-shop-gift-lines';
 import { readShopGifts } from '@/lib/setnayan-shop-gift.server';
@@ -47,6 +49,7 @@ import {
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { GiftReturnBanner } from '@/app/vendor-dashboard/shop/promote/_components/gift-return-banner';
 import { shopFindability, findabilityNotice } from '@/lib/vendor-shop-findable';
+import { readAskFacts } from '@/lib/agree-gifts.server';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
 import { billsForSurface, type DueFeeBill } from '@/lib/booking-fee-disclosure';
 import { SupplierTodayScreen } from './_components/supplier-today-screen';
@@ -321,7 +324,7 @@ export default async function VendorOverviewPage({
   let schedules: TodaySchedules;
   try {
     [data, shopRow, schedules] = await timer.track('overview-data', () =>
-      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? []), shopRowP, schedulesP]),
+      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? [], profile.user_id === user.id), shopRowP, schedulesP]),
     );
   } catch (err) {
     // eslint-disable-next-line no-console
@@ -441,7 +444,7 @@ export default async function VendorOverviewPage({
           }
         : null;
 
-  const [v2r, aside, feeForecasts, fair, couplePhotos, alertsOn] = await Promise.all([
+  const [v2r, aside, feeForecasts, askFacts, fair, couplePhotos, alertsOn] = await Promise.all([
     v2ReadsP,
     asideP,
     Promise.all(
@@ -450,6 +453,13 @@ export default async function VendorOverviewPage({
         .slice(0, 5)
         .map(async (c) => [c.eventVendorId, await forecastForBooking(admin, { vendorProfileId, eventVendorId: c.eventVendorId }).catch(() => null)] as const),
     ).then((pairs) => Object.fromEntries(pairs) as Record<string, FeeDisclosure | null>),
+    // The price and the gift of each yes, for the same asks.
+    Promise.all(
+      needsAnswer
+        .filter((c): c is Extract<typeof c, { kind: 'lock_request' }> => c.kind === 'lock_request')
+        .slice(0, 5)
+        .map(async (c) => [c.eventVendorId, await readAskFacts(admin, { vendorProfileId, eventVendorId: c.eventVendorId })] as const),
+    ).then((pairs) => Object.fromEntries(pairs)),
     fairP,
     couplePhotosP,
     alertsOnP,
@@ -465,6 +475,7 @@ export default async function VendorOverviewPage({
     reads: v2r,
     aside,
     feeForecasts,
+    askFacts,
     payoutReadiness,
     todayIso,
     // The event that is today is a row; it opens the live console.
@@ -486,6 +497,9 @@ export default async function VendorOverviewPage({
       <ClaimWaitLines read={await claimWaitsP} />
       <StayOnTodayLine supabase={supabase} vendorProfileId={vendorProfileId} />
       <PapersRenewalLine supabase={supabase} vendorProfileId={vendorProfileId} />
+      <Suspense fallback={null}>
+        <UnheldDaysOnToday vendorProfileId={vendorProfileId} />
+      </Suspense>
       {/* 🏅 A card badge arrives as a notification; its link lands here and opens the congratulations. */}
       <CardBadgeCongratsLink read={await cardBadgeCongratsP} />
       <SupplierTodayScreen view={viewV2} v2={v2} outcome={outcome} todayIso={todayIso} />

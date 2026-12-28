@@ -137,8 +137,9 @@ test('supplier · the card mounts the answer, gated on the rule, fed the SAME tw
   assert.equal(count(supplier, /agreeLock: vendorAgreeToLock,/g), 1);
   assert.equal(count(supplier, /declineLock: vendorDeclineLock,/g), 1);
   // The day check (2026-11-04, `lib/day-check.ts`) adds the full day's "Waiting list" from the SAME module — never a
-  // wrapper of its own. The line stays exact so a fourth name is a reviewed change.
-  assert.equal(count(supplier, /import \{ vendorAgreeToLock, vendorDeclineLock, vendorWaitlistTheAsk \} from '\.\.\/\.\.\/clients\/\[eventId\]\/actions';/g), 1);
+  // wrapper of its own. The line stays exact so another name is a reviewed change (28 Dec 2026: the answer to a couple's
+  // change order, `vendorRespondChangeOrder`, for the chat's Decisions).
+  assert.equal(count(supplier, /import \{ vendorAgreeToLock, vendorDeclineLock, vendorRespondChangeOrder, vendorWaitlistTheAsk \} from '\.\.\/\.\.\/clients\/\[eventId\]\/actions';/g), 1);
   /*
     ⚠ WAS `=== 1`, AND THE NUMBER WAS NEVER THE POINT. The Overview mounts two
     feeds since 2026-09-22 ("Needs your answer" + "Nothing to answer"), so the

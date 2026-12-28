@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { knownEventDate, lastPossibleEventDay } from './event-date-words';
 import { isNewInquiry } from '@/lib/new-inquiry';
 import { readAskedPackages, type AskedPackage } from '@/lib/booked-packages';
 import { bookedThisMonthCount } from '@/lib/booked-this-month';
@@ -7,6 +8,8 @@ import { shopCountSinceMs } from '@/lib/shop-count-window';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readAskedServiceNames } from '@/lib/supplier-event-lines.server';
+import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
+import { budgetPaymentProofPolicy } from '@/lib/r2-client-ref';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { fetchVendorThreadsDetailed } from '@/lib/chat';
@@ -47,7 +50,9 @@ import {
   readDeclinedDepositIds,
   readBookingsAwaitingCompletion,
   readDateChangeAsks,
+  readChangeOrderAsks,
   readDeletionRequests,
+  readLaterPaymentsAwaiting,
   readDepositsAwaitingAcknowledgement,
   readLockAgreementRequests,
 } from '@/lib/vendor-overview-desk-reads';
@@ -174,6 +179,32 @@ export type WhatsNewCard =
       /** What they say they paid (₱), and how — their own words (`deposit_paid_php` · `deposit_method_label`). */
       amountPhp?: number | null;
       method?: string | null;
+    }
+  /** A payment after the first one, logged by the couple and not answered yet. */
+  | {
+      kind: 'later_payment';
+      id: string;
+      paymentId: string;
+      eventId: string;
+      coupleName: string;
+      eventDate: string | null;
+      proofUrl: string | null;
+      recordedAt: string;
+      amountPhp: number;
+      method: string | null;
+    }
+  /** The couple asks to change the agreed booking, and only the shop can say yes. */
+  | {
+      kind: 'change_order';
+      id: string;
+      changeOrderId: string;
+      eventId: string;
+      coupleName: string;
+      eventDate: string | null;
+      title: string | null;
+      description: string | null;
+      deltaPhp: number;
+      askedAt: string;
     }
   /*
     THE BOOKING ASK WHOSE WINDOW CLOSED. Its own kind, because it is not a
@@ -459,6 +490,8 @@ export async function fetchVendorOverviewData(
   supabase: SupabaseClient,
   vendorProfileId: string,
   services: string[],
+  /** The shop's own login is looking (not a helper): it can confirm a later payment. */
+  ownLogin = true,
 ): Promise<VendorOverviewData> {
 
   /*
@@ -522,11 +555,13 @@ export async function fetchVendorOverviewData(
     // 🗓 A couple's clashing date, asked of this shop (Move · Unlock). Here
     // with the others so its event ids reach `fetchEventMeta` (who is asking).
     readDateChangeAsks(admin, vendorProfileId),
+    readLaterPaymentsAwaiting(admin, vendorProfileId, ownLogin),
+    readChangeOrderAsks(admin, vendorProfileId),
   ]);
 
   const [
     [threadsRead, reviews, contracts, roomRead, disputes, meetingsRead, quotesRead],
-    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead],
+    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks],
   ] = await Promise.all([ownReads, adminReads]);
 
   const threads = threadsRead.threads;
@@ -649,7 +684,9 @@ export async function fetchVendorOverviewData(
     !lockAgreementRead.complete ||
     !deletionRead.complete ||
     !declinedRead.complete ||
-    !dateChangeRead.complete;
+    !dateChangeRead.complete ||
+    !laterPayments.complete ||
+    !changeAsks.complete;
 
   /*
     THE ASK SPLITS BY ITS OWN MATERIALIZED DEADLINE. `fetchLockAgreementRequests`
@@ -678,6 +715,8 @@ export async function fetchVendorOverviewData(
       ...lockAgreementRequests.map((r) => r.eventId),
       ...deletionRequests.map((r) => r.eventId),
       ...dateChangeRead.rows.map((r) => r.event_id),
+      ...laterPayments.rows.map((r) => r.event_id),
+      ...changeAsks.rows.map((r) => r.event_id),
       // The four kinds added with the desk. Their event ids all come from rows
       // the vendor's OWN session returned; the meta read is admin-scoped
       // enrichment of ids already proved, never a way to reach a new event.
@@ -710,7 +749,7 @@ export async function fetchVendorOverviewData(
         threadId: t.thread_id,
         eventId: t.event_id,
         createdAt: t.created_at,
-        eventDate: t.event?.event_date ?? meta?.eventDate ?? null,
+        eventDate: meta?.eventDate ?? t.event?.event_date ?? null,
         eventType: meta?.eventType ?? null,
         region: meta?.region ?? null,
         category: requestLabel(askedNames, t.event_id, services),
@@ -789,6 +828,37 @@ export async function fetchVendorOverviewData(
     });
   }
 
+  for (const p of laterPayments.rows) {
+    const meta = eventMeta.get(p.event_id);
+    whatsNew.push({
+      kind: 'later_payment',
+      id: `pay-${p.payment_id}`,
+      paymentId: p.payment_id,
+      eventId: p.event_id,
+      coupleName: meta?.displayName ?? 'A couple',
+      eventDate: meta?.eventDate ?? null,
+      proofUrl: await displayUrlForPrivateStoredAsset(p.proof_r2_key, budgetPaymentProofPolicy(p.event_id)).catch(() => null),
+      recordedAt: p.created_at,
+      amountPhp: Number(p.amount_php ?? 0),
+      method: p.method?.trim() || null,
+    });
+  }
+  for (const c of changeAsks.rows) {
+    const meta = eventMeta.get(c.event_id);
+    whatsNew.push({
+      kind: 'change_order',
+      id: `change-${c.change_order_id}`,
+      changeOrderId: c.change_order_id,
+      eventId: c.event_id,
+      coupleName: meta?.displayName ?? 'A couple',
+      eventDate: meta?.eventDate ?? null,
+      title: c.title,
+      description: c.description,
+      deltaPhp: Number(c.delta_amount_php),
+      askedAt: c.created_at,
+    });
+  }
+
   /*
     THE LAPSED ASK KEEPS ITS PLACE. Sorted on `requestedAt`, exactly like the
     answerable card it replaces, so the row does not move when the window shuts —
@@ -825,7 +895,7 @@ export async function fetchVendorOverviewData(
     if (
       !needsCompletionMark({
         status: b.status,
-        eventDate: meta?.eventDate ?? null,
+        eventDate: meta?.lastDay ?? null,
         serviceMarkedCompleteAt: b.service_marked_complete_at,
       })
     ) {
@@ -840,8 +910,8 @@ export async function fetchVendorOverviewData(
       eventDate: meta?.eventDate ?? null,
       // The day after the event is when this started waiting — not now, or it
       // would sort to the top of an oldest-first desk forever.
-      createdAt: meta?.eventDate
-        ? new Date(new Date(`${meta.eventDate}T00:00:00+08:00`).getTime() + 86_400_000).toISOString()
+      createdAt: meta?.lastDay
+        ? new Date(new Date(`${meta.lastDay}T00:00:00+08:00`).getTime() + 86_400_000).toISOString()
         : new Date().toISOString(),
     });
   }
@@ -1240,7 +1310,10 @@ export function cardTimestamp(card: WhatsNewCard): Date {
     case 'delete_request':
       return new Date(card.requestedAt);
     case 'date_change':
+    case 'change_order':
       return new Date(card.askedAt);
+    case 'later_payment':
+      return new Date(card.recordedAt);
     // CTRL-B2 build 1. `createdAt` is the day AFTER the celebration, not now —
     // on an oldest-waiting-first desk, stamping it `now` would pin every
     // completion row to the bottom forever and the oldest unmarked event,
@@ -1282,7 +1355,10 @@ function awaitingChip(sinceIso: string): string {
 
 type EventMeta = {
   displayName: string;
+  /** As far as it is known: a day, or a month ("2027-08") — `knownEventDate`. */
   eventDate: string | null;
+  /** The last day it can still be: the day itself, or the end of the month. */
+  lastDay: string | null;
   region: string | null;
   venue: string | null;
   eventType: string | null;
@@ -1306,7 +1382,7 @@ async function fetchEventMeta(
   const { rows: data, error } = await readInChunks<Record<string, unknown>>(eventIds, (part) =>
     admin
       .from('events')
-      .select('event_id, display_name, event_date, region, venue_name, event_type, estimated_pax, final_pax')
+      .select('event_id, display_name, event_date, event_date_precision, region, venue_name, event_type, estimated_pax, final_pax')
       .in('event_id', part),
   );
   if (error) {
@@ -1318,6 +1394,7 @@ async function fetchEventMeta(
     event_id: string;
     display_name: string | null;
     event_date: string | null;
+    event_date_precision?: string | null;
     region: string | null;
     venue_name: string | null;
     event_type: string | null;
@@ -1326,7 +1403,8 @@ async function fetchEventMeta(
   }>) {
     out.set(row.event_id, {
       displayName: row.display_name ?? 'A couple',
-      eventDate: row.event_date,
+      eventDate: knownEventDate(row.event_date, row.event_date_precision),
+      lastDay: lastPossibleEventDay(row.event_date, row.event_date_precision),
       region: row.region,
       venue: row.venue_name,
       eventType: row.event_type,

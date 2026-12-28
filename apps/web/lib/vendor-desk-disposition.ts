@@ -59,6 +59,8 @@ export function deskDisposition(card: WhatsNewCard): DeskDisposition {
     // Move to <date> · Unlock my service — two buttons, on a 3-day deadline.
     case 'date_change':
     case 'lock':
+    case 'later_payment':
+    case 'change_order':
     case 'review':
     case 'message':
     case 'quote_draft':

@@ -21,6 +21,7 @@ import {
   type PlanProgress,
   type PolicySnapshot,
 } from '@/lib/vendor-service-payment-schedules';
+import { readStayedDueDates } from '@/lib/plan-date-moved.server';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 import { readLinePayments } from '@/lib/package-line-payments';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
@@ -145,7 +146,7 @@ export async function fetchPlanProgressForCouple(opts: {
 
   const { data: planRow, error: planError } = await authedClient
     .from('event_vendor_payment_plan')
-    .select('instances_json, cleared_at, is_default_seeded')
+    .select('instances_json, cleared_at, is_default_seeded, created_at')
     .eq('event_id', eventId)
     .eq('event_vendor_id', eventVendorId)
     .maybeSingle();
@@ -178,7 +179,11 @@ export async function fetchPlanProgressForCouple(opts: {
   ];
 
   // A refused payments read folds as "nothing paid" — every installment would read 'due'. Said, not hidden.
-  return { steps: computeStepper(instances, payments), clearedAt, isDefaultSeeded, readComplete: !payError && !bookingError && fromLines !== null };
+  const steps = computeStepper(instances, payments);
+  const [stayedSeqs] = clearedAt
+    ? [[]]
+    : await readStayedDueDates(authedClient, eventId, [{ planMadeAt: (planRow as { created_at?: string | null }).created_at ?? null, steps }]);
+  return { steps, clearedAt, isDefaultSeeded, stayedSeqs, readComplete: !payError && !bookingError && fromLines !== null };
 }
 
 /**
@@ -265,13 +270,14 @@ export async function readPlanProgressForVendor(opts: {
   // 2. Frozen plans on those bookings.
   const { data: plans, error: plansError } = await adminClient
     .from('event_vendor_payment_plan')
-    .select('event_vendor_id, instances_json, cleared_at')
+    .select('event_vendor_id, instances_json, cleared_at, created_at')
     .eq('event_id', eventId)
     .in('event_vendor_id', eventVendorIds);
   const planRows = (plans ?? []) as Array<{
     event_vendor_id: string;
     instances_json: unknown;
     cleared_at: string | null;
+    created_at: string | null;
   }>;
   if (plansError) {
     logQueryError('readPlanProgressForVendor.plans', plansError, { eventId, vendorProfileId }, 'graceful_degrade');
@@ -322,7 +328,12 @@ export async function readPlanProgressForVendor(opts: {
     };
   });
   if (payError) logQueryError('readPlanProgressForVendor.payments', payError, { eventId, vendorProfileId }, 'graceful_degrade');
-  return { plans: rows, complete: !payError };
+  const stayed = await readStayedDueDates(
+    adminClient,
+    eventId,
+    rows.map((r, i) => ({ planMadeAt: planRows[i]!.created_at, steps: r.clearedAt ? [] : r.steps })),
+  );
+  return { plans: rows.map((r, i) => ({ ...r, stayedSeqs: stayed[i] })), complete: !payError };
 }
 
 /** One couple-logged payment awaiting the vendor's confirmation. */

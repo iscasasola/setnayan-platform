@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -28,6 +29,7 @@ import { deriveThreadStage } from '@/lib/vendor-thread-stage';
 import { THREAD_STAGE_HAS_AGREEMENT } from '@/lib/vendor-thread-tools';
 import { buildSupplierStanding } from '@/lib/supplier-standing';
 import {
+  fetchThreadChangeOrders,
   fetchThreadPayments,
   fetchLiveQuoteTotalPhp,
 } from '@/lib/thread-decision-sources.server';
@@ -305,6 +307,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       eventId,
       vendorProfileId: thread.vendor_profile_id,
     }),
+    fetchThreadChangeOrders({ adminClient: decisionAdmin, eventId, vendorProfileId: thread.vendor_profile_id }),
   ]);
 
   // Fresh live pax (Phase 5) — the couple's own client can read their guests,
@@ -377,6 +380,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         vendorName: vendorLabel,
         depositRecordedAt: bookedMoney.deposit.recordedAt,
         depositAcknowledgedAt: bookedMoney.deposit.acknowledgedAt,
+        dayHeld: bookedMoney.deposit.dayHeld,
+        mayPay: true, // a host, asked above
         /*
           THE RECEIPT THEY SENT, IN THE PLACE THEY SENT IT FROM (owner, live,
           2026-09-20: "when i upload a photo, i cannot see it"). This was a
@@ -604,7 +609,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // coordinator Agree · quote expired · open decisions. Money is "₱ — hosts only" for a coordinator without Budget &
   // payments = View, stripped on the server (`readChatPinFacts`). A failure drops the pins, never the page.
   const chatPinsRead: Promise<ChatPinRead> = (async () => {
-    const [label, booked] = await Promise.all([vendorLabelRead, bookedRead]);
+    const [label, booked, date, day] = await Promise.all([vendorLabelRead, bookedRead, eventDateRead, eventDayRead]);
     return readChatPinFacts(supabase, {
       side: 'couple',
       eventId: thread.event_id,
@@ -614,6 +619,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       themName: label,
       supplierName: label,
       bookedMoney: booked.bookedMoney,
+      eventDay: knownEventDay(date, day?.event_date_precision),
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[couple thread] pin facts read failed', e);
@@ -629,7 +635,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
     initialMessages,
     lockHandshake,
     { workspaceHref, quoteLockTarget },
-    [threadStage, liveQuoteTotalPhp, decisionPayments],
+    [threadStage, liveQuoteTotalPhp, decisionPayments, decisionChangeOrders],
     livePaxSourced,
     standingExtras,
     vendorLabel,
@@ -1059,6 +1065,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             // A2-H2: a viewer whose amounts the database hides gets no payment facts at all — they were read with the
             // admin client, past the per-column close (lib/event-vendor-money.ts), so they never reach that viewer.
             decisionPayments={chatPins.streamMasked ? [] : decisionPayments}
+            decisionChangeOrders={chatPins.streamMasked ? [] : decisionChangeOrders}
             initialView={initialView}
             lockHandshake={lockHandshake}
             bookedStep={bookedMoney.step}

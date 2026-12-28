@@ -17,6 +17,7 @@
 // the SECURITY DEFINER RPCs (single-winner + idempotent).
 // ==========================================================================
 
+import { manilaDay } from '@/lib/manila-clock';
 import { useState, useTransition } from 'react';
 import { CheckCircle2, FilePlus2, MinusCircle, PlusCircle, XCircle } from 'lucide-react';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
@@ -219,6 +220,12 @@ export function ChangeOrderTrail({
         rise
         foot={
           <div className="px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
+            {/* Beside the button that was pressed: at the end of a long form it sat below the fold. */}
+            {errorMsg ? (
+              <p role="alert" className="pb-2 text-[13px] font-medium text-[rgb(var(--color-danger))]">
+                {errorMsg}
+              </p>
+            ) : null}
             <EqualRow>
               <ActionButton
                 tone="neutral"
@@ -320,11 +327,6 @@ export function ChangeOrderTrail({
             />
           </div>
 
-          {errorMsg ? (
-            <p role="alert" className="text-[13px] font-medium text-[rgb(var(--color-danger))]">
-              {errorMsg}
-            </p>
-          ) : null}
         </form>
       </Sheet>
 
@@ -354,7 +356,7 @@ export function ChangeOrderTrail({
                     <p className="text-[15px] font-semibold text-ink">{co.title ?? 'Change order'}</p>
                     <p className="text-[13px] text-ink/70">
                       {proposedBy} proposed ·{' '}
-                      {fmtDate(co.created_at)}
+                      {manilaDay(co.created_at)}
                       {co.proposed_due_date ? ` · due ${fmtDate(co.proposed_due_date)}` : ''}
                     </p>
                     {co.description ? (

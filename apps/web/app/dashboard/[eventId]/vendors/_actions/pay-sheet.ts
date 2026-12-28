@@ -79,7 +79,8 @@ export async function loadPaySheet(input: {
   const own = (booking.data as { marketplace_vendor_id: string | null }).marketplace_vendor_id == null;
 
   const manualVendorId = (booking.data as { manual_vendor_id?: string | null }).manual_vendor_id ?? null;
-  const [money, methods, plan, ownWays, planRow] = await Promise.all([
+  const [mayPay, money, methods, plan, ownWays, planRow] = await Promise.all([
+    mayAnswerQuotes(supabase, eventId),
     readBookedMoney(supabase, { eventId, eventVendorId: vendorId, eventDate, viewer: 'couple', otherName: vendorName }),
     readPublishedMethodsForCouple({
       authedClient: supabase,
@@ -107,7 +108,7 @@ export async function loadPaySheet(input: {
   if (!money.deposit) return { status: 'error' };
 
   const main = money.step.kind === 'part_of_package' ? money.step.part.main : null;
-  const mainLineHref = main && (await mayAnswerQuotes(supabase, eventId)) ? depositStepHref(eventId, main.vendorId) : null;
+  const mainLineHref = main && mayPay ? depositStepHref(eventId, main.vendorId) : null;
 
   // ONE schedule per booking — the rule the workspace's Payments tab follows
   // (`paymentScheduleSource`): a real plan wins; an estimated one yields to the
@@ -136,6 +137,8 @@ export async function loadPaySheet(input: {
           : null,
       depositRecordedAt: money.deposit.recordedAt,
       depositAcknowledgedAt: money.deposit.acknowledgedAt,
+      dayHeld: money.deposit.dayHeld,
+      mayPay,
       depositProofUrl: money.deposit.proofUrl,
       depositDeclinedAt: money.deposit.declinedAt,
       depositDeclineReason: money.deposit.declineReason,

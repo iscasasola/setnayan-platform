@@ -36,12 +36,14 @@ import { sendChatMessageCore } from '@/lib/chat-send';
 import { tellCoupleLockRequestExpired } from '@/lib/lock-request-notices.server';
 import {
   changeOrderAnsweredNotice,
+  changeOrderLine,
   changeOrderProposedNotice,
   type ChangeOrderForNotice,
 } from '@/lib/change-order-notice';
 import { readChangeOrderJustRaised } from '@/lib/change-order-notice.server';
 import { freezePaymentPlanAfterSupplierAgreed } from '@/lib/booking-payment-plan.server';
-import { depositAnswerReturnTo, vendorClientSurfaceHref } from '@/lib/vendor-client-return';
+import { revalidationTarget } from '@/lib/return-path';
+import { changeAnswerReturnTo, depositAnswerReturnTo, vendorClientSurfaceHref } from '@/lib/vendor-client-return';
 import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-flag';
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
@@ -285,7 +287,7 @@ export async function vendorAcknowledgeDeposit(formData: FormData) {
           type: 'payment_confirmed',
           title: `${vendorName} confirmed your payment`,
           body: 'Your date is locked in — the supplier confirmed they received your payment.',
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {
@@ -416,7 +418,7 @@ export async function vendorRejectDeposit(formData: FormData) {
           body: reason
             ? `Reason: “${reason}” — re-submit your first payment proof from the supplier workspace.`
             : 'They couldn’t confirm the payment — re-submit your first payment proof from the supplier workspace.',
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {
@@ -1406,13 +1408,16 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
       // has its own label and names its figure; `schedule_suggestion` carried
       // it before. In-app only (owner 2026-10-11). The figure is read back off
       // the row, never taken from the form.
+      const row = await readChangeOrderJustRaised(admin, { eventVendorId, raisedByUserId: user.id });
+      await postThreadSystemLine(admin, {
+        eventId,
+        vendorProfileId: profile.vendor_profile_id,
+        body: changeOrderLine('asked', row, title as string),
+      });
       const notice = changeOrderProposedNotice({
         from: 'supplier',
         supplierName: vendorName,
-        row: await readChangeOrderJustRaised(admin, {
-          eventVendorId,
-          raisedByUserId: user.id,
-        }),
+        row,
         typedTitle: title as string,
       });
       for (const m of members ?? []) {
@@ -1422,7 +1427,7 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
           type: 'change_order_proposed',
           title: notice.title,
           body: notice.body,
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {
@@ -1481,10 +1486,18 @@ export async function vendorRespondChangeOrder(formData: FormData) {
       const admin = createAdminClient();
       const { data: co } = await admin
         .from('vendor_change_orders')
-        .select('event_vendor_id, title, delta_amount_php')
+        .select('event_vendor_id, vendor_profile_id, title, delta_amount_php')
         .eq('change_order_id', changeOrderId)
         .maybeSingle();
       const eventVendorId = (co as { event_vendor_id?: string } | null)?.event_vendor_id ?? null;
+      const shopId = (co as { vendor_profile_id?: string | null } | null)?.vendor_profile_id;
+      if (shopId) {
+        await postThreadSystemLine(admin, {
+          eventId,
+          vendorProfileId: shopId,
+          body: changeOrderLine(decision === 'accept' ? 'accepted' : 'declined', co as ChangeOrderForNotice),
+        });
+      }
       const notice = changeOrderAnsweredNotice({
         by: 'supplier',
         decision,
@@ -1514,6 +1527,13 @@ export async function vendorRespondChangeOrder(formData: FormData) {
 
   revalidatePath(`/vendor-dashboard/clients/${eventId}`);
   const flag = error ? 'error' : env.status ?? 'ok';
+  if (error) console.error('[vendorRespondChangeOrder] refused:', error.message);
+  // Answered on Today or in the chat: back there, where the ask is gone or the refusal is said.
+  const back = changeAnswerReturnTo(formData.get('return_to'), eventId);
+  if (back) {
+    revalidatePath(revalidationTarget(back));
+    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent('Your answer was not saved. Try again.')}` : back);
+  }
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {
       shellOn: isRelationshipWorkspaceEnabled(),
@@ -1627,11 +1647,12 @@ export async function vendorAgreeToLock(formData: FormData) {
   // names — which hall is taken, which are free to offer. A card with no halls answers `no_halls` and goes on as before.
   {
     const { data: hallsOn, error: hallsErr } = await readTwice(() => supabase.rpc('vendor_card_halls_on', { p_event_vendor_id: eventVendorId }));
-    if (hallsErr) {
-      console.error('[supabase-error] vendorAgreeToLock · rpc:vendor_card_halls_on', eventVendorId, hallsErr.message);
+    const h = (hallsOn ?? {}) as { status?: string; taken?: string[]; free?: string[] };
+    // Whoever may say the yes may read the ask's day, so "you may not ask" is a check that did not happen.
+    if (hallsErr || h.status === 'not_authorized') {
+      console.error('[supabase-error] vendorAgreeToLock · rpc:vendor_card_halls_on', eventVendorId, hallsErr?.message ?? h.status);
       redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=date_not_checked`);
     }
-    const h = (hallsOn ?? {}) as { status?: string; taken?: string[]; free?: string[] };
     if (h.status === 'hall_taken') {
       const backTo = lockAnswerReturnTo(formData.get('return_to'));
       redirect(`${backTo}?lock_agree=hall_taken${lockAgreeHallsParam({ taken: h.taken ?? [], free: h.free ?? [] })}`);
@@ -1855,7 +1876,7 @@ export async function vendorAgreeToLock(formData: FormData) {
           body: narrowedDate
             ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. They will send you their payment details next.`
             : `${vendorName} agreed to your booking. They will send you their payment details next.`,
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {
@@ -2303,7 +2324,7 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
           // out what, which is the shape this repo already fixed once on the
           // Papic studio banner that named no figure.
           body: note ? `${formatPhp(amount)} — ${note}` : formatPhp(amount),
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {

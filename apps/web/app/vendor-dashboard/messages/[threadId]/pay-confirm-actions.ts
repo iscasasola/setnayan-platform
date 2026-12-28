@@ -18,6 +18,7 @@
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { routes } from '@/lib/routes';
 import { revalidatePath } from 'next/cache';
+import { quotedWords } from '@/lib/quoted-words';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
@@ -50,13 +51,21 @@ function payConfirmReturnTo(raw: FormDataEntryValue | null): string | null {
   return to.startsWith('/vendor-dashboard/clients/') ? to : null;
 }
 
+/** Answered on Today: its list is drawn again. */
+function redrawToday(raw: FormDataEntryValue | null): void {
+  if (raw === '/vendor-dashboard') revalidatePath('/vendor-dashboard');
+}
+/** An answer that did not go through is said under the button that was pressed (`NotThroughForm`), never silent. */
+type PaymentAnswer = { status: 'error'; message: string } | void;
+const ANSWER_NOT_SAVED: PaymentAnswer = { status: 'error', message: 'Your answer was not saved. Try again.' };
+
 /**
  * Confirm a couple-logged payment was received. The DB guard
  * (confirm_vendor_payment) re-verifies the caller owns the booking, so this is
  * defense-in-depth, not the only gate. No-ops (returns) on any unauthorized /
  * missing input rather than throwing — the card just won't re-render.
  */
-export async function confirmVendorPayment(formData: FormData): Promise<void> {
+export async function confirmVendorPayment(formData: FormData): Promise<PaymentAnswer> {
   const paymentId = String(formData.get('payment_id') ?? '');
   const threadId = String(formData.get('thread_id') ?? '');
   if (!paymentId) return;
@@ -99,7 +108,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<void> {
   });
   if (error) {
     console.error('[pay-confirm] confirm_vendor_payment failed:', error.message);
-    return;
+    return ANSWER_NOT_SAVED;
   }
 
   // ── THIS DOOR ACKNOWLEDGES THE DEPOSIT TOO (H4), SO IT OWNS THE EFFECTS ──
@@ -151,6 +160,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<void> {
   revalidatePath('/vendor-dashboard/messages');
   const card = payConfirmReturnTo(formData.get('return_to'));
   if (card) revalidatePath(card);
+  redrawToday(formData.get('return_to'));
   // ✅ The confirm (or the refusal) is what turns a logged payment Paid (owner 6 Dec 2026), so every host page that
   //    reads the one money reader — Today's "to pay", the Suppliers tab, Budget, the booking — reads it again.
   revalidatePath(routes.dashboard.detail(pay.event_id), 'layout');
@@ -169,7 +179,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<void> {
  * session (it reads auth.uid()), and a best-effort notify of the couple on a
  * fresh refusal only. The RPC re-checks everything; this is not the gate.
  */
-export async function refuseVendorPayment(formData: FormData): Promise<void> {
+export async function refuseVendorPayment(formData: FormData): Promise<PaymentAnswer> {
   const paymentId = String(formData.get('payment_id') ?? '');
   const threadId = String(formData.get('thread_id') ?? '');
   const reasonRaw = String(formData.get('reason') ?? '').trim();
@@ -204,7 +214,7 @@ export async function refuseVendorPayment(formData: FormData): Promise<void> {
   });
   if (error) {
     console.error('[pay-refuse] refuse_vendor_payment failed:', error.message);
-    return;
+    return ANSWER_NOT_SAVED;
   }
   const env = (data ?? {}) as { status?: string; routed?: string };
 
@@ -228,7 +238,7 @@ export async function refuseVendorPayment(formData: FormData): Promise<void> {
             ? `${vendorName} couldn't confirm your first payment`
             : `${vendorName} says your ${amount} payment hasn't reached them`,
           body: reason
-            ? `Their words: “${reason}”. Nothing you sent is deleted — Setnayan checks it with both of you.`
+            ? `Their words: ${quotedWords(reason)}. Nothing you sent is deleted — Setnayan checks it with both of you.`
             : 'Nothing you sent is deleted — Setnayan checks it with both of you.',
           // The deposit's answer lives on the workspace card; an installment's
           // on the conversation's Decisions line.
@@ -247,6 +257,7 @@ export async function refuseVendorPayment(formData: FormData): Promise<void> {
   revalidatePath('/vendor-dashboard/messages');
   const card = payConfirmReturnTo(formData.get('return_to'));
   if (card) revalidatePath(card);
+  redrawToday(formData.get('return_to'));
   // ✅ The confirm (or the refusal) is what turns a logged payment Paid (owner 6 Dec 2026), so every host page that
   //    reads the one money reader — Today's "to pay", the Suppliers tab, Budget, the booking — reads it again.
   revalidatePath(routes.dashboard.detail(pay.event_id), 'layout');

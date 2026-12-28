@@ -127,6 +127,7 @@ test('the supplier’s yes: full, none full, not theirs, and could not be read a
   };
   assert.deepEqual(await asked({ vendor_card_schedules_on: { data: { status: 'schedule_full', full: ['Crew A'] }, error: null } }), ['Crew A']);
   assert.deepEqual(await asked({ vendor_card_schedules_on: { data: { status: 'ok' }, error: null } }), []);
+  assert.equal(await asked({ vendor_card_schedules_on: { data: { status: 'not_authorized' }, error: null } }), null, 'their own ask, refused: not checked');
   assert.deepEqual(await asked({ current_vendor_profile_ids: { data: ['another'], error: null }, agent_assigned_service_ids: { data: [], error: null } }), []);
   for (const read of ['event_vendors', 'current_vendor_profile_ids', 'vendor_service_halls', 'resolve_schedule_pool', 'vendor_card_schedules_on']) {
     assert.equal(await asked({ [read]: FAILED }), null, read);
@@ -145,15 +146,15 @@ test('a refused payment keeps what was typed and the proof that was picked', () 
 test('every door that asks refuses on it, before it writes', () => {
   const read = (p: string) => stripComments(readFileSync(join(process.cwd(), p), 'utf8'));
   const host = read('app/dashboard/[eventId]/vendors/actions.ts');
-  assert.equal([...host.matchAll(/await resolvePoolIdsForService\(/g)].length, 2);
-  assert.equal([...host.matchAll(/if \(!poolIds\) (?:throw new Error\(DATE_NOT_CHECKED_NOTHING_RECORDED\)|return \{ status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED \})/g)].length, 2);
+  assert.doesNotMatch(host, /resolvePoolIdsFor/, 'one list: `acquireSchedulePoolsForBooking`');
+  assert.equal([...host.matchAll(/(?:throw new Error\(DATE_NOT_CHECKED_NOTHING_RECORDED\)|return \{ status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED \})/g)].length, 2);
   assert.doesNotMatch(host, /message: acq\.message|new Error\(acq\.message\)/, 'never the database’s own words');
   const yes = read('app/vendor-dashboard/clients/[eventId]/actions.ts');
   const asked = yes.indexOf('await fullSchedulesOfAsk(');
   assert.match(yes.slice(asked, asked + 260), /if \(!full\) redirect\([^\n]*lock_agree=date_not_checked/);
   const agree = yes.indexOf("supabase.rpc('vendor_agree_to_lock'");
   const halls = yes.indexOf("supabase.rpc('vendor_card_halls_on'");
-  assert.match(yes.slice(halls, halls + 420), /if \(hallsErr\) \{[\s\S]*lock_agree=date_not_checked/);
+  assert.match(yes.slice(halls, halls + 620), /if \(hallsErr \|\| h\.status === 'not_authorized'\) \{[\s\S]*lock_agree=date_not_checked/);
   const closed = yes.indexOf('await closedDayOfAsk(');
   assert.match(yes.slice(closed, closed + 320), /if \(closedDay\) \{\s*redirect\([^\n]*'day_closed' : 'date_not_checked'/);
   assert.ok([halls, asked, closed].every((at) => at > 0 && at < agree));

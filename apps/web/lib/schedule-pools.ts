@@ -273,7 +273,7 @@ export async function releaseSchedulePools(
     p_event_vendor_id: eventVendorId,
     p_reason: reason,
   });
-  if (error) console.error('[supabase-error] lib/schedule-pools.ts · rpc:release_schedule_pools', error);
+  if (error) console.error('[supabase-error] lib/schedule-pools.ts · rpc:release_schedule_pools', eventVendorId, error);
   if (error) return null;
   const env = (data ?? {}) as { status?: string; released?: number };
   return env.status === 'ok' ? (env.released ?? 0) : null;
@@ -304,17 +304,29 @@ export async function releaseSchedulePools(
  * Never throws, and degrades OPEN: a booking with no marketplace link, no
  * service/category, or no pools is not a scheduling participant.
  *
- * @param admin service-role client — the row read crosses the couple/vendor RLS
- *              boundary, and after the 2026-08-04 widening the RPC accepts a
- *              vendor or admin caller as well as the couple.
+ * ─── Who asks ────────────────────────────────────────────────────────────
+ * `client` is the server's own, or the couple's session. `acquire_schedule_pools`
+ * answers the couple, the shop, an admin and the app's server
+ * (20271415938604), so the server asks only after the action's own check of who
+ * is acting, and the booking is read back here as one of THIS event: an id
+ * from a form is never passed on unread.
+ *
+ * ─── A package holds a schedule once ─────────────────────────────────────
+ * Occupancy counts every other row, so a schedule that another line of the same
+ * package already holds is not asked for again.
  */
 export async function acquireSchedulePoolsForBooking(
-  admin: SupabaseClient,
+  client: SupabaseClient,
   eventId: string,
   eventVendorId: string,
 ): Promise<PoolAcquireResult> {
   const { data, error } = await readTwice(() =>
-    admin.from('event_vendors').select('marketplace_vendor_id, service_id, category').eq('vendor_id', eventVendorId).maybeSingle(),
+    client
+      .from('event_vendors')
+      .select('marketplace_vendor_id, service_id, category, event_vendor_package_id')
+      .eq('vendor_id', eventVendorId)
+      .eq('event_id', eventId)
+      .maybeSingle(),
   );
   if (error) console.error('[supabase-error] lib/schedule-pools.ts · from:event_vendors.select', error);
   if (error) return { status: 'error', message: 'the booking could not be read' };
@@ -324,14 +336,72 @@ export async function acquireSchedulePoolsForBooking(
     marketplace_vendor_id: string | null;
     service_id: string | null;
     category: string | null;
+    event_vendor_package_id: string | null;
   };
   if (!row.marketplace_vendor_id) return { status: 'no_pools' };
 
-  const poolIds = await poolIdsOfBooking(admin, row);
+  const poolIds = await poolIdsOfBooking(client, row);
   if (!poolIds) return { status: 'error', message: 'its schedules could not be read' };
   if (poolIds.length === 0) return { status: 'no_pools' };
 
-  return acquireSchedulePools(admin, eventId, eventVendorId, poolIds);
+  const held = row.event_vendor_package_id ? await heldByThePackage(client, row.event_vendor_package_id, eventVendorId) : [];
+  if (!held) return { status: 'error', message: 'what its package holds could not be read' };
+  const missing = poolIds.filter((p) => !held.some((h) => h.pool_id === p));
+  if (missing.length === 0) return { status: 'ok', poolIds, bookedDate: held[0]?.booked_date ?? '' };
+  return acquireSchedulePools(client, eventId, eventVendorId, missing);
+}
+
+/** The live seats of the OTHER lines of this package. `null` = could not be read. */
+async function heldByThePackage(
+  client: SupabaseClient,
+  packageBookingId: string,
+  eventVendorId: string,
+): Promise<{ pool_id: string; booked_date: string }[] | null> {
+  const { data, error } = await readTwice(() =>
+    client
+      .from('vendor_schedule_pool_bookings')
+      .select('pool_id, booked_date, event_vendors!inner(event_vendor_package_id)')
+      .eq('event_vendors.event_vendor_package_id', packageBookingId)
+      .neq('event_vendor_id', eventVendorId)
+      .is('released_at', null),
+  );
+  if (error) return unread('from:vendor_schedule_pool_bookings.select', error);
+  return (data ?? []) as unknown as { pool_id: string; booked_date: string }[];
+}
+
+/** Does a live seat hold this booking's day, its own or one of its package's lines'? A read that failed is no. */
+export async function bookingDayHeld(
+  client: SupabaseClient,
+  b: { eventId: string; eventVendorId: string; packageBookingId: string | null },
+): Promise<boolean> {
+  const [own, pack] = await Promise.all([
+    client.from('vendor_schedule_pool_bookings').select('pool_booking_id').eq('event_id', b.eventId).eq('event_vendor_id', b.eventVendorId).is('released_at', null).limit(1),
+    b.packageBookingId ? heldByThePackage(client, b.packageBookingId, b.eventVendorId) : [],
+  ]);
+  if (own.error) unread('from:vendor_schedule_pool_bookings.select', own.error);
+  return (own.data ?? []).length > 0 || (pack ?? []).length > 0;
+}
+
+/**
+ * Gives a booking's day back to the shop, after the action itself was allowed and done. The server asks: the person who
+ * may take a booking back is not always the couple (a coordinator, another seat), and `release_schedule_pools` answers
+ * only the couple, the shop's owner and the server. The booking is read back as one of this event first. A day that could
+ * not be given back is logged with its booking; the action it follows stands.
+ */
+export async function releaseSchedulePoolsForBooking(
+  admin: SupabaseClient,
+  eventId: string,
+  eventVendorId: string,
+  reason: PoolReleaseReason,
+): Promise<number | null> {
+  const { data, error } = await readTwice(() =>
+    admin.from('event_vendors').select('vendor_id').eq('vendor_id', eventVendorId).eq('event_id', eventId).maybeSingle(),
+  );
+  const released = error || !data ? null : await releaseSchedulePools(admin, eventVendorId, reason);
+  if (released === null) {
+    console.error('[releaseSchedulePoolsForBooking] the day was not given back', { eventId, eventVendorId, reason, why: error?.message ?? (data ? 'refused' : 'not a booking of this event') });
+  }
+  return released;
 }
 
 /**
@@ -380,6 +450,11 @@ export async function fullSchedulesOfAsk(
     return null;
   }
   const r = (on ?? {}) as { status?: string; full?: unknown };
+  // The ask is theirs (`readOwnAsk`, the yes's own rule), so "you may not ask" is a check that did not happen.
+  if (r.status === 'not_authorized') {
+    console.error('[fullSchedulesOfAsk] the schedules were refused to who may answer', eventVendorId);
+    return null;
+  }
   if (r.status !== 'schedule_full' || !Array.isArray(r.full)) return [];
   return r.full.filter((n): n is string => typeof n === 'string' && n.length > 0);
 }

@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import Link from 'next/link';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -102,7 +103,7 @@ export function QuestionsSendBody({
     );
   }
   const status = sentAt
-    ? `Sent ${dayMonth(sentAt)}${answered === null ? '' : ` · ${formatCount(answered)} of ${formatCount(asked.length)} answered`}`
+    ? `Sent ${dayMonth(manilaDayKey(sentAt))}${answered === null ? '' : ` · ${formatCount(answered)} of ${formatCount(asked.length)} answered`}`
     : 'Not sent yet';
   return (
     <div className="space-y-3">

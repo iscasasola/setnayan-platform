@@ -44,7 +44,8 @@
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
 import { ArrowUpRight, CalendarCheck, FileText, Loader2, X } from 'lucide-react';
-import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
+import { ChatReadOnly, useChatReadOnly } from '@/app/_components/chat/chat-read-only';
+import { ONLY_A_HOST_PAYS } from '@/lib/coordinator-money-scope';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Badge } from '@/app/_components/badge';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -72,6 +73,10 @@ type Props = {
   vendorName: string;
   depositRecordedAt: string | null;
   depositAcknowledgedAt: string | null;
+  /** 🔒 Is this a host? Only a host pays or records a payment; anybody else reads where it stands. */
+  mayPay: boolean;
+  /** 📅 A live seat holds the day. Only then is the date said to be held. */
+  dayHeld: boolean;
   depositProofUrl: string | null;
   /** When the supplier said the recorded deposit never reached them. */
   depositDeclinedAt: string | null;
@@ -135,12 +140,22 @@ function fmtDate(iso: string | null): string {
   return manilaDay(iso);
 }
 
-export function DepositReservation({
+export function DepositReservation({ mayPay, ...props }: Props) {
+  const reads = useChatReadOnly();
+  return (
+    <ChatReadOnly value={reads || !mayPay}>
+      <AmountToPay {...props} />
+    </ChatReadOnly>
+  );
+}
+
+function AmountToPay({
   eventId,
   vendorId,
   vendorName,
   depositRecordedAt,
   depositAcknowledgedAt,
+  dayHeld,
   depositProofUrl,
   depositDeclinedAt,
   depositDeclineReason,
@@ -157,7 +172,7 @@ export function DepositReservation({
   history = null,
   compact = false,
   logInSheet = false,
-}: Props) {
+}: Omit<Props, 'mayPay'>) {
   const minimumPhp =
     requestedFirstPaymentCentavos && requestedFirstPaymentCentavos > 0
       ? requestedFirstPaymentCentavos / 100
@@ -235,6 +250,9 @@ export function DepositReservation({
     notDueYet?.amountCentavos ??
     (owed && firstPaymentOffered && requestedFirstPaymentCentavos ? requestedFirstPaymentCentavos : null);
 
+  // ↻ "Send it again" starts from what was sent: the refused first payment's own amount and method, never an empty form.
+  const refusedFirst = declined && history?.state === 'rows' ? (history.rows.find((r) => r.isFirstPayment && !r.confirmed) ?? null) : null;
+
   // ONE log form — in place, or in a sheet on the workspace's Payment page (`logInSheet`).
   const logForm = (
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
@@ -251,7 +269,7 @@ export function DepositReservation({
               step="0.01"
               required
               inputMode="decimal"
-              defaultValue={minimumPhp ?? undefined}
+              defaultValue={refusedFirst ? refusedFirst.amountCentavos / 100 : (minimumPhp ?? undefined)}
               aria-describedby={minimumPhp ? 'deposit_php_min' : undefined}
               className="sn-input min-h-12 w-full"
             />
@@ -274,6 +292,7 @@ export function DepositReservation({
                 type="text"
                 maxLength={48}
                 placeholder="GCash / BDO / cash"
+                defaultValue={refusedFirst?.method ?? undefined}
                 className="sn-input min-h-12 w-full"
               />
             </div>
@@ -391,7 +410,7 @@ export function DepositReservation({
           {notBookedYet
             ? `Accepting a quote is not a booking. Pay ${vendorName} once they confirm it. Setnayan never holds your money.`
             : recorded
-            ? `First payment recorded ${fmtDate(depositRecordedAt)} — your date is held on ${vendorName}’s schedule.`
+            ? `First payment recorded ${fmtDate(depositRecordedAt)}${dayHeld ? ` — your date is held on ${vendorName}’s schedule` : ''}.`
             : `Pay ${vendorName} directly, then record it here to hold your date on their schedule while they confirm. Setnayan never holds your money — this is your own record.`}
         </InfoTip>
 
@@ -417,7 +436,7 @@ export function DepositReservation({
         </p>
       ) : recorded ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
-          <b className="block text-[15px] font-semibold text-ink">First payment · your date is held</b>
+          <b className="block text-[15px] font-semibold text-ink">{dayHeld ? 'First payment · your date is held' : 'First payment recorded'}</b>
           {acked
             ? `Confirmed by ${vendorName} on ${fmtDate(depositAcknowledgedAt)}.`
             : declined
@@ -449,6 +468,11 @@ export function DepositReservation({
       {/* STEP 1 · PAY THEM — the supplier's own destinations, first in the
           reading order, only while a deposit is still owed. The disclosure
           rides inside VendorDirectPay (always-on line + the sheet's locked copy). */}
+      {readOnly && payDue ? (
+        <p role="note" className="text-sn-md leading-snug text-[color:var(--m-slate-2)]">
+          {ONLY_A_HOST_PAYS}
+        </p>
+      ) : null}
       {payDue && !readOnly ? (
         <div className="space-y-2 pt-1">
           {ownWaysShown ? (

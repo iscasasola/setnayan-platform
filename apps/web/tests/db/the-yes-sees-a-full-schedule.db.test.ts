@@ -258,3 +258,33 @@ test('6 · only the asked shop (or admin) may ask; anon cannot execute', async (
   );
   assert.equal(anon.rows[0]!.ok, false);
 });
+
+test('7 · who may answer the ask reads its day: the shop, and the member the card is assigned to', async () => {
+  const day = '2027-12-20';
+  const taken = await ask('Booked first', day, { status: 'deposit_paid' });
+  await seat(F.crew, taken.row, taken.ev, day);
+  await seat(F.hall, taken.row, taken.ev, day);
+  await db.query(`INSERT INTO public.vendor_service_halls (vendor_service_id, pool_id, vendor_profile_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [F.card, F.hall, F.shop]);
+  const a = await ask('Asked second', day);
+  const mk = async (label: string, card: string | null) => {
+    const uid = await mkUser(label, 'vendor');
+    const m = await db.query<{ id: string }>(
+      `INSERT INTO public.vendor_team_members (vendor_profile_id, user_id, role, duty) VALUES ($1, $2, 'viewer', 'account_manager') RETURNING vendor_team_member_id AS id`,
+      [F.shop, uid],
+    );
+    if (card) await db.query(`INSERT INTO public.vendor_service_agents (vendor_service_id, vendor_team_member_id) VALUES ($1, $2)`, [card, m.rows[0]!.id]);
+    return uid;
+  };
+  const halls = async (uid: string) =>
+    asUser(uid, async () => (await db.query<{ r: { status: string; taken?: string[] } }>(`SELECT public.vendor_card_halls_on($1) AS r`, [a.row])).rows[0]!.r);
+  const assigned = await mk('assigned', F.card);
+  for (const uid of [F.supplier, assigned]) {
+    const h = await halls(uid);
+    assert.deepEqual([h.status, h.taken?.length], ['hall_taken', 1]);
+    assert.equal((await schedulesOn(a.row, [F.crew], uid)).status, 'schedule_full');
+  }
+  for (const uid of [await mk('unassigned', null), F.stranger]) {
+    assert.deepEqual(await halls(uid), { status: 'not_authorized' });
+    assert.deepEqual(await schedulesOn(a.row, [F.crew], uid), { status: 'not_authorized' });
+  }
+});

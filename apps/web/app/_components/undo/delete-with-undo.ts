@@ -54,6 +54,7 @@ export function deleteWithUndo({
   restore,
   commit,
   failed = 'Couldn’t delete that. It’s back — try again.',
+  sayWhy = false,
   windowMs = UNDO_WINDOW_MS,
 }: {
   label: string;
@@ -61,6 +62,8 @@ export function deleteWithUndo({
   restore: () => void;
   commit: () => Promise<CommitResult> | CommitResult;
   failed?: string;
+  /** The action answers a refusal in words written for the screen: say those, not the general line. */
+  sayWhy?: boolean;
   windowMs?: number;
 }): { flush: () => Promise<void> } {
   listen();
@@ -76,9 +79,10 @@ export function deleteWithUndo({
       pending.delete(entry);
       try {
         const r = await commit();
-        if (refusalOf(r)) {
+        const why = refusalOf(r);
+        if (why) {
           restore();
-          guestToast.error(failed);
+          guestToast.error(sayWhy && why !== 'refused' ? why : failed);
         }
       } catch {
         restore();

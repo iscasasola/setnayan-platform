@@ -13,7 +13,6 @@ import { wholePesosText } from './read-pesos';
 
 /** Files still on their own reader, each with its reason. A new one is a new fault. */
 const LEFT: Record<string, string> = {
-  'app/vendor-dashboard/packages/_components/package-editor.tsx': 'moves next, after the change open on it',
   'app/admin/app-performance/_components/fx.tsx': 'a figure we print, counted up on screen; nobody types it',
   'lib/service-card-snapshot.ts': 'reads what the amount rows posted, for a preview',
   'lib/canvas-form-snapshot.ts': 'reads what the amount rows posted, for a preview',
@@ -75,6 +74,14 @@ test('a form never goes out around a refused amount: not with Enter, not with th
     const code = readFileSync(f, 'utf8');
     if (code.includes('<PesosInput')) assert.doesNotMatch(code, /\bnoValidate\b/, f);
   }
+});
+
+test('the bundle maker reads its amounts through the shared box, and Save sends nothing around a refused one', () => {
+  const src = stripComments(readFileSync('app/vendor-dashboard/packages/_components/package-editor.tsx', 'utf8'));
+  assert.equal(src.match(/<PesosInput\b/g)?.length, 5);
+  assert.doesNotMatch(src, /inputMode="(?:decimal|numeric)"/);
+  const save = src.slice(src.indexOf('const save = () => {'), src.indexOf('await savePackage('));
+  assert.match(save, /box\.validity\.customError\);\s*if \(unread\) \{\s*unread\.checkValidity\(\);\s*return;/);
 });
 
 test('the tour’s Done keeps the sheet open when the box refuses its amount, and closes it otherwise', () => {

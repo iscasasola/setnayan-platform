@@ -17,7 +17,7 @@ import {
   type CheckDateEvent,
 } from '@/lib/check-a-date';
 import { startServiceInquiry } from '@/app/v/[slug]/inquiry-actions';
-import { INQUIRY_NOT_SENT, inquireSendOutcome } from '@/lib/shop-inquire';
+import { INQUIRY_NOT_SENT, inquireSendOutcome, LIST_NOT_CHECKED } from '@/lib/shop-inquire';
 import { SeatMonths } from './seat-months';
 import { dayShines } from '@/lib/hot-date';
 
@@ -107,7 +107,7 @@ export function CheckADateCalendar({
   const [note, setNote] = useState<string | null>(null);
   // 📨 The note is a failure (the ask did not land) — drawn in the danger colour.
   const [noteFailed, setNoteFailed] = useState(false);
-  const [sent, setSent] = useState<{ eventId: string; threadId: string; posted: boolean } | null>(null);
+  const [sent, setSent] = useState<{ eventId: string; threadId: string; posted: boolean; listUnread?: true } | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const state = day ? checkDateStateOf(day, { notBookable: closed, today, to }) : null;
@@ -175,7 +175,7 @@ export function CheckADateCalendar({
       // delivery is the Sent step; anything else comes back here with the reason.
       const outcome = inquireSendOutcome(res, 'Sign in to send this — your date and services are kept.');
       if (outcome.sent) {
-        setSent({ eventId: outcome.eventId, threadId: outcome.threadId, posted: outcome.posted });
+        setSent({ eventId: outcome.eventId, threadId: outcome.threadId, posted: outcome.posted, listUnread: outcome.listUnread });
         setStep('sent');
         return;
       }
@@ -218,7 +218,7 @@ export function CheckADateCalendar({
 
   // 📨 "Sent" only when a message posted; a chat already under way with nothing new says where the picks went.
   const sentLine =
-    sent?.posted === false ? `You already have a chat with ${shop.name}. Your picks were added to it.` : `${shop.name} will reply in your chat.`;
+    sent?.posted === false ? `You already have a chat with ${shop.name}. Your picks were added to it.` : `${shop.name} will reply in your chat.${sent?.listUnread ? ` ${LIST_NOT_CHECKED}` : ''}`;
 
   const eventWord = (e: CheckDateEvent) => `${e.name}${e.typeLabel ? ` · ${e.typeLabel}` : ''}`;
   const createHref = day

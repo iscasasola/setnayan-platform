@@ -34,6 +34,8 @@ import {
 import { datePickClash } from '@/lib/date-clash.server';
 import type { DateClash } from '@/lib/date-fits-booked';
 import { clashStillOpen, dateApplyClearance, afterDateApplied } from '@/lib/date-change.server';
+import { knownEventDay } from '@/lib/event-date-words';
+import { holdPickedDay } from '@/lib/picked-day-seats.server';
 import { moveScheduleWithDate } from '@/lib/ceremony-time.server';
 import { exactDayOf } from '@/lib/schedule-datetime-local';
 import { revalidateGuestSite } from '@/lib/revalidate-site';
@@ -269,14 +271,21 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
     return { ok: false, error: error ? DATE_NOT_SAVED : 'Only the couple can change the date.' };
   }
 
-  // The date moved over booked suppliers — close the request, tell each one (Q8: a notice, no decision).
-  if (confirmed > 0 && eventDate && eventDate !== prior.date) {
-    await afterDateApplied({ supabase, eventId, next: { date: eventDate, precision: newPrecision }, requestId });
+  // 📅 A day picked after a month takes its seat in each booked shop's schedules (`holdPickedDay`).
+  const pickedDay = exactDayOf(eventDate, newPrecision);
+  const notHeld = pickedDay && pickedDay !== exactDayOf(prior.date, prior.precision) ? await holdPickedDay(eventId) : [];
+
+  // The date moved over booked suppliers — close the request, tell each one (Q8: a notice, no decision). "July 2027"
+  // turned into July 1, 2027 is a move too: the stored date stays, what is known of it does not. That change is not
+  // governed, so nobody was counted above; with no booked supplier nobody is told.
+  const sameDateNowKnown = eventDate === prior.date && knownEventDay(eventDate, newPrecision) !== knownEventDay(prior.date, String(prior.precision ?? 'day'));
+  if (eventDate && ((confirmed > 0 && eventDate !== prior.date) || sameDateNowKnown || notHeld.length > 0)) {
+    await afterDateApplied({ supabase, eventId, next: { date: eventDate, precision: newPrecision }, requestId, notHeld });
   }
 
   // 🕒 The whole Schedule follows the day (owner 2026-10-04). The date is already saved, so a Schedule that stayed
   // behind is said beside it — never a reason to call the date unsaved.
-  let note: string | undefined;
+  const notes = notHeld.map((n) => n.named);
   const shifted = await moveScheduleWithDate({
     supabase,
     eventId,
@@ -285,12 +294,12 @@ export async function updateEventDate(formData: FormData): Promise<EventDateSave
   });
   if (!shifted.ok) {
     console.error('[event-date] the schedule did not follow the date:', shifted.error);
-    note = 'Your new date is saved, but your Schedule stayed on the old day. Open your Schedule to move it.';
+    notes.push('Your new date is saved, but your Schedule stayed on the old day. Open your Schedule to move it.');
   }
 
   revalidatePath(`/dashboard/${eventId}`, 'layout');
   revalidateGuestSite(priorRow.slug as string | null | undefined);
-  return note ? { ok: true, date: eventDate, precision: newPrecision, note } : { ok: true, date: eventDate, precision: newPrecision };
+  return notes.length > 0 ? { ok: true, date: eventDate, precision: newPrecision, note: notes.join(' ') } : { ok: true, date: eventDate, precision: newPrecision };
 }
 
 /**

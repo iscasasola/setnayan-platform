@@ -173,6 +173,11 @@ export async function buildScheduleMatrix(
      * as it always has.
      */
     truth?: (columns: readonly string[], profileIds: readonly string[]) => Promise<ReadonlyMap<string, CalendarTruth> | null>;
+    /**
+     * The booked lines the seat gate would refuse, per column (`lib/date-clash.server.ts`), keyed by the pick's `key`.
+     * With it the calendars are not read a second way.
+     */
+    refusedLines?: (columns: readonly string[]) => Promise<ReadonlyMap<string, ReadonlySet<string>>>;
   } = {},
 ): Promise<ScheduleMatrix> {
   const { admin, eventDate, precision, picks } = args;
@@ -192,8 +197,9 @@ export async function buildScheduleMatrix(
   const profileIds = [...new Set(marketplacePicks.map((p) => p.marketplaceVendorId as string))];
   const truth = opts.truth && profileIds.length ? await opts.truth(columns, profileIds) : null;
   if (opts.truth && profileIds.length && !truth) throw new Error('The suppliers’ calendars could not be read.');
+  const refusedLines = opts.refusedLines ? await opts.refusedLines(columns) : null;
   const availByProfile =
-    truth || !profileIds.length
+    truth || refusedLines || !profileIds.length
       ? new Map<string, Set<string>>()
       : await getBatchVendorAvailableDays(admin, profileIds, window.start, window.end, opts);
 
@@ -214,6 +220,8 @@ export async function buildScheduleMatrix(
         let state: MatrixVendorState;
         if (!p.marketplaceVendorId) {
           state = 'unknown';
+        } else if (refusedLines) {
+          state = refusedLines.get(p.key)?.has(dateKey) ? 'booked' : 'open';
         } else if (truth) {
           const fit = dateFitOf(truth.get(p.marketplaceVendorId), dateKey);
           state = fit === 'booked' ? 'booked' : fit === 'free' ? 'open' : 'unknown';

@@ -2,6 +2,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { NotYourClient } from '../_components/not-your-client';
 import { NOT_YOUR_CLIENT, partReadOutcome } from '@/lib/vendor-part-read';
 import { readTheirEventName } from '@/app/vendor-dashboard/_components/set-two/their-event-line';
 import { ChallengePhotosBody, type ChallengeTile } from './challenge-photos-body';
@@ -62,8 +63,8 @@ export default async function VendorChallengePhotosPage({
     logQueryError('VendorChallengePhotos.brief', briefErr!, { eventId }, 'graceful_degrade');
     return <ChallengePhotosBody eventId={eventId} eventName={eventName} sections={null} />;
   }
-  // Somebody else's client: the client page says so, and who can open it.
-  if (briefErr?.message === NOT_YOUR_CLIENT) redirect(`/vendor-dashboard/clients/${eventId}`);
+  // Somebody else's client: said here as on the client's page, with who can open it.
+  if (briefErr?.message === NOT_YOUR_CLIENT) return <NotYourClient eventId={eventId} vendorProfileId={profile.vendor_profile_id} />;
   if (briefRead === 'gate') redirect(routes.vendorDashboard.customersList());
 
   // C-4: null = REFUSED (or thrown) — said, never "No shared photos yet".

@@ -70,7 +70,13 @@ test('a line of a booked package asks for no price, and none is saved on it', ()
   assert.equal(pricedInPackageWords({ packageName: 'Garden table', main: null }), 'Its price is in Garden table, on the package’s main line.');
   assert.match(src('app', 'dashboard', '[eventId]', 'vendors', '[vendorId]', 'workspace', 'page.tsx'), /paymentModeSection = paidOnMainLine \|\| \(!showManualCosting && !packagePrice\) \? quoteCostingSection/);
   const save = src('app', 'dashboard', '[eventId]', 'vendors', 'actions.ts');
-  assert.match(save, /if \(by === null\) throw new Error\([^)]*nothing was saved/);
+  // A package that could not be read: the function leaves, by an answer or a throw, before it writes anything.
+  const costs = save.slice(save.indexOf('export async function updateVendorCosts('));
+  const read = costs.indexOf('const by = await readPackagePrice(');
+  const leaves = costs.search(/if \(by === null\) (?:return \{ status: 'error',|throw new Error\()[^;]*nothing was saved/);
+  const writes = costs.search(/\.(?:update|insert|upsert|delete|rpc)\(/);
+  assert.ok(read > 0 && writes > 0, 'the read or the write of the costs was not found');
+  assert.ok(leaves > read && leaves < writes, 'an unread package no longer stops the save before the first write');
   assert.match(save, /if \(by !== 'none'\) quoteSettlesPrice = by === 'covered';/);
 });
 

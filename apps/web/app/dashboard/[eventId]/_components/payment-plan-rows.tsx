@@ -60,7 +60,9 @@ import {
   rowsFromRules,
   type DatedRow,
   type PlanDates,
+  rowWaits,
 } from '@/lib/record-card-plan';
+import { DATES_SHOW_ONCE_CHOSEN } from '@/lib/payment-day-waits';
 import { replotAmounts } from '@/lib/plan-replot';
 import { keepPesoTyping } from '@/lib/peso-as-you-type';
 import { PESOS_UNCLEAR } from '@/lib/read-pesos';
@@ -485,7 +487,9 @@ function DatedPlanRows({
                 </span>
               </div>
               {planPesosUnclear(r.amount) ? <p role="alert" className="mt-1 text-xs text-warn-800">{PESOS_UNCLEAR}</p> : null}
-              {r.dueIso === '' && !r.settled ? (
+              {rowWaits(r, dates) ? (
+                <p className="mt-1 text-xs text-ink/70" data-plan-waits="">{rowWaits(r, dates)}</p>
+              ) : r.dueIso === '' && !r.settled ? (
                 <p className="mt-1 text-xs text-warn-800">Pick the day it is due.</p>
               ) : unreachable ? (
                 <p className="mt-1 text-xs text-warn-800">
@@ -496,6 +500,7 @@ function DatedPlanRows({
           );
         })}
       </ul>
+      {rows.some((r) => !r.settled && rowWaits(r, dates)) ? <p className="text-xs text-ink/70" data-dates-wait="">{DATES_SHOW_ONCE_CHOSEN}</p> : null}
 
       {rows.length < MAX_ROWS ? (
         <ActionButton tone="neutral" icon={Plus} label="Add a payment" onClick={add} disabled={disabled} />

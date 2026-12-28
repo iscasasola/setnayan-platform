@@ -1002,7 +1002,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     return readBookedMoney(paxAdmin, {
       eventId: thread.event_id,
       vendorProfileId: profile.vendor_profile_id,
-      eventDate: eventError ? null : (event?.event_date ?? null),
+      eventDate: eventError ? null : knownEventDay(event?.event_date, event?.event_date_precision),
       viewer: 'vendor',
       otherName: 'the couple',
     });
@@ -1581,7 +1581,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         ) : null}
         <ProposalMaker
           threadId={threadId}
-          eventDate={event?.event_date ? String(event.event_date).slice(0, 10) : null}
+          eventDate={knownEventDay(event?.event_date, event?.event_date_precision)}
           giftBasis={composerGiftBasis}
           feeStanding={composerFeeStanding}
           papicStanding={composerPapicStanding}
@@ -1614,7 +1614,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           }
         />
         <SendProposalCard
-          eventDate={event?.event_date ? String(event.event_date).slice(0, 10) : null}
+          eventDate={knownEventDay(event?.event_date, event?.event_date_precision)}
           todayIso={manilaTodayIsoFor(Date.now())}
           giftBasis={composerGiftBasis}
           feeStanding={composerFeeStanding}
@@ -2605,7 +2605,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // 🔎 The Private filter line names who sees the team's whispers — the same read as the box's reach line.
             privateFilterWho={await teamWhisperRead.then((t) => (t ? { who: t.filterWho, unread: t.unread } : null))}
             counterpartyLabel={coupleLabel}
-            eventDate={event?.event_date ?? null}
+            eventDate={eventDay}
             standing={threadStanding}
             decisionPayments={decisionPayments}
             decisionChangeOrders={decisionChangeOrders}

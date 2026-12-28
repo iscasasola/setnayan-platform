@@ -42,6 +42,7 @@ import {
   type InstallmentDue,
 } from './proposal-payment-schedule';
 import { replotAmounts } from './plan-replot';
+import { DATES_SHOW_ONCE_CHOSEN } from './payment-day-waits';
 
 /** The columns every reader selects — one list, so no reader drops the schedule. */
 export const ACCEPTED_QUOTE_SELECT =
@@ -85,6 +86,8 @@ export type AcceptedQuoteTerms = {
   totalCentavos: number;
   lines: QuoteLine[];
   schedule: QuoteScheduleRow[];
+  /** Said once when a payment waits for the event's day (`paymentWaits`); null otherwise. */
+  datesWait: string | null;
   /** The requested first payment — the minimum a deposit may be. null = none requested. */
   firstPaymentCentavos: number | null;
 };
@@ -170,6 +173,11 @@ export function passedPlanDaysLine(
   return `The plan has a payment due ${days}. ${days.includes(' and ') ? 'Those days have' : 'That day has'} already passed.`;
 }
 
+/** Counted from the event's day, and that day is not chosen: it has a rule and no date, so it is never due or late. */
+export function paymentWaits(row: { due: InstallmentDue; dueOnISO: string | null }): boolean {
+  return row.due !== 'on_lock' && row.dueOnISO === null;
+}
+
 /** The calendar date an installment falls due, when the event date is known. */
 export function installmentDueOn(
   due: InstallmentDue,
@@ -238,6 +246,7 @@ export function acceptedQuoteTerms(
   }
 
   return {
+    datesWait: schedule.some(paymentWaits) ? DATES_SHOW_ONCE_CHOSEN : null,
     publicId: accepted.public_id ?? null,
     title: accepted.title?.trim() || null,
     totalCentavos: Math.max(0, int(accepted.total_centavos)),
@@ -595,7 +604,8 @@ export function withAgreedDueDates(terms: AcceptedQuoteTerms, plan: AgreedPlanDa
     // "14 days before the event" is no longer true of this day: the day alone is said.
     return { ...r, dueText: words, dueOn: words, dueOnISO: day };
   });
-  return { ...terms, schedule };
+  // A payment the plan has dated waits for nothing; one with no day yet keeps its rule and the reason.
+  return { ...terms, schedule, datesWait: schedule.some(paymentWaits) ? terms.datesWait : null };
 }
 
 export type NextQuoteInstallment = {
@@ -606,6 +616,8 @@ export type NextQuoteInstallment = {
   dueOn: string | null;
   /** 'YYYY-MM-DD' for comparison against `manilaToday()`; null = on lock / unknown. */
   dueOnISO: string | null;
+  /** `paymentWaits`: its day is not known, so it is not due yet. */
+  waits: boolean;
   isFirstPayment: boolean;
 };
 
@@ -668,6 +680,7 @@ export function nextQuoteInstallment(
         dueText: row.dueText,
         dueOn: row.dueOn,
         dueOnISO: row.dueOnISO,
+        waits: paymentWaits(row),
         isFirstPayment: row.isFirstPayment,
       };
     }
@@ -704,7 +717,7 @@ export type InstallmentDueState = 'due_now' | 'not_due_yet' | 'overdue';
 
 /**
  * Is this installment due yet? Both arguments are 'YYYY-MM-DD' in Manila.
- *   • `dueOnISO` null — an on-lock installment, or no event date on file.
+ *   • `dueOnISO` null — an on-lock installment. (One that waits for the event's day never reaches this: `paymentWaits`.)
  *     Nothing says it is in the future, so it is due now (today's behaviour).
  *   • `today` null — the clock could not be read. Due now, for the same
  *     reason: a payment door is never HIDDEN on a date we cannot establish.
@@ -794,6 +807,8 @@ export type MoneyStep =
       amountCentavos: number | null;
       firstConfirmed: boolean;
       dueOn: string | null;
+      /** Its rule in words, said when there is no date yet. */
+      dueText?: string;
       dueOnISO: string | null;
     }
   | { kind: 'paid_in_full'; paidCentavos: number };
@@ -818,7 +833,7 @@ function laterStep(
 ): MoneyStep {
   const next = nextQuoteInstallment(terms, paidCentavos);
   if (next) {
-    const state = installmentDueState(next.dueOnISO, today);
+    const state = next.waits ? 'not_due_yet' : installmentDueState(next.dueOnISO, today);
     if (state === 'not_due_yet') {
       return {
         kind: 'installment_not_due_yet',
@@ -828,6 +843,7 @@ function laterStep(
         amountCentavos: next.amountCentavos,
         firstConfirmed,
         dueOn: next.dueOn,
+        dueText: next.dueText,
         dueOnISO: next.dueOnISO,
       };
     }
@@ -978,7 +994,8 @@ export function moneyStepLine(
       // NOTHING IS OWED TODAY. The next date is still named, so the couple can
       // see what is coming — but no due-now call to action rides beside it.
       const amt3 = step.amountCentavos === null ? '' : ` ${pesoFromCentavos(step.amountCentavos)}`;
-      const when = step.dueOn ? ` due ${step.dueOn}` : '';
+      const by = step.dueOn ?? step.dueText;
+      const when = by ? ` due ${by}` : '';
       return couple
         ? `Nothing due now · ${step.installmentLabel}${amt3}${when}`
         : `Nothing due from the couple now · ${step.installmentLabel}${amt3}${when}`;

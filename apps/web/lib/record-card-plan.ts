@@ -21,6 +21,7 @@
  */
 
 import { pctToBps, pctOfTotalPhp, shiftIsoDate } from '@/lib/vendor-service-payment-schedules';
+import { beforeEventWords } from '@/lib/payment-day-waits';
 import { planAmountNumber, planPesosNumber, type EditablePlanRow } from '@/lib/self-added-payment-plan';
 
 export type PlanDates = {
@@ -28,6 +29,8 @@ export type PlanDates = {
   lockIso: string;
   /** The event date, or null while it is not fixed. */
   eventIso: string | null;
+  /** Only a month (or year) is known: "before the event" is kept as a rule and gets its date with the day. */
+  dayToCome?: boolean;
 };
 
 /** One row of the card. `rule` is the stored rule it opened with (null for a row added on the card). */
@@ -64,6 +67,12 @@ export function ruleDueIso(anchor: '' | 'on_lock' | 'before_event', days: string
   if (anchor === 'on_lock') return shiftIsoDate(dates.lockIso, d) ?? '';
   if (anchor === 'before_event' && dates.eventIso) return shiftIsoDate(dates.eventIso, -d) ?? '';
   return '';
+}
+
+/** "30 days before the event" for a row that waits for the event's day; null for every other row. */
+export function rowWaits(row: Pick<DatedRow, 'dueIso' | 'rule'>, dates: PlanDates): string | null {
+  if (dates.dayToCome !== true || dates.eventIso || row.dueIso !== '' || row.rule?.anchor !== 'before_event') return null;
+  return beforeEventWords(Number(row.rule.days));
 }
 
 /** The pesos a stored rule comes to at `totalPhp` — null for a percent with no price yet. */

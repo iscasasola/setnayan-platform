@@ -143,12 +143,13 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // ⚠ ADD A NEW READ AS ANOTHER STARTED PROMISE, NOT AS ANOTHER `await` IN THIS
   // RUN — one stray `await` puts a full database trip back in front of the page.
 
+  // The CHOSEN day only: a payment "30 days before the event" has no date while only a month is known.
   // Event date bounds the meeting-request picker (today → day before the event).
   const eventDateRead = (async () => {
-    const { data: eventRow, error: eventRowError } = await eventRowOnce(supabase, eventId, 'event_date', () =>
+    const { data: eventRow, error: eventRowError } = await eventRowOnce(supabase, eventId, 'event_date, event_date_precision', () =>
       supabase
       .from('events')
-      .select('event_date')
+      .select('event_date, event_date_precision')
       .eq('event_id', eventId)
       .maybeSingle());
     if (eventRowError) {
@@ -159,7 +160,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         'graceful_degrade',
       );
     }
-    return (eventRow as { event_date?: string | null } | null)?.event_date ?? null;
+    const row = eventRow as { event_date?: string | null; event_date_precision?: string | null } | null;
+    return knownEventDay(row?.event_date, row?.event_date_precision);
   })();
 
   // 🗂 The chat-files rule (C2) counts from the event's LAST day and only from a real day — its precision and end.

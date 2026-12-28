@@ -7,7 +7,7 @@ import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { NotYourClient } from './_components/not-your-client';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { knownEventDate } from '@/lib/event-date-words';
+import { knownEventDate, knownEventDay } from '@/lib/event-date-words';
 import { dayMonth, partDateWords, weekdayDateWithYear } from '@/lib/format-date';
 import { bookingFeeAttribution, SETNAYAN_SAVE_SOURCES, SUPPLIER_BROUGHT_SOURCES } from '@/lib/booking-fee-gate';
 import { customerLandingHref } from '../../customers/anchors';
@@ -1125,7 +1125,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // (`acceptedQuoteTerms`), plus the couple's recorded deposit row from the
   // payment log (the one deposit reader, `recordedDepositPhp`). A refused
   // ledger read leaves the amount unknown ("an amount"), never ₱0.
-  const acceptedTerms = acceptedQuoteTerms(proposals, brief.event.event_date);
+  // 📅 Dated from the day the hosts CHOSE; with only a month (or the read refused) each payment says its rule instead.
+  const payDay = myScheduleFacts[0].error ? null : knownEventDay(brief.event.event_date ?? null, (myScheduleFacts[0].data as { event_date_precision?: string | null } | null)?.event_date_precision);
+  const acceptedTerms = acceptedQuoteTerms(proposals, payDay);
 
   /* ⚡ THE TAIL LEAVES TOGETHER (speed pass 2026-11-14). Every read started below needs only what the first batch
      already answered (the booking row, the brief, the profile) — they used to run one after another, each waiting for
@@ -1187,7 +1189,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const supplierMoneyP = acceptedTerms || isBooked ? startRead(readBookedMoney(admin, {
           eventId,
           vendorProfileId: profile.vendor_profile_id,
-          eventDate: brief.event.event_date,
+          eventDate: payDay,
           viewer: 'vendor',
           otherName: 'the couple',
         })) : null;
@@ -1365,15 +1367,17 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       : null;
   const supplierPaymentHistory = supplierMoney?.history ?? null;
   const agreedNowPhp = supplierPaymentHistory?.state === 'rows' && supplierPaymentHistory.totalCentavos !== null ? supplierPaymentHistory.totalCentavos / 100 : null;
+  const datedTerms = acceptedTerms ? withAgreedDueDates(acceptedTerms, supplierMoney?.agreedDates ?? null) : null;
   const firstPayment =
-    !paymentsNotTracked && firstPaymentStatus && acceptedTerms && firstPaymentSentenceText
+    !paymentsNotTracked && firstPaymentStatus && datedTerms && firstPaymentSentenceText
       ? {
           sentence: firstPaymentSentenceText,
           status: firstPaymentStatus,
           nextLine: supplierNextLine,
-          laterRows: withAgreedDueDates(acceptedTerms, supplierMoney?.agreedDates ?? null).schedule
+          laterRows: datedTerms.schedule
             .filter((r) => !r.isFirstPayment)
             .map((r) => ({ label: r.label, amount: pesoFromCentavos(r.amountCentavos), dueText: r.dueText })),
+          datesWait: datedTerms.datesWait,
         }
       : null;
   const contracts = (contractRows ?? []) as ContractRow[];
@@ -3524,6 +3528,8 @@ function OverviewTab(props: {
     /** The next installment from `moneyStep`, once the first is settled. */
     nextLine: string | null;
     laterRows: { label: string; amount: string; dueText: string }[];
+    /** Said once when a payment waits for the event's day. */
+    datesWait: string | null;
   } | null;
   /**
    * WHAT THE COUPLE HAS ALREADY PAID — `readBookedMoney().history`, the same
@@ -3934,6 +3940,7 @@ function OverviewTab(props: {
               ))}
             </ul>
           ) : null}
+          {firstPayment.datesWait ? <p className="mt-1 text-xs text-ink/60" data-dates-wait="">{firstPayment.datesWait}</p> : null}
             </>
           ) : null}
           {/* WHAT THEY HAVE ALREADY PAID — the supplier's end of the couple's

@@ -34,6 +34,7 @@
 
 import { PESOS_UNCLEAR, boxPesos, plainPesos, readPesos } from '@/lib/read-pesos';
 import { formatPhp } from '@/lib/php';
+import { waitingDueWords } from '@/lib/payment-day-waits';
 import {
   MAX_SCHEDULE_ITEMS,
   computePlanInstances,
@@ -248,8 +249,10 @@ export function buildCouplePaymentPlan(opts: {
   /** The day the couple clicked Lock — or, before they have, today (see
    *  `onLockAnchorIso`). Anchors `on_lock`. */
   lockDateIso: string;
-  /** ISO event date, or null. Anchors `before_event`. */
+  /** The day the hosts chose, or null. Anchors `before_event`. */
   eventDateIso: string | null;
+  /** A month is known and its day is still to be chosen: "before the event" is kept as a rule until then. */
+  dayWillBeChosen?: boolean;
 }): CouplePlanResult {
   // Each row keeps its own seq (`assignPlanSeqs`), and the plan is ordered by it — `computePlanInstances` sorts by
   // seq, so ordering the rows the same way keeps "position i of the instances is row i" true below.
@@ -289,7 +292,7 @@ export function buildCouplePaymentPlan(opts: {
   // A `before_event` row cannot resolve without an event date. Letting it
   // through would store a due_date of null — a payment with no day, in a plan
   // whose whole purpose is days.
-  const undated = instances.find((i) => i.due_date == null);
+  const undated = instances.find((i) => i.due_date == null && !(opts.dayWillBeChosen && waitingDueWords(i)));
   if (undated) {
     return {
       ok: false,
@@ -371,6 +374,11 @@ export function planInstancesToRows(
     const rule = seeded?.find((d) => d.seq === i.seq) ?? null;
     if (rule && rule.due_anchor) {
       return [{ label, kind: 'percent', value: String((rule.percent_bps ?? 0) / 100), anchor: rule.due_anchor, days: String(rule.due_offset_days ?? 0) }];
+    }
+    // A payment that still waits for the event's day carries its rule beside its empty date: it opens as that rule.
+    if (waitingDueWords(i) !== null) {
+      const percent = i.amount_kind === 'percent' && typeof i.percent_bps === 'number' && i.percent_bps > 0;
+      return [{ label, kind: percent ? 'percent' : 'fixed', value: percent ? String(i.percent_bps! / 100) : i.amount_php == null ? '' : String(i.amount_php), anchor: 'before_event', days: String(i.due_offset_days ?? 0) }];
     }
     // A legacy PERCENT instance keeps its percent (it carries `percent_bps`), so
     // the share still follows the price; its day is the one thing unknown.

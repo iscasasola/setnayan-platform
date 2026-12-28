@@ -164,6 +164,11 @@ export function PaySheet({
                   ))}
                 </ol>
               ) : null}
+              {state.data.quoteSchedule && state.data.datesWait ? (
+                <p className="text-sn-sm text-ink/60" data-dates-wait="">
+                  {state.data.datesWait}
+                </p>
+              ) : null}
             </section>
             )}
 

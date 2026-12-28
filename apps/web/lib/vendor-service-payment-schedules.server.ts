@@ -22,6 +22,9 @@ import {
   type PolicySnapshot,
 } from '@/lib/vendor-service-payment-schedules';
 import { readStayedDueDates } from '@/lib/plan-date-moved.server';
+import { waitingDueWords } from '@/lib/payment-day-waits';
+import { dayIsChosenAndADateWaits, fillPaymentDatesFromTheDay } from '@/lib/payment-day-waits.server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 import { readLinePayments } from '@/lib/package-line-payments';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
@@ -124,6 +127,27 @@ export async function fetchPlanForCouple(opts: {
   return (raw as PlanInstance[]).slice().sort((a, b) => a.seq - b.seq);
 }
 
+const planRowsOf = (raw: unknown): PlanInstance[] => (Array.isArray(raw) ? (raw as PlanInstance[]) : []);
+
+/**
+ * 📅 A plan whose dates still wait though the event's day is chosen: the database fills them (once) and the plan is read
+ * again. The reader has already read this very plan under its own rights. Anything refused leaves the plan as it was,
+ * and its payments say their rule.
+ */
+async function withChosenDates(client: SupabaseClient, eventId: string, eventVendorId: string, instances: PlanInstance[]): Promise<PlanInstance[]> {
+  if (!instances.some((i) => waitingDueWords(i) !== null)) return instances;
+  const { data: event, error } = await client.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle();
+  if (error) logQueryError('withChosenDates.event', error, { eventId }, 'graceful_degrade');
+  if (error || !dayIsChosenAndADateWaits(event, instances)) return instances;
+  if (!(await fillPaymentDatesFromTheDay(createAdminClient(), eventId))) return instances;
+  const again = await client.from('event_vendor_payment_plan').select('instances_json').eq('event_id', eventId).eq('event_vendor_id', eventVendorId).maybeSingle();
+  if (again.error || !again.data) {
+    if (again.error) logQueryError('withChosenDates.plan', again.error, { eventId }, 'graceful_degrade');
+    return instances;
+  }
+  return planRowsOf((again.data as { instances_json: unknown }).instances_json);
+}
+
 /**
  * The full per-booking PLAN PROGRESS for the couple's stepper (Phase 2 PR-D):
  * the frozen installments folded with the couple's logged payments (matched by
@@ -154,7 +178,7 @@ export async function fetchPlanProgressForCouple(opts: {
   if (!planRow) return { steps: null, clearedAt: null, readComplete: !planError };
 
   const raw = (planRow as { instances_json: unknown }).instances_json;
-  const instances: PlanInstance[] = Array.isArray(raw) ? (raw as PlanInstance[]) : [];
+  const instances: PlanInstance[] = await withChosenDates(authedClient, eventId, eventVendorId, planRowsOf(raw));
   const clearedAt = (planRow as { cleared_at: string | null }).cleared_at ?? null;
   const isDefaultSeeded =
     (planRow as { is_default_seeded: boolean | null }).is_default_seeded ?? false;
@@ -315,10 +339,10 @@ export async function readPlanProgressForVendor(opts: {
     ackByVendor.set(a.event_vendor_id, a.acknowledged_at);
   }
 
-  const rows = planRows.map((plan) => {
-    const instances: PlanInstance[] = Array.isArray(plan.instances_json)
-      ? (plan.instances_json as PlanInstance[])
-      : [];
+  const dated: PlanInstance[][] = [];
+  for (const plan of planRows) dated.push(await withChosenDates(adminClient, eventId, plan.event_vendor_id, planRowsOf(plan.instances_json)));
+  const rows = planRows.map((plan, i) => {
+    const instances = dated[i]!;
     return {
       eventVendorId: plan.event_vendor_id,
       vendorLabel: nameByVendor.get(plan.event_vendor_id)?.trim() || 'this booking',

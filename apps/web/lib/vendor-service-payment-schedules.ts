@@ -256,6 +256,9 @@ export type PlanInstance = {
   /** Retained from the template so a null amount can resolve later. */
   amount_kind: AmountKind;
   percent_bps: number | null;
+  /** The rule of a payment whose day waits for the event's day, beside its empty `due_date` (lib/payment-day-waits.ts). */
+  due_anchor?: 'before_event';
+  due_offset_days?: number;
 };
 
 /** Add `days` to an ISO date (YYYY-MM-DD) in UTC; returns ISO date. */
@@ -278,6 +281,7 @@ export function shiftIsoDate(isoDate: string, days: number): string | null {
  *   due_date: on_lock      → lockDateIso + due_offset_days
  *             before_event  → eventDateIso - due_offset_days
  *             (no anchor / no eventDateIso when before_event) → null.
+ *   A before_event row without a date keeps its rule, so the date can be written once the day is chosen.
  *
  * Pure + total — never throws on missing inputs (lock must not crash).
  */
@@ -286,7 +290,7 @@ export function computePlanInstances(opts: {
   totalCostPhp: number | null;
   /** ISO date the booking locked (YYYY-MM-DD) — anchors on_lock installments. */
   lockDateIso: string;
-  /** ISO event date (YYYY-MM-DD) or null — anchors before_event installments. */
+  /** The day the hosts CHOSE (`knownEventDay`, YYYY-MM-DD) or null — anchors before_event installments. */
   eventDateIso: string | null;
 }): PlanInstance[] {
   const { scheduleRows, totalCostPhp, lockDateIso, eventDateIso } = opts;
@@ -317,6 +321,7 @@ export function computePlanInstances(opts: {
         due_date: dueDate,
         amount_kind: row.amount_kind,
         percent_bps: row.percent_bps,
+        ...(dueDate === null && row.due_anchor === 'before_event' ? { due_anchor: 'before_event' as const, due_offset_days: offset } : {}),
       };
     });
 }

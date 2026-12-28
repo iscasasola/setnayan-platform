@@ -34,6 +34,7 @@ import { mayAnswerQuotes } from '@/lib/quote-answer-right';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readBookedMoney } from '@/lib/booked-money-step.server';
 import { readPublishedMethodsForCouple } from '@/lib/vendor-payment-methods.server';
+import { knownEventDay } from '@/lib/event-date-words';
 import { fetchPlanProgressForCouple } from '@/lib/vendor-service-payment-schedules.server';
 import { firstPaymentSentence, paymentScheduleSource, scheduleDueText } from '@/lib/accepted-quote-terms';
 import { manilaToday } from '@/lib/std-views';
@@ -67,7 +68,7 @@ export async function loadPaySheet(input: {
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId)
       .maybeSingle(),
-    supabase.from('events').select('event_date').eq('event_id', eventId).maybeSingle(),
+    supabase.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
   ]);
   if (booking.error) {
     logQueryError('loadPaySheet.booking', booking.error, { event_id: eventId }, 'graceful_degrade');
@@ -75,7 +76,8 @@ export async function loadPaySheet(input: {
   }
   if (!booking.data) return { status: 'error' };
   if (event.error) logQueryError('loadPaySheet.eventDate', event.error, { event_id: eventId }, 'graceful_degrade');
-  const eventDate = (event.data as { event_date?: string | null } | null)?.event_date ?? null;
+  const day = event.data as { event_date?: string | null; event_date_precision?: string | null } | null;
+  const eventDate = knownEventDay(day?.event_date, day?.event_date_precision);
   const own = (booking.data as { marketplace_vendor_id: string | null }).marketplace_vendor_id == null;
 
   const manualVendorId = (booking.data as { manual_vendor_id?: string | null }).manual_vendor_id ?? null;
@@ -135,6 +137,7 @@ export async function loadPaySheet(input: {
         scheduleSource === 'quote' && money.terms
           ? money.terms.schedule.map((r) => ({ label: r.label, dueText: scheduleDueText(r, manilaToday()), amountCentavos: r.amountCentavos }))
           : null,
+      datesWait: scheduleSource === 'quote' ? (money.terms?.datesWait ?? null) : null,
       depositRecordedAt: money.deposit.recordedAt,
       depositAcknowledgedAt: money.deposit.acknowledgedAt,
       dayHeld: money.deposit.dayHeld,

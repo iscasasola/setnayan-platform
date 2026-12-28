@@ -18,7 +18,8 @@
 // ==========================================================================
 
 import { manilaDay } from '@/lib/manila-clock';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
+import { ASK_FOR_A_CHANGE } from './ask-for-a-change';
 import { CheckCircle2, FilePlus2, MinusCircle, PlusCircle, XCircle } from 'lucide-react';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ActionButton, EqualRow } from '@/components/action-button';
@@ -105,6 +106,13 @@ export function ChangeOrderTrail({
   const [amount, setAmount] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const save = useSaveLoader();
+  // "Ask for a change", beside the price that stands (`ask-for-a-change.tsx`).
+  useEffect(() => {
+    if (readOnly) return;
+    const ask = () => setOpen(true);
+    window.addEventListener(ASK_FOR_A_CHANGE, ask);
+    return () => window.removeEventListener(ASK_FOR_A_CHANGE, ask);
+  }, [readOnly]);
 
   // Said while it is typed, and nothing is sent: the database would refuse the same press.
   const tooLow = kind === 'removal' ? removalRefusal(Math.round(Number(amount) * 100), floor, 'hosts') : null;

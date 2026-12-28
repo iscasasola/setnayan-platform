@@ -90,7 +90,7 @@ test('2 · a trade page shows only when the shop’s service has it — the ship
 });
 
 test('3 · Crew and the calendar file are offered only where they lead somewhere', () => {
-  assert.match(PAGE, /crewHref: isBooked \? hubHref\(eventId, 'crew'\) : null,\s*crewDay: dayMonth\(brief\.event\.event_date\),/, 'Crew is offered before booking (the Hub has no such event yet)');
+  assert.match(PAGE, /crewHref: isBooked \? hubHref\(eventId, 'crew'\) : null,\s*crewDay: dayMonth\(saidDate\),/, 'Crew is offered before booking (the Hub has no such event yet)');
   assert.match(PAGE, /calendar: feeUnlocked && allBlocks\.length > 0 \? \{ href: `\/vendor-dashboard\/clients\/\$\{eventId\}\/calendar\.ics`/, 'the calendar file is offered while it would be a 404');
   assert.ok(!clientMoreRows({ crewHref: null, calendar: null }).some((r) => ['crew', 'calendar'].includes(idOf(r))));
   // A place is a link, a file is the app's one save — never a button that does nothing.

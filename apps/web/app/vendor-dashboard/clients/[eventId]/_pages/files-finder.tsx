@@ -1,5 +1,6 @@
 'use client';
 
+import { manilaDayKey } from '@/lib/manila-clock';
 import { useState } from 'react';
 import { FileText, Folder, Image as ImageIcon, Link2, MessageSquare, PackageCheck, ChevronRight } from 'lucide-react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -128,7 +129,7 @@ function FileIcon({ f }: { f: SharedFileEntry }) {
 
 /** "14 Oct" — the house's day-month (`dayMonth`), as v113 prints a file's day. */
 function dateWord(iso: string): string {
-  return dayMonth(iso) ?? '';
+  return dayMonth(manilaDayKey(iso)) ?? '';
 }
 
 /** One file: its name, who shared it and its type, its size and day — the whole row opens it. */

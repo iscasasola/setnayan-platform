@@ -2167,7 +2167,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             }
             data="plan"
           >
-            <PaymentPlanStepper steps={planProgress.steps} clearedAt={planProgress.clearedAt} />
+            <PaymentPlanStepper steps={planProgress.steps} clearedAt={planProgress.clearedAt} stayedSeqs={planProgress.stayedSeqs} />
           </TemplateSection>
         ) : null}
 

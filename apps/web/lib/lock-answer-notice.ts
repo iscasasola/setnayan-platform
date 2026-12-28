@@ -144,7 +144,7 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
         }
       : {
           tone: 'ok',
-          text: 'You took the booking. The couple has been told, and they will send you their payment details next.',
+          text: 'You took the booking. The couple has been told. They pay you with the payment details in your shop.',
         },
   already: () => ({
     tone: 'noop',

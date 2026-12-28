@@ -1,3 +1,4 @@
+import { manilaDay, manilaDayKey } from '@/lib/manila-clock';
 import { supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -198,7 +199,7 @@ export function KeptNotesFold({ notes }: { notes: readonly KeptNote[] }) {
           {notes.map((n) => (
             <li key={n.noteId} className="border-t border-ink/10 py-3 first:border-t-0">
               <p className="whitespace-pre-wrap text-[15px] text-ink/80">{n.body}</p>
-              <p className="mt-1 text-[13px] text-[color:var(--m-slate-2)]">Written {fmtDate(n.createdAt)}</p>
+              <p className="mt-1 text-[13px] text-[color:var(--m-slate-2)]">Written {manilaDay(n.createdAt)}</p>
             </li>
           ))}
         </ul>
@@ -223,10 +224,10 @@ function OutsideCodeBlock({ c, code, nowMs }: { c: OutsideClient; code: OutsideC
   const line =
     code.state === 'linked'
       ? code.usedAt
-        ? `They scanned it ${fmtDate(code.usedAt, y)} — booked with you on Setnayan`
+        ? `They scanned it ${fmtDate(manilaDayKey(code.usedAt), y)} — booked with you on Setnayan`
         : 'They scanned it — booked with you on Setnayan'
       : code.state === 'sent'
-        ? `Made ${fmtDate(code.madeAt, y)} · waiting for them to scan`
+        ? `Made ${fmtDate(manilaDayKey(code.madeAt), y)} · waiting for them to scan`
         : 'Not on Setnayan yet';
   return (
     <div className="mt-3 border-t border-ink/10 pt-3" data-outside-code-block="">

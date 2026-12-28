@@ -42,6 +42,16 @@ export function repeatsThePanelsName(panel: string | null, title: string | null 
   return Boolean(panel && title && norm(panel) === norm(title));
 }
 
+/** A page's own title row, away when the panel around it already says that name and the row holds nothing else. */
+export function PageNameRow({ title, whole, className, children }: { title: string; whole: boolean; className?: string; children: ReactNode }) {
+  const same = repeatsThePanelsName(useContext(PanelName), title);
+  return (
+    <div className={className} data-set-two-pin="" data-page-name={same && whole ? '' : undefined}>
+      {children}
+    </div>
+  );
+}
+
 /**
  * `ToolPin`'s row. Repeating the panel's name: a row with nothing else in it is marked `data-page-name` (panel-body.css
  * keeps it for a screen reader only, back and all); a row that also holds a count or a line keeps them and loses only its

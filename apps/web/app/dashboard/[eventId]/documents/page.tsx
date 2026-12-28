@@ -43,6 +43,7 @@ import {
 } from '@/lib/orders';
 import { getEffectiveVatRatePct } from '@/lib/platform-settings';
 import { formatCount } from '@/lib/format-number';
+import { formatLongTimestamp } from '@/lib/format-date';
 
 // Iteration 0053 P4 Unit 3: per-event-type page title. Wedding → byte-identical
 // 'Your wedding documents'; non-wedding → 'Your event documents'. Converted from
@@ -395,22 +396,22 @@ function paperworkTimestampLabel(
   },
 ): string | null {
   if (status === 'received' && ts.receivedAt) {
-    return `Received ${formatLongDate(ts.receivedAt.slice(0, 10))}`;
+    return `Received ${formatLongTimestamp(ts.receivedAt)}`;
   }
   if (status === 'requested' && ts.requestedAt) {
     if (ts.expectedCompletionDate) {
-      return `Requested ${formatLongDate(ts.requestedAt.slice(0, 10))} · expected ${formatLongDate(ts.expectedCompletionDate)}`;
+      return `Requested ${formatLongTimestamp(ts.requestedAt)} · expected ${formatLongDate(ts.expectedCompletionDate)}`;
     }
-    return `Requested ${formatLongDate(ts.requestedAt.slice(0, 10))}`;
+    return `Requested ${formatLongTimestamp(ts.requestedAt)}`;
   }
   if (status === 'in_processing' && ts.requestedAt) {
     if (ts.expectedCompletionDate) {
       return `In processing · expected ${formatLongDate(ts.expectedCompletionDate)}`;
     }
-    return `Requested ${formatLongDate(ts.requestedAt.slice(0, 10))}`;
+    return `Requested ${formatLongTimestamp(ts.requestedAt)}`;
   }
   if (status === 'expired' && ts.expiresAt) {
-    return `Expired ${formatLongDate(ts.expiresAt.slice(0, 10))}`;
+    return `Expired ${formatLongTimestamp(ts.expiresAt)}`;
   }
   return null;
 }

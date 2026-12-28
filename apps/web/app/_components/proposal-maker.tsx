@@ -612,7 +612,9 @@ export function ProposalMaker({
   const [seeding, startSeed] = useTransition();
   // "Your cards": which of the shop's cards this quote is built from, which of
   // their add-ons are ticked, and what the last seed said about the event.
-  const [pickedCards, setPickedCards] = useState<Record<string, boolean>>({});
+  const [pickedCards, setPickedCards] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries((revision?.cardIds ?? []).filter((id) => cards.some((c) => c.id === id)).map((id) => [id, true])),
+  );
   const [chosenAddons, setChosenAddons] = useState<Record<number, boolean>>({});
   // The reason beside the Discount field ("Booked 3+ months ahead · −10%") — the
   // card's, applied (owner 2026-09-22). Cleared the moment the supplier types

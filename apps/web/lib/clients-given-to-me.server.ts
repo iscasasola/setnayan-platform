@@ -22,3 +22,21 @@ export async function readClientsGivenToMe(supabase: SupabaseClient, vendorProfi
   }
   return new Set(data as string[]);
 }
+
+/**
+ * Of these events of the shop, the ones that open for whoever is signed in (`client_is_open_to_me`: all of them for the
+ * owner, a manager and a seat that only looks). A database without the question yet opens them as before; an answer that
+ * did not come leaves the event out, so its name is not said.
+ */
+export async function readClientsOpenToMe(viewer: SupabaseClient, vendorProfileId: string, eventIds: readonly string[]): Promise<ReadonlySet<string>> {
+  const ids = [...new Set(eventIds)];
+  const answers = await Promise.all(ids.map((id) => viewer.rpc('client_is_open_to_me', { p_vendor_profile_id: vendorProfileId, p_event_id: id })));
+  return new Set(
+    ids.filter((id, i) => {
+      const { data, error } = answers[i]!;
+      if (error?.code === 'PGRST202') return true;
+      if (error) logQueryError('readClientsOpenToMe', error, { event_id: id }, 'graceful_degrade');
+      return data === true;
+    }),
+  );
+}

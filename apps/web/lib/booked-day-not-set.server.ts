@@ -3,14 +3,17 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BOOKED_EVENT_VENDOR_STATUSES } from './booked-status';
 import { bookedDayNotSet } from './booked-day-not-set';
+import { readClientsOpenToMe } from './clients-given-to-me.server';
 import { lastPossibleEventDay } from './event-date-words';
 import { logQueryError } from './supabase/error-detect';
+import { createClient } from './supabase/server';
 
 type EventBits = { display_name: string | null; event_date: string | null; event_date_precision: string | null };
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] : v) ?? null;
 
 /**
  * For an ask the shop is about to answer: the names of its other bookings in the ask's month whose day is not set yet.
+ * A client that doesn't open for whoever is reading keeps its place without its name.
  * Null when it could not be read (logged); the line is then left out and the yes stands as it did.
  *
  * MUST be called with the service-role client, after the page proved the caller owns this shop.
@@ -52,5 +55,8 @@ export async function readBookedDayNotSetForAsk(
     const e = one(b.events);
     return e ? [{ event_id: b.event_id, status: b.status, ...e }] : [];
   });
-  return bookedDayNotSet(rows).map((b) => b.name);
+  if (rows.length === 0) return [];
+  // Whose names are said is the reader's own question, so it is asked with their session.
+  const open = await readClientsOpenToMe(await createClient(), args.vendorProfileId, rows.map((r) => r.event_id));
+  return bookedDayNotSet(rows, open).map((b) => b.name);
 }

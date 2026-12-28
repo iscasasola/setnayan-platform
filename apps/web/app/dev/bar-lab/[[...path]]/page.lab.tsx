@@ -293,8 +293,8 @@ export default async function BarLab({
     const floor = sp.floor === '1';
     const papicFacts = { live: true, early: floor };
     const cameraDates = floor
-      ? { eventDate: '2027-08-31', windowStart: null, windowEnd: null }
-      : { eventDate: '2026-12-18', windowStart: '2026-09-23T00:00:00+08:00', windowEnd: '2026-12-19T11:59:00+08:00' };
+      ? { eventDate: '2027-08-31', eventDatePrecision: 'day', eventEndDate: null, windowStart: null, windowEnd: null }
+      : { eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null, windowStart: '2026-09-23T00:00:00+08:00', windowEnd: '2026-12-19T11:59:00+08:00' };
     const LAB_NOW = Date.parse('2026-11-20T10:00:00+08:00');
     const cameras = papicGuestCamerasLines(papicFacts, cameraDates, LAB_NOW);
     const papicLeft = sp.pot === 'x' ? null : 100137;

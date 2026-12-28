@@ -23,7 +23,11 @@ name: release-rehearsal
 #   5. the launch-critical journey walked in a phone-sized browser (375×812),
 #      one screenshot per step, each step asserting what a person would check;
 #   6. the number of database requests each step cost, as a table;
-#   7. THE CONTROL SWEEP (`sweep.spec.ts`): signed in as the couple, then as the
+#   7. ONE WHOLE EVENT (`whole-event.spec.ts`): the couple, a guest, a supplier
+#      and a coordinator take one wedding from the first question to the review.
+#      `day-jump.sql` moves the event from Planning to The Day to a month after,
+#      and after each act the OTHER side is opened to see it;
+#   8. THE CONTROL SWEEP (`sweep.spec.ts`): signed in as the couple, then as the
 #      supplier, every dashboard screen in the app's own route map is opened
 #      and every control on it pressed — buttons, tabs, toggles, every option
 #      of every dropdown and menu, every sheet opened and closed — at 375 px,
@@ -81,12 +85,25 @@ on:
         description: 'Control sweep: minutes per persona × width (0 = no sweep)'
         required: false
         default: '110'
+      event_day:
+        description: 'Control sweep: the day the event stands on'
+        required: false
+        type: choice
+        default: 'as_seeded'
+        options:
+          - as_seeded
+          - planning
+          - invitation
+          - week_before
+          - the_day
+          - morning_after
+          - month_after
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-rehearsal-${{ inputs.ref || github.ref }}
+  group: release-rehearsal-${{ inputs.ref || github.ref }}-${{ inputs.event_day || 'as_seeded' }}
   cancel-in-progress: true
 
 jobs:
@@ -106,6 +123,8 @@ jobs:
       # The app talks to the request counter, which forwards to the local stack.
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:24310
       NEXT_PUBLIC_APP_URL: http://localhost:3000
+      # Server-side, so flags.env cannot carry it: ON in Production (the guest page changes with the event's day).
+      WEBSITE_PHASES_ENABLED: 'true'
 
     steps:
       # ── FIRST, before a single file is fetched ──────────────────────────
@@ -285,11 +304,14 @@ jobs:
           # masked, never printed.
           pw="Rh-$(openssl rand -hex 16)"
           spw="Rs-$(openssl rand -hex 16)"
+          wpw="Rw-$(openssl rand -hex 16)"
           echo "::add-mask::$pw"
           echo "::add-mask::$spw"
+          echo "::add-mask::$wpw"
           echo "REHEARSAL_HOST_PASSWORD=$pw" >> "$GITHUB_ENV"
           echo "REHEARSAL_SUPPLIER_PASSWORD=$spw" >> "$GITHUB_ENV"
-          REHEARSAL_HOST_PASSWORD="$pw" REHEARSAL_SUPPLIER_PASSWORD="$spw" REHEARSAL_API_URL=http://127.0.0.1:54321 \
+          echo "REHEARSAL_WHOLE_PASSWORD=$wpw" >> "$GITHUB_ENV"
+          REHEARSAL_HOST_PASSWORD="$pw" REHEARSAL_SUPPLIER_PASSWORD="$spw" REHEARSAL_WHOLE_PASSWORD="$wpw" REHEARSAL_API_URL=http://127.0.0.1:54321 \
             pnpm exec tsx tests/rehearsal/seed.mts
           # PostgREST caches the schema; the migrations just changed all of it.
           PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -qc "NOTIFY pgrst, 'reload schema'"
@@ -334,7 +356,7 @@ jobs:
           key=$( { git ls-tree -r HEAD -- apps/web packages package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json \
                      | grep -v $'\tapps/web/tests/' ;
                    cat apps/web/tests/rehearsal/flags.env ;
-                   echo "$NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_APP_URL $REF_SHA" ; } | sha256sum | cut -c1-32 )
+                   echo "$NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_APP_URL $REF_SHA phases=$WEBSITE_PHASES_ENABLED" ; } | sha256sum | cut -c1-32 )
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Reuse an identical build
@@ -424,11 +446,41 @@ jobs:
           echo "walk_seconds=$(( $(date +%s) - t0 ))" >> "$REHEARSAL_OUT/timings.env"
           exit $rc
 
+      # One event through its whole life, on its own event and its own four accounts, so neither the walk above nor
+      # the sweep below can lean on what it did (tests/rehearsal/whole-event.spec.ts).
+      - name: Walk one whole event — couple, guest, supplier, coordinator (375×812)
+        id: whole
+        if: ${{ !cancelled() && (steps.walk.outcome == 'success' || steps.walk.outcome == 'failure') }}
+        working-directory: apps/web
+        env:
+          REHEARSAL_BASE_URL: http://localhost:3000
+          REHEARSAL_COUNTER_URL: http://127.0.0.1:24310
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          t0=$(date +%s)
+          rc=0
+          pnpm exec playwright test -c tests/rehearsal/playwright.rehearsal.config.ts --project=whole-event || rc=$?
+          echo "whole_seconds=$(( $(date +%s) - t0 ))" >> "$REHEARSAL_OUT/timings.env"
+          exit $rc
+
+      # Screens change with the day (check-in, the live desk, reviews). Pick one and the sweep presses them there.
+      - name: Move the event to the day being swept
+        id: jump
+        if: ${{ !cancelled() && (steps.walk.outcome == 'success' || steps.walk.outcome == 'failure') && inputs.sweep_minutes != '0' && inputs.event_day != '' && inputs.event_day != 'as_seeded' }}
+        working-directory: apps/web
+        env:
+          EVENT_DAY: ${{ inputs.event_day }}
+        run: |
+          set -euo pipefail
+          pnpm exec tsx tests/rehearsal/day-jump.mts "$EVENT_DAY"
+          echo "event_day=$EVENT_DAY" >> "$REHEARSAL_OUT/release.env"
+
       # After the walk, and whatever the walk's result: the two are independent,
       # and one run should show every broken part of a release.
       - name: Press every control — couple and supplier, 375 px then desktop
         id: sweep
-        if: ${{ !cancelled() && (steps.walk.outcome == 'success' || steps.walk.outcome == 'failure') && inputs.sweep_minutes != '0' }}
+        if: ${{ !cancelled() && (steps.walk.outcome == 'success' || steps.walk.outcome == 'failure') && steps.jump.outcome != 'failure' && inputs.sweep_minutes != '0' }}
         working-directory: apps/web
         env:
           REHEARSAL_BASE_URL: http://localhost:3000
@@ -455,7 +507,7 @@ jobs:
           PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -Atc \
             "select count(*) from rehearsal.swallowed_http" > "$REHEARSAL_OUT/swallowed-http.txt" 2>/dev/null || true
           echo "finished=$(date +%s)" >> "$REHEARSAL_OUT/timings.env"
-          node apps/web/tests/rehearsal/summary.mjs "$REHEARSAL_OUT" "${{ steps.walk.outcome }}" "${{ steps.sweep.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          node apps/web/tests/rehearsal/summary.mjs "$REHEARSAL_OUT" "${{ steps.walk.outcome }}" "${{ steps.sweep.outcome }}" "${{ steps.whole.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
           # The full sweep report goes into the log as well, so it can be read
           # without downloading the artifact.
           # Where each failed walk step ended, and its headings, without the artifact.
@@ -474,7 +526,7 @@ jobs:
           cp "$REHEARSAL_OUT/REHEARSAL.md" "$RUNNER_TEMP/artifact/" 2>/dev/null || true
           cp "$REHEARSAL_OUT/SWEEP.md" "$RUNNER_TEMP/artifact/" 2>/dev/null || true
           cp "$REHEARSAL_OUT"/sweep-*.json "$RUNNER_TEMP/artifact/diagnostics/" 2>/dev/null || true
-          for f in requests.json steps.json migrations.json db-push.log in-this-upload.txt blocked-requests.json timings.env; do
+          for f in requests.json steps.json whole-steps.json migrations.json db-push.log in-this-upload.txt blocked-requests.json timings.env; do
             cp "$REHEARSAL_OUT/$f" "$RUNNER_TEMP/artifact/diagnostics/" 2>/dev/null || true
           done
           cp "$REHEARSAL_OUT"/failure-* "$RUNNER_TEMP/artifact/diagnostics/" 2>/dev/null || true

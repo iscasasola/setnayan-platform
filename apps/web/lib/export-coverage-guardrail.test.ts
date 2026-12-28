@@ -416,6 +416,8 @@ const DELIBERATE_EXCLUSIONS: Record<string, string> = {
   // its own job, not this one.
   chat_message_reminders:
     'The subject\'s own "Remind me" timer on a chat message (Unichat H1, 2026-11-20): which message and when — no content of its own; a delivered reminder is already in notifications_received. Goes with the account (CASCADE).',
+  waiting_inquiry_told:
+    'A sent-note for one alert, "this inquiry still waits" (2026-12-28): which conversation, which side and when it was told. The alert itself is in notifications_received; the row only keeps it from being told again. Deleted with the account (lib/erasure/coverage.ts).',
   chat_file_removals:
     'Which chat file was taken back (2026-11-13) — a removal mark on a shared message, by its sender for everyone or by either side for themselves; user_id only stamps who pressed (same call as chat_decision_messages). The file\'s message is exported to its sender as chat_messages_authored; rows cascade away with the account (ON DELETE CASCADE).',
   chat_message_flags:

@@ -424,6 +424,8 @@ export type EmitNotificationArgs = {
    * still counts as unread, so the chat's counts stay true.
    */
   silent?: boolean;
+  /** Called once the bell row is written — for a sender that must know whether its notice landed (`lib/ghosting.ts`). */
+  onRow?: () => void;
 };
 
 export type NotificationEmailParts = {
@@ -511,6 +513,7 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
       event_id: eventId,
     };
     const { error } = await admin.from('notifications').insert(row);
+    if (!error) args.onRow?.();
     if (error) {
       // 🔑 A DERIVED EVENT ID MUST NEVER COST SOMEBODY THEIR NOTIFICATION.
       // `event_id` is a foreign key, and the id here is only whatever the link
@@ -526,6 +529,7 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
         if (retryError) {
           console.error('[notifications] emit failed:', retryError.message);
         } else {
+          args.onRow?.();
           console.warn(
             `[notifications] emit kept the notice but dropped event_id=${eventId}: ${error.message}`,
           );

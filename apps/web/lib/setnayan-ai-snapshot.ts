@@ -76,6 +76,8 @@ import {
 import { formatBlockTime, onlyTimedBlocks } from './schedule';
 import { bucketLabel, resolveEventMoney, type EventMoney } from './budget-truth';
 import { logQueryError } from './supabase/error-detect';
+import { CONFIRMED_VENDOR_STATUSES } from './events';
+import { inquiriesStillWaiting } from './new-inquiry';
 
 /** A budget line item as stored (event_vendor_line_items + the vendor name). */
 export type BudgetLineItem = {
@@ -591,7 +593,7 @@ export async function buildPlanningSnapshot(
       .from('chat_threads')
       // vendor_profiles has no `category` column — services[1] is the canonical
       // service slug (the same convention the marketplace bucketing uses).
-      .select('created_at, inquiry_status, vendor_profiles(services)')
+      .select('created_at, event_id, vendor_profile_id, inquiry_status, kind, archived_at, vendor_first_reply_at, vendor_profiles(services)')
       .eq('event_id', eventId)
       .eq('inquiry_status', 'pending'),
     // GRD-06 clash — the run-of-show blocks (times + nesting) for overlap detection.
@@ -648,8 +650,16 @@ export async function buildPlanningSnapshot(
   );
 
   // --- SEC-04 vendor-quiet (pending inquiry threads, name-masked) -------------
+  // The one rule (`isNewInquiry`): a group chat, a withdrawn inquiry, one already answered or already booked is not
+  // waiting for a supplier.
+  const waitingThreads = inquiriesStillWaiting(
+    threadRows ?? [],
+    (vendorRows ?? [])
+      .filter((v) => (CONFIRMED_VENDOR_STATUSES as readonly string[]).includes(String(v.status)))
+      .map((v) => ({ event_id: eventId, marketplace_vendor_id: (v.marketplace_vendor_id as string | null) ?? null })),
+  );
   snap.inquiries = inquiriesFromThreads(
-    (threadRows ?? []).map((t) => {
+    waitingThreads.map((t) => {
       const vp = (t as { vendor_profiles?: { services?: string[] | null } | { services?: string[] | null }[] })
         .vendor_profiles;
       const services = Array.isArray(vp) ? vp[0]?.services : vp?.services;

@@ -185,7 +185,7 @@ export default async function DashboardLayout({
   // Login-driven ghosting check (no cron) — runs after the response, gated
   // once per login inside the helper. Couple side: nudge if their inquiries
   // sit unanswered.
-  after(() => runLoginGhostingCheck(user.id, 'couple'));
+  after(() => runLoginGhostingCheck(user.id));
 
   // Anon-draft: the moment a converted couple lands here authenticated +
   // NON-anonymous, replay the vendor inquiries they held during anonymous

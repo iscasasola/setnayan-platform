@@ -172,6 +172,7 @@ export async function FunnelsSurface({ searchParams }: Props) {
     admin
       .from('chat_threads')
       .select('vendor_profile_id')
+      .eq('kind', 'supplier') // a hosts' group chat has no supplier in it
       .gte('created_at', sinceIso),
     // 👣 Funnel 0 — a new host's first run, screen by screen (owner 7 Dec 2026; lib/first-run-steps.ts).
     readFirstRunFunnel(admin, days),

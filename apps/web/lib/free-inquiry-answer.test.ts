@@ -60,14 +60,15 @@ function newestMigrationDefining(re: RegExp): { file: string; sql: string } {
   throw new Error(`No migration defines the RPC matching ${re}`);
 }
 
-/** Extract a plpgsql function body (from its CREATE to the closing $$), comment-stripped. */
+/** Extract a plpgsql function body (from its CREATE to the closing dollar quote, `$$` or a named one), comment-stripped. */
 function rpcBody(re: RegExp): { file: string; body: string } {
   const { file, sql } = newestMigrationDefining(re);
   const rest = sql.slice(sql.search(re));
-  const open = rest.indexOf('$$');
-  const close = rest.indexOf('$$', open + 2);
+  const quote = rest.match(/\bAS\s+(\$\w*\$)/)?.[1] ?? '$$';
+  const open = rest.indexOf(quote);
+  const close = rest.indexOf(quote, open + quote.length);
   assert.ok(open !== -1 && close !== -1, `Could not delimit the RPC body in ${file}`);
-  return { file, body: stripComments(rest.slice(open + 2, close), '--') };
+  return { file, body: stripComments(rest.slice(open + quote.length, close), '--') };
 }
 
 const DEFINES_FREE = /CREATE OR REPLACE FUNCTION\s+public\.unlock_vendor_event_free\s*\(/;

@@ -1,7 +1,8 @@
 /**
- * 📅 A guest reads the date only as far as the hosts chose it: a year, a month, or the day.
+ * 📅 A guest reads the date only as far as the hosts chose it: a month, or the day.
  *
- * `events.event_date` holds a stand-in day while `event_date_precision` is 'month' or 'year'. Every place a guest
+ * `events.event_date` holds a stand-in day while `event_date_precision` is 'month'. (A 'year' row is its day until the older
+ * rows are marked, lib/event-date-words.ts.) Every place a guest
  * reads, counts to, or saves the date asks `eventDateWords` / `knownEventDay` (lib/event-date-words.ts); this file
  * draws the places with each precision and looks for a day nobody chose.
  */
@@ -32,20 +33,17 @@ const draw = (el: React.ReactElement) => renderToString(el).replace(/<!-- -->/g,
 const words = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 const MONTH = { date: '2027-07-01', precision: 'month', says: 'July 2027' };
-const YEAR = { date: '2027-01-01', precision: 'year', says: '2027' };
-const STAND_INS = [MONTH, YEAR];
+const STAND_INS = [MONTH, { date: '2027-01-01', precision: 'month', says: 'January 2027' }];
 /** The first of the month, in any of the ways a page writes it. */
 const A_DAY = /(?:January|July|Jan|Jul)\s+0?1\b|\b0?1\s+(?:January|July)|first of|0[17]\.01\.27|I · (?:I|VII) ·|2027-0[17]-01/;
 
 test('the shared functions, per precision', () => {
   assert.equal(eventDateWords('2027-07-18', 'day'), 'July 18, 2027');
   assert.equal(eventDateWords('2027-07-01', 'month'), 'July 2027');
-  assert.equal(eventDateWords('2027-01-01', 'year'), '2027');
   assert.equal(eventDateWords(null, 'year'), '');
   assert.equal(eventDateWords('not a date', 'month'), '');
   assert.equal(knownEventDay('2027-07-18', 'day'), '2027-07-18');
   assert.equal(knownEventDay('2027-07-01', 'month'), null);
-  assert.equal(knownEventDay('2027-01-01', 'year'), null);
   assert.equal(knownEventDay('2027-07-18T00:00:00Z', 'day'), '2027-07-18');
   assert.equal(knownEventDay('', 'day'), null);
   // The first of a month can be the chosen day.
@@ -55,7 +53,7 @@ test('the shared functions, per precision', () => {
 
 test('a precision that was not read keeps the day, and so does an older row that holds a picked day', () => {
   for (const p of [undefined, null]) assert.equal(eventDateWords('2027-07-18', p), 'July 18, 2027');
-  assert.equal(knownEventDay('2027-07-18', 'year'), '2027-07-18');
+  for (const day of ['2027-07-18', '2027-01-01']) assert.equal(knownEventDay(day, 'year'), day);
   assert.equal(eventDateWords('2027-07-18', 'year'), formatEventDate('2027-07-18'));
 });
 
@@ -90,7 +88,7 @@ test('the details in every style, and the keepsake', async () => {
   }
 });
 
-test('the Save the Date: the month or the year in words, no countdown and nothing for a calendar', async () => {
+test('the Save the Date: the month in words, no countdown and nothing for a calendar', async () => {
   for (const s of STAND_INS) {
     const film = resolveStdFilmContent({
       displayName: 'Ana & Ben',

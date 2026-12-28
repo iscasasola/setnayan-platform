@@ -228,3 +228,18 @@ test('a check that did not answer is a no', async () => {
   assert.match(await said({ ...helper('edit'), broken: true }), /could not confirm your access/);
   assert.deepEqual(writes, []);
 });
+
+test('the booked coordinator saves a shop from Find to the picks of the event they were booked for', async () => {
+  // A coordinator's shop that is booked: their seat is not a supplier's, and nothing about them only proposes.
+  world = { member: { type: 'coordinator' }, seats: [{ role: PLANNER, supplier: false, off: false, suppliers: 'edit' }] };
+  assert.equal((await save(true)).status, 'ok');
+  assert.ok(writes.includes('event_vendors.insert'));
+});
+
+test('the first message to a supplier is the hosts’: closed before the press, and said in the same words after one', () => {
+  const page = (f: string) => readFileSync(`app/dashboard/[eventId]/${f}`, 'utf8');
+  assert.match(page('vendors/_components/contact-shortlist-vendor-button.tsx'), /const notYours = openOnly \? null : closed;[\s\S]*disabled=\{pending \|\| notYours != null\}/);
+  assert.match(page('messages/_components/start-thread-picker.tsx'), /disabled=\{pending \|\| closed != null\}/);
+  assert.match(page('vendors/_components/my-list.tsx'), /view\.askTargets\.length > 0 && mayAsk \?/);
+  assert.match(page('vendors/_actions/contact-shortlist-vendor.ts'), /sent\.status === 'no_event' \? \{ status: 'error', message: ONLY_HOSTS_WRITE_FIRST \} : sent/);
+});

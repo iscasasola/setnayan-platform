@@ -94,11 +94,13 @@ test('the guests’ cameras close with the event’s day too', () => {
 test('a celebration over several days: every camera shoots through the last one, and twelve hours more', () => {
   const three = ev('2027-06-18', 'day', null, null, '2027-06-20');
   const oldStamp = { validFrom: '2026-12-18', validUntil: '2027-06-19T11:59:59+08:00' }; // the first day only
+  assert.equal(state(oldStamp, three, at('2027-06-19', '14:00')), 'open', 'the second day, past the first day’s twelve hours');
   assert.equal(state(oldStamp, three, at('2027-06-20')), 'open');
   assert.equal(state(oldStamp, three, at('2027-06-21', '12:01')), 'closed');
   assert.equal(made(three).validFrom, '2026-12-18', 'the opening is counted from the first day, as it was');
   for (const earlyAllowed of [true, false]) {
     const gate = (nowMs: number) => guestCaptureGate({ earlyAllowed, eventDate: '2027-06-18', eventDatePrecision: 'day', eventEndDate: '2027-06-20', nowMs }).state;
+    assert.equal(gate(at('2027-06-19', '14:00')), 'open');
     assert.equal(gate(at('2027-06-20')), 'open');
     assert.equal(gate(at('2027-06-21', '12:01')), 'closed');
     assert.equal(gate(at('2027-06-17')), earlyAllowed ? 'open' : 'not_open_yet');

@@ -1,4 +1,4 @@
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import type { ForTag } from '@/lib/for-tag';
 
 /**
@@ -31,17 +31,20 @@ export type HomeCoverWords = {
 export function homeCoverWords(event: {
   event_type?: string | null;
   event_date?: string | null;
+  /** How much of the date the hosts chose: a month reads "July 2027", a year "2027", in both lines. */
+  event_date_precision?: string | null;
   display_name?: string | null;
   /** `readForTags`' answer for this event — the Home passes it; the loading screen has none. */
   for_tag?: ForTag | null;
 }): HomeCoverWords {
   const typeLabel = (event.event_type ?? 'wedding').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-  const dateLabel = event.event_date ? formatEventDate(event.event_date) || null : null;
+  const dateLabel = eventDateWords(event.event_date, event.event_date_precision) || null;
   const words: HomeCoverWords = {
     eyebrow: dateLabel ? `${typeLabel} · ${dateLabel}` : typeLabel,
     name: (event.display_name ?? '').trim() || `Your ${typeLabel}`,
   };
-  const shortDate = shortEventDate(event.event_date ?? null);
+  const day = knownEventDay(event.event_date, event.event_date_precision);
+  const shortDate = day ? shortEventDate(day) : eventDateWords(event.event_date, event.event_date_precision);
   if (shortDate) words.shortDate = shortDate;
   const forName = event.for_tag?.name.trim();
   if (event.for_tag && forName) words.forWho = { name: forName, markUrl: event.for_tag.markUrl };

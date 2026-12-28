@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
 import { partIsClosed } from '@/lib/part-closed.server';
 import { publicEventPath } from '@/lib/public-event-url';
@@ -22,7 +23,6 @@ import { readV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { PRICE_UNREAD } from '@/lib/php';
 import { formatPhp } from '@/lib/php';
 import { getIapGate } from '@/lib/request-platform';
-import { formatEventDate } from '@/lib/events';
 import { daysToGoCount } from '@/lib/countdown-target';
 import { TimelineReadProblem } from '@/app/_components/timeline-read-problem';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -114,7 +114,7 @@ export default async function OurStoryEditorPage({
     supabase
       .from('events')
       .select(
-        'event_id, display_name, slug, event_type, event_date, timezone, love_story, invite_theme, monogram_text, monogram_color, role_palette',
+        'event_id, display_name, slug, event_type, event_date, event_date_precision, timezone, love_story, invite_theme, monogram_text, monogram_color, role_palette',
       )
       .eq('event_id', eventId)
       .maybeSingle(),
@@ -304,9 +304,9 @@ export default async function OurStoryEditorPage({
     eventId,
     names: event.display_name ?? '',
     partners,
-    eyebrow: event.event_date ? formatEventDate(event.event_date) : 'Our Event Hub',
+    eyebrow: eventDateWords(event.event_date, event.event_date_precision) || 'Our Event Hub',
     // The same count Home and Schedule print (`daysToGoCount`): this page said 27 beside Home's 26.
-    daysToTheDay: daysToGoCount(event.event_date, event.timezone, Date.now()),
+    daysToTheDay: daysToGoCount(knownEventDay(event.event_date, event.event_date_precision), event.timezone, Date.now()),
     themeName: theme.name,
     motionLabel: HUB_MOTION_PRESET_LABEL[theme.motion],
     makerHref: `${base}/launch`,

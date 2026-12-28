@@ -58,6 +58,7 @@
  * must therefore never print a measured count of invited events, and the empty
  * FINISHED shelf must say what the shelf is FOR, never that you have none.
  */
+import { knownEventDay, lastPossibleEventDay } from '@/lib/event-date-words';
 import type { EventWithRole } from './events';
 
 /**
@@ -230,6 +231,11 @@ export function manilaTodayISO(now: Date = new Date()): string {
  * Deliberately reads `event_date` (the LOCKED date) and never a candidate day:
  * a guess must not move somebody's celebration onto the Finished shelf.
  */
+/** The last day of an event as the board counts it: its end date, else the last day its date can still be. */
+export function lastDayOf(e: { event_date?: string | null; event_end_date?: string | null; event_date_precision?: string | null }): string | null {
+  return e.event_end_date?.slice(0, 10) || lastPossibleEventDay(e.event_date, e.event_date_precision);
+}
+
 export function isFinishedEvent(
   event: Pick<EventWithRole, 'event_date'> & {
     /* ⚠ NULLABLE, because the COLUMN is. `EventWithRole.archived` is typed
@@ -241,6 +247,7 @@ export function isFinishedEvent(
        no behaviour and no existing caller. */
     archived: boolean | null;
     event_end_date?: string | null;
+    event_date_precision?: string | null;
   },
   todayISO: string,
 ): boolean {
@@ -251,7 +258,8 @@ export function isFinishedEvent(
   // so "when did this end" has one answer in the product, not two. Prod holds
   // no ranged event today, so this is provably behaviour-neutral right now and
   // correct the first time somebody sets one.
-  const lastDay = event.event_end_date?.slice(0, 10) || event.event_date?.slice(0, 10);
+  // 📅 Only a month or a year picked: it is over after the last day it can still be, never after its stand-in first day.
+  const lastDay = lastDayOf(event);
   return !!lastDay && lastDay < todayISO;
 }
 
@@ -459,7 +467,7 @@ export function landingJumpTarget(
   // 🎉 Just celebrated (owner, 19 Dec 2026: "it should go to the post event edit already"): the event's own page is the
   // after-the-day summary, so the couple lands there for 30 days. Older than that, or put away, they land on the board.
   if (isFinishedEvent(only, todayISO)) {
-    const lastDay = only.event_end_date?.slice(0, 10) || only.event_date?.slice(0, 10);
+    const lastDay = lastDayOf(only);
     return celebratedRecently(lastDay, todayISO) ? only.event_id : null;
   }
   return only.event_id;
@@ -539,11 +547,12 @@ export function canWriteStoryFor(event: {
 export function isHappeningNow(
   event: Pick<EventWithRole, 'event_date' | 'archived'> & {
     event_end_date?: string | null;
+    event_date_precision?: string | null;
   },
   todayISO: string,
 ): boolean {
   if (event.archived) return false;
-  const firstDay = event.event_date?.slice(0, 10);
+  const firstDay = knownEventDay(event.event_date, event.event_date_precision);
   if (!firstDay) return false; // "Date to be set" is not today.
   const lastDay = event.event_end_date?.slice(0, 10) || firstDay;
   return firstDay <= todayISO && lastDay >= todayISO;
@@ -673,7 +682,7 @@ export function findDateClashes(
 ): DateClash[] {
   const byDay = new Map<string, string[]>();
   for (const e of events) {
-    const first = e.event_date?.slice(0, 10);
+    const first = knownEventDay(e.event_date, e.event_date_precision);
     if (!first) continue;
     const last = e.event_end_date?.slice(0, 10) || first;
     // Walk the range, capped so a mistyped year cannot spin here. 400 days is

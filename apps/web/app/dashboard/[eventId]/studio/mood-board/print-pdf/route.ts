@@ -28,7 +28,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
 
   const { data: event } = await supabase
     .from('events')
-    .select('display_name, event_date, role_palette, reception_design')
+    .select('display_name, event_date, event_date_precision, role_palette, reception_design')
     .eq('event_id', eventId)
     .maybeSingle();
   if (!event) return new NextResponse('Event not found', { status: 404 });
@@ -54,6 +54,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     event: {
       display_name: event.display_name,
       event_date: event.event_date,
+      event_date_precision: event.event_date_precision,
     },
     palette,
     design,

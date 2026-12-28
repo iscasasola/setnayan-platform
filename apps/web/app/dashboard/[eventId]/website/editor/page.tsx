@@ -1,3 +1,4 @@
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
 import { readWhole } from '@/lib/read-whole';
 import { partIsClosed } from '@/lib/part-closed.server';
@@ -156,7 +157,6 @@ import { eventWordsFor } from '@/app/[slug]/_lib/event-words';
 import { ourStoryRenders } from '@/app/[slug]/_components/our-story';
 import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { ENTOURAGE_COLUMNS, ENTOURAGE_ROLES } from '@/lib/entourage';
-import { formatEventDate } from '@/lib/events';
 import { nameStyleOfPrintDetails, type NameParts } from '@/lib/name-style';
 import { passCardDesignFrom } from '@/lib/pass-card';
 import { splitStoredName } from '@/lib/details-your-event';
@@ -754,6 +754,7 @@ export default async function WebsiteEditorPage({
     invitationWordsDraft({
       displayName: (event.display_name as string | null) ?? null,
       eventDate: (event.event_date as string | null) ?? null,
+      datePrecision: (event as { event_date_precision?: string | null }).event_date_precision ?? null,
       venueName: (event.venue_name as string | null) ?? null,
       occasionNoun: profile.terminology.occasionNoun,
       // 🕊 THE LINE THAT MATTERS MOST. A wake takes the solemn arm; a cheerful
@@ -1241,6 +1242,7 @@ export default async function WebsiteEditorPage({
             <SchedulePeekPanel
               eventId={eventId}
               eventDate={(event.event_date as string | null) ?? null}
+              datePrecision={(event as { event_date_precision?: string | null }).event_date_precision ?? null}
               venueName={(event as { venue_name?: string | null }).venue_name ?? null}
               venueAddress={(event as { venue_address?: string | null }).venue_address ?? null}
               blocks={scheduleBlocks}
@@ -1517,7 +1519,7 @@ export default async function WebsiteEditorPage({
     logQueryError('WebsiteEditorPage.entourageCount', entourageError, { eventId }, 'graceful_degrade');
   }
   const eventTz = ((event as { timezone?: string | null }).timezone) ?? 'Asia/Manila';
-  const countdownMs = countdownTargetMs((event.event_date as string | null) ?? null, eventTz);
+  const countdownMs = countdownTargetMs(knownEventDay(event.event_date as string | null, (event as { event_date_precision?: string | null }).event_date_precision), eventTz);
   const firstBlock = scheduleBlocks[0] ?? null;
   /*
     📖 POST EVENT, WRITTEN FOR THEM (Maker Phase 8). After the day — the
@@ -1570,7 +1572,7 @@ export default async function WebsiteEditorPage({
     facts: {
       // ✍ As the couple is editing them — the names are drafted until Apply (the date never is: owner 2026-11-05).
       names: (drafted.display_name as string | null) ?? null,
-      dateLabel: drafted.event_date ? formatEventDate(drafted.event_date as string) : null,
+      dateLabel: eventDateWords(drafted.event_date as string | null, (event as { event_date_precision?: string | null }).event_date_precision) || null,
       daysToGo: countdownMs === null ? null : Math.max(0, Math.ceil((countdownMs - Date.now()) / 86_400_000)),
       venueName: (event.venue_name as string | null) ?? null,
       venueAddress: (event.venue_address as string | null) ?? null,
@@ -1758,7 +1760,7 @@ export default async function WebsiteEditorPage({
               },
               words: {
                 names: (drafted.display_name as string | null) ?? null,
-                date: drafted.event_date ? formatEventDate(drafted.event_date as string) : null,
+                date: eventDateWords(drafted.event_date as string | null, (event as { event_date_precision?: string | null }).event_date_precision) || null,
                 line: (event.venue_name as string | null) ?? null,
               },
               musicOn: panelMusicOn,
@@ -1899,7 +1901,7 @@ export default async function WebsiteEditorPage({
         }).text,
         days: (() => {
           const target = countdownTargetMs(
-            (event.event_date as string | null) ?? null,
+            knownEventDay(event.event_date as string | null, (event as { event_date_precision?: string | null }).event_date_precision),
             ((event as { timezone?: string | null }).timezone) ?? undefined,
           );
           const d = target === null ? null : Math.ceil((target - Date.now()) / 86_400_000);

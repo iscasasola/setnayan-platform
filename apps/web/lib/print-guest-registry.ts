@@ -15,6 +15,7 @@
  *
  * PURE — the Node test runner measures real rows, not flags.
  */
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { RSVP_LABELS, guestDisplayName, plusOneSeats, type GuestRow } from '@/lib/guests';
 import { PLACEHOLDER_FIRST_NAME } from '@/lib/extra-seats';
 import { isPlaceholderNameWord, realNameParts } from '@/lib/seat-placeholder-words';
@@ -144,8 +145,10 @@ export function registryTotals(rows: readonly RegistryRow[]): { guests: number; 
 }
 
 /** "December 18, 2026" from an `events.event_date` (a calendar date — read in UTC so it never slips a day). */
-export function registryDate(eventDate: string | null | undefined): string | null {
+export function registryDate(eventDate: string | null | undefined, precision?: string | null): string | null {
   if (!eventDate) return null;
+  // Only a month or a year picked: "July 2027" · "2027", never the first day it is stored as.
+  if (!knownEventDay(eventDate, precision)) return eventDateWords(eventDate, precision, 'en-PH') || null;
   const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(eventDate) ? `${eventDate}T00:00:00Z` : eventDate);
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }

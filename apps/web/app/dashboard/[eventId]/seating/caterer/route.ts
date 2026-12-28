@@ -1,4 +1,4 @@
-import { MANILA_TZ } from '@/lib/manila-clock';
+import { registryDate } from '@/lib/print-guest-registry';
 import { bytesStream } from '@/lib/stream-file';
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -58,7 +58,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
   // guest rows, so for them it is not made, and its answer says why.
   const { data: event } = await supabase
     .from('events')
-    .select('display_name, event_date, slug')
+    .select('display_name, event_date, event_date_precision, slug')
     .eq('event_id', eventId)
     .maybeSingle();
   if (!event) return new NextResponse('Event not found', { status: 404 });
@@ -153,11 +153,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
       return [...m.entries()].sort((a, b) => b[1] - a[1]);
     };
     const unitKeysPdf = [...new Set([...tables.map((t) => t.link_group_id ?? t.table_id), UNSEATED])];
-    const dateLabel = (() => {
-      if (!event.event_date) return null;
-      const d = new Date(event.event_date as string);
-      return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: MANILA_TZ });
-    })();
+    const dateLabel = registryDate(event.event_date as string | null, event.event_date_precision as string | null);
     const docs = layoutReport({
       piece: 'caterer-report',
       title: 'Caterer meal counts',
@@ -285,13 +281,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ eventId: string
     )
     .join('');
 
-  const dateStr = (() => {
-    if (!event.event_date) return '';
-    const d = new Date(event.event_date as string);
-    return Number.isNaN(d.getTime())
-      ? ''
-      : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: MANILA_TZ });
-  })();
+  const dateStr = registryDate(event.event_date as string | null, event.event_date_precision as string | null) ?? '';
 
   const html = `<!doctype html>
 <html lang="en"><head>

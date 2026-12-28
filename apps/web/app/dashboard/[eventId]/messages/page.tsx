@@ -21,6 +21,7 @@
  * `lib/couple-inbox.ts` — the one rule the Suppliers header's badge also reads,
  * so the badge and the dots cannot disagree.
  */
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import Link from 'next/link';
@@ -96,8 +97,8 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   // couple with five suppliers to "add a supplier first" — `teamReadFailed`
   // reaches the render and says what actually happened.
   // The event line every row carries (owner 2026-10-28, "i want isolation per event") — its name and date.
-  const eventRowRead = eventRowOnce(supabase, eventId, 'display_name, event_date', () =>
-      supabase.from('events').select('display_name, event_date').eq('event_id', eventId).maybeSingle());
+  const eventRowRead = eventRowOnce(supabase, eventId, 'display_name, event_date, event_date_precision', () =>
+      supabase.from('events').select('display_name, event_date, event_date_precision').eq('event_id', eventId).maybeSingle());
   const teamRes = await supabase
     .from('event_vendors')
     .select('vendor_id, marketplace_vendor_id')
@@ -256,17 +257,19 @@ export default async function CoupleMessagesPage({ params, searchParams }: Props
   if (eventRes.error) {
     logQueryError('CoupleMessagesPage.event', eventRes.error, { event_id: eventId }, 'graceful_degrade');
   }
-  const ev = (eventRes.data ?? null) as { display_name?: string | null; event_date?: string | null } | null;
+  const ev = (eventRes.data ?? null) as { display_name?: string | null; event_date?: string | null; event_date_precision?: string | null } | null;
   // Short, beside the supplier's name (frame L): "Dec 18 · Ana & Miguel". The sheet's scope line uses the long date.
+  const evDay = knownEventDay(ev?.event_date, ev?.event_date_precision);
+  const evDateWords = eventDateWords(ev?.event_date, ev?.event_date_precision) || null;
   const eventLine = [
-    ev?.event_date
-      ? new Date(`${ev.event_date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-      : null,
+    evDay
+      ? new Date(`${evDay}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+      : evDateWords,
     ev?.display_name?.trim() || null,
   ]
     .filter(Boolean)
     .join(' · ');
-  const eventLineLong = [ev?.event_date ? formatLongDate(ev.event_date) : null, ev?.display_name?.trim() || null]
+  const eventLineLong = [evDay ? formatLongDate(evDay) : evDateWords, ev?.display_name?.trim() || null]
     .filter(Boolean)
     .join(' · ');
 

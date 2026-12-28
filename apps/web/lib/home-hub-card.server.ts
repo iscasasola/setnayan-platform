@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 
@@ -113,7 +114,7 @@ export async function readHomeHubCard(supabase: SupabaseClient, eventId: string)
       resolveProfile(eventType),
       eventWordsFor(eventType),
     ]);
-    const countdownMs = countdownTargetMs(event.event_date ?? null, venueTimezone(event));
+    const countdownMs = countdownTargetMs(knownEventDay(event.event_date, event.event_date_precision), venueTimezone(event));
     const entourage = entourageRes.error ? null : entourageRes.count;
     table = buildGuestsSeeTable({
       widgets,

@@ -38,3 +38,11 @@ test('news waits in the bell on Today, and stands at the top of every other page
   assert.deepEqual(arrange([news], { hasTop: true, hasEnd: false }).top, [news]);
   assert.match(src('app/_components/notices/notices.tsx'), /const waiting = asksOnly \? a\.more\.filter\(asksForAHand\)\.length : a\.more\.length;/, '“N more” on Today never counts news');
 });
+
+test('the day is not said to be done while a line above asks for something', () => {
+  const first = src('app/vendor-dashboard/_components/supplier-today-first-screen.tsx');
+  assert.match(first, /title === todayTitle\(0, true\) \? "\[:root:has\(\[data-notice-slot='top'\],\[data-today-asks\]\)_&\]:hidden" : undefined/);
+  // The slot is in the page only while it has a line to show.
+  const slot = src('app/_components/notices/notices.tsx');
+  assert.ok(slot.indexOf('if (lines.length === 0 && !showMore) return null;') < slot.indexOf('data-notice-slot={place}'));
+});

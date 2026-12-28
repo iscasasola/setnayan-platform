@@ -143,6 +143,8 @@ export type QuoteRevisionSeed = {
   discountOfferId: string | null;
   /** The quote's ONE pax minimum (`merge_snapshot.min_pax`); null on a quote written before it. */
   minPax: number | null;
+  /** The cards the replaced quote was built from: they stay picked, so the new version says the same cards. */
+  cardIds: string[];
   title: string;
   note: string;
   validUntil: string;
@@ -172,6 +174,7 @@ export type QuoteRevisionSource = {
   payment_schedule?: unknown;
   includes_setnayan_gift?: boolean | null;
   merge_snapshot?: unknown;
+  service_card_ids?: unknown;
 };
 
 /**
@@ -194,7 +197,7 @@ export type QuoteRevisionSource = {
  * as plain `string`, which degrades the row to `GenericStringError`.
  */
 export const QUOTE_REVISION_SELECT =
-  'public_id, title, total_centavos, status, sent_at, rendered_body, valid_until, line_items, payment_method_ids, payment_schedule, includes_setnayan_gift, merge_snapshot' as const;
+  'public_id, title, total_centavos, status, sent_at, rendered_body, valid_until, line_items, payment_method_ids, payment_schedule, includes_setnayan_gift, merge_snapshot, service_card_ids' as const;
 
 const peso = (centavos: number) => Math.round(centavos) / 100;
 
@@ -292,6 +295,7 @@ export function seedQuoteRevision(row: QuoteRevisionSource): QuoteRevisionSeed {
     validUntil: row.status !== 'expired' && /^\d{4}-\d{2}-\d{2}$/.test(row.valid_until ?? '') ? (row.valid_until as string) : '',
     paymentMethodIds: ids,
     schedule: seedScheduleFromStored(row.payment_schedule),
+    cardIds: Array.isArray(row.service_card_ids) ? row.service_card_ids.map(String) : [],
     giftSwitch: row.includes_setnayan_gift ?? null,
     transportAfterSiteCheck,
   };

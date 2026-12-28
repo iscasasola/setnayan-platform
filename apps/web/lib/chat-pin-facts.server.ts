@@ -60,6 +60,8 @@ export async function readChatPinFacts(
     supplierName: string;
     /** The page's own `readBookedMoney` — not read twice. */
     bookedMoney: Pick<BookedMoney, 'step' | 'terms'> | null;
+    /** The event's day, or null when it has none yet (a year or a month is not a day). */
+    eventDay: string | null;
     nowMs?: number;
   },
 ): Promise<ChatPinRead> {
@@ -315,6 +317,7 @@ export async function readChatPinFacts(
     mayReadMoney: !masked,
     money: args.bookedMoney ? { step: args.bookedMoney.step, schedule: args.bookedMoney.terms?.schedule ?? [] } : null,
     callTime,
+    eventDay: args.eventDay,
     accessAsks,
     feeBills,
     coordinatorAgree,

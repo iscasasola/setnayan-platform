@@ -256,7 +256,10 @@ export default async function PayPage({ params, searchParams }: Props) {
     { reference: payable.reference },
   );
 
-  const activates = payable.isVendorPlan
+  // A booking fee switches nothing on: only what is true is said, and `order_paid` tells the payer (approve-payment).
+  const activates = payable.isBookingFee
+    ? 'We tell you as soon as our team confirms the payment.'
+    : payable.isVendorPlan
     ? 'Your plan switches on as soon as our team confirms the payment.'
     : 'It switches on as soon as our team confirms the payment.';
 
@@ -295,6 +298,7 @@ export default async function PayPage({ params, searchParams }: Props) {
     const next = payNextSteps({
       maya: mayaRoute,
       isVendorPlan: payable.isVendorPlan,
+      isBookingFee: payable.isBookingFee,
       bdo: { scanStep: words.scanStep, note: words.note, activates },
     });
     return (

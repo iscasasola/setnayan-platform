@@ -1,4 +1,5 @@
 import 'server-only';
+import type { AskFacts } from './ask-facts';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -114,6 +115,15 @@ export async function fetchGiftNeeded(
     console.error('[agree-gifts] gift-needed read failed', e);
     return null;
   }
+}
+
+/** The price and the gift of a yes, for the short answers (`lib/ask-facts.ts`): the full panel's own two readers. */
+export async function readAskFacts(
+  admin: SupabaseClient,
+  args: { vendorProfileId: string | null | undefined; eventVendorId: string },
+): Promise<AskFacts> {
+  const [base, giftBasis] = await Promise.all([feeBaseTotalPhp(admin, args.eventVendorId).catch(() => null), fetchAgreeGiftBasis(admin, args)]);
+  return { totalPhp: base?.totalPhp ?? null, giftBasis };
 }
 
 /** The SQL door's answers this file knows. Anything else is reported as `error`. */

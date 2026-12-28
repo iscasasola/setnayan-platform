@@ -78,6 +78,8 @@ export function memberLineOf(body: string | null | undefined): { name: string; v
   return m ? { name: m[1]!, verb: 'left' } : null;
 }
 
+/** An agreed booking's change, as `changeOrderLine` writes it. */
+const CHANGE_LINE = /^Change (?:asked|accepted|declined) · /;
 const ACCESS_LINE = /^Access asked · /;
 
 /** The kind of one row of the chat, or null for chatter. `filed` = the message sits under a pinned decision. */
@@ -91,7 +93,7 @@ export function chatKindOf(m: ChatKindRow, filed = false): ThreadKind | null {
     if (line === 'schedule' || line === 'crew') return 'dates';
     if (line === 'handover') return 'files';
     if (line) return 'decisions';
-    if (paymentLineOf(body)) return 'money';
+    if (paymentLineOf(body) || CHANGE_LINE.test(body.trim())) return 'money';
     if (ACCESS_LINE.test(body.trim())) return 'decisions';
     return filed ? 'decisions' : null;
   }

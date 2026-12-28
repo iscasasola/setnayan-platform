@@ -115,6 +115,7 @@ import { ProofImage } from '@/app/_components/proof-image';
 import {
   buildThreadDecisions,
   threadDecisionFacts,
+  type ChangeOrderFact,
   type GuestCountFact,
   type PaymentFact,
 } from '@/lib/thread-decisions';
@@ -347,6 +348,8 @@ type Props = {
    */
   decisionPayments?: readonly PaymentFact[];
   decisionGuestCounts?: readonly GuestCountFact[];
+  /** Changes asked for on the agreed booking. Null = not read: the waiting count then says it doesn't know. */
+  decisionChangeOrders?: readonly ChangeOrderFact[] | null;
   /**
    * PR-H · IS THE BOOKING BEHIND THIS THREAD BOOKED, OR MERELY ASKED?
    * Resolved on the SERVER by `fetchThreadLockHandshake` — it cannot be fetched
@@ -521,6 +524,8 @@ function statusLabelOf(status: string): string {
 const TYPING_DEBOUNCE_MS = 700;
 const TYPING_IDLE_MS = 3000;
 
+const NO_CHANGES: readonly ChangeOrderFact[] = [];
+
 export function ChatMessageStream({
   dealEntry,
   canAnswer = true,
@@ -532,6 +537,7 @@ export function ChatMessageStream({
   eventDate = null,
   decisionPayments = [],
   decisionGuestCounts = [],
+  decisionChangeOrders = NO_CHANGES,
   lockHandshake = null,
   initialView = 'all',
   supplierReplyActions,
@@ -1316,11 +1322,12 @@ export function ChatMessageStream({
           },
           payments: decisionPayments,
           guestCounts: decisionGuestCounts,
+          changeOrders: decisionChangeOrders ?? NO_CHANGES,
         }),
         nowMs: Date.now(),
       }).map((d) =>
         // Theirs to read, not to answer: no button, and not counted as waiting on this person.
-        !canAnswer && (d.reply?.kind === 'meeting' || d.reply?.kind === 'adjustment') ? { ...d, reply: null, now: { ...d.now, needsYou: false } } : d,
+        !canAnswer && (d.reply?.kind === 'meeting' || d.reply?.kind === 'adjustment' || d.reply?.kind === 'change_order') ? { ...d, reply: null, now: { ...d.now, needsYou: false } } : d,
       ),
     [
       canAnswer,
@@ -1332,6 +1339,7 @@ export function ChatMessageStream({
       viewerRole,
       decisionPayments,
       decisionGuestCounts,
+      decisionChangeOrders,
     ],
   );
 
@@ -1415,8 +1423,8 @@ export function ChatMessageStream({
     return { chat, private: priv };
   }, [messages, currentUserId]);
   useEffect(() => {
-    if (oneChat) patchKinds(threadId, { counts: kindCounts, waiting: cardsDegraded ? null : waitingOnYou, talk: talkCounts });
-  }, [oneChat, threadId, kindCounts, waitingOnYou, cardsDegraded, talkCounts]);
+    if (oneChat) patchKinds(threadId, { counts: kindCounts, waiting: cardsDegraded || decisionChangeOrders === null ? null : waitingOnYou, talk: talkCounts });
+  }, [oneChat, threadId, kindCounts, waitingOnYou, cardsDegraded, decisionChangeOrders, talkCounts]);
   // 🤝 The strip's Deal box raises Every version here (a tick in the store — the strip is another subtree).
   const [dealOpen, setDealOpen] = useState(false);
   const dealTick = useRef(kinds.deal);
@@ -2282,6 +2290,7 @@ export function ChatMessageStream({
         facts={pinFacts}
         bodies={allPinBodies}
         onBlocker={() => setBlockerOpen(true)}
+        blockerKey={blocker?.pinKey ?? null}
         running={pinnedRunning}
         talking={plusState.talking}
         onCloseTalking={() => patchPlus(threadId, { talking: null })}

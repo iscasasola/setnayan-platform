@@ -45,6 +45,7 @@ const picture = () =>
      UNION ALL SELECT 'booking ' || vendor_id, created_at::text FROM public.event_vendors WHERE event_id = $1
      UNION ALL SELECT 'reply ' || guest_id, rsvp_responded_at::text FROM public.guests WHERE event_id = $1
      UNION ALL SELECT 'message ' || m.message_id, m.created_at::text FROM public.chat_messages m JOIN public.chat_threads t USING (thread_id) WHERE t.event_id = $1
+     UNION ALL SELECT 'due ' || p.event_vendor_id || ' ' || (i ->> 'seq'), i ->> 'due_date' FROM public.event_vendor_payment_plan p, jsonb_array_elements(p.instances_json) i WHERE p.event_id = $1
      ORDER BY 1`,
     [eventId],
   );
@@ -65,6 +66,16 @@ test.before(async () => {
   await replay.db.exec(seedSettingsSql({ accounts: ACCOUNTS }));
   await replay.db.exec(fs.readFileSync(path.join(KIT, 'seed.sql'), 'utf8'));
   eventId = (await rows<{ event_id: string }>(`SELECT event_id FROM public.events WHERE slug = 'stg-bea-paolo'`))[0]!.event_id;
+  // A booked plan's due dates sit inside a list: one dated a fortnight before the day, one with no date.
+  await replay.db.query(
+    `INSERT INTO public.event_vendor_payment_plan (event_id, event_vendor_id, instances_json)
+     SELECT ev.event_id, ev.vendor_id, jsonb_build_array(
+              jsonb_build_object('seq', 0, 'label', 'First payment', 'due_date', NULL, 'amount_php', 100),
+              jsonb_build_object('seq', 1, 'label', 'Final balance', 'due_date', (e.event_date - 14)::text, 'amount_php', 900))
+       FROM public.event_vendors ev JOIN public.events e USING (event_id) WHERE ev.event_id = $1 LIMIT 1
+     ON CONFLICT (event_id, event_vendor_id) DO UPDATE SET instances_json = EXCLUDED.instances_json`,
+    [eventId],
+  );
 });
 test.after(async () => {
   await replay?.db.close();

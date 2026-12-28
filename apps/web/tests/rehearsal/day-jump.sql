@@ -123,6 +123,13 @@ BEGIN
       v_rows := v_rows + v_n;
       v_tables := v_tables + 1;
     END LOOP;
+    -- A booked plan keeps its due dates inside a list, not in a column.
+    UPDATE public.event_vendor_payment_plan p
+       SET instances_json = (
+             SELECT jsonb_agg(CASE WHEN i ->> 'due_date' ~ '^\d{4}-\d{2}-\d{2}$'
+                                   THEN jsonb_set(i, '{due_date}', to_jsonb(((i ->> 'due_date')::date + v_days)::text)) ELSE i END ORDER BY o)
+               FROM jsonb_array_elements(p.instances_json) WITH ORDINALITY u(i, o))
+     WHERE p.event_id = v_event AND jsonb_typeof(p.instances_json) = 'array' AND p.instances_json <> '[]'::jsonb;
   END IF;
   SET LOCAL session_replication_role = origin;
   -- The guest page keeps a copy until the event's stamp moves. Real time moves that copy by the clock itself; a date

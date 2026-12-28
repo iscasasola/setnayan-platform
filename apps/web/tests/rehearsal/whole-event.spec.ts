@@ -277,7 +277,7 @@ test('one whole event, both sides', async ({ browser }) => {
   const REPLY = 'G · Invitation';
   let before = Number.NaN;
   const headcount = async () => {
-    await open(supplier, client);
+    await open(supplier, `${client}?tab=details`);
     const tile = supplier.locator('[data-supplier-count]:visible, [data-headcount-basis]:visible').first();
     await expect(tile).toBeVisible(LONG);
     return Number(/\d[\d,]*/.exec(await tile.innerText())?.[0].replace(/,/g, '') ?? Number.NaN);
@@ -389,8 +389,8 @@ test('one whole event, both sides', async ({ browser }) => {
     check('receipt confirmed');
   });
   await walk.step(AFTER, 'The supplier marks the service complete', () => supplier, async (check) => {
-    await open(supplier, client);
-    await button(supplier, /^(Mark service complete|I delivered this service)$/).click();
+    await open(supplier, `${client}?tab=details`);
+    await button(supplier, 'Mark service complete').click();
     await expect(supplier.locator('[data-completion-stage="waiting"]:visible, [data-completion-stage="confirmed"]:visible').first()).toBeVisible(LONG);
     check('it waits for the couple');
   });

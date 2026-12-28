@@ -34,7 +34,7 @@ import { DetailsSelectContext } from './details-go';
 import { chartHeadLine } from '@/lib/print-head-line';
 import { blankAddresses, blankPickFor, chartAddresses, useBlankPick, useChartPick, usePaper, type StudioPaper, type StudioPaperDoor } from './print-paper';
 import { PillSelector } from '@/app/_components/pill-selector';
-import { savedWords, usePrintSave, type PrintSaveState } from './print-save-button';
+import { PrintParts, savedWords, usePrintSave, type PrintSaveState } from './print-save-button';
 import { usePassLookPick } from './pass-card-design-picker';
 import { SeatingFoldPick, VipTablesLine } from './seating-fold-pick';
 import { DEFAULT_PASS_CARD_DESIGN, PASS_CARD_DESIGNS, PASS_CARD_DESIGN_LABEL, PASS_CARD_WORDS, type PassCardDesign } from '@/lib/pass-card';
@@ -323,6 +323,7 @@ export function StudioPrintsCarousel({
       data-prints-at={here.key}
       className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[280px_minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)]"
     >
+      <PrintParts state={state} />
       {/* ≥ 1024 · the piece list — the navigator column (prototype frame 6). */}
       <nav aria-label="Prints" data-prints-navi="" className="hidden min-h-0 overflow-y-auto overscroll-contain border-r border-ink/10 px-2 py-2.5 lg:block">
         {groupsOf(pieces).map(([head, ps]) => (

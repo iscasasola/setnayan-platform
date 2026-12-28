@@ -164,6 +164,7 @@ const OPENS_ON_PRESS = new Set([
   'app/dashboard/[eventId]/launch/_components/maker-lower-third.tsx',
   'app/dashboard/[eventId]/launch/_components/maker-shell.tsx',
   'app/dashboard/[eventId]/launch/_components/print-guest-sheet.tsx',
+  'app/dashboard/[eventId]/launch/_components/print-parts-sheet.tsx',
   'app/dashboard/[eventId]/launch/_components/rsvp-line-list.tsx',
   'app/dashboard/[eventId]/launch/_components/rsvp-line-look.tsx',
   'app/dashboard/[eventId]/launch/_components/rsvp-list-stage.tsx',

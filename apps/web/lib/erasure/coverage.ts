@@ -1594,6 +1594,11 @@ export const OWN_ROW_DELETES: ReadonlyArray<{
     why: '👣 Which first-run screens the subject reached, and when (owner 7 Dec 2026, migration 20271380719864) — rows about this person and nobody else; CASCADE on auth.users covers a hard delete, this is the erasure half. The admin first-run funnel simply drops by one account.',
   },
   {
+    table: 'waiting_inquiry_told',
+    column: 'user_id',
+    why: 'Which waiting inquiry the subject was already told about, and when (28 Dec 2026) — rows about this person and nobody else, read by the server alone. An erased account signs in no more, so nobody is told twice for want of them.',
+  },
+  {
     table: 'notifications',
     column: 'user_id',
     why: 'The subject’s own notification feed — titles/bodies quote payment amounts and deep-link into their dashboard.',

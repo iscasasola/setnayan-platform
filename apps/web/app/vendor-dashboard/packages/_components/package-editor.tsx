@@ -797,7 +797,7 @@ export function PackageEditor({
                       aria-label={`${m.label} amount in pesos`}
                       wrapClassName="w-28 shrink-0"
                       disabled={frozen}
-                      className="h-10 w-full rounded-lg border border-ink/15 bg-cream px-3 text-right font-mono text-[14px] text-ink focus:border-terracotta focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-ink/15 bg-cream px-3 text-right font-mono text-[14px] text-ink focus:border-terracotta focus:outline-none" // no-card-ok: the class of an <input>, the shared amount box
                       value={amount > 0 ? String(amount) : ''}
                       placeholder="0"
                       enterKeyHint="done"

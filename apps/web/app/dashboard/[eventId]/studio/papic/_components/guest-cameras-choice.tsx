@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -7,7 +8,8 @@ import {
   PAPIC_CAPTURE_GRACE_HOURS,
   formatCaptureCloseLabel,
   manilaCaptureCloseIso,
-  manilaDate,
+  laterClose,
+  papicLastDay,
   formatPapicDayInWords,
 } from '@/lib/papic-window';
 
@@ -43,7 +45,7 @@ export const readPapicHead = cache(async (eventId: string, live: boolean | null)
   const supabase = await createClient();
   // ⚡ Both facts are LIVE since 2026-11-22 ("THE PAPIC DROPDOWN IN MEMORIES IS LIVE — NO APPLY") — the Event Hub draft is
   // no longer read here: the head shows what guests have now.
-  const read = await supabase.from('events').select('papic_guest_capture_early, event_date, papic_window_start, papic_window_end').eq('event_id', eventId).maybeSingle();
+  const read = await supabase.from('events').select('papic_guest_capture_early, event_date, event_date_precision, event_end_date, papic_window_start, papic_window_end').eq('event_id', eventId).maybeSingle();
   // ⚠ Supabase resolves with { error } rather than throwing, and an RLS denial reads as an empty result. Either way the
   // saved value is NOT KNOWN — said so on the head ("Couldn’t check just now"), never drawn as an "off".
   // 🚨 For weeks `papic_guest_capture_early` carried no SELECT grant and this read was refused on every render (fixed by
@@ -51,14 +53,14 @@ export const readPapicHead = cache(async (eventId: string, live: boolean | null)
   if (read.error) logQueryError('readPapicHead.event', read.error, { eventId }, 'graceful_degrade');
   const row = read.error
     ? null
-    : (read.data as { papic_guest_capture_early: boolean | null; event_date: string | null; papic_window_start: string | null; papic_window_end: string | null } | null);
+    : (read.data as { papic_guest_capture_early: boolean | null; event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_window_start: string | null; papic_window_end: string | null } | null);
   const early = row ? row.papic_guest_capture_early === true : null;
   const facts: PapicHeadFacts = { live, early };
   return {
     ...facts,
     line: papicHeadLine(facts),
-    detail: row && early !== null ? shootNowDetail(early, row.event_date, row.papic_window_end) : null,
-    dates: row ? { eventDate: row.event_date, windowStart: row.papic_window_start, windowEnd: row.papic_window_end } : null,
+    detail: row && early !== null ? shootNowDetail(early, row) : null,
+    dates: row ? { eventDate: row.event_date, eventDatePrecision: row.event_date_precision, eventEndDate: row.event_end_date, windowStart: row.papic_window_start, windowEnd: row.papic_window_end } : null,
   };
 });
 
@@ -67,15 +69,20 @@ export const readPapicHead = cache(async (eventId: string, live: boolean | null)
  * instant `guestCaptureGate` compares against: the stored window end when the switch is ON, and
  * `manilaCaptureCloseIso(event day)` when it is OFF — literally the expression in that resolver's switch-OFF branch.
  */
-export function shootNowDetail(early: boolean, eventDate: string | null, windowEnd: string | null): string {
-  const eventDay = manilaDate(eventDate);
+export function shootNowDetail(
+  early: boolean,
+  ev: { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_window_end: string | null },
+): string {
+  // 📅 Only a day the hosts chose is said as the opening day; the close is the same later end the gate keeps.
+  const eventDay = knownEventDay(ev.event_date, ev.event_date_precision);
+  const lastDay = papicLastDay({ eventDate: ev.event_date, eventDatePrecision: ev.event_date_precision, eventEndDate: ev.event_end_date });
   if (early) {
-    const openCloseLabel = formatCaptureCloseLabel(windowEnd);
+    const openCloseLabel = ev.event_date && !eventDay ? null : formatCaptureCloseLabel(ev.papic_window_end && lastDay ? laterClose(ev.papic_window_end, manilaCaptureCloseIso(lastDay)) : ev.papic_window_end);
     return `On — everyone, now: your guests can take photos any time through your capture window${
       openCloseLabel ? `, which closes ${openCloseLabel}` : ''
     } — good for the pre-nup shoot, the fitting, or the night before.`;
   }
-  const dayCloseLabel = eventDay ? formatCaptureCloseLabel(manilaCaptureCloseIso(eventDay)) : null;
+  const dayCloseLabel = eventDay ? formatCaptureCloseLabel(manilaCaptureCloseIso(lastDay ?? eventDay)) : null;
   return `On — event day: your guests’ cameras open${
     eventDay ? ` on ${formatPapicDayInWords(eventDay) ?? eventDay}` : ' on your event day'
   } and stay on${

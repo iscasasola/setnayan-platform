@@ -199,7 +199,7 @@ test('G3 · the hub’s "Your shots" and the QR page draw the link only when han
 });
 
 test('G4 · the live camera stays closed after the day', () => {
-  const NOW_ON = { earlyAllowed: true, eventDate: DAY, windowStart: null, windowEnd: null } as const;
+  const NOW_ON = { earlyAllowed: true, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, windowStart: null, windowEnd: null } as const;
   assert.equal(guestCaptureGate({ ...NOW_ON, nowMs: ms('2026-12-20T09:00:00+08:00') }).state, 'closed');
   assert.equal(guestCaptureGate({ ...NOW_ON, earlyAllowed: false, nowMs: ms('2027-01-05T09:00:00+08:00') }).state, 'closed');
   assert.doesNotMatch(read('lib/papic-guest-window.ts'), /afterTheDayAdds|AFTER_THE_DAY_ADD_DAYS/, 'the 30 days reached the camera’s own gate');

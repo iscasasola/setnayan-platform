@@ -1871,13 +1871,15 @@ export const loadGuestContext = cache(
             .maybeSingle(),
         );
         if (earlyErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(early own shots)', earlyErr);
-        const e = earlyRow as { event_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
+        const e = earlyRow as { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
         earlyOwnShots =
           !earlyErr &&
           e?.papic_guest_capture_early === true &&
           guestCaptureGate({
             earlyAllowed: e.papic_guest_capture_early,
             eventDate: e.event_date,
+            eventDatePrecision: e.event_date_precision,
+            eventEndDate: e.event_end_date,
             windowStart: e.papic_window_start,
             windowEnd: e.papic_window_end,
           }).state === 'open';
@@ -1978,7 +1980,7 @@ export const loadGuestContext = cache(
             .maybeSingle(),
         );
         if (gateErr) console.error('[supabase-error] app/[slug]/_lib/loaders.ts · from:events.select(capture gate)', gateErr);
-        const g = gateRow as { event_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
+        const g = gateRow as { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null; papic_guest_capture_early?: boolean | null; papic_window_start?: string | null; papic_window_end?: string | null } | null;
         gateEventDate = gateErr ? null : (g?.event_date ?? null);
         faceStepOpen =
           !gateErr &&
@@ -1986,6 +1988,8 @@ export const loadGuestContext = cache(
           guestCaptureGate({
             earlyAllowed: g?.papic_guest_capture_early,
             eventDate: g?.event_date,
+            eventDatePrecision: g?.event_date_precision,
+            eventEndDate: g?.event_end_date,
             windowStart: g?.papic_window_start,
             windowEnd: g?.papic_window_end,
           }).state === 'open';

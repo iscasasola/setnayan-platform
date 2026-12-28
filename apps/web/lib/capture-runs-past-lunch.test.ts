@@ -74,7 +74,7 @@ test('the cameras close exactly twelve hours after the event day ends', () => {
 test('a wedding window ends on its event DAY and closes the next morning', () => {
   const r = resolvePapicWindow({
     eventType: 'wedding',
-    eventDate: DAY,
+    eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null,
     startDate: DAY,
     startTime: '14:00',
   });
@@ -88,7 +88,7 @@ test('a wedding window ends on its event DAY and closes the next morning', () =>
 test('a trip’s last day gets the same twelve hours — one rule, no exception', () => {
   const r = resolvePapicWindow({
     eventType: 'travel',
-    eventDate: null,
+    eventDate: null, eventDatePrecision: 'day', eventEndDate: null,
     startDate: '2026-07-10',
     endDate: '2026-07-15',
   });
@@ -100,7 +100,7 @@ test('a trip’s last day gets the same twelve hours — one rule, no exception'
 });
 
 test('a celebration that never opened the picker gets the tail too', () => {
-  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: DAY });
+  const w = resolveStoredWindow({ windowStart: null, windowEnd: null, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding' });
   assert.equal(w.endIso, manilaCaptureCloseIso(DAY));
   assert.equal(w.endDate, DAY, 'the fallback’s last day is still the event day');
 });
@@ -170,7 +170,7 @@ test('null bounds still fail OPEN — a legacy seat is never bricked', () => {
 
 test('🔑 a guest at a reception past midnight is not refused her photograph', () => {
   const at = (iso: string) =>
-    guestCaptureGate({ earlyAllowed: false, eventDate: DAY, nowMs: ms(iso) }).state;
+    guestCaptureGate({ earlyAllowed: false, eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, nowMs: ms(iso) }).state;
   assert.equal(at(`${DAY}T23:59:00+08:00`), 'open', 'the last dance');
   assert.equal(at(`${NEXT}T01:30:00+08:00`), 'open', 'the after-party');
   assert.equal(at(`${NEXT}T11:00:00+08:00`), 'open', 'breakfast');
@@ -182,7 +182,7 @@ test('the host’s early switch closes on the stored window end, as it always di
   const at = (iso: string) =>
     guestCaptureGate({
       earlyAllowed: true,
-      eventDate: DAY,
+      eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null,
       windowStart: `2026-06-20T00:00:00+08:00`,
       windowEnd,
       nowMs: ms(iso),
@@ -196,7 +196,7 @@ test('the host’s early switch closes on the stored window end, as it always di
 // ───────────────────────────────────────────────────────────────────────────
 
 test('🔑 the couple is told the instant the gate actually closes on', () => {
-  const r = resolvePapicWindow({ eventType: 'wedding', eventDate: DAY, startDate: DAY });
+  const r = resolvePapicWindow({ eventType: 'wedding', eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, startDate: DAY });
   assert.ok(r.ok);
   if (!r.ok) return;
   const label = formatCaptureCloseLabel(r.window.endIso);
@@ -225,7 +225,7 @@ test('a stored window does not grow a phantom day on any label', () => {
   const w = resolveStoredWindow({
     windowStart: `${DAY}T14:00:00+08:00`,
     windowEnd: manilaCaptureCloseIso(DAY),
-    eventDate: DAY,
+    eventDate: DAY, eventDatePrecision: 'day', eventEndDate: null, eventType: 'wedding',
   });
   assert.equal(w.days, 1, 'the close instant added a day to the price label');
   assert.equal(w.endDate, DAY);

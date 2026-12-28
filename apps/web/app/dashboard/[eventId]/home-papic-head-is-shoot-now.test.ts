@@ -94,7 +94,7 @@ test('(1) three positions → two columns, and an honest line (executed)', () =>
   assert.equal(papicHeadLine({ live: false, early: true }), 'Off');
   assert.equal(papicHeadLine({ live: true, early: false }), 'On the event day');
   assert.equal(papicHeadLine({ live: true, early: true }), 'Guests can shoot now');
-  const dates = { eventDate: '2026-12-18', windowStart: '2026-12-18T00:00:00+08:00', windowEnd: '2026-12-19T11:59:59+08:00' };
+  const dates = { eventDate: '2026-12-18', eventDatePrecision: 'day', eventEndDate: null, windowStart: '2026-12-18T00:00:00+08:00', windowEnd: '2026-12-19T11:59:59+08:00' };
   for (const f of [
     { live: false, early: false },
     { live: true, early: false },

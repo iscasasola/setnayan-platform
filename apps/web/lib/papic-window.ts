@@ -29,9 +29,15 @@
  * header used to say the window "never extends AFTER" the event date and that
  * is now only true of the DAY, not of the shutter.
  *
+ * 📅 THE EVENT'S DAY MOVES, THE CAMERAS MOVE WITH IT. A seat keeps the window it was made with, so nobody compares a
+ * seat's own dates with the clock directly: every door asks `seatWindowNow`, which also counts the event's date as it is
+ * today. A month or a year (no day chosen yet) closes after the last day it can still be.
+ *
  * PURE + unit-testable. No DB, no I/O. Day boundaries are Asia/Manila — the
  * PH-first audience — and PH has no DST, so a fixed +08:00 offset is exact.
  */
+
+import { knownEventDay, lastPossibleEventDay } from './event-date-words';
 
 /** Asia/Manila is UTC+8 year-round (no DST) — a fixed offset is exact. */
 export const PAPIC_TZ_OFFSET = '+08:00';
@@ -355,6 +361,10 @@ export type PapicWindowInput = {
   eventType: string | null | undefined;
   /** the anchor for non-travel events ('YYYY-MM-DD' or ISO) */
   eventDate: string | null | undefined;
+  /** `events.event_date_precision` — with only a month or a year the end is its last possible day. */
+  eventDatePrecision: string | null | undefined;
+  /** `events.event_end_date` — a celebration over several days ends on its last one. */
+  eventEndDate: string | null | undefined;
   /** picked start day 'YYYY-MM-DD' */
   startDate: string | null | undefined;
   /** picked start time 'HH:MM' (24h); defaults to 00:00 */
@@ -406,14 +416,15 @@ export function resolvePapicWindow(input: PapicWindowInput): PapicWindowResult {
   if (Date.parse(`${startDate}T00:00:00Z`) < Date.parse(`${earliestCaptureDate(anchor)}T00:00:00Z`)) {
     return { ok: false, error: 'start_too_early' };
   }
+  const lastDay = papicLastDay(input) ?? anchor;
   return {
     ok: true,
     window: {
       startIso: manilaStartIso(startDate, input.startTime ?? '00:00'),
-      endIso: manilaCaptureCloseIso(anchor),
-      days: inclusiveDays(startDate, anchor),
+      endIso: manilaCaptureCloseIso(lastDay),
+      days: inclusiveDays(startDate, lastDay),
       startDate,
-      endDate: anchor,
+      endDate: lastDay,
     },
   };
 }
@@ -423,6 +434,8 @@ export type StoredWindow = {
   startIso: string | null;
   /** The instant capture STOPS — the last day's end plus the owner's twelve hours. */
   endIso: string | null;
+  /** False while only a month or a year is picked (or nothing): `endDate` is then the last day it can still be. */
+  dayKnown: boolean;
   days: number;
   /** The first calendar day of the window, Manila. */
   startDate: string | null;
@@ -444,13 +457,26 @@ export type StoredWindow = {
  * pricing + provisioning paths need. Falls back to the legacy single-day
  * behaviour (anchored to event_date) when no window is set, so every existing
  * event keeps working unchanged.
+ *
+ * 📅 THE START IS THE HOSTS', THE END IS THE EVENT'S. The hosts pick when the cameras open; the end was set to the event
+ * day at that moment, and the day may have moved since. So the close is the later of the stored one and the event's own
+ * (never earlier than what was saved), and a start that now lies after the event day opens on the day itself.
  */
 export function resolveStoredWindow(args: {
   windowStart: string | null | undefined;
   windowEnd: string | null | undefined;
   eventDate: string | null | undefined;
+  /** `events.event_date_precision`. */
+  eventDatePrecision: string | null | undefined;
+  /** `events.event_end_date`. */
+  eventEndDate: string | null | undefined;
+  /** `events.event_type` — a trip's hosts choose their start freely, on any day of the trip. */
+  eventType: string | null | undefined;
 }): StoredWindow {
-  const { windowStart, windowEnd, eventDate } = args;
+  const { windowStart, windowEnd, eventDate, eventDatePrecision } = args;
+  const firstDay = manilaDate(eventDate);
+  const lastDay = papicLastDay(args);
+  const dayKnown = knownEventDay(firstDay, eventDatePrecision) !== null;
   if (windowStart && windowEnd) {
     // ⚠ THE END DAY IS RECOVERED, NEVER READ OFF `windowEnd`. A stored close
     // instant sits on the MORNING AFTER the last day, so `manilaDate(windowEnd)`
@@ -460,13 +486,24 @@ export function resolveStoredWindow(args: {
     // ever stamped from an earlier instant.
     const floor = papicCaptureFloor(eventDate);
     const storedStartMs = Date.parse(windowStart);
+    const storedStartDay = manilaDate(windowStart);
+    const endIso = laterClose(windowEnd, lastDay ? manilaCaptureCloseIso(lastDay) : null);
+    const endDay = captureCloseEndDate(endIso);
+    // A start after the event's own day can only come from a day that has moved in front of it: the picker never saves one.
+    // A trip's picker does (a trip from the 1st, its cameras from the 2nd), so there only a start after the trip's LAST day
+    // has been left behind. Without an end date the trip's length is the one the hosts saved here.
+    const mayStartUntil = isTravelEventType(args.eventType) ? (isValidDateStr(manilaDate(args.eventEndDate)) ? lastDay : endDay) : firstDay;
     const startIso =
-      floor && Number.isFinite(storedStartMs) && storedStartMs < floor.startMs ? manilaStartIso(floor.day, '00:00') : windowStart;
+      floor && Number.isFinite(storedStartMs) && storedStartMs < floor.startMs
+        ? manilaStartIso(floor.day, '00:00')
+        : isValidDateStr(firstDay) && mayStartUntil && storedStartDay && storedStartDay > mayStartUntil
+          ? manilaStartIso(firstDay, '00:00')
+          : windowStart;
     const startDay = manilaDate(startIso);
-    const endDay = captureCloseEndDate(windowEnd);
     return {
       startIso,
-      endIso: windowEnd,
+      endIso,
+      dayKnown,
       days: inclusiveDays(startDay, endDay),
       startDate: startDay,
       endDate: endDay,
@@ -482,18 +519,78 @@ export function resolveStoredWindow(args: {
   //
   // A camera may shoot from PAPIC_CAPTURE_MONTHS_BEFORE months before the event
   // through the end of the event day.
-  const anchor = manilaDate(eventDate);
-  if (isValidDateStr(anchor)) {
-    const start = earliestCaptureDate(anchor);
+  if (isValidDateStr(firstDay) && lastDay) {
+    const start = earliestCaptureDate(firstDay);
     return {
       startIso: manilaStartIso(start, '00:00'),
-      endIso: manilaCaptureCloseIso(anchor),
-      days: inclusiveDays(start, anchor),
+      endIso: manilaCaptureCloseIso(lastDay),
+      dayKnown,
+      days: inclusiveDays(start, lastDay),
       startDate: start,
-      endDate: anchor,
+      endDate: lastDay,
     };
   }
-  return { startIso: null, endIso: null, days: 1, startDate: null, endDate: null };
+  return { startIso: null, endIso: null, dayKnown, days: 1, startDate: null, endDate: null };
+}
+
+/**
+ * The last day the cameras follow: the last day the event can still be, or its end date when that is later (a celebration
+ * over several days). `days` prices nothing — Papic is flat — so a longer window only lets the cameras shoot on.
+ */
+export function papicLastDay(e: { eventDate: string | null | undefined; eventDatePrecision: string | null | undefined; eventEndDate: string | null | undefined }): string | null {
+  const last = lastPossibleEventDay(manilaDate(e.eventDate), e.eventDatePrecision);
+  const end = manilaDate(e.eventEndDate);
+  return last && isValidDateStr(end) && end > last ? end : last;
+}
+
+/** The later of two closing instants, as it was written; an unreadable one does not count. */
+export function laterClose(a: string | null | undefined, b: string | null | undefined): string | null {
+  const [am, bm] = [captureEndMs(a), captureEndMs(b)];
+  if (!Number.isFinite(am)) return (Number.isFinite(bm) ? b : a) ?? null;
+  return (Number.isFinite(bm) && bm > am ? b : a) ?? null;
+}
+
+/** The event columns `seatWindowNow` counts with. */
+export type PapicWindowEvent = {
+  event_type?: string | null;
+  event_date?: string | null;
+  event_date_precision?: string | null;
+  event_end_date?: string | null;
+  papic_window_start?: string | null;
+  papic_window_end?: string | null;
+};
+
+/**
+ * 📷 WHEN A SEAT'S CAMERA OPENS AND CLOSES, TODAY — the one answer for the shutter, the upload and the camera's page.
+ *
+ * `paparazzi_seats.valid_from` / `valid_until` are written when the camera is made and stay as they are when the event's
+ * date moves; a camera made for the 1st would be closed on the 18th. So the event's own window counts too:
+ *   · it closes at the LATER of the seat's close and the event's (`resolveStoredWindow`);
+ *   · it opens at the EARLIER of the two. A start the hosts chose stays theirs: saving it writes it on every seat, and it is
+ *     the event's own start here too, unless the day has moved in front of it.
+ * It only ever opens wider than the seat's own dates. Those dates never mean "taken away": a camera is taken away with
+ * `revoked_at`, an unpaid one is refused by its order, a put-away event by its own switch, and each door asks those.
+ * A bound the seat does not have stays absent (open), as before.
+ */
+export function seatWindowNow(
+  seat: { validFrom: string | null | undefined; validUntil: string | null | undefined },
+  event: PapicWindowEvent | null | undefined,
+): { validFrom: string | null; validUntil: string | null } {
+  const validFrom = seat.validFrom ?? null;
+  const validUntil = seat.validUntil ?? null;
+  if (!event) return { validFrom, validUntil };
+  const now = resolveStoredWindow({
+    windowStart: event.papic_window_start,
+    windowEnd: event.papic_window_end,
+    eventDate: event.event_date,
+    eventDatePrecision: event.event_date_precision,
+    eventEndDate: event.event_end_date,
+    eventType: event.event_type,
+  });
+  return {
+    validFrom: validFrom && now.startDate && now.startDate < validFrom ? now.startDate : validFrom,
+    validUntil: validUntil ? laterClose(validUntil, now.endIso) : null,
+  };
 }
 
 /** Short human summary of a window for order descriptions / UI, e.g. "Jun 12–14 · 3 days". */

@@ -379,6 +379,8 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         vendorName: vendorLabel,
         depositRecordedAt: bookedMoney.deposit.recordedAt,
         depositAcknowledgedAt: bookedMoney.deposit.acknowledgedAt,
+        dayHeld: bookedMoney.deposit.dayHeld,
+        mayPay: true, // a host, asked above
         /*
           THE RECEIPT THEY SENT, IN THE PLACE THEY SENT IT FROM (owner, live,
           2026-09-20: "when i upload a photo, i cannot see it"). This was a

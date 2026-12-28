@@ -32,6 +32,8 @@ export type PaySheetData = {
   scheduleSource: 'plan' | 'quote' | 'none';
   /** The accepted quote's own schedule — drawn only when it is the real one. */
   quoteSchedule: { label: string; dueText: string; amountCentavos: number }[] | null;
+  /** Said once under that schedule when its dates wait for the event's day. */
+  datesWait?: string | null;
   depositRecordedAt: string | null;
   depositAcknowledgedAt: string | null;
   /** 🔒 A host: only they pay or record a payment. */

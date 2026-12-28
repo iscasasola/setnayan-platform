@@ -28,6 +28,7 @@
  *
  * Pure: no React, no I/O. `today` is a parameter.
  */
+import { datesWaitLine, waitingDueWords } from './payment-day-waits';
 import { stepOpenPhp, stepReceivedPhp, type StepperInstallment } from './vendor-service-payment-schedules';
 
 export type PriceSummaryViewer = 'couple' | 'supplier';
@@ -44,6 +45,8 @@ export type PriceSummaryRow = {
   amountWords: string | null;
   /** ISO `YYYY-MM-DD`, or null when the plan has no date for it yet. */
   dueDate: string | null;
+  /** No date yet: it waits for the event's day, and its badge says the rule. */
+  waits?: boolean;
   state: StepperInstallment['state'];
   badge: { text: string; tone: PriceBadgeTone };
 };
@@ -60,6 +63,8 @@ export type PriceSummary = {
   waiting: number;
   /** The plan was marked cleared by the supplier. */
   cleared: boolean;
+  /** Said once under the rows when a payment waits for the event's day; null otherwise. */
+  datesWait: string | null;
 };
 
 /** The badge words, per viewer. The only place either end's words are typed. */
@@ -79,6 +84,8 @@ export function priceDueText(iso: string, today: string = priceToday()): string 
     ...(today.startsWith(`${y}-`) ? {} : { year: 'numeric' }),
   });
 }
+
+const sentenceCase = (s: string | null): string | null => (s ? s.charAt(0).toUpperCase() + s.slice(1) : null);
 
 const cents = (php: number) => Math.round(php * 100);
 
@@ -124,11 +131,12 @@ export function priceSummaryOf(
               ? `${Math.round(s.percent_bps / 100)}% of the total`
               : 'Amount not set yet',
         dueDate: s.due_date,
+        waits: waitingDueWords(s) !== null,
         state: s.state,
         badge:
           s.state === 'due'
             ? {
-                text: s.due_date ? `${late ? 'Was due' : 'Due'} ${priceDueText(s.due_date, opts.today)}` : words,
+                text: s.due_date ? `${late ? 'Was due' : 'Due'} ${priceDueText(s.due_date, opts.today)}` : (sentenceCase(waitingDueWords(s)) ?? words),
                 tone: late ? 'late' : 'soft',
               }
             : { text: words, tone: s.state === 'paid' ? 'ok' : 'warn' },
@@ -141,5 +149,6 @@ export function priceSummaryOf(
     leftPhp: leftC / 100,
     waiting,
     cleared: opts.clearedAt != null,
+    datesWait: opts.clearedAt != null ? null : datesWaitLine(steps),
   };
 }

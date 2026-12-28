@@ -15,6 +15,9 @@ import { lockMayOverwritePlan, redateOnLockInstalments } from '@/lib/self-added-
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { scheduleRowsFromAcceptedQuote } from '@/lib/accepted-quote-plan';
 import { routes } from '@/lib/routes';
+import { knownEventDay } from '@/lib/event-date-words';
+import { waitingDueWords } from '@/lib/payment-day-waits';
+import { fillPaymentDatesFromTheDay } from '@/lib/payment-day-waits.server';
 
 /**
  * lib/booking-payment-plan.server.ts — THE PAYMENT PLAN OF A BOOKING IS FROZEN
@@ -118,7 +121,7 @@ export async function freezePaymentPlanAtBooking(
         .eq('event_id', eventId)
         .eq('vendor_id', vendorId)
         .maybeSingle(),
-      planAdmin.from('events').select('event_date').eq('event_id', eventId).maybeSingle(),
+      planAdmin.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
     ]);
   if (evRowErr) {
     console.error(`[${tag}] payment-plan booking total read failed:`, evRowErr.message);
@@ -130,7 +133,9 @@ export async function freezePaymentPlanAtBooking(
     | { total_cost_php: number | null; change_lines?: ChangeLineRow[] | null }
     | null;
   const totalCostPhp = agreedTotalNow(planRow?.total_cost_php ?? null, planRow?.change_lines);
-  const eventDateIso = (eventRow as { event_date: string | null } | null)?.event_date ?? null;
+  // 📅 Counted from the day the hosts chose. With only a month the date stays empty and the rule is kept beside it.
+  const eventDay = eventRow as { event_date: string | null; event_date_precision: string | null } | null;
+  const eventDateIso = knownEventDay(eventDay?.event_date, eventDay?.event_date_precision);
   // The lock day is the day it was locked, in Manila — a 7am lock is not
   // "yesterday". Both paths (lead, 20 Dec 2026): the marketplace path used the
   // UTC day, so a lock between midnight and 8am Manila dated the plan a day
@@ -291,6 +296,11 @@ export async function freezePaymentPlanAtBooking(
       planErr.message,
     );
     return { status: 'failed', reason: planErr.message };
+  }
+  // The day may have been chosen between the read above and this write; the save of the day could not see this plan yet.
+  const saved = keepCouplePlan ? (existingPlan as { instances_json?: unknown } | null)?.instances_json : instances;
+  if (Array.isArray(saved) && saved.some((i) => i && typeof i === 'object' && waitingDueWords(i) !== null)) {
+    await fillPaymentDatesFromTheDay(planAdmin, eventId);
   }
 
   // Tell the host their payment plan is ready — the plan, never "how to pay": the shop may have no way to be paid set

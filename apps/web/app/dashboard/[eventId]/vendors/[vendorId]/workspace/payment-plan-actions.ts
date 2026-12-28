@@ -37,6 +37,7 @@ import {
   type CouplePlanRowInput,
 } from '@/lib/self-added-payment-plan';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
+import { knownEventDay } from '@/lib/event-date-words';
 import { refuseLimitedHelper } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
 
@@ -117,11 +118,12 @@ export async function saveSelfAddedPaymentPlan(formData: FormData): Promise<void
 
   const { data: ev, error: evErr } = await supabase
     .from('events')
-    .select('event_date')
+    .select('event_date, event_date_precision')
     .eq('event_id', eventId)
     .maybeSingle();
   if (evErr) throw new Error(evErr.message);
-  const eventDateIso = ((ev as { event_date: string | null } | null)?.event_date ?? null) || null;
+  const evDay = ev as { event_date: string | null; event_date_precision: string | null } | null;
+  const eventDateIso = knownEventDay(evDay?.event_date, evDay?.event_date_precision);
 
   // 🔑 WHAT "AFTER LOCK" COUNTS FROM (owner 2026-09-21: "on the date you
   // clicked on lock"). A self-added supplier never handshakes, so the day is
@@ -181,7 +183,7 @@ export async function saveSelfAddedPaymentPlan(formData: FormData): Promise<void
   const built =
     step === 'clear'
       ? ({ ok: true, instances: [] } as const)
-      : buildCouplePaymentPlan({ rows, totalPhp, lockDateIso, eventDateIso });
+      : buildCouplePaymentPlan({ rows, totalPhp, lockDateIso, eventDateIso, dayWillBeChosen: Boolean(evDay?.event_date) });
   if (!built.ok) throw new Error(built.message);
 
   // One plan per booking — the table's own UNIQUE (event_id, event_vendor_id).

@@ -1,5 +1,6 @@
 import { CheckCircle2, Circle, Clock, PartyPopper } from 'lucide-react';
 import { DUE_DATE_STAYED } from '@/lib/plan-date-moved';
+import { datesWaitLine, waitingDueWords } from '@/lib/payment-day-waits';
 import { orderPlanSteps, planDatesOutOfOrder, type StepperInstallment } from '@/lib/vendor-service-payment-schedules';
 import { formatPhp } from '@/lib/orders';
 
@@ -102,6 +103,7 @@ export function PaymentPlanStepper({
   // 📅 Pay order, and a plain line when the plan's dates disagree with it (CHAT-10) — said, never re-sorted away.
   const ordered = orderPlanSteps(steps);
   const outOfOrder = planDatesOutOfOrder(steps);
+  const wait = cleared ? null : datesWaitLine(steps);
 
   return (
     <div className={['space-y-2.5', className ?? ''].join(' ')}>
@@ -133,7 +135,7 @@ export function PaymentPlanStepper({
               (s.amount_kind === 'percent' && s.percent_bps != null
                 ? `${Math.round(s.percent_bps / 100)}% of total`
                 : 'Amount TBD');
-            const due = formatDueDate(s.due_date);
+            const due = formatDueDate(s.due_date) ?? waitingDueWords(s);
             return (
               <li
                 key={s.seq}
@@ -168,6 +170,11 @@ export function PaymentPlanStepper({
           })}
         </ol>
       )}
+      {wait ? (
+        <p className="text-sn-xs text-ink/60" data-dates-wait="">
+          {wait}
+        </p>
+      ) : null}
     </div>
   );
 }

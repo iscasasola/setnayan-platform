@@ -24,6 +24,7 @@
  * PURE — no client, no `server-only`.
  */
 
+import { waitingDueWords } from '@/lib/payment-day-waits';
 import { pctOfTotalPhp } from '@/lib/vendor-service-payment-schedules';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -94,6 +95,9 @@ export type ReplotInstance = {
   amount_kind: 'percent' | 'fixed';
   percent_bps: number | null;
   authored?: { amount_kind: 'percent' | 'fixed'; value: string; due_anchor: string; due_offset_days: string };
+  /** The rule beside an empty date (`waitingDueWords`). */
+  due_anchor?: string | null;
+  due_offset_days?: number | null;
   [k: string]: unknown;
 };
 
@@ -164,6 +168,11 @@ export function replotInstances(
       amount_kind: 'fixed',
       percent_bps: null,
     };
+    // When the last payment waits for the event's day, so does the new one, by the same rule.
+    if (waitingDueWords(last) !== null) {
+      balance.due_date = null;
+      if (last.due_anchor === 'before_event') Object.assign(balance, { due_anchor: 'before_event', due_offset_days: Number(last.due_offset_days ?? 0) });
+    }
     if (last.authored) balance.authored = { ...last.authored, amount_kind: 'fixed', value: amountText(core.balancePhp) };
     out.push(balance);
   }

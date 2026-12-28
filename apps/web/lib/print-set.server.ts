@@ -40,6 +40,7 @@ import { buildEventLandingUrl, renderEventLandingQrPng, renderInvitationQrPng } 
 import type { QrLook } from '@/lib/qr-look';
 import { qrLookForHostDraft, resolveEventQrLook } from '@/lib/qr-look.server';
 import { resolveEventOwnerSlug } from '@/lib/public-event-url';
+import { askedPart, partMovedResponse, partsResponse, printParts } from '@/lib/print-parts';
 import { printPreviewVersion } from '@/lib/print-preview-cache';
 import { blocksWithDraftedCeremony } from '@/lib/ceremony-time';
 import { overlayHubDraftEvent, type HubDraftEvents } from '@/lib/hub-draft';
@@ -1007,7 +1008,8 @@ export async function passGuestRows(eventId: string, ticketsOnly: boolean): Prom
         // 🛂 No pass for a request until Keep or Link.
         .neq('entry_source', REQUEST_ENTRY_SOURCE).eq(PASSED_AWAY, false).is(REPRESENTED_BY, null)
         .order('last_name', { ascending: true })
-        // Within one surname: as they were added.
+        // Within one surname by first name, as the parts of a long list are named (`printParts`), then as they were added.
+        .order('first_name', { ascending: true })
         .order('id'),
     ),
   );
@@ -1190,8 +1192,14 @@ export async function loadGuestPasses(
      * (`refused`, `pickGuestRows`): never dropped, never included. `null`/absent: every guest, unchanged.
      */
     onlyGuests?: ReadonlySet<string> | null;
+    /**
+     * 📑 A LONG LIST IN PARTS (`lib/print-parts.ts`): the request's own address names the part to draw. More guests than one file
+     * holds, or a part that no longer starts where it did, is answered with `instead` and nothing is drawn. `tag` is the part's own
+     * ending for the file's name. Never with picked guests: their file is the pick.
+     */
+    part?: { params: URLSearchParams; many: string; most: number };
   },
-): Promise<{ passes: PrintPass[]; images: PrintImages; measured: boolean; refused?: string[] }> {
+): Promise<{ passes: PrintPass[]; images: PrintImages; measured: boolean; refused?: string[]; instead?: Response; tag?: string }> {
   const admin = createAdminClient();
   const eventId = set.event.event_id;
   const read = await passGuestRows(eventId, Boolean(opts.ticketsOnly));
@@ -1199,7 +1207,9 @@ export async function loadGuestPasses(
   const all = read.rows;
   const pick = pickGuestRows(all, opts.onlyGuests ?? null);
   if (!pick.ok) return { passes: [], images: {}, measured: true, refused: pick.unknown };
-  const guests = opts.onlyGuest ? all.filter((g) => g.guest_id === opts.onlyGuest) : opts.limit ? all.slice(0, opts.limit) : pick.rows;
+  const cut = opts.part && !opts.onlyGuests ? askedPart(all, opts.part.params, opts.part.most) : null;
+  if (cut && cut.k !== 'rows') return { passes: [], images: {}, measured: true, instead: cut.k === 'parts' ? partsResponse(printParts(all, opts.part!.many, undefined, opts.part!.most)) : partMovedResponse() };
+  const guests = opts.onlyGuest ? all.filter((g) => g.guest_id === opts.onlyGuest) : opts.limit ? all.slice(0, opts.limit) : cut ? cut.rows : pick.rows;
   /** Each guest's place in the whole list — the serial every file prints (`Nº 0007`). */
   const place = new Map(all.map((g, i) => [g.guest_id, i + 1]));
 
@@ -1258,5 +1268,5 @@ export async function loadGuestPasses(
     }
     passes.push({ name, seat: seatOf.get(g.guest_id) ?? null, seatNumber: seatNumberOf.get(g.guest_id) ?? null, qrRef: ref, serial: `Nº ${String(n).padStart(4, '0')}` });
   }
-  return { passes, images, measured: true };
+  return { passes, images, measured: true, ...(cut?.tag ? { tag: cut.tag } : {}) };
 }

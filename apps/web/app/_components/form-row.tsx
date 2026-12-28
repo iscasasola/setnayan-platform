@@ -1,6 +1,7 @@
 'use client';
 
-import { formatPesoTyping, keepPesoTyping } from '@/lib/peso-as-you-type';
+import { keepPesoTyping } from '@/lib/peso-as-you-type';
+import { pesosInField } from '@/lib/read-pesos';
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Check, ChevronDown, Pencil, X } from 'lucide-react';
@@ -8,11 +9,11 @@ import { OneOpenScope, useOneOpen } from '@/lib/one-open';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import type { PickOption } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu-types';
 import {
-  amountDigits,
   amountWords,
   enterAdds,
   enterKeeps,
   exitMoves,
+  keepAmountOutcome,
   keepOutcome,
   longAnswerMoves,
   longAnswerPlan,
@@ -230,7 +231,7 @@ function RowName({
 }
 
 /** One line under a row for something that is WRONG — red, plain words. */
-function RowProblem({ children }: { children: ReactNode }) {
+export function RowProblem({ children }: { children: ReactNode }) {
   return (
     <p role="alert" data-form-row-problem="" className="-mt-1 pb-2.5 pl-0.5 text-[12.5px] font-semibold text-danger-700">
       {children}
@@ -469,6 +470,7 @@ export function TypedRow({
   long = false,
   maxLength = 240,
   amount = false,
+  centavos = false,
   required = false,
   check = null,
   clean = null,
@@ -527,7 +529,7 @@ export function TypedRow({
   boxed?: boolean;
   name: string;
   about?: FormRowAbout | null;
-  /** The answer as it stands ('' = none yet). For an amount: its digits ("250000"). */
+  /** The answer as it stands ('' = none yet). For an amount: its plain number ("250000", "2500.50"). */
   value: string;
   /** What the pill says while there is no answer. */
   empty?: string;
@@ -536,14 +538,16 @@ export function TypedRow({
   /** A message: a taller box with large rounded corners under its name; Enter is a new line. */
   long?: boolean;
   maxLength?: number;
-  /** An amount: it keeps its ₱, takes digits, and is shown with its commas. */
+  /** An amount: it keeps its ₱ and is shown with its commas. What does not read as one amount is refused in words, never cut. */
   amount?: boolean;
+  /** With `amount`: what this row posts to holds centavos. Without it the row takes whole pesos and says so. */
+  centavos?: boolean;
   required?: boolean;
   /** What is wrong with these words, in plain words — or null. */
   check?: ((text: string) => string | null) | null;
   /** The screen's own tidying of what was typed (a name's allowed letters) — what the pill then shows IS what is kept. */
   clean?: ((text: string) => string) | null;
-  /** Keep these words (trimmed; an amount's digits). */
+  /** Keep these words (trimmed; an amount's plain number). */
   onKeep: (text: string) => KeepAnswer | Promise<KeepAnswer>;
   /**
    * The words AS THEY ARE TYPED in the open field — and, once when it closes, the words the row is left holding (the
@@ -671,9 +675,13 @@ export function TypedRow({
 
   const end = (exit: FieldExit, typed: string) => {
     if (mode !== 'open') return;
-    const out = keepOutcome({ exit, typed: amount ? amountDigits(typed) : clean ? clean(typed) : typed, before: shown, long, required, check });
+    const out = amount
+      ? keepAmountOutcome({ exit, typed, before: shown, centavos, required })
+      : keepOutcome({ exit, typed: clean ? clean(typed) : typed, before: shown, long, required, check });
     /* What the row is left holding is said once (a preview drawn while typing ends on it). */
-    onType?.(out.kind === 'send' || out.kind === 'wrong' ? out.text : shown);
+    onType?.(out.kind === 'send' || (out.kind === 'wrong' && !amount) ? out.text : shown);
+    /* An amount left as it was is a right one again: an earlier "whole pesos only" no longer speaks of it. */
+    if (amount && out.kind === 'as-it-was') setState((s) => (s.kind === 'wrong' ? { kind: 'idle' } : s));
     /* ⇥ Tab goes on only from a row that is FINE: nothing changed, or its keep landed. A wrong or unfinished answer, or a keep
        that was refused, keeps the focus here (`refocus`) and says so — it never moves on silently. */
     const step = exitMoves(exit);
@@ -687,7 +695,8 @@ export function TypedRow({
       after.current = null;
       fine = send(out.text);
     } else if (out.kind === 'wrong') {
-      setShown(out.text);
+      /* 💱 An amount that does not read as one is never held, shown or posted: the row keeps the amount it had and says why. */
+      if (!amount) setShown(out.text);
       after.current = () => {
         setState({ kind: 'wrong', words: out.words });
         setShake((n) => n + 1);
@@ -773,12 +782,12 @@ export function TypedRow({
           key="field"
           name={name}
           nameId={nameId}
-          start={amount ? formatPesoTyping(amountDigits(shown), undefined, 0).text : shown}
+          start={amount ? pesosInField(shown) : shown}
           placeholder={placeholder ?? name}
           long={long}
           maxLength={maxLength}
           mark={amount ? '₱' : null}
-          inputMode={amount ? 'numeric' : inputMode}
+          inputMode={amount ? (centavos ? 'decimal' : 'numeric') : inputMode}
           autoCapitalize={autoCapitalize}
           autoComplete={autoComplete}
           boxed={boxed}
@@ -932,7 +941,7 @@ export function FormRowField({
   long: boolean;
   maxLength: number;
   mark: string | null;
-  inputMode?: 'text' | 'numeric' | 'tel' | 'email' | 'url';
+  inputMode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | 'url';
   autoCapitalize?: 'off' | 'sentences' | 'words';
   autoComplete?: string;
   /** ⏎ An add box (the row's `onEnter`): Enter is "go" — it keeps and adds, and never moves on to the next row. */
@@ -1082,8 +1091,8 @@ export function FormRowField({
       enterKeyHint={entersAdd ? 'go' : onwards ? 'next' : 'done'}
       /* 💱 AN AMOUNT GETS ITS COMMAS AS IT IS TYPED (owner 2026-10-30: "cannot place commas because it only shows
          number pad"). `onInput` runs before React's `onChange` reads the field, so the words the row is told are
-         already "100,000"; the caret stays after the digit just typed; the keep still takes only the digits. */
-      onInput={mark ? (e) => void keepPesoTyping(e.currentTarget, 0) : undefined}
+         already "100,000"; the caret stays after the digit just typed. */
+      onInput={mark ? (e) => void keepPesoTyping(e.currentTarget, e.nativeEvent) : undefined}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={onKeys}
     />

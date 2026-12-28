@@ -45,7 +45,7 @@ export function StayForm({
   /** The form element (a pick that submits it with `requestSubmit()`). */
   ref?: Ref<HTMLFormElement>;
   action: (fd: FormData) => unknown;
-  onSaved?: () => void;
+  onSaved?: (saved: { leftOut?: string[] }) => void;
   /** Runs when the save is REFUSED (or cannot be sent) — a control that already drew the new state flips back to what
    *  the server kept (the Online/Offline switch, owner 15 Nov: "pressing online offline takes too long to update"). */
   onRefused?: () => void;
@@ -87,7 +87,7 @@ export function StayConfirmForm({
   ...rest
 }: {
   door: StayDoor;
-  onSaved?: () => void;
+  onSaved?: (saved: { leftOut?: string[] }) => void;
   /** Any shipped action — as on `StayForm`: an action may ANSWER (a select batch's counts) yet still serve as the
    *  no-JavaScript form action, whose answer the browser ignores. */
   action: (fd: FormData) => unknown;
@@ -110,7 +110,7 @@ export type StaySave = (door: StayDoor, fd: FormData) => Promise<StayResult>;
 
 export function useStaySubmit(
   door: StayDoor,
-  onSaved?: () => void,
+  onSaved?: (saved: { leftOut?: string[] }) => void,
   resetOnSaved = true,
   save: StaySave = saveInPlace,
   onRefused?: () => void,
@@ -149,7 +149,7 @@ export function useStaySubmit(
         } else {
           if (r.note) setNote(r.note);
           if (resetOnSaved) form.reset();
-          onSaved?.();
+          onSaved?.(r);
         }
       } finally {
         if (!leaving) inFlight.current = false;

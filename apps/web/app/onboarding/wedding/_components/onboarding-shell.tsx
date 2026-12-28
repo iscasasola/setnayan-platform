@@ -144,6 +144,7 @@ import {
 import { formatRecordedAt } from '@/lib/recorded-at';
 import { sendFirstRunStep } from '@/app/_components/first-run-beacon';
 import { firstRunScreen } from '@/lib/first-run-steps';
+import { PesosInput } from '@/app/_components/pesos-input';
 
 /** No setup cards — the stable default, so the sequence memo never churns. */
 const NO_SETUP_STEPS: readonly SetupCardId[] = [];
@@ -933,14 +934,6 @@ const BUNDLE_BENEFIT: Record<string, string> = {
    illustrative "if hired elsewhere" market anchor (NOT a Setnayan price · lives in
    onboarding-pricing.ts OUT_ANCHORS, no DB column exists for it; 0 = no anchor). */
 const pesoB = (n: number) => '₱' + Math.round(n).toLocaleString('en-US');
-/* Comma thousands-separators for the numeric text boxes (guest count + budget).
-   Strips non-digits then groups, so the box shows "1,355,000" live while typing
-   (owner 2026-06-02). Native type="number" can't render commas — those boxes are
-   type="text" + inputMode="numeric" so the digits-only buffer formats on display. */
-const groupDigits = (raw: string) => {
-  const d = raw.replace(/[^\d]/g, '');
-  return d ? Number(d).toLocaleString('en-US') : '';
-};
 /* In-app paid services offered on screen 15 (Boost & enhance) — replaces the removed bundle.
    Curated keys reuse BUNDLE_ITEMS (name) · BUNDLE_BENEFIT (blurb) · pricing.svc (set/out/label) ·
    BUNDLE_ASSET (poster); ordered by savings/wow. high_res excluded (free baseline). Prices are
@@ -2305,16 +2298,16 @@ export function OnboardingShell({
     },
     [applyBudget, budgetFloorV, budgetCeilingV, pax, nearestBand],
   );
-  /* Text-box buffer: free typing while focused, clamp-to-floor on commit (blur/Enter)
-     so the box "won't accept anything lower than the recommended floor" without
-     fighting the keystrokes (owner 2026-06-02). When unfocused it mirrors the slider. */
-  const [budgetInput, setBudgetInput] = useState('');
-  const [budgetFocused, setBudgetFocused] = useState(false);
-  const commitBudgetInput = useCallback(() => {
-    setBudgetFocused(false);
-    const n = Number(budgetInput.replace(/[^\d]/g, ''));
-    if (budgetInput.trim() !== '' && Number.isFinite(n) && n > 0) onBudgetAmount(n);
-  }, [budgetInput, onBudgetAmount]);
+  /* The text box holds free typing while it is open (`PesosInput`) and is read once, as it is left (blur/Enter): only
+     then clamp-to-floor, so the box "won't accept anything lower than the recommended floor" without fighting the
+     keystrokes (owner 2026-06-02). Shut, it mirrors the slider. */
+  const commitBudgetInput = useCallback(
+    (text: string) => {
+      const n = Number(text);
+      if (Number.isFinite(n) && n > 0) onBudgetAmount(n);
+    },
+    [onBudgetAmount],
+  );
 
   /* Budget starts HALFWAY (owner 2026-06-08 — "working budget must start half way"):
      the first time the couple reaches the budget screen with no budget set yet, seed it
@@ -3838,19 +3831,13 @@ export function OnboardingShell({
                   <div className="bdg-row">
                     <div className="numbox numbox--peso">
                       <span className="numbox-prefix">₱</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
+                      <PesosInput
+                        wrapClassName="justify-items-end text-right"
                         className="numbox-input bdg-amtinput"
                         aria-label="Working budget in pesos"
                         placeholder="Your budget"
-                        value={budgetFocused ? groupDigits(budgetInput) : budgetSet ? budgetSliderVal.toLocaleString('en-US') : ''}
-                        onFocus={() => {
-                          setBudgetFocused(true);
-                          setBudgetInput(budgetSet ? String(budgetSliderVal) : '');
-                        }}
-                        onChange={(e) => setBudgetInput(e.target.value.replace(/[^\d]/g, ''))}
-                        onBlur={commitBudgetInput}
+                        value={budgetSet ? String(budgetSliderVal) : ''}
+                        onLeave={commitBudgetInput}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                         }}

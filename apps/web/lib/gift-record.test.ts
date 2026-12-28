@@ -85,6 +85,8 @@ test('the sheet’s words are the drawing’s (frames 18–19)', () => {
     'Your screenshot and your message go to Maria & Jose only. The amount is added to the wish’s total, which other guests see — not who gave.',
   );
   assert.equal(giftSendLabel('Maria & Jose'), 'Send to Maria & Jose');
+  assert.equal(giftSendLabel('Isabel & Andres'), 'Send to Isabel & Andres');
+  assert.equal(giftSendLabel('Maria Concepcion Villanueva & Juan Sebastian Dela Cruz'), 'Send', 'a long name spills out of the button');
   assert.equal(giftTellLabel('Maria & Jose'), 'Sent a gift? Show Maria & Jose');
 });
 

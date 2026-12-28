@@ -56,7 +56,7 @@ export async function answerClientHandling(
   if (!caller) return { ok: false, message: 'Only this shop’s team can move a client.' };
 
   // The card's branch: the booking's card, else the Hand over card's pick — a branch is where the card is filed.
-  const { data: ev } = await admin.from('event_vendors').select('service_id').eq('event_id', thread.event_id).eq('marketplace_vendor_id', thread.vendor_profile_id).not('service_id', 'is', null).limit(1).maybeSingle();
+  const { data: ev } = await admin.from('event_vendors').select('service_id').eq('event_id', thread.event_id).eq('marketplace_vendor_id', thread.vendor_profile_id).not('service_id', 'is', null).order('package_role', { ascending: true, nullsFirst: true }).order('created_at', { ascending: true }).limit(1).maybeSingle();
   const sid = (ev as { service_id: string | null } | null)?.service_id ?? null;
   const { data: card } = sid ? await admin.from('vendor_services').select('branch_id').eq('vendor_service_id', sid).maybeSingle() : { data: null };
   const branch = (card as { branch_id: string | null } | null)?.branch_id ?? null;

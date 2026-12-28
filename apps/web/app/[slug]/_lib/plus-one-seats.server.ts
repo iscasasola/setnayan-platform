@@ -111,7 +111,8 @@ export async function plusOneSeatsFor(
     .eq('event_id', eventId)
     .eq('plus_one_of_guest_id', bringerGuestId)
     .is('deleted_at', null)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .order('guest_id', { ascending: true });
   if (error) {
     console.error('[supabase-error] app/[slug]/_lib/plus-one-seats.server.ts · from:guests.select', error);
     return null;

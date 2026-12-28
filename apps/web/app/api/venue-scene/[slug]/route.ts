@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { askTheEventsDoor } from '@/app/[slug]/_lib/event-door.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { displayUrlForGuestPhoto, displayUrlForStoredAsset } from '@/lib/uploads';
 import { resolveBoothStudioContent } from '@/lib/booth-studio';
@@ -7,6 +8,7 @@ import type { VenueSceneTable } from '@/lib/seating-3d';
 import { sanitizeRolePalette } from '@/lib/mood-board';
 import { withBoothShopFacts, withSerpentineSides, withVenueParts } from '@/app/[slug]/venue/_lib/venue-scene-joins.server';
 import { readShownTableNames } from '@/lib/table-auto-name.server';
+import { wholeSlug } from '@/lib/whole-slug';
 
 // Guest photos in the payload (present only for a token holder + a host setting
 // that returns them) arrive as RAW stored refs (r2:// or bare URL). A client
@@ -123,11 +125,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   // the only path that surfaces names. Absent → an anonymous, name-free scene.
   const token = new URL(req.url).searchParams.get('t')?.trim() || null;
 
+  // 🚪 The page's own door. "Not for you" is the answer of a room that is not up — what a missing event answers too.
+  const door = await askTheEventsDoor(slug);
+  if (door.kind === 'unread') return NextResponse.json({ error: 'unavailable' }, { status: 503 });
+  if (door.kind === 'no') return NextResponse.json({ published: false });
+
   const admin = createAdminClient();
   const [{ data, error }, eventRow] = await Promise.all([
-    admin.rpc('public_venue_scene', { p_slug: slug, p_token: token }),
+    admin.rpc('public_venue_scene', { p_slug: wholeSlug(slug), p_token: token }),
     // A7-01: the couple's colours and the event id for the booth join — the same row the page reads (`.ilike`).
-    admin.from('events').select('event_id, role_palette').ilike('slug', slug).maybeSingle(),
+    admin.from('events').select('event_id, role_palette').ilike('slug', wholeSlug(slug)).maybeSingle(),
   ]);
   // A7-01: a failed read is NOT "taken down" — the walk's live refresh keeps the last good scene on a non-2xx answer,
   // while `{published:false}` tells it the couple took the room down.

@@ -17,6 +17,7 @@
  * endpoints. `the-labs-never-ship.test.ts` (beside this file) refuses a route handler under /dev and
  * requires every `'use server'` module here to refuse production itself.
  */
+import '@/app/_base-styles/full';
 import { notFound } from 'next/navigation';
 // ✋ Long-press select's look (Memories, the Library wall, the Portfolio) — its own file, loaded where those screens live.
 import '@/app/_components/memories/photo-select.css';

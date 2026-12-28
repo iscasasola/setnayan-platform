@@ -45,6 +45,8 @@ const GATED: Record<string, { load: number; apply: number; answersFailure: boole
   'lib/guest-stories.ts': { load: 1, apply: 3, answersFailure: false },
   // One shot of the page, asked for again (app/api/papic/my-shots-save): the picture, and a video before its still.
   'lib/fresh-shot-address.server.ts': { load: 1, apply: 2, answersFailure: true },
+  // What "Save all" counts and saves: each one through the gate, in the size it is given.
+  'lib/guest-save-all.server.ts': { load: 1, apply: 1, answersFailure: true },
   'app/papic/me/[token]/download/route.ts': { load: 1, apply: 1, answersFailure: true },
   'app/papic/me/[token]/photo/route.ts': { load: 1, apply: 1, answersFailure: true },
 };

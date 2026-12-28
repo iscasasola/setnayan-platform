@@ -1,5 +1,6 @@
 'use server';
 
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import { readRegisteredAfter } from '@/lib/registered-after';
 import { papicCardHref } from '@/lib/papic-home-href';
 import { revalidatePath } from 'next/cache';
@@ -29,17 +30,20 @@ import { LOCK_AGREE_FEE_HELD, lockAgreeHallsParam, lockAnswerReturnTo } from '@/
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
 import { closedDayOfAsk } from '@/lib/closed-day.server';
 import { fullSchedulesOfAsk } from '@/lib/schedule-pools';
+import { readTwice } from '@/lib/read-twice';
 import { shortDayWords, waitlistMessage } from '@/lib/day-check';
 import { sendChatMessageCore } from '@/lib/chat-send';
 import { tellCoupleLockRequestExpired } from '@/lib/lock-request-notices.server';
 import {
   changeOrderAnsweredNotice,
+  changeOrderLine,
   changeOrderProposedNotice,
   type ChangeOrderForNotice,
 } from '@/lib/change-order-notice';
 import { readChangeOrderJustRaised } from '@/lib/change-order-notice.server';
 import { freezePaymentPlanAfterSupplierAgreed } from '@/lib/booking-payment-plan.server';
-import { depositAnswerReturnTo, vendorClientSurfaceHref } from '@/lib/vendor-client-return';
+import { revalidationTarget } from '@/lib/return-path';
+import { changeAnswerReturnTo, depositAnswerReturnTo, vendorClientSurfaceHref } from '@/lib/vendor-client-return';
 import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-flag';
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
@@ -116,12 +120,12 @@ export async function vendorMarkServiceComplete(formData: FormData) {
   }
 
   const admin = createAdminClient();
-  const { data: ev, error: evError } = await admin
-    .from('event_vendors')
-    .select('vendor_id, vendor_name, status, completion_status, service_marked_complete_at')
-    .eq('event_id', eventId)
-    .eq('marketplace_vendor_id', profile.vendor_profile_id)
-    .maybeSingle();
+  const { row: ev, error: evError } = await readShopsMainLine<{
+    vendor_id: string;
+    vendor_name: string | null;
+    completion_status: string | null;
+    service_marked_complete_at: string | null;
+  }>(admin, { eventId, vendorProfileId: profile.vendor_profile_id }, 'vendor_id, vendor_name, completion_status, service_marked_complete_at');
   // A refused read is not "no booking" — it is said as a failed save, never as "we couldn't find your booking".
   if (evError) {
     console.error(`[vendorMarkServiceComplete] could not read the booking for event_id=${eventId}:`, evError.message);
@@ -164,6 +168,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
     // 🧾 THE MARK IS READ BACK (post-wedding walk part 2, 20 Dec 2026). Supabase resolves with `{ error }` — it does not
     // throw — and this write was not looked at: a refused mark still told the supplier "Marked complete" and told the
     // couple to confirm a delivery that was never recorded. A refusal is now said on the card, and nobody is notified.
+    // Every row of the shop here is marked: the lines of a package are finished when the package is.
     // Zero rows with no error is the second press of two (`.is(…, null)`): already marked, so nothing more to send.
     const { data: marked, error: markError } = await admin
       .from('event_vendors')
@@ -1403,13 +1408,16 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
       // has its own label and names its figure; `schedule_suggestion` carried
       // it before. In-app only (owner 2026-10-11). The figure is read back off
       // the row, never taken from the form.
+      const row = await readChangeOrderJustRaised(admin, { eventVendorId, raisedByUserId: user.id });
+      await postThreadSystemLine(admin, {
+        eventId,
+        vendorProfileId: profile.vendor_profile_id,
+        body: changeOrderLine('asked', row, title as string),
+      });
       const notice = changeOrderProposedNotice({
         from: 'supplier',
         supplierName: vendorName,
-        row: await readChangeOrderJustRaised(admin, {
-          eventVendorId,
-          raisedByUserId: user.id,
-        }),
+        row,
         typedTitle: title as string,
       });
       for (const m of members ?? []) {
@@ -1419,7 +1427,7 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
           type: 'change_order_proposed',
           title: notice.title,
           body: notice.body,
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {
@@ -1478,10 +1486,18 @@ export async function vendorRespondChangeOrder(formData: FormData) {
       const admin = createAdminClient();
       const { data: co } = await admin
         .from('vendor_change_orders')
-        .select('event_vendor_id, title, delta_amount_php')
+        .select('event_vendor_id, vendor_profile_id, title, delta_amount_php')
         .eq('change_order_id', changeOrderId)
         .maybeSingle();
       const eventVendorId = (co as { event_vendor_id?: string } | null)?.event_vendor_id ?? null;
+      const shopId = (co as { vendor_profile_id?: string | null } | null)?.vendor_profile_id;
+      if (shopId) {
+        await postThreadSystemLine(admin, {
+          eventId,
+          vendorProfileId: shopId,
+          body: changeOrderLine(decision === 'accept' ? 'accepted' : 'declined', co as ChangeOrderForNotice),
+        });
+      }
       const notice = changeOrderAnsweredNotice({
         by: 'supplier',
         decision,
@@ -1511,6 +1527,13 @@ export async function vendorRespondChangeOrder(formData: FormData) {
 
   revalidatePath(`/vendor-dashboard/clients/${eventId}`);
   const flag = error ? 'error' : env.status ?? 'ok';
+  if (error) console.error('[vendorRespondChangeOrder] refused:', error.message);
+  // Answered on Today or in the chat: back there, where the ask is gone or the refusal is said.
+  const back = changeAnswerReturnTo(formData.get('return_to'), eventId);
+  if (back) {
+    revalidatePath(revalidationTarget(back));
+    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent('Your answer was not saved. Try again.')}` : back);
+  }
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {
       shellOn: isRelationshipWorkspaceEnabled(),
@@ -1623,7 +1646,11 @@ export async function vendorAgreeToLock(formData: FormData) {
   // seat, so a card using Hall A + B over a taken Hall A would book a wedding the venue cannot hold. Refused with the
   // names — which hall is taken, which are free to offer. A card with no halls answers `no_halls` and goes on as before.
   {
-    const { data: hallsOn } = await supabase.rpc('vendor_card_halls_on', { p_event_vendor_id: eventVendorId });
+    const { data: hallsOn, error: hallsErr } = await readTwice(() => supabase.rpc('vendor_card_halls_on', { p_event_vendor_id: eventVendorId }));
+    if (hallsErr) {
+      console.error('[supabase-error] vendorAgreeToLock · rpc:vendor_card_halls_on', eventVendorId, hallsErr.message);
+      redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=date_not_checked`);
+    }
     const h = (hallsOn ?? {}) as { status?: string; taken?: string[]; free?: string[] };
     if (h.status === 'hall_taken') {
       const backTo = lockAnswerReturnTo(formData.get('return_to'));
@@ -1633,9 +1660,10 @@ export async function vendorAgreeToLock(formData: FormData) {
 
   // 👥 A FULL TEAM SCHEDULE TAKES NO YES (walk 22 Nov 2026): the yes never took a schedule seat, so a day whose crew was
   // already full was agreed here and refused only at the couple's deposit. The deposit's own pool list and count
-  // (`fullSchedulesOfAsk`). Before the RPC: nothing booked, no fee minted. Fails open on a read error.
+  // (`fullSchedulesOfAsk`). Before the RPC: nothing booked, no fee minted. A day that could not be checked is not agreed.
   {
     const full = await fullSchedulesOfAsk(supabase, eventVendorId, createAdminClient());
+    if (!full) redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=date_not_checked`);
     if (full.length > 0) {
       redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=schedule_full${lockAgreeHallsParam({ taken: full, free: [] })}`);
     }
@@ -1650,9 +1678,10 @@ export async function vendorAgreeToLock(formData: FormData) {
 
   // ⬜ A DAY YOU CLOSED TAKES NO BOOKING (owner 2026-11-14, "Grey: no ask, no book" — `lib/closed-day.server.ts`). The
   // couple's ask is refused on it too; this catches an ask made before the day was closed. The same closed-day source
-  // the date sheet reads. Before the RPC: nothing booked, no fee minted. Fails open on a read error.
-  if ((await closedDayOfAsk(supabase, eventVendorId)) === 'closed') {
-    redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=day_closed`);
+  // the date sheet reads. Before the RPC: nothing booked, no fee minted. A day that could not be checked is not agreed.
+  const closedDay = await closedDayOfAsk(supabase, eventVendorId);
+  if (closedDay) {
+    redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=${closedDay === 'closed' ? 'day_closed' : 'date_not_checked'}`);
   }
 
   // 💸 THE CARRY-OVER (owner 2026-11-12, booking-fee top-up rule 4): while a top-up from another booking is OVERDUE

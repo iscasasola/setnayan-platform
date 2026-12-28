@@ -4,12 +4,14 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { SPONSOR_ERROR_COPY, sponsorErrorKey } from './sponsor-error-copy';
+import { parseWalk } from '@/lib/sponsor-walks';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseSponsorTier, parseSponsorSide, sponsorGuestSide } from '@/lib/event-sponsors';
 import { SPONSOR_ROLE_BY_TIER, sponsorTierOfRole, takeSponsorRole } from '@/lib/sponsor-guests';
 import { peopleConnectionsEnabled } from '@/lib/people-connections';
 import { generateEventConnections } from '@/app/dashboard/(account)/people/actions';
 import { refuseLimitedHelper, requireActingSeatOrThrow } from '@/lib/host-gate';
+import { letInFirstRefusal } from '@/lib/let-in-first.server';
 
 /**
  * Iteration · Principal + Secondary Sponsor coordination — server actions.
@@ -74,6 +76,11 @@ function revalidateSponsors(eventId: string): void {
   revalidatePath(`/dashboard/${eventId}/guests`);
 }
 
+/** A sponsor is somebody on the list: whoever still asks to join is let in first. */
+async function onTheListAlready(eventId: string, guestId: string): Promise<void> {
+  if (await letInFirstRefusal(createAdminClient(), eventId, [guestId])) throw new Error(SPONSOR_ERROR_COPY.still_asking);
+}
+
 type GuestRoleRow = { role: string; extra_roles: string[] | null };
 
 /**
@@ -136,6 +143,28 @@ export async function updateSponsor(formData: FormData): Promise<void> {
   if (!guestId) redirect(`/dashboard/${eventId}/sponsors`);
   try {
     await requireSponsorHost(eventId);
+    await onTheListAlready(eventId, guestId);
+
+    // The card's walk picker posts the walk alone: only that changes. Nobody else is moved — a place taken in the
+    // meantime leaves this sponsor under the walks, still in sight.
+    const posted = formData.get('walk');
+    if (posted !== null) {
+      const walk = parseWalk(posted);
+      if (walk === undefined) throw new Error('not a walk');
+      const { data: moved, error: moveErr } = await createAdminClient()
+        .from('guests')
+        .update({ entourage_order: walk })
+        .eq('guest_id', guestId)
+        .eq('event_id', eventId)
+        .is('deleted_at', null)
+        .select('guest_id');
+      if (moveErr || !moved?.length) {
+        if (moveErr) logQueryError('updateSponsor (walk)', moveErr, { event_id: eventId });
+        throw new Error('update refused');
+      }
+      revalidateSponsors(eventId);
+      back(eventId, 'updated=1');
+    }
 
     const fullName = clean(formData.get('full_name'), 200);
     if (fullName.length === 0) throw new Error(SPONSOR_ERROR_COPY.name_required);
@@ -227,6 +256,7 @@ export async function sendInvitation(formData: FormData): Promise<void> {
   if (!guestId) redirect(`/dashboard/${eventId}/sponsors`);
   try {
     await requireSponsorHost(eventId);
+    await onTheListAlready(eventId, guestId);
     const admin = createAdminClient();
     const { data, error } = await admin
       .from('guests')
@@ -263,6 +293,7 @@ export async function markResponse(formData: FormData): Promise<void> {
 
   try {
     await requireSponsorHost(eventId);
+    await onTheListAlready(eventId, guestId);
     const admin = createAdminClient();
     const now = new Date().toISOString();
     // An answer means they were asked: keep the asked moment if there is one, else it is now (the consent gate for

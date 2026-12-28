@@ -335,7 +335,7 @@ export function GuestInviteCell({
       } else {
         setSaid({
           kind: 'error',
-          text: sent ? 'We couldn’t save that it was sent. Try again.' : 'We couldn’t undo that just now. Try again.',
+          text: res.error ? res.error : sent ? 'We couldn’t save that it was sent. Try again.' : 'We couldn’t undo that just now. Try again.',
         });
       }
     });

@@ -1,4 +1,5 @@
 import 'server-only';
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   isReusableBookingsEnabled,
@@ -38,6 +39,12 @@ export type ReuseActionResult =
   | { status: 'ok'; requestId: string }
   | { status: 'ok_accepted'; requestId: string; eventVendorId: string }
   | { status: 'error'; reason: string };
+
+/** Whether the shop is already on the event could not be read: nothing is written, and it is never "not there". */
+function couldNotCheck(where: string, error: { message: string }): ReuseActionResult {
+  console.error(`[reusable-bookings] ${where}: could not read the shop’s row:`, error.message);
+  return { status: 'error', reason: 'could_not_check' };
+}
 
 /** Resolve the vendor_profiles.user_id (for notifications). */
 async function vendorUserId(admin: SupabaseClient, vendorProfileId: string): Promise<string | null> {
@@ -133,14 +140,14 @@ export async function createReuseRequest(
 
   // Don't allow reuse into a target event where this vendor is ALREADY booked —
   // that would collide with the existing (vendor, event) charge.
-  const { data: dup } = await admin
-    .from('event_vendors')
-    .select('vendor_id, status')
-    .eq('event_id', args.targetEventId)
-    .eq('marketplace_vendor_id', vendorProfileId)
-    .is('archived_at', null)
-    .maybeSingle();
-  if (dup && isBookedStatus((dup as { status: string }).status)) {
+  const { row: dup, error: dupError } = await readShopsMainLine<{ vendor_id: string }>(
+    admin,
+    { eventId: args.targetEventId, vendorProfileId },
+    'vendor_id',
+    { onlyLive: true },
+  );
+  if (dupError) return couldNotCheck('createReuseRequest', dupError);
+  if (dup && isBookedStatus(dup.status ?? '')) {
     return { status: 'error', reason: 'already_booked_in_target' };
   }
 
@@ -341,22 +348,23 @@ export async function acceptReuseRequest(
 
   // Re-price guard against a stale target: if the vendor got booked into the
   // target event in the meantime, don't mint a duplicate lock.
-  const { data: existing } = await admin
-    .from('event_vendors')
-    .select('vendor_id, status')
-    .eq('event_id', row.target_event_id)
-    .eq('marketplace_vendor_id', row.vendor_profile_id)
-    .is('archived_at', null)
-    .maybeSingle();
+  const { row: existing, error: existingError } = await readShopsMainLine<{ vendor_id: string }>(
+    admin,
+    { eventId: row.target_event_id, vendorProfileId: row.vendor_profile_id },
+    'vendor_id',
+    { onlyLive: true },
+  );
+
+  if (existingError) return couldNotCheck('acceptReuseRequest', existingError);
 
   let eventVendorId: string;
   if (existing) {
     // Reuse the existing shortlist row (still unlocked) — set the re-quoted price.
-    const ex = existing as { vendor_id: string; status: string };
-    if (isBookedStatus(ex.status)) {
+    // A package they asked this shop for keeps its own price, so it counts as taken here too.
+    if (isBookedStatus(existing.status ?? '') || existing.package_role != null) {
       return { status: 'error', reason: 'already_booked_in_target' };
     }
-    eventVendorId = ex.vendor_id;
+    eventVendorId = existing.vendor_id;
     await admin
       .from('event_vendors')
       .update({

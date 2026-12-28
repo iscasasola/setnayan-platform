@@ -103,12 +103,15 @@ import {
 import { SavePassCardButton } from '@/app/_components/save-pass-card-button';
 import { PlusOneSeatList } from '../../_components/plus-one-seat-list';
 import { TicketPicture } from '../../_components/ticket-picture';
+import { CalendarKeep } from '../../_components/calendar-keep';
+import { guestCalendarFile } from '@/lib/guest-calendar';
 import { TicketPopup } from '../../_components/ticket-popup';
 import { InAppBar } from '../../_components/in-app-bar';
 import { SafariHop } from '../../_components/safari-hop';
 import { LandingPreReply, LandingSaveTheDate } from '../_components/landing-pre-reply';
 import { withGuestReadLimit, withGuestReadLimitQuiet } from '@/lib/read-limit';
 import { startAhead } from '@/lib/start-ahead';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const dynamic = 'force-dynamic';
 
@@ -297,7 +300,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
         // rest): the pass below wears the event's look — lib/qr-look.server.ts.
         `event_id, public_id, slug, display_name, event_date, event_date_precision, venue_name, rsvp_ask_config, print_details, guest_list_edit_deadline, guest_count_locked_at, ${INVITE_LOOK_COLUMNS}, ${INVITE_MARK_COLUMNS}, ${QR_LOOK_COLUMNS_AFTER_INVITE_MARK}, event_end_date, venue_latitude, venue_longitude, launch_mode, manual_phase, monogram_studio_config, std_invitation_launch_date, date_candidates`,
       )
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
   if (eventError) {
@@ -1019,6 +1022,21 @@ async function inviteEnterPage({ params, searchParams }: Props) {
               eventWord={words.eventWord}
             />
           </div>
+        )}
+
+        {/* 📅 The day for their calendar: after a yes, never on the Maker's canvas (`guestCalendarFile` says when). */}
+        {canvas ? null : (
+          <CalendarKeep
+            file={guestCalendarFile({
+              displayName: event.display_name as string | null,
+              dateIso: event.event_date as string | null,
+              datePrecision: event.event_date_precision as string | null,
+              venueName: event.venue_name as string | null,
+              publicId: event.public_id as string | null,
+              rsvpStatus: guest.rsvp_status as string | null,
+              dayOver: theDayIsOverAt(theDayFor(event)),
+            })}
+          />
         )}
 
         {/* 🪪 The save widget when no full ticket holds it (a Terms return after a No, or a seat kept elsewhere). */}

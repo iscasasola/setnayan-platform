@@ -35,11 +35,13 @@
  * Pure: no I/O, never throws on malformed JSON. Executed by
  * `lib/accepted-quote-terms.test.ts`.
  */
+import { partOfPackageWords, type PackagePart } from './package-part';
 import { REGISTERED_AFTER_LINE, WORKED_YOUR_EVENT_LINE } from './registered-after';
 import {
   isResolvedSchedule,
   type InstallmentDue,
 } from './proposal-payment-schedule';
+import { replotAmounts } from './plan-replot';
 
 /** The columns every reader selects — one list, so no reader drops the schedule. */
 export const ACCEPTED_QUOTE_SELECT =
@@ -471,14 +473,18 @@ export function supplierFirstPaymentStatus(args: {
  *   • 'unknown'       — the booking row could not be read. NOT 'log': logging
  *                       blind is exactly how a first payment slipped past the
  *                       deposit.
+ *   • 'main_line'     — a line of a booked package: the main line is paid.
  */
-export type PaymentDoor = 'log' | 'amount_to_pay' | 'unknown';
+export type PaymentDoor = 'log' | 'amount_to_pay' | 'unknown' | 'main_line';
 
 export function paymentDoor(args: {
   isMarketplaceVendor: boolean;
   /** `event_vendors.deposit_recorded_at`; undefined = not read. */
   depositRecordedAt: string | null | undefined;
+  /** 📦 A line of a booked package has no door of its own. */
+  partOfPackage?: boolean;
 }): PaymentDoor {
+  if (args.partOfPackage) return 'main_line';
   if (!args.isMarketplaceVendor) return 'log';
   if (args.depositRecordedAt === undefined) return 'unknown';
   return 'amount_to_pay';
@@ -574,6 +580,41 @@ export type NextQuoteInstallment = {
 };
 
 /**
+ * The accepted quote as it stands NOW: the total the two sides agreed after every accepted change, and the payments
+ * still open re-split to it by the one rule the stored plan follows (`replotAmounts`). What the money already covers
+ * never moves, and neither does the requested first payment: `recordDeposit` holds it to the quote.
+ */
+export function quoteTermsNow(
+  terms: AcceptedQuoteTerms,
+  agreedNowCentavos: number,
+  paidCentavos: number | null,
+): AcceptedQuoteTerms {
+  if (agreedNowCentavos === terms.totalCentavos) return terms;
+  const rows = terms.schedule;
+  if (rows.length === 0) return { ...terms, totalCentavos: agreedNowCentavos };
+  let before = 0;
+  const held = rows.map((r) => {
+    const h = Math.min(r.amountCentavos, Math.max(0, (paidCentavos ?? 0) - before));
+    before += r.amountCentavos;
+    return h;
+  });
+  const split = replotAmounts(
+    rows.map((r) => r.amountCentavos / 100),
+    rows.map((r, i) => r.isFirstPayment || held[i]! >= r.amountCentavos),
+    agreedNowCentavos / 100,
+    held.map((h) => h / 100),
+  );
+  const schedule = rows.flatMap((r, i) => {
+    const php = split.next[i];
+    return php == null ? [] : [{ ...r, amountCentavos: Math.round(php * 100) }];
+  });
+  if (split.balancePhp > 0) {
+    schedule.push({ ...rows[rows.length - 1]!, label: 'Balance', isFirstPayment: false, amountCentavos: Math.round(split.balancePhp * 100) });
+  }
+  return { ...terms, totalCentavos: agreedNowCentavos, schedule };
+}
+
+/**
  * The next installment the accepted quote asks for, given what has been paid.
  * Payments settle the schedule in order: ₱3,350 paid against [₱3,350 on lock,
  * ₱13,400 before the event] → next is the ₱13,400 balance; ₱5,000 paid → ₱11,750
@@ -651,6 +692,10 @@ export function installmentDueState(
 export type MoneyStepInput = {
   /** 🤝 Registered after the event (`lib/registered-after.ts`): no payment is asked for or tracked. */
   notTracked?: boolean;
+  /** 📦 The booked package this row is a line of (`lib/package-part.ts`). */
+  part?: PackagePart | null;
+  /** 📦 This row is the main line of a package. */
+  ofPackage?: boolean;
   terms: AcceptedQuoteTerms | null;
   /** The booking is locked (a CONFIRMED status). Before that nothing is owed. */
   booked: boolean;
@@ -676,6 +721,8 @@ export type MoneyStep =
   | { kind: 'unknown' }
   /** Registered after the event: nothing to pay here, and nothing says it was paid. */
   | { kind: 'not_tracked' }
+  /** 📦 A line of a booked package: paid on the package's main line, so nothing is asked for here. */
+  | { kind: 'part_of_package'; part: PackagePart }
   /** Pay and record the first payment — `recordDeposit`, its minimum enforced. */
   | {
       kind: 'first_payment_due';
@@ -701,6 +748,8 @@ export type MoneyStep =
       dueOn: string | null;
       /** Its date has passed and it is unpaid. A plain statement — no consequence. */
       overdue: boolean;
+      /** 📦 The booking is a package and there is no schedule to read: the sentence names the package. */
+      ofPackage?: true;
     }
   /**
    * A later installment whose due date has NOT arrived. Nothing is owed today.
@@ -735,6 +784,7 @@ function laterStep(
   paidCentavos: number | null,
   firstConfirmed: boolean,
   today: string | null,
+  ofPackage = false,
 ): MoneyStep {
   const next = nextQuoteInstallment(terms, paidCentavos);
   if (next) {
@@ -765,9 +815,13 @@ function laterStep(
       overdue: state === 'overdue',
     };
   }
+  // The sum said is the price, never more: a price lowered after its payments leaves more paid than was agreed.
+  const inFull = (paid: number, total: number): MoneyStep => ({ kind: 'paid_in_full', paidCentavos: total > 0 ? Math.min(paid, total) : paid });
   if (terms && terms.schedule.length > 0 && paidCentavos !== null) {
-    return { kind: 'paid_in_full', paidCentavos };
+    return inFull(paidCentavos, terms.totalCentavos);
   }
+  // A quote with no payment days: once its whole price is paid, nothing is next.
+  if (terms && terms.totalCentavos > 0 && paidCentavos !== null && paidCentavos >= terms.totalCentavos) return inFull(paidCentavos, terms.totalCentavos);
   // No schedule to read (or the ledger was refused): still a door, no prefill.
   return {
     kind: 'installment_due',
@@ -778,17 +832,19 @@ function laterStep(
     firstConfirmed,
     dueOn: null,
     overdue: false,
+    ...(ofPackage && !terms ? { ofPackage: true as const } : {}),
   };
 }
 
 export function moneyStep(input: MoneyStepInput): MoneyStep {
   if (!input.booked) return { kind: 'not_booked' };
   if (input.notTracked) return { kind: 'not_tracked' };
+  if (input.part) return { kind: 'part_of_package', part: input.part };
   const dep = input.deposit;
   if (dep === undefined) return { kind: 'unknown' };
   const today = input.today ?? null;
   const paid = input.ledger ? input.ledger.paidCentavos : null;
-  if (dep.acknowledgedAt) return laterStep(input.terms, paid, true, today);
+  if (dep.acknowledgedAt) return laterStep(input.terms, paid, true, today, input.ofPackage);
   if (dep.recordedAt && dep.declinedAt) {
     return {
       kind: 'first_payment_due',
@@ -806,7 +862,7 @@ export function moneyStep(input: MoneyStepInput): MoneyStep {
   // Money already logged with no deposit recorded (older rows, or the Budget
   // page's "already paid"): `decideDepositRecord` will not record it again, so
   // the next step is the next installment after it.
-  if (input.ledger.count > 0) return laterStep(input.terms, paid, false, today);
+  if (input.ledger.count > 0) return laterStep(input.terms, paid, false, today, input.ofPackage);
   return {
     kind: 'first_payment_due',
     action: 'record_deposit',
@@ -825,6 +881,8 @@ export function moneyStepLine(
   step: MoneyStep,
   viewer: 'couple' | 'vendor',
   otherName: string,
+  /** `planShown`: the payment plan is drawn beside the sentence, so it does not say that no amount is set. */
+  beside: { planShown?: boolean } = {},
 ): string | null {
   const amt = (c: number | null) => (c === null ? 'the payment' : pesoFromCentavos(c));
   const couple = viewer === 'couple';
@@ -833,6 +891,8 @@ export function moneyStepLine(
       return null;
     case 'not_tracked':
       return couple ? WORKED_YOUR_EVENT_LINE : REGISTERED_AFTER_LINE;
+    case 'part_of_package':
+      return partOfPackageWords(step.part);
     case 'unknown':
       return couple
         ? "We couldn't load your payments here. Open the Payments tab to see what is due."
@@ -868,6 +928,13 @@ export function moneyStepLine(
       // A7-33: no schedule to read (or the ledger was refused) — never "Amount to pay: Next payment", a label with no
       // peso that reads like a broken figure. Say what is true: there is no amount set to show.
       if (step.amountCentavos === null && step.dueOn === null) {
+        if (beside.planShown) return lead.trim() || null;
+        // 📦 A package can be booked with no payment dates: say that, and what each side can do.
+        if (step.ofPackage) {
+          return couple
+            ? `${lead}This package has no payment dates yet. Record each payment as you make it, or ask ${otherName} when payments are due.`
+            : `${lead}This package has no payment dates yet. You can ask for a payment when one is due.`;
+        }
         return couple
           ? `${lead}No payment amount is set yet. Record each payment as you make it.`
           : `${lead}No payment amount is set yet for the couple.`;

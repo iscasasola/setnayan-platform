@@ -204,3 +204,10 @@ export function depositAnswerReturnTo(
   const tab = tabOfClientPath(raw, eventId);
   return vendorClientTabHref(eventId, tab && tab !== 'chat' ? tab : MONEY_TAB, notice);
 }
+
+/** The screens a change is answered on beside the client's Schedule: Today, the chat, and the client page. Else null. */
+export function changeAnswerReturnTo(raw: unknown, eventId: string): string | null {
+  if (typeof raw !== 'string' || !EVENT_ID.test(eventId)) return null;
+  const path = raw.split('?', 1)[0]!;
+  return raw === TODAY_PATH || THREAD.test(path) || path === `/vendor-dashboard/clients/${eventId}` ? raw : null;
+}

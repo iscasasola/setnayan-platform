@@ -92,6 +92,20 @@ export function paidToVendorCentavos(
   return Math.max(0, centavosOf(legacyDepositPhp));
 }
 
+/**
+ * …for a package's main line as well: what was logged on the lines it covers counts here (`lib/package-money.ts`), beside
+ * its own answer. Those never make the main line's own typed amount step aside.
+ */
+export function paidOnBookingCentavos(
+  payments: readonly (LoggedPayment & { logged_on?: string })[],
+  legacyDepositPhp: number | string | null | undefined,
+  supplierConfirms: boolean,
+): number {
+  const own = payments.filter((p) => !p.logged_on);
+  const fromLines = payments.filter((p) => p.logged_on);
+  return paidToVendorCentavos(own, legacyDepositPhp, supplierConfirms) + paidToVendorCentavos(fromLines, null, supplierConfirms);
+}
+
 /** `paidToVendorCentavos` in pesos. */
 export function paidToVendorPhp(
   payments: readonly LoggedPayment[],

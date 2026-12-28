@@ -32,6 +32,7 @@
  * `self-added-payment-plan.test.ts` rather than grepped.
  */
 
+import { PESOS_UNCLEAR, boxPesos, plainPesos, readPesos } from '@/lib/read-pesos';
 import { formatPhp } from '@/lib/php';
 import {
   MAX_SCHEDULE_ITEMS,
@@ -168,6 +169,20 @@ export function planAmountNumber(raw: string): number {
 }
 
 /**
+ * …and for an amount in PESOS (never a percent): one that could mean two amounts, "2.500", is no number here. The box says
+ * so (`planPesosUnclear`) and the save asks for it in the same words.
+ */
+export function planPesosNumber(raw: string): number {
+  return planPesosUnclear(raw) ? NaN : planAmountNumber(raw);
+}
+
+/** Does it read as two amounts at once? A point just typed ("2,500.") is on its way to centavos. */
+export function planPesosUnclear(raw: string): boolean {
+  const r = readPesos(String(raw ?? '').replace(/\.\s*$/, ''), { centavos: true, zero: true, maxDigits: 13 });
+  return r.kind === 'wrong' && r.words === PESOS_UNCLEAR;
+}
+
+/**
  * What the sheet's running total shows — the SAME reading the server checks.
  * A percent row with no price adds nothing (the footer says "Set a price
  * first"); a row that does not read as an amount adds nothing either, and the
@@ -179,7 +194,7 @@ export function planPreviewTotal(
 ): number {
   let sum = 0;
   for (const r of rows) {
-    const n = planAmountNumber(r.value);
+    const n = r.kind === 'fixed' ? planPesosNumber(r.value) : planAmountNumber(r.value);
     if (!Number.isFinite(n) || n <= 0) continue;
     if (r.kind === 'fixed') sum += n;
     else if (totalPhp != null) sum += (totalPhp * n) / 100;
@@ -249,6 +264,7 @@ export function buildCouplePaymentPlan(opts: {
 
   for (const r of rows) {
     if (r.label.trim().length === 0) return { ok: false, message: PLAN_LABEL_REQUIRED };
+    if (r.amount_kind === 'fixed' && planPesosUnclear(r.value)) return { ok: false, message: PESOS_UNCLEAR };
     const n = planAmountNumber(r.value);
     if (!Number.isFinite(n) || n <= 0) return { ok: false, message: PLAN_AMOUNT_REQUIRED };
     if (r.amount_kind === 'percent' && n > 100) {
@@ -474,18 +490,12 @@ export function partialSaveSentence(
 }
 
 /**
- * The price the record sheet starts from, as the whole-peso digits its amount
- * field holds. `String(Number('80000.50'))` is "80000.5", and stripping every
- * non-digit from THAT glued the centavos on — ₱800,005, a hundred times the
- * price, written back by the next save. The field takes whole pesos, so it
- * starts from the whole pesos.
+ * The price the record sheet starts from, as the plain number its amount row holds — centavos and all, so a sheet that is
+ * only opened and saved posts back the price it was given.
  */
 export function priceDigitsForSheet(price: string | null | undefined): string {
-  const t = String(price ?? '').replace(/,/g, '').trim();
-  if (t.length === 0) return '';
-  const n = Number(t);
-  if (!Number.isFinite(n) || n <= 0) return t.replace(/[^\d]/g, '');
-  return String(Math.trunc(n));
+  const php = boxPesos(String(price ?? ''));
+  return php ? plainPesos(php) : '';
 }
 
 /**

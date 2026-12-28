@@ -65,6 +65,7 @@ import { sceneStyleOfRow } from '@/lib/scene-style-of-row';
 import { rsvpCanvasGuestFor } from '@/lib/simulated-guest-preview';
 import { loadPreviewPerson } from '../../_lib/preview-person.server';
 import { withGuestReadLimit } from '@/lib/read-limit';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /** The Maker part this page draws lines of (`RSVP_LOOK_LINES`, `lib/rsvp-look.ts`). */
 const RSVP_FORM_PARTS = ['rsvp'] as const;
@@ -124,7 +125,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
         `event_id, public_id, slug, display_name, event_date, event_date_precision, venue_name, guest_list_edit_deadline, guest_count_locked_at, role_palette, rsvp_ask_config, monogram_studio_config, ${INVITE_LOOK_COLUMNS}, ${INVITE_MARK_COLUMNS}, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, venue_latitude, venue_longitude, date_candidates`,
       )
       // `.ilike`, NOT `.eq` — the same case-insensitive match as `/[slug]/invite`.
-      .ilike('slug', slug)
+      .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
   if (eventError) {
@@ -207,7 +208,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
     : await admin
     .from('guests')
     .select(
-      'guest_id, first_name, last_name, display_name, role, extra_roles, side, group_category, plus_one_of_guest_id, plus_one_mode, plus_one_name_confirmed_at, plus_one_allowed, plus_one_count, plus_one_name, rsvp_status, meal_preference, dietary_restrictions, guest_note, custom_tags, qr_token, photo_url, photo_source, email, mobile, represented_by_guest_id, proxy_named_by_guest',
+      'guest_id, first_name, last_name, display_name, role, extra_roles, side, group_category, plus_one_of_guest_id, plus_one_mode, plus_one_name_confirmed_at, plus_one_allowed, plus_one_count, plus_one_name, rsvp_status, meal_preference, dietary_restrictions, guest_note, custom_tags, qr_token, photo_url, photo_source, email, mobile, represented_by_guest_id, proxy_named_by_guest, face_tagging_wanted',
     )
     .eq('guest_id', session!.guest_id)
     .eq('event_id', event.event_id)
@@ -368,7 +369,7 @@ async function inviteReplyPage({ params, searchParams }: Props) {
      without re-sending the form: the thank-you screen (door 03), where their
      plus-ones' invites and "Save to my account" live. Offered only once there
      IS an answer to stand on — a guest the key gate sent here has not got one. */
-  const hasAnswered = gate.kind === 'inside' && ((guest.rsvp_status as string | null) ?? 'pending') !== 'pending';
+  const hasAnswered = gate.kind === 'inside' && (guest.rsvp_status === 'attending' || guest.rsvp_status === 'declined');
 
   // "Reply by" — only a date the HOST set that is still ahead (`guestReplyBy`,
   // lib/rsvp-ask.ts; controller 2026-09-30: never the 30-day default, never a

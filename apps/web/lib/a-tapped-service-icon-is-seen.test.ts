@@ -47,7 +47,7 @@ test('1 · the play starts on touch-down, a link is a host, and the navigation i
   assert.match(PLAYER, /icon\.classList\.remove\('go'\);\s*const r = icon\.getBoundingClientRect\(\);[^\n]*\n\s*icon\.classList\.add\('go'\);/, '`.go` is not put on in the press itself');
   // Mounted once, on every page.
   assert.match(read('app/layout.tsx'), /<ServiceIconPlay \/>/, 'the player is not mounted in the root layout');
-  assert.match(read('app/layout.tsx'), /import '\.\/service-icons\.css';/);
+  assert.match(read('app/_base-styles/after-main.ts'), /import '\.\.\/service-icons\.css';/);
 });
 
 test('2 · an icon whose tile leaves the page mid-play is carried, from where the play had got to', () => {

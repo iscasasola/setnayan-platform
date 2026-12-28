@@ -350,7 +350,7 @@ test('no reader keeps a fourth copy of the cascade', () => {
   const budgetSrc = stripComments(readFileSync(BUDGET_TS, 'utf8'));
   assert.equal((budgetSrc.match(/resolveAgreedTotal\s*\(/g) ?? []).length, 1, 'budget.ts grew a second copy of the rule');
   assert.equal(
-    (budgetSrc.match(/\.\.\.bookingFigures\(vendor, pricing, myLineItems, paidTotal\)/g) ?? []).length,
+    (budgetSrc.match(/\.\.\.bookingFigures\(vendor, pricing, myLineItems, paid\.paidTotal\)/g) ?? []).length,
     2,
     'fetchVendorBudgetSummary and fetchBudgetSnapshot must both go through bookingFigures — fixing one of a pair is how ' +
       'this defect survived its first repair.',
@@ -724,6 +724,11 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     ],
     column: 2,
   },
+  'lib/booked-money-step.server.ts': {
+    what: 'the total, what is left and the next payment under a booked quote — the chat, the host’s page and the shop’s page',
+    needles: [[/agreedTotalNow\(now\.pricePhp \?\? /, 1], [/\.eq\('is_change_delta', true\)/, 1]],
+    column: 1,
+  },
   'lib/vendor-card-from-couple.ts': {
     what: 'the seed for a claimed supplier’s first card — the price they publish',
     needles: [
@@ -765,7 +770,8 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
       [/packageHeader\.priceCentavos \+ Math\.round\(changesSinceLockNum \* 100\)/, 1],
       [/\{changesSinceLockNum !== 0 \?/, 1],
     ],
-    column: 6,
+    // 7th: a package's price is drawn as words instead of a box — the price as booked, with the changes on their own line below it.
+    column: 7,
   },
   // ⚖ 13 → 21 on 2026-09-21, and none of the eight is a display of the agreed
   // total. Seven WRITE the price (the price-only branch of updateVendorCosts,

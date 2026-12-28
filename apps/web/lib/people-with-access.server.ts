@@ -18,6 +18,7 @@ import {
 } from '@/lib/people-with-access';
 import { readSupplierSeats } from '@/lib/supplier-seat.server';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { someoneStillAsks } from '@/lib/let-in-first';
 
 /** The statuses that make a booking real (the Hosts page's, `promote-coordinator-card`'s). */
 const BOOKED = BOOKED_EVENT_VENDOR_STATUSES;
@@ -58,7 +59,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
       admin
         .from('guests')
         // The canonical guest-name read (`ENTOURAGE_COLUMNS`) — never a narrower copy.
-        .select(ENTOURAGE_COLUMNS, { count: 'exact' })
+        .select(`${ENTOURAGE_COLUMNS}, entry_source`, { count: 'exact' })
         .eq('event_id', eventId)
         .is('deleted_at', null)
         .order('first_name', { ascending: true })
@@ -108,6 +109,7 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
     last_name: string | null;
     display_name: string | null;
     role: string | null;
+    entry_source: string | null;
   }[];
 
   const userIds = [...new Set([...members.map((m) => m.user_id), ...seatRows.map((s) => s.user_id)].filter((u): u is string => !!u))];
@@ -224,7 +226,8 @@ export async function loadPeopleWithAccess(eventId: string, viewerUserId: string
   const seated = new Set(seatRows.map((s) => s.guest_id).filter(Boolean));
   const hostGuestIds = new Set(rows.map((r) => r.guestId).filter(Boolean));
   const addable = guests
-    .filter((g) => !seated.has(g.guest_id) && !hostGuestIds.has(g.guest_id))
+    // Whoever still asks to join is let in first (`setGuestAccess` asks the same).
+    .filter((g) => !seated.has(g.guest_id) && !hostGuestIds.has(g.guest_id) && !someoneStillAsks([g]))
     .map((g) => ({ guestId: g.guest_id, name: guestName(g) }));
 
   // A refused asks read leaves the rows without their "Asked for more" line — said in the log; every ask is still in the

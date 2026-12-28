@@ -1,3 +1,4 @@
+import '@/app/_base-styles/public';
 import { AppRailShell } from '@/app/_components/frontdoor/app-rail-shell';
 
 /**

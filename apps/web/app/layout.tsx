@@ -9,18 +9,9 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 // Every OTHER face we ship, as a Maker font choice — none preloaded (see the file).
 import { HUB_CHOICE_FACES_CLASS } from './_fonts/choice-faces';
+import { loadFacesEarly } from './_fonts/early-faces';
 import Script from 'next/script';
-import './globals.css';
-/* 📌 The app-wide pin motion + the open fold's slim head + a top row folded on scroll (owner 2026-10-29) — global, so the
-   components that write the attributes stay free of style imports (their unit tests load them under plain Node). */
-import './_components/pinned-row/pin-glide.css';
-import './_components/pinned-row/pin-fold.css';
-import './_components/collapsing-top/collapsing-top.css';
-import './_components/fold.css';
-import './_components/panels/panel-body.css';
-import './service-icons.css';
-import './signature-moments.css';
-import './_components/chat-tools.css';
+// 🎨 No main stylesheet here: each area loads its own, `app/_base-styles/full` or `/public` (2026-12-28).
 import { ClientTypeDetector } from './_components/client-type-detector';
 import { StoreShellLinkGuard } from './_components/store-shell-link-guard';
 import { NativeBridge } from './_components/native-bridge';
@@ -50,6 +41,7 @@ import { themeBootstrapScript } from './_components/theme-bootstrap-script';
 import { THEME_COLOR } from '@/lib/appearance';
 import { rememberEveryLoadScript } from '@/lib/loaded-code';
 import { stylesheetRecoveryScript } from '@/lib/stylesheet-recovery';
+import { SHEET_ORDER_SRC } from '@/lib/sheet-order';
 import { storeShellMarkScript } from '@/lib/store-shell';
 import { appTextSizeScript } from '@/lib/app-text-size';
 import {
@@ -109,12 +101,11 @@ const bootSplashScript = `(function(){try{
 // webfont streams, so LCP measurements stay anchored to first paint instead
 // of font load.
 //
-// 📱 ONLY THREE FACES HERE ARE PRELOADED (2026-09-27): Hanken
-// Grotesk (every UI word, on every page), Fraunces (the couple's names and date
-// on a guest page, themed or not) and Cormorant Garamond (the House theme's
-// headings, monogram and Save-the-Date). A preload is a download in EVERY
-// page's <head> whether or not a letter is set in it; every other face
-// downloads only on a page that sets text in it. Measured on a phone profile, see
+// 📱 ONE FACE HERE IS PRELOADED BY ITS DECLARATION: Hanken Grotesk (every UI
+// word, on every page). A preload here is a download in EVERY page's <head>,
+// whether or not a letter is set in it. Fraunces and Cormorant Garamond are asked
+// for early only by the trees whose first screen uses them (`_fonts/early-faces.ts`,
+// 2026-12-28); every other face downloads only on a page that sets text in it. See
 // `lib/fonts-preload-only-the-first-paint.test.ts`. The weight subsets are minimal — only the weights we actually
 // reference — so payload stays under ~80KB total for all three families.
 const cormorant = localFont({
@@ -125,9 +116,8 @@ const cormorant = localFont({
     { path: './_fonts/cormorant-garamond/cormorant-garamond-700.woff2', weight: '700', style: 'normal' },
   ],
   display: 'swap',
-  // ⚡ PRELOADED — measured first-paint face; the reason is in the allowlist of
-  // lib/fonts-preload-only-the-first-paint.test.ts.
-  preload: true,
+  // Not early on every page: each tree that opens in this face asks for it (`_fonts/early-faces.ts`).
+  preload: false,
   variable: '--font-editorial-display',
   // Metric-matched fallback while the face loads. next/font/google
   // derived this per family; with local files it must be stated.
@@ -156,9 +146,8 @@ const fraunces = localFont({
     { path: './_fonts/fraunces/fraunces-600.woff2', weight: '600', style: 'normal' },
   ],
   display: 'swap',
-  // ⚡ PRELOADED — measured first-paint face; the reason is in the allowlist of
-  // lib/fonts-preload-only-the-first-paint.test.ts.
-  preload: true,
+  // Not early on every page: each tree that opens in this face asks for it (`_fonts/early-faces.ts`).
+  preload: false,
   variable: '--font-pahina-display',
   // Metric-matched fallback while the face loads. next/font/google
   // derived this per family; with local files it must be stated.
@@ -596,7 +585,7 @@ const organizationJsonLd = {
 //   - iOS pinch               → <ZoomGuard/> prevents WebKit gesturestart
 //   - iOS input focus-zoom    → 16px input floor (globals.css, !important)
 // The seat-plan editor runs its own pinch and cancels WebKit's too (lib/plan-pinch.ts);
-// only a guest's read-only floor plan hands pinch back via [data-allow-zoom].
+// only a guest's crowded table map lets iOS's pinch through via [data-allow-zoom]; the printed plan zooms itself.
 // ⚠ Trades away WCAG 1.4.4 browser pinch-zoom by owner decision; OS-level zoom
 // (iOS/Android Accessibility → Zoom) remains as the user fallback.
 export const viewport: Viewport = {
@@ -628,6 +617,7 @@ export default async function RootLayout({
   // 💸 The booking-fee minting stamp: once per instance, AFTER this response is sent — never at
   // server start, never on anybody's wait (lib/booking-fee-minting-stamp.ts, stability sweep 2).
   scheduleBookingFeeMintingStamp();
+  loadFacesEarly('frauncesUpright');
 
   // Preconnect to backend origins the marketing + dashboard surfaces will
   // hit within the first second — saves the cold DNS+TCP+TLS roundtrip on
@@ -682,6 +672,8 @@ export default async function RootLayout({
           2026-09-18). See lib/stylesheet-recovery.ts.
         */}
         <script dangerouslySetInnerHTML={{ __html: stylesheetRecoveryScript }} />
+        {/* Keeps the two main stylesheets in order when a person moves between areas (lib/sheet-order.ts). */}
+        {SHEET_ORDER_SRC ? <script async src={SHEET_ORDER_SRC} /> : null}
         {/*
           App cold-start splash gate — sets data-sn-boot before first paint on
           the first app-route / native-shell load of a session. See
@@ -751,7 +743,7 @@ export default async function RootLayout({
         </div>
         <AppInitSplash />
         {/* Native-app zoom suppression (pinch-zoom off app-wide; a guest's
-            read-only floor plan opts back in via [data-allow-zoom]). See _components/zoom-guard.tsx. */}
+            crowded table map opts back in via [data-allow-zoom]). See _components/zoom-guard.tsx. */}
         <ZoomGuard />
         {/* ONE press feel for every control the app owns (owner 2026-10-08) — one delegated listener; the guest's
             Event Hub (`.sn-editorial`) is left alone. See _components/press-feel.tsx. */}

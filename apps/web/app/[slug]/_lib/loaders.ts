@@ -147,6 +147,7 @@ import type {
   WatchLiveData,
 } from './types';
 import { readInvitationChapters } from '@/lib/invitation-chapters.server';
+import { wholeSlug } from '@/lib/whole-slug';
 
 /** The service-role Supabase client the orchestrator creates once per request
  *  and threads into every loader — a stable per-request reference, so it is a
@@ -196,7 +197,7 @@ type AdminClient = ReturnType<typeof createAdminClient>;
  * literal select always gave it.
  */
 function theOneEventRead(admin: AdminClient, slug: string) {
-  const read = <S extends string>(columns: S) => admin.from('events').select(columns).ilike('slug', slug).maybeSingle();
+  const read = <S extends string>(columns: S) => admin.from('events').select(columns).ilike('slug', wholeSlug(slug)).maybeSingle();
   return {
     /** The row as the database gave it — the extras included when `held` — and nothing held yet. */
     async select<S extends string>(columns: S) {
@@ -229,7 +230,7 @@ function theOneEventRead(admin: AdminClient, slug: string) {
  */
 async function eventStampBySlug(admin: AdminClient, slug: string): Promise<{ eventId: string; rev: number } | 'none' | null> {
   try {
-    const { data, error } = await admin.rpc('event_public_stamp', { p_slug: slug });
+    const { data, error } = await admin.rpc('event_public_stamp', { p_slug: wholeSlug(slug) });
     if (error) {
       // Not a failure of the page: it reads the row directly, as it always did — but on the record.
       logQueryError('loadEventShell stamp', error, { slug }, 'graceful_degrade');
@@ -2056,7 +2057,7 @@ export const loadGuestContext = cache(
           }
         }
       }
-      return { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt };
+      return { faceTagging, faceTaggingWish, faceWishUnread: Boolean(wishError), needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt };
     })());
 
     const papicAhead = startAhead((async () => {
@@ -2103,7 +2104,8 @@ export const loadGuestContext = cache(
           .eq('event_id', event.event_id)
           .eq('plus_one_of_guest_id', guest.guest_id)
           .is('deleted_at', null)
-          .order('created_at', { ascending: true });
+          .order('created_at', { ascending: true })
+          .order('guest_id', { ascending: true });
         if (seatErr) {
           logQueryError('loadGuestContext.seats', seatErr, { event_id: event.event_id }, 'graceful_degrade');
         } else {
@@ -2135,7 +2137,7 @@ export const loadGuestContext = cache(
     })());
 
     const { earlyOwnShots, guestOwnShots, poolGalleryOpen } = await shotsAhead;
-    const { faceTagging, faceTaggingWish, needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt } = await faceAhead;
+    const { faceTagging, faceTaggingWish, faceWishUnread, needsFaceEnroll, faceStepOpen, faceSelfieCount, selfieUpdatePrompt } = await faceAhead;
     const papicGuest = await papicAhead;
     const { guestTableLabel, guestSeatUnreadable, seatMap } = await seatAhead;
 
@@ -2262,6 +2264,7 @@ export const loadGuestContext = cache(
         ...guest,
         ...(plusOneSeatRows ? { plus_one_seats: plusOneSeatRows } : {}),
         face_tagging_wanted: faceTaggingWish,
+        ...(faceWishUnread ? { face_tagging_unread: true } : null),
         stand_in: await standInAhead,
       },
       qrSvg,

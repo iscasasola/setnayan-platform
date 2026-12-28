@@ -43,6 +43,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { startRead } from '@/lib/start-read';
 import { ServerTimer } from '@/lib/server-timing';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { mainLineOf } from '@/lib/package-part';
 import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -155,6 +156,7 @@ import {
 import { readDayCheck } from '@/lib/day-check.server';
 import { piecesAskOf, type PiecesAsk } from '@/lib/pieces-ask.server';
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
+import { readAskedPackages } from '@/lib/booked-packages';
 import { BookingAskOutcomeLine, LockAnswerLine, LockRequestAnswer } from './_components/booking-ask-panel';
 import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
@@ -852,7 +854,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   //   • editorial-media eligibility, cocktail-editability probe, live timeline
   //     rows, this org's suggestion history — all as before.
   const [
-    { data: evRow, error: evRowError },
+    { data: evRows, error: evRowError },
     { data: proposalRows, error: proposalRowsError },
     { data: contractRows, error: contractRowsError },
     threads,
@@ -875,11 +877,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       admin
         .from('event_vendors')
         .select(
-          'vendor_id, source, status, lock_request_state, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at, completion_status, service_marked_complete_at, customer_confirmed_received_at, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url',
+          'vendor_id, source, status, lock_request_state, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at, completion_status, service_marked_complete_at, customer_confirmed_received_at, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, package_role, archived_at, created_at',
         )
         .eq('event_id', eventId)
         .eq('marketplace_vendor_id', profile.vendor_profile_id)
-        .maybeSingle(),
+        // A package is several rows: this page is about its main line.
+        .order('package_role', { ascending: true, nullsFirst: true })
+        .limit(50),
       supabase
         .from('vendor_proposals')
         .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, resolved_at, line_items, payment_schedule')
@@ -1011,7 +1015,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const foundRow = foundRes.error ? null : (foundRes.data as { first_found_at: string | null; first_source: string | null } | null);
   const foundLine = foundYouLine(foundRow?.first_found_at, foundRow?.first_source);
 
-  const completionRow = (evRow ?? null) as ({
+  const completionRow = mainLineOf(evRows) as ({
     vendor_id: string | null;
     source: string | null;
     status: string | null;
@@ -1127,6 +1131,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         piecesAskOf(supabase, lockRequest.event_vendor_id),
       ]))
     : null;
+  // 📦 The package they asked for, by its name and total, as the notice and Today say it.
+  const askedPackageP = lockRequest?.event_vendor_id ? startRead(readAskedPackages(admin, { vendorIds: [lockRequest.event_vendor_id] })) : null;
   // 🎁 GIFT FOR SERVICES (owner 2026-11-15): the picker above Agree — read beside the forecast, null when no bill.
   const giftBasisP = lockRequest?.event_vendor_id
     ? startRead(fetchAgreeGiftBasis(admin, {
@@ -1230,6 +1236,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     : [null, null, null, null];
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
   const giftBasis = giftBasisP ? await giftBasisP : null;
+  const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
   const giftNeeded = await giftNeededP;
   const giftOutcome = agreeGiftOutcomeLine(typeof search.gift === 'string' ? search.gift : null);
   // Third of the three BOOKING_FEE_BILL_SURFACES — scoped to THIS event, so one
@@ -1326,6 +1333,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ? moneyStepLine(supplierMoney.step, 'vendor', 'the couple')
       : null;
   const supplierPaymentHistory = supplierMoney?.history ?? null;
+  const agreedNowPhp = supplierPaymentHistory?.state === 'rows' && supplierPaymentHistory.totalCentavos !== null ? supplierPaymentHistory.totalCentavos / 100 : null;
   const firstPayment =
     !paymentsNotTracked && firstPaymentStatus && acceptedTerms && firstPaymentSentenceText
       ? {
@@ -1582,7 +1590,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       'graceful_degrade',
     );
   }
-  // 🧾 A6-43 (final check 25 Nov): the booking row these reads hang off (`evRow` → `eventVendorId`) can itself be
+  // 🧾 A6-43 (final check 25 Nov): the booking row these reads hang off (`evRows` → `eventVendorId`) can itself be
   // refused. Then nothing was measured — change orders, asks and refunds are unread, never "none" / ₱0.
   const bookingRowUnread = Boolean(evRowError);
   if (evRowError) logQueryError('VendorClientDetail.bookingRow', evRowError, { eventId }, 'graceful_degrade');
@@ -2170,6 +2178,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           dayCheck={dayCheck}
           waitlistAsk={vendorWaitlistTheAsk}
           heldService={heldService}
+          askedPackage={askedPackage}
           carryOver={carryOver}
           giftBasis={giftBasis}
           askPieces={askPieces}
@@ -2404,6 +2413,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? clientPaymentView({
         steps: planStepRows?.steps ?? null,
         clearedAt: planStepRows?.clearedAt ?? null,
+        agreedNowPhp,
         ledgerMoney,
         // ⚖ A plan read cut short (bookings, plans or payments refused) is not a booking with nothing paid: the whole
         // view says "couldn't load" — the same rule the Details tiles follow (`plan: !planReadComplete ? 'unread'`).
@@ -2841,6 +2851,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             eventId={eventId}
             initialPending={pendingPayments}
             initialPlans={planRowsAll}
+            agreedPhp={agreedNowPhp}
           />
         </div>
       )
@@ -3156,6 +3167,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         ? {
             steps: planStepRows?.steps ?? null,
             clearedAt: planStepRows?.clearedAt ?? null,
+            agreedNowPhp,
             pending: awaitingPayments,
             ledgerMoney,
             ledgerUnreadable,

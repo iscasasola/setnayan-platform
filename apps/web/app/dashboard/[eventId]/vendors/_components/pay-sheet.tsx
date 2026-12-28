@@ -119,7 +119,7 @@ export function PaySheet({
 
         {state.kind === 'ok' ? (
           <>
-            {state.data.step.kind === 'not_tracked' ? null : (
+            {state.data.step.kind === 'not_tracked' || state.data.step.kind === 'part_of_package' ? null : (
             <section className="space-y-1.5" data-pay-section="plan" data-pay-plan={state.data.scheduleSource}>
               <p className={SHEET_LABEL}>
                 Payment plan
@@ -175,8 +175,8 @@ export function PaySheet({
               {state.data.step.kind === 'first_payment_due' &&
               state.data.step.amountCentavos === null &&
               !state.data.step.resend ? null : (
-                <p className="text-[14px] font-medium leading-snug text-ink" data-pay-step={state.data.step.kind}>
-                  {moneyStepLine(state.data.step, 'couple', vendorName)}
+                <p className="text-sn-base font-medium leading-snug text-ink empty:hidden" data-pay-step={state.data.step.kind}>
+                  {moneyStepLine(state.data.step, 'couple', vendorName, { planShown: state.data.scheduleSource === 'plan' })}
                 </p>
               )}
               <DepositReservation
@@ -196,6 +196,8 @@ export function PaySheet({
                 requestedFirstPaymentSentence={state.data.requestedFirstPaymentSentence}
                 requestedTermsUnreadable={state.data.requestedTermsUnreadable}
                 step={state.data.step}
+                planShown={state.data.scheduleSource === 'plan'}
+                mainLineHref={state.data.mainLineHref ?? null}
                 history={state.data.history}
                 compact
               />

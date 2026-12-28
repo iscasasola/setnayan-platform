@@ -10,6 +10,15 @@
  */
 import type { PlanRollup } from './vendor-service-payment-schedules';
 import { formatPhp } from './php';
+import { awaitsTheSupplier, type PaymentDispute } from './payment-refusal';
+
+/**
+ * What "of" says beside what was paid. A price lowered after its payments leaves a plan that adds up to what was PAID:
+ * every row is, so none can shrink. The price agreed now is said instead, as the couple's page and the Budget say it.
+ */
+export function agreedBesidePlan(planTotalPhp: number, leftPhp: number, agreedNowPhp: number | null | undefined): number {
+  return leftPhp <= 0 && agreedNowPhp != null && agreedNowPhp > 0 && agreedNowPhp < planTotalPhp ? agreedNowPhp : planTotalPhp;
+}
 
 const peso = (n: number) => formatPhp(Math.abs(Math.round(n)));
 
@@ -32,6 +41,16 @@ export function planFoldLine(rollup: PlanRollup, cleared: boolean, hasSteps: boo
   if (rollup.pending > 0) return `${head} · ${peso(rollup.pending)} to confirm`;
   const next = planNextWords(rollup, todayIso);
   return next ? `${head} · ${next}` : `${head} · all confirmed`;
+}
+
+/**
+ * The same row on a booking with no plan: what waits for the shop's answer. A payment the shop said never arrived waits
+ * for nobody, so it is not in the sum; when there is nothing else, the row says that instead.
+ */
+export function paymentsFoldLine(payments: readonly { amountPhp: number; dispute?: PaymentDispute | null }[]): string {
+  const sum = (rows: typeof payments) => peso(rows.reduce((s, p) => s + p.amountPhp, 0));
+  const waiting = payments.filter(awaitsTheSupplier);
+  return waiting.length > 0 ? `${sum(waiting)} to confirm` : `${sum(payments)} not received`;
 }
 
 /**

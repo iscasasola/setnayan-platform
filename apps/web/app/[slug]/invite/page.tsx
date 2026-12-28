@@ -23,6 +23,7 @@ import { revealMaterialsFor } from '@/lib/reveal-materials';
 import { inviteRevealPlays } from '@/lib/invite-reveal';
 import { resolveProfile } from '@/lib/event-type-profile';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const metadata = { title: 'Join event' };
 
@@ -55,7 +56,7 @@ export default async function SlugInvitePage({ params, searchParams }: Props) {
     // menu's "Join" tab sends a visitor with no invitation — the one door
     // offered to a relative who wants to add themselves — so a capital letter
     // in a forwarded link closed it.
-    .ilike('slug', slug)
+    .ilike('slug', wholeSlug(slug))
     .maybeSingle();
 
   if (eventError) {

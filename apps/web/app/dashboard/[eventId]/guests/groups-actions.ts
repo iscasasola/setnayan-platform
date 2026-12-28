@@ -26,6 +26,8 @@ import type { ReleasedSeat } from '@/lib/guest-optimistic';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { placedByCouple } from '@/lib/seat-why';
 import { lockedSeatGuests } from '@/lib/seat-lock.server';
+import { letInFirstWords } from '@/lib/let-in-first';
+import { whoStillAsks } from '@/lib/let-in-first.server';
 
 // Side enum values — owner directive 2026-05-23 added bulk Side
 // assignment to the SelectionBar. Mirrors the existing per-guest side
@@ -67,6 +69,11 @@ function parseGuestIds(formData: FormData): string[] {
   return Array.from(collected);
 }
 
+/** Who was left out, by id: the list prints the names it holds itself, never the address bar's text. */
+function leftOutParam(asking: readonly { id: string }[]): Record<string, string> {
+  return asking.length > 0 ? { left_out: asking.map((a) => a.id).slice(0, 50).join(',') } : {};
+}
+
 function backToList(eventId: string, params: Record<string, string>): string {
   const q = new URLSearchParams(params);
   return `/dashboard/${eventId}/guests?${q.toString()}`;
@@ -102,7 +109,8 @@ function backToList(eventId: string, params: Record<string, string>): string {
  * ticked guest, or `null` for "No table".
  *
  * Only guests who can sit are moved: a guest who is not coming, passed away,
- * or is a request is left alone (and counted as skipped, never as seated). A
+ * or whose seat is locked is left alone (and counted as skipped, never as seated);
+ * one who still asks to join is left alone too, and handed back to be named. A
  * guest already at that table keeps their chair; a move keeps none (the seat
  * plan places them at the new table). The table must be THIS event's — RLS on
  * the seat row scopes the event, not the table (`restoreGuestRsvpAndSeat`).
@@ -112,7 +120,7 @@ async function setTableForGuests(
   eventId: string,
   guestIds: string[],
   tableId: string | null,
-): Promise<{ ok: true; moved: number; skipped: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; moved: number; skipped: number; asking: { id: string }[] } | { ok: false; error: string }> {
   const ids = [...new Set(guestIds)].slice(0, 1000);
   if (tableId) {
     const { data: table } = await supabase.from('event_tables').select('event_id').eq('table_id', tableId).maybeSingle();
@@ -135,13 +143,14 @@ async function setTableForGuests(
   const canSit = (rows ?? [])
     .filter((r) => r.rsvp_status !== 'declined' && r.passed_away !== true && r.entry_source !== REQUEST_ENTRY_SOURCE && !pinned.has(r.guest_id as string))
     .map((r) => r.guest_id as string);
-  const skipped = ids.length - canSit.length;
-  if (canSit.length === 0) return { ok: true, moved: 0, skipped };
+  const asking = (rows ?? []).filter((r) => r.entry_source === REQUEST_ENTRY_SOURCE).map((r) => ({ id: r.guest_id as string }));
+  const skipped = ids.length - canSit.length - asking.length;
+  if (canSit.length === 0) return { ok: true, moved: 0, skipped, asking };
 
   if (!tableId) {
     const { error } = await supabase.from('event_seat_assignments').delete().eq('event_id', eventId).in('guest_id', canSit);
     if (error) return { ok: false, error: 'The tables could not be cleared just now. Please try again.' };
-    return { ok: true, moved: canSit.length, skipped };
+    return { ok: true, moved: canSit.length, skipped, asking };
   }
   const { data: already } = await supabase
     .from('event_seat_assignments')
@@ -160,7 +169,7 @@ async function setTableForGuests(
       );
     if (error) return { ok: false, error: 'The table could not be set just now. Please try again.' };
   }
-  return { ok: true, moved: canSit.length, skipped };
+  return { ok: true, moved: canSit.length, skipped, asking };
 }
 
 export async function bulkApplyRoleAndGroup(
@@ -174,18 +183,18 @@ export async function bulkApplyRoleAndGroup(
   // Set table ▾ (owner 2026-09-30, the Fable rows' bulk bar): a table id, or
   // `none` for "No table". Rides this one action (+0 server actions).
   const rawTable = clean(formData.get('table'));
-  const guestIds = parseGuestIds(formData);
+  const askedIds = parseGuestIds(formData);
 
-  if (guestIds.length === 0) {
+  if (askedIds.length === 0) {
     redirect(backToList(eventId, { error: 'no_selection' }));
   }
   if (rawTable) {
     const supabase = await createClient();
-    const res = await setTableForGuests(supabase, eventId, guestIds, rawTable === 'none' ? null : rawTable);
+    const res = await setTableForGuests(supabase, eventId, askedIds, rawTable === 'none' ? null : rawTable);
     if (!res.ok) redirect(backToList(eventId, { error: encodeURIComponent(res.error) }));
     revalidatePath(`/dashboard/${eventId}/guests`);
     revalidatePath(`/dashboard/${eventId}/seating`);
-    redirect(backToList(eventId, { bulk_seated: String(res.moved), ...(res.skipped > 0 ? { bulk_unseatable: String(res.skipped) } : {}) }));
+    redirect(backToList(eventId, { bulk_seated: String(res.moved), ...(res.skipped > 0 ? { bulk_unseatable: String(res.skipped) } : {}), ...leftOutParam(res.asking) }));
   }
   if (!rawRole && !rawGroupId && !rawSide) {
     // Nothing to do — Apply was clicked with all three selects on
@@ -195,6 +204,11 @@ export async function bulkApplyRoleAndGroup(
   }
 
   const supabase = await createClient();
+  // One who still asks to join never stops the others: they are left as they are, and the list names them.
+  const picked = await whoStillAsks(supabase, eventId, askedIds);
+  if (!picked.ok) redirect(backToList(eventId, { error: encodeURIComponent(picked.error) }));
+  if (picked.may.length === 0) redirect(backToList(eventId, { error: encodeURIComponent(letInFirstWords(askedIds.length)) }));
+  const guestIds = picked.may;
   let didRole = false;
   let didGroup = false;
   let didSide = false;
@@ -301,6 +315,7 @@ export async function bulkApplyRoleAndGroup(
       ...(didRole ? { bulk_assigned: String(guestIds.length) } : {}),
       ...(didGroup ? { bulk_grouped: String(guestIds.length) } : {}),
       ...(didSide ? { bulk_sided: String(guestIds.length) } : {}),
+      ...leftOutParam(picked.asking),
     }),
   );
 }
@@ -322,13 +337,17 @@ export async function createGuestGroup(
       ? teamSideRaw
       : 'both'
   ) as GuestGroupTeamSide;
-  const guestIds = parseGuestIds(formData);
+  const askedIds = parseGuestIds(formData);
 
   if (!label || label.length > 64) {
     redirect(backToList(eventId, { error: 'invalid_group_label' }));
   }
 
   const supabase = await createClient();
+  // One who still asks to join never stops the others: they are left as they are, and the list names them.
+  const picked = await whoStillAsks(supabase, eventId, askedIds);
+  if (!picked.ok) redirect(backToList(eventId, { error: encodeURIComponent(picked.error) }));
+  const guestIds = picked.may;
   // 👥 One name, one group (2026-10-21): a name already in this side's list IS that group — the preselected guests join
   // it instead of a twin being made (`makeGuestGroupOnce`, the one place an own group is written).
   const made = await makeGuestGroupOnce(supabase, eventId, label, teamSide);
@@ -357,6 +376,7 @@ export async function createGuestGroup(
     backToList(eventId, {
       group: inserted.group_id,
       group_created: '1',
+      ...leftOutParam(picked.asking),
     }),
   );
 }

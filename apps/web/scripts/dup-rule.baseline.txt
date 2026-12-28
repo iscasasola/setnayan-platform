@@ -46,9 +46,9 @@
 # See the docblocks in lib/security/shadowed-export-scan.ts and
 # lib/security/select-column-scan.ts (PART 2) for each guard's honest limits.
 #
-# facts: 338
+# facts: 343
 #   shadow  18
-#   omit    320
+#   omit    325
 shadow	app/(shell)/explore/_lib/marketplace-view.tsx	TAXONOMY_MAP	lib/taxonomy.ts
 shadow	app/(shell)/explore/_lib/marketplace-view.tsx	TILE_PARENT	lib/taxonomy.ts
 shadow	app/(shell)/explore/_lib/marketplace-view.tsx	WEDDING_FOLDER_LABEL	lib/taxonomy.ts
@@ -358,6 +358,11 @@ omit	lib/guest-reviews.ts	guests	ENTOURAGE_COLUMNS	middle_name
 omit	lib/guest-reviews.ts	guests	ENTOURAGE_COLUMNS	name_prefix
 omit	lib/guest-reviews.ts	guests	ENTOURAGE_COLUMNS	name_suffix
 omit	lib/guest-reviews.ts	guests	ENTOURAGE_COLUMNS	role
+omit	lib/let-in-first.server.ts	guests	ENTOURAGE_COLUMNS	extra_roles
+omit	lib/let-in-first.server.ts	guests	ENTOURAGE_COLUMNS	middle_name
+omit	lib/let-in-first.server.ts	guests	ENTOURAGE_COLUMNS	name_prefix
+omit	lib/let-in-first.server.ts	guests	ENTOURAGE_COLUMNS	name_suffix
+omit	lib/let-in-first.server.ts	guests	ENTOURAGE_COLUMNS	role
 omit	lib/life-story-moment-graph.ts	guests	ENTOURAGE_COLUMNS	extra_roles
 omit	lib/life-story-moment-graph.ts	guests	ENTOURAGE_COLUMNS	middle_name
 omit	lib/life-story-moment-graph.ts	guests	ENTOURAGE_COLUMNS	name_prefix

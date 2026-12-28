@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { readOwnAsk } from '@/lib/own-ask';
+import { ASK_UNREAD, readOwnAsk } from '@/lib/own-ask';
 
 /**
  * 🪑 THE PIECES ASK (Availability plan step 4, owner ruling 2, DECISION_LOG 2026-11-19 "AVAILABILITY STEPS 3 AND 4
@@ -23,8 +23,9 @@ export type PiecesAsk = {
 export async function piecesAskOf(supabase: SupabaseClient, eventVendorId: string, admin: SupabaseClient = createAdminClient()): Promise<PiecesAsk | null> {
   try {
     const row = await readOwnAsk(supabase, eventVendorId, admin);
-    const serviceId = row?.service_id ?? null;
-    if (!row || !serviceId) return null;
+    if (!row || row === ASK_UNREAD) return null;
+    const serviceId = row.service_id;
+    if (!serviceId) return null;
     const { data: card, error: cardErr } = await admin
       .from('vendor_services')
       .select('title, availability_style, daily_capacity')

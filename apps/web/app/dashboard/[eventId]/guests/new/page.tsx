@@ -1,3 +1,4 @@
+import { SelectArrow } from '@/app/_components/select-arrow';
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
 import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventRowOnce } from '@/lib/event-row-once';
@@ -418,21 +419,24 @@ function Select({
       <label className="block text-sm font-medium text-ink" htmlFor={id}>
         {label}
       </label>
-      <select
-        id={id}
-        name={id}
-        defaultValue={defaultValue}
-        required={required}
-        className="input-field appearance-none bg-cream pr-8"
-      >
-        {!required && !defaultValue ? <option value="">—</option> : null}
-        {required && !defaultValue ? <option value="">Choose…</option> : null}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id={id}
+          name={id}
+          defaultValue={defaultValue}
+          required={required}
+          className="input-field appearance-none bg-cream pr-8"
+        >
+          {!required && !defaultValue ? <option value="">—</option> : null}
+          {required && !defaultValue ? <option value="">Choose…</option> : null}
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <SelectArrow />
+      </div>
     </div>
   );
 }

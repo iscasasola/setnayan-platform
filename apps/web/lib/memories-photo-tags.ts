@@ -56,7 +56,7 @@ export type BulkTagState = {
 };
 
 /** What a many-photo op did: counted, never pretended. `state` = the tags as they now stand (null for chapter). */
-export type BulkTagAnswer = { state: BulkTagState | null; done: number; skipped: number; notMe: number; failed: number };
+export type BulkTagAnswer = { state: BulkTagState | null; done: number; skipped: number; notMe: number; failed: number; /** Whoever still asks to join, by name: not tagged. */ leftOut?: string[] };
 
 export type PhotoTagResult =
   | { ok: true; state: PhotoTagState }

@@ -29,6 +29,7 @@ import {
   parseStdViewCookie,
   serializeStdViewCookie,
 } from '@/lib/std-views';
+import { wholeSlug } from '@/lib/whole-slug';
 
 export const runtime = 'nodejs';
 // Never cache a beacon POST.
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
     // page view counts as a Save-the-Date view, and it was answering from the
     // server's UTC clock rather than the venue's.
     .select(`event_id, event_type, ${EVENT_CLOCK_COLUMNS}`)
-    .ilike('slug', slug)
+    .ilike('slug', wholeSlug(slug))
     .maybeSingle();
 
   // Only count pages whose profile enables the Save-the-Date surface, and only

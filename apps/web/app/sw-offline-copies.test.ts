@@ -765,6 +765,28 @@ const ask = async (w: ReturnType<typeof boot>, p: string) => {
   return { ...r, body: r.response ? await r.response.clone().text() : null };
 };
 
+test('a hub page this phone does not keep opens the arrival page it keeps, never the browser’s error — for this guest and event only', async () => {
+  for (const cold of [false, true]) {
+    const w = guestWorker();
+    await hubSave(w, [BASE, ME]); // before The Day: the Invitation is one page, and Me
+    const kept = w.kept();
+    w.server.down = true;
+    if (cold) w.restart();
+    for (const back of [`${BASE}?tab=home`, `${BASE}?tab=home&added=1`, `/${NEST}${BASE}?tab=home&added=2`]) {
+      const r = await w.nav(back);
+      assert.ok(r.copy && r.body?.includes(`>${BASE}`) && !r.body.includes('tab='), `${back} (cold ${cold}) opened ${r.body?.slice(0, 120)}`);
+    }
+    // A page that is kept is still itself, and nothing new is written by any of it.
+    assert.match((await w.nav(`${ME}&added=1`)).body ?? '', /tab=me/);
+    assert.equal((await w.nav('/other-event?tab=home&added=1').catch(() => ({ copy: null }))).copy, null, 'another event opened this one');
+    assert.deepEqual(w.kept(), kept);
+  }
+  // With signal it is the network's page, as before.
+  const on = guestWorker();
+  await hubSave(on, [BASE, ME]);
+  assert.equal((await on.nav(`${BASE}?tab=home&added=1`)).copy, null);
+});
+
 test('R18 · the worker and lib agree on every guest address, in BOTH address forms — and on the lists and the cap', () => {
   const sw = boot();
   const ctx = sw.context() as unknown as {

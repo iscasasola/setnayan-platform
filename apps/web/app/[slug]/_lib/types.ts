@@ -501,4 +501,6 @@ export type GuestRow = {
    *  2026-09-29): null never answered · true yes · false no thanks. Optional so
    *  a fixture or a read that predates it asks rather than assumes. */
   face_tagging_wanted?: boolean | null;
+  /** That answer could not be read: the card says so, and never draws the question as if it was never answered. */
+  face_tagging_unread?: boolean;
 };

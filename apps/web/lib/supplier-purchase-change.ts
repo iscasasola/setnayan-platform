@@ -38,6 +38,10 @@ export type PurchaseChange = {
 const whole = (n: number | null | undefined): number | null =>
   n != null && Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 
+/** A price of the booking, to the centavo: 2,500.50 left as it is is no change of price. */
+const exact = (n: number | null | undefined): number | null =>
+  n != null && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+
 /**
  * What the supplier changed on the couple's purchase.
  *
@@ -66,12 +70,12 @@ export function purchaseChange(args: {
     if (!kept.has(s.category)) removed.push({ category: s.category, label: s.label || s.category });
   }
 
-  const from = whole(args.recordPrice);
-  const priced = args.confirmed.filter((c) => !c.bundled).map((c) => whole(c.price));
+  const from = exact(args.recordPrice);
+  const priced = args.confirmed.filter((c) => !c.bundled).map((c) => exact(c.price));
   const fromCards = priced.some((p) => p != null) ? priced.reduce<number>((sum, p) => sum + (p ?? 0), 0) : null;
-  const stated = whole(args.statedPrice);
+  const stated = exact(args.statedPrice);
   // The bundle price wins when the supplier moved it; left as the couple's figure, the cards say what changed.
-  const to = stated != null && stated !== from ? stated : fromCards;
+  const to = stated != null && stated !== from ? stated : exact(fromCards);
   const price = from != null && to != null && to !== from ? { from, to } : null;
 
   return { price, removed };
@@ -183,7 +187,7 @@ export function claimChangeQuote(args: {
   /** The price the couple is asked to accept — `change.price.to`, or their recorded price when it did not move. */
   lockPrice: number | null;
 }): { lines: ClaimQuoteLine[]; totalCentavos: number } | null {
-  const lock = whole(args.lockPrice);
+  const lock = exact(args.lockPrice);
   if (lock == null || args.confirmed.length === 0) return null;
   const agreed = args.agreedCount != null && Number.isFinite(args.agreedCount) && args.agreedCount > 0 ? args.agreedCount : null;
   const cents = (php: number) => Math.round(php * 100);
@@ -238,7 +242,7 @@ export function claimChangeQuote(args: {
         ...(extraRate != null ? { extra_hour_centavos: cents(extraRate) } : {}),
       });
     } else {
-      const price = whole(c.price);
+      const price = exact(c.price);
       if (price == null) return null;
       lines.push({ label, detail: incl(c), amount_centavos: cents(price), basis: 'flat' });
     }

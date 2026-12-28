@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2210
+# versions: 2217
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2219,3 +2219,10 @@
 20271411591495	20271411591495_a_package_line_leaves_in_one_step.sql
 20271412373451	20271412373451_an_old_first_payment_stays_its_own.sql
 20271413244138	20271413244138_a_refusal_counts_within_its_own_booking.sql
+20271413512609	20271413512609_who_adds_people_to_a_chat.sql
+20271413832629	20271413832629_the_answer_lands_on_the_main_line.sql
+20271414678487	20271414678487_a_plan_counts_what_its_package_was_paid.sql
+20271415063372	20271415063372_an_accepted_guest_is_asked_in_one_place.sql
+20271415414343	20271415414343_an_older_tab_does_not_save_over_a_package.sql
+20271415560415	20271415560415_who_runs_a_function_and_who_is_on_the_list.sql
+20271415703926	20271415703926_an_event_address_is_compared_whole.sql

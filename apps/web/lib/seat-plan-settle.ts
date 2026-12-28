@@ -202,5 +202,5 @@ export function notComingOf(res: unknown): number {
 /** Said after "Saved": a seat that was not given is never silent. */
 export function notComingWords(n: number): string {
   if (n === 0) return '';
-  return n === 1 ? ' 1 guest declined, so they were not seated.' : ` ${formatCount(n)} guests declined, so they were not seated.`;
+  return n === 1 ? ' 1 guest declined or is still asking to join, so they were not seated.' : ` ${formatCount(n)} guests declined or are still asking to join, so they were not seated.`;
 }

@@ -123,11 +123,13 @@ export function guestMePartsShown(input: {
   getIn: GuestsGetIn;
   listed: boolean;
   facts: GuestMeFacts;
+  /** They said they can't come: no hour to arrive by is asked of them. A yes again brings it back. */
+  saidNo?: boolean;
 }): GuestMePart[] {
   if (!meIsPersonal(input)) return [];
   const f = input.facts;
   return GUEST_ME_PARTS.filter((p) =>
-    p === 'role' ? f.role !== null : p === 'wear' ? f.wear : p === 'arrive' ? f.arriveBy !== null : f.comingWith.length > 0,
+    p === 'role' ? f.role !== null : p === 'wear' ? f.wear : p === 'arrive' ? f.arriveBy !== null && !input.saidNo : f.comingWith.length > 0,
   );
 }
 

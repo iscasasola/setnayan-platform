@@ -36,6 +36,7 @@ import { ABSENT_IS_FINE_HEADER } from '@/lib/supabase/db-error-log';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { retireQuoteOfCancelledBooking } from '@/lib/cancelled-quote.server';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
+import { packageLinePaymentRefusal, readPackagePrice } from '@/lib/package-part.server';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
@@ -88,6 +89,7 @@ import {
 } from '@/lib/vendor-time-slots';
 import {
   acquireSchedulePools,
+  DATE_NOT_CHECKED_NOTHING_RECORDED,
   releaseSchedulePools,
   resolvePoolIdsForService,
   resolvePoolIdsForCategory,
@@ -111,10 +113,13 @@ import { closingCopy } from '@/lib/thread-closing-copy';
 import { freezePaymentPlanAtBooking } from '@/lib/booking-payment-plan.server';
 import {
   changeOrderAnsweredNotice,
+  changeOrderLine,
   changeOrderProposedNotice,
   type ChangeOrderForNotice,
 } from '@/lib/change-order-notice';
 import { readChangeOrderJustRaised } from '@/lib/change-order-notice.server';
+import { postThreadSystemLine } from '@/lib/chat-system-line.server';
+import { vendorClientTabHref } from '@/lib/vendor-client-return';
 import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
 import { isBudgetBuildEnabled } from '@/lib/budget-build';
 import { computeLockImpact, type LockImpact } from '@/lib/lock-impact';
@@ -291,6 +296,16 @@ export async function updateVendorCosts(formData: FormData) {
     });
   }
 
+  // 📦 A package settles the price the same way. On its main line the total stands and the rest of the form saves; on a
+  // line it covers, only the crew is written.
+  let packageSettlesPrice = false;
+  if (existingRow) {
+    const by = await readPackagePrice(createAdminClient(), vendorId);
+    if (by === null) throw new Error('We couldn’t check whether this supplier is part of a package, so nothing was saved. Please try again.');
+    packageSettlesPrice = by === 'booked' || by === 'asked';
+    if (by !== 'none') quoteSettlesPrice = by === 'covered';
+  }
+
   // Crew-meal coverage (2026-07-09): when the couple marks this vendor's crew as
   // fed by the event's crew-meal provider, its own crew-meal line
   // (food_allowance_php) is SUPERSEDED — nulled here so the budget rollup counts
@@ -323,6 +338,7 @@ export async function updateVendorCosts(formData: FormData) {
   const { payload: updatePayload, totalChanged } = bookingCostWrite({
     priceOnly,
     quoteSettlesPrice,
+    packageSettlesPrice,
     existing,
     newTotal,
     transport: parseMoney(formData.get('transport_php')),
@@ -439,6 +455,7 @@ async function updateVendorStatus(formData: FormData) {
           prevRow.marketplace_vendor_id,
           prevRow.category,
         );
+    if (!poolIds) throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
     if (poolIds.length > 0) {
       const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
       if (acq.status === 'full') {
@@ -460,7 +477,8 @@ async function updateVendorStatus(formData: FormData) {
         );
       }
       if (acq.status === 'error') {
-        throw new Error(acq.message);
+        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (status)', acq.message);
+        throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
       }
       // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
       // no_date/no_pools = degrade open (eventual-consistency doctrine);
@@ -723,6 +741,13 @@ export type LockMilestone = {
   /** Set only when the new lock completed a downstream feature's prerequisites. */
   finalizeReady: { featureLabel: string; helper: string; href: string } | null;
 };
+
+/** A save the database turned down: its own words go to the log, and the person reads plain ones. */
+function notSaved(where: string, error: { message: string }, message: string): { status: 'error'; message: string } {
+  console.error(`[${where}] refused:`, error.message);
+  return { status: 'error', message };
+}
+const NOT_SENT = 'The change was not sent. Please try again.';
 
 export type FinalizeVendorResult =
   | {
@@ -1634,6 +1659,8 @@ export async function finalizeVendor(
     };
   };
   if (dpWantGate && dpProvided) {
+    const onMainLine = await packageLinePaymentRefusal(createAdminClient(), vendorId);
+    if (onMainLine) return { status: 'error', message: onMainLine };
     const methods = await getDpMethods();
     dpChosen = methods.find((m) => m.payment_method_id === dpMethodIdRaw) ?? null;
     if (!dpChosen) {
@@ -4752,6 +4779,10 @@ export async function recordDeposit(
   const notYet = await coupleMoneyNotYet(createAdminClient(), vendorId, isLockHandshakeEnabled());
   if (notYet) return { status: 'error', message: notYet };
 
+  // 📦 A line of a booked package is paid on the package's main line (`lib/package-part.ts`).
+  const onMainLine = await packageLinePaymentRefusal(createAdminClient(), vendorId);
+  if (onMainLine) return { status: 'error', message: onMainLine };
+
   // 🧪 A REAL COUPLE NEVER PAYS A DEMO SHOP (owner 2026-11-06, lib/demo-scope.ts) — not even on a booking that
   // pre-dates the rule. Refused before anything is written.
   if (ev.marketplace_vendor_id) {
@@ -4860,6 +4891,7 @@ export async function recordDeposit(
     const poolIds = ev.service_id
       ? await resolvePoolIdsForService(supabase, ev.marketplace_vendor_id, ev.service_id)
       : await resolvePoolIdsForCategory(supabase, ev.marketplace_vendor_id, ev.category);
+    if (!poolIds) return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
     if (poolIds.length > 0) {
       const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
       if (acq.status === 'full') {
@@ -4884,7 +4916,8 @@ export async function recordDeposit(
         };
       }
       if (acq.status === 'error') {
-        return { status: 'error', message: acq.message };
+        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (payment)', acq.message);
+        return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
       }
       // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
       // no_date/no_pools degrade open; not_authorized can't happen past the
@@ -5156,7 +5189,7 @@ export async function acknowledgeHandover(
   const { data, error } = await supabase.rpc('acknowledge_handover', {
     p_handover_id: handoverId,
   });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('acknowledgeHandover', error, 'That was not saved, so it still waits for you. Please try again.');
 
   const env = (data ?? {}) as { status?: string; event_vendor_id?: string | null };
 
@@ -5173,7 +5206,8 @@ export async function acknowledgeHandover(
         fd.set('vendor_id', eventVendorId);
         fd.set('status', 'delivered');
         await updateVendorStatus(fd);
-      } catch {
+      } catch (e) {
+        console.error('[acknowledgeHandover] the booking was not moved to delivered', eventVendorId, e);
         // Best-effort — a failed status advance never undoes the acknowledge
         // (the receipt is already recorded). The couple can mark delivered
         // manually from the vendor row if needed.
@@ -5266,7 +5300,7 @@ export async function raiseChangeOrder(
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
-  if (readErr) return { status: 'error', message: readErr.message };
+  if (readErr) return notSaved('raiseChangeOrder', readErr, NOT_SENT);
   if (!row) return { status: 'error', message: 'Supplier not found on this event.' };
   const ev = row as {
     vendor_id: string;
@@ -5302,10 +5336,16 @@ export async function raiseChangeOrder(
     status: 'proposed',
     proposed_by_user_id: user.id,
   });
-  if (insertErr) return { status: 'error', message: insertErr.message };
+  if (insertErr) return notSaved('raiseChangeOrder', insertErr, NOT_SENT);
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
+    const asked = await readChangeOrderJustRaised(createAdminClient(), { eventVendorId: vendorId, raisedByUserId: user.id });
+    await postThreadSystemLine(createAdminClient(), {
+      eventId,
+      vendorProfileId: ev.marketplace_vendor_id,
+      body: changeOrderLine('asked', asked, title),
+    });
     const { data: vp } = await createAdminClient()
       .from('vendor_profiles')
       .select('user_id')
@@ -5319,10 +5359,7 @@ export async function raiseChangeOrder(
       // the row, never taken from the form.
       const notice = changeOrderProposedNotice({
         from: 'couple',
-        row: await readChangeOrderJustRaised(createAdminClient(), {
-          eventVendorId: vendorId,
-          raisedByUserId: user.id,
-        }),
+        row: asked,
         typedTitle: title,
       });
       await emitNotification({
@@ -5330,7 +5367,7 @@ export async function raiseChangeOrder(
         type: 'change_order_proposed',
         title: notice.title,
         body: notice.body,
-        relatedUrl: routes.vendorDashboard.clients.detail(eventId),
+        relatedUrl: vendorClientTabHref(eventId, 'schedule'),
         eventId,
       });
     }
@@ -5379,7 +5416,7 @@ export async function respondChangeOrder(
           p_change_order_id: changeOrderId,
           p_reason: nullIfBlank(formData.get('reason')),
         });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('respondChangeOrder', error, 'Your answer was not saved, so the change still waits for you. Please try again.');
   const env = (data ?? {}) as { status?: string };
 
   // Notify the vendor only on a fresh resolution (status 'ok'). Best-effort.
@@ -5391,6 +5428,11 @@ export async function respondChangeOrder(
       .maybeSingle();
     const vendorProfileId = (co as { vendor_profile_id?: string } | null)?.vendor_profile_id ?? null;
     if (vendorProfileId) {
+      await postThreadSystemLine(createAdminClient(), {
+        eventId,
+        vendorProfileId,
+        body: changeOrderLine(decision === 'accept' ? 'accepted' : 'declined', co as ChangeOrderForNotice),
+      });
       const { data: vp } = await createAdminClient()
         .from('vendor_profiles')
         .select('user_id')
@@ -5408,7 +5450,7 @@ export async function respondChangeOrder(
           type: 'change_order_answered',
           title: notice.title,
           body: notice.body,
-          relatedUrl: routes.vendorDashboard.clients.detail(eventId),
+          relatedUrl: vendorClientTabHref(eventId, 'schedule'),
           eventId,
         });
       }
@@ -5449,7 +5491,7 @@ export async function withdrawChangeOrder(
   const { data, error } = await supabase.rpc('withdraw_change_order', {
     p_change_order_id: changeOrderId,
   });
-  if (error) return { status: 'error', message: error.message };
+  if (error) return notSaved('withdrawChangeOrder', error, 'The change was not taken back. Please try again.');
   const env = (data ?? {}) as { status?: string };
 
   revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`, 'layout');
@@ -5658,7 +5700,7 @@ export async function addManualSupplier(
       const costFd = new FormData();
       costFd.set('event_id', eventId);
       costFd.set('vendor_id', eventVendorId);
-      costFd.set('total_cost_php', String(Math.round(priceNum)));
+      costFd.set('total_cost_php', String(Math.round(priceNum * 100) / 100));
       // Price only — the sheet carries no transport, food or crew, and must not
       // reset them (see the price-only note in updateVendorCosts).
       costFd.set('price_only', '1');

@@ -35,7 +35,7 @@ import { makeQrDetector } from '@/lib/qr-scan';
 import { usePapicCamera } from '@/lib/use-papic-camera';
 import type { PapicFaceMode } from '@/lib/papic-face-mode';
 import { liveViewFilter, retroStampLabel, type PapicStyle } from '@/lib/papic-photo-styles';
-import { createLookRefresher, fetchEventLook, watchLook, type LookRefresher } from '@/lib/papic-live-look';
+import { createLookRefresher, fetchEventLook, watchLook, type CameraAgain, type CameraCount, type CameraShutFor, type LookRefresher } from '@/lib/papic-live-look';
 import type { SmallPlane } from '@/lib/papic-upscale';
 import { GuestFocusSquare, GuestGridLines, GuestZoomPills } from './guest-camera-tools';
 import { TagScannerOverlay } from './tag-scanner-overlay';
@@ -47,6 +47,7 @@ import { SWITCH_BUTTON, SwitchTrack } from '@/app/_components/switch-track';
 import { ShutterIris, type ShutterIrisHandle } from './shutter-iris';
 import { CameraSettingsSheet, type FlashSetting } from './camera-settings-sheet';
 import { AddFromPhoneSheet } from './add-from-phone-sheet';
+import { ADD_PHONE_PHOTOS_PARAM } from '@/lib/after-the-day-adds';
 import { CameraPhotoMoments } from './camera-photo-moments';
 import type { PhotoMomentsConfig } from '@/app/dashboard/[eventId]/website/photo-moments/config';
 import { focusPointFromTap, PAPIC_GRID_STORAGE_KEY, zoomSteps } from '@/lib/papic-camera-steps';
@@ -399,6 +400,9 @@ type Props = {
    * "Add from your phone" — are not drawn for a seat (the seat page passes them off).
    */
   seat?: { token: string; geoEnabled: boolean; isAnon?: boolean } | null;
+  /** 👆 "Add photos from your phone" was pressed on the page before, and this camera is still open: its own "Add from your
+   *  phone" opens by itself, as the closed screen's door does (`ADD_PHONE_PHOTOS_PARAM`). */
+  addPhonePressed?: boolean;
   /**
    * 🏆 A seat camera's challenges (live fault 1 Dec 2026), read by the seat page through `fetchSeatChallenges`: drawn
    * as the same pill, as prompts for the next shot. Null on a seat = the board could not be read (no pill, no guess).
@@ -443,6 +447,19 @@ function seatKeptMessage(code: string, media: 'photo' | 'clip'): string | null {
   return null;
 }
 
+/** 🔁 "Check again" on a shut camera, and what the last press heard. The page also asks by itself (`shutFor`). */
+function CheckAgain({ state, onPress }: { state: 'busy' | 'still' | 'unheard' | null; onPress: () => void }) {
+  return (
+    // The picture behind it reads taps (focus, double-tap to flip): a press here is not one of them.
+    <div className="mt-2 flex flex-col items-center gap-2" onClick={(e) => e.stopPropagation()}>
+      <ActionButton tone="brand" main icon={ReloadIcon} label="Check again" busy={state === 'busy' ? 'Checking…' : null} onClick={onPress} />
+      <p className="min-h-5 text-sm text-cream/70" aria-live="polite">
+        {state === 'still' ? 'Not yet. We keep checking.' : state === 'unheard' ? 'No answer. Check your signal and try again.' : ''}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Announce that the guest camera just refused a shot for want of points.
  *
@@ -470,12 +487,13 @@ export function PapicGuestCapture({
   uploadOwner,
   initialRemaining,
   remainingUnread = false,
-  total,
+  total: totalAtOpen,
   termsAccepted,
+  addPhonePressed = false,
   needsFaceEnroll = false,
   faceTaggingWish = null,
   canKwento = false,
-  capApplies,
+  capApplies: capAppliesAtOpen,
   poolLow: poolLowAtOpen = false,
   poolEmpty: poolEmptyAtOpen = false,
   sponsorShare,
@@ -537,11 +555,14 @@ export function PapicGuestCapture({
   const styleRef = useRef<PapicStyle>(eventStyle);
   const [liveStyle, setLiveStyle] = useState<PapicStyle>(eventStyle);
   const seatToken = seat?.token ?? null;
+  // 🔁 While the camera is shut, the same request asks whether it may start again (`cameraAgain` below).
+  const shutForRef = useRef<CameraShutFor | null>(null);
+  const cameraAgainRef = useRef<((answer: CameraAgain) => void) | null>(null);
   const lookRef = useRef<LookRefresher | null>(null);
   if (!lookRef.current) {
     lookRef.current = createLookRefresher({
       initial: eventStyle,
-      read: () => fetchEventLook(seatToken),
+      read: () => fetchEventLook(seatToken, shutForRef.current, (answer) => cameraAgainRef.current?.(answer)),
       onChange: (next) => {
         styleRef.current = next;
         setLiveStyle(next);
@@ -598,6 +619,9 @@ export function PapicGuestCapture({
 
   const [busy, setBusy] = useState(false);
   const [remaining, setRemaining] = useState(initialRemaining);
+  // What binds this guest: the page's answer at open, or the one a shut camera started again with.
+  const [{ total, capApplies }, setLimit] = useState({ total: totalAtOpen, capApplies: capAppliesAtOpen });
+  useEffect(() => setLimit({ total: totalAtOpen, capApplies: capAppliesAtOpen }), [totalAtOpen, capAppliesAtOpen]);
   const [countUnread, setCountUnread] = useState(remainingUnread);
   // The pot's soft-stop STATE (never its figure — PRIV-1): set at open, and raised by a recorded shot's answer (a seat's
   // record step reports `poolLow` when the event's pool crosses its own line, as the old seat screen warned).
@@ -694,6 +718,9 @@ export function PapicGuestCapture({
   const challengesRef = useRef(challenges);
   challengesRef.current = challenges;
   const armedChallenge = challenges.armed;
+  // 📶 Nothing gets through: a challenge played now counts when its shot is sent (the win card says so).
+  const [noSignal, setNoSignal] = useState(false);
+  useEffect(() => papicUploader().subscribe((s) => setNoSignal(!s.online)), []);
   const [tagging, setTagging] = useState(false);
   const [tagCount, setTagCount] = useState(0);
   // Each scan that tagged somebody, in order: the hint line lists them, and the
@@ -1001,6 +1028,62 @@ export function PapicGuestCapture({
   const capExhausted = capReached || (capApplies && remaining <= 0);
   const exhausted = capExhausted || poolEmpty;
 
+  // ── 🔁 "YOUR CAMERA STARTS AGAIN THE MOMENT THEY DO" (27 Dec 2026) ───────
+  // It was only true after a reload. A camera shut for the event's credits or by the host's own limit now asks — in the
+  // look request it already sends once a minute with some spread, only while the page is seen, and on coming back
+  // (`watchLook`) — plus when the phone is online again and on "Check again". When it may start, the shots that wait
+  // on this phone go by themselves, each once (`wake`). The server still judges every one of them.
+  const shutFor: CameraShutFor | null = poolEmpty ? 'credits' : capExhausted && capReason === 'guest_spend_ceiling' ? 'host' : null;
+  const [checked, setChecked] = useState<'busy' | 'still' | 'unheard' | null>(null);
+  const heardRef = useRef<'again' | 'still' | null>(null);
+  const startAgain = useCallback(
+    (count: CameraCount | undefined) => {
+      setPoolEmpty(count?.poolEmpty === true);
+      setCapReached(false);
+      if (count) {
+        setLimit({ total: count.total, capApplies: count.capApplies });
+        // The server's figure, less what this phone has shot but not yet sent.
+        const unsent = papicUploader()
+          .snapshot()
+          .shots.filter((s) => s.lane === lane && s.eventId === eventId && !s.settled.record)
+          .reduce((n, s) => n + papicCaptureCost(s.media, s.durationMs ?? null), 0);
+        setRemaining(Math.max(0, count.remaining - unsent));
+        setCountUnread(count.countUnread);
+        setPoolLow(count.poolLow);
+        setCapReason(count.capApplies && count.total <= 0 ? 'guest_spend_ceiling' : null);
+      }
+      papicUploader().wake();
+    },
+    [lane, eventId],
+  );
+  useEffect(() => {
+    shutForRef.current = shutFor;
+    if (!shutFor) setChecked(null);
+    cameraAgainRef.current = (answer) => {
+      heardRef.current = answer.again ? 'again' : 'still';
+      setChecked((was) => (was === 'unheard' ? 'still' : was)); // it answers again: the signal is back
+      if (answer.again) startAgain(answer.count);
+      else if (answer.usedUp) {
+        // Their own limit, and it is all used: "That's all …", never "not opened yet". It goes on checking: the host can raise it.
+        setLimit({ total: answer.usedUp, capApplies: true });
+        setRemaining(0);
+      }
+    };
+    if (!shutFor) return;
+    const onOnline = () => void lookRef.current?.refresh();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [shutFor, startAgain]);
+  const checkAgain = async () => {
+    setChecked('busy');
+    heardRef.current = null;
+    await lookRef.current?.refresh();
+    // A look request that left before the camera shut carries no answer about it: ask once more.
+    if (!heardRef.current && navigator.onLine !== false) await lookRef.current?.refresh();
+    const heard = heardRef.current as 'again' | 'still' | null;
+    setChecked(heard === 'again' ? null : (heard ?? 'unheard'));
+  };
+
   // ── THE LOW STATE (S4, spec § 6b) ───────────────────────────────────────
   // The guest camera had none: it went straight from a number to exhausted.
   // Same soft-stop line the shared pool already warns at
@@ -1155,7 +1238,14 @@ export function PapicGuestCapture({
   const closeShots = useCallback(() => setShotsOpen(false), []);
   // 📲 Add from your phone (guest upload v2, approved 2026-11-13) — opened from My shots' head; the files join THIS
   // camera's queue (same owner tag, same mark), priced at the upload price by the route.
-  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(addPhonePressed && Boolean(uploadOwner) && !seat);
+  useEffect(() => {
+    if (!addPhonePressed) return;
+    // Spent: a reload, or coming Back to the camera, does not open it again.
+    const url = new URL(window.location.href);
+    url.searchParams.delete(ADD_PHONE_PHOTOS_PARAM);
+    window.history.replaceState(window.history.state, '', url);
+  }, [addPhonePressed]);
   // 🔌 A4-63: never a popup on top of a popup — "Add from your phone" takes the place of My shots.
   const openPhone = useCallback(() => {
     setShotsOpen(false);
@@ -1224,6 +1314,8 @@ export function PapicGuestCapture({
       canvas: HTMLCanvasElement,
       meta: {
         clientCaptureId: string;
+        /** 🏆 The challenge this shot plays, or null — kept with it (QueuedShot.missionId). */
+        missionId: string | null;
         capturedAtMs: number;
         sharePublicly: boolean;
         /** The look this shot develops with — the event's latest (a stale copy is re-read, briefly, here). */
@@ -1308,6 +1400,7 @@ export function PapicGuestCapture({
           // when the guest opted in; the server sets consent_to_public from it.
           sharePublicly: meta.sharePublicly,
           primary: blob,
+          missionId: meta.missionId,
           faceSource,
           ownerTag: shotOwner,
           mark,
@@ -1385,6 +1478,8 @@ export function PapicGuestCapture({
     // (lib/papic-client-capture-id.ts).
     const clientCaptureId = newClientCaptureId();
     latestShotRef.current = clientCaptureId;
+    // 🏆 The challenge this photo plays, read before the shutter clears it: it is kept with the photo.
+    const missionId = challengesRef.current.plays('photo');
     // 📳 One firm tick with every photo, and the shutter's own motion: a flash ring — or the green win ripple when the
     // shot plays the live challenge (the win card follows; the completion posts once this shot is recorded).
     haptic('select');
@@ -1409,7 +1504,7 @@ export function PapicGuestCapture({
       style === 'RETRO' && frameBrightness(canvas) < TRAIL_DARK_BELOW
         ? shutterTrail(video, { sx, sy, sw, sh })
         : Promise.resolve(null);
-    const meta = { clientCaptureId, capturedAtMs, sharePublicly, style: shotLook, faceMode, trail };
+    const meta = { clientCaptureId, missionId, capturedAtMs, sharePublicly, style: shotLook, faceMode, trail };
     developChainRef.current = developChainRef.current
       .then(() => developPhoto(canvas, meta))
       .catch(() => {})
@@ -1454,7 +1549,7 @@ export function PapicGuestCapture({
     return uploader.on((e) => {
       if (e.shot.lane !== lane || e.shot.eventId !== eventId) return;
       if (e.type === 'recorded') {
-        const b = e.body as { remaining?: number; captureId?: string | null; poolLow?: boolean };
+        const b = e.body as { remaining?: number; captureId?: string | null; poolLow?: boolean; missionDone?: boolean };
         setAdded((n) => n + 1);
         if (b.poolLow === true) setPoolLow(true);
         if (typeof b.remaining === 'number') {
@@ -1469,7 +1564,7 @@ export function PapicGuestCapture({
         const sentId = b.captureId;
         if (sentId) setSentAs((was) => ({ ...was, [e.shot.id]: sentId }));
         // 🏆 A shot that played a challenge completes it now that the event has it (any shot, not only the latest).
-        if (b.captureId) challengesRef.current.recorded(e.shot.id, b.captureId);
+        if (b.captureId) challengesRef.current.recorded(e.shot.id, b.captureId, b.missionDone === true);
         // Kwento + scan-to-tag anchor on the LATEST shot only.
         if (b.captureId && e.shot.id === latestShotRef.current) {
           onSavedCapture(b.captureId, e.shot.media === 'photo', e.shot.id);
@@ -1558,6 +1653,8 @@ export function PapicGuestCapture({
           // Same public-sharing opt-in as photos (Alaala orb gate).
           sharePublicly,
           primary: clip,
+          // 🏆 The clip that plays the live challenge carries it (with `shot` below, once the phone holds it).
+          missionId: challengesRef.current.plays('clip'),
           poster,
           ownerTag: shotOwner,
           mark,
@@ -2610,6 +2707,7 @@ export function PapicGuestCapture({
                   Everybody here shares one set of credits. Your camera starts again
                   the moment they do.
                 </p>
+                <CheckAgain state={checked} onPress={checkAgain} />
               </>
             ) : notOpened ? (
               /* THE HOST GAVE THIS GUEST NO SHOTS (a ceiling of 0) — nothing was
@@ -2622,6 +2720,7 @@ export function PapicGuestCapture({
                 <p className="text-sm text-cream/70">
                   Your camera starts here the moment they do.
                 </p>
+                <CheckAgain state={checked} onPress={checkAgain} />
               </>
             ) : (
               <>
@@ -2872,6 +2971,7 @@ export function PapicGuestCapture({
       <ChallengeWin
         c={challenges}
         storyHref={storyHref}
+        noSignal={noSignal}
         onClosed={() => {
           holdTagChipRef.current = false;
           if (lastCaptureId) showTagChip();

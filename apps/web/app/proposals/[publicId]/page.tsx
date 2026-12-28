@@ -1,3 +1,4 @@
+import { readShopsMainLine } from '@/lib/shops-main-line';
 import Link from 'next/link';
 import { CopyButton } from '@/app/_components/copy-button';
 import { SaveFileLink } from '@/app/_components/save-file-link';
@@ -9,7 +10,8 @@ import { fetchQuoteShopGifts } from '@/lib/shop-gifts.server';
 import { QuoteShopGiftNote } from '@/app/_components/quote-shop-gift-note';
 import { markProposalViewed } from '@/lib/proposal-send';
 import { ONLY_A_HOST_BOOKS } from '@/lib/coordinator-money-scope';
-import { mayAnswerQuotes, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
+import { NO_NEW_QUOTE } from '@/lib/no-new-quote-words';
+import { mayAnswerQuotes, packageRefusalWords, QUOTE_IS_THE_HOSTS, QUOTE_IS_THE_HOSTS_NOTICE } from '@/lib/quote-answer-right';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { PLUS_TRAY_UNVERIFIED_CTA, PLUS_TRAY_VERIFY_HREF } from '@/lib/chat-plus';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -358,12 +360,11 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
 
   let lockTarget: CoupleLockTarget | null = null;
   if (!isVendorSide && proposal.status === 'accepted' && proposal.event_id && !bookedMoney) {
-    const { data: pick, error: pickError } = await supabase
-      .from('event_vendors')
-      .select('vendor_id, category')
-      .eq('event_id', proposal.event_id)
-      .eq('marketplace_vendor_id', proposal.vendor_profile_id)
-      .maybeSingle();
+    const { row: pick, error: pickError } = await readShopsMainLine<{ vendor_id: string; category: string | null }>(
+      supabase,
+      { eventId: proposal.event_id, vendorProfileId: proposal.vendor_profile_id },
+      'vendor_id, category',
+    );
     if (pickError) {
       logQueryError('proposals/[publicId]:acceptedPick', pickError, {
         eventId: proposal.event_id,
@@ -372,8 +373,8 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
     } else if (pick) {
       lockTarget = coupleLockTarget(
         proposal.event_id,
-        (pick as { vendor_id: string }).vendor_id,
-        (pick as { category?: string | null }).category ?? null,
+        pick.vendor_id,
+        pick.category,
       );
       // The Book confirm tells the couple when this shop is not yet verified (owner 16 Nov) — the chat's own read.
       const note = await readThreadShopVerifiedNote(createAdminClient(), proposal.vendor_profile_id);
@@ -466,6 +467,11 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
           {QUOTE_IS_THE_HOSTS}
         </p>
       ) : null}
+      {mayAnswer && packageRefusalWords(search.notice) ? (
+        <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
+          {packageRefusalWords(search.notice)}
+        </p>
+      ) : null}
       {/* ⏳ Accept refused: its Valid until passed (QUOTE_EXPIRED). */}
       {search.notice === 'quote_expired' ? (
         <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
@@ -475,8 +481,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
       {/* S5 · sending this would supersede an ACCEPTED quote the booking rests on. */}
       {search.notice === 'send_deal_locked' ? (
         <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
-          This booking is already locked at the accepted quote &mdash; changes to it go through a
-          change order, not a new quote. Your draft was kept.
+          {NO_NEW_QUOTE.deal_locked} Your draft was kept.
         </p>
       ) : null}
       {/* 📅 No lifetime quotation (2026-11-09). */}
@@ -501,9 +506,7 @@ export default async function ProposalDetailPage({ params, searchParams }: Props
       ) : null}
       {search.notice === 'send_lock_requested' ? (
         <p role="alert" className="rounded-lg bg-warn-50 px-3 py-2 text-sm text-warn-900 print:hidden">
-          The couple has asked to lock at the quote they accepted. Agree or decline that request on
-          your Today page first &mdash; a new quote can&rsquo;t replace it while it&rsquo;s open.
-          Your draft was kept.
+          {NO_NEW_QUOTE.lock_requested} Your draft was kept.
         </p>
       ) : null}
 

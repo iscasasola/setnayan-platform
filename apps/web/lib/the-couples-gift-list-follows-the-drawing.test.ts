@@ -163,6 +163,10 @@ test('4 · one gift open: the screenshot, their words, the amount, "Counts towar
     [
       'title={gift.giverName}',
       'data-gift-pill=""',
+      'refused={refused}',
+      'data-wish-sheet-foot="gift"',
+      "label={asked ? 'Remove it?' : 'Remove'}",
+      'label="Done"',
       'data-gift-open-shot=',
       '{gift.message ?',
       '{GIFT_AMOUNT_LABEL}',
@@ -172,10 +176,6 @@ test('4 · one gift open: the screenshot, their words, the amount, "Counts towar
       '<PickMenu',
       'dataAttr="data-gift-toward"',
       '{GIFT_SHOT_IS_NOT_MONEY}',
-      'data-gift-refused=""',
-      'data-wish-sheet-foot="gift"',
-      "label={asked ? 'Remove it?' : 'Remove'}",
-      'label="Done"',
     ],
     'the open gift',
   );
@@ -198,8 +198,12 @@ test('4 · one gift open: the screenshot, their words, the amount, "Counts towar
   /* A removed gift: no fields to mistype into, its line, and Put it back. */
   assert.match(open, /\{gift\.removed \? \( <p data-gift-removed-line=""[^>]*> \{GIFT_REMOVED_LINE\} <\/p> \) : \(/);
   assert.match(open, /label="Put it back"[^/]*onClick=\{async \(\) => \{ setRefused\(null\); const said = await onRemove\(false\);/);
-  /* A refusal is said here, in place. */
-  assert.match(open, /\{refused \? \( <p role="alert" data-gift-refused=""[^>]*> \{refused\} <\/p> \) : null\}/);
+  /* A refusal is said with the buttons, in the sheet's own foot: under the fields it was out of sight. The same for
+     every sheet of the wish list, and no foot lies over the fields any more. */
+  const sheet = flat(`${L}/studio-wish-sheet.tsx`);
+  assert.match(sheet, /foot=\{ <> \{refused \? \( <p role="alert" data-wish-refused=""[^>]*> \{refused\} <\/p> \) : null\} \{foot\} <\/> \}/);
+  assert.doesNotMatch(sheet, /sticky/);
+  assert.equal([...flat(LIST).matchAll(/<WishSheet .*? refused=\{(said|refused \?).*? foot=\{ <div data-wish-sheet-foot="(add|open)"/g)].length, 2);
   for (const m of open.matchAll(/const said = await on(Amount|Move|Remove)\([^)]*\); if \(said\) (\{ )?setRefused\(said\)/g)) assert.ok(m);
   assert.equal([...open.matchAll(/const said = await on(Amount|Move|Remove)\(/g)].length, 4, 'amount · move · remove · put back');
 });

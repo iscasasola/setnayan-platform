@@ -16,6 +16,7 @@
  *   ?v=received      From your BDO on the desk               ?v=received-fail
  *   ?v=focus-received  Focus card: in your BDO, no order (1 of 2) · ?v=focus-received-2 (₱50 short)
  *   ?v=focus-buyer   Focus card: buyer says paid, not in your BDO yet
+ *   ?v=access        Integrity watch · Paid access            ?v=access-part (some parts unread) · ?v=access-fail · ?v=access-empty
  *
  * The buttons post to the real server actions, which refuse without an admin session — a lab press changes nothing.
  */
@@ -56,6 +57,11 @@ import {
 import { FocusCardSheet } from '@/app/admin/_components/focus-card-sheet';
 import type { WaitingPayment } from '@/lib/admin/received-match';
 import type { HeldRow } from '@/app/admin/payments/received-auto';
+import { PaidAccessTab } from '@/app/admin/integrity-watch/_components/paid-access-tab';
+import { PickedTabInView } from '@/app/admin/integrity-watch/_components/picked-tab-in-view';
+import { PillLink, PillTrack } from '@/app/_components/pill-track';
+import { PageMasthead } from '@/app/_components/page-masthead';
+import { PAID_ACCESS_PARTS, paidAccessCount, type PaidAccessFinding, type PaidAccessReport } from '@/lib/paid-access-watch';
 import { SupplierRefundsView, type SupplierRefundRow } from '@/app/admin/payments/supplier-refunds/supplier-refunds-view';
 
 const ACCOUNT = { signedIn: true, initials: 'SA', shopName: null, isAdmin: true } as const;
@@ -237,6 +243,41 @@ function LabFocusCard({ v }: { v: string }) {
   );
 }
 
+const ACCESS: PaidAccessFinding[] = [
+  { key: 'orders:1', part: 'orders', kind: 'short_paid', subject: { type: 'order', publicId: 'S89O-1AAA', name: 'SN7K2Q9M4X' }, what: 'Event Pro', why: 'Marked paid, but its confirmed payments come to less than it owed.', money: { owedPhp: 2499, confirmedPhp: 999 } },
+  { key: 'orders:2', part: 'orders', kind: 'no_source', subject: { type: 'order', publicId: 'S89O-2BBB', name: 'SN3P8W1T6Z' }, what: 'Papic credits', why: 'Marked paid, but it has no confirmed payment.', money: { owedPhp: 499, confirmedPhp: 0 } },
+  { key: 'ai:1', part: 'ai', kind: 'no_source', subject: { type: 'event', publicId: 'S89E-1', name: 'Maria Consolacion & Jose Bartolome wedding' }, what: 'Setnayan AI', why: 'It is on, with no paid order, gift or free grant behind it.' },
+  { key: 'plans:1', part: 'plans', kind: 'runs_past', subject: { type: 'shop', vendorProfileId: 'v1', name: 'Casa Verde' }, what: 'Supplier Pro plan', why: 'It runs past the last day anything behind it covers.' },
+  { key: 'extras:1', part: 'extras', kind: 'no_source', subject: { type: 'shop', vendorProfileId: 'v2', name: 'Lumina Studio' }, what: 'Extra team seats', why: '3 on, 1 paid for.' },
+  { key: 'wallets:1', part: 'wallets', kind: 'too_many', subject: { type: 'shop', vendorProfileId: 'v2', name: 'Lumina Studio' }, what: 'Credits in the shop’s wallet', why: '5,000 added, but its order gave 100.' },
+];
+const ACCESS_REPORTS: Record<string, PaidAccessReport> = {
+  access: { findings: ACCESS, unchecked: [] },
+  'access-part': { findings: ACCESS.slice(0, 2), unchecked: ['plans', 'addons', 'credits'] },
+  'access-fail': { findings: [], unchecked: PAID_ACCESS_PARTS },
+  'access-empty': { findings: [], unchecked: [] },
+};
+
+/** The page's own masthead and pill row around the real tab body, so the row's fit at 375 can be seen. */
+function LabPaidAccess({ report, v5 }: { report: PaidAccessReport; /** The Prices tab shows only while its scanner is on. */ v5: boolean }) {
+  const n = paidAccessCount(report);
+  return (
+    <div className="mx-auto w-full max-w-[760px] px-4 pb-8 pt-2 sm:px-6">
+      <PageMasthead title="Integrity watch" />
+      <PillTrack className="mb-4 max-w-full overflow-x-auto [scrollbar-width:none]" data-integrity-tabs="">
+        {(v5 ? ['Reviews · 2', 'Listings', 'Inquiries', 'Prices'] : ['Reviews · 2', 'Listings', 'Inquiries']).map((l) => (
+          <PillLink key={l} on={false} href="/dev/admin-money-lab?v=access" className="flex-none gap-1.5 px-2 tab:px-3">{l}</PillLink>
+        ))}
+        <PillLink on href="/dev/admin-money-lab?v=access" aria-current="page" className="flex-none gap-1.5 px-2 tab:px-3">
+          Paid access{n === null ? ' · —' : n ? ` · ${n}` : ''}
+        </PillLink>
+      </PillTrack>
+      <PickedTabInView picked="access" />
+      <PaidAccessTab report={report} />
+    </div>
+  );
+}
+
 export default async function AdminMoneyLab({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (process.env.NODE_ENV === 'production') notFound();
   const sp = await searchParams;
@@ -254,7 +295,10 @@ export default async function AdminMoneyLab({ searchParams }: { searchParams: Pr
     v === 'open' ? PAYMENTS[1]! : v === 'open-dup' ? PAYMENTS[2]! : v === 'open-clean' ? PAYMENTS[0]! : v === 'open-paid' ? PAYMENTS[4]! : null;
 
   const focus = v.startsWith('focus-');
-  const body = focus ? (
+  const access = ACCESS_REPORTS[v];
+  const body = access ? (
+    <LabPaidAccess report={access} v5={v === 'access-part'} />
+  ) : focus ? (
     <section aria-label="From your BDO" data-focus-received="">
       <p className="sn-eye mb-1">From your BDO</p>
       <ReceivedTileBlock

@@ -1,3 +1,4 @@
+import { SelectArrow } from '@/app/_components/select-arrow';
 import Link from 'next/link';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { MEAL_LABELS, MEAL_PREFERENCES, type MealPreference } from '@/lib/guests';
@@ -89,24 +90,27 @@ export function PlusOneDoor({
       <label htmlFor="meal_preference" className="block text-sm font-medium text-ink">
         Meal preference
       </label>
-      <select
-        id="meal_preference"
-        name="meal_preference"
-        required={required}
-        defaultValue={defaultValue}
-        className="input-field appearance-none bg-cream pr-8"
-      >
-        {required ? (
-          <option value="" disabled>
-            Choose one
-          </option>
-        ) : null}
-        {MEAL_PREFERENCES.map((m) => (
-          <option key={m} value={m}>
-            {MEAL_LABELS[m]}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id="meal_preference"
+          name="meal_preference"
+          required={required}
+          defaultValue={defaultValue}
+          className="input-field appearance-none bg-cream pr-8"
+        >
+          {required ? (
+            <option value="" disabled>
+              Choose one
+            </option>
+          ) : null}
+          {MEAL_PREFERENCES.map((m) => (
+            <option key={m} value={m}>
+              {MEAL_LABELS[m]}
+            </option>
+          ))}
+        </select>
+        <SelectArrow />
+      </div>
     </div>
   );
   const dietaryBox = (defaultValue: string) => (

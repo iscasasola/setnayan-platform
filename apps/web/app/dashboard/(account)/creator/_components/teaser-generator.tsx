@@ -155,7 +155,7 @@ export function TeaserGenerator({
       });
       if (!presignRes.ok) {
         const b = (await presignRes.json().catch(() => ({}))) as { error?: string };
-        throw new Error(b.error ?? `teaser upload presign failed (${presignRes.status})`);
+        throw new Error(b.error ?? 'The upload could not start. Please try again.');
       }
       const { uploadUrl, bucket, key } = (await presignRes.json()) as {
         uploadUrl: string;
@@ -168,7 +168,7 @@ export function TeaserGenerator({
         body: result.blob,
       });
       if (!putRes.ok) {
-        throw new Error(`teaser upload to storage failed (${putRes.status})`);
+        throw new Error('The upload did not finish. Please try again.');
       }
 
       const fin = await finalizeChapterTeaser({ chapterId, bucket, key });

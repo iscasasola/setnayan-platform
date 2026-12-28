@@ -1334,6 +1334,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ? moneyStepLine(supplierMoney.step, 'vendor', 'the couple')
       : null;
   const supplierPaymentHistory = supplierMoney?.history ?? null;
+  const agreedNowPhp = supplierPaymentHistory?.state === 'rows' && supplierPaymentHistory.totalCentavos !== null ? supplierPaymentHistory.totalCentavos / 100 : null;
   const firstPayment =
     !paymentsNotTracked && firstPaymentStatus && acceptedTerms && firstPaymentSentenceText
       ? {
@@ -2418,6 +2419,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? clientPaymentView({
         steps: planStepRows?.steps ?? null,
         clearedAt: planStepRows?.clearedAt ?? null,
+        agreedNowPhp,
         ledgerMoney,
         // ⚖ A plan read cut short (bookings, plans or payments refused) is not a booking with nothing paid: the whole
         // view says "couldn't load" — the same rule the Details tiles follow (`plan: !planReadComplete ? 'unread'`).
@@ -2855,6 +2857,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             eventId={eventId}
             initialPending={pendingPayments}
             initialPlans={planRowsAll}
+            agreedPhp={agreedNowPhp}
           />
         </div>
       )
@@ -3170,6 +3173,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         ? {
             steps: planStepRows?.steps ?? null,
             clearedAt: planStepRows?.clearedAt ?? null,
+            agreedNowPhp,
             pending: awaitingPayments,
             ledgerMoney,
             ledgerUnreadable,

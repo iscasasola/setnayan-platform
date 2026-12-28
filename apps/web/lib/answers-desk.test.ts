@@ -259,19 +259,18 @@ test('the money row offers BOTH answers, and shows what they sent', () => {
     `href` standing, count 2 → 1, and the guard stayed green while the receipt
     was gone. Both halves are pinned separately now.
   */
-  // Both halves of the receipt: the branch that decides, and the link itself.
-  // (`receiptUrl` is a local binding of `card.proofUrl` — narrowing the nullable
-  // property inline did not survive the typecheck.)
-  assert.match(body, /const receiptUrl = card\.proofUrl;/, 'the card no longer reads the receipt at all');
-  assert.ok(
-    body.includes('{receiptUrl ? ('),
-    'the receipt branch is gone — the supplier answers a money question blind',
+  // The first payment and a later one draw the receipt from ONE piece (`LoggedPayment`): each hands over its own
+  // `proofUrl`, and the piece holds both halves, the branch that decides and the link itself.
+  assert.match(body, /<LoggedPayment [^>]*receiptUrl=\{card\.proofUrl\}/, 'the card no longer reads the receipt at all');
+  assert.match(
+    sections.slice(sections.indexOf('function LaterPaymentBody'), sections.indexOf('function ChangeOrderBody')),
+    /<LoggedPayment [^>]*receiptUrl=\{card\.proofUrl\}/,
+    'a later payment no longer reads its receipt',
   );
-  assert.ok(
-    body.includes('href={receiptUrl}'),
-    'nothing links to the receipt any more',
-  );
-  assert.match(body, /They attached no receipt\./, 'the no-receipt case says nothing at all');
+  const logged = sections.slice(sections.indexOf('function LoggedPayment'), sections.indexOf('const YES_TO_TODAY'));
+  assert.ok(logged.includes('{receiptUrl ? ('), 'the receipt branch is gone — the supplier answers a money question blind');
+  assert.ok(logged.includes('href={receiptUrl}'), 'nothing links to the receipt any more');
+  assert.match(logged, /They attached no receipt\./, 'the no-receipt case says nothing at all');
   // The refusal stays behind a fold: a no must not be one mis-tap from a yes.
   // (The fold is the shared `Fold` since 2026-10-12 — kind 19, one open at a time; it was a hand-made <details>.)
   assert.match(body, /<Fold\b[^>]*title="It hasn’t reached you\?"[\s\S]*action=\{rejectLock\}[\s\S]*<\/Fold>/, 'the refusal came out from behind its fold');

@@ -188,7 +188,7 @@ export function BookingFeeBody({
               </p>
             ) : null}
             <div className="mt-3">
-              <span className={setTwo.kicker}>{soFar || again ? 'Booking fee' : 'Amount to send'}</span>
+              <span className={setTwo.kicker}>{payable && !soFar && !again ? 'Amount to send' : 'Booking fee'}</span>
               <div className={setTwo.big}>{formatPhp(totals.headlineTotal)}</div>
             </div>
             {payable && !mayaOpen && !soFar && !again ? (

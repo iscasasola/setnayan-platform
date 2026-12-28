@@ -157,3 +157,8 @@ test('rejecting a payment closes a customer’s order as before, and never a boo
   assert.match(reject, /\.update\(\{ status: 'cancelled'[^;]*\.in\('status', \['draft', 'submitted', 'awaiting_payment'\]\)\s*\.or\(NOT_A_BOOKING_FEE_BILL\)/);
   assert.equal(reject.match(/notifyBuyerIfAny\(/g)?.length, 1, 'told once');
 });
+
+test('a paid or closed bill names its fee, not an amount to send', () => {
+  const bill = readFileSync('app/vendor-dashboard/booking-fees/[orderId]/fee-body.tsx', 'utf8');
+  assert.match(bill, /\{payable && !soFar && !again \? 'Amount to send' : 'Booking fee'\}/);
+});

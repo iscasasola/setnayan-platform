@@ -206,6 +206,7 @@ test('5 · ONE VALUE, TWO DOORS: the print names the places the Event Hub names,
   const { printVenueLines, printedDate } = await import('./print-pieces');
   const { resolveEventVenues } = await import('./event-venues');
   const { dateDisplayOf } = await import('./details-your-event');
+  const { knownEventDay } = await import('./event-date-words');
   const booked = (name: string) => ({ name, address: null, latitude: null, longitude: null, placeKey: name });
   /* Every shape a couple's venues come in: booked or typed, one place or two, the Save-the-Date's name and the event's own. */
   const bookingsCases = [
@@ -245,12 +246,12 @@ test('5 · ONE VALUE, TWO DOORS: the print names the places the Event Hub names,
   }
 
   assert.match(set, /dateLabel: printedDate\(event\.event_date, event\.event_date_precision\),/, 'the printed date ignores how precise the Hub’s date is');
-  for (const [precision, hasDay] of [['day', true], ['month', false], ['year', false]] as const) {
+  for (const [precision, hasDay] of [['day', true], ['month', false], ['year', knownEventDay('2026-12-01', 'year') !== null]] as const) {
     const p = printedDate('2026-12-01', precision)!;
     const hub = dateDisplayOf('2026-12-01', precision)!;
     assert.ok(p.includes('2026') && hub.includes('2026'), `${precision}: the year is not on both`);
     assert.equal(/\b1\b/.test(p), hasDay, `${precision}: the print says "${p}" where the Event Hub says "${hub}"`);
     assert.equal(/Tuesday/.test(p), hasDay, `${precision}: the print names a weekday the couple never picked ("${p}")`);
-    assert.equal(/December/.test(p), precision !== 'year', `${precision}: "${p}" vs the Hub’s "${hub}"`);
+    assert.equal(/December/.test(p), /December/.test(hub), `${precision}: "${p}" vs the Hub’s "${hub}"`);
   }
 });

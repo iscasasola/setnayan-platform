@@ -12,7 +12,7 @@
  * anonymous (PublicLanding) and signed-in guest (InvitationSite) paths.
  */
 
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import {
   googleCalendarUrl,
   buildWeddingIcs,
@@ -34,6 +34,8 @@ type Props = {
   canExit?: boolean;
   displayName: string;
   dateIso: string | null;
+  /** How much of the date the hosts chose (`event_date_precision`). */
+  datePrecision?: string | null;
   venueName: string | null;
   venueAddress: string | null;
   /** Film only — the ceremony + reception venue names (auto-filled upstream from
@@ -104,7 +106,8 @@ type Props = {
 export function SaveTheDateView({
   canExit = false,
   displayName,
-  dateIso,
+  dateIso: storedDate,
+  datePrecision,
   venueName,
   venueAddress,
   ceremonyVenue,
@@ -131,6 +134,8 @@ export function SaveTheDateView({
   accentHex,
   slide = false,
 }: Props) {
+  /* A calendar entry and a countdown need the day itself; a month or a year is only said in words. */
+  const dateIso = knownEventDay(storedDate, datePrecision);
   const location = [venueName, venueAddress].filter(Boolean).join(', ') || null;
   const gcalUrl = googleCalendarUrl({ title: displayName, dateIso, location });
   const ics = buildWeddingIcs({
@@ -150,7 +155,8 @@ export function SaveTheDateView({
       displayName,
       monogramText,
       monogramSvg,
-      dateIso,
+      dateIso: storedDate,
+      datePrecision,
       launchDateIso,
       ceremonyVenue,
       receptionVenue,
@@ -214,9 +220,9 @@ export function SaveTheDateView({
           <h1 className="font-display text-5xl font-medium italic tracking-tight sm:text-6xl">
             {displayName}
           </h1>
-          {dateIso ? (
+          {storedDate ? (
             <p className="text-base text-ink/70">
-              {[formatEventDate(dateIso), venueName].filter(Boolean).join(' · ')}
+              {[eventDateWords(storedDate, datePrecision), venueName].filter(Boolean).join(' · ')}
             </p>
           ) : null}
         </div>

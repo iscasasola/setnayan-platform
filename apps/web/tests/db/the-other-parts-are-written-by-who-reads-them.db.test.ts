@@ -165,7 +165,7 @@ test('a phone’s doors: the camera is claimed and keeps beating; its holder kee
   await db.query(`INSERT INTO public.panood_camera_operators (event_id, camera_index, claim_qr_token) VALUES ($1, 1, 'tok-one'), ($1, 2, 'tok-two')`, [event]);
   const mine = `SELECT EXISTS (SELECT 1 FROM public.panood_camera_operators WHERE claim_qr_token = 'tok-one' AND claimer_user_id = $1::uuid) AS v`;
   const claim = `SELECT public.panood_claim_camera('tok-one')->>'status' AS v`;
-  assert.deepEqual(await door(null, 'anon', claim, mine), { said: 'unauthenticated', kept: false });
+  assert.equal(await one(`SELECT has_function_privilege('anon', 'public.panood_claim_camera(text)', 'EXECUTE') AS v`), false, 'a phone signs in as a visitor first');
   for (const who of ['stranger', 'guest', 'guest who helps, all Off', 'photos Off']) assert.deepEqual(await door(who, 'authenticated', claim, mine), { said: 'claimed', kept: true }, who);
   // The page writes through the two functions. A direct change reaches the holder's own row where it did before, and no other.
   for (const [who, own] of [['guest who helps, all Off', 'live'], ['photos Off', 'offline']] as const) {

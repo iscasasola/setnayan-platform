@@ -106,6 +106,7 @@ export function InvitationSkeleton({
   phaseLabel = null,
   words = null,
   eventDate = null,
+  datePrecision = null,
   heroMedia = false,
   venueName = null,
   showHeader = true,
@@ -158,6 +159,7 @@ export function InvitationSkeleton({
    */
   words?: Pick<EventWords, 'solemn' | 'twoPeople' | 'eventWord'> | null;
   eventDate?: string | null;
+  datePrecision?: string | null;
   /** A hero photo/clip is set (`resolveHero`, pure) — the page then opens on
    *  the typographic masthead with its cover plate instead of the card. */
   heroMedia?: boolean;
@@ -282,6 +284,7 @@ export function InvitationSkeleton({
           <PahinaMasthead
             displayName={displayName ?? ''}
             eventDate={eventDate}
+            datePrecision={datePrecision}
             twoPeople={w.twoPeople}
             design={design}
             eyebrow={mastheadEyebrow(w)}

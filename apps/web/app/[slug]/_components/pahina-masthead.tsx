@@ -3,7 +3,7 @@ import { HUB_FX_LETTER_ATTR, HUB_FX_LINE_ATTR, HUB_FX_WORD_ATTR, hubFxCut, hubFx
 import { AMBIENT_PHOTO_LEAK_SPEC } from '@/lib/ambient-effects';
 import { AmbientEffectLayer } from './ambient-effect';
 import { splitCoupleNames } from '@/lib/split-names';
-import { formatEventDate } from '@/lib/event-date-words';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { formatHubDate, formatHubTime } from '@/lib/hub-date-formats';
 import {
   hubElementInlineStyle,
@@ -59,7 +59,8 @@ export { splitCoupleNames };
 
 export function PahinaMasthead({
   displayName,
-  eventDate,
+  eventDate: storedDate,
+  datePrecision,
   venueName,
   eyebrow = 'You are invited',
   badgeSlot,
@@ -159,6 +160,8 @@ export function PahinaMasthead({
   stampElements?: boolean;
   displayName: string;
   eventDate: string | null;
+  /** How much of the date the hosts chose (`event_date_precision`): a month or a year is said in words, never as a day. */
+  datePrecision?: string | null;
   /** `EventWords.twoPeople` — false collapses the names to one line. Defaults
    *  to today's split so an un-wired caller cannot flatten a couple. */
   twoPeople?: boolean;
@@ -223,7 +226,8 @@ export function PahinaMasthead({
   const names = splitCoupleNames(displayName, twoPeople);
   /* 🗓 FORMAT ▾ (tap-to-type): the date and the time written the couple's way
      (`lib/hub-date-formats.ts`); no format = today's words, byte for byte. */
-  const dateLabel = formatHubDate(eventDate, elements?.date?.format) ?? formatEventDate(eventDate);
+  const eventDate = knownEventDay(storedDate, datePrecision);
+  const dateLabel = formatHubDate(eventDate, elements?.date?.format) ?? eventDateWords(storedDate, datePrecision);
   const ownTime = card?.timeAt ? formatHubTime(card.timeAt, elements?.time?.format) : null;
   const timeLabel = card?.timeLabel ? (ownTime ? `${(card.timeTitle ?? '').trim() || 'Starts'} ${ownTime}` : card.timeLabel) : null;
   /* ✍ THE EYEBROW AND THE INVITATION LINE — the couple's own words when they

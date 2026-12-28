@@ -4,7 +4,7 @@ import archiver from 'archiver';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { INVITATIONS_SENT_BY, maySendInvitations } from '@/lib/host-gate';
-import { PASS_CARD_WORDS, PASS_CARD_ZIP_MAX, passCardsZipFileName, uniqueFileNames } from '@/lib/pass-card';
+import { PASS_CARD_WORDS, PASS_CARD_ZIP_MAX, passCardsZipFileNameOf, uniqueFileNames } from '@/lib/pass-card';
 import { eligiblePassCardGuests, loadPassCardKit, passCardDesignFor, passCardFileNameFor, renderPassCardFor } from '@/lib/pass-card.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { askedPart, partMovedResponse, partsResponse, printParts } from '@/lib/print-parts';
@@ -115,7 +115,7 @@ export async function GET(req: Request) {
   return new Response(body, {
     headers: {
       'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${pickedParam.ids ? passCardsZipFileName(kit.set.event.display_name, kit.set.event.event_date).replace(/\.zip$/, `-${guests.length}-picked.zip`) : passCardsZipFileName(kit.set.event.display_name, kit.set.event.event_date).replace(/\.zip$/, `${cut?.tag ?? ''}.zip`)}"`,
+      'Content-Disposition': `attachment; filename="${pickedParam.ids ? passCardsZipFileNameOf(kit.set.event).replace(/\.zip$/, `-${guests.length}-picked.zip`) : passCardsZipFileNameOf(kit.set.event).replace(/\.zip$/, `${cut?.tag ?? ''}.zip`)}"`,
       'Cache-Control': 'private, no-store',
     },
   });

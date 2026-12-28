@@ -85,7 +85,7 @@ test('(2) each of the three pages draws this state for every waiting branch, and
 function seatArms(): { sign: boolean; pass: boolean } {
   const src = page('seat/page.tsx');
   const rule = /const publishedAhead = startAhead\(guestsMaySeeSeatsFor\(admin, event\.event_id, \{ throwOnReadError: true \}\)\);/.test(src);
-  const state = String.raw`\{\s*return \(\s*<SeatPassShell[^>]*>\s*<SeatsShowOnTheDay eventDate=\{event\.event_date\} \/>`;
+  const state = String.raw`\{\s*return \(\s*<SeatPassShell[^>]*>\s*<SeatsShowOnTheDay eventDate=\{knownEventDay\(event\.event_date, event\.event_date_precision\)\} \/>`;
   const sign = new RegExp(String.raw`if \(!\(await publishedAhead\) \|\| !seatedAhead\) ${state}`).test(src);
   const passFrom = src.slice(src.indexOf('async function PersonalPass('));
   const waits = new RegExp(String.raw`if \(!seat\) ${state}`).exec(passFrom);
@@ -127,7 +127,7 @@ test('(4) the named guest’s waiting branch on each page is this state too — 
   // /find-seat — the named viewer's return: YourSeat only once seats are shown; before that, the shared state.
   const find = page('find-seat/page.tsx');
   assert.equal((find.match(/<YourSeat\b/g) ?? []).length, 1);
-  assert.match(find, /\{published \? \(\s*<YourSeat\b[\s\S]*?\/>\s*\) : \(\s*<NotPostedYet slug=\{slug\} backHref=\{backHref\} eventDate=\{event\.event_date as string \| null\} \/>\s*\)\}/, 'a named guest is shown the page’s own "not set yet" before seats are shown');
+  assert.match(find, /\{published \? \(\s*<YourSeat\b[\s\S]*?\/>\s*\) : \(\s*<NotPostedYet slug=\{slug\} backHref=\{backHref\} eventDate=\{knownEventDay\(event\.event_date, event\.event_date_precision\)\} \/>\s*\)\}/, 'a named guest is shown the page’s own "not set yet" before seats are shown');
   assert.equal((find.match(/<NotPostedYet\b/g) ?? []).length, 2, 'the stranger and the named guest no longer share the one waiting state');
   const notPosted = find.slice(find.indexOf('function NotPostedYet('));
   assert.match(notPosted, /<SeatsShowOnTheDay eventDate=\{eventDate\}/);
@@ -145,8 +145,8 @@ test('(4) the named guest’s waiting branch on each page is this state too — 
 
 test('(5) /everyone’s "check back closer to the day" follows the same rule for an event with no day', () => {
   const src = page('everyone/page.tsx');
-  assert.match(src, /The entourage hasn&rsquo;t been shared yet\.\{' '\}\s*\{withDayNote\('Check back closer to the day\.', event\.event_date\)\}/);
+  assert.match(src, /The entourage hasn&rsquo;t been shared yet\.\{' '\}\s*\{withDayNote\('Check back closer to the day\.', knownEventDay\(event\.event_date, event\.event_date_precision\)\)\}/);
   // Round 3 (20 Dec 2026): the date now comes with the clock's own columns (EVENT_CLOCK_COLUMNS starts with event_date),
   // and after the day the line is not said at all ("The entourage wasn’t shared.").
-  assert.match(src, /\.select\(`event_id, slug, display_name, landing_page_visibility, \$\{EVENT_CLOCK_COLUMNS\}`\)/, 'the page does not read the event’s date');
+  assert.match(src, /\.select\(`event_id, slug, display_name, event_date_precision, landing_page_visibility, \$\{EVENT_CLOCK_COLUMNS\}`\)/, 'the page does not read the event’s date');
 });

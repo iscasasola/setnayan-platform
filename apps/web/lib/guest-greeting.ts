@@ -21,7 +21,7 @@
 import type { ReplyCard } from './guest-me-parts';
 import type { EventVenue } from './event-venues';
 import { VENUE_ROLE_LABEL } from './event-venues';
-import { formatEventDate, formatEventDateWithPrecision } from './event-date-words';
+import { formatEventDate, formatEventDateWithPrecision, knownEventDay } from './event-date-words';
 
 export type GuestGreetingAsk = {
   /** The line in the display face: "Will you join us?" · "You're coming" · "You can't make it" · a shut window's. */
@@ -116,6 +116,8 @@ export function guestGreetingOf(input: {
 export function greetingDateLine(eventDate: string | null | undefined, precision?: string | null): string | null {
   const iso = (eventDate ?? '').trim();
   if (!iso) return null;
+  const day = knownEventDay(iso, precision);
+  if (day) return formatEventDate(day) || null;
   if (precision === 'month' || precision === 'year') return formatEventDateWithPrecision(iso, precision) || null;
   return formatEventDate(iso) || null;
 }

@@ -97,7 +97,7 @@ function Picture({ screen }: { screen: Ready }) {
 
 function LiveBackground({ brand }: { brand: Ready['brand'] }) {
   const accent = brand.color ?? '#E5794E';
-  const date = formatEventDate(brand.eventDate);
+  const date = brand.dateWords;
   return (
     <div
       data-mode="live_bg"
@@ -137,12 +137,4 @@ function Waiting() {
       <p className="text-2xl text-[#F5EFE6]/60">Connecting…</p>
     </div>
   );
-}
-
-/** `event_date` is a calendar date; read it at noon UTC so no zone shifts the day. */
-function formatEventDate(raw: string | null): string | null {
-  if (!raw) return null;
-  const d = new Date(`${raw.slice(0, 10)}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
 }

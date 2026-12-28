@@ -19,7 +19,7 @@
  * photos) and passes them in; this only shapes them — so it's unit-testable and
  * safe to import from the client film component.
  */
-import { formatEventDate } from '@/lib/event-date-words';
+import { eventDateWords, formatEventDate, knownEventDay } from '@/lib/event-date-words';
 import { invitationOpensOn } from '@/lib/invitation-opens-on';
 import {
   googleCalendarUrl,
@@ -79,6 +79,8 @@ export type ResolveStdFilmInput = {
   /** Sanitized SVG of the couple's monogram mark (uploaded_svg ?? custom_svg). */
   monogramSvg?: string | null;
   dateIso: string | null;
+  /** How much of `dateIso` the hosts chose (`events.event_date_precision`); not given = the day itself. */
+  datePrecision?: string | null;
   /** When the full invitation goes live (events.std_invitation_launch_date). */
   launchDateIso?: string | null;
   /** Ceremony venue name — caller resolves from the finalized ceremony booking. */
@@ -117,8 +119,9 @@ const MAX_GALLERY = 6;
  * events.std_invitation_launch_date overrides this (resolved by the caller:
  * `std_invitation_launch_date ?? defaultInvitationLaunchIso(event_date)`).
  */
-export function defaultInvitationLaunchIso(weddingIso: string | null | undefined): string | null {
-  return invitationOpensOn(weddingIso, null);
+export function defaultInvitationLaunchIso(weddingIso: string | null | undefined, precision?: string | null): string | null {
+  // Counted from the day itself: from a month or a year no date is promised to a guest.
+  return invitationOpensOn(knownEventDay(weddingIso, precision), null);
 }
 
 /** Two-initial monogram from a couple's display name, e.g. "Maria & Jose" → "M & J". */
@@ -171,14 +174,15 @@ export function resolveStdFilmContent(input: ResolveStdFilmInput): StdFilmConten
     [input.receptionVenue, input.receptionCity].filter(Boolean).join(', ') ||
     input.ceremonyVenue ||
     null;
+  const day = knownEventDay(input.dateIso, input.datePrecision);
   const gcalUrl = googleCalendarUrl({
     title: input.displayName,
-    dateIso: input.dateIso,
+    dateIso: day,
     location,
   });
   const ics = buildSaveTheDateIcs({
     coupleName: input.displayName,
-    weddingDateIso: input.dateIso,
+    weddingDateIso: day,
     launchDateIso: input.launchDateIso,
     location,
     publicId: input.publicId,
@@ -190,8 +194,8 @@ export function resolveStdFilmContent(input: ResolveStdFilmInput): StdFilmConten
         ? input.monogramSvg
         : null,
     names: input.displayName,
-    dateBig: shortDate(input.dateIso),
-    dateLabel: input.dateIso ? formatEventDate(input.dateIso) : null,
+    dateBig: shortDate(day),
+    dateLabel: eventDateWords(input.dateIso, input.datePrecision) || null,
     ceremonyVenue: input.ceremonyVenue?.trim() || null,
     receptionVenue: input.receptionVenue?.trim() || null,
     receptionCity: input.receptionCity?.trim() || null,

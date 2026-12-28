@@ -24,7 +24,7 @@ const READY = {
   state: 'ready',
   screenName: 'Screen 1',
   picture: { kind: 'mirror', embedUrl: 'https://www.youtube.com/embed/x', notice: 'behind' },
-  brand: { displayName: 'Ana & Ben', initials: 'AB', markDataUri: 'data:x', markSvg: '<svg/>', markPlays: true, color: '#112233', eventDate: '2026-12-27' },
+  brand: { displayName: 'Ana & Ben', initials: 'AB', markDataUri: 'data:x', markSvg: '<svg/>', markPlays: true, color: '#112233', dateWords: 'December 27, 2026' },
 } satisfies LoadedScreen;
 
 test('the stamp moves with every single thing the screen is handed — one added tomorrow included', () => {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { EventWords } from '../_lib/event-words';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
-import { formatEventDate } from '@/lib/events';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { isGuestNowTriggerEnabled } from '@/lib/guest-now-trigger';
 import { guestAttireOf, guestNamePartsOf } from '@/lib/attire-rows';
 import { roleWordOfGuest } from '@/lib/entourage';
@@ -186,8 +186,8 @@ function HideableWidgetBody({
         const Styled = sceneStyle === 'card' ? DetailsCard : DetailsBigDate;
         return (
           <Styled
-            dateIso={event.event_date ?? null}
-            dateLabel={formatEventDate(event.event_date) || null}
+            dateIso={knownEventDay(event.event_date, event.event_date_precision)}
+            dateLabel={eventDateWords(event.event_date, event.event_date_precision) || null}
             places={places}
             footnote={footnote || null}
           />
@@ -199,7 +199,7 @@ function HideableWidgetBody({
             Event details
           </p>
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Detail label="Date" value={formatEventDate(event.event_date) || 'To be confirmed'} />
+            <Detail label="Date" value={eventDateWords(event.event_date, event.event_date_precision) || 'To be confirmed'} />
             {/* 🏛💒 One row per venue — "Ceremony" / "Reception" — when the page
                 loaded them (lib/event-venues.ts, withheld with the event). */}
             {event.venues?.length ? (
@@ -231,9 +231,9 @@ function HideableWidgetBody({
       // the data isn't available yet. A solemn event (the funeral) skips
       // it unconditionally — the widget also guards itself client-side,
       // but this server gate holds even outside the words provider.
-      return event.event_date && !words.solemn ? (
+      return knownEventDay(event.event_date, event.event_date_precision) && !words.solemn ? (
         <CountdownWidget
-          targetIso={event.event_date}
+          targetIso={event.event_date!}
           timeZone={eventTimezoneFromCoords(event.venue_latitude, event.venue_longitude)}
           bare={bare}
           sceneStyle={sceneStyle}

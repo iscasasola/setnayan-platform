@@ -1,6 +1,7 @@
 import 'server-only';
 import { shownTableRows } from '@/lib/table-auto-name.server';
 import { readWhole } from '@/lib/read-whole';
+import { knownEventDay } from '@/lib/event-date-words';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import { wearTheirStandInRoles } from '@/lib/pass-card.server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -112,6 +113,7 @@ type ReminderEventRow = {
   bride_name: string | null;
   groom_name: string | null;
   event_date: string | null;
+  event_date_precision: string | null;
   timezone: string | null;
   venue_name: string | null;
   venue_address: string | null;
@@ -166,7 +168,7 @@ export async function runGuestReminderEmails(now: Date = new Date()): Promise<Gu
   const { data: events, error: eventsErr } = await admin
     .from('events')
     .select(
-      `event_id, slug, display_name, bride_name, groom_name, timezone, venue_name, venue_address, std_film_ceremony_name, std_film_venue_name, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude, dress_code_config, role_palette, guest_list_edit_deadline, guest_count_locked_at, rsvp_ask_config, event_type, ${EVENT_CLOCK_COLUMNS}`,
+      `event_id, slug, display_name, bride_name, groom_name, timezone, venue_name, venue_address, std_film_ceremony_name, std_film_venue_name, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude, dress_code_config, role_palette, guest_list_edit_deadline, guest_count_locked_at, rsvp_ask_config, event_type, event_date_precision, ${EVENT_CLOCK_COLUMNS}`,
     )
     .in('event_date', dates)
     .not('slug', 'is', null)
@@ -201,6 +203,8 @@ async function remindOneEvent(
   // 🔘 THE COUPLE'S SWITCH — read from the LIVE column. Off → this event sends nothing.
   if (!readGuestReminders(ev.rsvp_ask_config)) return null;
   if (!ev.slug || !ev.event_date) return null;
+  // 📅 A month or a year holds a stand-in day: a letter that counts down to it would name a day nobody chose.
+  if (!knownEventDay(ev.event_date, ev.event_date_precision)) return null;
 
   // The event's own calendar decides which day it is.
   const lat = num(ev.venue_latitude);

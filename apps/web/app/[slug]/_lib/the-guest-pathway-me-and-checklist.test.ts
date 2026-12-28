@@ -133,7 +133,7 @@ test('6 · the save is the guest\'s OWN reply action (+0 routes), after the key 
 });
 
 test('6 · the page reads THIS guest\'s ticks only inside the window, and says so when the read fails', () => {
-  assert.match(PAGE, /if \(checklistShows\(\{ eventDate: event\.event_date, today: manilaToday\(\), rsvpStatus: guest\.rsvp_status \}\)\) \{/);
+  assert.match(PAGE, /if \(checklistShows\(\{ eventDate: knownEventDay\(event\.event_date, event\.event_date_precision\), today: manilaToday\(\), rsvpStatus: guest\.rsvp_status \}\)\) \{/);
   assert.match(PAGE, /\.from\('guest_checklist_ticks'\)\s*\.select\('ticks'\)\s*\.eq\('guest_id', guest\.guest_id\)/);
   assert.match(PAGE, /readFailed: Boolean\(tickErr\)/);
   assert.match(BODY, /\{g\.checklist && plan\.body === 'normal' && !isMakerCanvas && !isLive && !isPost \? \(\s*<GuestChecklist\b/);

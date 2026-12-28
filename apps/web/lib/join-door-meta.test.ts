@@ -8,10 +8,8 @@
  *   1. The bug being fixed — the door printed `2026-12-18`, raw out of the
  *      database, on the first screen a guest ever sees.
  *   2. The bug the obvious fix would have introduced — `events.event_date` is
- *      only a decided day when `event_date_precision` says so. Prettily
- *      formatting a 'year'-precision placeholder announces a specific date the
- *      hosts have never picked. Measured in production 2026-08-20: 4 of 9
- *      events are 'year' precision while holding a real-looking date.
+ *      only a decided day when `knownEventDay` says so. Prettily formatting a
+ *      month's placeholder announces a specific date the hosts have never picked.
  *
  * ⚠ THE TIMEZONE ARM IS NOT DECORATION. `event_date` is a DATE column;
  * `new Date('2026-12-12')` is midnight UTC, which is the 11th anywhere west of
@@ -23,6 +21,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { eventDateWords, knownEventDay } from './event-date-words';
 import { joinDoorMeta } from './join-door-meta';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -47,18 +46,14 @@ test('a decided day is written the way a person writes it, never as 2026-12-18',
   assert.ok(meta!.includes(venue), 'the venue should still be there');
 });
 
-test('a year-precision placeholder never becomes a specific day', () => {
-  // A real production row: 'Mateo Turns Seven' — precision 'year', date 2027-03-09.
-  const meta = joinDoorMeta({
-    event_date: '2027-03-09',
-    event_date_precision: 'year',
-    venue_name: venue,
-  });
-  assert.ok(meta!.includes('2027'), `the year should survive: ${meta}`);
-  assert.ok(
-    !meta!.includes('March') && !meta!.includes('9'),
-    `a date nobody picked was announced to a guest: ${meta}`,
-  );
+test('a "year" row: the door asks the one question the cover asks, so both say the same day', () => {
+  // Until the older rows are marked a "year" row is its day (`knownEventDay` says why). When that changes, this follows by itself.
+  const row = { event_date: '2027-03-09', event_date_precision: 'year' };
+  const meta = joinDoorMeta({ ...row, venue_name: venue })!;
+  const known = knownEventDay(row.event_date, row.event_date_precision);
+  assert.equal(known !== null, meta.includes('March 9, 2027'), meta);
+  assert.equal(known !== null, eventDateWords(row.event_date, row.event_date_precision).includes('March 9, 2027'));
+  assert.ok(meta.includes('2027'), meta);
 });
 
 test('a month-precision placeholder says the month, not the first of it', () => {

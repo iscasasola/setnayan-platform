@@ -10,6 +10,7 @@ import { DoorNotice, DoorShell } from '@/app/_components/door/door-shell';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eventRowOnceBySlug } from '@/lib/event-row-once';
 import { theDayIsOverAt } from '@/lib/event-clock';
+import { knownEventDay } from '@/lib/event-date-words';
 import { theDayFor } from '@/lib/event-clock.server';
 import { arrivalDestinationFor, arrivalDestinationWords, replyIsAsked } from '@/lib/invite-destination';
 import { joinDoorMeta } from '@/lib/join-door-meta';
@@ -781,7 +782,8 @@ async function inviteEnterPage({ params, searchParams }: Props) {
        rather than the page. Read here, for this one screen only. */
     const precision = (event.event_date_precision as string | null) ?? null;
     let ceremonyTime: string | null = null;
-    if (precision === 'day' && event.event_date) {
+    const day = knownEventDay(event.event_date as string | null, precision);
+    if (day) {
       try {
         ceremonyTime = blockTime(
           ceremonyBlock(await fetchPublicScheduleBlocks(admin, event.event_id as string, await isCoordinatorPrepReleaseEnabled())),
@@ -792,7 +794,7 @@ async function inviteEnterPage({ params, searchParams }: Props) {
     }
     const whenWhere = landingWhenWhere({
       when: joinDoorMeta({ event_date: (event.event_date as string | null) ?? null, event_date_precision: precision, venue_name: null }) ?? null,
-      realDay: precision === 'day',
+      realDay: day !== null,
       time: ceremonyTime,
       place: (event.venue_name as string | null) ?? null,
     });

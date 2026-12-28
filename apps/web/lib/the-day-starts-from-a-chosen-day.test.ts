@@ -22,13 +22,15 @@ import { stripComments } from './strip-comments';
 const TZ = 'Asia/Manila';
 const at = (iso: string) => Date.parse(`${iso}:00+08:00`);
 const MONTH = { event_date: '2027-07-01', event_date_precision: 'month' };
-const YEAR = { event_date: '2027-01-01', event_date_precision: 'year' };
+const DECEMBER = { event_date: '2027-12-01', event_date_precision: 'month' };
+/** Until the older rows are marked a 'year' row is its day (lib/event-date-words.ts). */
+const NEW_YEAR = { event_date: '2027-01-01', event_date_precision: 'year' };
 const DAY = { event_date: '2027-07-01', event_date_precision: 'day' };
 /** Noon on the stand-in day · the next morning · a week after · months after. */
 const PASSING = ['2027-01-01T12:00', '2027-01-02T09:00', '2027-07-01T12:00', '2027-07-02T09:00', '2027-07-09T12:00', '2027-12-30T12:00'].map(at);
 
-test('the clock: a month or a year opens no Day and tells no story; the Invitation opens as it did', () => {
-  for (const e of [MONTH, YEAR]) {
+test('the clock: a month opens no Day and tells no story; the Invitation opens as it did', () => {
+  for (const e of [MONTH, DECEMBER]) {
     for (const nowMs of PASSING) {
       const c = eventClock({ event: { ...e, event_end_date: '2027-07-03' }, tz: TZ, nowMs });
       assert.ok(c.automatic === 'rsvp' || c.automatic === 'save_the_date', `${e.event_date_precision} ${new Date(nowMs).toISOString()} → ${c.automatic}`);
@@ -60,15 +62,23 @@ test('a chosen day is unchanged: the same answer with the precision, without it,
   assert.equal(clockRowOf(MONTH).event_date_precision, 'month');
 });
 
+test('a "year" row on 1 January is a real celebration of that day: everything opens and ends as on a marked day', () => {
+  const marked = { ...NEW_YEAR, event_date_precision: 'day' };
+  for (const iso of ['2026-12-31T23:00', '2027-01-01T06:00', '2027-01-01T21:00', '2027-01-02T07:00', '2027-01-20T12:00']) {
+    assert.deepEqual(eventClock({ event: NEW_YEAR, tz: TZ, nowMs: at(iso) }), eventClock({ event: marked, tz: TZ, nowMs: at(iso) }), iso);
+  }
+  assert.equal(eventClock({ event: NEW_YEAR, tz: TZ, nowMs: at('2027-01-01T12:00') }).theDayOpen, true);
+  const adds = (precision: string) => afterTheDayAdds({ eventDate: '2027-01-01', eventDatePrecision: precision, todayISO: '2027-01-20' });
+  assert.deepEqual(adds('year'), adds('day'));
+  assert.equal(adds('year').state, 'open', 'thirty days for the phone’s own photos');
+});
+
 test('replies: closed only after the last day it can be, and no opening day is promised from a stand-in', () => {
   const face = { phasesEnabled: true, solemn: false };
-  for (const e of [MONTH, YEAR]) {
-    const last = e === MONTH ? '2027-07-31' : '2027-12-31';
-    const open = (iso: string) => replyWindow({ ...e, rsvp_ask_config: null }, at(iso), TZ, face);
-    for (const iso of ['2027-07-01T12:00', '2027-07-09T12:00', `${last}T23:00`]) assert.equal(open(iso).state, 'open', iso);
-    const after = open(e === MONTH ? '2027-08-01T06:01' : '2028-01-01T06:01');
-    assert.deepEqual([after.state, after.reason], ['closed', 'after_the_day']);
-  }
+  const open = (iso: string) => replyWindow({ ...MONTH, rsvp_ask_config: null }, at(iso), TZ, face);
+  for (const iso of ['2027-07-01T12:00', '2027-07-09T12:00', '2027-07-31T23:00']) assert.equal(open(iso).state, 'open', iso);
+  const after = open('2027-08-01T06:01');
+  assert.deepEqual([after.state, after.reason], ['closed', 'after_the_day']);
   const early = replyWindow({ ...MONTH, rsvp_ask_config: null }, at('2027-02-01T12:00'), TZ, face);
   assert.deepEqual([early.state, early.opensOn], ['not_yet', null]);
   const own = replyWindow({ ...MONTH, std_invitation_launch_date: '2027-05-10', rsvp_ask_config: null }, at('2027-02-01T12:00'), TZ, face);
@@ -96,7 +106,7 @@ test('guest cameras: "on the day" has not come while there is no day; "now" stay
     assert.equal(gate(MONTH, true, iso).state, 'open', iso);
   }
   for (const early of [false, true]) assert.equal(gate(MONTH, early, '2027-08-01T12:01').state, 'closed', 'after the month and its twelve hours');
-  assert.equal(gate(YEAR, true, '2027-12-31T23:00').state, 'open');
+  assert.equal(gate(DECEMBER, true, '2027-12-31T23:00').state, 'open');
   // A stored end counted from the stand-in does not close them early; a later one holds; with a chosen day it is the end.
   const stored = (e: typeof MONTH | typeof DAY, windowEnd: string, iso: string) =>
     guestCaptureGate({ earlyAllowed: true, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, windowEnd, nowMs: at(iso) }).state;
@@ -120,7 +130,8 @@ test('adding photos ends thirty days after the last day it can be', () => {
 test('a face is kept to the last day it can be: never erased early, never kept for good', () => {
   const cases = [
     ['2027-07-01', 'month', '2027-08-01T11:00', '2027-08-01T12:01'],
-    ['2027-01-01', 'year', '2028-01-01T11:00', '2028-01-01T12:01'],
+    ['2027-01-01', 'year', '2027-01-02T11:00', '2027-01-02T12:01'],
+    ['2027-12-01', 'month', '2028-01-01T11:00', '2028-01-01T12:01'],
     ['2028-02-01', 'month', '2028-03-01T11:00', '2028-03-01T12:01'],
     ['2027-07-01', 'day', '2027-07-02T11:00', '2027-07-02T12:01'],
   ] as const;
@@ -144,7 +155,7 @@ test('a face is kept to the last day it can be: never erased early, never kept f
 test('the last day it can be', () => {
   for (const [iso, p, last] of [
     ['2027-07-01', 'month', '2027-07-31'], ['2027-02-01', 'month', '2027-02-28'], ['2028-02-01', 'month', '2028-02-29'], ['2027-12-01', 'month', '2027-12-31'],
-    ['2027-01-01', 'year', '2027-12-31'], ['2027-07-18', 'year', '2027-07-18'], ['2027-07-18', 'day', '2027-07-18'], ['2027-01-01', 'day', '2027-01-01'], ['2027-07-18', null, '2027-07-18'],
+    ['2027-01-01', 'year', '2027-01-01'], ['2027-07-18', 'year', '2027-07-18'], ['2027-07-18', 'day', '2027-07-18'], ['2027-01-01', 'day', '2027-01-01'], ['2027-07-18', null, '2027-07-18'],
   ] as const) assert.equal(lastPossibleEventDay(iso, p), last, `${iso} ${p}`);
   assert.equal(lastPossibleEventDay(null, 'month'), null);
 });

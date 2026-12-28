@@ -140,7 +140,7 @@ test('3 · the seat page reads the board and gates the camera before drawing it'
   const page = read('app/papic/seat/[token]/page.tsx');
   assert.match(page, /fetchSeatChallenges\(admin,/);
   assert.match(page, /seatChallenges=\{seatChallenges\}/);
-  const gate = page.indexOf('captureWindowState(');
+  const gate = page.indexOf('await seatCameraWindow(');
   const door = page.indexOf('seatGateWords(');
   const camera = page.indexOf('<PapicGuestCapture');
   assert.ok(gate > 0 && door > gate && camera > door, 'the closed door is not decided before the camera draws');

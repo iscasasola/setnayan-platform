@@ -118,7 +118,7 @@ import {
 } from '@/lib/launch-save-the-date';
 import { publicTicketUrl } from '@/lib/ticket-url';
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
-import { getDayOfPhase, morningAfterInstantMs, theDayWindow, type DayOfPhase } from '@/lib/day-of-mode';
+import { getDayOfPhase, theDayWindow, type DayOfPhase } from '@/lib/day-of-mode';
 import { eventCalled, leaveIsOffered, replyGoesTo } from '@/lib/leave-event';
 import { LeaveThisEvent } from './_components/leave-this-event';
 import { eventTimezoneFromCoords } from '@/lib/event-timezone.server';
@@ -143,6 +143,7 @@ import { SpatialBackdrop } from '@/app/_components/spatial-backdrop';
 import {
   type LifecyclePhase,
   isWebsitePhasesEnabled,
+  eventIsOver,
   getLifecyclePhase,
   manualLaunchPhase,
   replyAskedInStage,
@@ -1509,6 +1510,8 @@ async function invitationBody({
 
   /** 📅 The day the hosts chose. With a month or a year there is none: The Day, the story and the address never open by a stand-in. */
   const knownDay = knownEventDay(event.event_date, event.event_date_precision);
+  /** 🏁 Is it past? With only a month: once the whole month is (`eventOverMs`). */
+  const eventOver = eventIsOver(event, venueTz);
 
   // Task #13 — day-of phase (drives the live badge + pinned schedule). Real,
   // unless the demo override forces a phase (event→live so the day-of UI shows).
@@ -1879,7 +1882,7 @@ async function invitationBody({
     hostCameraOpen,
     storyAsked: search.story === STORY_LATER,
     // 📖 The Day's own closing instant (the one clock) — after it, the line says the story is not out yet.
-    storyDayOver: knownDay ? morningAfterInstantMs(knownDay, venueTz, event.event_end_date ?? null) <= Date.now() : false,
+    storyDayOver: eventOver,
     phasesEnabled,
     lifecyclePhase,
     replyWindow: repliesNow,
@@ -2343,7 +2346,7 @@ async function invitationBody({
      Same conditions, asked once; never in the Maker's canvas. */
   const supplierPageNoticesAhead = isEditorCanvas ? null : startAhead(readGuestSupplierPageNotices(event.event_id));
   const whoMadeTheDayAhead =
-    !isEditorCanvas && isAfterTheDay(knownDay, manilaToday())
+    !isEditorCanvas && (knownDay ? isAfterTheDay(knownDay, manilaToday()) : eventOver)
       ? startAhead(readWhoMadeTheDay(admin, event.event_id, guest.guest_id))
       : null;
   /* ⚡ THE TAIL LEAVES TOGETHER (2026-12-08, walk F7: a guest's hub and Me 2–4 s; production's timing line put a median
@@ -2467,9 +2470,7 @@ async function invitationBody({
   // far-pre-event 'inactive'.
   // ⏱ The one clock: "past" is The Day having closed (06:00 the morning after the LAST day, at the venue) — this
   // parsed the bare date as midnight UTC (08:00 in Manila) and never read the last day.
-  const eventIsPast = knownDay
-    ? morningAfterInstantMs(knownDay, venueTz, event.event_end_date ?? null) <= Date.now()
-    : false;
+  const eventIsPast = eventOver;
   const photosLeftThePage = eventIsPast && dayOfPhase !== 'live' && dayOfPhase !== 'post';
 
   // 📣 The 7-day guest notice (owner 2026-10-03): suppliers who will show photos from this event on their own page.

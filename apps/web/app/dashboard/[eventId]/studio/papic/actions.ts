@@ -45,6 +45,9 @@ import {
 } from '@/lib/uploads-seat-claim';
 import { whoStillAsks } from '@/lib/let-in-first.server';
 
+const PAPIC_ACTION_EVENT_COLUMNS =
+  `event_type, ${EVENT_DAYS_COLUMNS}` as const;
+
 // Iteration 0012 Papic — couple-side server actions.
 //
 // ⚠ THE STORAGE-TARGET ACTIONS WERE DELETED 2026-08-26, along with the
@@ -1252,7 +1255,7 @@ export async function setPapicWindow(formData: FormData) {
   const admin = createAdminClient();
   const { data: ev } = await admin
     .from('events')
-    .select(`event_type, ${EVENT_DAYS_COLUMNS}`)
+    .select(PAPIC_ACTION_EVENT_COLUMNS)
     .eq('event_id', eventId)
     .maybeSingle();
 

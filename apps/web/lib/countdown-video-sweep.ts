@@ -23,6 +23,9 @@ import {
   type CountdownHeldFile,
 } from '@/lib/countdown-video-file';
 
+const COUNTDOWN_SWEEP_EVENT_COLUMNS =
+  `event_id, ${EVENT_DAYS_COLUMNS}` as const;
+
 /**
  * countdown-video-sweep.ts — ⏳ THE COUNTDOWN VIDEO IS KEPT ONLY UNTIL THE EVENT DAY ENDS (owner, planning session
  * 7 Dec 2026, final). The decision is `planCountdownSweep` (lib/countdown-video-file.ts, pure and tested); this file
@@ -161,7 +164,7 @@ export async function runCountdownVideoSweep(now: Date = new Date()): Promise<Co
   for (const part of chunks(ids, CHUNK)) {
     const evRes = await admin
       .from('events')
-      .select(`event_id, ${EVENT_DAYS_COLUMNS}`)
+      .select(COUNTDOWN_SWEEP_EVENT_COLUMNS)
       .in('event_id', part);
     if (evRes.error) throw new Error(`countdown video events: ${evRes.error.message}`);
     for (const e of (evRes.data ?? []) as EventDates[]) events.set(e.event_id, e);

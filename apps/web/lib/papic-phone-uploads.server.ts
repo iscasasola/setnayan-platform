@@ -17,13 +17,16 @@ import { memoriesRefs } from '@/lib/papic-display-ref';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { eventDaysOf, eventDaysWords, type EventDays, type WaitingPhoneUpload } from '@/lib/papic-phone-uploads';
 
+const PHONE_UPLOAD_EVENT_COLUMNS =
+  `${EVENT_DAYS_COLUMNS}, papic_phone_uploads_held` as const;
+
 export type PhoneUploadsSetting = { held: boolean; days: EventDays | null; daysWords: string | null };
 
 /** The couple's choice ("Right away" / "After I check") and the event day(s). Null = could not read. */
 export async function readPhoneUploadsSetting(eventId: string): Promise<PhoneUploadsSetting | null> {
   const { data, error } = await createAdminClient()
     .from('events')
-    .select(`${EVENT_DAYS_COLUMNS}, papic_phone_uploads_held`)
+    .select(PHONE_UPLOAD_EVENT_COLUMNS)
     .eq('event_id', eventId)
     .maybeSingle();
   if (error || !data) {

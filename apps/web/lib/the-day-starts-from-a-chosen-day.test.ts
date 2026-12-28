@@ -2,15 +2,17 @@
  * 📅 The Day starts from a day the hosts chose.
  *
  * With a month or a year picked, `events.event_date` holds the first day of it (`event_date_precision`). That stand-in
- * opens the Invitation as it always did, and nothing else: no Day, no story, no address, no guest cameras. What ENDS or
- * is DELETED is counted from the last day it can still be: never early, never endless. A chosen day is as before.
+ * opens the Invitation as it always did, and nothing else: no Day, no address, no guest cameras. What ENDS or is DELETED
+ * is counted from the last day it can still be: never early, never endless; that morning after, the event is over and its
+ * page tells the story. A chosen day is as before.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EVENT_CLOCK_COLUMNS, clockRowOf, eventClock, theDayInstantsOf } from './event-clock';
-import { getLifecyclePhase } from './lifecycle-stage';
+import { EVENT_CLOCK_COLUMNS, clockRowOf, eventClock, theDayClosed, theDayInstantsOf, theDayIsOpenAt, theDayIsOverAt } from './event-clock';
+import { solemnAdjustedPhase } from '../app/[slug]/_lib/event-words';
+import { eventIsOver, getLifecyclePhase } from './lifecycle-stage';
 import { REPLY_WINDOW_EVENT_COLUMNS, replyWindow } from './reply-window';
 import { resolveHubPhase, resolveHubStage } from './event-hub-control';
 import { GUEST_CAPTURE_GATE_COLUMNS, guestCaptureGate } from './papic-guest-window';
@@ -29,9 +31,9 @@ const DAY = { event_date: '2027-07-01', event_date_precision: 'day' };
 /** Noon on the stand-in day · the next morning · a week after · months after. */
 const PASSING = ['2027-01-01T12:00', '2027-01-02T09:00', '2027-07-01T12:00', '2027-07-02T09:00', '2027-07-09T12:00', '2027-12-30T12:00'].map(at);
 
-test('the clock: a month opens no Day and tells no story; the Invitation opens as it did', () => {
+test('the clock: a month opens no Day; the Invitation opens as it did and stays until the month has passed', () => {
   for (const e of [MONTH, DECEMBER]) {
-    for (const nowMs of PASSING) {
+    for (const nowMs of PASSING.filter((ms) => ms < at(e === MONTH ? '2027-08-01T06:00' : '2028-01-01T06:00'))) {
       const c = eventClock({ event: { ...e, event_end_date: '2027-07-03' }, tz: TZ, nowMs });
       assert.ok(c.automatic === 'rsvp' || c.automatic === 'save_the_date', `${e.event_date_precision} ${new Date(nowMs).toISOString()} → ${c.automatic}`);
       assert.equal(c.day, 'inactive');
@@ -44,12 +46,50 @@ test('the clock: a month opens no Day and tells no story; the Invitation opens a
   const month = (iso: string) => eventClock({ event: MONTH, tz: TZ, nowMs: at(iso) }).stage;
   assert.equal(month('2027-04-01T12:00'), 'save_the_date');
   assert.equal(month('2027-04-02T00:30'), 'rsvp');
-  assert.equal(month('2028-01-01T00:30'), 'rsvp', 'nothing open goes back');
   // The couple's own opening date still decides, and a pin still wins.
   assert.equal(eventClock({ event: { ...MONTH, std_invitation_launch_date: '2027-05-10' }, tz: TZ, nowMs: at('2027-05-09T12:00') }).stage, 'save_the_date');
   assert.equal(eventClock({ event: { ...MONTH, launch_mode: 'manual', manual_phase: 'event' }, tz: TZ, nowMs: at('2027-05-09T12:00') }).stage, 'event');
   // Closing the day out by hand still closes it.
   assert.equal(eventClock({ event: { ...MONTH, cleared_at: '2027-07-02T00:00:00Z' }, tz: TZ, nowMs: at('2027-07-05T12:00') }).menu, 'after');
+});
+
+test('a month that is over: from 06:00 at the venue on the morning after its last day the event is past, everywhere at once', () => {
+  const FACE = { phasesEnabled: true, solemn: false };
+  const says = (event: typeof MONTH & { event_end_date?: string; launch_mode?: string; manual_phase?: string }, iso: string, face = FACE) => {
+    const nowMs = at(iso);
+    const clock = eventClock({ event, tz: TZ, nowMs });
+    const read = { measured: true, eventDate: event.event_date, datePrecision: event.event_date_precision, eventEndDate: event.event_end_date ?? null, venueTz: TZ } as Parameters<typeof resolveHubPhase>[0];
+    const row = { event_end_date: null, launch_mode: null, manual_phase: null, std_invitation_launch_date: null, guest_list_edit_deadline: null, rsvp_ask_config: null, ...event };
+    assert.equal(clock.menu, resolveHubPhase(read, nowMs), 'the dashboard and the Event Hub agree');
+    assert.equal(theDayClosed(clock), eventIsOver(event, TZ, nowMs), 'one moment');
+    assert.notEqual(clock.automatic, 'event', 'a month never opens The Day');
+    assert.equal(clock.theDayOpen, false);
+    const when = theDayInstantsOf(clock);
+    assert.equal(theDayIsOpenAt(when, nowMs), false);
+    assert.equal(theDayIsOverAt(when, nowMs), theDayClosed(clock));
+    return [clock.stage, clock.menu, replyWindow(row as Parameters<typeof replyWindow>[0], nowMs, TZ, face).state];
+  };
+  assert.deepEqual(says(MONTH, '2027-07-31T12:00'), ['rsvp', 'plan', 'open']);
+  assert.deepEqual(says(MONTH, '2027-08-01T05:59'), ['rsvp', 'plan', 'open']);
+  assert.deepEqual(says(MONTH, '2027-08-01T06:00'), ['editorial', 'after', 'closed']);
+  assert.deepEqual(says(MONTH, '2028-01-01T00:30'), ['editorial', 'after', 'closed']);
+  // An end date in August counts when it is the later one, and not when it is not.
+  assert.deepEqual(says({ ...MONTH, event_end_date: '2027-08-05' }, '2027-08-06T05:59'), ['rsvp', 'plan', 'open']);
+  assert.deepEqual(says({ ...MONTH, event_end_date: '2027-08-05' }, '2027-08-06T06:00'), ['editorial', 'after', 'closed']);
+  assert.deepEqual(says({ ...MONTH, event_end_date: '2027-07-03' }, '2027-07-20T12:00'), ['rsvp', 'plan', 'open']);
+  // A pinned face stays what the couple pinned; the replies are closed all the same.
+  assert.deepEqual(says({ ...MONTH, launch_mode: 'manual', manual_phase: 'rsvp' }, '2027-08-05T12:00'), ['rsvp', 'after', 'closed']);
+  // A solemn event: replies close at the same moment, and its page never turns into the recap.
+  assert.equal(says(MONTH, '2027-07-31T12:00', { ...FACE, solemn: true })[2], 'open');
+  assert.equal(says(MONTH, '2027-08-05T12:00', { ...FACE, solemn: true })[2], 'closed');
+  assert.equal(solemnAdjustedPhase(eventClock({ event: MONTH, tz: TZ, nowMs: at('2027-08-05T12:00') }).stage, true), solemnAdjustedPhase('editorial', true));
+  // The venue's clock: 06:00 in Tokyo is an hour before 06:00 in Manila.
+  assert.equal(eventIsOver(MONTH, 'Asia/Tokyo', at('2027-08-01T05:00')), true);
+  assert.equal(eventIsOver({ event_date: null }, TZ, at('2030-01-01T12:00')), false);
+  // The page asks the same moment for every "is it past?".
+  const page = stripComments(readFileSync(join(__dirname, '..', 'app/[slug]/page.tsx'), 'utf8'));
+  assert.match(page, /const eventOver = eventIsOver\(event, venueTz\);/);
+  for (const use of [/storyDayOver: eventOver,/, /const eventIsPast = eventOver;/, /knownDay \? isAfterTheDay\(knownDay, manilaToday\(\)\) : eventOver/]) assert.match(page, use);
 });
 
 test('a chosen day is unchanged: the same answer with the precision, without it, and for an older picked day', () => {

@@ -1438,7 +1438,8 @@ export async function SiteBody({
   // Is the real player already on this page? The player follows the broadcast,
   // not the calendar (owner-ruled 2026-09-02) — both trees mount it whenever the
   // links resolve, regardless of dayOfPhase — so one expression covers both.
-  const broadcastNotice = showBroadcastNotice({
+  // 🏁 Nothing will be streamed once the event is over (`storyDayOver`: with only a month, once it has passed).
+  const broadcastNotice = !storyDayOver && showBroadcastNotice({
     broadcastPlanned,
     liveMediaVisible: plan.liveMediaVisible,
     dayOfPhase,
@@ -3177,6 +3178,7 @@ export async function SiteBody({
     const eventIsBehind =
       dayOfPhase === 'post' ||
       lifecyclePhase === 'editorial' ||
+      storyDayOver ||
       (dayOfPhase === 'inactive' && Date.parse(knownEventDay(event.event_date, event.event_date_precision) ?? '') < Date.now());
     const remindersScene = welcome.includes('reminders')
       ? (plan.hideableInOrder.find((w) => w.widget_type === 'what_to_bring') ?? null)

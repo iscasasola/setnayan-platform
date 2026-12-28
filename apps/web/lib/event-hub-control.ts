@@ -51,7 +51,7 @@
  * The shipped pattern this copies: `lib/guests.ts` + `guests-read-is-honest.test.ts`.
  */
 import { knownEventDay } from './event-date-words';
-import { getLifecyclePhase, type LifecyclePhase } from '@/lib/invitation-widgets';
+import { eventIsOver, getLifecyclePhase, type LifecyclePhase } from '@/lib/invitation-widgets';
 import { getMenuLifecyclePhase, type MenuLifecyclePhase } from '@/lib/day-of-mode';
 import { daysUntilEventDay } from '@/lib/event-board';
 import { isHostMemberType } from '@/app/[slug]/_lib/host-scope';
@@ -169,6 +169,8 @@ export function resolveHubStage(read: HubEventRead, nowMs?: number): LifecyclePh
 export function resolveHubPhase(read: HubEventRead, nowMs?: number): MenuLifecyclePhase | null {
   if (!read.measured) return null;
   const day = knownEventDay(read.eventDate, read.datePrecision);
+  // Only a month was picked: there is no Day, and once the month has passed it is over all the same.
+  if (!day && eventIsOver({ event_date: read.eventDate, event_date_precision: read.datePrecision, event_end_date: read.eventEndDate }, read.venueTz ?? undefined, nowMs)) return 'after';
   return getMenuLifecyclePhase(
     day,
     read.clearedAt ?? null,

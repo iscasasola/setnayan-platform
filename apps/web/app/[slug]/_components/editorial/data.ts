@@ -14,7 +14,8 @@
 // yet" card.
 // ============================================================================
 
-import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
+import { eventLastDay } from '@/lib/face-data-retention-core';
+import { EVENT_DAYS_COLUMNS, eventDateWords, knownEventDay, lastPossibleEventDay } from '@/lib/event-date-words';
 import { cache } from 'react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { startAhead } from '@/lib/start-ahead';
@@ -383,6 +384,11 @@ import { readReadsAs, readSceneLooks, type PostEventReadsAs, type PostEventScene
 import { readStorySupplierCards, readUltraAlbums } from '@/lib/story-suppliers.server';
 import { ultraSuppliers } from '@/lib/story-suppliers';
 import { acceptedCredits } from '@/lib/work-credits.server';
+
+const STORY_EVENT_COLUMNS =
+  `event_id, slug, event_type, display_name, ${EVENT_DAYS_COLUMNS}, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, pakanta_song_r2_key` as const;
+const STORY_EVENT_FALLBACK_COLUMNS =
+  `event_id, slug, event_type, display_name, ${EVENT_DAYS_COLUMNS}, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos` as const;
 export type { CustomColumn };
 export { readCustomColumns };
 
@@ -502,6 +508,8 @@ export type EditorialData = {
    *  the sample (whose detail page owns its own share bar). */
   slug: string | null;
   eventDate: string | null; // ISO
+  /** The last day it can be — the chosen day, the month's last day, the end date when later: "has it happened?". */
+  eventLastDay?: string | null;
   /**
    * Last day of a multi-day event, inclusive (`events.event_end_date`).
    *
@@ -513,7 +521,7 @@ export type EditorialData = {
    * different answer. Null = a single day.
    */
   eventEndDate: string | null;
-  eventDateFormatted: string | null; // en-PH long form
+  eventDateFormatted: string | null; // en-PH long form; "July 2027" with only a month (`eventDate` is then null)
   /**
    * The masthead dateline, STAMPED AT PUBLISH and never recomputed
    * (`event_editorial.edition_no` / `edition_volume`). Null before publish, and
@@ -1093,9 +1101,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
   try {
     const { data, error } = await admin
       .from('events')
-      .select(
-        `event_id, slug, event_type, display_name, ${EVENT_DAYS_COLUMNS}, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos, pakanta_song_r2_key`,
-      )
+      .select(STORY_EVENT_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle();
     if (error) console.error('[supabase-error] app/[slug]/_components/editorial/data.ts · from:events.select', error);
@@ -1111,9 +1117,7 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     try {
       const { data } = await admin
         .from('events')
-        .select(
-          `event_id, slug, event_type, display_name, ${EVENT_DAYS_COLUMNS}, venue_name, venue_address, monogram_text, monogram_color, love_story, special_message, together_since, story_tone, story_language, landing_page_hero_image_url, landing_page_hero_video_r2_key, our_photos, photo_wall_photos`,
-        )
+        .select(STORY_EVENT_FALLBACK_COLUMNS)
         .eq('event_id', eventId)
         .maybeSingle();
       if (data) event = data as Record<string, unknown>;
@@ -3052,8 +3056,10 @@ async function loadEditorialDataUncached(eventId: string): Promise<EditorialData
     firstNames: deriveFirstNames(displayName),
     slug: asString(event.slug),
     eventDate,
+    eventLastDay: eventLastDay(lastPossibleEventDay(asString(event.event_date), asString(event.event_date_precision)), eventEndDate),
     eventEndDate,
-    eventDateFormatted: formatPhDate(eventDate),
+    // With only a month picked, the month: the day stays unsaid.
+    eventDateFormatted: formatPhDate(eventDate) ?? (eventDateWords(asString(event.event_date), asString(event.event_date_precision)) || null),
     editionNo,
     editionVolume,
     venueName,

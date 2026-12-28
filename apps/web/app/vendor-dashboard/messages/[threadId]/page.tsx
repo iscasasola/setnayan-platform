@@ -211,6 +211,9 @@ import { formatCount } from '@/lib/format-number';
 import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
+const CHAT_EVENT_COLUMNS =
+  `display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}` as const;
+
 export const metadata = { title: 'Thread · Supplier' };
 
 type Props = {
@@ -545,7 +548,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const eventRead = (async () => {
     return await paxAdmin
       .from('events')
-      .select(`display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}`)
+      .select(CHAT_EVENT_COLUMNS)
       .eq('event_id', thread.event_id)
       .maybeSingle();
   })();

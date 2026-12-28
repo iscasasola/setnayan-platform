@@ -41,7 +41,7 @@ import {
   type TheDayHours,
 } from './day-of-mode';
 import { knownEventDay } from './event-date-words';
-import { getLifecyclePhase, manualLaunchPhase, type LifecyclePhase } from './lifecycle-stage';
+import { eventOverMs, getLifecyclePhase, manualLaunchPhase, type LifecyclePhase } from './lifecycle-stage';
 import { STAGE_CLOCK_PARTS, type ClockPart } from './stage-scenes';
 
 /** The columns of `events` the clock reads, beside the venue's coordinates (for its zone). One select string, so a
@@ -82,7 +82,8 @@ export type EventClock = {
   nowMs: number;
   /** The Day: opens at this instant … */
   opensMs: number;
-  /** … and closes at this one. Both `NaN` when the event has no date. */
+  /** … and closes at this one. Both `NaN` when the event has no date. With only a month picked The Day has no opening
+   *  (`NaN`) but the event still ends: the morning after the last day it can be (`eventOverMs`). */
   closesMs: number;
   /** The run-up / The Day / the look-back day / neither — the one window. */
   day: DayOfPhase;
@@ -109,9 +110,11 @@ export function eventClock(input: EventClockInput): EventClock {
   const date = knownEventDay(e.event_date, e.event_date_precision);
   const end = date ? (e.event_end_date ?? null) : null;
   const hours = input.hours ?? null;
-  const { opensMs, closesMs } = theDayWindow(date, tz, end, hours);
+  const theDay = theDayWindow(date, tz, end, hours);
+  const opensMs = theDay.opensMs;
+  const closesMs = date ? theDay.closesMs : eventOverMs(e.event_date, e.event_date_precision, tz, e.event_end_date, hours);
   const day: DayOfPhase = date ? getDayOfPhase(date, tz, nowMs, end, hours) : 'inactive';
-  const automatic = getLifecyclePhase(e.event_date || null, tz, end, nowMs, e.std_invitation_launch_date ?? null, hours, e.event_date_precision);
+  const automatic = getLifecyclePhase(e.event_date || null, tz, e.event_end_date ?? null, nowMs, e.std_invitation_launch_date ?? null, hours, e.event_date_precision);
   const pinned = input.phasesEnabled === false ? null : manualLaunchPhase(e.launch_mode, e.manual_phase);
   return {
     tz,
@@ -120,7 +123,7 @@ export function eventClock(input: EventClockInput): EventClock {
     closesMs,
     day,
     theDayOpen: day === 'live',
-    menu: getMenuLifecyclePhase(date, e.cleared_at ?? null, tz, nowMs, end, hours),
+    menu: !date && nowMs >= closesMs ? 'after' : getMenuLifecyclePhase(date, e.cleared_at ?? null, tz, nowMs, end, hours),
     automatic,
     pinned,
     stage: pinned ?? automatic,
@@ -139,7 +142,7 @@ export function clockPartOpen(clock: Pick<EventClock, 'automatic'>, part: ClockP
 }
 
 /**
- * Has The Day closed? — 06:00 the morning after the LAST day, venue time (`closesMs`). False for an event with no day.
+ * Has The Day closed? — 06:00 the morning after the LAST day, venue time (`closesMs`). False for an event with no date.
  * For "is it over" words and nudges ("This day is over", no "Event day soon" after it); never a second window.
  */
 export function theDayClosed(clock: Pick<EventClock, 'nowMs' | 'closesMs'>): boolean {
@@ -173,7 +176,9 @@ export type TheDayInstants = { opensMs: number; closesMs: number };
  *  read on the venue fallback zone (Asia/Manila), never the device's. */
 export type TheDayWhen = string | Date | TheDayInstants | null | undefined;
 
-export function theDayInstantsOf(clock: Pick<EventClock, 'opensMs' | 'closesMs'>): TheDayInstants | null {
+export function theDayInstantsOf(clock: Pick<EventClock, 'opensMs' | 'closesMs' | 'nowMs'>): TheDayInstants | null {
+  // Only a month was ever picked, and it has passed: a Day that never opened and is over (`theDayIsOverAt`).
+  if (!Number.isFinite(clock.opensMs) && theDayClosed(clock)) return { opensMs: clock.closesMs, closesMs: clock.closesMs };
   return Number.isFinite(clock.opensMs) && Number.isFinite(clock.closesMs)
     ? { opensMs: clock.opensMs, closesMs: clock.closesMs }
     : null;

@@ -1,4 +1,4 @@
-import { knownEventDay } from '@/lib/event-date-words';
+import { lastPossibleEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { guestRead } from '@/lib/guest-read';
@@ -151,7 +151,7 @@ export async function loadGiftPage(admin: SupabaseClient, event: GiftPageEvent):
     cards,
     identifiersWithheld,
     howToSend,
-    afterTheDay: giftPageAfterTheDay(knownEventDay(event.event_date, event.event_date_precision)),
+    afterTheDay: giftPageAfterTheDay(lastPossibleEventDay(event.event_date, event.event_date_precision)),
     reader: giftReader,
   };
 }

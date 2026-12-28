@@ -7,12 +7,41 @@
  * asks it for the Event Hub's cache key — so this module may import nothing heavier than the window arithmetic
  * (`lib/day-of-mode.ts`) and the invitation's one date (`lib/invitation-opens-on.ts`).
  */
-import { getDayOfPhase, getMenuLifecyclePhase, theDayWindow, type TheDayHours } from './day-of-mode';
-import { knownEventDay } from './event-date-words';
+import { getDayOfPhase, getMenuLifecyclePhase, morningAfterInstantMs, theDayWindow, type TheDayHours } from './day-of-mode';
+import { knownEventDay, lastPossibleEventDay } from './event-date-words';
 import { invitationOpensOn, venueDayOf, ymdOf } from './invitation-opens-on';
 
 // NOT the dashboard bottom-nav menu phase: that is `MenuLifecyclePhase` in lib/day-of-mode.ts (plan → dayof → after). This WEBSITE pair is the one `app/[slug]/page.tsx` consumes.
 export type LifecyclePhase = 'save_the_date' | 'rsvp' | 'event' | 'editorial';
+
+/**
+ * 🏁 THE MOMENT THE EVENT IS OVER FOR CERTAIN — 06:00 at the venue on the morning after the LAST day it can be: the chosen
+ * day; with only a month, that month's last day; the end date when that is later. `NaN` with no date.
+ *
+ * With only a month the Day itself never opens (nobody knows it), but once the month has passed the event has happened,
+ * whichever day it was. Every "is it past?" asks this one moment, so the page, the replies and the dashboard turn together.
+ */
+export function eventOverMs(
+  eventDate: string | null | undefined,
+  datePrecision: string | null | undefined,
+  tz?: string,
+  eventEndDate?: string | null,
+  hours?: TheDayHours | null,
+): number {
+  const day = lastPossibleEventDay(eventDate, datePrecision);
+  const end = ymdOf(eventEndDate);
+  return morningAfterInstantMs(day && end ? (end > day ? end : day) : (day ?? end), tz, null, hours);
+}
+
+/** Is it past? — `eventOverMs` has come. False with no date. */
+export function eventIsOver(
+  event: { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null },
+  tz?: string,
+  nowMs: number = Date.now(),
+  hours?: TheDayHours | null,
+): boolean {
+  return nowMs >= eventOverMs(event.event_date, event.event_date_precision, tz, event.event_end_date, hours);
+}
 
 /**
  * Maps the event date to its lifecycle phase, reusing the day-of date math
@@ -87,14 +116,16 @@ export function getLifecyclePhase(
   hours?: TheDayHours | null,
   /*
     📅 HOW MUCH OF THE DATE THE HOSTS CHOSE — `events.event_date_precision`. A month or a year is stored as its first
-    day, and that stand-in never opens The Day, the story or the end of replies (`knownEventDay`). The Invitation still
-    opens by it, as it always did: a page a guest has already opened never goes back.
+    day, and that stand-in never opens The Day (`knownEventDay`). The Invitation still opens by it, as it always did: a
+    page a guest has already opened never goes back. Once the whole month has passed the event is over for certain, and
+    the page tells its story (`eventOverMs`).
     EVERY CALLER PASSES IT — `lib/the-day-starts-from-a-chosen-day.test.ts` fails a call site that does not.
   */
   datePrecision?: string | null,
 ): LifecyclePhase {
   if (!eventDate) return 'save_the_date';
   if (ymdOf(eventDate) && !knownEventDay(eventDate, datePrecision)) {
+    if ((nowMs ?? Date.now()) >= eventOverMs(eventDate, datePrecision, tz, eventEndDate, hours)) return 'editorial';
     const opensOn = invitationOpensOn(eventDate, invitationLaunchDate ?? null);
     return opensOn && venueDayOf(tz, nowMs ?? Date.now()) < opensOn ? 'save_the_date' : 'rsvp';
   }

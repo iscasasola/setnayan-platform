@@ -40,6 +40,9 @@ import { GownShareLanding } from '@/app/_components/gown-maker/gown-share-landin
 import { formatCount } from '@/lib/format-number';
 import { routes } from '@/lib/routes';
 
+const LOCK_DATE_EVENT_COLUMNS =
+  `event_id, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}` as const;
+
 export const metadata = {
   title: 'Lock in your supplier',
   robots: { index: false, follow: false },
@@ -425,7 +428,7 @@ async function ClaimForm({
   if (agreedDate) {
     const { data: metaRows, error: metaError } = await adminClient
       .from('events')
-      .select(`event_id, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}`)
+      .select(LOCK_DATE_EVENT_COLUMNS)
       .in(
         'event_id',
         hostEvents.map((e) => e.event_id),

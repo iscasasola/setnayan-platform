@@ -52,7 +52,8 @@ test('H1 · "after the day" is the LAST day’s morning after, at the venue — 
   // The page asks exactly that clock, with the last day and the venue's coordinates on its one event read.
   const page = read('app/[slug]/venue/page.tsx');
   assert.match(page, /venueNotPostedWords\(eventRow\.event_date, eventRow\.event_date_precision, new Date\(\), theDayIsOverAt\(theDayFor\(eventRow\)\)\)/);
-  assert.match(page, /landing_page_visibility, \$\{EVENT_CLOCK_COLUMNS\}`\)/);
+  assert.match(page, /landing_page_visibility, \$\{EVENT_CLOCK_COLUMNS\}` as const;/);
+  assert.match(page, /\.select\(VENUE_PAGE_EVENT_COLUMNS\)/);
   assert.match(EVENT_CLOCK_COLUMNS, /event_end_date/);
   assert.match(EVENT_CLOCK_COLUMNS, /venue_latitude, venue_longitude/);
 });
@@ -70,7 +71,8 @@ test('H2 · the Hub’s foot drops the default "See you soon." after the day; th
   const shell = read('app/[slug]/_components/invitation-shell.tsx');
   assert.equal(shell.match(/dayOver=\{closingDayOver\}/g)?.length, 2, 'the plain footer and the kit’s closing');
   assert.match(read('app/[slug]/_components/kit-piece.tsx'), /<ClosingLine line=\{line\} stamp=\{stamp\} dayOver=\{dayOver\}/);
-  assert.match(read('app/[slug]/page.tsx'), /storyDayOver: knownDay \? morningAfterInstantMs\(knownDay, venueTz, event\.event_end_date \?\? null\) <= Date\.now\(\) : false/);
+  assert.match(read('app/[slug]/page.tsx'), /storyDayOver: eventOver,/);
+  assert.match(read('app/[slug]/page.tsx'), /const eventOver = eventIsOver\(event, venueTz\);/);
 });
 
 test('H3 · Me’s ticket stops saying "Show this at the door." once the day has closed', () => {

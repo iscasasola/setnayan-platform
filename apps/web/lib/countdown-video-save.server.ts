@@ -30,6 +30,9 @@ import { countdownVideoWindow } from '@/lib/countdown-video-window';
 import { countdownRefAllowed, parseCountdownSetup } from '@/lib/countdown-video-photos';
 import { countdownVideoHref } from '@/lib/memories-keepsakes';
 
+const COUNTDOWN_SAVE_EVENT_COLUMNS =
+  `${EVENT_DAYS_COLUMNS}, our_photos` as const;
+
 export type CountdownSaveResult = { ok: true } | { ok: false; reason: string };
 
 const REFUSED: CountdownSaveResult = { ok: false, reason: "We couldn't save that. Try again." };
@@ -48,7 +51,7 @@ export async function saveCountdownSetup(eventId: string, raw: unknown): Promise
     eventUltraActive(service, eventId),
     service
       .from('events')
-      .select(`${EVENT_DAYS_COLUMNS}, our_photos`)
+      .select(COUNTDOWN_SAVE_EVENT_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle(),
   ]);

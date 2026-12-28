@@ -36,6 +36,9 @@ import {
 import { guestAttireOf, guestNamePartsOf } from '@/lib/attire-rows';
 import { someoneStillAsks } from '@/lib/let-in-first';
 
+const REMINDER_EVENT_COLUMNS =
+  `event_id, slug, display_name, bride_name, groom_name, timezone, venue_name, venue_address, std_film_ceremony_name, std_film_venue_name, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude, dress_code_config, role_palette, guest_list_edit_deadline, guest_count_locked_at, rsvp_ask_config, event_type, ${EVENT_CLOCK_COLUMNS}` as const;
+
 /**
  * GUEST REMINDER EMAILS — 30 · 7 · 1 DAYS BEFORE THE EVENT. The sender.
  *
@@ -167,9 +170,7 @@ export async function runGuestReminderEmails(now: Date = new Date()): Promise<Gu
 
   const { data: events, error: eventsErr } = await admin
     .from('events')
-    .select(
-      `event_id, slug, display_name, bride_name, groom_name, timezone, venue_name, venue_address, std_film_ceremony_name, std_film_venue_name, ceremony_venue_address, ceremony_venue_latitude, ceremony_venue_longitude, dress_code_config, role_palette, guest_list_edit_deadline, guest_count_locked_at, rsvp_ask_config, event_type, ${EVENT_CLOCK_COLUMNS}`,
-    )
+    .select(REMINDER_EVENT_COLUMNS)
     .in('event_date', dates)
     .not('slug', 'is', null)
     .limit(EVENTS_MAX_BATCH);

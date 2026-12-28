@@ -12,6 +12,9 @@ import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from '@/lib/guests'
 import { eventRowOnce } from '@/lib/event-row-once';
 import { IN_LIST_CHUNK, readAllPages, readInChunks } from '@/lib/read-all-pages';
 
+const LIMITED_EVENT_COLUMNS =
+  `${EVENT_DAYS_COLUMNS}, event_type` as const;
+
 /**
  * The event's Papic capture WINDOW (owner 2026-06-26), graceful pre-migration.
  * Returns the validity bounds (paparazzi_seats.valid_from/valid_until) + the
@@ -34,7 +37,7 @@ export async function fetchEventPapicWindow(
     // Pre-migration: window columns absent — read just the anchor date.
     const fb = await admin
       .from('events')
-      .select(`${EVENT_DAYS_COLUMNS}, event_type`)
+      .select(LIMITED_EVENT_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle();
     return resolveStoredWindow({

@@ -42,10 +42,9 @@
  *
  * Pure: `now` and the zone are handed in, so every branch runs under a test.
  */
-import { knownEventDay, lastPossibleEventDay } from './event-date-words';
-import { eventLastDay } from './face-data-retention-core';
+import { knownEventDay } from './event-date-words';
 import { withPickedDate } from './event-anchor';
-import { getLifecyclePhase, isWebsitePhasesEnabled, manualLaunchPhase } from './invitation-widgets';
+import { eventIsOver, getLifecyclePhase, isWebsitePhasesEnabled, manualLaunchPhase } from './invitation-widgets';
 import { invitationOpensOn, venueDayOf, ymdOf } from './invitation-opens-on';
 import { sanitizeRsvpAskConfig, type RepliesClose, type RepliesOpen } from './rsvp-ask';
 import { surfaceEnabled, type EventTypeProfile } from './event-type-profile';
@@ -170,11 +169,10 @@ export function replyWindow(eventIn: ReplyWindowEvent, now: Date | number, tz: s
      the morning after the wedding a guest could still send "I'm coming". A reply to a day that has happened is not a
      reply: closed, whatever the pin and whatever "Now" says — asked BEFORE the page's face, so every door says the
      one sentence ("Replies have closed.") whether the page wears the story or a pinned Invitation. Asked of the DATE alone
-     (`getLifecyclePhase` — the one "has it happened?", 06:00 the morning after the last day, at the venue). The
+     (`eventIsOver` — the one "has it happened?", 06:00 the morning after the last day, at the venue). The
      couple's own edits on the Guest list never ask this window. */
   // 📅 With a month or a year picked, "over" is the last day it can still be: never early, never open for good.
-  const lastCanBe = eventLastDay(lastPossibleEventDay(event.event_date, event.event_date_precision), dayOf(event.event_end_date));
-  if (getLifecyclePhase(lastCanBe, zone, null, nowMs, dayOf(event.std_invitation_launch_date), null, 'day') === 'editorial') {
+  if (eventIsOver(event, zone, nowMs)) {
     return { state: 'closed', reason: 'after_the_day', opensOn: null, closesOn: null };
   }
   if (stage === 'after') return { state: 'closed', reason: 'the_day', opensOn: null, closesOn: null };

@@ -400,7 +400,7 @@ async function HostAddToLibrary({
   // The ONE Get more credits (it read "Add more" until walkthrough 5 § 2c, 1 Dec 2026) — Apple's sheet in the app (it sells there), the web's sheet on the web; the app without Apple's
   // shop offers no web checkout (the rule `appleIap` above records), so no door there.
   const buy = iap.iap ? (
-    <IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Get more credits" />
+    <BuyDoor><IapPapicSheet eventId={eventId} left={typeof pot === 'number' ? pot : null} label="Get more credits" /></BuyDoor>
   ) : iap.storeShell ? null : (
     // 🛒 On the web, "Get more credits" opens Event services with the photo sizes ready (owner 2026-11-23: one place to buy).
     <BuyDoor><ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} /></BuyDoor>
@@ -481,7 +481,7 @@ async function PapicCardRead({
   // Get more credits is this page's own, exactly: Apple's sheet in the app · the web's sheet on the web — opened on
   // arrival when a purchase answered with an error or `?buy=1`. Beside "Add photos" (the main button) since 20 Nov.
   const cardBuy = iap.iap ? (
-    <IapPapicSheet eventId={eventId} left={now.count} label="Get more credits" />
+    <BuyDoor><IapPapicSheet eventId={eventId} left={now.count} label="Get more credits" /></BuyDoor>
   ) : (
     // 🛒 One place to buy (owner 2026-11-23): the web's "Get more credits" is Event services, photo sizes open.
     <BuyDoor><ActionButton tone="neutral" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} /></BuyDoor>

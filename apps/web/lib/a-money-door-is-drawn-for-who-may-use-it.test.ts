@@ -57,14 +57,14 @@ test('the shop’s client page and chat ask it before they draw a way to be paid
   assert.doesNotMatch(chat, /giftBasis=\{askFacts/);
 });
 
-test('every door to buy on the event’s own pages stands behind the seat', () => {
-  assert.match(read(`${E}_components/closed-controls.tsx`), /export function BuyDoor[\s\S]*?useClosedReason\(null\) === null \? children : instead/);
+test('every door to buy on the event’s own pages is a host’s', () => {
+  assert.match(read(`${E}_components/closed-controls.tsx`), /export function BuyDoor[\s\S]*?useIsHost\(\) \? children : instead/);
   for (const [p, doors] of [
     [`${E}_components/home-first-screen.tsx`, 2],
     [`${E}_components/home-cover-band.tsx`, 2],
     [`${E}page.tsx`, 1],
-    [`${E}memories/page.tsx`, 2],
-    [`${E}memories/countdown/page.tsx`, 2],
+    [`${E}memories/page.tsx`, 4],
+    [`${E}memories/countdown/page.tsx`, 3],
     [`${E}launch/_components/hub-face.tsx`, 1],
     [`${E}launch/_components/day-poster-builder.tsx`, 1],
     [`${E}vendors/page.tsx`, 1],
@@ -72,6 +72,19 @@ test('every door to buy on the event’s own pages stands behind the seat', () =
   ] as const) {
     assert.equal(read(p).match(/<BuyDoor/g)?.length, doors, p);
   }
-  assert.match(read(`${E}monogram/animate-rows.tsx`), /const unlockHref = closed \? null : unlockDoor;/);
+  assert.match(read(`${E}monogram/animate-rows.tsx`), /const unlockHref = isHost \? unlockDoor : null;/);
   assert.match(read(`${E}schedule/_components/schedule-view-as.tsx`), /const proHref = mark \? sold : null;/);
+});
+
+test('the order refuses anybody who is not a host before it writes anything', () => {
+  const orders = read('lib/event-services-orders.ts');
+  const from = orders.indexOf('export async function submitEventServicesOrder');
+  const asks = orders.indexOf("coordinatorMoneyScopeAllowed(createAdminClient(), eventId, user.id, 'checkout')", from);
+  assert.ok(from > 0 && asks > from);
+  assert.doesNotMatch(orders.slice(from, asks), /\.(insert|update|upsert|delete|rpc)\(/);
+  const one = read(`${E}checkout/actions.ts`);
+  const start = one.indexOf('export async function submitOrderAction');
+  const check = one.indexOf('coordinatorMoneyScopeAllowed(', start);
+  assert.ok(start > 0 && check > start);
+  assert.doesNotMatch(one.slice(start, check), /\.(insert|update|upsert|delete|rpc)\(/);
 });

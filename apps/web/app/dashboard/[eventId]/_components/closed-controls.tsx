@@ -61,9 +61,9 @@ export function PartControls({ area, say = false, className = '', children }: { 
 }
 
 /**
- * A door to buy for the event. The order is refused to a seat of its own (`refuseLimitedHelper(…, null)` in checkout), so
- * the button is not drawn for one. `instead` = what stands there for them, where a gap would say nothing.
+ * A door to buy for the event. Only a host orders and pays (`coordinatorMoneyScopeAllowed`, asked by every order), so the
+ * button is not drawn for a coordinator or a helper. `instead` = what stands there for them, where a gap would say nothing.
  */
 export function BuyDoor({ instead = null, children }: { instead?: ReactNode; children: ReactNode }) {
-  return <>{useClosedReason(null) === null ? children : instead}</>;
+  return <>{useIsHost() ? children : instead}</>;
 }

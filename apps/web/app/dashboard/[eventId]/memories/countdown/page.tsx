@@ -59,7 +59,7 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
   // The ONE Get more credits, as Memories offers it: Apple's sheet in the app, Event services on the web, none in an
   // app build without Apple's shop (no web checkout there).
   const buy = iap.iap ? (
-    <IapPapicSheet eventId={eventId} left={upload.pot} label="Get more credits" />
+    <BuyDoor instead={<p className="text-sn-sm text-ink/70">The hosts can add more credits.</p>}><IapPapicSheet eventId={eventId} left={upload.pot} label="Get more credits" /></BuyDoor>
   ) : iap.storeShell ? null : (
     <BuyDoor instead={<p className="text-sn-sm text-ink/70">The hosts can add more credits.</p>}><ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} /></BuyDoor>
   );

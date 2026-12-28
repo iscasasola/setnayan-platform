@@ -21,6 +21,7 @@ import { readV2Sku } from '@/lib/v2/sku-catalog-v2';
 import { PLAN_UNREAD } from '@/lib/plan-unread';
 import { TryAgain } from '@/app/_components/states/try-again';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { eventMemberTypeOnce } from '@/lib/event-membership-once';
 import { LIMITED_HELPER_CHECK_FAILED } from '@/lib/limited-helper-gate';
 import { liveStudioRoamEnabled } from '@/lib/live-studio-roam';
 import { liveStudioControlPath, LIVE_STUDIO_HOSTED_CHANNEL_SKU } from '@/lib/live-studio-control';
@@ -202,11 +203,13 @@ export default async function LiveStudioPage({ params, searchParams }: Props) {
     </>
   );
 
-  /** Could they buy it? The question the order asks (`refuseLimitedHelper(…, null)`, checkout/actions). Three answers:
-   *  yes, no, and not answered, which offers a buy no more than a price that was not read, and names nobody. */
-  const buyRefusal = stateCtx.state === 'add' ? await limitedHelperRefusal(eventId, null) : null;
-  const buyUnread = buyRefusal === LIMITED_HELPER_CHECK_FAILED;
-  const hostsUnlock = buyRefusal !== null && !buyUnread;
+  /** Could they buy it? The two questions the order asks (checkout/actions): a seat of its own is refused, and so is
+   *  anybody who is not a host. Three answers: yes, no, and not answered, which offers a buy no more than a price that
+   *  was not read, and names nobody. */
+  const [buyRefusal, member] =
+    stateCtx.state === 'add' ? await Promise.all([limitedHelperRefusal(eventId, null), eventMemberTypeOnce(supabase, eventId, user.id)]) : [null, null];
+  const buyUnread = buyRefusal === LIMITED_HELPER_CHECK_FAILED || Boolean(member?.error);
+  const hostsUnlock = !buyUnread && (buyRefusal !== null || (member !== null && member.data?.member_type !== 'couple'));
 
   // The one action, and the quiet lines under it, by state. Every non-buy state is the shipped control.
   let action: ReactNode;

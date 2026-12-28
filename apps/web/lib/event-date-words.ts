@@ -125,6 +125,51 @@ export function formatEventDateWithPrecision(
 }
 
 /**
+ * 📅 THE ONE EXACT DAY THE HOSTS CHOSE — `YYYY-MM-DD` — or null while there is none.
+ *
+ * A month or a year is stored as a STAND-IN day (the first of the range), so `event_date` alone never says that a day is
+ * known. Everything that counts to a day, puts it in a calendar or names a file by it asks this; a stand-in then
+ * behaves like an event with no date. A precision that was not read (`undefined`, null) keeps the day.
+ */
+export function knownEventDay(iso: string | null | undefined, precision: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  if (!m || precision === 'month') return null;
+  // ⏳ Until the older rows are marked: no screen writes a year's stand-in, and older doors saved a PICKED day with the
+  // column's default 'year'. So a 'year' on any day but 1 January is that picked day. This line leaves with the migration.
+  if (precision === 'year' && m[2] === '01' && m[3] === '01') return null;
+  return m[0];
+}
+
+/**
+ * 📅 THE LAST DAY IT CAN STILL BE — the chosen day; the last day of a month; 31 December of a year; null with no date.
+ *
+ * Two kinds of things hang on the date. What STARTS or is SAID asks `knownEventDay`, and waits for a chosen day. What
+ * ENDS or is DELETED asks this: never early, and never endless when the hosts never pick the day. Several days
+ * (`event_end_date`): the later of the two counts, as it did.
+ */
+export function lastPossibleEventDay(iso: string | null | undefined, precision: string | null | undefined): string | null {
+  const day = knownEventDay(iso, precision);
+  if (day) return day;
+  const m = /^(\d{4})-(\d{2})-\d{2}/.exec(iso ?? '');
+  if (!m) return null;
+  if (precision === 'year') return `${m[1]}-12-31`;
+  // Day 0 of the next month is this month's last day (29 February in a leap year).
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).toISOString().slice(0, 10);
+}
+
+/**
+ * 📅 THE EVENT'S DATE, SAID ONLY AS FAR AS IT IS KNOWN — "2027" · "July 2027" · "July 18, 2027" · '' with no date.
+ * The one function a page prints an event's date with.
+ */
+export function eventDateWords(iso: string | null | undefined, precision: string | null | undefined, locale = 'en-US'): string {
+  const day = knownEventDay(iso, precision);
+  if (day) return formatEventDate(day, locale);
+  const m = /^(\d{4})-(\d{2})/.exec(iso ?? '');
+  if (!m) return '';
+  return precision === 'year' ? m[1]! : formatCalendarDate(`${m[0]}-01`, { year: 'numeric', month: 'long' }, locale);
+}
+
+/**
  * Task #39 — countdown phrasing per precision. Day-precision returns the
  * canonical "N days to go" / "today!" / "N days ago" string (matches the
  * existing WelcomeHeader behavior). Month-precision returns "in N months"

@@ -30,7 +30,7 @@
  * PURE + unit-testable. No DB, no I/O. Asia/Manila has no DST, so the fixed
  * +08:00 offset used by the shared window helpers is exact.
  */
-import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate, papicCaptureFloor } from '@/lib/papic-window';
+import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate, papicCaptureFloor, laterClose } from '@/lib/papic-window';
 
 export type GuestCaptureState =
   /** Shoot away. */
@@ -92,8 +92,9 @@ export function guestCaptureGate(opts: {
     // picker stores no end, and "Now" then left every guest camera open for good — the day after, a week after. The end
     // is the one every such event already has (`resolveStoredWindow`'s default): the event day plus the twelve-hour
     // tail. With no event day either there is nothing to close on, and it stays open as before.
-    const storedEndMs = opts.windowEnd ? Date.parse(opts.windowEnd) : NaN;
-    const endMs = Number.isFinite(storedEndMs) ? storedEndMs : eventDay ? Date.parse(manilaCaptureCloseIso(eventDay)) : NaN;
+    // 📅 A stored end is the event day of the moment it was saved, and the day may have moved since: the later of the two
+    // closes, as for every other camera (`resolveStoredWindow`).
+    const endMs = Date.parse(laterClose(opts.windowEnd, eventDay ? manilaCaptureCloseIso(eventDay) : null) ?? '');
     if (Number.isFinite(endMs) && nowMs > endMs) return { state: 'closed', eventDay, opensDay: null };
     return { state: 'open', eventDay, opensDay: null };
   }

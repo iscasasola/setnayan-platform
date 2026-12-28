@@ -1251,13 +1251,14 @@ export async function setPapicWindow(formData: FormData) {
   const admin = createAdminClient();
   const { data: ev } = await admin
     .from('events')
-    .select('event_type, event_date')
+    .select('event_type, event_date, event_date_precision')
     .eq('event_id', eventId)
     .maybeSingle();
 
   const resolved = resolvePapicWindow({
     eventType: (ev?.event_type as string | null) ?? null,
     eventDate: (ev?.event_date as string | null) ?? null,
+    eventDatePrecision: (ev?.event_date_precision as string | null) ?? null,
     startDate,
     startTime,
     endDate,

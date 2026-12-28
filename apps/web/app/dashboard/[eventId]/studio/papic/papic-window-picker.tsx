@@ -1,5 +1,6 @@
 'use client';
 
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { PapicStayForm } from './_components/papic-stay-form';
 import { useState } from 'react';
 import { CalendarRange, Info } from 'lucide-react';
@@ -43,6 +44,7 @@ export default function PapicWindowPicker({
   eventId,
   eventType,
   eventDate,
+  eventDatePrecision,
   windowStart,
   windowEnd,
   windowIsSet,
@@ -55,6 +57,8 @@ export default function PapicWindowPicker({
   eventId: string;
   eventType: string | null;
   eventDate: string | null;
+  /** `events.event_date_precision` — with only a month or a year the end is said as that, never as a day. */
+  eventDatePrecision: string | null;
   windowStart: string | null;
   windowEnd: string | null;
   windowIsSet: boolean;
@@ -63,6 +67,9 @@ export default function PapicWindowPicker({
 }) {
   const travel = isTravelEventType(eventType);
   const anchor = manilaDate(eventDate); // pinned end for non-travel
+  // Only a month or a year picked: said as such, and no closing day or day count from it.
+  const dayKnown = travel || knownEventDay(anchor, eventDatePrecision) !== null;
+  const eventDayWords = dayKnown ? anchor : eventDateWords(anchor, eventDatePrecision) || null;
 
   // Seed from the saved window, else from the AUTOMATIC one (owner 2026-10-13):
   // 6 months before the day, from midnight — `resolveStoredWindow`'s default,
@@ -88,6 +95,7 @@ export default function PapicWindowPicker({
   const preview = resolvePapicWindow({
     eventType,
     eventDate,
+    eventDatePrecision,
     startDate,
     startTime,
     endDate: effectiveEnd,
@@ -96,7 +104,7 @@ export default function PapicWindowPicker({
     ? preview.window.days
     : inclusiveDays(startDate, effectiveEnd);
   // When the cameras actually stop, straight off the resolved window.
-  const closeLabel = preview.ok
+  const closeLabel = preview.ok && dayKnown
     ? formatCaptureCloseLabel(preview.window.endIso)
     : null;
 
@@ -104,7 +112,7 @@ export default function PapicWindowPicker({
     ? preview.error === 'start_after_end'
       ? 'The end date is before the start date.'
       : preview.error === 'end_after_event_date'
-        ? `Capture has to cover your event day — start on or before ${anchor ?? 'the event date'}.`
+        ? `Capture has to cover your event day — start on or before ${eventDayWords ?? 'the event date'}.`
         : preview.error === 'missing_event_date'
           ? 'Set your event date first, then choose a window.'
           : // A start earlier than the cap. The generic fallback used to say
@@ -191,7 +199,7 @@ export default function PapicWindowPicker({
         ) : (
           <p className="flex items-center gap-1.5 text-xs text-ink/70">
             <Info aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Ends on your event day{anchor ? ` (${anchor})` : ''} — and the
+            Ends on your event day{eventDayWords ? ` (${eventDayWords})` : ''} — and the
             cameras keep shooting for {PAPIC_CAPTURE_GRACE_HOURS} hours after it
             {closeLabel ? `, closing ${closeLabel}` : ''}.
           </p>
@@ -199,7 +207,7 @@ export default function PapicWindowPicker({
 
         {errorText ? (
           <p className="text-xs text-amber-700 dark:text-[rgb(var(--color-warn))]">{errorText}</p>
-        ) : (
+        ) : !dayKnown ? null : (
           <p className="text-xs text-ink/70">
             {previewDays} day{previewDays === 1 ? '' : 's'} of capture
             {closeLabel ? ` — cameras close ${closeLabel}` : ''}.

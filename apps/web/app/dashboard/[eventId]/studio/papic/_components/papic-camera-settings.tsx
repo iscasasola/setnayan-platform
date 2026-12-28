@@ -1,3 +1,4 @@
+import { eventDateWords } from '@/lib/event-date-words';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { asPapicStyle, papicStyleMeta } from '@/lib/papic-photo-styles';
@@ -72,7 +73,7 @@ export async function PapicCameraSettings({
   const { data: ev, error } = await supabase
     .from('events')
     .select(
-      'event_type, event_date, papic_window_start, papic_window_end, papic_style, papic_on, date_mode, date_candidates, date_window_start, date_window_end, date_months, event_days',
+      'event_type, event_date, event_date_precision, papic_window_start, papic_window_end, papic_style, papic_on, date_mode, date_candidates, date_window_start, date_window_end, date_months, event_days',
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -88,6 +89,7 @@ export async function PapicCameraSettings({
     windowStart: (ev.papic_window_start as string | null) ?? null,
     windowEnd: (ev.papic_window_end as string | null) ?? null,
     eventDate: (ev.event_date as string | null) ?? null,
+    eventDatePrecision: (ev.event_date_precision as string | null) ?? null,
   });
   const windowState = win.startDate ? captureWindowState(win.startDate, win.endIso) : null;
   // The window's line under the counter (the approved controller: "● Open now · until 12 hours after your day").
@@ -101,7 +103,12 @@ export async function PapicCameraSettings({
     return `${windowState === 'not_started' ? `${SEAT_CAMERAS_WHO} turn on ${on}` : `${SEAT_CAMERAS_WHO} on from ${from}`} · ${PAPIC_UNTIL_WORDS}`;
   })();
   // The dates as the controller says them — "Sat, Dec 12 → Sun, Dec 13, 12 noon" (the venue's clock).
-  const spanWords = win.startDate ? papicSpanWords(`${win.startDate}T00:00:00+08:00`, win.endIso) : null;
+  // Only a month or a year picked: "Fri, Jan 1 → July 2027", never a closing day counted from it.
+  const spanWords = !win.startDate
+    ? null
+    : win.dayKnown
+      ? papicSpanWords(`${win.startDate}T00:00:00+08:00`, win.endIso)
+      : `${papicDayWords(`${win.startDate}T00:00:00+08:00`)} → ${eventDateWords(ev.event_date as string | null, ev.event_date_precision as string | null)}`;
   const papicStyle = ((ev.papic_style as string | null) ?? 'ORIG') as string;
   // The look's human name for the row — DERIVED from the style table, never a second copy of the five words.
   const styleLabel = papicStyleMeta(asPapicStyle(papicStyle)).label;
@@ -128,11 +135,12 @@ export async function PapicCameraSettings({
                 eventId={eventId}
                 eventType={(ev.event_type as string | null) ?? null}
                 eventDate={(ev.event_date as string | null) ?? null}
+                eventDatePrecision={(ev.event_date_precision as string | null) ?? null}
                 windowStart={(ev.papic_window_start as string | null) ?? null}
                 windowEnd={(ev.papic_window_end as string | null) ?? null}
                 windowIsSet={!!(ev.papic_window_start && ev.papic_window_end)}
                 days={win.days}
-                summary={formatWindowSummary(win.startDate, win.endDate)}
+                summary={win.dayKnown ? formatWindowSummary(win.startDate, win.endDate) : spanWords ?? ''}
               />
             </SettingRow>
             <InfoTip label="" align="end">

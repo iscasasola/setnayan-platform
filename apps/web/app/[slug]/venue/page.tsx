@@ -53,7 +53,7 @@ export default async function VenuePage({
       // on an existing query, not a second round trip.
       // 🕯 + the clock's own columns (`EVENT_CLOCK_COLUMNS`: `event_date`, the LAST day, the venue's coordinates): the
       // "no room plan" plate asks whether The Day has closed, and a several-day event closes after its last day.
-      .select(`event_id, event_type, role_palette, event_date_precision, slug, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
+      .select(`event_id, event_type, role_palette, slug, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
       .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   ]);

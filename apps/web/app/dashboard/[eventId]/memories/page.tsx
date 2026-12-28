@@ -114,7 +114,7 @@ export default async function EventMemoriesPage({ params, searchParams }: Props)
   const [eventRes, membershipRes, seesAll, count, iap] = await Promise.all([
     supabase
       .from('events')
-      .select(`event_id, event_type, event_date_precision, papic_on, papic_window_start, papic_window_end, papic_uploads_open, ${EVENT_CLOCK_COLUMNS}`)
+      .select(`event_id, event_type, papic_on, papic_window_start, papic_window_end, papic_uploads_open, ${EVENT_CLOCK_COLUMNS}`)
       .eq('event_id', eventId)
       .maybeSingle(),
     supabase.from('event_members').select('member_type').eq('event_id', eventId).eq('user_id', user.id).maybeSingle(),

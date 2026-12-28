@@ -46,7 +46,7 @@ import { STAGE_CLOCK_PARTS, type ClockPart } from './stage-scenes';
 /** The columns of `events` the clock reads, beside the venue's coordinates (for its zone). One select string, so a
  *  reader cannot forget the last day or the pin. */
 export const EVENT_CLOCK_COLUMNS =
-  'event_date, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
+  'event_date, event_date_precision, event_end_date, launch_mode, manual_phase, std_invitation_launch_date, cleared_at, venue_latitude, venue_longitude';
 
 /** What the clock needs to know about the event. Every field but the date is optional — absent reads as "none". */
 export type EventClockRow = {

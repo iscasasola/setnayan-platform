@@ -425,7 +425,7 @@ async function ClaimForm({
   if (agreedDate) {
     const { data: metaRows, error: metaError } = await adminClient
       .from('events')
-      .select(`event_id, date_candidates, date_window_start, date_window_end, event_date_precision, ${EVENT_CLOCK_COLUMNS}`)
+      .select(`event_id, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}`)
       .in(
         'event_id',
         hostEvents.map((e) => e.event_id),

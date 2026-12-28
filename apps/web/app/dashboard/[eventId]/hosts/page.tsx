@@ -92,7 +92,7 @@ export default async function EventHostsPage({ params }: Props) {
       readSupplierSeatKind(eventId, user.id).catch(() => null),
       admin
         .from('events')
-        .select(`display_name, event_type, timezone, event_date_precision, ${EVENT_CLOCK_COLUMNS}`)
+        .select(`display_name, event_type, timezone, ${EVENT_CLOCK_COLUMNS}`)
         .eq('event_id', eventId)
         .maybeSingle(),
       supabase

@@ -180,7 +180,7 @@ export default async function AboutPage() {
       />
 
 
-      <main className="min-h-dvh bg-page">
+      <main className="min-h-dvh">
         {/* Locale switch — the RETURN path. Both Taglish pages already link back
             to English; neither English page linked forward, so the Taglish
             edition was unreachable from where every visitor actually lands.
@@ -208,7 +208,7 @@ export default async function AboutPage() {
               <div
                 key={label}
                 data-reveal-item
-                className="rounded-xl bg-white p-5"
+                className="rounded-xl bg-frame p-5 shadow-sn-frame"
               >
                 <div className="mb-2 inline-flex items-center gap-2 text-ink/55">
                   <Icon aria-hidden className="h-4 w-4" strokeWidth={1.75} />
@@ -319,7 +319,7 @@ export default async function AboutPage() {
 
         {/* Closing CTA — single reveal on scroll-in; buttons untouched. */}
         <section className="mx-auto w-full max-w-4xl px-4 pb-20 sm:px-6 lg:px-8">
-          <RevealSection className="rounded-2xl bg-white p-6 sm:p-10">
+          <RevealSection className="rounded-2xl bg-frame p-6 shadow-sn-frame sm:p-10">
             <h2 className="font-display text-2xl text-ink sm:text-3xl">
               Start planning — free.
             </h2>

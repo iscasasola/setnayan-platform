@@ -38,7 +38,7 @@ export function HelpTopicView({
   };
 
   return (
-    <main className="min-h-dvh bg-page pb-24 lg:pb-0">
+    <main className="min-h-dvh pb-24 lg:pb-0">
       <div className="mx-auto w-full max-w-xl px-4 pb-12 pt-3 sm:px-6 sm:pt-6" data-help-topic={topic.key} data-help-coverage={place.coverage}>
         <BackButton route="/help/topics/[key]" variant="chat" className="-ml-2" />
         <h1 className="mt-2 text-sn-title text-ink">{tile?.name ?? topic.label}</h1>

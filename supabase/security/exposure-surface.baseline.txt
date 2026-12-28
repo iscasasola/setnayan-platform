@@ -9,7 +9,7 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9044
+# facts: 9046
 #   schema    4
 #   rls       0
 #   rlsforce  0
@@ -17,7 +17,7 @@
 #   col       6391
 #   policy    1473
 #   view      9
-#   func      463
+#   func      465
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -8719,6 +8719,8 @@ func	public.claim_manpower_gig(p_gig_id uuid)	secdef=yes exec=authenticated sear
 func	public.claim_my_couple_row(p_event_id uuid, p_guest_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.claim_my_due_chat_reminders()	secdef=yes exec=authenticated search_path=public
 func	public.clear_vendor_payment_plan(p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public
+func	public.client_is_open_to_me(p_vendor_profile_id uuid, p_event_id uuid)	secdef=yes exec=authenticated search_path=public
+func	public.clients_given_to_me(p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.colour_access_caller_is_couple(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.colour_domain_covers(p_domain text, p_target_kind text, p_target_key text)	secdef=no exec=authenticated search_path=public
 func	public.colour_domains_for_category(p_category text)	secdef=no exec=authenticated search_path=public

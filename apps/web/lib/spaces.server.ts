@@ -1,10 +1,12 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ANOTHER_CLIENT } from '@/lib/booked-day-not-set';
+import { readShopDays } from '@/lib/shop-days-read';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { fetchVendorBlocksDetailed, fetchVendorPoolBookings } from '@/lib/vendor-schedule';
+import { fetchVendorBlocksDetailed, fetchVendorDayStates, fetchVendorPoolBookings } from '@/lib/vendor-schedule';
 import { cleanDetails, isSpaceKind, type Space } from '@/lib/spaces';
 import { isAlong, isDoorKind, isTableShape, isWall, type Door, type SpaceTables, type Unit, type UnitGroup } from '@/lib/space-tables';
-import type { HallBlock, HallBooking } from '@/lib/vendor-halls';
+import { holdsAsClosures, type HallBlock, type HallBooking } from '@/lib/vendor-halls';
 
 /**
  * 🏛 SPACES — the ONE read for Shop › Spaces (house rule: one batched read per screen): the shop's spaces, the tables and
@@ -12,7 +14,7 @@ import type { HallBlock, HallBooking } from '@/lib/vendor-halls';
  *
  * Honest by shape (platform CLAUDE.md, "a failure never renders like success or like emptiness"):
  *   · the spaces themselves refused → `null`, and the page says it could not load them (never "no spaces yet");
- *   · the day's bookings or closures refused → `day: null`, and the tiles say nothing about the day rather than "Free".
+ *   · the day's bookings or closures (or the shop's hold on it) refused → `day: null`, and the tiles say nothing about the day rather than "Free".
  */
 export type SpacesRead = {
   spaces: Space[];
@@ -76,7 +78,7 @@ export async function readSpaceList(supabase: SupabaseClient, vendorProfileId: s
 }
 
 export async function readSpaces(supabase: SupabaseClient, vendorProfileId: string, date: string): Promise<SpacesRead | null> {
-  const [list, u, d, dayBookings, blocks] = await Promise.all([
+  const [list, u, d, dayBookings, blocks, holds] = await Promise.all([
     readSpaceList(supabase, vendorProfileId),
     supabase
       .from('vendor_units')
@@ -87,13 +89,9 @@ export async function readSpaces(supabase: SupabaseClient, vendorProfileId: stri
       .select('door_id, pool_id, door_kind, wall, along')
       .eq('vendor_profile_id', vendorProfileId)
       .order('created_at', { ascending: true }),
-    supabase
-      .from('vendor_schedule_pool_bookings')
-      .select('pool_id, event_id')
-      .eq('vendor_profile_id', vendorProfileId)
-      .eq('booked_date', date)
-      .is('released_at', null),
+    readShopDays(supabase, 'booked', vendorProfileId, 'pool_booking_id, pool_id, event_id', (q) => q.eq('booked_date', date)),
     fetchVendorBlocksDetailed(supabase, vendorProfileId),
+    fetchVendorDayStates(supabase, vendorProfileId, date, date),
   ]);
   if (list === null) return null;
   for (const [name, r] of [['units', u], ['doors', d]] as const) {
@@ -131,19 +129,25 @@ export async function readSpaces(supabase: SupabaseClient, vendorProfileId: stri
   let day: SpacesRead['day'] = null;
   if (dayBookings.error) {
     logQueryError('spaces.dayBookings', dayBookings.error, { vendor_profile_id: vendorProfileId, date }, 'graceful_degrade');
+  } else if (holds === null) {
+    // Logged by the reader. A day whose hold was not read is not called free.
   } else if (!blocks.complete) {
     logQueryError('spaces.dayBlocks', { message: 'closures read did not finish' }, { vendor_profile_id: vendorProfileId, date }, 'graceful_degrade');
   } else {
-    const rows = (dayBookings.data ?? []) as { pool_id: string; event_id: string }[];
+    const rows = (dayBookings.data ?? []) as { pool_booking_id: string; pool_id: string; event_id: string | null }[];
     // Names only when something is booked: the shipped read carries each booking's event name.
     const names = new Map<string, string>();
-    if (rows.length > 0) {
+    if (rows.some((r) => r.event_id)) {
       for (const b of await fetchVendorPoolBookings(supabase, vendorProfileId)) if (b.bookedDate === date) names.set(b.eventId, b.eventName);
     }
     day = {
       date,
-      bookings: rows.map((r) => ({ poolId: r.pool_id, eventId: r.event_id, title: names.get(r.event_id) || 'A booking' })),
-      blocks: blocks.blocks.map((b) => ({
+      bookings: rows.map((r) =>
+        r.event_id
+          ? { poolId: r.pool_id, eventId: r.event_id, title: names.get(r.event_id) || 'A booking' }
+          : { poolId: r.pool_id, eventId: r.pool_booking_id, title: ANOTHER_CLIENT },
+      ),
+      blocks: [...holdsAsClosures(holds), ...blocks.blocks.map((b) => ({
         poolId: b.poolId,
         source: b.source,
         startDate: b.startDate,
@@ -154,7 +158,7 @@ export async function readSpaces(supabase: SupabaseClient, vendorProfileId: stri
         repeatUntil: b.repeatUntil,
         dayPart: b.dayPart,
         clientTime: b.clientTime,
-      })),
+      }))],
     };
   }
   return { spaces: list, tables: { groups, units, doors }, day };

@@ -183,7 +183,7 @@ test('blocks: 1,512 calendar blocks read in full', async () => {
     blocked_at: '2027-02-01T00:00:00+08:00',
     blocked_until: '2027-02-01T23:59:59+08:00',
   }));
-  const { client } = fakeServer({ vendor_calendar_blocks: blocks });
+  const { client } = fakeServer({ shop_closed_days: blocks });
   const read = await fetchVendorBlocksDetailed(client, 'V1');
   assert.equal(read.complete, true);
   assert.equal(read.blocks.length, 1_512);
@@ -191,7 +191,7 @@ test('blocks: 1,512 calendar blocks read in full', async () => {
 });
 
 test('blocks: a refused read is incomplete, not "no blocks"', async () => {
-  const { client } = fakeServer({ vendor_calendar_blocks: [] }, { failAtRequest: 1 });
+  const { client } = fakeServer({ shop_closed_days: [] }, { failAtRequest: 1 });
   const read = await fetchVendorBlocksDetailed(client, 'V1');
   assert.equal(read.complete, false);
 });

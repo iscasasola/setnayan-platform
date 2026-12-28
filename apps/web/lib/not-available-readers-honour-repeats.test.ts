@@ -49,9 +49,9 @@ const ALLOWED: Record<string, string> = {
 };
 
 // A reader is EITHER a direct `.from('vendor_calendar_blocks')` OR an EMBEDDED `vendor_calendar_blocks(...)` inside
-// another table's select (supplier batch walk W2: Today read the blocks embedded under `vendor_schedule_pools` and
+// another table's select, OR the team's read of the same rows (`readShopDays(…, 'closed'`). (Supplier batch walk W2: Today read the blocks embedded under `vendor_schedule_pools` and
 // this guard, matching only `.from(...)`, could not see it).
-const READS_BLOCKS = /\.from\(\s*['"`]vendor_calendar_blocks['"`]\s*\)|\bvendor_calendar_blocks\s*\(/;
+const READS_BLOCKS = /\.from\(\s*['"`]vendor_calendar_blocks['"`]\s*\)|\bvendor_calendar_blocks\s*\(|\breadShopDays\(\s*\w+,\s*'closed'/;
 /** `blocked_until` filtered from below — direct, or through the embed's dotted path. */
 const FILTERS_FROM_BELOW = /\.gte?\(\s*['"`](?:vendor_calendar_blocks\.)?blocked_until['"`]/;
 

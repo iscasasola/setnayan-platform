@@ -65,6 +65,8 @@ export type DaySheetData = {
   closures: DaySheetClosure[];
   /** The shop's own hard holds / approve-first on this day (the older day controls). */
   holds: { key: string; scope: string; title: string; line: string }[];
+  /** Only the owner and a manager close or open a day; for everyone else it is told, with no control that would refuse. */
+  looksOnly?: boolean;
   /** Whose services are booked today — null when nothing is. */
   whoWorks: string | null;
   /** The booked QR with this date filled (`/vendor-dashboard/invite?mode=locked&date=`). */
@@ -241,7 +243,7 @@ export function DaySheet({
             lead={<i aria-hidden className="block h-4 w-5 shrink-0 rounded-sm" style={{ backgroundImage: CALENDAR_HATCH }} />}
             title={h.title}
             line={h.line}
-            end={
+            end={data.looksOnly ? undefined :
               <StayForm door="supCalendar.setCalendarDayState" action={actions.setCalendarDayState}>
                 {back}
                 <input type="hidden" name="state_date" value={day} />
@@ -265,7 +267,7 @@ export function DaySheet({
                 title={c.label}
                 line={`${c.repeatWords || rangeWords(c.startDate, c.endDate, today)} · ${c.scope}`}
                 end={
-                  <StayConfirmForm door="supCalendar.removeBlock" action={actions.removeBlock} title="Open these days again?" confirmLabel="Open them" message={openMessage(c, today)}>
+                  data.looksOnly ? undefined : <StayConfirmForm door="supCalendar.removeBlock" action={actions.removeBlock} title="Open these days again?" confirmLabel="Open them" message={openMessage(c, today)}>
                     {back}
                     <input type="hidden" name="block_id" value={c.blockId} />
                     <SupplierSubmit tone="danger" icon={<RotateCcw aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.9} />} label="Open" pendingLabel="Opening…" />
@@ -274,14 +276,14 @@ export function DaySheet({
               />
             ))
           : null}
-        {data.closures.length <= 1 ? (
+        {data.closures.length <= 1 && !(data.looksOnly && !single) ? (
           <DatesRow
             data="block-switch"
             lead={<RowTile><CalendarX2 strokeWidth={1.75} /></RowTile>}
             title="Not available"
             line={single ? [closureReason(single.label), single.repeatWords || rangeWords(single.startDate, single.endDate, today)].filter(Boolean).join(' · ') : 'Nothing new can take it'}
             end={
-              single ? (
+              data.looksOnly ? undefined : single ? (
                 <StayConfirmForm door="supCalendar.removeBlock" action={actions.removeBlock} title="Open this day again?" confirmLabel="Open it" destructive={false} message={openMessage(single, today)}>
                   {back}
                   <input type="hidden" name="block_id" value={single.blockId} />

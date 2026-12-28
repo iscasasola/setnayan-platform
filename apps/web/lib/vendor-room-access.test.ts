@@ -315,7 +315,7 @@ test('every reader left on the pool read carries a stated reason', () => {
   assert.equal(LEFT.length, 6, 'six readers stay on the pool read — measured, not remembered');
   for (const file of LEFT) {
     const raw = readFileSync(join(ROOT, file), 'utf8');
-    const idx = raw.indexOf('fetchVendorPoolBookings(');
+    const idx = raw.search(/fetchVendorPoolBookings(Detailed)?\(/);
     assert.ok(idx > 0, `${file} no longer reads the pool at all — update this list`);
     const preamble = raw.slice(Math.max(0, idx - 900), idx);
     assert.match(

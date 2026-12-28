@@ -59,7 +59,7 @@ test('⓸ every supplier .ics route builds through icsDocument, with no escape o
 
 test('⓹ a read that did not finish is said (503), never a file that imports "fine" with bookings missing', () => {
   const shop = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/customers/calendar.ics/route.ts'), 'utf8'));
-  assert.match(shop, /if\s*\(!blocksRead\.complete\)\s*\{\s*return new NextResponse\([^)]*status:\s*503/s);
+  assert.match(shop, /if\s*\(!blocksRead\.complete \|\| !booked\.complete\)\s*\{\s*return new NextResponse\([^)]*status:\s*503/s);
   const one = stripComments(readFileSync(join(WEB, 'app/vendor-dashboard/clients/[eventId]/calendar.ics/route.ts'), 'utf8'));
   assert.match(one, /const\s*\{\s*data,\s*error\s*\}\s*=\s*await supabase\s*\.from\('event_schedule_blocks'\)/);
   assert.match(one, /if\s*\(error\)\s*\{\s*return new NextResponse\([^)]*status:\s*503/s);

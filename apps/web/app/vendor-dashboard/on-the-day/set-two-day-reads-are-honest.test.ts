@@ -114,8 +114,8 @@ test('rule 3 · a gate that refuses still refuses — redirect or the fee lock, 
 test('rule 4 · the bookings read says when the schedule pool could not finish', () => {
   const sched = readWeb('lib/vendor-schedule.ts');
   const fn = sched.slice(sched.indexOf('export async function fetchVendorPoolBookingsDetailed'), sched.indexOf('export async function fetchVendorBlocks('));
-  assert.match(fn, /return \{ bookings: \[\], complete: read\.complete \};/);
-  assert.match(fn, /return \{ bookings: entries, complete: read\.complete \};/);
+  assert.match(fn, /return \{ bookings: \[\], others, complete: read\.complete \};/);
+  assert.match(fn, /return \{ bookings: entries, others, complete: read\.complete \};/);
   const room = readWeb('lib/vendor-room-access.ts');
   assert.match(room, /const \{ bookings: pool, complete: poolComplete \} = await fetchVendorPoolBookingsDetailed\(client, vendorProfileId\);/);
   assert.match(room, /let complete = poolComplete && candidateRead\.complete;/, 'a refused pool read reads as "not booked" again');

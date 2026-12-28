@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { buildCustomerCalendarMonth } from '@/lib/vendor-customers';
 import { manilaDate, type SchedulePool } from '@/lib/vendor-schedule';
+import { readShopDays } from '@/lib/shop-days-read';
 import { threadDayAnswerOf, type ThreadDayAnswer } from '@/lib/thread-day-answer';
 import { pieceBookingIdsOf } from '@/lib/piece-seats';
 import { NOT_AVAILABLE_COLUMNS, blockClosesDay, notAvailableFieldsOf, notAvailableWindowFilter } from '@/lib/not-available';
@@ -21,8 +22,8 @@ import { SCHEDULE_OR_HALL_POOLS } from '@/lib/schedule-pool-kinds';
  * The four are then handed to `buildCustomerCalendarMonth` — the SAME derivation the supplier's Dates screen draws — so
  * the line and the month can never disagree about a day.
  *
- * Under the SUPPLIER'S OWN session: every one of these tables is the shop's own rows (the Dates screen reads them the
- * same way). The caller passes its proven `vendorProfileId`.
+ * Under the SUPPLIER'S OWN session, through `readShopDays` like the Dates screen, so everybody on the team reads the same
+ * day. The caller passes its proven `vendorProfileId`.
  *
  * FAILS TOWARD SILENCE: any refused read → null, and the page draws the date with no answer — never "Free".
  */
@@ -40,26 +41,16 @@ export async function readThreadDayAnswer(
         .eq('vendor_profile_id', vendorProfileId)
         .eq('is_active', true)
         .or(SCHEDULE_OR_HALL_POOLS),
-      supabase
-        .from('vendor_schedule_pool_bookings')
-        .select('pool_id, event_id, event_vendor_id')
-        .eq('vendor_profile_id', vendorProfileId)
-        .eq('booked_date', date)
-        .is('released_at', null),
-      supabase
-        .from('vendor_calendar_blocks')
-        .select(`pool_id, block_source, blocked_at, blocked_until, ${NOT_AVAILABLE_COLUMNS}`)
-        .eq('vendor_profile_id', vendorProfileId)
+      readShopDays(supabase, 'booked', vendorProfileId, 'pool_id, event_id, event_vendor_id', (q) => q.eq('booked_date', date)),
+      readShopDays(supabase, 'closed', vendorProfileId, `pool_id, block_source, blocked_at, blocked_until, ${NOT_AVAILABLE_COLUMNS}`, (q) =>
+        q
         // A block touches the day when it starts on/before the day's end and — a one-off — ends on/after its start, or
         // is a REPEAT that began earlier (every Sunday …; lib/not-available.ts, step 2). The exact civil-day test is the
         // month builder's own (`blockOnDay`), after `manilaDate` below.
         .lte('blocked_at', `${date}T23:59:59.999+08:00`)
         .or(notAvailableWindowFilter(`${date}T00:00:00+08:00`)),
-      supabase
-        .from('vendor_calendar_day_states')
-        .select('pool_id, state_date, day_state')
-        .eq('vendor_profile_id', vendorProfileId)
-        .eq('state_date', date),
+      ),
+      readShopDays(supabase, 'held', vendorProfileId, 'pool_id, state_date, day_state', (q) => q.eq('state_date', date)),
     ]);
     for (const [what, res] of [
       ['pools', poolsRes],
@@ -84,7 +75,7 @@ export async function readThreadDayAnswer(
         serviceIds: [],
       }),
     );
-    const bookingRows = (bookingsRes.data ?? []) as { pool_id: string; event_id?: string | null; event_vendor_id?: string | null }[];
+    const bookingRows = (bookingsRes.data ?? []) as { pool_id: string; event_id?: string | null; event_vendor_id?: string | null; takes_seat?: boolean }[];
     // 🔢 Pieces never take a seat (owner 2c) — the guard's own rule. A refused read FAILS TOWARD SILENCE, like the rest.
     const pieces = await pieceBookingIdsOf(supabase, bookingRows.map((b) => b.event_vendor_id));
     if (pieces.error) {
@@ -97,7 +88,7 @@ export async function readThreadDayAnswer(
       poolId: b.pool_id,
       bookedDate: date,
       eventName: '',
-      ...(b.event_vendor_id && pieces.ids.has(b.event_vendor_id) ? { seat: false } : {}),
+      ...(b.takes_seat === false || (b.event_vendor_id && pieces.ids.has(b.event_vendor_id)) ? { seat: false } : {}),
     }));
     const blocks = (
       (blocksRes.data ?? []) as {

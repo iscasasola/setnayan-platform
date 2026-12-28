@@ -14,6 +14,7 @@
  * own confirm/clear actions also revalidate the page, which re-seeds `initial`.
  */
 
+import { awaitsTheSupplier } from '@/lib/payment-refusal';
 import { manilaDay } from '@/lib/manila-clock';
 import { DOT } from '@/lib/dot';
 import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
@@ -362,7 +363,7 @@ export function VendorPaymentLive({
     if (pending.length === 0 && planViews.length === 0) return null;
     const lead = planViews[0];
     const line = lead
-      ? planFoldLine(lead.rollup, lead.cleared, lead.steps.length > 0, todayIso)
+      ? planFoldLine(lead.rollup, lead.cleared, lead.steps.length > 0, todayIso, pending.filter(awaitsTheSupplier).reduce((s, x) => s + x.amountPhp, 0))
       : paymentsFoldLine(pending);
     return (
       <div className="bg-cream px-3 py-0.5 sm:px-4" data-chat-plan-fold={foldOpen ? 'open' : 'closed'} data-chat-pin-open={foldOpen ? '' : undefined}>

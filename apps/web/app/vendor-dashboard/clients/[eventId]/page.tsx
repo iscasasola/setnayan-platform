@@ -2456,6 +2456,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // view says "couldn't load" — the same rule the Details tiles follow (`plan: !planReadComplete ? 'unread'`).
         ledgerUnreadable: ledgerUnreadable || !planReadComplete,
         refundedPhp: clientRefunds ? (clientRefunds.measured ? refundedTotalPhp(clientRefunds.rows) : null) : bookingRowUnread ? null : 0,
+        pending: awaitingPayments,
       })
     : null;
   // 🧾 The agreed quotation (Details › Your booking names what it covers): the newest accepted one.
@@ -3096,7 +3097,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     peso: (php) => fmtPeso(php),
     notTracked: paymentsNotTracked,
     paid: stripPay && !(stripPay.partial && stripPay.paidPhp === null)
-      ? { paidPhp: stripPay.paidPhp, agreedPhp: stripPay.agreedPhp, next: stripPay.next }
+      ? { paidPhp: stripPay.paidPhp, agreedPhp: stripPay.agreedPhp, next: stripPay.next, waitingPhp: stripPay.waitingPhp }
       : null,
     quote: proposalRowsError ? null : sentQuote ? { totalPhp: sentQuote.total_centavos / 100, sentAt: sentQuote.sent_at ?? sentQuote.created_at ?? null, validUntil: sentQuote.valid_until ?? null } : undefined,
     theirAsk: !threadId ? undefined : stripAsks === null ? null : theirAskTotal != null ? theirAskTotal / 100 : undefined,

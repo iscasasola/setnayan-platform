@@ -98,7 +98,7 @@ test('every caller of the live count treats unread as no price', () => {
     assert.match(read(f), /priceablePax\(await (resolveLivePax|livePaxRead)/, f);
   }
   // A price save refuses with the words and writes nothing — never a price with its guest-count base blanked.
-  assert.match(read('app/dashboard/[eventId]/vendors/actions.ts'), /if \(livePaxRead === PAX_UNREAD\) throw new Error\(PAX_UNREAD_WORDS\)/);
+  assert.match(read('app/dashboard/[eventId]/vendors/actions.ts'), /if \(livePaxRead === PAX_UNREAD\) return \{ status: 'error', message: PAX_UNREAD_WORDS \}/);
   // The shop page says WHY its per-guest prices are hidden.
   assert.match(read('app/v/[slug]/page.tsx'), /vendorPackages\.length > 0 && packagePaxUnread \? \(\s*<p role="alert"[^>]*>\s*\{PAX_UNREAD_WORDS\}/);
   // The two chats say it, never a stored snapshot in its place.

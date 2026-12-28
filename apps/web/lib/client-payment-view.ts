@@ -40,6 +40,8 @@ export type ClientPaymentInput = {
   today?: string;
   /** What the shop recorded giving back (`refundedTotalPhp`); `null` = the refunds read was refused. Absent = 0. */
   refundedPhp?: number | null;
+  /** What they logged and this shop has not answered (`awaitsTheSupplier`) — the one count every line reads. */
+  pending?: readonly { amountPhp: number }[];
 };
 
 export type ClientPaymentView = {
@@ -59,10 +61,13 @@ export type ClientPaymentView = {
    * upcoming while the row said "Was due Nov 13").
    */
   next: { amountPhp: number; name: string; dueDate: string | null; check: boolean; late: boolean; dueText: string | null } | null;
+  /** All of what waits for this shop's answer; 0 = nothing does, or the list was not handed in. */
+  waitingPhp: number;
 };
 
 export function clientPaymentView(input: ClientPaymentInput): ClientPaymentView {
-  const base = grossPaymentView(input);
+  const waitingPhp = Math.round((input.pending ?? []).reduce((sum, p) => sum + p.amountPhp, 0) * 100) / 100;
+  const base = { ...grossPaymentView(input), waitingPhp };
   const refunded = input.refundedPhp;
   if (refunded === null) return base.plan === null && base.paidPhp === null ? base : { ...base, partial: true };
   if (!refunded || refunded <= 0 || base.paidPhp === null) return base;
@@ -77,7 +82,7 @@ export function clientPaymentView(input: ClientPaymentInput): ClientPaymentView 
 }
 
 /** The figures before any refund — the plan's fold, else the payday ledger. */
-function grossPaymentView(input: ClientPaymentInput): ClientPaymentView {
+function grossPaymentView(input: ClientPaymentInput): Omit<ClientPaymentView, 'waitingPhp'> {
   const today = input.today ?? priceToday();
   const plan = input.steps && input.steps.length > 0 ? priceSummaryOf(input.steps, 'supplier', { clearedAt: input.clearedAt, today }) : null;
   if (plan) {

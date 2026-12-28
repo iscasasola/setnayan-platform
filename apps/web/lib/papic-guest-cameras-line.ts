@@ -29,6 +29,8 @@ export const CAMERAS_UNREAD = 'Couldn’t check just now';
 /** The event's dates the gate reads — the raw columns, exactly as the guest page and the upload route pass them. */
 export type CamerasGateDates = {
   eventDate: string | null;
+  eventDatePrecision: string | null;
+  eventEndDate: string | null;
   windowStart: string | null;
   windowEnd: string | null;
 };
@@ -57,7 +59,7 @@ export function papicFloorLine(opensDay: string | null, nowMs: number): string {
 
 /** What the gate answers for guests whose cameras are switched on, with the early switch at `early`. */
 function gateLine(early: boolean, d: CamerasGateDates, nowMs: number): string {
-  const gate = guestCaptureGate({ earlyAllowed: early, eventDate: d.eventDate, windowStart: d.windowStart, windowEnd: d.windowEnd, nowMs });
+  const gate = guestCaptureGate({ earlyAllowed: early, eventDate: d.eventDate, eventDatePrecision: d.eventDatePrecision, eventEndDate: d.eventEndDate, windowStart: d.windowStart, windowEnd: d.windowEnd, nowMs });
   if (gate.state === 'open') return 'Guests’ cameras are open now';
   if (gate.state === 'closed') return 'Guests’ cameras have closed';
   // Not open yet, On — everyone, now: the six-month floor holds them (owner 13 Dec 2026).
@@ -99,7 +101,7 @@ export function papicGuestCamerasLines(f: PapicHeadFacts, d: CamerasGateDates, n
 export function papicHeadHints(d: CamerasGateDates | null, nowMs: number): Partial<Record<'off' | 'eventday' | 'now', string>> {
   if (!d) return {};
   const sub = (line: string) => line.replace(/^Guests’ cameras/, 'cameras');
-  const now = guestCaptureGate({ earlyAllowed: true, eventDate: d.eventDate, windowStart: d.windowStart, windowEnd: d.windowEnd, nowMs });
+  const now = guestCaptureGate({ earlyAllowed: true, eventDate: d.eventDate, eventDatePrecision: d.eventDatePrecision, eventEndDate: d.eventEndDate, windowStart: d.windowStart, windowEnd: d.windowEnd, nowMs });
   return {
     off: 'guests’ cameras stay closed',
     eventday: sub(gateLine(false, d, nowMs)),

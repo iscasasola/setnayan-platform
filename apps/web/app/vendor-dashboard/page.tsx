@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { ErrorState } from '@/app/_components/states/error-state';
 import { ActionButton } from '@/components/action-button';
 import { RotateCw } from 'lucide-react';
@@ -27,6 +28,7 @@ import { parseCardBadgeCongratsParam } from '@/lib/card-badges';
 import { ClaimWaitLines } from './_components/claim-wait-lines';
 import { readClaimWaits } from '@/lib/claim-access-wait.server';
 import { PapersRenewalLine } from './_components/papers-renewal-line';
+import { UnheldDaysOnToday } from './_components/unheld-day-lines';
 import { StayOnTodayLine } from './_components/stay-on-today-line';
 import { SetnayanShopGiftLines } from './_components/setnayan-shop-gift-lines';
 import { readShopGifts } from '@/lib/setnayan-shop-gift.server';
@@ -321,7 +323,7 @@ export default async function VendorOverviewPage({
   let schedules: TodaySchedules;
   try {
     [data, shopRow, schedules] = await timer.track('overview-data', () =>
-      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? []), shopRowP, schedulesP]),
+      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? [], profile.user_id === user.id), shopRowP, schedulesP]),
     );
   } catch (err) {
     // eslint-disable-next-line no-console
@@ -486,6 +488,9 @@ export default async function VendorOverviewPage({
       <ClaimWaitLines read={await claimWaitsP} />
       <StayOnTodayLine supabase={supabase} vendorProfileId={vendorProfileId} />
       <PapersRenewalLine supabase={supabase} vendorProfileId={vendorProfileId} />
+      <Suspense fallback={null}>
+        <UnheldDaysOnToday vendorProfileId={vendorProfileId} />
+      </Suspense>
       {/* 🏅 A card badge arrives as a notification; its link lands here and opens the congratulations. */}
       <CardBadgeCongratsLink read={await cardBadgeCongratsP} />
       <SupplierTodayScreen view={viewV2} v2={v2} outcome={outcome} todayIso={todayIso} />

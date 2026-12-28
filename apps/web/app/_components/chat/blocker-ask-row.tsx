@@ -14,6 +14,7 @@ import dynamic from 'next/dynamic';
 import { Check, X } from 'lucide-react';
 
 import { ActionButton } from '@/components/action-button';
+import { AskPriceSeen } from '@/app/_components/ask-facts-lines';
 import { AskSubmit } from '@/app/_components/ask-submit';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
@@ -26,11 +27,14 @@ export function BlockerAskRow({
   returnTo,
   agreeLock,
   declineLock,
+  bookedPhp,
 }: {
   eventVendorId: string;
   returnTo: string;
   agreeLock: (formData: FormData) => void | Promise<void>;
   declineLock: (formData: FormData) => void | Promise<void>;
+  /** The booked price this row was drawn with (`AskPriceSeen`). */
+  bookedPhp?: number | null;
 }) {
   const [declining, setDeclining] = useState(false);
   if (declining) {
@@ -51,6 +55,7 @@ export function BlockerAskRow({
       <ActionButton tone="danger" icon={<X {...ico} />} label="Turn down" onClick={() => setDeclining(true)} className="!h-11 !min-h-11 w-full" />
       <NotThroughForm action={agreeLock} className="contents">
         <input type="hidden" name="vendor_id" value={eventVendorId} />
+        <AskPriceSeen bookedPhp={bookedPhp} />
         <input type="hidden" name="return_to" value={returnTo} />
         <AskSubmit tone="ok" main icon={<Check {...ico} />} label="Agree and book" pendingLabel="Agreeing…" className="w-full" />
       </NotThroughForm>

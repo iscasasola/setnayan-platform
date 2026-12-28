@@ -182,7 +182,7 @@ export const KIND_SCHEMA: Readonly<Record<SupplierOfflineKind, number>> = {
   'payment.ask_withdraw': 1,
   'payment.confirm': 1,
   'deposit.ack': 1,
-  'booking.accept': 1,
+  'booking.accept': 2,
 };
 
 /**
@@ -211,12 +211,15 @@ export const KIND_FIELDS: Readonly<Record<SupplierOfflineKind, readonly string[]
   'payment.ask_withdraw': ['event_id', 'ask_id'],
   'payment.confirm': ['payment_id', 'thread_id', 'vendor_id'],
   'deposit.ack': ['event_id', 'vendor_id'],
-  'booking.accept': ['event_id', 'vendor_id', 'booked_quantity', 'regift', 'gift'],
+  // v2: the price the page showed rides along (`price_seen`), so another price takes the yes back
+  'booking.accept': ['event_id', 'vendor_id', 'booked_quantity', 'regift', 'gift', 'price_seen'],
 };
 
 /** Older payload versions → today's. Version 1 is the first; a later version adds its adapter here. */
 export function adaptQueuedItem(item: SupplierQueuedItem): SupplierQueuedItem {
   // message.send v1 → v2: v2 added a file (its ref and name). A v1 message carried none, so it means the same today.
+  // booking.accept v1 → v2: v2 added the price its page showed. A v1 yes carried none, and no price is no difference; the
+  // amounts the phone saw (`MoneySeen`) are compared for both.
   return { ...item, schema: KIND_SCHEMA[item.kind] };
 }
 

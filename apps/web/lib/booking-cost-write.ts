@@ -41,6 +41,11 @@ export type BookingCostWrite = {
   totalChanged: boolean;
 };
 
+/** Is this another total than the one on the booking? A hidden or unread one is not a measured one: no. Empty is 0. */
+export function totalDiffers(existing: BookingCostWriteInput['existing'], newTotal: number | null): boolean {
+  return existing != null && existing.money_shown !== false && Number(existing.total_cost_php ?? 0) !== Number(newTotal ?? 0);
+}
+
 export function bookingCostWrite(i: BookingCostWriteInput): BookingCostWrite {
   const moneyHidden = i.existing != null && i.existing.money_shown === false;
 
@@ -68,8 +73,7 @@ export function bookingCostWrite(i: BookingCostWriteInput): BookingCostWrite {
   const totalChanged =
     !i.quoteSettlesPrice &&
     !i.packageSettlesPrice &&
-    i.existing != null &&
-    Number(i.existing.total_cost_php ?? 0) !== Number(i.newTotal ?? 0);
+    totalDiffers(i.existing, i.newTotal);
 
   return { payload, totalChanged };
 }

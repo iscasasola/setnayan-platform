@@ -39,6 +39,8 @@ const SERVICE_ROLE_READS: Record<string, string> = {
   'lib/claim-door.server.ts': 'createAdminClient',
   'lib/plausibility-scanner.ts': 'createAdminClient',
   'lib/setnayan-ai-snapshot.ts': 'admin — every caller passes the admin client',
+  'lib/agreed-price.server.ts':
+    'admin — both callers pass createAdminClient(); it answers whether the price stands, never the amount, for a booking the caller was already shown',
   'lib/claimed-per-guest-shop.server.ts':
     'readShopPerGuest(admin) — callers pass rosterAdmin = createAdminClient() (Clients) and the admin of readSupplierEventLines (RW-08)',
   'lib/thread-decision-sources.server.ts': 'fetchThreadPayments({ adminClient }) — both callers pass the admin client',

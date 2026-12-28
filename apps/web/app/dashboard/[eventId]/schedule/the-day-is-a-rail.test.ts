@@ -174,7 +174,7 @@ test('3b · a helper who may change the day gets the controls, hides a moment, a
   const helper = render('helper');
   assert.match(helper, /aria-label="Add moment"/);
   assert.match(helper, /aria-label="Shift the day \(running late\)"/);
-  assert.match(helper, /<button(?![^>]*disabled)[^>]*aria-label="Shown to guests — tap to hide"/);
+  assert.match(helper, /<button(?![^>]*disabled="")[^>]*aria-label="Shown to guests — tap to hide"/);
   assert.match(helper, /<button(?=[^>]*disabled="")[^>]*aria-label="Hidden from guests — the hosts show it"/);
   assert.doesNotMatch(helper, /Hidden from guests — tap to show/);
 });

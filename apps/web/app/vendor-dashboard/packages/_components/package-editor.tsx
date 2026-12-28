@@ -58,6 +58,8 @@ import {
 } from '@/lib/bundle-sums';
 import { dueLabel, MAX_INSTALLMENTS } from '@/lib/proposal-payment-schedule';
 import { formatPhpRounded } from '@/lib/php';
+import { typedCentavos, typedPesos } from '@/lib/read-pesos';
+import { PesosInput } from '@/app/_components/pesos-input';
 import type { VendorPackageWithItems } from '@/lib/vendor-packages';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Fold } from '@/app/_components/fold';
@@ -85,14 +87,6 @@ let seq = 0;
 const newRef = () => `new-${++seq}`;
 
 const pesos = (centavos: number) => (centavos === 0 ? '' : String(centavos / 100));
-const toCentavos = (v: string) => {
-  const n = Number(v.replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 100) : 0;
-};
-const wholePesos = (v: string) => {
-  const n = Number(v.replace(/[^0-9]/g, ''));
-  return Number.isFinite(n) ? n : 0;
-};
 const php = formatPhpRounded;
 /** 🪪 No total is a price until the bundle has its two cards (final check B5-10): "—", never ₱0 standing for "not yet". */
 const NOT_YET = '—';
@@ -187,6 +181,7 @@ export function PackageEditor({
   const [saved, setSaved] = useState(false);
   // What this page opened, then what it saved itself. A redraw brings a newer one but keeps the draft, so it is not read again.
   const openedVersion = useRef(version);
+  const root = useRef<HTMLDivElement>(null);
   const [moreOpen, setMoreOpen] = useState(initial.consumable_budget_centavos > 0 || initial.is_consumable_flexible);
 
   const cardById = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards]);
@@ -297,7 +292,7 @@ export function PackageEditor({
   };
   const setPayment = (i: number, value: string) =>
     editPlan((p) => {
-      p.manual[i] = { ...p.manual[i]!, kind: 'fixed', amountPhp: wholePesos(value), percent: null };
+      p.manual[i] = { ...p.manual[i]!, kind: 'fixed', amountPhp: typedPesos(value), percent: null };
       return p;
     });
   const addPayment = () =>
@@ -321,6 +316,12 @@ export function PackageEditor({
   useEffect(() => setServerError(null), [draft, plan]);
 
   const save = () => {
+    // An amount box that does not read as one amount says so under itself, and nothing is sent.
+    const unread = Array.from(root.current?.querySelectorAll('input') ?? []).find((box) => box.validity.customError);
+    if (unread) {
+      unread.checkValidity();
+      return;
+    }
     setServerError(null);
     setTried(true);
     // The same rules the server runs: with notes still open, Save shows them where they are and sends nothing.
@@ -476,6 +477,7 @@ export function PackageEditor({
     >
       <UndoToastHost />
       <div
+        ref={root}
         className="tab:grid tab:grid-cols-[minmax(0,1fr)_300px] tab:gap-6"
         data-bundle-maker=""
         onFocus={(e) => setTyping(e.target instanceof HTMLInputElement)}
@@ -664,14 +666,15 @@ export function PackageEditor({
                             }
                           />
                         </div>
-                        <input
+                        <PesosInput
                           aria-label="What this is worth in pesos"
-                          inputMode="decimal"
+                          centavos
+                          wrapClassName="min-w-0"
                           disabled={frozen}
                           className="h-12 min-w-0 border-l border-ink/10 bg-transparent px-4 font-mono text-[14px] text-ink placeholder:text-ink/40 focus:outline-none disabled:opacity-60"
                           value={pesos(item.replacement_value_centavos)}
                           placeholder="worth ₱"
-                          onChange={(e) => patchItem(item.ref, { replacement_value_centavos: toCentavos(e.target.value) })}
+                          onValue={(v) => patchItem(item.ref, { replacement_value_centavos: typedCentavos(v) })}
                         />
                       </div>
                       {/* A line that ALREADY carries choices keeps them editable here — no saved bundle is stranded. */}
@@ -742,13 +745,12 @@ export function PackageEditor({
               </InfoTip>
             </div>
             <div className="relative">
-              <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[15px] text-ink/70">₱</span>
-              <input
+              <span aria-hidden className="pointer-events-none absolute left-4 top-0 flex h-12 items-center text-[15px] text-ink/70">₱</span>
+              <PesosInput
                 id="pkg-extra"
-                inputMode="numeric"
                 disabled={frozen}
                 className={`${field} pl-9 font-mono`}
-                value={sums.extraPhp > 0 ? sums.extraPhp.toLocaleString('en-PH') : ''}
+                value={sums.extraPhp > 0 ? String(sums.extraPhp) : ''}
                 placeholder="0"
                 enterKeyHint="done"
                 data-bundle-extra=""
@@ -758,7 +760,7 @@ export function PackageEditor({
                     save();
                   }
                 }}
-                onChange={(e) => patch({ extra_discount_centavos: wholePesos(e.target.value) * 100 })}
+                onValue={(v) => patch({ extra_discount_centavos: typedCentavos(v) })}
               />
             </div>
             {extraErr ? <Note>{extraErr}</Note> : <p className={hint}>Pesos only, never a percent · {ready ? <>above ₱0 and below {php(sums.cardsTotalPhp)}</> : 'less than the cards’ total'}.</p>}
@@ -791,12 +793,12 @@ export function PackageEditor({
                         {dueLabel(m.due, m.offsetDays)} · {m.kind === 'percent' ? `${m.percent ?? 0}% of the total` : 'adjusted'}
                       </span>
                     </span>
-                    <input // field-ok: an amount cell inside one payment row of the plan list — it re-balances the plan on every key, as the quote maker's installment cells do
+                    <PesosInput
                       aria-label={`${m.label} amount in pesos`}
-                      inputMode="numeric"
+                      wrapClassName="w-28 shrink-0"
                       disabled={frozen}
-                      className="h-10 w-28 shrink-0 rounded-lg border border-ink/15 bg-cream px-3 text-right font-mono text-[14px] text-ink focus:border-terracotta focus:outline-none"
-                      value={amount > 0 ? amount.toLocaleString('en-PH') : ''}
+                      className="h-10 w-full rounded-lg border border-ink/15 bg-cream px-3 text-right font-mono text-[14px] text-ink focus:border-terracotta focus:outline-none"
+                      value={amount > 0 ? String(amount) : ''}
                       placeholder="0"
                       enterKeyHint="done"
                       onKeyDown={(e) => {
@@ -805,7 +807,7 @@ export function PackageEditor({
                           save();
                         }
                       }}
-                      onChange={(e) => setPayment(i, e.target.value)}
+                      onValue={(v) => setPayment(i, v)}
                     />
                   </div>
                 );
@@ -865,8 +867,8 @@ export function PackageEditor({
                     Spendable budget <span className={small}>optional</span>
                   </label>
                   <div className="relative">
-                    <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[15px] text-ink/70">₱</span>
-                    <input id="pkg-budget" inputMode="decimal" disabled={frozen} className={`${field} pl-9 font-mono`} value={pesos(draft.consumable_budget_centavos)} placeholder="—" onChange={(e) => patch({ consumable_budget_centavos: toCentavos(e.target.value) })} />
+                    <span aria-hidden className="pointer-events-none absolute left-4 top-0 flex h-12 items-center text-[15px] text-ink/70">₱</span>
+                    <PesosInput id="pkg-budget" centavos disabled={frozen} className={`${field} pl-9 font-mono`} value={pesos(draft.consumable_budget_centavos)} placeholder="—" onValue={(v) => patch({ consumable_budget_centavos: typedCentavos(v) })} />
                   </div>
                 </div>
                 <div className="flex items-start gap-2">
@@ -937,15 +939,16 @@ function OptionList({
           <li key={o.ref} className="flex items-center gap-2">
             <input type="radio" name={`std-${item.ref}`} aria-label="Make this the standard option" disabled={frozen} checked={o.is_default} onChange={() => onStandard(item.ref, o.ref)} className="h-4 w-4 shrink-0 border-ink/20 text-terracotta" />
             <input aria-label="Option name" className={`${field} flex-1`} disabled={frozen} value={o.label} placeholder="Chicken teriyaki" onChange={(e) => onPatch(item.ref, o.ref, { label: e.target.value })} />
-            <input
+            <PesosInput
               aria-label="Extra cost in pesos"
-              inputMode="decimal"
+              centavos
+              wrapClassName="w-28 shrink-0"
               disabled={frozen || o.is_default}
-              className={`${field} w-28 font-mono disabled:opacity-50`}
+              className={`${field} font-mono disabled:opacity-50`}
               value={o.is_default ? '' : pesos(o.price_delta_centavos)}
               // The default pick shows a BLANK, not "included" (owner 2026-07-28).
               placeholder={o.is_default ? '' : '+₱'}
-              onChange={(e) => onPatch(item.ref, o.ref, { price_delta_centavos: toCentavos(e.target.value) })}
+              onValue={(v) => onPatch(item.ref, o.ref, { price_delta_centavos: typedCentavos(v) })}
             />
             <label className="flex shrink-0 items-center gap-1 text-[11px] text-ink/55">
               <input type="checkbox" disabled={frozen || o.is_default} checked={o.is_available} onChange={(e) => onPatch(item.ref, o.ref, { is_available: e.target.checked })} className="h-3.5 w-3.5 rounded border-ink/20 text-terracotta" />

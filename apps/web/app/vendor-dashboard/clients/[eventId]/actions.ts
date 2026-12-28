@@ -1648,11 +1648,12 @@ export async function vendorAgreeToLock(formData: FormData) {
   // names — which hall is taken, which are free to offer. A card with no halls answers `no_halls` and goes on as before.
   {
     const { data: hallsOn, error: hallsErr } = await readTwice(() => supabase.rpc('vendor_card_halls_on', { p_event_vendor_id: eventVendorId }));
-    if (hallsErr) {
-      console.error('[supabase-error] vendorAgreeToLock · rpc:vendor_card_halls_on', eventVendorId, hallsErr.message);
+    const h = (hallsOn ?? {}) as { status?: string; taken?: string[]; free?: string[] };
+    // Whoever may say the yes may read the ask's day, so "you may not ask" is a check that did not happen.
+    if (hallsErr || h.status === 'not_authorized') {
+      console.error('[supabase-error] vendorAgreeToLock · rpc:vendor_card_halls_on', eventVendorId, hallsErr?.message ?? h.status);
       redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=date_not_checked`);
     }
-    const h = (hallsOn ?? {}) as { status?: string; taken?: string[]; free?: string[] };
     if (h.status === 'hall_taken') {
       const backTo = lockAnswerReturnTo(formData.get('return_to'));
       redirect(`${backTo}?lock_agree=hall_taken${lockAgreeHallsParam({ taken: h.taken ?? [], free: h.free ?? [] })}`);

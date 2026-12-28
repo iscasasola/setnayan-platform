@@ -9,8 +9,8 @@
 #   issues no delete, so a SET NULL column still holds the subject uuid
 #   after an erasure request. "SET NULL" never means "erasure handled it".
 #
-# 348 single-column FKs onto auth.users / public.users
-# CASCADE=93  RESTRICT=1  SET NULL=254
+# 349 single-column FKs onto auth.users / public.users
+# CASCADE=94  RESTRICT=1  SET NULL=254
 #
 # FORMAT  <table>.<column>  <on delete>  <NOT NULL|nullable>  -> <parent>
 
@@ -360,5 +360,6 @@ vendor_verification_applications.admin_user_id            SET NULL     nullable 
 vendor_verification_bypasses.granted_by                   SET NULL     nullable  -> auth.users
 vendor_verifications.approved_by_admin_user_id            SET NULL     nullable  -> users
 vendor_web_dossiers.requested_by                          SET NULL     nullable  -> users
+waiting_inquiry_told.user_id                              CASCADE      NOT NULL  -> users
 work_escalations.escalated_by                             SET NULL     nullable  -> users
 work_escalations.resolved_by                              SET NULL     nullable  -> users

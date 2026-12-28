@@ -20,8 +20,8 @@ const FORM = stripComments(readFileSync(join(HERE, '_components/costs-form.tsx')
 test('A7-27: the costing forms keep the row and say it did not save', () => {
   assert.doesNotMatch(PAGE, /<form action=\{updateVendorCosts\}/, 'a bare form lets the action throw the screen away');
   assert.equal((PAGE.match(/<CostsForm className=/g) ?? []).length, 2, 'both Save costs and Save crew go through CostsForm');
-  assert.match(FORM, /await updateVendorCosts\(formData\)/);
-  assert.match(FORM, /catch \(err\) \{\s*unstable_rethrow\(err\);\s*setFailed\(true\);/);
+  assert.match(FORM, /setFailed\(refusalWords\(await updateVendorCosts\(formData\)\)\)/, 'a refusal says its own words');
+  assert.match(FORM, /catch \(err\) \{\s*unstable_rethrow\(err\);\s*setFailed\(COSTS_NOT_SAVED\);/);
   // Typed values survive a failure: onSubmit + preventDefault + a transition, never a form `action` (React resets a
   // form whose action resolved — and a caught failure resolves).
   assert.match(FORM, /<form className=\{className\} onSubmit=\{onSubmit\}/);

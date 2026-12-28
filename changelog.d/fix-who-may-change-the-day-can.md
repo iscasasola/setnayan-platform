@@ -4,5 +4,6 @@
 - On the day, the buttons that start and end a moment are drawn only for the people whose press is accepted. Somebody who only looks saw them and was refused.
 - "Close out the day" and the nikah details are drawn ready only for the people whose press is accepted; somebody who only looks reads that they can view this but not change it.
 - One list says which seats host: they show a moment to guests, open a shown moment to everyone, skip a part, announce and run the day. Any other seat with Edit changes the schedule itself.
+- Starting the first part of the day worked but said "That didn't go through". It now says nothing went wrong when nothing did.
 
 SPEC IMPACT: None.

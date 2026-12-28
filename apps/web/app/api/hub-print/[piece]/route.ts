@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getHostUserId, INVITATIONS_SENT_BY, mayChangePart, mayLookAtPart, maySendInvitations } from '@/lib/host-gate';
 import { isStoreShellRequest } from '@/lib/request-platform';
-import { loadGuestPasses, loadPrintSet, passGuestRows, printInputsVersion, printOwnsPro, printThemeFor, readPrintEvent, type LoadedPrintSet } from '@/lib/print-set.server';
+import { guestFileRefusal, loadGuestPasses, loadPrintSet, passGuestRows, printInputsVersion, printOwnsPro, printThemeFor, readPrintEvent, type LoadedPrintSet } from '@/lib/print-set.server';
 import type { DelegateArea } from '@/lib/delegate-areas';
 import { PRINT_VERSION_HEADER } from '@/lib/printed-stamp';
 import { PRINT_PART_GUESTS, PRINT_PART_LIGHT, partsOf } from '@/lib/print-parts';
@@ -236,7 +236,7 @@ async function freeSheet(
     const askedPage = Math.max(1, Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
     const loaded = await loadGuestPasses(set, { width: thumb ? 160 : 420, ...(thumb ? { drawOnly: { from: (askedPage - 1) * 12, count: 12 } } : {}), onlyGuests: picked, ...(thumb ? {} : { part: { params: url.searchParams, many: 'QR codes', most: PRINT_PART_LIGHT } }) });
     if (loaded.instead) return { ok: false, res: loaded.instead };
-    if (!loaded.measured) return { ok: false, res: new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 }) };
+    if (!loaded.measured) return { ok: false, res: new NextResponse(guestFileRefusal(loaded), { status: 503 }) };
     // 🎟 A picked guest who is not on this event's list refuses the sheet — never dropped, never included (`pickGuestRows`).
     if (loaded.refused) return { ok: false, res: new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 }) };
     images = loaded.images;
@@ -321,7 +321,7 @@ async function everythingPdf(
     loadGuestPasses(set, { width: EVERYTHING_QR_PX, ticketsOnly: true, drawOnly: { from: 0, count: 0 } }),
   ]);
   if (!registry.ok) return registry.res;
-  if (!all.measured || !tickets.measured) return new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 });
+  if (!all.measured || !tickets.measured) return new NextResponse(guestFileRefusal(all.measured ? tickets : all), { status: 503 });
   const title = `${set.event.display_name ?? 'Event'} — everything`;
   const qrSheet = layoutQrCodes(set.event.display_name ?? 'Guest QR codes', all.passes.map((p) => ({ name: p.name, sub: p.seat, qrRef: p.qrRef! })), set.qrLook.shape);
   /* 2 · every guest's pass (nobody coming yet: no pages — the set says the rest), ganged on A4, in the same book. */
@@ -508,9 +508,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
 
     if (piece === 'passes') {
       // 🎟 Printed tickets only for who is coming (owner 2026-09-29, OWNER ANSWERS (9)).
-      const { passes, images, measured, refused, instead, tag = '' } = await loadGuestPasses(set, { width: 600, ticketsOnly: true, onlyGuests: picked, part: { params: url.searchParams, many: 'Passes', most: PRINT_PART_GUESTS } });
+      const { passes, images, measured, undrawn, refused, instead, tag = '' } = await loadGuestPasses(set, { width: 600, ticketsOnly: true, onlyGuests: picked, part: { params: url.searchParams, many: 'Passes', most: PRINT_PART_GUESTS } });
       if (instead) return instead;
-      if (!measured) return new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 });
+      if (!measured) return new NextResponse(guestFileRefusal({ undrawn }), { status: 503 });
       // 🎟 A picked guest who is not on this event's list (or has no pass) refuses the file — never dropped, never included.
       if (refused) return new NextResponse(PICKED_GUEST_REFUSAL, { status: 403 });
       const docs = layoutPasses({ ...input, format: formatParam('passes') }, passes);
@@ -530,7 +530,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ piece: string }
     const passGuest = url.searchParams.get('pass_guest');
     if (piece === 'pass' && mode === 'print' && passGuest && UUID.test(passGuest)) {
       const one = await loadGuestPasses(set, { width: 600, ticketsOnly: true, onlyGuest: passGuest });
-      if (!one.measured) return new NextResponse('We could not read your guest list just now. Please try again.', { status: 503 });
+      if (!one.measured) return new NextResponse(guestFileRefusal(one), { status: 503 });
       const pass = one.passes[0];
       if (!pass) return new NextResponse('That guest has no pass — a pass is printed for a guest who is on your list and coming.', { status: 404 });
       const docs = layoutPieceDocs('pass', { ...input, format: formatParam('pass'), pass });

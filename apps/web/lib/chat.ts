@@ -155,6 +155,7 @@ export type VendorThreadWithEvent = ChatThreadRow & {
   event: {
     display_name: string | null;
     event_date: string | null;
+    event_date_precision?: string | null;
     public_id: string | null;
   } | null;
 };
@@ -591,7 +592,7 @@ export async function fetchVendorThreadsDetailed(
 
   // Same archive-aware-with-graceful-degrade shape as fetchCoupleThreads.
   const withArchive = await readAll(
-    `${THREAD_SELECT}, event:events(display_name, event_date, public_id), reads:chat_thread_reads(archived_at)`,
+    `${THREAD_SELECT}, event:events(display_name, event_date, event_date_precision, public_id), reads:chat_thread_reads(archived_at)`,
   );
   if (!withArchive.error) {
     const rows = dedupe(withArchive.rows);
@@ -618,7 +619,7 @@ export async function fetchVendorThreadsDetailed(
     'graceful_degrade',
   );
   const plain = await readAll(
-    `${THREAD_SELECT}, event:events(display_name, event_date, public_id)`,
+    `${THREAD_SELECT}, event:events(display_name, event_date, event_date_precision, public_id)`,
   );
   if (plain.error) throw new Error(`fetchVendorThreads failed: ${plain.error}`);
   const rows = dedupe(plain.rows);

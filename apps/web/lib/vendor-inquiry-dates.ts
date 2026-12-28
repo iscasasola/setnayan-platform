@@ -36,11 +36,13 @@
  * about.
  */
 
+import { knownEventDay } from './event-date-words';
+
 /** The minimum shape this needs from a vendor thread — nothing identifying. */
 export type InquiryDateInput = {
   /** 'pending' is the only pre-accept state that counts as an open question. */
   inquiry_status?: string | null;
-  event?: { event_date?: string | null } | null;
+  event?: { event_date?: string | null; event_date_precision?: string | null } | null;
 };
 
 export type InquiryDateCount = {
@@ -57,7 +59,7 @@ export function pendingInquiryDates(threads: readonly InquiryDateInput[]): Inqui
   const byDate = new Map<string, number>();
   for (const t of threads) {
     if (t?.inquiry_status !== 'pending') continue;
-    const raw = t.event?.event_date ?? null;
+    const raw = knownEventDay(t.event?.event_date, t.event?.event_date_precision);
     if (!raw) continue;
     // A timestamp can reach this column; take the civil day and never re-parse
     // it through `new Date`, which would shift the day west of Greenwich.

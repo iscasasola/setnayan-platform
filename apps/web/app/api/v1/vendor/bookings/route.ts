@@ -1,3 +1,4 @@
+import { apiEventDate } from '@/lib/event-date-words';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
   apiErrorResponse,
@@ -26,7 +27,7 @@ type BookingRow = {
   created_at: string;
 };
 
-type EventDateRow = { event_id: string; event_date: string | null };
+type EventDateRow = { event_id: string; event_date: string | null; event_date_precision: string | null };
 
 /**
  * GET /api/v1/vendor/bookings?limit=&cursor=
@@ -41,6 +42,8 @@ type EventDateRow = { event_id: string; event_date: string | null };
  * field: all money (total_cost_php, deposit_paid_php, transport_php,
  * food_allowance_php, pax_surcharge_php, deposit_proof_url), notes, and the
  * couple's contact details. We return the booking lifecycle + event date only.
+ *
+ * `event_date` is a day the hosts chose, or null while they have not; `event_month` ("2027-07") says how far the date is known.
  */
 export async function GET(req: Request) {
   const auth = await authenticateApiRequest(req);
@@ -80,14 +83,14 @@ export async function GET(req: Request) {
   const nextCursor = hasMore ? (pageRows[pageRows.length - 1]?.created_at ?? null) : null;
 
   const eventIds = Array.from(new Set(pageRows.map((r) => r.event_id)));
-  const dateByEvent = new Map<string, string | null>();
+  const dateByEvent = new Map<string, EventDateRow>();
   if (eventIds.length > 0) {
     const { data: events } = await admin
       .from('events')
-      .select('event_id, event_date')
+      .select('event_id, event_date, event_date_precision')
       .in('event_id', eventIds);
     for (const e of (events ?? []) as EventDateRow[]) {
-      dateByEvent.set(e.event_id, e.event_date);
+      dateByEvent.set(e.event_id, e);
     }
   }
 
@@ -95,7 +98,7 @@ export async function GET(req: Request) {
     data: pageRows.map((r) => ({
       public_id: r.public_id,
       event_id: r.event_id,
-      event_date: dateByEvent.get(r.event_id) ?? null,
+      ...apiEventDate(dateByEvent.get(r.event_id)),
       category: r.category,
       status: r.status,
       completion_status: r.completion_status,

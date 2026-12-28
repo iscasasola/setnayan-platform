@@ -240,7 +240,7 @@ test('4 · Holding is read from events (admin, this shop’s threads) — never 
   const ASKS = readFileSync(join(HERE, 'open-asks.ts'), 'utf8');
   assert.match(PAGE, /import \{ readOpenAsks \} from '\.\/open-asks'/, 'the one screen reads asks some other way');
   const read = body(ASKS, 'readOpenAsks');
-  assert.match(read, /createAdminClient\(\)\.from\('events'\)\.select\('event_id, display_name, event_date'\)\.in\('event_id', part\)/);
+  assert.match(read, /createAdminClient\(\)\.from\('events'\)\.select\('event_id, display_name, event_date, event_date_precision'\)\.in\('event_id', part\)/);
   assert.match(read, /readInChunks\(/, 'one in.() over every thread is a URL the gateway refuses past ~600');
   assert.match(body(PAGE, 'customersMonth'), /inquiries: asksByDate\(asks\)/, 'the month is not handed the holding counts');
   // Executed: open + dated + unbooked only; one per event; a count is all that crosses.

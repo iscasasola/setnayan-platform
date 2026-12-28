@@ -70,7 +70,7 @@ test('M8 · "Prepare for event day" is never offered once The Day closed (the on
   assert.equal(theDayClosed({ nowMs: Date.now(), closesMs: Number.NaN }), false, 'no day, nothing closed');
   const page = src('app/vendor-dashboard/messages/[threadId]/page.tsx');
   assert.match(page, /const theDayIsOver = event \? theDayClosed\(eventClockOf\(event\)\) : false;/);
-  assert.match(page, /const showDayPrep = railStage === 'booked' && Boolean\(event\?\.event_date\) && !theDayIsOver;/);
+  assert.match(page, /const showDayPrep = railStage === 'booked' && eventDay !== null && !theDayIsOver;/);
 });
 
 test('M7 · the Live redirect never says "opens on" a day that is over', () => {

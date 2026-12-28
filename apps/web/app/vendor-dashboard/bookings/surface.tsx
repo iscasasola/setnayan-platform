@@ -1,3 +1,4 @@
+import { eventDateWords } from '@/lib/event-date-words';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import Link from 'next/link';
@@ -414,7 +415,7 @@ export default async function VendorBookingsPage({ searchParams }: Props) {
         <ul className="space-y-2">
           {pageRows.map((r) => {
             // The plain date. How many days away it is lives on the roster row above.
-            const dateLabel = r.event?.event_date ?? 'No date set';
+            const dateLabel = eventDateWords(r.event?.event_date, r.event?.event_date_precision) || 'No date set';
             // Hybrid Preparation (2026-06-03) — the vendor may add dated
             // prep items only for ACCEPTED bookings (RLS gates the insert to
             // accepted threads; we gate the UI to match). Undated bookings

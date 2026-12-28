@@ -253,7 +253,9 @@ export async function fetchVendorDateDemand(args: {
       .neq('thread_id', excludeThreadId)
       .in('inquiry_status', ['pending', 'accepted'])
       .is('archived_at', null)
-      .eq('events.event_date', eventDate),
+      .eq('events.event_date', eventDate)
+      // A month is stored as its first day, and is no wish for that day.
+      .neq('events.event_date_precision', 'month'),
     // Bookings this shop already holds in the same week.
     adminClient
       .from('event_vendors')
@@ -265,7 +267,8 @@ export async function fetchVendorDateDemand(args: {
       .in('status', BOOKED_VENDOR_STATUSES as unknown as string[])
       .is('archived_at', null)
       .gte('events.event_date', week.from)
-      .lte('events.event_date', week.to),
+      .lte('events.event_date', week.to)
+      .neq('events.event_date_precision', 'month'),
   ]);
 
   if (asking.error || held.error) {

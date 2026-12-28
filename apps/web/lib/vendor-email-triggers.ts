@@ -20,6 +20,7 @@
 
 import { shopPath } from '@/lib/shop-address';
 import 'server-only';
+import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendEmail, type SendEmailResult } from '@/lib/email';
 import { formatCount } from '@/lib/format-number';
@@ -203,18 +204,19 @@ export async function sendVendorGhostWarningEmail(
   const admin = createAdminClient();
   const { data: eventData } = await admin
     .from('events')
-    .select('event_date, display_name, event_id')
+    .select('event_date, event_date_precision, display_name, event_id')
     .eq('event_id', eventId)
     .maybeSingle();
 
-  const eventDateStr = eventData?.event_date
-    ? new Date(eventData.event_date as string).toLocaleDateString('en-PH', {
+  // Only a day somebody chose is named as a day.
+  const eventDateStr = knownEventDay(eventData?.event_date, eventData?.event_date_precision)
+    ? new Date(eventData!.event_date as string).toLocaleDateString('en-PH', {
         weekday: 'long',
         year: 'numeric',
         month: 'long',
         day: 'numeric',
       })
-    : 'your upcoming event';
+    : eventDateWords(eventData?.event_date, eventData?.event_date_precision, 'en-PH') || 'your upcoming event';
 
   const coupleName = (eventData?.display_name as string | null | undefined)?.trim() || 'your couple';
 

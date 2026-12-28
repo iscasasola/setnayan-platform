@@ -179,6 +179,24 @@ export function eventDateWords(iso: string | null | undefined, precision: string
   return precision === 'year' ? m[1]! : formatCalendarDate(`${m[0]}-01`, { year: 'numeric', month: 'long' }, locale);
 }
 
+/** The date inside a sentence, with its own small word: "on July 18, 2027" · "in July 2027" · '' with no date. */
+export function onEventDate(iso: string | null | undefined, precision: string | null | undefined, locale = 'en-US'): string {
+  const words = eventDateWords(iso, precision, locale);
+  return words ? `${knownEventDay(iso, precision) ? 'on' : 'in'} ${words}` : '';
+}
+
+/**
+ * What the API answers for an event's date: `event_date` is a day somebody chose, or null; `event_month` ("2027-07") says
+ * how far it is known otherwise. A partner's calendar never gets a stand-in as a day.
+ */
+export function apiEventDate(row: { event_date?: string | null; event_date_precision?: string | null } | null | undefined): {
+  event_date: string | null;
+  event_month: string | null;
+} {
+  const known = knownEventDate(row?.event_date, row?.event_date_precision);
+  return { event_date: known?.length === 10 ? known : null, event_month: known && known.length >= 7 ? known.slice(0, 7) : null };
+}
+
 /**
  * Task #39 — countdown phrasing per precision. Day-precision returns the
  * canonical "N days to go" / "today!" / "N days ago" string (matches the

@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { getCurrentUser } from '@/lib/auth';
 import { EVENT_CLOCK_COLUMNS } from '@/lib/event-clock';
 import Link from 'next/link';
@@ -102,7 +103,8 @@ export default async function VendorFitPage({ params, searchParams }: Props) {
       .select(`${EVENT_CLOCK_COLUMNS}`)
       .eq('event_id', activeEvent.event_id)
       .maybeSingle();
-    const eventDate = (ev?.event_date as string | null) ?? null;
+    // Free or booked is answered for a chosen day only.
+    const eventDate = knownEventDay(ev?.event_date as string | null, ev?.event_date_precision as string | null);
 
     let vendorAvailableOnDate: boolean | null = null;
     if (eventDate) {

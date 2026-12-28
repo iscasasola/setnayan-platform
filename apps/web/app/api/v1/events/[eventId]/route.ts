@@ -1,3 +1,4 @@
+import { apiEventDate } from '@/lib/event-date-words';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { addressForMember } from '@/lib/api-event-access';
@@ -18,6 +19,8 @@ type Params = { params: Promise<{ eventId: string }> };
  * UUID `event_id` or the human-friendly `public_id` (E89G-...). Returns the
  * full event row minus internal fields. 404 if the caller is not a member
  * — we never leak the existence of an event the caller can't see.
+ *
+ * `event_date` is a day the hosts chose, or null while they have not; `event_month` ("2027-07") says how far the date is known.
  */
 export async function GET(req: Request, { params }: Params) {
   const auth = await authenticateApiRequest(req);
@@ -45,6 +48,7 @@ export async function GET(req: Request, { params }: Params) {
        event_type,
        display_name,
        event_date,
+       event_date_precision,
        is_primary,
        archived,
        venue_name,
@@ -78,9 +82,11 @@ export async function GET(req: Request, { params }: Params) {
 
   const {
     event_members: _membersField,
+    event_date_precision: _precisionField,
     ...event
-  } = data as { event_members?: unknown; [k: string]: unknown };
+  } = data as { event_members?: unknown; event_date_precision?: unknown; [k: string]: unknown };
   void _membersField;
+  void _precisionField;
   const venue_address = await addressForMember(
     admin,
     data,
@@ -91,6 +97,7 @@ export async function GET(req: Request, { params }: Params) {
     {
       data: {
         ...event,
+        ...apiEventDate(data),
         venue_address,
         slug: event.public_id,
         caller_role: callerRole,

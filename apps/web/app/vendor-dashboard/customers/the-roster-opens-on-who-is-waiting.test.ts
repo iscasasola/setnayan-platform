@@ -59,6 +59,8 @@ function stripComments(src: string): string {
 
 const pageSrc = stripComments(readFileSync(PAGE, 'utf8'));
 const rosterSrc = stripComments(readFileSync(ROSTER, 'utf8'));
+/** The month sheet is on the page and is handed the month that was read (more may be handed beside it). */
+const CALENDAR_DRAWS = /<ClientsMonthSheet\s+month=\{(?:monthPart\.month|\{ \.\.\.monthPart\.month\b[^}]*\})\}/;
 
 /** ANTI-VACUITY. A stripper that eats everything makes every rule below pass. */
 test('the sources are non-empty after stripping — this guard can actually fail', () => {
@@ -117,7 +119,7 @@ test('the one Clients screen: the tiles, then the week / month, then the list (B
   */
   const PIN = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '_components', 'customers-pin.tsx'), 'utf8');
   assert.ok(pageSrc.indexOf('<CustomersRoster') > 0, 'the roster is not rendered at all');
-  assert.match(pageSrc, /month=\{monthPart\.month\}/, 'the calendar stopped rendering — nothing was meant to be removed');
+  assert.match(pageSrc, CALENDAR_DRAWS, 'the calendar stopped rendering — nothing was meant to be removed');
   // Clients, cleaner (owner "Yes, all three", 19 Nov): ONE tiles row (Overdue / Unread folded in) heads the screen, then
   // the week at rest (the month on "Whole month"), then the list.
   assert.match(PIN, /\{body\}\s*<div id="calendar" className="scroll-mt-24">\s*<CustomersCalendar \{\.\.\.month\} oneScreen onPicked=\{onPicked\} after=\{rest\} \/>/, 'the tiles are not over the month');
@@ -302,5 +304,5 @@ test('every fold door lands somewhere on this page', () => {
   assert.ok(/id="customer-tools"/.test(pageSrc), 'the #customer-tools anchor is gone from the page');
   // Build 2 #43a: the month — and its anchor — is mounted by the one screen's CustomersPin.
   const pin = readFileSync(join(HERE, '_components', 'customers-pin.tsx'), 'utf8');
-  assert.ok(/id="calendar"/.test(pin) && /month=\{monthPart\.month\}/.test(pageSrc), 'the #calendar anchor is gone from the page');
+  assert.ok(/id="calendar"/.test(pin) && CALENDAR_DRAWS.test(pageSrc), 'the #calendar anchor is gone from the page');
 });

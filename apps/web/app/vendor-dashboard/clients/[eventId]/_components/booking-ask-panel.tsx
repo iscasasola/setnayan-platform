@@ -42,6 +42,7 @@ import { AskSubmit } from '@/app/_components/ask-submit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { DeclineReasonFields } from '@/app/_components/decline-reason-fields';
 import type { DayCheckRead } from '@/lib/day-check';
+import { BookedDayNotSetLine } from '@/app/_components/booked-day-not-set-line';
 import { DayCheckLine } from './day-check-line';
 import { WaitlistForm } from './waitlist-form';
 import { TopUpCarryOver, type CarryOverTopUp } from './top-up-carry-over';
@@ -79,6 +80,7 @@ export function LockRequestAnswer({
   agreeLock,
   declineLock,
   dayCheck = null,
+  dayNotSet = null,
   waitlistAsk,
   heldService = null,
   askedPackage = null,
@@ -110,6 +112,8 @@ export function LockRequestAnswer({
    * is drawn and Agree stands as before. A `failed` read says so and keeps Agree — the server still refuses a full day.
    */
   dayCheck?: (DayCheckRead & { halls?: { taken: string[]; free: string[] } | null }) | null;
+  /** 📅 The shop's other bookings in the ask's month whose day is not set yet (`readBookedDayNotSetForAsk`), by name. */
+  dayNotSet?: readonly string[] | null;
   /** `vendorWaitlistTheAsk` — "Waiting list" on a full day; answers in place (`waitlist-form.tsx`). */
   waitlistAsk?: (prev: { status: string } | null, formData: FormData) => Promise<{ status: string }>;
   /**
@@ -201,6 +205,7 @@ export function LockRequestAnswer({
       <BookingFeeNotice disclosure={feeForecast} />
       {/* The day under the ask — ABOVE the button, like the fee: a full day is known before the tap, never after. */}
       <DayCheckLine read={dayCheck} />
+      <BookedDayNotSetLine names={dayNotSet} />
       {/* 🧾 What the booking opens, named where the supplier decides (drawing A, the fourth row). */}
       <BookingValueRow free={valueFree} beside={valueBeside} />
       {layout === 'blocker' && !askPieces && !heldService && !(dayFull && waitlistAsk) && !carryOver ? (

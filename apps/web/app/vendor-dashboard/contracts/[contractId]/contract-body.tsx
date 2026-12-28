@@ -4,7 +4,7 @@ import { actionButtonClass } from '@/components/action-button-class';
 import { formatFileSize, statusLabel, type VendorContractRow } from '@/lib/contracts';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { cancelContract, publishContractToCouple } from '../actions';
-import { formatCalendarDate } from '@/lib/events';
+import { eventDateWords, formatCalendarDate, knownEventDay } from '@/lib/event-date-words';
 import { StayForm } from '@/app/_components/stay-form';
 import { PostedFieldRow } from '@/app/admin/_components/posted-field-row';
 import { ShopPill } from '../../_components/kit';
@@ -43,10 +43,16 @@ export function ContractBody({
   eventFailed,
 }: {
   contract: VendorContractRow;
-  event: { display_name: string | null; event_date: string | null } | null;
+  event: { display_name: string | null; event_date: string | null; event_date_precision?: string | null } | null;
   eventFailed: boolean;
 }) {
   const contractId = contract.contract_id;
+  // With only a month known, the month.
+  const dateWords = !event?.event_date
+    ? null
+    : knownEventDay(event.event_date, event.event_date_precision)
+      ? formatCalendarDate(event.event_date, { year: 'numeric', month: 'short', day: 'numeric' })
+      : eventDateWords(event.event_date, event.event_date_precision);
   const isDraft = contract.status === 'draft';
   const isVisible = contract.status === 'sent_for_signature' || contract.status === 'fully_signed';
   const isCancelled = contract.status === 'cancelled';
@@ -70,9 +76,7 @@ export function ContractBody({
           <strong>
             {eventFailed ? 'an event we couldn’t load just now' : (event?.display_name ?? 'Unknown event')}
           </strong>
-          {event?.event_date
-            ? ` · ${formatCalendarDate(event.event_date, { year: 'numeric', month: 'short', day: 'numeric' })}`
-            : null}
+          {dateWords ? ` · ${dateWords}` : null}
         </p>
       </PartTop>
       {contract.description ? <PartNote>{contract.description}</PartNote> : null}

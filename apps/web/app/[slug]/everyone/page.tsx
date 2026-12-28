@@ -73,7 +73,7 @@ const fetchEvent = cache(async (slug: string) => {
     admin
       .from('events')
       // + the clock's own columns (the LAST day, the venue's coordinates): after the day the page speaks in the past.
-      .select(`event_id, slug, display_name, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
+      .select(`event_id, slug, display_name, event_date_precision, landing_page_visibility, ${EVENT_CLOCK_COLUMNS}`)
       .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
   );
@@ -83,6 +83,7 @@ const fetchEvent = cache(async (slug: string) => {
     display_name: string | null;
     landing_page_visibility: string | null;
     event_date: string | null;
+    event_date_precision?: string | null;
     event_end_date?: string | null;
     venue_latitude?: number | null;
     venue_longitude?: number | null;

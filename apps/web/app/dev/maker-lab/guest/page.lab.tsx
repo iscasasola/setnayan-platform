@@ -1,4 +1,5 @@
 import { INVITE_THEMES, isInviteThemeId } from '@/lib/invite-themes';
+import { greetingWhen } from '@/app/[slug]/_lib/day-words';
 import { guestsArriveTime } from '@/lib/guests-arrive';
 import { OurLoveStoryWidget } from '@/app/[slug]/_components/our-love-story-widget';
 import { LAB_LOVE_STORY, LAB_PHOTOS } from '../../details-lab/love-story-fixture';
@@ -1003,7 +1004,7 @@ export default async function MakerLabGuestPage({ searchParams }: { searchParams
       <div className="border-t border-ink/10 px-4 pb-8 text-left">
         <MakerGuestScenes
           show={{ greeting: which === 'greeting', pass: which === 'pass', rsvp: which === 'rsvp' }}
-          eventDate={LAB_SAMPLE.date}
+          when={greetingWhen(LAB_SAMPLE.date, 'day')}
           solemn={false}
           mark={(key) => <>{blockOfCanvas(key) ? <span hidden {...{ [BLOCK_MARK_ATTR]: blockOfCanvas(key) }} /> : null}{mark(key)}</>}
         />

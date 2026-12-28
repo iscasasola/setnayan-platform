@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { greetingWhen } from '@/app/[slug]/_lib/day-words';
 import { HUB_TAB_ATTR, activeHubTab } from '@/app/[slug]/_lib/hub-tabs';
 import { MakerDayPartStandIn, MakerPageStandIn } from '@/app/[slug]/_components/maker-fixed-parts';
 import { MakerEmptyScene } from '@/app/[slug]/_components/maker-empty-scene';
@@ -110,7 +111,7 @@ export function LabDayPages({
     /* The guest's pass — the canvas's own stand-in, which draws its own marker. */
     /* 🧱 Its real block takes a look (`lib/block-looks.ts`): the block's mark first, then the Maker's marker, as the real
        canvas hands them (`site-body.tsx` `guestSceneMark`). */
-    ['f:pass', <div key="pass" className="border-t border-ink/10 px-4 py-8"><MakerGuestScenes show={{ greeting: false, pass: true, rsvp: false }} eventDate="2026-12-12" solemn={false} mark={(key) => <>{blockOfCanvas(key) ? <span hidden {...{ [BLOCK_MARK_ATTR]: blockOfCanvas(key) }} /> : null}{mark(key)}</>} /></div>],
+    ['f:pass', <div key="pass" className="border-t border-ink/10 px-4 py-8"><MakerGuestScenes show={{ greeting: false, pass: true, rsvp: false }} when={greetingWhen('2026-12-12', 'day')} solemn={false} mark={(key) => <>{blockOfCanvas(key) ? <span hidden {...{ [BLOCK_MARK_ATTR]: blockOfCanvas(key) }} /> : null}{mark(key)}</>} /></div>],
   ];
   /* 👁 A SCENE THE COUPLE TICKED ONTO THE DAY ("What guests see" — the Message, the Love Story, the gallery…): The Day
      lists it, so it is drawn — after the day's own parts, on the page the one filing gives it. The lab drew a fixed

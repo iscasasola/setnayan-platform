@@ -12,7 +12,7 @@ const LINES: Line[] = [
   { thread_id: 'mine', sender_user_id: ME, body: 'I wrote last', created_at: at(900) },
   { thread_id: 'system', sender_user_id: null, body: 'A Setnayan line', created_at: at(901) },
 ];
-const THREADS = ['quiet', 'busy', 'mine', 'system'].map((thread_id) => ({ thread_id, event_id: `e-${thread_id}`, inquiry_status: 'accepted', vendor_first_reply_at: at(0), created_at: at(0) }));
+const THREADS = ['quiet', 'busy', 'mine', 'system'].map((thread_id) => ({ thread_id, event_id: `e-${thread_id}`, inquiry_status: 'accepted', kind: 'supplier', archived_at: null, vendor_first_reply_at: at(0), created_at: at(0) }));
 
 const asked: string[] = [];
 /** The database: filters, order, a limit on the whole answer, and a limit PER CHAT on the lines embedded in it. */

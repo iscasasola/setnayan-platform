@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { countNewInquiries, isNewInquiry } from './new-inquiry';
+import { countNewInquiries, inquiriesStillWaiting, isNewInquiry } from './new-inquiry';
 import { stripComments } from './strip-comments';
 
 /**
@@ -16,7 +16,7 @@ import { stripComments } from './strip-comments';
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p: string) => stripComments(readFileSync(join(WEB, p), 'utf8'));
 
-const asked = { inquiry_status: 'pending', event_id: 'ev-1', vendor_first_reply_at: null };
+const asked = { inquiry_status: 'pending', event_id: 'ev-1', vendor_first_reply_at: null, kind: 'supplier', archived_at: null };
 
 test('a pending, unanswered inquiry for an event not booked here is new', () => {
   assert.equal(isNewInquiry(asked, new Set()), true);
@@ -38,6 +38,47 @@ test('accepted, declined or withdrawn threads were never "new"', () => {
   }
 });
 
+test('the hosts WITHDREW it → not waiting, though the row still reads pending', () => {
+  assert.equal(isNewInquiry({ ...asked, archived_at: '2026-12-01T00:00:00Z' }, new Set()), false);
+});
+
+test('a group chat of the hosts is never an inquiry, however long it reads pending', () => {
+  assert.equal(isNewInquiry({ ...asked, kind: 'group' }, new Set()), false);
+});
+
+test('the hosts\' side: only a supplier who has not answered, was not withdrawn and is not booked is still awaited', () => {
+  const t = (id: string, over: object = {}) => ({ ...asked, id, vendor_profile_id: `shop-${id}`, ...over });
+  const waiting = inquiriesStillWaiting(
+    [
+      t('asked'),
+      t('group', { kind: 'group', vendor_profile_id: null }),
+      t('withdrawn', { archived_at: '2026-12-01T00:00:00Z' }),
+      t('replied', { vendor_first_reply_at: '2026-12-01T00:00:00Z' }),
+      t('booked'),
+      t('booked-elsewhere'),
+    ],
+    [
+      { event_id: 'ev-1', marketplace_vendor_id: 'shop-booked' },
+      { event_id: 'ev-9', marketplace_vendor_id: 'shop-booked-elsewhere' },
+      { event_id: 'ev-1', marketplace_vendor_id: null },
+    ],
+  );
+  assert.deepEqual(waiting.map((x) => x.id), ['asked', 'booked-elsewhere']);
+});
+
+test('the assistant\'s "supplier is quiet" line asks the one rule, and reads every column it needs', () => {
+  const snap = read('lib/setnayan-ai-snapshot.ts');
+  assert.match(snap, /inquiriesStillWaiting\(\s*threadRows \?\? \[\]/);
+  assert.match(snap, /inquiriesFromThreads\(\s*waitingThreads\.map/);
+  assert.match(snap, /\.select\('created_at, event_id, vendor_profile_id, inquiry_status, kind, archived_at, vendor_first_reply_at, vendor_profiles\(services\)'\)/);
+  assert.match(read('lib/chat.ts'), /const THREAD_SELECT =\s*'[^']*\barchived_at,kind'/);
+});
+
+test('a withdrawn inquiry is no open lead for a partner; a group chat is no first booking', () => {
+  assert.match(read('app/api/v1/vendor/leads/route.ts'), /\.in\('inquiry_status', \['pending', 'accepted'\]\)\s*\.or\('inquiry_status\.eq\.accepted,archived_at\.is\.null'\)/);
+  assert.match(read('app/admin/app-performance/_surfaces/funnels-surface.tsx'), /\.from\('chat_threads'\)\s*\.select\('vendor_profile_id'\)\s*\.eq\('kind', 'supplier'\)/);
+});
+
 test('Today\'s cards and the console badge both count by the one rule', () => {
   const overview = read('lib/vendor-overview.ts');
   assert.match(overview, /const bookedHere = new Set\(roomBookings\.map\(\(b\) => b\.eventId\)\);/);
@@ -45,7 +86,7 @@ test('Today\'s cards and the console badge both count by the one rule', () => {
   assert.doesNotMatch(overview, /threads\.filter\(\(t\) => t\.inquiry_status === 'pending'\)/, 'Today counts raw pending threads again');
   const layout = read('app/vendor-dashboard/layout.tsx');
   // The #7898 audit: ONE exact head count — no row cap, no admin client in the layout.
-  assert.match(layout, /\.select\('thread_id', \{ count: 'exact', head: true \}\)\s*\.eq\('vendor_profile_id', vp\.vendor_profile_id\)\s*\.eq\('inquiry_status', 'pending'\)\s*\.is\('vendor_first_reply_at', null\);/);
+  assert.match(layout, /\.select\('thread_id', \{ count: 'exact', head: true \}\)\s*\.eq\('vendor_profile_id', vp\.vendor_profile_id\)\s*\.eq\('inquiry_status', 'pending'\)\s*\.eq\('kind', 'supplier'\)\s*\.is\('archived_at', null\)\s*\.is\('vendor_first_reply_at', null\);/);
   assert.match(layout, /if \(booked\.length > 0\) q = q\.not\('event_id', 'in', `\(\$\{booked\.join\(','\)\}\)`\);/, 'the badge counts booked events again');
   assert.match(layout, /supabase\.rpc\('current_vendor_booked_event_ids'\)/);
   assert.doesNotMatch(layout, /createAdminClient/, 'the layout reads with the admin client again');

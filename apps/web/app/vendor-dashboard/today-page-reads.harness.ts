@@ -128,8 +128,8 @@ const SHOP_ROW: Record<string, unknown> = {
   in_business_since_year: 2019,
 };
 const THREADS = [
-  { thread_id: 't-new', event_id: EVENT_A, vendor_profile_id: SHOP, inquiry_status: 'pending', archived: false, created_at: '2026-10-20T00:00:00Z', pax_at_inquiry: 120, event: { event_date: '2027-02-14' } },
-  { thread_id: 't-talk', event_id: EVENT_B, vendor_profile_id: SHOP, inquiry_status: 'accepted', archived: false, created_at: '2026-10-01T00:00:00Z', pax_at_inquiry: 80, event: { event_date: '2027-03-01' } },
+  { thread_id: 't-new', event_id: EVENT_A, vendor_profile_id: SHOP, inquiry_status: 'pending', archived: false, archived_at: null, kind: 'supplier', vendor_first_reply_at: null, created_at: '2026-10-20T00:00:00Z', pax_at_inquiry: 120, event: { event_date: '2027-02-14' } },
+  { thread_id: 't-talk', event_id: EVENT_B, vendor_profile_id: SHOP, inquiry_status: 'accepted', archived: false, archived_at: null, kind: 'supplier', vendor_first_reply_at: null, created_at: '2026-10-01T00:00:00Z', pax_at_inquiry: 80, event: { event_date: '2027-03-01' } },
 ];
 
 type Sent = { step: number; what: string; key: string };

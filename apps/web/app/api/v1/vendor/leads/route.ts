@@ -67,6 +67,8 @@ export async function GET(req: Request) {
     )
     .eq('vendor_profile_id', vendorProfileId)
     .in('inquiry_status', ['pending', 'accepted'])
+    // A withdrawn inquiry keeps `pending` beside its `archived_at`: it is not an open lead. An accepted one stays listed.
+    .or('inquiry_status.eq.accepted,archived_at.is.null')
     .order('created_at', { ascending: false })
     .limit(limit + 1);
 

@@ -218,6 +218,8 @@ export default async function VendorDashboardLayout({
         .select('thread_id', { count: 'exact', head: true })
         .eq('vendor_profile_id', vp.vendor_profile_id)
         .eq('inquiry_status', 'pending')
+        .eq('kind', 'supplier')
+        .is('archived_at', null)
         .is('vendor_first_reply_at', null);
       if (booked.length > 0) q = q.not('event_id', 'in', `(${booked.join(',')})`);
       const { count, error } = await q;

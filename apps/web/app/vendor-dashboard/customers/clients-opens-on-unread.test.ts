@@ -71,6 +71,8 @@ test('3b · a NEW INQUIRY with no message yet is unread until opened — and the
     thread_id,
     event_id: `ev-${thread_id}`,
     inquiry_status: 'pending',
+    kind: 'supplier',
+    archived_at: null,
     vendor_first_reply_at: null,
     created_at: '2026-12-01T08:00:00Z',
     ...extra,

@@ -59,6 +59,7 @@ import {
   splitPlanningShelves,
   boardFinished,
   type EventStance,
+  lastDayOf,
 } from '@/lib/event-board';
 import { fetchUserRoleSummary } from '@/lib/roles';
 import { logQueryError } from '@/lib/supabase/error-detect';

@@ -100,7 +100,7 @@ test('the hosts’ own control says the same stage', () => {
 
 test('guest cameras: "on the day" has not come while there is no day; "now" stays now', () => {
   const gate = (e: { event_date: string | null; event_date_precision: string }, earlyAllowed: boolean, iso: string, windowEnd: string | null = null) =>
-    guestCaptureGate({ earlyAllowed, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, windowStart: null, windowEnd, nowMs: at(iso) });
+    guestCaptureGate({ earlyAllowed, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, eventEndDate: null, windowStart: null, windowEnd, nowMs: at(iso) });
   for (const iso of ['2027-06-30T12:00', '2027-07-01T12:00', '2027-07-09T12:00', '2027-08-01T11:00']) {
     assert.deepEqual(gate(MONTH, false, iso), { state: 'not_open_yet', eventDay: null, opensDay: null }, iso);
     assert.equal(gate(MONTH, true, iso).state, 'open', iso);
@@ -109,7 +109,7 @@ test('guest cameras: "on the day" has not come while there is no day; "now" stay
   assert.equal(gate(DECEMBER, true, '2027-12-31T23:00').state, 'open');
   // A stored end counted from the stand-in does not close them early; a later one holds; with a chosen day it is the end.
   const stored = (e: typeof MONTH | typeof DAY, windowEnd: string, iso: string) =>
-    guestCaptureGate({ earlyAllowed: true, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, windowEnd, nowMs: at(iso) }).state;
+    guestCaptureGate({ earlyAllowed: true, eventDate: e.event_date, eventDatePrecision: e.event_date_precision, eventEndDate: null, windowEnd, nowMs: at(iso) }).state;
   assert.equal(stored(MONTH, '2027-07-02T11:59:59+08:00', '2027-07-20T12:00'), 'open');
   assert.equal(stored(MONTH, '2027-08-10T11:59:59+08:00', '2027-08-05T12:00'), 'open');
   assert.equal(stored(DAY, '2027-07-02T11:59:59+08:00', '2027-07-02T12:01'), 'closed');

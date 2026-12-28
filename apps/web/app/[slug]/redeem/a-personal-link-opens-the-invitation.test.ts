@@ -57,6 +57,7 @@ const NOW = Date.parse('2026-10-19T13:40:00Z');
 const base = {
   profile: WEDDING_PROFILE,
   eventDate: '2026-12-12',
+  datePrecision: 'day',
   eventEndDate: null,
   invitationLaunchDate: null,
   venueTz: 'Asia/Manila',

@@ -65,7 +65,7 @@ const ms = (iso: string) => Date.parse(iso);
 
 const DAY = '2026-12-18';
 const on = (todayISO: string, over: Partial<Parameters<typeof afterTheDayAdds>[0]> = {}) =>
-  afterTheDayAdds({ eventDate: DAY, todayISO, ...over });
+  afterTheDayAdds({ eventDate: DAY, eventDatePrecision: 'day', todayISO, ...over });
 
 test('G1 · one number, one gate: 30 days from the event’s last day, on Manila’s calendar', () => {
   assert.equal(AFTER_THE_DAY_ADD_DAYS, 30);

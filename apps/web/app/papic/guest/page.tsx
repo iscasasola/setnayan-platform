@@ -547,6 +547,7 @@ export default async function PapicGuestPage({
       eventId={session.event_id}
       guestId={session.guest_id}
       eventDate={(ev as { event_date?: string | null } | null)?.event_date ?? null}
+      datePrecision={(ev as { event_date_precision?: string | null } | null)?.event_date_precision ?? null}
       eventTz={eventTimezoneFromCoords(
         (ev as { venue_latitude?: number | null } | null)?.venue_latitude ?? null,
         (ev as { venue_longitude?: number | null } | null)?.venue_longitude ?? null,
@@ -593,12 +594,14 @@ async function CameraColumn({
   eventId,
   guestId,
   eventDate,
+  datePrecision,
   eventTz,
   eventEndDate,
 }: {
   eventId: string;
   guestId: string;
   eventDate: string | null;
+  datePrecision: string | null;
   eventTz: string;
   eventEndDate: string | null;
 }) {
@@ -613,6 +616,7 @@ async function CameraColumn({
         eventId={eventId}
         guestId={guestId}
         eventDate={eventDate}
+        datePrecision={datePrecision}
         eventTz={eventTz}
         eventEndDate={eventEndDate}
       />

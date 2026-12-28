@@ -12,6 +12,8 @@ export const MAYA_NEXT_STEPS = {
   back: 'Come straight back for your receipt — nothing to upload.',
   activatesPlan: 'Your plan switches on the moment it’s paid.',
   activates: 'It switches on the moment it’s paid.',
+  /** A booking fee switches nothing on. */
+  feePaid: 'We tell you as soon as it’s paid.',
 } as const;
 
 export const BDO_UPLOAD_STEP = 'Upload the screenshot of your payment receipt — nothing to type.';
@@ -26,6 +28,7 @@ export type PayNextSteps = {
 export function payNextSteps(input: {
   maya: boolean;
   isVendorPlan: boolean;
+  isBookingFee?: boolean;
   /** The BDO route's own words (lib/qr-amount-truth.ts `qrWords`), used only when Maya is closed. */
   bdo: { scanStep: string; note: string; activates: string };
 }): PayNextSteps {
@@ -34,7 +37,7 @@ export function payNextSteps(input: {
       steps: [
         MAYA_NEXT_STEPS.pay,
         MAYA_NEXT_STEPS.back,
-        input.isVendorPlan ? MAYA_NEXT_STEPS.activatesPlan : MAYA_NEXT_STEPS.activates,
+        input.isBookingFee ? MAYA_NEXT_STEPS.feePaid : input.isVendorPlan ? MAYA_NEXT_STEPS.activatesPlan : MAYA_NEXT_STEPS.activates,
       ],
       note: null,
     };

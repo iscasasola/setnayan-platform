@@ -250,6 +250,9 @@ function AmountToPay({
     notDueYet?.amountCentavos ??
     (owed && firstPaymentOffered && requestedFirstPaymentCentavos ? requestedFirstPaymentCentavos : null);
 
+  // ↻ "Send it again" starts from what was sent: the refused first payment's own amount and method, never an empty form.
+  const refusedFirst = declined && history?.state === 'rows' ? (history.rows.find((r) => r.isFirstPayment && !r.confirmed) ?? null) : null;
+
   // ONE log form — in place, or in a sheet on the workspace's Payment page (`logInSheet`).
   const logForm = (
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
@@ -266,7 +269,7 @@ function AmountToPay({
               step="0.01"
               required
               inputMode="decimal"
-              defaultValue={minimumPhp ?? undefined}
+              defaultValue={refusedFirst ? refusedFirst.amountCentavos / 100 : (minimumPhp ?? undefined)}
               aria-describedby={minimumPhp ? 'deposit_php_min' : undefined}
               className="sn-input min-h-12 w-full"
             />
@@ -289,6 +292,7 @@ function AmountToPay({
                 type="text"
                 maxLength={48}
                 placeholder="GCash / BDO / cash"
+                defaultValue={refusedFirst?.method ?? undefined}
                 className="sn-input min-h-12 w-full"
               />
             </div>

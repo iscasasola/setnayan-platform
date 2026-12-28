@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -608,7 +609,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   // coordinator Agree · quote expired · open decisions. Money is "₱ — hosts only" for a coordinator without Budget &
   // payments = View, stripped on the server (`readChatPinFacts`). A failure drops the pins, never the page.
   const chatPinsRead: Promise<ChatPinRead> = (async () => {
-    const [label, booked] = await Promise.all([vendorLabelRead, bookedRead]);
+    const [label, booked, date, day] = await Promise.all([vendorLabelRead, bookedRead, eventDateRead, eventDayRead]);
     return readChatPinFacts(supabase, {
       side: 'couple',
       eventId: thread.event_id,
@@ -618,6 +619,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
       themName: label,
       supplierName: label,
       bookedMoney: booked.bookedMoney,
+      eventDay: knownEventDay(date, day?.event_date_precision),
     });
   })().catch((e: unknown): ChatPinRead => {
     console.error('[couple thread] pin facts read failed', e);

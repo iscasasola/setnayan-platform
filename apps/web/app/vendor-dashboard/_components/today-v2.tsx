@@ -43,6 +43,7 @@ import { feePayHref } from '@/lib/vendor-booking-fees';
 
 import type { WhatsNewCard } from '@/lib/vendor-overview';
 import { feeIntroducedLine, type DueFeeBill, type FeeDisclosure } from '@/lib/booking-fee-disclosure';
+import type { AskFacts } from '@/lib/ask-facts';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 import { postVendorReply } from '../reviews/actions';
 import {
@@ -77,6 +78,8 @@ export type TodayV2Answers = {
   payoutReadiness: PayoutReadiness;
   /** What agreeing to each booking ask costs, keyed by `event_vendors.vendor_id` (`forecastForBooking`), read before Agree. */
   feeForecasts: Record<string, FeeDisclosure | null>;
+  /** The price and the gift of each yes, by the same key (`readAskFacts`). */
+  askFacts?: Record<string, AskFacts>;
   /** ✓ v3 part 3 — each finished event's wrap-up facts, keyed by its desk card id; null/absent = unread → v2's quick row. */
   wrapUps?: Record<string, WrapUpFacts | null>;
 };
@@ -121,6 +124,7 @@ function ScreenBody({ card, a, todayIso, onDesk }: { card: WhatsNewCard; a: Toda
           declineLock={vendorDeclineLock}
           payoutReadiness={a.payoutReadiness}
           feeForecast={a.feeForecasts[card.eventVendorId] ?? null}
+          askFacts={a.askFacts?.[card.eventVendorId]}
         />
       );
     case 'delete_request':

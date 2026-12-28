@@ -15,6 +15,7 @@
  */
 
 import { awaitsTheSupplier } from '@/lib/payment-refusal';
+import { manilaDay } from '@/lib/manila-clock';
 import { DOT } from '@/lib/dot';
 import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -41,7 +42,8 @@ import {
   getVendorPaymentState,
   refuseVendorPayment,
 } from '../pay-confirm-actions';
-import { formatLongDate } from '@/lib/format-date';
+import { formatLongTimestamp } from '@/lib/format-date';
+import { quotedWords } from '@/lib/quoted-words';
 import { NotReceivedForm } from '@/app/_components/not-received-form';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
@@ -56,7 +58,7 @@ type PlanProgressItem = PlanProgress & {
 function fmtAckDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+  return manilaDay(d);
 }
 
 const peso = (n: number) => `₱${Math.abs(Math.round(n)).toLocaleString('en-PH')}`;
@@ -105,8 +107,8 @@ export function PendingPaymentAnswer({
       {refused ? (
         <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
           {d?.settlement?.outcome === 'not_received'
-            ? `Setnayan found it didn’t reach you${d.settlement.note ? ` — “${d.settlement.note}”` : ''}.`
-            : `You said this never reached you${d?.reason ? ` — “${d.reason}”` : ''}. Setnayan is checking it with both of you.`}
+            ? `Setnayan found it didn’t reach you${d.settlement.note ? ` — ${quotedWords(d.settlement.note)}` : ''}.`
+            : `You said this never reached you${d?.reason ? ` — ${quotedWords(d.reason)}` : ''}. Setnayan is checking it with both of you.`}
         </p>
       ) : (
         <p className={`mt-2 ${TEMPLATE_SUBLINE}`}>
@@ -287,7 +289,7 @@ export function VendorPaymentLive({
       </p>
       <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
         {p.installmentLabel ? `For ${p.installmentLabel}${DOT}` : ''}
-        Paid {formatLongDate(p.paidAt)}
+        Paid {formatLongTimestamp(p.paidAt)}
         {p.method ? `${DOT}${p.method}` : ''}
         {p.reference ? `${DOT}ref ${p.reference}` : ''}.
         {p.notes ? ` “${p.notes}”` : ''}
@@ -326,7 +328,7 @@ export function VendorPaymentLive({
         {fmtAckDate(p.reservationAcknowledgedAt)}
       </p>
     ) : null;
-    const stepper = <PaymentPlanStepper steps={steps} clearedAt={p.clearedAt} lined={folded} />;
+    const stepper = <PaymentPlanStepper steps={steps} clearedAt={p.clearedAt} stayedSeqs={p.stayedSeqs} lined={folded} />;
     const clearForm = !cleared ? (
       <NotThroughForm action={clearVendorPaymentPlan}>
         <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />

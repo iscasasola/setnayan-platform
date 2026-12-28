@@ -4,7 +4,8 @@ import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_component
 import { PartPage } from '../../_components/set-two/parts';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { dayMonth, weekdayDateWithYear } from '@/lib/format-date';
+import { knownEventDate } from '@/lib/event-date-words';
+import { dayMonth, partDateWords, weekdayDateWithYear } from '@/lib/format-date';
 import { bookingFeeAttribution, SETNAYAN_SAVE_SOURCES, SUPPLIER_BROUGHT_SOURCES } from '@/lib/booking-fee-gate';
 import { customerLandingHref } from '../../customers/anchors';
 import { CoupleLogo } from '@/app/_components/couple-logo';
@@ -285,6 +286,7 @@ import {
   fetchDueFeeBills,
   fetchWaivedFeeCharges,
   FEE_BILLS_UNREADABLE,
+  feeBaseTotalPhp,
   forecastForBooking,
 } from '@/lib/booking-fee-disclosure.server';
 import {
@@ -425,6 +427,7 @@ const MEAL_LABELS: Record<string, string> = {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return 'Date not set yet';
+  if (iso.length < 10) return partDateWords(iso, 'long') ?? iso;
   return new Date(`${iso}T00:00:00`).toLocaleDateString('en-PH', {
     weekday: 'long',
     month: 'long',
@@ -435,6 +438,7 @@ function fmtDate(iso: string | null): string {
 
 function fmtShortDate(iso: string | null): string {
   if (!iso) return '';
+  if (iso.length < 10) return partDateWords(iso, 'short') ?? '';
   return new Date(iso).toLocaleDateString('en-PH', {
     month: 'short',
     day: 'numeric',
@@ -1141,6 +1145,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventVendorId: lockRequest.event_vendor_id,
       }))
     : null;
+  const askTotalP = lockRequest?.event_vendor_id
+    ? startRead(feeBaseTotalPhp(admin, lockRequest.event_vendor_id).then((b) => b.totalPhp, () => null))
+    : null;
   // 🎁 An agreed booking whose gift was cleared (its store payment refused or refunded): "Needs at least 1 gift."
   const giftNeededP = startRead(fetchGiftNeeded(admin, { vendorProfileId: profile.vendor_profile_id, eventId }));
   const feeBillsP = startRead(fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE));
@@ -1238,6 +1245,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
   const giftBasis = giftBasisP ? await giftBasisP : null;
   const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
+  const askTotalPhp = askTotalP ? await askTotalP : null;
   const giftNeeded = await giftNeededP;
   const giftOutcome = agreeGiftOutcomeLine(typeof search.gift === 'string' ? search.gift : null);
   // Third of the three BOOKING_FEE_BILL_SURFACES — scoped to THIS event, so one
@@ -1803,6 +1811,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         lockedAt: (myMarksRes.data as { locked_at: string | null } | null)?.locked_at ?? null,
       };
   const factsRow = (factsEvent.data ?? null) as { supplier_requests_auto_agree: boolean | null; event_date: string | null; event_date_precision?: string | null } | null;
+  // 📅 The date as far as they said it: a year or a month is never shown as its first day.
+  const saidDate = knownEventDate(brief.event.event_date ?? null, factsRow?.event_date_precision);
+  const saidDay = saidDate?.length === 10 ? saidDate : null;
   // 🚗 ONE CREW, TWO EVENTS (slice 5, owner 2026-11-04): their crews' moments here, against the same crews on their
   // other events that day. Only when this event's crews were read — an unread crew list is never "no clash".
   const timedHere = new Map(blocksWithAClock(everyBlock).map((b) => [b.block_id, b]));
@@ -1951,7 +1962,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const runThisEvent = (await eventsYouRunP).events.find((e) => e.eventId === eventId) ?? null;
   const runsThisEvent = runThisEvent !== null;
   const metaBits = [
-    fmtShortDate(brief.event.event_date) || null,
+    fmtShortDate(saidDate) || null,
     brief.event.venue_name ?? regionLabel(brief.event.region),
   ].filter(Boolean);
 
@@ -2151,7 +2162,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         <div className="mb-3" data-lock-tie="">
           <TheTie
             bookingId={`shop:${profile.vendor_profile_id}:${eventId}`}
-            couple={{ name: eventName, sub: fmtShortDate(brief.event.event_date) || null }}
+            couple={{ name: eventName, sub: fmtShortDate(saidDate) || null }}
             supplier={{ name: profile.business_name }}
           />
         </div>
@@ -2188,6 +2199,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           carryOver={carryOver}
           giftBasis={giftBasis}
           askPieces={askPieces}
+          askTotalPhp={askTotalPhp}
           valueBeside
         />
       ) : askOutcome ? (
@@ -2444,6 +2456,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   const overviewNode = (
     <OverviewTab
+      saidDate={saidDate}
       yourBooking={yourBooking}
       eventId={eventId}
       brief={brief}
@@ -2566,7 +2579,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     isBooked,
     feeUnlocked,
     eventVendorId,
-    eventDate: brief.event.event_date,
+    eventDate: saidDay,
     theirEventRows: theirEvent?.rows ?? null,
     // 🖥 The chat's right column on a computer (owner 2026-11-21) — facts already read above, no new read.
     theirEventColumn: theirEvent
@@ -2596,7 +2609,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
               budget: routes.dashboard.budget(eventId),
             },
           }),
-          dateLine: fmtShortDate(brief.event.event_date) || null,
+          dateLine: fmtShortDate(saidDate) || null,
           placeLine:
             [brief.event.venue_name || null, brief.pax ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
         }
@@ -2643,6 +2656,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         <ScheduleSavedMark viewer={user.id} eventKey={eventId} eventDate={factsRow?.event_date ?? null} path={scheduleCopyPath} version={scheduleCopyVersion} className="mb-3" />
       ) : null}
       <ScheduleTab
+        saidDate={saidDate}
         eventId={eventId}
         preAgreement={preAgreement}
         brief={brief}
@@ -2894,7 +2908,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const numbersCells = detailsNumbers({
     isBooked,
     todayIso: manilaTodayIso(),
-    eventDate: brief.event.event_date,
+    eventDate: saidDate,
     ledger: ledgerUnreadable ? null : { receivedPhp: ledgerMoney.receivedPhp, expectedPhp: ledgerMoney.expectedPhp },
     plan: !planReadComplete
       ? 'unread'
@@ -3027,7 +3041,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     : crewHere.map((c) => c.startIso).filter((at) => at.slice(0, 10) === (brief.event.event_date ?? '').slice(0, 10)).sort();
   const nextStep = clientNextStep({
     todayIso: manilaTodayIso(),
-    eventDate: brief.event.event_date ?? null,
+    eventDate: saidDay,
     isBooked,
     quoteWaiting: proposalRowsError ? null : isQuoted && !isAccepted && !lockRequest,
     nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate } : null,
@@ -3056,7 +3070,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     : openMeetings === null
       ? null
       : openMeetingRows.map((a) => ({ title: resolveAppointmentLabel(a, {}), day: manilaDayAndTime(a.scheduled_at)?.day ?? null, status: a.status }));
-  const stripNext = nextDated({ todayIso: stripToday, eventDate: brief.event.event_date ?? null, meetings: stripMeetings });
+  const stripNext = nextDated({ todayIso: stripToday, eventDate: saidDay, meetings: stripMeetings });
   const stripBoxes = chatStrip({
     isBooked,
     todayIso: stripToday,
@@ -3116,7 +3130,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // A6-B10: a BOOKED client's first inquiry is history, not a turn — no "An inquiry · Your turn · Reply with an offer".
   const inquiryFacts = threadId && !isBooked
     ? {
-        date: brief.event.event_date ?? null,
+        date: saidDate,
         guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
         venue: brief.event.venue_name || regionLabel(brief.event.region),
         budget: brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
@@ -3139,10 +3153,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           <ScheduleDays
             eventId={eventId}
             eventName={eventName}
-            eventDate={brief.event.event_date ?? null}
+            eventDate={saidDay}
             todayIso={manilaTodayIso()}
             items={clientScheduleDays({
-              eventDate: brief.event.event_date ?? null,
+              eventDate: saidDay,
               chapters: feeUnlocked ? allBlocks : [],
               meetings: appointmentViews,
               payments: planRowsAll.flatMap((p) => p.steps ?? []),
@@ -3220,7 +3234,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       initialPage={visiblePickedPage(rawTab, isBooked)}
       bodies={bodies}
       landAt={wantsScriptFold(rawTab) ? (showScript ? SCRIPT_FOLD_ID : null) : pickedAnchorOf(rawTab)}
-      workDefault={workColumnDefault({ todayIso: manilaTodayIso(), eventDate: brief.event.event_date ?? null, isBooked })}
+      workDefault={workColumnDefault({ todayIso: manilaTodayIso(), eventDate: saidDay, isBooked })}
       strip={<ClientChatStrip boxes={stripBoxes} threadId={threadId} agenda={stripAgenda} />}
       suggest={stripSuggest}
       inquiry={inquiryFacts}
@@ -3242,7 +3256,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         songs: songsNode,
         script: showScript ? gated(scriptNode) : null,
         crewHref: isBooked ? hubHref(eventId, 'crew') : null,
-        crewDay: dayMonth(brief.event.event_date),
+        crewDay: dayMonth(saidDate),
         call: bookedCallReachable(bookedCall.booked, bookedCall.phone) ? (
           <BookedCallChoices booked={bookedCall.booked} phone={bookedCall.phone} who={eventName} />
         ) : null,
@@ -3436,6 +3450,8 @@ function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag
 // OVERVIEW TAB
 // ===========================================================================
 function OverviewTab(props: {
+  /** The event's date as far as it is known (`knownEventDate`). */
+  saidDate: string | null;
   eventId: string;
   brief: Brief;
   /** 🧾 Details › Your booking — the supplier's own booking money, decided once on the page. null = not booked. */
@@ -3576,7 +3592,7 @@ function OverviewTab(props: {
           <dl className="mt-3 space-y-2 text-sm">
             <div className="flex items-center justify-between gap-3">
               <dt className="text-ink/55">Date</dt>
-              <dd className="text-right font-medium">{fmtDate(brief.event.event_date)}</dd>
+              <dd className="text-right font-medium">{fmtDate(props.saidDate)}</dd>
             </div>
             {brief.event.venue_name || brief.event.venue_address ? (
               <>
@@ -4252,6 +4268,8 @@ function QuoteTab(props: {
 // SCHEDULE TAB — the entire existing timeline block + seat-plan behavior.
 // ===========================================================================
 function ScheduleTab(props: {
+  /** The event's date as far as it is known (`knownEventDate`). */
+  saidDate: string | null;
   eventId: string;
   /**
    * PR-H · TRUE at every stage that is NOT 'booked' — an accepted inquiry AND an
@@ -4365,8 +4383,8 @@ function ScheduleTab(props: {
               compact
               // RW-87: before the event's day the Now box says when it starts, never "Not started yet".
               startsOnWords={
-                props.brief.event.event_date && props.brief.event.event_date.slice(0, 10) > manilaToday()
-                  ? weekdayDateWithYear(props.brief.event.event_date)
+                props.saidDate?.length === 10 && props.saidDate > manilaToday()
+                  ? weekdayDateWithYear(props.saidDate)
                   : null
               }
             />
@@ -4448,7 +4466,7 @@ function ScheduleTab(props: {
           </h3>
           <p className="mt-1 text-xs text-ink/55">
             Send the couple their finished work — an album link, a sample/proof image, or a closing
-            note. They confirm receipt, which marks your booking delivered.
+            note. They confirm receipt, and can mark your booking delivered when they do.
           </p>
 
           {search.handover === 'sent' ? (

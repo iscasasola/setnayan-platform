@@ -102,9 +102,10 @@ const STATUS_STYLE: Readonly<Record<ClientStatus, { color: string }>> = {
 export function ClientDateLead({ date }: { date: string | null }) {
   return (
     <span aria-hidden className="grid w-11 shrink-0 justify-items-center leading-tight" data-client-date={date ?? ''}>
-      <b className="text-sn-2xl font-bold tabular-nums text-ink">{date ? Number(date.slice(8, 10)) : '—'}</b>
+      {/* Only a month or a year known: no day is made up. */}
+      <b className="text-sn-2xl font-bold tabular-nums text-ink">{date && date.length >= 10 ? Number(date.slice(8, 10)) : '—'}</b>
       <em className="text-sn-xs font-semibold uppercase not-italic tracking-wide text-[color:var(--m-slate-2)]">
-        {date ? new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) : ''}
+        {date?.length === 4 ? date : date ? new Date(`${date.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) : ''}
       </em>
     </span>
   );

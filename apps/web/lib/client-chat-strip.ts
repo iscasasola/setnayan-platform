@@ -17,6 +17,7 @@
  *
  * Pure: every input is a fact the client page already read. 🔒 lib/client-chat-strip.test.ts
  */
+import { manilaDayKey } from '@/lib/manila-clock';
 import { dayMonth } from './format-date';
 
 /**
@@ -137,7 +138,7 @@ function moneyBox(i: StripInputs): StripBox {
   if (i.theirAsk !== undefined) {
     return { key: 'money', label: 'Deal', value: `${i.peso(i.quote.totalPhp)} · they ask ${i.peso(i.theirAsk)}`, tone: 'plain', sub, door: 'deal', failed: false };
   }
-  const sent = dayMonth(i.quote.sentAt ? i.quote.sentAt.slice(0, 10) : null);
+  const sent = dayMonth(manilaDayKey(i.quote.sentAt ?? ''));
   return { key: 'money', label: 'Quote', value: sent ? `${i.peso(i.quote.totalPhp)} · sent ${sent}` : i.peso(i.quote.totalPhp), tone: 'plain', sub, door: 'deal', failed: false };
 }
 

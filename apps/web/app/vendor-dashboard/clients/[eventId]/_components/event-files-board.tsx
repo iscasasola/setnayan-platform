@@ -317,7 +317,7 @@ export function EventFilesBoard(p: EventFilesBoardProps) {
         </div>
       ) : (
         <div className="flex items-center gap-2" data-files-thumb-row>
-          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-full bg-ink/[0.05] px-3.5">
+          <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-ink/[0.05] px-3.5">
             <Search className="h-4 w-4 flex-none text-ink/45" aria-hidden />
             <input
               type="search"

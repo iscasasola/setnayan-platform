@@ -22,12 +22,14 @@ import { Fold } from '@/app/_components/fold';
 import { SupplierSubmit } from './supplier-submit';
 import { waitingAge } from '@/lib/waiting-age';
 import { wantsToBookWords } from '@/lib/client-words';
-import { formatLongDate, monthDay } from '@/lib/format-date';
+import { formatLongDate, formatLongTimestamp, monthDay } from '@/lib/format-date';
 import { lockRequestFuseLabel } from '@/lib/lock-request-state';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 import { PayoutMethodNudge } from './payout-method-nudge';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
+import { AskGiftLine, AskPriceLine } from '@/app/_components/ask-facts-lines';
+import type { AskFacts } from '@/lib/ask-facts';
 import { reviewTemper, CLOSED_WINDOW_GRACE_DAYS } from '@/lib/answers-desk';
 import { VENDOR_REPLY_MAX_CHARS } from '@/lib/reviews';
 import { APPOINTMENT_KIND_LABEL } from '@/lib/appointments';
@@ -728,6 +730,7 @@ export function LockRequestBody({
   declineLock,
   payoutReadiness,
   feeForecast,
+  askFacts,
   onCard = false,
 }: {
   card: Extract<WhatsNewCard, { kind: 'lock_request' }>;
@@ -736,6 +739,8 @@ export function LockRequestBody({
   payoutReadiness: PayoutReadiness;
   /** What this booking will cost them, named BEFORE the Agree button. */
   feeForecast: FeeDisclosure | null;
+  /** The price and the gift of the yes (`readAskFacts`): this card has no picker, so both are named above Agree. */
+  askFacts?: AskFacts;
   /**
    * ✅ ON THE NEXT CARD (simpler Today, 2026-10-14 — prototype moment "The couple asks to book"): the card's own
    * title and line already say who and when, so the answer starts at the fee. The SAME forms, the SAME fee notice
@@ -775,9 +780,11 @@ export function LockRequestBody({
           <p className="mt-0.5 text-sm text-ink/70">{detail}</p>
         </>
       )}
+      {askFacts && !total ? <AskPriceLine totalPhp={askFacts.totalPhp} /> : null}
       <PayoutMethodNudge readiness={payoutReadiness} context="lock" />
       {/* ⚠ ABOVE THE BUTTON. A fee named after the press is a receipt. */}
       <BookingFeeNotice disclosure={feeForecast} />
+      {askFacts ? <AskGiftLine basis={askFacts.giftBasis} /> : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <NotThroughForm action={agreeLock}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
@@ -835,7 +842,7 @@ export function DateChangeBody({
           label={
             overdue
               ? 'Your 3 days are up — they may now release the booking themselves.'
-              : `Answer by ${formatLongDate(card.dueAt)} — after that they may release the booking themselves.`
+              : `Answer by ${formatLongTimestamp(card.dueAt)} — after that they may release the booking themselves.`
           }
           align="start"
         >

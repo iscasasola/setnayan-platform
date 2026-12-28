@@ -675,6 +675,8 @@ export type PlanProgress = {
    * not measure it. A caller that names an amount as DUE must not do so on `false`.
    */
   readComplete?: boolean;
+  /** The payments (`seq`) whose due date stayed while the event's date moved (`lib/plan-date-moved.ts`). */
+  stayedSeqs?: readonly number[];
 };
 
 /** Map a stored row to the human-unit draft shape the editor renders. */

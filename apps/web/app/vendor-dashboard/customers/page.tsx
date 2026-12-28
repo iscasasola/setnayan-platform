@@ -1,4 +1,5 @@
 import { getCurrentUser } from '@/lib/auth';
+import { knownEventDate } from '@/lib/event-date-words';
 import Link from 'next/link';
 import { startAhead } from '@/lib/start-ahead';
 import { readHandledByForShop, currentHandlerOf } from '@/lib/handled-by.server';
@@ -532,7 +533,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       (part) =>
         rosterAdmin
           .from('events')
-          .select('event_id, display_name, event_date, venue_name, event_type, date_candidates, date_window_start, date_window_end, date_mode, date_months')
+          .select('event_id, display_name, event_date, event_date_precision, venue_name, event_type, date_candidates, date_window_start, date_window_end, date_mode, date_months')
           .in('event_id', part),
     );
     // ⚠ THE EVENT DATE, VENUE AND TYPE for every customer. Refused, all three
@@ -547,6 +548,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       event_id: string;
       display_name: string | null;
       event_date: string | null;
+      event_date_precision?: string | null;
       venue_name: string | null;
       event_type: string | null;
       date_candidates?: unknown;
@@ -558,7 +560,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       venueByEvent.set(e.event_id, e.venue_name);
       eventTypeByEvent.set(e.event_id, e.event_type);
       eventNameByEvent.set(e.event_id, e.display_name);
-      eventDateByEvent.set(e.event_id, e.event_date);
+      eventDateByEvent.set(e.event_id, knownEventDate(e.event_date, e.event_date_precision));
       if (!e.event_date) {
         onlyCandidateByEvent.set(e.event_id, onlyCandidateDay(e.date_candidates));
         dateOptionsByEvent.set(

@@ -287,7 +287,7 @@ export async function vendorAcknowledgeDeposit(formData: FormData) {
           type: 'payment_confirmed',
           title: `${vendorName} confirmed your payment`,
           body: 'Your date is locked in — the supplier confirmed they received your payment.',
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {
@@ -418,7 +418,7 @@ export async function vendorRejectDeposit(formData: FormData) {
           body: reason
             ? `Reason: “${reason}” — re-submit your first payment proof from the supplier workspace.`
             : 'They couldn’t confirm the payment — re-submit your first payment proof from the supplier workspace.',
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {
@@ -1647,11 +1647,12 @@ export async function vendorAgreeToLock(formData: FormData) {
   // names — which hall is taken, which are free to offer. A card with no halls answers `no_halls` and goes on as before.
   {
     const { data: hallsOn, error: hallsErr } = await readTwice(() => supabase.rpc('vendor_card_halls_on', { p_event_vendor_id: eventVendorId }));
-    if (hallsErr) {
-      console.error('[supabase-error] vendorAgreeToLock · rpc:vendor_card_halls_on', eventVendorId, hallsErr.message);
+    const h = (hallsOn ?? {}) as { status?: string; taken?: string[]; free?: string[] };
+    // Whoever may say the yes may read the ask's day, so "you may not ask" is a check that did not happen.
+    if (hallsErr || h.status === 'not_authorized') {
+      console.error('[supabase-error] vendorAgreeToLock · rpc:vendor_card_halls_on', eventVendorId, hallsErr?.message ?? h.status);
       redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=date_not_checked`);
     }
-    const h = (hallsOn ?? {}) as { status?: string; taken?: string[]; free?: string[] };
     if (h.status === 'hall_taken') {
       const backTo = lockAnswerReturnTo(formData.get('return_to'));
       redirect(`${backTo}?lock_agree=hall_taken${lockAgreeHallsParam({ taken: h.taken ?? [], free: h.free ?? [] })}`);
@@ -1875,7 +1876,7 @@ export async function vendorAgreeToLock(formData: FormData) {
           body: narrowedDate
             ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. They will send you their payment details next.`
             : `${vendorName} agreed to your booking. They will send you their payment details next.`,
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {
@@ -2323,7 +2324,7 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
           // out what, which is the shape this repo already fixed once on the
           // Papic studio banner that named no figure.
           body: note ? `${formatPhp(amount)} — ${note}` : formatPhp(amount),
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=files`,
+          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }
     } catch (e) {

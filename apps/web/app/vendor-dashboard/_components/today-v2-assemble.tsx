@@ -17,6 +17,7 @@ import { eventHubViewHref } from '@/lib/event-hub-views';
 import { asideKeys, type TodayAside } from '@/lib/today-aside';
 import { activePutOffs } from '@/lib/today-put-off';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
+import type { AskFacts } from '@/lib/ask-facts';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 import type { SupplierTodayView } from '@/lib/supplier-today-view';
 import type { TodayV2Reads } from '@/lib/supplier-today-v2.server';
@@ -44,6 +45,7 @@ export type TodayV2Input = {
   reads: TodayV2Reads | null;
   aside: TodayAside;
   feeForecasts: Record<string, FeeDisclosure | null>;
+  askFacts?: Record<string, AskFacts>;
   payoutReadiness: PayoutReadiness;
   todayIso: string;
   /**
@@ -100,7 +102,7 @@ export function buildTodayV2(i: TodayV2Input): {
           tomorrowMore={later}
           billCopy={i.view.billCopy}
           lockLine={i.view.lockLine}
-          answers={{ payoutReadiness: i.payoutReadiness, feeForecasts: i.feeForecasts, wrapUps: i.wrapUps ?? {} }}
+          answers={{ payoutReadiness: i.payoutReadiness, feeForecasts: i.feeForecasts, askFacts: i.askFacts, wrapUps: i.wrapUps ?? {} }}
           todayIso={i.todayIso}
           onDesk={deskCards.map((c) => c.id)}
           billsUnread={i.billsUnread}

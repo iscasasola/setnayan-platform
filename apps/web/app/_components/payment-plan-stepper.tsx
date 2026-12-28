@@ -1,4 +1,5 @@
 import { CheckCircle2, Circle, Clock, PartyPopper } from 'lucide-react';
+import { DUE_DATE_STAYED } from '@/lib/plan-date-moved';
 import { orderPlanSteps, planDatesOutOfOrder, type StepperInstallment } from '@/lib/vendor-service-payment-schedules';
 import { formatPhp } from '@/lib/orders';
 
@@ -83,11 +84,14 @@ export function PaymentPlanStepper({
   steps,
   clearedAt,
   className,
+  stayedSeqs = [],
   lined = false,
 }: {
   steps: StepperInstallment[];
   clearedAt: string | null;
   className?: string;
+  /** Payments whose due date stayed while the event's date moved (`lib/plan-date-moved.ts`): said at that payment. */
+  stayedSeqs?: readonly number[];
   /**
    * 💳 The supplier chat's folded plan (CHAT-09, 16 Nov): rows split by LINES, not spaced boxes, each a 44 px row — the
    * same rows, words and states.
@@ -150,6 +154,11 @@ export function PaymentPlanStepper({
                     {/* "Due Nov 15, 2026" — the state IS the word, so it is said once (CHAT-10: it read "Due · due"). */}
                     {s.state === 'due' ? (due ? `Due ${due}` : meta.label) : `${meta.label}${due ? ` · due ${due}` : ''}`}
                   </p>
+                  {stayedSeqs.includes(s.seq) ? (
+                    <p className="text-sn-xs text-ink/70" data-plan-date-stayed="">
+                      {DUE_DATE_STAYED}
+                    </p>
+                  ) : null}
                 </div>
                 <p className="shrink-0 text-xs font-semibold tabular-nums text-ink">
                   {amount}

@@ -20,6 +20,7 @@
  *
  * 🔒 app/vendor-dashboard/clients/[eventId]/_pages/the-payment-page-reads-like-the-budget.test.ts
  */
+import { manilaDay } from '@/lib/manila-clock';
 import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -47,15 +48,6 @@ import type { ClientRefundView } from '../_components/client-refunds';
 import { refundedTotalPhp } from '@/lib/client-refunds';
 import type { PickedPageProps } from './context';
 
-function fmtShortDate(iso: string | null): string {
-  if (!iso) return '';
-  return new Date(iso).toLocaleDateString('en-PH', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
 /** "Oct 3" — the Manila day the couple logged it (the money fold's own words). */
 function loggedDay(iso: string): string {
   const d = new Date(iso);
@@ -67,7 +59,7 @@ export function ReservationLine({ acknowledgedAt }: { acknowledgedAt: string | n
   if (!acknowledgedAt) return null;
   return (
     <p className="mt-2 text-xs text-ink/70">
-      Protected by your reservation policy · acknowledged {fmtShortDate(acknowledgedAt)}.
+      Protected by your reservation policy · acknowledged {manilaDay(acknowledgedAt)}.
     </p>
   );
 }

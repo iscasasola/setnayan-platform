@@ -58,11 +58,11 @@ test('1a · the folded row says the plan in one line, and a new logged payment o
   assert.equal(planShortDate('2026-11-15'), 'Nov 15');
   assert.equal(planFoldLine(computePlanRollup(STEPS), false, true, '2026-11-01'), '₱0 of ₱8,750 · next ₱1,750 Nov 15');
   const pending = [step(1, 'First payment', 1750, '2026-11-15', 'pending'), STEPS[1]!];
-  assert.equal(planFoldLine(computePlanRollup(pending), false, true, '2026-11-01'), '₱0 of ₱8,750 · ₱1,750 to confirm');
+  assert.equal(planFoldLine(computePlanRollup(pending), false, true, '2026-11-01'), '₱1,750 to confirm · ₱0 of ₱8,750');
   assert.equal(planFoldLine(computePlanRollup(STEPS), true, true, '2026-11-01'), 'cleared · nothing outstanding');
   // Every line of the plan is paid and another payment waits for an answer: never "all confirmed".
   const done = { ...computePlanRollup(STEPS), received: 8750, pending: 0, next: null };
-  assert.equal(planFoldLine(done, false, true, '2026-11-01', 5000), '₱8,750 of ₱8,750 · ₱5,000 to confirm');
+  assert.equal(planFoldLine(done, false, true, '2026-11-01', 5000), '₱5,000 to confirm · ₱8,750 of ₱8,750');
   assert.equal(planFoldLine(done, false, true, '2026-11-01'), '₱8,750 of ₱8,750 · all confirmed');
   assert.equal(planFoldLine(computePlanRollup([]), false, false, '2026-11-01'), 'no payment schedule');
   // ⏰ A past due date is overdue, not "next" (owner screenshot 17 Nov); the due day itself is still "next"; unknown today

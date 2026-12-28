@@ -38,9 +38,10 @@ export function planFoldLine(rollup: PlanRollup, cleared: boolean, hasSteps: boo
   if (cleared) return 'cleared · nothing outstanding';
   if (!hasSteps || rollup.total <= 0) return 'no payment schedule';
   const head = `${peso(rollup.received)} of ${peso(rollup.total)}`;
-  if (rollup.pending > 0) return `${head} · ${peso(rollup.pending)} to confirm`;
+  // What waits for an answer stands first: at 360 px the end of the row is cut off.
+  if (rollup.pending > 0) return `${peso(rollup.pending)} to confirm · ${head}`;
   // A payment logged beside the plan (every line of it is paid) still waits for an answer: never "all confirmed".
-  if (waitingPhp > 0) return `${head} · ${peso(waitingPhp)} to confirm`;
+  if (waitingPhp > 0) return `${peso(waitingPhp)} to confirm · ${head}`;
   const next = planNextWords(rollup, todayIso);
   return next ? `${head} · ${next}` : `${head} · all confirmed`;
 }

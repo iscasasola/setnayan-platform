@@ -112,7 +112,9 @@ function moneyBox(i: StripInputs): StripBox {
       ? next.check
         ? { text: `${i.peso(i.paid.waitingPhp || next.amountPhp)} to confirm`, tone: 'needs' as const }
         : { text: `${i.peso(next.amountPhp)} · ${next.dueText ?? 'to collect'}`, tone: next.late ? ('danger' as const) : ('quiet' as const) }
-      : null;
+      : i.paid.waitingPhp
+        ? { text: `${i.peso(i.paid.waitingPhp)} to confirm`, tone: 'needs' as const }
+        : null;
     // 🛑 Never a bar, and never "of ₱0", when no amount was ever agreed — nothing owed is not everything paid.
     if (agreedPhp === null || agreedPhp <= 0) return { key: 'money', label: 'Paid', value: `${i.peso(paidPhp)} received`, tone: 'plain', sub, door: 'payments', failed: false };
     const all = paidPhp >= agreedPhp;

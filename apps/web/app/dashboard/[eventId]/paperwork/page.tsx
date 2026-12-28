@@ -87,6 +87,7 @@ export default async function PaperworkPage({ params }: Props) {
         event_id: string;
         display_name: string;
         event_date: string | null;
+        event_date_precision: string | null;
         ceremony_type: string | null;
         secondary_ceremony_type: string | null;
         event_type: string | null;

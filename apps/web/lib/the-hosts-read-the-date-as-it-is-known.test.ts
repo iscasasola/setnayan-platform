@@ -68,3 +68,16 @@ test('the pages ask the one place', () => {
   assert.doesNotMatch(read(`${D}/page.tsx`), /eventDate=\{event\.event_date/, 'Home starts something from the stored day');
   for (const f of ['seating/print/route.ts', 'seating/caterer/route.ts']) assert.doesNotMatch(read(`${D}/${f}`), /new Date\(event\.event_date/, f);
 });
+
+test('"reply by" is suggested from a chosen day only', () => {
+  const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
+  const D = 'app/dashboard/[eventId]';
+  let asked = 0;
+  for (const f of ['launch/page.tsx', 'guests/invite/_components/invite-panel.tsx', 'details/_components/record-editor.tsx']) {
+    for (const m of read(`${D}/${f}`).matchAll(/resolveReplyBy\(\{[^}]*?eventDate: (\w+)/g)) {
+      asked += 1;
+      assert.equal(m[1], 'knownEventDay', f);
+    }
+  }
+  assert.equal(asked, 6);
+});

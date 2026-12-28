@@ -79,7 +79,7 @@ const ZERO = /CHANGE_BELOW_ZERO/;
 before(async () => {
   db = (await createReplayedDb()).db;
   await db.exec('BEGIN');
-  for (const who of ['host', 'helper', 'supplier', 'stranger'])
+  for (const who of ['host', 'helper', 'guest', 'supplier', 'stranger'])
     uid[who] = (await one<string>(`INSERT INTO auth.users (email, email_confirmed_at) VALUES ($1, now()) RETURNING id AS v`, [`${who}@change-floor.test`]))!;
   id.shop = (await one<string>(
     `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services, verification_state, last_verified_at, public_visibility)
@@ -90,7 +90,7 @@ before(async () => {
     `INSERT INTO public.events (display_name, event_type, event_date, event_date_precision)
      VALUES ('Floor', 'birthday', (now() AT TIME ZONE 'Asia/Manila')::date + 60, 'day') RETURNING event_id AS v`,
   ))!;
-  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple'), ($1, $3, 'coordinator')`, [id.event, uid.host, uid.helper]);
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1, $2, 'couple'), ($1, $3, 'coordinator'), ($1, $4, 'guest')`, [id.event, uid.host, uid.helper, uid.guest]);
   await db.query(
     `INSERT INTO public.event_moderators (event_id, user_id, role_subtype, accepted_at, permissions_json) VALUES ($1, $2, 'wedding_planner_external', now(), '{"areas":{"vendors":"edit"}}'::jsonb)`,
     [id.event, uid.helper],
@@ -182,13 +182,14 @@ scene('with no booked total nothing is agreed yet: lines the hosts keep for them
   assert.match(await askFor('host', -1), ZERO);
 });
 
-scene('the reader: the hosts and the shop read the numbers; a masked helper and a stranger read nothing', async () => {
+scene('the reader: the hosts and the shop read the numbers; a masked helper, a guest with an account and a stranger read nothing', async () => {
   await pay();
   const read = (who: string) => as(who, `SELECT public.lowest_total_after_a_change($1) AS v`, [id.booking]);
   const all = { agreed_centavos: 3_600_000, lowest_centavos: 3_600_000, is_paid: true };
   assert.deepEqual(await read('host'), all);
   assert.deepEqual(await read('supplier'), all);
   assert.equal(await read('helper'), null);
+  assert.equal(await read('guest'), null);
   assert.equal(await read('stranger'), null);
   assert.match(String(await as('host', `SELECT agreed_centavos AS v FROM public.change_floor_of($1)`, [id.booking])), /permission denied/);
   // Either side of the floor a stranger gets the same answer.

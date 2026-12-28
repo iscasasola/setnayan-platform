@@ -20,6 +20,7 @@
  * later of the two means the selfie never outlives a camera and never dies while
  * a camera can still shoot a photo it could have found.
  */
+import { lastPossibleEventDay } from '@/lib/event-date-words';
 import { manilaCaptureCloseIso, manilaEndOfDayIso } from '@/lib/papic-window';
 import { eventLastDay } from '@/lib/face-data-retention-core';
 
@@ -33,10 +34,12 @@ import { eventLastDay } from '@/lib/face-data-retention-core';
  */
 export function papicCloseMs(input: {
   eventDate: string | null | undefined;
+  /** `events.event_date_precision` — a month or a year closes after its last day: never early, never kept for good. */
+  eventDatePrecision: string | null | undefined;
   eventEndDate: string | null | undefined;
   windowEnd?: string | null | undefined;
 }): number | null {
-  const lastDay = eventLastDay(input.eventDate, input.eventEndDate);
+  const lastDay = eventLastDay(lastPossibleEventDay(input.eventDate, input.eventDatePrecision), input.eventEndDate);
   const dayClose = lastDay ? Date.parse(manilaCaptureCloseIso(lastDay)) : NaN;
   const stored = input.windowEnd ? Date.parse(String(input.windowEnd)) : NaN;
   const candidates = [dayClose, stored].filter((n) => Number.isFinite(n));
@@ -66,7 +69,7 @@ export function faceRescanWindowOpen(
   input: Parameters<typeof papicCloseMs>[0],
   nowMs: number = Date.now(),
 ): boolean {
-  const lastDay = eventLastDay(input.eventDate, input.eventEndDate);
+  const lastDay = eventLastDay(lastPossibleEventDay(input.eventDate, input.eventDatePrecision), input.eventEndDate);
   if (!lastDay || !Number.isFinite(nowMs)) return false;
   const endedMs = Date.parse(manilaEndOfDayIso(lastDay));
   if (!Number.isFinite(endedMs) || nowMs <= endedMs) return false;

@@ -1,3 +1,4 @@
+import { lastPossibleEventDay } from '@/lib/event-date-words';
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { runClaimedJob, WEEKLY_GAP_MS } from '@/lib/periodic-jobs';
@@ -123,7 +124,7 @@ type EnrollmentRow = {
   event_id: string;
   guest_id: string;
   asset_url: string | null;
-  events: { event_date: string | null; event_end_date: string | null } | null;
+  events: { event_date: string | null; event_date_precision: string | null; event_end_date: string | null } | null;
 };
 
 /**
@@ -145,7 +146,7 @@ async function readCandidates(
   try {
     const { data, error } = await admin
       .from('guest_face_enrollments')
-      .select('id, event_id, guest_id, asset_url, events!inner(event_date, event_end_date)')
+      .select('id, event_id, guest_id, asset_url, events!inner(event_date, event_date_precision, event_end_date)')
       .order('id', { ascending: true })
       .limit(limit);
     if (error) return { rows: [], error: error.message };
@@ -193,7 +194,8 @@ export async function runFaceDataRetention(
       if (row.asset_url) survivingRefs.add(row.asset_url);
       continue;
     }
-    const past = faceDataIsPastRetention(dates.event_date, dates.event_end_date, nowMs);
+    // 📅 A month or a year is counted from its last day: never early, never kept for good.
+    const past = faceDataIsPastRetention(lastPossibleEventDay(dates.event_date, dates.event_date_precision), dates.event_end_date, nowMs);
     if (!past) {
       if (row.asset_url) survivingRefs.add(row.asset_url);
       continue;

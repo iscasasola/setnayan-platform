@@ -170,6 +170,22 @@ test('3 · editors get the controls; a view-only reader gets none of them', () =
   assert.match(view, /disabled=""[^>]*aria-label="Shown to guests|aria-label="Shown to guests[^>]*disabled=""/);
 });
 
+test('3b · a helper who may change the day gets the controls, hides a moment, and never shows one to guests', () => {
+  const helper = render('helper');
+  assert.match(helper, /aria-label="Add moment"/);
+  assert.match(helper, /aria-label="Shift the day \(running late\)"/);
+  assert.match(helper, /<button(?![^>]*disabled="")[^>]*aria-label="Shown to guests — tap to hide"/);
+  assert.match(helper, /<button(?=[^>]*disabled="")[^>]*aria-label="Hidden from guests — the hosts show it"/);
+  assert.doesNotMatch(helper, /Hidden from guests — tap to show/);
+});
+
+test('3c · the page: Edit on the Schedule is a helper’s Edit, and Start / End is drawn by the question the press asks', () => {
+  const page = read('page.tsx');
+  assert.match(page, /const dayRole: DayRole = authority\.canSend\s*\? authority\.role === 'couple'\s*\? 'host'\s*: 'coordinator'\s*: viewerAreaLevel\(viewer, 'schedule'\) === 'edit'\s*\? 'helper'\s*: 'view';/);
+  assert.match(page, /const canAdvanceRunOfShow =\s*authority\.canSend \|\| \(await mayAdvance\(/);
+  assert.match(page, /mayInvite: dayMayShowGuests\(dayRole\)/);
+});
+
 test('4 · a supplier request is drawn as a ghost where they asked', () => {
   const html = render('host', [REQUEST]);
   assert.match(html, /Casa Catering proposes · Cake cutting/);
@@ -350,4 +366,22 @@ test('10 · the schedule lab drives the real rail and is dev-only', () => {
   const client = readWeb('app/dev/schedule-lab/schedule-lab-client.tsx');
   assert.match(client, /from '@\/app\/dashboard\/\[eventId\]\/schedule\/_components\/day-rail'/);
   assert.doesNotMatch(client, /@\/lib\/supabase|createClient/, 'the lab opens no database');
+});
+
+test('3d · a template loaded by a helper starts hidden from guests, as a moment they add does', () => {
+  const load = read('actions.ts').split('export async function loadScheduleTemplate')[1]!;
+  assert.match(load, /const shown = await mayShowToGuests\(supabase, user\.id, eventId\);/);
+  assert.equal((load.match(/\.\.\.forGuests\(row\)/g) ?? []).length, 3, 'the ceremony’s moments, their parts, and a plain template');
+  assert.doesNotMatch(load, /\{ \.\.\.row, event_id/);
+});
+
+test('3e · a helper never opens a shown moment to Everyone, and leaves a skip to the hosts and the coordinator', () => {
+  const save = read('actions.ts').split('export async function updateScheduleBlock')[1]!;
+  assert.match(save, /if \(audience === null && !\(await mayShowToGuests\(supabase, user\.id, eventId\)\)\) \{/);
+  assert.match(save, /row\.audience !== null && isOnTheGuestsSchedule\(\{ \.\.\.row, audience: null \}\)\) throw new Error\(ONLY_HOSTS_SHOW_GUESTS\)/);
+  assert.match(read('_components/moment-inspector.tsx'), /filter\(\(o\) => o\.key !== 'everyone' \|\| mayShow \|\| audience === 'everyone' \|\| !m\.is_public \|\| m\.staged\)/);
+  const sheets = read('_components/day-sheets.tsx');
+  assert.match(sheets, /approvableTogether\(mayRun \? requests : requests\.filter\(\(r\) => r\.kind !== 'skip'\)\)/);
+  assert.match(sheets, /r\.kind === 'skip' && !mayRun \?/);
+  assert.match(read('page.tsx'), /s\.kind === 'skip' && !mayRun \?/);
 });

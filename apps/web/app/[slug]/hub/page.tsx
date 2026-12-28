@@ -107,7 +107,7 @@ export default async function EventHubPage({ params, searchParams }: Props) {
   const pageStage: LifecyclePhase = solemnAdjustedPhase(
     phaseOverride ??
       pinnedPhase ??
-      getLifecyclePhase(event.event_date, venueTz, event.event_end_date ?? null, undefined, (event as { std_invitation_launch_date?: string | null }).std_invitation_launch_date ?? null),
+      getLifecyclePhase(event.event_date, venueTz, event.event_end_date ?? null, undefined, (event as { std_invitation_launch_date?: string | null }).std_invitation_launch_date ?? null, null, (event as { event_date_precision?: string | null }).event_date_precision),
     eventTypeProfile.terminology.register === 'solemn',
   );
 

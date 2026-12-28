@@ -17,6 +17,7 @@ import { routes } from '@/lib/routes';
 import { COUNTDOWN_PHOTOS_ASKED, COUNTDOWN_SECONDS } from '@/lib/countdown-video';
 import { CountdownMaker } from './_components/countdown-maker';
 import { CountdownStill } from './_components/countdown-still';
+import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 export const metadata = { title: 'Countdown Video · Memories' };
 export const dynamic = 'force-dynamic';
@@ -58,9 +59,9 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
   // The ONE Get more credits, as Memories offers it: Apple's sheet in the app, Event services on the web, none in an
   // app build without Apple's shop (no web checkout there).
   const buy = iap.iap ? (
-    <IapPapicSheet eventId={eventId} left={upload.pot} label="Get more credits" />
+    <BuyDoor instead={<p className="text-sn-sm text-ink/70">The hosts can add more credits.</p>}><IapPapicSheet eventId={eventId} left={upload.pot} label="Get more credits" /></BuyDoor>
   ) : iap.storeShell ? null : (
-    <ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} />
+    <BuyDoor instead={<p className="text-sn-sm text-ink/70">The hosts can add more credits.</p>}><ActionButton tone="brand" icon={<Plus aria-hidden strokeWidth={1.9} />} label="Get more credits" href={routes.dashboard.eventServices(eventId, 'photos')} /></BuyDoor>
   );
 
   return (
@@ -100,7 +101,9 @@ export default async function CountdownVideoPage({ params }: { params: Promise<{
                 : 'Couldn’t read the price'}
           </p>
           <div>
-            <ActionButton tone="brand" icon={<Gem aria-hidden />} label={`Get ${PLAN_NAME.ultra}`} href={planScreenHref(eventId, 'ultra')} data-countdown-get-ultra="" />
+            <BuyDoor instead={<p className="text-sn-sm text-ink/70">The hosts can choose a plan for this event.</p>}>
+              <ActionButton tone="brand" icon={<Gem aria-hidden />} label={`Get ${PLAN_NAME.ultra}`} href={planScreenHref(eventId, 'ultra')} data-countdown-get-ultra="" />
+            </BuyDoor>
           </div>
         </div>
       ) : read.window.state === 'no-date' ? (

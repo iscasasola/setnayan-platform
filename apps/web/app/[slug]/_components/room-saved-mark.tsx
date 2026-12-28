@@ -1,3 +1,4 @@
+import { knownEventDay } from '@/lib/event-date-words';
 import { HubSavedMark } from '@/app/_components/offline-ready/hub-saved-mark';
 import { OfflineViewerScript } from '@/app/_components/offline-ready/offline-viewer-script';
 import { CopySeal } from '@/app/_components/offline-ready/copy-seal';
@@ -35,7 +36,7 @@ export async function RoomSavedMark({ slug }: { slug: string }) {
       <HubSavedMark
         viewer={viewer}
         base={base}
-        eventDate={event.event_date ?? null}
+        eventDate={knownEventDay(event.event_date, event.event_date_precision)}
         eventEndDate={(event as { event_end_date?: string | null }).event_end_date ?? null}
       />
     </>

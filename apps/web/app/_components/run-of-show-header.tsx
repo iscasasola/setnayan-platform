@@ -308,10 +308,10 @@ export function RunOfShowHeader({
           steps: ['Advancing the timeline'],
           hint: 'Saving',
         });
-        // `ok` is the only status that moved the timeline. Anything else has to
-        // say something — and a refusal carries its own sentence, so prefer it
+        // `ok` ended this part and `started` started the first one; `already` was moved by somebody else, and the re-read
+        // below shows it. Anything else has to say something — and a refusal carries its own sentence, so prefer it
         // over a generic one.
-        if (result && result.status !== 'ok') {
+        if (result && !['ok', 'started', 'already'].includes(result.status)) {
           setNotice(result.message ?? 'That didn’t go through. Please try again.');
         }
       } catch {

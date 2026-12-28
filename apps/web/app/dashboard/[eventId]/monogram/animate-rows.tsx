@@ -8,6 +8,7 @@ import {
 } from '@/lib/monogram-studio-shared';
 import { commitMonogram } from './commit-actions';
 import { currentMark, playOnMark } from './mark-bench';
+import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 /**
  * <AnimateRows> — rows 3 and 4 of the Monogram Maker, as the owner drew them
@@ -56,7 +57,7 @@ export function AnimateRows({
   initialTiming,
   owned,
   includedNote = null,
-  unlockHref,
+  unlockHref: unlockDoor,
   unlock,
 }: {
   eventId: string;
@@ -76,6 +77,9 @@ export function AnimateRows({
   /** The owned / under-review confirmation, rendered by the page. */
   unlock?: React.ReactNode;
 }) {
+  // Only a host orders: anybody else keeps the free button and gets no door to buy.
+  const isHost = useIsHost();
+  const unlockHref = isHost ? unlockDoor : null;
   const [kind, setKind] = useState<StudioAnimKind>(initialKind);
   const [timing, setTiming] = useState(initialTiming);
   const [tuneOpen, setTuneOpen] = useState(false);

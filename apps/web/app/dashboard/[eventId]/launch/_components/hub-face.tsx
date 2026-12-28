@@ -14,6 +14,7 @@ import { PRINTS_PAGE_LABEL } from '@/lib/prints-page-href';
 import { PRINTS_HOME_LINE } from '@/lib/prints-page';
 import { MAKER_PREVIEW_EVENT } from './maker-context';
 import { StudioQrActions } from './studio-tools';
+import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 /**
  * 🏠 THE HUB'S FACE — VIEW · SHARE · TOOLS (owner 1 Dec 2026, DECISION_LOG "OWNER — SIMPLER EVENT DASHBOARD DRAWING
@@ -239,7 +240,7 @@ export function HubToolsSheet({ tools }: { tools: HubToolsInput }) {
               ),
             )}
             {tools.gifts ? <ToolTile icon={Gift} name="E-Gifts" line={tools.gifts.line} onPress={go(tools.gifts.open)} mark={{ 'data-hub-tool': 'gifts' }} /> : null}
-            {tools.eventServicesHref ? <ToolTile icon={Gem} name="Event services" href={tools.eventServicesHref} mark={{ 'data-hub-tool': 'event-services' }} /> : null}
+            {tools.eventServicesHref ? <BuyDoor><ToolTile icon={Gem} name="Event services" href={tools.eventServicesHref} mark={{ 'data-hub-tool': 'event-services' }} /></BuyDoor> : null}
           </div>
           {tools.services === 'pending' ? (
             <p role="status" className="pt-3 text-sn-sm text-ink/55" data-hub-tools-services="pending">

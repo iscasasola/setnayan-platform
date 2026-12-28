@@ -92,6 +92,7 @@ export async function readHomeHubCard(supabase: SupabaseClient, eventId: string)
   const stage = resolveHubStage({
     measured: true,
     eventDate: event.event_date ?? null,
+    datePrecision: event.event_date_precision ?? null,
     eventEndDate: event.event_end_date ?? null,
     clearedAt: event.cleared_at ?? null,
     venueTz: venueTimezone(event),

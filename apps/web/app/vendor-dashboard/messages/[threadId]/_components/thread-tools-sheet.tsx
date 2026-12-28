@@ -47,6 +47,7 @@ import {
 } from '@/lib/vendor-thread-tools';
 import { VENDOR_THREAD_TOOLS } from '@/lib/vendor-thread-tools';
 import { coupleThreadTools } from '@/lib/chat-box-tools';
+import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { NEGOTIATE_GROUP, PLUS_ROW_PAGE, PLUS_ROW_SECTION, PLUS_SECTION_WORD, PLUS_TRAY_UNVERIFIED, PLUS_TRAY_UNVERIFIED_CTA, PLUS_TRAY_VERIFY_HREF, PLUS_TRAY_WORD, hostPlusRows, sheetSlashRows, supplierPlusRows, type PlusGroup, type PlusRow, type PlusSection, type PlusTrayGroup } from '@/lib/chat-plus';
 import { raiseDeal } from '@/lib/chat-kind-store';
 import { PLUS_DRAFT_ANCHOR, jumpTo, patchPlus, usePlus } from '@/lib/chat-plus-store';
@@ -1159,20 +1160,18 @@ export function ThreadToolsSheet({
 
 /**
  * THE HOST'S (+) — in the same order as the supplier's (11 Nov): Decision · Log a payment · Meeting · Camera · Photos &
- * files · Report a problem (last). A coordinator with another supplier drops Log a payment (`canLogPayment` false).
+ * files · Report a problem (last). Only a host logs a payment (`useIsHost`): the database takes one from nobody else.
  */
 export function CoupleThreadToolsSheet({
   dealReveal = null,
   eventId,
   threadId,
-  canLogPayment = true,
   booked = false,
   moneyHidden = false,
 }: {
   dealReveal?: readonly string[] | null;
   eventId: string;
   threadId?: string;
-  canLogPayment?: boolean;
   /** 🔒 CHAT-19: booked at the accepted quote — "Counter with a price" is drawn shut with its reason (`hostPlusRows`). */
   booked?: boolean;
   /** 🔒 This reader's amounts are withheld — the price rows are drawn shut with their reason. */
@@ -1182,6 +1181,7 @@ export function CoupleThreadToolsSheet({
   // rows say so: no deal row ⇒ the Meeting card is SHUT with its reason, never hidden and never a dead Send.
   const meetingOpen = coupleThreadTools(dealReveal).some((t) => t.key === 'deal-or-meeting');
   const { pollOpen } = usePlus(threadId ?? '');
+  const canLogPayment = useIsHost();
   // ＋ FINAL: Log a payment waits for booking like the supplier's booking tools (`AFTER_BOOKING`).
   const rows = plusSheetRows(hostPlusRows({ canLogPayment, pollOpen, booked, moneyHidden }), 'couple', eventId, booked).map((r) =>
     r.key === 'meeting' && !meetingOpen ? { ...r, shut: { reason: 'Not open on this chat yet' } } : r,

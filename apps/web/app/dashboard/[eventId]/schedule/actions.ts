@@ -1,6 +1,6 @@
 'use server';
 
-import { scheduleAudienceForWrite } from '@/lib/schedule-audience';
+import { isOnTheGuestsSchedule, scheduleAudienceForWrite } from '@/lib/schedule-audience';
 import { revalidatePath } from 'next/cache';
 import { makerQuietWrite } from '@/lib/maker-live-preview';
 import { fromDatetimeLocalValue } from '@/lib/schedule-datetime-local';
@@ -512,6 +512,19 @@ export async function updateScheduleBlock(formData: FormData) {
     const audience = scheduleAudienceForWrite(audienceRaw);
     if (audience === undefined) throw new Error('Invalid audience');
     patch.audience = audience;
+    // 👁 A moment that is shown, but only for some, opened up to Everyone: that shows it to guests, so it is the hosts'
+    // and the coordinator's too. Making it for fewer people, or any choice on a hidden moment, is anyone's who may edit.
+    if (audience === null && !(await mayShowToGuests(supabase, user.id, eventId))) {
+      const { data: was, error: wasError } = await supabase
+        .from('event_schedule_blocks')
+        .select('is_public, visibility, audience')
+        .eq('block_id', blockId)
+        .eq('event_id', eventId)
+        .maybeSingle();
+      if (wasError) throw new Error('Couldn’t check who sees this moment, so nothing was saved. Try again.');
+      const row = was as { is_public: boolean; visibility: string | null; audience: string | null } | null;
+      if (row && row.audience !== null && isOnTheGuestsSchedule({ ...row, audience: null })) throw new Error(ONLY_HOSTS_SHOW_GUESTS);
+    }
   }
 
   // The Schedule rail's inspector changes a moment's phase in place (Schedule
@@ -1246,13 +1259,16 @@ export async function loadScheduleTemplate(formData: FormData) {
   }
 
   const eventDate = (ev?.event_date as string | null | undefined) ?? null;
+  // 👁 A template's moments follow the rule of one added by hand: only the hosts and the coordinator show them to guests.
+  const shown = await mayShowToGuests(supabase, user.id, eventId);
+  const forGuests = <T extends { is_public: boolean }>(row: T): T => ({ ...row, is_public: row.is_public && shown });
   if (template.id === FAITH_TEMPLATE_ID) {
     // ⛪ The ceremony's own day: `buildScheduleSeed`'s two passes — the
     // top-level blocks, then each one's parts under the ids just returned.
     const seed = buildScheduleSeed((rites.ceremony_type as SeedCeremonyType | null) ?? null, eventDate, rites);
     const { data: parents, error: parentErr } = await supabase
       .from('event_schedule_blocks')
-      .insert(seed.topLevel.map(({ key: _key, ...row }) => ({ ...row, event_id: eventId, parent_block_id: null })))
+      .insert(seed.topLevel.map(({ key: _key, ...row }) => ({ ...forGuests(row), event_id: eventId, parent_block_id: null })))
       .select('block_id, sort_order');
     if (parentErr) throw new Error(parentErr.message);
     const idOf = (key: string) => {
@@ -1263,7 +1279,7 @@ export async function loadScheduleTemplate(formData: FormData) {
       .buildChildren({ ceremony: idOf('ceremony') ?? '', reception: idOf('reception') ?? '' })
       .flatMap(({ parent_key, ...row }) => {
         const parent = idOf(parent_key);
-        return parent ? [{ ...row, event_id: eventId, parent_block_id: parent }] : [];
+        return parent ? [{ ...forGuests(row), event_id: eventId, parent_block_id: parent }] : [];
       });
     if (children.length > 0) {
       const { error: childErr } = await supabase.from('event_schedule_blocks').insert(children);
@@ -1277,7 +1293,7 @@ export async function loadScheduleTemplate(formData: FormData) {
   const rows = buildTemplateInsertRows(
     template,
     eventDate,
-  ).map((row) => ({ ...row, event_id: eventId }));
+  ).map((row) => ({ ...forGuests(row), event_id: eventId }));
 
   const { error } = await supabase.from('event_schedule_blocks').insert(rows);
   if (error) throw new Error(error.message);

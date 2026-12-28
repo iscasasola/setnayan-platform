@@ -113,7 +113,7 @@ test('the to-do list asks the ONE lifecycle resolver, not a date comparison of i
   // ⏱ The one clock (owner ruling, 10 Nov 2026): `eventClockNow(eventRow)` asks `getMenuLifecyclePhase` with the
   // venue's zone and the row's LAST day (`event_end_date` is in the row it is handed).
   assert.match(page, /const clock = eventClockNow\(eventRow \?\? \{ event_date: null \}\);/, 'one resolver decides "did this happen", app-wide');
-  assert.match(page, /\.select\('event_id, event_date, event_end_date,/, 'a celebration spanning days is over after its LAST day');
+  assert.match(page, /\.select\('event_id, event_date, event_date_precision, event_end_date,/, 'a celebration spanning days is over after its LAST day');
   assert.match(page, /eventIsOver=\{\s*clock\.menu === 'after'/, 'and the answer must reach the list');
 });
 

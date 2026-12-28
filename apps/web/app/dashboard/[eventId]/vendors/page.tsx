@@ -201,6 +201,7 @@ import { BOOKED_SCHEDULE_PART, YOUR_TEAM_BUDGET_PART, budgetPageHref, schedulePa
 import { openDashboardEventRow } from '@/lib/event-row-once';
 import { formatPhp } from '@/lib/php';
 import { formatCount } from '@/lib/format-number';
+import { BuyDoor } from '@/app/dashboard/[eventId]/_components/closed-controls';
 
 // The browser tab says what the screen says ("supplier", never "vendor", in UI).
 export const metadata = { title: 'Suppliers' };
@@ -1513,6 +1514,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
   // when there is an offer to make.
   const saiOffered = aiOffer && setnayanAiOffered(await readEventNeedsFor(supabase, eventId, 'VendorsPage'));
   const aiOfferBanner = saiOffered ? (
+    <BuyDoor>
     <Link
       href={routes.dashboard.eventServices(eventId, 'ai')}
       className="mb-4 mt-4 block rounded-xl border border-mulberry/25 bg-mulberry/5 px-4 py-3 transition-colors hover:bg-mulberry/10"
@@ -1527,6 +1529,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         Unlock ›
       </span>
     </Link>
+    </BuyDoor>
   ) : null;
   // ── The deposit, per LOCKED supplier (S19, 2026-09-18) ──────────────────
   // Owner, on the booking run: after Lock the card read "Locked in ✓" and gave

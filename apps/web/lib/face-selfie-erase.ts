@@ -283,7 +283,7 @@ export async function runPapicCloseSelfieErase(
   const untilMs = Date.now() + (opts.budgetMs ?? SWEEP_BUDGET_MS);
   const nowMs = opts.nowMs ?? Date.now();
   const admin = createAdminClient();
-  const clock = 'events!inner(event_date, event_end_date, papic_window_end, face_tagging_declined_by_couple)';
+  const clock = 'events!inner(event_date, event_date_precision, event_end_date, papic_window_end, face_tagging_declined_by_couple)';
   const [enr, avatars] = await Promise.all([
     toTheEnd('from:guest_face_enrollments.select(clock)', (from, to) =>
       admin.from('guest_face_enrollments').select(`event_id, guest_id, ${clock}`, { count: 'exact' }).order('id', { ascending: true }).range(from, to),
@@ -296,14 +296,14 @@ export async function runPapicCloseSelfieErase(
   type Row = {
     event_id: string | null;
     guest_id: string | null;
-    events: { event_date: string | null; event_end_date: string | null; papic_window_end: string | null; face_tagging_declined_by_couple: boolean | null } | null;
+    events: { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; papic_window_end: string | null; face_tagging_declined_by_couple: boolean | null } | null;
   };
   const due = new Map<string, Seat>();
   const switchedOff = new Set<string>();
   for (const r of [...enr.rows, ...avatars.rows] as Row[]) {
     if (!r.event_id || !r.guest_id || !r.events) continue;
     const closed = papicHasClosed(
-      { eventDate: r.events.event_date, eventEndDate: r.events.event_end_date, windowEnd: r.events.papic_window_end },
+      { eventDate: r.events.event_date, eventDatePrecision: r.events.event_date_precision, eventEndDate: r.events.event_end_date, windowEnd: r.events.papic_window_end },
       nowMs,
     );
     if (closed) due.set(`${r.event_id}:${r.guest_id}`, { eventId: r.event_id, guestId: r.guest_id });

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import type { DelegateArea } from '@/lib/delegate-areas';
-import { limitedHelperAreaRefusal, supplierProposesRefusal } from '@/lib/limited-helper-gate';
+import { ONLY_HOSTS_WRITE_FIRST, limitedHelperAreaRefusal, supplierProposesRefusal } from '@/lib/limited-helper-gate';
 
 /**
  * closed-controls.tsx — a control the server would refuse is not drawn ready to press.
@@ -30,6 +30,11 @@ export function useIsHost(): boolean {
   return useContext(Host);
 }
 
+/** Why the first message to a supplier is closed to this reader, or null: it goes out in the hosts' name. */
+export function useFirstMessageClosed(): string | null {
+  return useContext(Host) ? null : ONLY_HOSTS_WRITE_FIRST;
+}
+
 /** Why this part's controls are closed to the seat, in the words the server refuses with; null = open. A null part is
  *  one no seat is given by itself (the paperwork). */
 export function closedReason(seat: SeatMayChange, area: DelegateArea | null): string | null {
@@ -40,6 +45,11 @@ export function closedReason(seat: SeatMayChange, area: DelegateArea | null): st
 
 export function useClosedReason(area: DelegateArea | null): string | null {
   return closedReason(useContext(Seat), area);
+}
+
+/** A door to a page that is one single press: drawn only for a seat whose press is taken. */
+export function DoorWhenOpen({ area, children }: { area: DelegateArea | null; children: ReactNode }) {
+  return useClosedReason(area) ? null : children;
 }
 
 /** The part's controls: as they are, or switched off as a group. `say` puts the reason above them (once per page). */
@@ -58,4 +68,12 @@ export function PartControls({ area, say = false, className = '', children }: { 
       </fieldset>
     </div>
   );
+}
+
+/**
+ * A door to buy for the event. Only a host orders and pays (`coordinatorMoneyScopeAllowed`, asked by every order), so the
+ * button is not drawn for a coordinator or a helper. `instead` = what stands there for them, where a gap would say nothing.
+ */
+export function BuyDoor({ instead = null, children }: { instead?: ReactNode; children: ReactNode }) {
+  return <>{useIsHost() ? children : instead}</>;
 }

@@ -349,7 +349,7 @@ test('3 · the Papic card reads the gate once, and every web-only offer on it as
   // The card's Add more: Apple's sheet where Apple sells, none in the bare store shell, the web's sheet elsewhere.
   // (The bare store shell never reaches the branch: the card is not drawn there — the line below.)
   // 🛒 2026-11-23: the web's Add more is a door to Event services (photo sizes open), never a web checkout in the app.
-  assert.match(src, /const cardBuy = iap\.iap \? \(\s*<IapPapicSheet\b[\s\S]{0,120}?\) : \([\s\S]{0,200}?<ActionButton\b[\s\S]{0,160}?routes\.dashboard\.eventServices\(eventId, 'photos'\)/, 'the card’s Add more is not Apple’s sheet in the app');
+  assert.match(src, /const cardBuy = iap\.iap \? \(\s*(?:<BuyDoor>)?<IapPapicSheet\b[\s\S]{0,120}?\) : \([\s\S]{0,200}?<ActionButton\b[\s\S]{0,160}?routes\.dashboard\.eventServices\(eventId, 'photos'\)/, 'the card’s Add more is not Apple’s sheet in the app');
   // The card is drawn in the app only where Apple sells (the page opened only there, `IAP_OPENED_ROUTE`) — the couple's.
   assert.match(src, /const papicCardShown = !iap\.storeShell \|\| iap\.iap;/, 'the card reaches the bare store shell');
   assert.match(src, /const host = membershipRes\.data\?\.member_type === 'couple';/, 'the card is no longer the couple’s');

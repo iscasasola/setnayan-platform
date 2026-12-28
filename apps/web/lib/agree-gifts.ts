@@ -60,7 +60,17 @@ export type AgreeGiftBasis = {
   billCentavos?: number;
   /** False inside the iPhone app (store shell): nothing is sold there, so no "Buy" word or store door is drawn. */
   canBuy?: boolean;
+  /** The reader may not buy for the shop: a Shop Manager adds the gift, and the picker says so. */
+  managerBuys?: boolean;
 };
+
+/** Who adds a gift, said to somebody on the team who may not buy one. */
+export const MANAGER_ADDS_THE_GIFT = 'Ask the shop’s owner or a Shop Manager to add one.';
+
+/** The picker's facts for the person reading: only a Shop Manager buys for the shop, so nobody else gets a buy door. */
+export function agreeGiftBasisFor<B extends AgreeGiftBasis | null>(basis: B, mayBuy: boolean): B {
+  return basis && !mayBuy ? { ...basis, canBuy: false, managerBuys: true } : basis;
+}
 
 /** The limit for one booking: `limitPct`% of its fee, FLOORED — the SQL door's own arithmetic. */
 export function agreeGiftLimitCentavos(feeCentavos: number, limitPct: number): number {

@@ -1,4 +1,5 @@
 import { eventDelegateGrantOnce } from '@/lib/event-delegate-once';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -51,10 +52,10 @@ export async function fetchEventViewer(
     // rather than after them — it is the same round trip, and a delegate whose
     // window has closed must not be resolved as a delegate at all.
     // From the dashboard's one read of the row, when this render opened it (lib/event-row-once.ts).
-    eventRowOnce(supabase, eventId, 'event_date, event_end_date, event_date_precision', () =>
+    eventRowOnce(supabase, eventId, EVENT_DAYS_COLUMNS, () =>
       supabase
         .from('events')
-        .select('event_date, event_end_date, event_date_precision')
+        .select(EVENT_DAYS_COLUMNS)
         .eq('event_id', eventId)
         .maybeSingle(),
     ),

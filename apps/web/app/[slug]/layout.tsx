@@ -1,6 +1,7 @@
 import '@/app/_base-styles/full';
 // 🎨 The Event Hub themes' page blocks (the 23 Nov redraw) — a theme is worn on the guest Event Hub.
 import '@/app/hub-themes.css';
+import { knownEventDay } from '@/lib/event-date-words';
 import { type AnnouncementStage } from '@/lib/coordinator-broadcasts';
 import { announcementStageOf } from './_lib/announcement-stage';
 import { DayOfAnnouncement } from './_components/day-of-announcement';
@@ -147,7 +148,7 @@ async function guestTreeLayout({ children, params }: GuestTreeLayoutProps) {
     if (event?.event_id) {
       eventId = event.event_id;
       const adding = (event as { papic_uploads_open?: boolean | null }).papic_uploads_open;
-      if (adding !== undefined && adding !== false) photosDays = eventDaysOf(event.event_date, event.event_end_date);
+      if (adding !== undefined && adding !== false) photosDays = eventDaysOf(knownEventDay(event.event_date, event.event_date_precision), event.event_end_date);
       // 🗄 NO VIEWER IS READ HERE (EV1, 2026-10-28). The guests-only gate moved to the route the card asks
       // (`announcement/route.ts`), so this layout — and every page under it, the Event Hub included — reads nothing
       // from the request and can be served from the cache. What is decided here is the event's alone: the stage

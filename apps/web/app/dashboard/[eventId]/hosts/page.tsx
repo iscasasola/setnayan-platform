@@ -17,6 +17,9 @@ import { ownAccessOf } from '@/lib/people-with-access';
 import { COLOUR_DOMAIN_LABEL, isColourDomain, type ColourDomain } from '@/lib/colour-access';
 import { YourAccess } from '../details/_components/your-access';
 
+const HOSTS_PAGE_EVENT_COLUMNS =
+  `display_name, event_type, timezone, ${EVENT_CLOCK_COLUMNS}` as const;
+
 /**
  * /hosts — REDIRECT-ONLY, except for one viewer (the Hosts fold, owner
  * 2026-09-30, DECISION_LOG "GUEST LIST: ACCESS + CHECK-IN BECOME COLUMNS…" and
@@ -92,7 +95,7 @@ export default async function EventHostsPage({ params }: Props) {
       readSupplierSeatKind(eventId, user.id).catch(() => null),
       admin
         .from('events')
-        .select(`display_name, event_type, timezone, event_date_precision, ${EVENT_CLOCK_COLUMNS}`)
+        .select(HOSTS_PAGE_EVENT_COLUMNS)
         .eq('event_id', eventId)
         .maybeSingle(),
       supabase

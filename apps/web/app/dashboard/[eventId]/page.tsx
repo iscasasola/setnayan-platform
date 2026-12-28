@@ -106,6 +106,7 @@ import { withPickedDate } from '@/lib/event-anchor';
 import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
 import { GiftMoments } from '@/app/_components/gift-moment/gift-moments';
 import { FirstRunStepSeen } from '@/app/_components/first-run-beacon';
+import { BuyDoor } from './_components/closed-controls';
 
 export const dynamic = 'force-dynamic';
 
@@ -796,6 +797,7 @@ export default async function EventHomePage({
        *  a setup step. Absent entirely when the paywall is off or the event
        *  already owns AI. */}
       {aiOffer && aiOfferSettings && !storeShell ? (
+        <BuyDoor>
         <SetnayanAiComebackOffer
           eventId={eventId}
           displayName={(event as { display_name?: string | null }).display_name ?? null}
@@ -806,6 +808,7 @@ export default async function EventHomePage({
           }
           settings={aiOfferSettings}
         />
+        </BuyDoor>
       ) : null}
 
       {/* Chinese (Tsinoy) tea-ceremony helper — a FREE, ceremony-gated tile.

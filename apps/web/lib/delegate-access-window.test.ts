@@ -105,7 +105,7 @@ test('🔑 EVERY reader of permissions_json applies the window', () => {
     'lib/coordinator-broadcasts-server.ts',
     'lib/budget-visibility.ts',
     'lib/run-of-show-advance.ts',
-    'app/dashboard/[eventId]/schedule/page.tsx',
+    // (The Schedule page reads no grid of its own: it asks `fetchEventViewer` and `mayAdvance`, both in this list.)
     // Who is told about a supplier's schedule request (S1, 2026-10-04): an
     // expired coordinator cannot approve, so must not be told.
     'lib/schedule-request-recipients.ts',

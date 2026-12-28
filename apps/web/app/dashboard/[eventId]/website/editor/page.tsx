@@ -327,7 +327,7 @@ export default async function WebsiteEditorPage({
   const { data: event, error: eventError } = await supabase
     .from('events')
     .select(
-      `event_id, display_name, slug, event_type, event_date, event_end_date, timezone, venue_name, venue_address, venue_latitude, venue_longitude, landing_page_visibility, ticket_url, std_launched_at, scheduled_launch_at, website_open_browse, launch_mode, manual_phase, love_story, our_photos, site_bg_music_r2_key, landing_page_hero_image_url, site_art_direction, site_bg_color, site_button_color, site_button_style, site_font_key, site_roles, site_magic_traveller, special_message, what_to_bring, site_bg_music_enabled, landing_page_hero_video_r2_key, couple_media_bytes, dress_code_config, photo_moments_config, role_palette, std_reveal_template, std_theme, std_background, invite_theme, std_invitation_launch_date, rsvp_backdrop, bride_name, print_details, gifts_on, ${SECTION_CONTENT_EVENT_COLUMNS}`,
+      `event_id, display_name, slug, event_type, event_date, event_date_precision, event_end_date, timezone, venue_name, venue_address, venue_latitude, venue_longitude, landing_page_visibility, ticket_url, std_launched_at, scheduled_launch_at, website_open_browse, launch_mode, manual_phase, love_story, our_photos, site_bg_music_r2_key, landing_page_hero_image_url, site_art_direction, site_bg_color, site_button_color, site_button_style, site_font_key, site_roles, site_magic_traveller, special_message, what_to_bring, site_bg_music_enabled, landing_page_hero_video_r2_key, couple_media_bytes, dress_code_config, photo_moments_config, role_palette, std_reveal_template, std_theme, std_background, invite_theme, std_invitation_launch_date, rsvp_backdrop, bride_name, print_details, gifts_on, ${SECTION_CONTENT_EVENT_COLUMNS}`,
     )
     .eq('event_id', eventId)
     .maybeSingle();
@@ -377,6 +377,8 @@ export default async function WebsiteEditorPage({
     (event as { event_end_date?: string | null }).event_end_date ?? null,
     undefined,
     (event as { std_invitation_launch_date?: string | null }).std_invitation_launch_date ?? null,
+    null,
+    (event as { event_date_precision?: string | null }).event_date_precision,
   );
   const initialPhase = pinnedPhase ?? clockPhase;
 
@@ -456,6 +458,7 @@ export default async function WebsiteEditorPage({
         resolveHubPhase({
           measured: true,
           eventDate: (event.event_date as string | null) ?? null,
+          datePrecision: (event as { event_date_precision?: string | null }).event_date_precision ?? null,
           eventEndDate: (event as { event_end_date?: string | null }).event_end_date ?? null,
           venueTz: venueTimezone(clockRowOf(event)),
         }) === 'after',

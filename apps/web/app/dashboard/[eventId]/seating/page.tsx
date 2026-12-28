@@ -140,7 +140,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
       fetchSignsMeasured(supabase, eventId),
       supabase
         .from('events')
-        .select(`event_date_precision, ceremony_type, secondary_ceremony_type, gender_separation, seating_autoplace_enabled, seating_group_adjacency, slug, timezone, ${EVENT_CLOCK_COLUMNS}`)
+        .select(`ceremony_type, secondary_ceremony_type, gender_separation, seating_autoplace_enabled, seating_group_adjacency, slug, timezone, ${EVENT_CLOCK_COLUMNS}`)
         .eq('event_id', eventId)
         .maybeSingle(),
       fetchSeatingConstraints(supabase, eventId),
@@ -220,6 +220,7 @@ export default async function SeatingPage({ params, searchParams }: Props) {
   const theDay = theDayInstantsOf(
     eventClockNow({
       event_date: eventDate,
+      event_date_precision: (eventRow.data?.event_date_precision as string | null) ?? null,
       event_end_date: (eventRow.data?.event_end_date as string | null) ?? null,
       venue_latitude: (eventRow.data?.venue_latitude as number | null) ?? null,
       venue_longitude: (eventRow.data?.venue_longitude as number | null) ?? null,

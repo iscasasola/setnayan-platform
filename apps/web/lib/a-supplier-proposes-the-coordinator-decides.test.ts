@@ -201,7 +201,7 @@ test('4 · the hosts and the coordinator answer changes beside the schedule requ
   const sched = src('app/dashboard/[eventId]/schedule/page.tsx');
   const at = sched.indexOf('<VendorSuggestionsQueue');
   const q = sched.indexOf('<ChangeRequestsQueue');
-  assert.ok(at > 0 && q > at && q - at < 400, 'the change queue is not beside the schedule requests');
+  assert.ok(at > 0 && q > at && !/<[A-Z]/.test(sched.slice(at + 1, q)), 'the change queue is not beside the schedule requests');
 });
 
 test('4 · the three new notices are in-app only, and the change action is ONE export', () => {

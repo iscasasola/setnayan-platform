@@ -169,6 +169,7 @@ export default async function SlugInvitePage({ params, searchParams }: Props) {
     inviteRevealPlays({
       profile: await resolveProfile(event.event_type as string),
       eventDate: event.event_date as string | null,
+      datePrecision: (event.event_date_precision as string | null) ?? null,
       eventEndDate: (event.event_end_date as string | null) ?? null,
       invitationLaunchDate: (event.std_invitation_launch_date as string | null) ?? null,
       venueTz: eventTimezoneFromCoords(

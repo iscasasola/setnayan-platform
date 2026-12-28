@@ -49,7 +49,7 @@ const fetchEvent = cache(async (slug: string) => {
     admin
       .from('events')
       .select(
-        'event_id, slug, display_name, event_type, role_palette, invite_theme, std_background, monogram_text, monogram_color, site_button_color, landing_page_visibility, pabuya_message, gifts_on, gift_registry_url, style_preferences, event_date',
+        'event_id, slug, display_name, event_type, role_palette, invite_theme, std_background, monogram_text, monogram_color, site_button_color, landing_page_visibility, pabuya_message, gifts_on, gift_registry_url, style_preferences, event_date, event_date_precision',
       )
       .ilike('slug', wholeSlug(slug))
       .maybeSingle(),
@@ -66,6 +66,7 @@ const fetchEvent = cache(async (slug: string) => {
     gift_registry_url?: string | null;
     style_preferences?: unknown;
     event_date: string | null;
+    event_date_precision?: string | null;
   } | null;
 });
 

@@ -145,12 +145,12 @@ test('4 · inside a picked page the chat is in flow under the shell’s head and
   assert.match(read('app/_components/chat-message-stream.tsx'), /const scrollerChrome = `relative /, 'the scrollers are not containing blocks — their sr-only labels make the chat box scroll');
 });
 
-test('5 · a picked page opens OVER a full-screen Chats list — the list steps down while it is open', () => {
+test('5 · a picked page, and any full-screen page a chat opens, is drawn OVER the full-screen chat — it steps down while one is open', () => {
   const css = readFileSync(join(WEB, 'app/globals.css'), 'utf8');
-  const at = css.indexOf('body:has([data-picked-client]) .sn-vt-page:has([data-chat-takeover]),');
+  const at = css.indexOf('body:has([data-picked-client], [data-rise-screen]) .sn-vt-page:has([data-chat-takeover]),');
   assert.ok(at > 0, 'nothing lowers a full-screen Chats list under the picked page (z 45 over z 40)');
   const rule = css.slice(at, css.indexOf('}', at));
-  assert.match(rule, /\[data-chat-takeover\]:not\(\[data-picked-client\] \[data-chat-takeover\]\)/, 'the picked page’s own chat would step down too');
+  assert.match(rule, /\[data-chat-takeover\]:not\(\[data-picked-client\] \*, \[data-rise-screen\] \*\)/, 'the picked page’s own chat would step down too');
   assert.match(rule, /z-index: var\(--sn-z-raised\);/);
   // …and the supplier's Chats list IS a takeover, so this rule is what lets the picked client show at all.
   assert.match(read('app/vendor-dashboard/messages/_components/supplier-chats.tsx'), /data-chat-takeover/);

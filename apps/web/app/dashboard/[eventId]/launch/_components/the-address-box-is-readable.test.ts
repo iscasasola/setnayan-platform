@@ -25,6 +25,7 @@ async function paint(): Promise<string> {
   const read = {
     measured: true,
     eventDate: '2026-12-12',
+    datePrecision: 'day',
     eventEndDate: null,
     clearedAt: null,
     timezone: 'Asia/Manila',

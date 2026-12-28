@@ -8,7 +8,7 @@ import { anInvitationStillOnTheList } from '@/lib/event-board';
 import { BOOKED_EVENT_VENDOR_STATUSES, isBookedStatus } from '@/lib/booked-status';
 import type { EventDatePrecision } from '@/lib/event-date-words';
 import { HOST_MEMBER_TYPES } from '@/app/[slug]/_lib/host-scope';
-import type { DelegateArea } from '@/lib/delegate-areas';
+import { PRIMARY_HOST_ROLE_SUBTYPES, type DelegateArea } from '@/lib/delegate-areas';
 import { seatIsFullCohost } from '@/lib/guest-access';
 import { isTransientReadError, schemaBlipError, withSchemaRetry } from '@/lib/read-retry';
 
@@ -796,23 +796,6 @@ export async function recomputeReceptionAnchor(
 // Throws on real DB errors so the action layer can surface a specific
 // message instead of a misleading 'no_primary_event'.
 // ----------------------------------------------------------------------------
-
-// Role subtypes that grant "primary host" status — equivalent to the
-// legacy member_type='couple' for plan-ownership purposes. Excludes
-// viewer / family_helper / ninong / ninang / maid_of_honor / man_of_honor / best_man /
-// best_woman —
-// those roles can co-plan but aren't the canonical event-owner host.
-// Per iteration 0048 spec § Permission templates, only these subtypes
-// default to full edit+checkout permissions.
-const PRIMARY_HOST_ROLE_SUBTYPES = [
-  'bride',
-  'groom',
-  'partner1',
-  'partner2',
-  'parent_of_bride',
-  'parent_of_groom',
-  'wedding_planner_external',
-] as const;
 
 /**
  * A planner's seat hosts when the DATABASE says it does: the hosts' coordinator, not switched off, and not the seat a

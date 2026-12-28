@@ -28,7 +28,8 @@ import {
   type SelfReviewSignal,
 } from '@/lib/self-review-gate';
 import { submitCoupleReview, submitReviewAppeal, coupleConfirmReceived, coupleReportNonDelivery } from './actions';
-import { reviewState } from '@/lib/completion-handshake';
+import { completionDay, reviewState } from '@/lib/completion-handshake';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { RecommendVendorCard } from './_components/recommend-vendor-card';
 import { ReviewRequestCard, type ReviewRequestCardItem } from './_components/review-request-card';
@@ -56,6 +57,9 @@ function parseBlockedSignal(raw: string | undefined): SelfReviewSignal | null {
 }
 
 export const metadata = { title: 'Leave a review' };
+
+/** The day a booking completes counts from, and what the page names. */
+const REVIEW_EVENT_COLUMNS = `${EVENT_DAYS_COLUMNS}, display_name, event_type` as const;
 
 /** Star-rated axes — excludes on_time which is a binary Yes/No toggle. */
 const STAR_AXES: ReadonlyArray<ReviewAxis> = [
@@ -117,10 +121,10 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
   // after the vendor marks the service complete AND the couple confirms (or the
   // M=7d/N=30d/legacy paths). Mirrors the review-gate RLS
   // (`host_review_booking_is_complete`) so the page and the DB agree.
-  const { data: evtRow, error: evtRowError } = await eventRowOnce(supabase, eventId, 'event_date, display_name, event_type', () =>
+  const { data: evtRow, error: evtRowError } = await eventRowOnce(supabase, eventId, REVIEW_EVENT_COLUMNS, () =>
       supabase
     .from('events')
-    .select('event_date, display_name, event_type')
+    .select(REVIEW_EVENT_COLUMNS)
     .eq('event_id', eventId)
     .maybeSingle());
   if (evtRowError) {
@@ -131,11 +135,12 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
       'graceful_degrade',
     );
   }
-  const evt = evtRow as { event_date?: string | null; display_name?: string | null; event_type?: string | null } | null;
+  const evt = evtRow as { event_date?: string | null; event_date_precision?: string | null; event_end_date?: string | null; display_name?: string | null; event_type?: string | null } | null;
   const eventDate = evt?.event_date ?? null;
+  const countsFrom = completionDay(evt);
   const admin = createAdminClient();
-  const { rows: completionRows } = await withSupplierPart(admin, [eventVendor], () => eventDate);
-  const handshake = reviewState(completionRows[0]!, eventDate);
+  const { rows: completionRows } = await withSupplierPart(admin, [eventVendor], () => countsFrom);
+  const handshake = reviewState(completionRows[0]!, countsFrom);
 
   if (!credit && handshake === 'awaiting_confirm') {
     return (

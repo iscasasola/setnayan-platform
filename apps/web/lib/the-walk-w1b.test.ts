@@ -23,7 +23,8 @@ test('F-W1-72 · "Also mark this supplier delivered" starts unticked and waits f
   const inbox = code('app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/handover-inbox.tsx');
   assert.match(inbox, /const \[advance, setAdvance\] = useState\(false\);/);
   const page = code('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx');
-  assert.match(page, /const dayHasPassed = deliverEventDate !== null && deliverEventDate\.slice\(0, 10\) < manilaToday\(\);/);
+  assert.match(page, /const dayHasPassed = deliverEventDate !== null && deliverEventDate < manilaToday\(\);/);
+  assert.match(page, /const deliverEventDate = markableFrom\(/, 'the last day it can still be');
   assert.match(page, /const canAdvanceToDelivered = dayHasPassed && /);
 });
 

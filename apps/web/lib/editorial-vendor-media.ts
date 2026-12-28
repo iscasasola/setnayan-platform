@@ -6,7 +6,7 @@
 
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { createAdminClient } from '@/lib/supabase/admin';
-import { isReviewable } from '@/lib/completion-handshake';
+import { completionDay, isReviewable } from '@/lib/completion-handshake';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { AFTER_THE_DAY_ADD_COLUMNS, afterTheDayAdds, type AfterTheDayAdds } from '@/lib/after-the-day-adds';
 import { isBookedStatus } from '@/lib/booked-status';
@@ -168,11 +168,12 @@ async function bookedEligibility(
   }
   const event = eventRow as { event_date: string | null; event_date_precision: string | null; event_end_date: string | null; archived: boolean | null };
   const eventDate = event.event_date;
+  const countsFrom = completionDay(event);
 
   // No database gate sits behind this one, so a refused read answers "couldn't read", never "confirmed".
-  const { rows: withPart, unread } = await withSupplierPart(admin, [match], () => eventDate);
+  const { rows: withPart, unread } = await withSupplierPart(admin, [match], () => countsFrom);
   if (unread) return { ...none, unread: true };
-  const completionConfirmed = isReviewable(withPart[0]!, eventDate);
+  const completionConfirmed = isReviewable(withPart[0]!, countsFrom);
 
   const isDisputed = match.completion_status === 'disputed';
   const gate = afterTheDayAdds({ eventDate, eventDatePrecision: event.event_date_precision, eventEndDate: event.event_end_date, archived: event.archived });

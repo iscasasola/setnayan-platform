@@ -106,6 +106,8 @@ import { formatCount } from '@/lib/format-number';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { ActionButton } from '@/components/action-button';
 import { MAX_PER_TYPE } from '@/lib/editorial-vendor-media';
+import { completionDay, type CompletionEvent } from '@/lib/completion-handshake';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { supplierCompletionStage, supplierReviewTile, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { manilaTodayISO } from '@/lib/event-board';
@@ -685,7 +687,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
       .eq('event_id', booking.eventId)
       .eq('vendor_profile_id', profile.vendor_profile_id),
     // The event's own date — the 30-day review fallback counts from it (lib/completion-handshake.ts).
-    admin.from('events').select('event_date').eq('event_id', booking.eventId).maybeSingle(),
+    admin.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', booking.eventId).maybeSingle(),
   ]);
   const c = completionRes.row;
   const handovers = (handoverRes.data ?? []) as { status: string | null; couple_acknowledged_at: string | null }[];
@@ -699,11 +701,11 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
   // 🧾 ONE STAGE, ONE SOURCE (walk round 2, 20 Dec 2026): the tile reads the completion card's own stage function —
   // the 7-day confirm is derived from time, never stored, so the stored columns alone said "Awaiting couple" for ever.
   // A hand-over the couple acknowledged still counts as confirmed, as before. lib/supplier-completion-card.ts
-  const eventDate = (eventRes.data as { event_date: string | null } | null)?.event_date ?? null;
+  const completionEvent = (eventRes.data as CompletionEvent | null) ?? null;
   const completionStage: SupplierCompletionStage = c
     ? supplierCompletionStage(
-        (await withSupplierPart(admin, [c], () => eventDate)).rows[0]!,
-        eventDate,
+        (await withSupplierPart(admin, [c], () => completionDay(completionEvent))).rows[0]!,
+        completionEvent,
         manilaTodayISO(),
       )
     : 'ready';

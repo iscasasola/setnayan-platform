@@ -26,7 +26,7 @@ test('a three-day event is a month old only when its last day is', () => {
 
 test('the sweep reads the end date and keeps only events whose last day is a month ago', () => {
   const page = src('app/dashboard/[eventId]/vendors/page.tsx');
-  assert.match(page, /event_vendors_event_id_fkey!inner\(event_date, event_end_date\)/);
+  assert.match(page, /event_vendors_event_id_fkey!inner\(event_date, event_date_precision, event_end_date\)/);
   assert.match(page, /\.filter\(\(r\) => lastDayIsBefore\(r\.event, cutoffIso\)\);\s*for \(const v of rows\)/);
 });
 

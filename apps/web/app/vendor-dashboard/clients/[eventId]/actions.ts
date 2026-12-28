@@ -19,7 +19,9 @@ import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclo
 import { overdueTopUps } from '@/lib/booking-fee-top-up';
 import { bookingShopHasOverdueFee } from '@/lib/booking-fee-overdue.server';
 import { manilaToday as manilaTodayYmd } from '@/lib/std-views';
-import { isBeforeEventDay } from '@/lib/supplier-completion-card';
+import { type CompletionEvent } from '@/lib/completion-handshake';
+import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
+import { isBeforeEventDay, markableFrom } from '@/lib/supplier-completion-card';
 import { mintLeftAnUnpaidBill } from '@/lib/couple-booked-and-settled';
 import { emitNotification } from '@/lib/notification-emit';
 import { narrowEventDateAfterAgreement } from '@/lib/date-narrowing.server';
@@ -153,13 +155,13 @@ export async function vendorMarkServiceComplete(formData: FormData) {
     // marks nothing (said as the failed save); an event with no date is not held back. lib/supplier-completion-card.ts
     const { data: dayRow, error: dayError } = await admin
       .from('events')
-      .select('event_date')
+      .select(EVENT_DAYS_COLUMNS)
       .eq('event_id', eventId)
       .maybeSingle();
     if (dayError) {
       console.error(`[vendorMarkServiceComplete] could not read the event day for event_id=${eventId}:`, dayError.message);
     }
-    if (dayError || isBeforeEventDay((dayRow as { event_date: string | null } | null)?.event_date, manilaTodayYmd())) {
+    if (dayError || isBeforeEventDay(markableFrom(dayRow as CompletionEvent | null), manilaTodayYmd())) {
       redirect(
         vendorClientSurfaceHref(eventId, 'completion', {
           shellOn: isRelationshipWorkspaceEnabled(),

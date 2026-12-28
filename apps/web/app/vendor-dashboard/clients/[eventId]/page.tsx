@@ -7,7 +7,7 @@ import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { NotYourClient } from './_components/not-your-client';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { knownEventDate, knownEventDay } from '@/lib/event-date-words';
+import { EVENT_DAYS_COLUMNS, knownEventDate, knownEventDay } from '@/lib/event-date-words';
 import { dayMonth, partDateWords, weekdayDateWithYear } from '@/lib/format-date';
 import { bookingFeeAttribution, SETNAYAN_SAVE_SOURCES, SUPPLIER_BROUGHT_SOURCES } from '@/lib/booking-fee-gate';
 import { customerLandingHref } from '../../customers/anchors';
@@ -50,6 +50,7 @@ import { readChangeFloor } from '@/lib/change-floor-read';
 import { ServerTimer } from '@/lib/server-timing';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { mainLineOf } from '@/lib/package-part';
+import { completionDay, type CompletionEvent } from '@/lib/completion-handshake';
 import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -991,7 +992,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .maybeSingle(),
       Promise.all([
-        admin.from('events').select('supplier_requests_auto_agree, event_date, event_date_precision').eq('event_id', eventId).maybeSingle(),
+        admin.from('events').select(`supplier_requests_auto_agree, ${EVENT_DAYS_COLUMNS}`).eq('event_id', eventId).maybeSingle(),
         admin
           .from('event_vendors')
           .select('vendor_id, category, status, vendor_name')
@@ -1107,11 +1108,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     Boolean(completion?.customer_confirmed_received_at);
   // 🧾 The completion card's stage — the couple's own review gate (`reviewState`), read from the supplier's side, plus
   // "not before the event day" (Manila). lib/supplier-completion-card.ts
+  // 📅 Counted from the last day it can still be; the dates' read refused → the brief's own date, as before.
+  const completionEvent = (myScheduleFacts[0].data as CompletionEvent | null) ?? { event_date: brief.event.event_date ?? null };
   const completionStage: SupplierCompletionStage | null =
     completionRow?.vendor_id != null
       ? supplierCompletionStage(
-          (await withSupplierPart(admin, [{ ...completionRow, vendor_id: completionRow.vendor_id }], () => brief.event.event_date)).rows[0]!,
-          brief.event.event_date,
+          (await withSupplierPart(admin, [{ ...completionRow, vendor_id: completionRow.vendor_id }], () => completionDay(completionEvent))).rows[0]!,
+          completionEvent,
           manilaTodayIso(),
         )
       : null;

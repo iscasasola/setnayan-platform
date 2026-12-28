@@ -34,7 +34,7 @@
 // Vendors-tab cards): #conversation · #documents · #payments.
 // ============================================================================
 
-import { knownEventDay } from '@/lib/event-date-words';
+import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { readChangeFloor } from '@/lib/change-floor-read';
@@ -269,7 +269,8 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 // Completion handshake (Event Lifecycle Menu §6.1) — surface the couple's
 // "confirm received" + review prompt inside the shell (flag-ON only). Reuses the
 // same actions + review-state logic the standalone /review page uses.
-import { reviewState, type ReviewState } from '@/lib/completion-handshake';
+import { completionDay, reviewState, type CompletionEvent, type ReviewState } from '@/lib/completion-handshake';
+import { markableFrom } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { coupleConfirmReceived, coupleReportNonDelivery } from '../review/actions';
 import { DEPOSIT_DISPUTE_COLUMNS } from '@/lib/payment-refusal';
@@ -753,11 +754,12 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // 📅 …AND ONLY ONCE THE DAY HAS PASSED (walk 13 Nov 2026, F-W1-72): it was offered — and pre-ticked — 179 days before
   // the event with nothing paid. A supplier cannot have delivered an event that has not happened; a refused or empty
   // date read offers nothing (never a guess). The box itself now starts unticked (`HandoverInbox`).
-  const { data: deliverDateRow, error: deliverDateError } = await eventRowOnce(supabase, eventId, 'event_date, event_date_precision', () => supabase.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle());
+  const { data: deliverDateRow, error: deliverDateError } = await eventRowOnce(supabase, eventId, EVENT_DAYS_COLUMNS, () => supabase.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle());
   // A refused read offers nothing (the box waits for a day it can prove has passed) — and is logged, never silent.
   if (deliverDateError) logQueryError('CoupleVendorWorkspace.deliverDate', deliverDateError, { eventId }, 'graceful_degrade');
-  const deliverEventDate = (deliverDateRow as { event_date?: string | null } | null)?.event_date ?? null;
-  const dayHasPassed = deliverEventDate !== null && deliverEventDate.slice(0, 10) < manilaToday();
+  // 📅 With only a month known the day has passed once the month has.
+  const deliverEventDate = markableFrom(deliverDateRow as CompletionEvent | null);
+  const dayHasPassed = deliverEventDate !== null && deliverEventDate < manilaToday();
   const canAdvanceToDelivered = dayHasPassed && ev.status !== 'delivered' && ev.status !== 'complete';
 
   // ── The couple's own service card for a self-added supplier (2026-09-20) ──
@@ -1504,7 +1506,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         .eq('vendor_profile_id', ev.marketplace_vendor_id)
         .eq('status', 'accepted')
         .limit(1),
-      eventRowOnce(supabase, eventId, 'event_date, event_date_precision', () => supabase.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle()),
+      eventRowOnce(supabase, eventId, EVENT_DAYS_COLUMNS, () => supabase.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle()),
     ]);
     if (aqErr) {
       logQueryError('VendorWorkspacePage.acceptedQuote', aqErr, { eventId }, 'graceful_degrade');
@@ -3017,7 +3019,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         .eq('vendor_id', ev.vendor_id)
         .eq('event_id', eventId)
         .maybeSingle(),
-      eventRowOnce(supabase, eventId, 'event_date, event_date_precision', () => supabase.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle()),
+      eventRowOnce(supabase, eventId, EVENT_DAYS_COLUMNS, () => supabase.from('events').select(EVENT_DAYS_COLUMNS).eq('event_id', eventId).maybeSingle()),
     ]);
     if (complRowError) {
       logQueryError('VendorWorkspacePage.complRow', complRowError, { event_id: eventId }, 'graceful_degrade');
@@ -3031,7 +3033,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
       customer_confirmed_received_at: string | null;
     } | null;
     if (compl) {
-      const handshakeDate = (evtRow as { event_date?: string | null } | null)?.event_date ?? null;
+      const handshakeDate = completionDay(evtRow as CompletionEvent | null);
       const { rows: handshakeRows } = await withSupplierPart(
         createAdminClient(),
         [{ vendor_id: ev.vendor_id, status: ev.status, ...compl }],

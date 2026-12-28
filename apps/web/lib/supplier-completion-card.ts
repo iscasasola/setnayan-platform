@@ -14,7 +14,8 @@
  *
  * Pure — no Supabase, no React. 🔒 lib/supplier-completion-card.test.ts
  */
-import { M_CONFIRM_DAYS, reviewState, type CompletionFields } from '@/lib/completion-handshake';
+import { completionDay, M_CONFIRM_DAYS, reviewState, type CompletionEvent, type CompletionFields } from '@/lib/completion-handshake';
+import { lastPossibleEventDay } from '@/lib/event-date-words';
 
 export type SupplierCompletionStage =
   /** The couple said they received everything. */
@@ -46,9 +47,14 @@ export function isBeforeEventDay(eventDate: string | null | undefined, manilaTod
   return day !== null && manilaTodayIso < day;
 }
 
+/** The first day a service can be marked complete: the event day; with only a month known, the month's last day. */
+export function markableFrom(event: CompletionEvent | null | undefined): string | null {
+  return lastPossibleEventDay(event?.event_date, event?.event_date_precision);
+}
+
 export function supplierCompletionStage(
   c: CompletionFields,
-  eventDate: string | null | undefined,
+  event: CompletionEvent | null | undefined,
   manilaTodayIso: string,
   now: number = Date.now(),
 ): SupplierCompletionStage {
@@ -60,7 +66,7 @@ export function supplierCompletionStage(
   ) {
     return 'confirmed';
   }
-  const reviewOpen = reviewState(c, eventDate, now) === 'reviewable';
+  const reviewOpen = reviewState(c, completionDay(event), now) === 'reviewable';
   if (c.service_marked_complete_at) {
     if (!reviewOpen) return 'waiting';
     const t = Date.parse(c.service_marked_complete_at);
@@ -68,7 +74,7 @@ export function supplierCompletionStage(
     return aged ? 'auto_confirmed' : 'marked_review_open';
   }
   if (reviewOpen) return 'review_open';
-  return isBeforeEventDay(eventDate, manilaTodayIso) ? 'before_day' : 'ready';
+  return isBeforeEventDay(markableFrom(event), manilaTodayIso) ? 'before_day' : 'ready';
 }
 
 /** The words under "Marked complete." / beside the button — one sentence per stage. */

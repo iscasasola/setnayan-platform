@@ -41,6 +41,7 @@ import {
   type ChangeOrderForNotice,
 } from '@/lib/change-order-notice';
 import { readChangeOrderJustRaised } from '@/lib/change-order-notice.server';
+import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { freezePaymentPlanAfterSupplierAgreed } from '@/lib/booking-payment-plan.server';
 import { revalidationTarget } from '@/lib/return-path';
 import { changeAnswerReturnTo, depositAnswerReturnTo, vendorClientSurfaceHref } from '@/lib/vendor-client-return';
@@ -1439,7 +1440,7 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {
       shellOn: isRelationshipWorkspaceEnabled(),
-      query: { change_order: error ? 'error' : 'sent' },
+      query: { change_order: error ? floorFlagOf(error.message) ?? 'error' : 'sent' },
     }),
   );
 }
@@ -1526,13 +1527,13 @@ export async function vendorRespondChangeOrder(formData: FormData) {
   }
 
   revalidatePath(`/vendor-dashboard/clients/${eventId}`);
-  const flag = error ? 'error' : env.status ?? 'ok';
+  const flag = error ? floorFlagOf(error.message) ?? 'error' : env.status ?? 'ok';
   if (error) console.error('[vendorRespondChangeOrder] refused:', error.message);
   // Answered on Today or in the chat: back there, where the ask is gone or the refusal is said.
   const back = changeAnswerReturnTo(formData.get('return_to'), eventId);
   if (back) {
     revalidatePath(revalidationTarget(back));
-    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent('Your answer was not saved. Try again.')}` : back);
+    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(floorFlagWords(flag, 'accept', 'shop') ?? 'Your answer was not saved. Try again.')}` : back);
   }
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {

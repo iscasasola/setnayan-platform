@@ -36,6 +36,7 @@
 
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { readChangeFloor } from '@/lib/change-floor-read';
 import { LIMITED_HELPER_CHECK_FAILED } from '@/lib/limited-helper-gate';
 import { mayAnswerQuotes } from '@/lib/quote-answer-right';
 import { ContractsEmptyState } from '@/app/_components/contracts/contract-card';
@@ -675,6 +676,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // Change-Order Trail (Wave 3) — the both-acknowledged add-on/removal log for
   // this booking. RLS-gated to couple-on-event reads. Rendered immutable-trail
   // style; the couple raises + responds to vendor-raised orders via the RPCs.
+  // The lowest the total may become, said in the form. Withheld or unread is null: nothing said, the database decides.
+  const changeFloorP = readChangeFloor(supabase, ev.vendor_id);
   const { data: changeOrderRows, error: changeOrderRowsError } = await supabase
     .from('vendor_change_orders')
     .select(
@@ -685,6 +688,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // ⚠ a SUPPLIER'S REQUEST to change the agreed deal. Refused, the couple sees none
   // ⚠ waiting — and the supplier is left waiting on an answer that never appears.
   // ⚠ The cost of this refusal falls on somebody who cannot see this page.
+  const changeFloor = await changeFloorP;
   if (changeOrderRowsError) {
     logQueryError('VendorWorkspacePage.changeOrderRows', changeOrderRowsError, { eventId }, 'graceful_degrade');
   }
@@ -2238,6 +2242,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             vendorName={displayName}
             changeOrders={changeOrders}
             readFailed={Boolean(changeOrderRowsError)}
+            floor={changeFloor}
           />
         </ChatReadOnly>
 

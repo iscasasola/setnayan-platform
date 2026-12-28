@@ -95,7 +95,13 @@ test('a line of a booked package offers no Cancel; one that holds a payment keep
   assert.ok(!keys(true).includes('cancel') && !keys(true).includes('dispute'));
   assert.ok(keys(true, true).includes('dispute'));
   assert.ok(keys(false).includes('cancel'));
-  assert.match(code('[vendorId]', 'workspace', 'page.tsx'), /ev\.status === 'contracted' && !reads && !inPackage\)/);
+  // The rule: a line of a package never offers it, and both the button and the reason in its place hang on that rule.
+  const page = code('[vendorId]', 'workspace', 'page.tsx');
+  assert.match(page, /const offersCancel = [^;]*ev\.status === 'contracted' && !reads && !inPackage;/);
+  assert.match(page, /const cancelStands = offersCancel \? await whyBookingNotTakenBack\([^;]*\) : null;/);
+  assert.match(page, /if \(cancelStands\) \{[^<]*<CancelRefusalNote/);
+  assert.match(page, /if \(offersCancel\) \{ return \( <CancelBookingButton/);
+  assert.equal(page.split('<CancelBookingButton').length, 2, 'one button, under the rule');
 });
 
 test('every way of taking a line off asks the shared question before it writes, and a release gives back a day it had set', () => {

@@ -30,7 +30,8 @@
  * PURE + unit-testable. No DB, no I/O. Asia/Manila has no DST, so the fixed
  * +08:00 offset used by the shared window helpers is exact.
  */
-import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate, papicCaptureFloor } from '@/lib/papic-window';
+import { knownEventDay } from '@/lib/event-date-words';
+import { PAPIC_TZ_OFFSET, manilaCaptureCloseIso, manilaDate, papicCaptureFloor, laterClose, papicLastDay } from '@/lib/papic-window';
 
 export type GuestCaptureState =
   /** Shoot away. */
@@ -69,12 +70,18 @@ export type GuestCaptureGate = {
 export function guestCaptureGate(opts: {
   earlyAllowed: boolean | null | undefined;
   eventDate: string | null | undefined;
+  /** `events.event_date_precision` — a month or a year has no day for the cameras to open or close on. */
+  eventDatePrecision: string | null | undefined;
+  /** `events.event_end_date` — the last day of a celebration over several days. */
+  eventEndDate: string | null | undefined;
   windowStart?: string | null;
   windowEnd?: string | null;
   nowMs?: number;
 }): GuestCaptureGate {
   const nowMs = opts.nowMs ?? Date.now();
-  const eventDay = manilaDate(opts.eventDate ?? null);
+  const eventDay = manilaDate(knownEventDay(opts.eventDate, opts.eventDatePrecision));
+  // 📅 What CLOSES is counted from the last day: the end date, or the last day a month or a year can still be.
+  const lastDay = papicLastDay(opts);
 
   if (opts.earlyAllowed === true) {
     // 📅 THE SIX-MONTH FLOOR (owner 13 Dec 2026: *"Papic can only run 6 months before the target event date"*). "Now"
@@ -92,8 +99,9 @@ export function guestCaptureGate(opts: {
     // picker stores no end, and "Now" then left every guest camera open for good — the day after, a week after. The end
     // is the one every such event already has (`resolveStoredWindow`'s default): the event day plus the twelve-hour
     // tail. With no event day either there is nothing to close on, and it stays open as before.
-    const storedEndMs = opts.windowEnd ? Date.parse(opts.windowEnd) : NaN;
-    const endMs = Number.isFinite(storedEndMs) ? storedEndMs : eventDay ? Date.parse(manilaCaptureCloseIso(eventDay)) : NaN;
+    // 📅 A stored end is the event day of the moment it was saved, and the day may have moved since: the later of the two
+    // closes, as for every other camera (`resolveStoredWindow`).
+    const endMs = Date.parse(laterClose(opts.windowEnd, lastDay ? manilaCaptureCloseIso(lastDay) : null) ?? '');
     if (Number.isFinite(endMs) && nowMs > endMs) return { state: 'closed', eventDay, opensDay: null };
     return { state: 'open', eventDay, opensDay: null };
   }
@@ -106,10 +114,14 @@ export function guestCaptureGate(opts: {
   // reception that runs past midnight is refused her photograph on the switch's
   // default, while the couple's own cameras beside her keep shooting until
   // noon. The direction is OPEN — nothing that worked before stops working.
+  // 📅 A month or a year is chosen, the day is not: "on the day" has not come, and no stand-in day opens it.
+  if (!eventDay && lastDay) {
+    return { state: nowMs > Date.parse(manilaCaptureCloseIso(lastDay)) ? 'closed' : 'not_open_yet', eventDay: null, opensDay: null };
+  }
   if (!eventDay) return { state: 'open', eventDay: null, opensDay: null };
 
   const dayStartMs = Date.parse(`${eventDay}T00:00:00${PAPIC_TZ_OFFSET}`);
-  const dayEndMs = Date.parse(manilaCaptureCloseIso(eventDay));
+  const dayEndMs = Date.parse(manilaCaptureCloseIso(lastDay ?? eventDay));
   if (!Number.isFinite(dayStartMs) || !Number.isFinite(dayEndMs)) {
     return { state: 'open', eventDay, opensDay: null };
   }
@@ -120,4 +132,4 @@ export function guestCaptureGate(opts: {
 
 /** The columns every caller of {@link guestCaptureGate} must select. */
 export const GUEST_CAPTURE_GATE_COLUMNS =
-  'event_date, papic_guest_capture_early, papic_window_start, papic_window_end' as const;
+  'event_date, event_date_precision, event_end_date, papic_guest_capture_early, papic_window_start, papic_window_end' as const;

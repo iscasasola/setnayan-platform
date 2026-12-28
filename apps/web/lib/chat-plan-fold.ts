@@ -12,6 +12,14 @@ import type { PlanRollup } from './vendor-service-payment-schedules';
 import { formatPhp } from './php';
 import { awaitsTheSupplier, type PaymentDispute } from './payment-refusal';
 
+/**
+ * What "of" says beside what was paid. A price lowered after its payments leaves a plan that adds up to what was PAID:
+ * every row is, so none can shrink. The price agreed now is said instead, as the couple's page and the Budget say it.
+ */
+export function agreedBesidePlan(planTotalPhp: number, leftPhp: number, agreedNowPhp: number | null | undefined): number {
+  return leftPhp <= 0 && agreedNowPhp != null && agreedNowPhp > 0 && agreedNowPhp < planTotalPhp ? agreedNowPhp : planTotalPhp;
+}
+
 const peso = (n: number) => formatPhp(Math.abs(Math.round(n)));
 
 /** "Nov 15" — a frozen due date is DATE-ONLY (YYYY-MM-DD), anchored at UTC noon so Manila never shifts it a day. */

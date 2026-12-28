@@ -24,7 +24,7 @@ import { PickedNavContext } from '@/app/_components/picked/picked-nav';
 import { SupplierSubmit } from '@/app/vendor-dashboard/_components/supplier-submit';
 import { ActionButton, actionButtonClass } from '@/components/action-button';
 import { TEMPLATE_MONEY, TEMPLATE_SUBLINE } from '@/app/_components/template-rows';
-import { PLAN_FOLD_SEEN_KEY, paymentsFoldLine, planFoldLine, planFoldOpensFor } from '@/lib/chat-plan-fold';
+import { agreedBesidePlan, PLAN_FOLD_SEEN_KEY, paymentsFoldLine, planFoldLine, planFoldOpensFor } from '@/lib/chat-plan-fold';
 import { createClient } from '@/lib/supabase/client';
 import { pauseWhileHidden } from '@/lib/tab-return';
 import { SubmitButton } from '@/app/_components/submit-button';
@@ -165,6 +165,7 @@ export function VendorPaymentLive({
   initialPlans,
   fold = null,
   todayIso = null,
+  agreedPhp = null,
 }: {
   threadId: string;
   eventId: string;
@@ -179,6 +180,8 @@ export function VendorPaymentLive({
   fold?: { paymentHref: string } | null;
   /** Manila's today (YYYY-MM-DD), from the server — the folded row says a past due date is overdue. Null = unknown. */
   todayIso?: string | null;
+  /** The price agreed now, for a plan paid past it (`agreedBesidePlan`); null = not known. */
+  agreedPhp?: number | null;
 }) {
   const [pending, setPending] = useState<PendingVendorPayment[]>(initialPending);
   const [plans, setPlans] = useState<PlanProgressItem[]>(initialPlans);
@@ -314,7 +317,8 @@ export function VendorPaymentLive({
     const cleared = p.clearedAt != null;
     const steps = p.steps ?? [];
     const canClear = canClearPlan(steps);
-    const rollup = computePlanRollup(steps);
+    const planned = computePlanRollup(steps);
+    const rollup = plans.length === 1 ? { ...planned, total: agreedBesidePlan(planned.total, planned.total - planned.received, agreedPhp) } : planned;
     const ack = p.reservationAcknowledgedAt ? (
       <p className={`mt-1.5 inline-flex items-center gap-1.5 ${TEMPLATE_SUBLINE}`}>
         <ShieldCheck aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />

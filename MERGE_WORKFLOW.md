@@ -24,6 +24,14 @@ Open a pull request → it **merges to production by itself** the moment all CI 
 - A change that would **regress a live surface** is still held and surfaced for a decision, even under auto-upload (e.g. a hero PR that would roll back a just-shipped one).
 - The "hold" knob is just **draft status** — no special process.
 
+## Going back to an older version
+
+The database is not taken back with the app. Before an older version is put live, check this list and run what it asks:
+
+| Going back to a version older than | Run first |
+|---|---|
+| `6601399` (27 Dec 2026) | `GRANT SELECT, INSERT, UPDATE ON public.guests TO authenticated, anon;` then `NOTIFY pgrst, 'reload schema';` It undoes migration `a_guests_code_is_read_by_the_server`. |
+
 ## When this changes
 
 The two-phase plan: **auto-upload now** (pre-public-vendor, ~no real users to disrupt) → **temp/staging site** once you say *"we're now publicly accepting vendors."* That trigger is the one thing worth remembering.

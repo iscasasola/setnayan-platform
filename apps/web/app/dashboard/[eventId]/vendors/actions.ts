@@ -89,11 +89,10 @@ import {
   type VendorServiceTimeSlot,
 } from '@/lib/vendor-time-slots';
 import {
-  acquireSchedulePools,
+  acquireSchedulePoolsForBooking,
+  bookingDayHeld,
   DATE_NOT_CHECKED_NOTHING_RECORDED,
-  releaseSchedulePools,
-  resolvePoolIdsForService,
-  resolvePoolIdsForCategory,
+  releaseSchedulePoolsForBooking,
 } from '@/lib/schedule-pools';
 import {
   centavosToPhp,
@@ -114,10 +113,13 @@ import { closingCopy } from '@/lib/thread-closing-copy';
 import { freezePaymentPlanAtBooking } from '@/lib/booking-payment-plan.server';
 import {
   changeOrderAnsweredNotice,
+  changeOrderLine,
   changeOrderProposedNotice,
   type ChangeOrderForNotice,
 } from '@/lib/change-order-notice';
 import { readChangeOrderJustRaised } from '@/lib/change-order-notice.server';
+import { postThreadSystemLine } from '@/lib/chat-system-line.server';
+import { vendorClientTabHref } from '@/lib/vendor-client-return';
 import { isExploreReplanEnabled } from '@/lib/explore-replan-flag';
 import { isBudgetBuildEnabled } from '@/lib/budget-build';
 import { computeLockImpact, type LockImpact } from '@/lib/lock-impact';
@@ -394,7 +396,7 @@ async function updateVendorStatus(formData: FormData) {
   // the white→BOOKED capacity transition for the schedule-pool gate.
   const { data: prev } = await supabase
     .from('event_vendors')
-    .select('status, vendor_name, marketplace_vendor_id, service_id, category, contact_email')
+    .select('status, vendor_name, marketplace_vendor_id, service_id, category, contact_email, event_vendor_package_id')
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -414,6 +416,7 @@ async function updateVendorStatus(formData: FormData) {
     service_id?: string | null;
     category?: string | null;
     contact_email?: string | null;
+    event_vendor_package_id?: string | null;
   } | null;
   const wasConsuming = prevRow?.status
     ? DOWNPAID_STATUSES.has(prevRow.status)
@@ -431,32 +434,19 @@ async function updateVendorStatus(formData: FormData) {
   ) {
     throw new Error(ONLY_A_HOST_BOOKS);
   }
+  let dayTaken = false;
   if (
     !wasConsuming
     && willConsume
     && prevRow?.marketplace_vendor_id
     && (prevRow.service_id || prevRow.category)
   ) {
-    // Resolve by service when this row picked a specific service; else by
-    // category. The category path closes the PACKAGE bypass: lockPackage
-    // cascade-rows carry a category but no service_id, so the service-only gate
-    // used to skip them and a packaged booking consumed no capacity (could
-    // overbook a full date). A booked package now consumes capacity like any
-    // other booking (owner "bundles lock every pool they span").
-    const poolIds = prevRow.service_id
-      ? await resolvePoolIdsForService(
-          supabase,
-          prevRow.marketplace_vendor_id,
-          prevRow.service_id,
-        )
-      : await resolvePoolIdsForCategory(
-          supabase,
-          prevRow.marketplace_vendor_id,
-          prevRow.category,
-        );
-    if (!poolIds) throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
-    if (poolIds.length > 0) {
-      const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
+    // By its service when this row picked one, else by its category (a package's lines carry a category and no
+    // service_id), and never twice for one package: `acquireSchedulePoolsForBooking`. The server asks, after the rule
+    // above: whoever may move this booking along holds its day, the couple or not.
+    {
+      dayTaken = !(await bookingDayHeld(createAdminClient(), { eventId, eventVendorId: vendorId, packageBookingId: prevRow.event_vendor_package_id ?? null }));
+      const acq = await acquireSchedulePoolsForBooking(createAdminClient(), eventId, vendorId);
       if (acq.status === 'full') {
         throw new Error(
           `That date is fully booked for ${acq.poolLabel || 'this category'} on the supplier's schedule — message the supplier or adjust the date before marking the payment paid.`,
@@ -475,34 +465,33 @@ async function updateVendorStatus(formData: FormData) {
           "This date needs the supplier to confirm before it can be booked — message them before marking the payment paid.",
         );
       }
-      if (acq.status === 'error') {
-        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (status)', acq.message);
+      if (acq.status === 'error' || acq.status === 'not_authorized') {
+        console.error('[vendors/actions] the day could not be held (status)', vendorId, acq);
         throw new Error(DATE_NOT_CHECKED_NOTHING_RECORDED);
       }
-      // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
-      // no_date/no_pools = degrade open (eventual-consistency doctrine);
-      // not_authorized can't happen past the RLS-gated reads above.
+      // 'ok' | 'no_date' | 'no_pools' go on: no day yet, or a supplier with no calendar.
     }
   }
 
-  const { error } = await supabase
+  const { data: moved, error } = await supabase
     .from('event_vendors')
     .update({ status, updated_at: new Date().toISOString() })
     .eq('vendor_id', vendorId)
-    .eq('event_id', eventId);
-  if (error) {
-    // The acquire above may have consumed pools for a status flip that
-    // never landed — free them so the date isn't phantom-held.
-    if (!wasConsuming && willConsume) {
-      await releaseSchedulePools(supabase, vendorId, 'status_downgrade');
+    .eq('event_id', eventId)
+    .select('vendor_id');
+  // Nothing moved = not theirs to change: the server gives back and holds nothing for a change that did not happen.
+  if (error || (moved ?? []).length === 0) {
+    // The day this call took goes back; one the payment already held stays.
+    if (dayTaken) {
+      await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
     }
-    throw new Error(couplesWordsForBookingRefusal(error.message));
+    throw new Error(couplesWordsForBookingRefusal(error?.message ?? 'Could not change this booking, so it stands as it was.'));
   }
 
   // BOOKED → white downgrade frees the date (status-flip, never DELETE).
   // Best-effort: the visible status change already succeeded.
   if (wasConsuming && !willConsume) {
-    await releaseSchedulePools(supabase, vendorId, 'status_downgrade');
+    await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
     // …and tell the couples waiting on that date. The status write above
     // already fired event_vendor_reopen_on_release (migration 20271121865976),
     // which un-does the auto-block that closed the date at deposit_paid — so by
@@ -608,11 +597,7 @@ export async function deleteVendor(formData: FormData): Promise<void | { status:
   // Answered, not thrown: production replaces the words of a thrown one.
   if (refusal) return { status: 'error', message: refusal.message };
 
-  // Defensive release of any stray live pool reservations before the row
-  // goes away (a hard delete would CASCADE them silently — release first
-  // so the date frees with an auditable reason).
-  await releaseSchedulePools(supabase, vendorId, 'host_cancelled');
-
+  // Any seat it still holds in the shop's calendar goes with the row (ON DELETE CASCADE), and only if the row goes.
   const { error } = await supabase
     .from('event_vendors')
     .delete()
@@ -2979,6 +2964,10 @@ export async function finalizeVendor(
         .select('vendor_id');
       const wonDepositRecord = (stampWon ?? []).length > 0;
       if (wonDepositRecord) {
+        // The booking stands already, so a day that is full or could not be checked undoes nothing: it is only not said to be held.
+        const hold = await acquireSchedulePoolsForBooking(createAdminClient(), eventId, vendorId);
+        const dayHeld = hold.status === 'ok' && hold.poolIds.length > 0;
+        if (!['ok', 'no_date', 'no_pools'].includes(hold.status)) console.error('[finalizeVendor] the day was not held', vendorId, hold);
         const { error: payErr } = await supabase.from('event_vendor_payments').insert({
           event_id: eventId,
           vendor_id: vendorId,
@@ -3009,7 +2998,7 @@ export async function finalizeVendor(
               userId: vendorUserId,
               type: 'payment_logged',
               title: 'First payment submitted — please confirm',
-              body: `A couple submitted their first payment via ${methodLabel} and the date is held. Open the client to confirm you received it.`,
+              body: `A couple submitted their first payment via ${methodLabel}${dayHeld ? ' and the date is held' : ''}. Open the client to confirm you received it.`,
               relatedUrl: routes.vendorDashboard.clients.detail(eventId),
               eventId,
             });
@@ -3354,7 +3343,7 @@ export async function revertVendorToConsidering(
   }
 
   // The place it held goes back to the shop's calendar, and a shop that had answered this booking is told, as in a cancel.
-  await releaseSchedulePools(supabase, vendorId, 'host_cancelled');
+  await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'host_cancelled');
   const answeredBy = (current as { marketplace_vendor_id?: string | null }).marketplace_vendor_id;
   if (answeredBy && (current.lock_request_state === 'agreed' || current.deposit_declined_at)) {
     await tellShopBookingCancelled(createAdminClient(), { eventId, vendorProfileId: answeredBy, hostUserId: user.id });
@@ -4609,12 +4598,7 @@ export async function cancelBookingAsHost(
   if (refusal?.way === 'budget') return { status: 'has_logged_payments', message: refusal.message };
   if (refusal) return { status: 'error', message: refusal.message };
 
-  // Free any stray live schedule-pool reservations with an auditable
-  // reason BEFORE the row delete cascades them away. Pre-payment rows
-  // normally hold none (white never consumes — owner lock 2026-06-12),
-  // so this is belt-and-suspenders for downgrade leftovers. Best-effort.
-  await releaseSchedulePools(supabase, vendorIdRaw, 'host_cancelled');
-
+  // Any seat it still holds in the shop's calendar goes with the row (ON DELETE CASCADE), and only if the row goes.
   // PRIMARY ACTION — hard-delete the event_vendors row. RLS enforces
   // host-on-event membership. If the row vanished between our read and
   // this delete (multi-host race), the delete affects 0 rows but doesn't
@@ -4715,15 +4699,9 @@ export async function recordDeposit(
   } = await supabase.auth.getUser();
   if (!user) return { status: 'not_signed_in' };
 
-  // Consent-scoped coordinator payment handling (owner 2026-07-19 #5).
-  // Recording a deposit stamps money state + holds the vendor's date. Behind
-  // NEXT_PUBLIC_COORDINATOR_CONSENT_GATE_ENABLED, a non-couple member may
-  // record a deposit only when the couple granted the 'checkout' scope at
-  // invite time (coordinator_access_consents.scopes). Flag OFF = exact
-  // current behavior (helper returns true without reading). We also resolve
-  // whether the caller is a couple member here — the ledger insert below is
-  // RLS'd couple-only (migration 20260513110000), so a consent-authorized
-  // coordinator writes it through the admin client instead.
+  // 🔒 ONLY A HOST RECORDS A PAYMENT (owner 2026-11-21, `lib/coordinator-money-scope.ts`): the invite-time scopes are
+  // retired, so whoever is not a couple member is refused here, whatever they were granted. Recording stamps money and
+  // holds the supplier's day, and everything below runs as a host.
   const { data: callerMember } = await supabase
     .from('event_members')
     .select('member_type')
@@ -4886,13 +4864,12 @@ export async function recordDeposit(
   // Reuse the exact pool-resolution + acquire path updateVendorStatus uses on
   // the booked transition. Off-platform vendors (no marketplace_vendor_id) and
   // rows without a booked service degrade open — no shared scheduling primitive.
+  let dayHeld = false;
   if (ev.marketplace_vendor_id && (ev.service_id || ev.category)) {
-    const poolIds = ev.service_id
-      ? await resolvePoolIdsForService(supabase, ev.marketplace_vendor_id, ev.service_id)
-      : await resolvePoolIdsForCategory(supabase, ev.marketplace_vendor_id, ev.category);
-    if (!poolIds) return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
-    if (poolIds.length > 0) {
-      const acq = await acquireSchedulePools(supabase, eventId, vendorId, poolIds);
+    {
+      // Only a host reaches this (checked above), so it is asked in their own session.
+      const acq = await acquireSchedulePoolsForBooking(supabase, eventId, vendorId);
+      dayHeld = acq.status === 'ok' && acq.poolIds.length > 0;
       if (acq.status === 'full') {
         return {
           status: 'error',
@@ -4914,13 +4891,11 @@ export async function recordDeposit(
           message: "This date needs the supplier to confirm before it can be booked — message them before recording the payment.",
         };
       }
-      if (acq.status === 'error') {
-        console.error('[supabase-error] vendors/actions.ts · acquireSchedulePools (payment)', acq.message);
+      if (acq.status === 'error' || acq.status === 'not_authorized') {
+        console.error('[recordDeposit] the day could not be held', vendorId, acq);
         return { status: 'error', message: DATE_NOT_CHECKED_NOTHING_RECORDED };
       }
-      // 'ok' | 'no_date' | 'no_pools' | 'not_authorized' fall through:
-      // no_date/no_pools degrade open; not_authorized can't happen past the
-      // RLS-gated read above.
+      // 'ok' | 'no_date' | 'no_pools' go on: no day yet, or a supplier with no calendar.
     }
   }
 
@@ -4934,19 +4909,20 @@ export async function recordDeposit(
   };
   if (proofUrl !== null) update.deposit_proof_url = proofUrl;
 
-  const { error: updateErr } = await supabase
+  const { data: stamped, error: updateErr } = await supabase
     .from('event_vendors')
     .update(update)
     .eq('vendor_id', vendorId)
-    .eq('event_id', eventId);
-  if (updateErr) {
+    .eq('event_id', eventId)
+    .select('vendor_id');
+  if (updateErr || (stamped ?? []).length === 0) {
     // The acquire above may have held a date for a record that never landed —
     // free it so the date isn't phantom-held (only when WE just acquired it,
     // i.e. this is the first record).
     if (!ev.deposit_recorded_at) {
-      await releaseSchedulePools(supabase, vendorId, 'status_downgrade');
+      await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
     }
-    return { status: 'error', message: updateErr.message };
+    return { status: 'error', message: updateErr?.message ?? 'Could not record the payment, so nothing was saved. Please try again.' };
   }
 
   /*
@@ -4989,7 +4965,7 @@ export async function recordDeposit(
     deposit_ack refuses it, because a session clear erased the dispute from
     /admin/disputes without a trace. `resend_vendor_deposit` is server-only: it
     runs on the admin client, AFTER this action has already proven the caller is
-    the couple or a consent-authorized coordinator (above), and the database
+    a host (above), and the database
     archives the refusal and any ruling to event_vendor_deposit_refusals before
     clearing them. The caller's id goes with it, so the history says who re-sent.
     🪤 ITS OWN STATEMENT, AFTER the write above, deliberately: a couple recording
@@ -5029,10 +5005,7 @@ export async function recordDeposit(
   // second call lands NO duplicate payment row (which would overstate "paid").
   // The decision is `decideDepositRecord` (above), executed by its test.
   if (depositRecord.insertLedgerRow) {
-    // A consent-authorized coordinator (flag ON, 'checkout' scope verified
-    // above) writes the ledger through the admin client — the RLS policy is
-    // couple-only and predates consent-scoped coordinator authority. Couples
-    // (and everyone when the flag is OFF) keep the RLS-scoped write.
+    // Only a host is here (above), so this is their own session; the other arm is never taken.
     const ledgerClient =
       !callerIsCouple && (await isCoordinatorConsentGateEnabled())
         ? createAdminClient()
@@ -5067,7 +5040,7 @@ export async function recordDeposit(
           rollbackErr.message,
         );
       }
-      await releaseSchedulePools(supabase, vendorId, 'status_downgrade');
+      await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
       return {
         status: 'error',
         message:
@@ -5091,7 +5064,7 @@ export async function recordDeposit(
         userId: vendorUserId,
         type: 'payment_logged',
         title: 'Payment recorded — please confirm',
-        body: 'A couple recorded a payment for your booking and the date is held. Open the client to confirm you received it.',
+        body: `A couple recorded a payment for your booking${dayHeld ? ' and the date is held' : ''}. Open the client to confirm you received it.`,
         relatedUrl: routes.vendorDashboard.clients.detail(eventId),
         eventId,
       });
@@ -5339,6 +5312,12 @@ export async function raiseChangeOrder(
 
   // Notify the vendor a change order awaits their acknowledgement. Best-effort.
   if (ev.marketplace_vendor_id) {
+    const asked = await readChangeOrderJustRaised(createAdminClient(), { eventVendorId: vendorId, raisedByUserId: user.id });
+    await postThreadSystemLine(createAdminClient(), {
+      eventId,
+      vendorProfileId: ev.marketplace_vendor_id,
+      body: changeOrderLine('asked', asked, title),
+    });
     const { data: vp } = await createAdminClient()
       .from('vendor_profiles')
       .select('user_id')
@@ -5352,10 +5331,7 @@ export async function raiseChangeOrder(
       // the row, never taken from the form.
       const notice = changeOrderProposedNotice({
         from: 'couple',
-        row: await readChangeOrderJustRaised(createAdminClient(), {
-          eventVendorId: vendorId,
-          raisedByUserId: user.id,
-        }),
+        row: asked,
         typedTitle: title,
       });
       await emitNotification({
@@ -5363,7 +5339,7 @@ export async function raiseChangeOrder(
         type: 'change_order_proposed',
         title: notice.title,
         body: notice.body,
-        relatedUrl: routes.vendorDashboard.clients.detail(eventId),
+        relatedUrl: vendorClientTabHref(eventId, 'schedule'),
         eventId,
       });
     }
@@ -5424,6 +5400,11 @@ export async function respondChangeOrder(
       .maybeSingle();
     const vendorProfileId = (co as { vendor_profile_id?: string } | null)?.vendor_profile_id ?? null;
     if (vendorProfileId) {
+      await postThreadSystemLine(createAdminClient(), {
+        eventId,
+        vendorProfileId,
+        body: changeOrderLine(decision === 'accept' ? 'accepted' : 'declined', co as ChangeOrderForNotice),
+      });
       const { data: vp } = await createAdminClient()
         .from('vendor_profiles')
         .select('user_id')
@@ -5441,7 +5422,7 @@ export async function respondChangeOrder(
           type: 'change_order_answered',
           title: notice.title,
           body: notice.body,
-          relatedUrl: routes.vendorDashboard.clients.detail(eventId),
+          relatedUrl: vendorClientTabHref(eventId, 'schedule'),
           eventId,
         });
       }

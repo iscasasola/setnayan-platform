@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { stripComments } from './strip-comments';
 import { moneyStepLine, type MoneyStep } from './accepted-quote-terms';
 import { agreeGiftBasisFor, MANAGER_ADDS_THE_GIFT, type AgreeGiftBasis } from './agree-gifts';
+import { hostPlusRows } from './chat-plus';
 import { lockAgreeNotice, lockAnswerFor } from './lock-answer-notice';
 
 const E = 'app/dashboard/[eventId]/';
@@ -88,4 +89,11 @@ test('the order refuses anybody who is not a host before it writes anything', ()
   const check = one.indexOf('coordinatorMoneyScopeAllowed(', start);
   assert.ok(start > 0 && check > start);
   assert.doesNotMatch(one.slice(start, check), /\.(insert|update|upsert|delete|rpc)\(/);
+});
+
+test('the chat’s ＋ offers "Log a payment" to a host only', () => {
+  assert.ok(hostPlusRows({ canLogPayment: true }).some((r) => r.key === 'logpay'));
+  assert.ok(!hostPlusRows({ canLogPayment: false }).some((r) => r.key === 'logpay'));
+  const sheet = read('app/vendor-dashboard/messages/[threadId]/_components/thread-tools-sheet.tsx');
+  assert.match(sheet, /const canLogPayment = useIsHost\(\);[\s\S]{0,200}hostPlusRows\(\{ canLogPayment,/);
 });

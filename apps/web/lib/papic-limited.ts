@@ -23,10 +23,10 @@ export async function fetchEventPapicWindow(
   eventId: string,
 ): Promise<StoredWindow> {
   // From the row the render already holds when there is one (`lib/event-row-once.ts`); else this read, as before.
-  const sel = await eventRowOnce(admin, eventId, `papic_window_start, papic_window_end, ${EVENT_DAYS_COLUMNS}, event_type`, () =>
+  const sel = await eventRowOnce(admin, eventId, 'papic_window_start, papic_window_end, event_date, event_date_precision, event_end_date, event_type', () =>
     admin
       .from('events')
-      .select(`papic_window_start, papic_window_end, ${EVENT_DAYS_COLUMNS}, event_type`)
+      .select('papic_window_start, papic_window_end, event_date, event_date_precision, event_end_date, event_type')
       .eq('event_id', eventId)
       .maybeSingle(),
   );

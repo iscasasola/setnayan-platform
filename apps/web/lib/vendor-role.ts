@@ -183,10 +183,11 @@ export async function mayOnProfile(
 
 /**
  * May this person CHANGE this client's booking — its contract, its completion, its price? For an action that writes with
- * the server's rights, where no row policy stands behind it. The same line the database draws for chats and bookings:
- * a Shop Manager reaches every client; a Branch or Account Manager reaches the events that booked a card they hold
- * (`agent_customer_event_ids`, which skips a paused seat). A Helper sees clients and changes nothing, so the `clients`
- * capability alone is not enough — the seat must rank `agent`. A refused read answers NO.
+ * the server's rights, where no row policy stands behind it. The same line the database draws for a client:
+ * a Shop Manager reaches every client; a Branch or Account Manager reaches the clients given to them — the card they
+ * hold, the chat they handle or cover, or the event (`client_is_open_to_me`, which skips a paused seat). A Helper sees
+ * clients and changes nothing, so the `clients` capability alone is not enough — the seat must rank `agent`. A refused
+ * read answers NO.
  */
 export async function mayChangeClient(
   supabase: SupabaseClient,
@@ -198,12 +199,45 @@ export async function mayChangeClient(
   if (!standing) return false;
   if (dutyMay(standing.duty, 'all_clients')) return true;
   if (standing.role !== 'agent' || !dutyMay(standing.duty, 'clients')) return false;
-  const { data, error } = await supabase.rpc('agent_customer_event_ids');
+  return clientIsOpen(supabase, vendorProfileId, eventId);
+}
+
+/** One client of one shop, asked of the database for the person signed in. A refused read is a no. */
+async function clientIsOpen(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('client_is_open_to_me', {
+    p_vendor_profile_id: vendorProfileId,
+    p_event_id: eventId,
+  });
   if (error) {
-    console.error('[supabase-error] lib/vendor-role.ts · mayChangeClient', error.message);
+    console.error('[supabase-error] lib/vendor-role.ts · clientIsOpen', error.message);
     return false;
   }
-  return Array.isArray(data) && data.includes(eventId);
+  return data === true;
+}
+
+/**
+ * What may this person do on this event's DAY — the Hub and its photos? `change` = whoever may change the client
+ * ({@link mayChangeClient}). `day` = Event Crew given this event by this shop: they do the day's work, and take away
+ * only what they added themselves. Null = nothing: a Helper, Marketing, a paused seat, somebody else's event, or a
+ * read that was refused.
+ */
+export async function dayReach(
+  supabase: SupabaseClient,
+  userId: string,
+  vendorProfileId: string,
+  eventId: string,
+): Promise<'change' | 'day' | null> {
+  const standing = await resolveVendorStandingForProfile(supabase, userId, vendorProfileId);
+  if (!standing || !dutyMay(standing.duty, 'event_day')) return null;
+  if (dutyMay(standing.duty, 'all_clients')) return 'change';
+  if (standing.role === 'agent') return (await clientIsOpen(supabase, vendorProfileId, eventId)) ? 'change' : null;
+  // `client_is_open_to_me` says yes to every active seat that is not an agent, so a crew seat is asked by its events.
+  const { data, error } = await supabase.rpc('clients_given_to_me', { p_vendor_profile_id: vendorProfileId });
+  if (error) {
+    console.error('[supabase-error] lib/vendor-role.ts · dayReach', error.message);
+    return null;
+  }
+  return Array.isArray(data) && data.includes(eventId) ? 'day' : null;
 }
 
 /**

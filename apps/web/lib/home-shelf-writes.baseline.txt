@@ -53,7 +53,7 @@ unreadable	orders	lib/iap/fulfil.server.ts	1
 unreadable	orders	lib/maker-renewals.server.ts	1
 unreadable	orders	lib/onboarding-services-orders.ts	1
 unreadable	users	app/dashboard/(account)/profile/actions.ts	2
-unreadable	users	app/signup/actions.ts	2
+unreadable	users	app/signup/actions.ts	3
 unreadable	users	app/signup/you/actions.ts	1
 unreadable	users	lib/link-guest-account.ts	1
 unreadable	users	lib/open-shop-account.server.ts	1

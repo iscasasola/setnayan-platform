@@ -38,6 +38,7 @@ import { ActionButton } from '@/components/action-button';
 
 import type { ActSongRequest } from '../../../../actions';
 import { decideActSongRequest, setSongRequestsOpen } from '../../../../actions';
+import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { formatCount } from '@/lib/format-number';
 
 type Decision = 'accepted' | 'declined';
@@ -46,11 +47,14 @@ export function RequestsInbox({
   eventId,
   requests,
   paused,
+  dayIsYours,
 }: {
   eventId: string;
   requests: ActSongRequest[];
   /** Whether this act has paused the room. Absent row = flowing, never paused. */
   paused: boolean;
+  /** May this person answer and pause (`dayReach`)? If not, they read the requests and who answers. */
+  dayIsYours: boolean;
 }) {
   // Optimistic decisions, keyed by requestId. The reducer merges rather than
   // replaces so two fast taps on different rows don't clobber each other.
@@ -85,7 +89,7 @@ export function RequestsInbox({
             ? `${pending.length} ${pending.length === 1 ? 'request' : 'requests'} waiting`
             : 'Requests from the room'}
         </h4>
-        <PauseToggle eventId={eventId} paused={paused} />
+        {dayIsYours ? <PauseToggle eventId={eventId} paused={paused} /> : null}
       </div>
 
       <p className="text-sm leading-relaxed text-[color:var(--m-slate-2)]">
@@ -93,6 +97,12 @@ export function RequestsInbox({
           ? 'Paused — the room can’t ask right now. Anything already asked is still below.'
           : 'Guests can ask any time tonight. Accept the ones you’ll play.'}
       </p>
+
+      {dayIsYours ? null : (
+        <p className="text-sm leading-relaxed text-[color:var(--m-slate-2)]" data-day-not-yours="">
+          {DAY_IS_NOT_YOURS}
+        </p>
+      )}
 
       {error ? (
         <p role="alert" className="text-sm leading-relaxed text-danger-700">
@@ -116,6 +126,7 @@ export function RequestsInbox({
                   {[r.artist, asker(r)].filter(Boolean).join(' · ')}
                 </span>
               </span>
+              {dayIsYours ? (
               <span className="flex shrink-0 items-center gap-1">
                 <ActionButton
                   tone="ok"
@@ -133,6 +144,7 @@ export function RequestsInbox({
                   onClick={() => decide(r.requestId, 'declined')}
                 />
               </span>
+              ) : null}
             </li>
           ))}
         </ul>

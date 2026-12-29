@@ -53,7 +53,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { mayChangeClient } from '@/lib/vendor-role';
+import { mayChangeClient, mayOnProfile } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
@@ -1182,6 +1182,10 @@ export async function vendorPostHandover(formData: FormData) {
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // Asked before the file is kept: the row's own policy speaks only after the upload.
+  if (!(await mayOnProfile(supabase, user.id, profile.vendor_profile_id, 'all_clients'))) {
+    redirect(vendorClientSurfaceHref(eventId, 'delivery', { shellOn: isRelationshipWorkspaceEnabled(), query: { handover: 'error' } }));
+  }
 
   /*
     🔴 THIS READ WAS DEAD, AND SO WAS THE WHOLE ACTION. It ran on the vendor's
@@ -1580,6 +1584,21 @@ export async function vendorWithdrawChangeOrder(formData: FormData) {
   );
 }
 
+/** The booking an answer is for: whose shop and which event, read off its own row. `undefined` = it could not be read. */
+async function readBookingAsked(eventVendorId: string): Promise<{ shopId: string; eventId: string; agreedAt: string | null } | null | undefined> {
+  const { data, error } = await createAdminClient()
+    .from('event_vendors')
+    .select('marketplace_vendor_id, event_id, lock_agreed_at')
+    .eq('vendor_id', eventVendorId)
+    .maybeSingle();
+  if (error) {
+    console.error('[supabase-error] readBookingAsked', eventVendorId, error.message);
+    return undefined;
+  }
+  const row = data as { marketplace_vendor_id: string | null; event_id: string; lock_agreed_at: string | null } | null;
+  return row?.marketplace_vendor_id ? { shopId: row.marketplace_vendor_id, eventId: row.event_id, agreedAt: row.lock_agreed_at } : null;
+}
+
 /**
  * PR-H STEP 2 — the supplier answers.
  *
@@ -1598,10 +1617,9 @@ export async function vendorWithdrawChangeOrder(formData: FormData) {
  * read off the row they authorized, so there is nothing to trust.
  * ⚠ Do not "simplify" this by taking event_id from the form to save a lookup.
  *
- * No TypeScript authorization re-check: the DEFINER RPC owns the gate
- * (`current_vendor_profile_ids`, plus an agent arm re-anchored to the org that
- * was actually asked), and a second check in TS would be a second answer to one
- * question.
+ * The RPC owns the yes. The same check as for every change to a client is asked
+ * here too, first: the gift, the pieces and the fee around the yes are written
+ * with the server's rights, and no row policy stands behind those.
  */
 export async function vendorAgreeToLock(formData: FormData) {
   const eventVendorId = formData.get('vendor_id');
@@ -1613,23 +1631,19 @@ export async function vendorAgreeToLock(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  const booking = await readBookingAsked(eventVendorId);
+  if (!booking || !(await mayChangeClient(supabase, user.id, booking.shopId, booking.eventId))) {
+    redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=${booking === undefined ? 'error' : 'not_your_client'}`);
+  }
+
   // 🎁 A GIFT AGAIN, ON A BOOKING ALREADY AGREED (21 Nov, controller): its store payment was refused or refunded, so its
   // pick was cleared and the booking reads "Needs at least 1 gift. Buy one ›". The same form, `regift=1`: only the
   // shop that holds this booking, only once it is agreed; the SQL door writes the pick (or says why not). Folded into
   // this action — no new server action.
   if (formData.get('regift') === '1') {
     const backTo = lockAnswerReturnTo(formData.get('return_to'));
-    const profile = await fetchOwnVendorProfile(supabase, user.id);
+    if (!booking.agreedAt) redirect(`${backTo}?lock_agree=error`);
     const admin = createAdminClient();
-    const { data: row } = await admin
-      .from('event_vendors')
-      .select('marketplace_vendor_id, lock_agreed_at')
-      .eq('vendor_id', eventVendorId)
-      .maybeSingle();
-    const booking = row as { marketplace_vendor_id?: string | null; lock_agreed_at?: string | null } | null;
-    if (!profile || !booking?.lock_agreed_at || booking.marketplace_vendor_id !== profile.vendor_profile_id) {
-      redirect(`${backTo}?lock_agree=error`);
-    }
     const codes = await agreeGiftCodesOrPrefill(admin, formData);
     const picked = await recordAgreeGifts(admin, { eventVendorId, codes });
     if (picked.status === 'needs_stock' || picked.status === 'none') {

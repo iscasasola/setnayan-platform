@@ -10,6 +10,7 @@ import { FormingMark } from '@/app/_components/auth/forming-mark';
 import { ActionButton } from '@/components/action-button';
 import { TWO_STEP_WORDS as W } from '@/lib/auth/two-step-words';
 import { routes } from '@/lib/routes';
+import { PLAN_SAVED_PARAM } from '@/lib/pending-plan';
 import { CodeStep } from '../_components/code-step';
 import '@/app/_components/home/home-reskin.css';
 
@@ -33,7 +34,7 @@ export function CodeStepCard({
         <div className="hr-ov-card sn-signin-terra" style={{ maxWidth: 460 }}>
           {mode === 'code' ? (
             // A whole-page load: the new `aal2` cookie is read by the next page's server render.
-            <CodeStep pageHeading unread={unread} onDone={() => window.location.assign(next)} />
+            <CodeStep pageHeading unread={unread} planWaits={next.includes(`${PLAN_SAVED_PARAM}=1`)} onDone={() => window.location.assign(next)} />
           ) : mode === 'signed-out' ? (
             <>
               <div className="hr-si-head">

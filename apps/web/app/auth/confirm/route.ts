@@ -23,11 +23,24 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
+import { PLAN_LINK_COOKIE } from '@/lib/pending-plan';
+import { settleProvenDraft } from '@/lib/settle-proven-draft.server';
 import { markJustSignedIn, stampLastLogin } from '@/lib/login-activity';
 import { confirmNextFrom, deadLinkLanding, isDeadLinkError, landingForAccount, parseConfirmOtpType } from '@/lib/auth-confirm-link';
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
+  // 📝 The emailed link of a plan made before its account. Nothing is confirmed here (a mail scanner opens links too):
+  // the secret leaves the address bar for a short httpOnly cookie before any page or script loads, and `/signup` asks.
+  const planLink = url.searchParams.get('plan');
+  if (planLink) {
+    const ask = NextResponse.redirect(new URL('/signup?plan=open', url.origin));
+    ask.cookies.set(PLAN_LINK_COOKIE, planLink, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/signup', maxAge: 30 * 60 });
+    ask.headers.set('Cache-Control', 'no-store');
+    ask.headers.set('Referrer-Policy', 'no-referrer');
+    ask.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return ask;
+  }
   const tokenHash = url.searchParams.get('token_hash');
   // An UNRECOGNISED type is refused, never defaulted — see parseConfirmOtpType.
   const type = parseConfirmOtpType(url.searchParams.get('type'));
@@ -50,7 +63,7 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  const { data: proven, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
 
   if (error && isDeadLinkError(error.message)) {
     // W1-B24: an expired or spent link gets plain words and a "Send a new link" button on the sign-in card.
@@ -64,6 +77,9 @@ export async function GET(request: NextRequest) {
       new URL(`/login?error=${encodeURIComponent(error.message)}`, url.origin),
     );
   }
+
+  // An account made from a plan before 30 Dec 2026, its address proven by this link, is a full account from here on.
+  await settleProvenDraft(supabase, proven.user);
 
   await stampLastLogin(supabase);
   await markJustSignedIn();

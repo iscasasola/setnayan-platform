@@ -6,6 +6,10 @@ import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
+import { CARRY_FIELD, CARRY_REFUSALS, deliverPlan, holdPlan, noteCarry, type CarryRefusal } from '@/lib/carry-my-plan.server';
+import { revokeAllSessions } from '@/lib/force-logout';
+import { planSavedHref } from '@/lib/pending-plan';
+import { settleProvenDraft } from '@/lib/settle-proven-draft.server';
 import { markJustSignedIn, stampLastLogin } from '@/lib/login-activity';
 import { rateLimit } from '@/lib/rate-limit';
 import { sendPasswordRecoveryLink, sendSignInLink } from '@/lib/password-recovery-link';
@@ -88,6 +92,8 @@ async function exchangeCredentials(formData: FormData): Promise<
       fallbackNext: string;
       /** The person's own input was refused (empty boxes, wrong email or password): `lib/form-refusal.ts`. */
       typed: boolean;
+      /** 🧳 The sign-in worked and the plan could not go along: its own session is back, and its page says why. */
+      plan?: CarryRefusal;
     }
 > {
   const email = String(formData.get('email') ?? '').trim();
@@ -109,16 +115,20 @@ async function exchangeCredentials(formData: FormData): Promise<
   }
 
   const supabase = await createClient();
+  // 🧳 From "Secure my plan" (lib/carry-my-plan.server.ts): the plan open here goes to the account that signs in.
+  const held = formData.get(CARRY_FIELD) === '1' ? await holdPlan(supabase) : null;
   // Turnstile token (present only once captcha is configured + enabled). Empty
   // → captchaOptions() yields {} → identical to the pre-captcha call.
   const captchaToken = captchaTokenFromForm(formData);
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: signedIn, error } = await supabase.auth.signInWithPassword({
     email,
     password,
     options: captchaOptions(captchaToken),
   });
 
   if (error) {
+    // A mistyped password: the plan is still open here, so the next try takes it along too.
+    if (held) await noteCarry(supabase);
     // ── WHICH DOOR? Asked only NOW — after GoTrue refused — and only for the
     // credentials refusal (owner 2026-09-23: reveal the provider only after a
     // failed attempt; anything earlier confirms an account to a prober). A
@@ -134,6 +144,16 @@ async function exchangeCredentials(formData: FormData): Promise<
       fallbackNext,
       typed: isWrongCredentials(error.message, explained.message),
     };
+  }
+
+  // An account that began as a plan without one, its address proven since: a full account from here on.
+  await settleProvenDraft(supabase, signedIn.user);
+
+  let planEventId: string | null = null;
+  if (held && signedIn.user) {
+    const carried = await deliverPlan(held, signedIn.user.id, supabase, revokeAllSessions);
+    if (!carried.ok) return { ok: false, error: CARRY_REFUSALS[carried.why], provider: null, fallbackNext, typed: false, plan: carried.why };
+    planEventId = carried.eventId;
   }
 
   if (!remember) {
@@ -206,15 +226,18 @@ async function exchangeCredentials(formData: FormData): Promise<
   // then lands on the resumed first-run step, so the two compose.
   const secondStep = twoStepSignInOn() ? owesCode(await assuranceOf(supabase)) : false;
 
-  return { ok: true, destination: resumed, secondStep };
+  // 🧳 A plan that came along is the page that opens, whatever the account's usual landing is.
+  return { ok: true, destination: held ? planSavedHref(destination, planEventId) : resumed, secondStep };
 }
 
 export async function signInWithPassword(formData: FormData) {
   const result = await exchangeCredentials(formData);
   if (!result.ok) {
+    if (result.plan) return redirect(`/signup?error=${result.plan}&next=${encodeURIComponent(result.fallbackNext)}`);
     return redirect(
       `/login?error=${encodeURIComponent(result.error)}&next=${encodeURIComponent(result.fallbackNext)}` +
-        (result.provider ? `&provider=${result.provider}` : ''),
+        (result.provider ? `&provider=${result.provider}` : '') +
+        (formData.get(CARRY_FIELD) === '1' ? '&carry=1' : ''),
     );
   }
   // The code step keeps where the sign-in was going (`next`), so a deep link still lands after the six digits.

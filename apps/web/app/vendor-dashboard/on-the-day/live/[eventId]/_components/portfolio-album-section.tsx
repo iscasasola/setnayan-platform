@@ -13,6 +13,7 @@ import { InfoTip } from '@/app/_components/info-tip';
 import { PartCard, setTwo } from '@/app/vendor-dashboard/_components/set-two/parts';
 import { SUPPLIER_PAGE_NOTICE_DAYS, supplierPageNoticeState, type SupplierPageNoticeRow, type SupplierPageNoticeState } from '@/lib/supplier-page-notice';
 import { readShopDrive, readShopEventsCopied } from '@/lib/supplier-drive-copy.server';
+import type { ShopDriveReach } from '@/lib/supplier-drive-copy';
 import { CopyEventToDrive } from '@/app/vendor-dashboard/_components/copy-event-to-drive';
 
 /**
@@ -38,6 +39,7 @@ export async function PortfolioAlbumSection({
   vendorProfileId,
   eventEnded = false,
   coupleName = 'the couple',
+  driveReach = 'look',
 }: {
   supabase: SupabaseClient;
   eventId: string;
@@ -49,6 +51,8 @@ export async function PortfolioAlbumSection({
   vendorProfileId?: string;
   /** The event's day has passed — an Ultra that never answered is asked once to share. */
   eventEnded?: boolean;
+  /** What this person may do with the shop's Drive (`shopDriveReach`). */
+  driveReach?: ShopDriveReach;
   /** Whose story the album would join ("Share your album to <couple>'s story?"). */
   coupleName?: string;
 }) {
@@ -133,6 +137,7 @@ export async function PortfolioAlbumSection({
             drive={drive}
             copied={copied === null ? null : (copied[eventId] ?? { total: 0, copied: 0 })}
             back={`/vendor-dashboard/on-the-day/live/${eventId}/papic#portfolio`}
+            reach={driveReach}
           />
         ) : null
       }

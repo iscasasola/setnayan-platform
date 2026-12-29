@@ -368,6 +368,7 @@ export default async function SupplierChatLabPage({
     ),
     'booking-ask': askOpen ? (
       <LockRequestAnswer
+        mayAnswer
         eventVendorId={LAB_EVENT_VENDOR}
         expiresAt="2026-10-15T20:00:00Z"
         payoutReadiness="ready"
@@ -463,6 +464,7 @@ export default async function SupplierChatLabPage({
           // v8.3: the blocker answers in one equal row — Turn down | Agree and book.
           action: (
             <LockRequestAnswer
+              mayAnswer
               layout="blocker"
               eventVendorId={LAB_EVENT_VENDOR}
               expiresAt="2026-10-15T20:00:00Z"

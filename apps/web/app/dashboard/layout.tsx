@@ -10,7 +10,9 @@ import { GuidedTour } from '@/app/_components/guided-tour';
 import { Spotlight } from '@/app/_components/spotlight';
 import { completeTour } from '@/lib/tour-actions';
 import { logQueryError } from '@/lib/supabase/error-detect';
-import { SecureAccountBanner } from './_components/secure-account-banner';
+import { PlanSavedNotice, SecureAccountBanner } from './_components/secure-account-banner';
+import { pendingPlanOf } from '@/lib/pending-plan';
+import { draftDeletesOn } from '@/lib/anon-draft-reminder';
 import { PendingVendorInquiryDispatcher } from './_components/pending-vendor-inquiry-dispatcher';
 import { AnonGateProvider } from '@/app/_components/anon-gate/anon-gate-context';
 import { dispatchPendingInquiries } from '@/lib/pending-inquiries';
@@ -209,7 +211,7 @@ export default async function DashboardLayout({
     >
       {/* Anon-draft safety net: only renders for a Supabase anonymous principal
           (their plan isn't yet tied to an email). Vanishes on convert. */}
-      {user.is_anonymous ? <SecureAccountBanner /> : null}
+      {user.is_anonymous ? <SecureAccountBanner waitingFor={pendingPlanOf(user)?.email ?? null} until={draftDeletesOn(user.created_at).toISOString()} /> : user.email ? <PlanSavedNotice email={user.email} /> : null}
       {/* 📶 Tell the worker who is signed in — any other account's saved event pages are erased (EV3). */}
       <OfflineViewerScript viewer={user.id} />
       {/* Compose-first Inquire replay (owner 2026-07-02): if this couple composed

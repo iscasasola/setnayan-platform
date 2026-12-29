@@ -85,6 +85,8 @@ type Props = {
    * to 'customer'.
    */
   defaultAccountType?: 'customer' | 'vendor';
+  /** "Secure my plan" only: the plan open here goes to the account that signs in (lib/carry-my-plan.server.ts). */
+  carry?: boolean;
 };
 
 /* The words before the provider live in ONE place — `OAUTH_VERB` (lib/oauth-words.ts) — for every door. */
@@ -155,6 +157,7 @@ export function OAuthButtonRow({
   next,
   withAccountType = false,
   defaultAccountType = 'customer',
+  carry = false,
 }: Props) {
   // All providers off → render nothing. /login + /signup also use
   // ANY_OAUTH_ENABLED to drop the divider line when there's no row.
@@ -176,12 +179,15 @@ export function OAuthButtonRow({
   // error, no failed build, just the wrong dashboard. Nothing re-syncs this
   // field now because nothing can change it.
   const accountTypeField = withAccountType ? (
-    <input
-      type="hidden"
-      name="account_type"
-      defaultValue={defaultAccountType}
-      data-oauth-account-type
-    />
+    <>
+      <input
+        type="hidden"
+        name="account_type"
+        defaultValue={defaultAccountType}
+        data-oauth-account-type
+      />
+      {carry ? <input type="hidden" name="carry" value="1" /> : null}
+    </>
   ) : null;
   return (
     <div className="space-y-2.5">

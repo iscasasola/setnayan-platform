@@ -155,6 +155,7 @@ export default async function BookingAskLabPage({
       {notice ? <LockAnswerLine notice={notice} /> : null}
       {sp.gift === 'needed' ? (
         <GiftNeededRow
+          mayAnswer
           eventVendorId={LAB_EVENT_VENDOR}
           basis={labGift('empty')!}
           returnTo={`/vendor-dashboard/clients/${LAB_EVENT}`}
@@ -163,6 +164,7 @@ export default async function BookingAskLabPage({
       ) : null}
       {open ? (
         <LockRequestAnswer
+          mayAnswer
           eventVendorId={LAB_EVENT_VENDOR}
           expiresAt="2026-10-13T20:00:00Z"
           payoutReadiness="ready"

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
 import { Radio, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -236,6 +236,8 @@ export function RunOfShowHeader({
   }, [forGuests, eventId]);
 
   const subscribedOnce = useRef(false);
+  // 🔀 One topic per header: two on one screen (a page and the pane beside it) would share a channel and throw.
+  const instance = useId().replace(/[^A-Za-z0-9]/g, '');
   useEffect(() => {
     // Guests never subscribe — see above. Only the event's workers hold this socket.
     if (forGuests) return;
@@ -244,7 +246,7 @@ export function RunOfShowHeader({
     // guests' phones. Looking again opens it, and the re-SUBSCRIBED below re-reads (spaced out for guests).
     return pauseWhileHidden(() => {
       const channel = supabase
-        .channel(`run-of-show-${eventId}`)
+        .channel(`run-of-show-${eventId}:${instance}`)
         .on(
           'postgres_changes',
           {
@@ -268,7 +270,7 @@ export function RunOfShowHeader({
         });
       return () => supabase.removeChannel(channel);
     });
-  }, [eventId, onChange, reread, forGuests]);
+  }, [eventId, onChange, reread, forGuests, instance]);
 
   const { current, next, driftMinutes, allDone, notStarted } = deriveRunOfShow(
     blocks,

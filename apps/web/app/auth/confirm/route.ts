@@ -23,6 +23,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
+import { settleProvenDraft } from '@/lib/settle-proven-draft.server';
 import { markJustSignedIn, stampLastLogin } from '@/lib/login-activity';
 import { confirmNextFrom, deadLinkLanding, isDeadLinkError, landingForAccount, parseConfirmOtpType } from '@/lib/auth-confirm-link';
 
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  const { data: proven, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
 
   if (error && isDeadLinkError(error.message)) {
     // W1-B24: an expired or spent link gets plain words and a "Send a new link" button on the sign-in card.
@@ -64,6 +65,9 @@ export async function GET(request: NextRequest) {
       new URL(`/login?error=${encodeURIComponent(error.message)}`, url.origin),
     );
   }
+
+  // A plan made without an account is a full account from here on, on this phone or another one.
+  await settleProvenDraft(supabase, proven.user);
 
   await stampLastLogin(supabase);
   await markJustSignedIn();

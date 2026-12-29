@@ -37,7 +37,7 @@ import { OAuthButtonRow } from '@/app/_components/oauth-button-row';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
 import { signInWithPassword, signInInPlace } from '../actions';
 import { humanAuthError } from '@/lib/human-auth-error';
-import { DEAD_LINK_WORDS } from '@/lib/dead-link-words';
+import { CONFIRM_LINK_WORDS, DEAD_LINK_WORDS } from '@/lib/dead-link-words';
 import { inboxFor } from '@/lib/reset-sent';
 import { SIGN_IN_IN_PLACE_INITIAL } from './sign-in-state';
 import { providerNextStep, SET_PASSWORD_WORDS, type KnownProvider } from '@/lib/sign-in-door';
@@ -143,6 +143,8 @@ export type SignInCardProps = {
   pageHeading?: boolean;
   /** W1-B24 — arrived from an email link that can no longer finish: plain words + "Send a new link". */
   linkExpired?: boolean;
+  /** The account was made and its confirmation email did not go out. */
+  linkUnsent?: boolean;
   /**
    * 🚪 Opened from a business door (`/login?door=X`, lib/doors.ts): the heading slot says the door's words
    * (`DOOR_SIGN_IN_WORDS`) — the card is otherwise the one card — and Google / Apple carry the supplier intent, so a
@@ -169,6 +171,7 @@ export function SignInCard({
   forSuppliers = false,
   pageHeading = false,
   linkExpired = false,
+  linkUnsent = false,
   door = null,
 }: SignInCardProps) {
   const inPlace = Boolean(onSignedIn);
@@ -241,6 +244,15 @@ export function SignInCard({
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
   const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
 
+  /*
+    ✉ AN ACCOUNT WHOSE ADDRESS IS NOT PROVEN YET (29 Dec 2026 walk). Its sign-in answers "Open the confirmation link we
+    emailed you", and an email that never arrived left the person nowhere to go. The same send as a dead link's, beside
+    the words: after that answer, after an email that did not go out, and under "We sent a confirmation link".
+  */
+  const confirmFirst = shownError === CONFIRM_LINK_WORDS.open;
+  const sendAgain = linkUnsent || confirmFirst || Boolean(justSignedUpEmail && !shownError);
+  const sendAgainTo = (justSignedUpEmail || typed).trim();
+
   // The code step replaces the whole card, in place (P4). Its success is the sign-in's success.
   if (owesCode && onSignedIn) return <CodeStep pageHeading={pageHeading} onDone={() => onSignedIn(state.landing ?? null)} />;
 
@@ -265,11 +277,11 @@ export function SignInCard({
       {/* 🔗 W1-B24 (walk 2, 16 Nov 2026): a confirmation link opened on the phone after signing up on the laptop
           failed and spent itself; the second open showed SDK text and no way forward. Now: plain words, and a button
           that mails a new link that works on ANY device (`intent=relink`, /auth/confirm). */}
-      {linkExpired && !shownError ? (
+      {sendAgain || (linkExpired && !shownError) ? (
         <form
           action={sendRelink}
           className="hr-si-form"
-          data-dead-link=""
+          data-dead-link={sendAgain ? 'again' : ''}
           onSubmit={(e) => setRelinkTo(String(new FormData(e.currentTarget).get('email') ?? '').trim())}
         >
           <input type="hidden" name="intent" value="relink" />
@@ -290,9 +302,21 @@ export function SignInCard({
             </p>
           ) : (
             <>
-              <p role="alert" className="hr-si-banner hr-si-banner--error">
-                {relink.error ?? DEAD_LINK_WORDS.line}
-              </p>
+              {!sendAgain || linkUnsent || confirmFirst || relink.error ? (
+                <p role="alert" className="hr-si-banner hr-si-banner--error">
+                  {relink.error ?? (linkUnsent ? CONFIRM_LINK_WORDS.unsent : confirmFirst ? CONFIRM_LINK_WORDS.open : DEAD_LINK_WORDS.line)}
+                </p>
+              ) : (
+                <p role="status" className="hr-si-banner">
+                  Account created. We sent a confirmation link to{' '}
+                  <span className="hr-si-banner-em">{justSignedUpEmail}</span> — open it to finish,
+                  then sign in below.
+                </p>
+              )}
+              {/* The address is already known here (typed just now, or just signed up with): one press, no second box. */}
+              {sendAgain && sendAgainTo ? (
+                <input type="hidden" name="email" value={sendAgainTo} />
+              ) : (
               <div className="hr-si-field">
                 <label htmlFor="hr-si-relink-email" className="hr-si-label">
                   Email
@@ -310,15 +334,16 @@ export function SignInCard({
                   className="hr-si-input"
                 />
               </div>
+              )}
               <SubmitButton className="hr-si-submit" pendingLabel={DEAD_LINK_WORDS.pending} overlay={false}>
-                {DEAD_LINK_WORDS.button}
+                {sendAgain ? CONFIRM_LINK_WORDS.button : DEAD_LINK_WORDS.button}
               </SubmitButton>
             </>
           )}
         </form>
       ) : null}
 
-      {shownError ? (
+      {shownError && !confirmFirst ? (
         <p role="alert" className="hr-si-banner hr-si-banner--error">
           {shownError}
           {/* A Google/Apple-only account was told its door (lib/sign-in-door):
@@ -358,14 +383,6 @@ export function SignInCard({
             </>
           )}
         </form>
-      ) : null}
-
-      {justSignedUpEmail ? (
-        <p role="status" className="hr-si-banner">
-          Account created. We sent a confirmation link to{' '}
-          <span className="hr-si-banner-em">{justSignedUpEmail}</span> — open it to finish,
-          then sign in below.
-        </p>
       ) : null}
 
       {readyEmail ? (

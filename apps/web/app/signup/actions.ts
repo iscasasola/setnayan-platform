@@ -14,6 +14,7 @@ import { safeNext } from '@/lib/auth';
 import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
 import { applyReferralAtSignup } from '@/lib/referral-signup.server';
 import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
+import { LINK_EXPIRED_PARAM, LINK_UNSENT_VALUE } from '@/lib/auth-confirm-link';
 import { isPasswordLeaked } from '@/lib/leaked-password';
 import { saveOnceMore } from '@/lib/save-once-more';
 import { TERMS_FIELD, TERMS_VERSION, hasAgreedToTerms } from '@/lib/terms-agreement';
@@ -172,11 +173,13 @@ export async function signUp(formData: FormData) {
         email,
         password,
         ...(isEmailVerificationRequired() ? {} : { email_confirm: true }),
-        user_metadata: { account_type: 'customer' },
+        // `signup_door` picks the words of the confirmation email, as the ordinary sign-up below does.
+        user_metadata: { account_type: 'customer', signup_door: 'couple' },
       });
       if (convertError) {
+        const taken = convertError.code === 'email_exists' || /already been registered/i.test(convertError.message);
         return redirect(
-          signupRetryPath(convertError.message, next, accountType),
+          signupRetryPath(taken ? 'email_not_free' : convertError.message, next, accountType),
         );
       }
       // Overwrite the placeholder email on the public.users row the trigger
@@ -204,7 +207,23 @@ export async function signUp(formData: FormData) {
         console.warn('[signup/convert] public.users email update failed:', profileError.message);
       }
 
-      void sendEmail({
+      // ✉ The admin API sends no mail, so where an address must be proven the link is asked for here: the SAME
+      // "Confirm signup" email, from the same sender, as an ordinary sign-up. Until it is opened the account cannot sign
+      // in, so nobody is told it is ready — and a send that failed is said, with a way to send it again.
+      const mustConfirm = isEmailVerificationRequired();
+      const { error: linkError } = mustConfirm
+        ? await supabase.auth.resend({
+            type: 'signup',
+            email,
+            options: {
+              emailRedirectTo: `${appUrl}/auth/callback?next=${encodeURIComponent(next)}`,
+              ...captchaOptions(captchaTokenFromForm(formData)),
+            },
+          })
+        : { error: null };
+      if (linkError) console.error('[signup/convert] the confirmation link was not sent:', linkError.message);
+
+      if (!mustConfirm) void sendEmail({
         to: email,
         subject: 'Your Setnayan plan is secured',
         text: [
@@ -246,7 +265,9 @@ export async function signUp(formData: FormData) {
         downgradeSupabaseCookiesToSessionOnly(cookieStore);
       }
       return redirect(
-        `/login?ready=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`,
+        mustConfirm
+          ? `/login?check_email=${encodeURIComponent(email)}${linkError ? `&${LINK_EXPIRED_PARAM}=${LINK_UNSENT_VALUE}` : ''}&next=${encodeURIComponent(next)}`
+          : `/login?ready=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`,
       );
     }
   }

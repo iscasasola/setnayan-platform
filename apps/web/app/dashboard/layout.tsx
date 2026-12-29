@@ -209,7 +209,7 @@ export default async function DashboardLayout({
     >
       {/* Anon-draft safety net: only renders for a Supabase anonymous principal
           (their plan isn't yet tied to an email). Vanishes on convert. */}
-      {user.is_anonymous ? <SecureAccountBanner /> : null}
+      {user.is_anonymous ? <SecureAccountBanner waitingFor={user.email || null} /> : null}
       {/* 📶 Tell the worker who is signed in — any other account's saved event pages are erased (EV3). */}
       <OfflineViewerScript viewer={user.id} />
       {/* Compose-first Inquire replay (owner 2026-07-02): if this couple composed

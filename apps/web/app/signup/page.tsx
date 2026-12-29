@@ -93,6 +93,9 @@ const ERROR_COPY: Record<string, string> = {
     'This password has appeared in a known data breach. Please choose a different one — it only takes a moment and it protects your account.',
   blacklisted:
     'This email cannot be used to create a Setnayan account. Please use a different email, or contact support if you think this is a mistake.',
+  // Said to a host whose plan has no account yet: nothing moved, and it never states that the address has an account.
+  email_not_free:
+    'That email can’t be used for this plan. If you already have an account with it, use another email here. Your plan is still open on this phone.',
   server_config_error: 'We could not create your account just now. Please try again in a moment.',
 };
 

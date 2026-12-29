@@ -118,6 +118,8 @@ export function confirmNextFrom(raw: string | null): string | null {
 /** The landing a dead link (expired, already used, or opened away from the PKCE browser) is sent to. */
 export const LINK_EXPIRED_PARAM = 'link';
 export const LINK_EXPIRED_VALUE = 'expired';
+/** `/login?check_email=<address>&link=unsent`: the account is there, its confirmation email did not go out. */
+export const LINK_UNSENT_VALUE = 'unsent';
 
 /**
  * Is this auth error a link that can no longer finish — expired, already spent, or a PKCE code opened in another
@@ -136,7 +138,7 @@ export function deadLinkLanding(next: string): string {
 }
 
 /** The sign-in card's words for a dead link: kept in a leaf module so the client card never pulls this file. */
-export { DEAD_LINK_WORDS } from './dead-link-words';
+export { CONFIRM_LINK_WORDS, DEAD_LINK_WORDS } from './dead-link-words';
 
 /**
  * 🏠 WHERE A SIGN-IN LANDS WHEN IT NAMES NO DESTINATION OF ITS OWN (`/`) — THE ONE RULE, FOR EVERY DOOR.

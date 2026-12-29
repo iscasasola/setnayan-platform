@@ -158,6 +158,7 @@ import {
   deleteHighlight,
 } from './actions';
 import { formatCount } from '@/lib/format-number';
+import { hostWayBackWords } from '@/lib/oauth-way-back-words';
 import { StayForm } from '@/app/_components/stay-form';
 import type { StayDoor } from '@/lib/stay-doors';
 import { PANOOD_REFUSAL } from '@/lib/stay-doors/pubPanood';
@@ -343,6 +344,7 @@ type Props = {
     screen_code?: string;
     screen_removed?: string;
     screen_error?: string;
+    youtube_error?: string;
     write_error?: string;
   }>;
 };
@@ -397,6 +399,7 @@ async function controlRoom({ params, searchParams }: Props) {
     screen_removed,
     screen_error,
     write_error,
+    youtube_error,
   } = await searchParams;
 
   // The flag, sign-in, "not your event" and the host gate were decided by ./layout.tsx before streaming (same request,
@@ -1789,6 +1792,11 @@ async function controlRoom({ params, searchParams }: Props) {
             scroll-free surface. The transport's "connect first" link already
             deep-links here (`#connect`), which is exactly who needs the blockers. */}
         {readiness ? <BroadcastReadiness readiness={readiness} /> : null}
+        {youtube_error ? (
+          <p role="alert" className="text-sm text-ink">
+            {hostWayBackWords(youtube_error, 'YouTube') ?? 'YouTube did not connect, and nothing changed. Please try again.'}
+          </p>
+        ) : null}
         {!oauthReady ? (
           <p className="inline-flex items-start gap-2 rounded-lg border border-ink/15 bg-ink/5 px-3 py-2.5 text-sm text-ink/60">
             <Lock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />

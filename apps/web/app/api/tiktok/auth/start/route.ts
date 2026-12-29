@@ -1,3 +1,4 @@
+import { stateFrom } from '@/lib/oauth-app-return';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -80,7 +81,7 @@ export async function GET(req: NextRequest) {
 
   // Persist the state token via service-role so we can read it back in the
   // callback (couples don't have a write policy on patiktok_oauth_state).
-  const state = generateStateToken();
+  const state = stateFrom(req, generateStateToken());
   const admin = createAdminClient();
   const { error: stateError } = await admin
     .from('patiktok_oauth_state')

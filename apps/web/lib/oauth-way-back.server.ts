@@ -6,7 +6,7 @@ import { SIGNED_OUT_ON_THE_WAY } from '@/lib/human-auth-error';
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * THE WAY BACK FROM GOOGLE OR INSTAGRAM ASKS AGAIN. A connection is started by one signed-in person; the address they
+ * THE WAY BACK FROM GOOGLE, INSTAGRAM OR TIKTOK ASKS AGAIN. A connection is started by one signed-in person; the address they
  * come back to stores it with the server's rights. So the return asks who is here before the code is used: signed in,
  * and the person who set out. The caller then asks whether they may still connect that shop or event.
  */

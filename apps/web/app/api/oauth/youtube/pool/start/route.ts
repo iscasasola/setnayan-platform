@@ -1,3 +1,4 @@
+import { stateFrom } from '@/lib/oauth-app-return';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAdminAction } from '@/lib/admin/require-admin';
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(boardUrl(req, { error: 'bad_channel_pool_id' }));
   }
 
-  const state = generateYoutubeStateToken();
+  const state = stateFrom(req, generateYoutubeStateToken());
   const admin = createAdminClient();
   const { error } = await admin.from('live_studio_channel_oauth_state').insert({
     state_token: state,

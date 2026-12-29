@@ -21,7 +21,7 @@ const card = (id: string, cov: number | null, category: string, price: number | 
 });
 const label = (cs: string) => `L:${cs}`;
 
-test('1 · one row per service, its cards counted under it; loose cards are one more row, never dropped', () => {
+test('1 · one row per service, its cards counted under it; a card with no coverage counts under its own category, never dropped', () => {
   const rows = shopServiceRows(
     [
       { id: 1, canonical_service: 'catering' },
@@ -35,7 +35,7 @@ test('1 · one row per service, its cards counted under it; loose cards are one 
     [
       ['cov-1', 'L:catering', 2, true, 30_000, 'a'],
       ['cov-2', 'L:cake', 1, false, 8_000, 'c'],
-      ['none', 'Not filed under a service', 1, true, 9_000, 'd'],
+      ['cat-photographer', 'L:photographer', 1, true, 9_000, 'd'],
     ],
   );
 });

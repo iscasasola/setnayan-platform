@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9054
+# facts: 9058
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     704
 #   col       6391
-#   policy    1477
+#   policy    1480
 #   view      9
-#   func      469
+#   func      470
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -7449,6 +7449,7 @@ policy	public.event_floor_signs|event_floor_signs_couple_write	mode=PERMISSIVE c
 policy	public.event_floor_signs|event_floor_signs_moderator_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_moderator_event_ids() AS current_moderator_event_ids)) check=NULL
 policy	public.event_floor_signs|event_floor_signs_moderator_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('seat_plan'::text) l(event_id, level) WHERE (l.level = 'edit'::text))) check=(event_id IN ( SELECT l.event_id FROM current_moderator_area_levels('seat_plan'::text) l(event_id, level) WHERE (l.level = 'edit'::text)))
 policy	public.event_floor_signs|pt_read_event_floor_signs	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=(NOT (event_id IN ( SELECT seat_closed_event_ids('seat_plan'::text) AS seat_closed_event_ids))) check=NULL
+policy	public.event_form_sends|event_form_sends_own_clients_only	mode=RESTRICTIVE cmd=ALL roles=authenticated using=(NOT (event_id IN ( SELECT clients_not_given_to_me() AS clients_not_given_to_me))) check=(NOT (event_id IN ( SELECT clients_not_given_to_me() AS clients_not_given_to_me)))
 policy	public.event_form_sends|event_form_sends_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_form_sends|event_form_sends_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (sent_by = 'supplier'::text) AND (EXISTS ( SELECT 1 FROM chat_threads t WHERE ((t.event_id = event_form_sends.event_id) AND (t.vendor_profile_id = event_form_sends.vendor_profile_id)))))
 policy	public.event_form_sends|event_form_sends_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (EXISTS ( SELECT 1 FROM chat_threads t WHERE ((t.event_id = event_form_sends.event_id) AND (t.vendor_profile_id = event_form_sends.vendor_profile_id)))))
@@ -7516,11 +7517,13 @@ policy	public.event_preparation_items|event_prep_items_couple_all	mode=PERMISSIV
 policy	public.event_preparation_items|event_prep_items_vendor_delete	mode=PERMISSIVE cmd=DELETE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=NULL
 policy	public.event_preparation_items|event_prep_items_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status)))) AND ((source_tag)::text = 'vendor_prep'::text) AND (created_by = ( SELECT auth.uid() AS uid)) AND (completed_at IS NULL))
 policy	public.event_preparation_items|event_prep_items_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (event_id IN ( SELECT chat_threads.event_id FROM chat_threads WHERE ((chat_threads.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (chat_threads.inquiry_status = 'accepted'::chat_inquiry_status))))) check=NULL
+policy	public.event_preparation_items|event_preparation_items_own_clients_only	mode=RESTRICTIVE cmd=ALL roles=authenticated using=(NOT (event_id IN ( SELECT clients_not_given_to_me() AS clients_not_given_to_me))) check=(NOT (event_id IN ( SELECT clients_not_given_to_me() AS clients_not_given_to_me)))
 policy	public.event_question_answers|event_question_answers_asked_vendor_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT r.event_id FROM event_question_requests r WHERE (r.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)))) AND (question_id IN ( SELECT q.question_id FROM vendor_questions q WHERE (q.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))))) check=NULL
 policy	public.event_question_answers|event_question_answers_booked_vendor_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (question_id IN ( SELECT q.question_id FROM vendor_questions q WHERE (q.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))))) check=NULL
 policy	public.event_question_answers|event_question_answers_form_sent_vendor_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id, question_id) IN ( SELECT s.event_id, q.question_id FROM (event_form_sends s JOIN vendor_questions q ON ((q.form_id = s.form_id))) WHERE ((s.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (q.vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))))) check=NULL
 policy	public.event_question_answers|event_question_answers_host_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_question_answers|event_question_answers_host_write	mode=PERMISSIVE cmd=ALL roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids))
+policy	public.event_question_requests|event_question_requests_own_clients_only	mode=RESTRICTIVE cmd=ALL roles=authenticated using=(NOT (event_id IN ( SELECT clients_not_given_to_me() AS clients_not_given_to_me))) check=(NOT (event_id IN ( SELECT clients_not_given_to_me() AS clients_not_given_to_me)))
 policy	public.event_question_requests|event_question_requests_select	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) OR (event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.event_question_requests|event_question_requests_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (EXISTS ( SELECT 1 FROM chat_threads t WHERE ((t.event_id = event_question_requests.event_id) AND (t.vendor_profile_id = event_question_requests.vendor_profile_id)))))
 policy	public.event_question_requests|event_question_requests_vendor_update	mode=PERMISSIVE cmd=UPDATE roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) check=((vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids)) AND (EXISTS ( SELECT 1 FROM chat_threads t WHERE ((t.event_id = event_question_requests.event_id) AND (t.vendor_profile_id = event_question_requests.vendor_profile_id)))))
@@ -8725,6 +8728,7 @@ func	public.claim_my_due_chat_reminders()	secdef=yes exec=authenticated search_p
 func	public.clear_vendor_payment_plan(p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.client_is_open_to_me(p_vendor_profile_id uuid, p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.clients_given_to_me(p_vendor_profile_id uuid)	secdef=yes exec=authenticated search_path=public
+func	public.clients_not_given_to_me()	secdef=yes exec=authenticated search_path=public
 func	public.colour_access_caller_is_couple(p_event_id uuid)	secdef=yes exec=authenticated search_path=public
 func	public.colour_domain_covers(p_domain text, p_target_kind text, p_target_key text)	secdef=no exec=authenticated search_path=public
 func	public.colour_domains_for_category(p_category text)	secdef=no exec=authenticated search_path=public

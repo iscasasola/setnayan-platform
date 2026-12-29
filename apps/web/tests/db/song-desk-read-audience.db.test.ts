@@ -105,6 +105,11 @@ test('…and that shared definition really does include vendor TEAM MEMBERS, whi
     return r.rows.map((x) => x.e);
   };
   assert.deepEqual(await booked(owner), [eventId]);
+  // An Account Manager reads the clients they were given.
+  assert.deepEqual(await booked(crew), [], 'nobody gave them this client yet');
+  const card = await id(`INSERT INTO public.vendor_services (vendor_profile_id, category, is_active) VALUES ($1, 'live_band', false) RETURNING vendor_service_id AS id`, [shop]);
+  await db.query(`INSERT INTO public.vendor_service_agents (vendor_service_id, vendor_team_member_id) VALUES ($1, $2)`, [card, seat]);
+  await db.query(`UPDATE public.event_vendors SET service_id = $1 WHERE event_id = $2`, [card, eventId]);
   assert.deepEqual(await booked(crew), [eventId], 'crew would read zero playlist rows again — this is the regression PR 1c fixed');
   assert.deepEqual(await booked(outsider), []);
   await db.query(`UPDATE public.vendor_team_members SET deactivated_at = NOW() WHERE vendor_team_member_id = $1`, [seat]);

@@ -2111,6 +2111,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           depositRecordedAt={ev.deposit_recorded_at}
           depositAcknowledgedAt={ev.deposit_acknowledged_at}
           dayHeld={bookedMoney.deposit?.dayHeld === true}
+          dayChosen={bookedMoney.deposit?.dayChosen !== false}
           mayPay={isHost}
           depositProofUrl={depositProofUrl}
           depositDeclinedAt={depositRefusal?.declinedAt ?? null}
@@ -3009,6 +3010,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // mark complete and no profile to review. Flag-ON-only reads, so the flag-OFF
   // path adds zero queries. RLS session client (couple's own booking + event).
   let coupleHandshake: ReviewState | null = null;
+  /** The celebration is still ahead (or has no day): nobody was asked for anything yet. */
+  let beforeTheDay = false;
   if (ev.marketplace_vendor_id) {
     const [{ data: complRow, error: complRowError }, { data: evtRow, error: evtRowError }] = await Promise.all([
       supabase
@@ -3034,6 +3037,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     } | null;
     if (compl) {
       const handshakeDate = completionDay(evtRow as CompletionEvent | null);
+      beforeTheDay = !evtRowError && (handshakeDate === null || handshakeDate.slice(0, 10) >= manilaToday());
       const { rows: handshakeRows } = await withSupplierPart(
         createAdminClient(),
         [{ vendor_id: ev.vendor_id, status: ev.status, ...compl }],
@@ -3114,11 +3118,12 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           className="flex items-center gap-2 text-sm font-semibold text-ink"
         >
           <Info aria-hidden className="h-4 w-4 text-ink/50" strokeWidth={1.75} />
-          Waiting on {displayName}
+          {beforeTheDay ? 'Your review comes after the day' : `Waiting on ${displayName}`}
         </h2>
         <p className="mt-1.5 text-xs text-ink/70">
-          Your review opens once {displayName} confirms they delivered their service. We&rsquo;ve
-          asked them — you don&rsquo;t need to do anything yet.
+          {beforeTheDay
+            ? `It opens once ${displayName} confirms they delivered their service.`
+            : `Your review opens once ${displayName} confirms they delivered their service. We’ve asked them — you don’t need to do anything yet.`}
         </p>
       </section>
     ) : coupleHandshake === 'disputed' ? (

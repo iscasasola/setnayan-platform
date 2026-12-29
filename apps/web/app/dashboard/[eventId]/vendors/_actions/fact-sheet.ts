@@ -18,6 +18,7 @@
  * is SHOWN, and is checked to be this event's own suppliers before it is used.
  */
 import { createClient } from '@/lib/supabase/server';
+import { withoutWhoSaidNo } from '@/lib/said-no.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchEventViewer } from '@/lib/event-viewer.server';
 import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
@@ -152,9 +153,10 @@ export async function openFactSheet(
       for (const v of vendors) if (confirmed.has(v.status)) priced.add(v.vendor_id);
       const admin = createAdminClient();
       try {
+        const asked = await withoutWhoSaidNo(supabase, eventId, vendors);
         const m = await buildScheduleMatrix(
-          { admin, eventDate: `${month}-01`, precision: 'month', picks: schedulePicksFromVendors(vendors) },
-          askTheirDays(admin, eventId, vendors),
+          { admin, eventDate: `${month}-01`, precision: 'month', picks: schedulePicksFromVendors(asked) },
+          askTheirDays(admin, eventId, asked),
         );
         const days = fittingDates(daysFreeForPricedPicks(m.dates, priced)).map((d, i) => ({ ...d, isBest: i === 0 && d.totalCategories > 0 }));
         help = { month, days, pricedCount: priced.size, offPlatformCount: m.offPlatformCount };

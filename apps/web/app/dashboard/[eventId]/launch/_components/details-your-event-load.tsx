@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withoutWhoSaidNo } from '@/lib/said-no.server';
 import { yourEventDateDisplay, yourEventDateLabel } from '@/lib/details-your-event';
 import { VENUE_ROLE_LABEL, type VenueSlotKey } from '@/lib/event-venues';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -86,6 +87,7 @@ export async function loadYourEvent({
 
   // The shipped Find your date's own read — the couple's suppliers against the days considered.
   const matrix: Promise<ScheduleMatrix | null> = fetchEventVendors(supabase, eventId)
+    .then((vendors) => withoutWhoSaidNo(supabase, eventId, vendors))
     .then((vendors) =>
       buildScheduleMatrix({ admin, eventDate: row.event_date, precision, picks: schedulePicksFromVendors(vendors) }, askTheirDays(admin, eventId, vendors)),
     )

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { createAdminClient } from '@/lib/supabase/admin';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { readShopPerGuest } from '@/lib/claimed-per-guest-shop.server';
@@ -69,7 +70,7 @@ export async function readSupplierEventLines(
   if (ids.length === 0) return out;
   const me = input.vendorProfileId;
 
-  const [threadsRead, eventsRead, membersRead, planRead, servicesRead, seatsRead, honoreesRead, perGuest, shopPeople] = await Promise.all([
+  const [threadsRead, eventsRead, membersRead, planRead, servicesRead, seatsRead, honoreesRead, perGuest, shopPeople, noCount] = await Promise.all([
     readInChunks<{
       thread_id: string;
       event_id: string;
@@ -163,6 +164,7 @@ export async function readSupplierEventLines(
     readShopPerGuest(admin, me, ids).catch(() => null),
     // 🏪 THE SHOP'S OWN PEOPLE (L6 · S10): needs only the shop id, so it rides this first round (Today's depth holds).
     input.shopPeople ? Promise.resolve(shopPeopleIdsOf(input.shopPeople)) : readShopPeopleIds(admin, me),
+    eventsWithNoCountGiven(admin, ids),
   ]);
   for (const [site, r] of [
     ['threads', threadsRead],
@@ -382,7 +384,7 @@ export async function readSupplierEventLines(
       // 👥 RW-08: a claimed per-guest booking counts the couple's guests (the figure it bills) — never the event's
       // estimate, which on Wanda & Indigo read 150 against 4 counted.
       perGuest: perGuest?.get(eventId) ?? null,
-      pax: perGuest?.get(eventId)?.guests ?? t?.pax_current ?? t?.pax_at_inquiry ?? ev?.estimated_pax ?? null,
+      pax: perGuest?.get(eventId)?.guests ?? (noCount.has(eventId) ? null : t?.pax_current ?? t?.pax_at_inquiry ?? ev?.estimated_pax ?? null),
       hosts: membersRead.error || usersRead.error
         ? null
         : [

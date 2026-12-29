@@ -8,5 +8,9 @@
 - On a phone, a sheet stands on the keyboard and uses the room that is left while somebody types in it.
 - "Help me choose" opens on the month the couple already named, and Find on the Suppliers page counts the days of the months they named.
 - The first message to a supplier says the month the couple is considering, and the supplier's chat no longer says "No date yet" above it. The ask names the area while there is no venue.
+- "Use this day" in the date sheet brings its answer into view, and the refusal goes away on the other tab. The note above the days names who it counts, one supplier or several.
+- A supplier who declined no longer narrows the free days. One that is booked always counts.
+- Without a chosen day the first payment is not said to hold a date, and before the celebration no review is said to be waited for.
+- A supplier reads "Not set yet" when nobody gave a guest count and only the hosts are on the list. The inquiry card says the days or months the couple is thinking of.
 
 SPEC IMPACT: None

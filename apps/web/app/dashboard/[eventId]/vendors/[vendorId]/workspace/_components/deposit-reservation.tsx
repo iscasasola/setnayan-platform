@@ -78,6 +78,8 @@ type Props = {
   mayPay: boolean;
   /** 📅 A live seat holds the day. Only then is the date said to be held. */
   dayHeld: boolean;
+  /** 📅 Has the couple chosen their day? Without one there is no date to hold yet. */
+  dayChosen: boolean;
   depositProofUrl: string | null;
   /** When the supplier said the recorded deposit never reached them. */
   depositDeclinedAt: string | null;
@@ -157,6 +159,7 @@ function AmountToPay({
   depositRecordedAt,
   depositAcknowledgedAt,
   dayHeld,
+  dayChosen,
   depositProofUrl,
   depositDeclinedAt,
   depositDeclineReason,
@@ -448,7 +451,7 @@ function AmountToPay({
       ) : owed && firstPaymentOffered ? (
         <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
           <b className="block text-[15px] font-semibold text-ink">{firstLabel}</b>
-          Holds your date on {vendorName}&rsquo;s schedule
+          {dayChosen ? `Holds your date on ${vendorName}’s schedule` : `Your date goes on ${vendorName}’s schedule once you pick the day.`}
         </p>
       ) : null}
 

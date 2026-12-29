@@ -19,6 +19,7 @@
  * Vendors page — this page only re-checks auth).
  */
 import { eventRowOnce } from '@/lib/event-row-once';
+import { withoutWhoSaidNo } from '@/lib/said-no.server';
 import { redirect } from 'next/navigation';
 
 import { getCurrentUser } from '@/lib/auth';
@@ -115,12 +116,13 @@ export default async function FindDatePage({ params }: Props) {
     ? (coercePrecision(ev?.event_date_precision) ?? 'day')
     : null;
 
-  const picks = schedulePicksFromVendors(vendors);
+  const asked = await withoutWhoSaidNo(supabase, eventId, vendors);
+  const picks = schedulePicksFromVendors(asked);
 
   // A2-H16: only the couple may open the date settings (`date-selection` 404s for anyone else) — carried on the matrix.
   let read;
   try {
-    read = await buildScheduleMatrix({ admin, eventDate, precision, picks }, askTheirDays(admin, eventId, vendors));
+    read = await buildScheduleMatrix({ admin, eventDate, precision, picks }, askTheirDays(admin, eventId, asked));
   } catch (e) {
     logQueryError('find-date/page suppliers’ days read', e as Error, { event_id: eventId });
     return (

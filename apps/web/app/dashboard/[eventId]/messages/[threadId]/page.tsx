@@ -383,6 +383,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         depositRecordedAt: bookedMoney.deposit.recordedAt,
         depositAcknowledgedAt: bookedMoney.deposit.acknowledgedAt,
         dayHeld: bookedMoney.deposit.dayHeld,
+        dayChosen: bookedMoney.deposit.dayChosen,
         mayPay: true, // a host, asked above
         /*
           THE RECEIPT THEY SENT, IN THE PLACE THEY SENT IT FROM (owner, live,

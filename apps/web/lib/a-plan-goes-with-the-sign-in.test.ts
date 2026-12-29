@@ -156,6 +156,18 @@ test('3b · an answer that never came is asked for once more; a named refusal is
   assert.deepEqual(await c.deliverPlan(held, 'to', b.client, async () => Promise.reject(new Error('x')), jarOf({}), db(null).admin), { ok: true, eventId: 'e1' });
 });
 
+test('3c · why a plan stays is said only after the account’s own sign-in worked, and names nobody', async () => {
+  const { CARRY_REFUSALS } = await carry();
+  for (const words of Object.values(CARRY_REFUSALS)) assert.doesNotMatch(words, /@|\$\{|has an account|owner|host/i);
+  const login = read('app/login/actions.ts');
+  // A wrong password has answered, in the sentence everybody gets, before the plan is looked at.
+  const wrong = login.slice(login.indexOf('  if (error) {'), login.indexOf('await deliverPlan('));
+  assert.match(wrong, /return \{\s*ok: false,\s*error: explained\.message,/);
+  assert.doesNotMatch(wrong, /CARRY_REFUSALS|plan:/);
+  const back = read('app/auth/callback/route.ts');
+  assert.ok(back.indexOf('return failedSignIn(error.message') < back.indexOf('await deliverPlan('));
+});
+
 test('4 · only "Secure my plan" starts it, on every way in', () => {
   const login = read('app/login/actions.ts');
   assert.match(login, /const held = formData\.get\(CARRY_FIELD\) === '1' \? await holdPlan\(supabase\) : null;[\s\S]*signInWithPassword\(/);
@@ -191,9 +203,11 @@ test('5 · it is said before and after, and where it can’t be done', () => {
   assert.equal(planSavedHref('/dashboard/e1?a=1'), '/dashboard/e1?a=1&plan_saved=1');
   assert.equal(planSavedHref('/'), '/');
   // It opens the plan that moved, never the list or the account's usual landing.
-  for (const nowhere of ['/', '/dashboard', '/dashboard/profile']) assert.equal(planSavedHref(nowhere, 'e1'), '/dashboard/e1?plan_saved=1');
+  for (const nowhere of ['/', '/dashboard', '/dashboard?hub=1']) assert.equal(planSavedHref(nowhere, 'e1'), '/dashboard/e1?plan_saved=1');
   assert.equal(planSavedHref('/dashboard/e1/guests', 'e1'), '/dashboard/e1/guests?plan_saved=1');
-  assert.equal(planSavedHref('/open-shop', 'e1'), '/open-shop');
+  // A page she came for wins: an invitation, a payment, another event.
+  for (const named of ['/open-shop', '/join/e2/connect', '/pay/abc?x=1']) assert.equal(planSavedHref(named, 'e1'), named);
+  for (const named of ['/dashboard/e2/orders', '/dashboard/profile', '/dashboard/create-event']) assert.equal(planSavedHref(named, 'e1'), `${named}?plan_saved=1`);
   const callback = read('app/auth/callback/route.ts');
   assert.match(callback, /planLanding = planSavedHref\(fallbackNext, carried\.eventId\);/);
   assert.match(callback, /if \(planLanding\) landing = landing === youHref\(fallbackNext\) \? youHref\(planLanding\) : planLanding;[\s\S]*new URL\(landing, url\.origin\)/);

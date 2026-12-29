@@ -31,6 +31,7 @@ import {
   type FreeByKind,
   type ShopGiftPack,
 } from './shop-gifts';
+import { SHOP_MONEY_PEOPLE } from './shop-money-people';
 import { giftLimitPctOrDefault } from './setnayan-gift';
 
 /** The most lines one pick may carry — the SQL door refuses more (`too_many`). */
@@ -62,14 +63,16 @@ export type AgreeGiftBasis = {
   canBuy?: boolean;
   /** The reader may not buy for the shop: a Shop Manager adds the gift, and the picker says so. */
   managerBuys?: boolean;
+  /** Those people by name, when they could be read (`shopMoneyPeople`). */
+  buyers?: string;
 };
 
 /** Who adds a gift, said to somebody on the team who may not buy one. */
-export const MANAGER_ADDS_THE_GIFT = 'Ask the shop’s owner or a Shop Manager to add one.';
+export const askToAddTheGift = (who: string = SHOP_MONEY_PEOPLE) => `Ask ${who} to add one.`;
 
 /** The picker's facts for the person reading: only a Shop Manager buys for the shop, so nobody else gets a buy door. */
-export function agreeGiftBasisFor<B extends AgreeGiftBasis | null>(basis: B, mayBuy: boolean): B {
-  return basis && !mayBuy ? { ...basis, canBuy: false, managerBuys: true } : basis;
+export function agreeGiftBasisFor<B extends AgreeGiftBasis | null>(basis: B, mayBuy: boolean, buyers?: string): B {
+  return basis && !mayBuy ? { ...basis, canBuy: false, managerBuys: true, ...(buyers ? { buyers } : {}) } : basis;
 }
 
 /** The limit for one booking: `limitPct`% of its fee, FLOORED — the SQL door's own arithmetic. */

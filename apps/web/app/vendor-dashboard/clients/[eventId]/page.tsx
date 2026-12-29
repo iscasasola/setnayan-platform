@@ -170,6 +170,8 @@ import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
 import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
+import { clientFeeLine } from '@/lib/shop-money-people';
+import { myClientsFeeState, myShopsWayToBePaid, shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { canManageVendor, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
 import { TheTie } from '@/app/_components/signature/the-tie';
@@ -1061,10 +1063,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const mayBuy = await resolveVendorRole(supabase, user.id).then(canManageVendor, () => false);
   // Who answers this client's ask: the same question the answer itself asks.
   const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
+  // Who does buy and pay for the shop, by name, for a reader who may not.
+  const whoPays = mayBuy ? null : await shopMoneyPeople(profile.vendor_profile_id);
   const lockNotice = lockAnswerFor(
     lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), priceNow: priceNowOf(search.price_now), storeShell: await isStoreShellRequest() }) ??
     lockDeclineNotice(search.lock_decline),
     mayBuy,
+    whoPays ?? undefined,
   );
   // 🔒 The couple's deposit receipt is a PRIVATE file. What reaches the card is
   // a short-lived link scoped to THIS event's deposit folder — never the stored
@@ -1140,7 +1145,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
      the last. They START here, on the same conditions as before, and each is still AWAITED where it was, so every
      refusal branch below reads exactly as it did (`startRead` keeps an early failure for its await). The same
      requests, in one wave — none added, none dropped. */
-  const payoutReadinessP: Promise<PayoutReadiness> = payoutMatters && mayBuy
+  const payoutReadinessP: Promise<PayoutReadiness> = !payoutMatters
+    ? Promise.resolve('unreadable')
+    : mayBuy
     ? startRead(readSupplierPayoutReadiness({
         adminClient: admin,
         vendorProfileId: profile.vendor_profile_id,
@@ -1148,7 +1155,11 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // and a team member may be the one looking.
         vendorUserId: profile.user_id,
       }).catch((): PayoutReadiness => 'unreadable'))
+    : mayAnswer
+    ? startRead(myShopsWayToBePaid(supabase, profile.vendor_profile_id))
     : Promise.resolve('unreadable');
+  // Where the fee stands, for somebody who has the client but does not pay for the shop (no amount in it).
+  const clientFeeP = isBooked && whoPays && mayAnswer ? startRead(myClientsFeeState(supabase, profile.vendor_profile_id, eventId)) : null;
   const askReadsP = lockRequest?.event_vendor_id
     ? startRead(Promise.all([
         forecastForBooking(admin, {
@@ -1251,9 +1262,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .eq('event_id', eventId)
     .order('created_at', { ascending: false }));
-  const payoutReadiness: PayoutReadiness = payoutMatters && mayBuy
-    ? await payoutReadinessP
-    : 'unreadable';
+  const payoutReadiness: PayoutReadiness = await payoutReadinessP;
+  const clientFeeWords = whoPays && clientFeeP ? clientFeeLine(await clientFeeP, whoPays) : null;
 
   // ── THE BOOKING FEE, BOTH HALVES ────────────────────────────────────────
   // BEFORE they agree: what agreeing will cost them, priced by the same
@@ -1272,7 +1282,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? await askReadsP!
     : [null, null, null, null];
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
-  const giftBasis = agreeGiftBasisFor(giftBasisP ? await giftBasisP : null, mayBuy);
+  const giftBasis = agreeGiftBasisFor(giftBasisP ? await giftBasisP : null, mayBuy, whoPays ?? undefined);
   const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
   const askBase = askTotalP ? await askTotalP : null;
   const dayNotSet = dayNotSetP ? await dayNotSetP : null;
@@ -1737,6 +1747,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const notes: ClientNote[] = rawNotes.map((n) => ({
     ...n,
     author_label: n.author_user_id === user.id ? 'You' : authorLabels.get(n.author_user_id) ?? null,
+    may_change: mayBuy || n.author_user_id === user.id,
   }));
 
   const everyBlock = (liveBlocks ?? []) as LiveBlock[];
@@ -2210,7 +2221,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       {giftNeeded ? (
         <GiftNeededRow
           eventVendorId={giftNeeded.eventVendorId}
-          basis={agreeGiftBasisFor(giftNeeded.basis, mayBuy)}
+          basis={agreeGiftBasisFor(giftNeeded.basis, mayBuy, whoPays ?? undefined)}
           mayAnswer={mayAnswer}
           returnTo={`/vendor-dashboard/clients/${eventId}`}
           action={vendorAgreeToLock}
@@ -2224,6 +2235,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           feeForecast={feeForecast}
           returnTo={`/vendor-dashboard/clients/${eventId}`}
           mayAnswer={mayAnswer}
+          whoPays={whoPays}
           agreeLock={vendorAgreeToLock}
           declineLock={vendorDeclineLock}
           dayCheck={dayCheck}
@@ -2241,7 +2253,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ) : askOutcome ? (
         <BookingAskOutcomeLine outcome={askOutcome} />
       ) : isBooked && !depositAcked ? (
-        <PayoutMethodNudge readiness={payoutReadiness} context="client" />
+        <PayoutMethodNudge readiness={payoutReadiness} context="client" ask={whoPays} />
+      ) : null}
+      {clientFeeWords ? (
+        <p className="mt-3 text-sm text-ink" data-client-fee-state="">
+          {clientFeeWords}
+        </p>
       ) : null}
       {/* The bill for THIS couple, where the supplier already is. Not inside
           the ask panel: by the time a fee exists the ask has been answered. */}
@@ -2820,6 +2837,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       withheld={feeWithheld}
       threadId={threadId}
       eventId={eventId}
+      whoPays={whoPays}
     />
   );
   const gated = (node: React.ReactNode): React.ReactNode => (feeUnlocked ? node : feeLockPanel);
@@ -2910,7 +2928,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             eventId={eventId}
             initialPending={pendingPayments}
             initialPlans={planRowsAll}
-            mayClear={profile.user_id === user.id}
+            mayClear={mayBuy}
             agreedPhp={agreedNowPhp}
           />
         </div>
@@ -3035,6 +3053,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
                 vendorProfileId={profile.vendor_profile_id}
                 coupleName={eventName}
                 eventDate={saidDate}
+                mayMove={mayAnswer}
+                decides={whoPays}
               />
             ) : null}
             {badgesRow}

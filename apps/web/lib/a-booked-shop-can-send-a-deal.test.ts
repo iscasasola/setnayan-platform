@@ -32,10 +32,10 @@ test('it is asked only with the conversation’s own checked side, never with id
   assert.match(load, /sideOfThread\(supabase, thread, user\.id\);\s*if \(!role\) return null;/);
 });
 
-test('the shop is its owner and its managers, asked for the shop on this conversation', () => {
+test('the shop is whoever has this client, asked for the shop and the event on this conversation', () => {
   const side = src.slice(src.indexOf('async function sideOfThread('), src.indexOf('async function loadThreadRole('));
-  assert.match(side, /resolveVendorRoleForProfile\(supabase, userId, thread\.vendor_profile_id\)/);
-  assert.match(side, /canManageVendor\(shopRole\) \? 'vendor' : null/);
+  assert.match(side, /mayChangeClient\(supabase, userId, thread\.vendor_profile_id, thread\.event_id\)/);
+  assert.match(side, /forTheShop \? 'vendor' : null/);
   assert.equal((src.match(/await sideOfThread\(/g) ?? []).length, 2, 'meetings and deals ask the same question');
 });
 
@@ -59,8 +59,8 @@ test('staff who do not answer for the shop see no button', () => {
   assert.ok(supplierPlusRows({ paid: false }).some((r) => r.key === 'meeting'));
   assert.ok(!supplierPlusRows({ paid: false, canAnswer: false }).some((r) => r.key === 'meeting'));
   const page = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
-  assert.match(page, /resolveVendorRoleForProfile\(supabase, user\.id, profile\.vendor_profile_id\)\.then\(canManageVendor, \(\) => false\)/);
-  assert.match(page, /'deal-or-meeting': !canAnswer \? null/);
+  assert.match(page, /mayAnswer = thread\.event_id \? await mayChangeClient\(supabase, user\.id, profile\.vendor_profile_id, thread\.event_id\) : false/);
+  assert.match(page, /'deal-or-meeting': !mayAnswer \? null/);
   const stream = read('app/_components/chat-message-stream.tsx');
   assert.equal((stream.match(/negotiationOn &&\s*canAnswer &&/g) ?? []).length, 2, 'the two chips under a message');
   assert.equal((stream.match(/canAnswer=\{canAnswer\}/g) ?? []).length, 2, 'the two cards');

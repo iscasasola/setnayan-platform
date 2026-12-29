@@ -220,5 +220,6 @@ export const DATE_ANSWER_NOTICE: Record<string, string> = {
     'Done — your service is unlocked and the booking released. Any payment is settled by the cancellation terms on the booking; Setnayan support has the case if money was logged.',
   already: 'That was already answered, or the couple withdrew it — nothing changed.',
   not_yours: 'That request belongs to another shop — nothing changed.',
+  owner_or_manager_only: 'You can say yes to the new date. Turning it down releases the booking, so the shop’s owner or a Shop Manager does that. Nothing changed.',
   failed: 'That did not go through. Nothing changed — please try again.',
 };

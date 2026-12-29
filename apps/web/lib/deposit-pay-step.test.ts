@@ -230,11 +230,11 @@ test('the supplier is asked at the moment it matters — on the ask, and on a bo
   // The client page: once inside LockRequestAnswer (its own panel since
   // 2026-10-12, pair P2), once for a booked client.
   assert.equal(
-    (read(CLIENT_ASK_PANEL).match(/<PayoutMethodNudge readiness=\{payoutReadiness\} context="lock" \/>/g) ?? []).length,
+    (read(CLIENT_ASK_PANEL).match(/<PayoutMethodNudge readiness=\{payoutReadiness\} context="lock" ask=\{whoPays\} \/>/g) ?? []).length,
     1,
   );
   assert.equal(
-    (client.match(/<PayoutMethodNudge readiness=\{payoutReadiness\} context="client" \/>/g) ?? []).length,
+    (client.match(/<PayoutMethodNudge readiness=\{payoutReadiness\} context="client" ask=\{whoPays\} \/>/g) ?? []).length,
     1,
   );
   assert.match(client, /payoutReadiness=\{payoutReadiness\}/, 'LockRequestAnswer never receives it');

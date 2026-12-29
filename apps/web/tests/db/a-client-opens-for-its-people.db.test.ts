@@ -128,9 +128,6 @@ test('the seat plan and the numbers for the food ask it too', async () => {
     assert.equal(await said('stranger'), 'not_a_vendor', fn);
   }
   const tools = (who: Who) => ask(who, `SELECT public.vendor_delete_sign($1, gen_random_uuid())::text AS a`, [eventId]);
-  const seat = (who: Who) => ask(who, `SELECT public.coordinator_seat_by_guest_qr($1, repeat('a', 32))::text AS a`, [eventId]);
-  assert.equal(await seat('neither'), 'not_your_client');
-  assert.equal(await seat('withService'), 'not_the_coordinator');
   assert.equal(await tools('neither'), 'not_your_client');
   assert.notEqual(await tools('withService'), 'not_your_client');
 });
@@ -179,6 +176,12 @@ test('a coordinator shop: its own people, and whoever the hosts gave a seat', as
   assert.equal(await runs('dayOnly'), '0');
   await db.query(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at) VALUES ($1,$2,'wedding_planner_external', '{}'::jsonb, NOW())`, [ev, U.dayOnly]);
   assert.equal(await runs('dayOnly'), '1');
+  // The scan at the door asks for the hosts' seat with the seat plan, and nothing about the shop's own lists.
+  const scan = (who: Who) => ask(who, `SELECT public.coordinator_seat_by_guest_qr($1, repeat('a', 32))::text AS a`, [ev]);
+  await db.query(`UPDATE public.event_moderators SET permissions_json = '{"areas":{"seat_plan":"view"}}'::jsonb WHERE event_id = $1 AND user_id = $2`, [ev, U.dayOnly]);
+  assert.notEqual(await scan('dayOnly'), 'seat_plan_not_shared');
+  assert.notEqual(await scan('dayOnly'), 'not_your_client');
+  assert.equal(await scan('handles'), 'seat_plan_not_shared');
 });
 test('nobody asks without signing in', async () => {
   const r = await db.query<{ a: boolean; b: boolean }>(`SELECT has_function_privilege('anon','public.clients_given_to_me(uuid)','EXECUTE') AS a, has_function_privilege('anon','public.client_is_open_to_me(uuid,uuid)','EXECUTE') OR has_function_privilege('anon','public.clients_not_given_to_me()','EXECUTE') AS b`);

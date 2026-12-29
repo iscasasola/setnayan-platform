@@ -1602,7 +1602,7 @@ export default function PrivacyPage() {
                   YOUTUBE_OAUTH_SCOPES in lib/panood-youtube.ts AND the OAuth
                   consent screen. */}
               <strong>The permission we ask for.</strong> Exactly one:{' '}
-              <code className="font-mono text-[12px]">
+              <code className="break-all font-mono text-[12px]">
                 https://www.googleapis.com/auth/youtube
               </code>
               . This is the narrowest permission Google offers that can create

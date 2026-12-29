@@ -90,7 +90,7 @@ export default async function DownloadPage() {
           ONE motion moment) opens on the right and the Setnayan dock icon
           launch-bounces — the product story made literal. */}
       <section>
-        <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-6 sm:py-24 lg:grid-cols-[1fr,1fr] lg:gap-16 lg:px-8 lg:py-28">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-12 px-5 py-20 sm:px-6 sm:py-24 lg:grid-cols-[1fr,1fr] lg:gap-16 lg:px-8 lg:py-28">
           <RevealGroup className="space-y-7">
             <LineRevealH1 className="text-balance text-5xl font-semibold leading-[1.02] tracking-[-0.02em] text-ink sm:text-6xl">
               Setnayan, on your Mac.

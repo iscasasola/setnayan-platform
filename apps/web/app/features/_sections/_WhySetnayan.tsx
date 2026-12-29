@@ -260,7 +260,7 @@ export function WhySetnayan({ locale }: { locale: MarketingLocale }) {
           {faq.map((item) => (
             <div key={item.q} className="bg-[rgb(var(--sn-frame-bg))] rounded-[var(--sn-frame-radius)] shadow-sn-frame p-5">
               <dt className="text-base font-semibold tracking-tight text-ink">{item.q}</dt>
-              <dd className="mt-1.5 text-sm text-ink/65">{item.a}</dd>
+              <dd className="mt-1.5 text-sm text-ink/65 [overflow-wrap:anywhere]">{item.a}</dd>
             </div>
           ))}
         </dl>

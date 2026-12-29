@@ -7,6 +7,7 @@ import { readShopPerGuest } from '@/lib/claimed-per-guest-shop.server';
 import { readInChunks } from '@/lib/read-all-pages';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { eventTypeLabel } from '@/lib/demand-radar';
+import { regionLabel } from '@/lib/region-source';
 import { displayServiceLabel } from '@/lib/vendors';
 import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
 import { sanitizeRoleNames } from '@/lib/role-names';
@@ -89,6 +90,7 @@ export async function readSupplierEventLines(
       display_name: string | null;
       event_type: string | null;
       venue_name: string | null;
+      region: string | null;
       event_date: string | null;
       event_date_precision: string | null;
       estimated_pax: number | null;
@@ -103,7 +105,7 @@ export async function readSupplierEventLines(
     }>(ids, (part) =>
       admin
         .from('events')
-        .select('event_id, display_name, event_type, venue_name, event_date, event_date_precision, estimated_pax, role_names, honoree_label, signature_details, date_candidates, date_window_start, date_window_end, date_mode, date_months')
+        .select('event_id, display_name, event_type, venue_name, region, event_date, event_date_precision, estimated_pax, role_names, honoree_label, signature_details, date_candidates, date_window_start, date_window_end, date_mode, date_months')
         .in('event_id', part),
     ),
     // Every HOST of the event — the couple and every co-host (a live co-host seat makes a `couple` member,
@@ -362,7 +364,8 @@ export async function readSupplierEventLines(
             honoreeLabel: ev.honoree_label,
           })
         : null,
-      location: ev?.venue_name?.trim() || null,
+      // No venue yet → the area the couple gave, as the chat's own summary already says it.
+      location: ev?.venue_name?.trim() || regionLabel(ev?.region),
       // 📅 No day yet → the couple's candidate date(s) / window ("May 22, 2027 · option"), never "Not set yet" over them.
       date:
         eventDayWords(ev?.event_date ?? null, ev?.event_date_precision ?? null) ??

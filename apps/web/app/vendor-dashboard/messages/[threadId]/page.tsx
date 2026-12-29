@@ -213,7 +213,19 @@ import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const CHAT_EVENT_COLUMNS =
-  `display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}` as const;
+  `display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, date_mode, date_months, ${EVENT_CLOCK_COLUMNS}` as const;
+
+/** 📅 The couple's options while no day is set, off the event row this page already read. */
+function chatDateOptions(ev: { date_candidates?: unknown; date_window_start?: string | null; date_window_end?: string | null; date_mode?: string | null; date_months?: string[] | null }) {
+  return {
+    eventDate: null,
+    precision: null,
+    candidates: ev.date_candidates,
+    windowStart: ev.date_window_start ?? null,
+    windowEnd: ev.date_window_end ?? null,
+    months: ev.date_mode === 'months' ? (ev.date_months ?? null) : null,
+  };
+}
 
 export const metadata = { title: 'Thread · Supplier' };
 
@@ -1071,6 +1083,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       logQueryError('vendorThread.event', evErr, { eventId: thread.event_id }, 'graceful_degrade');
       return null;
     }
+    // Candidate days or a month: there is no one day to answer for, and it is not "No date yet" either.
+    if (ev && !ev.event_date && eventDateOptionWords(chatDateOptions(ev))) return null;
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
@@ -1464,13 +1478,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // 📅 No day set yet, but the couple picked candidate date(s) or a window (walk 13 Nov 2026) — said as options
   // wherever this page would otherwise say "Not set yet" / "(date not set)". `fitDateScope` underneath.
   const dateOptions = event && !event.event_date
-    ? eventDateOptionWords({
-        eventDate: null,
-        precision: null,
-        candidates: (event as { date_candidates?: unknown }).date_candidates,
-        windowStart: (event as { date_window_start?: string | null }).date_window_start ?? null,
-        windowEnd: (event as { date_window_end?: string | null }).date_window_end ?? null,
-      })
+    ? eventDateOptionWords(chatDateOptions(event))
     : null;
   const customerSummary = buildCustomerEventSummary({
     hostName: customerPlan.hostName,

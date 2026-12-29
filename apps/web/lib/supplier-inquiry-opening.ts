@@ -43,7 +43,7 @@ export function supplierInquiryBody(
   opts: {
     dated?: boolean;
     /**
-     * 📅 The couple's candidate day(s) when no date is set — `eventCandidateDays` ("May 22, 2027"). Said instead of
+     * 📅 The couple's candidate day(s) when no date is set — `eventDaysConsidered` ("May 22, 2027" · "Jul 2027"). Said instead of
      * "no date yet" (walk 13 Nov 2026: a birthday with one candidate told the supplier it had no date).
      */
     candidateDays?: string | null;

@@ -52,6 +52,6 @@ test('the page builds the brief from the rail\'s rows, the AREA (never the venue
 
 test('the events read carries the three stage-1 columns the brief needs', () => {
   // (+ the event clock's columns, 9 Dec 2026: "Prepare for event day" follows the one clock — live walk M8.)
-  assert.match(page, /CHAT_EVENT_COLUMNS =\s*`display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, \$\{EVENT_CLOCK_COLUMNS\}` as const;/);
+  assert.match(page, /CHAT_EVENT_COLUMNS =\s*`display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, date_mode, date_months, \$\{EVENT_CLOCK_COLUMNS\}` as const;/);
   assert.match(page, /\.select\(CHAT_EVENT_COLUMNS\)/);
 });

@@ -122,8 +122,9 @@ test('24 · an event with no date says “no date yet”, never “for our date�
     assert.match(supplierInquiryBody(profile, { dated: true }), /for (our|the) date/);
   }
   for (const file of ['app/v/[slug]/inquiry-actions.ts', 'app/dashboard/[eventId]/vendors/_actions/unlock-category.ts']) {
-    assert.match(read(file), /supplierInquiryBody\(await resolveProfileByEvent\(eventId\), \{\s*dated: Boolean\(/, `${file} never tells the opening whether there is a date`);
+    assert.match(read(file), /supplierInquiryBody\(await resolveProfileByEvent\(eventId\), \{\s*\.\.\.\(await datesAskedFor\(supabase, eventId\)\),/, `${file} never tells the opening whether there is a date`);
   }
+  assert.match(read('lib/dates-asked-for.server.ts'), /const dated = Boolean\(knownEventDay\(ev\.event_date, ev\.event_date_precision\)\);\s*return \{ dated, candidateDays: dated \? null : eventDaysConsidered\(/);
 });
 
 test('22 · the first message names every service picked', () => {

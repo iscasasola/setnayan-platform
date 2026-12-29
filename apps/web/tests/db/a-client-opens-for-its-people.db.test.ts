@@ -167,6 +167,11 @@ test('a person of the event keeps reading it, whichever shop they also work for'
   assert.equal(await ask('neither', prep, [eventId]), '1');
   assert.equal(await open('neither'), 'false');
 });
+test('a helper seat at the event opens nothing at a shop that does not coordinate it', async () => {
+  await db.query(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at) VALUES ($1,$2,'viewer','{"areas":{"seat_plan":"view"}}'::jsonb, NOW())`, [eventId, U.covers]);
+  assert.equal(await brief('covers'), 'not_your_client');
+  assert.equal(await mine('covers'), '[]');
+});
 test('a coordinator shop: its own people, and whoever the hosts gave a seat', async () => {
   const ev = (await db.query<{ event_id: string }>(`INSERT INTO public.events (display_name, event_type, ceremony_type, venue_setting) VALUES ('Coordinated','wedding','catholic','banquet_hall') RETURNING event_id`)).rows[0]!.event_id;
   const card = (await db.query<{ id: string }>(`INSERT INTO public.vendor_services (vendor_profile_id, category, is_active) VALUES ($1, 'planner_coordinator', false) RETURNING vendor_service_id AS id`, [shop])).rows[0]!.id;
@@ -182,6 +187,22 @@ test('a coordinator shop: its own people, and whoever the hosts gave a seat', as
   assert.notEqual(await scan('dayOnly'), 'seat_plan_not_shared');
   assert.notEqual(await scan('dayOnly'), 'not_your_client');
   assert.equal(await scan('handles'), 'seat_plan_not_shared');
+  // The hosts' own seat opens this client to that person, and only this one.
+  const elsewhere = (await db.query<{ event_id: string }>(`INSERT INTO public.events (display_name, event_type, ceremony_type, venue_setting) VALUES ('Coordinated too','wedding','catholic','banquet_hall') RETURNING event_id`)).rows[0]!.event_id;
+  await db.query(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id, service_id) VALUES ($1,'planner_coordinator','Coordinates','contracted',$2,$3)`, [elsewhere, shop, card]);
+  assert.equal(await brief('dayOnly', ev), '"booked"');
+  assert.equal(await mine('dayOnly'), JSON.stringify([ev]));
+  assert.equal(await brief('dayOnly', elsewhere), 'not_your_client');
+  // Taken back by the hosts, and given again.
+  await db.query(`UPDATE public.event_moderators SET removed_at = NOW() WHERE event_id = $1 AND user_id = $2`, [ev, U.dayOnly]);
+  assert.equal(await brief('dayOnly', ev), 'not_your_client');
+  assert.equal(await runs('dayOnly'), '0');
+  await db.query(`UPDATE public.event_moderators SET removed_at = NULL WHERE event_id = $1 AND user_id = $2`, [ev, U.dayOnly]);
+  assert.equal(await runs('dayOnly'), '1');
+  // The booking is over.
+  await db.query(`UPDATE public.event_vendors SET status = 'considering' WHERE event_id = $1`, [ev]);
+  assert.equal(await brief('dayOnly', ev), 'not_your_client');
+  assert.equal(await mine('dayOnly'), '[]');
 });
 test('nobody asks without signing in', async () => {
   const r = await db.query<{ a: boolean; b: boolean }>(`SELECT has_function_privilege('anon','public.clients_given_to_me(uuid)','EXECUTE') AS a, has_function_privilege('anon','public.client_is_open_to_me(uuid,uuid)','EXECUTE') OR has_function_privilege('anon','public.clients_not_given_to_me()','EXECUTE') AS b`);

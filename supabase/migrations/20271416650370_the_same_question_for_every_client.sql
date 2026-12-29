@@ -1,7 +1,54 @@
 -- One question for every client of a shop: the reads that asked only "is this shop booked here?" now ask what the clients
 -- list, the client's page and the brief ask (20271416650310, `client_is_open_to_me`). Only the rank 'agent' (Account
 -- Manager, Branch Manager) is answered differently; the shop's owner, its managers, a seat that only looks, the hosts and
--- their helpers read as before. Bodies as they were, only that question added. Safe to run twice.
+-- their helpers read as before. A coordinator shop's client is also given to whoever holds a seat there from the hosts. Bodies as they were, only that question added. Safe to run twice.
+
+CREATE OR REPLACE FUNCTION public.clients_given_to_me(p_vendor_profile_id uuid)
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  WITH me AS (
+    SELECT tm.vendor_team_member_id AS seat
+      FROM public.vendor_team_members tm
+     WHERE tm.vendor_profile_id = p_vendor_profile_id
+       AND tm.user_id = auth.uid()
+       AND tm.deactivated_at IS NULL
+  )
+  SELECT COALESCE(array_agg(DISTINCT c.event_id), ARRAY[]::uuid[])
+    FROM (
+      SELECT ev.event_id
+        FROM me
+        JOIN public.vendor_service_agents sa ON sa.vendor_team_member_id = me.seat
+        JOIN public.event_vendors ev ON ev.service_id = sa.vendor_service_id
+       WHERE ev.marketplace_vendor_id = p_vendor_profile_id
+      UNION ALL
+      SELECT t.event_id
+        FROM me
+        JOIN public.chat_threads t ON COALESCE(t.covering_member_id, t.handled_by_member_id) = me.seat
+       WHERE t.vendor_profile_id = p_vendor_profile_id
+         AND t.kind = 'supplier'
+      UNION ALL
+      SELECT g.event_id
+        FROM me
+        JOIN public.vendor_event_access_grants g ON g.grantee_user_id = auth.uid()
+       WHERE g.vendor_profile_id = p_vendor_profile_id
+         AND g.revoked_at IS NULL
+      UNION ALL
+      -- The hosts gave this person a seat of their own, and the shop coordinates the event.
+      SELECT ev.event_id
+        FROM me
+        JOIN public.event_moderators m ON m.user_id = auth.uid()
+        JOIN public.event_vendors ev ON ev.event_id = m.event_id
+       WHERE m.accepted_at IS NOT NULL
+         AND m.removed_at IS NULL
+         AND ev.marketplace_vendor_id = p_vendor_profile_id
+         AND ev.status IN ('contracted', 'deposit_paid', 'delivered', 'complete')
+         AND public.booking_is_a_coordinators(ev.vendor_id)
+    ) c
+   WHERE c.event_id IS NOT NULL;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.current_vendor_booked_event_ids()
  RETURNS SETOF uuid
@@ -47,12 +94,7 @@ AS $function$
          vp.user_id = auth.uid()
          OR vp.vendor_profile_id IN (SELECT public.current_vendor_ids())
        )
-       -- Their own clients, as above; and an event whose hosts gave this person a seat of their own stays as it was.
-       AND (
-         ev.event_id IN (SELECT public.current_vendor_booked_event_ids())
-         OR ev.event_id IN (SELECT m.event_id FROM public.event_moderators m
-                             WHERE m.user_id = auth.uid() AND m.accepted_at IS NOT NULL AND m.removed_at IS NULL)
-       )
+       AND ev.event_id IN (SELECT public.current_vendor_booked_event_ids())
   )
   SELECT DISTINCT m.event_id
     FROM mine m

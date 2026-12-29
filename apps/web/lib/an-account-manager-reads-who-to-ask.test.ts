@@ -18,7 +18,7 @@ test('a client’s answers are asked of whoever has the client, not of the owner
   assert.match(read('app/_components/negotiation-actions.ts'), /mayChangeClient\(supabase, userId, thread\.vendor_profile_id, thread\.event_id\)/);
   const inquiry = read('lib/chat-actions.ts');
   const gate = inquiry.slice(inquiry.indexOf('async function loadVendorThreadForActor'), inquiry.indexOf('export async function acceptInquiry'));
-  assert.match(gate, /if \(!\(await mayChangeClient\(supabase, user\.id, thread\.vendor_profile_id, thread\.event_id\)\)\) throw/);
+  assert.match(gate, /if \(!\(await mayChangeClient\(supabase, user\.id, thread\.vendor_profile_id, thread\.event_id\)\)\) sayAtTheInquiry\(returnTo, threadId, CLIENT_IS_NOT_YOURS\);/);
   const chat = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
   assert.match(chat, /'deal-or-meeting': !mayAnswer \? null/);
   assert.equal(chat.match(/canAnswer=\{mayAnswer\}/g)?.length, 2);

@@ -158,12 +158,21 @@ test('the day’s two song writes go through the asking door, and crew take away
   assert.match(body(STORY, 'deleteVendorEditorialMedia'), /if \(reach === 'day'\) gone = gone\.eq\('created_by', user\.id\);/);
 });
 
-test('the way back from Google belongs to the person who set out, on the shop they set out for', () => {
-  const b = body('app/api/oauth/drive/callback/route.ts', 'connectShopDrive');
-  const order = ["if (!user) return fail('signed_out')", "if (user.id !== ctx.userId) return fail('someone_else')", "mayOnProfile(supabase, user.id, ctx.shopId, 'all_clients')", 'exchangeDriveCodeForToken('];
-  const at = order.map((w) => b.indexOf(w));
-  assert.ok(at.every((n) => n > 0), order[at.findIndex((n) => n <= 0)]);
-  assert.deepEqual([...at].sort((x, y) => x - y), at, 'asked in this order, all before Google’s code is used');
+test('the way back from Google or Instagram belongs to the person who set out, and asks before the code is used', () => {
+  const back = body('lib/oauth-way-back.server.ts', 'cameBackAs');
+  assert.match(back, /if \(!user\) return \{ ok: false, reason: 'signed_out' \}/);
+  assert.match(back, /if \(!startedBy \|\| user\.id !== startedBy\) return \{ ok: false, reason: 'someone_else' \}/);
+  const DRIVE = 'app/api/oauth/drive/callback/route.ts';
+  for (const [file, fn, asks, uses] of [
+    [DRIVE, 'connectShopDrive', "mayOnProfile(back.supabase, back.userId, ctx.shopId, 'all_clients')", 'exchangeDriveCodeForToken('],
+    [DRIVE, 'GET', 'hostsThisEvent(back.supabase, back.userId, eventId)', 'exchangeDriveCodeForToken('],
+    ['app/api/oauth/photo-delivery/callback/route.ts', 'GET', 'hostsThisEvent(back.supabase, back.userId, eventId)', 'exchangeDriveCodeForToken('],
+    ['app/api/vendor/instagram/callback/route.ts', 'GET', ".eq('user_id', back.userId)", 'exchangeInstagramCodeForToken('],
+  ] as const) {
+    const b = body(file, fn);
+    const at = ['await cameBackAs(', asks, uses].map((w) => b.indexOf(w));
+    assert.ok(at[0]! > 0 && at[1]! > at[0]! && at[2]! > at[1]!, `${file} · ${fn}: ${at.join(' ')}`);
+  }
 });
 
 test('whoever may not press reads who can: the same question draws the buttons', () => {

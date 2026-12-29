@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { cameBackAs, hostsThisEvent } from '@/lib/oauth-way-back.server';
 import {
   exchangeDriveCodeForToken,
   fetchDriveUserInfo,
@@ -83,6 +84,11 @@ export async function GET(req: NextRequest) {
   if (ageMin > STATE_TTL_MIN) {
     return redirectWithError(url, eventId, 'state_expired');
   }
+
+  // The way back asks again, before Google's code is used: the person who set out, and still a host of this event.
+  const back = await cameBackAs(stateRow.initiated_by as string | null);
+  if (!back.ok) return redirectWithError(url, eventId, back.reason);
+  if (!(await hostsThisEvent(back.supabase, back.userId, eventId))) return redirectWithError(url, eventId, 'not_a_host');
 
   // 2. Config sanity-check.
   const config = await getPhotoDeliveryOAuthConfig();

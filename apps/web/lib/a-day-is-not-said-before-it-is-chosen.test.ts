@@ -48,3 +48,7 @@ test('the inquiry card says the days they are thinking of, and answers the calen
   assert.match(read('app/vendor-dashboard/clients/[eventId]/page.tsx'), /date: saidDate \?\? optionsSaid,/);
   assert.match(read('app/_components/chat/cards/inquiry-card.tsx'), /\{day && calendar \?/);
 });
+
+test('My list asks for the reservation fee only where one is due; money still owed says so', () => {
+  assert.match(read('lib/my-list.ts'), /state === 'to_pay' && payHref === null \? \{ line: LIST_WORDS\.stillToPay \}/);
+});

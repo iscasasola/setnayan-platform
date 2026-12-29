@@ -322,7 +322,9 @@ test('one whole event, both sides', async ({ browser }) => {
     try {
       for (const part of ['Quote & payments', 'Files & contracts', 'Schedule', 'Full customer profile']) {
         await open(supplier, '/vendor-dashboard/messages');
-        await supplier.locator(`a[href*="/messages/${thread}"]:visible`).first().click();
+        // On a computer the inbox opens the newest chat beside the list by itself.
+        await supplier.waitForURL((u) => u.pathname.endsWith(`/messages/${thread}`), LONG);
+        await awake(supplier);
         await button(supplier, 'About this chat').click();
         await supplier.getByRole('menuitem', { name: part, exact: true }).filter({ visible: true }).first().click();
         await supplier.waitForURL((u) => u.pathname.startsWith(client), LONG);

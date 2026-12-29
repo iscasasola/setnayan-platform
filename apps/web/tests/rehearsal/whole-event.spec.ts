@@ -341,21 +341,18 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(coordinator.locator(`[data-guest-row][data-guest-id="${added}"]:visible`).first()).toContainText(late.first, LONG);
     check(`${late.first} is on the coordinator’s list too`);
   }, [LIST]);
-  await walk.step(LIST, 'The couple seats them at Table 1', () => couple, async (check) => {
-    await open(couple, `${event}/seating?view=list`);
-    const row = couple.locator(`[data-seat-row][data-seat-guest="${added}"]:visible`).first();
-    const seat = row.getByTestId('seat-row-pick');
-    if (!(await seat.isVisible().catch(() => false))) await button(couple, 'Edit').click();
-    await expect(seat).toBeVisible(LONG);
-    await seat.click();
-    await couple.locator('[data-seat-card]:visible').first().click();
-    await button(couple, 'Done').click();
+  await walk.step(LIST, 'A free chair is theirs at once, and the couple can open it', () => couple, async (check) => {
+    // Seating follows the list: with room at the one table, a new guest is seated as they are added.
     await expect
-      .poll(() => lookUp(`SELECT count(*) FROM public.event_seat_assignments WHERE event_id = '${E.eventId}' AND guest_id = '${added}'`), LONG)
-      .toBe('1');
-    await open(couple, `${event}/seating?view=list`);
-    await expect(couple.locator(`[data-seat-row][data-seat-guest="${added}"]:visible`).first()).toContainText('Table 1', LONG);
-    check('Table 1, still there after a reload');
+      .poll(() => lookUp(`SELECT t.table_label FROM public.event_seat_assignments a JOIN public.event_tables t USING (table_id) WHERE a.event_id = '${E.eventId}' AND a.guest_id = '${added}'`), LONG)
+      .toBe('Table 1');
+    await open(couple, `${event}/guests?q=${encodeURIComponent(late.last)}`);
+    const tag = couple.locator(`[data-guest-row][data-guest-id="${added}"]:visible [data-row-table-tag]`).first();
+    await expect(tag).toHaveText('Table 1', LONG);
+    check('their row says Table 1');
+    await tag.click();
+    await expect(couple.locator('[data-seat-bar]:visible').first()).toContainText('Table 1', LONG);
+    check('a tap on it opens the seat plan at Table 1');
   }, [LIST]);
   const PAPER = 'G3 · Contract';
   const paper = `Whole event contract ${run}`;

@@ -17,7 +17,7 @@ import {
   oauthFailureDetail,
   parseFailedProvider,
 } from '@/lib/oauth-failure';
-import { deliverPlan, holdPlan } from '@/lib/carry-my-plan.server';
+import { CARRY_COOKIE, deliverPlan, holdPlan } from '@/lib/carry-my-plan.server';
 import { revokeAllSessions } from '@/lib/force-logout';
 import { planSavedHref } from '@/lib/pending-plan';
 import { writeSessionAsServerCookies } from '@/lib/native-session-cookies';
@@ -148,7 +148,7 @@ export async function GET(request: NextRequest) {
 
   // 🧳 A Google / Apple sign-in started on "Secure my plan" (lib/carry-my-plan.server.ts). The note is spent here,
   // whatever comes of it.
-  const held = await holdPlan(await createClient());
+  const held = request.cookies.get(CARRY_COOKIE) ? await holdPlan(await createClient()) : null;
 
   if (code || nativeSession) {
     const supabase = await createClient();

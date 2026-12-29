@@ -177,7 +177,7 @@ test('4 · only "Secure my plan" starts it, on every way in', () => {
   assert.match(login, /if \(error\) \{\s*if \(held\) await noteCarry\(supabase\);/, 'a mistyped password loses the plan');
   assert.match(read('app/auth/oauth-actions.ts'), /if \(formData\.get\(CARRY_FIELD\) === '1'\) await noteCarry\(supabase\);\s*else await dropCarry\(\);[\s\S]*signInWithOAuth\(/);
   const back = read('app/auth/callback/route.ts');
-  assert.match(back, /const held = await holdPlan\(await createClient\(\)\);[\s\S]*exchangeCodeForSession\(code\)[\s\S]*if \(held && data\.user\) \{\s*const carried = await deliverPlan\(held, data\.user\.id, supabase, revokeAllSessions\);\s*if \(!carried\.ok\) \{\s*return forgetProvider\(NextResponse\.redirect\(new URL\(`\/signup\?error=\$\{carried\.why\}/);
+  assert.match(back, /const held = request\.cookies\.get\(CARRY_COOKIE\) \? await holdPlan\(await createClient\(\)\) : null;[\s\S]*exchangeCodeForSession\(code\)[\s\S]*if \(held && data\.user\) \{\s*const carried = await deliverPlan\(held, data\.user\.id, supabase, revokeAllSessions\);\s*if \(!carried\.ok\) \{\s*return forgetProvider\(NextResponse\.redirect\(new URL\(`\/signup\?error=\$\{carried\.why\}/);
   assert.match(read('app/auth/sign-out/route.ts'), /signOut\(\{ scope: 'local' \}\);\s*await dropCarry\(\);/);
   const press = read('app/signup/plan-answer.ts');
   assert.match(press, /export async function signInWithMyPlan\(formData: FormData\): Promise<never> \{\s*const carry = await noteCarry\(await createClient\(\)\);/);

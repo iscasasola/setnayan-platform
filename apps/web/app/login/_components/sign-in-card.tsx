@@ -358,21 +358,19 @@ export function SignInCard({
               name the button — and, on the phone shell where the buttons are
               hidden, where to find one. Never "wrong password". */}
           {shownProvider ? <> {providerNextStep(shownProvider, showOAuth)}</> : null}
-          {/* 🧳 Google and Apple stand one step back, where they take the plan along; in the apps they can't. */}
-          {carrying && provider && !desktopOAuth && !nativeOAuth ? (
-            <>
-              {' '}
-              <Link href={signupHref} className="hr-si-link">
-                Go back for that button
-              </Link>
-            </>
-          ) : null}
           {!inPlace && errorDetail ? (
             <small className="mt-1 block opacity-70" data-sign-in-detail="">
               Details: {errorDetail}
             </small>
           ) : null}
         </p>
+      ) : null}
+
+      {/* 🧳 With a plan in hand Google and Apple stand one step back, where they take it along; in the apps they can't. */}
+      {carrying && shownError && provider && !desktopOAuth && !nativeOAuth ? (
+        <Link href={signupHref} className="hr-si-link">
+          Go back for that button
+        </Link>
       ) : null}
 
       {/* 🔒 SHOWN ONLY BESIDE A PROVIDER REFUSAL — `shownProvider` is null until a

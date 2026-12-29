@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stripComments } from './strip-comments';
@@ -47,6 +47,8 @@ function world(accounts: Account[]) {
   const rows = new Map(accounts.map((a) => [a.id, { user_id: a.id, email: a.is_anonymous ? `anon+${a.id}@anon.setnayan.local` : a.email }]));
   const mails: { to: string; subject: string; text: string }[] = [];
   const calls: Record<string, unknown>[] = [];
+  /** How many more times putting a placeholder back is refused, and whether reading the profile rows is. */
+  const broken = { putBack: 0, read: false };
   const admin = {
     auth: {
       admin: {
@@ -69,6 +71,8 @@ function world(accounts: Account[]) {
       const tests: ((r: { user_id: string; email: string }) => boolean)[] = [];
       let patch: Record<string, string> | null = null;
       const run = () => {
+        if (!patch && broken.read) return { data: null, error: { message: 'timeout' } };
+        if (patch?.email?.includes('@anon.') && broken.putBack > 0) return (broken.putBack -= 1), { data: null, error: { message: 'timeout' } };
         const hit = [...rows.values()].filter((r) => tests.every((f) => f(r)));
         for (const r of hit) if (patch) Object.assign(r, patch);
         return { data: hit.map((r) => ({ ...r })), error: null };
@@ -80,7 +84,7 @@ function world(accounts: Account[]) {
         neq: (k: 'user_id', v: string) => (tests.push((r) => r[k] !== v), q),
         eq: (k: 'user_id' | 'email', v: string) => (tests.push((r) => r[k] === v), q),
         update: (p: Record<string, string>) => ((patch = p), q),
-        maybeSingle: async () => ({ data: run().data[0] ?? null }),
+        maybeSingle: async () => ({ data: run().data?.[0] ?? null }),
         then: (ok: (v: unknown) => void) => ok(run()),
       };
       return q;
@@ -92,7 +96,7 @@ function world(accounts: Account[]) {
     return { own, seen };
   };
   const send = async (m: { to: string; subject: string; text: string }) => (mails.push(m), { ok: true as const });
-  return { admin, browser, mails, calls, rows, send: send as never };
+  return { admin, browser, mails, calls, rows, broken, send: send as never };
 }
 const draft = (): Account => ({ id: '11111111-1111-4111-8111-111111111111', email: '', is_anonymous: true, email_confirmed_at: null, app_metadata: {}, user_metadata: {} });
 const linkIn = (text: string) => decodeURIComponent(/plan=(\S+)/.exec(text)![1]!);
@@ -267,6 +271,44 @@ test('4d · the secret is out of the address bar before a page loads, and the pr
   assert.deepEqual([...press.matchAll(/formData\.get\('(\w+)'\)/g)].map((m) => m[1]), ['plan_answer'], 'the press reads more than its answer');
   assert.doesNotMatch(card, /value=\{token\}|\$\{token\}/, 'the secret is written into the page');
   assert.doesNotMatch(card + read('lib/pending-plan.server.ts'), /guests?\b.*count|console\.\w+\([^)]*(?:token|linkSecret)/i);
+});
+
+test('4e · a row left with an unproven address stands in nobody’s way, and the next send puts it right', async () => {
+  const { askPlanEmail, confirmPlanLink } = await plans();
+  const ask = (w: ReturnType<typeof world>, id: string) => askPlanEmail(w.admin, { userId: id, email: 'a@b.test', next: '/dashboard/e1' }, w.send);
+  const me = draft();
+  const all = [me];
+  const w = world(all);
+  await ask(w, me.id);
+  // The account can't be made (the address was just taken), and putting the row back fails twice.
+  const owner = { ...draft(), id: '33333333-3333-4333-8333-333333333333', email: 'a@b.test', is_anonymous: false };
+  all.push(owner);
+  w.broken.putBack = 2;
+  assert.equal((await confirmPlanLink(w.admin, w.browser(null).own, linkIn(w.mails[0]!.text), async () => ({ ok: true }))).state, 'failed');
+  assert.deepEqual([w.rows.get(me.id)!.email, me.is_anonymous, me.email], ['a@b.test', true, ''], 'this test left nothing behind');
+  // The real owner, before an account of their own: their plan is offered its link, not "you already have an account".
+  all.splice(all.indexOf(owner), 1);
+  const theirs = { ...draft(), id: '44444444-4444-4444-8444-444444444444' };
+  all.push(theirs);
+  w.rows.set(theirs.id, { user_id: theirs.id, email: `anon+${theirs.id}@anon.setnayan.local` });
+  assert.deepEqual(await ask(w, theirs.id), { sent: true });
+  assert.equal(w.mails.at(-1)!.subject, 'Save your plan on Setnayan');
+  assert.equal((await confirmPlanLink(w.admin, w.browser(null).own, linkIn(w.mails.at(-1)!.text), async () => ({ ok: true }))).state, 'saved');
+  assert.deepEqual([theirs.email, theirs.is_anonymous], ['a@b.test', false]);
+  // Not put back: no mail, and the page says none went out. Then the next send repairs the row.
+  w.broken.putBack = 2;
+  const mailed = w.mails.length;
+  assert.deepEqual(await ask(w, me.id), { sent: false });
+  assert.equal(w.mails.length, mailed);
+  w.broken.putBack = 1;
+  assert.deepEqual(await ask(w, me.id), { sent: true });
+  assert.match(w.rows.get(me.id)!.email, /@anon\.setnayan\.local$/);
+  // Who holds the address could not be read: no mail that might be untrue, and no "already has an account".
+  w.broken.read = true;
+  assert.deepEqual(await ask(w, me.id), { sent: false });
+  // An ordinary sign-up asks the sign-in service alone; the profile row's address is no key anybody can collide with.
+  const all_sql = readdirSync(join(process.cwd(), '../../supabase/migrations')).filter((f) => f.endsWith('.sql')).map((f) => readFileSync(join(process.cwd(), '../../supabase/migrations', f), 'utf8'));
+  assert.ok(!all_sql.some((s) => /UNIQUE INDEX[^;]*ON (?:public\.)?users\b[^;]*\bemail\b/i.test(s)), 'a row left behind would refuse a sign-up');
 });
 
 test('5 · an address with an account: the same answer on the screen, the truth in the mail, nothing moved', async () => {

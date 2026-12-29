@@ -6,7 +6,8 @@ import { eventDateWords } from '@/lib/event-date-words';
 import { resolveGuestSessionSecret } from '@/lib/guest-session';
 import { sendEmail } from '@/lib/email';
 import { siteOrigin } from '@/lib/site-origin';
-import { wholeSlug } from '@/lib/whole-slug';
+import { rowsAtAddress } from '@/lib/same-address';
+import { saveOnceMore } from '@/lib/save-once-more';
 import { ANON_EMAIL_DOMAIN, isPlaceholderEmail } from '@/lib/anon-onboarding';
 import { PENDING_PLAN_KEY, PLAN_LINK_HOURS, REFUSED_PLAN_EMAILS_KEY, pendingPlanOf, planLinkLive, type PendingPlan } from '@/lib/pending-plan';
 
@@ -35,10 +36,27 @@ const refusedOf = (user: User | null | undefined): string[] => {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 };
 
-/** Does another account already hold this address? */
-async function heldByAnother(admin: SupabaseClient, email: string, userId: string): Promise<boolean> {
-  const { data } = await admin.from('users').select('user_id').ilike('email', wholeSlug(email)).neq('user_id', userId).limit(1);
-  return Boolean(data?.length);
+/**
+ * Does another account already hold this address? Null: it could not be read. The profile row only points at the
+ * account; the sign-in service says whose address it is. A row left behind by a press that was cut off names an address
+ * its plan never proved, and must not stand in its real owner's way.
+ */
+async function heldByAnother(admin: SupabaseClient, email: string, userId: string): Promise<boolean | null> {
+  const { rows, error } = await rowsAtAddress(admin.from('users').select('user_id, email').neq('user_id', userId), 'email', email);
+  if (error) return null;
+  for (const row of rows) {
+    const { data: holder, error: holderError } = await admin.auth.admin.getUserById(row.user_id);
+    if (holderError) return null;
+    if (holder.user && !(holder.user.is_anonymous && !holder.user.email)) return true;
+  }
+  return false;
+}
+
+/** The plan's row back to its placeholder. It never keeps an address its account has not proved. */
+async function putPlaceholderBack(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { error } = await saveOnceMore(() => admin.from('users').update({ email: `anon+${userId}${ANON_EMAIL_DOMAIN}` }).eq('user_id', userId).select('user_id'));
+  if (error) console.error('[pending-plan] a plan’s row keeps an address it has not proved:', userId, error.message);
+  return !error;
 }
 
 /**
@@ -56,9 +74,7 @@ export async function askPlanEmail(
   // Its reader said "This isn't mine" to this plan: they are not written to again from here.
   if (refusedOf(mine?.user).includes(addressHash(input.email))) return { sent: false, refused: true };
   // The address is the account's only after the press. (Also puts right a press that was cut off half way.)
-  if (mine?.user?.is_anonymous && !mine.user.email) {
-    await admin.from('users').update({ email: `anon+${input.userId}${ANON_EMAIL_DOMAIN}` }).eq('user_id', input.userId).select('user_id');
-  }
+  if (mine?.user?.is_anonymous && !mine.user.email && !(await putPlaceholderBack(admin, input.userId))) return { sent: false };
   const linkSecret = randomBytes(32).toString('base64url');
   const pending: PendingPlan = { email: input.email, hash: sha(linkSecret), at: new Date().toISOString(), next: input.next, ...(input.refc ? { refc: input.refc } : {}) };
   // Written down only once the mail is out, so Home never says "sent" of a mail that wasn't, and a send that fails
@@ -69,7 +85,10 @@ export async function askPlanEmail(
     if (error) console.error('[pending-plan] the address was not kept:', error.message);
     return { sent: !error };
   };
-  if (await heldByAnother(admin, input.email, input.userId)) {
+  const held = await heldByAnother(admin, input.email, input.userId);
+  // Not read: neither mail would be sure to be true, so none goes out and the page says so.
+  if (held === null) return { sent: false };
+  if (held) {
     const r = await send({
       to: input.email,
       subject: 'You already have a Setnayan account',
@@ -164,7 +183,8 @@ export async function confirmPlanLink(
   const link = await readPlanLink(admin, token);
   if (!link) return { state: 'gone' };
   const { user, pending } = link;
-  if (await heldByAnother(admin, pending.email, user.id)) return { state: 'held' };
+  const held = await heldByAnother(admin, pending.email, user.id);
+  if (held !== false) return { state: held ? 'held' : 'failed' };
   // 🔒 ONE PRESS WINS. The row takes the address only while it still carries its placeholder, so of two presses at once
   // the second finds nothing to take and is told the link was used. Put back below when the account can't be made.
   const { data: mineRow } = await admin.from('users').select('email').eq('user_id', user.id).maybeSingle();
@@ -183,7 +203,8 @@ export async function confirmPlanLink(
   if (error) {
     // Somebody signed up with the address in between: the sign-in service keeps addresses unique, whole or not at all.
     console.error('[pending-plan] the account was not made:', error.message);
-    await admin.from('users').update({ email: mineRow.email }).eq('user_id', user.id).select('user_id');
+    // If even the second try fails, the next send puts it right.
+    await putPlaceholderBack(admin, user.id);
     return { state: (await heldByAnother(admin, pending.email, user.id)) ? 'held' : 'failed' };
   }
   const saved = { state: 'saved', user, pending } as const;

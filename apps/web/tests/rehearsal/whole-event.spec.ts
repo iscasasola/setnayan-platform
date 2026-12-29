@@ -316,6 +316,25 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the supplier’s answer reached the couple');
   });
 
+  await walk.step(CHAT, 'On a computer, the supplier opens every part of "About this chat"', () => supplier, async (check) => {
+    const small = supplier.viewportSize();
+    await supplier.setViewportSize({ width: 1280, height: 900 });
+    try {
+      for (const part of ['Quote & payments', 'Files & contracts', 'Schedule', 'Full customer profile']) {
+        await open(supplier, '/vendor-dashboard/messages');
+        await supplier.locator(`a[href*="/messages/${thread}"]:visible`).first().click();
+        await button(supplier, 'About this chat').click();
+        await supplier.getByRole('menuitem', { name: part, exact: true }).filter({ visible: true }).first().click();
+        await supplier.waitForURL((u) => u.pathname.startsWith(client), LONG);
+        await supplier.waitForTimeout(2_000);
+        await expect(supplier.getByText('Couldn’t open your shop console'), part).toHaveCount(0);
+        check(part);
+      }
+    } finally {
+      if (small) await supplier.setViewportSize(small);
+    }
+  });
+
   // ── F · THE DATE MOVES ──────────────────────────────────────────────────
   const DATE = 'F · Change the date';
   await walk.step(DATE, 'The couple moves the date', () => couple, async (check) => {

@@ -101,5 +101,5 @@ test('the send path keeps the facts and writes the pax into merge_snapshot', () 
   const src = stripComments(readFileSync(path.join(__dirname, 'proposal-send.ts'), 'utf8'));
   assert.match(src, /amount_centavos: amount, \.\.\.lineStructureOf\(li\)/, 'the sanitizer drops the line’s facts');
   assert.match(src, /keepLineStructure\(sanitized\.lineItems, enforced\.lineItems\)/, 'the free-travel rebuild drops the line’s facts');
-  assert.match(src, /\.\.\.quotePaxSnapshot\(input\.pax\)/, 'billed_pax / min_pax no longer reach merge_snapshot');
+  assert.match(src, /heldPax\(input\.pax, [\s\S]*\.\.\.quotePaxSnapshot\(paxSent\)/, 'billed_pax / min_pax no longer reach merge_snapshot');
 });

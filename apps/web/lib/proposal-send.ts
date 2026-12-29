@@ -741,7 +741,7 @@ export async function sendCustomProposalCore(
   // 👥 No guessed guest count (supplier walk 24 Nov 2026): per-guest lines billed against nobody are refused at the
   // door — the maker dims Send for the same rule (`needsGuestCount`), this holds for any other client.
   // Nobody's number is no number here either: with only the hosts' own names on the list, the sender's count is not used.
-  const hostNames = needsGuestCount(input.lineItems ?? [], 0) ? (await eventsWithNoCountGiven(createAdminClient(), [eventId])).get(eventId) : undefined;
+  const hostNames = input.pax && needsGuestCount(input.lineItems ?? [], 0) ? (await eventsWithNoCountGiven(createAdminClient(), [eventId])).get(eventId) : undefined;
   const paxSent = heldPax(input.pax, thread.pax_at_inquiry ?? null, hostNames);
   if (paxSent && needsGuestCount(input.lineItems ?? [], quotePaxSnapshot(paxSent).billed_pax ?? 0)) {
     return { ok: false, code: 'needs_guest_count', message: 'Add a guest count (Bill at least) before sending a per-guest quote.' };

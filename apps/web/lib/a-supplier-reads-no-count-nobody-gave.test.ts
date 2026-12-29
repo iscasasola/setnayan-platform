@@ -46,7 +46,6 @@ test('every place a supplier reads the count asks first', () => {
     ['app/api/v1/vendor/leads/route.ts', /pricedCounts\(\{ live: r\.pax_current, atInquiry: r\.pax_at_inquiry \}, noCount\.get\(r\.event_id\)\)/],
     ['app/vendor-dashboard/clients/[eventId]/page.tsx', /pricedCounts\(\{ live: thread\?\.pax_current, atInquiry: thread\?\.pax_at_inquiry \}, hostNames\)/],
     ['app/vendor-dashboard/messages/[threadId]/page.tsx', /guestCounts: GuestCounts = pricedCounts\(\{ live: headerPax, atInquiry: thread\.pax_at_inquiry \}, hostNames\)/],
-    ['app/_components/chat/cards/card-calls.ts', /const pax = !nobodys && /],
     ['app/_components/cake-maker/cake-actions.ts', /eventsWithNoCountGiven\(createAdminClient\(\), \[t\.event_id\]\)/],
   ] as const) assert.match(src(rel), says, rel);
 });
@@ -56,7 +55,7 @@ test('no number: the maker gets none, and the send holds the sender to it', () =
   const sent = { live: 2, min: 0, billed: 2 };
   assert.deepEqual(heldPax(sent, 2, 2), { live: 0, min: 0, billed: 0 });
   assert.equal(needsGuestCount(PLATE, heldPax(sent, 2, 2)!.billed), true, 'Send waits for a "Bill at least"');
-  assert.equal(needsGuestCount(PLATE, heldPax(null, null, 2)!.billed), true, 'a request that says no count at all is held too');
+  assert.equal(heldPax(null, 2, 2), null, 'a sent quote changed in the chat says no count, and goes as before');
   assert.equal(needsGuestCount(PLATE, heldPax({ live: 2, min: 50, billed: 50 }, 2, 2)!.billed), false, 'the supplier’s own minimum is a count');
   const chat = src('app/vendor-dashboard/messages/[threadId]/page.tsx');
   assert.match(chat, /requestedPax=\{guestCounts\.atInquiry \?\? guestCounts\.live\}\s*livePax=\{guestCounts\.live\}\s*paxKnown=\{guestCounts\.atInquiry != null \|\| guestCounts\.live != null\}/);

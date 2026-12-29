@@ -42,9 +42,11 @@ export function pricedCounts(
   return { live: hostNames === undefined ? (counts.live ?? null) : null, atInquiry: askedCountOf(counts.atInquiry, hostNames) };
 }
 
-/** What the sender says the quote bills, held to the same line: with no count, only the supplier's own minimum counts. */
+/**
+ * What the sender says the quote bills, held to the same line: with no count, only the supplier's own minimum counts.
+ * A quote that says no count at all (the chat's cards: amounts the supplier typed, or a sent quote changed) stays as it is.
+ */
 export function heldPax<P extends { live: number; min: number; billed: number }>(pax: P | null | undefined, atInquiry: number | null, hostNames: number | undefined): P | null {
-  if (hostNames === undefined || askedCountOf(atInquiry, hostNames) !== null) return pax ?? null;
-  const min = pax?.min ?? 0;
-  return { ...(pax as P), live: 0, min, billed: min };
+  if (!pax || hostNames === undefined || askedCountOf(atInquiry, hostNames) !== null) return pax ?? null;
+  return { ...pax, live: 0, billed: pax.min };
 }

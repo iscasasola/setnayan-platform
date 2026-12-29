@@ -33,7 +33,7 @@ async function ask(who: Who | null, sql: string, params: unknown[]): Promise<str
 }
 const pause = (...who: Who[]) => db.query(`UPDATE public.vendor_team_members SET deactivated_at = NOW() WHERE vendor_profile_id = $1 AND user_id = ANY ($2)`, [shop, who.map((w) => U[w])]);
 
-const NOT_IN = /not_a_vendor|not_booked|FORBIDDEN|NOT_VENDOR_ADMIN/;
+const NOT_IN = /not_a_vendor|not_your_client|not_booked|FORBIDDEN|NOT_VENDOR_ADMIN/;
 /** Asked by the person themselves. `none` = what somebody outside the shop is told. */
 const OWN: Record<string, { sql: string; p: () => unknown[]; none: RegExp }> = {
   'events the shop is booked on': { sql: `SELECT public.current_vendor_booked_event_ids() AS id`, p: () => [], none: /^\[\]$/ },
@@ -76,6 +76,8 @@ before(async () => {
     `INSERT INTO public.event_vendors (event_id, category, vendor_name, status, total_cost_php, marketplace_vendor_id, service_id, requested_service_ids) VALUES ($1,'planner_coordinator','Booked','contracted',100000,$2,$3,ARRAY[$3::uuid])`,
     [eventId, shop, card],
   );
+  // The member works this client: its service is theirs.
+  await db.query(`INSERT INTO public.vendor_service_agents (vendor_service_id, vendor_team_member_id) SELECT $1, vendor_team_member_id FROM public.vendor_team_members WHERE vendor_profile_id = $2 AND user_id = $3`, [card, shop, U.member]);
   await db.query(`INSERT INTO public.event_schedule_blocks (event_id, label, block_type, start_at, is_public) VALUES ($1, 'Ceremony', 'ceremony', NOW() + interval '1 day', true)`, [eventId]);
 });
 beforeEach(async () => {

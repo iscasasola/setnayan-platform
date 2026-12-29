@@ -31,6 +31,7 @@ test('every sign-out says its reach; only a deleted account’s has none, and me
     'app/vendor-dashboard/layout.tsx': [''], // an account that was deleted
     'lib/account-routes.server.ts': ["{ scope: 'local' }"], // the accounts parked on this device
     'lib/account-security-actions.ts': ["{ scope: 'local' }", "{ scope: 'others' }"], // the password check's own session; "Sign out other devices"
+    'lib/carry-my-plan.server.ts': ["{ scope: 'local' }"], // the sign-in that was refused, before the plan's own session comes back
   });
   for (const f of ['app/dashboard/layout.tsx', 'app/vendor-dashboard/layout.tsx']) {
     assert.match(readFileSync(join(ROOT, f), 'utf8'), /if \(profile\?\.deleted_at\) \{\s*await supabase\.auth\.signOut\(\);/, f);

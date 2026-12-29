@@ -407,7 +407,7 @@ test('one whole event, both sides', async ({ browser }) => {
   // ── G2 · THE GUEST LIST, A SEAT, A CONTRACT ─────────────────────────────
   const LIST = 'G2 · Guest list and seats';
   const tableOf = (id: string) =>
-    lookUp(`SELECT t.table_label FROM public.event_seat_assignments a JOIN public.event_tables t USING (table_id) WHERE a.event_id = '${E.eventId}' AND a.guest_id = '${id}'`);
+    lookUp(`SELECT coalesce((SELECT t.table_label FROM public.event_seat_assignments a JOIN public.event_tables t USING (table_id) WHERE a.event_id = '${E.eventId}' AND a.guest_id = '${id}'), 'no chair')`);
   const late = { first: 'Marisol', last: `Walk${run}` };
   let added = '';
   await walk.step(LIST, 'The couple adds one more guest', () => couple, async (check) => {
@@ -444,6 +444,8 @@ test('one whole event, both sides', async ({ browser }) => {
     await open(couple, `${event}/guests?q=${encodeURIComponent(late.last)}`);
     const row = couple.locator(`[data-guest-row][data-guest-id="${added}"]:visible`).first();
     await row.getByRole('button', { name: /^Open / }).or(row.getByRole('link', { name: /^Open / })).first().click();
+    // The card keeps the seat folded in its own row.
+    await couple.locator('.sn-inspector-sheet:visible').locator('summary, button').filter({ hasText: /^Seat/ }).filter({ visible: true }).first().click();
     await couple.getByRole('button', { name: /^Table: / }).filter({ visible: true }).first().click();
     await couple.getByRole('option', { name: /Table 2/ }).filter({ visible: true }).first().click();
     await expect.poll(() => tableOf(added), LONG).toBe('Table 2');
@@ -473,7 +475,7 @@ test('one whole event, both sides', async ({ browser }) => {
     expect(tableOf(E.guest.id), 'they had a chair').toBe('Table 1');
     await answer('Regretfully declines');
     check('their no is sent');
-    await expect.poll(() => tableOf(E.guest.id), LONG).toBe('');
+    await expect.poll(() => tableOf(E.guest.id), LONG).toBe('no chair');
     check('their chair is free');
   }, [REPLY]);
   await walk.step(CHANGE, 'The couple and the supplier see the no', () => couple, async (check) => {

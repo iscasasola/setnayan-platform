@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { hubHref } from '@/lib/hub-events';
 import { PartPage, PartText, setTwo } from '../../../../_components/set-two/parts';
 import { ReadFailedBody } from '../../../../_components/set-two/read-failed';
@@ -69,6 +70,7 @@ export type PapicCapture = {
 export function PapicDeskBody({
   eventId,
   isEventDay,
+  dayIsYours,
   backHref,
   coupleName,
   capture,
@@ -80,6 +82,8 @@ export function PapicDeskBody({
   eventId: string;
   /** The shutter is day-bound; looking back is not. */
   isEventDay: boolean;
+  /** May this person work this day (`dayReach`)? If not there is no camera, and the page says who has one. */
+  dayIsYours: boolean;
   /** The floor on the day, the Hub after it. */
   backHref: string;
   coupleName: string;
@@ -114,8 +118,9 @@ export function PapicDeskBody({
         <>
           {pin}
           <PartText>
-            The camera runs on the day itself. These are the photos and clips you shot at {coupleName} — they stay here
-            for you to check.
+            {isEventDay && !dayIsYours
+              ? DAY_IS_NOT_YOURS
+              : `The camera runs on the day itself. These are the photos and clips you shot at ${coupleName} — they stay here for you to check.`}
           </PartText>
         </>
       )}

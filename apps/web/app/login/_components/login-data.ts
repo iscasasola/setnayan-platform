@@ -25,6 +25,8 @@ import { LINK_EXPIRED_VALUE } from '@/lib/auth-confirm-link';
 import { eventSlugFromNext } from '@/lib/sign-in-for-a-guest';
 import { nextOpensSupplierView } from '@/lib/discover-suppliers';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
+import { carryingInWords } from '@/lib/carry-my-plan.server';
 import { doorLandingHref, doorOpenShopHref, parseDoor, type Door } from '@/lib/doors';
 import { wholeSlug } from '@/lib/whole-slug';
 
@@ -50,9 +52,13 @@ export type LoginSearchParams = {
   link?: string;
   /** 🚪 `door=supplier|coordinator` — the card opened from a business door (lib/doors.ts). */
   door?: string;
+  /** 🧳 Set by "Secure my plan": the open plan goes to the account that signs in (lib/carry-my-plan.server.ts). */
+  carry?: string;
 };
 
 export type LoginView = {
+  /** The plan that goes along with this sign-in, by name; null for every other visit. */
+  carrying: string | null;
   errorMessage: string | null;
   /** A machine code under the banner (`Details: unexpected_failure`); only for a provider that failed. */
   errorDetail: string | null;
@@ -118,7 +124,7 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
   // the link was printed inside our card).
   const justSignedUpEmail = emailFromParam(params.check_email);
   const readyEmail = emailFromParam(params.ready);
-  const prefilledEmail = readyEmail ?? '';
+  const prefilledEmail = readyEmail ?? justSignedUpEmail ?? '';
   // 🚪 FROM A BUSINESS DOOR (`/login?door=X`, lib/doors.ts): a sign-in that names nowhere of its own lands through
   // the door (`/auth/door`, which asks `landingForAccount` with the door) — the door rides `next`, so the password,
   // Google / Apple, the magic link and the any-device email link all carry it unchanged. "Create one, free" is the shop
@@ -138,12 +144,15 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
   // loopback variant; the phone app the native variant (only in a build that
   // carries it — an older one stays email-only); web the server-action row.
   const gate = await getOAuthGate(OAUTH_FLAGS);
-  const showOAuth = gate.show;
+  const carrying = params.carry === '1' ? await carryingInWords(await createClient()) : null;
+  // With a plan in hand Google and Apple are one step back, on "Secure my plan", where they take it along.
+  const showOAuth = gate.show && !carrying;
   const desktopOAuth = gate.desktop;
   const nativeOAuth = gate.native;
   const forGuest = await nextOpensAnEvent(next);
 
   return {
+    carrying,
     linkExpired: params.link === LINK_EXPIRED_VALUE,
     door,
     errorMessage: shownErrorMessage,

@@ -159,6 +159,8 @@ const WITHOUT: Record<string, string> = {
   shop_verified_partner_facts: 'own people', specialized_tools_claim_trial: 'own people', vendor_booking_is_arms_length: 'own people',
   // It only ever holds a supplier back; asking about the pause would free somebody.
   supplier_proposes_only_for: 'holds back', chat_pair_is_blocked: 'holds back',
+  // Somebody with any seat, paused or not, is no plan without an account, so nothing of theirs moves.
+  move_my_saved_plan: 'holds back',
   // They make, keep or remove the seat itself.
   claim_ready_the_invited_shop: 'the seat', claim_ready_the_shop: 'the seat', handle_new_vendor_user: 'the seat', erase_vendor_seats: 'the seat',
   vendor_shop_is_untouched: 'the seat',

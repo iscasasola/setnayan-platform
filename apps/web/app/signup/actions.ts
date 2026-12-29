@@ -1,6 +1,6 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
@@ -14,6 +14,9 @@ import { safeNext } from '@/lib/auth';
 import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
 import { applyReferralAtSignup } from '@/lib/referral-signup.server';
 import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
+import { verifyTurnstileToken } from '@/lib/turnstile-verify';
+import { enforceRateLimit } from '@/lib/with-rate-limit';
+import { askPlanEmail } from '@/lib/pending-plan.server';
 import { isPasswordLeaked } from '@/lib/leaked-password';
 import { saveOnceMore } from '@/lib/save-once-more';
 import { TERMS_FIELD, TERMS_VERSION, hasAgreedToTerms } from '@/lib/terms-agreement';
@@ -105,7 +108,17 @@ export async function signUp(formData: FormData) {
   const lastName = String(formData.get('last_name') ?? '').trim();
   const displayName = [firstName, lastName].filter(Boolean).join(' ').slice(0, 200) || null;
 
-  if (!email || !password) {
+  const supabase = await createClient();
+  const existingUser = anonOnboardingEnabled() ? (await supabase.auth.getUser()).data.user : null;
+  /*
+    📝 A PLAN MADE BEFORE THE ACCOUNT, where an address must be proven: the EMAIL FIRST, the password after its link.
+    Setting a password ends every open session of an account, so asking for it here closed the plan on the phone it was
+    made on (29 Dec 2026), for good when the address had a typing mistake; and the admin API mails nothing, so the link
+    the sign-in asked for never came. The address waits as pending (lib/pending-plan.ts) and the plan stays open.
+  */
+  const emailFirst = Boolean(existingUser?.is_anonymous) && isEmailVerificationRequired();
+
+  if (!email || (!password && !emailFirst)) {
     return redirect(signupRetryPath('missing', next, accountType));
   }
   /*
@@ -122,13 +135,13 @@ export async function signUp(formData: FormData) {
   if (!hasAgreedToTerms(formData.get(TERMS_FIELD))) {
     return redirect(signupRetryPath('terms_required', next, accountType));
   }
-  if (password.length < 8) {
+  if (!emailFirst && password.length < 8) {
     return redirect(signupRetryPath('password_too_short', next, accountType));
   }
   // Refuse a password already published in a breach. Only the first five
   // characters of its hash leave this process — see lib/leaked-password.ts.
   // Fails OPEN if the service is unreachable, on purpose.
-  if ((await isPasswordLeaked(password)).leaked) {
+  if (!emailFirst && (await isPasswordLeaked(password)).leaked) {
     return redirect(signupRetryPath('password_leaked', next, accountType));
   }
 
@@ -136,8 +149,46 @@ export async function signUp(formData: FormData) {
     return redirect(signupRetryPath('blacklisted', next, accountType));
   }
 
+  if (emailFirst && existingUser) {
+    const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+    if (!(await verifyTurnstileToken(captchaTokenFromForm(formData), ip)).ok) return redirect(signupRetryPath('captcha', next, accountType));
+    // Per address (whoever asks), per plan and per connection, kept in the database: nobody floods a stranger's mailbox.
+    const limits = await Promise.all([
+      enforceRateLimit('plan_link_email', email.toLowerCase(), { limit: 3, windowSecs: 15 * 60 }),
+      enforceRateLimit('plan_link_email_day', email.toLowerCase(), { limit: 6, windowSecs: 24 * 60 * 60 }),
+      enforceRateLimit('plan_link_plan_day', existingUser.id, { limit: 10, windowSecs: 24 * 60 * 60 }),
+      ...(ip ? [enforceRateLimit('plan_link_ip', ip, { limit: 10, windowSecs: 15 * 60 })] : []),
+    ]);
+    if (limits.some((l) => !l.ok)) return redirect(signupRetryPath('too_many', next, accountType));
+    let admin: ReturnType<typeof createAdminClient>;
+    try {
+      admin = createAdminClient();
+    } catch {
+      return redirect(signupRetryPath('server_config_error', next, accountType));
+    }
+    // The agreement and its date, on the day it was given — as every other door keeps them.
+    const { error: termsError } = await saveOnceMore(() =>
+      admin
+        .from('users')
+        .update({
+          ...(displayName ? { display_name: displayName } : {}),
+          ...(publicSummaryConsent ? { public_summary_consent_at: new Date().toISOString() } : {}),
+          terms_accepted_at: new Date().toISOString(),
+          terms_version: TERMS_VERSION,
+        })
+        .eq('user_id', existingUser.id)
+        .select('user_id'),
+    );
+    if (termsError) return redirect(signupRetryPath('server_config_error', next, accountType));
+    await recordSignupSource(existingUser.id);
+    const { sent, refused } = await askPlanEmail(admin, { userId: existingUser.id, email, next: next === '/' ? '/dashboard' : next, refc: referralCode || undefined });
+    if (refused) return redirect(signupRetryPath('email_refused', next, accountType));
+    if (!sent) return redirect(signupRetryPath('link_not_sent', next, accountType));
+    // Back to the plan itself, still open here: its first notice says where the link went (SecureAccountBanner).
+    return redirect(next.startsWith('/dashboard') ? next : `/signup?sent=1&next=${encodeURIComponent(next)}`);
+  }
+
   const appUrl = siteOrigin();
-  const supabase = await createClient();
 
   // ── Anon-draft convert-in-place (flag-gated · 2026-06-20) ────────────────
   // If the visitor already has a Supabase NATIVE anonymous session (they
@@ -150,10 +201,8 @@ export async function signUp(formData: FormData) {
   // users are always couples (they came through wedding onboarding), so we pin
   // account_type=customer here and overwrite the trigger's placeholder email on
   // their public.users row.
+  // (Only where no address has to be proven — a local build. Everywhere else the branch above has answered.)
   if (anonOnboardingEnabled()) {
-    const {
-      data: { user: existingUser },
-    } = await supabase.auth.getUser();
     if (existingUser?.is_anonymous) {
       let admin: ReturnType<typeof createAdminClient>;
       try {

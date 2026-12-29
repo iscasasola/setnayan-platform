@@ -37,7 +37,7 @@ import { OAuthButtonRow } from '@/app/_components/oauth-button-row';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
 import { signInWithPassword, signInInPlace } from '../actions';
 import { humanAuthError } from '@/lib/human-auth-error';
-import { DEAD_LINK_WORDS } from '@/lib/dead-link-words';
+import { CONFIRM_LINK_WORDS, DEAD_LINK_WORDS } from '@/lib/dead-link-words';
 import { inboxFor } from '@/lib/reset-sent';
 import { SIGN_IN_IN_PLACE_INITIAL } from './sign-in-state';
 import { providerNextStep, SET_PASSWORD_WORDS, type KnownProvider } from '@/lib/sign-in-door';
@@ -63,6 +63,8 @@ const GoogleAddressDoor = dynamic(
   () => import('@/app/_components/auth/google-address-door').then((m) => m.GoogleAddressDoor),
   { ssr: false },
 );
+/* 📝 Same reason: read after the card, only a browser holding an unsaved plan ever draws it. */
+const UnsavedPlanLine = dynamic(() => import('@/app/_components/auth/unsaved-plan-line').then((m) => m.UnsavedPlanLine), { ssr: false });
 /*
   Same reason, and it pays for the door: the desktop app's and the phone app's
   buttons render ONLY in those shells (the shell gate decides on the server), so
@@ -149,6 +151,8 @@ export type SignInCardProps = {
    * brand-new account comes in as a supplier and opens its shop.
    */
   door?: Door | null;
+  /** 🧳 The open plan that goes to the account signing in here, by name (lib/carry-my-plan.server.ts). */
+  carrying?: string | null;
 };
 
 export function SignInCard({
@@ -170,6 +174,7 @@ export function SignInCard({
   pageHeading = false,
   linkExpired = false,
   door = null,
+  carrying = null,
 }: SignInCardProps) {
   const inPlace = Boolean(onSignedIn);
   const HeadingTag = pageHeading ? 'h1' : 'h2';
@@ -237,9 +242,21 @@ export function SignInCard({
     at each producer is four chances to forget and the next producer makes
     five, so it happens HERE, where they all converge.
   */
-  const shownError = humanAuthError(inPlace ? state.error : errorMessage);
+  // 🧳 With a plan in hand no emailed link is offered here: opened on this phone it would leave the plan behind.
+  const shownError = humanAuthError(
+    inPlace ? state.error : carrying && errorMessage === CONFIRM_LINK_WORDS.open ? CONFIRM_LINK_WORDS.elsewhere : errorMessage,
+  );
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
-  const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
+  const shownProvider: KnownProvider | null = shownError ? (carrying ? null : inPlace ? state.provider : provider) : null;
+
+  /*
+    ✉ AN ACCOUNT WHOSE ADDRESS IS NOT PROVEN YET (29 Dec 2026 walk). Its sign-in answers "Open the confirmation link we
+    emailed you", and an email that never arrived left the person nowhere to go. The same send as a dead link's, beside
+    the words: after that answer, and under "We sent a confirmation link".
+  */
+  const confirmFirst = shownError === CONFIRM_LINK_WORDS.open;
+  const sendAgain = confirmFirst || Boolean(justSignedUpEmail && !shownError);
+  const sendAgainTo = (justSignedUpEmail || typed).trim();
 
   // The code step replaces the whole card, in place (P4). Its success is the sign-in's success.
   if (owesCode && onSignedIn) return <CodeStep pageHeading={pageHeading} onDone={() => onSignedIn(state.landing ?? null)} />;
@@ -265,11 +282,11 @@ export function SignInCard({
       {/* 🔗 W1-B24 (walk 2, 16 Nov 2026): a confirmation link opened on the phone after signing up on the laptop
           failed and spent itself; the second open showed SDK text and no way forward. Now: plain words, and a button
           that mails a new link that works on ANY device (`intent=relink`, /auth/confirm). */}
-      {linkExpired && !shownError ? (
+      {sendAgain || (linkExpired && !shownError) ? (
         <form
           action={sendRelink}
           className="hr-si-form"
-          data-dead-link=""
+          data-dead-link={sendAgain ? 'again' : ''}
           onSubmit={(e) => setRelinkTo(String(new FormData(e.currentTarget).get('email') ?? '').trim())}
         >
           <input type="hidden" name="intent" value="relink" />
@@ -290,9 +307,21 @@ export function SignInCard({
             </p>
           ) : (
             <>
-              <p role="alert" className="hr-si-banner hr-si-banner--error">
-                {relink.error ?? DEAD_LINK_WORDS.line}
-              </p>
+              {!sendAgain || confirmFirst || relink.error ? (
+                <p role="alert" className="hr-si-banner hr-si-banner--error">
+                  {relink.error ?? (confirmFirst ? CONFIRM_LINK_WORDS.open : DEAD_LINK_WORDS.line)}
+                </p>
+              ) : (
+                <p role="status" className="hr-si-banner">
+                  Account created. We sent a confirmation link to{' '}
+                  <span className="hr-si-banner-em">{justSignedUpEmail}</span> — open it to finish,
+                  then sign in below.
+                </p>
+              )}
+              {/* The address is already known here (typed just now, or just signed up with): one press, no second box. */}
+              {sendAgain && sendAgainTo ? (
+                <input type="hidden" name="email" value={sendAgainTo} />
+              ) : (
               <div className="hr-si-field">
                 <label htmlFor="hr-si-relink-email" className="hr-si-label">
                   Email
@@ -310,15 +339,19 @@ export function SignInCard({
                   className="hr-si-input"
                 />
               </div>
-              <SubmitButton className="hr-si-submit" pendingLabel={DEAD_LINK_WORDS.pending} overlay={false}>
-                {DEAD_LINK_WORDS.button}
-              </SubmitButton>
+              )}
+              {/* Beside "Continue" it is the quiet one, like "Forgot password?"; alone on the card it is the button. */}
+              <div className={sendAgain ? 'hr-si-row' : undefined}>
+                <SubmitButton className={sendAgain ? 'hr-si-link' : 'hr-si-submit'} pendingLabel={DEAD_LINK_WORDS.pending} overlay={false}>
+                  {sendAgain ? CONFIRM_LINK_WORDS.button : DEAD_LINK_WORDS.button}
+                </SubmitButton>
+              </div>
             </>
           )}
         </form>
       ) : null}
 
-      {shownError ? (
+      {shownError && !confirmFirst ? (
         <p role="alert" className="hr-si-banner hr-si-banner--error">
           {shownError}
           {/* A Google/Apple-only account was told its door (lib/sign-in-door):
@@ -331,6 +364,13 @@ export function SignInCard({
             </small>
           ) : null}
         </p>
+      ) : null}
+
+      {/* 🧳 With a plan in hand Google and Apple stand one step back, where they take it along; in the apps they can't. */}
+      {carrying && shownError && provider && !desktopOAuth && !nativeOAuth ? (
+        <Link href={signupHref} className="hr-si-link">
+          Go back for that button
+        </Link>
       ) : null}
 
       {/* 🔒 SHOWN ONLY BESIDE A PROVIDER REFUSAL — `shownProvider` is null until a
@@ -360,14 +400,6 @@ export function SignInCard({
         </form>
       ) : null}
 
-      {justSignedUpEmail ? (
-        <p role="status" className="hr-si-banner">
-          Account created. We sent a confirmation link to{' '}
-          <span className="hr-si-banner-em">{justSignedUpEmail}</span> — open it to finish,
-          then sign in below.
-        </p>
-      ) : null}
-
       {readyEmail ? (
         <p role="status" className="hr-si-banner">
           Your account is ready. Sign in below with{' '}
@@ -376,7 +408,17 @@ export function SignInCard({
       ) : null}
 
       {/* 🫆 Face ID on top, above Google · Apple · Use email (P6). Only where it can work. */}
-      {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
+      {carrying ? (
+        <p role="status" className="hr-si-banner">
+          <span className="hr-si-banner-em">{carrying}</span> goes to the account you sign in to.
+        </p>
+      ) : (
+        <>
+          <UnsavedPlanLine className="hr-si-banner" onNavigate={onNavigate} />
+          {/* 🧳 Never with a plan in hand: Face ID signs in from the browser and could not take it along. */}
+          {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
+        </>
+      )}
 
       {/* OAuth above the email form — same placement + components as before.
           Shell-gated by the caller; desktop gets the loopback variant, the
@@ -412,6 +454,7 @@ export function SignInCard({
           }}
         >
           <input type="hidden" name="next" value={next} />
+          {carrying ? <input type="hidden" name="carry" value="1" /> : null}
           <TurnstileField action="login" />
           {/* The boxes say what they hold; the labels stay for a screen reader (owner 24 Nov 2026: the visible labels go). */}
           <div className="hr-si-field">
@@ -454,10 +497,15 @@ export function SignInCard({
               <input id="hr-si-remember" name="remember" type="checkbox" defaultChecked />
               <span>Stay signed in</span>
             </label>
-            <Link href="/forgot-password" className="hr-si-link" onClick={onNavigate}>
-              Forgot password?
-            </Link>
+            {carrying ? null : (
+              <Link href="/forgot-password" className="hr-si-link" onClick={onNavigate}>
+                Forgot password?
+              </Link>
+            )}
           </div>
+          {carrying ? (
+            <p className="hr-si-hint">Forgot your password? Set a new one on another phone or computer, then come back here.</p>
+          ) : null}
           <SubmitButton className="hr-si-submit" pendingLabel="Signing in…" data-password-only="">
             Continue
           </SubmitButton>

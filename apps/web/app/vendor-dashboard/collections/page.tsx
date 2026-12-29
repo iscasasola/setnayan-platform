@@ -21,6 +21,9 @@ const IG_ERROR_COPY: Record<string, string> = {
   missing_code_or_state: 'Instagram connection could not be completed. Try again.',
   state_not_found: 'That connection link expired. Try connecting again.',
   state_expired: 'That connection link expired. Try connecting again.',
+  signed_out: 'You were signed out on the way. Press Connect again.',
+  someone_else: 'Somebody else started this connection. Press Connect to start it yourself.',
+  not_the_owner: 'Only the shop’s owner can connect Instagram.',
   not_configured: 'Instagram connect is not available yet.',
   exchange_failed: 'Instagram could not confirm the connection. Try again.',
   profile_fetch_failed:

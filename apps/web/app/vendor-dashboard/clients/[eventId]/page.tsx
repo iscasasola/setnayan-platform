@@ -170,7 +170,8 @@ import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
 import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
-import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
+import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
+import { canManageVendor, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
 import { overdueTopUps, topUpOwedPhp, topUpStage } from '@/lib/booking-fee-top-up';
@@ -1058,6 +1059,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // 🔑 Who may change how the shop is paid and buy its gifts: the Shop Manager (the layout asked this same question, so
   // this is its answer). Somebody they put on the client gets no door the server would refuse; no answer opens none.
   const mayBuy = await resolveVendorRole(supabase, user.id).then(canManageVendor, () => false);
+  // Who answers this client's ask: the same question the answer itself asks.
+  const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
   const lockNotice = lockAnswerFor(
     lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), priceNow: priceNowOf(search.price_now), storeShell: await isStoreShellRequest() }) ??
     lockDeclineNotice(search.lock_decline),
@@ -2208,6 +2211,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         <GiftNeededRow
           eventVendorId={giftNeeded.eventVendorId}
           basis={agreeGiftBasisFor(giftNeeded.basis, mayBuy)}
+          mayAnswer={mayAnswer}
           returnTo={`/vendor-dashboard/clients/${eventId}`}
           action={vendorAgreeToLock}
         />
@@ -2219,6 +2223,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           payoutReadiness={payoutReadiness}
           feeForecast={feeForecast}
           returnTo={`/vendor-dashboard/clients/${eventId}`}
+          mayAnswer={mayAnswer}
           agreeLock={vendorAgreeToLock}
           declineLock={vendorDeclineLock}
           dayCheck={dayCheck}
@@ -2698,6 +2703,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         callTimeAlreadyRequested={callTimeAlreadyRequested}
         supplierPart={supplierPart}
         handovers={handovers}
+        mayHandOver={mayBuy}
         handoversMeasured={handoversMeasured}
         eventVendorId={eventVendorId}
         changeOrders={changeOrders}
@@ -2904,6 +2910,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             eventId={eventId}
             initialPending={pendingPayments}
             initialPlans={planRowsAll}
+            mayClear={profile.user_id === user.id}
             agreedPhp={agreedNowPhp}
           />
         </div>
@@ -4329,6 +4336,8 @@ function ScheduleTab(props: {
   /** 🤝 The supplier's part of the schedule (Step 4b) — their Schedule view's data, read once by the page. */
   supplierPart: Omit<ComponentProps<typeof SupplierSchedule>, 'eventId' | 'lab'>;
   handovers: HandoverRow[];
+  /** May this person send one? The same line as the send: whoever has every client. */
+  mayHandOver: boolean;
   /** false = the handover read was refused, so "none delivered" is not a fact. */
   handoversMeasured: boolean;
   eventVendorId: string | null;
@@ -4351,6 +4360,7 @@ function ScheduleTab(props: {
     callTimeAlreadyRequested,
     supplierPart,
     handovers,
+    mayHandOver,
     handoversMeasured,
     eventVendorId,
     changeOrders,
@@ -4527,6 +4537,7 @@ function ScheduleTab(props: {
             </p>
           ) : null}
 
+          {mayHandOver ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <details className="rounded-xl border border-ink/10 bg-raised/50 p-3">
               <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-medium">
@@ -4589,6 +4600,11 @@ function ScheduleTab(props: {
               </StayForm>
             </details>
           </div>
+          ) : (
+            <p className="mt-3 text-sm text-ink" data-handover-who="">
+              {MANAGER_DOES_THIS}
+            </p>
+          )}
 
           {!handoversMeasured ? (
             <p role="alert" className="mt-4 text-xs text-ink/70">

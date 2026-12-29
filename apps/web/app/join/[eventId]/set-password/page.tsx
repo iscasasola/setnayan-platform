@@ -65,7 +65,7 @@ export default async function SetPasswordPage({ params, searchParams }: Props) {
             <> as <span className="font-medium text-ink">{user.email}</span></>
           )}
           . Set a password so you can log back in any time — or skip and keep using email
-          sign-in links.
+          sign-in links. Setting one signs your other phones out; they sign in again with it.
         </>
       }
     >

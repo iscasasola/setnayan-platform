@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { GUEST_PASS_BOOK_COOKIE_NAME, GUEST_SESSION_COOKIE_NAME, readEveryGuestPass } from '@/lib/guest-session';
 import { PASS_HERE_PREFIX } from '@/lib/guest-pass-here';
+import { dropCarry } from '@/lib/carry-my-plan.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { eraseFaceTaggingSelfie, eraseFaceTaggingSelfiesForUser } from '@/lib/face-selfie-erase';
 import { RSVP_TERMS_COOKIE } from '@/lib/terms-agreement';
@@ -43,6 +44,9 @@ export async function POST(request: NextRequest) {
   // 📱 THIS DEVICE ONLY (27 Dec 2026). The library ends every session of the account unless told: a press on a phone took
   // the laptop's away with it, a running control room's too. Other devices have their own button ("Sign out other devices").
   await supabase.auth.signOut({ scope: 'local' });
+
+  // 🧳 An open plan's note does not outlive the session it names.
+  await dropCarry();
 
   const response = NextResponse.redirect(new URL('/', request.url), { status: 303 });
 

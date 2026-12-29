@@ -168,6 +168,7 @@ export function VendorPaymentLive({
   fold = null,
   todayIso = null,
   agreedPhp = null,
+  mayClear,
 }: {
   threadId: string;
   eventId: string;
@@ -184,6 +185,8 @@ export function VendorPaymentLive({
   todayIso?: string | null;
   /** The price agreed now, for a plan paid past it (`agreedBesidePlan`); null = not known. */
   agreedPhp?: number | null;
+  /** "Mark payment cleared" is the shop owner's (`clear_vendor_payment_plan`); anybody else reads who does it. */
+  mayClear: boolean;
 }) {
   const [pending, setPending] = useState<PendingVendorPayment[]>(initialPending);
   const [plans, setPlans] = useState<PlanProgressItem[]>(initialPlans);
@@ -329,7 +332,11 @@ export function VendorPaymentLive({
       </p>
     ) : null;
     const stepper = <PaymentPlanStepper steps={steps} clearedAt={p.clearedAt} stayedSeqs={p.stayedSeqs} lined={folded} />;
-    const clearForm = !cleared ? (
+    const clearForm = cleared ? null : !mayClear ? (
+      <p className={TEMPLATE_SUBLINE} data-plan-clear-who="">
+        When every payment has arrived, the shop&rsquo;s owner marks it cleared.
+      </p>
+    ) : (
       <NotThroughForm action={clearVendorPaymentPlan}>
         <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
         <input type="hidden" name="thread_id" value={threadId} />
@@ -355,7 +362,7 @@ export function VendorPaymentLive({
           </SubmitButton>
         )}
       </NotThroughForm>
-    ) : null;
+    );
     return { p, cleared, steps, canClear, rollup, ack, stepper, clearForm };
   });
 

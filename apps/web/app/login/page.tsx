@@ -107,6 +107,7 @@ export default async function LoginPage({
         // 🚪 From a business door the ✕ goes back to that door, never to Discover (drawing v7).
         dismissHref={view.door ? doorFrontHref(view.door, siteOrigin()) : view.forGuest ? view.next : DISCOVER_FROM_SIGN_IN_HREF}
         door={view.door}
+        carrying={view.carrying}
         next={view.next}
         signupHref={view.signupHref}
         showOAuth={view.showOAuth}

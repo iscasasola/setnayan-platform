@@ -134,8 +134,8 @@ test('supplier · the card mounts the answer, gated on the rule, fed the SAME tw
   assert.equal(count(card, /declineLock=\{supplierReplyActions\.declineLock\}/g), 1);
   assert.equal(count(card, /eventVendorId=\{lockHandshake\.eventVendorId\}/g), 1, 'the answer does not post the row the handshake was read from');
   // The supplier's thread hands in exactly the Overview's actions, from their one module.
-  assert.equal(count(supplier, /agreeLock: vendorAgreeToLock,/g), 1);
-  assert.equal(count(supplier, /declineLock: vendorDeclineLock,/g), 1);
+  assert.equal(count(supplier, /agreeLock: mayAnswer \? vendorAgreeToLock : undefined,/g), 1);
+  assert.equal(count(supplier, /declineLock: mayAnswer \? vendorDeclineLock : undefined,/g), 1);
   // The day check (2026-11-04, `lib/day-check.ts`) adds the full day's "Waiting list" from the SAME module — never a
   // wrapper of its own. The line stays exact so another name is a reviewed change (28 Dec 2026: the answer to a couple's
   // change order, `vendorRespondChangeOrder`, for the chat's Decisions).

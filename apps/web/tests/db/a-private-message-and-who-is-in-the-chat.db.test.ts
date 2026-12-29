@@ -508,6 +508,10 @@ const AUDITED_DEFINER_READERS: string[] = [
   // checks that NEW.chat_message_id is a message of THIS shop's thread with THIS event (EXISTS) — never reads a body,
   // returns nothing but NEW, and its refusal is a fixed sentence.
   'guard_event_supplier_file', // EXISTS on message_id + thread only; no body read or returned
+  // 🧳 20271416650380 (a saved plan moves to the account it signs in to): service_role only. It changes who wrote and
+  // who may read a line from the plan's maker to the same person's account, matching ids alone; reads no body,
+  // returns event ids and a count.
+  'move_my_saved_plan',
   // 👈 20271342335343 (DECISION_LOG 2026-11-13 chat file undo ring + swipe): removes or hides the CALLER's own file —
   // sender = auth.uid() and still readable by them; returns only an outcome word, that row's thread id and stored ref
   // (their own file), never a body, never another row. The options read returns two facts about the caller's own file

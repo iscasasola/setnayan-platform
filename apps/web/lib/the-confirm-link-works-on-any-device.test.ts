@@ -64,12 +64,12 @@ test('a dead link (expired · spent · PKCE opened elsewhere) lands on ONE plain
 
 test('the dead-link screen has a "Send a new link" button that re-sends — through the existing action, any device', () => {
   const card = read('app/login/_components/sign-in-card.tsx');
-  const form = card.slice(card.indexOf('{linkExpired && !shownError ? ('), card.indexOf('{shownError ? ('));
+  const form = card.slice(card.indexOf('{sendAgain || (linkExpired && !shownError) ? ('), card.indexOf('{shownError && !confirmFirst ? ('));
   assert.ok(form.length > 0, 'the dead-link form is gone');
   assert.match(form, /<form\s+action=\{sendRelink\}/);
   assert.match(form, /name="intent" value="relink"/);
   assert.match(form, /name="email"/);
-  assert.match(form, /\{DEAD_LINK_WORDS\.button\}/);
+  assert.match(form, /: DEAD_LINK_WORDS\.button\}/);
   assert.equal(DEAD_LINK_WORDS.button, 'Send a new link');
   assert.match(read('app/login/_components/login-data.ts'), /linkExpired: params\.link === LINK_EXPIRED_VALUE/);
   assert.match(read('app/login/page.tsx'), /linkExpired=\{view\.linkExpired\}/);
@@ -100,7 +100,7 @@ test('W1-B25 · a link with no destination lands a SUPPLIER on the shop — from
 test('W1-B5 · both expired screens send a NEW link in place — the sent page\'s path and words', () => {
   // Confirm-email expired (/login?link=expired): "Send a new link", then "Sent to <email>" + "Open your email".
   const card = read('app/login/_components/sign-in-card.tsx');
-  const form = card.slice(card.indexOf('{linkExpired && !shownError ? ('), card.indexOf('{shownError ? ('));
+  const form = card.slice(card.indexOf('{sendAgain || (linkExpired && !shownError) ? ('), card.indexOf('{shownError && !confirmFirst ? ('));
   assert.match(form, /Sent to \{relinkTo \|\| 'your email'\}/);
   assert.match(form, /inboxFor\(relinkTo\)/);
   // Reset-password expired (/reset-password, no session): the in-place form posts the SENT PAGE's own action.

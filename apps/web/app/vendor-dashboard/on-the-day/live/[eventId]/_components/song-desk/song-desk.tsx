@@ -1,4 +1,6 @@
 import { ArrowRight, Ban, CircleAlert, Music, Check } from 'lucide-react';
+import { getCurrentUser } from '@/lib/auth';
+import { dayReach } from '@/lib/vendor-role';
 import { createClient } from '@/lib/supabase/server';
 import { readEventSongRequests, readVendorSongs } from '@/lib/songs';
 import { fetchPlaylistPicks, fetchSlotVibes, PLAYLIST_VIBE_LABELS } from '@/lib/playlist';
@@ -81,7 +83,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName }: Special
   // booking + entitlement internally and reads as service_role, because the guest
   // request inbox is the paid part (owner 2026-07-30) and RLS cannot ask "did you
   // pay". Its own gate is the boundary; this component just renders the result.
-  const [requestsRead, repertoireRead, picks, guestRequests, paused, vibes, setData] = await Promise.all([
+  const [requestsRead, repertoireRead, picks, guestRequests, paused, vibes, setData, dayIsYours] = await Promise.all([
     readEventSongRequests(supabase, eventId),
     readVendorSongs(supabase, vendorProfileId),
     fetchPlaylistPicks(supabase, eventId),
@@ -92,6 +94,8 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName }: Special
     // grantees, and a set is not the paid part, so there is no entitlement
     // question RLS cannot answer.
     fetchVendorEventSets(supabase, eventId, vendorProfileId),
+    // The same question the inbox's two writes ask, so its buttons are drawn only for whoever may press them.
+    getCurrentUser().then(async (user) => user !== null && (await dayReach(supabase, user.id, vendorProfileId, eventId)) !== null),
   ]);
 
   const requests = requestsRead.rows;
@@ -115,7 +119,7 @@ export async function SongDesk({ eventId, vendorProfileId, coupleName }: Special
           the couple chose, what you play, what the night looks like — and none of
           it is waiting on the act. A pending request is the only thing on the
           screen that someone is standing there expecting an answer to. */}
-      <RequestsInbox eventId={eventId} requests={guestRequests} paused={paused} />
+      <RequestsInbox eventId={eventId} requests={guestRequests} paused={paused} dayIsYours={dayIsYours} />
 
       <ConsoleRule />
       {matchUnread ? (

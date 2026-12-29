@@ -29,6 +29,8 @@ export const TWO_STEP_WORDS = {
   lostPhone: 'Lost your phone?',
   // Lost your phone? (P5)
   lostLead: 'Two ways back in.',
+  /** Only when a plan came along with this sign-in (lib/carry-my-plan.server.ts). */
+  planWaits: 'Your plan is saved in this account and waits for you there.',
   lostLeadAskOnly: 'We can help you back in.',
   backToCode: 'Back to the code',
   backupLabel: 'Use a backup code',

@@ -90,7 +90,7 @@ export function cardInListOf(f: CardInListFacts): CardInList {
   if (!row) return { inList: false, main: { kind: 'add', label: CARD_LIST_WORDS.add } };
   const payDue = row.status === 'contracted' && f.depositStep != null && depositNeedsAction(f.depositStep);
   const state = listStateOf({
-    v: { status: isBookedStatus(row.status) ? 'locked' : 'considering', threadId: row.threadId },
+    v: { status: isBookedStatus(row.status) ? 'locked' : 'considering', threadId: row.threadId, inquiryStatus: row.inquiryStatus ?? null },
     standing: f.standing,
     payDue,
   });

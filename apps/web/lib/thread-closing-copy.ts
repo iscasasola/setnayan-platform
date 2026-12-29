@@ -156,7 +156,7 @@ export function closingCopy(
           kind,
           sentence: reason
             ? `${other} declined this inquiry. Why: “${reason}” Browse similar suppliers to keep your options open.`
-            : `${other} isn’t available for your date. Browse similar suppliers to keep your options open.`,
+            : `${other} declined this inquiry. Browse similar suppliers to keep your options open.`,
           showSimilarVendors: true,
           showWithdraw: true,
         };

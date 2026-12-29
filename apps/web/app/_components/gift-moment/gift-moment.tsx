@@ -162,7 +162,9 @@ export default function GiftMoment({
     return () => t.forEach((id) => window.clearTimeout(id));
   }, []);
 
-  useModalA11y({ open: true, onClose: onLater, containerRef: dialogRef, initialFocusRef: phase === 'wrapped' ? giftButtonRef : undefined });
+  // `mounted`, not `true`: nothing is drawn on the first render, and the hook looks for its box once per opening. With
+  // `true` a wrapped gift never got Escape, focus or a still page behind it (whole-event walk, 30 Dec 2026).
+  useModalA11y({ open: mounted, onClose: onLater, containerRef: dialogRef, initialFocusRef: phase === 'wrapped' ? giftButtonRef : undefined });
 
   const send = useCallback(
     async (choiceId: string): Promise<ClaimState> => {

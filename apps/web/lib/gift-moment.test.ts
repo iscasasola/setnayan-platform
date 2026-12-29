@@ -198,3 +198,9 @@ test('a gift that plays by itself waits until nothing else is open', () => {
   assert.match(modal, /modalStack\.push\(id\);\s*modalsChanged\(\);/);
   assert.match(modal, /modalStack\.splice\(idx, 1\);\s*modalsChanged\(\);/);
 });
+
+test('a wrapped gift takes Escape: its keyboard and page lock start once it is drawn', () => {
+  const popup = stripComments(readFileSync(join(HERE, 'gift-moment.tsx'), 'utf8'));
+  assert.match(popup, /if \(!mounted\) return null;/);
+  assert.match(popup, /useModalA11y\(\{ open: mounted, onClose: onLater, containerRef: dialogRef,/);
+});

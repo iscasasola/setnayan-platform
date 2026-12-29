@@ -506,19 +506,10 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(gift.first(), 'and shows once they are closed').toBeVisible(LONG);
     check('the shop’s gift waited, then showed');
     await couple.keyboard.press('Escape');
-    const gone = () => expect.poll(() => gift.count(), { timeout: 4_000 }).toBe(0).then(() => true, () => false);
-    if (await gone()) check('Escape closes it');
-    else {
-      const at = await couple.evaluate(() => ({ on: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName, held: history.length, path: location.search }));
-      check(`the first Escape did not close it ${JSON.stringify(at)}`);
-      await couple.keyboard.press('Escape');
-      check(`a second Escape: ${(await gone()) ? 'closed' : 'still up'}`);
-      if (await gift.count()) await couple.locator('[data-fullscreen-close]:visible').first().click();
-    }
-    await expect(gift).toHaveCount(0);
+    await expect(gift, 'Escape closes it').toHaveCount(0);
     await couple.waitForTimeout(3_000);
     await expect(gift, 'and it does not come back').toHaveCount(0);
-    check('it stays closed');
+    check('Escape closes it, and it stays closed');
   });
   await walk.step(ACCESS, 'The guest list closes on the coordinator’s phone', () => coordinator, async (check) => {
     await open(coordinator, `${event}/guests`);

@@ -46,6 +46,7 @@ export function CodeStep({
   api = supabaseTwoStep,
   unread = false,
   pageHeading = false,
+  planWaits = false,
 }: {
   /** The code (or a backup code) was accepted: the session is now `aal2`. The caller goes on. */
   onDone: () => void;
@@ -54,6 +55,8 @@ export function CodeStep({
   unread?: boolean;
   /** The step IS the page (/login, /login/code): its title is the page's one `<h1>`. In the pop-up it stays an `<h2>`. */
   pageHeading?: boolean;
+  /** A plan came along with this sign-in: "Lost your phone?" says where it is. */
+  planWaits?: boolean;
 }) {
   const ids = useId();
   const Heading = pageHeading ? 'h1' : 'h2';
@@ -117,6 +120,7 @@ export function CodeStep({
     return (
       <LostPhoneStep
         onBack={() => setLostOpen(false)}
+        planWaits={planWaits}
         withBackup={backups === 'some'}
         api={api}
         pageHeading={pageHeading}
@@ -209,8 +213,10 @@ function LostPhoneStep({
   api,
   onSignedIn,
   pageHeading,
+  planWaits,
 }: {
   onBack: () => void;
+  planWaits: boolean;
   withBackup: boolean;
   api: TwoStepApi;
   onSignedIn: () => void | Promise<void>;
@@ -245,6 +251,7 @@ function LostPhoneStep({
         </Heading>
       </div>
       <p className="hr-ov-sub text-center">{withBackup ? W.lostLead : W.lostLeadAskOnly}</p>
+      {planWaits ? <p className="hr-si-hint text-center">{W.planWaits}</p> : null}
 
       {withBackup ? (
         <form

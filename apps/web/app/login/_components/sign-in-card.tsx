@@ -415,9 +415,12 @@ export function SignInCard({
           <span className="hr-si-banner-em">{carrying}</span> goes to the account you sign in to.
         </p>
       ) : (
-        <UnsavedPlanLine className="hr-si-banner" onNavigate={onNavigate} />
+        <>
+          <UnsavedPlanLine className="hr-si-banner" onNavigate={onNavigate} />
+          {/* 🧳 Never with a plan in hand: Face ID signs in from the browser and could not take it along. */}
+          {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
+        </>
       )}
-      {PASSKEYS_ON && !desktopOAuth && !carrying ? <FaceIdSignIn next={next} /> : null}
 
       {/* OAuth above the email form — same placement + components as before.
           Shell-gated by the caller; desktop gets the loopback variant, the

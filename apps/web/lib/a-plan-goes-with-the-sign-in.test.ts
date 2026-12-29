@@ -185,6 +185,8 @@ test('4 · only "Secure my plan" starts it, on every way in', () => {
   // An account with two-step sign-in: the plan is moved, and the code step hands on the same address the plan is at.
   assert.match(login, /return \{ ok: true, destination: held \? planSavedHref\(destination, planEventId\) : resumed, secondStep \};/);
   assert.match(login, /if \(result\.secondStep\) return redirect\(routes\.loginCode\(result\.destination\)\);/);
+  assert.match(read('app/login/code/code-step-card.tsx'), /planWaits=\{next\.includes\(`\$\{PLAN_SAVED_PARAM\}=1`\)\}/);
+  assert.match(read('app/login/_components/code-step.tsx'), /\{planWaits \? <p[^>]*>\{W\.planWaits\}<\/p> : null\}/);
   assert.equal(routes.loginCode(planSavedHref('/dashboard/e1')), '/login/code?next=%2Fdashboard%2Fe1%3Fplan_saved%3D1');
 });
 
@@ -224,10 +226,9 @@ test('6 · every other page that signs in says there is an unsaved plan, and mov
   for (const page of ['app/login/_components/sign-in-card.tsx', 'app/forgot-password/page.tsx', 'app/open-shop/_components/taken-sign-in.tsx']) assert.match(read(page), /<UnsavedPlanLine className=/, page);
   // Every form that signs in is one of these, or the sign-up page, which IS "Secure my plan".
   const card = read('app/login/_components/sign-in-card.tsx');
-  assert.match(card, /\{carrying \? \(\s*<p[\s\S]*?\) : \(\s*<UnsavedPlanLine/);
+  assert.match(card, /\{carrying \? \(\s*<p[\s\S]*?\) : \(\s*<>\s*<UnsavedPlanLine[^>]*\/>[\s{}]*PASSKEYS_ON && !desktopOAuth \? <FaceIdSignIn next=\{next\} \/> : null\}\s*<\/>\s*\)\}/);
   assert.equal(humanAuthError(CONFIRM_LINK_WORDS.elsewhere), CONFIRM_LINK_WORDS.elsewhere);
   // The carry card offers no way in that would leave the plan behind.
-  assert.match(card, /PASSKEYS_ON && !desktopOAuth && !carrying \?/);
   assert.match(card, /const shownProvider: KnownProvider \| null = shownError \? \(carrying \? null :/);
   assert.match(card, /\{carrying \? null : \(\s*<Link href="\/forgot-password"/);
   assert.match(card, /carrying && errorMessage === CONFIRM_LINK_WORDS\.open \? CONFIRM_LINK_WORDS\.elsewhere : errorMessage/);

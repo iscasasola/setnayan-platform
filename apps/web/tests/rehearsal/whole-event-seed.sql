@@ -44,7 +44,8 @@ BEGIN
   UPDATE public.users SET is_team_member = true WHERE user_id = (v_people->>'team')::uuid;
   INSERT INTO public.admin_scopes (user_id, area, level) VALUES ((v_people->>'team')::uuid, 'payments', 'basic');
   UPDATE public.platform_settings
-     SET receiving_accounts = '[{"id":"bdo","kind":"bank","label":"BDO","account_name":"Fixture Setnayan","number":"0000-0000-00","enabled":true}]'::jsonb
+     SET receiving_accounts = '[{"id":"bdo","kind":"bank","label":"BDO","account_name":"Fixture Setnayan","number":"0000-0000-00","enabled":true}]'::jsonb,
+         default_vat_rate_pct = 0 -- as live: Setnayan is not VAT-registered; a new database starts at the column's 12
    WHERE id = 1;
 
   -- 3 · THE WEDDING, 120 days out.

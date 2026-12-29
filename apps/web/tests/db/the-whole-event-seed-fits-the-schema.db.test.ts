@@ -37,11 +37,12 @@ test('the cast is in place, and nothing between them has happened yet', async ()
 });
 
 test('one team member holds the payments desk and nothing else, and there is an account to be paid into', async () => {
-  const r = await one<{ scopes: string; accounts: number; staff: number }>(`SELECT
+  const r = await one<{ scopes: string; accounts: number; staff: number; vat: number }>(`SELECT
     (SELECT string_agg(s.area || ':' || s.level, ',') FROM public.admin_scopes s JOIN public.users u USING (user_id) WHERE u.email = '${WHOLE_EVENT.accounts.team.email}') AS scopes,
     (SELECT jsonb_array_length(receiving_accounts) FROM public.platform_settings WHERE id = 1) AS accounts,
-    (SELECT count(*)::int FROM public.users WHERE is_team_member AND email LIKE 'whole-%') AS staff`);
-  assert.deepEqual(r, { scopes: 'payments:basic', accounts: 1, staff: 1 });
+    (SELECT count(*)::int FROM public.users WHERE is_team_member AND email LIKE 'whole-%') AS staff,
+    (SELECT default_vat_rate_pct::int FROM public.platform_settings WHERE id = 1) AS vat`);
+  assert.deepEqual(r, { scopes: 'payments:basic', accounts: 1, staff: 1, vat: 0 });
 });
 
 test('the seeded seat opens what a real coordinator’s seat opens', () => {

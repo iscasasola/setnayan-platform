@@ -391,6 +391,37 @@ test('the 42501 refusal is raised BEFORE any row is touched', async () => {
   );
 });
 
+test('"next" passes over a chapter with no time yet, and the moments in it', async () => {
+  await resetTimeline();
+  const [tba] = (
+    await db.query<{ block_id: string }>(
+      `INSERT INTO public.event_schedule_blocks (event_id, label, start_at, time_tba, is_public, sort_order)
+       VALUES ($1, 'Surprise', date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC', true, false, 2) RETURNING block_id`,
+      [F.eventId],
+    )
+  ).rows;
+  await db.query(
+    `INSERT INTO public.event_schedule_blocks (event_id, label, start_at, sort_order, parent_block_id)
+     VALUES ($1, 'Surprise, part one', NOW() + interval '1 hour', 2, $2)`,
+    [F.eventId, tba!.block_id],
+  );
+  try {
+    // Finished one after another, as the couple does: the untimed chapter sits right after the first one.
+    for (const b of F.blocks) {
+      if (b === F.blocks[0]) await advanceAs(F.couple, b);
+      assert.equal((await advanceAs(F.couple, b)).status, 'ok');
+    }
+    const at = Object.fromEntries((await timeline()).map((r) => [r.label, r.run_state]));
+    assert.deepEqual(at, {
+      Processional: 'done', Ceremony: 'done', 'First dance': 'done', Surprise: 'upcoming', 'Surprise, part one': 'upcoming',
+    });
+  } finally {
+    await asOwner();
+    await db.query(`DELETE FROM public.event_schedule_blocks WHERE parent_block_id = $1`, [tba!.block_id]);
+    await db.query(`DELETE FROM public.event_schedule_blocks WHERE block_id = $1`, [tba!.block_id]);
+  }
+});
+
 // ─── 2 · THE THREE ARMS THAT MUST NOT BREAK ────────────────────────────────
 
 test('arm 1 · the couple still advances their own wedding', async () => {

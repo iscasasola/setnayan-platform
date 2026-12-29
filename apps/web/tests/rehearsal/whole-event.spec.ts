@@ -450,6 +450,84 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the couple is told it was cancelled');
   }, [PAPER]);
 
+  // ── G4 · THE DAY'S PLAN, FROM BOTH SIDES ────────────────────────────────
+  const DAYPLAN = 'G4 · The day’s plan';
+  const extra = `Cake cutting ${run}`;
+  const chapters = () => lookUp(`SELECT count(*) FROM public.event_schedule_blocks WHERE event_id = '${E.eventId}' AND label = '${extra}'`);
+  await walk.step(DAYPLAN, 'The coordinator adds a chapter to the day', () => coordinator, async (check) => {
+    await open(coordinator, `${event}/schedule`);
+    await button(coordinator, /Add a chapter/).click();
+    const sheet = coordinator.locator('[data-new-chapter]:visible').first();
+    await sheet.getByRole('button', { name: /What/ }).first().click();
+    await coordinator.getByRole('option', { name: 'Another name…' }).filter({ visible: true }).first().click();
+    const name = sheet.locator('input[type="text"]:visible, input:not([type]):visible').first();
+    await name.fill(extra);
+    await name.press('Enter');
+    await sheet.getByTestId('chapter-create').click();
+    await expect.poll(chapters, LONG).toBe('1');
+    check('saved once');
+  });
+  await walk.step(DAYPLAN, 'The couple sees it and deletes it', () => couple, async (check) => {
+    await open(couple, `${event}/schedule`);
+    const row = couple.locator('[data-day-list]:visible').getByText(extra).first();
+    await expect(row).toBeVisible(LONG);
+    check('it is on the couple’s day too');
+    await row.click();
+    await couple.locator('[data-chapter-edit]:visible').first().click();
+    await couple.locator('[data-testid="chapter-delete"]:visible').first().click();
+    await couple.locator('[data-testid="chapter-delete-continue"]:visible').first().click();
+    await expect.poll(chapters, LONG).toBe('0');
+    check('deleted');
+  }, [DAYPLAN]);
+  await walk.step(DAYPLAN, 'It is gone from the coordinator’s day', () => coordinator, async (check) => {
+    await open(coordinator, `${event}/schedule`);
+    await expect(coordinator.getByText('Whole event ceremony').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(coordinator.getByText(extra)).toHaveCount(0);
+    check('the rest of the day is still there');
+  }, [DAYPLAN]);
+
+  // ── G5 · WHO MAY SEE WHAT ───────────────────────────────────────────────
+  const ACCESS = 'G5 · Who may see what';
+  const flip = async (to: 'true' | 'false') => {
+    await open(couple, `${event}?settings=1&row=access`);
+    const seat = couple.locator('[data-coordinator-switch] [role="switch"]:visible').first();
+    await expect(seat).toHaveAttribute('aria-checked', to === 'true' ? 'false' : 'true', LONG);
+    await seat.click();
+    await expect(seat).toHaveAttribute('aria-checked', to, LONG);
+    await expect(seat, 'the change is saved').toBeEnabled(LONG);
+  };
+  const theGuest = () => coordinator.locator(`[data-guest-row][data-guest-id="${E.guest.id}"]`);
+  await walk.step(ACCESS, 'The couple turns the coordinator’s access off', () => couple, async (check) => {
+    await flip('false');
+    check('the switch reads Off, and is saved');
+    const gift = couple.locator('[data-gift-surface]:visible');
+    await expect(gift, 'the shop’s gift waits while the settings are open').toHaveCount(0);
+    await couple.keyboard.press('Escape');
+    await expect(gift.first(), 'and shows once they are closed').toBeVisible(LONG);
+    check('the shop’s gift waited, then showed');
+    await couple.keyboard.press('Escape');
+    await expect(gift, 'Escape closes it').toHaveCount(0);
+    await couple.waitForTimeout(3_000);
+    await expect(gift, 'and it does not come back').toHaveCount(0);
+    check('Escape closes it, and it stays closed');
+  });
+  await walk.step(ACCESS, 'The guest list closes on the coordinator’s phone', () => coordinator, async (check) => {
+    await open(coordinator, `${event}/guests`);
+    await expect(coordinator.locator('main:visible, [role="main"]:visible').first()).toBeVisible(LONG);
+    await expect(theGuest()).toHaveCount(0);
+    expect(await coordinator.content(), 'no guest’s name reaches their phone').not.toContain(E.guest.fullName);
+    check('no guest is shown, and no name is sent');
+  }, [ACCESS]);
+  await walk.step(ACCESS, 'The couple turns it on again', () => couple, async (check) => {
+    await flip('true');
+    check('the switch reads On, and is saved');
+  }, [ACCESS]);
+  await walk.step(ACCESS, 'The guest list opens again', () => coordinator, async (check) => {
+    await open(coordinator, `${event}/guests`);
+    await expect(theGuest().filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the guest list is back');
+  }, [ACCESS]);
+
   // ── H · THE DAY ─────────────────────────────────────────────────────────
   const DAY = 'H · The Day';
   await walk.step(DAY, 'The coordinator checks the guest in at the door', () => coordinator, async (check) => {

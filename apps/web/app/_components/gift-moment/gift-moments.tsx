@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { whenItLoads } from '@/lib/when-it-loads';
 import { usePageArrived } from '@/lib/page-arrival';
+import { useAnyModalOpen } from '@/lib/use-modal-a11y';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Notice } from '@/app/_components/notices/notices';
@@ -52,6 +53,8 @@ export function GiftMoments({ url }: { url: string }) {
   const [showing, setShowing] = useState<Showing | null>(null);
   // A moment that plays by itself waits for the page to have ARRIVED (lib/page-arrival.ts) — never over its entrance.
   const arrived = usePageArrived();
+  // …and for the person to be done with whatever they have open: a gift never drops over a sheet they are using.
+  const busy = useAnyModalOpen();
 
   // 1 · the gifts, after the page has drawn.
   useEffect(() => {
@@ -98,11 +101,11 @@ export function GiftMoments({ url }: { url: string }) {
 
   // Show the next in the queue when nothing is up.
   useEffect(() => {
-    if (!arrived || showing || queueIndex >= queue.length) return;
+    if (!arrived || busy || showing || queueIndex >= queue.length) return;
     const v = queue[queueIndex]!;
     setShowing({ view: v, counter: queueCounter(queueIndex, queueTotal), startOpen: opened.has(v.key), fromQueue: true });
     markSeen(v);
-  }, [arrived, showing, queue, queueIndex, queueTotal, opened, markSeen]);
+  }, [arrived, busy, showing, queue, queueIndex, queueTotal, opened, markSeen]);
 
   const later = useCallback(() => {
     setShowing((cur) => {

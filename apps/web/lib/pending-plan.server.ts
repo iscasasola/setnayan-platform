@@ -6,8 +6,8 @@ import { eventDateWords } from '@/lib/event-date-words';
 import { resolveGuestSessionSecret } from '@/lib/guest-session';
 import { sendEmail } from '@/lib/email';
 import { siteOrigin } from '@/lib/site-origin';
+import { rowsAtAddress } from '@/lib/same-address';
 import { saveOnceMore } from '@/lib/save-once-more';
-import { wholeSlug } from '@/lib/whole-slug';
 import { ANON_EMAIL_DOMAIN, isPlaceholderEmail } from '@/lib/anon-onboarding';
 import { PENDING_PLAN_KEY, PLAN_LINK_HOURS, REFUSED_PLAN_EMAILS_KEY, pendingPlanOf, planLinkLive, type PendingPlan } from '@/lib/pending-plan';
 
@@ -42,10 +42,10 @@ const refusedOf = (user: User | null | undefined): string[] => {
  * its plan never proved, and must not stand in its real owner's way.
  */
 async function heldByAnother(admin: SupabaseClient, email: string, userId: string): Promise<boolean | null> {
-  const { data, error } = await admin.from('users').select('user_id').ilike('email', wholeSlug(email)).neq('user_id', userId).limit(10);
+  const { rows, error } = await rowsAtAddress(admin.from('users').select('user_id, email').neq('user_id', userId), 'email', email);
   if (error) return null;
-  for (const row of data ?? []) {
-    const { data: holder, error: holderError } = await admin.auth.admin.getUserById(row.user_id as string);
+  for (const row of rows) {
+    const { data: holder, error: holderError } = await admin.auth.admin.getUserById(row.user_id);
     if (holderError) return null;
     if (holder.user && !(holder.user.is_anonymous && !holder.user.email)) return true;
   }

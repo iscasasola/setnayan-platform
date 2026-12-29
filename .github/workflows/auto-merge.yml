@@ -114,6 +114,22 @@ jobs:
     #
     # ⚠ `labeled` is in the trigger list for the disarm job above and MUST NOT
     # reach this one — labelling a PR may never be what arms it.
+    #
+    # 🚨 THE `if:` BELOW IS NOT ENOUGH ON ITS OWN (2026-12-29, PR #9648). It reads
+    # the EVENT PAYLOAD, a snapshot. `gh pr create --label` creates the PR first and
+    # labels it a moment later, so `opened` can carry no label while `labeled` fires
+    # its own run, and the arming and disarming jobs race:
+    #
+    #   PR created 15:03:05Z · labelled 15:03:07Z · both jobs started 15:03:17Z
+    #   disarm finished 15:03:20Z ("nothing to disarm") · ARMED 15:03:20Z
+    #
+    # So the step reads the PR's LIVE state just before arming and AGAIN just after.
+    # The second read is what closes the race: a label applied before it is seen
+    # there and disarmed; a label applied after it fires a disarm job that runs
+    # after the arming. Do not drop it as a duplicate.
+    #
+    # ⚠ Not a `concurrency:` group: GitHub keeps ONE pending run per group and
+    # cancels the older one, so a second label could drop the disarm run itself.
     if: >-
       github.event.action != 'labeled'
       && github.event.pull_request.draft == false
@@ -149,8 +165,47 @@ jobs:
           # check. If merges ever start showing `github-actions[bot]` as author
           # again, this secret is gone or expired — that is the tell.
           GH_TOKEN: ${{ secrets.AUTOMERGE_PAT || github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
         run: |
-          gh pr merge "${{ github.event.pull_request.number }}" \
-            --repo "${{ github.repository }}" \
-            --auto --merge \
+          # Prints "held" or "clear" from the PR as it is NOW, or "unknown" if it
+          # cannot be read. Only "clear" may arm, or stay armed.
+          hold_state() {
+            for attempt in 1 2 3; do
+              if state=$(gh api "repos/$REPO/pulls/$PR" --jq '
+                if .draft
+                  or any(.labels[].name; ascii_downcase == "do-not-auto-merge")
+                  or (.title | ascii_upcase | contains("DO NOT AUTO-MERGE"))
+                then "held" else "clear" end'); then
+                echo "$state"
+                return 0
+              fi
+              sleep "$attempt"
+            done
+            echo "unknown"
+          }
+
+          before=$(hold_state)
+          if [ "$before" = "held" ]; then
+            echo "On hold (label, title or draft) — not arming."
+            exit 0
+          elif [ "$before" != "clear" ]; then
+            echo "::error::Could not read this PR's labels, so auto-merge was NOT armed. Re-run this job, or arm it by hand."
+            exit 1
+          fi
+
+          gh pr merge "$PR" --repo "$REPO" --auto --merge \
           || echo "Could not arm auto-merge (already merged, or not yet mergeable) — branch protection still gates the merge."
+
+          after=$(hold_state)
+          if [ "$after" != "clear" ]; then
+            echo "Hold state after arming: $after — disarming."
+            for attempt in 1 2 3; do
+              if gh pr merge "$PR" --repo "$REPO" --disable-auto; then
+                exit 0
+              fi
+              sleep "$attempt"
+            done
+            echo "::error::This PR is $after and auto-merge could not be disabled. Check it by hand: gh pr merge $PR --disable-auto"
+            exit 1
+          fi

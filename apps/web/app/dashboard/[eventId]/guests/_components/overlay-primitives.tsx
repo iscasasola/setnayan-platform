@@ -20,7 +20,6 @@
  */
 
 import {
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -30,17 +29,11 @@ import {
 import { createPortal } from 'react-dom';
 import { menuNudge, menuRoomOf, menuWidthIn, nudgeUp, placeMenuIn } from '@/lib/menu-place';
 import { useModalA11y } from '@/lib/use-modal-a11y';
+// <body> on the first draw of a tap. `useModalA11y` looks for its box once per opening: with a host set in an effect and a
+// plain `open: true` it found none, and the menu never got Escape or focus (30 Dec 2026).
+import { usePortalHost } from '@/lib/use-portal-host';
 import { OverlayBackdrop } from '@/app/_components/overlay-backdrop';
 import { OneOpenScope, useOneOpen } from '@/lib/one-open';
-
-/** Portal target = document.body, gated on mount so SSR/first paint match. */
-function usePortal(): HTMLElement | null {
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    setEl(document.body);
-  }, []);
-  return el;
-}
 
 // ── Scrim ───────────────────────────────────────────────────────────────────
 
@@ -95,9 +88,9 @@ export function Drawer({
   labelledById: string;
   children: ReactNode;
 }) {
-  const portal = usePortal();
+  const portal = usePortalHost();
   const ref = useRef<HTMLDivElement>(null);
-  useModalA11y({ open: true, onClose, containerRef: ref });
+  useModalA11y({ open: portal !== null, onClose, containerRef: ref });
   if (!portal) return null;
 
   return createPortal(
@@ -145,10 +138,10 @@ export function Popover({
   width?: number;
   children: ReactNode;
 }) {
-  const portal = usePortal();
+  const portal = usePortalHost();
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight?: number } | null>(null);
-  useModalA11y({ open: true, onClose, containerRef: ref, lockScroll: false });
+  useModalA11y({ open: portal !== null, onClose, containerRef: ref, lockScroll: false });
   // One open at a time (lib/one-open.ts): mounted only while open, so mounting IS
   // opening — it closes any other open dropdown/menu/fold; a picker inside it is
   // its child (the scope below) and leaves it open.

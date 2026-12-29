@@ -18,6 +18,7 @@ import { verifyTurnstileToken } from '@/lib/turnstile-verify';
 import { enforceRateLimit } from '@/lib/with-rate-limit';
 import { PLAN_LINK_COOKIE } from '@/lib/pending-plan';
 import { revokeAllSessions } from '@/lib/force-logout';
+import { noteCarry } from '@/lib/carry-my-plan.server';
 import { askPlanEmail, confirmPlanLink, planInWords, refusePlanLink } from '@/lib/pending-plan.server';
 import { isPasswordLeaked } from '@/lib/leaked-password';
 import { saveOnceMore } from '@/lib/save-once-more';
@@ -138,6 +139,11 @@ export async function signUp(formData: FormData) {
 
   // 📝 The emailed link of a plan made before its account, answered on this same page (lib/pending-plan.server.ts).
   const planAnswer = formData.get('plan_answer');
+  if (planAnswer === 'carry') {
+    // "Have an account? Sign in" on an open plan: the server notes whose it is before the sign-in page.
+    const carry = await noteCarry(await createClient());
+    return redirect(`/login?next=${encodeURIComponent(safeNext(formData.get('next')))}${carry ? '&carry=1' : ''}`);
+  }
   if (planAnswer) return answerPlanLink(planAnswer === 'yes');
 
   const supabase = await createClient();

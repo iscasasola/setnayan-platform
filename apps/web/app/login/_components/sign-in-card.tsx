@@ -149,6 +149,8 @@ export type SignInCardProps = {
    * brand-new account comes in as a supplier and opens its shop.
    */
   door?: Door | null;
+  /** 🧳 The open plan that goes to the account signing in here, by name (lib/carry-my-plan.server.ts). */
+  carrying?: string | null;
 };
 
 export function SignInCard({
@@ -170,6 +172,7 @@ export function SignInCard({
   pageHeading = false,
   linkExpired = false,
   door = null,
+  carrying = null,
 }: SignInCardProps) {
   const inPlace = Boolean(onSignedIn);
   const HeadingTag = pageHeading ? 'h1' : 'h2';
@@ -393,7 +396,12 @@ export function SignInCard({
       ) : null}
 
       {/* 🫆 Face ID on top, above Google · Apple · Use email (P6). Only where it can work. */}
-      {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
+      {carrying ? (
+        <p role="status" className="hr-si-banner">
+          <span className="hr-si-banner-em">{carrying}</span> goes to the account you sign in to.
+        </p>
+      ) : null}
+      {PASSKEYS_ON && !desktopOAuth && !carrying ? <FaceIdSignIn next={next} /> : null}
 
       {/* OAuth above the email form — same placement + components as before.
           Shell-gated by the caller; desktop gets the loopback variant, the
@@ -429,6 +437,7 @@ export function SignInCard({
           }}
         >
           <input type="hidden" name="next" value={next} />
+          {carrying ? <input type="hidden" name="carry" value="1" /> : null}
           <TurnstileField action="login" />
           {/* The boxes say what they hold; the labels stay for a screen reader (owner 24 Nov 2026: the visible labels go). */}
           <div className="hr-si-field">

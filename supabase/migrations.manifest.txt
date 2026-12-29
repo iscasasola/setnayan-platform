@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2235
+# versions: 2236
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2244,3 +2244,4 @@
 20271416650340	20271416650340_payment_dates_come_with_the_chosen_day.sql
 20271416650350	20271416650350_the_team_reads_the_shops_days.sql
 20271416650360	20271416650360_a_booking_completes_after_the_last_possible_day.sql
+20271416650380	20271416650380_a_saved_plan_moves_to_the_account_it_signs_in_to.sql

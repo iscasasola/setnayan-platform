@@ -76,8 +76,7 @@ export async function askPlanEmail(
       text: [
         `Someone wants to save a plan on Setnayan with this email. This email already has an account, so nothing changed.`,
         ``,
-        `If it was you: your plan is still open on the phone you made it on. To keep it, use another email there.`,
-        `To open the account you have: ${siteOrigin()}/login`,
+        `If it was you: your plan is still open on the phone you made it on. There, press "Secure my plan", then "Sign in", and it goes to this account.`,
         ``,
         `If it wasn't you, you can ignore this email.`,
         ``,

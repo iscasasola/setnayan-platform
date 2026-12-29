@@ -6,6 +6,9 @@ import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
+import { CARRY_FIELD, CARRY_REFUSALS, deliverPlan, holdPlan, noteCarry } from '@/lib/carry-my-plan.server';
+import { revokeAllSessions } from '@/lib/force-logout';
+import { planSavedHref } from '@/lib/pending-plan';
 import { settleProvenDraft } from '@/lib/settle-proven-draft.server';
 import { markJustSignedIn, stampLastLogin } from '@/lib/login-activity';
 import { rateLimit } from '@/lib/rate-limit';
@@ -110,6 +113,8 @@ async function exchangeCredentials(formData: FormData): Promise<
   }
 
   const supabase = await createClient();
+  // 🧳 From "Secure my plan" (lib/carry-my-plan.server.ts): the plan open here goes to the account that signs in.
+  const held = formData.get(CARRY_FIELD) === '1' ? await holdPlan(supabase) : null;
   // Turnstile token (present only once captcha is configured + enabled). Empty
   // → captchaOptions() yields {} → identical to the pre-captcha call.
   const captchaToken = captchaTokenFromForm(formData);
@@ -120,6 +125,8 @@ async function exchangeCredentials(formData: FormData): Promise<
   });
 
   if (error) {
+    // A mistyped password: the plan is still open here, so the next try takes it along too.
+    if (held) await noteCarry(supabase);
     // ── WHICH DOOR? Asked only NOW — after GoTrue refused — and only for the
     // credentials refusal (owner 2026-09-23: reveal the provider only after a
     // failed attempt; anything earlier confirms an account to a prober). A
@@ -139,6 +146,11 @@ async function exchangeCredentials(formData: FormData): Promise<
 
   // An account that began as a plan without one, its address proven since: a full account from here on.
   await settleProvenDraft(supabase, signedIn.user);
+
+  if (held && signedIn.user) {
+    const carried = await deliverPlan(held, signedIn.user.id, supabase, revokeAllSessions);
+    if (!carried.ok) return { ok: false, error: CARRY_REFUSALS[carried.why], provider: null, fallbackNext, typed: false };
+  }
 
   if (!remember) {
     const cookieStore = await cookies();
@@ -197,7 +209,7 @@ async function exchangeCredentials(formData: FormData): Promise<
       accountType = (row?.account_type as string | null | undefined) ?? null;
     }
   }
-  const destination = signInDestination(rawNext, accountType);
+  const destination = held ? planSavedHref(signInDestination(rawNext, accountType)) : signInDestination(rawNext, accountType);
   // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the account's own step record,
   // so another device resumes too (drawing `guided_first_login_2026-12-07` § Resume). Only for a sign-in that named
   // nowhere: a real `next` is honoured as given.
@@ -218,7 +230,8 @@ export async function signInWithPassword(formData: FormData) {
   if (!result.ok) {
     return redirect(
       `/login?error=${encodeURIComponent(result.error)}&next=${encodeURIComponent(result.fallbackNext)}` +
-        (result.provider ? `&provider=${result.provider}` : ''),
+        (result.provider ? `&provider=${result.provider}` : '') +
+        (formData.get(CARRY_FIELD) === '1' ? '&carry=1' : ''),
     );
   }
   // The code step keeps where the sign-in was going (`next`), so a deep link still lands after the six digits.

@@ -17,6 +17,9 @@ import {
   oauthFailureDetail,
   parseFailedProvider,
 } from '@/lib/oauth-failure';
+import { deliverPlan, holdPlan } from '@/lib/carry-my-plan.server';
+import { revokeAllSessions } from '@/lib/force-logout';
+import { planSavedHref } from '@/lib/pending-plan';
 import { writeSessionAsServerCookies } from '@/lib/native-session-cookies';
 import { appleWasJustUsed } from '@/lib/apple-sign-in';
 import { holdAppleRefreshToken } from '@/lib/apple-sign-in-store';
@@ -143,6 +146,10 @@ export async function GET(request: NextRequest) {
     }
   };
 
+  // 🧳 A Google / Apple sign-in started on "Secure my plan" (lib/carry-my-plan.server.ts). The note is spent here,
+  // whatever comes of it.
+  const held = await holdPlan(await createClient());
+
   if (code || nativeSession) {
     const supabase = await createClient();
     const { error, data } = code
@@ -161,6 +168,14 @@ export async function GET(request: NextRequest) {
     if (error) {
       if (await justSignedIn(supabase)) return forgetProvider(NextResponse.redirect(new URL(fallbackNext, url.origin)));
       return failedSignIn(error.message, (error as { code?: string }).code, false);
+    }
+    if (held && data.user) {
+      const carried = await deliverPlan(held, data.user.id, supabase, revokeAllSessions);
+      if (!carried.ok) {
+        // The plan's own session is back in this browser; its page says why and offers the way again.
+        return forgetProvider(NextResponse.redirect(new URL(`/signup?error=${carried.why}&next=${encodeURIComponent(fallbackNext)}`, url.origin)));
+      }
+      landing = planSavedHref(fallbackNext);
     }
     // 🍎 The Apple sheet's session lives only in cookies the page wrote; the page this redirect lands on was rendered
     // signed out in the phone app (9 Dec). Write it again as server cookies on this redirect, as the code exchange
@@ -293,7 +308,7 @@ export async function GET(request: NextRequest) {
         !isEventConnectNext(fallbackNext) &&
         isBrandNewAccount({ createdAt: data.user?.created_at, now: Date.now() })
       ) {
-        landing = youHref(fallbackNext);
+        landing = youHref(held ? planSavedHref(fallbackNext) : fallbackNext);
       }
     }
 

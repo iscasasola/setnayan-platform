@@ -75,7 +75,7 @@ const SAFE_MORE =
 function connectErrorLine(reason: string): Line {
   if (reason === 'access_denied') return { tone: 'note', words: 'Not connected. The Google screen was closed.' };
   if (reason === 'not_yours') return { tone: 'note', words: DRIVE_NOT_YOURS };
-  if (reason === 'signed_out') return { tone: 'note', words: 'Not connected. You were signed out on the way. Sign in, then connect again.' };
+  if (reason === 'signed_out') return { tone: 'note', words: 'Not connected. You were signed out on the way. Press Connect again.' };
   if (reason === 'someone_else') return { tone: 'note', words: 'Not connected. Somebody else started this. Press Connect to start it yourself.' };
   if (reason === 'not_configured') return { tone: 'note', words: 'Being set up by Setnayan. Your files are safe here.' };
   return { tone: 'bad', words: 'Google Drive couldn’t be connected. Try again.' };

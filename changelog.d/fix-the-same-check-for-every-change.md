@@ -7,6 +7,8 @@ Every change a shop's team makes to a client now asks the same question first, a
 - **The song desk, the shop's camera on the day, the clean copy behind a shop photo:** the people who work that day or that page.
 - **The shop's Google Drive:** the owner or a Shop Manager connects, switches and disconnects it; whoever has a client can copy that client's files.
 - **Coming back from Google or Instagram:** the person who set out finishes the connection. This also holds for the hosts' own Drive.
+- **Connecting from the phone app:** Google and Instagram open in the phone's browser, and the way back now leads into the app, where the connection is finished. In a browser, whoever is signed out reads why on the sign-in card and lands on the same page after.
+- **Memories and Photo delivery** say what came of connecting Google Drive.
 - **The buttons follow the same question.** Whoever may not press one reads who can.
 - A test runs the check of each action for a Helper, for Marketing, for another client's Account Manager and for a Shop Manager.
 

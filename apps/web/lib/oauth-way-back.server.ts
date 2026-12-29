@@ -1,5 +1,8 @@
 import 'server-only';
+import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { loginRedirectPath } from '@/lib/auth';
+import { SIGNED_OUT_ON_THE_WAY } from '@/lib/human-auth-error';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -19,6 +22,14 @@ export async function cameBackAs(startedBy: string | null | undefined): Promise<
   if (!user) return { ok: false, reason: 'signed_out' };
   if (!startedBy || user.id !== startedBy) return { ok: false, reason: 'someone_else' };
   return { ok: true, supabase, userId: user.id };
+}
+
+/** The answer's address. Whoever came back signed out reads why on the sign-in card, and lands on the same page after. */
+export function wayBackTo(target: URL, reason: string | null): NextResponse {
+  if (reason !== 'signed_out') return NextResponse.redirect(target);
+  const login = new URL(loginRedirectPath(target.pathname + target.search + target.hash), target);
+  login.searchParams.set('error', SIGNED_OUT_ON_THE_WAY);
+  return NextResponse.redirect(login);
 }
 
 /** Is this person a host of the event — the same question `/api/oauth/drive/start` asks? A refused read is a no. */

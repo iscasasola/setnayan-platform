@@ -21,6 +21,7 @@ import {
   setPhotoDeliverySyncModeManual,
 } from './actions';
 
+import { hostWayBackWords } from '@/lib/oauth-way-back-words';
 import { InfoTip } from '@/app/_components/info-tip';
 export const metadata = { title: 'Photo Delivery' };
 
@@ -36,6 +37,9 @@ type Props = {
     release_error?: string;
     disconnected?: string;
     disconnect_error?: string;
+    /** Google's answer, from the OAuth callback. */
+    connected?: string;
+    error?: string;
   }>;
 };
 
@@ -220,6 +224,14 @@ export default async function PhotoDeliveryPage({ params, searchParams }: Props)
         justSet={syncModeJustSet}
         errorMessage={syncModeError}
       />
+
+      {search.connected || search.error ? (
+        <p role="status" className="rounded-md bg-ink/5 px-3 py-2 text-sm">
+          {search.error
+            ? (hostWayBackWords(search.error, 'Google Drive') ?? 'Google Drive did not connect, and nothing changed. Please try again.')
+            : 'Google Drive is connected.'}
+        </p>
+      ) : null}
 
       <PhotoDeliveryPanel
         eventId={eventId}

@@ -1,6 +1,7 @@
 import { AlertCircle, CheckCircle2, Info, Unlink2 } from 'lucide-react';
 import { SELFIES_LEFT_LINE } from './selfies-left';
 import { uploadPhotoCostWords } from '../_lib/upload-credits';
+import { hostWayBackWords } from '@/lib/oauth-way-back-words';
 import { PAPIC_CAPTURE_MONTHS_BEFORE } from '@/lib/papic-window';
 import { PAPIC_CAMERA_SALE_REFUSED, PAPIC_CAMERA_SALE_REFUSED_WORDS } from '@/lib/papic-sells-only-credits';
 
@@ -39,12 +40,6 @@ export const PAPIC_OUTCOME_KEYS = [
   'allotment_set',
   'allotment_error',
 ] as const;
-/** The way back from Google asked who came back (`lib/oauth-way-back.server.ts`). Nothing was connected. */
-const DRIVE_BACK_WORDS: Record<string, string> = {
-  signed_out: 'You were signed out on the way, so nothing was connected. Sign in, then connect again.',
-  someone_else: 'Somebody else started this, so nothing was connected. Press Connect to start it yourself.',
-  not_a_host: 'Only the hosts can connect Google Drive, so nothing was connected.',
-};
 export type PapicOutcomeKey = (typeof PAPIC_OUTCOME_KEYS)[number];
 export type PapicOutcomes = Partial<Record<PapicOutcomeKey, string>>;
 
@@ -357,7 +352,7 @@ function StatusBanners({
         <p className={bad}>
           <AlertCircle aria-hidden className="mt-0.5 h-4 w-4" strokeWidth={1.75} />
           <span>
-            {DRIVE_BACK_WORDS[driveError] ?? (
+            {hostWayBackWords(driveError, 'Google Drive') ?? (
               <>
                 Google Drive connection failed (
                 <span className="font-mono text-xs">{driveError}</span>). Try again, or

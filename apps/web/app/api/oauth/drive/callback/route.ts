@@ -8,7 +8,8 @@ import {
   fetchDriveUserInfo,
   getDriveOAuthConfig,
 } from '@/lib/papic-drive';
-import { cameBackAs, hostsThisEvent } from '@/lib/oauth-way-back.server';
+import { backToTheApp } from '@/lib/oauth-app-return';
+import { cameBackAs, hostsThisEvent, wayBackTo } from '@/lib/oauth-way-back.server';
 import { sealToken } from '@/lib/oauth-token-vault';
 import {
   DRIVE_COPY_START_PARAM,
@@ -66,10 +67,14 @@ function redirectWithError(
     : new URL('/dashboard', origin);
   // Papic page reads ?drive_error=; the Photo Delivery panel reads ?error=.
   target.searchParams.set(returnTo === 'photo-delivery' ? 'error' : 'drive_error', reason);
-  return NextResponse.redirect(target);
+  return wayBackTo(target, reason);
 }
 
 export async function GET(req: NextRequest) {
+  // Started in the phone app, answered in the phone's browser: on to the app first, with nothing read or spent here.
+  const toApp = backToTheApp(req);
+  if (toApp) return toApp;
+
   const url = req.nextUrl;
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
@@ -313,7 +318,7 @@ export async function GET(req: NextRequest) {
 /** Back to the supplier's row (the start's cookie, re-checked), with one query parameter. The cookie is spent. */
 function shopRedirect(req: NextRequest, eventId: string, key: string, value: string): NextResponse {
   const back = shopDriveBackPath(req.cookies.get(SHOP_DRIVE_BACK_COOKIE)?.value, eventId);
-  const res = NextResponse.redirect(new URL(withParam(back, key, value), req.nextUrl));
+  const res = wayBackTo(new URL(withParam(back, key, value), req.nextUrl), key === 'drive_error' ? value : null);
   res.cookies.set(SHOP_DRIVE_BACK_COOKIE, '', { path: '/api/oauth/drive', maxAge: 0 });
   return res;
 }

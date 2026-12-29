@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { cameBackAs, hostsThisEvent } from '@/lib/oauth-way-back.server';
+import { backToTheApp } from '@/lib/oauth-app-return';
+import { cameBackAs, hostsThisEvent, wayBackTo } from '@/lib/oauth-way-back.server';
 import {
   exchangeDriveCodeForToken,
   fetchDriveUserInfo,
@@ -49,10 +50,14 @@ function redirectWithError(
     ? new URL(`/dashboard/${eventId}/studio/photo-delivery`, origin)
     : new URL('/dashboard', origin);
   target.searchParams.set('error', reason);
-  return NextResponse.redirect(target);
+  return wayBackTo(target, reason);
 }
 
 export async function GET(req: NextRequest) {
+  // Started in the phone app, answered in the phone's browser: on to the app first, with nothing read or spent here.
+  const toApp = backToTheApp(req);
+  if (toApp) return toApp;
+
   const url = req.nextUrl;
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');

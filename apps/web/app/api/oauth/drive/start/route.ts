@@ -1,3 +1,4 @@
+import { stateFrom } from '@/lib/oauth-app-return';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -94,7 +95,7 @@ export async function GET(req: NextRequest) {
   const isOverflow = slot === 'overflow' || slot === '2';
   const provider = isOverflow ? 'drive_overflow' : 'drive';
 
-  const state = generateDriveStateToken();
+  const state = stateFrom(req, generateDriveStateToken());
   const admin = createAdminClient();
   const { error: stateError } = await admin.from('oauth_state').insert({
     state_token: state,
@@ -143,7 +144,7 @@ async function startShopDrive(
   const config = await getDriveOAuthConfig();
   if (!config.ready) return fail('not_configured');
 
-  const state = generateDriveStateToken();
+  const state = stateFrom(req, generateDriveStateToken());
   const { error } = await createAdminClient().from('oauth_state').insert({
     state_token: state,
     event_id: ctx.eventId,

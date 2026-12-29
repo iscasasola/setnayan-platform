@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { TWO_STEP_WORDS as W } from '@/lib/auth/two-step-words';
 
@@ -21,7 +21,7 @@ export function PaySecondStep({ kind, href, onNotNow }: SecondStep & { onNotNow?
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton tone="brand" main icon={ShieldCheck} href={href} label={kind === 'setup' ? W.setupButton : W.codeTitle} />
-        <ActionButton tone="neutral" quiet label={W.notNow} onClick={onNotNow} />
+        <ActionButton tone="neutral" quiet icon={X} label={W.notNow} onClick={onNotNow} />
       </div>
       <p className="text-sn-md text-[color:var(--m-slate-2)]">{W.payBack}</p>
     </div>

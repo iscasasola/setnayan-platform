@@ -5,7 +5,7 @@
  * celebration photo, the terracotta card) holding the code step, so the step looks the same whether the card turned
  * into it in place or a redirect brought the person here. No ✕: the step is the way through (P4 draws none).
  */
-import { LogIn, ShieldCheck } from 'lucide-react';
+import { LogIn, ShieldCheck, X } from 'lucide-react';
 import { FormingMark } from '@/app/_components/auth/forming-mark';
 import { ActionButton } from '@/components/action-button';
 import { TWO_STEP_WORDS as W } from '@/lib/auth/two-step-words';
@@ -68,7 +68,7 @@ export function CodeStepCard({
                 className="w-full"
               />
               {/* An admin page opens only with the code: no way past it, so no button that would lead back here. */}
-              {next.startsWith('/admin') ? null : <ActionButton href={next} tone="neutral" quiet label={W.notNow} className="w-full" />}
+              {next.startsWith('/admin') ? null : <ActionButton href={next} tone="neutral" quiet icon={X} label={W.notNow} className="w-full" />}
             </>
           )}
         </div>

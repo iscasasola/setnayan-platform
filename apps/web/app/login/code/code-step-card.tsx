@@ -58,6 +58,7 @@ export function CodeStepCard({
                 <h1 className="hr-ov-title">{W.setupTitle}</h1>
               </div>
               <p className="hr-ov-sub text-center">{W.setupLead}</p>
+              <p className="hr-ov-sub text-center">{W.whichApp}</p>
               <ActionButton
                 href={setupHref}
                 tone="brand"
@@ -66,6 +67,8 @@ export function CodeStepCard({
                 label={W.setupButton}
                 className="w-full"
               />
+              {/* An admin page opens only with the code: no way past it, so no button that would lead back here. */}
+              {next.startsWith('/admin') ? null : <ActionButton href={next} tone="neutral" quiet label={W.notNow} className="w-full" />}
             </>
           )}
         </div>

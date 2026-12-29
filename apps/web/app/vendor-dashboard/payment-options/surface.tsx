@@ -30,6 +30,9 @@ import {
   togglePaymentMethodShown,
 } from './actions';
 import { AddPaymentMethod } from './_components/add-payment-method';
+import { readAssurance, secondStepOwed } from '@/lib/auth/assurance';
+import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
+import { routes } from '@/lib/routes';
 import { RemovePrimaryOption } from './_components/remove-primary-option';
 import { SwitchPrimaryOption } from './_components/switch-primary-option';
 import { isCoupleVisible } from '@/lib/deposit-pay-step';
@@ -40,7 +43,7 @@ import { StayConfirmForm, StayForm } from '@/app/_components/stay-form';
 export const metadata = { title: 'How clients pay you · Supplier · Setnayan' };
 
 type Props = {
-  searchParams: Promise<{ msg?: string; error?: string }>;
+  searchParams: Promise<{ msg?: string; error?: string; addpay?: string }>;
   /**
    * YOUR DETAILS (step 5) mounts this surface INSIDE its "How clients pay you" fold: no page masthead, no page
    * padding — the fold is the heading. Default: the full page, exactly as it was.
@@ -151,6 +154,12 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
         if (url) qrThumbnails[m.payment_method_id] = url;
       }),
   );
+
+  // 🔐 The second step is asked BEFORE the form opens, so nothing typed is lost to it (`requireSecondStep` still asks
+  // at the save). Back on this same form after.
+  const owed = twoStepSignInOn() ? secondStepOwed(await readAssurance()) : null;
+  const formAgain = '/vendor-dashboard/profile?addpay=1#pay';
+  const secondStep = owed ? { kind: owed, href: owed === 'setup' ? routes.twoStepSetup(formAgain) : routes.loginCode(formAgain) } : null;
 
   return (
     <div
@@ -397,6 +406,8 @@ export default async function VendorPaymentOptionsPage({ searchParams, embedded 
         vendorProfileId={profile.vendor_profile_id}
         linkAsks={linkAsks && !(await isStoreShellRequest())}
         returnTo={returnTo}
+        secondStep={secondStep}
+        startOpen={search.addpay === '1'}
       />
 
       <p className="mt-8 flex items-start gap-2 rounded-xl border border-ink/10 bg-ink/[0.02] px-4 py-3 text-xs text-ink/55">

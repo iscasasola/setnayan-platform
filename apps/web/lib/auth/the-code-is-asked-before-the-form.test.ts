@@ -10,6 +10,7 @@ import React from 'react';
 import { routes } from '@/lib/routes';
 import { safeNext } from '@/lib/safe-next';
 import { stripComments } from '@/lib/strip-comments';
+import { readTabView, saveTabView, withoutOnce } from '@/app/_components/nav/tab-memory';
 import { TWO_STEP_WORDS as W } from './two-step-words';
 
 (globalThis as unknown as { React: unknown }).React = React;
@@ -50,8 +51,37 @@ test('both doors come back to the open form', () => {
   assert.match(surface, /twoStepSignInOn\(\) \? secondStepOwed\(await readAssurance\(\)\) : null/);
   const row = read('app/dashboard/(account)/profile/_components/two-step-row.tsx');
   assert.equal(row.split('goBack()').length - 1, 3, 'declared once, used where it was turned on with and without codes');
+  // The sheet's own step back would cancel the move: it is told the page is leaving, before it closes.
+  const back = row.slice(row.indexOf('function goBack()'), row.indexOf('async function verifyNew'));
+  assert.ok(back.indexOf('markLeaving()') > 0 && back.indexOf('markLeaving()') < back.indexOf('setView(null)'));
+  assert.ok(back.indexOf('setView(null)') < back.indexOf('window.location.replace(next)'));
   assert.match(read('app/login/code/page.tsx'), /setupHref=\{routes\.twoStepSetup\(next\)\}/);
   assert.match(read('app/login/code/code-step-card.tsx'), /next\.startsWith\('\/admin'\) \? null : <ActionButton href=\{next\}/);
+});
+
+test('turned on with no page to go back to, the row reads On by itself', () => {
+  const row = read('app/dashboard/(account)/profile/_components/two-step-row.tsx');
+  assert.match(row, /const showsOn = on \|\| justOn;/);
+  assert.match(row, /goOnceLayerCloses\(\(\) => \{\s*router\.refresh\(\);/, 'read again only after the sheet stepped back');
+});
+
+test('the mark that opens the form is spent on arrival, and no tab keeps it', () => {
+  assert.equal(withoutOnce('/vendor-dashboard/profile?addpay=1'), '/vendor-dashboard/profile');
+  assert.equal(withoutOnce('/vendor-dashboard/profile?gear=1&addpay=1&x=2'), '/vendor-dashboard/profile?gear=1&x=2');
+  assert.equal(withoutOnce('/vendor-dashboard/customers?view=calendar'), '/vendor-dashboard/customers?view=calendar');
+  const kept = new Map<string, string>();
+  const store = {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  };
+  saveTabView(store, '/vendor-dashboard/shop', { href: '/vendor-dashboard/profile?addpay=1', y: 0 });
+  assert.equal(readTabView(store, '/vendor-dashboard/shop')?.href, '/vendor-dashboard/profile');
+  assert.match(read('app/vendor-dashboard/payment-options/_components/add-payment-method.tsx'), /replaceState\(null, '', withoutOnce\(/);
+});
+
+test('the words hold for a person who signs in with Google', () => {
+  assert.doesNotMatch(`${W.setupLead} ${W.payLead}`, /password/i);
 });
 
 test('the words name an app a phone already has, and promise only what a lost phone gets', () => {

@@ -37,6 +37,14 @@ export function viewerAreaLevel(viewer: EventViewer, area: DelegateArea): AreaLe
 }
 
 /**
+ * 👁 May this viewer SEE `area` here and change none of it? Only a KNOWN delegate: a couple whose membership read
+ * blipped is never shown a page they can only look at.
+ */
+export function viewerLooksOnly(viewer: EventViewer, area: DelegateArea): boolean {
+  return !viewer.isCouple && viewer.delegatePermissions !== null && viewerAreaLevel(viewer, area) !== 'edit';
+}
+
+/**
  * Is this a delegate the host has NOT shared `area` with?
  *
  * 🔑 THE QUESTION A SCREEN ACTUALLY NEEDS. "Can they read it" is not enough,

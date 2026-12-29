@@ -47,7 +47,28 @@ export const cohostWelcomeNotice = cache(async (eventId: string, userId: string)
 export const welcomeFitsTheSeat = (title: string, isHost: boolean) =>
   !(isHost ? /^(?:You are now a (?:limited helper|coordinator)|You can now open parts) / : /^You are now a co-host /).test(title);
 
-export async function CohostWelcome({ eventId, userId, isHost }: { eventId: string; userId: string; isHost: boolean }) {
+/** The kind of seat the person holds now, as the event page read it. */
+export type WelcomeSeat = 'host' | 'coordinator' | 'supplier' | 'helper' | null;
+
+const SEAT_OPENING = /^(?:You are now a (?:limited helper|coordinator) for|You can now open parts of) /;
+const OPENING_FOR = {
+  coordinator: 'You are now a coordinator for ',
+  supplier: 'You can now open parts of ',
+  helper: 'You are now a limited helper for ',
+} as const;
+/** The words the database writes for a coordinator and a booked supplier (`seat_welcome_words`). */
+const HOSTS_CHOOSE = 'The hosts choose what you can see and change. To see it, open Event settings, then Your access.';
+
+/**
+ * The welcome in the words of the seat the person holds NOW: written for a limited helper and still waiting when the
+ * hosts made them the coordinator, it says coordinator.
+ */
+export function welcomeForTheSeat(notice: { title: string; body: string | null }, seat: WelcomeSeat): { title: string; body: string | null } {
+  if (seat === null || seat === 'host' || !SEAT_OPENING.test(notice.title) || notice.title.startsWith(OPENING_FOR[seat])) return notice;
+  return { title: notice.title.replace(SEAT_OPENING, OPENING_FOR[seat]), body: HOSTS_CHOOSE };
+}
+
+export async function CohostWelcome({ eventId, userId, seat }: { eventId: string; userId: string; seat: WelcomeSeat }) {
   const { data, error } = await cohostWelcomeNotice(eventId, userId);
   if (error) {
     logQueryError('CohostWelcome', error, { eventId }, 'graceful_degrade');
@@ -55,8 +76,9 @@ export async function CohostWelcome({ eventId, userId, isHost }: { eventId: stri
   }
   if (!data) return null;
   const notice = data as { notification_id: string; title: string; body: string | null };
-  if (!welcomeFitsTheSeat(notice.title, isHost)) return null;
+  if (!welcomeFitsTheSeat(notice.title, seat === 'host')) return null;
+  const words = welcomeForTheSeat(notice, seat);
 
   // 🔔 Inventory #19 — a line in the one notice system (the sheet is gone); see cohost-welcome-notice.tsx.
-  return <CohostWelcomeNotice notificationId={notice.notification_id} title={notice.title} body={notice.body} />;
+  return <CohostWelcomeNotice notificationId={notice.notification_id} title={words.title} body={words.body} />;
 }

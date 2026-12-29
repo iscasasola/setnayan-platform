@@ -14,7 +14,7 @@ import { permissionsWithinWindow } from './delegate-access-window';
 
 // Re-exported so a screen needs one import, not two, and cannot accidentally
 // answer the permission question with its own copy of the rule.
-export { viewerAreaLevel, isDelegateWithoutArea } from './event-viewer';
+export { viewerAreaLevel, viewerLooksOnly, isDelegateWithoutArea } from './event-viewer';
 export type { EventViewer } from './event-viewer';
 
 /**

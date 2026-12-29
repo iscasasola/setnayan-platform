@@ -1,3 +1,4 @@
+import { readShopDays } from './shop-days-read';
 import { readShopsMainLine } from '@/lib/shops-main-line';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -225,15 +226,9 @@ export async function deriveThreadStage({
 
   // Booked — this org holds a live (not-yet-released) pool booking for the
   // event. Same predicate as the Clients page's Booked bucket, scoped to one
-  // event so it's a single indexed read on the vendor's own RLS.
+  // event, and read as the shop's team reads it (`readShopDays`).
   try {
-    const { data, error } = await supabase
-      .from('vendor_schedule_pool_bookings')
-      .select('pool_booking_id')
-      .eq('vendor_profile_id', vendorProfileId)
-      .eq('event_id', eventId)
-      .is('released_at', null)
-      .limit(1);
+    const { data, error } = await readShopDays(supabase, 'booked', vendorProfileId, 'pool_booking_id', (q) => q.eq('event_id', eventId).limit(1));
     if (error) {
       logQueryError(
         'deriveThreadStage bookings',

@@ -25,6 +25,7 @@
  * (`/dev/booking-ask-lab`) draws the same panel without a session.
  */
 import Link from 'next/link';
+import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { ArrowRight, Check, X } from 'lucide-react';
 import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
 import { BlockerAskRow } from '@/app/_components/chat/blocker-ask-row';
@@ -32,6 +33,7 @@ import { PayoutMethodNudge } from '@/app/vendor-dashboard/_components/payout-met
 import { askLine, type SupplierAskOutcome } from '@/lib/booking-ask-words';
 import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
+import { whoPaysTheFee } from '@/lib/shop-money-people';
 import { formatLongTimestamp } from '@/lib/format-date';
 import type { LockAnswerNotice } from '@/lib/lock-answer-notice';
 import { ActionButton } from '@/components/action-button';
@@ -77,6 +79,8 @@ export function LockRequestAnswer({
   payoutReadiness,
   feeForecast,
   returnTo,
+  mayAnswer,
+  whoPays = null,
   agreeLock,
   declineLock,
   dayCheck = null,
@@ -102,6 +106,10 @@ export function LockRequestAnswer({
    * system is dark or this booking carries none — silence, never a "₱0".
    */
   feeForecast: FeeDisclosure | null;
+  /** May this person answer for the client (`mayChangeClient`)? If not: the ask, and who answers it — no button. */
+  mayAnswer: boolean;
+  /** Who pays the shop's fee and adds a way to be paid, when the reader may do neither. Null = they may. */
+  whoPays?: string | null;
   /** This card's own path — the answer lands back here (`lockAnswerReturnTo`). */
   returnTo: string;
   agreeLock: FormAction;
@@ -199,16 +207,25 @@ export function LockRequestAnswer({
           moment you agree.
         </InfoTip>
       </div>
-      <PayoutMethodNudge readiness={payoutReadiness} context="lock" />
+      <PayoutMethodNudge readiness={payoutReadiness} context="lock" ask={whoPays} />
       {/* ⚠ ABOVE THE BUTTON, NOT BELOW IT. A fee named after the press is a
           receipt, not a disclosure. */}
       <BookingFeeNotice disclosure={feeForecast} />
+      {feeForecast && whoPays ? (
+        <p className="mt-1 text-sn-md text-ink/70" data-booking-ask-who-pays="">
+          {whoPaysTheFee(whoPays)}
+        </p>
+      ) : null}
       {/* The day under the ask — ABOVE the button, like the fee: a full day is known before the tap, never after. */}
       <DayCheckLine read={dayCheck} />
       <BookedDayNotSetLine names={dayNotSet} />
       {/* 🧾 What the booking opens, named where the supplier decides (drawing A, the fourth row). */}
       <BookingValueRow free={valueFree} beside={valueBeside} />
-      {layout === 'blocker' && !askPieces && !heldService && !(dayFull && waitlistAsk) && !carryOver ? (
+      {!mayAnswer ? (
+        <p className="mt-3 text-sm text-ink" data-booking-ask-who="">
+          {CLIENT_IS_NOT_YOURS}
+        </p>
+      ) : layout === 'blocker' && !askPieces && !heldService && !(dayFull && waitlistAsk) && !carryOver ? (
         <>
           {/* 🎁 This row has no picker, so the gift its yes gives is named here. */}
           <AskGiftLine basis={giftBasis} />

@@ -112,7 +112,7 @@ test('4 · an unread desk is never done; Done today counts only what was read', 
   assert.deepEqual(todayProgress(6, 1), { tasks: '6 tasks today', progress: '1 of 7 done', allDone: false, pips: { done: 1, total: 7 } });
   assert.equal(todayProgress(0, 2).allDone, true);
   assert.deepEqual(doneTodayRows(null, 0), []);
-  assert.deepEqual(doneTodayRows({ ...NONE_DONE, replies: 2, delivered: 1 }, 0).map((r) => r.line), ['2 replies posted', 'You delivered']);
+  assert.deepEqual(doneTodayRows({ ...NONE_DONE, replies: 2, delivered: 1 }, 0).map((r) => r.line), ['2 replies posted', 'Delivered']);
   assert.deepEqual(nextBadgeWords('Bronze at 5 bookings · 2 to go'), { title: 'Next badge: Bronze at 5 bookings', toGo: '2 to go' });
   assert.equal(nextBadgeWords(null), null);
 });

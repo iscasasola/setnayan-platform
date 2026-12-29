@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripComments } from '@/lib/strip-comments';
-import { hallGuests, hallsAnswer, hallsOnDay, joinedCardOnDay } from '@/lib/vendor-halls';
+import { hallGuests, hallsAnswer, hallsOnDay, holdsAsClosures, joinedCardOnDay } from '@/lib/vendor-halls';
 import { lockAgreeHalls, lockAgreeHallsParam, lockAgreeNotice } from '@/lib/lock-answer-notice';
 
 /* The Dates rows save through the stay door (owner 2026-10-26 "a save never resets the screen"); its registry is
@@ -54,7 +54,11 @@ test('1 · the day per hall: Hall A booked → A + B and the Grand Hall are not 
   const outside = hallsOnDay('2026-12-05', HALLS, [], [{ poolId: 'b', source: 'external_client', startDate: '2026-12-05', endDate: '2026-12-05', clientName: 'Dizon', clientTime: '11:00' }]);
   assert.deepEqual(outside.map((s) => s.taken), [false, true, false]);
   const closed = hallsOnDay('2026-12-25', HALLS, [], [{ poolId: null, source: 'manual', startDate: '2026-12-25', endDate: '2026-12-25', label: 'Christmas' }]);
-  assert.deepEqual(hallsAnswer(closed), { tone: 'bad', word: 'All halls taken', line: 'Hall A, Hall B and Hall C booked' });
+  assert.deepEqual(hallsAnswer(closed), { tone: 'bad', word: 'All halls taken', line: 'Hall A, Hall B and Hall C not available' });
+  // A day the shop holds is held, never booked — beside a real booking each says its own word.
+  const mixed = hallsOnDay('2026-12-12', HALLS, [{ poolId: 'a', eventId: 'e1', title: 'Reyes wedding' }], holdsAsClosures([{ poolId: 'b', stateDate: '2026-12-12', dayState: 'locked' }]));
+  assert.deepEqual(hallsAnswer(mixed), { tone: 'ok', word: 'Hall C free', line: 'Hall A booked · Hall B held' });
+  assert.deepEqual(joinedCardOnDay({ serviceId: 'bc', name: 'B + C', poolIds: ['b', 'c'] }, mixed, HALLS), { free: false, line: 'Hall B is held that day' });
   assert.equal(hallGuests(HALLS[0]!), '150 seated · 250 standing');
 });
 

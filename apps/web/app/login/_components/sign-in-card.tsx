@@ -63,6 +63,8 @@ const GoogleAddressDoor = dynamic(
   () => import('@/app/_components/auth/google-address-door').then((m) => m.GoogleAddressDoor),
   { ssr: false },
 );
+/* 📝 Same reason: read after the card, only a browser holding an unsaved plan ever draws it. */
+const UnsavedPlanLine = dynamic(() => import('@/app/_components/auth/unsaved-plan-line').then((m) => m.UnsavedPlanLine), { ssr: false });
 /*
   Same reason, and it pays for the door: the desktop app's and the phone app's
   buttons render ONLY in those shells (the shell gate decides on the server), so
@@ -149,6 +151,8 @@ export type SignInCardProps = {
    * brand-new account comes in as a supplier and opens its shop.
    */
   door?: Door | null;
+  /** 🧳 The open plan that goes to the account signing in here, by name (lib/carry-my-plan.server.ts). */
+  carrying?: string | null;
 };
 
 export function SignInCard({
@@ -170,6 +174,7 @@ export function SignInCard({
   pageHeading = false,
   linkExpired = false,
   door = null,
+  carrying = null,
 }: SignInCardProps) {
   const inPlace = Boolean(onSignedIn);
   const HeadingTag = pageHeading ? 'h1' : 'h2';
@@ -237,9 +242,12 @@ export function SignInCard({
     at each producer is four chances to forget and the next producer makes
     five, so it happens HERE, where they all converge.
   */
-  const shownError = humanAuthError(inPlace ? state.error : errorMessage);
+  // 🧳 With a plan in hand no emailed link is offered here: opened on this phone it would leave the plan behind.
+  const shownError = humanAuthError(
+    inPlace ? state.error : carrying && errorMessage === CONFIRM_LINK_WORDS.open ? CONFIRM_LINK_WORDS.elsewhere : errorMessage,
+  );
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
-  const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
+  const shownProvider: KnownProvider | null = shownError ? (carrying ? null : inPlace ? state.provider : provider) : null;
 
   /*
     ✉ AN ACCOUNT WHOSE ADDRESS IS NOT PROVEN YET (29 Dec 2026 walk). Its sign-in answers "Open the confirmation link we
@@ -358,6 +366,13 @@ export function SignInCard({
         </p>
       ) : null}
 
+      {/* 🧳 With a plan in hand Google and Apple stand one step back, where they take it along; in the apps they can't. */}
+      {carrying && shownError && provider && !desktopOAuth && !nativeOAuth ? (
+        <Link href={signupHref} className="hr-si-link">
+          Go back for that button
+        </Link>
+      ) : null}
+
       {/* 🔒 SHOWN ONLY BESIDE A PROVIDER REFUSAL — `shownProvider` is null until a
           password attempt has failed (the 2026-09-23 rule). In the phone app this
           REPLACES the old "Open setnayan.com in Safari or Chrome" dead end. */}
@@ -393,7 +408,17 @@ export function SignInCard({
       ) : null}
 
       {/* 🫆 Face ID on top, above Google · Apple · Use email (P6). Only where it can work. */}
-      {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
+      {carrying ? (
+        <p role="status" className="hr-si-banner">
+          <span className="hr-si-banner-em">{carrying}</span> goes to the account you sign in to.
+        </p>
+      ) : (
+        <>
+          <UnsavedPlanLine className="hr-si-banner" onNavigate={onNavigate} />
+          {/* 🧳 Never with a plan in hand: Face ID signs in from the browser and could not take it along. */}
+          {PASSKEYS_ON && !desktopOAuth ? <FaceIdSignIn next={next} /> : null}
+        </>
+      )}
 
       {/* OAuth above the email form — same placement + components as before.
           Shell-gated by the caller; desktop gets the loopback variant, the
@@ -429,6 +454,7 @@ export function SignInCard({
           }}
         >
           <input type="hidden" name="next" value={next} />
+          {carrying ? <input type="hidden" name="carry" value="1" /> : null}
           <TurnstileField action="login" />
           {/* The boxes say what they hold; the labels stay for a screen reader (owner 24 Nov 2026: the visible labels go). */}
           <div className="hr-si-field">
@@ -471,10 +497,15 @@ export function SignInCard({
               <input id="hr-si-remember" name="remember" type="checkbox" defaultChecked />
               <span>Stay signed in</span>
             </label>
-            <Link href="/forgot-password" className="hr-si-link" onClick={onNavigate}>
-              Forgot password?
-            </Link>
+            {carrying ? null : (
+              <Link href="/forgot-password" className="hr-si-link" onClick={onNavigate}>
+                Forgot password?
+              </Link>
+            )}
           </div>
+          {carrying ? (
+            <p className="hr-si-hint">Forgot your password? Set a new one on another phone or computer, then come back here.</p>
+          ) : null}
           <SubmitButton className="hr-si-submit" pendingLabel="Signing in…" data-password-only="">
             Continue
           </SubmitButton>

@@ -158,6 +158,7 @@ import {
   deleteHighlight,
 } from './actions';
 import { formatCount } from '@/lib/format-number';
+import { hostWayBackWords } from '@/lib/oauth-way-back-words';
 import { StayForm } from '@/app/_components/stay-form';
 import type { StayDoor } from '@/lib/stay-doors';
 import { PANOOD_REFUSAL } from '@/lib/stay-doors/pubPanood';
@@ -343,6 +344,7 @@ type Props = {
     screen_code?: string;
     screen_removed?: string;
     screen_error?: string;
+    youtube_error?: string;
     write_error?: string;
   }>;
 };
@@ -397,6 +399,7 @@ async function controlRoom({ params, searchParams }: Props) {
     screen_removed,
     screen_error,
     write_error,
+    youtube_error,
   } = await searchParams;
 
   // The flag, sign-in, "not your event" and the host gate were decided by ./layout.tsx before streaming (same request,
@@ -1116,10 +1119,10 @@ async function controlRoom({ params, searchParams }: Props) {
               aria-hidden
               className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.12),transparent_70%)]"
             />
-            <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+            <div className="absolute inset-0 flex flex-col items-center justify-center px-6 pb-9 pt-8 text-center">
               <Tv aria-hidden className="h-8 w-8 text-cream/55" strokeWidth={1.5} />
               <p className="mt-2 text-sm font-medium text-cream">{programCaption}</p>
-              <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.2em] text-cream/50">
+              <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-cream/50 sm:tracking-[0.2em]">
                 {streamingOn
                   ? programSlot
                     ? 'waiting for this camera’s picture'
@@ -1510,12 +1513,19 @@ async function controlRoom({ params, searchParams }: Props) {
               network that permits peer traffic, so refusing to show the grid would
               take away something that works. */}
           {!relayConfigured ? (
-            <p className="shrink-0 rounded-lg border border-terracotta/25 bg-terracotta/5 px-3 py-2 text-[11.5px] leading-snug text-ink/75">
-              <strong className="font-semibold text-ink/85">No camera relay is set up.</strong>{' '}
+            // One line until it is opened: the whole notice left a phone no room for the cameras.
+            <details className="group shrink-0 rounded-lg border border-terracotta/25 bg-terracotta/5 text-[11.5px] leading-snug text-ink/75">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 [&::-webkit-details-marker]:hidden">
+                <strong className="min-w-0 flex-1 font-semibold text-ink/85">No camera relay is set up.</strong>
+                <span className="shrink-0 underline group-open:hidden">What this means</span>
+                <span className="hidden shrink-0 underline group-open:inline">Close</span>
+              </summary>
+              <p className="px-3 pb-2">
               Every camera phone must be on the same Wi-Fi as this controller — and on a
               network that lets devices talk to each other, which guest Wi-Fi usually does
               not. If a camera says it can&rsquo;t reach the controller, this is why.
-            </p>
+              </p>
+            </details>
           ) : null}
 
           <div
@@ -1782,6 +1792,11 @@ async function controlRoom({ params, searchParams }: Props) {
             scroll-free surface. The transport's "connect first" link already
             deep-links here (`#connect`), which is exactly who needs the blockers. */}
         {readiness ? <BroadcastReadiness readiness={readiness} /> : null}
+        {youtube_error ? (
+          <p role="alert" className="text-sm text-ink">
+            {hostWayBackWords(youtube_error, 'YouTube') ?? 'YouTube did not connect, and nothing changed. Please try again.'}
+          </p>
+        ) : null}
         {!oauthReady ? (
           <p className="inline-flex items-start gap-2 rounded-lg border border-ink/15 bg-ink/5 px-3 py-2.5 text-sm text-ink/60">
             <Lock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />

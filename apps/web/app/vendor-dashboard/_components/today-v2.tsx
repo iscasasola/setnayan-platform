@@ -30,6 +30,7 @@ import {
   EVENTS_UNREAD_LINE,
   eventRowWords,
   feeRowLine,
+  newAsksLine,
   type DoneTodayRow,
   type TodayEventDay,
   type TodayExtraRow,
@@ -299,6 +300,7 @@ export function TodayV2Needs({
   open = [],
   done,
   greyDone = [],
+  asksWaiting = 0,
 }: {
   /** ⏭ v3 part 2 — the bills, permit and events put off with "Do it tomorrow" (`holdOffEntries`). */
   tomorrowMore?: ReadonlyArray<{ key: string; label: string; icon: Parameters<typeof RowIcon>[0]['name'] }>;
@@ -327,6 +329,8 @@ export function TodayV2Needs({
   done: readonly DoneTodayRow[];
   /** Setup rows already met — born grey, kept. */
   greyDone?: readonly TodayExtraRow[];
+  /** 💬 New inquiries in Clients, when Today itself has nothing open: one door to them, never a row each. */
+  asksWaiting?: number;
 }) {
   const nothing = list.length === 0 && open.length === 0 && done.length === 0 && greyDone.length === 0;
   return (
@@ -362,6 +366,7 @@ export function TodayV2Needs({
         <TodayNoteRow label={`Couldn’t read ${healthUnread.join(', ')}`} line="A name or photo to fix may be missing · try again in a moment" rowIcon="help" marker="health-unread" />
       ) : null}
       {doneUnread ? <TodayNoteRow label={DONE_UNREAD_LINE} line="Nothing was lost · your answers were saved" rowIcon="help" marker="done-unread" /> : null}
+      {asksWaiting > 0 ? <TodayRow href="/vendor-dashboard/customers" label={newAsksLine(asksWaiting)} line="Open Clients to answer" rowIcon="chat" marker="asks-waiting" /> : null}
       {/* ✓ DONE ROWS GREY OUT AND STAY (owner 1 Dec: "Just gray it out. Don't hide it."). */}
       {done.map((d) => (
         <TodayDoneRow key={d.key} label={d.label} line={d.line} marker={d.key} />
@@ -369,7 +374,7 @@ export function TodayV2Needs({
       {greyDone.map((x) => (
         <TodayDoneRow key={x.key} label={x.label} line="Done" marker={x.key} />
       ))}
-      {nothing && !billsUnread && !eventsUnread && !split.unread ? (
+      {nothing && asksWaiting === 0 && !billsUnread && !eventsUnread && !split.unread ? (
         <TodayNoteRow label="Nothing waiting on you" line="New asks wait in Clients" rowIcon="check" marker="waiting-empty" />
       ) : null}
       {/* ⏭ TOMORROW (v3 part 2): what was put off — not counted today, back by itself tomorrow. */}

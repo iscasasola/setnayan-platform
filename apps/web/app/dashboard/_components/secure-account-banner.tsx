@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { MailCheck, ShieldCheck } from 'lucide-react';
 import { Notice } from '@/app/_components/notices/notices';
+import { PLAN_SAVED_PARAM } from '@/lib/pending-plan';
 import { NOTICE_ACTION } from '@/app/_components/notices/notice-styles';
 
 /*
@@ -49,4 +50,10 @@ export function SecureAccountBanner({ waitingFor = null, until }: { waitingFor?:
       }
     />
   );
+}
+
+/** Once, after a sign-in that took the plan along: which account it is in now. */
+export function PlanSavedNotice({ email }: { email: string }) {
+  if (useSearchParams()?.get(PLAN_SAVED_PARAM) !== '1') return null;
+  return <Notice kind="news" noticeKey="plan-saved-to-account" title={`Your plan is saved to ${email}`} />;
 }

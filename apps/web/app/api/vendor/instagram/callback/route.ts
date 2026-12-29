@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { backToTheApp } from '@/lib/oauth-app-return';
+import { cameBackAs, wayBackTo } from '@/lib/oauth-way-back.server';
 import { encryptToken } from '@/lib/encryption';
 import {
   exchangeInstagramCodeForToken,
@@ -40,10 +42,14 @@ function redirectWithError(origin: URL, reason: string): NextResponse {
   const target = new URL(SHOP_PATH, origin);
   target.searchParams.set('ig_error', reason);
   target.hash = IG_SECTION_HASH;
-  return NextResponse.redirect(target);
+  return wayBackTo(target, reason);
 }
 
 export async function GET(req: NextRequest) {
+  // Started in the phone app, answered in the phone's browser: on to the app first, with nothing read or spent here.
+  const toApp = backToTheApp(req);
+  if (toApp) return toApp;
+
   const url = req.nextUrl;
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
@@ -64,7 +70,7 @@ export async function GET(req: NextRequest) {
   // 1. Pull + delete the state row (single-use, freshness-checked).
   const { data: stateRow } = await admin
     .from('vendor_ig_oauth_state')
-    .select('state_token, vendor_profile_id, created_at')
+    .select('state_token, vendor_profile_id, initiated_by, created_at')
     .eq('state_token', state)
     .maybeSingle();
   if (!stateRow) {
@@ -76,6 +82,17 @@ export async function GET(req: NextRequest) {
   if ((Date.now() - createdAt) / 60_000 > STATE_TTL_MIN) {
     return redirectWithError(url, 'state_expired');
   }
+
+  // The way back asks again, before Instagram's code is used: the person who set out, and still the shop's owner.
+  const back = await cameBackAs((stateRow as { initiated_by: string | null }).initiated_by);
+  if (!back.ok) return redirectWithError(url, back.reason);
+  const { data: theirs } = await back.supabase
+    .from('vendor_profiles')
+    .select('vendor_profile_id')
+    .eq('vendor_profile_id', vendorProfileId)
+    .eq('user_id', back.userId)
+    .maybeSingle();
+  if (!theirs) return redirectWithError(url, 'not_the_owner');
 
   // 2. Config sanity-check (defend against env rotation between start+callback).
   const config = getMetaAppOAuthConfig(url.origin);

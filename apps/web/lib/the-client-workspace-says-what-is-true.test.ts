@@ -147,7 +147,7 @@ test('11 · on the client Chat page the quote card does not repeat the payment-m
   assert.ok(at > 0, 'anti-vacuity: the nudge left the stream');
   assert.match(stream.slice(at - 300, at), /!inPicked &&/, 'the quote card draws the prompt inside the client workspace too');
   const details = read(`${CLIENT}/page.tsx`);
-  assert.match(details, /<PayoutMethodNudge readiness=\{payoutReadiness\} context="client" \/>/, 'Details lost its one prompt');
+  assert.match(details, /<PayoutMethodNudge readiness=\{payoutReadiness\} context="client" ask=\{whoPays\} \/>/, 'Details lost its one prompt');
 });
 
 test('13 · a long line title ends in "…" before the price, and the price never shrinks', () => {

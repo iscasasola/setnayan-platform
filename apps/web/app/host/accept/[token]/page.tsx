@@ -264,8 +264,14 @@ export default async function HostAcceptPage({ params, searchParams }: Props) {
           title="This invitation was sent to a different email."
           body={
             <>
-              You&apos;re signed in as <span className="font-semibold">{user.email}</span>, but
-              this invitation was sent to{' '}
+              {user.email ? (
+                <>
+                  You&apos;re signed in as <span className="font-semibold">{user.email}</span>, but this
+                </>
+              ) : (
+                <>You&apos;re signed in without an email. This</>
+              )}{' '}
+              invitation was sent to{' '}
               <span className="font-semibold">{invite.invitation_email}</span>.
               Sign out and back in with the correct account, or ask the inviter to
               re-send to your current address.

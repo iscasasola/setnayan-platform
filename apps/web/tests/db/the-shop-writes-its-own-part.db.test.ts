@@ -144,10 +144,10 @@ test('a card shows its own shop’s files', async () => {
   }
   assert.equal(await wrote(U.manager, `INSERT INTO public.vendor_services (vendor_profile_id, category, title, primary_photo_r2_key, is_active) VALUES ($1, 'catering', 'Merienda', $2, false)`, [shop, mine()]), 1);
   assert.equal(await wrote(U.manager, `UPDATE public.vendor_services SET primary_photo_r2_key = $2 WHERE vendor_profile_id = $1 AND title = 'Merienda'`, [shop, OLD_REF]), 1, 'moved from another of its cards');
-  // A person given one card, on that card.
+  // A person given one card reads it; its words, photos and price are the owner's and the managers'.
   await db.query(`INSERT INTO public.vendor_service_agents (vendor_service_id, vendor_team_member_id) SELECT $1, vendor_team_member_id FROM public.vendor_team_members WHERE user_id = $2`, [card, U.agent]);
-  assert.equal(await wrote(U.agent, set(`title = 'Buffet'`)), 1);
-  await refused(U.agent, 'the same for them', set(`primary_photo_r2_key = '${theirs()}'`));
+  assert.equal((await as(U.agent, () => one<{ n: number }>(`SELECT count(*)::int AS n FROM public.vendor_services WHERE vendor_service_id = $1`, [card]))).n, 1);
+  assert.equal(await wrote(U.agent, set(`title = 'Buffet'`)), 0);
 });
 
 test('a branch is switched on by Setnayan, and off by the shop', async () => {

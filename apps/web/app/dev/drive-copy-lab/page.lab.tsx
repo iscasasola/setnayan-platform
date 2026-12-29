@@ -43,7 +43,7 @@ export default function DriveCopyLab() {
         <section key={r.label} className="space-y-2" data-lab-row={r.label}>
           <h2 className="text-sn-md font-semibold text-ink/60">{r.label}</h2>
           <div className="sn-frame py-1">
-            <CopyEventToDrive eventId={r.eventId ?? EVENT} eventName="Maria & Jose" drive={r.drive} copied={r.copied} back="/vendor-dashboard/clients" />
+            <CopyEventToDrive eventId={r.eventId ?? EVENT} eventName="Maria & Jose" drive={r.drive} copied={r.copied} back="/vendor-dashboard/clients" reach="manage" />
           </div>
         </section>
       ))}

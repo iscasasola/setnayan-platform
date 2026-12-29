@@ -19,6 +19,7 @@ export { answeredBookAsks, bookRequestFromLine, changeAskFromLine, formLineTitle
 import type { AskSubject } from './chat-card-lines';
 import { resolveSchedule, type AutoBalanceMeta, type InstallmentDraft, type ResolvedSchedule } from './proposal-payment-schedule';
 import { PLUS_NEEDS_VERIFIED } from './shop-plus-gate';
+import { CLIENT_IS_NOT_YOURS } from './vendor-duties';
 
 // ── Change quote ──────────────────────────────────────────────────────────────
 
@@ -521,6 +522,7 @@ export function negotiateRefusalWords(message: string | null | undefined): strin
   const m = message ?? '';
   if (m.includes('PLUS_NEEDS_VERIFIED')) return PLUS_NEEDS_VERIFIED;
   if (m.includes('AMOUNTS_ARE_THE_HOSTS')) return 'The hosts see and change the price.';
+  if (m.includes('CLIENT_NOT_YOURS')) return CLIENT_IS_NOT_YOURS;
   if (m.includes('QUOTE_IS_THE_HOSTS')) return 'The hosts answer this one.';
   if (m.includes('PRICE_IS_THE_HOSTS')) return 'The hosts change the price or the payment plan.';
   if (m.includes('COUNTER_EXPIRED')) return 'This one expired — ask again.';

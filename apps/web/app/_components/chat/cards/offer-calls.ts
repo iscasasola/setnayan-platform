@@ -13,6 +13,8 @@ import { offerFromRow, VENDOR_OFFER_SELECT, type Offer, type VendorOfferRow } fr
 import { orderQuoteVersions, QUOTE_VERSION_SELECT, type QuoteVersion, type QuoteVersionRow } from '@/lib/quote-versions';
 import { appliedVersion, priceWordsFor, type DropLine } from '@/lib/offer-drop';
 import { PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
+import { mayChangeThisClient } from '@/lib/quote-answer-right';
+import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
 
 type Fail = { ok: false };
 function refused(where: string, reason: { code?: string; message?: string } | null | undefined): Fail {
@@ -37,12 +39,12 @@ export type DropContext = {
  * change. A refused QUOTE read fails the whole load — the picker must never call a worse offer pickable because the
  * quote could not be read. The couple's names are a nicety: unreadable → ''.
  */
-export async function loadMyOffers(threadId: string): Promise<{ ok: true; shop: string; offers: DroppableOffer[]; context: DropContext } | Fail> {
+export async function loadMyOffers(threadId: string): Promise<{ ok: true; shop: string; offers: DroppableOffer[]; context: DropContext; mayDrop: boolean } | Fail> {
   const supabase = createClient();
   const { data: thread, error: tErr } = await supabase.from('chat_threads').select('event_id, vendor_profile_id').eq('thread_id', threadId).maybeSingle();
   if (tErr || !thread) return refused('drop · thread', tErr);
   const { event_id: eventId, vendor_profile_id: shop } = thread as { event_id: string; vendor_profile_id: string };
-  const [offersRes, quoteRes, eventRes] = await Promise.all([
+  const [offersRes, quoteRes, eventRes, mayDrop] = await Promise.all([
     supabase.from('vendor_offers').select(`id,${VENDOR_OFFER_SELECT}`).eq('vendor_profile_id', shop).order('sort_order', { ascending: true }),
     supabase
       .from('vendor_proposals')
@@ -54,6 +56,7 @@ export async function loadMyOffers(threadId: string): Promise<{ ok: true; shop: 
       .limit(1)
       .maybeSingle(),
     supabase.from('events').select('display_name, event_date').eq('event_id', eventId).maybeSingle(),
+    mayChangeThisClient(supabase, eventId, shop),
   ]);
   if (offersRes.error) return refused('drop · offers', offersRes.error);
   if (quoteRes.error) return refused('drop · quote', quoteRes.error);
@@ -65,6 +68,7 @@ export async function loadMyOffers(threadId: string): Promise<{ ok: true; shop: 
   return {
     ok: true,
     shop,
+    mayDrop,
     offers,
     context: {
       quote: q
@@ -106,7 +110,7 @@ export async function dropOfferIntoChat(input: { threadId: string; rowId: number
     if ((error.message ?? '').includes('PLUS_NEEDS_VERIFIED')) return { ok: false, message: PLUS_NEEDS_VERIFIED };
     if ((error.message ?? '').includes('OFFER_NEEDS_GOOD_UNTIL')) return { ok: false, message: 'Pick a Good until day — today or later.' };
     if ((error.message ?? '').includes('OFFER_NOT_YOURS') || (error.message ?? '').includes('CARD_NOT_THIS_CONVERSATION')) {
-      return { ok: false, message: 'Only your own shop’s offers can be dropped here.' };
+      return { ok: false, message: (await mayChangeThisClient(supabase, t.event_id, t.vendor_profile_id)) ? 'Only your own shop’s offers can be dropped here.' : CLIENT_IS_NOT_YOURS };
     }
     return { ok: false, message: 'Couldn’t drop that. Try again.' };
   }

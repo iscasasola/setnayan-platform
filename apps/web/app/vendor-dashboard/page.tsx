@@ -149,7 +149,7 @@ function todayLabel(): string {
  * and the couple told. Four outcomes, each said plainly.
  */
 const DEPOSIT_ANSWER_NOTICE: Record<string, string> = {
-  ok: 'We told them it never reached you. Their record of paying is cleared, so they can send it again with the right receipt.',
+  ok: 'We told them it never reached you. Their record stays, marked as not received, and they can send it again.',
   already: 'That was already answered — nothing changed.',
   already_confirmed:
     'You had already confirmed this payment, so it can no longer be marked as never received. Open the customer if that needs sorting out.',
@@ -483,6 +483,7 @@ export default async function VendorOverviewPage({
     // The event that is today is a row; it opens the live console.
     events: upcoming,
     eventsUnread: data.bookingsComplete === false,
+    newAsks: data.newAsks ?? 0,
     health: todayHealthRows({ fair: fair?.items ?? null, couplePhotosWaiting: couplePhotos, noCover: v2r?.noCover ?? null }),
     healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos couples shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
     setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn }) : null,

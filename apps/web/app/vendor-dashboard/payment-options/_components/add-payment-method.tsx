@@ -29,6 +29,7 @@ import Link from 'next/link';
 import { Plus, Landmark, QrCode, Link2, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { routes } from '@/lib/routes';
+import { PaySecondStep, type SecondStep } from './pay-second-step';
 import {
   PAYMENT_PROVIDERS,
   accountNumberProblem,
@@ -48,6 +49,10 @@ type Props = {
   linkAsks: boolean;
   /** Mounted in Customers ⚙ — the save comes back there, sheet open (`return_to=customers`). */
   returnTo?: { to: 'customers'; seg: string } | null;
+  /** This sign-in still owes its code: said here, before the form, with the door that comes back to it. */
+  secondStep?: SecondStep | null;
+  /** Back from the code (`?addpay=1`): the form is open again. */
+  startOpen?: boolean;
 };
 
 const TYPE_TILES: ReadonlyArray<{
@@ -61,8 +66,8 @@ const TYPE_TILES: ReadonlyArray<{
   { key: 'link', label: 'Payment link', hint: 'Maya, PayPal, Stripe…', icon: Link2 },
 ];
 
-export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null }: Props) {
-  const [open, setOpen] = useState(false);
+export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null, secondStep = null, startOpen = false }: Props) {
+  const [open, setOpen] = useState(startOpen);
   const [type, setType] = useState<PaymentMethodType>('bank');
   const [linkDraft, setLinkDraft] = useState('');
   const [provider, setProvider] = useState<string>('BDO');
@@ -74,6 +79,8 @@ export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null }:
       <ActionButton tone="brand" icon={Plus} label="Add a payment option" onClick={() => setOpen(true)} />
     );
   }
+
+  if (secondStep) return <PaySecondStep {...secondStep} onNotNow={() => setOpen(false)} />;
 
   // Live link classification — only meaningful for Pro vendors on the link tile.
   const cls = type === 'link' && linkDraft.trim().length > 0 ? classifyPaymentLink(linkDraft) : null;

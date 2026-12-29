@@ -333,7 +333,8 @@ export function ShiftSheet({
   const top = useMemo(
     () =>
       moments
-        .filter((m) => m.parent_block_id === null && !m.staged)
+        // ⏰ A chapter with no time yet cannot run late: never offered as 12:00 AM, never the one it counts from.
+        .filter((m) => m.parent_block_id === null && !m.staged && m.time_tba !== true)
         .sort((a, b) => (a.start_at < b.start_at ? -1 : a.start_at > b.start_at ? 1 : 0)),
     [moments],
   );
@@ -349,7 +350,7 @@ export function ShiftSheet({
   const wasOpen = useRef(false);
   useEffect(() => {
     if (open && !wasOpen.current) {
-      setFrom(fromId ?? top[0]?.block_id ?? '');
+      setFrom((top.some((m) => m.block_id === fromId) ? fromId : null) ?? top[0]?.block_id ?? '');
       setTo('');
       setDelta(30);
       setError(null);

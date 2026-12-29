@@ -191,7 +191,8 @@ test('🔑 8 · the list ranks through the shared resolver, not its own', () => 
     !/completion_status\s*===\s*'(confirmed|auto_confirmed)'/.test(builder),
     'the list inlines the completion predicate again',
   );
-  assertNamesNoRung(builder, 'supplier');
+  // The one 'booked' it writes names the shop's days it reads (`readShopDays`), not a rung.
+  assertNamesNoRung(builder.replace("readShopDays(supabase, 'booked',", 'readShopDays('), 'supplier');
 });
 
 const ALL_STAGES: ThreadStage[] = ['inquiry', 'quoted', 'booked', 'completed', 'cancelled'];

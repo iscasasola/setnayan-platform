@@ -824,11 +824,14 @@ export function DateChangeBody({
   card,
   answerDateChange,
   returnTo,
+  decides = null,
 }: {
   card: Extract<WhatsNewCard, { kind: 'date_change' }>;
   answerDateChange: (formData: FormData) => void | Promise<void>;
   /** The client card path when answered on Details — the answer lands back there (`dayAnswerBack`). Absent → Today. */
   returnTo?: string;
+  /** Who releases a booking, when the reader may not: they still say yes to the new date. Null = the reader may. */
+  decides?: string | null;
 }) {
   // The short words the Next card says ("Move to Sun 25 Oct") — one way to say the date on one screen.
   const to = dateChangeShort(card.proposedDate, card.proposedPrecision);
@@ -859,18 +862,24 @@ export function DateChangeBody({
           <input type="hidden" name="answer" value="moved" />
           <SupplierSubmit tone="brand" main icon={<CalendarClock {...ico} />} label={`Move to ${to}`} pendingLabel="Saving…" />
         </NotThroughForm>
+        {decides ? null : (
         <NotThroughForm action={answerDateChange}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
           <input type="hidden" name="answer" value="unlocked" />
           <SupplierSubmit tone="neutral" icon={<LogOut {...ico} />} label="Unlock my service" pendingLabel="Releasing…" />
         </NotThroughForm>
+        )}
       </div>
       <div className="mt-2 text-[13px] text-ink/70">
+        {decides ? (
+          `Can’t do the new date? Ask ${decides} to answer.`
+        ) : (
         <InfoTip label="What unlocking does" align="start">
           Unlocking releases this booking. Any payment is settled by the cancellation terms on the booking — Setnayan
           never decides a refund.
         </InfoTip>
+        )}
       </div>
     </>
   );
@@ -1146,8 +1155,8 @@ export function LockBody({
         </NotThroughForm>
         <div className="mb-2 mt-2 text-[13px] text-ink/70">
           <InfoTip label="What this does" align="start">
-            Their record of paying is cleared so they can send it again with the right receipt. It does not cancel the
-            booking, and nothing about your date changes.
+            Their record stays, marked as not received, and they can send it again. It does not cancel the booking, and
+            nothing about your date changes.
           </InfoTip>
         </div>
       </Fold>

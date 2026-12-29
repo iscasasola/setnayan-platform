@@ -264,7 +264,7 @@ function AmountToPay({
           <div className="space-y-1">
             <p className="text-[15px] font-semibold text-ink">{firstLabel}</p>
             <label htmlFor="deposit_php" className="block text-[13px] font-medium text-[color:var(--m-slate-2)]">
-              Amount to pay (₱)
+              Amount you paid (₱)
             </label>
             <input
               id="deposit_php"
@@ -708,7 +708,7 @@ function LaterInstallment({
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
           <div className="space-y-1">
             <label htmlFor="later_amount_php" className="block text-[13px] font-medium text-[color:var(--m-slate-2)]">
-              Amount to pay (₱)
+              Amount you paid (₱)
             </label>
             <input
               id="later_amount_php"

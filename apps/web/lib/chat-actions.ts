@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchThreadById } from './chat';
+import { mayChangeClient } from './vendor-role';
 import { refuseLimitedHelper } from './host-gate';
 import { sendChatMessageCore } from './chat-send';
 import { isChatRuleRefusal, type ChatRuleRefusal } from './chat-send-refusals';
@@ -177,13 +178,8 @@ async function loadVendorThreadForActor(threadId: string) {
   const thread = await fetchThreadById(supabase, threadId);
   if (!thread) throw new Error('Thread not found');
 
-  const { data: vendor } = await supabase
-    .from('vendor_profiles')
-    .select('vendor_profile_id')
-    .eq('vendor_profile_id', thread.vendor_profile_id)
-    .eq('user_id', user.id)
-    .maybeSingle();
-  if (!vendor) throw new Error('Only the supplier can respond to this inquiry');
+  // The shop's owner, a Shop Manager, or the Account Manager who has this client.
+  if (!(await mayChangeClient(supabase, user.id, thread.vendor_profile_id, thread.event_id))) throw new Error('Only the supplier can respond to this inquiry');
 
   return { supabase, thread };
 }

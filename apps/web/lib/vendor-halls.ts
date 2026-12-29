@@ -25,7 +25,11 @@ export type HallBlock = {
   repeat?: RepeatRule | null;
   repeatUntil?: string | null;
   dayPart?: DayPart | null;
+  /** The shop's own hold of the day (`holdsAsClosures`), not a day off. */
+  held?: boolean;
 };
+/** Why a hall is taken: its bookings filled it, the shop holds the day, or it is closed. */
+export type TakenBy = 'booked' | 'held' | 'not available';
 export type HallCard = { serviceId: string; name: string; poolIds: string[] };
 
 /** "150 seated · 250 standing" · "150 seated" · '' — a hall's guests in words. */
@@ -39,7 +43,7 @@ export function hallsOnDay(
   halls: readonly Hall[],
   bookings: readonly HallBooking[],
   blocks: readonly HallBlock[],
-): { hall: Hall; used: HallBooking[]; closedBy: string | null; taken: boolean }[] {
+): { hall: Hall; used: HallBooking[]; closedBy: string | null; taken: boolean; takenBy: TakenBy | null }[] {
   return halls.map((hall) => {
     const used: HallBooking[] = bookings.filter((b) => b.poolId === hall.poolId);
     for (const b of blocks) {
@@ -51,7 +55,9 @@ export function hallsOnDay(
       (b) => (b.source === 'manual' || b.source === 'synced_calendar') && (b.poolId === null || b.poolId === hall.poolId) && blockClosesDay(b, day),
     );
     const closedBy = closure ? (closure.label?.trim() && closure.label.trim() !== 'Unavailable' ? closure.label.trim() : 'Not available') : null;
-    return { hall, used, closedBy, taken: closedBy !== null || used.length >= Math.max(1, hall.capacity) };
+    const full = used.length >= Math.max(1, hall.capacity);
+    const takenBy: TakenBy | null = full ? 'booked' : closure?.held ? 'held' : closure ? 'not available' : null;
+    return { hall, used, closedBy, taken: takenBy !== null, takenBy };
   });
 }
 
@@ -59,26 +65,36 @@ export function hallsOnDay(
 export function holdsAsClosures(holds: readonly { poolId: string | null; stateDate: string; dayState: string }[]): HallBlock[] {
   return holds
     .filter((h) => h.dayState === 'locked')
-    .map((h) => ({ poolId: h.poolId, source: 'manual', startDate: h.stateDate, endDate: h.stateDate, label: 'Held by you' }));
+    .map((h) => ({ poolId: h.poolId, source: 'manual', startDate: h.stateDate, endDate: h.stateDate, label: 'Held by you', held: true }));
 }
 
 const andList = (a: string[]) => (a.length <= 1 ? (a[0] ?? '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 
-/** The day's answer for a venue: "All halls free" · "Hall B · Hall C free · Hall A booked" · "All halls taken". */
+/** "Hall A booked", "Hall A and Hall B held", with the word between a name and its reason when it is a sentence ("is"). */
+function takenWords(taken: readonly { hall: Hall; takenBy: TakenBy | null }[], sentence = false): string {
+  return (['booked', 'held', 'not available'] as const)
+    .map((why) => ({ why, names: taken.filter((s) => s.takenBy === why).map((s) => s.hall.name) }))
+    .filter((g) => g.names.length > 0)
+    .map((g) => (sentence ? `${andList(g.names)} ${g.names.length === 1 ? 'is' : 'are'} ${g.why}` : `${andList(g.names)} ${g.why}`))
+    .join(sentence ? ', ' : ' · ');
+}
+
+/** The day's answer for a venue: "All halls free" · "Hall B · Hall C free · Hall A booked" · "All halls taken". A held
+ *  hall is said as held, a closed one as not available: only a booking is "booked". */
 export function hallsAnswer(state: ReturnType<typeof hallsOnDay>): { tone: 'ok' | 'bad'; word: string; line: string } | null {
   if (state.length === 0) return null;
   const free = state.filter((s) => !s.taken).map((s) => s.hall.name);
-  const taken = state.filter((s) => s.taken).map((s) => s.hall.name);
+  const taken = state.filter((s) => s.taken);
   if (taken.length === 0) return { tone: 'ok', word: 'All halls free', line: 'nothing on this day' };
-  if (free.length === 0) return { tone: 'bad', word: 'All halls taken', line: `${andList(taken)} booked` };
-  return { tone: 'ok', word: `${free.join(' · ')} free`, line: `${taken.join(' · ')} booked` };
+  if (free.length === 0) return { tone: 'bad', word: 'All halls taken', line: takenWords(taken) };
+  return { tone: 'ok', word: `${free.join(' · ')} free`, line: takenWords(taken) };
 }
 
 /** A joined card on the day: free, or which of its halls is taken ("Hall A is booked that day"). */
 export function joinedCardOnDay(card: HallCard, state: ReturnType<typeof hallsOnDay>, halls: readonly Hall[]): { free: boolean; line: string } {
   const mine = state.filter((s) => card.poolIds.includes(s.hall.poolId));
-  const taken = mine.filter((s) => s.taken).map((s) => s.hall.name);
-  if (taken.length > 0) return { free: false, line: `${andList(taken)} ${taken.length === 1 ? 'is' : 'are'} booked that day` };
+  const taken = mine.filter((s) => s.taken);
+  if (taken.length > 0) return { free: false, line: `${takenWords(taken, true)} that day` };
   const names = halls.filter((h) => card.poolIds.includes(h.poolId)).map((h) => h.name);
   const seated = halls.filter((h) => card.poolIds.includes(h.poolId)).reduce((n, h) => n + (h.seated ?? 0), 0);
   return { free: true, line: [seated > 0 ? `${seated} seated` : '', names.join(' + ')].filter(Boolean).join(' · ') };
@@ -88,7 +104,7 @@ export function joinedCardOnDay(card: HallCard, state: ReturnType<typeof hallsOn
 export function hallsPickLine(picked: readonly string[], state: ReturnType<typeof hallsOnDay>): { tone: 'ok' | 'bad'; text: string } | null {
   if (picked.length === 0) return null;
   const mine = state.filter((s) => picked.includes(s.hall.poolId));
-  const taken = mine.filter((s) => s.taken).map((s) => s.hall.name);
-  if (taken.length > 0) return { tone: 'bad', text: `${andList(taken)} ${taken.length === 1 ? 'is' : 'are'} booked that day` };
+  const taken = mine.filter((s) => s.taken);
+  if (taken.length > 0) return { tone: 'bad', text: `${takenWords(taken, true)} that day` };
   return { tone: 'ok', text: `${mine.map((s) => s.hall.name).join(' + ')} free that day` };
 }

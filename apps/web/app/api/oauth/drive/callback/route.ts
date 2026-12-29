@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest, after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { mayOnProfile } from '@/lib/vendor-role';
 import { runDriveCopyBatch } from '@/lib/drive-copy';
 import {
   bootstrapPapicDriveFolders,
@@ -7,6 +8,8 @@ import {
   fetchDriveUserInfo,
   getDriveOAuthConfig,
 } from '@/lib/papic-drive';
+import { backToTheApp } from '@/lib/oauth-app-return';
+import { cameBackAs, hostsThisEvent, wayBackTo } from '@/lib/oauth-way-back.server';
 import { sealToken } from '@/lib/oauth-token-vault';
 import {
   DRIVE_COPY_START_PARAM,
@@ -64,10 +67,14 @@ function redirectWithError(
     : new URL('/dashboard', origin);
   // Papic page reads ?drive_error=; the Photo Delivery panel reads ?error=.
   target.searchParams.set(returnTo === 'photo-delivery' ? 'error' : 'drive_error', reason);
-  return NextResponse.redirect(target);
+  return wayBackTo(target, reason);
 }
 
 export async function GET(req: NextRequest) {
+  // Started in the phone app, answered in the phone's browser: on to the app first, with nothing read or spent here.
+  const toApp = backToTheApp(req);
+  if (toApp) return toApp;
+
   const url = req.nextUrl;
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
@@ -143,6 +150,11 @@ export async function GET(req: NextRequest) {
   if (ageMin > STATE_TTL_MIN) {
     return redirectWithError(url, eventId, 'state_expired', returnTo);
   }
+
+  // The way back asks again, before Google's code is used: the person who set out, and still a host of this event.
+  const back = await cameBackAs(stateRow.initiated_by as string | null);
+  if (!back.ok) return redirectWithError(url, eventId, back.reason, returnTo);
+  if (!(await hostsThisEvent(back.supabase, back.userId, eventId))) return redirectWithError(url, eventId, 'not_a_host', returnTo);
 
   // 2. Config sanity-check (should never fail if /start succeeded, but
   //    defend against rotation between start + callback).
@@ -306,7 +318,7 @@ export async function GET(req: NextRequest) {
 /** Back to the supplier's row (the start's cookie, re-checked), with one query parameter. The cookie is spent. */
 function shopRedirect(req: NextRequest, eventId: string, key: string, value: string): NextResponse {
   const back = shopDriveBackPath(req.cookies.get(SHOP_DRIVE_BACK_COOKIE)?.value, eventId);
-  const res = NextResponse.redirect(new URL(withParam(back, key, value), req.nextUrl));
+  const res = wayBackTo(new URL(withParam(back, key, value), req.nextUrl), key === 'drive_error' ? value : null);
   res.cookies.set(SHOP_DRIVE_BACK_COOKIE, '', { path: '/api/oauth/drive', maxAge: 0 });
   return res;
 }
@@ -323,6 +335,12 @@ async function connectShopDrive(
   ctx: { code: string; eventId: string; shopId: string; userId: string | null },
 ): Promise<NextResponse> {
   const fail = (reason: string) => shopRedirect(req, ctx.eventId, 'drive_error', reason);
+  // The way back asks again, before Google's code is used and before anything is stored: the person signed in here is
+  // the one who started it, and they still look after this shop's Drive.
+  const back = await cameBackAs(ctx.userId);
+  if (!back.ok) return fail(back.reason);
+  if (!(await mayOnProfile(back.supabase, back.userId, ctx.shopId, 'all_clients'))) return fail('not_yours');
+
   const config = await getDriveOAuthConfig();
   if (!config.ready) return fail('not_configured');
 

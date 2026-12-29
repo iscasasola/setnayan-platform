@@ -23,7 +23,7 @@
  */
 
 import { formatPhp } from '@/lib/php';
-import { MANAGER_ADDS_THE_GIFT } from '@/lib/agree-gifts';
+import { askToAddTheGift } from '@/lib/agree-gifts';
 import { BOOKINGS_CLOSED_SUPPLIER_MESSAGE } from './bookings-open';
 import { HOLD_WORDS } from './service-plan-hold';
 import { payPath } from './pay-path';
@@ -86,9 +86,9 @@ export type LockAnswerContext = {
 };
 
 /** The answer as somebody who may not buy for the shop reads it: the same refusal, and who can add the gift. */
-export function lockAnswerFor(notice: LockAnswerNotice | null, mayBuy: boolean): LockAnswerNotice | null {
+export function lockAnswerFor(notice: LockAnswerNotice | null, mayBuy: boolean, buyers?: string): LockAnswerNotice | null {
   if (mayBuy || !notice?.door?.href.startsWith('/vendor-dashboard/shop/promote')) return notice;
-  return { ...notice, text: `${notice.text} ${MANAGER_ADDS_THE_GIFT}`, door: undefined };
+  return { ...notice, text: `${notice.text} ${askToAddTheGift(buyers)}`, door: undefined };
 }
 
 /** The store door the action sent back (`&gift_buy=`), only if it is the store's own address. */
@@ -298,6 +298,11 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   gift_refused: () => ({
     tone: 'refused',
     text: 'The gift you picked can’t go on this booking — pick another and agree again. Nothing was booked yet.',
+  }),
+  // The person who pressed does not have this client (`mayChangeClient`) — said by the app before anything is written.
+  not_your_client: () => ({
+    tone: 'refused',
+    text: 'This client isn’t given to you, so nothing was booked. The Account Manager who has them, or a Shop Manager, can say yes.',
   }),
   error: () => ({
     tone: 'refused',

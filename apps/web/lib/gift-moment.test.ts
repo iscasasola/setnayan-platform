@@ -186,3 +186,21 @@ test('5 · the piece: lazy, tokens only, 44 px, "supplier"', () => {
     assert.doesNotMatch(strip(readFileSync(join(HERE, f), 'utf8')), /\bvendor\b/i, `${f} says "vendor"`);
   }
 });
+
+test('a gift that plays by itself waits until nothing else is open', () => {
+  // Whole-event walk, 30 Dec 2026: a shop's gift dropped over Event settings as the couple was changing who has access.
+  const host = readFileSync(join(HERE, 'gift-moments.tsx'), 'utf8');
+  assert.match(host, /const busy = useAnyModalOpen\(\);/);
+  assert.match(host, /if \(!arrived \|\| busy \|\| showing \|\| queueIndex >= queue\.length\) return;/);
+  assert.match(host, /\[arrived, busy, showing, queue,/, 'and is asked again when the sheet closes');
+  // The hook hears every open and every close, or a waiting gift would never show.
+  const modal = readFileSync(join(process.cwd(), 'lib/use-modal-a11y.ts'), 'utf8');
+  assert.match(modal, /modalStack\.push\(id\);\s*modalsChanged\(\);/);
+  assert.match(modal, /modalStack\.splice\(idx, 1\);\s*modalsChanged\(\);/);
+});
+
+test('a wrapped gift takes Escape: its keyboard and page lock start once it is drawn', () => {
+  const popup = stripComments(readFileSync(join(HERE, 'gift-moment.tsx'), 'utf8'));
+  assert.match(popup, /if \(!mounted\) return null;/);
+  assert.match(popup, /useModalA11y\(\{ open: mounted, onClose: onLater, containerRef: dialogRef,/);
+});

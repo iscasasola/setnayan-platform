@@ -5,6 +5,8 @@ import {
   fetchTiktokUserInfo,
   getTiktokOAuthConfig,
 } from '@/lib/patiktok-tiktok';
+import { backToTheApp } from '@/lib/oauth-app-return';
+import { cameBackAs, hostsThisEvent, wayBackTo } from '@/lib/oauth-way-back.server';
 import { sealToken } from '@/lib/oauth-token-vault';
 import { patiktokActionAllowed } from '@/lib/patiktok-access';
 import { patiktokSaveUnlocked } from '@/lib/patiktok-save-gate';
@@ -34,10 +36,14 @@ function redirectWithError(
     ? new URL(`/dashboard/${eventId}/studio/patiktok`, origin)
     : new URL('/dashboard', origin);
   target.searchParams.set('tiktok_error', reason);
-  return NextResponse.redirect(target);
+  return wayBackTo(target, reason);
 }
 
 export async function GET(req: NextRequest) {
+  // Started in the phone app, answered in the phone's browser: on to the app first, with nothing read or spent here.
+  const toApp = backToTheApp(req);
+  if (toApp) return toApp;
+
   const url = req.nextUrl;
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
@@ -69,6 +75,11 @@ export async function GET(req: NextRequest) {
   if (ageMin > STATE_TTL_MIN) {
     return redirectWithError(url, eventId, 'state_expired');
   }
+
+  // The way back asks again, before the code is used: the person who set out, and still a host of this event.
+  const back = await cameBackAs(initiatedBy);
+  if (!back.ok) return redirectWithError(url, eventId, back.reason);
+  if (!(await hostsThisEvent(back.supabase, back.userId, eventId))) return redirectWithError(url, eventId, 'not_a_host');
 
   // 💎 PAY TO SHARE — the start route already refused an unpaid event; this is
   // the backstop for a state token minted before a refund, so no credential is

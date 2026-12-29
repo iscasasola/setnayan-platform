@@ -1,6 +1,7 @@
 import { Clock, Lock } from 'lucide-react';
 import { ReadFailedNote } from '../../../_components/set-two/read-failed';
 import { InfoTip } from '@/app/_components/info-tip';
+import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { MAX_PER_TYPE } from '@/lib/editorial-vendor-media';
 import { PartNote } from '@/app/vendor-dashboard/_components/set-two/parts';
 import { TheirEventPart } from '@/app/vendor-dashboard/_components/set-two/their-event-line';
@@ -12,6 +13,8 @@ export type EditorialEligibilityView =
   | { kind: 'open'; existing: ExistingMedia[]; existingUnread: boolean; until?: string | null }
   /** The 30 days have passed: nothing new goes in; what is in stays, and the shop may still remove its own. */
   | { kind: 'closed'; existing: ExistingMedia[]; existingUnread: boolean; words: string }
+  /** A seat that may not work this event's day: what the shop added, and who can change it. */
+  | { kind: 'look'; existing: ExistingMedia[]; existingUnread: boolean }
   | { kind: 'almost'; disputed: boolean; opens?: string | null }
   | { kind: 'not-recommended' }
   /** 🧾 A6-54: the eligibility read was refused — said, never "Not available for this event yet". */
@@ -50,7 +53,7 @@ export function EditorialMediaBody({
         </InfoTip>
       }
       intro={
-        view.kind === 'closed' ? undefined : (
+        view.kind === 'closed' || view.kind === 'look' ? undefined : (
           <>
             <p>
               Add a few of your favourite shots from {who} — up to <strong>{MAX_PER_TYPE} photos</strong> and{' '}
@@ -67,9 +70,10 @@ export function EditorialMediaBody({
           {view.existing.length > 0 ? 'What you added stays. You can still remove your own.' : 'You can add for 30 days after the event.'}
         </PartNote>
       ) : null}
-      {view.kind === 'open' || view.kind === 'closed' ? (
+      {view.kind === 'look' ? <PartNote icon={Lock}>{DAY_IS_NOT_YOURS}</PartNote> : null}
+      {view.kind === 'open' || view.kind === 'closed' || view.kind === 'look' ? (
         <EditorialMediaStudio
-          closed={view.kind === 'closed'}
+          closed={view.kind !== 'open'}
           eventId={eventId}
           vendorProfileId={vendorProfileId}
           existing={view.existing}

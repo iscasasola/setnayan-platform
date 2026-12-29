@@ -34,6 +34,7 @@ async function panel(heldService: string | null): Promise<string> {
       agreeLock: noop,
       declineLock: noop,
       heldService,
+      mayAnswer: true,
       now: new Date('2026-10-12T04:00:00Z'),
     }),
   );

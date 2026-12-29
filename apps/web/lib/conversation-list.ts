@@ -1,3 +1,4 @@
+import { readShopDays } from './shop-days-read';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isHostsSideLine } from '@/lib/chat-bubble-owner';
@@ -408,12 +409,8 @@ export async function buildVendorConversationRows({
         .eq('vendor_profile_id', vendorProfileId)
         .in('event_id', eventIds)
         .in('status', ['sent', 'viewed']),
-      supabase
-        .from('vendor_schedule_pool_bookings')
-        .select('event_id')
-        .eq('vendor_profile_id', vendorProfileId)
-        .in('event_id', eventIds)
-        .is('released_at', null),
+      // Everybody on the shop's team reads its booked days; the table itself answers the owner alone.
+      readShopDays(supabase, 'booked', vendorProfileId, 'event_id', (q) => q.in('event_id', eventIds)),
       adminClient
         .from('event_vendors')
         .select('event_id, completion_status, customer_confirmed_received_at, status')

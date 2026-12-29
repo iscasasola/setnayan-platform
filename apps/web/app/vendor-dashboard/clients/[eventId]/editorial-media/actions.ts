@@ -20,6 +20,8 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { dayReach } from '@/lib/vendor-role';
+import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { screenEditorialVendorMedia } from '@/lib/nsfw-screen';
 import { storyAddsRefusal } from '@/lib/story-photo-adds';
@@ -51,6 +53,8 @@ export async function submitVendorEditorialMedia(
   if (!user) return { ok: false, error: 'Please sign in.' };
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
+  // The rows are written with the server's rights: who may work this event's day is asked before anything else.
+  if (!(await dayReach(supabase, user.id, profile.vendor_profile_id, eventId))) return { ok: false, error: DAY_IS_NOT_YOURS };
   // The booking fee unlocks the event (owner, 2026-09-20 · items 5 + 6: the portfolio and the story).
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
@@ -157,19 +161,27 @@ export async function deleteVendorEditorialMedia(
   if (!user) return { ok: false, error: 'Please sign in.' };
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
+  const reach = await dayReach(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (!reach) return { ok: false, error: DAY_IS_NOT_YOURS };
   // The booking fee unlocks the event (owner, 2026-09-20 · items 5 + 6: the portfolio and the story).
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
 
   const admin = createAdminClient();
   // Scope the delete to THIS vendor's own row on THIS event — never another's.
-  const { error } = await admin
+  let gone = admin
     .from('editorial_vendor_media')
     .delete()
     .eq('media_id', mediaId)
     .eq('event_id', eventId)
     .eq('vendor_profile_id', profile.vendor_profile_id);
+  // Event Crew takes away only what they added; whoever may change the client, any of the shop's.
+  if (reach === 'day') gone = gone.eq('created_by', user.id);
+  const { data: removed, error } = await gone.select('media_id');
   if (error) return { ok: false, error: 'Could not remove that.' };
+  if (!removed || removed.length === 0) {
+    return { ok: false, error: reach === 'day' ? 'You can remove only what you added.' : 'That one is already gone.' };
+  }
   revalidatePath(`/vendor-dashboard/clients/${eventId}/editorial-media`);
   return { ok: true };
 }

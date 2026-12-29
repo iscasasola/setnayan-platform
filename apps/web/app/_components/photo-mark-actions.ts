@@ -24,6 +24,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveActiveShopId } from '@/lib/active-shop';
+import { resolveVendorStandingForProfile } from '@/lib/vendor-role';
+import { dutyMay } from '@/lib/vendor-duties';
 import type { MarkSpec } from '@/lib/photo-mark-geometry';
 import { parseStoredAsset } from '@/lib/uploads';
 import { shopLogoBytes, shopMarkFacts, vendorIdOfMediaKey } from '@/lib/supplier-mark-spec.server';
@@ -44,7 +46,10 @@ async function ownShopFor(pathPrefix: string): Promise<{ vendorProfileId: string
   } = await supabase.auth.getUser();
   if (!user) return null;
   const active = await resolveActiveShopId(supabase, user.id);
-  return active === vendorProfileId ? { vendorProfileId } : null;
+  if (active !== vendorProfileId) return null;
+  // Whoever adds the shop's photos: the shop page's, or an event day's. A Helper changes nothing.
+  const duty = (await resolveVendorStandingForProfile(supabase, user.id, vendorProfileId))?.duty ?? null;
+  return dutyMay(duty, 'shop_page') || dutyMay(duty, 'event_day') ? { vendorProfileId } : null;
 }
 
 async function getPhotoMark(kind: 'supplier' | 'setnayan', pathPrefix: string): Promise<PhotoMarkAnswer> {

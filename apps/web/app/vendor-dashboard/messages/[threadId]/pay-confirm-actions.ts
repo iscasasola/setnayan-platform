@@ -24,6 +24,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayOnProfile } from '@/lib/vendor-role';
 import { fetchThreadById } from '@/lib/chat';
 import { lockAnswerReturnTo } from '@/lib/lock-answer-notice';
 import { parseClientRef, lockedQrProofPolicy } from '@/lib/r2-client-ref';
@@ -57,6 +58,7 @@ function redrawToday(raw: FormDataEntryValue | null): void {
 }
 /** An answer that did not go through is said under the button that was pressed (`NotThroughForm`), never silent. */
 type PaymentAnswer = { status: 'error'; message: string } | void;
+const ANSWER_IS_THE_OWNERS: PaymentAnswer = { status: 'error', message: 'Nothing was saved. The shop’s owner says a payment arrived. Ask them.' };
 const ANSWER_NOT_SAVED: PaymentAnswer = { status: 'error', message: 'Your answer was not saved. Try again.' };
 
 /**
@@ -108,6 +110,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<PaymentA
   });
   if (error) {
     console.error('[pay-confirm] confirm_vendor_payment failed:', error.message);
+    if (error.code === '42501') return ANSWER_IS_THE_OWNERS;
     return ANSWER_NOT_SAVED;
   }
 
@@ -287,6 +290,9 @@ export async function clearVendorPaymentPlan(formData: FormData): Promise<void> 
   if (!user) return;
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return;
+  // The first write below runs with the server's rights, so the person's role is asked before it: the plan is a money
+  // setting of the shop, for its owner and its Shop Managers.
+  if (!(await mayOnProfile(supabase, user.id, profile.vendor_profile_id, 'money_settings'))) return;
 
   // Pre-resolve the booking for the ownership gate + the couple notify. The RPC
   // enforces ownership itself; mirroring it here avoids calling the RPC for a

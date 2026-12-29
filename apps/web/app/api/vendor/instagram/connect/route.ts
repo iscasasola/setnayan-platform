@@ -1,3 +1,4 @@
+import { stateFrom } from '@/lib/oauth-app-return';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
   }
 
   // --- CSRF: persist a single-use state nonce via the service role ---
-  const state = generateInstagramStateToken();
+  const state = stateFrom(req, generateInstagramStateToken());
   const admin = createAdminClient();
   const { error: stateError } = await admin.from('vendor_ig_oauth_state').insert({
     state_token: state,

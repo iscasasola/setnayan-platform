@@ -141,6 +141,9 @@ export function humanAuthError(raw: string | null | undefined): string | null {
   return isHumanReadable(s) ? s : GENERIC_SIGN_IN_ERROR;
 }
 
+/** `/login?error=` after Google, Instagram or TikTok sent somebody back who is signed out here (`lib/oauth-way-back.server.ts`). */
+export const SIGNED_OUT_ON_THE_WAY = 'signed_out_on_the_way';
+
 /**
  * Sentences OUR OWN code puts in `/login?error=` (sign-in actions, the auth
  * callbacks, the desktop helper, the account-deleted bounce). Matched EXACTLY —
@@ -149,6 +152,7 @@ export function humanAuthError(raw: string | null | undefined): string | null {
  */
 const OWN_LOGIN_ERRORS: ReadonlyMap<string, string> = new Map<string, string>([
   ['missing', 'Enter your email and password.'],
+  [SIGNED_OUT_ON_THE_WAY, 'You’re signed out here, so nothing is connected yet. Sign in, then press Connect again.'],
   ['Account deleted', 'This account has been deleted.'],
   [
     'That link is incomplete. Request a new one and open it directly from the email.',

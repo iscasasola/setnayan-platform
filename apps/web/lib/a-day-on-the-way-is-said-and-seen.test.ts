@@ -69,10 +69,16 @@ test('3 · Home says the month it knows and asks for the day; with no date at al
   assert.equal(countdownTile(month, { target: 'count' } as never).faces[0]!.big, 'July 2027');
   assert.equal(countdownTile(month, { target: 'count' } as never).faces[0]!.action!.label, 'Pick the day');
   const days = eventTodayNumbers(month).find((x) => x.key === 'days')!;
-  assert.deepEqual([days.value, days.label, days.short], ['July 2027', 'pick the day', 'July 2027']);
+  assert.deepEqual([days.value, days.label, days.short], ['Jul 2027', 'pick the day', 'Jul 2027']);
+  assert.equal(days.words, 'July 2027', 'the wide line says it whole');
   const none = control(null, null);
   assert.equal(countdownTile(none, { target: 'count' } as never).faces[0]!.big, 'No date yet');
-  assert.equal(eventTodayNumbers(none).find((x) => x.key === 'days')!.value, 'No date yet');
+  assert.equal(eventTodayNumbers(none).find((x) => x.key === 'days')!.value, 'No date');
+  // A third of a 360 px phone: two months by name, more by their number.
+  const tile = (months: string[]) => { const x = eventTodayNumbers(control(null, 'year', months)).find((d) => d.key === 'days')!; return [x.value, x.label]; };
+  assert.deepEqual(tile(['2027-09-01']), ['Sep 2027', 'pick the day']);
+  assert.deepEqual(tile(['2027-02-01', '2027-04-01']), ['Feb or Apr', 'pick the day']);
+  assert.deepEqual(tile(['2027-02-01', '2027-04-01', '2027-05-01']), ['3 months', 'to pick from']);
   // "Some months" at sign-up keeps the months and no date at all.
   assert.equal(countdownTile(control(null, 'year', ['2027-07-01']), { target: 'count' } as never).faces[0]!.big, 'July 2027');
   assert.equal(countdownTile(control(null, 'year', ['2027-07-01', '2027-08-01']), { target: 'count' } as never).faces[0]!.big, 'Jul · Aug 2027');

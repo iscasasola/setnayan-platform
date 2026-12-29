@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deriveDayOfClock, formatDuration } from './vendor-dayof-countdown';
+import { deriveDayOfClock, floorClockWords, formatDuration } from './vendor-dayof-countdown';
 import type { RunOfShowBlock } from './run-of-show';
 
 const now = new Date('2026-07-16T10:00:00+08:00');
@@ -113,4 +113,30 @@ test('the launched console counts real minutes, not a timezone offset', () => {
   );
   assert.equal(clock.mode, 'program');
   if (clock.mode === 'program') assert.equal(clock.minutesToNext, 30);
+});
+
+// ── "Now" is a part somebody started (29 Dec 2026, found by the whole-event walk) ──
+const says = (...blocks: RunOfShowBlock[]) => {
+  const c = deriveDayOfClock(blocks, now);
+  assert.ok(c.mode === 'program');
+  return floorClockWords(c);
+};
+const ceremony = (run_state: RunOfShowBlock['run_state']) =>
+  block({ block_id: 'a', label: 'Ceremony', start_at: '2026-07-16T09:30:00+08:00', run_state });
+const dinner = (hour: string) => block({ block_id: 'b', label: 'Dinner', start_at: `2026-07-16T${hour}:00+08:00` });
+
+test('a part past its time that nobody started is "Due to start", never "Now"', () => {
+  assert.deepEqual(says(ceremony('upcoming'), dinner('11:00')), { lead: 'Due to start', label: 'Ceremony', next: null });
+  assert.equal(says(block({ label: 'Ceremony' }))?.lead, 'Due to start', 'on the very minute too');
+});
+
+test('a started part is "Now", with what comes after it', () => {
+  assert.deepEqual(says(ceremony('live'), dinner('10:45')), { lead: 'Now', label: 'Ceremony', next: 'Next: Dinner, in 45m' });
+  assert.deepEqual(says(ceremony('live'), dinner('09:50')), { lead: 'Now', label: 'Ceremony', next: 'Next: Dinner, due to start' });
+  assert.deepEqual(says(ceremony('live')), { lead: 'Now', label: 'Ceremony', next: null }, 'the last part');
+});
+
+test('before its time a part counts down, and with nothing left there is nothing to lead with', () => {
+  assert.deepEqual(says(ceremony('done'), dinner('10:45')), { lead: 'in 45m', label: 'Dinner', next: null });
+  assert.equal(says(ceremony('done')), null);
 });

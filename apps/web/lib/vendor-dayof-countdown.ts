@@ -25,6 +25,8 @@ import { DEFAULT_EVENT_TZ } from '@/lib/schedule';
 export type DayOfClock =
   | {
       mode: 'program';
+      /** The part somebody has started, if any. Only a tap starts a part; its planned time does not. */
+      currentLabel: string | null;
       /** Minutes until the next upcoming block starts (null if none upcoming). */
       minutesToNext: number | null;
       /** Label of the next block, if any. */
@@ -93,6 +95,7 @@ export function deriveDayOfClock(
 
     return {
       mode: 'program',
+      currentLabel: ros.current?.label ?? null,
       minutesToNext,
       nextLabel: ros.next?.label ?? null,
       hoursLeftInProgram,
@@ -104,6 +107,21 @@ export function deriveDayOfClock(
   const anchor = tbandAnchor ?? new Date(nowMs - 60 * 60 * 1000);
   const minutesElapsed = Math.max(0, Math.round((nowMs - anchor.getTime()) / 60000));
   return { mode: 'tband', minutesElapsed };
+}
+
+/**
+ * What the clock leads with. "Now" is a part somebody STARTED, as the couple's Schedule and the Hub's own run of show
+ * say it. Until 29 Dec 2026 it was any part whose planned time had come, so on a late day the supplier was told
+ * "Now · Ceremony" while the couple read "Not started yet". A part past its time and not started is "Due to start".
+ *
+ * `next` is the line under a running part. Null = nothing running and nothing ahead with a readable time.
+ */
+export function floorClockWords(clock: Extract<DayOfClock, { mode: 'program' }>): { lead: string; label: string; next: string | null } | null {
+  const { currentLabel, nextLabel, minutesToNext } = clock;
+  const ahead = nextLabel && minutesToNext != null ? (minutesToNext > 0 ? `in ${formatDuration(minutesToNext)}` : 'due to start') : null;
+  if (currentLabel) return { lead: 'Now', label: currentLabel, next: ahead ? `Next: ${nextLabel}, ${ahead}` : null };
+  if (!nextLabel || !ahead) return null;
+  return { lead: ahead === 'due to start' ? 'Due to start' : ahead, label: nextLabel, next: null };
 }
 
 /**

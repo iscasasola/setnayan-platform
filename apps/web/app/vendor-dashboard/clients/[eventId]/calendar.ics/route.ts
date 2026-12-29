@@ -79,7 +79,8 @@ export async function GET(req: Request, { params }: Params) {
   // `time_tba` travels so a Time-TBA chapter is written as an all-day item, never at 12:00 AM (lib/supplier-timeline-ics.ts).
   let blocks = (data ?? []) as (TimelineIcsBlock & { block_type: string })[];
 
-  if (new URL(req.url).searchParams.get('mine') === '1' && blocks.length > 0) {
+  if (new URL(req.url).searchParams.get('mine') === '1' || blocks.length === 0) {
+    // Also asked when nothing came back: a client given to somebody else is said, never "Not found".
     // Refused, the lens is skipped and the WHOLE timeline is written — more than "mine", never less (no item dropped).
     const { data: brief, error: briefError } = await supabase.rpc('get_vendor_event_brief', {
       p_event_id: eventId,

@@ -4,7 +4,7 @@
  * Owner, 28 Dec 2026: "test all different parts of an event, on how suppliers and clients interact to the dashboard
  * rather than just waiting for the date" · "exclusively for the purpose of being able to test all the features".
  *
- * Four people on four phones (375×812): the couple, a photographer, a coordinator and a guest. After each thing one of
+ * Five people on five phones (375×812): the couple, a photographer, a coordinator, a guest and one of Setnayan's team. After each thing one of
  * them does, the OTHER side's screen is opened to see it. Between chapters `day-jump.sql` moves the event: Planning →
  * Invitation → The Day → the morning after → a month after.
  *
@@ -65,8 +65,8 @@ test('one whole event, both sides', async ({ browser }) => {
   nameWalk({ file: 'whole-steps.json', prefix: 'whole-' });
 
   const walk = new Walk();
-  const contexts = await Promise.all([phone(browser), phone(browser), phone(browser), phone(browser)]);
-  const [couple, supplier, coordinator, guest] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page];
+  const contexts = await Promise.all([phone(browser), phone(browser), phone(browser), phone(browser), phone(browser)]);
+  const [couple, supplier, coordinator, guest, team] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page, Page];
 
   const event = `/dashboard/${E.eventId}`;
   const client = `/vendor-dashboard/clients/${E.eventId}`;
@@ -237,6 +237,69 @@ test('one whole event, both sides', async ({ browser }) => {
     check('their payment reads Confirmed');
   });
 
+  // ── D2 · A PLAN FROM SETNAYAN ───────────────────────────────────────────
+  // Order, then pay, then our team confirms the money, then the plan is on. The couple's receipt picture is not walked:
+  // the real file store is out of a rehearsal's reach, so the team records the money it saw arrive.
+  const PLAN = 'D2 · A plan from Setnayan';
+  const services = `${event}/studio/website-pro`;
+  let pack = '';
+  let order = '';
+  let reference = '';
+  let price = '';
+  const digits = (words: string | null) => (words ?? '').match(/₱\s*([\d,]+(?:\.\d+)?)/)?.[1]?.replace(/,/g, '').replace(/\.00$/, '') ?? '';
+  await walk.step(PLAN, 'The couple orders a plan', () => couple, async (check) => {
+    await open(couple, services);
+    await expect(couple.locator('[data-event-services-plan="free"]')).toBeAttached(LONG);
+    const row = couple.locator('[data-event-services-pack][data-state="buy"]:visible').first();
+    pack = (await row.getAttribute('data-event-services-pack')) ?? '';
+    await row.getByRole('button').first().click();
+    const cart = couple.locator('[data-event-services-cart]:visible').first();
+    await expect(cart).toContainText('one payment', LONG);
+    price = digits(await cart.textContent());
+    expect(price, 'the cart says a price').not.toBe('');
+    await cart.getByRole('button', { name: 'Pay', exact: true }).click();
+    await couple.waitForURL((u) => u.pathname.startsWith('/pay/'), LONG);
+    reference = decodeURIComponent(new URL(couple.url()).pathname.split('/')[2] ?? '');
+    const summary = couple.locator('[data-pay-summary]:visible').first();
+    await expect(summary).toBeVisible(LONG);
+    expect(digits(await summary.textContent()), 'the pay page asks for what the cart said').toBe(price);
+    check(`${pack}: the pay page asks for the same ₱${price} the cart showed`);
+  });
+  await walk.step(PLAN, 'Ordered is not paid: the plan is not on yet', () => couple, async (check) => {
+    order = lookUp(`SELECT order_id FROM public.orders WHERE reference_code = '${reference}'`);
+    await open(couple, `${event}/orders`);
+    const row = couple.locator(`a[href$="/orders/${order}"]:visible`).first();
+    await expect(row).toBeVisible(LONG);
+    await expect(row).not.toContainText('Paid');
+    check('it is in their orders, not marked paid');
+    await open(couple, services);
+    await expect(couple.locator('[data-event-services-plan="free"]')).toBeAttached(LONG);
+    check('the event is still on the free plan');
+  }, [PLAN]);
+  await walk.step(PLAN, 'Setnayan’s team records the money that arrived', () => team, async (check) => {
+    await signIn(team, E.accounts.team.email, '/admin/payments');
+    await open(team, `/admin/payments?q=${encodeURIComponent(reference)}`);
+    const form = team.locator('#record-payment-form:visible');
+    await form.locator('input[name="amount_php"]').fill(price);
+    await form.getByRole('button', { name: /Pick our account|Paid into/ }).first().click();
+    await team.locator('[data-pick-option="bdo"]:visible').first().click();
+    await form.locator('input[name="reference_number"]').fill(`WALK${run}`);
+    await button(team, 'Record and confirm').click();
+    await expect.poll(() => lookUp(`SELECT status FROM public.orders WHERE order_id = '${order}'`), LONG).toMatch(/^(paid|fulfilled)$/);
+    check('recorded and confirmed');
+  }, [PLAN]);
+  await walk.step(PLAN, 'The couple sees it paid, and the plan is on', () => couple, async (check) => {
+    await open(couple, `/pay/${encodeURIComponent(reference)}`);
+    await expect(couple.getByText('This one is settled').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the pay page says it is settled');
+    await open(couple, `${event}/orders`);
+    await expect(couple.locator(`a[href$="/orders/${order}"]:visible`).first()).toContainText(/Paid|Fulfilled/, LONG);
+    check('their order reads paid');
+    await open(couple, services);
+    await expect(couple.locator(`[data-event-services-plan="${pack}"]`)).toBeAttached(LONG);
+    check(`the event is on ${pack}`);
+  }, [PLAN]);
+
   // ── E · CHAT ────────────────────────────────────────────────────────────
   const CHAT = 'E · Chat';
   await walk.step(CHAT, 'The couple writes, the supplier reads and answers', () => supplier, async (check) => {
@@ -320,6 +383,73 @@ test('one whole event, both sides', async ({ browser }) => {
     check(`their count went ${before} → ${now}`);
   }, [BOOK]);
 
+  // ── G2 · THE GUEST LIST, A SEAT, A CONTRACT ─────────────────────────────
+  const LIST = 'G2 · Guest list and seats';
+  const late = { first: 'Marisol', last: `Walk${run}` };
+  let added = '';
+  await walk.step(LIST, 'The couple adds one more guest', () => couple, async (check) => {
+    await open(couple, `${event}/guests`);
+    // The phone's one box searches and adds: Enter on a name nobody has adds it.
+    const box = couple.getByLabel('Search guests or add').first();
+    await box.fill(`${late.first} ${late.last}`);
+    await box.press('Enter');
+    await expect
+      .poll(() => lookUp(`SELECT count(*) FROM public.guests WHERE event_id = '${E.eventId}' AND last_name = '${late.last}'`), LONG)
+      .toBe('1');
+    added = lookUp(`SELECT guest_id FROM public.guests WHERE event_id = '${E.eventId}' AND last_name = '${late.last}'`);
+    check('they are saved once');
+  });
+  await walk.step(LIST, 'The coordinator sees them on the list', () => coordinator, async (check) => {
+    await open(coordinator, `${event}/guests?q=${encodeURIComponent(late.last)}`);
+    await expect(coordinator.locator(`[data-guest-row][data-guest-id="${added}"]:visible`).first()).toContainText(late.first, LONG);
+    check(`${late.first} is on the coordinator’s list too`);
+  }, [LIST]);
+  await walk.step(LIST, 'A free chair is theirs at once, and the couple can open it', () => couple, async (check) => {
+    // Seating follows the list: with room at the one table, a new guest is seated as they are added.
+    await expect
+      .poll(() => lookUp(`SELECT t.table_label FROM public.event_seat_assignments a JOIN public.event_tables t USING (table_id) WHERE a.event_id = '${E.eventId}' AND a.guest_id = '${added}'`), LONG)
+      .toBe('Table 1');
+    await open(couple, `${event}/guests?q=${encodeURIComponent(late.last)}`);
+    const tag = couple.locator(`[data-guest-row][data-guest-id="${added}"]:visible [data-row-table-tag]`).first();
+    await expect(tag).toHaveText('Table 1', LONG);
+    check('their row says Table 1');
+    await tag.click();
+    await expect(couple.locator('[data-seat-bar]:visible').first()).toContainText('Table 1', LONG);
+    check('a tap on it opens the seat plan at Table 1');
+  }, [LIST]);
+  const PAPER = 'G3 · Contract';
+  const paper = `Whole event contract ${run}`;
+  let contract = '';
+  await walk.step(PAPER, 'The supplier shares a contract with the couple', () => supplier, async (check) => {
+    // The upload itself needs the real file store, which a rehearsal never reaches: the draft is put in by hand.
+    contract = lookUp(`INSERT INTO public.vendor_contracts (vendor_profile_id, event_id, uploaded_by_user_id, title, file_url, file_name, file_size_bytes)
+      SELECT p.vendor_profile_id, '${E.eventId}', p.user_id, '${paper}', 'r2://media/test-fixtures/contract.pdf', 'contract.pdf', 1024
+        FROM public.vendor_profiles p WHERE p.vendor_profile_id = '${SHOP.id}' RETURNING contract_id`).split(/\s/)[0]!;
+    await open(couple, `${event}/contracts`);
+    await expect(couple.getByText(paper)).toHaveCount(0);
+    check('the couple does not see the draft');
+    await open(supplier, `/vendor-dashboard/contracts/${contract}`);
+    await button(supplier, 'Make visible to couple').click();
+    await expect(supplier.getByText('The couple can see this contract in their dashboard.').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('shared');
+  }, [BOOK]);
+  await walk.step(PAPER, 'The couple opens the contract', () => couple, async (check) => {
+    await open(couple, `${event}/contracts`);
+    await couple.getByText(paper).filter({ visible: true }).first().click();
+    // It rises over the list as a sheet.
+    await expect(couple.getByText('This contract was uploaded by').filter({ visible: true }).first()).toContainText(SHOP.name, LONG);
+    check(`it says it is from ${SHOP.name}`);
+  }, [PAPER]);
+  await walk.step(PAPER, 'The supplier takes it back, and the couple is not shown it as live', () => supplier, async (check) => {
+    await open(supplier, `/vendor-dashboard/contracts/${contract}`);
+    await supplier.locator('[data-contract-cancel] summary:visible').first().click();
+    await button(supplier, 'Cancel contract').click();
+    await expect(supplier.getByText(/^Cancelled on/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await open(couple, `${event}/contracts/${contract}`);
+    await expect(couple.getByText(/cancelled by the supplier|not found/i).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the couple is told it was cancelled');
+  }, [PAPER]);
+
   // ── H · THE DAY ─────────────────────────────────────────────────────────
   const DAY = 'H · The Day';
   await walk.step(DAY, 'The coordinator checks the guest in at the door', () => coordinator, async (check) => {
@@ -368,10 +498,11 @@ test('one whole event, both sides', async ({ browser }) => {
   // "Now" is a part somebody started: the supplier's clock and the couple's Schedule say the same thing.
   const clock = () => supplier.locator('[data-floor-clock]:visible').first();
   await walk.step(LIVE, 'Before the ceremony is started, the supplier’s clock does not say "Now"', () => supplier, async (check) => {
-    // The ceremony was due half an hour ago, whatever the hour this runs (the schedule stores Manila's wall clock).
+    // The ceremony was due at least half an hour ago, whatever the hour this runs (the schedule stores Manila's wall
+    // clock) — and still the first part: after midnight its own 3 PM is already past, and "half an hour ago" is not.
     lookUp(`UPDATE public.event_schedule_blocks
-               SET start_at = date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' - interval '30 minutes',
-                   end_at = date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' + interval '30 minutes'
+               SET start_at = LEAST(start_at, date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' - interval '30 minutes'),
+                   end_at = LEAST(end_at, date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' + interval '30 minutes')
              WHERE event_id = '${E.eventId}' AND label = 'Whole event ceremony'`);
     await open(supplier, `/vendor-dashboard/on-the-day/live/${E.eventId}`);
     await expect(clock()).toHaveText(/^\s*Due to start\s*Whole event ceremony/, LONG);

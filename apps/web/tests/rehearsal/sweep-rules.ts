@@ -143,7 +143,14 @@ export const ERROR_SCREEN_HEADINGS = 'h1, h2, [data-error-boundary] h3';
  * those stubs make — they are counted and printed, never counted as a failure.
  * Anything not matched here IS a failure.
  */
-export type Noise = { id: string; why: string; console?: RegExp; url?: RegExp };
+export type Noise = {
+  id: string;
+  why: string;
+  console?: RegExp;
+  url?: RegExp;
+  /** An address whose plain "not found" is expected here. Any other answer from it (a 5xx) still fails. */
+  notFound?: RegExp;
+};
 
 export const NOISE: readonly Noise[] = [
   {
@@ -162,12 +169,18 @@ export const NOISE: readonly Noise[] = [
     why: 'a request the sweep cut short by moving on (the page was left mid-load)',
     console: /net::ERR_ABORTED|The operation was aborted|AbortError/,
   },
+  {
+    id: 'no-sample-wedding',
+    why: 'the theme previews draw the live site’s sample wedding (/maria-and-jose), which a throw-away database does not have',
+    notFound: /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/(maria-and-jose(?=[?#]|$)|api\/hub-print\/[a-z-]+\?sample=1(?=&|$))/i,
+  },
 ];
 
 export function consoleNoise(text: string, sourceUrl: string): Noise | null {
   for (const n of NOISE) {
     if (n.console && n.console.test(text)) return n;
     if (n.url && sourceUrl && /Failed to load resource/.test(text) && n.url.test(sourceUrl)) return n;
+    if (n.notFound && /status of 404/.test(text) && n.notFound.test(sourceUrl)) return n;
   }
   return null;
 }

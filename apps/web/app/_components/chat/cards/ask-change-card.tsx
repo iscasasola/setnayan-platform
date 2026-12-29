@@ -257,7 +257,7 @@ export function ChangeAskCard({
           <p className="text-[15px] text-ink">&ldquo;{ask!.note}&rdquo;</p>
           {ask!.status === 'open' ? (
             notYours ? (
-              <p className="text-[14px] text-ink/60">{CLIENT_IS_NOT_YOURS}</p>
+              <p className="text-sn-base text-ink/60">{CLIENT_IS_NOT_YOURS}</p>
             ) : viewer === 'vendor' ? (
               <EqualRow>
                 <ActionButton tone="neutral" icon={X} label="Decline" onClick={() => void answer('declined')} waiting={busy} />

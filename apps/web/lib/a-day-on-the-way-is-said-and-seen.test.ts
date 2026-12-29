@@ -47,7 +47,7 @@ test('1 · a booked supplier is asked by its seat, any other by its calendar —
 test('2 · every door that ranks days asks the seat’s question', () => {
   for (const f of [`${D}vendors/_actions/fact-sheet.ts`, `${D}find-date/page.tsx`, `${D}launch/_components/details-your-event-load.tsx`]) {
     const src = code(f);
-    assert.match(src, /buildScheduleMatrix\([\s\S]{0,200}askTheirDays\(admin, eventId, vendors\)/, `${f} ranks days by the blocked ones only`);
+    assert.match(src, /withoutWhoSaidNo\(supabase, eventId, vendors\)[\s\S]*buildScheduleMatrix\([\s\S]{0,200}askTheirDays\(admin, eventId, (asked|vendors)\)/, `${f} ranks days by the blocked ones only`);
   }
   const candidates = code(`${D}date-selection/page.tsx`);
   assert.match(candidates, /readTheirDays\(admin, eventId, vendors,/);

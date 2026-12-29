@@ -199,7 +199,7 @@ test('nothing snaps the quote back to the inquiry count', () => {
 });
 
 test('the customer rail is fed both counts, and renders the second one', () => {
-  assert.match(threadSrc, /paxAtInquiry: thread\.pax_at_inquiry \?\? null/);
+  assert.match(threadSrc, /paxAtInquiry: guestCounts\.atInquiry/);
   assert.match(railSrc, /\{note\}/, 'the rail must actually render a fact row’s note');
 });
 
@@ -212,9 +212,10 @@ test('the raw guest-count columns are only ever handed to the helper or a fetche
   // that line is allowed to. A new render site produces a line that matches
   // none of these.
   const ALLOWED = [
-    /atInquiry: thread\.pax_at_inquiry \?\? null/, // → the one guestCounts object
+    /atInquiry: noCount \? null : \(thread\.pax_at_inquiry \?\? null\)/, // → the one guestCounts object
     /paxAtInquiry: thread\.pax_at_inquiry/, // → fetchVendorPaxProposals + the rail builder
     /requestedPax=\{thread\.pax_at_inquiry \?\? headerPax \?\? null\}/, // → the quote seed (no guessed count, 24 Nov)
+    /paxKnown=\{thread\.pax_at_inquiry != null \|\| headerPax != null\}/, // → is the seed a real count
     /const headerPax = livePax \?\? thread\.pax_current;/, // → the live count, read once
     // → the same line under owner Add 35 (25 Nov): an unread live count is said, never replaced by the snapshot.
     /const headerPax = livePaxUnread \? null : \(livePax \?\? thread\.pax_current\);/,

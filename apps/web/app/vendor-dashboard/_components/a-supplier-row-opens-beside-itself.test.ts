@@ -164,7 +164,7 @@ function fakeAdmin(tables: Record<string, unknown[] | 'refused'>) {
         ? { data: null, error: { message: `${table} refused` } }
         : { data: (tables[table] as unknown[]) ?? [], error: null };
     const chain: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'in', 'is', 'order']) chain[m] = () => chain;
+    for (const m of ['select', 'eq', 'in', 'is', 'order', 'limit']) chain[m] = () => chain;
     chain.then = (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => Promise.resolve(result()).then(ok, bad);
     return chain;
   };

@@ -116,7 +116,7 @@ test('the request fetch runs BEFORE the event-meta read', () => {
   */
   const src = read(OVERVIEW);
   const fetchAt = src.indexOf('fetchDeletionRequests(admin, vendorProfileId)');
-  const metaAt = src.indexOf('const eventMeta = await fetchEventMeta(');
+  const metaAt = src.indexOf('fetchEventMeta(admin, eventIds)');
   assert.ok(fetchAt > 0, 'fetchDeletionRequests is never called');
   assert.ok(metaAt > 0, 'the meta read was restructured — recheck this guard');
   assert.ok(

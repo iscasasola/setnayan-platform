@@ -445,7 +445,7 @@ test('one whole event, both sides', async ({ browser }) => {
     const row = couple.locator(`[data-guest-row][data-guest-id="${added}"]:visible`).first();
     await row.getByRole('button', { name: /^Open / }).or(row.getByRole('link', { name: /^Open / })).first().click();
     // The card keeps the seat folded in its own row.
-    await couple.locator('.sn-inspector-sheet:visible').locator('summary, button').filter({ hasText: /^Seat/ }).filter({ visible: true }).first().click();
+    await couple.locator('.sn-inspector-sheet:visible').locator('[data-fold-head]').filter({ hasText: /^Seat/ }).filter({ visible: true }).first().click();
     await couple.getByRole('button', { name: /^Table: / }).filter({ visible: true }).first().click();
     await couple.getByRole('option', { name: /Table 2/ }).filter({ visible: true }).first().click();
     await expect.poll(() => tableOf(added), LONG).toBe('Table 2');

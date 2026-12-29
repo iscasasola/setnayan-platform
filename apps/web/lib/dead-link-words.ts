@@ -14,3 +14,10 @@ export const DEAD_LINK_WORDS = {
   sent: 'Open the newest email from Setnayan — its link works on your phone or your computer.',
   needEmail: 'Type the email you signed up with.',
 } as const;
+
+/** The same button for an account whose first link was never opened, or never arrived. */
+export const CONFIRM_LINK_WORDS = {
+  /** What a sign-in answers for an address nobody has proven yet (`humanAuthError`). */
+  open: 'Open the confirmation link we emailed you, then sign in.',
+  button: 'Send the link again',
+} as const;

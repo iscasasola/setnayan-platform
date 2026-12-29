@@ -26,6 +26,7 @@
  * are left staring at a form that appears to have done nothing at all.
  */
 
+import { CONFIRM_LINK_WORDS } from '@/lib/dead-link-words';
 import { SIGN_IN_DOOR_MESSAGES } from '@/lib/sign-in-door';
 
 /**
@@ -60,7 +61,7 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   ],
   [
     /email not confirmed/i,
-    'Open the confirmation link we emailed you, then sign in.',
+    CONFIRM_LINK_WORDS.open,
   ],
   [
     /rate limit|too many requests/i,

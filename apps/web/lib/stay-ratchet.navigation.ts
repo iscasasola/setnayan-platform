@@ -54,6 +54,7 @@ export const STAY_NAVIGATION: Readonly<Record<string, string>> = {
   "app/reset-password/actions.ts › completePasswordReset": "reset → sign-in / dashboard",
   "app/samahan/join/[token]/actions.ts › acceptCommunityInvite": "join Group → group page",
   "app/signup/actions.ts › signUp": "sign-up → landing",
+  "app/signup/plan-answer.ts › answerPlanLink": "the Yes on a plan's emailed link → its password step, then the plan; the other answers → the link's own page in the words for that answer (its form is spent)",
   "app/signup/you/actions.ts › saveYou": "sign-up \"you\" step → next",
   "app/v/[slug]/waitlist-actions.ts › joinVendorWaitlist": "one-shot public form; stays on page with `?wl=` (keep or make inline — low value)",
   "app/vendor-dashboard/branches/actions.ts › createBranch": "checkout → /pay",

@@ -118,7 +118,7 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
   // the link was printed inside our card).
   const justSignedUpEmail = emailFromParam(params.check_email);
   const readyEmail = emailFromParam(params.ready);
-  const prefilledEmail = readyEmail ?? '';
+  const prefilledEmail = readyEmail ?? justSignedUpEmail ?? '';
   // 🚪 FROM A BUSINESS DOOR (`/login?door=X`, lib/doors.ts): a sign-in that names nowhere of its own lands through
   // the door (`/auth/door`, which asks `landingForAccount` with the door) — the door rides `next`, so the password,
   // Google / Apple, the magic link and the any-device email link all carry it unchanged. "Create one, free" is the shop

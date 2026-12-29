@@ -148,6 +148,7 @@ test('(3b) ONE Meta sender, server-only, and every send passes the gate', () => 
 test('(3c) the sender is called from exactly the three moments\' doors, never from a client module', () => {
   const DOORS = new Set([
     'app/signup/actions.ts', // account made — email, anon convert
+    'app/signup/plan-answer.ts', // account made — the Yes on a plan's emailed link (the same moment, moved out of the file above)
     'app/auth/callback/route.ts', // account made — Google / Apple, brand-new only
     'app/onboarding/_shared/commit-event.ts', // event started
     'app/onboarding/wedding/actions.ts', // event started

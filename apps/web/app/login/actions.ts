@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
+import { settleProvenDraft } from '@/lib/settle-proven-draft.server';
 import { markJustSignedIn, stampLastLogin } from '@/lib/login-activity';
 import { rateLimit } from '@/lib/rate-limit';
 import { sendPasswordRecoveryLink, sendSignInLink } from '@/lib/password-recovery-link';
@@ -112,7 +113,7 @@ async function exchangeCredentials(formData: FormData): Promise<
   // Turnstile token (present only once captcha is configured + enabled). Empty
   // → captchaOptions() yields {} → identical to the pre-captcha call.
   const captchaToken = captchaTokenFromForm(formData);
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: signedIn, error } = await supabase.auth.signInWithPassword({
     email,
     password,
     options: captchaOptions(captchaToken),
@@ -135,6 +136,9 @@ async function exchangeCredentials(formData: FormData): Promise<
       typed: isWrongCredentials(error.message, explained.message),
     };
   }
+
+  // An account that began as a plan without one, its address proven since: a full account from here on.
+  await settleProvenDraft(supabase, signedIn.user);
 
   if (!remember) {
     const cookieStore = await cookies();

@@ -27,7 +27,7 @@ import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-f
 type Action = (formData: FormData) => void | Promise<void>;
 
 /** The roles an admin may give, in the words the supplier reads (role key → "Name · what they can do"). */
-export type RoleOption = { key: string; label: string };
+export type RoleOption = { key: string; label: string; hint?: string };
 
 function usePortal(): boolean {
   const [mounted, setMounted] = useState(false);

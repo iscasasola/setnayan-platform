@@ -15,7 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { fetchVendorRoleNames } from '@/lib/vendor-team';
-import { isVendorDuty, roleNameOf } from '@/lib/vendor-duties';
+import { isVendorDuty, roleIsRenamed, roleNameOf } from '@/lib/vendor-duties';
 import { decideHandler, type AdjustedCut, type RoutingInput, type RoutingMember } from '@/lib/inquiry-routing';
 import { handledByLine } from '@/lib/handled-by-lines';
 
@@ -58,17 +58,19 @@ export async function splitCountsFor(
 
 /** The words a member goes by in the chat: "Joy Tan, Lead Stylist". */
 export async function memberChatName(admin: SupabaseClient, vendorProfileId: string, memberId: string): Promise<string | null> {
-  const { data, error } = await admin.from('vendor_team_members').select('duty, user_id').eq('vendor_team_member_id', memberId).maybeSingle();
+  const { data, error } = await admin.from('vendor_team_members').select('duty, role, user_id').eq('vendor_team_member_id', memberId).maybeSingle();
   if (error || !data) {
     if (error) logQueryError('inquiry-routing: member', error, { member: memberId }, 'graceful_degrade');
     return null;
   }
-  const row = data as { duty: string; user_id: string };
+  const row = data as { duty: string; role: string; user_id: string };
   const { data: user, error: userErr } = await admin.from('users').select('display_name').eq('user_id', row.user_id).maybeSingle();
   if (userErr) logQueryError('inquiry-routing: member name', userErr, { member: memberId }, 'graceful_degrade');
   const person = ((user as { display_name: string | null } | null)?.display_name ?? '').trim();
   if (!person || !isVendorDuty(row.duty)) return null;
   const names = await fetchVendorRoleNames(admin, vendorProfileId).catch(() => ({}));
+  // The owner holds the Shop Manager's role; unless the shop gave that role a name, they are its owner.
+  if (row.role === 'owner' && !roleIsRenamed(names, row.duty)) return `${person}, Owner`;
   return `${person}, ${roleNameOf(names, row.duty)}`;
 }
 

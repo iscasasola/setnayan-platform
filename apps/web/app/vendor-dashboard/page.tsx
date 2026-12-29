@@ -321,6 +321,10 @@ export default async function VendorOverviewPage({
     )
     .catch(() => null);
 
+  const readPay = () => readSupplierPayoutReadiness({ adminClient: admin, vendorProfileId, vendorUserId: profile.user_id }).catch((): PayoutReadiness => 'unreadable');
+  // 💳 The setup row "Add how clients pay you" starts beside the first steps, for the same shops.
+  const setupPayP = shopRowP.then((row) => (row?.verified ? null : readPay())).catch(() => null);
+
   let data;
   let shopRow: TodayShopRow | null;
   let schedules: TodaySchedules;
@@ -352,14 +356,12 @@ export default async function VendorOverviewPage({
   const { whatsNew, upcoming, deskIncomplete } = data;
   // The desk cut in two (`splitDesk`, 2026-09-22): the asks, oldest first, and the closed lines. No second sort.
   const { answer: needsAnswer, news: nothingToAnswer } = splitDesk(whatsNew);
-  // S19 · can a couple see anywhere to pay this shop? Asked only when a booking ask is on screen (Agree needs it).
+  // S19 · can a couple see anywhere to pay this shop? Asked when a booking ask is on screen (Agree needs it) or the setup rows are.
   const hasLockAsk = needsAnswer.some((c) => c.kind === 'lock_request');
 
   const [firstSteps, payoutReadiness, feeBillsRead, feeEnforced]: [FirstStepsRail | null, PayoutReadiness, Awaited<ReturnType<typeof fetchDueFeeBills>>, boolean] = await Promise.all([
     firstStepsP,
-    hasLockAsk
-      ? readSupplierPayoutReadiness({ adminClient: admin, vendorProfileId, vendorUserId: profile.user_id }).catch((): PayoutReadiness => 'unreadable')
-      : Promise.resolve<PayoutReadiness>('unreadable'),
+    setupPayP.then((pay) => pay ?? (hasLockAsk ? readPay() : 'unreadable')),
     feeBillsP,
     feeEnforcedP,
   ]);
@@ -486,7 +488,7 @@ export default async function VendorOverviewPage({
     newAsks: data.newAsks ?? 0,
     health: todayHealthRows({ fair: fair?.items ?? null, couplePhotosWaiting: couplePhotos, noCover: v2r?.noCover ?? null }),
     healthUnread: [...(fair ? fair.unread : ['your shop names']), ...(couplePhotos === null ? ['the photos couples shared'] : []), ...(v2r && !v2r.coversUnread ? [] : ['your card photos'])],
-    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn }) : null,
+    setup: firstSteps ? todaySetupRows({ rail: firstSteps, checklist: checklist.items, alertsOn, pay: payoutReadiness }) : null,
   });
 
   return (

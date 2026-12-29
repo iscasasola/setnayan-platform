@@ -378,7 +378,7 @@ test('9 · a new shop: setup is rows of the one list — no six-step block on to
   const rail = buildFirstStepsRail({ verified: false, profileDone: 4, profileTotal: 6, serviceCount: 0, docsStatus: 'none', docsIn: 0, docsTotal: 4, submitMissing: [], customerCount: 0 });
   const base = { needsAnswer: [], closed: [], deskIncomplete: false, upcoming: [], schedules: { pools: [], outside: [], complete: true }, firstSteps: rail, verified: false, findable: false, findability: null, feeBills: [], feeEnforced: true, earnings: null, credit: null, payoutReadiness: 'unreadable' as const, payoutHref: '/x', shop: { name: 'S', categoryWord: null, details: { done: 4, total: 6, complete: false }, awardWord: null, milestoneWord: null }, views: null, inquiries28: null, dayFacts: null, todayIso: TODAY, now: NOW, since };
   const view = assembleSupplierToday({ ...base, setupDrawn: false });
-  const setup = todaySetupRows({ rail, checklist: businessProfileChecklist(null).items, alertsOn: false });
+  const setup = todaySetupRows({ rail, checklist: businessProfileChecklist(null).items, alertsOn: false, pay: 'none' });
   const built = buildTodayV2({ view, needsAnswer: [], closed: [], deskIncomplete: false, billsUnread: false, now: NOW, reads: null, aside: readTodayAside(null, TODAY), feeForecasts: {}, payoutReadiness: 'unreadable', todayIso: TODAY, setup });
   const html = renderToStaticMarkup(React.createElement(SupplierTodayScreen, { view: built.view, v2: built.v2, outcome: null, todayIso: TODAY }));
   assert.ok((html.match(/data-today-extra="setup-/g) ?? []).length >= 3, 'a new shop has no setup rows');

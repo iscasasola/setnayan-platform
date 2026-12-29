@@ -626,6 +626,7 @@ export function TodayEasyLab({ sup: supKey, moment, v2: drawV2 = false, cards = 
               rail: firstSteps,
               checklist: businessProfileChecklist(null).items.map((it) => ({ ...it, ok: it.key === 'logo' ? !logoNext && Boolean(rail) : Boolean(rail || logoNext) })),
               alertsOn: false,
+              pay: sup.payout,
             })
           : null,
       })

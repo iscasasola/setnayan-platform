@@ -177,7 +177,7 @@ test('⭐ Google’s org_internal is TRANSLATED, never forwarded as a failure', 
     translateAt < forwardAt,
     'the translation must precede the catch-all, or the verbatim branch wins',
   );
-  assert.match(cb, /redirectWithError\(url, null, 'pool_only'\)/);
+  assert.match(cb, /redirectWithError\(req, null, 'pool_only'\)/);
 });
 
 test('the couple sees a STATUS, not a failure — and not "contact support"', () => {

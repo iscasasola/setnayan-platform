@@ -15,6 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  chatRoleOf,
   BRANCH_MANAGER_MAY_GIVE,
   VENDOR_CAPABILITY_WORDS,
   VENDOR_DUTIES,
@@ -152,4 +153,11 @@ test('event day has four ways in — and a Marketing seat or a Helper without a 
   const dayof = SQL.slice(SQL.indexOf('FUNCTION public.current_vendor_dayof_grant_event_ids()'));
   assert.match(dayof, /tm\.duty IN \('account_manager', 'branch_manager'\)/);
   assert.match(dayof, /FROM public\.vendor_event_access_grants/, 'the grant way in is kept');
+});
+
+test('a client reads Owner for the shop’s owner, and the shop’s own word when it has one', () => {
+  assert.equal(chatRoleOf({}, 'shop_manager', 'owner'), 'Owner');
+  assert.equal(chatRoleOf({}, 'shop_manager', 'admin'), 'Shop Manager');
+  assert.equal(chatRoleOf({ shop_manager: 'Studio Lead' }, 'shop_manager', 'owner'), 'Studio Lead');
+  assert.equal(chatRoleOf({}, 'account_manager', 'agent'), 'Account Manager');
 });

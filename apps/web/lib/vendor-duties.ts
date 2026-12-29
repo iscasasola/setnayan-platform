@@ -198,6 +198,11 @@ export function roleIsRenamed(names: VendorRoleNames | null | undefined, duty: V
   return !!own && own !== VENDOR_DUTY_NAME[duty];
 }
 
+/** What a client reads after the name: the owner holds the Shop Manager's role, and is called Owner unless the shop named that role itself. */
+export function chatRoleOf(names: VendorRoleNames | null | undefined, duty: VendorDuty, rank: string | null | undefined): string {
+  return rank === 'owner' && !roleIsRenamed(names, duty) ? 'Owner' : roleNameOf(names, duty);
+}
+
 /** The role pick's option — "COO · Shop Manager" when renamed, the fixed name otherwise (drawing (c)). */
 export function roleOptionLabel(names: VendorRoleNames | null | undefined, duty: VendorDuty): string {
   return roleIsRenamed(names, duty) ? `${roleNameOf(names, duty)} · ${VENDOR_DUTY_NAME[duty]}` : VENDOR_DUTY_NAME[duty];

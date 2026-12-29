@@ -15,7 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { fetchVendorRoleNames } from '@/lib/vendor-team';
-import { isVendorDuty, roleIsRenamed, roleNameOf } from '@/lib/vendor-duties';
+import { chatRoleOf, isVendorDuty } from '@/lib/vendor-duties';
 import { decideHandler, type AdjustedCut, type RoutingInput, type RoutingMember } from '@/lib/inquiry-routing';
 import { handledByLine } from '@/lib/handled-by-lines';
 
@@ -69,9 +69,7 @@ export async function memberChatName(admin: SupabaseClient, vendorProfileId: str
   const person = ((user as { display_name: string | null } | null)?.display_name ?? '').trim();
   if (!person || !isVendorDuty(row.duty)) return null;
   const names = await fetchVendorRoleNames(admin, vendorProfileId).catch(() => ({}));
-  // The owner holds the Shop Manager's role; unless the shop gave that role a name, they are its owner.
-  if (row.role === 'owner' && !roleIsRenamed(names, row.duty)) return `${person}, Owner`;
-  return `${person}, ${roleNameOf(names, row.duty)}`;
+  return `${person}, ${chatRoleOf(names, row.duty, row.role)}`;
 }
 
 /** Everything the decision needs for one client of one shop. `null` = a read failed (logged); never a guess. */

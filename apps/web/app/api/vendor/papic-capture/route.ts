@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { dayReach } from '@/lib/vendor-role';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { runVendorCaptureOp, type VendorActor } from '@/lib/papic-upload/vendor-lane.server';
 import { hasBackgroundSend } from '@/lib/papic-upload/background-send';
@@ -83,17 +84,17 @@ export async function POST(req: Request) {
     return json({ error: 'bad_request' }, 400);
   }
 
-  const actor: VendorActor = {
-    resolveProfileId: async () => (await fetchOwnVendorProfile(supabase, user.id))?.vendor_profile_id ?? null,
-    db: supabase,
-  };
+  const vendorProfileId = (await fetchOwnVendorProfile(supabase, user.id))?.vendor_profile_id ?? null;
+  // Part of this is written with the server's rights: who may work this event's day is asked first.
+  const eventId = typeof body.event_id === 'string' ? body.event_id.trim() : '';
+  if (vendorProfileId && eventId && !(await dayReach(supabase, user.id, vendorProfileId, eventId))) return json({ error: 'not_allowed' }, 403);
+  const actor: VendorActor = { resolveProfileId: async () => vendorProfileId, db: supabase };
   // 📲 A background stage — only for a build whose plugin can finish the send without the page.
   if (body.op === 'stage' && hasBackgroundSend(req.headers.get('user-agent'))) {
-    const vendorProfileId = await actor.resolveProfileId();
     if (!vendorProfileId) return json({ error: 'no_vendor' }, 403);
     return stageCapturePhase({
       lane: 'vendor',
-      eventId: typeof body.event_id === 'string' ? body.event_id.trim() : '',
+      eventId,
       ownerId: vendorProfileId,
       actorUserId: user.id,
       body,

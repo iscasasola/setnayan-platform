@@ -7,6 +7,7 @@ import {
 } from '@/lib/papic-drive';
 import { openStoredToken } from '@/lib/oauth-token-vault';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayOnProfile } from '@/lib/vendor-role';
 import { SUPPLIER_DRIVE_PROVIDER, shopDriveBackPath, withParam } from '@/lib/supplier-drive-copy';
 import { forgetShopDriveCopies } from '@/lib/supplier-drive-copy.server';
 
@@ -186,6 +187,7 @@ async function disconnectShopDrive(req: NextRequest, input: { eventId: string | 
   if (!user) return NextResponse.redirect(new URL('/login', req.url), 303);
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return go('drive_error', 'not_a_supplier');
+  if (!(await mayOnProfile(supabase, user.id, profile.vendor_profile_id, 'all_clients'))) return go('drive_error', 'not_yours');
 
   const admin = createAdminClient();
   const { data: grant, error } = await admin

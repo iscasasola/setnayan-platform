@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayChangeClient } from '@/lib/vendor-role';
 import { copyShopEventToDrive } from '@/lib/supplier-drive-copy.server';
 
 // POST /api/vendor/drive-copy   body: { event_id, since? }
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return NextResponse.json({ ok: false, reason: 'no_vendor' }, { status: 403 });
+  if (!(await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId))) return NextResponse.json({ ok: false, reason: 'not_yours' });
 
   const result = await copyShopEventToDrive({ shopId: profile.vendor_profile_id, eventId, since });
   return NextResponse.json(result, { status: 200 });

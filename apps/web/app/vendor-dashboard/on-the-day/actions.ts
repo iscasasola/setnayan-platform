@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { dayReach } from '@/lib/vendor-role';
+import { DAY_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { fetchVendorRoomEvents } from '@/lib/vendor-room-access';
 import { saveDayOfOverride } from '@/lib/vendor-dayof-config';
 import { resolveModules } from '@/lib/vendor-dayof-modules';
@@ -78,7 +80,7 @@ type SongDeskGate =
     }
   | { ok: false; error: string };
 
-async function requireSongDeskAct(eventId: string): Promise<SongDeskGate> {
+async function requireSongDeskAct(eventId: string, changes = false): Promise<SongDeskGate> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -87,6 +89,8 @@ async function requireSongDeskAct(eventId: string): Promise<SongDeskGate> {
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) return { ok: false, error: 'No supplier profile.' };
+  // The desk's writes run with the server's rights, so who may work this day is asked first.
+  if (changes && !(await dayReach(supabase, user.id, profile.vendor_profile_id, eventId))) return { ok: false, error: DAY_IS_NOT_YOURS };
 
   const bookings = await fetchVendorRoomEvents(supabase, profile.vendor_profile_id);
 
@@ -212,7 +216,7 @@ export async function decideActSongRequest(
   requestId: string,
   decision: 'accepted' | 'declined',
 ): Promise<{ ok: boolean; error?: string }> {
-  const gate = await requireSongDeskAct(eventId);
+  const gate = await requireSongDeskAct(eventId, true);
   if (!gate.ok) return { ok: false, error: gate.error };
 
   const { error } = await createAdminClient().rpc('decide_song_request', {
@@ -314,7 +318,7 @@ export async function setSongRequestsOpen(
   eventId: string,
   open: boolean,
 ): Promise<{ ok: boolean; error?: string }> {
-  const gate = await requireSongDeskAct(eventId);
+  const gate = await requireSongDeskAct(eventId, true);
   if (!gate.ok) return { ok: false, error: gate.error };
   const { profile, eventTiles } = gate;
 

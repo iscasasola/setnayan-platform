@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest, after } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { mayOnProfile } from '@/lib/vendor-role';
 import { runDriveCopyBatch } from '@/lib/drive-copy';
 import {
   bootstrapPapicDriveFolders,
@@ -323,6 +325,16 @@ async function connectShopDrive(
   ctx: { code: string; eventId: string; shopId: string; userId: string | null },
 ): Promise<NextResponse> {
   const fail = (reason: string) => shopRedirect(req, ctx.eventId, 'drive_error', reason);
+  // The way back asks again, before Google's code is used and before anything is stored: the person signed in here is
+  // the one who started it, and they still look after this shop's Drive.
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return fail('signed_out');
+  if (user.id !== ctx.userId) return fail('someone_else');
+  if (!(await mayOnProfile(supabase, user.id, ctx.shopId, 'all_clients'))) return fail('not_yours');
+
   const config = await getDriveOAuthConfig();
   if (!config.ready) return fail('not_configured');
 

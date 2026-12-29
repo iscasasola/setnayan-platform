@@ -7,6 +7,7 @@ import {
   getDriveOAuthConfig,
 } from '@/lib/papic-drive';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayOnProfile } from '@/lib/vendor-role';
 import {
   SHOP_DRIVE_BACK_COOKIE,
   SUPPLIER_DRIVE_PROVIDER,
@@ -136,6 +137,8 @@ async function startShopDrive(
 
   const profile = await fetchOwnVendorProfile(ctx.supabase, ctx.userId);
   if (!profile) return fail('not_a_supplier');
+  // The shop's one Drive takes the files of every client, so it is connected by whoever has every client.
+  if (!(await mayOnProfile(ctx.supabase, ctx.userId, profile.vendor_profile_id, 'all_clients'))) return fail('not_yours');
 
   const config = await getDriveOAuthConfig();
   if (!config.ready) return fail('not_configured');

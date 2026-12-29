@@ -174,7 +174,7 @@ export type CopyRunResult =
       failed: number;
       remaining: number;
     }
-  | { ok: false; reason: 'unread' | 'not_connected' | 'needs_reconnect' | 'not_configured' | 'error' };
+  | { ok: false; reason: 'unread' | 'not_connected' | 'needs_reconnect' | 'not_configured' | 'not_yours' | 'error' };
 
 /** Turn one press's counts into its status — a failure is never "done", files still to go are never "done". */
 export function copyStatusOf(c: { total: number; copied: number; failed: number; remaining: number }): 'copying' | 'done' | 'some_failed' {
@@ -193,6 +193,14 @@ const num = (x: number) => x.toLocaleString('en-PH');
  */
 export type LineTone = 'ok' | 'warn' | 'bad' | 'note';
 
+/** The Drive is the shop's one Drive: its managers connect it, and a client's Account Manager copies that client's files. */
+/**
+ * Who is looking at the row: `manage` = the owner or a Shop Manager (the shop's one Drive takes every client's files) ·
+ * `copy` = whoever has this client · `look` = the rest, who read how it stands.
+ */
+export type ShopDriveReach = 'manage' | 'copy' | 'look';
+export const DRIVE_NOT_YOURS = 'The shop’s owner or a Shop Manager looks after this. Ask them.';
+
 /** The one line a supplier reads for a press. Never "done" with failures; never "nothing to copy" on a refused read. */
 export function copyResultWords(r: CopyRunResult): { tone: LineTone; words: string } {
   if (!r.ok) {
@@ -205,6 +213,8 @@ export function copyResultWords(r: CopyRunResult): { tone: LineTone; words: stri
         return { tone: 'warn', words: 'Paused by Google. Reconnect to go on.' };
       case 'not_configured':
         return { tone: 'note', words: 'Being set up by Setnayan. Your files are safe here.' };
+      case 'not_yours':
+        return { tone: 'note', words: DRIVE_NOT_YOURS };
       default:
         return { tone: 'bad', words: 'The copy stopped. Nothing is lost.' };
     }

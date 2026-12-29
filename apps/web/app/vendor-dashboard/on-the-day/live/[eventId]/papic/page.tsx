@@ -7,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { openRailOptions } from '@/lib/payment-channels';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { resolveVendorRoleForProfile, canManageVendor } from '@/lib/vendor-role';
+import { resolveVendorRoleForProfile, canManageVendor, dayReach } from '@/lib/vendor-role';
 import { fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { SponsoredShotsStrip } from '../_components/sponsored-shots-strip';
@@ -21,6 +21,7 @@ import { resolveEventFeeGate } from '@/lib/vendor-event-fee-access.server';
 import { EventLockedPage } from '@/app/vendor-dashboard/_components/event-locked-by-fee';
 import { EVENT_CLOCK_COLUMNS, clockPartOpen } from '@/lib/event-clock';
 import { eventClockOf } from '@/lib/event-clock.server';
+import { shopDriveReach } from '@/lib/supplier-drive-copy.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 export const metadata = { title: 'Papic capture · Hub' };
@@ -151,14 +152,21 @@ export default async function VendorPapicCapturePage({
   // "Put on my page" is an owner/admin press (the action refuses everyone else) — never offered to a Helper.
   const canPutOnPage = canManageVendor(await resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id));
 
+  // The camera asks who may work this day (`dayReach`), so nobody else is drawn one.
+  const [reach, driveReach] = await Promise.all([
+    dayReach(supabase, user.id, profile.vendor_profile_id, eventId),
+    shopDriveReach(supabase, user.id, profile.vendor_profile_id, eventId),
+  ]);
+
   return (
     <PapicDeskBody
       eventId={eventId}
+      dayIsYours={reach !== null}
       isEventDay={isEventDay}
       backHref={backHref}
       coupleName={booking.eventName ?? 'this event'}
       capture={
-        isEventDay && allowance
+        isEventDay && allowance && reach !== null
           ? {
               uploadOwner: papicOwnerTag('vendor', profile.vendor_profile_id, eventId),
               // An unread plan draws Free's rule with the count unread — the shutter waits and says why.
@@ -196,6 +204,7 @@ export default async function VendorPapicCapturePage({
           creditsLeft={portfolioCredits.credits === null ? null : portfolioCredits.left}
           canPutOnPage={canPutOnPage}
           vendorProfileId={profile.vendor_profile_id}
+          driveReach={driveReach}
           eventEnded={eventEnded}
           coupleName={booking.eventName ?? 'the couple'}
         />

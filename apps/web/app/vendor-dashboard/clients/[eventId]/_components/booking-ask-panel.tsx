@@ -25,6 +25,7 @@
  * (`/dev/booking-ask-lab`) draws the same panel without a session.
  */
 import Link from 'next/link';
+import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { ArrowRight, Check, X } from 'lucide-react';
 import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
 import { BlockerAskRow } from '@/app/_components/chat/blocker-ask-row';
@@ -77,6 +78,7 @@ export function LockRequestAnswer({
   payoutReadiness,
   feeForecast,
   returnTo,
+  mayAnswer,
   agreeLock,
   declineLock,
   dayCheck = null,
@@ -102,6 +104,8 @@ export function LockRequestAnswer({
    * system is dark or this booking carries none — silence, never a "₱0".
    */
   feeForecast: FeeDisclosure | null;
+  /** May this person answer for the client (`mayChangeClient`)? If not: the ask, and who answers it — no button. */
+  mayAnswer: boolean;
   /** This card's own path — the answer lands back here (`lockAnswerReturnTo`). */
   returnTo: string;
   agreeLock: FormAction;
@@ -208,7 +212,11 @@ export function LockRequestAnswer({
       <BookedDayNotSetLine names={dayNotSet} />
       {/* 🧾 What the booking opens, named where the supplier decides (drawing A, the fourth row). */}
       <BookingValueRow free={valueFree} beside={valueBeside} />
-      {layout === 'blocker' && !askPieces && !heldService && !(dayFull && waitlistAsk) && !carryOver ? (
+      {!mayAnswer ? (
+        <p className="mt-3 text-sm text-ink" data-booking-ask-who="">
+          {CLIENT_IS_NOT_YOURS}
+        </p>
+      ) : layout === 'blocker' && !askPieces && !heldService && !(dayFull && waitlistAsk) && !carryOver ? (
         <>
           {/* 🎁 This row has no picker, so the gift its yes gives is named here. */}
           <AskGiftLine basis={giftBasis} />

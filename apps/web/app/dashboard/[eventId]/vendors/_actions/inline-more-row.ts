@@ -237,7 +237,7 @@ export async function fetchInlineMoreRow(input: {
     const supabase = await createClient();
     const { data: ev, error: evErr } = await supabase
       .from('events')
-      .select('event_date, event_date_precision, date_candidates')
+      .select('event_date, event_date_precision, date_candidates, date_mode, date_months')
       .eq('event_id', eventId)
       .maybeSingle();
     if (evErr) logQueryError('inline-more-row: events dates', evErr, { event_id: eventId });
@@ -247,11 +247,14 @@ export async function fetchInlineMoreRow(input: {
         event_date: string | null;
         event_date_precision: string | null;
         date_candidates: string[] | null;
+        date_mode: string | null;
+        date_months: string[] | null;
       };
       probe = resolveProbeWindow({
         eventDate: row.event_date,
         precision: row.event_date_precision,
         candidates: row.date_candidates,
+        months: { mode: row.date_mode, list: row.date_months },
       });
     }
   } catch {

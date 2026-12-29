@@ -1,3 +1,4 @@
+import { cleanDateMonths } from '@/lib/event-date-options';
 import { formatCount } from '@/lib/format-number';
 /**
  * build-date-window.ts — the PURE core of BUILD-CANDIDATE SCHEDULE CONVERGENCE,
@@ -117,6 +118,14 @@ export function formatDayKeyLabel(key: string): string {
   return `${month} ${Number(d)}`;
 }
 
+/** Every day of the month `key` (YYYY-MM-DD) is in. */
+function daysOfMonth(key: string): string[] {
+  const [y, m] = key.split('-').map(Number);
+  if (!y || !m) return [];
+  const ym = key.slice(0, 7);
+  return expandRange(`${ym}-01`, `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`);
+}
+
 /** Widest probe RANGE we will hand the batched calendar read (see below). */
 const MAX_PROBE_SPAN_DAYS = 366;
 
@@ -162,6 +171,7 @@ export function expandRange(startKey: string, endKey: string): string[] {
  *    the one where "bring everything down to one choice" is literally true.
  *  • **month precision, no candidates** → that month's days (≤31). Still
  *    convergeable, just coarser.
+ *  • **"Some months"** (`events.date_mode = 'months'`, no date kept) → every day of those months, at most three.
  *  • **year precision / no date** → NULL. A 365-day window narrows to ~360 days;
  *    a banner listing them would be noise pretending to be a signal.
  */
@@ -169,6 +179,8 @@ export function resolveProbeWindow(args: {
   eventDate: string | null;
   precision: string | null;
   candidates: readonly string[] | null;
+  /** The event's own `date_mode` and `date_months`: a couple who knows only the month has no `event_date` at all. */
+  months: { mode: string | null | undefined; list: readonly unknown[] | null | undefined };
 }): ProbeWindow | null {
   const { eventDate, precision } = args;
 
@@ -191,13 +203,15 @@ export function resolveProbeWindow(args: {
   }
 
   if (eventDate && precision === 'month') {
-    const [y, m] = eventDate.split('-').map(Number);
-    if (!y || !m) return null;
-    const mm = String(m).padStart(2, '0');
-    const lastDay = new Date(y, m, 0).getDate();
-    const start = `${y}-${mm}-01`;
-    const end = `${y}-${mm}-${String(lastDay).padStart(2, '0')}`;
-    return { anchored: false, dayKeys: expandRange(start, end), rangeStart: start, rangeEnd: end };
+    const dayKeys = daysOfMonth(eventDate);
+    if (dayKeys.length === 0) return null;
+    return { anchored: false, dayKeys, rangeStart: dayKeys[0]!, rangeEnd: dayKeys[dayKeys.length - 1]! };
+  }
+
+  const months = args.months.mode === 'months' ? cleanDateMonths(args.months.list) : [];
+  const dayKeys = months.flatMap(daysOfMonth);
+  if (dayKeys.length > 0 && daysApart(dayKeys[0]!, dayKeys[dayKeys.length - 1]!) <= MAX_PROBE_SPAN_DAYS) {
+    return { anchored: false, dayKeys, rangeStart: dayKeys[0]!, rangeEnd: dayKeys[dayKeys.length - 1]! };
   }
 
   return null;

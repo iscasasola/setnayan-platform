@@ -990,7 +990,7 @@ async function resolveLockImpact(args: {
       await Promise.all([
         args.supabase
           .from('events')
-          .select('event_date, event_date_precision, date_candidates')
+          .select('event_date, event_date_precision, date_candidates, date_mode, date_months')
           .eq('event_id', args.eventId)
           .maybeSingle(),
         args.supabase
@@ -1046,6 +1046,7 @@ async function resolveLockImpact(args: {
             (c): c is string => typeof c === 'string',
           ))
         : null,
+      months: { mode: (evRow as { date_mode?: string | null } | null)?.date_mode, list: (evRow as { date_months?: unknown[] | null } | null)?.date_months },
     });
 
     let sunkBefore: ReturnType<typeof sunkVendors> = [];

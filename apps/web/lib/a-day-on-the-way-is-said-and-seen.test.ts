@@ -17,6 +17,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { stripComments } from './strip-comments';
 import { buildScheduleMatrix } from './schedule-matrix';
 import { composeHomeControl, countdownTile } from '../app/dashboard/[eventId]/_components/home-control-faces';
+import { helpMonthOf } from './help-me-choose';
 import { eventTodayNumbers } from './event-today';
 import { fixtureControl } from './home-control-fixture';
 import { CalendarGrid } from '../app/_components/calendar';
@@ -88,6 +89,12 @@ test('4 · the day’s calendar opens at the event’s month while there is no d
   const sheets = code(`${D}vendors/_components/fact-sheets.tsx`);
   assert.match(sheets, /const openAt = shown\.date \?\?/);
   assert.equal((sheets.match(/startAt=\{openAt\}/g) ?? []).length, 2, 'the day and the last day');
+});
+
+test('4b · "Help me choose" opens on a month the couple already named, and asks only when none is known', () => {
+  assert.equal(helpMonthOf(null, '2027-07-01', null), '2027-07');
+  assert.equal(helpMonthOf(null, null, null), null);
+  assert.match(code(`${D}vendors/_actions/fact-sheet.ts`), /helpMonthOf\(input\.month, date \?\? \(live\.date_mode === 'months' \? \(cleanDateMonths\(live\.date_months\)\[0\] \?\? null\) : null\), precision\)/);
 });
 
 test('5 · a refused pick is brought into view, each time', () => {

@@ -143,7 +143,8 @@ export async function openFactSheet(
     const bookedNames = vendors.filter((v) => confirmed.has(v.status)).map((v) => v.vendor_name);
 
     // ── HELP ME CHOOSE — one month's Saturdays, through the calendar truth ─────
-    const month = helpMonthOf(input.month, date, precision);
+    // "Some months" at sign-up keeps no date at all: the first of those months opens, never "which month?" again.
+    const month = helpMonthOf(input.month, date ?? (live.date_mode === 'months' ? (cleanDateMonths(live.date_months)[0] ?? null) : null), precision);
     let help: DateSheetData['help'] = null;
     if (month) {
       const own = new Set(vendors.map((v) => v.vendor_id));

@@ -187,7 +187,8 @@ jobs:
     # the deploy, so a slow refresh can never time the deploy job out.
     # 35 since 8 Dec: the pinned deploy now WAITS for the build (up to 18 min) instead
     # of firing a hook and leaving.
-    timeout-minutes: 35
+    # 45 since 29 Dec: that wait is up to 26 min.
+    timeout-minutes: 45
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -329,8 +330,11 @@ jobs:
       # fails, Vercel built another commit, or /api/health does not serve it.
       - name: Deploy the migrated commit to production (pinned to its sha)
         if: steps.gate.outputs.enabled == 'true' && steps.newwork.outputs.app == 'true'
-        timeout-minutes: 18
+        timeout-minutes: 26
         env:
+          # 29 Dec 2026: two good builds were ready after 16.3 and 17.1 minutes. The default 15 called both failed while
+          # production served them, and the unmoved marker would have paid for each build again.
+          WAIT_MIN: '22'
           DEPLOY_SHA: ${{ github.sha }}
           GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
           # NEVER BACKWARD: the compare API (contents: read) refuses a sha older than production or off main —

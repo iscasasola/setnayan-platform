@@ -421,9 +421,10 @@ const nextConfig: NextConfig = {
       // tfjs's WASM backend, which reads its .wasm from `__dirname + name` —
       // a path nft cannot see statically. Without these the backend falls back
       // to CPU (slower, same answers); with them it runs ~5x faster.
-      './node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm',
-      // …and the same files at pnpm's real path, which is what `__dirname`
-      // resolves to at runtime (the path above is a symlink into it).
+      // ⚠ pnpm's REAL path only, which is what `__dirname` resolves to at runtime.
+      // `./node_modules/@tensorflow/tfjs-backend-wasm` is a link: naming files
+      // through it made Vercel refuse the release (29 Dec 2026). Held by
+      // scripts/check-traced-symlinks.mjs.
       '../../node_modules/.pnpm/@tensorflow+tfjs-backend-wasm@*/node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm',
       './assets/cipher-fonts/*.ttf',
       './lib/social/fonts/*.ttf',

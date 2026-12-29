@@ -32,6 +32,7 @@ import { NOTICE_ACTION } from '@/app/_components/notices/notice-styles';
 import { InlineNotice } from '@/app/_components/notices/inline-notice';
 import { BY_ITS_OWN_WIDTH } from '@/app/_components/notices/notice-styles';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
+import { askForAWayToBePaid } from '@/lib/shop-money-people';
 
 /**
  * The payment-options surface is Your details › How clients pay you (step 5,
@@ -75,10 +76,20 @@ export function payoutNudgeCopy(
 export function PayoutMethodNudge({
   readiness,
   context,
+  ask = null,
 }: {
   readiness: PayoutReadiness;
   context: 'lock' | 'client' | 'today';
+  /** Who may add a way to be paid, when the reader may not: the same gap in one line, and whom to ask — no door. */
+  ask?: string | null;
 }) {
+  if (ask) {
+    return readiness === 'none' ? (
+      <p className="mt-3 text-sm text-ink" data-payout-ask="">
+        {askForAWayToBePaid(ask)}
+      </p>
+    ) : null;
+  }
   const copy = payoutNudgeCopy(readiness, context);
   if (!copy) return null;
   const { body, cta } = copy;

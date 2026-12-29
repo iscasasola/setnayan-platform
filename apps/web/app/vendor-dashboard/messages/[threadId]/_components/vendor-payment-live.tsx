@@ -334,7 +334,7 @@ export function VendorPaymentLive({
     const stepper = <PaymentPlanStepper steps={steps} clearedAt={p.clearedAt} stayedSeqs={p.stayedSeqs} lined={folded} />;
     const clearForm = cleared ? null : !mayClear ? (
       <p className={TEMPLATE_SUBLINE} data-plan-clear-who="">
-        When every payment has arrived, the shop&rsquo;s owner marks it cleared.
+        When every payment has arrived, the shop&rsquo;s owner or a Shop Manager marks it cleared.
       </p>
     ) : (
       <NotThroughForm action={clearVendorPaymentPlan}>

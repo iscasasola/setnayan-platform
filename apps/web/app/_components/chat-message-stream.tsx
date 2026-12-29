@@ -511,6 +511,8 @@ type Props = {
    * page omits it, and `unreadable` renders nothing.
    */
   payoutReadiness?: PayoutReadiness;
+  /** Who adds a way to be paid, when this shop reader may not. */
+  whoPays?: string | null;
   /**
    * What agreeing to THIS booking will cost the supplier. Supplier surfaces
    * only — the couple's page never passes it, and must never see it.
@@ -555,6 +557,7 @@ export function ChatMessageStream({
   bookedHistory = null,
   paymentProofUrl = null,
   payoutReadiness = 'unreadable',
+  whoPays = null,
   feeForecast = null,
   askBookedPhp,
   theirLastReadAt = null,
@@ -2596,7 +2599,7 @@ export function ChatMessageStream({
                       !inPicked &&
                       isLatestProposal &&
                       card.status === 'accepted' ? (
-                        <PayoutMethodNudge readiness={payoutReadiness} context="lock" />
+                        <PayoutMethodNudge readiness={payoutReadiness} context="lock" ask={whoPays} />
                       ) : null}
                       {/* The card's lines — one component with the supplier's "As they see it" preview. On the
                           hosts' live quote the lines ARE the ask's door (ruling 6076 — an ask starts from the part it

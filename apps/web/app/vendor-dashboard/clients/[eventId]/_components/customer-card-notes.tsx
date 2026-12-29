@@ -22,6 +22,8 @@ export type ClientNote = {
   done_at: string | null;
   author_user_id: string;
   author_label: string | null;
+  /** Theirs, or the reader is the shop's owner or a Shop Manager: only then is there a Done or a Delete. */
+  may_change?: boolean;
   created_at: string;
 };
 
@@ -97,6 +99,8 @@ export function ClientNotes({
               <span>
                 {n.author_label ?? 'Your team'} · {fmtNoteDate(n.created_at)}
               </span>
+              {n.may_change === false ? null : (
+              <>
               <StayForm door="supClients.toggleClientNoteDone" action={toggleClientNoteDone}>
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="note_id" value={n.note_id} />
@@ -126,6 +130,8 @@ export function ClientNotes({
                   <Trash2 aria-hidden className="h-3 w-3" /> Delete
                 </SubmitButton>
               </StayForm>
+              </>
+              )}
             </div>
           </div>
         );

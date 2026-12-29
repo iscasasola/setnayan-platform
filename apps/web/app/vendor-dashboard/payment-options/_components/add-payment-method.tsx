@@ -24,7 +24,7 @@
  * security boundary.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Landmark, QrCode, Link2, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 import { PaidMark } from '@/app/_components/paid-mark';
@@ -39,6 +39,7 @@ import {
 import { FileUpload } from '@/app/_components/file-upload';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { addPaymentMethod } from '../actions';
+import { withoutOnce } from '@/app/_components/nav/tab-memory';
 import { StayForm } from '@/app/_components/stay-form';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -73,6 +74,14 @@ export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null, s
   const [provider, setProvider] = useState<string>('BDO');
   const [accountNumber, setAccountNumber] = useState('');
   const numberProblem = accountNumberProblem(accountNumber);
+
+  // The mark that opened the form is spent: a reload, or a later press on Shop, must not open it again.
+  useEffect(() => {
+    if (!startOpen) return;
+    const { pathname, search, hash } = window.location;
+    // State `null`, so the router follows the address too (toast-from-params.tsx).
+    window.history.replaceState(null, '', withoutOnce(pathname + search) + hash);
+  }, [startOpen]);
 
   if (!open) {
     return (

@@ -144,7 +144,7 @@ export async function PrivateLanding({
             Kept this invitation in your Setnayan account?{' '}
             <Link
               href={`/login?next=${encodeURIComponent(`${publicEventPath(event.slug)}`)}`}
-              className="font-medium text-link underline-offset-2 hover:underline"
+              className="whitespace-nowrap font-medium text-link underline-offset-2 hover:underline"
             >
               Sign in
             </Link>

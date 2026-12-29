@@ -27,9 +27,10 @@ import { QuoteCardLines, type QuoteCardLine } from '@/app/_components/quote-card
 import { QuoteTermsLine } from './quote-terms-line';
 import { useChatReadOnly } from '../chat-read-only';
 import { ChatStepCard, type ChatCardStep } from '../chat-step-card';
-import { answerChangeAskFromChat, askForAChangeFromChat, loadChangeAsks, type ChangeAskRow } from './card-calls';
+import { answerChangeAskFromChat, askForAChangeFromChat, loadChangeAsks, loadMayChangeClient, type ChangeAskRow } from './card-calls';
 import { CouldNotLoad, EqualRow, KindCard, Loading, Problem, type Read } from './card-bits';
 import { heard } from '@/lib/heard';
+import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
 
 export function AskChangeDoor({
   threadId,
@@ -208,14 +209,17 @@ export function ChangeAskCard({
   const [read, setRead] = useState<Read<ChangeAskRow | null>>(seed !== undefined ? { at: 'ok', data: seed } : { at: 'loading' });
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A seat without this client reads the ask and who answers it.
+  const [notYours, setNotYours] = useState(false);
   const load = useCallback(() => {
     setRead({ at: 'loading' });
-    void loadChangeAsks(threadId).then((r) => {
+    void Promise.all([loadChangeAsks(threadId), viewer === 'vendor' ? loadMayChangeClient(threadId) : true]).then(([r, mayChange]) => {
+      setNotYours(!mayChange);
       if (!r.ok) return setRead({ at: 'failed' });
       const t = Date.parse(askedAt);
       setRead({ at: 'ok', data: r.asks.find((a) => a.subject === subject && Math.abs(Date.parse(a.askedAt) - t) < 2000) ?? null });
     });
-  }, [threadId, askedAt, subject]);
+  }, [threadId, askedAt, subject, viewer]);
   useEffect(() => {
     if (seed === undefined) load();
   }, [load, seed]);
@@ -241,7 +245,7 @@ export function ChangeAskCard({
       topic={subject === 'form' ? 'forms' : 'quote'}
       kicker={`Ask · ${ASK_SUBJECT_WORD[subject]}`}
       title="Ask for a change"
-      turn={!ask ? 'wait' : ask.status === 'open' ? (viewer === 'vendor' ? 'me' : 'wait') : ask.status === 'revised' ? 'done' : 'old'}
+      turn={!ask ? 'wait' : ask.status === 'open' ? (viewer === 'vendor' && !notYours ? 'me' : 'wait') : ask.status === 'revised' ? 'done' : 'old'}
       settled={ask && ask.status !== 'open' ? `Ask for a change · ${ask.status === 'revised' ? 'The supplier is sending a new version' : 'Declined by the supplier'}` : undefined}
     >
       {read.at === 'loading' ? (
@@ -252,7 +256,9 @@ export function ChangeAskCard({
         <div className="grid gap-2" data-change-ask={ask!.status}>
           <p className="text-[15px] text-ink">&ldquo;{ask!.note}&rdquo;</p>
           {ask!.status === 'open' ? (
-            viewer === 'vendor' ? (
+            notYours ? (
+              <p className="text-[14px] text-ink/60">{CLIENT_IS_NOT_YOURS}</p>
+            ) : viewer === 'vendor' ? (
               <EqualRow>
                 <ActionButton tone="neutral" icon={X} label="Decline" onClick={() => void answer('declined')} waiting={busy} />
                 <ActionButton tone="brand" main icon={subject === 'form' ? Check : PencilLine} label="Revise" onClick={() => void answer('revised')} waiting={busy} />

@@ -29,7 +29,7 @@ type RightClient = {
   rpc: (fn: string, args: Record<string, string>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
 };
 
-async function may(client: unknown, fn: 'may_answer_quotes' | 'may_propose_price', args: Record<string, string>): Promise<boolean> {
+async function may(client: unknown, fn: 'may_answer_quotes' | 'may_propose_price' | 'may_change_client', args: Record<string, string>): Promise<boolean> {
   const { data, error } = await (client as RightClient).rpc(fn, args);
   if (error) {
     console.error(`[supabase-error] quote-answer-right · rpc:${fn}`, error.message ?? error);
@@ -44,6 +44,10 @@ export const mayAnswerQuotes = (client: unknown, eventId: string) => may(client,
 /** Send a counter or a payment plan: the hosts, or somebody they let change Suppliers and see the amounts. */
 export const mayProposePrice = (client: unknown, eventId: string, vendorProfileId: string) =>
   may(client, 'may_propose_price', { p_event_id: eventId, p_vendor_profile_id: vendorProfileId });
+
+/** The shop's side: its owner, a Shop Manager, or the Account Manager who has this client. */
+export const mayChangeThisClient = (client: unknown, eventId: string, vendorProfileId: string) =>
+  may(client, 'may_change_client', { p_event_id: eventId, p_vendor_profile_id: vendorProfileId });
 export const PACKAGE_ASKED_NOTICE = 'quote_package_asked';
 export const PACKAGE_ASKED_WAITS =
   'You asked this shop to book its package, and it hasn’t answered yet. To accept this quote instead, take the package back first. The quote stays here.';

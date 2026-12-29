@@ -16,6 +16,7 @@
  */
 import { askSenderWords } from '@/lib/ask-sender';
 import { QUOTE_PRICE_IS_THE_HOSTS } from '@/lib/quote-answer-right';
+import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Lock, MessageCircleQuestion, Plus, Send, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -45,6 +46,7 @@ import {
   askForAChangeFromChat,
   counterFromChat,
   loadChangeAsks,
+  loadMayChangeClient,
   loadNegotiation,
   proposePlanFromChat,
   type ChangeAskRow,
@@ -71,17 +73,17 @@ function openingPrice(wasCentavos: number): string {
 }
 
 /** The live quote AND this chat's asks — the counter editor reads both (their ask · your quote · the gap). */
-type Deal = { quote: NegotiationQuote | null; asks: ChangeAskRow[]; moneyHidden: boolean; mayPropose?: boolean };
+type Deal = { quote: NegotiationQuote | null; asks: ChangeAskRow[]; moneyHidden: boolean; mayPropose?: boolean; mayChange?: boolean };
 
-function useNegotiation(threadId: string, seed?: Deal) {
+function useNegotiation(threadId: string, viewer: Viewer, seed?: Deal) {
   const [read, setRead] = useState<Read<Deal>>(seed !== undefined ? { at: 'ok', data: seed } : { at: 'loading' });
   const load = useCallback(() => {
     setRead({ at: 'loading' });
     // A refused read of the asks is a refused read: the editor never draws "nobody is asking" over an unread list.
-    void Promise.all([loadNegotiation(threadId), loadChangeAsks(threadId)]).then(([q, a]) =>
-      setRead(q.ok && a.ok ? { at: 'ok', data: { quote: q.quote, asks: a.asks, moneyHidden: q.moneyHidden, mayPropose: q.mayPropose } } : { at: 'failed' }),
+    void Promise.all([loadNegotiation(threadId), loadChangeAsks(threadId), viewer === 'vendor' ? loadMayChangeClient(threadId) : true]).then(([q, a, mayChange]) =>
+      setRead(q.ok && a.ok ? { at: 'ok', data: { quote: q.quote, asks: a.asks, moneyHidden: q.moneyHidden, mayPropose: q.mayPropose, mayChange } } : { at: 'failed' }),
     );
-  }, [threadId]);
+  }, [threadId, viewer]);
   useEffect(() => {
     if (seed === undefined) load();
   }, [load, seed]);
@@ -127,7 +129,7 @@ export function NegotiateDraft({
   frame?: EditorFrame;
 }) {
   const seeded = useMemo(() => (seed ? { quote: seed.quote, asks: seed.asks ?? [], moneyHidden: seed.moneyHidden === true } : undefined), [seed]);
-  const { read, load } = useNegotiation(threadId, seeded);
+  const { read, load } = useNegotiation(threadId, viewer, seeded);
   const quote = read.at === 'ok' ? read.data.quote : null;
   const body =
     read.at === 'loading' ? (
@@ -139,6 +141,8 @@ export function NegotiateDraft({
       <p className="text-sn-lg text-ink/70" data-negotiate-hosts-only="">The price here is the hosts&rsquo; to see and change ({HOSTS_ONLY}).</p>
     ) : viewer === 'couple' && kind !== 'ask' && read.data.mayPropose === false ? (
       <p className="text-sn-lg text-ink/70" data-negotiate-hosts-answer="">{QUOTE_PRICE_IS_THE_HOSTS}</p>
+    ) : viewer === 'vendor' && read.data.mayChange === false ? (
+      <p className="text-sn-lg text-ink/70" data-negotiate-not-yours="">{CLIENT_IS_NOT_YOURS}</p>
     ) : !quote ? (
       <EmptyLine line="No quote in this chat yet — there is nothing to negotiate." />
     ) : kind === 'ask' ? (
@@ -718,7 +722,7 @@ export function NegotiationCard({
   /** Lab only. */
   seed?: { ask: ChangeAskRow; quote: NegotiationQuote | null; today?: string; lowestCentavos?: number | null };
 }) {
-  const [read, setRead] = useState<Read<{ ask: ChangeAskRow | null; quote: NegotiationQuote | null; asks: ChangeAskRow[]; mayAnswer?: boolean }>>(
+  const [read, setRead] = useState<Read<{ ask: ChangeAskRow | null; quote: NegotiationQuote | null; asks: ChangeAskRow[]; mayAnswer?: boolean; mayChange?: boolean }>>(
     seed ? { at: 'ok', data: { ask: seed.ask, quote: seed.quote, asks: [seed.ask] } } : { at: 'loading' },
   );
   const [busy, setBusy] = useState(false);
@@ -732,14 +736,14 @@ export function NegotiationCard({
   }, [viewer, kind, threadId, seed?.lowestCentavos]);
   const load = useCallback(() => {
     setRead({ at: 'loading' });
-    void Promise.all([loadChangeAsks(threadId), loadNegotiation(threadId)]).then(([a, q]) => {
+    void Promise.all([loadChangeAsks(threadId), loadNegotiation(threadId), viewer === 'vendor' ? loadMayChangeClient(threadId) : true]).then(([a, q, mayChange]) => {
       if (!a.ok || !q.ok) return setRead({ at: 'failed' });
       const t = Date.parse(askedAt);
       const ask =
         a.asks.find((x) => x.kind === kind && Math.abs(Date.parse(x.askedAt) - t) < 2000) ?? null;
-      setRead({ at: 'ok', data: { ask, quote: q.quote, asks: a.asks, mayAnswer: q.mayAnswer } });
+      setRead({ at: 'ok', data: { ask, quote: q.quote, asks: a.asks, mayAnswer: q.mayAnswer, mayChange } });
     });
-  }, [threadId, askedAt, kind]);
+  }, [threadId, askedAt, kind, viewer]);
   useEffect(() => {
     if (!seed) load();
   }, [load, seed]);
@@ -750,6 +754,8 @@ export function NegotiationCard({
   const asks = read.at === 'ok' ? read.data.asks : [];
   // The hosts' side: a reader who is not a host reads the card and is offered no answer.
   const theHostsAnswer = viewer === 'couple' && read.at === 'ok' && read.data.mayAnswer === false;
+  // The shop's side: a seat without this client reads the card and who answers it.
+  const notYours = viewer === 'vendor' && read.at === 'ok' && read.data.mayChange === false;
   const mine = ask ? (ask.raisedBy === 'supplier') === (viewer === 'vendor') : false;
   const { kicker: who, from } = askSenderWords({ viewer, raisedBy: ask?.raisedBy, sender: ask?.sender ?? {}, readerIsHost: !theHostsAnswer });
   const until = goodUntilWords(ask?.goodUntil ?? null, today);
@@ -787,7 +793,7 @@ export function NegotiationCard({
       ? 'done'
       : ask.status === 'declined' || ask.status === 'countered'
         ? 'old'
-        : ask.status === 'open' && !until.expired && onLiveQuote && !ask.moneyHidden && !theHostsAnswer && !mine
+        : ask.status === 'open' && !until.expired && onLiveQuote && !ask.moneyHidden && !theHostsAnswer && !notYours && !mine
           ? 'me'
           : 'wait';
   // 🔒 "Under your lowest" — the supplier's own private number, read on the supplier's side only (the hosts' session
@@ -853,6 +859,7 @@ export function NegotiationCard({
         ask={ask}
         mine={mine}
         theHostsAnswer={theHostsAnswer}
+        notYours={notYours}
         expired={until.expired}
         expiredWords={until.words}
         viewer={viewer}
@@ -1021,6 +1028,7 @@ function Status({
   ask,
   mine,
   theHostsAnswer = false,
+  notYours = false,
   expired,
   expiredWords,
   viewer,
@@ -1034,6 +1042,7 @@ function Status({
   ask: ChangeAskRow;
   mine: boolean;
   theHostsAnswer?: boolean;
+  notYours?: boolean;
   expired: boolean;
   expiredWords: string | null;
   viewer: Viewer;
@@ -1058,6 +1067,7 @@ function Status({
   if (ask.moneyHidden || (theHostsAnswer && !mine)) return line('The hosts answer this one');
   if (stale) return line('The quote changed since — counter again on the new one');
   if (mine) return line(`Waiting for ${viewer === 'vendor' ? 'the hosts' : 'the supplier'}`);
+  if (notYours) return line(CLIENT_IS_NOT_YOURS);
   if (textOnly) return line(blocked ? `Your turn · ${blocked}` : 'Your turn · Decline, Counter or Accept on the card');
   return (
     <>

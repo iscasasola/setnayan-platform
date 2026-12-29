@@ -1,6 +1,6 @@
-## 2026-12-30 · test(rehearsal): the whole-event walk covers the guest list, a seat and a contract
+## 2026-12-30 · fix(chat): words typed while the chat is still loading can be sent
 
-- The couple adds a guest, the coordinator sees them, and the couple seats them at a table.
-- The supplier shares a contract, the couple opens it, and the supplier takes it back.
+- The chat box is drawn before it is awake. Words typed in that moment stayed in it, but it counted itself empty and showed the microphone instead of Send. It now reads them as it wakes.
+- The whole-event walk covers the guest list (add, see, seat) and a contract (share, open, take back), and its overdue ceremony also holds after midnight.
 
 SPEC IMPACT: None

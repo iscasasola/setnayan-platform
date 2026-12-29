@@ -326,10 +326,10 @@ test('one whole event, both sides', async ({ browser }) => {
   let added = '';
   await walk.step(LIST, 'The couple adds one more guest', () => couple, async (check) => {
     await open(couple, `${event}/guests`);
-    await couple.locator('[data-guests-add-plus] button:visible, [data-guests-add-plus] a:visible').first().click();
-    const sheet = couple.locator('[data-add-guest-sheet]:visible').first();
-    await sheet.getByRole('textbox', { name: 'Add a guest' }).fill(`${late.first} ${late.last}`);
-    await sheet.locator('[data-capture-add]:visible').first().click();
+    // The phone's one box searches and adds: Enter on a name nobody has adds it.
+    const box = couple.getByLabel('Search guests or add').first();
+    await box.fill(`${late.first} ${late.last}`);
+    await box.press('Enter');
     await expect
       .poll(() => lookUp(`SELECT count(*) FROM public.guests WHERE event_id = '${E.eventId}' AND last_name = '${late.last}'`), LONG)
       .toBe('1');
@@ -376,8 +376,8 @@ test('one whole event, both sides', async ({ browser }) => {
   await walk.step(PAPER, 'The couple opens the contract', () => couple, async (check) => {
     await open(couple, `${event}/contracts`);
     await couple.getByText(paper).filter({ visible: true }).first().click();
-    await couple.waitForURL((u) => u.pathname.endsWith(`/contracts/${contract}`), LONG);
-    await expect(couple.getByText(SHOP.name).filter({ visible: true }).first()).toBeVisible(LONG);
+    // It rises over the list as a sheet.
+    await expect(couple.getByText('This contract was uploaded by').filter({ visible: true }).first()).toContainText(SHOP.name, LONG);
     check(`it says it is from ${SHOP.name}`);
   }, [PAPER]);
   await walk.step(PAPER, 'The supplier takes it back, and the couple is not shown it as live', () => supplier, async (check) => {
@@ -438,10 +438,11 @@ test('one whole event, both sides', async ({ browser }) => {
   // "Now" is a part somebody started: the supplier's clock and the couple's Schedule say the same thing.
   const clock = () => supplier.locator('[data-floor-clock]:visible').first();
   await walk.step(LIVE, 'Before the ceremony is started, the supplier’s clock does not say "Now"', () => supplier, async (check) => {
-    // The ceremony was due half an hour ago, whatever the hour this runs (the schedule stores Manila's wall clock).
+    // The ceremony was due at least half an hour ago, whatever the hour this runs (the schedule stores Manila's wall
+    // clock) — and still the first part: after midnight its own 3 PM is already past, and "half an hour ago" is not.
     lookUp(`UPDATE public.event_schedule_blocks
-               SET start_at = date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' - interval '30 minutes',
-                   end_at = date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' + interval '30 minutes'
+               SET start_at = LEAST(start_at, date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' - interval '30 minutes'),
+                   end_at = LEAST(end_at, date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' + interval '30 minutes')
              WHERE event_id = '${E.eventId}' AND label = 'Whole event ceremony'`);
     await open(supplier, `/vendor-dashboard/on-the-day/live/${E.eventId}`);
     await expect(clock()).toHaveText(/^\s*Due to start\s*Whole event ceremony/, LONG);

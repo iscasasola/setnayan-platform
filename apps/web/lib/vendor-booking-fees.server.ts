@@ -45,7 +45,7 @@ export async function fetchVendorFeeOrders(
   const { data, error } = await supabase
     .from('orders')
     .select(FEE_ORDER_SELECT)
-    .eq('user_id', userId)
+    .or(await myFeeOrders(supabase, userId))
     .like('service_key', VENDOR_BOOKING_FEE_SERVICE_KEY_LIKE)
     .order('created_at', { ascending: false });
   if (error) {
@@ -53,6 +53,17 @@ export async function fetchVendorFeeOrders(
     return FEE_ORDERS_UNREADABLE;
   }
   return (data ?? []) as OrderRow[];
+}
+
+/**
+ * Billed to me, or a fee of a shop I run (`my_shops_fee_order_ids`, the database's answer for the person signed in: the
+ * owner and an unpaused Shop Manager). An answer that did not come leaves the caller's own bills, as before.
+ */
+async function myFeeOrders(supabase: SupabaseClient, userId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('my_shops_fee_order_ids');
+  if (error) logQueryError('vendor-booking-fees: fees of the shops I run', error);
+  const ids = error ? [] : ((data ?? []) as string[]);
+  return ids.length > 0 ? `user_id.eq.${userId},order_id.in.(${ids.join(',')})` : `user_id.eq.${userId}`;
 }
 
 /** Count of the caller's DUE (payable) fee orders — drives the doorway gate. */

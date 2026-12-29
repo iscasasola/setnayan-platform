@@ -1,0 +1,79 @@
+import 'server-only';
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { logQueryError } from '@/lib/supabase/error-detect';
+import { emitNotification } from '@/lib/notification-emit';
+import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { feeInOtherHands, feeInOtherHandsWords, type FeeInHand, type FeeMayaRow, type FeePaymentRow } from '@/lib/shop-fee-pay';
+
+/**
+ * IS THIS BILL A BOOKING FEE OF A SHOP THE CALLER RUNS? The database answers for the person signed in
+ * (`my_shops_fee_order_ids`). Anything but a clear yes is a no, so the page and every write behind it stay as they are
+ * for everybody else.
+ */
+export async function paysThisFeeForTheShop(supabase: SupabaseClient, orderId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('my_shops_fee_order_ids');
+  if (error) {
+    logQueryError('paysThisFeeForTheShop', error, { order_id: orderId }, 'graceful_degrade');
+    return false;
+  }
+  return ((data ?? []) as string[]).includes(orderId);
+}
+
+export type FeeBillInHand = { hand: FeeInHand; words: string };
+
+/**
+ * WHO ELSE HAS THIS BILL IN HAND. ⚠ Service role: call it only with a bill already proven the caller's. It hands back a
+ * name, a time and the kind, and the payment rows without a reference, a picture or a note. Null = could not be read.
+ */
+export async function readFeeBillInHand(orderId: string, viewerId: string): Promise<{ other: FeeBillInHand | null; payments: FeePaymentRow[] } | null> {
+  const admin = createAdminClient();
+  const [payments, maya] = await Promise.all([
+    admin
+      .from('payments')
+      .select('payment_id,user_id,status,created_at,reference_number,screenshot_url,client_idempotency_key')
+      .eq('order_id', orderId)
+      .order('created_at', { ascending: false })
+      .limit(200),
+    admin.from('maya_checkouts').select('checkout_id,user_id,created_at').eq('order_id', orderId).eq('status', 'created').order('created_at', { ascending: false }).limit(50),
+  ]);
+  const refused = payments.error ?? maya.error;
+  if (refused) {
+    logQueryError('readFeeBillInHand', refused, { order_id: orderId }, 'graceful_degrade');
+    return null;
+  }
+  const rows = (payments.data ?? []) as FeePaymentRow[];
+  const hand = feeInOtherHands({ viewerId, payments: rows, openMaya: (maya.data ?? []) as FeeMayaRow[], now: Date.now() });
+  return { other: hand ? { hand, words: feeInOtherHandsWords(hand, await payerName(hand.userId)) } : null, payments: rows };
+}
+
+/** The name on somebody's account, for a bill already proven the reader's. */
+export async function payerName(userId: string | null): Promise<string | null> {
+  if (!userId) return null;
+  const { data, error } = await createAdminClient().from('users').select('display_name').eq('user_id', userId).maybeSingle();
+  if (error) logQueryError('readFeeBillInHand.name', error, {}, 'graceful_degrade');
+  return (data as { display_name: string | null } | null)?.display_name?.trim() || null;
+}
+
+/** One notice to the owner when a Shop Manager sent the payment for a fee billed to them. Never throws. */
+export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerUserId: string; orderId: string; eventId: string | null }): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const [who, event] = await Promise.all([
+      payerName(args.payerUserId),
+      args.eventId ? admin.from('events').select('display_name').eq('event_id', args.eventId).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const couple = (event.data as { display_name: string | null } | null)?.display_name?.trim() || null;
+    await emitNotification({
+      userId: args.ownerUserId,
+      type: 'order_awaiting_reconciliation',
+      title: `${who ?? 'A Shop Manager'} sent the booking fee payment${couple ? ` for ${couple}` : ''}`,
+      body: 'We are checking it. There is nothing for you to pay on this one.',
+      relatedUrl: vendorBookingFeePayPath(args.orderId),
+      eventId: args.eventId,
+    });
+  } catch (e) {
+    console.error('[tellOwnerTheFeeWasSent] failed:', e);
+  }
+}

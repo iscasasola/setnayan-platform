@@ -90,6 +90,15 @@ export async function recordMayaCheckout(row: {
 }
 
 /**
+ * Take back a checkout nobody was sent to (the bill turned out to be in somebody else's hands). Removed, not closed: the
+ * newest row of a reference is the one a return from Maya is judged by, and that must stay the other person's.
+ */
+export async function dropMayaCheckout(checkoutId: string): Promise<void> {
+  const { error } = await createMoneyWriterClient().from('maya_checkouts').delete().eq('checkout_id', checkoutId).eq('status', 'created').is('payment_id', null);
+  if (error) console.error('[maya] a checkout nobody was sent to was not removed', error.message);
+}
+
+/**
  * The real `MayaSettleDeps`. `approve` is handed in by the caller (the webhook
  * route and the pay page import `approvePaymentCore` from the admin payments
  * actions — a lib module does not reach into app/).
@@ -206,7 +215,7 @@ export function mayaSettleDeps(
   };
 }
 
-export type MayaReceipt = { amountPhp: number; paidWith: string | null; paidAt: string | null };
+export type MayaReceipt = { amountPhp: number; paidWith: string | null; paidAt: string | null; paidBy: string | null };
 
 /**
  * The receipt rows on the Paid page for an order Maya paid (v3 drawing: Amount · Paid with … · through Maya ·
@@ -218,7 +227,7 @@ export async function mayaReceiptFor(orderId: string): Promise<MayaReceipt | nul
   try {
     const { data, error } = await createAdminClient()
       .from('maya_checkouts')
-      .select('amount_php, paid_with, verified_at')
+      .select('amount_php, paid_with, verified_at, user_id')
       .eq('order_id', orderId)
       .eq('status', 'approved')
       .order('verified_at', { ascending: false })
@@ -227,8 +236,8 @@ export async function mayaReceiptFor(orderId: string): Promise<MayaReceipt | nul
       console.error('[maya] receipt read refused', error.message);
       return null;
     }
-    const row = (data ?? [])[0] as { amount_php: number | string; paid_with: string | null; verified_at: string | null } | undefined;
-    return row ? { amountPhp: Number(row.amount_php), paidWith: row.paid_with, paidAt: row.verified_at } : null;
+    const row = (data ?? [])[0] as { amount_php: number | string; paid_with: string | null; verified_at: string | null; user_id: string | null } | undefined;
+    return row ? { amountPhp: Number(row.amount_php), paidWith: row.paid_with, paidAt: row.verified_at, paidBy: row.user_id } : null;
   } catch {
     return null;
   }

@@ -867,7 +867,7 @@ jobs:
         id: req_mig_preflight
         if: ${{ !cancelled() }}
         continue-on-error: true
-        run: node --test scripts/preflight.test.mjs
+        run: node --test scripts/preflight.test.mjs scripts/check-traced-symlinks.test.mjs
 
       # The required gate's verdict (scripts/ci-gate.mjs), the workflow-shape
       # lint (scripts/lint-ci-gate.mjs), the failure summary
@@ -1517,6 +1517,11 @@ jobs:
       # job, estimates the same sum from source on drafts too. apps/web/scripts/check-vercel-route-count.mjs.
       - name: Check Vercel route count
         run: node apps/web/scripts/check-vercel-route-count.mjs
+
+      # 📦 Vercel also refuses a server function that carries a linked folder AND a file inside it, after a green build
+      # (#9648, 29 Dec 2026). Read from the build above. scripts/check-traced-symlinks.mjs.
+      - name: Check for files inside linked folders
+        run: node scripts/check-traced-symlinks.mjs apps/web/.next
 
       # ── bundle size check (REQUIRED, reported by name) ─────────────────────
       # Hard ceiling: 202.3KB gzipped on the shared client JS every app-router

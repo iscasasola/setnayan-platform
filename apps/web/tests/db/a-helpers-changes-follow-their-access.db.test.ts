@@ -267,6 +267,12 @@ const TABLE_EXCEPTIONS: Record<string, string> = {
   'event_schedule_suggestions.INSERT': 'current_user_may_ask_supplier asks for The Day at Edit itself',
 };
 
+/**
+ * These read a seat and admit nobody through it: they say which clients of a SHOP a person on its team works. Only
+ * somebody on the team is answered, and what the shop may write is the shop's own rule.
+ */
+const SHOP_QUESTIONS = ['clients_given_to_me'];
+
 /** A function that changes something for a seat without asking its level, and why that is right. */
 const FUNCTION_EXCEPTIONS: Record<string, string> = {
   apply_colour_change: 'needs the hosts’ own colour grant for that person',
@@ -293,6 +299,7 @@ test('every writable table that admits a seat asks its level, or is named with a
     WITH RECURSIVE f AS (
       SELECT p.proname AS n, regexp_replace(p.prosrc, '--[^\\n]*', '', 'g') AS s FROM pg_proc p
        WHERE p.pronamespace = 'public'::regnamespace AND p.prorettype <> 'trigger'::regtype
+         AND p.proname <> ALL ('{${SHOP_QUESTIONS.join(',')}}'::text[])
     ), seat AS (
       SELECT n FROM f WHERE s ~ 'event_moderators|''coordinator'''
       UNION SELECT f.n FROM f JOIN seat ON f.s ~ ('\\m' || seat.n || '\\s*\\(')

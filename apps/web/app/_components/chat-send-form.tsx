@@ -394,6 +394,13 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
   useEffect(() => {
     setChatBoxEl(formRef.current?.closest<HTMLElement>('[data-chat-box]') ?? null);
   }, []);
+  /* ⌨ WORDS TYPED BEFORE THIS BOX WOKE ARE STILL A DRAFT (30 Dec 2026, the whole-event walk). The server draws the box, so
+     on a slow phone people type before React listens. The words stayed, but the box still counted itself empty: a mic
+     where Send belongs, until one more key. */
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (el && el.value.trim().length > 0) el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, []);
   const stopEditing = (keepWords = false) => {
     setEditing(null);
     setBlockError(null);

@@ -176,9 +176,7 @@ export async function GET(request: NextRequest) {
         // The plan's own session is back in this browser; its page says why and offers the way again.
         return forgetProvider(NextResponse.redirect(new URL(`/signup?error=${carried.why}&next=${encodeURIComponent(fallbackNext)}`, url.origin)));
       }
-      // The plan's own page, whatever the account's usual landing is.
       planLanding = planSavedHref(fallbackNext, carried.eventId);
-      landing = planLanding;
     }
     // 🍎 The Apple sheet's session lives only in cookies the page wrote; the page this redirect lands on was rendered
     // signed out in the phone app (9 Dec). Write it again as server cookies on this redirect, as the code exchange
@@ -302,18 +300,21 @@ export async function GET(request: NextRequest) {
       // 🏠 A sign-in that named no destination (`/`) lands on the person's profile page, Home — a supplier's on Shop
       // (owner 22 Nov 2026, "start on their profile page"; W1-B25 kept a supplier off the Events board). `fallbackNext`
       // above could not know the account type; this is the same one rule with it.
-      if (rawNext === '/' && !planLanding) landing = landingForAccount(rawNext, accountType);
+      if (rawNext === '/') landing = landingForAccount(rawNext, accountType);
       // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the same one rule as the
       // password door (`firstRunResumeLanding`). A brand-new account still meets the You card below first.
-      if (rawNext === '/' && !planLanding && accountType === 'customer') landing = await firstRunResumeLanding(supabase, { id: userId, created_at: data.user?.created_at ?? null }, landing);
+      if (rawNext === '/' && accountType === 'customer') landing = await firstRunResumeLanding(supabase, { id: userId, created_at: data.user?.created_at ?? null }, landing);
       if (
         accountType === 'customer' &&
         !isEventConnectNext(fallbackNext) &&
         isBrandNewAccount({ createdAt: data.user?.created_at, now: Date.now() })
       ) {
-        landing = youHref(planLanding ?? fallbackNext);
+        landing = youHref(fallbackNext);
       }
     }
+    // 🧳 A plan that came along is the page that opens, whatever the account's usual landing is (a new account's card
+    // first, as ever).
+    if (planLanding) landing = landing === youHref(fallbackNext) ? youHref(planLanding) : planLanding;
 
     /*
       NO ACCOUNT-HOME HOP HERE EITHER — this must agree with

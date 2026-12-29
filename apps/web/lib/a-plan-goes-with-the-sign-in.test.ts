@@ -21,6 +21,8 @@ import { SignJWT } from 'jose';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stripComments } from './strip-comments';
 import { routes } from './routes';
+import { CONFIRM_LINK_WORDS } from './dead-link-words';
+import { humanAuthError } from './human-auth-error';
 import { planSavedHref } from './pending-plan';
 
 const read = (rel: string) => stripComments(readFileSync(join(process.cwd(), rel), 'utf8'));
@@ -169,7 +171,7 @@ test('4 · only "Secure my plan" starts it, on every way in', () => {
   assert.match(press, /export async function signInWithMyPlan\(formData: FormData\): Promise<never> \{\s*const carry = await noteCarry\(await createClient\(\)\);/);
   assert.match(read('app/signup/page.tsx'), /<form action=\{signInWithMyPlan\}/);
   // An account with two-step sign-in: the plan is moved, and the code step hands on the same address the plan is at.
-  assert.match(login, /const destination = held \? planSavedHref\([\s\S]*return \{ ok: true, destination: resumed, secondStep \};/);
+  assert.match(login, /return \{ ok: true, destination: held \? planSavedHref\(destination, planEventId\) : resumed, secondStep \};/);
   assert.match(login, /if \(result\.secondStep\) return redirect\(routes\.loginCode\(result\.destination\)\);/);
   assert.equal(routes.loginCode(planSavedHref('/dashboard/e1')), '/login/code?next=%2Fdashboard%2Fe1%3Fplan_saved%3D1');
 });
@@ -194,8 +196,7 @@ test('5 · it is said before and after, and where it can’t be done', () => {
   assert.equal(planSavedHref('/open-shop', 'e1'), '/open-shop');
   const callback = read('app/auth/callback/route.ts');
   assert.match(callback, /planLanding = planSavedHref\(fallbackNext, carried\.eventId\);/);
-  assert.equal([...callback.matchAll(/if \(rawNext === '\/' && !planLanding/g)].length, 2);
-  assert.match(callback, /landing = youHref\(planLanding \?\? fallbackNext\);/);
+  assert.match(callback, /if \(planLanding\) landing = landing === youHref\(fallbackNext\) \? youHref\(planLanding\) : planLanding;[\s\S]*new URL\(landing, url\.origin\)/);
   assert.match(read('app/dashboard/_components/secure-account-banner.tsx'), /`Your plan is saved to \$\{email\}`/);
 });
 
@@ -210,9 +211,10 @@ test('6 · every other page that signs in says there is an unsaved plan, and mov
   // Every form that signs in is one of these, or the sign-up page, which IS "Secure my plan".
   const card = read('app/login/_components/sign-in-card.tsx');
   assert.match(card, /\{carrying \? \(\s*<p[\s\S]*?\) : \(\s*<UnsavedPlanLine/);
+  assert.equal(humanAuthError(CONFIRM_LINK_WORDS.elsewhere), CONFIRM_LINK_WORDS.elsewhere);
   // The carry card offers no way in that would leave the plan behind.
   assert.match(card, /PASSKEYS_ON && !desktopOAuth && !carrying \?/);
-  assert.match(card, /\{shownProvider && !carrying \? \(\s*<form action=\{sendReset\}/);
+  assert.match(card, /const shownProvider: KnownProvider \| null = shownError \? \(carrying \? null :/);
   assert.match(card, /\{carrying \? null : \(\s*<Link href="\/forgot-password"/);
-  assert.match(card, /carrying && saidError === CONFIRM_LINK_WORDS\.open \? CONFIRM_LINK_WORDS\.elsewhere : saidError/);
+  assert.match(card, /carrying && errorMessage === CONFIRM_LINK_WORDS\.open \? CONFIRM_LINK_WORDS\.elsewhere : errorMessage/);
 });

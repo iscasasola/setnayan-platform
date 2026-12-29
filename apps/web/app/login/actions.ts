@@ -213,12 +213,12 @@ async function exchangeCredentials(formData: FormData): Promise<
       accountType = (row?.account_type as string | null | undefined) ?? null;
     }
   }
-  const destination = held ? planSavedHref(signInDestination(rawNext, accountType), planEventId) : signInDestination(rawNext, accountType);
+  const destination = signInDestination(rawNext, accountType);
   // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the account's own step record,
   // so another device resumes too (drawing `guided_first_login_2026-12-07` § Resume). Only for a sign-in that named
   // nowhere: a real `next` is honoured as given.
   const resumed =
-    !held && rawNext === '/' && accountType === 'customer' && userId ? await firstRunResumeLanding(supabase, { id: userId, created_at: createdAt }, destination) : destination;
+    rawNext === '/' && accountType === 'customer' && userId ? await firstRunResumeLanding(supabase, { id: userId, created_at: createdAt }, destination) : destination;
 
   // 🔐 TWO-STEP SIGN-IN (plan #8879 § 3.5): an account with an authenticator owes its six digits before it goes on.
   // Read from the session this sign-in just made (`assuranceOf`, the one reader); a read that fails owes the code too
@@ -226,7 +226,8 @@ async function exchangeCredentials(formData: FormData): Promise<
   // then lands on the resumed first-run step, so the two compose.
   const secondStep = twoStepSignInOn() ? owesCode(await assuranceOf(supabase)) : false;
 
-  return { ok: true, destination: resumed, secondStep };
+  // 🧳 A plan that came along is the page that opens, whatever the account's usual landing is.
+  return { ok: true, destination: held ? planSavedHref(destination, planEventId) : resumed, secondStep };
 }
 
 export async function signInWithPassword(formData: FormData) {

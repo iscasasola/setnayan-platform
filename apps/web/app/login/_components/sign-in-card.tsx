@@ -242,11 +242,12 @@ export function SignInCard({
     at each producer is four chances to forget and the next producer makes
     five, so it happens HERE, where they all converge.
   */
-  const saidError = humanAuthError(inPlace ? state.error : errorMessage);
   // 🧳 With a plan in hand no emailed link is offered here: opened on this phone it would leave the plan behind.
-  const shownError = carrying && saidError === CONFIRM_LINK_WORDS.open ? CONFIRM_LINK_WORDS.elsewhere : saidError;
+  const shownError = humanAuthError(
+    inPlace ? state.error : carrying && errorMessage === CONFIRM_LINK_WORDS.open ? CONFIRM_LINK_WORDS.elsewhere : errorMessage,
+  );
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
-  const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
+  const shownProvider: KnownProvider | null = shownError ? (carrying ? null : inPlace ? state.provider : provider) : null;
 
   /*
     ✉ AN ACCOUNT WHOSE ADDRESS IS NOT PROVEN YET (29 Dec 2026 walk). Its sign-in answers "Open the confirmation link we
@@ -358,7 +359,7 @@ export function SignInCard({
               hidden, where to find one. Never "wrong password". */}
           {shownProvider ? <> {providerNextStep(shownProvider, showOAuth)}</> : null}
           {/* 🧳 Google and Apple stand one step back, where they take the plan along; in the apps they can't. */}
-          {shownProvider && carrying && !desktopOAuth && !nativeOAuth ? (
+          {carrying && provider && !desktopOAuth && !nativeOAuth ? (
             <>
               {' '}
               <Link href={signupHref} className="hr-si-link">
@@ -377,7 +378,7 @@ export function SignInCard({
       {/* 🔒 SHOWN ONLY BESIDE A PROVIDER REFUSAL — `shownProvider` is null until a
           password attempt has failed (the 2026-09-23 rule). In the phone app this
           REPLACES the old "Open setnayan.com in Safari or Chrome" dead end. */}
-      {shownProvider && !carrying ? (
+      {shownProvider ? (
         <form action={sendReset} className="hr-si-form">
           <input type="hidden" name="intent" value="reset" />
           <input type="hidden" name="email" value={typed} />

@@ -12,7 +12,7 @@ import { threadHostPeopleFrom } from '@/lib/chat-shop-people';
  * `chat_messages_member_insert` (20271330575424, unchanged here) admits on the shop side: the shop's OWNER
  * (`vendor_profiles.user_id`), an owner/admin team member (`current_vendor_profile_ids()`), and a team member below
  * admin on an event one of their ASSIGNED services serves (`current_vendor_ids('viewer')` ∧
- * `agent_customer_event_ids()`). Those three branches, with a deactivated member left out, are written ONCE as
+ * `agent_customer_event_ids()`), or an Account Manager the client was handed to (`my_given_clients`). Those three branches, with a deactivated member left out, are written ONCE as
  * `chat_shop_team_user_ids(shop, event)` (migration 20271355512715) and this reads it (service role, one RPC) — so
  * the send gate, the notice fan-out, the block check AND the whisper policies all use one rule. Narrower than RLS's
  * shop arm (which never looks at `deactivated_at`), never wider.

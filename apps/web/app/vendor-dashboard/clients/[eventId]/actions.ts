@@ -2221,7 +2221,7 @@ export async function vendorAnswerDateChange(formData: FormData) {
     supplierName: profile?.business_name?.trim() || 'Your supplier',
   });
   if (!r.ok) {
-    const flag = r.reason === 'no_pending_request' ? 'already' : r.reason === 'not_yours' ? 'not_yours' : 'failed';
+    const flag = r.reason === 'no_pending_request' ? 'already' : r.reason === 'not_yours' || r.reason === 'owner_or_manager_only' ? r.reason : 'failed';
     redirect(dayAnswerBack(formData, `date_answer=${flag}`));
   }
   revalidatePath('/vendor-dashboard');

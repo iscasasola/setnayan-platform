@@ -44,6 +44,7 @@ export function TwoStepRow({
   since,
   strong: strongAtLoad,
   removeRule,
+  next = null,
   api = supabaseTwoStep,
 }: {
   email: string | null;
@@ -54,6 +55,8 @@ export function TwoStepRow({
   /** This session already typed a code (`isStrongSession`): Remove and New codes ask for none. */
   strong: boolean;
   removeRule: RemoveRule;
+  /** The page that asked for two-step sign-in: gone back to once it is on. */
+  next?: string | null;
   api?: TwoStepApi;
 }) {
   const router = useRouter();
@@ -141,6 +144,13 @@ export function TwoStepRow({
     router.refresh();
   }
 
+  /** Turned on for the first time: back to the page that asked, as a whole load so its server reads the new session. */
+  function goBack(): boolean {
+    if (!next) return false;
+    window.location.assign(next);
+    return true;
+  }
+
   async function verifyNew(code: string): Promise<CodeOutcome> {
     if (!enrolment || enrolment === 'failed') return 'failed';
     const r = await api.verify(enrolment.factorId, code);
@@ -162,6 +172,7 @@ export function TwoStepRow({
     } else {
       // The project has backup codes switched off (or they could not be made): skip the screen, never fake codes.
       setView(null);
+      if (goBack()) return 'ok';
       toast.success(W.turnedOn);
       if (made.kind === 'failed') toast.error(W.backupMakeFailed);
       else if (made.kind === 'off') toast.info(W.backupOff);
@@ -338,6 +349,7 @@ export function TwoStepRow({
             codes={codes}
             onSaved={() => {
               setCodes([]);
+              if (after === 'on' && goBack()) return;
               finish(after === 'on' ? W.turnedOn : W.newCodesMade);
               readBackups();
             }}

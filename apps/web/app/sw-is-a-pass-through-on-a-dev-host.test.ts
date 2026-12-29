@@ -42,6 +42,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+import { StoredResponse } from '@/lib/stored-response.test-helper';
+
 const SW_FILE = path.join(import.meta.dirname, '..', 'public', 'sw.js');
 const GOLDEN = path.join(import.meta.dirname, 'sw-production-trace.golden.json');
 
@@ -87,7 +89,7 @@ function makeCaches(origin: string, log: Log) {
   const rel = (u: string) => u.replace(origin, '');
   class FakeCache {
     constructor(readonly name: string) {}
-    readonly store = new Map<string, Response>();
+    readonly store = new Map<string, StoredResponse>();
     async match(k: Keyish) {
       const hit = this.store.get(keyOf(k, origin));
       log.push(`match ${this.name} ${rel(keyOf(k, origin))} ${hit ? 'hit' : 'miss'}`);
@@ -95,7 +97,7 @@ function makeCaches(origin: string, log: Log) {
     }
     async put(k: Keyish, res: Response) {
       const body = await res.arrayBuffer();
-      this.store.set(keyOf(k, origin), new Response(body, { status: res.status, headers: res.headers }));
+      this.store.set(keyOf(k, origin), new StoredResponse(body, { status: res.status, headers: res.headers }));
       log.push(`put ${this.name} ${rel(keyOf(k, origin))}`);
     }
     async delete(k: Keyish) {
@@ -104,7 +106,7 @@ function makeCaches(origin: string, log: Log) {
     }
     async addAll(urls: string[]) {
       log.push(`addAll ${this.name} ${urls.length}`);
-      for (const u of urls) this.store.set(keyOf(u, origin), new Response(`shell ${u}`));
+      for (const u of urls) this.store.set(keyOf(u, origin), new StoredResponse(`shell ${u}`));
     }
     async keys() {
       return [...this.store.keys()].map((u) => new Request(u));

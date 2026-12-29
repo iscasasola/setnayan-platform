@@ -34,6 +34,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+import { StoredResponse } from '@/lib/stored-response.test-helper';
+
 const SW_FILE = path.join(import.meta.dirname, '..', 'public', 'sw.js');
 const ORIGIN = 'https://www.setnayan.com';
 const DAY = 24 * 60 * 60 * 1000;
@@ -48,7 +50,7 @@ function keyOf(k: Keyish): string {
 }
 
 class FakeCache {
-  readonly store = new Map<string, Response>();
+  readonly store = new Map<string, StoredResponse>();
   async match(k: Keyish): Promise<Response | undefined> {
     const hit = this.store.get(keyOf(k));
     return hit ? hit.clone() : undefined;
@@ -58,14 +60,14 @@ class FakeCache {
     const body = await res.arrayBuffer();
     this.store.set(
       keyOf(k),
-      new Response(body, { status: res.status, headers: res.headers }),
+      new StoredResponse(body, { status: res.status, headers: res.headers }),
     );
   }
   async delete(k: Keyish): Promise<boolean> {
     return this.store.delete(keyOf(k));
   }
   async addAll(urls: string[]): Promise<void> {
-    for (const u of urls) this.store.set(keyOf(u), new Response(`shell ${u}`));
+    for (const u of urls) this.store.set(keyOf(u), new StoredResponse(`shell ${u}`));
   }
   async keys(): Promise<Request[]> {
     return [...this.store.keys()].map((u) => new Request(u));

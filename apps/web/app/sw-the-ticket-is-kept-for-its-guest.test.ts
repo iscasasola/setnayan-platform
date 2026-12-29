@@ -26,6 +26,7 @@ import vm from 'node:vm';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { StoredResponse } from '@/lib/stored-response.test-helper';
 import {
   GUEST_PASS_ROUTES,
   OFFLINE_COPIES_CACHE,
@@ -57,18 +58,18 @@ type Keyish = string | { url: string };
 const keyOf = (k: Keyish) => (typeof k === 'string' ? new URL(k, ORIGIN).href : k.url);
 
 function boot() {
-  const stores = new Map<string, Map<string, Response>>();
+  const stores = new Map<string, Map<string, StoredResponse>>();
   const open = (name: string) => {
     let s = stores.get(name);
     if (!s) stores.set(name, (s = new Map()));
     return {
       match: async (k: Keyish) => s!.get(new URL(keyOf(k), ORIGIN).href)?.clone(),
       put: async (k: Keyish, res: Response) => {
-        s!.set(new URL(keyOf(k), ORIGIN).href, new Response(await res.arrayBuffer(), { status: res.status, headers: res.headers }));
+        s!.set(new URL(keyOf(k), ORIGIN).href, new StoredResponse(await res.arrayBuffer(), { status: res.status, headers: res.headers }));
       },
       delete: async (k: Keyish) => s!.delete(new URL(keyOf(k), ORIGIN).href),
       addAll: async (urls: string[]) => {
-        for (const u of urls) s!.set(new URL(u, ORIGIN).href, new Response(`shell ${u}`, { headers: { 'Content-Type': 'text/html' } }));
+        for (const u of urls) s!.set(new URL(u, ORIGIN).href, new StoredResponse(`shell ${u}`, { headers: { 'Content-Type': 'text/html' } }));
       },
       keys: async () => [...s!.keys()].map((u) => new Request(u)),
     };

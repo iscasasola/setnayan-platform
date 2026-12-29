@@ -67,6 +67,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+import { StoredResponse } from '@/lib/stored-response.test-helper';
+
 const SW_FILE = process.env.SW_ASKS_FROM || path.join(import.meta.dirname, '..', 'public', 'sw.js');
 const GUEST_PRELOAD = path.join(import.meta.dirname, '[slug]', '_components', 'guest-preload.tsx');
 const ORIGIN = 'https://www.setnayan.com';
@@ -84,7 +86,7 @@ type Sent = { url: string; mode: string };
 type Client = { url: string; frameType?: string; type?: string } | undefined;
 
 function boot() {
-  const stores = new Map<string, Map<string, Response>>();
+  const stores = new Map<string, Map<string, StoredResponse>>();
   /** While set, every cache write waits for it — a navigation's body still streaming in. */
   const slowPut: { until: Promise<void> | null } = { until: null };
   const open = (name: string) => {
@@ -94,11 +96,11 @@ function boot() {
       match: async (k: Keyish) => s!.get(keyOf(k))?.clone(),
       put: async (k: Keyish, res: Response) => {
         if (slowPut.until) await slowPut.until;
-        s!.set(keyOf(k), new Response(await res.arrayBuffer(), { status: res.status, headers: res.headers }));
+        s!.set(keyOf(k), new StoredResponse(await res.arrayBuffer(), { status: res.status, headers: res.headers }));
       },
       delete: async (k: Keyish) => s!.delete(keyOf(k)),
       addAll: async (urls: string[]) => {
-        for (const u of urls) s!.set(keyOf(u), new Response(`shell ${u}`));
+        for (const u of urls) s!.set(keyOf(u), new StoredResponse(`shell ${u}`));
       },
       keys: async () => [...s!.keys()].map((u) => new Request(u)),
     };

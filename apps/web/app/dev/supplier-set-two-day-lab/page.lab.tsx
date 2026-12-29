@@ -151,6 +151,7 @@ function papic({ isEventDay, coupleName = COUPLE }: { isEventDay: boolean; coupl
   const capture = isEventDay ? { uploadOwner: null, plan: 'free', planLabel: 'Free', photosTaken: 7 } : null;
   return (
     <PapicDeskBody
+      dayIsYours
       eventId={EVENT_ID}
       isEventDay={isEventDay}
       backHref={isEventDay ? `/vendor-dashboard/on-the-day/live/${EVENT_ID}` : '/vendor-dashboard/on-the-day'}

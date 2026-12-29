@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { routes } from '@/lib/routes';
 import { readChatCollected, readEventSupplierFiles, readPortfolioPicks } from '@/lib/supplier-files.server';
 import { readEventTagBoard } from '@/lib/inspiration-tags.server';
-import { readShopDrive, readShopEventsCopied } from '@/lib/supplier-drive-copy.server';
+import { readShopDrive, readShopEventsCopied, shopDriveReach } from '@/lib/supplier-drive-copy.server';
 // ⚡ On-demand code (`./lazy`): the board is fetched with its page, never on the route's first load.
 import { CopyEventToDrive, EventFilesBoard } from './lazy';
 import type { PickedPageContext } from './context';
@@ -44,7 +44,7 @@ export async function EventFilesSection({ ctx, mode }: { ctx: PickedPageContext;
       </p>
     );
   }
-  const [picks, chat, tagBoard, drive, copied] = await Promise.all([
+  const [picks, chat, tagBoard, drive, copied, driveReach] = await Promise.all([
     mode === 'files' ? readPortfolioPicks(supabase, { vendorProfileId: ctx.vendorProfileId, quotedIds: read.quoted.map((q) => q.id) }) : null,
     // 📥 Piece 3c: what was shared in the chat, sorted by kind — Files only (the Hub shows filed service groups only).
     chatRead,
@@ -56,6 +56,7 @@ export async function EventFilesSection({ ctx, mode }: { ctx: PickedPageContext;
     // ☁️ "Copy to Google Drive" (owner 2026-11-22) — Files only: the shop's Drive and what it already holds of this event.
     mode === 'files' ? readShopDrive(ctx.vendorProfileId) : null,
     mode === 'files' ? readShopEventsCopied(ctx.vendorProfileId, [ctx.eventId]) : null,
+    mode === 'files' ? shopDriveReach(supabase, ctx.viewerUserId, ctx.vendorProfileId, ctx.eventId) : ('look' as const),
   ]);
   const board = (
     <EventFilesBoard
@@ -91,6 +92,7 @@ export async function EventFilesSection({ ctx, mode }: { ctx: PickedPageContext;
             drive={drive}
             copied={copied === null ? null : (copied?.[ctx.eventId] ?? { total: 0, copied: 0 })}
             back={`${routes.vendorDashboard.clients.detail(ctx.eventId)}?tab=files`}
+            reach={driveReach}
           />
         </div>
       </section>

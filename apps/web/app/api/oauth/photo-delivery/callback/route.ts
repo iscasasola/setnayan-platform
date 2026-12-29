@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { backToTheApp } from '@/lib/oauth-app-return';
+import { cameBackAs, hostsThisEvent, wayBackTo } from '@/lib/oauth-way-back.server';
 import {
   exchangeDriveCodeForToken,
   fetchDriveUserInfo,
@@ -48,10 +50,14 @@ function redirectWithError(
     ? new URL(`/dashboard/${eventId}/studio/photo-delivery`, origin)
     : new URL('/dashboard', origin);
   target.searchParams.set('error', reason);
-  return NextResponse.redirect(target);
+  return wayBackTo(target, reason);
 }
 
 export async function GET(req: NextRequest) {
+  // Started in the phone app, answered in the phone's browser: on to the app first, with nothing read or spent here.
+  const toApp = backToTheApp(req);
+  if (toApp) return toApp;
+
   const url = req.nextUrl;
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
@@ -83,6 +89,11 @@ export async function GET(req: NextRequest) {
   if (ageMin > STATE_TTL_MIN) {
     return redirectWithError(url, eventId, 'state_expired');
   }
+
+  // The way back asks again, before Google's code is used: the person who set out, and still a host of this event.
+  const back = await cameBackAs(stateRow.initiated_by as string | null);
+  if (!back.ok) return redirectWithError(url, eventId, back.reason);
+  if (!(await hostsThisEvent(back.supabase, back.userId, eventId))) return redirectWithError(url, eventId, 'not_a_host');
 
   // 2. Config sanity-check.
   const config = await getPhotoDeliveryOAuthConfig();

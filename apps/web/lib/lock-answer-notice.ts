@@ -299,6 +299,11 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
     tone: 'refused',
     text: 'The gift you picked can’t go on this booking — pick another and agree again. Nothing was booked yet.',
   }),
+  // The person who pressed does not have this client (`mayChangeClient`) — said by the app before anything is written.
+  not_your_client: () => ({
+    tone: 'refused',
+    text: 'This client isn’t given to you, so nothing was booked. The Account Manager who has them, or a Shop Manager, can say yes.',
+  }),
   error: () => ({
     tone: 'refused',
     text: 'That did not go through. Nothing changed — please try again.',

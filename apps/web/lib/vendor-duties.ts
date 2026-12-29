@@ -157,6 +157,16 @@ export function whoCanOpen(capability: VendorCapability): string {
   return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
 }
 
+/** Said in place of the buttons to somebody who does not have this client (`mayChangeClient`) — and who answers. */
+export const CLIENT_IS_NOT_YOURS = 'The Account Manager who has this client, or a Shop Manager, answers this.';
+
+/** Said in place of a button only the owner and the Shop Managers may press. */
+export const MANAGER_DOES_THIS = 'The shop’s owner or a Shop Manager does this. Ask them.';
+
+/** Said to a seat that may not work this event's day — and who may. */
+export const DAY_IS_NOT_YOURS =
+  'This event isn’t given to you. Event Crew on this event, its Account Manager or a Shop Manager can do this.';
+
 /** What a capability is, in the supplier's words — the "Problem" half of a 🔒. */
 export const VENDOR_CAPABILITY_WORDS: Record<VendorCapability, string> = {
   team: 'the team',

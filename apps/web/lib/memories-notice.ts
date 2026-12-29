@@ -5,6 +5,8 @@
  * disconnect (carried on from the Papic page) — answers in the address. A save that did not land is SAID; it never
  * looks like nothing happened. Pure — `memories-notice.test.ts`.
  */
+import { hostWayBackWords } from '@/lib/oauth-way-back-words';
+
 export type MemoriesNotice = { tone: 'ok' | 'bad'; text: string };
 
 type Search = Record<string, string | string[] | undefined>;
@@ -20,7 +22,7 @@ export function memoriesNotice(search: Search): MemoriesNotice | null {
   if (error) return { tone: 'bad', text: 'That did not go through — nothing changed. Please try again.' };
   if (one(search.uploads_error)) return { tone: 'bad', text: 'Adding photos could not be turned on just now. Please try again.' };
   const drive = one(search.drive_error);
-  if (drive) return { tone: 'bad', text: 'Google Drive did not connect — nothing changed. Please try again.' };
+  if (drive) return { tone: 'bad', text: hostWayBackWords(drive, 'Google Drive') ?? 'Google Drive did not connect — nothing changed. Please try again.' };
   if (one(search.vendorMedia) === 'error') return { tone: 'bad', text: 'That supplier’s photos did not change. Please try again.' };
   const ok =
     (one(search.reported) && 'Report sent to the Setnayan team.') ||

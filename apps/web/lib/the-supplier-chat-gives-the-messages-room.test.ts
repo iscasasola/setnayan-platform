@@ -98,7 +98,7 @@ test('1b · the chat mounts the plan FOLDED; the Payment tab mounts it whole', a
   // Drawn: closed, it is ONE row with the line — no stepper, no clear button; whole, it is the card as shipped.
   const { VendorPaymentLive } = await import('@/app/vendor-dashboard/messages/[threadId]/_components/vendor-payment-live');
   const plan = { eventVendorId: 'ev1', vendorLabel: 'Liwanag Lights & Sound', clearedAt: null, steps: STEPS } as never;
-  const base = { threadId: 't1', eventId: 'e1', initialPending: [], initialPlans: [plan] };
+  const base = { threadId: 't1', eventId: 'e1', initialPending: [], initialPlans: [plan], mayClear: true };
   const folded = renderToStaticMarkup(h(VendorPaymentLive, { ...base, fold: { paymentHref: '/vendor-dashboard/clients/e1?tab=payments' } }));
   assert.match(folded, /data-chat-plan-fold="closed"/);
   assert.equal((folded.match(/data-chat-plan-row=""/g) ?? []).length, 1);

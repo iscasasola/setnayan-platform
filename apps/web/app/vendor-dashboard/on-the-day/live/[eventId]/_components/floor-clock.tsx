@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
-import { deriveDayOfClock, formatDuration, programLeftWords } from '@/lib/vendor-dayof-countdown';
+import { deriveDayOfClock, floorClockWords, formatDuration, programLeftWords } from '@/lib/vendor-dayof-countdown';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
 
 /**
@@ -56,6 +56,7 @@ export function FloorClock({ blocks }: { blocks: RunOfShowBlock[] }) {
 
   const clock = deriveDayOfClock(blocks, new Date());
   const left = clock.mode === 'program' ? programLeftWords(clock.hoursLeftInProgram) : null;
+  const words = clock.mode === 'program' ? floorClockWords(clock) : null;
   const steady = left ?? 'Following the couple’s program';
 
   return (
@@ -67,14 +68,19 @@ export function FloorClock({ blocks }: { blocks: RunOfShowBlock[] }) {
             <p className="text-base font-semibold" style={{ color: MAIN }}>
               The program has wrapped
             </p>
-          ) : clock.minutesToNext != null && clock.nextLabel ? (
+          ) : words ? (
             <>
-              <p className="text-xl font-bold tabular-nums" style={{ color: MAIN }}>
-                {clock.minutesToNext <= 0 ? 'Now' : `in ${formatDuration(clock.minutesToNext)}`}
+              <p className="text-xl font-bold tabular-nums" style={{ color: MAIN }} data-floor-clock="">
+                {words.lead}
                 <span className="ml-2 text-sm font-medium" style={{ color: SUB }}>
-                  {clock.nextLabel}
+                  {words.label}
                 </span>
               </p>
+              {words.next ? (
+                <p className="mt-0.5 text-sm" style={{ color: SUB }}>
+                  {words.next}
+                </p>
+              ) : null}
               {left ? (
                 <p className="mt-0.5 text-sm" style={{ color: SUB }}>
                   {left}

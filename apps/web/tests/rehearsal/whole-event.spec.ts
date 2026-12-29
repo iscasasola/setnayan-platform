@@ -365,6 +365,27 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(supplier.locator('[data-event-hub-view]:visible').first()).toBeVisible(LONG);
     check('the live Hub is open on the day');
   });
+  // "Now" is a part somebody started: the supplier's clock and the couple's Schedule say the same thing.
+  const clock = () => supplier.locator('[data-floor-clock]:visible').first();
+  await walk.step(LIVE, 'Before the ceremony is started, the supplier’s clock does not say "Now"', () => supplier, async (check) => {
+    await expect(clock()).toContainText('Whole event ceremony', LONG);
+    // Which of the two depends on the hour this runs: the ceremony is at 3 PM.
+    await expect(clock()).toHaveText(/^\s*(Due to start|in \d)/);
+    check(`it says "${(await clock().innerText()).replace(/\s+/g, ' ').trim()}"`);
+  });
+  await walk.step(LIVE, 'The couple starts the ceremony', () => couple, async (check) => {
+    await open(couple, `${event}/schedule`);
+    await button(couple, /^Start .*Whole event ceremony/).click();
+    await expect
+      .poll(() => lookUp(`SELECT run_state FROM public.event_schedule_blocks WHERE event_id = '${E.eventId}' AND label = 'Whole event ceremony'`), LONG)
+      .toBe('live');
+    check('the ceremony is started');
+  });
+  await walk.step(LIVE, 'Now the supplier’s clock says "Now"', () => supplier, async (check) => {
+    await open(supplier, `/vendor-dashboard/on-the-day/live/${E.eventId}`);
+    await expect(clock()).toHaveText(/^\s*Now\s*Whole event ceremony/, LONG);
+    check('it says "Now · Whole event ceremony"');
+  });
   const LATE = 'J · Running late';
   await walk.step(LATE, 'The couple shifts the day later', () => couple, async (check) => {
     const at = () => lookUp(`SELECT start_at::text FROM public.event_schedule_blocks WHERE event_id = '${E.eventId}' AND label = 'Whole event send-off'`);

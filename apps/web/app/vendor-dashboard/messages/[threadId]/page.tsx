@@ -53,7 +53,8 @@ import {
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { displayServiceLabel } from '@/lib/vendors';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
+import { canManageVendor, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { fetchShopVerified } from '@/lib/own-clients.server';
 import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
 import { EventLinesBody, InquiryAnswers } from '../../_components/event-lines';
@@ -1447,6 +1448,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // the tool panels below can use them. Before a quote is out, the composer's
   // 🧾 is "Send a quote" (#build-quote) and "Send a deal" is not offered.
   const canAnswer = await canAnswerRead;
+  // Who answers this client (the ask, the guest-count change): the same question those answers ask before they write.
+  const mayAnswer = thread.event_id ? await mayChangeClient(supabase, user.id, profile.vendor_profile_id, thread.event_id) : false;
   // The same people change how the shop is paid and buy its gifts, so nobody else gets a door the server would refuse.
   const lockAnswer = lockAnswerFor(lockAnswerRead, canAnswer);
   const payoutDoor: PayoutReadiness = canAnswer ? payoutReadiness : 'unreadable';
@@ -1640,6 +1643,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           payoutReadiness={payoutDoor}
           feeForecast={chatFeeForecast}
           returnTo={supplierThreadPageHref(threadId)}
+          mayAnswer={mayAnswer}
           agreeLock={vendorAgreeToLock}
           declineLock={vendorDeclineLock}
           dayCheck={dayCheck}
@@ -1718,6 +1722,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     const kind = BLOCKER_OF[blockFact.kind];
     if (!kind) return null;
     const base = { pinKey: blockFact.key, kind, subjectKey: blockFact.key, title: blockFact.title };
+    // Somebody who may not answer keeps the chat: the ask's own panel above says who does.
+    if (blockFact.kind === 'booking_ask' && !mayAnswer) return null;
     if (blockFact.kind === 'booking_ask' && lockHandshake?.eventVendorId) {
       return {
         ...base,
@@ -1736,6 +1742,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               payoutReadiness={payoutDoor}
               feeForecast={chatFeeForecast}
               returnTo={supplierThreadPageHref(threadId)}
+              mayAnswer={mayAnswer}
               agreeLock={vendorAgreeToLock}
               declineLock={vendorDeclineLock}
               dayCheck={dayCheck}
@@ -2031,12 +2038,12 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   const decisionReplyActions = {
     confirmPayment: confirmVendorPayment,
     refusePayment: refuseVendorPayment,
-    applySurcharge: acceptPaxSurcharge,
-    holdPrice: declinePaxSurcharge,
+    applySurcharge: mayAnswer ? acceptPaxSurcharge : undefined,
+    holdPrice: mayAnswer ? declinePaxSurcharge : undefined,
     answerChange: vendorRespondChangeOrder,
     // The answer to a booking ask — the SAME two actions the Overview and the client page post (2026-09-19).
-    agreeLock: vendorAgreeToLock,
-    declineLock: vendorDeclineLock,
+    agreeLock: mayAnswer ? vendorAgreeToLock : undefined,
+    declineLock: mayAnswer ? vendorDeclineLock : undefined,
   };
 
   /*
@@ -2062,6 +2069,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       eventId={thread.event_id}
       initialPending={pendingPayments}
       initialPlans={planProgress}
+      mayClear={profile.user_id === user.id}
       agreedPhp={bookedMoney.history?.state === 'rows' && bookedMoney.history.totalCentavos !== null ? bookedMoney.history.totalCentavos / 100 : null}
       fold={{ paymentHref: customerCardHref(thread.event_id, 'payments') }}
       todayIso={todayIso}
@@ -2314,6 +2322,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
               </span>
               .
             </p>
+            {mayAnswer ? (
             <div className="mt-3 flex gap-2">
               <NotThroughForm action={acceptPaxSurcharge}>
                 <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
@@ -2339,6 +2348,11 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                 />
               </NotThroughForm>
             </div>
+            ) : (
+              <p className="mt-3 text-sm text-ink" data-guest-count-who="">
+                {CLIENT_IS_NOT_YOURS}
+              </p>
+            )}
           </div>
         );
       })}

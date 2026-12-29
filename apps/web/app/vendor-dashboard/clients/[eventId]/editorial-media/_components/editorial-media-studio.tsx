@@ -34,6 +34,8 @@ export type ExistingMedia = {
   caption: string | null;
   moderationState: string;
   hiddenByCouple: boolean;
+  /** May the person looking take this one away? Event Crew: only their own. */
+  mayRemove: boolean;
   /** The hosts choose what enters their Story: chosen, not chosen, or not looked at yet. */
   chosen: 'in' | 'out' | 'waiting';
 };
@@ -296,16 +298,18 @@ export function EditorialMediaStudio({
                     <img src={m.stillUrl} alt={m.caption || 'A photo you added'} className="h-full w-full object-cover" />
                   )}
                   <StatusBadge m={m} />
-                  <span className={trash}>
-                    <ActionButton
-                      tone="danger"
-                      icon={Trash2}
-                      label="Remove"
-                      iconOnly
-                      onClick={() => onDeleteExisting(m.mediaId)}
-                      disabled={!!busy}
-                    />
-                  </span>
+                  {m.mayRemove ? (
+                    <span className={trash}>
+                      <ActionButton
+                        tone="danger"
+                        icon={Trash2}
+                        label="Remove"
+                        iconOnly
+                        onClick={() => onDeleteExisting(m.mediaId)}
+                        disabled={!!busy}
+                      />
+                    </span>
+                  ) : null}
                 </div>
                 {m.caption ? <figcaption className="truncate px-0.5 pt-1.5 text-[13px] text-[color:var(--m-slate-2)]">{m.caption}</figcaption> : null}
               </figure>

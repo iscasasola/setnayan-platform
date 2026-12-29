@@ -108,6 +108,14 @@ const ACCEPTED_UNWIRED: Record<string, string> = {
     'nothing. Nobody has tested it, so OWNER_ACTIONS.md step 4 now ends with ' +
     '"open a reset link and finish it" — the one check that settles it, before ' +
     'the switch is thrown rather than after.',
+  'lib/pending-plan.server.ts:verifyOtp':
+    'The "Yes" on a plan’s emailed link: the server mints a one-time sign-in link itself with the admin API and ' +
+    'verifies its `token_hash` in the same breath. Nobody typed anything and no widget could stand for it; the bot ' +
+    'check ran when the address was given. ' +
+    'READ, NOT REMEMBERED (30 Dec 2026, supabase/auth v2.194.0, internal/api/api.go): `verifyCaptcha` is mounted on ' +
+    '/signup, /recover, /resend, /magiclink, /otp, /token and /sso; `/verify` is mounted with a rate limit only. So ' +
+    'this costs nothing. If a later version did gate it, the address is already saved by then and the person is sent ' +
+    'to /login for a new link, a page with a working widget.',
   'app/signup/actions.ts:signInWithPassword':
     'The auto-sign-in immediately AFTER a successful signUp. A Turnstile token is ' +
     'SINGLE-USE and signUp just spent this form’s one token, so there is nothing ' +

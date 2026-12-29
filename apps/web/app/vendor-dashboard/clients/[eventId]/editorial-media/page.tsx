@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { dayReach } from '@/lib/vendor-role';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { NotYourClient } from '../_components/not-your-client';
 import { NOT_YOUR_CLIENT, partReadOutcome } from '@/lib/vendor-part-read';
@@ -78,6 +79,7 @@ export default async function VendorEditorialMediaPage({
   // Hard gate (matches the submit action): the couple's recommended pick, while adding is open. Once it has closed the
   // shop still sees, and may remove, what it added.
   const { adds, gate } = eligibility;
+  const reach = await dayReach(supabase, user.id, profile.vendor_profile_id, eventId);
   const mayUse = (adds === 'open' || adds === 'closed') && Boolean(eligibility.eventVendorId ?? eligibility.creditId);
 
   if (evErr) console.error('[supabase-error] editorial-media: event name read', evErr);
@@ -90,7 +92,7 @@ export default async function VendorEditorialMediaPage({
   if (mayUse) {
     const { data: rows, error: rowsErr } = await admin
       .from('editorial_vendor_media')
-      .select('media_id, media_type, still_r2_key, boomerang_r2_key, caption, moderation_state, hidden_by_couple, status')
+      .select('media_id, media_type, still_r2_key, boomerang_r2_key, caption, moderation_state, hidden_by_couple, status, created_by')
       .eq('event_id', eventId)
       .eq('vendor_profile_id', profile.vendor_profile_id)
       .order('sort_order', { ascending: true })
@@ -111,6 +113,7 @@ export default async function VendorEditorialMediaPage({
         caption: (r.caption as string | null) ?? null,
         moderationState: String(r.moderation_state ?? 'unscreened'),
         hiddenByCouple: Boolean(r.hidden_by_couple),
+        mayRemove: reach === 'change' || (reach === 'day' && r.created_by === user.id),
         chosen: r.status === 'approved' ? 'in' : r.status === 'rejected' ? 'out' : 'waiting',
       })),
     );
@@ -119,7 +122,9 @@ export default async function VendorEditorialMediaPage({
   const view: EditorialEligibilityView = eligibility.unread
     ? { kind: 'unread' }
     : mayUse
-    ? adds === 'closed'
+    ? !reach
+      ? { kind: 'look', existing, existingUnread }
+    : adds === 'closed'
       ? { kind: 'closed', existing, existingUnread, words: storyAddsClosedWords(gate) }
       : { kind: 'open', existing, existingUnread, until: storyAddsUntilWords(gate) }
     : eligibility.isRecommendedPick

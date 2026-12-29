@@ -14,8 +14,10 @@ import {
   copiedSoFarLine,
   copyDoneToast,
   copyResultWords,
+  DRIVE_NOT_YOURS,
   type CopyRunResult,
   type LineTone,
+  type ShopDriveReach,
   type ShopDriveState,
 } from '@/lib/supplier-drive-copy';
 
@@ -49,6 +51,8 @@ export type CopyEventToDriveProps = {
   copied: { total: number; copied: number } | null;
   /** The page to come back to after Google's consent (a supplier-console path). */
   back: string;
+  /** Who is looking (`shopDriveReach`): `manage` connects, switches and disconnects · `copy` copies this event · `look` reads. */
+  reach: ShopDriveReach;
 };
 
 type Line = { tone: LineTone; words: string };
@@ -70,11 +74,14 @@ const SAFE_MORE =
 /** The line for a `?drive_error=` the OAuth round trip sent back. Closing Google's screen is a choice, not an error. */
 function connectErrorLine(reason: string): Line {
   if (reason === 'access_denied') return { tone: 'note', words: 'Not connected. The Google screen was closed.' };
+  if (reason === 'not_yours') return { tone: 'note', words: DRIVE_NOT_YOURS };
+  if (reason === 'signed_out') return { tone: 'note', words: 'Not connected. You were signed out on the way. Press Connect again.' };
+  if (reason === 'someone_else') return { tone: 'note', words: 'Not connected. Somebody else started this. Press Connect to start it yourself.' };
   if (reason === 'not_configured') return { tone: 'note', words: 'Being set up by Setnayan. Your files are safe here.' };
   return { tone: 'bad', words: 'Google Drive couldn’t be connected. Try again.' };
 }
 
-export function CopyEventToDrive({ eventId, eventName, drive, copied, back }: CopyEventToDriveProps) {
+export function CopyEventToDrive({ eventId, eventName, drive, copied, back, reach }: CopyEventToDriveProps) {
   const toast = useToast();
   const router = useRouter();
   // The Drive as the page last learned it: a press can find it paused or gone before the next server read.
@@ -121,14 +128,14 @@ export function CopyEventToDrive({ eventId, eventName, drive, copied, back }: Co
             setDriveNow({ status: 'not_connected' });
             setLine(words);
             setProgress(null);
-            setSheet('connect');
+            if (reach === 'manage') setSheet('connect');
             return;
           }
           if (result.reason === 'needs_reconnect') {
             setDriveNow((d) => ({ status: 'needs_reconnect', account: d.status === 'connected' ? d.account : null }));
             setLine(words);
             setProgress(null);
-            setSheet('connect');
+            if (reach === 'manage') setSheet('connect');
             return;
           }
           stop(words);
@@ -158,7 +165,7 @@ export function CopyEventToDrive({ eventId, eventName, drive, copied, back }: Co
     } finally {
       setBusy(false);
     }
-  }, [busy, eventId, toast]);
+  }, [busy, eventId, reach, toast]);
 
   // Back from Google: `?drive_copy=start` starts the copy that was asked for; `?drive_error=` / `?drive_disconnected=`
   // are said; either way the parameter leaves the address so a reload does not repeat it.
@@ -180,10 +187,10 @@ export function CopyEventToDrive({ eventId, eventName, drive, copied, back }: Co
       setFailed(l.tone === 'bad');
     } else if (gone) {
       setLine({ tone: 'note', words: 'Disconnected. Your copies stay in your Drive.' });
-    } else if (drive.status === 'connected') {
+    } else if (drive.status === 'connected' && reach !== 'look') {
       void run();
     }
-  }, [drive.status, run]);
+  }, [drive.status, reach, run]);
 
   // ── What the row says before any press: the Drive's state, then what is copied of this event. ──
   const soFar = copiedSoFarLine(copied);
@@ -221,7 +228,12 @@ export function CopyEventToDrive({ eventId, eventName, drive, copied, back }: Co
               : failed
                 ? { tone: 'info', icon: RefreshCw, label: 'Try again', onPress: () => void run() }
                 : { tone: 'info', icon: CloudUpload, label: 'Copy', onPress: () => void run(), quiet: allCopied };
-  const showSettings = connected || driveNow.status === 'needs_reconnect';
+  const showSettings = reach === 'manage' && (connected || driveNow.status === 'needs_reconnect');
+  // Whoever may not press it sees no button, and reads who can.
+  const mayPress =
+    reach === 'manage' ||
+    driveNow.status === 'unread' ||
+    (reach === 'copy' && driveNow.status !== 'not_connected' && driveNow.status !== 'needs_reconnect');
   const account = driveNow.status === 'connected' || driveNow.status === 'needs_reconnect' ? driveNow.account : null;
   const thisEvent =
     copied === null
@@ -238,6 +250,7 @@ export function CopyEventToDrive({ eventId, eventName, drive, copied, back }: Co
         A copy of this event&rsquo;s files in your own Google Drive. It never counts against your storage here. {SAFE_LINE}
       </InfoTip>
       <div className="flex items-center gap-1">
+        {mayPress ? (
         <ActionButton
           tone={verb.tone}
           icon={verb.icon}
@@ -247,6 +260,7 @@ export function CopyEventToDrive({ eventId, eventName, drive, copied, back }: Co
           waiting={verb.waiting}
           quiet={verb.quiet}
         />
+        ) : null}
         {showSettings ? (
           <ActionButton tone="neutral" quiet iconOnly icon={Settings} label="Google Drive settings" onClick={() => setSheet('settings')} />
         ) : null}
@@ -259,7 +273,14 @@ export function CopyEventToDrive({ eventId, eventName, drive, copied, back }: Co
         data-copy-event-to-drive-line={shown.tone}
       >
         {mark.Icon ? <mark.Icon aria-hidden className="mt-0.5 h-3.5 w-3.5 flex-none" strokeWidth={1.75} /> : null}
-        <span>{shown.words}</span>
+        <span>
+          {shown.words}
+          {mayPress || shown.words === DRIVE_NOT_YOURS || driveNow.status === 'not_configured' ? null : (
+            <span className="block" data-copy-event-to-drive-who="">
+              {DRIVE_NOT_YOURS}
+            </span>
+          )}
+        </span>
       </p>
       {busy && progress ? (
         <div

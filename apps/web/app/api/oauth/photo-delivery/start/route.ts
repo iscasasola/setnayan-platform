@@ -1,3 +1,4 @@
+import { stateFrom } from '@/lib/oauth-app-return';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -69,7 +70,7 @@ export async function GET(req: NextRequest) {
   }
 
   // --- CSRF state nonce (single-use, 10-min TTL enforced in callback) ---
-  const state = generateDriveStateToken();
+  const state = stateFrom(req, generateDriveStateToken());
   const admin = createAdminClient();
   const { error: stateError } = await admin.from('oauth_state').insert({
     state_token: state,

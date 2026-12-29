@@ -2,6 +2,8 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { getDriveOAuthConfig } from '@/lib/papic-drive';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { mayChangeClient, mayOnProfile } from '@/lib/vendor-role';
 import { enqueueDriveCopy, getShopDriveAccessToken, runDriveCopyBatch } from '@/lib/drive-copy';
 import {
   SUPPLIER_DRIVE_ARTIFACT_TYPES,
@@ -10,6 +12,7 @@ import {
   supplierEventCopyFiles,
   type CopyRunResult,
   type ShopAlbumRow,
+  type ShopDriveReach,
   type ShopDriveState,
   type ShopEventFileRow,
   type SupplierCopyFile,
@@ -52,6 +55,12 @@ export async function readShopDrive(shopId: string): Promise<ShopDriveState> {
   if (!g || g.revoked_at) return cfg.ready ? { status: 'not_connected' } : { status: 'not_configured' };
   if (g.connection_health === 'needs_reauth') return { status: 'needs_reconnect', account: g.external_account_display };
   return { status: 'connected', account: g.external_account_display };
+}
+
+/** What the signed-in person may do with the shop's Drive, by the same two questions the actions ask. */
+export async function shopDriveReach(supabase: SupabaseClient, userId: string, shopId: string, eventId: string): Promise<ShopDriveReach> {
+  if (await mayOnProfile(supabase, userId, shopId, 'all_clients')) return 'manage';
+  return (await mayChangeClient(supabase, userId, shopId, eventId)) ? 'copy' : 'look';
 }
 
 /** How much of each event the shop's Drive already holds (from the copy ledger). Null = the read was refused. */

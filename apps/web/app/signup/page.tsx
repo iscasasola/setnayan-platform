@@ -61,10 +61,18 @@ import { NativeOAuthButtons } from '@/app/_components/native-oauth-buttons';
 import { getOAuthGate } from '@/lib/request-platform';
 import { safeNext, getCurrentUser } from '@/lib/auth';
 import { signupShouldBypass } from '@/lib/signup-bypass';
+import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
+import { isEmailVerificationRequired } from '@/lib/email-verification';
+import { pendingPlanOf } from '@/lib/pending-plan';
+import { CARRY_REFUSALS } from '@/lib/carry-my-plan.server';
+import { planInWords } from '@/lib/pending-plan.server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { PlanLinkCard } from './plan-link-card';
 import { accountHomePath } from '@/lib/account-security';
 import { createClient } from '@/lib/supabase/server';
 import { accountTypeForSignup, signInHrefKeepingIntent } from '@/lib/signup-intent';
 import { signUp } from './actions';
+import { signInWithMyPlan } from './plan-answer';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
 import { TERMS_FIELD, TERMS_REQUIRED_MESSAGE } from '@/lib/terms-agreement';
 import { GoogleAddressDoor } from '@/app/_components/auth/google-address-door';
@@ -93,6 +101,12 @@ const ERROR_COPY: Record<string, string> = {
     'This password has appeared in a known data breach. Please choose a different one — it only takes a moment and it protects your account.',
   blacklisted:
     'This email cannot be used to create a Setnayan account. Please use a different email, or contact support if you think this is a mistake.',
+  // Said to a host whose plan has no account yet. The plan itself is untouched by any of these.
+  ...CARRY_REFUSALS,
+  link_not_sent: 'The email did not go out. Your plan is still open here. Please try again.',
+  email_refused: 'The person with that email said this plan isn’t theirs, so we don’t write to it again. Please use another email.',
+  too_many: 'Too many emails were asked for. Please try again later. Your plan is still open here.',
+  captcha: 'The security check did not pass, so nothing was sent. Please try again.',
   server_config_error: 'We could not create your account just now. Please try again in a moment.',
 };
 
@@ -102,6 +116,9 @@ const SIGNUP_ERROR_FALLBACK = 'We could not create your account. Check your emai
 type SearchParams = Promise<{
   error?: string;
   sent?: string;
+  /** Opened from the emailed link of a plan made before its account (its secret is in a cookie), and what became of it. */
+  plan?: string;
+  answer?: string;
   next?: string;
   as?: string;
   /** Pre-fill the email field — used by /vendor/claim/[token]?as=vendor flows
@@ -128,11 +145,21 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
   const accountType = accountTypeForSignup(params.as);
   const isVendorSignup = accountType === 'vendor';
 
+  // 📝 A plan's emailed link: which plan it is, and the one press. Opening this page changes nothing.
+  if (params.plan) return <PlanLinkCard answer={params.answer ?? null} />;
+
   // Already-authenticated bypass: an explicit `next` wins; `as=vendor` sends a
   // signed-in person to /vendor-dashboard; otherwise their account home.
+  // 📝 A plan made before the account: the email first, the password after its link (actions.ts `emailFirst`).
+  let emailFirst = false;
+  let pendingEmail = '';
+  let planName = '';
   {
     const supabase = await createClient();
     const user = await getCurrentUser();
+    emailFirst = anonOnboardingEnabled() && Boolean(user?.is_anonymous) && isEmailVerificationRequired();
+    pendingEmail = emailFirst ? (pendingPlanOf(user)?.email ?? '') : '';
+    planName = emailFirst && user ? ((await planInWords(createAdminClient(), user.id))?.name ?? '') : '';
     // An anonymous host (no account yet) is NOT signed in here: they came to make one (A1-056).
     if (user && signupShouldBypass(user)) {
       if (next !== '/') {
@@ -155,10 +182,13 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
   // flow (Google refuses the embedded web view). Desktop gets the loopback
   // variant, the phone app the native one, web the server-action row.
   const gate = await getOAuthGate(OAUTH_FLAGS);
-  const showOAuth = gate.show;
+  // The phone and desktop apps write a Google / Apple session in the browser itself, where an open plan can't be taken
+  // along: there, somebody with an unsaved plan has the email and "Sign in", and reads why.
+  const appHidesOAuth = gate.show && emailFirst && (gate.desktop || gate.native);
+  const showOAuth = gate.show && !appHidesOAuth;
   const desktopOAuth = gate.desktop;
   const nativeOAuth = gate.native;
-  const prefilledEmail = typeof params.prefill_email === 'string' ? params.prefill_email : '';
+  const prefilledEmail = typeof params.prefill_email === 'string' ? params.prefill_email : pendingEmail;
   const refParam = params.ref === 'guest' ? 'guest' : '';
   const srcEvent = refParam === 'guest' && typeof params.src_event === 'string' ? params.src_event : '';
   // Accept the S89R-<10> shape only; junk must not paint the referred banner.
@@ -190,6 +220,13 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
           {errorMessage ? (
             <p role="alert" className="hr-si-banner hr-si-banner--error">
               {errorMessage}
+            </p>
+          ) : null}
+
+          {planName ? (
+            <p role="status" className="hr-si-banner">
+              <span className="hr-si-banner-em">{planName}</span> goes to the account you continue with.
+              {appHidesOAuth ? ' Google and Apple can’t take it along in this app, so use your email here.' : null}
             </p>
           ) : null}
 
@@ -250,7 +287,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
                 ) : nativeOAuth ? (
                   <NativeOAuthButtons next={next} accountType={accountType} />
                 ) : (
-                  <OAuthButtonRow next={next} withAccountType defaultAccountType={accountType} />
+                  <OAuthButtonRow next={next} withAccountType defaultAccountType={accountType} carry={emailFirst} />
                 )}
               </TermsFirst>
             </div>
@@ -285,6 +322,10 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
                   className="hr-si-input"
                 />
               </div>
+              {emailFirst ? (
+                <p className="hr-si-hint">We email you a link to save your plan to your account. Your plan stays open here.</p>
+              ) : (
+              <>
               <div className="hr-si-field" data-password-only="">
                 <label htmlFor="hr-su-password" className="sr-only">
                   Create a password
@@ -312,14 +353,17 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
                   <span>Stay signed in</span>
                 </label>
               </div>
+              </>
+              )}
 
-              <SubmitButton className="hr-si-submit" pendingLabel="Creating account…" data-password-only="">
-                Create account
+              <SubmitButton className="hr-si-submit" pendingLabel={emailFirst ? 'Sending…' : 'Creating account…'} data-password-only="">
+                {emailFirst ? 'Email me the link' : 'Create account'}
               </SubmitButton>
               {/* A TYPED Google address takes the Google button's own door (owner
                   2026-10-18) — same words, same account type as the row above. It sits LAST in the form so Tab goes email → password, not email → Google (G13). */}
               <GoogleAddressDoor
-                enabled={showOAuth}
+                // A plan's own email door mails its link to a Google address too.
+                enabled={showOAuth && !emailFirst}
                 desktopOAuth={desktopOAuth}
                 nativeOAuth={nativeOAuth}
                 next={next}
@@ -331,9 +375,18 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
 
           <div className="hr-si-foot">
             Have an account?{' '}
-            <Link href={loginHref} className="hr-si-link">
-              Sign in
-            </Link>
+            {planName ? (
+              <form action={signInWithMyPlan} className="inline">
+                <input type="hidden" name="next" value={next} />
+                <button type="submit" className="hr-si-link">
+                  Sign in
+                </button>
+              </form>
+            ) : (
+              <Link href={loginHref} className="hr-si-link">
+                Sign in
+              </Link>
+            )}
           </div>
         </div>
       </div>

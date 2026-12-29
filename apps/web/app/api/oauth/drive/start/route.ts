@@ -1,3 +1,4 @@
+import { stateFrom } from '@/lib/oauth-app-return';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -7,6 +8,7 @@ import {
   getDriveOAuthConfig,
 } from '@/lib/papic-drive';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayOnProfile } from '@/lib/vendor-role';
 import {
   SHOP_DRIVE_BACK_COOKIE,
   SUPPLIER_DRIVE_PROVIDER,
@@ -93,7 +95,7 @@ export async function GET(req: NextRequest) {
   const isOverflow = slot === 'overflow' || slot === '2';
   const provider = isOverflow ? 'drive_overflow' : 'drive';
 
-  const state = generateDriveStateToken();
+  const state = stateFrom(req, generateDriveStateToken());
   const admin = createAdminClient();
   const { error: stateError } = await admin.from('oauth_state').insert({
     state_token: state,
@@ -136,11 +138,13 @@ async function startShopDrive(
 
   const profile = await fetchOwnVendorProfile(ctx.supabase, ctx.userId);
   if (!profile) return fail('not_a_supplier');
+  // The shop's one Drive takes the files of every client, so it is connected by whoever has every client.
+  if (!(await mayOnProfile(ctx.supabase, ctx.userId, profile.vendor_profile_id, 'all_clients'))) return fail('not_yours');
 
   const config = await getDriveOAuthConfig();
   if (!config.ready) return fail('not_configured');
 
-  const state = generateDriveStateToken();
+  const state = stateFrom(req, generateDriveStateToken());
   const { error } = await createAdminClient().from('oauth_state').insert({
     state_token: state,
     event_id: ctx.eventId,

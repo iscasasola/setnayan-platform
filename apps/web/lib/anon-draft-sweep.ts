@@ -5,6 +5,7 @@ import { ANON_EMAIL_DOMAIN } from '@/lib/anon-onboarding';
 import { describeUserDeleteBlocker } from '@/lib/user-delete-blockers';
 import { CLAIM_TOKEN_ROTATIONS, freshClaimToken } from '@/lib/erasure/coverage';
 import { sendEmail } from '@/lib/email';
+import { pendingPlanOf, planLinkLive } from '@/lib/pending-plan';
 import {
   ANON_DRAFT_REMINDER_DAYS_BEFORE,
   ANON_DRAFT_TTL_DAYS,
@@ -103,6 +104,13 @@ export async function runAnonDraftSweep(): Promise<{ scanned: number; deleted: n
         await markSkipped(uid);
         continue;
       }
+      // 🔒 AN ACCOUNT THAT HOLDS AN ADDRESS IS NOT AN ABANDONED DRAFT (29 Dec 2026). "Secure my plan" once gave the
+      // account its address without mailing the link, so it could not sign in and kept its anonymous mark. Its plan is
+      // somebody's: never deleted here. And a plan whose link was mailed within its day may be saved any minute.
+      if (got.user.email || planLinkLive(pendingPlanOf(got.user), Date.now())) {
+        await markSkipped(uid);
+        continue;
+      }
 
       // Events this draft created — an anon user is only ever a 'couple' member
       // of its own event.
@@ -116,6 +124,19 @@ export async function runAnonDraftSweep(): Promise<{ scanned: number; deleted: n
         .filter(Boolean);
 
       if (eventIds.length > 0) {
+        // Somebody else hosts it too (a partner who made an account): their event, not a draft to delete.
+        const { data: others, error: othersErr } = await admin
+          .from('event_members')
+          .select('event_id')
+          .in('event_id', eventIds)
+          .eq('member_type', 'couple')
+          .neq('user_id', uid)
+          .limit(1);
+        if (othersErr || (others ?? []).length > 0) {
+          await markSkipped(uid);
+          continue;
+        }
+
         // Legal hold: never delete an event carrying a payment record (BIR /
         // contract floor). An abandoned draft never paid (checkout is gated for
         // anonymous principals), so this is defensive.

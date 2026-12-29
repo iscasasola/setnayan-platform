@@ -182,8 +182,9 @@ export type SupplierReplyActions = {
   confirmPayment: (formData: FormData) => Promise<unknown>;
   /** H4 — "it never reached me" (`refuseVendorPayment`). */
   refusePayment: (formData: FormData) => Promise<unknown>;
-  applySurcharge: (formData: FormData) => Promise<void>;
-  holdPrice: (formData: FormData) => Promise<void>;
+  /** Left out for somebody who may not answer for this client; then the card draws no button. */
+  applySurcharge?: (formData: FormData) => Promise<void>;
+  holdPrice?: (formData: FormData) => Promise<void>;
   /** A change the couple asked for on an agreed booking (`vendorRespondChangeOrder`). */
   answerChange?: (formData: FormData) => Promise<void>;
   /**

@@ -40,6 +40,13 @@ BEGIN
   UPDATE public.data_privacy_controls SET status = 'active'
    WHERE control_key IN ('coordinator_requests_inbox', 'coordinator_day_of_broadcast', 'coordinator_run_of_show');
 
+  -- 2b · SETNAYAN'S OWN SIDE of an order: one team member who holds the payments desk, and an account to be paid into.
+  UPDATE public.users SET is_team_member = true WHERE user_id = (v_people->>'team')::uuid;
+  INSERT INTO public.admin_scopes (user_id, area, level) VALUES ((v_people->>'team')::uuid, 'payments', 'basic');
+  UPDATE public.platform_settings
+     SET receiving_accounts = '[{"id":"bdo","kind":"bank","label":"BDO","account_name":"Fixture Setnayan","number":"0000-0000-00","enabled":true}]'::jsonb
+   WHERE id = 1;
+
   -- 3 · THE WEDDING, 120 days out.
   INSERT INTO public.events (
     event_id, event_type, display_name, slug, is_primary, landing_page_visibility,

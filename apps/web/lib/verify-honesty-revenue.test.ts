@@ -36,10 +36,13 @@ test('L3 · BOTH auto-confirm doors are gated, not just the obvious one', () => 
   );
   assert.equal(
     count(src, /isEmailVerificationRequired\(\)/),
-    3,
+    4,
     'a bypass left on EITHER door confirms the address just as completely — the one that is missed becomes the way in ' +
-      '(the third read keeps a verification-required sign-up off the sign-in-now path)',
+      '(the third read keeps a verification-required sign-up off the sign-in-now path; the fourth, 29 Dec 2026, sends the ' +
+      'plan-first door its confirmation email)',
   );
+  // The count alone would pass with a gate read somewhere else: each site is written behind its own gate.
+  assert.equal(count(src, /isEmailVerificationRequired\(\)\s*\?\s*(?:\{\}|Promise\.resolve\(null\))\s*:\s*(?:\{ email_confirm: true \}|admin\.auth\.admin\.updateUserById\(userId, \{ email_confirm: true \}\))/), 2);
 });
 
 // SABOTAGE: default the flag to true → RED. (Off a deployed build only — see the next test.)

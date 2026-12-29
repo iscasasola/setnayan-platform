@@ -92,9 +92,12 @@ export function shopServiceRows(
     const mine = cards.filter((c) => c.coverage_id === cov.id);
     return row(`cov-${cov.id}`, cov.id, labelOf(cov.canonical_service), mine, [cov.canonical_service, ...new Set(mine.map((c) => c.category))]);
   });
-  // Cards filed under no service (older cards) still count — one row, so the total never hides them.
+  // Cards with no coverage (the maker lets a shop skip it) still count, under the category each card was made in — the
+  // same words the Service cards list files them by. A florist with a live florist card is never "not filed".
   const loose = cards.filter((c) => c.coverage_id == null || !known.has(c.coverage_id));
-  if (loose.length) out.push(row('none', null, 'Not filed under a service', loose, [...new Set(loose.map((c) => c.category))]));
+  for (const category of new Set(loose.map((c) => c.category))) {
+    out.push(row(`cat-${category}`, null, labelOf(category), loose.filter((c) => c.category === category), [category]));
+  }
   return out;
 }
 

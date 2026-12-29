@@ -740,7 +740,8 @@ export default async function VendorDashboardLayout({
       ) : null}
       {/* 🔦 The supplier's spotlight journey — Today → Shop → services → Customers → payday (owner
           2026-10-02). In the layout so it carries across pages. The old welcome above stays off. */}
-      {!termsAsk ? <Spotlight tourKey="supplier_spotlight_v1" seenKeys={profile ? (profile.tour_seen_keys ?? []) : null} replay /> : null}
+      {/* It walks a new shop's own set-up, so it starts by itself for the owner only. A teammate still has "Show me around". */}
+      {!termsAsk ? <Spotlight tourKey="supplier_spotlight_v1" seenKeys={profile ? (profile.tour_seen_keys ?? []) : null} mayStart={async () => vendorProfile?.user_id === user.id} replay /> : null}
       {/* 🔦 The journey above is THE supplier tour. The seven per-page tours (Shop · Dates · Money · Hub · Today ·
           Clients · Collections) were retired with their mount (W1-B14, owner 16 Nov 2026: delete them). */}
       {/* 🔁 One-time Terms re-ask — a supplier is an account too (lib/terms-agreement.ts `needsTermsAgreement`). */}

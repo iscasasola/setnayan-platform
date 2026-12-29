@@ -408,6 +408,11 @@ export type VendorOverviewData = {
    */
   inquiries28?: number;
   /**
+   * New inquiries still waiting for an answer (`isNewInquiry`, the Clients badge's own rule) — counted off the threads
+   * this read already holds. Today never lists them, but it is not "done for today" while one waits.
+   */
+  newAsks?: number;
+  /**
    * 🏛 For each booking ask (by `eventVendorId`), the schedules already holding a booking ON the asked day — from the
    * room bookings this read already holds (no query of its own). A venue's Today says "Hall A is booked that day"
    * before Agree (prototype moment "9 · hallask").
@@ -1144,7 +1149,7 @@ export async function fetchVendorOverviewData(
       .map((b) => b.poolId as string);
   }
 
-  return { whatsNew, ongoing, upcoming, deskIncomplete, bookingsComplete, inquiries28, askDayHolds, nextDay, bookedThisMonth };
+  return { whatsNew, ongoing, upcoming, deskIncomplete, bookingsComplete, inquiries28, newAsks: pendingThreads.length, askDayHolds, nextDay, bookedThisMonth };
 }
 
 // ---------------------------------------------------------------------------

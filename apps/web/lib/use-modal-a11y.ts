@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type RefObject } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { isolateOverlay, lockPageScroll, unlockPageScroll } from './overlay-lock';
 import { useBackCloses } from './use-back-closes';
 
@@ -53,6 +53,8 @@ const FOCUSABLE_SELECTOR = [
 // Module-level stack of currently-open modal ids — topmost last. Only the
 // topmost modal acts on Tab/Escape; the rest stand down until it closes.
 const modalStack: string[] = [];
+const modalListeners = new Set<() => void>();
+const modalsChanged = () => modalListeners.forEach((tell) => tell());
 
 /**
  * True while ANY useModalA11y-managed dialog is open. For global shortcuts
@@ -62,6 +64,23 @@ const modalStack: string[] = [];
  */
 export function anyModalOpen(): boolean {
   return modalStack.length > 0;
+}
+
+/**
+ * `anyModalOpen()` as a value that redraws when it changes — for a layer that opens BY ITSELF and must wait until the
+ * person has closed what they opened (a gift over Event settings, whole-event walk 30 Dec 2026).
+ */
+export function useAnyModalOpen(): boolean {
+  return useSyncExternalStore(
+    (tell) => {
+      modalListeners.add(tell);
+      return () => {
+        modalListeners.delete(tell);
+      };
+    },
+    anyModalOpen,
+    () => false,
+  );
 }
 
 // 🔒 The scroll lock and the isolation live in `lib/overlay-lock.ts` (owner 2026-10-25: "back should not move and will
@@ -115,6 +134,7 @@ export function useModalA11y<T extends HTMLElement = HTMLElement>({
     if (!container) return;
 
     modalStack.push(id);
+    modalsChanged();
     const isTopmost = () => modalStack[modalStack.length - 1] === id;
 
     previouslyFocused.current =
@@ -198,6 +218,7 @@ export function useModalA11y<T extends HTMLElement = HTMLElement>({
       const wasTopmost = modalStack[modalStack.length - 1] === id;
       const idx = modalStack.lastIndexOf(id);
       if (idx !== -1) modalStack.splice(idx, 1);
+      modalsChanged();
       if (lockScroll) {
         restorePage?.();
         unlockPageScroll();

@@ -319,10 +319,18 @@ export const AGREE_GIFT_CLEARED = 'Needs at least 1 gift.';
  * return to the booking fee"). `back` is where the supplier stands now; it is carried as a same-site path only and comes
  * back with `agree_gift=<code>` so the Agree step reopens on the gift they bought.
  */
+/**
+ * A page of the supplier's own dashboard: Today itself (`/vendor-dashboard`, where most yeses are pressed) or any page
+ * under it. Anything else is dropped.
+ */
+export function isShopPath(path: string): boolean {
+  return /^\/vendor-dashboard(?:[/?#]|$)/.test(path) && !path.includes('\\');
+}
+
 export function giftStoreHref(code: string | null, back: string): string {
   const q = new URLSearchParams();
   if (code) q.set('gift', code);
-  if (back.startsWith('/vendor-dashboard/') && !back.startsWith('//')) q.set('back', back);
+  if (isShopPath(back)) q.set('back', back);
   const qs = q.toString();
   return `/vendor-dashboard/shop/promote${qs ? `?${qs}` : ''}#gifts`;
 }

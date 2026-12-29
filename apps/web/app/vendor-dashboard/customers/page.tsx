@@ -666,6 +666,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   */
   const choice = clientsChoiceOf(search as Record<string, string | undefined>);
   const meRow = teamRead?.find((m) => m.user_id === user.id) ?? null;
+  // ➕ A booking from outside is saved for the shop's owner alone (`import_external_client`).
+  const mayAddOutside = profile.user_id === user.id;
   const viewerIsAgent = (meRow?.role ?? (await standingRead)?.role) === 'agent';
   const givenToMe = viewerIsAgent ? await givenToMeRead : 'before';
   if (givenToMe === null) return <ReadFailedBody mark="clients">We couldn&rsquo;t load your clients right now.</ReadFailedBody>;
@@ -1270,7 +1272,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
           <>
           {/* ➕ SEARCH OR ADD (owner 18–19 Nov 2026): no ＋ Add beside the search — the search is the add
               (`clients-search.tsx`); the sheet it opens is mounted here, without a button of its own. */}
-          <ClientsEmptyAdd />
+          {mayAddOutside ? <ClientsEmptyAdd /> : null}
           <ThumbRow
             name="customers"
             field={{
@@ -1279,6 +1281,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
                   defaultValue={search.q ?? ''}
                   keep={keepParamsFrom(sp, ['q', 'page', 'copage', 'notice', 'add', 'door', 'lane', 'block', 'gear'])}
                   matches={narrowed.length > 0}
+                  mayAdd={mayAddOutside}
                 />
               ),
             }}
@@ -1311,7 +1314,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
               },
             ]}
           />
-          <OutsideClientAdd
+          {mayAddOutside ? <OutsideClientAdd
             trigger={false}
             pools={pools.map((p) => ({ poolId: p.poolId, label: p.label }))}
             action={importExternalClient}
@@ -1320,7 +1323,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
             setupHref={routes.vendorDashboard.customers({ gear: '1' })}
             halls={pools.length > 0 && pools.every((p) => p.isHall)}
             seats={bookedRead.complete && blocksRead.complete ? seatsByPool(pools, [...bookings, ...bookedRead.others], blocksRead.blocks, todayIso) : {}}
-          />
+          /> : null}
           </>
         }
       />
@@ -1826,7 +1829,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
           line: first
             ? [first.time ? clockWords(first.time) : '', first.title, joined.length > 1 ? `joined ${joined.join(' + ')}` : ''].filter(Boolean).join(' · ')
             : x.closedBy ?? (hallGuests(x.hall) || 'Free'),
-          badge: first ? (first.outside ? { tone: 'quiet' as const, word: 'Outside' } : { tone: 'ok' as const, word: 'Booked' }) : x.closedBy ? { tone: 'quiet' as const, word: 'Not available' } : { tone: 'ok' as const, word: 'Free' },
+          badge: first ? (first.outside ? { tone: 'quiet' as const, word: 'Outside' } : { tone: 'ok' as const, word: 'Booked' }) : x.closedBy ? { tone: 'quiet' as const, word: x.takenBy === 'held' ? 'Held' : 'Not available' } : { tone: 'ok' as const, word: 'Free' },
           href: first && !first.outside && bookedEventIds.has(first.eventId) ? `/vendor-dashboard/clients/${first.eventId}` : null,
         };
       }),
@@ -1910,8 +1913,9 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
         </p>
       ) : null}
       <DaySheet data={data} actions={{ addManualBlock, removeBlock, setCalendarDayState, notifyWaitlistSlot }} />
-      {/* 📱 The day's thumb row (prototype SCREENS.day): "Add a booking" — from outside, this date filled. */}
-      <SupplierThumbRow
+      {/* 📱 The day's thumb row (prototype SCREENS.day): "Add a booking" — from outside, this date filled. Only for who may
+          save one. */}
+      {profile.user_id !== user.id ? null : <SupplierThumbRow
         name="dates"
         label="Date tools"
         row={
@@ -1934,7 +1938,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
             }}
           />
         }
-      />
+      />}
     </>
   );
 }

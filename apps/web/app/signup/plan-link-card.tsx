@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { FormingMark } from '@/app/_components/auth/forming-mark';
+import { actionButtonClass } from '@/components/action-button-class';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { getCurrentUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -53,7 +54,7 @@ export async function PlanLinkCard({ answer }: { answer: string | null }) {
               {(['yes', 'no'] as const).map((a) => (
                 <form key={a} action={signUp} className="hr-si-form">
                   <input type="hidden" name="plan_answer" value={a} />
-                  <SubmitButton className={a === 'yes' ? 'hr-si-submit' : 'hr-si-link'} overlay={false} pendingLabel="One moment…">
+                  <SubmitButton className={actionButtonClass('brand', { main: a === 'yes', quiet: a === 'no', extra: 'w-full justify-center' })} overlay={false} pendingLabel="One moment…">
                     {PLAN_LINK_WORDS[a]}
                   </SubmitButton>
                 </form>

@@ -114,6 +114,10 @@ test('1 · the address only waits, the plan stays open, and a mistyped one is se
   assert.equal((await readPlanLink(w.admin, linkIn(w.mails[1]!.text)))!.pending.email, 'right@b.test');
   const failed = (async () => ({ ok: false as const, reason: 'x' })) as never;
   assert.deepEqual(await askPlanEmail(w.admin, { userId: me.id, email: 'right@b.test', next: '/' }, failed), { sent: false });
+  assert.ok(await readPlanLink(w.admin, linkIn(w.mails[1]!.text)), 'a send that failed killed the link before it');
+  const dry = draft();
+  await askPlanEmail(world([dry]).admin, { userId: dry.id, email: 'a@b.test', next: '/' }, failed);
+  assert.equal(pendingPlanOf(dry), null, 'Home would say a mail went out');
   assert.equal(me.is_anonymous, true);
 
   const signup = read('app/signup/actions.ts');

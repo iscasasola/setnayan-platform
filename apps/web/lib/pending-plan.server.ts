@@ -61,11 +61,14 @@ export async function askPlanEmail(
   }
   const linkSecret = randomBytes(32).toString('base64url');
   const pending: PendingPlan = { email: input.email, hash: sha(linkSecret), at: new Date().toISOString(), next: input.next, ...(input.refc ? { refc: input.refc } : {}) };
-  const { error } = await admin.auth.admin.updateUserById(input.userId, { app_metadata: { [PENDING_PLAN_KEY]: pending } });
-  if (error) {
-    console.error('[pending-plan] the address was not kept:', error.message);
-    return { sent: false };
-  }
+  // Written down only once the mail is out, so Home never says "sent" of a mail that wasn't, and a send that fails
+  // leaves the link before it working.
+  const keep = async (r: { ok: boolean }): Promise<{ sent: boolean }> => {
+    if (!r.ok) return { sent: false };
+    const { error } = await admin.auth.admin.updateUserById(input.userId, { app_metadata: { [PENDING_PLAN_KEY]: pending } });
+    if (error) console.error('[pending-plan] the address was not kept:', error.message);
+    return { sent: !error };
+  };
   if (await heldByAnother(admin, input.email, input.userId)) {
     const r = await send({
       to: input.email,
@@ -82,7 +85,7 @@ export async function askPlanEmail(
         `Set na 'yan.`,
       ].join('\n'),
     });
-    return { sent: r.ok };
+    return keep(r);
   }
   const token = await new SignJWT({ purpose: PURPOSE, uid: input.userId, s: linkSecret })
     .setProtectedHeader({ alg: 'HS256' })
@@ -103,7 +106,7 @@ export async function askPlanEmail(
       `Set na 'yan.`,
     ].join('\n'),
   });
-  return { sent: r.ok };
+  return keep(r);
 }
 
 export type PlanLink = { user: User; pending: PendingPlan };

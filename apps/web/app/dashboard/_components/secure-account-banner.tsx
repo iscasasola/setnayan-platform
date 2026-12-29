@@ -23,7 +23,7 @@ export function SecureAccountBanner({ waitingFor = null, until }: { waitingFor?:
         kind="todo"
         blocking
         noticeKey="plan-email-not-proven"
-        title="Open the link we emailed you"
+        title={`Open the link we emailed you by ${day}`}
         detail={`Sent to ${waitingFor}. Open it to save your plan to your account. Until then it stays on this phone, up to ${day}.`}
         actions={
           <Link href={`/signup?next=${next}`} className={NOTICE_ACTION}>
@@ -39,7 +39,7 @@ export function SecureAccountBanner({ waitingFor = null, until }: { waitingFor?:
       kind="todo"
       blocking
       noticeKey="plan-not-saved"
-      title="Your plan isn’t saved to an account yet"
+      title={`Save your plan to an account by ${day}`}
       detail={`Add an email so you can sign in on any device. Without one, this plan is deleted on ${day}.`}
       actions={
         <Link href={`/signup?next=${next}`} className={NOTICE_ACTION}>

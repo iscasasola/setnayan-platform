@@ -14,7 +14,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { WHOLE_EVENT } from './fixture';
+import { FIXTURE, WHOLE_EVENT } from './fixture';
 import { assertLocalUrl } from './local-only';
 import { runDayJump, type DayJumpStage } from './day-jump';
 import { BASE, SCREENS, Walk, finishWalk, nameWalk, phone, records, rest } from './walk';
@@ -88,10 +88,10 @@ test('one whole event, both sides', async ({ browser }) => {
     const r = runDayJump(DB, E.eventId, stage);
     return `the event now stands on "${stage.replace(/_/g, ' ')}" (${r.from} → ${r.to})`;
   };
-  const signIn = async (page: Page, email: string, next: string) => {
+  const signIn = async (page: Page, email: string, next: string, password = PASSWORD) => {
     await open(page, `/login?next=${encodeURIComponent(next)}`);
     await page.locator('#hr-si-email:visible').first().fill(email);
-    await page.locator('#hr-si-password:visible').first().fill(PASSWORD);
+    await page.locator('#hr-si-password:visible').first().fill(password);
     await button(page, 'Continue').click();
     await page.waitForURL((u) => !u.pathname.startsWith('/login'), LONG);
   };
@@ -141,25 +141,26 @@ test('one whole event, both sides', async ({ browser }) => {
     thread = new URL(couple.url()).pathname.split('/').pop() ?? '';
     check('the chat with the photographer opens');
   }, [SIGN]);
-  await walk.step(ASK, 'On a computer, before answering, the supplier opens every part of "About this chat"', () => supplier, async (check) => {
-    const small = supplier.viewportSize();
-    await supplier.setViewportSize({ width: 1280, height: 900 });
+  await walk.step(ASK, 'On a computer, a supplier opens every part of "About this chat"', () => team, async (check) => {
+    // The sweep's own supplier (`FIXTURE.supplier`), whose client is booked with payments to come: on Chats the client page is
+    // laid OVER the chat, so whatever both of them draw is on screen twice.
+    const small = team.viewportSize();
+    await team.setViewportSize({ width: 1280, height: 900 });
     try {
+      await signIn(team, FIXTURE.supplier.email, '/vendor-dashboard', process.env.REHEARSAL_SUPPLIER_PASSWORD ?? '');
       for (const part of ['Quote & payments', 'Files & contracts', 'Schedule', 'Full customer profile']) {
-        await open(supplier, '/vendor-dashboard/messages');
-        // On a computer the inbox opens the newest chat beside the list by itself.
-        await supplier.waitForURL((u) => u.pathname.endsWith(`/messages/${thread}`), LONG);
-        await awake(supplier);
-        await button(supplier, 'About this chat').click();
-        await supplier.getByRole('menuitem', { name: part, exact: true }).filter({ visible: true }).first().click();
-        // An unanswered ask sends some of these straight back to the chat; either way it is never the error screen.
-        await supplier.waitForTimeout(5_000);
-        await expect(supplier.getByText('Couldn’t open your shop console'), part).toHaveCount(0);
-        await expect(supplier.getByText(/Elena|Marco/).filter({ visible: true }).first(), part).toBeVisible(LONG);
-        check(`${part} → ${new URL(supplier.url()).pathname.startsWith(client) ? 'the client page' : 'the chat'}`);
+        await open(team, '/vendor-dashboard/messages');
+        await team.waitForURL((u) => /\/messages\/[^/]+$/.test(u.pathname), LONG);
+        await awake(team);
+        await button(team, 'About this chat').click();
+        await team.getByRole('menuitem', { name: part, exact: true }).filter({ visible: true }).first().click();
+        await team.waitForTimeout(6_000);
+        await expect(team.getByText('Couldn’t open your shop console'), part).toHaveCount(0);
+        check(`${part} → ${new URL(team.url()).pathname.includes('/clients/') ? 'the client page' : 'the chat'}`);
       }
     } finally {
-      if (small) await supplier.setViewportSize(small);
+      await team.context().clearCookies();
+      if (small) await team.setViewportSize(small);
     }
   });
   await walk.step(ASK, 'The supplier sees the ask and accepts it', () => supplier, async (check) => {

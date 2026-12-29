@@ -59,6 +59,7 @@ import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { parseOAuthAccountType, buildOAuthCallbackUrl } from '@/lib/oauth-signup';
 import { googleLoginHint, googleQueryParams } from '@/lib/google-address';
+import { CARRY_FIELD, dropCarry, noteCarry } from '@/lib/carry-my-plan.server';
 import { siteOrigin } from '@/lib/site-origin';
 import { cookies } from 'next/headers';
 import { OAUTH_PROVIDER_COOKIE, OAUTH_PROVIDER_COOKIE_MAX_AGE_S, OAUTH_PROVIDER_COOKIE_PATH } from '@/lib/oauth-failure';
@@ -75,6 +76,9 @@ async function signInWithProvider(
   // round-trip the intent as ?as=vendor and the callback reconciles it.
   const accountType = parseOAuthAccountType(formData.get('account_type'));
   const supabase = await createClient();
+  // 🧳 Only a start from "Secure my plan" takes the open plan along; any other one throws an old note away.
+  if (formData.get(CARRY_FIELD) === '1') await noteCarry(supabase);
+  else await dropCarry();
   const appUrl = siteOrigin();
   const { next, url: redirectTo } = buildOAuthCallbackUrl({ appUrl, rawNext, accountType });
 

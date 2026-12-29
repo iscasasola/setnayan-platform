@@ -4,6 +4,7 @@ import { NOT_THROUGH, notThroughAction } from '@/lib/not-through';
 import { useActionState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { UnsavedPlanLine } from '@/app/_components/auth/unsaved-plan-line';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { actionButtonClass } from '@/components/action-button-class';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
@@ -54,6 +55,7 @@ export function TakenSignIn({
       <p className="text-sm font-medium" style={{ color: 'var(--m-ink)' }}>
         This email already has a Setnayan account. Sign in to keep going — what you typed stays.
       </p>
+      <UnsavedPlanLine className="text-sn-sm" />
       {state.error ? (
         <p className="text-xs" style={{ color: 'var(--m-mulberry-deep)' }} role="alert">
           {state.error}

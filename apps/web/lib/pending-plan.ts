@@ -39,13 +39,24 @@ export function planLinkLive(p: PendingPlan | null, nowMs: number): p is Pending
   return Number.isFinite(at) && nowMs - at < PLAN_LINK_HOURS * 60 * 60 * 1000;
 }
 
+/** The plan just went to the account that signed in: its page says so once (`PlanSavedNotice`). */
+export const PLAN_SAVED_PARAM = 'plan_saved';
+/**
+ * `eventId`: the plan that moved. A sign-in that named no page (the front page, or Home in general) opens the plan
+ * itself. A named page always wins: an invitation, a payment, another event.
+ */
+export function planSavedHref(next: string, eventId?: string | null): string {
+  const to = eventId && ['/', '/dashboard'].includes(next.split(/[?#]/)[0]!) ? `/dashboard/${eventId}` : next;
+  return to.startsWith('/dashboard') ? `${to}${to.includes('?') ? '&' : '?'}${PLAN_SAVED_PARAM}=1` : to;
+}
+
 export const PLAN_LINK_WORDS = {
   title: 'Is this your plan?',
   becomes: 'Press Yes and this email becomes its account:',
   elsewhere: 'Phones where the plan is open now will need to sign in again.',
   yes: 'Yes, it’s mine',
   no: 'This isn’t mine',
-  held: 'That email already has an account, so nothing was changed. Your plan is still open on the phone you made it on: use another email there.',
+  held: 'That email already has an account, so nothing was changed. Your plan is still open on the phone you made it on. There, press “Secure my plan”, then “Sign in”, and it goes to that account.',
   refused: 'Thank you. Nothing was saved to your email.',
   gone: 'This link was used already, or a newer one was sent. If your plan is saved, sign in. If not, open the plan and send yourself a new link.',
 } as const;

@@ -8,6 +8,8 @@ import { createClient } from '@/lib/supabase/server';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { reportToMeta } from '@/lib/meta-conversions.server';
 import { revokeAllSessions } from '@/lib/force-logout';
+import { safeNext } from '@/lib/auth';
+import { noteCarry } from '@/lib/carry-my-plan.server';
 import { PLAN_LINK_COOKIE } from '@/lib/pending-plan';
 import { confirmPlanLink, planInWords, refusePlanLink } from '@/lib/pending-plan.server';
 
@@ -43,4 +45,13 @@ export async function answerPlanLink(formData: FormData): Promise<never> {
   const plan = await planInWords(admin, done.user.id);
   // The password now, on the page every email-link account sets it on ("Skip for now" stays); then the plan.
   return redirect(`/join/${plan?.eventId ?? 'plan'}/set-password?next=${encodeURIComponent(done.pending.next)}`);
+}
+
+/**
+ * "Have an account? Sign in" on "Secure my plan": the server notes whose plan is open here (never the form's word),
+ * then the sign-in page. Without a plan here it is the plain way to that page.
+ */
+export async function signInWithMyPlan(formData: FormData): Promise<never> {
+  const carry = await noteCarry(await createClient());
+  return redirect(`/login?next=${encodeURIComponent(safeNext(formData.get('next')))}${carry ? '&carry=1' : ''}`);
 }

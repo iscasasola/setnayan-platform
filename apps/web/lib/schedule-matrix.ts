@@ -169,13 +169,13 @@ export async function buildScheduleMatrix(
     /**
      * P5 CALENDAR TRUTH (`lib/calendar-truth.ts`), read by the caller over these columns: a day is "booked" where the
      * LOCK would refuse it (not where a block happens to sit), and a supplier with no calendar is "unknown" ("confirm
-     * directly") — never "open". The Suppliers page's Help me choose passes it; without it the matrix reads blocks,
-     * as it always has.
+     * directly") — never "open". Every door that ranks days passes it (`lib/picks-on-days.server.ts`); without it the
+     * matrix reads blocks only.
      */
     truth?: (columns: readonly string[], profileIds: readonly string[]) => Promise<ReadonlyMap<string, CalendarTruth> | null>;
     /**
      * The booked lines the seat gate would refuse, per column (`lib/date-clash.server.ts`), keyed by the pick's `key`.
-     * With it the calendars are not read a second way.
+     * With it the calendars are not read a second way — and beside `truth` it answers for the BOOKED suppliers.
      */
     refusedLines?: (columns: readonly string[]) => Promise<ReadonlyMap<string, ReadonlySet<string>>>;
   } = {},
@@ -220,7 +220,7 @@ export async function buildScheduleMatrix(
         let state: MatrixVendorState;
         if (!p.marketplaceVendorId) {
           state = 'unknown';
-        } else if (refusedLines) {
+        } else if (refusedLines && (p.confirmed || !truth)) {
           state = refusedLines.get(p.key)?.has(dateKey) ? 'booked' : 'open';
         } else if (truth) {
           const fit = dateFitOf(truth.get(p.marketplaceVendorId), dateKey);

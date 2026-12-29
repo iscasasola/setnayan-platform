@@ -19,6 +19,7 @@
  *
  * Pure: no React, no I/O, no clock of its own (`now` is handed in).
  */
+import { eventDateWords } from '@/lib/event-date-words';
 import { formatCount } from '@/lib/format-number';
 import { formatPhpRounded } from '@/lib/php';
 import type { CountFormat } from '@/components/count';
@@ -250,6 +251,8 @@ export type HomeControlInput = {
     long: string | null;
     /** The card's ONE page — absent = the Date Finder on Home (`countdownDoor`). */
     door?: string;
+    /** "July 2027" — known so far while the day is still open (a month or a year picked); absent = no date at all. */
+    month?: string | null;
     /** "Sat 12 Dec" — the day beside the countdown on the event card (drawing 20 Nov 2026); absent = no firm day. */
     short?: string | null;
   };
@@ -587,11 +590,11 @@ export function countdownTile(input: HomeControlInput, today: HomeToday): HomeTi
       faces: [
         {
           id: 'count-none',
-          big: 'No date yet',
+          big: c.month ?? 'No date yet',
           sm: c.placeLine ?? '',
           // The couple's "Set your date" IS the Date Finder; a helper keeps the date-selection page it had.
           href: c.door ? `/dashboard/${e}/date-selection` : door,
-          action: { icon: 'cal', label: 'Set your date', href: c.door ? `/dashboard/${e}/date-selection` : door, main: today.target === 'count' },
+          action: { icon: 'cal', label: c.month ? 'Pick the day' : 'Set your date', href: c.door ? `/dashboard/${e}/date-selection` : door, main: today.target === 'count' },
         },
       ],
     };
@@ -1062,6 +1065,8 @@ export function composeHomeControl(i: {
   days: { value: string; label: string };
   daysN: number | null;
   eventDate: string | null;
+  /** `events.event_date_precision`: a month or a year is said as that, never as "no date". */
+  precision?: string | null;
   venueName: string | null;
   needs: { guestList: boolean; suppliers: boolean };
   roster: { yes: number; none: number; toInvite: number; no: number; total: number } | null;
@@ -1087,7 +1092,7 @@ export function composeHomeControl(i: {
   return {
     eventId: i.eventId,
     next: i.next,
-    countdown: { value: i.days.value, label: i.days.label, days: i.daysN, hasDate, long: longDay(i.eventDate, hasDate), short: cardDay(i.eventDate, hasDate), placeLine: i.venueName?.trim() || null, ...(i.countdownDoor ? { door: i.countdownDoor } : {}) },
+    countdown: { value: i.days.value, label: i.days.label, days: i.daysN, hasDate, long: longDay(i.eventDate, hasDate), short: cardDay(i.eventDate, hasDate), month: hasDate ? null : eventDateWords(i.eventDate, i.precision) || null, placeLine: i.venueName?.trim() || null, ...(i.countdownDoor ? { door: i.countdownDoor } : {}) },
     guests:
       i.needs.guestList === false
         ? null

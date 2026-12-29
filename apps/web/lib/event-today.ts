@@ -603,7 +603,10 @@ export function eventTodayNumbers(control: HomeControlInput): EventTodayNumber[]
   const c = control.countdown;
   const out: EventTodayNumber[] = [];
   const daysHref = c.door ?? countdownDoor(e);
-  if (!c.hasDate) {
+  if (!c.hasDate && c.month) {
+    // 📅 Only the month (or the year) is known: said, and what is still open is the day.
+    out.push({ key: 'days', figure: null, words: c.month, value: c.month, label: c.door ? 'event details' : 'pick the day', short: c.month, href: daysHref });
+  } else if (!c.hasDate) {
     // A helper's door is Event Details (they never pick the date); the couple's is the Date Finder.
     out.push({ key: 'days', figure: null, words: 'No date yet', value: 'No date yet', label: c.door ? 'event details' : 'find a date', short: 'No date', href: daysHref });
   } else if (c.days !== null && c.days < 0) {

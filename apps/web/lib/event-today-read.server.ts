@@ -602,6 +602,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     days: facts.days,
     daysN: facts.figures.days ?? null,
     eventDate: str('event_date'),
+    precision: str('event_date_precision'),
     venueName: str('venue_name'),
     needs: shownNeeds,
     roster: guestsMeasured ? homeRoster : null,

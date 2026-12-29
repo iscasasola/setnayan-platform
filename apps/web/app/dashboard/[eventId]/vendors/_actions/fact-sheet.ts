@@ -29,7 +29,7 @@ import { fetchEventVendors } from '@/lib/vendors';
 import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { buildScheduleMatrix, schedulePicksFromVendors } from '@/lib/schedule-matrix';
 import { fittingDates } from '@/lib/date-fits-booked';
-import { readCalendarTruth } from '@/lib/calendar-truth.server';
+import { askTheirDays } from '@/lib/picks-on-days.server';
 import { daysFreeForPricedPicks, helpMonthOf } from '@/lib/help-me-choose';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import type { DateSheetData, FactSheetData, FactSheetKey, PlaceSheetData } from '@/lib/suppliers-fact-sheets';
@@ -153,7 +153,7 @@ export async function openFactSheet(
       try {
         const m = await buildScheduleMatrix(
           { admin, eventDate: `${month}-01`, precision: 'month', picks: schedulePicksFromVendors(vendors) },
-          { truth: (days, ids) => readCalendarTruth({ admin, supplierIds: ids, days }) },
+          askTheirDays(admin, eventId, vendors),
         );
         const days = fittingDates(daysFreeForPricedPicks(m.dates, priced)).map((d, i) => ({ ...d, isBest: i === 0 && d.totalCategories > 0 }));
         help = { month, days, pricedCount: priced.size, offPlatformCount: m.offPlatformCount };

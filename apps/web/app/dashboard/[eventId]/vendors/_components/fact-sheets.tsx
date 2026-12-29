@@ -354,6 +354,8 @@ function DateBody({
   };
   const ladder = dateLadder({ ...data, date: shown.date, precision: shown.precision, endDate: shown.end, options: hasOptions && !shown.date ? opts : undefined });
   const lastDayShown = asksHowManyDays(maxDays);
+  /* 📅 The calendar opens where the event is: its own month, else the first month or day being considered. */
+  const openAt = shown.date ?? (monthsPicked > 0 ? (opts.months ?? [])[0]! : (opts.windowStart ?? [...opts.candidates].sort()[0] ?? null));
 
   return (
     <>
@@ -385,6 +387,7 @@ function DateBody({
               value={shown.precision === 'day' ? shown.date : null}
               empty="Pick the day"
               min={eventDateMinFor(todayKey(), data.dateExempt === true)}
+              startAt={openAt}
               onKeep={(day) => save(day, 'day')}
               pillAttrs={{ 'data-fact-date-row': '' }}
             />
@@ -399,6 +402,7 @@ function DateBody({
                 empty="Same day"
                 min={shown.precision === 'day' && shown.date ? shown.date : eventDateMinFor(todayKey(), data.dateExempt === true)}
                 max={shown.precision === 'day' && shown.date ? addDaysIso(shown.date, maxDays - 1) : null}
+                startAt={openAt}
                 onKeep={(day) =>
                   shown.precision === 'day' && shown.date
                     ? save(shown.date, 'day', day === shown.date ? null : day)

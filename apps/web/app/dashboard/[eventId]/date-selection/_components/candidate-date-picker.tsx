@@ -53,8 +53,8 @@ export type CandidateInsight = {
   shortlist: {
     total: number;
     available: number; // 'open'
-    confirmNeeded: number; // 'unknown' — off-platform, confirm manually
-    booked: number; // 'booked' — calendar block covers this date
+    confirmNeeded: number; // 'unknown' — not on Setnayan, or no calendar yet: confirm directly
+    booked: number; // 'booked' — a full, closed, held or blocked day
   };
   /** Per-vendor states — powers the client-side pin re-rank. */
   vendors: CandidateVendor[];
@@ -173,13 +173,13 @@ function keepsPinned(c: CandidateInsight, pinnedKey: string | null): boolean {
 function recommendationSentence(top: CandidateInsight, winners: string[]): string {
   const parts: string[] = [];
   if (top.shortlist.total > 0) {
-    if (top.shortlist.booked === 0) {
+    if (top.shortlist.available === top.shortlist.total) {
       parts.push(
         top.shortlist.total === 1
           ? 'keeps your shortlisted supplier'
           : `keeps all ${top.shortlist.total} of your shortlisted suppliers`,
       );
-    } else {
+    } else if (top.shortlist.available > 0) {
       parts.push(`keeps ${top.shortlist.available} of your ${top.shortlist.total} suppliers free`);
     }
   }
@@ -250,18 +250,16 @@ function CandidateCard({
   // Pro 1 — vendor shortlist
   const shortlistValue = (() => {
     if (c.shortlist.total === 0) return 'No suppliers shortlisted yet';
-    const free = c.shortlist.available + c.shortlist.confirmNeeded;
-    if (c.shortlist.booked === 0) return `All ${formatCount(c.shortlist.total)} shortlisted suppliers free`;
-    if (free === c.shortlist.total) return `All ${formatCount(c.shortlist.total)} available`;
-    return `${formatCount(free)} of ${formatCount(c.shortlist.total)} suppliers available`;
+    if (c.shortlist.available === c.shortlist.total) return `All ${formatCount(c.shortlist.total)} shortlisted suppliers free`;
+    return `${formatCount(c.shortlist.available)} of ${formatCount(c.shortlist.total)} suppliers free`;
   })();
   const shortlistSub = (() => {
     if (c.shortlist.confirmNeeded > 0 && c.shortlist.booked > 0)
       return `${c.shortlist.confirmNeeded} to confirm · ${c.shortlist.booked} booked on this date`;
     if (c.shortlist.confirmNeeded > 0)
-      return `${c.shortlist.confirmNeeded} off-platform · confirm directly`;
+      return `${c.shortlist.confirmNeeded} to confirm directly`;
     if (c.shortlist.booked > 0)
-      return `${formatCount(c.shortlist.booked)} supplier${c.shortlist.booked === 1 ? '' : 's'} booked elsewhere`;
+      return `${formatCount(c.shortlist.booked)} supplier${c.shortlist.booked === 1 ? '' : 's'} can’t take this date`;
     return undefined;
   })();
 

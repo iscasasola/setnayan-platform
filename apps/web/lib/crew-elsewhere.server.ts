@@ -5,6 +5,7 @@ import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { blocksWithAClock } from '@/lib/supplier-schedule';
 import { TASK_COLUMNS } from '@/lib/schedule-chapters';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { readClientsOpenToMe } from '@/lib/clients-given-to-me.server';
 import { fetchDriveSpeed } from '@/lib/platform-settings';
 import { crewElsewhere, type CrewClash, type CrewStint } from '@/lib/crew-elsewhere';
 
@@ -15,8 +16,8 @@ import { crewElsewhere, type CrewClash, type CrewStint } from '@/lib/crew-elsewh
  *
  *   · Which events: this shop's bookings (`event_vendors.marketplace_vendor_id`, contracted onward, not archived) whose
  *     event shares this event's date. Admin read, scoped to this shop — a supplier has no read on `event_vendors`.
- *   · Their moments and crews: the supplier's own session (RLS — a booked supplier reads a booked event's schedule),
- *     only their own bookings' tasks that name a crew.
+ *   · Their moments and crews: only of those events, only what a booked supplier may see, only their own bookings' tasks
+ *     that name a crew. Admin, so the clash is found when the other client is a colleague's; its name is then not said.
  *   · The pins and the speed: admin, the pins only of events this shop is booked on.
  *
  * null = something could not be read, so "no clash" is not a fact — the screen says so (never drawn as clear).
@@ -67,15 +68,16 @@ export async function readCrewElsewhere(input: {
   if (sameDay.length === 0) return {};
 
   const myBookingIds = rows.filter((r) => sameDay.includes(r.event_id)).map((r) => r.vendor_id);
-  const [blocksRes, tasksRes, speedRes] = await Promise.all([
-    supabase.from('event_schedule_blocks').select('block_id, event_id, parent_block_id, start_at, end_at, time_tba').in('event_id', sameDay),
-    supabase
+  const [blocksRes, tasksRes, speedRes, open] = await Promise.all([
+    admin.from('event_schedule_blocks').select('block_id, event_id, parent_block_id, start_at, end_at, time_tba').in('event_id', sameDay).neq('visibility', 'coordinator_only'),
+    admin
       .from('event_schedule_tasks')
       .select(`${TASK_COLUMNS}, event_id`)
       .in('event_id', sameDay)
       .in('vendor_id', myBookingIds)
       .not('crew', 'is', null),
     fetchDriveSpeed(admin),
+    readClientsOpenToMe(supabase, vendorProfileId, sameDay),
   ]);
   if (blocksRes.error || tasksRes.error) {
     logQueryError('readCrewElsewhere (schedules)', blocksRes.error ?? tasksRes.error, { event_id: eventId }, 'graceful_degrade');
@@ -91,7 +93,8 @@ export async function readCrewElsewhere(input: {
     const lon = e?.venue_longitude === null || e?.venue_longitude === undefined ? NaN : Number(e.venue_longitude);
     return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
   };
-  const nameOf = (id: string) => byId.get(id)?.display_name?.trim() || 'another event';
+  // A client somebody else on the team works: the clash is said, its name is not.
+  const nameOf = (id: string) => ((id === eventId || open.has(id)) && byId.get(id)?.display_name?.trim()) || 'another event';
 
   // ⏰ A Time-TBA chapter's 00:00 is only its day — never a time that clashes (`blocksWithAClock`).
   type BlockRow = { block_id: string; event_id: string; parent_block_id: string | null; start_at: string | null; end_at: string | null; time_tba: boolean | null };

@@ -30,11 +30,11 @@ after(async () => {
   await replay?.db?.close?.();
 });
 
-type Policy = { policyname: string; cmd: string; roles: string; qual: string; with_check: string };
+type Policy = { policyname: string; permissive: string; cmd: string; roles: string; qual: string; with_check: string };
 
 async function policies(table: string): Promise<Policy[]> {
   const r = await db.query<Policy>(
-    `SELECT policyname, cmd, roles::text AS roles,
+    `SELECT policyname, permissive, cmd, roles::text AS roles,
             coalesce(qual, '') AS qual, coalesce(with_check, '') AS with_check
      FROM pg_policies WHERE schemaname='public' AND tablename=$1`,
     [table],
@@ -65,7 +65,8 @@ test('RLS is on, anon holds nothing, and an ask is never deleted', async () => {
   assert.ok(!grants.rows.some((g) => g.priv === 'DELETE'), 'an ask must not be deletable — the couple may have answered');
   for (const p of await policies('event_question_requests')) {
     assert.ok(!p.roles.includes('anon'), `${p.policyname} names anon`);
-    assert.ok(p.cmd !== 'DELETE' && p.cmd !== 'ALL', `${p.policyname} opens ${p.cmd}`);
+    // A restrictive policy only ever takes away.
+    if (p.permissive === 'PERMISSIVE') assert.ok(p.cmd !== 'DELETE' && p.cmd !== 'ALL', `${p.policyname} opens ${p.cmd}`);
   }
 });
 

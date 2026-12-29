@@ -161,7 +161,13 @@ test('the programme is moved by the host, a schedule editor, the booked coordina
 test('a call time, a lock and the paid floor are for the host side and that supplier', async () => {
   const pair = [id.event, id.caterer];
   const may = [...HOST_SIDE, ...SHOP, 'admin'];
-  assert.deepEqual(await answers(`SELECT public.chat_call_time_for($1, $2) IS NOT NULL AS v`, pair, true, false), may);
+  // Of the supplier's people, whoever works this client: an Account Manager from the moment the client is given to them.
+  const callTime = () => answers(`SELECT public.chat_call_time_for($1, $2) IS NOT NULL AS v`, pair, true, false);
+  assert.deepEqual(await callTime(), may.filter((who) => who !== 'catererStaff'));
+  const service = await one<string>(`INSERT INTO public.vendor_services (vendor_profile_id, category, is_active) VALUES ($1, 'catering', false) RETURNING vendor_service_id AS v`, [id.caterer]);
+  await db.query(`INSERT INTO public.vendor_service_agents (vendor_service_id, vendor_team_member_id) SELECT $1, vendor_team_member_id FROM public.vendor_team_members WHERE vendor_profile_id = $2 AND user_id = $3`, [service, id.caterer, uid.catererStaff]);
+  await db.query(`UPDATE public.event_vendors SET service_id = $1 WHERE vendor_id = $2`, [service, id.catererBooking]);
+  assert.deepEqual(await callTime(), may);
   assert.deepEqual(await answers(`SELECT public.paid_quote_floor_centavos($1, $2)::text AS v`, pair, '10000000', null), ['host', ...SHOP, 'admin'],
     'and not for a helper without Budget & payments (the-paid-floor-follows-the-hidden-amounts.db.test.ts)');
   assert.deepEqual(await answers(`SELECT public.supplier_lock_refusal('quote', $1, NULL) AS v`, [id.quote], 'quote_locked', 'not_found'), may);

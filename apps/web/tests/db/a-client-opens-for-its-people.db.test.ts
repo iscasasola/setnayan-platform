@@ -127,8 +127,84 @@ test('the seat plan and the numbers for the food ask it too', async () => {
     assert.equal(await said('neither'), 'not_your_client', fn);
     assert.equal(await said('stranger'), 'not_a_vendor', fn);
   }
+  const tools = (who: Who) => ask(who, `SELECT public.vendor_delete_sign($1, gen_random_uuid())::text AS a`, [eventId]);
+  assert.equal(await tools('neither'), 'not_your_client');
+  assert.notEqual(await tools('withService'), 'not_your_client');
+});
+test('the schedule, the forms and the shared day are read by the same people', async () => {
+  const block = (await db.query<{ id: string }>(`INSERT INTO public.event_schedule_blocks (event_id, label, start_at) VALUES ($1,'Reception','2099-12-18T10:00:00Z') RETURNING block_id AS id`, [eventId])).rows[0]!.id;
+  const ev = (await db.query<{ id: string }>(`SELECT vendor_id AS id FROM public.event_vendors WHERE event_id = $1`, [eventId])).rows[0]!.id;
+  await db.query(`UPDATE public.event_schedule_blocks SET responsible_vendor_ids = ARRAY[$2::uuid] WHERE block_id = $1`, [block, ev]);
+  await db.query(`INSERT INTO public.event_schedule_tasks (event_id, block_id, what, vendor_id) VALUES ($1,$2,'Set the tables',$3)`, [eventId, block, ev]);
+  await db.query(`INSERT INTO public.event_question_requests (event_id, vendor_profile_id) VALUES ($1,$2)`, [eventId, shop]);
+  await db.query(`INSERT INTO public.event_preparation_items (event_id, vendor_profile_id, due_date, label) VALUES ($1,$2, DATE '2099-12-01','Tasting')`, [eventId, shop]);
+  const reads: Array<[string, string]> = [
+    ['parts', `SELECT count(*)::int AS a FROM public.event_schedule_blocks WHERE event_id = $1`],
+    ['tasks', `SELECT count(*)::int AS a FROM public.event_schedule_tasks WHERE event_id = $1`],
+    ['questions', `SELECT count(*)::int AS a FROM public.event_question_requests WHERE event_id = $1`],
+    ['preparations', `SELECT count(*)::int AS a FROM public.event_preparation_items WHERE event_id = $1`],
+    ['the call time', `SELECT count(public.chat_call_time_for($1, (SELECT vendor_profile_id FROM public.vendor_team_members WHERE user_id = auth.uid() UNION SELECT vendor_profile_id FROM public.vendor_profiles WHERE user_id = auth.uid() LIMIT 1)))::int AS a`],
+    ['booked', `SELECT count(*)::int AS a FROM public.current_vendor_booked_event_ids() x WHERE x = $1`],
+  ];
+  for (const [what, sql] of reads) {
+    // The questions and preparations are read by seat: an owner without a row on the team is outside them, as before.
+    const everybody: Who[] = ['manager', 'helper', 'withService', 'handles', 'branch', ...(['questions', 'preparations'].includes(what) ? [] : ['owner' as const])];
+    for (const who of everybody) assert.equal(await ask(who, sql, [eventId]), '1', `${what}: ${who}`);
+    for (const who of ['neither', 'covers'] as const) assert.equal(await ask(who, sql, [eventId]), '0', `${what}: ${who}`);
+  }
+  for (const [what, sql] of reads.slice(0, 4)) assert.equal(await ask('host', sql, [eventId]), '1', `${what}: host`);
+});
+test('the food list answers for the same clients', async () => {
+  await db.query(`UPDATE public.vendor_team_members SET duty = 'account_manager' WHERE vendor_team_member_id = ANY ($1::uuid[])`, [[SEAT.withService, SEAT.neither]]);
+  const list = (who: Who) => ask(who, `SELECT public.vendor_event_dietary_list($1) ->> 'allowed' AS a`, [eventId]);
+  for (const who of ['owner', 'withService', 'branch'] as const) assert.equal(await list(who), '"true"', who);
+  assert.equal(await list('neither'), 'not_your_client');
+  assert.equal(await list('stranger'), 'not_a_vendor');
+});
+test('a person of the event keeps reading it, whichever shop they also work for', async () => {
+  const prep = `SELECT count(*)::int AS a FROM public.event_preparation_items WHERE event_id = $1`;
+  await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1,$2,'couple')`, [eventId, U.neither]);
+  assert.equal(await ask('neither', prep, [eventId]), '1');
+  assert.equal(await open('neither'), 'false');
+});
+test('a helper seat at the event opens nothing at a shop that does not coordinate it', async () => {
+  await db.query(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at) VALUES ($1,$2,'viewer','{"areas":{"seat_plan":"view"}}'::jsonb, NOW())`, [eventId, U.covers]);
+  assert.equal(await brief('covers'), 'not_your_client');
+  assert.equal(await mine('covers'), '[]');
+});
+test('a coordinator shop: its own people, and whoever the hosts gave a seat', async () => {
+  const ev = (await db.query<{ event_id: string }>(`INSERT INTO public.events (display_name, event_type, ceremony_type, venue_setting) VALUES ('Coordinated','wedding','catholic','banquet_hall') RETURNING event_id`)).rows[0]!.event_id;
+  const card = (await db.query<{ id: string }>(`INSERT INTO public.vendor_services (vendor_profile_id, category, is_active) VALUES ($1, 'planner_coordinator', false) RETURNING vendor_service_id AS id`, [shop])).rows[0]!.id;
+  await db.query(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id, service_id) VALUES ($1,'planner_coordinator','Coordinates','contracted',$2,$3)`, [ev, shop, card]);
+  const runs = (who: Who) => ask(who, `SELECT count(*)::int AS a FROM public.current_coordinator_booked_event_ids() x WHERE x = $1`, [ev]);
+  for (const who of ['owner', 'manager', 'helper'] as const) assert.equal(await runs(who), '1', who);
+  assert.equal(await runs('dayOnly'), '0');
+  await db.query(`INSERT INTO public.event_moderators (event_id, user_id, role_subtype, permissions_json, accepted_at) VALUES ($1,$2,'wedding_planner_external', '{}'::jsonb, NOW())`, [ev, U.dayOnly]);
+  assert.equal(await runs('dayOnly'), '1');
+  // The scan at the door asks for the hosts' seat with the seat plan, and nothing about the shop's own lists.
+  const scan = (who: Who) => ask(who, `SELECT public.coordinator_seat_by_guest_qr($1, repeat('a', 32))::text AS a`, [ev]);
+  await db.query(`UPDATE public.event_moderators SET permissions_json = '{"areas":{"seat_plan":"view"}}'::jsonb WHERE event_id = $1 AND user_id = $2`, [ev, U.dayOnly]);
+  assert.notEqual(await scan('dayOnly'), 'seat_plan_not_shared');
+  assert.notEqual(await scan('dayOnly'), 'not_your_client');
+  assert.equal(await scan('handles'), 'seat_plan_not_shared');
+  // The hosts' own seat opens this client to that person, and only this one.
+  const elsewhere = (await db.query<{ event_id: string }>(`INSERT INTO public.events (display_name, event_type, ceremony_type, venue_setting) VALUES ('Coordinated too','wedding','catholic','banquet_hall') RETURNING event_id`)).rows[0]!.event_id;
+  await db.query(`INSERT INTO public.event_vendors (event_id, category, vendor_name, status, marketplace_vendor_id, service_id) VALUES ($1,'planner_coordinator','Coordinates','contracted',$2,$3)`, [elsewhere, shop, card]);
+  assert.equal(await brief('dayOnly', ev), '"booked"');
+  assert.equal(await mine('dayOnly'), JSON.stringify([ev]));
+  assert.equal(await brief('dayOnly', elsewhere), 'not_your_client');
+  // Taken back by the hosts, and given again.
+  await db.query(`UPDATE public.event_moderators SET removed_at = NOW() WHERE event_id = $1 AND user_id = $2`, [ev, U.dayOnly]);
+  assert.equal(await brief('dayOnly', ev), 'not_your_client');
+  assert.equal(await runs('dayOnly'), '0');
+  await db.query(`UPDATE public.event_moderators SET removed_at = NULL WHERE event_id = $1 AND user_id = $2`, [ev, U.dayOnly]);
+  assert.equal(await runs('dayOnly'), '1');
+  // The booking is over.
+  await db.query(`UPDATE public.event_vendors SET status = 'considering' WHERE event_id = $1`, [ev]);
+  assert.equal(await brief('dayOnly', ev), 'not_your_client');
+  assert.equal(await mine('dayOnly'), '[]');
 });
 test('nobody asks without signing in', async () => {
-  const r = await db.query<{ a: boolean; b: boolean }>(`SELECT has_function_privilege('anon','public.clients_given_to_me(uuid)','EXECUTE') AS a, has_function_privilege('anon','public.client_is_open_to_me(uuid,uuid)','EXECUTE') AS b`);
+  const r = await db.query<{ a: boolean; b: boolean }>(`SELECT has_function_privilege('anon','public.clients_given_to_me(uuid)','EXECUTE') AS a, has_function_privilege('anon','public.client_is_open_to_me(uuid,uuid)','EXECUTE') OR has_function_privilege('anon','public.clients_not_given_to_me()','EXECUTE') AS b`);
   assert.deepEqual(r.rows[0], { a: false, b: false });
 });

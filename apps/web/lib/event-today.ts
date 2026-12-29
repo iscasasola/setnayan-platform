@@ -268,7 +268,7 @@ export function buildEventToday(i: {
         key: `task:${t.id}`,
         kind: 'task',
         title: t.title,
-        line: t.dueDate ? `due ${shortDay(t.dueDate)}` : 'no date yet',
+        line: t.dueDate ? `due ${shortDay(t.dueDate)}` : 'no due date yet',
         urgency: taskUrgency(t.daysUntilDue),
         icon: 'list',
         href: planningTodoHref(e, t.id),

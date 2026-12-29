@@ -6,10 +6,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
   computeSatisfiedChecklistKeys,
   AUTO_COMPLETABLE_KEYS,
+  scheduleHasOwnBlocks,
   type ChecklistSignals,
 } from './checklist-autocomplete';
 import { CHECKLIST_TEMPLATE } from './checklist';
@@ -20,6 +23,7 @@ function signals(p: Partial<ChecklistSignals>): ChecklistSignals {
     budgetSet: false,
     guestEstimateSet: false,
     hasGuests: false,
+    guestListFinal: false,
     seatingStarted: false,
     scheduleStarted: false,
     paletteFinalized: false,
@@ -27,6 +31,7 @@ function signals(p: Partial<ChecklistSignals>): ChecklistSignals {
     marriageLicenseReceived: false,
     psaReceived: false,
     dateStatusLocked: false,
+    datesNamed: false,
     ...p,
   };
 }
@@ -82,7 +87,10 @@ test('first-party milestone signals map to their tasks', () => {
   assert.ok(palette.has('mood_board') && palette.has('lock_theme'));
 
   const guests = computeSatisfiedChecklistKeys(signals({ hasGuests: true, guestEstimateSet: true }));
-  assert.ok(guests.has('guest_list') && guests.has('draft_guest_list') && guests.has('guest_estimate'));
+  assert.ok(guests.has('draft_guest_list') && guests.has('guest_estimate'));
+  assert.ok(!guests.has('guest_list'), 'a list with a name on it is not a finalized list');
+  assert.ok(computeSatisfiedChecklistKeys(signals({ guestListFinal: true })).has('guest_list'));
+  assert.ok(computeSatisfiedChecklistKeys(signals({ datesNamed: true })).has('shortlist_dates'));
 });
 
 test('reception music is band/DJ only — a ceremony quartet/choir does NOT count', () => {
@@ -115,4 +123,14 @@ test('every auto-completable key is a real CHECKLIST_TEMPLATE key', () => {
   for (const k of AUTO_COMPLETABLE_KEYS) {
     assert.ok(templateKeys.has(k), `auto-completable key "${k}" is not in CHECKLIST_TEMPLATE`);
   }
+});
+
+test('a new event’s own chapters and the hosts’ own names are nobody’s work', () => {
+  const signUp = ['2026-12-29T17:49:02.21Z', '2026-12-29T17:49:02.36Z', '2026-12-29T17:49:03Z'];
+  assert.equal(scheduleHasOwnBlocks([]), false);
+  assert.equal(scheduleHasOwnBlocks(signUp), false);
+  assert.equal(scheduleHasOwnBlocks([...signUp, '2026-12-30T09:00:00Z']), true);
+  const reads = readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/checklist-actions.ts'), 'utf8');
+  assert.match(reads, /from\('guests'\)[^\n]*\.not\('role', 'in', '\(bride,groom,celebrant\)'\)/);
+  assert.match(reads, /guestListFinal: ev\.guest_count_locked_at != null/);
 });

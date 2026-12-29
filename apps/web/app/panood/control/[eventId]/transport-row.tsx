@@ -147,13 +147,14 @@ export function TransportRow({
   const blocked = automaticGoLiveAvailable({ oauthReady, connected })
     ? null
     : !oauthReady
-      ? 'One-tap go-live is not configured on Setnayan’s side yet. That is on us, not on you — start the stream yourself and use the “We’re on air” switch below, and your control room lights up the same way.'
+      ? 'One-tap go-live isn’t set up on Setnayan’s side yet. That’s on us. Start the stream yourself, then turn on “We’re on air” below.'
       : ownsHostedChannel
         ? 'No broadcast channel is ready for this event yet. Connect your own YouTube channel below, or wait for Setnayan to free one up — then this button goes live in one tap.'
         : ownChannelNoRouteNotice(liveStudioPoolOnly());
 
   return (
-    <div className="space-y-2">
+    // The reason takes the whole width: beside the Guest-pick switch a phone gave it a narrow, tall column.
+    <div className={blocked ? 'col-span-full space-y-2' : 'space-y-2'}>
       {dialog}
       {blocked ? (
         <Link

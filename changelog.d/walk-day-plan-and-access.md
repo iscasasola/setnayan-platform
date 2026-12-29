@@ -4,5 +4,6 @@
 - "Running late" counted from the same chapter, so "Shift the day" stayed grey until another was picked. It now offers only chapters with a time.
 - Database: "next" could light an untimed chapter that no screen then showed. `advance_schedule_block` passes over it and the moments in it.
 - The whole-event walk now keeps an untimed chapter all day, adds and deletes a chapter from both sides, and closes and opens the coordinator's access.
+- A supplier's gift that opens by itself now waits until the couple has closed whatever they have open. It used to drop over Event settings while they were using it.
 
 SPEC IMPACT: None

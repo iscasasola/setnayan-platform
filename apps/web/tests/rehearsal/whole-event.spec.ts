@@ -500,6 +500,13 @@ test('one whole event, both sides', async ({ browser }) => {
   await walk.step(ACCESS, 'The couple turns the coordinator’s access off', () => couple, async (check) => {
     await flip('false');
     check('the switch reads Off, and is saved');
+    const gift = couple.locator('[data-gift-surface]:visible');
+    await expect(gift, 'the shop’s gift waits while the settings are open').toHaveCount(0);
+    await couple.keyboard.press('Escape');
+    await expect(gift.first(), 'and shows once they are closed').toBeVisible(LONG);
+    await couple.keyboard.press('Escape');
+    await expect(gift).toHaveCount(0);
+    check('the shop’s gift waited, then showed');
   });
   await walk.step(ACCESS, 'The guest list closes on the coordinator’s phone', () => coordinator, async (check) => {
     await open(coordinator, `${event}/guests`);

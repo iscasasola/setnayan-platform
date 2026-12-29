@@ -62,7 +62,8 @@ test('answer 8 — Help me choose offers only days every PRICED pick can take, r
   assert.match(action, /daysFreeForPricedPicks\(m\.dates, priced\)/);
   assert.match(action, /fittingDates\(/, 'and every booked supplier can do');
   // The one question every door that ranks days asks (`lib/picks-on-days.server.ts`): the calendar truth, and a booked one's seat.
-  assert.match(action, /askTheirDays\(admin, eventId, vendors\)/);
+  // …of everybody on the list who has not said no (`lib/said-no.server.ts`).
+  assert.match(action, /const asked = await withoutWhoSaidNo\(supabase, eventId, vendors\);[\s\S]{0,300}askTheirDays\(admin, eventId, asked\)/);
   const days = readFileSync(join(process.cwd(), 'lib/picks-on-days.server.ts'), 'utf8');
   assert.match(days, /truth: \(days: readonly string\[\], ids: readonly string\[\]\) => readCalendarTruth\(/);
   assert.match(days, /refusedLines: [\s\S]{0,60}linesRefusedOn\(/);

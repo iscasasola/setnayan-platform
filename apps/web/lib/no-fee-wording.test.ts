@@ -15,7 +15,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { bookingFeeForecast } from './booking-fee-disclosure';
-import { FEE_OWN_CLIENT_LINE, FEE_FREE_CHIP, FEE_FREE_RULE, SUPPLIER_FREE_BOOKING_LINE } from './booking-fee-who-words';
+import { FEE_OWN_CLIENT_LINE, FEE_FREE_CHIP, FEE_FREE_RULE, FEE_FREE_VERIFIED_ONLY, SUPPLIER_FREE_BOOKING_LINE } from './booking-fee-who-words';
+import { aiAnswers, featuresFaqAnswers } from './seo/ai-answers';
 
 const ROOT = join(__dirname, '..');
 const NEW = FEE_FREE_RULE;
@@ -85,4 +86,23 @@ test('the public pages say the free-booking line, and never a number of months',
   assert.doesNotMatch(FEE_OWN_CLIENT_LINE, /month|year|\d/i, 'the rule line names a period');
   assert.doesNotMatch(front, /\bFEE_FREE_RULE\b/, `${SUPPLIER_FRONT} quotes the in-app rule, which names a year`);
   assert.doesNotMatch(front.replace(/\s+/g, ' '), /for a year|12 months|for one year/i, `${SUPPLIER_FRONT} names a number of months`);
+});
+
+/**
+ * A FREE SHOP IS NOT TOLD ITS OWN CLIENTS BOOK FREE. The free booking is a VERIFIED shop's (9 Dec 2026, "BOOKING FEE —
+ * ALL NINE RECOMMENDATIONS APPROVED", 7: "Unverified shops still pay"), so every place /for-coordinators and the answers
+ * on /features promise it, the verified-only words follow in the same breath.
+ */
+test('the free-booking promise to a supplier says it is for verified shops', () => {
+  assert.equal(FEE_FREE_VERIFIED_ONLY, 'Verified shops only.');
+  for (const p of PUBLIC_PAGES) {
+    const s = readFileSync(join(ROOT, p), 'utf8');
+    const promises = s.match(/<p[^>]*>\{(?:SUPPLIER_FREE_BOOKING_LINE|FEE_FREE_CHIP)\}[^<]*<\/p>/g) ?? [];
+    assert.ok(promises.length >= 3, `${p}: found ${promises.length} promises, expected at least 3`);
+    for (const line of promises) assert.match(line, /\{FEE_FREE_VERIFIED_ONLY\}<\/p>$/, `${p}: ${line}`);
+  }
+  const answers = [...aiAnswers({ bookingFee: null }).map((a) => a.answer), ...featuresFaqAnswers().map((f) => f.a)];
+  const said = answers.filter((a) => a.includes(SUPPLIER_FREE_BOOKING_LINE));
+  assert.ok(said.length >= 2, `the free booking is said in ${said.length} answers, expected llms.txt's and /features'`);
+  for (const a of said) assert.ok(a.includes(FEE_FREE_RULE), `an answer drops the verified-only words: ${a}`);
 });

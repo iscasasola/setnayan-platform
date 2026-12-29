@@ -28,7 +28,7 @@ import { bookingFeeScheduleSummary, type BookingFeeSchedule } from '@/lib/bookin
 import { isBookingFeeEnabled } from '@/lib/booking-fee-gate';
 import { DAILY_CAPACITY_MAX } from '@/lib/vendor-tier-caps';
 import { iosAppStoreUrl, mobileAppAnswer } from '@/lib/where-setnayan-runs';
-import { FEE_FREE_RULE_THIRD, FEE_SCOPE_THIRD, SUPPLIER_FREE_BOOKING_LINE } from '@/lib/booking-fee-who-words';
+import { FEE_FREE_RULE, FEE_FREE_RULE_THIRD, FEE_SCOPE_THIRD, SUPPLIER_FREE_BOOKING_LINE } from '@/lib/booking-fee-who-words';
 
 /**
  * 🔑 THE FREE BOOKING, IN THE OWNER'S 19 NOV WORDS (DECISION_LOG 2026-11-19 "PROMOTION PAGES — SEVEN ANSWERS", item 4),
@@ -241,7 +241,7 @@ export function aiAnswers(ctx: AiAnswerContext): AiAnswer[] {
       question: 'How do suppliers join Setnayan?',
       answer:
         "Open a shop free in two steps and get a page at setnayan.com/yourshop. Get Verified free with your business papers (DTI or SEC, BIR 2303, and a Mayor's or Business Permit) to be shown in search. " +
-        SUPPLIER_FREE_BOOKING_LINE,
+        FEE_FREE_RULE,
       corrects: 'never mentioned',
       route: '/for-suppliers',
       evidence:

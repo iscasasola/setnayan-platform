@@ -24,6 +24,7 @@
 
 import { formatPhp } from '@/lib/php';
 import { askToAddTheGift } from '@/lib/agree-gifts';
+import { whoPaysTheBookingFee } from '@/lib/shop-money-people';
 import { BOOKINGS_CLOSED_SUPPLIER_MESSAGE } from './bookings-open';
 import { HOLD_WORDS } from './service-plan-hold';
 import { payPath } from './pay-path';
@@ -61,6 +62,9 @@ export type LockAnswerContext = {
    * never assumed; absent = not gating, and the notice then claims no gate.
    */
   feeLocksEvent?: boolean;
+  /** `ok` with a bill somebody else pays (`&fee=theirs`): that person's name, and the client's. No door to pay is drawn. */
+  feePayer?: string | null;
+  bookedWith?: string | null;
   /** 💳 Where "Pay the booking fee" goes: that fee's pay page when known (`lockAgreePayHref`), else the list. */
   payHref?: string;
   /**
@@ -116,6 +120,8 @@ export const LOCK_AGREE_FEE_HELD = 'held';
 export function lockAgreeFeeHeld(raw: unknown): boolean {
   return raw === LOCK_AGREE_FEE_HELD;
 }
+/** The redirect's `fee` value when the person who said yes is not the one the fee is billed to: only that person can open it. */
+export const LOCK_AGREE_FEE_THEIRS = 'theirs';
 /** RW-38: the booking stands for the couple whatever the supplier owes us. */
 export const BOOKING_STANDS = 'You took the booking — it stands for the couple whatever happens.';
 /** RW-38: what is owed, plainly. */
@@ -142,7 +148,12 @@ const AGREE: Record<string, (ctx: LockAnswerContext) => LockAnswerNotice> = {
   // ⏳ The couple is told at the yes, billed fee or not (decision 4, option B). `ctx.feeHeld` now means only "the yes
   // left a billed, unpaid fee" — so the supplier is told it is due, when, and given the Pay door to THAT fee.
   ok: (ctx) =>
-    ctx.feeHeld
+    ctx.feePayer
+      ? {
+          tone: 'ok',
+          text: `You’re booked${ctx.bookedWith ? ` with ${ctx.bookedWith}` : ''}. ${COUPLE_TOLD_AT_THE_YES} ${whoPaysTheBookingFee(ctx.feePayer)}`,
+        }
+      : ctx.feeHeld
       ? {
           tone: 'ok',
           // RW-38 (walk 13 Nov 2026): the couple is never hurt by the supplier's fee (DECISION_LOG 2026-11-12) — the

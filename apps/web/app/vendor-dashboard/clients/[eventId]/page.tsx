@@ -171,7 +171,7 @@ import { GiftNeededRow } from './_components/gift-needed-row';
 import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
 import { clientFeeLine } from '@/lib/shop-money-people';
-import { myClientsFeeState, myShopsWayToBePaid, shopMoneyPeople } from '@/lib/shop-money-people.server';
+import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { canManageVendor, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
 import { TheTie } from '@/app/_components/signature/the-tie';
@@ -183,7 +183,7 @@ import type { SettlePay } from '@/app/_components/payment/settle-pay-by';
 import { TopUpSettleSheet } from '@/app/_components/top-up-settle-sheet';
 import { feePayHref } from '@/lib/vendor-booking-fees';
 import { ASKED, supplierAskOutcomeOf, type SupplierAskRow } from '@/lib/booking-ask-words';
-import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockAnswerFor, lockDeclineNotice } from '@/lib/lock-answer-notice';
+import { LOCK_AGREE_FEE_THEIRS, lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockAnswerFor, lockDeclineNotice } from '@/lib/lock-answer-notice';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { PaymentAsksPanel } from './_components/payment-asks-panel';
@@ -1065,8 +1065,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
   // Who does buy and pay for the shop, by name, for a reader who may not.
   const whoPays = mayBuy ? null : await shopMoneyPeople(profile.vendor_profile_id);
+  // This reader said yes and the fee is billed to somebody else: the answer names that person, once.
+  const feePayer = search.lock_agree === 'ok' && search.fee === LOCK_AGREE_FEE_THEIRS ? (await shopFeePayer(profile.vendor_profile_id)).name : null;
   const lockNotice = lockAnswerFor(
-    lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), priceNow: priceNowOf(search.price_now), storeShell: await isStoreShellRequest() }) ??
+    lockAgreeNotice(search.lock_agree, { feePayer, bookedWith: coupleNameOrFallback(brief.event.display_name), competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), priceNow: priceNowOf(search.price_now), storeShell: await isStoreShellRequest() }) ??
     lockDeclineNotice(search.lock_decline),
     mayBuy,
     whoPays ?? undefined,
@@ -2255,7 +2257,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ) : isBooked && !depositAcked ? (
         <PayoutMethodNudge readiness={payoutReadiness} context="client" ask={whoPays} />
       ) : null}
-      {clientFeeWords ? (
+      {clientFeeWords && !feePayer ? (
         <p className="mt-3 text-sm text-ink" data-client-fee-state="">
           {clientFeeWords}
         </p>

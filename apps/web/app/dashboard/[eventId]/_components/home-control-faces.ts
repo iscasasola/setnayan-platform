@@ -20,6 +20,7 @@
  * Pure: no React, no I/O, no clock of its own (`now` is handed in).
  */
 import { eventDateWords } from '@/lib/event-date-words';
+import { dateMonthsWords } from '@/lib/event-date-options';
 import { formatCount } from '@/lib/format-number';
 import { formatPhpRounded } from '@/lib/php';
 import type { CountFormat } from '@/components/count';
@@ -1059,6 +1060,14 @@ export function cardDay(iso: string | null, firm: boolean): string | null {
  *   ledger     the resolved money (`EventMoney`) for the payments to settle;
  *   needs      what the event left off — a widget that is off is ABSENT (null), never greyed.
  */
+/** "July 2027" · "2027" · "Jul · Aug 2027" while the day is open; null when nothing is known. */
+function monthKnown(i: { eventDate: string | null; precision?: string | null; months?: readonly string[] | null }): string | null {
+  const said = eventDateWords(i.eventDate, i.precision);
+  if (said) return said;
+  const m = i.months ?? [];
+  return m.length === 1 ? eventDateWords(m[0], 'month') || null : dateMonthsWords(m);
+}
+
 export function composeHomeControl(i: {
   eventId: string;
   next: HomeNext;
@@ -1067,6 +1076,8 @@ export function composeHomeControl(i: {
   eventDate: string | null;
   /** `events.event_date_precision`: a month or a year is said as that, never as "no date". */
   precision?: string | null;
+  /** `events.date_months` while the couple is choosing between months: one is said whole, several short. */
+  months?: readonly string[] | null;
   venueName: string | null;
   needs: { guestList: boolean; suppliers: boolean };
   roster: { yes: number; none: number; toInvite: number; no: number; total: number } | null;
@@ -1092,7 +1103,7 @@ export function composeHomeControl(i: {
   return {
     eventId: i.eventId,
     next: i.next,
-    countdown: { value: i.days.value, label: i.days.label, days: i.daysN, hasDate, long: longDay(i.eventDate, hasDate), short: cardDay(i.eventDate, hasDate), month: hasDate ? null : eventDateWords(i.eventDate, i.precision) || null, placeLine: i.venueName?.trim() || null, ...(i.countdownDoor ? { door: i.countdownDoor } : {}) },
+    countdown: { value: i.days.value, label: i.days.label, days: i.daysN, hasDate, long: longDay(i.eventDate, hasDate), short: cardDay(i.eventDate, hasDate), month: hasDate ? null : monthKnown(i), placeLine: i.venueName?.trim() || null, ...(i.countdownDoor ? { door: i.countdownDoor } : {}) },
     guests:
       i.needs.guestList === false
         ? null

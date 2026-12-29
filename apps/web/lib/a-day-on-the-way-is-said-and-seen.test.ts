@@ -59,9 +59,9 @@ test('2 · every door that ranks days asks the seat’s question', () => {
 });
 
 test('3 · Home says the month it knows and asks for the day; with no date at all it still says so', () => {
-  const control = (eventDate: string | null, precision: string | null) =>
+  const control = (eventDate: string | null, precision: string | null, months: string[] | null = null) =>
     composeHomeControl({
-      eventId: 'e1', next: fixtureControl('e1').next, days: { value: '—', label: 'no date yet' }, daysN: null, eventDate, precision,
+      eventId: 'e1', next: fixtureControl('e1').next, days: { value: '—', label: 'no date yet' }, daysN: null, eventDate, precision, months,
       venueName: null, needs: { guestList: true, suppliers: true }, roster: null, money: 'hidden', ledger: null, hub: null, suppliers: null, checklist: null,
     });
   const month = control('2027-07-01', 'month');
@@ -72,6 +72,12 @@ test('3 · Home says the month it knows and asks for the day; with no date at al
   const none = control(null, null);
   assert.equal(countdownTile(none, { target: 'count' } as never).faces[0]!.big, 'No date yet');
   assert.equal(eventTodayNumbers(none).find((x) => x.key === 'days')!.value, 'No date yet');
+  // "Some months" at sign-up keeps the months and no date at all.
+  assert.equal(countdownTile(control(null, 'year', ['2027-07-01']), { target: 'count' } as never).faces[0]!.big, 'July 2027');
+  assert.equal(countdownTile(control(null, 'year', ['2027-07-01', '2027-08-01']), { target: 'count' } as never).faces[0]!.big, 'Jul · Aug 2027');
+  const reader = code('lib/event-today-read.server.ts');
+  assert.match(reader, /HOME_EVENT_COLUMNS =\s*'[^']*\bdate_mode, date_months\b/);
+  assert.match(reader, /months: str\('date_mode'\) === 'months' \? /);
   assert.match(code('lib/event-today-read.server.ts'), /precision: str\('event_date_precision'\)/, 'Home is not told how much of the date is known');
 });
 

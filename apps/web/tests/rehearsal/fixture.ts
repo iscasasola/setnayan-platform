@@ -107,6 +107,8 @@ export const WHOLE_EVENT = {
     couple: { email: 'whole-couple@rehearsal.test', fullName: 'Marco Villareal' },
     supplier: { email: 'whole-supplier@rehearsal.test', fullName: 'Paz Ocampo' },
     coordinator: { email: 'whole-coordinator@rehearsal.test', fullName: 'Tina Salonga' },
+    /** On the Setnayan team, with the payments desk only: they record the couple's payment for a plan. */
+    team: { email: 'whole-team@rehearsal.test', fullName: 'Luz Abad' },
   },
   guest: {
     id: '60606060-0000-4000-8000-0000000000a1',

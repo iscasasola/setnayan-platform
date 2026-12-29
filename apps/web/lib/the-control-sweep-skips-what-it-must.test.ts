@@ -81,6 +81,13 @@ test('the rehearsal stubs are noise; everything else is a failure', () => {
   assert.ok(responseNoise('http://localhost:3000/_next/image?url=http%3A%2F%2F127.0.0.1%3A54330%2Fa.webp&w=640&q=75'));
   assert.equal(consoleNoise('TypeError: Cannot read properties of undefined (reading \'map\')', ''), null);
   assert.equal(consoleNoise('Failed to load resource: the server responded with a status of 404 ()', 'http://localhost:3000/x'), null);
+  const gone = 'Failed to load resource: the server responded with a status of 404 (Not Found)';
+  assert.ok(consoleNoise(gone, 'http://localhost:3000/maria-and-jose?theme=house&palette=none'));
+  assert.ok(consoleNoise(gone, 'http://localhost:3000/api/hub-print/pass?sample=1&mode=screen'));
+  assert.equal(consoleNoise(gone.replace('404', '500'), 'http://localhost:3000/maria-and-jose?theme=house'), null, 'a crash there still fails');
+  assert.equal(consoleNoise(gone, 'http://localhost:3000/maria-and-jose/invite'), null);
+  assert.equal(consoleNoise(gone, 'http://localhost:3000/api/hub-print/pass?event=x&mode=screen'), null);
+  assert.equal(responseNoise('http://localhost:3000/maria-and-jose?theme=house'), null);
   assert.equal(responseNoise('http://localhost:3000/dashboard/e0e0e0e0-0000-4000-8000-000000000001/guests'), null);
   assert.equal(responseNoise('http://localhost:3000/_next/image?url=%2Fimages%2Flocal.png&w=640&q=75'), null);
 });

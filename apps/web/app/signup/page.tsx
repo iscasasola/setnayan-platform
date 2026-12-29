@@ -306,10 +306,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
                 />
               </div>
               {emailFirst ? (
-                <>
-                  <input type="hidden" name="remember" value="on" />
-                  <p className="hr-si-hint">We email you a link to save your plan to your account. Your plan stays open here.</p>
-                </>
+                <p className="hr-si-hint">We email you a link to save your plan to your account. Your plan stays open here.</p>
               ) : (
               <>
               <div className="hr-si-field" data-password-only="">

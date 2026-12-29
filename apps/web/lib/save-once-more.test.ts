@@ -39,7 +39,8 @@ test('where no row is a right answer, only an error is tried again', async () =>
 // SABOTAGE: write the agreement at any door without saveOnceMore → RED.
 test('every door that records the sign-up agreement goes through it', () => {
   const doors: [string, number][] = [
-    ['app/signup/actions.ts', 2],
+    // the third (30 Dec 2026): a plan made before its account, agreed to on the day its email is given
+    ['app/signup/actions.ts', 3],
     ['lib/open-shop-account.server.ts', 1],
     ['app/auth/callback/route.ts', 1],
     ['lib/event-account-link.ts', 1],

@@ -112,7 +112,13 @@ export function HomeTodayList({
                   <b>{formatCount(today.foot.pct)}%</b> of the plan done ·{' '}
                 </>
               ) : null}
-              All <b>{formatCount(today.foot.week)}</b> this week
+              {today.foot.week > 0 ? (
+                <>
+                  All <b>{formatCount(today.foot.week)}</b> this week
+                </>
+              ) : (
+                'Nothing due this week'
+              )}
             </span>
             <ChevronRight aria-hidden className="hc-todoline-chev" strokeWidth={1.9} />
           </Link>

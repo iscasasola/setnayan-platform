@@ -34,7 +34,7 @@ import { formatCount } from './format-number';
 import { joinedLine, ownRecordLine, type InviteStatusByVendorId } from './supplier-invite-status';
 
 /** Where one supplier stands, as the cart says it — one per row, in this order of weight. */
-export type ListState = 'booked' | 'to_pay' | 'quote_in' | 'asked' | 'not_asked';
+export type ListState = 'booked' | 'to_pay' | 'quote_in' | 'asked' | 'said_no' | 'not_asked';
 
 /** The drawing's colour per state, as a JOB (the component maps each to a token): orange = pay now · green = a
  *  quote is in · amber = waiting · grey = not asked. */
@@ -42,6 +42,7 @@ export const LIST_STATE_TONE: Readonly<Record<ListState, 'pay' | 'good' | 'wait'
   to_pay: 'pay',
   quote_in: 'good',
   asked: 'wait',
+  said_no: 'quiet',
   not_asked: 'quiet',
   booked: 'good',
 };
@@ -101,6 +102,8 @@ export const LIST_WORDS = {
    *  is said, never "Asked · waiting" as if they had not. */
   /** A line of a package that was asked for: the ask is the package's. */
   askedInPackage: (name: string) => `${name} · Asked`,
+  /** The supplier declined the inquiry. Their chat, where the row leads, has "See similar suppliers". */
+  saidNo: 'They said no · look for another',
   askAccepted: 'Said yes · waiting for their quote',
   quoteIn: 'Quote in',
   toPay: 'Pay the reservation fee',
@@ -135,7 +138,7 @@ function quotedIn(standing: SupplierStanding | null | undefined): boolean {
 
 /** One supplier's state. Booking outranks a fee due; a fee due outranks a quote; a quote outranks a wait. */
 export function listStateOf(args: {
-  v: Pick<ShortlistVendor, 'status' | 'threadId'>;
+  v: Pick<ShortlistVendor, 'status' | 'threadId'> & { inquiryStatus?: string | null };
   standing: SupplierStanding | null | undefined;
   payDue: boolean;
   /** Part of a package that was asked for and not answered: the ask outranks an older quote. */
@@ -145,7 +148,7 @@ export function listStateOf(args: {
   if (isBookedView(args.v)) return 'booked';
   if (args.inAskedPackage) return 'asked';
   if (quotedIn(args.standing)) return 'quote_in';
-  if (args.v.threadId) return 'asked';
+  if (args.v.threadId) return args.v.inquiryStatus === 'declined' ? 'said_no' : 'asked';
   return 'not_asked';
 }
 
@@ -159,6 +162,8 @@ export function listLineOf(state: ListState, quotePhp: number | null): string {
       return quotePhp != null ? `${LIST_WORDS.quoteIn} · ${formatPhp(quotePhp)}` : LIST_WORDS.quoteIn;
     case 'asked':
       return LIST_WORDS.asked;
+    case 'said_no':
+      return LIST_WORDS.saidNo;
     default:
       return LIST_WORDS.notAsked;
   }

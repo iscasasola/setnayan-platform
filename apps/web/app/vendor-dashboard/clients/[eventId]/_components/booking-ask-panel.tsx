@@ -212,7 +212,7 @@ export function LockRequestAnswer({
           receipt, not a disclosure. */}
       <BookingFeeNotice disclosure={feeForecast} />
       {feeForecast && whoPays ? (
-        <p className="mt-1 text-[13px] text-ink/70" data-booking-ask-who-pays="">
+        <p className="mt-1 text-sn-md text-ink/70" data-booking-ask-who-pays="">
           {whoPaysTheFee(whoPays)}
         </p>
       ) : null}

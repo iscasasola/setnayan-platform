@@ -117,7 +117,7 @@ export function EventLockedByFee({
         <Lock className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" aria-hidden />
         <div className="min-w-0">
           <h2 className="text-[17px] font-bold text-ink">{headline}</h2>
-          <p className="mt-1 text-[15px] text-ink/70">{askWho ?? detail}</p>
+          <p className="mt-1 text-sn-lg text-ink/70">{askWho ?? detail}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {cta && !askWho ? (
               <ActionButton tone="brand" main href={payHref} icon={<Wallet className="h-4 w-4" aria-hidden />} label={cta} />

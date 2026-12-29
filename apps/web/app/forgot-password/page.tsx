@@ -22,6 +22,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
+import { UnsavedPlanLine } from '@/app/_components/auth/unsaved-plan-line';
 import { DoorShell, DoorNotice } from '@/app/_components/door/door-shell';
 import { requestPasswordReset } from './actions';
 import { RememberResetEmail, ResetSent } from './_components/reset-sent';
@@ -70,6 +71,7 @@ export default async function ForgotPasswordPage({
       title={sent ? 'Check your email' : 'Forgot your password?'}
       sub={sent ? undefined : 'Tell us your email and we’ll send a link to set a new one.'}
     >
+      <UnsavedPlanLine className="mb-4 text-sn-sm" />
       {errorMessage ? <DoorNotice kind="alert">{errorMessage}</DoorNotice> : null}
 
       {/* ✉ W1-B6: once sent, the empty form gives way to where it went, where to look and the 60 s wait. */}

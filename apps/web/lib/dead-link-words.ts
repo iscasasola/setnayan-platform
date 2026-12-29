@@ -18,6 +18,8 @@ export const DEAD_LINK_WORDS = {
 /** The same button for an account whose first link was never opened, or never arrived. */
 export const CONFIRM_LINK_WORDS = {
   /** What a sign-in answers for an address nobody has proven yet (`humanAuthError`). */
+  /** The same, with a plan in hand that must not be left behind (the carry card). */
+  elsewhere: 'Confirm that account first: open the link we emailed you on another phone or computer, then sign in here.',
   open: 'Open the confirmation link we emailed you, then sign in.',
   button: 'Send the link again',
 } as const;

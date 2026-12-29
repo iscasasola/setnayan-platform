@@ -100,13 +100,15 @@ export async function holdPlan(supabase: SupabaseClient, jar?: Jar): Promise<Hel
 /** The refusals `move_my_saved_plan` raises by name: nothing moved. */
 const NAMED_REFUSAL = /plan_(?:not_a_saved_plan|no_such_account|has_money|seat_taken)/;
 
-/** Null: moved (or it was there already). Else what went wrong, a lost connection included. */
-async function moveOnce(admin: () => SupabaseClient, from: string, to: string): Promise<string | null> {
+/** `said` null: moved (or it was there already). Else what went wrong, a lost connection included. */
+async function moveOnce(admin: () => SupabaseClient, from: string, to: string): Promise<{ said: string | null; eventId: string | null }> {
   try {
-    const { error } = await admin().rpc('move_my_saved_plan', { p_from: from, p_to: to });
-    return error ? error.message || 'no words' : null;
+    const { data, error } = await admin().rpc('move_my_saved_plan', { p_from: from, p_to: to });
+    if (error) return { said: error.message || 'no words', eventId: null };
+    const moved = (data as { moved?: unknown } | null)?.moved;
+    return { said: null, eventId: Array.isArray(moved) && typeof moved[0] === 'string' ? moved[0] : null };
   } catch (e) {
-    return e instanceof Error ? e.message : String(e);
+    return { said: e instanceof Error ? e.message : String(e), eventId: null };
   }
 }
 
@@ -118,17 +120,18 @@ export async function deliverPlan(
   endOldSessions: (userId: string) => Promise<unknown>,
   jar?: Jar,
   admin: () => SupabaseClient = createAdminClient,
-): Promise<{ ok: true } | { ok: false; why: CarryRefusal }> {
-  let said = await moveOnce(admin, held.userId, toUserId);
+): Promise<{ ok: true; eventId: string | null } | { ok: false; why: CarryRefusal }> {
+  let { said, eventId } = await moveOnce(admin, held.userId, toUserId);
   // An answer that never came may be a move that did happen: "still open here" would then be untrue. The move is
   // safe to ask for twice, so ask once more; a refusal by name is an answer and is not asked again.
-  if (said !== null && !NAMED_REFUSAL.test(said)) said = await moveOnce(admin, held.userId, toUserId);
+  if (said !== null && !NAMED_REFUSAL.test(said)) ({ said, eventId } = await moveOnce(admin, held.userId, toUserId));
   if (said === null) {
     await endOldSessions(held.userId).catch((e: unknown) => console.error('[carry-my-plan] the empty account keeps a session:', e));
-    return { ok: true };
+    return { ok: true, eventId };
   }
-  console.error('[carry-my-plan] not moved:', said);
-  const why = (Object.keys(CARRY_REFUSALS) as CarryRefusal[]).find((k) => said.includes(k)) ?? 'plan_not_moved';
+  const refusal = said;
+  console.error('[carry-my-plan] not moved:', refusal);
+  const why = (Object.keys(CARRY_REFUSALS) as CarryRefusal[]).find((k) => refusal.includes(k)) ?? 'plan_not_moved';
   await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
   const c = jar ?? (await cookies());
   const hint = readClientType(c.get('setnayan-client-type')?.value);

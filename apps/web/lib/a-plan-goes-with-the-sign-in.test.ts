@@ -57,7 +57,7 @@ const browser = (who: Who) => {
 };
 const db = (message: string | null) => {
   const calls: unknown[] = [];
-  return { calls, admin: () => ({ rpc: async (f: string, a: unknown) => (calls.push([f, a]), { error: message ? { message } : null }) }) as unknown as SupabaseClient };
+  return { calls, admin: () => ({ rpc: async (f: string, a: unknown) => (calls.push([f, a]), { data: message ? null : { moved: ['e1'], already_there: 0 }, error: message ? { message } : null }) }) as unknown as SupabaseClient };
 };
 const plan: Who = { id: PLAN, is_anonymous: true, email: '' };
 
@@ -120,7 +120,7 @@ test('3 · a move that fails gives the plan back; one that works ends the emptie
   const b = browser({ id: 'to', is_anonymous: false, email: 'a@b.test' });
   const ended: string[] = [];
   const d = db(null);
-  assert.deepEqual(await c.deliverPlan(held, 'to', b.client, async (id) => ended.push(id), jar, d.admin), { ok: true });
+  assert.deepEqual(await c.deliverPlan(held, 'to', b.client, async (id) => ended.push(id), jar, d.admin), { ok: true, eventId: 'e1' });
   assert.deepEqual(d.calls, [['move_my_saved_plan', { p_from: PLAN, p_to: 'to' }]]);
   assert.deepEqual([ended, b.signedOut, jar.m.get('sb-x-auth-token.0')], [[PLAN], [], 'n0']);
 });
@@ -146,18 +146,20 @@ test('3b · an answer that never came is asked for once more; a named refusal is
   };
   // The first call moved it and its answer was lost: the second says so, and she lands in the account with the plan.
   for (const lost of [new Error('fetch failed'), 'canceling statement due to statement timeout'])
-    assert.deepEqual(await run([lost, null]), { r: { ok: true }, calls: 2, ended: [PLAN], session: 'new' });
+    assert.deepEqual(await run([lost, null]), { r: { ok: true, eventId: null }, calls: 2, ended: [PLAN], session: 'new' });
   assert.deepEqual(await run([new Error('fetch failed'), new Error('fetch failed')]), { r: { ok: false, why: 'plan_not_moved' }, calls: 2, ended: [], session: 'p' });
   for (const named of ['plan_has_money', 'plan_seat_taken', 'plan_no_such_account', 'plan_not_a_saved_plan']) assert.equal((await run([named])).calls, 1);
   // An old session that can't be ended is no reason to say the plan did not move.
   const b = browser({ id: 'to', is_anonymous: false, email: 'a@b.test' });
-  assert.deepEqual(await c.deliverPlan(held, 'to', b.client, async () => Promise.reject(new Error('x')), jarOf({}), db(null).admin), { ok: true });
+  assert.deepEqual(await c.deliverPlan(held, 'to', b.client, async () => Promise.reject(new Error('x')), jarOf({}), db(null).admin), { ok: true, eventId: 'e1' });
 });
 
 test('4 · only "Secure my plan" starts it, on every way in', () => {
   const login = read('app/login/actions.ts');
   assert.match(login, /const held = formData\.get\(CARRY_FIELD\) === '1' \? await holdPlan\(supabase\) : null;[\s\S]*signInWithPassword\(/);
   assert.match(login, /if \(held && signedIn\.user\) \{\s*const carried = await deliverPlan\(held, signedIn\.user\.id, supabase, revokeAllSessions\);\s*if \(!carried\.ok\) return \{ ok: false, error: CARRY_REFUSALS\[carried\.why\]/);
+  // Said where the way out is (another email), not on the sign-in card, whose `?error=` prints only sentences it knows.
+  assert.match(login, /if \(result\.plan\) return redirect\(`\/signup\?error=\$\{result\.plan\}&next=/);
   assert.match(login, /if \(error\) \{\s*if \(held\) await noteCarry\(supabase\);/, 'a mistyped password loses the plan');
   assert.match(read('app/auth/oauth-actions.ts'), /if \(formData\.get\(CARRY_FIELD\) === '1'\) await noteCarry\(supabase\);\s*else await dropCarry\(\);[\s\S]*signInWithOAuth\(/);
   const back = read('app/auth/callback/route.ts');
@@ -186,6 +188,14 @@ test('5 · it is said before and after, and where it can’t be done', () => {
   assert.match(read('app/login/_components/login-data.ts'), /const showOAuth = gate\.show && !carrying;/);
   assert.equal(planSavedHref('/dashboard/e1?a=1'), '/dashboard/e1?a=1&plan_saved=1');
   assert.equal(planSavedHref('/'), '/');
+  // It opens the plan that moved, never the list or the account's usual landing.
+  for (const nowhere of ['/', '/dashboard', '/dashboard/profile']) assert.equal(planSavedHref(nowhere, 'e1'), '/dashboard/e1?plan_saved=1');
+  assert.equal(planSavedHref('/dashboard/e1/guests', 'e1'), '/dashboard/e1/guests?plan_saved=1');
+  assert.equal(planSavedHref('/open-shop', 'e1'), '/open-shop');
+  const callback = read('app/auth/callback/route.ts');
+  assert.match(callback, /planLanding = planSavedHref\(fallbackNext, carried\.eventId\);/);
+  assert.equal([...callback.matchAll(/if \(rawNext === '\/' && !planLanding/g)].length, 2);
+  assert.match(callback, /landing = youHref\(planLanding \?\? fallbackNext\);/);
   assert.match(read('app/dashboard/_components/secure-account-banner.tsx'), /`Your plan is saved to \$\{email\}`/);
 });
 

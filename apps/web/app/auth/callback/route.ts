@@ -169,13 +169,16 @@ export async function GET(request: NextRequest) {
       if (await justSignedIn(supabase)) return forgetProvider(NextResponse.redirect(new URL(fallbackNext, url.origin)));
       return failedSignIn(error.message, (error as { code?: string }).code, false);
     }
+    let planLanding: string | null = null;
     if (held && data.user) {
       const carried = await deliverPlan(held, data.user.id, supabase, revokeAllSessions);
       if (!carried.ok) {
         // The plan's own session is back in this browser; its page says why and offers the way again.
         return forgetProvider(NextResponse.redirect(new URL(`/signup?error=${carried.why}&next=${encodeURIComponent(fallbackNext)}`, url.origin)));
       }
-      landing = planSavedHref(fallbackNext);
+      // The plan's own page, whatever the account's usual landing is.
+      planLanding = planSavedHref(fallbackNext, carried.eventId);
+      landing = planLanding;
     }
     // 🍎 The Apple sheet's session lives only in cookies the page wrote; the page this redirect lands on was rendered
     // signed out in the phone app (9 Dec). Write it again as server cookies on this redirect, as the code exchange
@@ -299,16 +302,16 @@ export async function GET(request: NextRequest) {
       // 🏠 A sign-in that named no destination (`/`) lands on the person's profile page, Home — a supplier's on Shop
       // (owner 22 Nov 2026, "start on their profile page"; W1-B25 kept a supplier off the Events board). `fallbackNext`
       // above could not know the account type; this is the same one rule with it.
-      if (rawNext === '/') landing = landingForAccount(rawNext, accountType);
+      if (rawNext === '/' && !planLanding) landing = landingForAccount(rawNext, accountType);
       // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the same one rule as the
       // password door (`firstRunResumeLanding`). A brand-new account still meets the You card below first.
-      if (rawNext === '/' && accountType === 'customer') landing = await firstRunResumeLanding(supabase, { id: userId, created_at: data.user?.created_at ?? null }, landing);
+      if (rawNext === '/' && !planLanding && accountType === 'customer') landing = await firstRunResumeLanding(supabase, { id: userId, created_at: data.user?.created_at ?? null }, landing);
       if (
         accountType === 'customer' &&
         !isEventConnectNext(fallbackNext) &&
         isBrandNewAccount({ createdAt: data.user?.created_at, now: Date.now() })
       ) {
-        landing = youHref(held ? planSavedHref(fallbackNext) : fallbackNext);
+        landing = youHref(planLanding ?? fallbackNext);
       }
     }
 

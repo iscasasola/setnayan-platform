@@ -41,8 +41,10 @@ export function planLinkLive(p: PendingPlan | null, nowMs: number): p is Pending
 
 /** The plan just went to the account that signed in: its page says so once (`PlanSavedNotice`). */
 export const PLAN_SAVED_PARAM = 'plan_saved';
-export function planSavedHref(next: string): string {
-  return next.startsWith('/dashboard') ? `${next}${next.includes('?') ? '&' : '?'}${PLAN_SAVED_PARAM}=1` : next;
+/** `eventId`: the plan that moved. A sign-in that named no page of it opens the plan itself, never a list or a front page. */
+export function planSavedHref(next: string, eventId?: string | null): string {
+  const to = eventId && (next === '/' || next.startsWith('/dashboard')) && !next.includes(eventId) ? `/dashboard/${eventId}` : next;
+  return to.startsWith('/dashboard') ? `${to}${to.includes('?') ? '&' : '?'}${PLAN_SAVED_PARAM}=1` : to;
 }
 
 export const PLAN_LINK_WORDS = {

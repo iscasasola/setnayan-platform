@@ -502,7 +502,7 @@ export function SignInCard({
             )}
           </div>
           {carrying ? (
-            <p className="hr-si-hint">A new password, or an email link? Open it on another phone or computer, then come back here.</p>
+            <p className="hr-si-hint">Forgot your password? Set a new one on another phone or computer, then come back here.</p>
           ) : null}
           <SubmitButton className="hr-si-submit" pendingLabel="Signing in…" data-password-only="">
             Continue

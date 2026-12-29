@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/auth';
 import { signInDestination } from '@/lib/sign-in-landing';
 import { firstRunResumeLanding } from '@/lib/first-run-resume.server';
-import { CARRY_FIELD, CARRY_REFUSALS, deliverPlan, holdPlan, noteCarry } from '@/lib/carry-my-plan.server';
+import { CARRY_FIELD, CARRY_REFUSALS, deliverPlan, holdPlan, noteCarry, type CarryRefusal } from '@/lib/carry-my-plan.server';
 import { revokeAllSessions } from '@/lib/force-logout';
 import { planSavedHref } from '@/lib/pending-plan';
 import { settleProvenDraft } from '@/lib/settle-proven-draft.server';
@@ -92,6 +92,8 @@ async function exchangeCredentials(formData: FormData): Promise<
       fallbackNext: string;
       /** The person's own input was refused (empty boxes, wrong email or password): `lib/form-refusal.ts`. */
       typed: boolean;
+      /** 🧳 The sign-in worked and the plan could not go along: its own session is back, and its page says why. */
+      plan?: CarryRefusal;
     }
 > {
   const email = String(formData.get('email') ?? '').trim();
@@ -147,9 +149,11 @@ async function exchangeCredentials(formData: FormData): Promise<
   // An account that began as a plan without one, its address proven since: a full account from here on.
   await settleProvenDraft(supabase, signedIn.user);
 
+  let planEventId: string | null = null;
   if (held && signedIn.user) {
     const carried = await deliverPlan(held, signedIn.user.id, supabase, revokeAllSessions);
-    if (!carried.ok) return { ok: false, error: CARRY_REFUSALS[carried.why], provider: null, fallbackNext, typed: false };
+    if (!carried.ok) return { ok: false, error: CARRY_REFUSALS[carried.why], provider: null, fallbackNext, typed: false, plan: carried.why };
+    planEventId = carried.eventId;
   }
 
   if (!remember) {
@@ -209,12 +213,12 @@ async function exchangeCredentials(formData: FormData): Promise<
       accountType = (row?.account_type as string | null | undefined) ?? null;
     }
   }
-  const destination = held ? planSavedHref(signInDestination(rawNext, accountType)) : signInDestination(rawNext, accountType);
+  const destination = held ? planSavedHref(signInDestination(rawNext, accountType), planEventId) : signInDestination(rawNext, accountType);
   // 🧭 An unfinished guided first login (no event yet) picks up at its saved step — the account's own step record,
   // so another device resumes too (drawing `guided_first_login_2026-12-07` § Resume). Only for a sign-in that named
   // nowhere: a real `next` is honoured as given.
   const resumed =
-    rawNext === '/' && accountType === 'customer' && userId ? await firstRunResumeLanding(supabase, { id: userId, created_at: createdAt }, destination) : destination;
+    !held && rawNext === '/' && accountType === 'customer' && userId ? await firstRunResumeLanding(supabase, { id: userId, created_at: createdAt }, destination) : destination;
 
   // 🔐 TWO-STEP SIGN-IN (plan #8879 § 3.5): an account with an authenticator owes its six digits before it goes on.
   // Read from the session this sign-in just made (`assuranceOf`, the one reader); a read that fails owes the code too
@@ -228,6 +232,7 @@ async function exchangeCredentials(formData: FormData): Promise<
 export async function signInWithPassword(formData: FormData) {
   const result = await exchangeCredentials(formData);
   if (!result.ok) {
+    if (result.plan) return redirect(`/signup?error=${result.plan}&next=${encodeURIComponent(result.fallbackNext)}`);
     return redirect(
       `/login?error=${encodeURIComponent(result.error)}&next=${encodeURIComponent(result.fallbackNext)}` +
         (result.provider ? `&provider=${result.provider}` : '') +

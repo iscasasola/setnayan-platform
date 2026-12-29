@@ -5,6 +5,8 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createReplayedDb, setAuthUid, type ReplayResult } from './replay-migrations';
 
 let db: ReplayResult['db'];
@@ -488,4 +490,16 @@ test('a client handed on, a grant taken back and a paused seat close everything 
   await sees('accountManager', mine(), false, 'while paused');
   await sees('otherAccountManager', mine(), false, 'while paused');
   await db.exec('ROLLBACK TO SAVEPOINT t');
+});
+
+test('every line this file writes is for somebody signed in, none for the public', async () => {
+  const file = readFileSync(join(process.cwd(), '../../supabase/migrations/20271416650400_their_own_clients.sql'), 'utf8');
+  const made = [...file.matchAll(/CREATE POLICY (\w+) ON public\.(\w+)/g)].map((m) => `${m[2]}.${m[1]}`);
+  assert.equal(made.length, file.split('CREATE POLICY').length - 1, 'a policy is written in a way this test cannot read');
+  const rows = (await db.query<{ v: string; roles: string[] | string }>(
+    `SELECT tablename || '.' || policyname AS v, roles::text AS roles FROM pg_policies WHERE schemaname = 'public' AND tablename || '.' || policyname = ANY($1::text[])`,
+    [made],
+  )).rows;
+  assert.equal(rows.length, made.length);
+  assert.deepEqual(rows.filter((r) => r.roles !== '{authenticated}').map((r) => r.v), []);
 });

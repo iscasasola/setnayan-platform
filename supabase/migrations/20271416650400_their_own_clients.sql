@@ -961,7 +961,7 @@ BEGIN
 END;
 $function$;
 DROP POLICY IF EXISTS chat_threads_member_update ON public.chat_threads;
-CREATE POLICY chat_threads_member_update ON public.chat_threads FOR UPDATE
+CREATE POLICY chat_threads_member_update ON public.chat_threads FOR UPDATE TO authenticated
   USING (event_id IN (SELECT public.current_couple_event_ids())
     OR vendor_profile_id IN (SELECT public.current_vendor_profile_ids())
     OR (vendor_profile_id, event_id) IN (SELECT g.vendor_profile_id, g.event_id FROM public.my_given_clients() g))

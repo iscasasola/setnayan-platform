@@ -186,7 +186,7 @@ test('the couple sees a STATUS, not a failure — and not "contact support"', ()
   const page = repoFile('app/dashboard/[eventId]/studio/panood/setup/page.tsx');
   assert.match(page, /youtubeError === 'pool_only'/, 'pool_only falls through to the error renderer');
   const poolAt = page.indexOf("youtubeError === 'pool_only'");
-  const genericAt = page.indexOf('YouTube connection failed (');
+  const genericAt = page.indexOf('youtubeAnswerWords(youtubeError)');
   assert.ok(poolAt < genericAt, 'the pool_only branch must be checked BEFORE the generic error');
   // Same resolver as the closed door and the controller — one decision, not a
   // hardcoded sentence (see the-hosted-channel-is-an-add-on.test.ts).

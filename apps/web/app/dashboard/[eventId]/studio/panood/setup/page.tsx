@@ -1,5 +1,5 @@
 import { PartClosed } from '@/app/dashboard/[eventId]/_components/part-closed';
-import { hostWayBackWords } from '@/lib/oauth-way-back-words';
+import { youtubeAnswerWords } from '@/lib/oauth-way-back-words';
 import { toolIsClosed } from '@/lib/part-closed.server';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -379,15 +379,7 @@ export default async function PanoodSetupPage({ params, searchParams }: Props) {
           className="inline-flex items-start gap-2 rounded-2xl border border-danger-300/70 bg-danger-50 px-4 py-3 text-sm text-danger-900"
         >
           <AlertCircle aria-hidden className="mt-0.5 h-4 w-4" strokeWidth={1.75} />
-          {hostWayBackWords(youtubeError, 'YouTube') ? (
-            <span>{hostWayBackWords(youtubeError, 'YouTube')}</span>
-          ) : (
-            <span>
-              YouTube connection failed (
-              <span className="font-mono text-xs">{youtubeError}</span>
-              ). Try again, or contact support if this persists.
-            </span>
-          )}
+          <span>{youtubeAnswerWords(youtubeError)}</span>
         </p>
       ) : null}
 

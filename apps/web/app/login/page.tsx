@@ -123,7 +123,6 @@ export default async function LoginPage({
         // 🏷 This card is the page: its title is the one <h1> (Dec 20 walk: /login had none).
         pageHeading
         linkExpired={view.linkExpired}
-        linkUnsent={view.linkUnsent}
         parked={parked}
       />
     </main>

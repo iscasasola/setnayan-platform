@@ -1,6 +1,6 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { recordFirstRunStepAfter } from '@/lib/first-run-steps.server';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
@@ -14,7 +14,10 @@ import { safeNext } from '@/lib/auth';
 import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
 import { applyReferralAtSignup } from '@/lib/referral-signup.server';
 import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
-import { LINK_EXPIRED_PARAM, LINK_UNSENT_VALUE } from '@/lib/auth-confirm-link';
+import { verifyTurnstileToken } from '@/lib/turnstile-verify';
+import { rateLimit } from '@/lib/rate-limit';
+import { revokeAllSessions } from '@/lib/force-logout';
+import { askPlanEmail, confirmPlanLink, planInWords, refusePlanLink } from '@/lib/pending-plan.server';
 import { isPasswordLeaked } from '@/lib/leaked-password';
 import { saveOnceMore } from '@/lib/save-once-more';
 import { TERMS_FIELD, TERMS_VERSION, hasAgreedToTerms } from '@/lib/terms-agreement';
@@ -65,6 +68,25 @@ function downgradeSupabaseCookiesToSessionOnly(
   }
 }
 
+/** "Yes, it's mine" / "This isn't mine" on `/signup?plan=<link>`. Opening the link did nothing; this press does. */
+async function answerPlanLink(token: string, yes: boolean): Promise<never> {
+  const admin = createAdminClient();
+  const back = (state: string) => redirect(`/signup?plan=${encodeURIComponent(token)}&answer=${state}`);
+  if (!yes) {
+    await refusePlanLink(admin, token);
+    return back('refused');
+  }
+  const done = await confirmPlanLink(admin, await createClient(), token, revokeAllSessions);
+  if (done.state !== 'saved') return back(done.state);
+  if (done.pending.refc) await applyReferralAtSignup(done.pending.refc, done.user.id);
+  recordFirstRunStepAfter(done.user, { step: 'signed_up' });
+  await reportToMeta('account_made', { userId: done.user.id, email: done.pending.email });
+  if (!done.signedIn) return redirect(`/login?link=expired&next=${encodeURIComponent(done.pending.next)}`);
+  const plan = await planInWords(admin, done.user.id);
+  // The password now, on the page every email-link account sets it on ("Skip for now" stays); then the plan.
+  return redirect(`/join/${plan?.eventId ?? 'plan'}/set-password?next=${encodeURIComponent(done.pending.next)}`);
+}
+
 export async function signUp(formData: FormData) {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
@@ -106,7 +128,21 @@ export async function signUp(formData: FormData) {
   const lastName = String(formData.get('last_name') ?? '').trim();
   const displayName = [firstName, lastName].filter(Boolean).join(' ').slice(0, 200) || null;
 
-  if (!email || !password) {
+  // 📝 The emailed link of a plan made before its account, answered on this same page (lib/pending-plan.server.ts).
+  const planLink = String(formData.get('plan') ?? '');
+  if (planLink) return answerPlanLink(planLink, formData.get('answer') === 'yes');
+
+  const supabase = await createClient();
+  const existingUser = anonOnboardingEnabled() ? (await supabase.auth.getUser()).data.user : null;
+  /*
+    📝 A PLAN MADE BEFORE THE ACCOUNT, where an address must be proven: the EMAIL FIRST, the password after its link.
+    Setting a password ends every open session of an account, so asking for it here closed the plan on the phone it was
+    made on (29 Dec 2026), for good when the address had a typing mistake; and the admin API mails nothing, so the link
+    the sign-in asked for never came. The address waits as pending (lib/pending-plan.ts) and the plan stays open.
+  */
+  const emailFirst = Boolean(existingUser?.is_anonymous) && isEmailVerificationRequired();
+
+  if (!email || (!password && !emailFirst)) {
     return redirect(signupRetryPath('missing', next, accountType));
   }
   /*
@@ -123,13 +159,13 @@ export async function signUp(formData: FormData) {
   if (!hasAgreedToTerms(formData.get(TERMS_FIELD))) {
     return redirect(signupRetryPath('terms_required', next, accountType));
   }
-  if (password.length < 8) {
+  if (!emailFirst && password.length < 8) {
     return redirect(signupRetryPath('password_too_short', next, accountType));
   }
   // Refuse a password already published in a breach. Only the first five
   // characters of its hash leave this process — see lib/leaked-password.ts.
   // Fails OPEN if the service is unreachable, on purpose.
-  if ((await isPasswordLeaked(password)).leaked) {
+  if (!emailFirst && (await isPasswordLeaked(password)).leaked) {
     return redirect(signupRetryPath('password_leaked', next, accountType));
   }
 
@@ -137,8 +173,40 @@ export async function signUp(formData: FormData) {
     return redirect(signupRetryPath('blacklisted', next, accountType));
   }
 
+  if (emailFirst && existingUser) {
+    const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+    if (!(await verifyTurnstileToken(captchaTokenFromForm(formData), ip)).ok) return redirect(signupRetryPath('captcha', next, accountType));
+    if (!rateLimit(`planlink:email:${email.toLowerCase()}`, 3, 15 * 60_000).ok || (ip && !rateLimit(`planlink:ip:${ip}`, 10, 15 * 60_000).ok)) {
+      return redirect(signupRetryPath('too_many', next, accountType));
+    }
+    let admin: ReturnType<typeof createAdminClient>;
+    try {
+      admin = createAdminClient();
+    } catch {
+      return redirect(signupRetryPath('server_config_error', next, accountType));
+    }
+    // The agreement and its date, on the day it was given — as every other door keeps them.
+    const { error: termsError } = await saveOnceMore(() =>
+      admin
+        .from('users')
+        .update({
+          ...(displayName ? { display_name: displayName } : {}),
+          ...(publicSummaryConsent ? { public_summary_consent_at: new Date().toISOString() } : {}),
+          terms_accepted_at: new Date().toISOString(),
+          terms_version: TERMS_VERSION,
+        })
+        .eq('user_id', existingUser.id)
+        .select('user_id'),
+    );
+    if (termsError) return redirect(signupRetryPath('server_config_error', next, accountType));
+    await recordSignupSource(existingUser.id);
+    const { sent } = await askPlanEmail(admin, { userId: existingUser.id, email, next: next === '/' ? '/dashboard' : next, refc: referralCode || undefined });
+    if (!sent) return redirect(signupRetryPath('link_not_sent', next, accountType));
+    // Back to the plan itself, still open here: its first notice says where the link went (SecureAccountBanner).
+    return redirect(next.startsWith('/dashboard') ? next : `/signup?sent=1&next=${encodeURIComponent(next)}`);
+  }
+
   const appUrl = siteOrigin();
-  const supabase = await createClient();
 
   // ── Anon-draft convert-in-place (flag-gated · 2026-06-20) ────────────────
   // If the visitor already has a Supabase NATIVE anonymous session (they
@@ -151,10 +219,8 @@ export async function signUp(formData: FormData) {
   // users are always couples (they came through wedding onboarding), so we pin
   // account_type=customer here and overwrite the trigger's placeholder email on
   // their public.users row.
+  // (Only where no address has to be proven — a local build. Everywhere else the branch above has answered.)
   if (anonOnboardingEnabled()) {
-    const {
-      data: { user: existingUser },
-    } = await supabase.auth.getUser();
     if (existingUser?.is_anonymous) {
       let admin: ReturnType<typeof createAdminClient>;
       try {
@@ -173,13 +239,11 @@ export async function signUp(formData: FormData) {
         email,
         password,
         ...(isEmailVerificationRequired() ? {} : { email_confirm: true }),
-        // `signup_door` picks the words of the confirmation email, as the ordinary sign-up below does.
-        user_metadata: { account_type: 'customer', signup_door: 'couple' },
+        user_metadata: { account_type: 'customer' },
       });
       if (convertError) {
-        const taken = convertError.code === 'email_exists' || /already been registered/i.test(convertError.message);
         return redirect(
-          signupRetryPath(taken ? 'email_not_free' : convertError.message, next, accountType),
+          signupRetryPath(convertError.message, next, accountType),
         );
       }
       // Overwrite the placeholder email on the public.users row the trigger
@@ -207,23 +271,7 @@ export async function signUp(formData: FormData) {
         console.warn('[signup/convert] public.users email update failed:', profileError.message);
       }
 
-      // ✉ The admin API sends no mail, so where an address must be proven the link is asked for here: the SAME
-      // "Confirm signup" email, from the same sender, as an ordinary sign-up. Until it is opened the account cannot sign
-      // in, so nobody is told it is ready — and a send that failed is said, with a way to send it again.
-      const mustConfirm = isEmailVerificationRequired();
-      const { error: linkError } = mustConfirm
-        ? await supabase.auth.resend({
-            type: 'signup',
-            email,
-            options: {
-              emailRedirectTo: `${appUrl}/auth/callback?next=${encodeURIComponent(next)}`,
-              ...captchaOptions(captchaTokenFromForm(formData)),
-            },
-          })
-        : { error: null };
-      if (linkError) console.error('[signup/convert] the confirmation link was not sent:', linkError.message);
-
-      if (!mustConfirm) void sendEmail({
+      void sendEmail({
         to: email,
         subject: 'Your Setnayan plan is secured',
         text: [
@@ -265,9 +313,7 @@ export async function signUp(formData: FormData) {
         downgradeSupabaseCookiesToSessionOnly(cookieStore);
       }
       return redirect(
-        mustConfirm
-          ? `/login?check_email=${encodeURIComponent(email)}${linkError ? `&${LINK_EXPIRED_PARAM}=${LINK_UNSENT_VALUE}` : ''}&next=${encodeURIComponent(next)}`
-          : `/login?ready=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`,
+        `/login?ready=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`,
       );
     }
   }

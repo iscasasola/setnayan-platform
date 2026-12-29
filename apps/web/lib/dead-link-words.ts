@@ -19,6 +19,5 @@ export const DEAD_LINK_WORDS = {
 export const CONFIRM_LINK_WORDS = {
   /** What a sign-in answers for an address nobody has proven yet (`humanAuthError`). */
   open: 'Open the confirmation link we emailed you, then sign in.',
-  unsent: 'Your account is made, but the email with your confirmation link did not go out. Send it again to sign in.',
   button: 'Send the link again',
 } as const;

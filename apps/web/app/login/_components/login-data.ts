@@ -21,7 +21,7 @@ import { OAUTH_FLAGS } from '@/app/_components/oauth-button-row';
 import { parseProviderParam, type KnownProvider } from '@/lib/sign-in-door';
 import { emailFromParam, GENERIC_SIGN_IN_ERROR, loginErrorFromParam } from '@/lib/human-auth-error';
 import { oauthFailedWords, oauthFailureDetail, parseFailedProvider } from '@/lib/oauth-failure';
-import { LINK_EXPIRED_VALUE, LINK_UNSENT_VALUE } from '@/lib/auth-confirm-link';
+import { LINK_EXPIRED_VALUE } from '@/lib/auth-confirm-link';
 import { eventSlugFromNext } from '@/lib/sign-in-for-a-guest';
 import { nextOpensSupplierView } from '@/lib/discover-suppliers';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -73,8 +73,6 @@ export type LoginView = {
   forSuppliers: boolean;
   /** W1-B24 — the card leads with "That link has expired…" and a "Send a new link" button. */
   linkExpired: boolean;
-  /** The account was made and its confirmation email did not go out: said, with "Send the link again". */
-  linkUnsent: boolean;
   /** 🚪 The business door the card opened from: its words, its ✕, its landing, its "Create one, free". */
   door: Door | null;
 };
@@ -147,7 +145,6 @@ export async function getLoginView(params: LoginSearchParams): Promise<LoginView
 
   return {
     linkExpired: params.link === LINK_EXPIRED_VALUE,
-    linkUnsent: Boolean(justSignedUpEmail) && params.link === LINK_UNSENT_VALUE,
     door,
     errorMessage: shownErrorMessage,
     errorDetail,

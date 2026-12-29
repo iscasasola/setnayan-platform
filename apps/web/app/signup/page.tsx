@@ -61,6 +61,10 @@ import { NativeOAuthButtons } from '@/app/_components/native-oauth-buttons';
 import { getOAuthGate } from '@/lib/request-platform';
 import { safeNext, getCurrentUser } from '@/lib/auth';
 import { signupShouldBypass } from '@/lib/signup-bypass';
+import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
+import { isEmailVerificationRequired } from '@/lib/email-verification';
+import { pendingPlanOf } from '@/lib/pending-plan';
+import { PlanLinkCard } from './plan-link-card';
 import { accountHomePath } from '@/lib/account-security';
 import { createClient } from '@/lib/supabase/server';
 import { accountTypeForSignup, signInHrefKeepingIntent } from '@/lib/signup-intent';
@@ -93,9 +97,10 @@ const ERROR_COPY: Record<string, string> = {
     'This password has appeared in a known data breach. Please choose a different one — it only takes a moment and it protects your account.',
   blacklisted:
     'This email cannot be used to create a Setnayan account. Please use a different email, or contact support if you think this is a mistake.',
-  // Said to a host whose plan has no account yet: nothing moved, and it never states that the address has an account.
-  email_not_free:
-    'That email can’t be used for this plan. If you already have an account with it, use another email here. Your plan is still open on this phone.',
+  // Said to a host whose plan has no account yet. The plan itself is untouched by any of these.
+  link_not_sent: 'The email did not go out. Your plan is still open here. Please try again.',
+  too_many: 'Too many emails in a row. Wait a few minutes, then try again. Your plan is still open here.',
+  captcha: 'The security check did not pass, so nothing was sent. Please try again.',
   server_config_error: 'We could not create your account just now. Please try again in a moment.',
 };
 
@@ -105,6 +110,9 @@ const SIGNUP_ERROR_FALLBACK = 'We could not create your account. Check your emai
 type SearchParams = Promise<{
   error?: string;
   sent?: string;
+  /** The emailed link of a plan made before its account (lib/pending-plan.server.ts), and what became of it. */
+  plan?: string;
+  answer?: string;
   next?: string;
   as?: string;
   /** Pre-fill the email field — used by /vendor/claim/[token]?as=vendor flows
@@ -131,11 +139,19 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
   const accountType = accountTypeForSignup(params.as);
   const isVendorSignup = accountType === 'vendor';
 
+  // 📝 A plan's emailed link: which plan it is, and the one press. Opening this page changes nothing.
+  if (params.plan) return <PlanLinkCard token={params.plan} answer={params.answer ?? null} />;
+
   // Already-authenticated bypass: an explicit `next` wins; `as=vendor` sends a
   // signed-in person to /vendor-dashboard; otherwise their account home.
+  // 📝 A plan made before the account: the email first, the password after its link (actions.ts `emailFirst`).
+  let emailFirst = false;
+  let pendingEmail = '';
   {
     const supabase = await createClient();
     const user = await getCurrentUser();
+    emailFirst = anonOnboardingEnabled() && Boolean(user?.is_anonymous) && isEmailVerificationRequired();
+    pendingEmail = emailFirst ? (pendingPlanOf(user)?.email ?? '') : '';
     // An anonymous host (no account yet) is NOT signed in here: they came to make one (A1-056).
     if (user && signupShouldBypass(user)) {
       if (next !== '/') {
@@ -161,7 +177,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
   const showOAuth = gate.show;
   const desktopOAuth = gate.desktop;
   const nativeOAuth = gate.native;
-  const prefilledEmail = typeof params.prefill_email === 'string' ? params.prefill_email : '';
+  const prefilledEmail = typeof params.prefill_email === 'string' ? params.prefill_email : pendingEmail;
   const refParam = params.ref === 'guest' ? 'guest' : '';
   const srcEvent = refParam === 'guest' && typeof params.src_event === 'string' ? params.src_event : '';
   // Accept the S89R-<10> shape only; junk must not paint the referred banner.
@@ -288,6 +304,13 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
                   className="hr-si-input"
                 />
               </div>
+              {emailFirst ? (
+                <>
+                  <input type="hidden" name="remember" value="on" />
+                  <p className="hr-si-hint">We email you a link to save your plan to your account. Your plan stays open here.</p>
+                </>
+              ) : (
+              <>
               <div className="hr-si-field" data-password-only="">
                 <label htmlFor="hr-su-password" className="sr-only">
                   Create a password
@@ -315,9 +338,11 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
                   <span>Stay signed in</span>
                 </label>
               </div>
+              </>
+              )}
 
-              <SubmitButton className="hr-si-submit" pendingLabel="Creating account…" data-password-only="">
-                Create account
+              <SubmitButton className="hr-si-submit" pendingLabel={emailFirst ? 'Sending…' : 'Creating account…'} data-password-only="">
+                {emailFirst ? 'Email me the link' : 'Create account'}
               </SubmitButton>
               {/* A TYPED Google address takes the Google button's own door (owner
                   2026-10-18) — same words, same account type as the row above. It sits LAST in the form so Tab goes email → password, not email → Google (G13). */}

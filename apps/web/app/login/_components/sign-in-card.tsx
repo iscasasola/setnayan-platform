@@ -143,8 +143,6 @@ export type SignInCardProps = {
   pageHeading?: boolean;
   /** W1-B24 — arrived from an email link that can no longer finish: plain words + "Send a new link". */
   linkExpired?: boolean;
-  /** The account was made and its confirmation email did not go out. */
-  linkUnsent?: boolean;
   /**
    * 🚪 Opened from a business door (`/login?door=X`, lib/doors.ts): the heading slot says the door's words
    * (`DOOR_SIGN_IN_WORDS`) — the card is otherwise the one card — and Google / Apple carry the supplier intent, so a
@@ -171,7 +169,6 @@ export function SignInCard({
   forSuppliers = false,
   pageHeading = false,
   linkExpired = false,
-  linkUnsent = false,
   door = null,
 }: SignInCardProps) {
   const inPlace = Boolean(onSignedIn);
@@ -247,10 +244,10 @@ export function SignInCard({
   /*
     ✉ AN ACCOUNT WHOSE ADDRESS IS NOT PROVEN YET (29 Dec 2026 walk). Its sign-in answers "Open the confirmation link we
     emailed you", and an email that never arrived left the person nowhere to go. The same send as a dead link's, beside
-    the words: after that answer, after an email that did not go out, and under "We sent a confirmation link".
+    the words: after that answer, and under "We sent a confirmation link".
   */
   const confirmFirst = shownError === CONFIRM_LINK_WORDS.open;
-  const sendAgain = linkUnsent || confirmFirst || Boolean(justSignedUpEmail && !shownError);
+  const sendAgain = confirmFirst || Boolean(justSignedUpEmail && !shownError);
   const sendAgainTo = (justSignedUpEmail || typed).trim();
 
   // The code step replaces the whole card, in place (P4). Its success is the sign-in's success.
@@ -302,9 +299,9 @@ export function SignInCard({
             </p>
           ) : (
             <>
-              {!sendAgain || linkUnsent || confirmFirst || relink.error ? (
+              {!sendAgain || confirmFirst || relink.error ? (
                 <p role="alert" className="hr-si-banner hr-si-banner--error">
-                  {relink.error ?? (linkUnsent ? CONFIRM_LINK_WORDS.unsent : confirmFirst ? CONFIRM_LINK_WORDS.open : DEAD_LINK_WORDS.line)}
+                  {relink.error ?? (confirmFirst ? CONFIRM_LINK_WORDS.open : DEAD_LINK_WORDS.line)}
                 </p>
               ) : (
                 <p role="status" className="hr-si-banner">
@@ -335,9 +332,12 @@ export function SignInCard({
                 />
               </div>
               )}
-              <SubmitButton className="hr-si-submit" pendingLabel={DEAD_LINK_WORDS.pending} overlay={false}>
-                {sendAgain ? CONFIRM_LINK_WORDS.button : DEAD_LINK_WORDS.button}
-              </SubmitButton>
+              {/* Beside "Continue" it is the quiet one, like "Forgot password?"; alone on the card it is the button. */}
+              <div className={sendAgain ? 'hr-si-row' : undefined}>
+                <SubmitButton className={sendAgain ? 'hr-si-link' : 'hr-si-submit'} pendingLabel={DEAD_LINK_WORDS.pending} overlay={false}>
+                  {sendAgain ? CONFIRM_LINK_WORDS.button : DEAD_LINK_WORDS.button}
+                </SubmitButton>
+              </div>
             </>
           )}
         </form>

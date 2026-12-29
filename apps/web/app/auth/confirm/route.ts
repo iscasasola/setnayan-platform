@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // A plan made without an account is a full account from here on, on this phone or another one.
+  // An account made from a plan before 30 Dec 2026, its address proven by this link, is a full account from here on.
   await settleProvenDraft(supabase, proven.user);
 
   await stampLastLogin(supabase);

@@ -80,6 +80,7 @@ export async function DateChangeDoorway({ eventId, read: given }: { eventId: str
 export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNullable<Extract<DateChangeRead, { ok: true }>['view']> }) {
   const now = Date.now();
   const action = hubDraftAction.bind(null, eventId);
+  const useDate = updateEventDate;
   const to = dateChangeWhen(view.proposedDate, view.proposedPrecision);
   const from = view.fromDate ? dateChangeWhen(view.fromDate, view.fromPrecision) : 'your current date';
 
@@ -144,7 +145,7 @@ export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNu
         ) : null}
 
         {view.ready ? (
-          <DateChangeForm action={updateEventDate} said={`Your date is ${to}`}>
+          <DateChangeForm action={useDate} said={`Your date is ${to}`}>
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="event_date" value={view.proposedDate} />
             <input type="hidden" name="precision" value={view.proposedPrecision} />

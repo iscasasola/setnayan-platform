@@ -7,8 +7,8 @@
 //
 // Architecture (locked for this PR — NO schema changes):
 //   * Classifier: nsfwjs (quantized MobileNetV2-mid graph model) on
-//     @tensorflow/tfjs with the pure-JS CPU backend. NOT @tensorflow/tfjs-node —
-//     native bindings break on Vercel serverless.
+//     @tensorflow/tfjs, on the engine lib/tf-server-engine.ts picks (WASM, else pure JS). NOT
+//     @tensorflow/tfjs-node — native bindings break on Vercel serverless.
 //   * Model files are SELF-HOSTED (OSS/self-host preference): committed under
 //     apps/web/models/nsfw/ and read with node:fs via a custom tf.io.IOHandler.
 //     `outputFileTracingIncludes` in next.config.ts traces them into the
@@ -34,6 +34,7 @@
 
 import type { Tensor3D } from '@tensorflow/tfjs';
 import type { NSFWJS } from 'nsfwjs';
+import { leaveWasm, tfOnServerEngine } from '@/lib/tf-server-engine';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Decision thresholds (named exports so tests + future tuning reference one
@@ -78,16 +79,12 @@ let modelPromise: Promise<NSFWJS> | null = null;
 async function loadNsfwModel(): Promise<NSFWJS> {
   if (modelPromise) return modelPromise;
   modelPromise = (async () => {
-    const [tf, { NSFWJS: NsfwjsClass }, fs, path] = await Promise.all([
-      import('@tensorflow/tfjs'),
+    const [, { NSFWJS: NsfwjsClass }, fs, path] = await Promise.all([
+      tfOnServerEngine(),
       import('nsfwjs'),
       import('node:fs/promises'),
       import('node:path'),
     ]);
-    // Pure-JS CPU backend — no WebGL in a lambda, no native bindings.
-    await tf.setBackend('cpu');
-    await tf.ready();
-
     const dir = path.join(process.cwd(), 'models', 'nsfw');
     const ioHandler = {
       load: async () => {
@@ -150,16 +147,29 @@ async function loadNsfwModel(): Promise<NSFWJS> {
 export async function classifyImageBytes(
   bytes: Uint8Array,
 ): Promise<Record<string, number>> {
-  const [tf, { default: sharp }, model] = await Promise.all([
-    import('@tensorflow/tfjs'),
-    import('sharp'),
-    loadNsfwModel(),
-  ]);
+  const { default: sharp } = await import('sharp');
   const raw = await sharp(Buffer.from(bytes))
     .resize(MODEL_INPUT_SIZE, MODEL_INPUT_SIZE, { fit: 'cover' })
     .removeAlpha()
     .raw()
     .toBuffer();
+  const { engine } = await tfOnServerEngine();
+  try {
+    return await classifyPixels(raw);
+  } catch (err) {
+    if (engine !== 'wasm') throw err;
+    // The picture decoded, so the engine is what failed. A WASM engine that broke stays broken for the life of the
+    // instance: leave it, load the model afresh, and ask once more. A second failure is the caller's to handle.
+    console.warn('[nsfw-screen] wasm failed; this instance uses cpu:', err instanceof Error ? err.message : String(err));
+    leaveWasm();
+    modelPromise = null;
+    return classifyPixels(raw);
+  }
+}
+
+async function classifyPixels(raw: Buffer): Promise<Record<string, number>> {
+  const model = await loadNsfwModel();
+  const { tf } = await tfOnServerEngine();
   const tensor = tf.tensor3d(
     new Int32Array(raw),
     [MODEL_INPUT_SIZE, MODEL_INPUT_SIZE, 3],
@@ -169,6 +179,9 @@ export async function classifyImageBytes(
     const predictions = await model.classify(tensor, 5);
     const scores: Record<string, number> = {};
     for (const p of predictions) scores[p.className] = p.probability;
+    // The five add up to 1. Anything else (NaN above all) is a broken engine, and `decideNsfw` would read it as clean.
+    const sum = Object.values(scores).reduce((t, p) => t + p, 0);
+    if (!(Math.abs(sum - 1) < 0.01)) throw new Error(`the screen gave no usable scores (sum ${sum})`);
     return scores;
   } finally {
     tensor.dispose();

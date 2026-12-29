@@ -257,7 +257,14 @@ test('4d · the secret is out of the address bar before a page loads, and the pr
   assert.deepEqual(['cache-control', 'referrer-policy', 'x-robots-tag'].map((h) => r.headers.get(h)), ['no-store', 'no-referrer', 'noindex, nofollow']);
   assert.match(read('app/signup/page.tsx'), /robots: \{ index: false/);
   const card = read('app/signup/plan-link-card.tsx');
-  assert.match(card, /<form key=\{a\} action=\{signUp\}/);
+  assert.match(card, /<form key=\{a\} action=\{answerPlanLink\}/);
+  // The press is its own action: nothing of the sign-up around it, and the sign-up knows no answer.
+  assert.doesNotMatch(read('app/signup/actions.ts'), /plan_answer|answerPlanLink|PLAN_LINK_COOKIE/);
+  const answers = read('app/signup/plan-answer.ts');
+  const press = answers.slice(answers.indexOf('export async function answerPlanLink('), answers.indexOf('export async function signInWithMyPlan('));
+  assert.deepEqual([...answers.matchAll(/^export .*?(\w+)\(/gm)].map((m) => m[1]), ['answerPlanLink', 'signInWithMyPlan']);
+  assert.match(press, /if \(answer !== 'yes' && answer !== 'no'\) return redirect\('\/signup\?plan=open'\);[\s\S]*jar\.get\(PLAN_LINK_COOKIE\)/);
+  assert.deepEqual([...press.matchAll(/formData\.get\('(\w+)'\)/g)].map((m) => m[1]), ['plan_answer'], 'the press reads more than its answer');
   assert.doesNotMatch(card, /value=\{token\}|\$\{token\}/, 'the secret is written into the page');
   assert.doesNotMatch(card + read('lib/pending-plan.server.ts'), /guests?\b.*count|console\.\w+\([^)]*(?:token|linkSecret)/i);
 });

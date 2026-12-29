@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { SignJWT } from 'jose';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stripComments } from './strip-comments';
+import { routes } from './routes';
 import { planSavedHref } from './pending-plan';
 
 const read = (rel: string) => stripComments(readFileSync(join(process.cwd(), rel), 'utf8'));
@@ -124,6 +125,35 @@ test('3 · a move that fails gives the plan back; one that works ends the emptie
   assert.deepEqual([ended, b.signedOut, jar.m.get('sb-x-auth-token.0')], [[PLAN], [], 'n0']);
 });
 
+test('3b · an answer that never came is asked for once more; a named refusal is not', async () => {
+  const c = await carry();
+  const held = { userId: PLAN, session: [{ name: 'sb-x-auth-token', value: 'p' }] };
+  /** One answer per call: null = moved, a string = refused with it, an Error = the connection was lost. */
+  const run = async (answers: (null | string | Error)[]) => {
+    const jar = jarOf({ 'sb-x-auth-token': 'new' });
+    const b = browser({ id: 'to', is_anonymous: false, email: 'a@b.test' });
+    let calls = 0;
+    const ended: string[] = [];
+    const admin = () =>
+      ({
+        rpc: async () => {
+          const a = answers[calls++];
+          if (a instanceof Error) throw a;
+          return { error: a == null ? null : { message: a } };
+        },
+      }) as unknown as SupabaseClient;
+    return { r: await c.deliverPlan(held, 'to', b.client, async (id) => ended.push(id), jar, admin), calls, ended, session: jar.m.get('sb-x-auth-token') };
+  };
+  // The first call moved it and its answer was lost: the second says so, and she lands in the account with the plan.
+  for (const lost of [new Error('fetch failed'), 'canceling statement due to statement timeout'])
+    assert.deepEqual(await run([lost, null]), { r: { ok: true }, calls: 2, ended: [PLAN], session: 'new' });
+  assert.deepEqual(await run([new Error('fetch failed'), new Error('fetch failed')]), { r: { ok: false, why: 'plan_not_moved' }, calls: 2, ended: [], session: 'p' });
+  for (const named of ['plan_has_money', 'plan_seat_taken', 'plan_no_such_account', 'plan_not_a_saved_plan']) assert.equal((await run([named])).calls, 1);
+  // An old session that can't be ended is no reason to say the plan did not move.
+  const b = browser({ id: 'to', is_anonymous: false, email: 'a@b.test' });
+  assert.deepEqual(await c.deliverPlan(held, 'to', b.client, async () => Promise.reject(new Error('x')), jarOf({}), db(null).admin), { ok: true });
+});
+
 test('4 · only "Secure my plan" starts it, on every way in', () => {
   const login = read('app/login/actions.ts');
   assert.match(login, /const held = formData\.get\(CARRY_FIELD\) === '1' \? await holdPlan\(supabase\) : null;[\s\S]*signInWithPassword\(/);
@@ -133,7 +163,13 @@ test('4 · only "Secure my plan" starts it, on every way in', () => {
   const back = read('app/auth/callback/route.ts');
   assert.match(back, /const held = await holdPlan\(await createClient\(\)\);[\s\S]*exchangeCodeForSession\(code\)[\s\S]*if \(held && data\.user\) \{\s*const carried = await deliverPlan\(held, data\.user\.id, supabase, revokeAllSessions\);\s*if \(!carried\.ok\) \{\s*return forgetProvider\(NextResponse\.redirect\(new URL\(`\/signup\?error=\$\{carried\.why\}/);
   assert.match(read('app/auth/sign-out/route.ts'), /signOut\(\{ scope: 'local' \}\);\s*await dropCarry\(\);/);
-  assert.match(read('app/signup/actions.ts'), /if \(planAnswer === 'carry'\) \{\s*const carry = await noteCarry\(await createClient\(\)\);/);
+  const press = read('app/signup/plan-answer.ts');
+  assert.match(press, /export async function signInWithMyPlan\(formData: FormData\): Promise<never> \{\s*const carry = await noteCarry\(await createClient\(\)\);/);
+  assert.match(read('app/signup/page.tsx'), /<form action=\{signInWithMyPlan\}/);
+  // An account with two-step sign-in: the plan is moved, and the code step hands on the same address the plan is at.
+  assert.match(login, /const destination = held \? planSavedHref\([\s\S]*return \{ ok: true, destination: resumed, secondStep \};/);
+  assert.match(login, /if \(result\.secondStep\) return redirect\(routes\.loginCode\(result\.destination\)\);/);
+  assert.equal(routes.loginCode(planSavedHref('/dashboard/e1')), '/login/code?next=%2Fdashboard%2Fe1%3Fplan_saved%3D1');
 });
 
 test('5 · it is said before and after, and where it can’t be done', () => {
@@ -151,4 +187,22 @@ test('5 · it is said before and after, and where it can’t be done', () => {
   assert.equal(planSavedHref('/dashboard/e1?a=1'), '/dashboard/e1?a=1&plan_saved=1');
   assert.equal(planSavedHref('/'), '/');
   assert.match(read('app/dashboard/_components/secure-account-banner.tsx'), /`Your plan is saved to \$\{email\}`/);
+});
+
+test('6 · every other page that signs in says there is an unsaved plan, and moves nothing', () => {
+  const line = read('app/_components/auth/unsaved-plan-line.tsx');
+  assert.match(line, /if \(!user\?\.is_anonymous \|\| user\.email\) return;/);
+  assert.match(line, /\.eq\('user_id', user\.id\)\s*\.eq\('member_type', 'couple'\)/, 'a photo helper would be told of a plan');
+  assert.match(line, /You have an unsaved plan here: <strong>\{plan\.name\}<\/strong>/);
+  assert.match(line, /Save it first/);
+  assert.doesNotMatch(line, /rpc\(|\.update\(|\.insert\(|signOut/);
+  for (const page of ['app/login/_components/sign-in-card.tsx', 'app/forgot-password/page.tsx', 'app/open-shop/_components/taken-sign-in.tsx']) assert.match(read(page), /<UnsavedPlanLine className=/, page);
+  // Every form that signs in is one of these, or the sign-up page, which IS "Secure my plan".
+  const card = read('app/login/_components/sign-in-card.tsx');
+  assert.match(card, /\{carrying \? \(\s*<p[\s\S]*?\) : \(\s*<UnsavedPlanLine/);
+  // The carry card offers no way in that would leave the plan behind.
+  assert.match(card, /PASSKEYS_ON && !desktopOAuth && !carrying \?/);
+  assert.match(card, /\{shownProvider && !carrying \? \(\s*<form action=\{sendReset\}/);
+  assert.match(card, /\{carrying \? null : \(\s*<Link href="\/forgot-password"/);
+  assert.match(card, /carrying && saidError === CONFIRM_LINK_WORDS\.open \? CONFIRM_LINK_WORDS\.elsewhere : saidError/);
 });

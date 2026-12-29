@@ -72,6 +72,7 @@ import { accountHomePath } from '@/lib/account-security';
 import { createClient } from '@/lib/supabase/server';
 import { accountTypeForSignup, signInHrefKeepingIntent } from '@/lib/signup-intent';
 import { signUp } from './actions';
+import { signInWithMyPlan } from './plan-answer';
 import { TurnstileField } from '@/app/_components/auth/turnstile-field';
 import { TERMS_FIELD, TERMS_REQUIRED_MESSAGE } from '@/lib/terms-agreement';
 import { GoogleAddressDoor } from '@/app/_components/auth/google-address-door';
@@ -375,8 +376,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
           <div className="hr-si-foot">
             Have an account?{' '}
             {planName ? (
-              <form action={signUp} className="inline">
-                <input type="hidden" name="plan_answer" value="carry" />
+              <form action={signInWithMyPlan} className="inline">
                 <input type="hidden" name="next" value={next} />
                 <button type="submit" className="hr-si-link">
                   Sign in

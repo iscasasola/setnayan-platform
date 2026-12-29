@@ -63,6 +63,8 @@ const GoogleAddressDoor = dynamic(
   () => import('@/app/_components/auth/google-address-door').then((m) => m.GoogleAddressDoor),
   { ssr: false },
 );
+/* 📝 Same reason: read after the card, only a browser holding an unsaved plan ever draws it. */
+const UnsavedPlanLine = dynamic(() => import('@/app/_components/auth/unsaved-plan-line').then((m) => m.UnsavedPlanLine), { ssr: false });
 /*
   Same reason, and it pays for the door: the desktop app's and the phone app's
   buttons render ONLY in those shells (the shell gate decides on the server), so
@@ -240,7 +242,9 @@ export function SignInCard({
     at each producer is four chances to forget and the next producer makes
     five, so it happens HERE, where they all converge.
   */
-  const shownError = humanAuthError(inPlace ? state.error : errorMessage);
+  const saidError = humanAuthError(inPlace ? state.error : errorMessage);
+  // 🧳 With a plan in hand no emailed link is offered here: opened on this phone it would leave the plan behind.
+  const shownError = carrying && saidError === CONFIRM_LINK_WORDS.open ? CONFIRM_LINK_WORDS.elsewhere : saidError;
   // Only meaningful beside a refusal; a stale ?provider= without an error is ignored.
   const shownProvider: KnownProvider | null = shownError ? (inPlace ? state.provider : provider) : null;
 
@@ -353,6 +357,15 @@ export function SignInCard({
               name the button — and, on the phone shell where the buttons are
               hidden, where to find one. Never "wrong password". */}
           {shownProvider ? <> {providerNextStep(shownProvider, showOAuth)}</> : null}
+          {/* 🧳 Google and Apple stand one step back, where they take the plan along; in the apps they can't. */}
+          {shownProvider && carrying && !desktopOAuth && !nativeOAuth ? (
+            <>
+              {' '}
+              <Link href={signupHref} className="hr-si-link">
+                Go back for that button
+              </Link>
+            </>
+          ) : null}
           {!inPlace && errorDetail ? (
             <small className="mt-1 block opacity-70" data-sign-in-detail="">
               Details: {errorDetail}
@@ -364,7 +377,7 @@ export function SignInCard({
       {/* 🔒 SHOWN ONLY BESIDE A PROVIDER REFUSAL — `shownProvider` is null until a
           password attempt has failed (the 2026-09-23 rule). In the phone app this
           REPLACES the old "Open setnayan.com in Safari or Chrome" dead end. */}
-      {shownProvider ? (
+      {shownProvider && !carrying ? (
         <form action={sendReset} className="hr-si-form">
           <input type="hidden" name="intent" value="reset" />
           <input type="hidden" name="email" value={typed} />
@@ -400,7 +413,9 @@ export function SignInCard({
         <p role="status" className="hr-si-banner">
           <span className="hr-si-banner-em">{carrying}</span> goes to the account you sign in to.
         </p>
-      ) : null}
+      ) : (
+        <UnsavedPlanLine className="hr-si-banner" onNavigate={onNavigate} />
+      )}
       {PASSKEYS_ON && !desktopOAuth && !carrying ? <FaceIdSignIn next={next} /> : null}
 
       {/* OAuth above the email form — same placement + components as before.
@@ -480,10 +495,15 @@ export function SignInCard({
               <input id="hr-si-remember" name="remember" type="checkbox" defaultChecked />
               <span>Stay signed in</span>
             </label>
-            <Link href="/forgot-password" className="hr-si-link" onClick={onNavigate}>
-              Forgot password?
-            </Link>
+            {carrying ? null : (
+              <Link href="/forgot-password" className="hr-si-link" onClick={onNavigate}>
+                Forgot password?
+              </Link>
+            )}
           </div>
+          {carrying ? (
+            <p className="hr-si-hint">A new password, or an email link? Open it on another phone or computer, then come back here.</p>
+          ) : null}
           <SubmitButton className="hr-si-submit" pendingLabel="Signing in…" data-password-only="">
             Continue
           </SubmitButton>

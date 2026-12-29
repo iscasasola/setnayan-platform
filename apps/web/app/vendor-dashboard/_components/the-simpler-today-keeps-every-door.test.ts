@@ -389,7 +389,7 @@ test('9 · a new shop: setup is rows of the one list — no six-step block on to
 /* ═══ 10 · THE READ CENSUS ════════════════════════════════════════════════ */
 
 // SABOTAGE: put back a `.select('subscription_credit_php, tier_expires_at')` read on the page → RED.
-test('10 · the page does not grow: one shop-row read for three, the schedules in one, no read of its own', () => {
+test('10 · the page does not grow: one shop-row read for three, the schedules and their days side by side, no read of its own', () => {
   const page = code('app/vendor-dashboard/page.tsx');
   assert.doesNotMatch(page, /\.from\(/, 'the page reads a table itself again — reads live in their modules, counted');
   assert.doesNotMatch(page, /fetchVendorBusinessStartDate|subscription_credit_php/, 'a single-column shop-row read is back');
@@ -398,8 +398,9 @@ test('10 · the page does not grow: one shop-row read for three, the schedules i
   const server = code('lib/supplier-today.server.ts');
   assert.equal((server.match(/\.from\('vendor_profiles'\)/g) ?? []).length, 1);
   assert.equal((server.match(/\.from\('vendor_schedule_pools'\)/g) ?? []).length, 1);
-  // The blocks stay embedded in the one schedules read — now with the repeat columns (walk W2), still no read of their own.
-  assert.match(server, /vendor_calendar_blocks\(block_id, block_source, blocked_at, blocked_until, client_name, \$\{NOT_AVAILABLE_COLUMNS\}\)/, 'the outside bookings left the one schedules read');
+  // The closed days are read once, beside the schedules, as everybody on the shop's team reads them (29 Dec 2026).
+  assert.match(server, /const \[pools, days\] = await Promise\.all\(\[/, 'the closed days wait for the schedules');
+  assert.equal((server.match(/readShopDays\(supabase, 'closed', vendorProfileId, `block_id, pool_id, block_source, blocked_at, blocked_until, client_name, \$\{NOT_AVAILABLE_COLUMNS\}`/g) ?? []).length, 1, 'the outside bookings are not read as the team reads them');
   assert.equal((server.match(/\.from\('vendor_calendar_blocks'\)/g) ?? []).length, 0, 'the blocks grew a read of their own');
   // Five tabs (owner 1 Dec 2026): the views / earnings / portfolio reads left Today with the five stats (Shop › Business).
   assert.doesNotMatch(page, /readTodayViews|fetchVendorEarningsSummary|readTodayPortfolioCount/);

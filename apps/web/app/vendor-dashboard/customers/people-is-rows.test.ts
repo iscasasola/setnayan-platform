@@ -170,7 +170,7 @@ test('2 · Events’ thumb row = the shared Search box (≥ 60 %) + Add (brand) 
   // 18–19 Nov 2026 (owner: "our text box is search / add feature"): the search IS the add — `ClientsSearch` is the shared
   // SearchBox handed `add`, and the sheet is mounted without a button of its own.
   assert.match(thumb, /field=\{\{\s*node: \(\s*<ClientsSearch\b/, 'the thumb row lost the search box');
-  assert.match(readFileSync(join(HERE, '_components', 'clients-search.tsx'), 'utf8'), /<SearchBox\s+placeholder="Search clients"[\s\S]*add=\{\{ matches, onAdd: openOutsideClientAdd \}\}/, 'the Clients search is not the shared box, or cannot add');
+  assert.match(readFileSync(join(HERE, '_components', 'clients-search.tsx'), 'utf8'), /<SearchBox\s+placeholder="Search clients"[\s\S]*add=\{mayAdd \? \{ matches, onAdd: openOutsideClientAdd \} : undefined\}/, 'the Clients search is not the shared box, or cannot add');
   assert.match(thumb, /<OutsideClientAdd\s+trigger=\{false\}/, 'the add sheet is not mounted (or draws a second ＋ Add)');
   assert.doesNotMatch(thumb, /\baction=\{\{/, 'a ＋ Add is back beside the search that adds');
   assert.match(ADD, /<ActionButton tone="brand" main icon=\{Plus\} label=\{label\}/, 'Add is not the brand main button');

@@ -192,7 +192,7 @@ test('4 · a search WITHOUT onAdd never shows ＋ — the plain magnifier, no mo
   const hosts = walk(join(WEB, 'app')).concat(walk(join(WEB, 'components')))
     .filter((f) => {
       const s = stripComments(readFileSync(f, 'utf8'));
-      return (/<ThumbRow\b/.test(s) && /\bonAdd: (writesOff|addTyped)/.test(s)) || /<SearchBox\b[\s\S]{0,400}\badd=\{\{/.test(s);
+      return (/<ThumbRow\b/.test(s) && /\bonAdd: (writesOff|addTyped)/.test(s)) || /<SearchBox\b[\s\S]{0,400}\badd=\{(?:mayAdd \? )?\{/.test(s);
     })
     .map((f) => f.slice(WEB.length + 1))
     .sort();
@@ -233,7 +233,7 @@ test('6 · every add way the buttons opened is still reachable', () => {
   assert.ok((GUESTS.match(/<TypedWays eventId=\{eventId\}/g) ?? []).length >= 2, 'the empty field or the typed results lost the other ways');
   assert.match(GUESTS, /addKind:\s*writesOff \|\| gview !== 'list' \? undefined : \(\s*<AddKindPick word="Guest" options=\{addWays\}/, 'the box adds with no “Guest ▾” — the other ways are gone');
   assert.match(GUESTS, /const addTypedOrSheet = \(v: string\) => \{\s*if \(addTyped\(v\) === NEEDS_BOTH_NAMES\) openAddGuest\(v\);/);
-  assert.match(CLIENTS_SEARCH, /add=\{\{ matches, onAdd: openOutsideClientAdd \}\}/);
+  assert.match(CLIENTS_SEARCH, /add=\{mayAdd \? \{ matches, onAdd: openOutsideClientAdd \} : undefined\}/);
   assert.match(CLIENTS_SEARCH, /onClick=\{\(\) => openOutsideClientAdd\(''\)\}>[\s\S]{0,120}Add a booking from outside/);
   assert.match(CLIENTS_PAGE, /<ClientsEmptyAdd \/>/, 'the empty Clients search offers no add');
   assert.match(CLIENTS_ADD, /window\.addEventListener\(OPEN_EVENT, onOpen\);/, 'the sheet does not hear the search');

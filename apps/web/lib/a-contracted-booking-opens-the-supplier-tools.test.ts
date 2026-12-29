@@ -34,7 +34,7 @@ test('the thread page and both lists read booked from the booking row through th
   const body = derive.slice(derive.indexOf('export async function deriveThreadStage'));
   assert.match(body, /readShopsMainLine<[^]*?if \(rowReadsBooked\(row\)/, 'deriveThreadStage no longer reads the booking row for booked');
   // It must run on the row the completion read already fetched — before the pool probe, no extra request.
-  assert.ok(body.indexOf('rowReadsBooked(') < body.indexOf("from('vendor_schedule_pool_bookings')"), 'booked moved behind a second read');
+  assert.ok(body.indexOf('rowReadsBooked(') < body.indexOf("readShopDays(supabase, 'booked'"), 'booked moved behind a second read');
   const list = read('conversation-list.ts');
   assert.match(list, /if \(rowReadsBooked\(r\)\) booked\.add\(r\.event_id\)/, "the supplier's list lost the contracted booking");
   assert.match(list, /r\.marketplace_vendor_id && rowReadsBooked\(r\)/, "the couple's list lost the contracted booking");

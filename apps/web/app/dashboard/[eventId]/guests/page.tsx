@@ -12,7 +12,7 @@ import { guestsSettingsHref, isSettingsRowKey } from '@/lib/event-settings-recor
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { eventRowOnce, openDashboardEventRow } from '@/lib/event-row-once';
-import { fetchEventViewer, isDelegateWithoutArea, viewerAreaLevel, type EventViewer } from '@/lib/event-viewer.server';
+import { fetchEventViewer, isDelegateWithoutArea, viewerLooksOnly, type EventViewer } from '@/lib/event-viewer.server';
 import { maySendInvitations } from '@/lib/host-gate';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveProfileByEvent, resolveRoleSetKeyForEvent, surfaceEnabled } from '@/lib/event-type-profile';
@@ -1051,6 +1051,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
       storeShell={storeShell}
       ticketVersion={inspectedTicketVP}
       helper={inspectedHelper}
+      viewOnly={viewerLooksOnly(viewer, 'guest_list')}
       returnTo={`/dashboard/${eventId}/guests?inspect=${inspectedGuest.guest_id}`}
       errorMessage={typeof search.error === 'string' ? guestCardErrorCopy(search.error) : null}
       inviteFlash={
@@ -1158,7 +1159,7 @@ export default async function GuestsPage({ params, searchParams }: Props) {
   // control that writes — the same seam as the phone's last copy. Only a KNOWN delegate: a couple whose
   // membership read blipped is never shown a read-only list (owner 2026-09-28 · live report 2026-10-25).
   const guestsViewOnly =
-    !viewer.isCouple && viewer.delegatePermissions !== null && viewerAreaLevel(viewer, 'guest_list') !== 'edit';
+    viewerLooksOnly(viewer, 'guest_list');
   /* 📤 NO SHARE ON A ROW (Guests redesign pick 3, owner 20 Nov 2026: "No share button on guest rows" — "Send invite" on
      the guest card, "Send N invites" in the list's summary). The list no longer carries every guest's token. */
   // ⓘ This page's help (Guide & Help drawing, screen 6) — drawn by the server, seated in the pinned row by the screen.

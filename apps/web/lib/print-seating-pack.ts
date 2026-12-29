@@ -655,7 +655,7 @@ export function layoutSeatingPack(input: SeatingPackInput): PrintDoc[] {
     title: input.coupleName,
     subtitle: [input.dateLabel, 'Seating pack'].filter(Boolean).join(' · '),
     // 🙈 Not given the guest list: the count of seated guests is not known to this printer — the line says why instead.
-    summary: `${input.units.length} ${input.units.length === 1 ? 'table' : 'tables'} · ${input.namesWithheld ? GUEST_NAMES_NOT_GIVEN : `${seated} seated ${seated === 1 ? 'guest' : 'guests'}`}`,
+    summary: `${formatCount(input.units.length)} ${input.units.length === 1 ? 'table' : 'tables'} · ${input.namesWithheld ? GUEST_NAMES_NOT_GIVEN : `${formatCount(seated)} seated ${seated === 1 ? 'guest' : 'guests'}`}`,
     sections: [
       {
         columns: [

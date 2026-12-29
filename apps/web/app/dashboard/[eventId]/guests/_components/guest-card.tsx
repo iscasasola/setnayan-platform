@@ -46,6 +46,8 @@ export type GuestCardProps = {
   ticketVersion: Promise<string | null> | null;
   /** A limited helper's grants (couple only) — null for everyone else. */
   helper: GuestHelperCard | null;
+  /** 👁 The viewer may see this guest and change nothing (`viewerLooksOnly`): the card is drawn with every control off. */
+  viewOnly?: boolean;
   returnTo: string;
   errorMessage: string | null;
   inviteFlash: { ok: boolean; msg: string } | null;
@@ -67,13 +69,14 @@ export function GuestCard({
   storeShell,
   ticketVersion,
   helper,
+  viewOnly = false,
   returnTo,
   errorMessage,
   inviteFlash,
   actions,
 }: GuestCardProps) {
   const { guest } = data;
-  const body = (
+  const card = (
     <GuestCardBody
       eventId={eventId}
       data={data}
@@ -100,6 +103,19 @@ export function GuestCard({
       inviteFlash={inviteFlash}
       actions={actions}
     />
+  );
+  // Rows still open and links still work; every box, pick and button inside is off, and the card says why once.
+  const body = viewOnly ? (
+    <>
+      <p role="status" data-guest-card-view-only="" className="px-1 text-sm text-ink/70">
+        You can view this guest but not change them.
+      </p>
+      <fieldset disabled className="m-0 min-w-0 border-0 p-0">
+        {card}
+      </fieldset>
+    </>
+  ) : (
+    card
   );
   if (frame === 'page') return body;
   const title = guestCardTitle(guest, data.plusOneOf);

@@ -21,6 +21,7 @@ import 'server-only';
  * then prints no number at all — never a 0 that is not true.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readShopDays } from '@/lib/shop-days-read';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { readCouplesWhoOpened } from '@/lib/vendor-funnel';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
@@ -120,9 +121,9 @@ function stillAhead(b: { blocked_until: string; repeat_rule?: unknown; repeat_un
 }
 
 /**
- * The schedules and what sits on them, in ONE request: `vendor_schedule_pools` with its `vendor_calendar_blocks`
- * embedded (one foreign key between the two — `vendor_calendar_blocks.pool_id`), the blocks narrowed to the two
- * the supplier writes (`manual` · `external_client`) and to the ones not yet over.
+ * The schedules and what sits on them, side by side: `vendor_schedule_pools`, and the shop's closed days as everybody on
+ * its team reads them (`readShopDays`; an Account Manager reads the day without the client's name), narrowed to the two
+ * kinds the supplier writes (`manual` · `external_client`) and to the ones not yet over.
  *
  * ⚠ A shop-wide day off (`pool_id` null) belongs to no schedule, so it is not in this read; only the first-steps
  * rail needs it, and it counts those itself (`fetchVendorFirstStepsState`).
@@ -134,38 +135,42 @@ export async function readTodaySchedules(
 ): Promise<TodaySchedules> {
   const empty: TodaySchedules = { pools: [], outside: [], notAvailableAhead: 0, complete: false };
   try {
-    const { data, error } = await supabase
-      .from('vendor_schedule_pools')
-      .select(`pool_id, pool_label, calendar_name, daily_booking_capacity, vendor_calendar_blocks(block_id, block_source, blocked_at, blocked_until, client_name, ${NOT_AVAILABLE_COLUMNS})`)
-      .eq('vendor_profile_id', vendorProfileId)
-      .eq('is_active', true)
-      .or(SCHEDULE_OR_HALL_POOLS)
-      .in('vendor_calendar_blocks.block_source', ['manual', 'external_client'])
-      // 🪤 A repeat (every Sunday …) stores only its FIRST day, so `blocked_until >= today` alone dropped every repeat
-      // that began before today (supplier batch walk, W2). The ONE rule's window: a one-off not over, or any repeat —
-      // whose own end is checked below (`stillAhead`).
-      .or(notAvailableWindowFilter(`${todayIso}T00:00:00+08:00`), { referencedTable: 'vendor_calendar_blocks' })
-      .order('created_at', { ascending: true });
+    const [pools, days] = await Promise.all([
+      supabase
+        .from('vendor_schedule_pools')
+        .select('pool_id, pool_label, calendar_name, daily_booking_capacity')
+        .eq('vendor_profile_id', vendorProfileId)
+        .eq('is_active', true)
+        .or(SCHEDULE_OR_HALL_POOLS)
+        .order('created_at', { ascending: true }),
+      readShopDays(supabase, 'closed', vendorProfileId, `block_id, pool_id, block_source, blocked_at, blocked_until, client_name, ${NOT_AVAILABLE_COLUMNS}`, (q) =>
+        q
+          .not('pool_id', 'is', null)
+          .in('block_source', ['manual', 'external_client'])
+          // 🪤 A repeat (every Sunday …) stores only its FIRST day, so `blocked_until >= today` alone dropped every repeat
+          // that began before today (supplier batch walk, W2). The ONE rule's window: a one-off not over, or any repeat —
+          // whose own end is checked below (`stillAhead`).
+          .or(notAvailableWindowFilter(`${todayIso}T00:00:00+08:00`)),
+      ),
+    ]);
+    const error = pools.error ?? days.error;
     if (error) {
       logQueryError('supplier-today: schedules', error, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
       return empty;
     }
-    const rows = (data ?? []) as Array<{
+    type Block = {
+      block_id: string;
       pool_id: string;
-      pool_label: string | null;
-      calendar_name: string | null;
-      daily_booking_capacity: number | null;
-      vendor_calendar_blocks: Array<{
-        block_id: string;
-        block_source: string;
-        blocked_at: string;
-        blocked_until: string;
-        client_name: string | null;
-        repeat_rule?: unknown;
-        repeat_until?: unknown;
-        day_part?: unknown;
-      }> | null;
-    }>;
+      block_source: string;
+      blocked_at: string;
+      blocked_until: string;
+      client_name: string | null;
+      repeat_rule?: unknown;
+      repeat_until?: unknown;
+      day_part?: unknown;
+    };
+    const blocks = (days.data ?? []) as Block[];
+    const rows = (pools.data ?? []) as Array<{ pool_id: string; pool_label: string | null; calendar_name: string | null; daily_booking_capacity: number | null }>;
     const out: TodaySchedules = { pools: [], outside: [], notAvailableAhead: 0, complete: true };
     for (const p of rows) {
       out.pools.push({
@@ -173,7 +178,7 @@ export async function readTodaySchedules(
         name: (p.calendar_name ?? p.pool_label ?? '').trim() || 'Your schedule',
         cap: typeof p.daily_booking_capacity === 'number' ? p.daily_booking_capacity : null,
       });
-      for (const b of p.vendor_calendar_blocks ?? []) {
+      for (const b of blocks.filter((x) => x.pool_id === p.pool_id)) {
         if (b.block_source === 'external_client') {
           // An outside booking that started before today and runs on is still "today".
           const first = phDate(b.blocked_at);

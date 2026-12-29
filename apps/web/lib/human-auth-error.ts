@@ -141,15 +141,15 @@ export function humanAuthError(raw: string | null | undefined): string | null {
   return isHumanReadable(s) ? s : GENERIC_SIGN_IN_ERROR;
 }
 
+/** `/login?error=` after Google, Instagram or TikTok sent somebody back who is signed out here (`lib/oauth-way-back.server.ts`). */
+export const SIGNED_OUT_ON_THE_WAY = 'signed_out_on_the_way';
+
 /**
  * Sentences OUR OWN code puts in `/login?error=` (sign-in actions, the auth
  * callbacks, the desktop helper, the account-deleted bounce). Matched EXACTLY —
  * these, and the `KNOWN` provider mappings above, are the only words a URL can
  * make the sign-in card say.
  */
-/** `/login?error=` after Google or Instagram sent somebody back who is signed out here (`lib/oauth-way-back.server.ts`). */
-export const SIGNED_OUT_ON_THE_WAY = 'signed_out_on_the_way';
-
 const OWN_LOGIN_ERRORS: ReadonlyMap<string, string> = new Map<string, string>([
   ['missing', 'Enter your email and password.'],
   [SIGNED_OUT_ON_THE_WAY, 'You’re signed out here, so nothing is connected yet. Sign in, then press Connect again.'],

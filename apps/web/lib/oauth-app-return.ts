@@ -1,7 +1,7 @@
 import { isStoreShellSignals, STORE_SHELL_CLIENT_TYPE_COOKIE } from '@/lib/store-shell';
 
 /**
- * THE WAY BACK INTO THE PHONE APP. Connect opens Google or Instagram in the phone's own browser, never in the app's
+ * THE WAY BACK INTO THE PHONE APP. Connect opens Google, Instagram or TikTok in the phone's own browser, never in the app's
  * web view, so the answer arrives where the app's sign-in is not. The start marks its single-use state when the phone
  * app asked; an answer carrying the mark outside the app is handed on to the app with `setnayan://`, which every
  * installed version takes back (`lib/app-url-path.ts`). Nothing is read, spent or stored on the way: the app opens the
@@ -13,7 +13,7 @@ const APP_MARK = '-app';
 
 type Req = { headers: { get(name: string): string | null }; cookies: { get(name: string): { value: string } | undefined } };
 
-function inThePhoneApp(req: Req): boolean {
+export function inThePhoneApp(req: Req): boolean {
   return isStoreShellSignals(req.headers.get('user-agent'), req.cookies.get(STORE_SHELL_CLIENT_TYPE_COOKIE)?.value ?? null);
 }
 

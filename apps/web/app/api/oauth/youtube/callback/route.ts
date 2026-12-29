@@ -7,6 +7,9 @@ import {
   getYoutubeOAuthConfig,
 } from '@/lib/panood-youtube';
 import { upsertPoolChannelGrant } from '@/lib/live-studio-channel-grants';
+import { requireAdmin } from '@/lib/admin/require-admin';
+import { backToTheApp, inThePhoneApp } from '@/lib/oauth-app-return';
+import { cameBackAs, hostsThisEvent, wayBackTo } from '@/lib/oauth-way-back.server';
 import { sealToken } from '@/lib/oauth-token-vault';
 
 // Iteration 0011 Panood — YouTube OAuth callback.
@@ -28,16 +31,21 @@ export const dynamic = 'force-dynamic';
 
 const STATE_TTL_MIN = 10;
 
+/** Where the answer is read: the control room in the phone app (the Live Watch page does not open there), else Live Watch. */
+function answerPage(req: NextRequest, eventId: string): URL {
+  return inThePhoneApp(req)
+    ? new URL(`/panood/control/${eventId}#connect`, req.nextUrl)
+    : new URL(`/dashboard/${eventId}/studio/panood`, req.nextUrl);
+}
+
 function redirectWithError(
-  origin: URL,
+  req: NextRequest,
   eventId: string | null,
   reason: string,
 ): NextResponse {
-  const target = eventId
-    ? new URL(`/dashboard/${eventId}/studio/panood`, origin)
-    : new URL('/dashboard', origin);
+  const target = eventId ? answerPage(req, eventId) : new URL('/dashboard', req.nextUrl);
   target.searchParams.set('youtube_error', reason);
-  return NextResponse.redirect(target);
+  return wayBackTo(target, reason);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
@@ -55,7 +63,7 @@ function redirectWithError(
 function poolRedirect(origin: URL, params: Record<string, string>): NextResponse {
   const target = new URL('/admin/live-studio-channels', origin);
   for (const [k, v] of Object.entries(params)) target.searchParams.set(k, v);
-  return NextResponse.redirect(target);
+  return wayBackTo(target, params.error ?? null);
 }
 
 async function completePoolChannelConnect(input: {
@@ -68,18 +76,23 @@ async function completePoolChannelConnect(input: {
 
   const { data: row } = await admin
     .from('live_studio_channel_oauth_state')
-    .select('state_token, channel_pool_id, created_at')
+    .select('state_token, channel_pool_id, initiated_by, created_at')
     .eq('state_token', state)
     .maybeSingle();
   if (!row) return null; // not a pool state → caller reports state_not_found
 
-  const stateRow = row as { channel_pool_id: number | null; created_at: string };
+  const stateRow = row as { channel_pool_id: number | null; initiated_by: string | null; created_at: string };
   // Single-use, deleted regardless of outcome — a replayed code must not be able
   // to re-mint a platform credential.
   await admin.from('live_studio_channel_oauth_state').delete().eq('state_token', state);
 
   const ageMin = (Date.now() - new Date(stateRow.created_at).getTime()) / 60_000;
   if (ageMin > STATE_TTL_MIN) return poolRedirect(url, { error: 'state_expired' });
+
+  // The way back asks again, before the code is used: the admin who set out, and still an admin, second step included.
+  const back = await cameBackAs(stateRow.initiated_by);
+  if (!back.ok) return poolRedirect(url, { error: back.reason });
+  await requireAdmin();
 
   const config = await getYoutubeOAuthConfig();
   if (!config.ready) return poolRedirect(url, { error: 'not_configured' });
@@ -168,6 +181,10 @@ async function completePoolChannelConnect(input: {
 }
 
 export async function GET(req: NextRequest) {
+  // Started in the phone app, answered in the phone's browser: on to the app first, with nothing read or spent here.
+  const toApp = backToTheApp(req);
+  if (toApp) return toApp;
+
   const url = req.nextUrl;
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
@@ -193,13 +210,13 @@ export async function GET(req: NextRequest) {
   // (Google Cloud and Vercel), and nothing enforces their ordering. This closes the
   // window between them.
   if (oauthError === 'org_internal') {
-    return redirectWithError(url, null, 'pool_only');
+    return redirectWithError(req, null, 'pool_only');
   }
   if (oauthError) {
-    return redirectWithError(url, null, oauthError);
+    return redirectWithError(req, null, oauthError);
   }
   if (!code || !state) {
-    return redirectWithError(url, null, 'missing_code_or_state');
+    return redirectWithError(req, null, 'missing_code_or_state');
   }
 
   const admin = createAdminClient();
@@ -223,21 +240,26 @@ export async function GET(req: NextRequest) {
     // /api/oauth/youtube/pool/start created one.
     const pool = await completePoolChannelConnect({ admin, code, state, url });
     if (pool) return pool;
-    return redirectWithError(url, null, 'state_not_found');
+    return redirectWithError(req, null, 'state_not_found');
   }
   const eventId = stateRow.event_id as string;
   const createdAt = new Date(stateRow.created_at as string).getTime();
   const ageMin = (Date.now() - createdAt) / 60_000;
   await admin.from('oauth_state').delete().eq('state_token', state);
   if (ageMin > STATE_TTL_MIN) {
-    return redirectWithError(url, eventId, 'state_expired');
+    return redirectWithError(req, eventId, 'state_expired');
   }
+
+  // The way back asks again, before the code is used: the person who set out, and still a host of this event.
+  const back = await cameBackAs(stateRow.initiated_by as string | null);
+  if (!back.ok) return redirectWithError(req, eventId, back.reason);
+  if (!(await hostsThisEvent(back.supabase, back.userId, eventId))) return redirectWithError(req, eventId, 'not_a_host');
 
   // 2. Config sanity-check (should never fail if /start succeeded, but
   //    defend against rotation between start + callback).
   const config = await getYoutubeOAuthConfig();
   if (!config.ready) {
-    return redirectWithError(url, eventId, 'not_configured');
+    return redirectWithError(req, eventId, 'not_configured');
   }
 
   // 3. Exchange code -> tokens
@@ -251,7 +273,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (e) {
     return redirectWithError(
-      url,
+      req,
       eventId,
       `exchange_failed:${(e as Error).message.slice(0, 64)}`,
     );
@@ -261,7 +283,7 @@ export async function GET(req: NextRequest) {
     // With prompt=consent forced, Google should always return one. If we
     // don't get one, surface a clear error instead of silently persisting a
     // grant that we won't be able to refresh later.
-    return redirectWithError(url, eventId, 'no_refresh_token');
+    return redirectWithError(req, eventId, 'no_refresh_token');
   }
 
   // 4. Fetch channel info (best-effort — failure here doesn't block the
@@ -302,13 +324,13 @@ export async function GET(req: NextRequest) {
 
   if (upsertError) {
     return redirectWithError(
-      url,
+      req,
       eventId,
       `persist_failed:${upsertError.message.slice(0, 64)}`,
     );
   }
 
-  const target = new URL(`/dashboard/${eventId}/studio/panood`, url);
+  const target = answerPage(req, eventId);
   target.searchParams.set('youtube_connected', '1');
   return NextResponse.redirect(target);
 }

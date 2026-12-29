@@ -9,10 +9,11 @@ const NAMES_LOOKED_AT = 60;
 
 /**
  * 👥 The events whose hosts gave no guest count: no number, no closed list, and nobody on the list but the hosts
- * themselves. A supplier reads "Not set yet" for them, never "2". WORDS ONLY: what a quote or a bill counts is
- * `resolveLivePax`, unchanged. An unread event is not in the answer (its count stays as it was said before).
+ * themselves, with how many names those are. A supplier reads "Not set yet" for them, never "2", and a new per-guest quote
+ * waits for a "Bill at least" (`pricedCounts`, `heldPax`). `resolveLivePax` is unchanged, and so is every quote already
+ * sent. An unread event is not in the answer (its count stays as it was said before).
  */
-export async function eventsWithNoCountGiven(admin: SupabaseClient, eventIds: readonly string[]): Promise<Set<string>> {
+export async function eventsWithNoCountGiven(admin: SupabaseClient, eventIds: readonly string[]): Promise<Map<string, number>> {
   const { rows, error } = await readInChunks<GivenCountRow>(eventIds, (part) =>
     admin
       .from('events')
@@ -25,5 +26,5 @@ export async function eventsWithNoCountGiven(admin: SupabaseClient, eventIds: re
       .limit(NAMES_LOOKED_AT, { referencedTable: 'guests' }),
   );
   if (error) logQueryError('lib/guest-count-given.server.ts eventsWithNoCountGiven', error, { events: eventIds.length }, 'graceful_degrade');
-  return new Set((error ? [] : rows).filter(nobodyGaveACount).map((r) => r.event_id));
+  return new Map((error ? [] : rows).filter(nobodyGaveACount).map((r) => [r.event_id, (r.guests ?? []).length]));
 }

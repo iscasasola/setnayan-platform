@@ -18,6 +18,8 @@
  * A refused read returns `{ ok: false }` and the card says "Couldn't load" — never an empty list dressed as "none yet".
  */
 import { MAIN_LINE_FACTS, mainLineOf } from '@/lib/package-part';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { mayAnswerQuotes, mayChangeThisClient, mayProposePrice } from '@/lib/quote-answer-right';
 import { createClient } from '@/lib/supabase/client';
@@ -154,7 +156,9 @@ export async function loadQuoteForCard(threadId: string): Promise<QuoteRead> {
   const paid = await readQuotePlanMoney(supabase, t.event_id, t.vendor_profile_id, row.payment_schedule);
   if (!paid) return { ok: false };
   const seed = seedScheduleFromStored(row.payment_schedule);
-  const pax = typeof t.pax_current === 'number' && t.pax_current > 0 ? t.pax_current : null;
+  // 👥 Nobody gave a number → no count to price a guest line at (the hosts' own two names are none).
+  const nobodys = (await eventsWithNoCountGiven(createAdminClient(), [t.event_id])).has(t.event_id);
+  const pax = !nobodys && typeof t.pax_current === 'number' && t.pax_current > 0 ? t.pax_current : null;
   return {
     ok: true,
     quote: {

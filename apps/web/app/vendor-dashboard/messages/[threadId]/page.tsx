@@ -1,4 +1,5 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -1434,10 +1435,12 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   */
   // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet". The quote's own
   // count (`requestedPax` · `livePax` · `paxKnown` below) is not touched by this.
-  const noCount = (await noCountRead).has(thread.event_id);
+  const hostNames = (await noCountRead).get(thread.event_id);
+  // 👥 The words and the maker read one pair: nobody's number is no number.
+  const priced = pricedCounts({ live: headerPax, atInquiry: thread.pax_at_inquiry }, hostNames);
   const guestCounts: GuestCounts = {
-    live: noCount ? null : (headerPax ?? null),
-    atInquiry: noCount ? null : (thread.pax_at_inquiry ?? null),
+    live: priced.live,
+    atInquiry: priced.atInquiry,
   };
 
   const peso = (n: number) =>
@@ -1607,9 +1610,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           shopGifts={shopGifts.basis}
           shopGiftsBuy={shopGifts.buy}
           // 👥 No guessed count: with neither, the maker says "No guest count yet" (walk 24 Nov; was `?? 100`).
-          requestedPax={thread.pax_at_inquiry ?? headerPax ?? null}
-          livePax={headerPax ?? null}
-          paxKnown={thread.pax_at_inquiry != null || headerPax != null}
+          requestedPax={priced.atInquiry ?? priced.live}
+          livePax={priced.live}
+          paxKnown={priced.atInquiry != null || priced.live != null}
           coupleName={coupleLabel}
           packages={proposalPackages.filter((p) => !bundleIds.has(p.id))}
           cards={quoteCards}

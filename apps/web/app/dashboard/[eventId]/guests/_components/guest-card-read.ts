@@ -6,6 +6,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { passCardTicketVersion } from '@/lib/pass-card.server';
 import { guestPhotoDisplayUrls } from '@/lib/uploads';
 import { accountPhotoRefsByGuest } from '@/lib/guest-account-photos';
+import { fetchEventViewer, viewerLooksOnly } from '@/lib/event-viewer.server';
 import { loadGuestHelperCard } from '@/lib/guest-helper-card.server';
 import { guestDisplayName } from '@/lib/guests';
 import { resolveProfileByEvent } from '@/lib/event-type-profile';
@@ -30,7 +31,7 @@ import type { GuestCardProps } from './guest-card';
  */
 export type GuestCardRead = Pick<
   GuestCardProps,
-  'data' | 'invitationBase' | 'photoDisplayUrl' | 'inviteSetup' | 'papic' | 'storeShell' | 'ticketVersion' | 'helper'
+  'data' | 'invitationBase' | 'photoDisplayUrl' | 'inviteSetup' | 'papic' | 'storeShell' | 'ticketVersion' | 'helper' | 'viewOnly'
 >;
 
 export async function readGuestCard(
@@ -54,7 +55,7 @@ export async function readGuestCard(
   const viewerUserId = await viewer;
   // ⚠ Refused, `invitationBase` falls to null and the card's link, NFC and copy strip drop — said in the log, never silent.
   if (eventRow.error) logQueryError('readGuestCard.eventRow', eventRow.error, { eventId }, 'graceful_degrade');
-  const [invitationBase, helper, photoDisplayUrl] = await Promise.all([
+  const [invitationBase, helper, photoDisplayUrl, viewOnly] = await Promise.all([
     fetchInvitationBase(eventId, (eventRow.data as { slug?: string | null } | null)?.slug ?? null),
     data.canManageAccess && viewerUserId
       ? loadGuestHelperCard({ eventId, guestId, viewerUserId, displayName: guestDisplayName(guest) })
@@ -69,6 +70,10 @@ export async function readGuestCard(
       if (!accountRef) return null;
       return (await guestPhotoDisplayUrls([{ photo_url: accountRef }], null))[accountRef] ?? null;
     })(),
+    // 👁 Only somebody who is not the couple is asked about; a read that did not come leaves the card as it was.
+    data.canManageAccess || !viewerUserId
+      ? Promise.resolve(false)
+      : fetchEventViewer(supabase, eventId, viewerUserId).then((v) => viewerLooksOnly(v, 'guest_list')).catch(() => false),
   ]);
   return {
     data,
@@ -80,5 +85,6 @@ export async function readGuestCard(
     // 🎟 The ticket at its versioned, year-long cached address (streamed — the card never waits).
     ticketVersion: passCardTicketVersion(createAdminClient(), guestId).catch(() => null),
     helper,
+    viewOnly,
   };
 }

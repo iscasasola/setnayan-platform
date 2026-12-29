@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchThreadById } from './chat';
+import { routes } from './routes';
 import { mayChangeClient } from './vendor-role';
 import { refuseLimitedHelper } from './host-gate';
 import { sendChatMessageCore } from './chat-send';
@@ -388,7 +389,7 @@ async function notifyCoupleOfInquiryOutcome(args: {
           ? `Why: “${args.reason}” — browse similar suppliers to keep your options open.`
           : 'Browse similar suppliers to keep your options open.',
       // The chat, on a no as well: it holds "See similar suppliers" for the service they asked about.
-      relatedUrl: `/dashboard/${args.eventId}/messages/${args.threadId}`,
+      relatedUrl: routes.dashboard.messages.detail(args.eventId, args.threadId),
     });
   }
 }

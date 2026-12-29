@@ -58,7 +58,7 @@ import { TIERS } from '@/lib/badge-tiers';
 import { BRAND_OG_IMAGES, BRAND_TWITTER_IMAGES } from '@/lib/brand-og';
 import { bookingFeeCapAmount } from '@/lib/booking-fee';
 import { getLiveBookingFeeSchedule } from '@/lib/booking-fee-settings.server';
-import { FEE_FREE_CHIP, FEE_SCOPE, SUPPLIER_FREE_BOOKING_LINE } from '@/lib/booking-fee-who-words';
+import { FEE_FREE_CHIP, FEE_FREE_VERIFIED_ONLY, FEE_SCOPE, SUPPLIER_FREE_BOOKING_LINE } from '@/lib/booking-fee-who-words';
 import { COORDINATOR_AREAS, areaChoices } from '@/lib/delegate-areas';
 import { INVITE_INFO } from '@/lib/supplier-invite';
 import { TIER_PRICE_PHP } from '@/lib/vendor-tier-caps';
@@ -389,7 +389,7 @@ export default async function ForCoordinatorsPage() {
                   <b>Booked · one-use.</b> You fill in the deal once. One code, for that client only. They scan, and
                   their event is made with you booked on it.
                 </p>
-                <p>{SUPPLIER_FREE_BOOKING_LINE}</p>
+                <p>{SUPPLIER_FREE_BOOKING_LINE} {FEE_FREE_VERIFIED_ONLY}</p>
               </>
             }
           />
@@ -399,7 +399,7 @@ export default async function ForCoordinatorsPage() {
               { term: 'Their event', line: 'Made on the scan, with you booked on it.' },
             ]}
           />
-          <p className="fc-say">{FEE_FREE_CHIP}.</p>
+          <p className="fc-say">{FEE_FREE_CHIP}. {FEE_FREE_VERIFIED_ONLY}</p>
         </section>
 
         {/* ── YOUR SHOP — one short part; the full pitch is For Suppliers ── */}
@@ -424,7 +424,7 @@ export default async function ForCoordinatorsPage() {
                     {bookingFeeCapAmount(fee)}: never more, however big the booking.
                   </p>
                 ) : null}
-                <p>{SUPPLIER_FREE_BOOKING_LINE}</p>
+                <p>{SUPPLIER_FREE_BOOKING_LINE} {FEE_FREE_VERIFIED_ONLY}</p>
                 <p>
                   <b>
                     {planName('free')} · {pesoWords(TIER_PRICE_PHP.free.monthly)}.

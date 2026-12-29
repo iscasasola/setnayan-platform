@@ -17,8 +17,11 @@
 /** The free booking, on every public page and in the app. */
 export const SUPPLIER_FREE_BOOKING_LINE = 'Bring your own client and they book you free, every time.';
 
+/** Who the free booking is for. A public page that promises the free booking to a supplier says this right after it. */
+export const FEE_FREE_VERIFIED_ONLY = 'Verified shops only.';
+
 /** The full rule, to a supplier (second person): the line above, then the verified-only fact (99b6ab50). */
-export const FEE_FREE_RULE = `${SUPPLIER_FREE_BOOKING_LINE} Verified shops only.`;
+export const FEE_FREE_RULE = `${SUPPLIER_FREE_BOOKING_LINE} ${FEE_FREE_VERIFIED_ONLY}`;
 
 /** The same rule in Tagalog, for the Tagalog feature pages. */
 export const FEE_FREE_RULE_TL =
@@ -42,7 +45,7 @@ export const FEE_SCOPE = 'unless you bring the client';
 export const FEE_SCOPE_THIRD = 'unless the supplier brings the client';
 
 /** The /for-suppliers fee part's rule line (the 23 Nov redesign's place, the 9 Dec rule's words). */
-export const FEE_OWN_CLIENT_LINE = 'Free for the clients you bring. Verified shops only.';
+export const FEE_OWN_CLIENT_LINE = `Free for the clients you bring. ${FEE_FREE_VERIFIED_ONLY}`;
 
 /** The short chip. */
 export const FEE_FREE_CHIP = 'Bring your own client and your booking is free';

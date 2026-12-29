@@ -7,7 +7,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PLAN_LINK_COOKIE, PLAN_LINK_WORDS } from '@/lib/pending-plan';
 import { planInWords, readPlanLink } from '@/lib/pending-plan.server';
-import { signUp } from './actions';
+import { answerPlanLink } from './plan-answer';
 
 /**
  * `/signup?plan=open` — the emailed link of a plan made before its account. It names the plan, says what a Yes does,
@@ -52,7 +52,7 @@ export async function PlanLinkCard({ answer }: { answer: string | null }) {
                 {PLAN_LINK_WORDS.becomes} {link.pending.email}. {here?.id === link.user.id ? '' : PLAN_LINK_WORDS.elsewhere}
               </p>
               {(['yes', 'no'] as const).map((a) => (
-                <form key={a} action={signUp} className="hr-si-form">
+                <form key={a} action={answerPlanLink} className="hr-si-form">
                   <input type="hidden" name="plan_answer" value={a} />
                   <SubmitButton className={actionButtonClass('brand', { main: a === 'yes', quiet: a === 'no', extra: 'w-full justify-center' })} overlay={false} pendingLabel="One moment…">
                     {PLAN_LINK_WORDS[a]}

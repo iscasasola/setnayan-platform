@@ -16,9 +16,7 @@ import { applyReferralAtSignup } from '@/lib/referral-signup.server';
 import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
 import { verifyTurnstileToken } from '@/lib/turnstile-verify';
 import { enforceRateLimit } from '@/lib/with-rate-limit';
-import { PLAN_LINK_COOKIE } from '@/lib/pending-plan';
-import { revokeAllSessions } from '@/lib/force-logout';
-import { askPlanEmail, confirmPlanLink, planInWords, refusePlanLink } from '@/lib/pending-plan.server';
+import { askPlanEmail } from '@/lib/pending-plan.server';
 import { isPasswordLeaked } from '@/lib/leaked-password';
 import { saveOnceMore } from '@/lib/save-once-more';
 import { TERMS_FIELD, TERMS_VERSION, hasAgreedToTerms } from '@/lib/terms-agreement';
@@ -69,32 +67,6 @@ function downgradeSupabaseCookiesToSessionOnly(
   }
 }
 
-/** "Yes, it's mine" / "This isn't mine" on `/signup?plan=open`. Opening the link did nothing; this press does. */
-async function answerPlanLink(yes: boolean): Promise<never> {
-  const jar = await cookies();
-  const token = jar.get(PLAN_LINK_COOKIE)?.value;
-  const admin = createAdminClient();
-  const back = (state: string) => {
-    // Kept only for a press that failed and can be made again.
-    if (state !== 'failed') jar.set(PLAN_LINK_COOKIE, '', { path: '/signup', maxAge: 0 });
-    return redirect(`/signup?plan=open&answer=${state}`);
-  };
-  if (!yes) {
-    await refusePlanLink(admin, token);
-    return back('refused');
-  }
-  const done = await confirmPlanLink(admin, await createClient(), token, revokeAllSessions);
-  if (done.state !== 'saved') return back(done.state);
-  jar.set(PLAN_LINK_COOKIE, '', { path: '/signup', maxAge: 0 });
-  if (done.pending.refc) await applyReferralAtSignup(done.pending.refc, done.user.id);
-  recordFirstRunStepAfter(done.user, { step: 'signed_up' });
-  await reportToMeta('account_made', { userId: done.user.id, email: done.pending.email });
-  if (!done.signedIn) return redirect(`/login?link=expired&next=${encodeURIComponent(done.pending.next)}`);
-  const plan = await planInWords(admin, done.user.id);
-  // The password now, on the page every email-link account sets it on ("Skip for now" stays); then the plan.
-  return redirect(`/join/${plan?.eventId ?? 'plan'}/set-password?next=${encodeURIComponent(done.pending.next)}`);
-}
-
 export async function signUp(formData: FormData) {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
@@ -135,10 +107,6 @@ export async function signUp(formData: FormData) {
   const firstName = String(formData.get('first_name') ?? '').trim();
   const lastName = String(formData.get('last_name') ?? '').trim();
   const displayName = [firstName, lastName].filter(Boolean).join(' ').slice(0, 200) || null;
-
-  // 📝 The emailed link of a plan made before its account, answered on this same page (lib/pending-plan.server.ts).
-  const planAnswer = formData.get('plan_answer');
-  if (planAnswer) return answerPlanLink(planAnswer === 'yes');
 
   const supabase = await createClient();
   const existingUser = anonOnboardingEnabled() ? (await supabase.auth.getUser()).data.user : null;

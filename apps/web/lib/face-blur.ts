@@ -9,7 +9,8 @@
 //
 // Architecture (mirrors lib/nsfw-screen.ts — the shipped self-hosted pattern):
 //   * Detector: MediaPipe full-range face detector (tfjs graph model) on
-//     @tensorflow/tfjs with the pure-JS CPU backend. NOT @tensorflow/tfjs-node
+//     @tensorflow/tfjs, on the engine lib/tf-server-engine.ts picks (WASM, else
+//     pure JS). NOT @tensorflow/tfjs-node
 //     (native bindings break on Vercel serverless).
 //   * Model files SELF-HOSTED: committed under apps/web/models/face-detection/
 //     (~1.2 MB), read with node:fs via a custom tf.io.IOHandler, traced into
@@ -48,6 +49,7 @@
 
 import type { Tensor3D } from '@tensorflow/tfjs';
 import type { MediaPipeFaceDetectorTfjs } from '@tensorflow-models/face-detection/dist/tfjs/detector';
+import { tfOnServerEngine } from '@/lib/tf-server-engine';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Pure geometry — exported for the test suite.
@@ -130,15 +132,12 @@ let detectorPromise: Promise<MediaPipeFaceDetectorTfjs> | null = null;
 async function loadDetector(): Promise<MediaPipeFaceDetectorTfjs> {
   if (detectorPromise) return detectorPromise;
   detectorPromise = (async () => {
-    const [tf, faceDetection, fs, path] = await Promise.all([
-      import('@tensorflow/tfjs'),
+    const [, faceDetection, fs, path] = await Promise.all([
+      tfOnServerEngine(),
       import('@tensorflow-models/face-detection'),
       import('node:fs/promises'),
       import('node:path'),
     ]);
-    await tf.setBackend('cpu');
-    await tf.ready();
-
     const dir = path.join(process.cwd(), 'models', 'face-detection');
     const ioHandler: import('@tensorflow/tfjs').io.IOHandler = {
       load: async () => {
@@ -209,7 +208,8 @@ export async function detectFacesTiled(
   width: number,
   height: number,
 ): Promise<FaceBox[]> {
-  const [tf, detector] = await Promise.all([import('@tensorflow/tfjs'), loadDetector()]);
+  const detector = await loadDetector();
+  const { tf } = await tfOnServerEngine();
   const found: FaceBox[] = [];
   for (const rect of tileRects(width, height)) {
     // Crop out of the full raw buffer row-by-row (no second decode).

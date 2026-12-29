@@ -368,9 +368,13 @@ test('one whole event, both sides', async ({ browser }) => {
   // "Now" is a part somebody started: the supplier's clock and the couple's Schedule say the same thing.
   const clock = () => supplier.locator('[data-floor-clock]:visible').first();
   await walk.step(LIVE, 'Before the ceremony is started, the supplier’s clock does not say "Now"', () => supplier, async (check) => {
-    await expect(clock()).toContainText('Whole event ceremony', LONG);
-    // Which of the two depends on the hour this runs: the ceremony is at 3 PM.
-    await expect(clock()).toHaveText(/^\s*(Due to start|in \d)/);
+    // The ceremony was due half an hour ago, whatever the hour this runs (the schedule stores Manila's wall clock).
+    lookUp(`UPDATE public.event_schedule_blocks
+               SET start_at = date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' - interval '30 minutes',
+                   end_at = date_trunc('minute', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'UTC' + interval '30 minutes'
+             WHERE event_id = '${E.eventId}' AND label = 'Whole event ceremony'`);
+    await open(supplier, `/vendor-dashboard/on-the-day/live/${E.eventId}`);
+    await expect(clock()).toHaveText(/^\s*Due to start\s*Whole event ceremony/, LONG);
     check(`it says "${(await clock().innerText()).replace(/\s+/g, ' ').trim()}"`);
   });
   await walk.step(LIVE, 'The couple starts the ceremony', () => couple, async (check) => {

@@ -1518,6 +1518,11 @@ jobs:
       - name: Check Vercel route count
         run: node apps/web/scripts/check-vercel-route-count.mjs
 
+      # 📦 Vercel refuses a deploy whose function lists a file beneath a symlink it also lists ("files in symlinked
+      # directories", 2026-12-29: every check green, production undeployable). apps/web/scripts/check-traced-symlinks.mjs.
+      - name: Check no traced file sits beneath a traced symlink
+        run: node apps/web/scripts/check-traced-symlinks.mjs apps/web/.next
+
       # ── bundle size check (REQUIRED, reported by name) ─────────────────────
       # Hard ceiling: 202.3KB gzipped on the shared client JS every app-router
       # page downloads. CLAUDE.md 2026-05-22 KPI lock — without this guard, a

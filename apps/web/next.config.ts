@@ -421,9 +421,10 @@ const nextConfig: NextConfig = {
       // tfjs's WASM backend, which reads its .wasm from `__dirname + name` —
       // a path nft cannot see statically. Without these the backend falls back
       // to CPU (slower, same answers); with them it runs ~5x faster.
-      './node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm',
-      // …and the same files at pnpm's real path, which is what `__dirname`
-      // resolves to at runtime (the path above is a symlink into it).
+      // Named at pnpm's REAL path, which is what `__dirname` resolves to at runtime.
+      // ⛔ Never through `./node_modules/@tensorflow/…`: that folder is a symlink, and nft lists the symlink itself. A
+      // package with a symlink AND files beneath it is refused at deploy ("files in symlinked directories", 2026-12-29).
+      // 🛡 scripts/check-traced-symlinks.mjs, after every build.
       '../../node_modules/.pnpm/@tensorflow+tfjs-backend-wasm@*/node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm',
       './assets/cipher-fonts/*.ttf',
       './lib/social/fonts/*.ttf',

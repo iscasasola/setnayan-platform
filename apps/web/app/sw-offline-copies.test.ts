@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+import { StoredResponse } from '@/lib/stored-response.test-helper';
 import { stripComments } from '@/lib/strip-comments';
 
 import {
@@ -88,7 +89,7 @@ const keyOf = (k: Keyish) => (typeof k === 'string' ? new URL(k, ORIGIN).href : 
 
 function boot(o: { ua?: string; host?: string } = {}) {
   const origin = o.host ?? ORIGIN;
-  const stores = new Map<string, Map<string, Response>>();
+  const stores = new Map<string, Map<string, StoredResponse>>();
   const open = (name: string) => {
     let s = stores.get(name);
     if (!s) stores.set(name, (s = new Map()));
@@ -96,11 +97,11 @@ function boot(o: { ua?: string; host?: string } = {}) {
       match: async (k: Keyish) => s!.get(new URL(keyOf(k), origin).href)?.clone(),
       put: async (k: Keyish, res: Response) => {
         if (server.full && (server.full === 'all' || name.startsWith('setnayan-static-immutable'))) throw new DOMException('no room', 'QuotaExceededError');
-        s!.set(new URL(keyOf(k), origin).href, new Response(await res.arrayBuffer(), { status: res.status, headers: res.headers }));
+        s!.set(new URL(keyOf(k), origin).href, new StoredResponse(await res.arrayBuffer(), { status: res.status, headers: res.headers }));
       },
       delete: async (k: Keyish) => s!.delete(new URL(keyOf(k), origin).href),
       addAll: async (urls: string[]) => {
-        for (const u of urls) s!.set(new URL(u, origin).href, new Response(`shell ${u}`, { headers: { 'Content-Type': 'text/html' } }));
+        for (const u of urls) s!.set(new URL(u, origin).href, new StoredResponse(`shell ${u}`, { headers: { 'Content-Type': 'text/html' } }));
       },
       keys: async () => [...s!.keys()].map((u) => new Request(u)),
     };
@@ -1305,7 +1306,7 @@ test('🧩 a copy from before this rule, or from an older build, is saved again 
   // The copy already names its build here (this worker recorded it), so take that away, as an older worker left it.
   const reg = await w.registry();
   delete reg.events[SLUG].builds;
-  w.stores.get(OFFLINE_COPIES_CACHE)!.set(`${ORIGIN}${OFFLINE_REGISTRY_PATH}`, new Response(JSON.stringify(reg)));
+  w.stores.get(OFFLINE_COPIES_CACHE)!.set(`${ORIGIN}${OFFLINE_REGISTRY_PATH}`, new StoredResponse(JSON.stringify(reg)));
   w.restart();
   const healed = await again('B1');
   assert.equal(healed.r.ok, true);

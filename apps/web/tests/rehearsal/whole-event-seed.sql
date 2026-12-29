@@ -97,6 +97,10 @@ BEGIN
     FROM public.events e,
          (VALUES (1, 'Whole event ceremony', time '15:00'), (2, 'Whole event dinner', time '18:00'), (3, 'Whole event send-off', time '21:00')) AS x(n, label, at)
    WHERE e.event_id = v_event;
+  -- One chapter with no time yet, there all day: it is never what starts next, and never what runs late.
+  INSERT INTO public.event_schedule_blocks (event_id, label, block_type, start_at, time_tba, is_public, sort_order)
+  SELECT v_event, 'Whole event surprise', 'custom', e.event_date::timestamp AT TIME ZONE 'UTC', true, false, 4
+    FROM public.events e WHERE e.event_id = v_event;
 
   -- 4 · THE TWO SHOPS: published, verified, one live card, a schedule, a way to be paid, gifts in stock (every booking
   -- needs one: Agree refuses without).

@@ -74,6 +74,7 @@ import { parseNoteFlash } from './_components/note-flash';
 import { PreparationAgendaView, preparationLegendWords } from './_components/preparation-agenda';
 import { RunOfShowHeader } from './_components/schedule-lazy';
 import type { RunOfShowBlock } from '@/lib/run-of-show';
+import { blocksWithAClock } from '@/lib/supplier-schedule';
 // Coordinator P2 — filtered run-of-show. Gated by the Data Privacy board
 // control 'coordinator_run_of_show', NOT by an env var. This comment claimed
 // NEXT_PUBLIC_SCHEDULE_ROS_P2_ENABLED was the gate; nothing reads it. The
@@ -509,7 +510,8 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
 
   // Run-of-show header rows (now/next/±N) off the shared run-state. Top-level
   // blocks only — the header tracks the headline timeline, not sub-parts.
-  const runOfShowBlocks: RunOfShowBlock[] = scheduleBlocks
+  // ⏰ And only chapters with a clock: a chapter with no time yet is never "Up next · 12:00 AM" (its 00:00 is only its day).
+  const runOfShowBlocks: RunOfShowBlock[] = blocksWithAClock(scheduleBlocks)
     .filter((b) => b.parent_block_id === null)
     .map((b) => ({
       block_id: b.block_id,

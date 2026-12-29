@@ -357,3 +357,15 @@ test('every caller of fetchScheduleBlocks reads time_tba, or says why it need no
   const stale = Object.keys(FETCH_ALLOWED).filter((f) => !callers.some((c) => c.file === f && !knows.test(c.src)));
   assert.deepEqual(stale, [], `remove these FETCH_ALLOWED lines — the caller is gone or now reads the flag: ${stale.join(', ')}`);
 });
+
+/* ── 4. reading the flag is not using it ─────────────────────────────────────────────────────────────────────────────
+   The host's Schedule page read `time_tba` and still handed every chapter to the live header, so on the day it said
+   "Up next · 12:00 AM" and its button started the untimed chapter in place of the ceremony (whole-event walk, 30 Dec
+   2026). "Running late" counted from it the same way, and its button stayed grey. */
+test('the host\'s live header and "Running late" are built from chapters that have a clock', () => {
+  const page = fs.readFileSync(path.join(WEB, 'app/dashboard/[eventId]/schedule/page.tsx'), 'utf8');
+  assert.match(page, /const runOfShowBlocks: RunOfShowBlock\[\] = blocksWithAClock\(scheduleBlocks\)/);
+  const sheets = fs.readFileSync(path.join(WEB, 'app/dashboard/[eventId]/schedule/_components/day-sheets.tsx'), 'utf8');
+  const shift = sheets.slice(sheets.indexOf('function ShiftSheet'));
+  assert.match(shift.slice(0, shift.indexOf('const [from, setFrom]')), /m\.time_tba !== true/);
+});

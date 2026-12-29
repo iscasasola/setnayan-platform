@@ -473,6 +473,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(row).toBeVisible(LONG);
     check('it is on the couple’s day too');
     await row.click();
+    await couple.locator('[data-chapter-edit]:visible').first().click();
     await couple.locator('[data-testid="chapter-delete"]:visible').first().click();
     await couple.locator('[data-testid="chapter-delete-continue"]:visible').first().click();
     await expect.poll(chapters, LONG).toBe('0');
@@ -496,16 +497,22 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(seat, 'the change is saved').toBeEnabled(LONG);
   };
   const theGuest = () => coordinator.locator(`[data-guest-row][data-guest-id="${E.guest.id}"]`);
-  await walk.step(ACCESS, 'The couple turns the coordinator’s access off, and the guest list closes', () => coordinator, async (check) => {
+  await walk.step(ACCESS, 'The couple turns the coordinator’s access off', () => couple, async (check) => {
     await flip('false');
+    check('the switch reads Off, and is saved');
+  });
+  await walk.step(ACCESS, 'The guest list closes on the coordinator’s phone', () => coordinator, async (check) => {
     await open(coordinator, `${event}/guests`);
     await expect(coordinator.locator('main:visible, [role="main"]:visible').first()).toBeVisible(LONG);
     await expect(theGuest()).toHaveCount(0);
     expect(await coordinator.content(), 'no guest’s name reaches their phone').not.toContain(E.guest.fullName);
     check('no guest is shown, and no name is sent');
-  });
-  await walk.step(ACCESS, 'Turned on again, the guest list opens again', () => coordinator, async (check) => {
+  }, [ACCESS]);
+  await walk.step(ACCESS, 'The couple turns it on again', () => couple, async (check) => {
     await flip('true');
+    check('the switch reads On, and is saved');
+  }, [ACCESS]);
+  await walk.step(ACCESS, 'The guest list opens again', () => coordinator, async (check) => {
     await open(coordinator, `${event}/guests`);
     await expect(theGuest().filter({ visible: true }).first()).toBeVisible(LONG);
     check('the guest list is back');

@@ -82,7 +82,7 @@ test('9 · the one late part of the supplier layout has its own boundary, so a p
 test('10 · a new inquiry has one answer bar: the card with the three answers, or the band when the card was not read', () => {
   const thread = code('app/vendor-dashboard/messages/[threadId]/page.tsx');
   const band = thread.slice(thread.indexOf('New inquiry.'), thread.indexOf('label="Talk to them"'));
-  assert.match(band, /\{askLines \? null : \(\s*<div className="flex flex-wrap gap-2">/);
+  assert.match(band, /\{askLines \|\| !mayAnswer \? null : \(\s*<div className="flex flex-wrap gap-2">/);
 });
 
 test('11 · "Show clients from this day" moves the list: the month says it is leaving before it closes', () => {

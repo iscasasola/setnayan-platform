@@ -2238,16 +2238,22 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           <EventLinesBody lines={askLines} />
           {/* 💬 Inside the picked client (owner 11 Nov, "Accepted it and still did not show the chatbox") Ask and Accept stay
               IN its Chat page — never out to another screen; full screen, Accept starts the quote in this chat as shipped. */}
-          <InquiryAnswers
-            threadId={threadId}
-            returnTo={supplierThreadPageHref(threadId)}
-            pinned
-            {...(embedded
-              ? { chatHref: `/vendor-dashboard/clients/${thread.event_id}?tab=chat` }
-              : { acceptTo: `${supplierThreadPageHref(threadId)}?compose=quote` })}
-            acceptInquiry={acceptInquiry}
-            declineInquiry={declineInquiry}
-          />
+          {mayAnswer ? (
+            <InquiryAnswers
+              threadId={threadId}
+              returnTo={supplierThreadPageHref(threadId)}
+              pinned
+              {...(embedded
+                ? { chatHref: `/vendor-dashboard/clients/${thread.event_id}?tab=chat` }
+                : { acceptTo: `${supplierThreadPageHref(threadId)}?compose=quote` })}
+              acceptInquiry={acceptInquiry}
+              declineInquiry={declineInquiry}
+            />
+          ) : (
+            <p className="border-t border-ink/10 pt-3 text-sm text-ink" data-inquiry-who="">
+              {CLIENT_IS_NOT_YOURS}
+            </p>
+          )}
         </section>
       ) : null}
       {showDayPrep ? (
@@ -2440,7 +2446,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           {/* TALK TO THEM (prototype `inquiry`: "New inquiry · Say yes to talk — nothing is booked yet"). The
               shipped accept-to-reply, in plain words: it opens the conversation, it books nothing. */}
           <p className="text-sm text-ink">
-            <span className="font-semibold">New inquiry.</span> Say yes to talk — nothing is booked yet.
+            <span className="font-semibold">New inquiry.</span>{' '}
+            {mayAnswer ? 'Say yes to talk — nothing is booked yet.' : askLines ? 'Nothing is booked yet.' : CLIENT_IS_NOT_YOURS}
           </p>
           {/* The facts a supplier decides on. These came from the gated
               get_pending_inquiry_basics RPC, which returned four deliberately
@@ -2550,7 +2557,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             </p>
           ) : null}
           <PipelinePressureLine pressure={pipelinePressure} />
-          {askLines ? null : (
+          {askLines || !mayAnswer ? null : (
           <div className="flex flex-wrap gap-2">
             <NotThroughForm action={acceptInquiry}>
               <input type="hidden" name="thread_id" value={threadId} />

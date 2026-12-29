@@ -1433,15 +1433,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     card below exists because of it. The accept card used to render a bare
     "150 pax" beside a header saying 170.
   */
-  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet". The quote's own
-  // count (`requestedPax` · `livePax` · `paxKnown` below) is not touched by this.
+  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet", and the quote opens
+  // with no count and waits for a "Bill at least" (`pricedCounts`; the send holds the same line).
   const hostNames = (await noCountRead).get(thread.event_id);
-  // 👥 The words and the maker read one pair: nobody's number is no number.
-  const priced = pricedCounts({ live: headerPax, atInquiry: thread.pax_at_inquiry }, hostNames);
-  const guestCounts: GuestCounts = {
-    live: priced.live,
-    atInquiry: priced.atInquiry,
-  };
+  const guestCounts: GuestCounts = pricedCounts({ live: headerPax, atInquiry: thread.pax_at_inquiry }, hostNames);
 
   const peso = (n: number) =>
     `₱${Math.abs(Math.round(n)).toLocaleString('en-PH')}`;
@@ -1610,9 +1605,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           shopGifts={shopGifts.basis}
           shopGiftsBuy={shopGifts.buy}
           // 👥 No guessed count: with neither, the maker says "No guest count yet" (walk 24 Nov; was `?? 100`).
-          requestedPax={priced.atInquiry ?? priced.live}
-          livePax={priced.live}
-          paxKnown={priced.atInquiry != null || priced.live != null}
+          requestedPax={guestCounts.atInquiry ?? guestCounts.live}
+          livePax={guestCounts.live}
+          paxKnown={guestCounts.atInquiry != null || guestCounts.live != null}
           coupleName={coupleLabel}
           packages={proposalPackages.filter((p) => !bundleIds.has(p.id))}
           cards={quoteCards}

@@ -45,7 +45,7 @@ test('every place a supplier reads the count asks first', () => {
     ['lib/vendor-overview.ts', /paxAtInquiry: askedCountOf\(t\.pax_at_inquiry, noCount\.get\(t\.event_id\)\)/],
     ['app/api/v1/vendor/leads/route.ts', /pricedCounts\(\{ live: r\.pax_current, atInquiry: r\.pax_at_inquiry \}, noCount\.get\(r\.event_id\)\)/],
     ['app/vendor-dashboard/clients/[eventId]/page.tsx', /pricedCounts\(\{ live: thread\?\.pax_current, atInquiry: thread\?\.pax_at_inquiry \}, hostNames\)/],
-    ['app/vendor-dashboard/messages/[threadId]/page.tsx', /live: priced\.live,\s*atInquiry: priced\.atInquiry,/],
+    ['app/vendor-dashboard/messages/[threadId]/page.tsx', /guestCounts: GuestCounts = pricedCounts\(\{ live: headerPax, atInquiry: thread\.pax_at_inquiry \}, hostNames\)/],
     ['app/_components/chat/cards/card-calls.ts', /const pax = !nobodys && /],
     ['app/_components/cake-maker/cake-actions.ts', /eventsWithNoCountGiven\(createAdminClient\(\), \[t\.event_id\]\)/],
   ] as const) assert.match(src(rel), says, rel);
@@ -59,7 +59,7 @@ test('no number: the maker gets none, and the send holds the sender to it', () =
   assert.equal(needsGuestCount(PLATE, heldPax(null, null, 2)!.billed), true, 'a request that says no count at all is held too');
   assert.equal(needsGuestCount(PLATE, heldPax({ live: 2, min: 50, billed: 50 }, 2, 2)!.billed), false, 'the supplier’s own minimum is a count');
   const chat = src('app/vendor-dashboard/messages/[threadId]/page.tsx');
-  assert.match(chat, /requestedPax=\{priced\.atInquiry \?\? priced\.live\}\s*livePax=\{priced\.live\}\s*paxKnown=\{priced\.atInquiry != null \|\| priced\.live != null\}/);
+  assert.match(chat, /requestedPax=\{guestCounts\.atInquiry \?\? guestCounts\.live\}\s*livePax=\{guestCounts\.live\}\s*paxKnown=\{guestCounts\.atInquiry != null \|\| guestCounts\.live != null\}/);
   const send = src('lib/proposal-send.ts');
   assert.match(send, /heldPax\(input\.pax, thread\.pax_at_inquiry \?\? null, hostNames\)/);
   assert.match(send, /\.\.\.quotePaxSnapshot\(paxSent\)/);

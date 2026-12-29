@@ -396,13 +396,13 @@ export function doneTodayRows(done: DoneTodayCounts | null, gotIt: number): Done
   const many = (n: number, one: string, more: string) => (n === 1 ? one : `${formatCount(n)} ${more}`);
   if (done) {
     if (done.replies) rows.push({ key: 'done-replies', label: 'Reply to a review', line: many(done.replies, 'Reply posted', 'replies posted') });
-    if (done.payments) rows.push({ key: 'done-payments', label: 'Confirm a payment', line: many(done.payments, 'You answered', 'payments answered') });
-    if (done.dates) rows.push({ key: 'done-dates', label: 'Date change request', line: many(done.dates, 'You answered', 'date changes answered') });
-    if (done.delivered) rows.push({ key: 'done-delivered', label: 'Mark it done', line: many(done.delivered, 'You delivered', 'events delivered') });
-    if (done.bookings) rows.push({ key: 'done-bookings', label: 'Agree to this booking', line: many(done.bookings, 'You answered', 'booking asks answered') });
-    if (done.inquiries) rows.push({ key: 'done-inquiries', label: 'Answer an inquiry', line: many(done.inquiries, 'You answered', 'inquiries answered') });
-    if (done.meetings) rows.push({ key: 'done-meetings', label: 'Meeting time', line: many(done.meetings, 'You answered', 'meeting times answered') });
-    if (done.cancels) rows.push({ key: 'done-cancels', label: 'Cancel request', line: many(done.cancels, 'You answered', 'cancel requests answered') });
+    if (done.payments) rows.push({ key: 'done-payments', label: 'Confirm a payment', line: many(done.payments, 'Answered', 'payments answered') });
+    if (done.dates) rows.push({ key: 'done-dates', label: 'Date change request', line: many(done.dates, 'Answered', 'date changes answered') });
+    if (done.delivered) rows.push({ key: 'done-delivered', label: 'Mark it done', line: many(done.delivered, 'Delivered', 'events delivered') });
+    if (done.bookings) rows.push({ key: 'done-bookings', label: 'Agree to this booking', line: many(done.bookings, 'Answered', 'booking asks answered') });
+    if (done.inquiries) rows.push({ key: 'done-inquiries', label: 'Answer an inquiry', line: many(done.inquiries, 'Answered', 'inquiries answered') });
+    if (done.meetings) rows.push({ key: 'done-meetings', label: 'Meeting time', line: many(done.meetings, 'Answered', 'meeting times answered') });
+    if (done.cancels) rows.push({ key: 'done-cancels', label: 'Cancel request', line: many(done.cancels, 'Answered', 'cancel requests answered') });
   }
   if (gotIt) rows.push({ key: 'done-gotit', label: 'Ask lapsed', line: many(gotIt, 'Got it', 'cleared') });
   return rows;
@@ -677,6 +677,11 @@ export const TODAY_DESK_KINDS: ReadonlySet<WhatsNewCard['kind']> = new Set<Whats
 export function isTodayNeed(need: Pick<TodayNeed, 'key'>, cardKind: WhatsNewCard['kind'] | null): boolean {
   if (need.key === 'unread') return true;
   return cardKind !== null && TODAY_DESK_KINDS.has(cardKind);
+}
+
+/** Today's one door to the new inquiries in Clients ("1 new ask waits in Clients"). */
+export function newAsksLine(n: number): string {
+  return n === 1 ? '1 new ask waits in Clients' : `${formatCount(n)} new asks wait in Clients`;
 }
 
 /** Only the event that is TODAY is a row ("… is today · open the Hub"); tomorrow and the week live in Clients. */

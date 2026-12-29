@@ -1146,8 +1146,8 @@ export function LockBody({
         </NotThroughForm>
         <div className="mb-2 mt-2 text-[13px] text-ink/70">
           <InfoTip label="What this does" align="start">
-            Their record of paying is cleared so they can send it again with the right receipt. It does not cancel the
-            booking, and nothing about your date changes.
+            Their record stays, marked as not received, and they can send it again. It does not cancel the booking, and
+            nothing about your date changes.
           </InfoTip>
         </div>
       </Fold>

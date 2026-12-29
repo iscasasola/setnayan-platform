@@ -30,6 +30,19 @@
  *
  * Run:  node scripts/event-day-lab-stub.mjs --port 54321 --guests 500 [--delay 8]
  *   --delay  every answer waits this many ms (a stand-in for the network + query time; default 8).
+ *
+ * THE RUSH (2026-12-29, for `scripts/load-test-rsvp-papic.mjs`) — `--rush 1` adds, and without it NOTHING here changes:
+ *   · a fifth event, `lab-invite`: 60 days away, its Invitation open, `--guests N` guests who have not replied;
+ *   · the writes a reply and a photo make are KEPT (`RUSH_KEPT`), a chair refuses a second guest (23505, as
+ *     `event_seat_assignments_chair_uniq` does), and `papic_record_guest_capture_and_spend` writes one row per shot id;
+ *   · an object store at `/__r2/<bucket>/<key>` (PUT · GET · HEAD · COPY · DELETE), reached through `lab-only-network.cjs`;
+ *   · `--pool N` — only N requests are answered at once and the rest QUEUE, as they do for a pooled connection; one that
+ *     waits longer than `--pool-wait` ms (default 10000, PostgREST's own default) is refused 504 PGRST003;
+ *   · `--db-ms N` — how long each answer HOLDS its connection (default 2). Shots at one event also take turns on that
+ *     event's one credit row while holding a connection, as the real function does.
+ *   GET /__rush → what the rush really wrote: { replies, seats, seatClashes, shots, repeatShots, spent, objects, pool }
+ *   (`?fresh=1` first forgets every reply, seat and shot, so a run never counts the one before it)
+ * ⚠ `--pool` and `--db-ms` are SETTINGS, not measurements: a run says what happens AT those settings.
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -40,6 +53,10 @@ const args = Object.fromEntries(
 const PORT = Number(args.port ?? 54321);
 const GUESTS = Number(args.guests ?? 500);
 const DELAY = Number(args.delay ?? 8);
+const RUSH = args.rush === '1';
+const POOL = RUSH ? Number(args.pool ?? 0) : 0;
+const POOL_WAIT = Number(args['pool-wait'] ?? 10_000);
+const DB_MS = RUSH ? Number(args['db-ms'] ?? 2) : 0;
 
 // ── Fixtures ───────────────────────────────────────────────────────────────────────────────────────────────────
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
@@ -47,7 +64,7 @@ const iso = (h) => `${today}T${String(h).padStart(2, '0')}:00:00+08:00`;
 const uuid = (prefix, n) => `${prefix}-${String(n).padStart(4, '0')}-4000-8000-${String(n).padStart(12, '0')}`;
 const HOST = '11111111-1111-4111-8111-111111111111';
 const SEAT_USER = '11111111-1111-4111-8111-222222222222';
-const VIS = { 'lab-public': 'public', 'lab-unlisted': 'unlisted', 'lab-private': 'private', 'lab-invited': 'invited_accounts' };
+const VIS = { 'lab-public': 'public', 'lab-unlisted': 'unlisted', 'lab-private': 'private', 'lab-invited': 'invited_accounts', ...(RUSH ? { 'lab-invite': 'public' } : {}) };
 
 const db = {
   events: [],
@@ -83,7 +100,7 @@ for (const [slug, vis] of Object.entries(VIS)) {
     monogram_text: 'L&C', reveal_stages: null, style_preferences: null,
   });
   db.event_members.push({ event_id: EV, user_id: HOST, member_type: 'couple', guest_id: null, hidden_at: null, can_edit_site: true });
-  const n = slug === 'lab-public' ? GUESTS : 3;
+  const n = slug === 'lab-public' || slug === 'lab-invite' ? GUESTS : 3;
   for (let g = 1; g <= n; g++) {
     const G = uuid(`3333${String(e).padStart(4, '0')}`, g);
     const T = uuid(`4444${String(e).padStart(4, '0')}`, Math.ceil(g / 10));
@@ -109,6 +126,159 @@ for (const [slug, vis] of Object.entries(VIS)) {
   db.event_schedule_blocks.push(block(1, 'Ceremony', 15, 'done'), block(2, 'Cocktails', 17, 'live'), block(3, 'Dinner', 19, 'upcoming'));
   db.event_floor_plan.push({ event_id: EV, published_at: '2026-10-01T00:00:00Z' });
   db.coordinator_broadcasts.push({ broadcast_id: `cb-${e}`, event_id: EV, body: 'Dinner is served in the main hall.', created_at: new Date(Date.now() - 3600_000).toISOString(), created_by: HOST });
+}
+
+// ── The rush: an event still taking replies, and guests who may shoot ──────────────────────────────────────────────
+const RUSH_KEPT = new Set(['guests', 'papic_upload_intents', 'papic_guest_captures', 'event_seat_assignments']);
+const rush = { replies: 0, seatClashes: 0, repeatShots: 0, spent: 0, poolRefused: 0, poolWaitMax: 0, queuedMax: 0 };
+const objects = new Map(); // `<bucket>/<key>` → { body, type }
+if (RUSH) {
+  db.papic_upload_intents = [];
+  db.papic_guest_captures = [];
+  const invite = db.events.find((r) => r.slug === 'lab-invite');
+  const inSixtyDays = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  Object.assign(invite, { event_date: inSixtyDays, manual_phase: 'rsvp', event_date_precision: 'day', rsvp_ask_config: null, guest_count_locked_at: null });
+  Object.assign(db.events.find((r) => r.slug === 'lab-public'), { papic_on: true, papic_guest_capture_early: true, event_date_precision: 'day' });
+  for (const g of db.guests) {
+    Object.assign(g, { passed_away: false, ugc_terms_accepted_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', mobile: '09170000000' });
+  }
+  freshRush();
+}
+/** Before every run: nobody at the invitation stage has replied or has a chair (every yes looks for one), and no shots. */
+function freshRush() {
+  const invite = db.events.find((r) => r.slug === 'lab-invite').event_id;
+  for (const g of db.guests) if (g.event_id === invite) Object.assign(g, { rsvp_status: 'pending', rsvp_responded_at: null });
+  db.event_seat_assignments = db.event_seat_assignments.filter((r) => r.event_id !== invite);
+  db.papic_upload_intents = [];
+  db.papic_guest_captures = [];
+  objects.clear();
+  for (const k of Object.keys(rush)) rush[k] = 0;
+}
+
+// ── The connection pool (`--pool`), and the one credit row an event's shots take turns on ───────────────────────────
+let poolBusy = 0;
+const poolQueue = [];
+const releasePool = () => {
+  poolBusy -= 1;
+  while (poolQueue.length) {
+    const next = poolQueue.shift();
+    if (next.gone) continue;
+    clearTimeout(next.timer);
+    rush.poolWaitMax = Math.max(rush.poolWaitMax, Date.now() - next.at);
+    poolBusy += 1;
+    next.go(true);
+    return;
+  }
+};
+/** Resolves true with a connection held, or false after `--pool-wait` ms without one. */
+const takePool = () =>
+  new Promise((go) => {
+    if (POOL <= 0) return go(true);
+    if (poolBusy < POOL) {
+      poolBusy += 1;
+      return go(true);
+    }
+    const w = { at: Date.now(), go, gone: false };
+    w.timer = setTimeout(() => {
+      w.gone = true;
+      rush.poolRefused += 1;
+      go(false);
+    }, POOL_WAIT);
+    poolQueue.push(w);
+    rush.queuedMax = Math.max(rush.queuedMax, poolQueue.filter((x) => !x.gone).length);
+  });
+const creditRow = new Map(); // event_id → the promise of the last holder
+const wait = (ms) => new Promise((go) => setTimeout(go, ms));
+
+/** One kept write, with the two rules that matter here: `on_conflict` replaces, and a chair holds one guest. */
+function keepWrite(method, table, url, raw) {
+  const rows = (db[table] ??= []);
+  const filters = [...url.searchParams].filter(([k]) => !RESERVED.has(k));
+  const hits = (row) => filters.every(([k, x]) => matches(row, k, x));
+  if (method === 'DELETE') {
+    const gone = rows.filter(hits);
+    db[table] = rows.filter((row) => !hits(row));
+    return { code: 200, rows: gone };
+  }
+  const body = JSON.parse(raw || '{}');
+  if (method === 'PATCH') {
+    const touched = rows.filter(hits);
+    for (const row of touched) {
+      if (table === 'guests' && body.rsvp_status && row.rsvp_status !== body.rsvp_status) rush.replies += 1;
+      Object.assign(row, body);
+    }
+    return { code: 200, rows: touched };
+  }
+  const incoming = Array.isArray(body) ? body : [body];
+  const keys = (url.searchParams.get('on_conflict') ?? '').split(',').filter(Boolean);
+  if (table === 'event_seat_assignments') {
+    const clash = incoming.some((n) => n.seat_number != null && rows.some((o) => o.table_id === n.table_id && o.seat_number === n.seat_number && o.guest_id !== n.guest_id));
+    if (clash) {
+      rush.seatClashes += 1;
+      return { code: 409, error: { code: '23505', message: 'duplicate key value violates unique constraint "event_seat_assignments_chair_uniq"' } };
+    }
+  }
+  for (const n of incoming) {
+    const old = keys.length ? rows.find((o) => keys.every((k) => o[k] === n[k])) : undefined;
+    if (old) Object.assign(old, n);
+    else rows.push({ final_ref: null, settled_at: null, ...n });
+  }
+  return { code: 201, rows: incoming };
+}
+
+/** `papic_record_guest_capture_and_spend`: one row per shot id, and the event's credits spent once. */
+async function recordShot(a) {
+  const g = db.guests.find((x) => x.guest_id === a.p_guest_id);
+  if (!g) return { status: 'not_found' };
+  const before = creditRow.get(g.event_id) ?? Promise.resolve();
+  let done;
+  creditRow.set(g.event_id, new Promise((go) => (done = go)));
+  await before;
+  await wait(DB_MS);
+  const old = db.papic_guest_captures.find((c) => c.guest_id === a.p_guest_id && c.client_capture_id === a.p_client_capture_id);
+  const mine = db.papic_guest_captures.filter((c) => c.guest_id === a.p_guest_id).length;
+  let out;
+  if (old) {
+    rush.repeatShots += 1;
+    out = { status: 'ok', duplicate: true, capture_id: old.capture_id, used: mine, total: 150, remaining: 150 - mine };
+  } else {
+    const row = {
+      capture_id: crypto.randomUUID(), event_id: g.event_id, guest_id: g.guest_id, client_capture_id: a.p_client_capture_id, media_type: a.p_media_type,
+      r2_object_key: a.p_r2_object_key, poster_r2_key: a.p_poster_r2_key ?? null, display_r2_key: null, tile_r2_key: null, thumb_r2_key: null,
+      clip_web_r2_key: null, moderation_state: 'unscreened', phone_upload: null, hidden_at: null,
+    };
+    db.papic_guest_captures.push(row);
+    rush.spent += Number(a.p_points_cost ?? 0);
+    out = { status: 'ok', capture_id: row.capture_id, used: mine + 1, total: 150, remaining: 149 - mine };
+  }
+  done();
+  return out;
+}
+
+/** The object store. Never a database connection, so it is not counted as one. */
+function objectStore(req, res, path, body) {
+  const key = decodeURIComponent(path.slice('/__r2/'.length));
+  const end = (code, out = '', headers = {}) => {
+    res.writeHead(code, headers);
+    res.end(req.method === 'HEAD' ? undefined : out);
+  };
+  const etagOf = (o) => `"${crypto.createHash('md5').update(o.body).digest('hex')}"`;
+  if (req.method === 'PUT') {
+    const from = req.headers['x-amz-copy-source'];
+    const o = from ? objects.get(decodeURIComponent(String(from)).replace(/^\//, '')) : { body, type: req.headers['content-type'] ?? '' };
+    if (!o) return end(404, '<Error><Code>NoSuchKey</Code></Error>', { 'content-type': 'application/xml' });
+    objects.set(key, o);
+    return end(200, from ? `<CopyObjectResult><ETag>${etagOf(o)}</ETag></CopyObjectResult>` : '', { etag: etagOf(o), 'content-type': 'application/xml' });
+  }
+  if (req.method === 'DELETE') {
+    objects.delete(key);
+    return end(204);
+  }
+  const o = objects.get(key);
+  if (!o) return end(404, '<Error><Code>NoSuchKey</Code></Error>', { 'content-type': 'application/xml' });
+  const range = /^bytes=(\d+)-(\d+)$/.exec(String(req.headers.range ?? ''));
+  const part = range ? o.body.subarray(Number(range[1]), Number(range[2]) + 1) : o.body;
+  return end(range ? 206 : 200, part, { etag: etagOf(o), 'content-type': o.type, 'content-length': String(part.length) });
 }
 
 // ── Auth (an ES256 session the app verifies against this stand-in's JWKS) ──────────────────────────────────────
@@ -197,22 +367,33 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const path = url.pathname;
   const control = path.startsWith('/__');
+  if (RUSH && path.startsWith('/__r2/')) {
+    const parts = [];
+    req.on('data', (c) => parts.push(c));
+    req.on('end', () => objectStore(req, res, path, Buffer.concat(parts)));
+    return;
+  }
   if (!control) {
     stats.inFlight += 1;
     stats.maxInFlight = Math.max(stats.maxInFlight, stats.inFlight);
   }
+  let held = false;
   const send = (code, body, headers = {}) => {
     const go = () => {
+      if (held) {
+        held = false;
+        releasePool();
+      }
       if (!control) stats.inFlight -= 1;
       res.writeHead(code, { 'content-type': 'application/json', ...headers });
       res.end(body === undefined ? '' : JSON.stringify(body));
     };
-    if (!control && DELAY > 0) setTimeout(go, DELAY);
+    if (!control && DELAY + (held ? DB_MS : 0) > 0) setTimeout(go, DELAY + (held ? DB_MS : 0));
     else go();
   };
   let raw = '';
   req.on('data', (c) => (raw += c));
-  req.on('end', () => {
+  req.on('end', async () => {
     if (path === '/__stats') {
       const peak = Math.max(0, ...Object.values(stats.perSecond));
       const { perSecond, ...rest } = stats;
@@ -231,6 +412,18 @@ const server = http.createServer((req, res) => {
         events: db.events.map((r) => ({ event_id: r.event_id, slug: r.slug, visibility: r.landing_page_visibility })),
         guests: db.guests.map((r) => ({ guest_id: r.guest_id, event_id: r.event_id, qr_token: r.qr_token })),
         hostUserId: HOST,
+      });
+    }
+    if (path === '/__rush') {
+      if (RUSH && url.searchParams.get('fresh') === '1') freshRush();
+      const shots = db.papic_guest_captures ?? [];
+      const invite = db.events.find((r) => r.slug === 'lab-invite')?.event_id;
+      return send(200, {
+        ...rush, shots: shots.length, shotIds: new Set(shots.map((c) => c.client_capture_id)).size, objects: objects.size,
+        replied: db.guests.filter((g) => g.event_id === invite && g.rsvp_status === 'attending').length,
+        seats: db.event_seat_assignments.filter((r) => r.event_id === invite).length,
+        chairsShared: db.event_seat_assignments.length - new Set(db.event_seat_assignments.map((r) => `${r.table_id}#${r.seat_number ?? r.guest_id}`)).size,
+        pool: POOL, dbMs: DB_MS, delayMs: DELAY,
       });
     }
     if (path === '/__fail') {
@@ -253,6 +446,15 @@ const server = http.createServer((req, res) => {
       }
       if (name.startsWith('token')) return send(200, sessionFor(HOST));
       return send(200, {});
+    }
+
+    if (RUSH && path.startsWith('/rest/v1/')) {
+      held = await takePool();
+      if (!held) {
+        count('refused', path.slice('/rest/v1/'.length));
+        return send(504, { code: 'PGRST003', message: 'Timed out acquiring connection from connection pool' });
+      }
+      if (POOL <= 0) held = false;
     }
 
     if (path.startsWith('/rest/v1/rpc/')) {
@@ -302,6 +504,9 @@ const server = http.createServer((req, res) => {
           guests: seen.slice(0, 24).map((g) => ({ guest_id: g.guest_id, first_name: g.first_name ?? null, last_name: g.last_name ?? null, display_name: g.display_name ?? null, photo_url: null, seen_at: new Date(hubGuestSeen.get(g.guest_id)).toISOString() })),
         });
       }
+      if (RUSH && name === 'papic_record_guest_capture_and_spend') return send(200, await recordShot(a));
+      if (RUSH && name === 'papic_event_points_remaining') return send(200, 1_000_000);
+      if (RUSH && name === 'check_rate_limit') return send(200, [{ allowed: true, remaining: 50, retry_after_secs: 0 }]);
       const fixed = {
         event_host_is_internal: false, event_has_comp_for_sku: false, event_host_holds_founder_seat: false,
         event_comp_active_skus: [], event_basket_orders_granting: [], claim_periodic_job: false, wall_visible_photos: [],
@@ -320,6 +525,10 @@ const server = http.createServer((req, res) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         stats.writes += 1;
         const wantsObject = (req.headers.accept ?? '').includes('vnd.pgrst.object');
+        if (RUSH && RUSH_KEPT.has(table)) {
+          const w = keepWrite(req.method, table, url, raw);
+          return send(w.code, w.error ?? (wantsObject ? (w.rows[0] ?? {}) : w.rows));
+        }
         if (req.method === 'POST' && (table === 'coordinator_broadcasts' || table === 'guest_checkins')) {
           try {
             const body = JSON.parse(raw || '{}');

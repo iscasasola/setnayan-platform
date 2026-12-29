@@ -61,6 +61,8 @@ export type TodayV2Input = {
   events?: ReadonlyArray<TodayEventDay & { eventId?: string }>;
   /** 📅 The booked-events read did NOT reach its end — an event today may be missing: no count, never "done". */
   eventsUnread?: boolean;
+  /** 💬 New inquiries waiting in Clients: with nothing else to do Today says so, and is not "done". */
+  newAsks?: number;
   /** 🩺 The shop's health rows (`todayHealthRows`), already read. */
   health?: readonly TodayExtraRow[];
   /** 🩺 The parts of the health read that were refused ("your cards", "the word list", …) — said once on the list. */
@@ -89,12 +91,15 @@ export function buildTodayV2(i: TodayV2Input): {
   const doneRows = todayDoneRows(r?.done ?? null);
   const left = i.deskIncomplete || i.eventsUnread ? null : list.length + open.length;
   const progress = todayProgress(left, doneTodayTotal(r?.done ?? null, 0), { billsUnread: i.billsUnread });
+  // 💬 An ask in Clients is still work: Today points at it and is not "done". It never adds to the count (owner 1 Dec: no reply rows).
+  const asksWaiting = left === 0 ? (i.newAsks ?? 0) : 0;
+  const allDone = progress.allDone && asksWaiting === 0;
   return {
     view: { ...i.view, needsCount: left },
     v2: {
-      title: todayTitle(left, progress.allDone),
+      title: todayTitle(left, allDone),
       left,
-      allDone: progress.allDone,
+      allDone,
       needsRows: (
         <TodayV2Needs
           split={split}
@@ -112,6 +117,7 @@ export function buildTodayV2(i: TodayV2Input): {
           open={open}
           done={doneRows}
           greyDone={greyDone}
+          asksWaiting={asksWaiting}
         />
       ),
     },

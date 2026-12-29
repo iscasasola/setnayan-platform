@@ -17,7 +17,7 @@ import { holdFocus } from '@/components/clear-field';
 import { openOutsideClientAdd } from './outside-client-add';
 import styles from './clients-search.module.css';
 
-export function ClientsSearch({ defaultValue, keep, matches }: { defaultValue: string; keep: string; /** Does any client match the word the page was drawn with? */ matches: boolean }) {
+export function ClientsSearch({ defaultValue, keep, matches, mayAdd = true }: { defaultValue: string; keep: string; /** A booking from outside is saved for the shop's owner; nobody else is offered it. */ mayAdd?: boolean; /** Does any client match the word the page was drawn with? */ matches: boolean }) {
   return (
     <SearchBox
       placeholder="Search clients"
@@ -26,7 +26,7 @@ export function ClientsSearch({ defaultValue, keep, matches }: { defaultValue: s
       hash="#customers"
       data="customers"
       tour="customers-search"
-      add={{ matches, onAdd: openOutsideClientAdd }}
+      add={mayAdd ? { matches, onAdd: openOutsideClientAdd } : undefined}
     />
   );
 }

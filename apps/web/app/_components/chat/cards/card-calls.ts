@@ -19,7 +19,7 @@
  */
 import { MAIN_LINE_FACTS, mainLineOf } from '@/lib/package-part';
 import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
-import { mayAnswerQuotes, mayProposePrice } from '@/lib/quote-answer-right';
+import { mayAnswerQuotes, mayChangeThisClient, mayProposePrice } from '@/lib/quote-answer-right';
 import { createClient } from '@/lib/supabase/client';
 import type { AskSender } from '@/lib/ask-sender';
 import { askKindOf, quoteLinesOf } from '@/lib/chat-deal';
@@ -363,6 +363,14 @@ export async function loadChangeAsks(threadId: string): Promise<{ ok: true; asks
   const { data, error } = await supabase.rpc('change_asks_read', { p_thread_id: threadId });
   if (error) return refused('change asks', error);
   return { ok: true, asks: ((data ?? []) as AskDbRow[]).map(askOf) };
+}
+
+/** The shop's side of this chat: may this person answer for this client? Not read = drawn as before; the press is still asked. */
+export async function loadMayChangeClient(threadId: string): Promise<boolean> {
+  const supabase = createClient();
+  const { data } = await supabase.from('chat_threads').select('event_id, vendor_profile_id').eq('thread_id', threadId).maybeSingle();
+  const t = data as { event_id: string | null; vendor_profile_id: string } | null;
+  return t?.event_id ? mayChangeThisClient(supabase, t.event_id, t.vendor_profile_id) : true;
 }
 
 /**

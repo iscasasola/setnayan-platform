@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   applyQuoteEdits,
   askForAChange,
@@ -22,6 +23,7 @@ import {
   logPaymentRefusal,
   logPaymentStepOk,
   needsCoordinatorAgree,
+  negotiateRefusalWords,
   paidFloor,
   planLedger,
   recountedLines,
@@ -147,4 +149,15 @@ test('📝 form · one at a time; the form and guest-count lines are read exactl
   );
   assert.deepEqual(guestCountFromLine('Guest count changed · 150 → 170 guests'), { from: 150, to: 170 });
   assert.equal(guestCountFromLine('Guest count set · 150 guests'), null);
+});
+
+test('a seat without this client reads who answers it, where the press was', () => {
+  for (const door of ['ask_for_a_change', 'answer_change_ask'])
+    assert.equal(negotiateRefusalWords(`${door}: CLIENT_NOT_YOURS`), 'The Account Manager who has this client, or a Shop Manager, answers this.');
+  const read = (f: string) => readFileSync(new URL(`../app/_components/chat/cards/${f}`, import.meta.url), 'utf8');
+  const cards = read('negotiate-cards.tsx');
+  assert.match(cards, /if \(notYours\) return line\(CLIENT_IS_NOT_YOURS\)/);
+  assert.match(cards, /viewer === 'vendor' && read\.data\.mayChange === false/);
+  assert.match(read('ask-change-card.tsx'), /notYours \? \(/);
+  assert.match(read('offer-card.tsx'), /!mayDrop \? <EmptyLine line=\{CLIENT_IS_NOT_YOURS\}/);
 });

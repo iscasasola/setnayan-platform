@@ -22,6 +22,7 @@ import { isRunning } from '@/lib/offers';
 import { manilaTodayIsoFor } from '@/lib/quote-valid-until';
 import { applyRefusal, coupleSeesDrop, dayWords, dropPicks, dropSavesWords, dropState, goodUntilWords, offerTakesWords, offerVersion, priceWordsFor, reachedLines } from '@/lib/offer-drop';
 import { ChatCardShell, ChatStepCard, type ChatCardStep } from '../chat-step-card';
+import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
 import { dropOfferIntoChat, loadDroppedOffer, loadMyOffers, type DropContext, type DroppableOffer, type DroppedOffer } from './offer-calls';
 import { CouldNotLoad, EmptyLine, EqualRow, KindCard, KindTag, Loading, Problem, type Read } from './card-bits';
 import { heard } from '@/lib/heard';
@@ -63,21 +64,23 @@ export function OfferDropCard({
   const [step, setStep] = useState(startStep);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [mayDrop, setMayDrop] = useState(true);
 
   const load = useCallback(async () => {
     setRead({ at: 'loading' });
     const r = await loadMyOffers(threadId);
     if (r.ok) setCtx(r.context);
+    if (r.ok) setMayDrop(r.mayDrop);
     setRead(r.ok ? { at: 'ok', data: r.offers.filter((o) => isRunning(o.offer, today)) } : { at: 'failed' });
   }, [threadId, today]);
   useEffect(() => {
     if (!seed) void load();
   }, [load, seed]);
 
-  if (read.at !== 'ok' || read.data.length === 0) {
+  if (read.at !== 'ok' || read.data.length === 0 || !mayDrop) {
     return (
       <ChatCardShell topic="quote" kicker="You · not sent yet" title="Drop an offer" onClose={onClose}>
-        {read.at === 'loading' ? <Loading /> : read.at === 'failed' ? <CouldNotLoad what="your offers" onRetry={() => void load()} /> : <EmptyLine line="No running offer yet — make one in Shop › Offers first." />}
+        {read.at === 'loading' ? <Loading /> : read.at === 'failed' ? <CouldNotLoad what="your offers" onRetry={() => void load()} /> : !mayDrop ? <EmptyLine line={CLIENT_IS_NOT_YOURS} /> : <EmptyLine line="No running offer yet — make one in Shop › Offers first." />}
       </ChatCardShell>
     );
   }

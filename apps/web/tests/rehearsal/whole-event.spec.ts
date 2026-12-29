@@ -320,6 +320,76 @@ test('one whole event, both sides', async ({ browser }) => {
     check(`their count went ${before} → ${now}`);
   }, [BOOK]);
 
+  // ── G2 · THE GUEST LIST, A SEAT, A CONTRACT ─────────────────────────────
+  const LIST = 'G2 · Guest list and seats';
+  const late = { first: 'Marisol', last: `Walk${run}` };
+  let added = '';
+  await walk.step(LIST, 'The couple adds one more guest', () => couple, async (check) => {
+    await open(couple, `${event}/guests`);
+    await couple.locator('[data-guests-add-plus] button:visible, [data-guests-add-plus] a:visible').first().click();
+    const sheet = couple.locator('[data-add-guest-sheet]:visible').first();
+    await sheet.getByRole('textbox', { name: 'Add a guest' }).fill(`${late.first} ${late.last}`);
+    await sheet.locator('[data-capture-add]:visible').first().click();
+    await expect
+      .poll(() => lookUp(`SELECT count(*) FROM public.guests WHERE event_id = '${E.eventId}' AND last_name = '${late.last}'`), LONG)
+      .toBe('1');
+    added = lookUp(`SELECT guest_id FROM public.guests WHERE event_id = '${E.eventId}' AND last_name = '${late.last}'`);
+    check('they are saved once');
+  });
+  await walk.step(LIST, 'The coordinator sees them on the list', () => coordinator, async (check) => {
+    await open(coordinator, `${event}/guests?q=${encodeURIComponent(late.last)}`);
+    await expect(coordinator.locator(`[data-guest-row][data-guest-id="${added}"]:visible`).first()).toContainText(late.first, LONG);
+    check(`${late.first} is on the coordinator’s list too`);
+  }, [LIST]);
+  await walk.step(LIST, 'The couple seats them at Table 1', () => couple, async (check) => {
+    await open(couple, `${event}/seating?view=list`);
+    const row = couple.locator(`[data-seat-row][data-seat-guest="${added}"]:visible`).first();
+    const seat = row.getByTestId('seat-row-pick');
+    if (!(await seat.isVisible().catch(() => false))) await button(couple, 'Edit').click();
+    await expect(seat).toBeVisible(LONG);
+    await seat.click();
+    await couple.locator('[data-seat-card]:visible').first().click();
+    await button(couple, 'Done').click();
+    await expect
+      .poll(() => lookUp(`SELECT count(*) FROM public.event_seat_assignments WHERE event_id = '${E.eventId}' AND guest_id = '${added}'`), LONG)
+      .toBe('1');
+    await open(couple, `${event}/seating?view=list`);
+    await expect(couple.locator(`[data-seat-row][data-seat-guest="${added}"]:visible`).first()).toContainText('Table 1', LONG);
+    check('Table 1, still there after a reload');
+  }, [LIST]);
+  const PAPER = 'G3 · Contract';
+  const paper = `Whole event contract ${run}`;
+  let contract = '';
+  await walk.step(PAPER, 'The supplier shares a contract with the couple', () => supplier, async (check) => {
+    // The upload itself needs the real file store, which a rehearsal never reaches: the draft is put in by hand.
+    contract = lookUp(`INSERT INTO public.vendor_contracts (vendor_profile_id, event_id, uploaded_by_user_id, title, file_url, file_name, file_size_bytes)
+      SELECT p.vendor_profile_id, '${E.eventId}', p.user_id, '${paper}', 'r2://media/test-fixtures/contract.pdf', 'contract.pdf', 1024
+        FROM public.vendor_profiles p WHERE p.vendor_profile_id = '${SHOP.id}' RETURNING contract_id`).split(/\s/)[0]!;
+    await open(couple, `${event}/contracts`);
+    await expect(couple.getByText(paper)).toHaveCount(0);
+    check('the couple does not see the draft');
+    await open(supplier, `/vendor-dashboard/contracts/${contract}`);
+    await button(supplier, 'Make visible to couple').click();
+    await expect(supplier.getByText('The couple can see this contract in their dashboard.').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('shared');
+  }, [BOOK]);
+  await walk.step(PAPER, 'The couple opens the contract', () => couple, async (check) => {
+    await open(couple, `${event}/contracts`);
+    await couple.getByText(paper).filter({ visible: true }).first().click();
+    await couple.waitForURL((u) => u.pathname.endsWith(`/contracts/${contract}`), LONG);
+    await expect(couple.getByText(SHOP.name).filter({ visible: true }).first()).toBeVisible(LONG);
+    check(`it says it is from ${SHOP.name}`);
+  }, [PAPER]);
+  await walk.step(PAPER, 'The supplier takes it back, and the couple is not shown it as live', () => supplier, async (check) => {
+    await open(supplier, `/vendor-dashboard/contracts/${contract}`);
+    await supplier.locator('[data-contract-cancel] summary:visible').first().click();
+    await button(supplier, 'Cancel contract').click();
+    await expect(supplier.getByText(/^Cancelled on/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await open(couple, `${event}/contracts/${contract}`);
+    await expect(couple.getByText(/cancelled by the supplier|not found/i).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the couple is told it was cancelled');
+  }, [PAPER]);
+
   // ── H · THE DAY ─────────────────────────────────────────────────────────
   const DAY = 'H · The Day';
   await walk.step(DAY, 'The coordinator checks the guest in at the door', () => coordinator, async (check) => {

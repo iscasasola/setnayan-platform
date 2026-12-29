@@ -4,7 +4,7 @@
  * Owner, 28 Dec 2026: "test all different parts of an event, on how suppliers and clients interact to the dashboard
  * rather than just waiting for the date" · "exclusively for the purpose of being able to test all the features".
  *
- * Four people on four phones (375×812): the couple, a photographer, a coordinator and a guest. After each thing one of
+ * Five people on five phones (375×812): the couple, a photographer, a coordinator, a guest and one of Setnayan's team. After each thing one of
  * them does, the OTHER side's screen is opened to see it. Between chapters `day-jump.sql` moves the event: Planning →
  * Invitation → The Day → the morning after → a month after.
  *
@@ -65,8 +65,8 @@ test('one whole event, both sides', async ({ browser }) => {
   nameWalk({ file: 'whole-steps.json', prefix: 'whole-' });
 
   const walk = new Walk();
-  const contexts = await Promise.all([phone(browser), phone(browser), phone(browser), phone(browser)]);
-  const [couple, supplier, coordinator, guest] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page];
+  const contexts = await Promise.all([phone(browser), phone(browser), phone(browser), phone(browser), phone(browser)]);
+  const [couple, supplier, coordinator, guest, team] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page, Page];
 
   const event = `/dashboard/${E.eventId}`;
   const client = `/vendor-dashboard/clients/${E.eventId}`;
@@ -236,6 +236,69 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(couple.getByText(/Confirmed by/).filter({ visible: true }).first()).toBeVisible(LONG);
     check('their payment reads Confirmed');
   });
+
+  // ── D2 · A PLAN FROM SETNAYAN ───────────────────────────────────────────
+  // Order, then pay, then our team confirms the money, then the plan is on. The couple's receipt picture is not walked:
+  // the real file store is out of a rehearsal's reach, so the team records the money it saw arrive.
+  const PLAN = 'D2 · A plan from Setnayan';
+  const services = `${event}/studio/website-pro`;
+  let pack = '';
+  let order = '';
+  let reference = '';
+  let price = '';
+  const digits = (words: string | null) => (words ?? '').match(/₱\s*([\d,]+(?:\.\d+)?)/)?.[1]?.replace(/,/g, '').replace(/\.00$/, '') ?? '';
+  await walk.step(PLAN, 'The couple orders a plan', () => couple, async (check) => {
+    await open(couple, services);
+    await expect(couple.locator('[data-event-services-plan="free"]')).toBeAttached(LONG);
+    const row = couple.locator('[data-event-services-pack][data-state="buy"]:visible').first();
+    pack = (await row.getAttribute('data-event-services-pack')) ?? '';
+    await row.getByRole('button').first().click();
+    const cart = couple.locator('[data-event-services-cart]:visible').first();
+    await expect(cart).toContainText('one payment', LONG);
+    price = digits(await cart.textContent());
+    expect(price, 'the cart says a price').not.toBe('');
+    await cart.getByRole('button', { name: 'Pay', exact: true }).click();
+    await couple.waitForURL((u) => u.pathname.startsWith('/pay/'), LONG);
+    reference = decodeURIComponent(new URL(couple.url()).pathname.split('/')[2] ?? '');
+    const summary = couple.locator('[data-pay-summary]:visible').first();
+    await expect(summary).toBeVisible(LONG);
+    expect(digits(await summary.textContent()), 'the pay page asks for what the cart said').toBe(price);
+    check(`${pack}: the pay page asks for the same ₱${price} the cart showed`);
+  });
+  await walk.step(PLAN, 'Ordered is not paid: the plan is not on yet', () => couple, async (check) => {
+    order = lookUp(`SELECT order_id FROM public.orders WHERE reference_code = '${reference}'`);
+    await open(couple, `${event}/orders`);
+    const row = couple.locator(`a[href$="/orders/${order}"]:visible`).first();
+    await expect(row).toBeVisible(LONG);
+    await expect(row).not.toContainText('Paid');
+    check('it is in their orders, not marked paid');
+    await open(couple, services);
+    await expect(couple.locator('[data-event-services-plan="free"]')).toBeAttached(LONG);
+    check('the event is still on the free plan');
+  }, [PLAN]);
+  await walk.step(PLAN, 'Setnayan’s team records the money that arrived', () => team, async (check) => {
+    await signIn(team, E.accounts.team.email, '/admin/payments');
+    await open(team, `/admin/payments?q=${encodeURIComponent(reference)}`);
+    const form = team.locator('#record-payment-form:visible');
+    await form.locator('input[name="amount_php"]').fill(price);
+    await form.getByRole('button', { name: /Pick our account|Paid into/ }).first().click();
+    await team.locator('[data-pick-option="bdo"]:visible').first().click();
+    await form.locator('input[name="reference_number"]').fill(`WALK${run}`);
+    await button(team, 'Record and confirm').click();
+    await expect.poll(() => lookUp(`SELECT status FROM public.orders WHERE order_id = '${order}'`), LONG).toMatch(/^(paid|fulfilled)$/);
+    check('recorded and confirmed');
+  }, [PLAN]);
+  await walk.step(PLAN, 'The couple sees it paid, and the plan is on', () => couple, async (check) => {
+    await open(couple, `/pay/${encodeURIComponent(reference)}`);
+    await expect(couple.getByText('This one is settled').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the pay page says it is settled');
+    await open(couple, `${event}/orders`);
+    await expect(couple.locator(`a[href$="/orders/${order}"]:visible`).first()).toContainText(/Paid|Fulfilled/, LONG);
+    check('their order reads paid');
+    await open(couple, services);
+    await expect(couple.locator(`[data-event-services-plan="${pack}"]`)).toBeAttached(LONG);
+    check(`the event is on ${pack}`);
+  }, [PLAN]);
 
   // ── E · CHAT ────────────────────────────────────────────────────────────
   const CHAT = 'E · Chat';

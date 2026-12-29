@@ -99,7 +99,8 @@ const ERROR_COPY: Record<string, string> = {
     'This email cannot be used to create a Setnayan account. Please use a different email, or contact support if you think this is a mistake.',
   // Said to a host whose plan has no account yet. The plan itself is untouched by any of these.
   link_not_sent: 'The email did not go out. Your plan is still open here. Please try again.',
-  too_many: 'Too many emails in a row. Wait a few minutes, then try again. Your plan is still open here.',
+  email_refused: 'The person with that email said this plan isn’t theirs, so we don’t write to it again. Please use another email.',
+  too_many: 'Too many emails were asked for. Please try again later. Your plan is still open here.',
   captcha: 'The security check did not pass, so nothing was sent. Please try again.',
   server_config_error: 'We could not create your account just now. Please try again in a moment.',
 };
@@ -110,7 +111,7 @@ const SIGNUP_ERROR_FALLBACK = 'We could not create your account. Check your emai
 type SearchParams = Promise<{
   error?: string;
   sent?: string;
-  /** The emailed link of a plan made before its account (lib/pending-plan.server.ts), and what became of it. */
+  /** Opened from the emailed link of a plan made before its account (its secret is in a cookie), and what became of it. */
   plan?: string;
   answer?: string;
   next?: string;
@@ -140,7 +141,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Searc
   const isVendorSignup = accountType === 'vendor';
 
   // 📝 A plan's emailed link: which plan it is, and the one press. Opening this page changes nothing.
-  if (params.plan) return <PlanLinkCard token={params.plan} answer={params.answer ?? null} />;
+  if (params.plan) return <PlanLinkCard answer={params.answer ?? null} />;
 
   // Already-authenticated bypass: an explicit `next` wins; `as=vendor` sends a
   // signed-in person to /vendor-dashboard; otherwise their account home.

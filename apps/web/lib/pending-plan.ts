@@ -6,13 +6,18 @@
  * signing up with it, and nothing but the link is mailed to it. The work is in `pending-plan.server.ts`.
  */
 export const PENDING_PLAN_KEY = 'plan_email';
+/** Addresses whose reader said "This isn't mine" (hashed): this plan mails them nothing more. */
+export const REFUSED_PLAN_EMAILS_KEY = 'plan_email_refused';
+/** The link's secret, taken out of the address bar into this short httpOnly cookie before any page loads. */
+export const PLAN_LINK_COOKIE = 'sn_plan_link';
 /** How long the emailed link works. */
 export const PLAN_LINK_HOURS = 24;
 
 export type PendingPlan = {
   email: string;
-  /** Changes with every send, so only the newest link works. */
-  nonce: string;
+  /** sha256 of the newest link's secret. `app_metadata` travels in the account's own token, so its browser can read
+   *  this: the secret itself is only ever in the mail. */
+  hash: string;
   at: string;
   /** Where the plan was open. */
   next: string;
@@ -24,8 +29,8 @@ type WithMeta = { app_metadata?: Record<string, unknown> | null } | null | undef
 
 export function pendingPlanOf(user: WithMeta): PendingPlan | null {
   const p = user?.app_metadata?.[PENDING_PLAN_KEY] as Partial<PendingPlan> | null | undefined;
-  if (!p || typeof p.email !== 'string' || !p.email || typeof p.nonce !== 'string' || typeof p.at !== 'string') return null;
-  return { email: p.email, nonce: p.nonce, at: p.at, next: typeof p.next === 'string' ? p.next : '/dashboard', ...(typeof p.refc === 'string' ? { refc: p.refc } : {}) };
+  if (!p || typeof p.email !== 'string' || !p.email || typeof p.hash !== 'string' || typeof p.at !== 'string') return null;
+  return { email: p.email, hash: p.hash, at: p.at, next: typeof p.next === 'string' ? p.next : '/dashboard', ...(typeof p.refc === 'string' ? { refc: p.refc } : {}) };
 }
 
 /** Is its link still inside its day? */
@@ -40,6 +45,7 @@ export const PLAN_LINK_WORDS = {
   elsewhere: 'Phones where the plan is open now will need to sign in again.',
   yes: 'Yes, it’s mine',
   no: 'This isn’t mine',
+  held: 'That email already has an account, so nothing was changed. Your plan is still open on the phone you made it on: use another email there.',
   refused: 'Thank you. Nothing was saved to your email.',
   gone: 'This link was used already, or a newer one was sent. If your plan is saved, sign in. If not, open the plan and send yourself a new link.',
 } as const;

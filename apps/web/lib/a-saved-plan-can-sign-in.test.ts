@@ -54,6 +54,8 @@ function world(accounts: Account[]) {
         updateUserById: async (id: string, p: Record<string, unknown>) => {
           calls.push(p);
           const a = accounts.find((x) => x.id === id)!;
+          // Addresses are unique in the sign-in service, and a refused change changes nothing.
+          if (p.email && accounts.some((x) => x.id !== id && x.email.toLowerCase() === (p.email as string).toLowerCase())) return { error: { message: 'Error updating user' } };
           if (p.app_metadata) a.app_metadata = { ...a.app_metadata, ...(p.app_metadata as object) };
           if (p.user_metadata) a.user_metadata = { ...a.user_metadata, ...(p.user_metadata as object) };
           if (p.email) a.email = p.email as string;
@@ -64,15 +66,22 @@ function world(accounts: Account[]) {
       },
     },
     from: () => {
-      let email = '';
-      let not = '';
+      const tests: ((r: { user_id: string; email: string }) => boolean)[] = [];
       let patch: Record<string, string> | null = null;
+      const run = () => {
+        const hit = [...rows.values()].filter((r) => tests.every((f) => f(r)));
+        for (const r of hit) if (patch) Object.assign(r, patch);
+        return { data: hit.map((r) => ({ ...r })), error: null };
+      };
       const q = {
-        select: () => q, limit: async () => ({ data: [...rows.values()].filter((r) => r.email.toLowerCase() === email && r.user_id !== not) }),
-        ilike: (_: string, v: string) => ((email = v.replace(/\\/g, '').toLowerCase()), q), neq: (_: string, v: string) => ((not = v), q),
+        select: () => q,
+        limit: () => q,
+        ilike: (_: string, v: string) => (tests.push((r) => r.email.toLowerCase() === v.replace(/\\/g, '').toLowerCase()), q),
+        neq: (k: 'user_id', v: string) => (tests.push((r) => r[k] !== v), q),
+        eq: (k: 'user_id' | 'email', v: string) => (tests.push((r) => r[k] === v), q),
         update: (p: Record<string, string>) => ((patch = p), q),
-        eq: (_: string, id: string) => (Object.assign(rows.get(id)!, patch), q),
-        then: (ok: (v: unknown) => void) => ok({ error: null }),
+        maybeSingle: async () => ({ data: run().data[0] ?? null }),
+        then: (ok: (v: unknown) => void) => ok(run()),
       };
       return q;
     },
@@ -110,7 +119,7 @@ test('1 · the address only waits, the plan stays open, and a mistyped one is se
   const signup = read('app/signup/actions.ts');
   const first = signup.slice(signup.indexOf('if (emailFirst && existingUser)'), signup.indexOf('const appUrl = siteOrigin();'));
   assert.match(signup, /const emailFirst = Boolean\(existingUser\?\.is_anonymous\) && isEmailVerificationRequired\(\);/);
-  assert.match(first, /verifyTurnstileToken\([\s\S]*rateLimit\(`planlink:email:[\s\S]*rateLimit\(`planlink:ip:/, 'the send lost its limits');
+  assert.match(first, /verifyTurnstileToken\([\s\S]*enforceRateLimit\('plan_link_email', email\.toLowerCase\(\)[\s\S]*'plan_link_email_day', email\.toLowerCase\(\)[\s\S]*'plan_link_plan_day', existingUser\.id[\s\S]*'plan_link_ip'[\s\S]*!l\.ok\)\) return redirect[\s\S]*askPlanEmail\(/, 'the send lost its limits');
   assert.match(first, /terms_accepted_at: new Date\(\)\.toISOString\(\),\s*terms_version: TERMS_VERSION/, 'the agreement and its date are not kept');
   assert.match(first, /if \(!sent\) return redirect\(signupRetryPath\('link_not_sent'/);
   assert.match(first, /next\.startsWith\('\/dashboard'\) \? next/, 'she is taken away from her plan');
@@ -128,7 +137,7 @@ test('2 · opening the link changes nothing; one press makes the account, once',
   const before = structuredClone(me);
   await readPlanLink(w.admin, link);
   assert.deepEqual(me, before, 'opening the link changed the account');
-  assert.match(read('app/signup/page.tsx'), /if \(params\.plan\) return <PlanLinkCard/);
+  assert.match(read('app/signup/page.tsx'), /if \(params\.plan\) return <PlanLinkCard answer/);
   const card = read('app/signup/plan-link-card.tsx');
   assert.doesNotMatch(card, /confirmPlanLink|refusePlanLink|updateUserById/, 'the page itself confirms');
 
@@ -141,7 +150,7 @@ test('2 · opening the link changes nothing; one press makes the account, once',
   assert.deepEqual([ended, phone.seen.refreshed], [[], 1], 'the phone the plan is open on was signed out');
   assert.equal((await confirmPlanLink(w.admin, phone.own, link, async () => ({ ok: true }))).state, 'gone', 'the link works twice');
   // A day later, and anything that is not such a link.
-  const old = { ...pendingPlanOf({ app_metadata: { [PENDING_PLAN_KEY]: { email: 'a@b.test', nonce: 'n', at: '2026-12-01T00:00:00Z', next: '/' } } })! };
+  const old = { ...pendingPlanOf({ app_metadata: { [PENDING_PLAN_KEY]: { email: 'a@b.test', hash: 'h', at: '2026-12-01T00:00:00Z', next: '/' } } })! };
   assert.equal(planLinkLive(old, Date.parse('2026-12-01T23:59:00Z')), true);
   assert.equal(planLinkLive(old, Date.parse('2026-12-02T00:01:00Z')), false);
   assert.equal(await readPlanLink(w.admin, 'not-a-link'), null);
@@ -157,6 +166,11 @@ test('3 · "This isn’t mine" forgets the address and nothing else', async () =
   assert.equal(pendingPlanOf(me), null);
   assert.deepEqual([me.email, me.is_anonymous], ['', true]);
   assert.equal(await readPlanLink(w.admin, link), null);
+  // And nothing more is mailed to it from this plan, however it is written; another address still works.
+  assert.deepEqual(await askPlanEmail(w.admin, { userId: me.id, email: 'Stranger@B.test', next: '/' }, w.send), { sent: false, refused: true });
+  assert.equal(w.mails.length, 1);
+  assert.deepEqual(await askPlanEmail(w.admin, { userId: me.id, email: 'mine@b.test', next: '/' }, w.send), { sent: true });
+  assert.match(read('app/signup/page.tsx'), /email_refused: /);
 });
 
 test('4 · pressed on another device, the earlier phone is signed out before anybody is signed in here', async () => {
@@ -177,6 +191,71 @@ test('4 · pressed on another device, the earlier phone is signed out before any
   const laptop = w.browser(null);
   const done = await confirmPlanLink(w.admin, laptop.own, linkIn(w.mails[0]!.text), async () => ({ ok: false }));
   assert.deepEqual([done.state, done.state === 'saved' && done.signedIn, laptop.seen.signedIn], ['saved', false, 0], 'two people share the account');
+});
+
+test('4b · whoever holds the open plan cannot press Yes without the mail', async () => {
+  const { askPlanEmail, confirmPlanLink } = await plans();
+  const { SignJWT } = await import('jose');
+  const me = draft();
+  const w = world([me]);
+  await askPlanEmail(w.admin, { userId: me.id, email: 'not-mine@b.test', next: '/dashboard/e1' }, w.send);
+  const link = linkIn(w.mails[0]!.text);
+  const mailed = JSON.parse(Buffer.from(link.split('.')[1]!, 'base64url').toString()) as { s: string };
+  // Everything the plan's own session can read of itself.
+  const readable = JSON.stringify(me);
+  assert.ok(mailed.s.length >= 43);
+  assert.ok(!readable.includes(mailed.s) && !readable.includes(link), 'the secret stands in the account');
+  const hash = pendingPlanOf(me)!.hash;
+  const key = new TextEncoder().encode(process.env.GUEST_SESSION_SECRET);
+  // Even a rightly signed link needs the secret, not its hash.
+  const forged = await new SignJWT({ purpose: 'plan_email', uid: me.id, s: hash }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('1h').sign(key);
+  for (const guess of [hash, me.id, JSON.stringify(me.app_metadata), link.slice(0, -4), forged]) {
+    assert.equal((await confirmPlanLink(w.admin, w.browser(me.id).own, guess, async () => ({ ok: true }))).state, 'gone');
+  }
+  assert.deepEqual([me.email, me.is_anonymous], ['', true]);
+});
+
+test('4c · somebody signs up with the address in between, and two presses at once', async () => {
+  const { askPlanEmail, confirmPlanLink } = await plans();
+  // Known to both tables, and known to the sign-in service alone (the row not written yet).
+  for (const rowToo of [true, false]) {
+    const me = draft();
+    const all = [me];
+    const w = world(all);
+    await askPlanEmail(w.admin, { userId: me.id, email: 'a@b.test', next: '/dashboard/e1' }, w.send);
+    const late = { ...draft(), id: '33333333-3333-4333-8333-333333333333', email: 'a@b.test', is_anonymous: false };
+    all.push(late);
+    if (rowToo) w.rows.set(late.id, { user_id: late.id, email: 'a@b.test' });
+    const phone = w.browser(null);
+    const ended: string[] = [];
+    const done = await confirmPlanLink(w.admin, phone.own, linkIn(w.mails[0]!.text), async (id) => (ended.push(id), { ok: true }));
+    assert.equal(done.state, rowToo ? 'held' : 'failed');
+    assert.deepEqual([me.email, me.is_anonymous, ended, phone.seen.signedIn], ['', true, [], 0], 'half done');
+    assert.match(w.rows.get(me.id)!.email, /@anon\.setnayan\.local$/, 'half done');
+  }
+  assert.match(read('app/signup/plan-link-card.tsx'), /answer === 'held'\s*\? PLAN_LINK_WORDS\.held/);
+
+  const me = draft();
+  const w = world([me]);
+  await askPlanEmail(w.admin, { userId: me.id, email: 'a@b.test', next: '/dashboard/e1' }, w.send);
+  const link = linkIn(w.mails[0]!.text);
+  const press = () => confirmPlanLink(w.admin, w.browser(null).own, link, async () => ({ ok: true }));
+  const both = (await Promise.all([press(), press()])).map((d) => d.state).sort();
+  assert.deepEqual(both, ['gone', 'saved']);
+});
+
+test('4d · the secret is out of the address bar before a page loads, and the press is a POST', async () => {
+  const { GET } = await serverModule(() => import('../app/auth/confirm/route'));
+  const { NextRequest } = await import('next/server');
+  const r = await GET(new NextRequest('https://x.test/auth/confirm?plan=the-secret'));
+  assert.equal(r.headers.get('location'), 'https://x.test/signup?plan=open');
+  assert.match(r.headers.get('set-cookie') ?? '', /sn_plan_link=the-secret; Path=\/signup;.*HttpOnly.*SameSite=lax/i);
+  assert.deepEqual(['cache-control', 'referrer-policy', 'x-robots-tag'].map((h) => r.headers.get(h)), ['no-store', 'no-referrer', 'noindex, nofollow']);
+  assert.match(read('app/signup/page.tsx'), /robots: \{ index: false/);
+  const card = read('app/signup/plan-link-card.tsx');
+  assert.match(card, /<form key=\{a\} action=\{signUp\}/);
+  assert.doesNotMatch(card, /value=\{token\}|\$\{token\}/, 'the secret is written into the page');
+  assert.doesNotMatch(card + read('lib/pending-plan.server.ts'), /guests?\b.*count|console\.\w+\([^)]*(?:token|linkSecret)/i);
 });
 
 test('5 · an address with an account: the same answer on the screen, the truth in the mail, nothing moved', async () => {

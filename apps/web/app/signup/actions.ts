@@ -15,7 +15,8 @@ import { anonOnboardingEnabled } from '@/lib/anon-onboarding';
 import { applyReferralAtSignup } from '@/lib/referral-signup.server';
 import { captchaOptions, captchaTokenFromForm } from '@/lib/turnstile';
 import { verifyTurnstileToken } from '@/lib/turnstile-verify';
-import { rateLimit } from '@/lib/rate-limit';
+import { enforceRateLimit } from '@/lib/with-rate-limit';
+import { PLAN_LINK_COOKIE } from '@/lib/pending-plan';
 import { revokeAllSessions } from '@/lib/force-logout';
 import { askPlanEmail, confirmPlanLink, planInWords, refusePlanLink } from '@/lib/pending-plan.server';
 import { isPasswordLeaked } from '@/lib/leaked-password';
@@ -68,16 +69,23 @@ function downgradeSupabaseCookiesToSessionOnly(
   }
 }
 
-/** "Yes, it's mine" / "This isn't mine" on `/signup?plan=<link>`. Opening the link did nothing; this press does. */
-async function answerPlanLink(token: string, yes: boolean): Promise<never> {
+/** "Yes, it's mine" / "This isn't mine" on `/signup?plan=open`. Opening the link did nothing; this press does. */
+async function answerPlanLink(yes: boolean): Promise<never> {
+  const jar = await cookies();
+  const token = jar.get(PLAN_LINK_COOKIE)?.value;
   const admin = createAdminClient();
-  const back = (state: string) => redirect(`/signup?plan=${encodeURIComponent(token)}&answer=${state}`);
+  const back = (state: string) => {
+    // Kept only for a press that failed and can be made again.
+    if (state !== 'failed') jar.set(PLAN_LINK_COOKIE, '', { path: '/signup', maxAge: 0 });
+    return redirect(`/signup?plan=open&answer=${state}`);
+  };
   if (!yes) {
     await refusePlanLink(admin, token);
     return back('refused');
   }
   const done = await confirmPlanLink(admin, await createClient(), token, revokeAllSessions);
   if (done.state !== 'saved') return back(done.state);
+  jar.set(PLAN_LINK_COOKIE, '', { path: '/signup', maxAge: 0 });
   if (done.pending.refc) await applyReferralAtSignup(done.pending.refc, done.user.id);
   recordFirstRunStepAfter(done.user, { step: 'signed_up' });
   await reportToMeta('account_made', { userId: done.user.id, email: done.pending.email });
@@ -129,8 +137,8 @@ export async function signUp(formData: FormData) {
   const displayName = [firstName, lastName].filter(Boolean).join(' ').slice(0, 200) || null;
 
   // 📝 The emailed link of a plan made before its account, answered on this same page (lib/pending-plan.server.ts).
-  const planLink = String(formData.get('plan') ?? '');
-  if (planLink) return answerPlanLink(planLink, formData.get('answer') === 'yes');
+  const planAnswer = formData.get('plan_answer');
+  if (planAnswer) return answerPlanLink(planAnswer === 'yes');
 
   const supabase = await createClient();
   const existingUser = anonOnboardingEnabled() ? (await supabase.auth.getUser()).data.user : null;
@@ -176,9 +184,14 @@ export async function signUp(formData: FormData) {
   if (emailFirst && existingUser) {
     const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
     if (!(await verifyTurnstileToken(captchaTokenFromForm(formData), ip)).ok) return redirect(signupRetryPath('captcha', next, accountType));
-    if (!rateLimit(`planlink:email:${email.toLowerCase()}`, 3, 15 * 60_000).ok || (ip && !rateLimit(`planlink:ip:${ip}`, 10, 15 * 60_000).ok)) {
-      return redirect(signupRetryPath('too_many', next, accountType));
-    }
+    // Per address (whoever asks), per plan and per connection, kept in the database: nobody floods a stranger's mailbox.
+    const limits = await Promise.all([
+      enforceRateLimit('plan_link_email', email.toLowerCase(), { limit: 3, windowSecs: 15 * 60 }),
+      enforceRateLimit('plan_link_email_day', email.toLowerCase(), { limit: 6, windowSecs: 24 * 60 * 60 }),
+      enforceRateLimit('plan_link_plan_day', existingUser.id, { limit: 10, windowSecs: 24 * 60 * 60 }),
+      ...(ip ? [enforceRateLimit('plan_link_ip', ip, { limit: 10, windowSecs: 15 * 60 })] : []),
+    ]);
+    if (limits.some((l) => !l.ok)) return redirect(signupRetryPath('too_many', next, accountType));
     let admin: ReturnType<typeof createAdminClient>;
     try {
       admin = createAdminClient();
@@ -200,7 +213,8 @@ export async function signUp(formData: FormData) {
     );
     if (termsError) return redirect(signupRetryPath('server_config_error', next, accountType));
     await recordSignupSource(existingUser.id);
-    const { sent } = await askPlanEmail(admin, { userId: existingUser.id, email, next: next === '/' ? '/dashboard' : next, refc: referralCode || undefined });
+    const { sent, refused } = await askPlanEmail(admin, { userId: existingUser.id, email, next: next === '/' ? '/dashboard' : next, refc: referralCode || undefined });
+    if (refused) return redirect(signupRetryPath('email_refused', next, accountType));
     if (!sent) return redirect(signupRetryPath('link_not_sent', next, accountType));
     // Back to the plan itself, still open here: its first notice says where the link went (SecureAccountBanner).
     return redirect(next.startsWith('/dashboard') ? next : `/signup?sent=1&next=${encodeURIComponent(next)}`);

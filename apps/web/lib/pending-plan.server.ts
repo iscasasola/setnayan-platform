@@ -1,5 +1,5 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { eventDateWords } from '@/lib/event-date-words';
@@ -7,7 +7,8 @@ import { resolveGuestSessionSecret } from '@/lib/guest-session';
 import { sendEmail } from '@/lib/email';
 import { siteOrigin } from '@/lib/site-origin';
 import { wholeSlug } from '@/lib/whole-slug';
-import { PENDING_PLAN_KEY, PLAN_LINK_HOURS, pendingPlanOf, planLinkLive, type PendingPlan } from '@/lib/pending-plan';
+import { ANON_EMAIL_DOMAIN, isPlaceholderEmail } from '@/lib/anon-onboarding';
+import { PENDING_PLAN_KEY, PLAN_LINK_HOURS, REFUSED_PLAN_EMAILS_KEY, pendingPlanOf, planLinkLive, type PendingPlan } from '@/lib/pending-plan';
 
 /**
  * 📝 A PLAN MADE BEFORE THE ACCOUNT GETS ITS ACCOUNT (29 Dec 2026).
@@ -26,6 +27,14 @@ function secret(): Uint8Array | null {
   return r.ok ? new TextEncoder().encode(r.material) : null;
 }
 
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+/** One address, however it was typed. */
+const addressHash = (email: string) => sha(`plan-email:${email.trim().toLowerCase()}`);
+const refusedOf = (user: User | null | undefined): string[] => {
+  const v = user?.app_metadata?.[REFUSED_PLAN_EMAILS_KEY];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+};
+
 /** Does another account already hold this address? */
 async function heldByAnother(admin: SupabaseClient, email: string, userId: string): Promise<boolean> {
   const { data } = await admin.from('users').select('user_id').ilike('email', wholeSlug(email)).neq('user_id', userId).limit(1);
@@ -40,10 +49,18 @@ export async function askPlanEmail(
   admin: SupabaseClient,
   input: { userId: string; email: string; next: string; refc?: string },
   send: typeof sendEmail = sendEmail,
-): Promise<{ sent: boolean }> {
+): Promise<{ sent: boolean; refused?: true }> {
   const key = secret();
   if (!key) return { sent: false };
-  const pending: PendingPlan = { email: input.email, nonce: randomUUID(), at: new Date().toISOString(), next: input.next, ...(input.refc ? { refc: input.refc } : {}) };
+  const { data: mine } = await admin.auth.admin.getUserById(input.userId);
+  // Its reader said "This isn't mine" to this plan: they are not written to again from here.
+  if (refusedOf(mine?.user).includes(addressHash(input.email))) return { sent: false, refused: true };
+  // The address is the account's only after the press. (Also puts right a press that was cut off half way.)
+  if (mine?.user?.is_anonymous && !mine.user.email) {
+    await admin.from('users').update({ email: `anon+${input.userId}${ANON_EMAIL_DOMAIN}` }).eq('user_id', input.userId).select('user_id');
+  }
+  const linkSecret = randomBytes(32).toString('base64url');
+  const pending: PendingPlan = { email: input.email, hash: sha(linkSecret), at: new Date().toISOString(), next: input.next, ...(input.refc ? { refc: input.refc } : {}) };
   const { error } = await admin.auth.admin.updateUserById(input.userId, { app_metadata: { [PENDING_PLAN_KEY]: pending } });
   if (error) {
     console.error('[pending-plan] the address was not kept:', error.message);
@@ -67,7 +84,7 @@ export async function askPlanEmail(
     });
     return { sent: r.ok };
   }
-  const token = await new SignJWT({ purpose: PURPOSE, uid: input.userId, nonce: pending.nonce })
+  const token = await new SignJWT({ purpose: PURPOSE, uid: input.userId, s: linkSecret })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(`${PLAN_LINK_HOURS}h`)
@@ -78,7 +95,7 @@ export async function askPlanEmail(
     text: [
       `Open this link to save your plan to an account with this email. It works for ${PLAN_LINK_HOURS} hours, on any device:`,
       ``,
-      `${siteOrigin()}/signup?plan=${encodeURIComponent(token)}`,
+      `${siteOrigin()}/auth/confirm?plan=${encodeURIComponent(token)}`,
       ``,
       `If you didn't ask for this, you can ignore this email. Nothing is saved to it unless you press Yes on that page.`,
       ``,
@@ -91,16 +108,18 @@ export async function askPlanEmail(
 
 export type PlanLink = { user: User; pending: PendingPlan };
 
+const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
 /** The plan a link names, while that link can still be used. Reads only: opening a link changes nothing. */
 export async function readPlanLink(admin: SupabaseClient, token: string | null | undefined): Promise<PlanLink | null> {
   const key = secret();
   if (!key || !token) return null;
   try {
     const { payload } = await jwtVerify(token, key);
-    if (payload.purpose !== PURPOSE || typeof payload.uid !== 'string') return null;
+    if (payload.purpose !== PURPOSE || typeof payload.uid !== 'string' || typeof payload.s !== 'string') return null;
     const { data } = await admin.auth.admin.getUserById(payload.uid);
     const pending = pendingPlanOf(data.user);
-    if (!data.user?.is_anonymous || !planLinkLive(pending, Date.now()) || pending.nonce !== payload.nonce) return null;
+    if (!data.user?.is_anonymous || !planLinkLive(pending, Date.now()) || !sameHash(pending.hash, sha(payload.s))) return null;
     return { user: data.user, pending };
   } catch {
     return null;
@@ -124,7 +143,9 @@ export async function planInWords(admin: SupabaseClient, userId: string): Promis
 /** "This isn't mine": the address is forgotten, the plan is untouched on its maker's phone. */
 export async function refusePlanLink(admin: SupabaseClient, token: string | null | undefined): Promise<void> {
   const link = await readPlanLink(admin, token);
-  if (link) await admin.auth.admin.updateUserById(link.user.id, { app_metadata: { [PENDING_PLAN_KEY]: null } });
+  if (!link) return;
+  const refused = [...new Set([...refusedOf(link.user), addressHash(link.pending.email)])];
+  await admin.auth.admin.updateUserById(link.user.id, { app_metadata: { [PENDING_PLAN_KEY]: null, [REFUSED_PLAN_EMAILS_KEY]: refused } });
 }
 
 /**
@@ -142,6 +163,13 @@ export async function confirmPlanLink(
   if (!link) return { state: 'gone' };
   const { user, pending } = link;
   if (await heldByAnother(admin, pending.email, user.id)) return { state: 'held' };
+  // 🔒 ONE PRESS WINS. The row takes the address only while it still carries its placeholder, so of two presses at once
+  // the second finds nothing to take and is told the link was used. Put back below when the account can't be made.
+  const { data: mineRow } = await admin.from('users').select('email').eq('user_id', user.id).maybeSingle();
+  if (!mineRow || !isPlaceholderEmail(mineRow.email)) return { state: 'gone' };
+  const { data: won, error: rowError } = await admin.from('users').update({ email: pending.email, account_type: 'customer' }).eq('user_id', user.id).eq('email', mineRow.email).select('user_id');
+  if (rowError) return { state: (await heldByAnother(admin, pending.email, user.id)) ? 'held' : 'failed' };
+  if (!won?.length) return { state: 'gone' };
   const { data: here } = await own.auth.getUser();
   const sameDevice = here.user?.id === user.id;
   const { error } = await admin.auth.admin.updateUserById(user.id, {
@@ -151,11 +179,11 @@ export async function confirmPlanLink(
     app_metadata: { [PENDING_PLAN_KEY]: null },
   });
   if (error) {
+    // Somebody signed up with the address in between: the sign-in service keeps addresses unique, whole or not at all.
     console.error('[pending-plan] the account was not made:', error.message);
-    return { state: 'failed' };
+    await admin.from('users').update({ email: mineRow.email }).eq('user_id', user.id).select('user_id');
+    return { state: (await heldByAnother(admin, pending.email, user.id)) ? 'held' : 'failed' };
   }
-  const { error: rowError } = await admin.from('users').update({ email: pending.email, account_type: 'customer' }).eq('user_id', user.id).select('user_id');
-  if (rowError) console.error('[pending-plan] public.users kept the placeholder address:', rowError.message);
   const saved = { state: 'saved', user, pending } as const;
   if (sameDevice) return { ...saved, signedIn: !(await own.auth.refreshSession()).error };
   // The account is made. Until the earlier phone is out, nobody is signed in here either.

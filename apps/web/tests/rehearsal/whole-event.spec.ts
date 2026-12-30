@@ -1353,7 +1353,7 @@ test('one whole event, both sides', async ({ browser }) => {
     check('told that there is a problem, and nothing more');
   });
 
-  const answer = `The studio prints the album again and brings it to you. ${run}`;
+  const settled = `The studio prints the album again and brings it to you. ${run}`;
   await walk.step(PROBLEM, 'Setnayan’s team settles it with a note', () => team, async (check) => {
     await open(team, '/admin/force-majeure');
     const flag = lookUp(`SELECT flag_id FROM public.force_majeure_flags WHERE event_id = '${E.eventId}' AND description = '${wrong}'`).trim();
@@ -1363,7 +1363,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await awake(team);
     const how = team.locator('details', { has: team.getByRole('button', { name: 'Apply Resolved', exact: true, includeHidden: true }) }).first();
     await how.locator('summary').click();
-    await how.locator('textarea[name="resolution_notes"]').fill(answer);
+    await how.locator('textarea[name="resolution_notes"]').fill(settled);
     await how.getByRole('button', { name: 'Apply Resolved', exact: true }).click();
     await expect
       .poll(() => lookUp(`SELECT status FROM public.force_majeure_flags WHERE flag_id = '${flag}'`).trim(), LONG)
@@ -1372,10 +1372,10 @@ test('one whole event, both sides', async ({ browser }) => {
   });
   await walk.step(PROBLEM, 'The couple and the supplier read the same answer', () => couple, async (check) => {
     await open(couple, `${event}/disputes`);
-    await expect(couple.getByText(answer).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(couple.getByText(settled).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the couple reads it on their list');
     await open(supplier, '/vendor-dashboard/notifications');
-    await expect(supplier.getByText(new RegExp(answer.replace(/[.]/g, '\\.'))).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(supplier.getByText(new RegExp(settled.replace(/[.]/g, '\\.'))).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the supplier reads the same note');
     await open(supplier, '/vendor-dashboard');
     await expect(supplier.getByText('They reported a problem').filter({ visible: true })).toHaveCount(0);

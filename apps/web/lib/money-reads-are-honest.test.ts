@@ -94,21 +94,21 @@ test('payment methods: a genuine empty read is measured:true', async () => {
 });
 
 test('booking fees: a REFUSED read is FEE_ORDERS_UNREADABLE, never []', async () => {
-  const r = await quiet(() => fees.fetchVendorFeeOrders(stubClient(REFUSED), 'u_1'));
+  const r = await quiet(() => fees.fetchVendorFeeOrders(stubClient(REFUSED), 'u_1', null));
   assert.equal(r, fees.FEE_ORDERS_UNREADABLE);
   assert.notDeepEqual(r, []);
 });
 
 test('booking fees: a refused list of the shop’s fees is not "no fees"; a database that has no such list yet gives the own ones', async () => {
   const empty = { data: [], error: null };
-  assert.equal(await quiet(() => fees.fetchVendorFeeOrders(stubClient(empty, REFUSED), 'u_1')), fees.FEE_ORDERS_UNREADABLE);
-  assert.deepEqual(await fees.fetchVendorFeeOrders(stubClient(empty, { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }), 'u_1'), []);
+  assert.equal(await quiet(() => fees.fetchVendorFeeOrders(stubClient(empty, REFUSED), 'u_1', null)), fees.FEE_ORDERS_UNREADABLE);
+  assert.deepEqual(await fees.fetchVendorFeeOrders(stubClient(empty, { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }), 'u_1', null), []);
 });
 
 test('booking fees: a genuine empty read is [] and counts 0 due', async () => {
   const ok = stubClient({ data: [], error: null });
-  assert.deepEqual(await fees.fetchVendorFeeOrders(ok, 'u_1'), []);
-  assert.equal(await fees.countDueVendorFeeOrders(ok, 'u_1'), 0);
+  assert.deepEqual(await fees.fetchVendorFeeOrders(ok, 'u_1', null), []);
+  assert.equal(await fees.countDueVendorFeeOrders(ok, 'u_1', null), 0);
 });
 
 // ── the render: the failure branch must come BEFORE the empty-state copy ──────
@@ -186,4 +186,17 @@ test('the Overview passes the payday measurement through to what it prints', () 
   assert.equal(all(today, 'if (!earnings || !earnings.paydayMeasured) return null;').length, 1);
   const lib = src('lib/vendor-overview.ts');
   assert.equal(all(lib, 'paydayMeasured: payday !== null').length, 1);
+});
+
+test('booking fees: a person of two shops reads each shop’s bills in that shop, and Pay opens that bill', async () => {
+  const bill = (order_id: string, vendor_profile_id: string | null) => ({ order_id, vendor_profile_id, status: 'submitted', created_at: '2026-12-01T00:00:00Z' });
+  const rows = { data: [bill('own-shop', 'vp_own'), bill('run-shop', 'vp_run'), bill('older', null)], error: null };
+  const ids = async (shop: string | null) => ((await fees.fetchVendorFeeOrders(stubClient(rows), 'u_1', shop)) as Array<{ order_id: string }>).map((o) => o.order_id);
+  assert.deepEqual(await ids('vp_own'), ['own-shop', 'older']);
+  assert.deepEqual(await ids('vp_run'), ['run-shop', 'older']);
+  assert.deepEqual(await ids(null), ['own-shop', 'run-shop', 'older']);
+  assert.equal(await fees.countDueVendorFeeOrders(stubClient(rows), 'u_1', 'vp_run'), 2);
+  // The button carries the bill itself, so it can only pay the one it stands on.
+  const { feePayHref } = await import('./booking-fee-disclosure');
+  assert.match(feePayHref({ orderId: 'run-shop' } as never), /run-shop$/);
 });

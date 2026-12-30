@@ -764,9 +764,11 @@ export async function readBookingFeeJoinSchedule(): Promise<
 export async function fetchDueFeeBills(
   supabase: SupabaseClient,
   userId: string,
+  /** The shop the reader stands in; its bills only (`fetchVendorFeeOrders`). */
+  shop: string,
 ): Promise<DueFeeBill[] | typeof FEE_BILLS_UNREADABLE> {
   if (!isBookingFeeEnabled()) return [];
-  const orders = await fetchVendorFeeOrders(supabase, userId);
+  const orders = await fetchVendorFeeOrders(supabase, userId, shop);
   if (orders === FEE_ORDERS_UNREADABLE) return FEE_BILLS_UNREADABLE;
 
   const due = orders.filter((o) => isFeeOrderPayable(o.status));

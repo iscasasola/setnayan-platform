@@ -46,12 +46,38 @@ function newestLogged<P extends PaymentEvidence & { created_at: string }>(paymen
 
 /** The last payment they sent was not confirmed, and nothing newer came: the bill is to pay again, and says why. PURE. */
 export function paymentRefusedWords(
-  payments: ReadonlyArray<PaymentEvidence & { created_at: string; admin_notes?: string | null }>,
+  payments: ReadonlyArray<PaymentEvidence & { created_at: string; admin_notes?: string | null; sent_by_other?: boolean }>,
 ): string | null {
   const newest = newestLogged(payments);
   if (newest?.status !== 'rejected') return null;
+  if (newest.sent_by_other) return RECEIPT_REFUSED_TO_OTHERS;
   const why = newest.admin_notes?.trim();
   return why ? `Your last payment was not confirmed: ${/[.!?]$/.test(why) ? why : `${why}.`}` : 'Your last payment was not confirmed.';
+}
+
+/** To somebody who did not send it: Setnayan's note on a receipt goes to its sender alone. */
+export const RECEIPT_REFUSED_TO_OTHERS = 'The receipt was not accepted. Send a new one.';
+
+/**
+ * What the OTHER payer of one bill sent, as the reader may see it: that it was sent, when, how much and how it went. Never the
+ * reference, the picture or what we wrote to them. The reader's own rows are untouched. PURE.
+ */
+export function asSeenByTheOtherPayer<
+  P extends PaymentEvidence & { user_id: string | null; admin_notes?: string | null; admin_resubmit_notice?: string | null },
+>(payments: ReadonlyArray<P>, viewerId: string | null): Array<P & { sent_by_other?: boolean }> {
+  return payments.map((p) =>
+    viewerId !== null && p.user_id === viewerId
+      ? p
+      : {
+          ...p,
+          sent_by_other: true,
+          // Kept as "something was sent" (`paymentWasLogged`), without saying what.
+          screenshot_url: paymentWasLogged(p) ? 'sent' : null,
+          reference_number: null,
+          admin_notes: null,
+          ...('admin_resubmit_notice' in p ? { admin_resubmit_notice: null } : {}),
+        },
+  );
 }
 
 /** Where a bill's payment stands on a list: being checked, a clearer receipt asked for, or it could not be read. */

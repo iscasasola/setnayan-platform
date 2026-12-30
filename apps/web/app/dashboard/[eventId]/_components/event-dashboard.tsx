@@ -1348,7 +1348,7 @@ export async function EventDashboard({
     {
       id: 'role',
       title: 'Fill a role',
-      sub: 'Key people your ceremony needs',
+      sub: 'Key people your event needs',
       items: byKind('role'),
     },
   ] satisfies DecisionGroupView[])
@@ -3180,7 +3180,7 @@ export async function EventDashboard({
                   <p className="border-t border-ink/5 py-2 text-[13px] text-ink/60">
                     {eventHasHappened
                       ? 'No program was set for this one.'
-                      : 'No program yet — map out your ceremony & reception, and your guests follow the timeline live on the day.'}
+                      : 'No program yet — plan the order of things, and your guests follow the timeline live on the day.'}
                   </p>
                 ) : (
                   <p className="border-t border-ink/5 py-2 text-[13px] text-ink/60">

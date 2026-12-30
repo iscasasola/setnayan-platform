@@ -13,6 +13,7 @@ import {
   INQUIRE_UNDO_MS,
   inquireClearedHref,
   inquireOpeningPicks,
+  inquireEventOf,
   inquireResumeHref,
   inquireResumeOf,
   inquireRowNote,

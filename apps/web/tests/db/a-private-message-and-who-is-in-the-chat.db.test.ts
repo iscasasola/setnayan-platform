@@ -567,19 +567,30 @@ test('current_thread_ids() is read by exactly the measured callers', async () =>
       // Supplier Build 3 · lane C: the members of a chat read its change asks (migration 20271332041210).
       'booking_change_asks.booking_change_asks_members_read',
       // 🗳 20271338412990: filed messages and polls are read by the chat's members — chat_decision_topics_read copied.
+      // 👥 20271417500495: RESTRICTIVE — closed to the roles without clients. The helper here is the way OUT of the rule for
+      // somebody of the shop who is also on the event itself.
+      'chat_decision_messages.chat_decision_messages_not_for_a_role_without_clients',
       'chat_decision_messages.chat_decision_messages_read',
       // 20271332497337 (Build 3 lane B): a decision topic is read by the chat's members (and the shop's team).
+      'chat_decision_topics.chat_decision_topics_not_for_a_role_without_clients', // 👥 the same rule
       'chat_decision_topics.chat_decision_topics_read',
       // 💬 20271340374819: a group member (a guest included) reads the group's hearts.
       'chat_message_hearts.chat_message_hearts_group_member_read',
+      // 👥 20271417500495: RESTRICTIVE — what a reading seat of the shop reads, and that it writes nothing as the shop; the
+      // helper is the way OUT for whoever is on the event itself.
+      'chat_messages.chat_messages_a_reading_seat_reads_talk',
+      'chat_messages.chat_messages_a_reading_seat_writes_nothing',
       // 🚪 20271354552883 (Unichat H1 · a removed member reads nothing): RESTRICTIVE — they only NARROW. The helper here
       // is the way OUT of the restriction for a removed shop seat who is still a host / coordinator of this chat.
       'chat_messages.chat_messages_a_removed_member_reads_nothing',
       'chat_messages.chat_messages_a_removed_member_writes_nothing',
       'chat_messages.chat_messages_member_insert',
       'chat_messages.chat_messages_member_read',
+      'chat_poll_choices.chat_poll_choices_not_for_a_role_without_clients', // 👥 as the decisions
       'chat_poll_choices.chat_poll_choices_read',
+      'chat_poll_votes.chat_poll_votes_not_for_a_role_without_clients', // 👥 as the decisions
       'chat_poll_votes.chat_poll_votes_read',
+      'chat_polls.chat_polls_not_for_a_role_without_clients', // 👥 as the decisions
       'chat_polls.chat_polls_read',
       'chat_thread_members.chat_thread_members_read',
       'chat_threads.chat_threads_a_removed_member_reads_nothing', // 🚪 the thread's twin of the restrictive read above
@@ -599,6 +610,8 @@ test('current_thread_ids() is read by exactly the measured callers', async () =>
       'chat_is_in_thread',
       // ✏️ 20271354347259: the edit / unsend writers' "still in this chat" check — the same three branches as
       // chat_messages_member_read; EXECUTE revoked from every browser role; returns one boolean.
+      // 👥 20271417500495: a host who also helps in the shop goes on writing: asked by the chat, not by the shop's seat.
+      'chat_may_write',
       'chat_message_caller_is_in_chat',
       'chat_thread_add_host',
       'chat_thread_leave',

@@ -29,7 +29,7 @@
  * Pure: no React, no I/O. `today` is a parameter.
  */
 import { datesWaitLine, waitingDueWords } from './payment-day-waits';
-import { stepOpenPhp, stepReceivedPhp, type StepperInstallment } from './vendor-service-payment-schedules';
+import { plainStepLabel, stepOpenPhp, stepReceivedPhp, type StepperInstallment } from './vendor-service-payment-schedules';
 
 export type PriceSummaryViewer = 'couple' | 'supplier';
 export type PriceBadgeTone = 'ok' | 'warn' | 'soft' | 'late';
@@ -47,6 +47,10 @@ export type PriceSummaryRow = {
   dueDate: string | null;
   /** No date yet: it waits for the event's day, and its badge says the rule. */
   waits?: boolean;
+  /** Still open, and nobody agreed to its amount or its day. */
+  estimated?: true;
+  /** Was an estimate, and the shop has asked for it. */
+  asked?: true;
   state: StepperInstallment['state'];
   badge: { text: string; tone: PriceBadgeTone };
 };
@@ -85,6 +89,11 @@ export function priceDueText(iso: string, today: string = priceToday()): string 
   });
 }
 
+/** "Estimated · Dec 30" · "Estimated" — the one way an estimate's day is said. */
+export function estimatedText(dueDate: string | null, today: string = priceToday()): string {
+  return dueDate ? `Estimated · ${priceDueText(dueDate, today)}` : 'Estimated';
+}
+
 const sentenceCase = (s: string | null): string | null => (s ? s.charAt(0).toUpperCase() + s.slice(1) : null);
 
 const cents = (php: number) => Math.round(php * 100);
@@ -117,11 +126,12 @@ export function priceSummaryOf(
         leftC += cents(amount) - got;
       }
       if (s.state === 'pending') waiting += 1;
-      const late = s.state === 'due' && s.due_date !== null && s.due_date < opts.today;
+      // An amount nobody agreed to is never late: its day is a guess too.
+      const late = !s.estimated && s.state === 'due' && s.due_date !== null && s.due_date < opts.today;
       const words = PRICE_BADGE[viewer][s.state];
       return {
         seq: s.seq,
-        label: s.label,
+        label: s.estimated && s.state === 'due' ? plainStepLabel(s.label) : s.label,
         amountPhp: amount,
         openPhp: amount === null ? null : stepOpenPhp(s),
         amountWords:
@@ -132,11 +142,19 @@ export function priceSummaryOf(
               : 'Amount not set yet',
         dueDate: s.due_date,
         waits: waitingDueWords(s) !== null,
+        ...(s.estimated && s.state !== 'paid' ? { estimated: true as const } : {}),
+        ...(s.asked ? { asked: true as const } : {}),
         state: s.state,
         badge:
-          s.state === 'due'
+          s.state === 'due' && s.estimated
+            ? { text: estimatedText(s.due_date, opts.today), tone: 'soft' }
+            : s.state === 'due'
             ? {
-                text: s.due_date ? `${late ? 'Was due' : 'Due'} ${priceDueText(s.due_date, opts.today)}` : (sentenceCase(waitingDueWords(s)) ?? words),
+                text: s.due_date
+                  ? `${late ? 'Was due' : s.asked ? 'Asked · due' : 'Due'} ${priceDueText(s.due_date, opts.today)}`
+                  : s.asked
+                    ? 'Asked'
+                    : (sentenceCase(waitingDueWords(s)) ?? words),
                 tone: late ? 'late' : 'soft',
               }
             : { text: words, tone: s.state === 'paid' ? 'ok' : 'warn' },

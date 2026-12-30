@@ -30,8 +30,8 @@ export type NextStepInputs = {
   isBooked: boolean;
   /** Not booked: a sent (non-draft) quote exists, and nobody has accepted it or asked to book. null = the read failed. */
   quoteWaiting: boolean | null;
-  /** Booked: the next unpaid installment, in pay order — `undefined` when the plan read failed. */
-  nextDue: { amountPhp: number; dueDate: string | null } | null | undefined;
+  /** Booked: the next unpaid installment, in pay order — `undefined` when the plan read failed. An estimate asks nobody. */
+  nextDue: { amountPhp: number; dueDate: string | null; estimated?: true } | null | undefined;
   /** This supplier's earliest crew call on the event day ("YYYY-MM-DDTHH:MM…", the venue's wall clock); undefined = unread. */
   crewCallAt: string | null | undefined;
   /** At least one handover was delivered; undefined = unread. */
@@ -63,7 +63,7 @@ export function clientNextStep(i: NextStepInputs): ClientNextStep | null {
   }
   // Booked, before or in the event week: an unpaid due outranks everything.
   if (i.nextDue === undefined) return null;
-  if (i.nextDue) {
+  if (i.nextDue && !i.nextDue.estimated) {
     const when = i.nextDue.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(i.nextDue.dueDate) ? ` due ${dayHeading(i.nextDue.dueDate)}` : ' to collect';
     return { line: `${formatPhp(i.nextDue.amountPhp)}${when}`, page: 'quote', anchor: 'payments' };
   }

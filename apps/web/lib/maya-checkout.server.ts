@@ -144,7 +144,7 @@ export function mayaSettleDeps(
       // needs an admin's OWN session (lib/sku-activation.ts) — a gateway has
       // none, so the plan would be paid and stay off. Those wait for a press.
       let receiptWaiting = false;
-      if (payable.isBookingFee) {
+      if (payable.isBookingFee || payable.isShopBill) {
         const { data, error } = await admin.from('payments').select('reference_number, screenshot_url, channel').eq('order_id', payable.orderId).eq('status', 'pending');
         if (error) return 'error';
         receiptWaiting = ((data ?? []) as { reference_number: string | null; screenshot_url: string | null; channel: string | null }[]).some((p) => p.channel !== MAYA_CHANNEL && paymentWasLogged(p));

@@ -140,10 +140,10 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
     }
   }
 
-  // 🧾 ONE BILL, ONE PAYMENT: a booking fee may be paid by the owner or by a Shop Manager. While the other one's receipt is
+  // 🧾 ONE BILL, ONE PAYMENT: a booking fee, or a bill of the shop itself, may be paid by the owner or by a Shop Manager. While the other one's receipt is
   // being checked, this one is not taken. A Maya page that is only open does not refuse it: this person's money has left
   // their bank already. Asked of the bill just proven theirs.
-  const inHand = payable.isBookingFee ? await readFeeBillInHand(payable.orderId, user.id) : undefined;
+  const inHand = payable.isBookingFee || payable.isShopBill ? await readFeeBillInHand(payable.orderId, user.id) : undefined;
   if (inHand === null) back(reference, 'error', FEE_PAYMENT_UNREAD);
   if (inHand?.other?.hand.kind === 'receipt') back(reference, 'error', inHand.other.words);
 
@@ -371,7 +371,7 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
 
   // The owner hears once that a Shop Manager sent it. Told apart from the team's own notice above; no amount in it.
   if (!error && payable.paysForShop && payable.ownerUserId) {
-    await tellOwnerTheFeeWasSent({ ownerUserId: payable.ownerUserId, payerUserId: user.id, orderId: payable.orderId, eventId: payable.eventId });
+    await tellOwnerTheFeeWasSent({ ownerUserId: payable.ownerUserId, payerUserId: user.id, orderId: payable.orderId, eventId: payable.eventId, ...(payable.isShopBill ? { bill: payable.title } : {}) });
   }
 
   // File what we read against the row we just made, so the admin sees it too.

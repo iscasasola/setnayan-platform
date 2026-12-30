@@ -3,11 +3,13 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { openTimeAsk } from '@/lib/chat-pin-facts.server';
 import { currentHandlerOf, readHandledByForShop } from '@/lib/handled-by.server';
 import { withSomebodyElse } from '@/lib/shop-notice-people';
-import { givenTodayRows, type GivenBooking, type GivenTodayRow } from '@/lib/given-clients-today';
+import { bookingsWithNoCallTime, givenTodayRows, type GivenBooking, type GivenTodayRow } from '@/lib/given-clients-today';
+import { callTimeIsSet } from '@/lib/supplier-own-times';
 import { manilaToday } from '@/lib/std-views';
-import { UPCOMING_READ_CAP } from '@/lib/supplier-today';
+import { shortDay, UPCOMING_READ_CAP } from '@/lib/supplier-today';
 import { fetchVendorOverviewData } from '@/lib/vendor-overview';
 import { fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 
@@ -61,9 +63,29 @@ export async function readGivenClientsToday(
     if (b.bookedDate < today || !given.has(b.eventId) || ahead.has(b.eventId) || ahead.size >= UPCOMING_READ_CAP) continue;
     ahead.set(b.eventId, { eventId: b.eventId, eventName: b.eventName?.trim() || 'Their event', date: b.bookedDate });
   }
+  const now = Date.now();
+  const times = await bookingsWithNoCallTime([...ahead.values()], now, (eventId) => hasCallTime(supabase, args.vendorProfileId, eventId));
   return {
-    rows: givenTodayRows({ cards: desk.whatsNew, given, onTheDay: [...ahead.values()].filter((b) => b.date === today), now: Date.now() }),
+    rows: givenTodayRows({ cards: desk.whatsNew, given, onTheDay: [...ahead.values()].filter((b) => b.date === today), noCallTime: times.none, dayWords: shortDay, now }),
     clients: given.size,
-    complete: holdersRead && !desk.deskIncomplete && room.complete,
+    complete: holdersRead && !desk.deskIncomplete && room.complete && !times.short,
   };
+}
+
+/**
+ * The chat's own question (`lib/chat-pin-facts.server.ts`): a timed moment on the hosts' schedule, a time kept here, or one
+ * the shop already asked the hosts for (then it waits on them).
+ */
+async function hasCallTime(supabase: SupabaseClient, vendorProfileId: string, eventId: string): Promise<boolean | null> {
+  const [rpc, own, ask] = await Promise.all([
+    supabase.rpc('chat_call_time_for', { p_event_id: eventId, p_vendor_profile_id: vendorProfileId }),
+    supabase.from('supplier_own_times').select('call_clock').eq('event_id', eventId).eq('vendor_profile_id', vendorProfileId).maybeSingle(),
+    openTimeAsk(supabase, eventId, vendorProfileId),
+  ]);
+  const refused = rpc.error ?? own.error ?? ask.error;
+  if (refused) {
+    logQueryError('readGivenClientsToday.callTime', refused, { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  return Boolean(ask.data) || callTimeIsSet((rpc.data as string | null) ?? null, (own.data as { call_clock: string | null } | null)?.call_clock ?? null);
 }

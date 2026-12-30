@@ -96,7 +96,7 @@ test('🔑 2b · every link a row names is written in the sheet (the route keeps
     /hasAgreement: THREAD_STAGE_HAS_AGREEMENT\[railStage\]/,
     /askOpen,/,
     /paymentsToConfirm: pendingPayments\.length/,
-    /guestCountChanges: paxProposals\.length/,
+    /guestCountChanges: paxProposals\.filter\(\(p\) => p\.state !== 'waiting'\)\.length/,
   ]) {
     assert.match(PAGE, fact, `the sheet's state lost ${fact}`);
   }

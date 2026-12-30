@@ -28,6 +28,7 @@
  *     this bucket, unconditionally.
  */
 
+import { thrownWords } from '@/lib/thrown-words';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import Image from 'next/image';
 import { Check, Palette, Plus, Trash2, UploadCloud, X } from 'lucide-react';
@@ -313,7 +314,7 @@ export function StylistLibraryEditor({
         pickFile(null);
         form.reset();
       } catch (err) {
-        setActionError((err as Error).message);
+        setActionError(thrownWords(err, 'That didn’t go through. Try again.'));
       }
     });
   }
@@ -333,7 +334,7 @@ export function StylistLibraryEditor({
           'Added to Inspiration. Photos from an event you were booked on never count against your back-catalogue allowance.',
         );
       } catch (err) {
-        setActionError((err as Error).message);
+        setActionError(thrownWords(err, 'That didn’t go through. Try again.'));
       }
     });
   }
@@ -358,7 +359,7 @@ export function StylistLibraryEditor({
           ),
         );
       } catch (err) {
-        setActionError(`Save failed: ${(err as Error).message}`);
+        setActionError(thrownWords(err, 'That didn’t save. Try again.'));
       }
     });
   }
@@ -378,7 +379,7 @@ export function StylistLibraryEditor({
         setAssets((prev) => prev.filter((a) => a.asset_id !== selected.asset_id));
         setSelectedId(null);
       } catch (err) {
-        setActionError(`Delete failed: ${(err as Error).message}`);
+        setActionError(thrownWords(err, 'That wasn’t deleted. Try again.'));
       }
     });
   }

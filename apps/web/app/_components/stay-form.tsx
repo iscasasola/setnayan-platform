@@ -166,7 +166,7 @@ export function useStaySubmit(
   // `app/globals.css` uses to wrap that row and give the line the full width under it — keep the attribute on this `<p>`.
   // 🔒 app/_components/stay-form-refusal-own-line.test.ts
   const refusal = error ? (
-    <p role="alert" ref={said} className="scroll-mb-24 whitespace-pre-line text-[12.5px] leading-snug text-terracotta-700" data-stay-error={door}>
+    <p role="alert" ref={said} className="scroll-mb-24 whitespace-pre-line text-[12.5px] leading-snug text-danger-700" data-stay-error={door}>
       {error}
     </p>
   ) : null;

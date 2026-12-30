@@ -24,7 +24,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { createClient } from '@/lib/supabase/client';
-import { TIME_ASK_CARD_READ, TIME_ASK_LINE_SLACK_MS, findTimeAsk, timeAskSettledWords, timeAskTurn, type TimeAskLine, type TimeAskRow } from '@/lib/schedule-time-ask';
+import { SCHEDULE_ASKS_CHANGED, TIME_ASK_CARD_READ, TIME_ASK_LINE_SLACK_MS, findTimeAsk, timeAskSettledWords, timeAskTurn, type TimeAskLine, type TimeAskRow } from '@/lib/schedule-time-ask';
 import { resolveScheduleSuggestion } from '@/app/dashboard/[eventId]/schedule/actions';
 import { suggestScheduleChange } from '@/app/vendor-dashboard/clients/[eventId]/actions';
 import { EqualRow, KindCard, Problem } from './card-bits';
@@ -83,6 +83,13 @@ export function ScheduleTimeAskCard({
   }, [threadId, createdAt, line.by, line.add, line.to]);
   useEffect(() => {
     if (!seed) load();
+  }, [load, seed]);
+
+  // The Schedule opens over this chat: an ask taken back or answered there is read again here.
+  useEffect(() => {
+    if (seed) return;
+    window.addEventListener(SCHEDULE_ASKS_CHANGED, load);
+    return () => window.removeEventListener(SCHEDULE_ASKS_CHANGED, load);
   }, [load, seed]);
 
   const turn = timeAskTurn(line, viewer);

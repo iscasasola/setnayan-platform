@@ -180,7 +180,7 @@ export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null, s
               className="input-field tabular-nums"
             />
             {numberProblem ? (
-              <span id="account_number_problem" role="alert" className="block text-sn-md text-terracotta-700">
+              <span id="account_number_problem" role="alert" className="block text-sn-md text-danger-700">
                 {numberProblem}
               </span>
             ) : null}

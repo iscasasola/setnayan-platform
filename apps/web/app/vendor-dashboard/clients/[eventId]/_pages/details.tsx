@@ -22,6 +22,7 @@ export function DetailsPage({ ctx, shipped }: PickedPageProps) {
   return (
     <>
       {ctx.answerSaid ?? null}
+      {ctx.waitsOnYou ?? null}
       <div className="mb-5">
         <AgreedNow
           eventId={ctx.eventId}

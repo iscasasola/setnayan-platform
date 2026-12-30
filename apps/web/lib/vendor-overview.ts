@@ -1,3 +1,4 @@
+import type { NewDayHolds } from '@/lib/new-day-holds';
 import 'server-only';
 
 import { knownEventDate, lastPossibleEventDay } from './event-date-words';
@@ -166,6 +167,8 @@ export type WhatsNewCard =
       proposedPrecision: 'day' | 'month' | 'year';
       askedAt: string;
       dueAt: string;
+      /** What the shop already has that day; read on the client's Details only (`client-day-answers.server`). Null = unread. */
+      newDayHolds?: NewDayHolds | null;
     }
   | {
       kind: 'lock';

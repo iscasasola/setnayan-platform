@@ -75,7 +75,7 @@ export type QuoteCardState = {
   /** Supplier only, live quote only: "Update this quote" (a new, superseding quote). */
   offerRevise: boolean;
   /**
-   * Couple only, live ACCEPTED quote, no lock asked yet: point at the one
+   * Couple only, live ACCEPTED quote, no ask waiting and nothing booked: point at the one
    * action that books — asking the supplier to lock, on the workspace page.
    * The thread does not book; the workspace's gate chain (date, impact,
    * downpayment, slots) does, and it must not be duplicated here.
@@ -200,9 +200,11 @@ export function quoteCardState(input: QuoteCardInput): QuoteCardState {
       // until the couple has asked to lock at it or the booking is real. The
       // database refuses those two cases; the card stops offering first.
       offerRevise: !couple && !asked,
-      // Only offered when we KNOW no lock is asked: unknown (null) stays quiet.
+      // Only offered when we KNOW no lock stands: unknown (null) stays quiet. An ask that ended without a booking (turned
+      // down, lapsed, withdrawn) may be asked again (owner 2026-09-11: "Lock stays (they may be asked again)"), as the
+      // quote's own page already offers.
       // Booking is the hosts' own step, like accepting: a coordinator or helper reads that it waits for them.
-      offerLock: couple && mayBook && handshake === 'none',
+      offerLock: couple && mayBook && handshake !== null && !asked,
       // Only on a request still OPEN — never on a booked, declined or expired
       // one, and never on an unknown (null) state.
       offerLockAnswer: !couple && handshake === 'requested',

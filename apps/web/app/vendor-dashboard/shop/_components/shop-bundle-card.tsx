@@ -156,7 +156,7 @@ export function ShopBundleCard({ bundle }: { bundle: ShopBundle }) {
         toggling={pending}
       />
       {refusal ? (
-        <p role="alert" className="whitespace-pre-line text-[12.5px] leading-snug text-terracotta-700" data-bundle-refusal="">
+        <p role="alert" className="whitespace-pre-line text-[12.5px] leading-snug text-danger-700" data-bundle-refusal="">
           {refusal}
         </p>
       ) : null}

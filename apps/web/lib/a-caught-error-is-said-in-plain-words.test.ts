@@ -23,11 +23,12 @@ test('1 · what a caught error may say', () => {
   }
   assert.equal(thrownWords(new TypeError('x is undefined'), 'Could not save.'), 'Could not save.');
   assert.equal(thrownWords(Object.assign(new Error('An error occurred in the Server Components render.'), { digest: '12' }), 'Could not save.'), 'Could not save.');
+  assert.equal(thrownWords(new Error('An unexpected response was received from the server.'), 'Could not save.'), 'Could not save.');
   assert.equal(thrownWords('?', 'Could not save.'), 'Could not save.');
   assert.equal(thrownWords(new Error('Pick a day first.'), 'Could not save.'), 'Pick a day first.');
 });
 
-test('2 · no couple screen prints a caught error as it came', () => {
+test('2 · no couple or supplier screen prints a caught error as it came', () => {
   const bad: string[] = [];
   const walk = (dir: string) => {
     for (const e of readdirSync(join(process.cwd(), dir), { withFileTypes: true })) {
@@ -35,11 +36,12 @@ test('2 · no couple screen prints a caught error as it came', () => {
       if (e.isDirectory()) walk(p);
       else if (/\.tsx$/.test(e.name) && !/\.test\./.test(e.name)) {
         // Said on screen = handed to a setter or a toast on that same line (a console or a fault report is not).
-        if (/(set(Error\w*|Message)|toast\.error)\([^;\n]*instanceof Error \? \w+\.message/.test(read(p))) bad.push(p);
+        if (/(set(Error\w*|Message)|toast\.error)\([^;\n]*(instanceof Error \? \w+\.message|\((e|err|error) as Error\)\.message)/.test(read(p))) bad.push(p);
       }
     }
   };
   walk(EV);
+  walk('app/vendor-dashboard');
   // These two make a film on the phone itself: no request, and the encoder's own reason is the useful one.
   assert.deepEqual(bad.filter((p) => !/memories\/thank-you|studio\/patiktok/.test(p)), []);
 });
@@ -95,4 +97,20 @@ test('10 · a guest file that could not be sent is said, and stays chosen', () =
   const src = read(`${EV}/guests/import/import-form.tsx`);
   assert.match(src, /catch \(e\) \{\s*if \(isNextControlFlow\(e\)\) \{\s*saved\.current = true;\s*throw e;\s*\}\s*keepWhatWasTyped\(upload\.current\);\s*setUnsent\(thrownWords\(/);
   assert.equal(src.match(/<p role="alert" className="text-sn-base text-terracotta-700">/g)?.length, 2, 'the upload and the preview both say it');
+});
+
+test('a refusal under a supplier form is red, never the colour of a link or of good news', () => {
+  const bad: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(join(process.cwd(), dir), { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(p);
+      else if (/\.tsx$/.test(e.name) && !/\.test\./.test(e.name)) {
+        for (const [tag] of read(p).matchAll(/<(?:p|span|div)\b[^<>]*role="alert"[^<>]*>/g)) if (/text-(terracotta|sn-accent|link)\b/.test(tag)) bad.push(`${p} ${tag}`);
+      }
+    }
+  };
+  walk('app/vendor-dashboard');
+  walk('app/_components');
+  assert.deepEqual(bad, []);
 });

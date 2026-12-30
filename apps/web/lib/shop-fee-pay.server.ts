@@ -72,6 +72,7 @@ export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerU
       body: `${args.maya ? '' : 'We are checking it. '}There is nothing for you to pay on this one.`,
       relatedUrl: vendorBookingFeePayPath(args.orderId),
       eventId: args.eventId,
+      inAppOnly: true,
     });
   } catch (e) {
     console.error('[tellOwnerTheFeeWasSent] failed:', e);

@@ -239,9 +239,11 @@ export class Walk {
         .split('\n')
         .map((l) => l.trim())
         .filter(Boolean)
-        .slice(0, 6)
+        // What was asked, and how it ended: the reason a press never landed is in the log's LAST lines.
+        .filter((_, i, all) => i < 5 || i >= all.length - 8)
+        .map((l) => l.slice(0, 260))
         .join(' ')
-        .slice(0, 600);
+        .slice(0, 2_400);
       record.error = message;
       this.broken.add(chapter);
       record.screenshot = `${prefix}${num}-${slugOf(title)}-FAILED.png`;

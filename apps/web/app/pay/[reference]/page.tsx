@@ -162,9 +162,9 @@ export default async function PayPage({ params, searchParams }: Props) {
     .order('created_at', { ascending: false })
     .limit(1);
   if (paymentsError) logQueryError('pay/[reference]: latest payment', paymentsError, { order_id: payable.orderId });
-  // 🧾 A BOOKING FEE IS PAID BY THE OWNER OR A SHOP MANAGER, ONCE. The rows above are the reader's own; what the other one
+  // 🧾 A BOOKING FEE AND A SHOP'S OWN BILL ARE PAID BY THE OWNER OR A SHOP MANAGER, ONCE. The rows above are the reader's own; what the other one
   // sent is read here (the bill is proven the reader's by the gate): who, when and how it went, never their note or picture.
-  const fee = payable.isBookingFee ? await readFeeBillInHand(payable.orderId, user.id) : null;
+  const fee = payable.isBookingFee || payable.isShopBill ? await readFeeBillInHand(payable.orderId, user.id) : null;
   const other = fee?.other ?? null;
   // An open Maya page is a warning, not a wall: whoever has paid by bank already sends the receipt past it.
   const pastMaya = other?.hand.kind === 'maya' && (search.bank === '1' || Boolean(search.recheck));
@@ -452,7 +452,7 @@ export default async function PayPage({ params, searchParams }: Props) {
               {(
                 [
                   ['Amount', payAmount(mayaReceipt.amountPhp)],
-                  ['Paid with', mayaReceipt.paidWith && (!payable.isBookingFee || mayaReceipt.paidBy === user.id) ? `${mayaReceipt.paidWith} · through Maya` : 'Through Maya'],
+                  ['Paid with', mayaReceipt.paidWith && (!fee || mayaReceipt.paidBy === user.id) ? `${mayaReceipt.paidWith} · through Maya` : 'Through Maya'],
                   ['Reference', payable.reference],
                   ['Paid on', formatManilaDateTime(mayaReceipt.paidAt)],
                   ['Confirmed by', 'Maya · automatically'],
@@ -520,7 +520,7 @@ export default async function PayPage({ params, searchParams }: Props) {
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-free-owner="">
         <section className="text-center">
           <h1 className="text-xl font-semibold text-ink">{payable.title}</h1>
-          <p className="mt-3 text-sm text-ink/70">There is nothing to pay on this one. The shop&rsquo;s owner sends it for confirmation.</p>
+          <p className="mt-3 text-sm text-ink/70">There is nothing to pay on this one. {payable.isShopBill ? 'Whoever started it' : 'The shop’s owner'} sends it for confirmation.</p>
           <p className="mt-4">
             <Link href={payable.back?.href ?? payable.home} className="text-sm text-link underline">
               {payable.back?.label ?? 'Back to Setnayan'}
@@ -543,7 +543,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // fee still awaiting payment; the way back is re-validated (`payLaterHref` → `lockAnswerReturnTo`), never trusted.
   const payLater = payable.isBookingFee && payable.status === 'awaiting_payment' ? payLaterHref(search.yes, payable.reference) : null;
   const meta = (user.user_metadata ?? {}) as { full_name?: unknown; name?: unknown };
-  // The bill is the owner's, whoever pays it.
+  // The bill stays with whoever it is billed to, whoever pays it.
   const billedToName = payable.paysForShop
     ? await payerName(payable.ownerUserId)
     : typeof meta.full_name === 'string' && meta.full_name.trim()

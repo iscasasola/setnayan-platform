@@ -39,7 +39,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getInspirationParts } from '@/lib/inspiration-parts-db';
-import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { sanitizeRolePalette, sanitizePaletteStyle } from '@/lib/mood-board';
 import { sanitizeReceptionDesign } from '@/lib/reception-scene';
 import { derivedBoardFor, effectiveMajors } from '@/lib/mood-board-derive';
@@ -290,7 +290,8 @@ async function notifyShopOwner(
       .maybeSingle();
     const userId = (shop as { user_id: string | null } | null)?.user_id ?? null;
     if (!userId) return;
-    await emitNotification({
+    await emitShopNotice({
+      vendorProfileId: marketplaceVendorId,
       userId,
       type: args.type,
       title: args.title,

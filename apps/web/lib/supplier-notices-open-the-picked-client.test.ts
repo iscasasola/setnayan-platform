@@ -51,16 +51,15 @@ function sources(dir: string, out: string[] = []): string[] {
 
 type Call = { file: string; type: string; link: string };
 
-/** Every `emitNotification({ … })` call: its `type` and its `relatedUrl` expression, a local resolved to what built it. */
+/** Every `emitNotification({ … })` and `emitShopNotice({ … })` call: its `type` and its `relatedUrl` expression, a local resolved to what built it. */
 function notificationCalls(): Call[] {
   const calls: Call[] = [];
   for (const abs of [...sources(join(WEB, 'app')), ...sources(join(WEB, 'lib'))]) {
     const raw = readFileSync(abs, 'utf8');
-    if (!raw.includes('emitNotification(')) continue;
+    if (!/emit(?:Notification|ShopNotice)\(/.test(raw)) continue;
     const src = stripComments(raw);
     const file = relative(WEB, abs);
-    let at = src.indexOf('emitNotification({');
-    while (at !== -1) {
+    for (const { index: at } of src.matchAll(/emit(?:Notification|ShopNotice)\(\{/g)) {
       const end = src.indexOf('});', at);
       const block = src.slice(at, end === -1 ? at + 1200 : end);
       const type = /type:\s*'([a-z_]+)'/.exec(block)?.[1] ?? '(computed)';
@@ -72,7 +71,6 @@ function notificationCalls(): Call[] {
         if (def) link = def[1]!;
       }
       calls.push({ file, type, link });
-      at = src.indexOf('emitNotification({', at + 1);
     }
   }
   return calls;

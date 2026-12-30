@@ -815,6 +815,11 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     needles: [[AGREED_NOW, 1], [EMBED, 1], [/const rolled = \(r: VRow\) =>\s*\(agreedTotalNow\(/, 1]],
     column: 3,
   },
+  'lib/booking-end.server.ts': {
+    what: 'Admin › Force majeure, "Is this booking over?" — what the two sides agreed, beside what was paid',
+    needles: [[AGREED_NOW, 1], [/agreedTotalNow\(\(main\.data as/, 1]],
+    column: 3,
+  },
   'lib/claim-door.server.ts': {
     what: 'the claim door — the price the couple recorded, shown to the supplier they invited',
     needles: [[AGREED_NOW, 1], [EMBED, 1], [/peso\(agreedTotalNow\(r\.total_cost_php, r\.change_lines\)\)/, 1]],

@@ -1055,6 +1055,9 @@ export type EventVendorRowInput = {
    *  rather than recomputed anywhere, so the countdown a couple sees and the
    *  fuse the sweep enforces are one number. */
   lock_request_expires_at?: string | null;
+  /** Tell an ask taken back from a booking that ended (`lockRequestStateOf`). */
+  lock_agreed_at?: string | null;
+  lock_requested_at?: string | null;
   total_cost_php?: number | string | null;
   notes?: string | null;
   contact_email?: string | null;

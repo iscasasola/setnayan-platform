@@ -36,6 +36,7 @@ const SERVICE_ROLE_READS: Record<string, string> = {
   'lib/admin/app-performance-stats.ts': 'admin console — createAdminClient (select *)',
   'lib/booking-fee-disclosure.server.ts': 'createAdminClient',
   'lib/booking-payment-plan.server.ts': 'planAdmin — every caller passes createAdminClient()',
+  'lib/booking-end.server.ts': 'the admin desk (Is this booking over?) — createAdminClient',
   'lib/claim-door.server.ts': 'createAdminClient',
   'lib/plausibility-scanner.ts': 'createAdminClient',
   'lib/vendor-payday-read.ts': 'settleFromLedger(ledger) — every caller passes createAdminClient()',

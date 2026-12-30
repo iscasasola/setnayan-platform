@@ -53,8 +53,8 @@ export type BookingEndRead = {
   booked: boolean;
   /** The shop's gift to the couple was given: it stays theirs, whatever happens to the booking. */
   giftGiven?: boolean;
-  /** What was agreed and paid when it ended, for whoever may read the amounts. */
-  ended?: { agreedPhp: number | null; paidPhp: number } | null;
+  /** What was paid when it ended, for whoever may read the amounts. */
+  ended?: { paidPhp: number } | null;
 };
 
 /** Who reads it: a host or the shop with a say, or somebody who only reads. */
@@ -146,7 +146,7 @@ export function bookingEndView(read: Pick<BookingEndRead, 'ask' | 'terms' | 'boo
   const done = (title: string, lines: string[]): BookingEndView => ({ tone: 'done', title, lines, words, terms: null, presses: [] });
   const freed = r.side === 'shop' ? (a.day_is_free ? ['The day is free again.'] : []) : says ? ['You can look for another supplier.'] : [];
 
-  const amounts = read.ended ? [`When it ended: ${read.ended.agreedPhp === null ? '' : `${formatPhp(read.ended.agreedPhp)} agreed, `}${formatPhp(read.ended.paidPhp)} paid.`] : [];
+  const amounts = read.ended ? [`${formatPhp(read.ended.paidPhp)} was paid when it ended.`] : [];
 
   switch (a.state) {
     case 'open': {

@@ -12,6 +12,8 @@ import {
   type BookingEndRead,
   type BookingEndSide,
 } from './booking-end';
+import { agreedTotalNow, fetchChangeLinesByVendor } from './agreed-total-and-its-changes';
+import { isBookedStatus } from './booked-status';
 import { bookingFeeLockServiceKey } from './booking-fee-lock';
 import { postThreadSystemLine } from './chat-system-line.server';
 import { manilaDay } from './manila-clock';
@@ -71,13 +73,13 @@ export async function readBookingEnd(
     if (gaveAll === null) return null;
     refundQuestion = gaveAll;
   }
-  // The amounts of an ended booking are asked on the caller's own session: the database gives them to whoever may read them.
+  // What was paid on an ended booking is asked on the caller's own session: the database gives them to whoever may read them.
   let ended: BookingEndRead['ended'] = null;
   if (last && (last.state === 'agreed' || last.state === 'ended_by_setnayan')) {
     const facts = await supabase.rpc('booking_end_facts', { p_ask_id: last.ask_id });
     if (facts.error) logQueryError('readBookingEnd.facts', facts.error, { ask_id: last.ask_id }, 'graceful_degrade');
-    const f = facts.data as { agreed_php: number | null; paid_php: number } | null;
-    if (f) ended = { agreedPhp: f.agreed_php === null ? null : Number(f.agreed_php), paidPhp: Number(f.paid_php) };
+    const f = facts.data as { paid_php: number } | null;
+    if (f) ended = { paidPhp: Number(f.paid_php) };
   }
   const quoteTerms = ((quote.data as { rendered_terms: string | null } | null)?.rendered_terms ?? '').trim();
   const terms = policyTermLines((ack.data as { policy_snapshot_json: PolicySnapshot } | null)?.policy_snapshot_json);
@@ -87,7 +89,7 @@ export async function readBookingEnd(
     mayAsk,
     terms: quoteTerms && !terms.includes(quoteTerms) ? [...terms, quoteTerms] : terms,
     refundQuestion,
-    booked: Boolean(line && !line.archived_at && ['contracted', 'deposit_paid', 'delivered', 'complete'].includes(line.status)),
+    booked: Boolean(line && !line.archived_at && isBookedStatus(line.status)),
     giftGiven: (gift.data ?? []).length > 0,
     ended,
   };
@@ -226,21 +228,22 @@ export async function readEndAsksOnTheDesk(supabase: Client): Promise<DeskEndAsk
         admin.rpc('booking_end_lines', { p_event_vendor_id: ask.event_vendor_id }).maybeSingle(),
       ]);
       const lines = (found.data as EndLines | null)?.lines ?? [ask.event_vendor_id];
-      const [main, paid, back] = await Promise.all([
+      const [main, changes, paid, back] = await Promise.all([
         admin.from('event_vendors').select('total_cost_php').eq('vendor_id', ask.event_vendor_id).maybeSingle(),
+        fetchChangeLinesByVendor(admin, ask.event_id),
         admin.from('event_vendor_payments').select('amount_php').in('vendor_id', lines).not('vendor_confirmed_at', 'is', null).is('payment_refused_at', null),
         admin.from('event_vendor_refunds').select('amount_php').in('event_vendor_id', lines).is('removed_at', null),
       ]);
-      const bad = found.error ?? main.error ?? paid.error ?? back.error;
+      const bad = found.error ?? main.error ?? (changes.error ? { message: changes.error } : null) ?? paid.error ?? back.error;
       if (bad) logQueryError('readEndAsksOnTheDesk.money', bad, { ask_id: ask.ask_id }, 'graceful_degrade');
-      const total = (main.data as { total_cost_php: number | string | null } | null)?.total_cost_php ?? null;
+      const agreedPhp = agreedTotalNow((main.data as { total_cost_php: number | string | null } | null)?.total_cost_php, lines.flatMap((id) => changes.byVendor.get(id) ?? []));
       return {
         ask,
         eventName: names.eventName,
         shop: names.shop,
         eventDate: (event.data as { event_date: string | null } | null)?.event_date ?? null,
         terms: read?.terms ?? [],
-        money: bad ? null : { agreedPhp: total === null ? null : Number(total), paidPhp: centavosOf(paid.data) / 100, backPhp: centavosOf(back.data) / 100 },
+        money: bad ? null : { agreedPhp, paidPhp: centavosOf(paid.data) / 100, backPhp: centavosOf(back.data) / 100 },
       };
     }),
   );

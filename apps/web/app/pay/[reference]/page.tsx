@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { feeOnHoldWords } from '@/lib/payment-so-far';
 import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import Link from 'next/link';
 import { CopyButton } from '@/app/_components/copy-button';
@@ -500,8 +500,6 @@ export default async function PayPage({ params, searchParams }: Props) {
   // 💳 BACK FROM MAYA, NOT CONFIRMED YET: what they bought and "Checking your payment…" — and NOTHING to pay with.
   // Never a live QR beside a started payment (ship review 21 Nov, item 5). Its own early return, like "Couldn't
   // check" above, so the shipped render below stays exactly as it is.
-  // On hold: the bill says so. A payment page would ask for the money.
-  if (payable.onHold && !waiting) redirect(vendorBookingFeePayPath(payable.orderId));
   if (maya.phase === 'checking' && !waiting && !pastMaya) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-maya-checking-page="">
@@ -512,6 +510,18 @@ export default async function PayPage({ params, searchParams }: Props) {
           <Link href={payable.back?.href ?? payable.home} className="text-sm text-link underline">
             {payable.back?.label ?? 'Back to Setnayan'}
           </Link>
+        </p>
+      </main>
+    );
+  }
+  // The booking ended and Setnayan checks that it is off: nothing to pay now, so nothing to pay with.
+  if (payable.onHold && !waiting) {
+    return (
+      <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6 text-center" data-pay-on-hold="">
+        <h1 className="text-xl font-semibold text-ink">{payable.title}</h1>
+        <p className="mt-3 text-sn-base text-ink/80">{feeOnHoldWords(payable.amountPhp)}</p>
+        <p className="mt-4">
+          <Link href={vendorBookingFeePayPath(payable.orderId)} className="text-sn-base text-link underline">Open the bill</Link>
         </p>
       </main>
     );

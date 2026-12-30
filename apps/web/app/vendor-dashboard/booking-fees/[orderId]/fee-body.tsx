@@ -70,6 +70,7 @@ export function BookingFeeBody({
   sentBy = {},
   search,
   mayaOpen = false,
+  onHold = false,
 }: {
   orderId: string;
   order: OrderRow;

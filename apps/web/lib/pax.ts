@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from './supabase/admin';
 import { guestListIsClosed } from './guest-list-closed';
-import { agreedGuestBase, computeAddedPaxSurcharge, countSomebodyGave, type PaxChangeState } from './added-pax-surcharge';
+import { agreedGuestBase, countIsAnswered, computeAddedPaxSurcharge, countSomebodyGave, type PaxChangeState } from './added-pax-surcharge';
 import { HOSTS_OWN_ROLES } from './hosts-own-names';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from './guests';
 import { eventRowOnce } from '@/lib/event-row-once';
@@ -292,7 +292,8 @@ export type PaxSurchargeProposal = {
   waiting?: { changeOrderId: string; pax: number; deltaPhp: number };
 };
 
-type GuestCountOrder = { change_order_id: string; event_vendor_id: string; status: string; delta_amount_php: number | string; guest_count: number };
+type GuestCountOrder = { change_order_id: string; event_vendor_id: string; status: string; delta_amount_php: number | string; guest_count: number; acknowledged_at: string | null };
+type HeldRow = { event_vendor_id: string; live_pax: number | null; created_at: string };
 
 /** How many of the names on the list are the hosts' own. null = the read was refused. */
 async function hostsOwnNamesOn(supabase: SupabaseClient, eventId: string): Promise<number | null> {
@@ -365,19 +366,22 @@ export async function fetchVendorPaxProposals(
   const rated = new Map((svcs ?? []).filter((s) => (s.added_pax_price_php ?? 0) > 0).map((s) => [s.vendor_service_id as string, s]));
   if (rated.size === 0) return []; // no price per added guest → nothing to say (owner fallback)
 
-  const [rows, hostNames, orders] = await Promise.all([
+  const [rows, hostNames, orders, holds] = await Promise.all([
     withBookingMoney(supabase, eventId, rawRows),
     hostsOwnNamesOn(supabase, eventId),
     supabase
       .from('vendor_change_orders')
-      .select('change_order_id, event_vendor_id, status, delta_amount_php, guest_count')
+      .select('change_order_id, event_vendor_id, status, delta_amount_php, guest_count, acknowledged_at')
       .eq('event_id', eventId)
       .eq('vendor_profile_id', vendorProfileId)
       .not('guest_count', 'is', null)
       .returns<GuestCountOrder[]>(),
+    // When a price was held (`declinePaxSurcharge`): the booking keeps the count, the audit keeps the time.
+    supabase.from('pax_change_audit').select('event_vendor_id, live_pax, created_at').eq('event_id', eventId).eq('vendor_profile_id', vendorProfileId).returns<HeldRow[]>(),
   ]);
   if (hostNames === null) return [];
   if (orders.error || !orders.data) return refused('changes', orders.error);
+  if (holds.error || !holds.data) return refused('held prices', holds.error);
   // Only the hosts' own names are listed: nothing was added yet.
   if (countSomebodyGave(livePax, hostNames) === null) return [];
 
@@ -398,15 +402,18 @@ export async function fetchVendorPaxProposals(
       out.push({ ...said, state: 'waiting', delta: 0, waiting: { changeOrderId: open.change_order_id, pax: open.guest_count, deltaPhp: Number(open.delta_amount_php) } });
       continue;
     }
-    // This count was answered already: the shop held its price, or the couple said yes or no to it.
-    if (r.cost_basis_pax === livePax) continue;
-    if (mine.some((o) => o.guest_count === livePax && (o.status === 'accepted' || o.status === 'declined'))) continue;
+    const delta = base === null ? 0 : computeAddedPaxSurcharge({ livePax, quoteBasePax: base, ratePhp, block }) - agreedBefore;
+    const answers = mine.flatMap((o) =>
+      o.status === 'accepted' || o.status === 'declined' ? [{ guests: o.guest_count, said: o.status === 'accepted' ? ('yes' as const) : ('no' as const), at: o.acknowledged_at }] : [],
+    );
+    const heldAt = holds.data.filter((h) => h.event_vendor_id === r.vendor_id && h.live_pax === r.cost_basis_pax).map((h) => h.created_at).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    const held = r.cost_basis_pax == null ? null : { guests: r.cost_basis_pax, at: heldAt ?? null };
+    if (countIsAnswered({ livePax, delta, held, answers })) continue;
     const booked = BOOKED_STATUSES.has(String(r.status));
     if (base === null) {
       out.push({ ...said, state: booked ? 'no_number' : 'not_booked', delta: 0 });
       continue;
     }
-    const delta = computeAddedPaxSurcharge({ livePax, quoteBasePax: base, ratePhp, block }) - agreedBefore;
     if (delta === 0) continue;
     out.push({ ...said, state: booked ? 'ask' : 'not_booked', delta });
   }

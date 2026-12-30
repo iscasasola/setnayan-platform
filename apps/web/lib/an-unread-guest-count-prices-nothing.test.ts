@@ -65,6 +65,7 @@ const BOOKING = {
   events: EVENT_OK,
   event_members: { data: [] },
   vendor_change_orders: { data: [] },
+  pax_change_audit: { data: [] },
   event_vendors: { data: [{ vendor_id: 'ev1', category: 'catering', vendor_name: 'Test', service_id: 's1', status: 'contracted', pax_quote_base: 100, cost_basis_pax: 100 }] },
   vendor_services: { data: [{ vendor_service_id: 's1', added_pax_price_php: 10, added_pax_block: 1, title: 'Test' }] },
   'rpc:event_vendor_money_read': { data: [{ vendor_id: 'ev1', total_cost_php: 1000, deposit_paid_php: 0, transport_php: 0, food_allowance_php: 0, pax_surcharge_php: 0, money_shown: true }] },

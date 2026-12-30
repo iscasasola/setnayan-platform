@@ -28,11 +28,11 @@ function db(tables: Record<string, Answer>): SupabaseClient {
 }
 
 const COUPLE = { data: [{ guest_id: 'bride' }, { guest_id: 'groom' }] };
-const order = (o: Partial<{ status: string; delta_amount_php: number; guest_count: number }>) => ({ change_order_id: 'co', event_vendor_id: 'ev', status: 'proposed', delta_amount_php: 25000, guest_count: 52, ...o });
+const order = (o: Partial<{ status: string; delta_amount_php: number; guest_count: number; acknowledged_at: string | null }>) => ({ change_order_id: 'co', event_vendor_id: 'ev', status: 'proposed', delta_amount_php: 25000, guest_count: 52, acknowledged_at: null, ...o });
 /** A ₱30,000 package, ₱500 for each added guest. */
 async function change(i: {
   live: number; asked: number | null; covers?: number | null; onBooking?: number | null; held?: number | null; applied?: number; status?: string;
-  follows?: boolean | null; orders?: unknown[]; broken?: string;
+  follows?: boolean | null; orders?: unknown[]; holds?: unknown[]; broken?: string;
 }) {
   const tables: Record<string, Answer> = {
     events: { data: { adaptive_pricing_mode: 'realtime', guest_count_locked_at: null } },
@@ -42,6 +42,7 @@ async function change(i: {
     event_members: { data: [] },
     guests: COUPLE,
     vendor_change_orders: { data: i.orders ?? [] },
+    pax_change_audit: { data: i.holds ?? [] },
   };
   if (i.broken) tables[i.broken] = { data: null, error: { message: 'refused' } };
   const all = await fetchVendorPaxProposals(db(tables), { eventId: 'e', vendorProfileId: 'v', livePax: i.live, paxAtInquiry: i.asked, quoteFollowsGuestList: i.follows === undefined ? false : i.follows });
@@ -89,6 +90,50 @@ test('a no, or a price held, answers that count; the next change asks again; one
   assert.deepEqual(await change({ ...at120, orders: [order({ status: 'withdrawn', guest_count: 120 })] }), ['ask', 100, 10000]);
 });
 
+/* ── A COUNT THAT COMES BACK. The card covers 40; each guest above is ₱500: 52 = ₱6,000 · 45 = ₱2,500 · 60 = ₱10,000. ── */
+const at = (h: number) => `2027-01-01T${String(h).padStart(2, '0')}:00:00+00:00`;
+const said = (status: 'accepted' | 'declined', guests: number, amount: number, hour: number) => order({ status, guest_count: guests, delta_amount_php: amount, acknowledged_at: at(hour) });
+const held = (guests: number, hour: number) => ({ event_vendor_id: 'ev', live_pax: guests, created_at: at(hour) });
+const walk = (live: number, orders: unknown[], more: { held?: number; holds?: unknown[] } = {}) => change({ live, asked: 2, covers: 40, orders, ...more });
+
+test('52 yes, 45 yes, 52 again: the difference is owed again and the shop can ask for it', async () => {
+  const yes52 = said('accepted', 52, 6000, 1);
+  assert.equal(await walk(52, [yes52]), null, 'while the yes stands there is nothing to ask');
+  assert.deepEqual(await walk(45, [yes52]), ['ask', 40, -3500]);
+  const both = [yes52, said('accepted', 45, -3500, 2)];
+  assert.equal(await walk(45, both), null);
+  assert.deepEqual(await walk(52, both), ['ask', 40, 3500]);
+  assert.equal(await walk(52, [...both, said('accepted', 52, 3500, 3)]), null);
+});
+
+test('52 no, 60 yes, 52 again: the price is too high for 52, and the shop is shown the drop', async () => {
+  const no52 = said('declined', 52, 6000, 1);
+  assert.equal(await walk(52, [no52]), null, 'a no stands while it is the latest answer');
+  assert.deepEqual(await walk(52, [said('accepted', 60, 10000, 2), no52]), ['ask', 40, -4000], 'in any order of the rows');
+  assert.equal(await walk(52, [no52, said('accepted', 60, 10000, 2), said('declined', 52, -4000, 3)]), null, 'answered again, it rests again');
+});
+
+test('52 held, 60 yes, 52 again: an older hold does not keep the drop quiet, a newer one does', async () => {
+  const yes60 = said('accepted', 60, 10000, 2);
+  assert.equal(await walk(52, [], { held: 52, holds: [held(52, 1)] }), null);
+  assert.deepEqual(await walk(52, [yes60], { held: 52, holds: [held(52, 1)] }), ['ask', 40, -4000]);
+  assert.equal(await walk(52, [yes60], { held: 52, holds: [held(52, 1), held(52, 3)] }), null);
+});
+
+test('a hold whose time was never kept favours the couple: it hides a rise, and no drop after a yes', async () => {
+  assert.deepEqual(await walk(52, [said('accepted', 60, 10000, 2)], { held: 52 }), ['ask', 40, -4000]);
+  assert.equal(await walk(52, [said('accepted', 45, 2500, 2)], { held: 52 }), null);
+  assert.equal(await walk(52, [], { held: 52 }), null);
+});
+
+test('52 no, 55 held, 52 again: the hold was the later answer, so 52 is asked again', async () => {
+  assert.deepEqual(await walk(52, [said('declined', 52, 6000, 1)], { held: 55, holds: [held(55, 2)] }), ['ask', 40, 6000]);
+});
+
+test('a card that costs more now asks nothing for a count the couple agreed to', async () => {
+  assert.equal(await walk(52, [said('accepted', 52, 4000, 1)]), null);
+});
+
 test('while one waits no second is offered, also when the count moved', async () => {
   assert.equal((await change({ live: 150, asked: 100, orders: [order({ guest_count: 120 })] }))![0], 'waiting');
 });
@@ -106,7 +151,7 @@ test('before a booking there is no change order: a changed quote says it', async
 });
 
 test('a read that fails offers nothing', async () => {
-  for (const broken of ['events', 'event_vendors', 'vendor_services', 'event_members', 'guests', 'vendor_change_orders']) {
+  for (const broken of ['events', 'event_vendors', 'vendor_services', 'event_members', 'guests', 'vendor_change_orders', 'pax_change_audit']) {
     assert.equal(await change({ live: 120, asked: 100, broken }), null, broken);
   }
 });

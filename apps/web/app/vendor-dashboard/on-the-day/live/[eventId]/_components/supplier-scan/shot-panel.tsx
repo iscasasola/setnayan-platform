@@ -7,6 +7,7 @@ import { clampPrints, scanNumberLabel } from '@/lib/supplier-scan';
 import { formatCount } from '@/lib/format-number';
 import { supplierScan } from '@/app/_actions/supplier-scan-actions';
 import { nextGroup } from './next-group';
+import { SavePhoto } from './save-photo';
 import { CreditsLine, FrameRow } from './shot-stages';
 import type { ShotPhotos } from './use-shot-photos';
 
@@ -205,16 +206,19 @@ export function ShotPanel({
     ) : null;
   const button = open && look === 'roaming' ? (
     <ActionButton tone="brand" main icon={ArrowRight} label="Next group" disabled={pending || checking || guests === 0} onClick={goNext} data-needs-internet="" />
-  ) : reviewing ? (
-    <ActionButton
-      tone="brand"
-      main
-      icon={Send}
-      label={`Send to ${formatCount(guests)} ${guests === 1 ? 'guest' : 'guests'}`}
-      disabled={pending || !photos?.proofUrl}
-      onClick={() => done(true)}
-      data-needs-internet=""
-    />
+  ) : open && reviewing ? (
+    <>
+      <ActionButton
+        tone="brand"
+        main
+        icon={Send}
+        label={`Send to ${formatCount(guests)} ${guests === 1 ? 'guest' : 'guests'}`}
+        disabled={pending || !photos?.proofUrl}
+        onClick={() => done(true)}
+        data-needs-internet=""
+      />
+      <SavePhoto quiet photo={photos?.proofPhoto ?? null} number={open.number} disabled={pending} />
+    </>
   ) : shooting ? (
     <>
       <ActionButton tone="brand" main icon={Camera} label="Take the photos" disabled={pending || checking} onClick={() => photos?.begin()} />

@@ -14,7 +14,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { WHOLE_EVENT } from './fixture';
+import { FIXTURE, WHOLE_EVENT } from './fixture';
 import { assertLocalUrl } from './local-only';
 import { runDayJump, type DayJumpStage } from './day-jump';
 import { BASE, SCREENS, Walk, finishWalk, nameWalk, phone, records, rest } from './walk';
@@ -88,10 +88,10 @@ test('one whole event, both sides', async ({ browser }) => {
     const r = runDayJump(DB, E.eventId, stage);
     return `the event now stands on "${stage.replace(/_/g, ' ')}" (${r.from} → ${r.to})`;
   };
-  const signIn = async (page: Page, email: string, next: string) => {
+  const signIn = async (page: Page, email: string, next: string, password = PASSWORD) => {
     await open(page, `/login?next=${encodeURIComponent(next)}`);
     await page.locator('#hr-si-email:visible').first().fill(email);
-    await page.locator('#hr-si-password:visible').first().fill(PASSWORD);
+    await page.locator('#hr-si-password:visible').first().fill(password);
     await button(page, 'Continue').click();
     await page.waitForURL((u) => !u.pathname.startsWith('/login'), LONG);
   };
@@ -125,20 +125,24 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── B · ASK ─────────────────────────────────────────────────────────────
   const ASK = 'B · Ask';
-  await walk.step(ASK, 'The couple asks the photographer', () => couple, async (check) => {
-    await open(couple, `/v/${SHOP.slug}`);
+  /** From the shop's own page to the chat it opens; answers with the chat's id. */
+  const askShop = async (slug: string, service: string) => {
+    await open(couple, `/v/${slug}`);
     await couple.locator('a[data-shop-main-inquire]:visible').first().click();
-    const card = couple.locator(`[data-inquire-step="services"] [data-inquire-service="${SHOP.cardId}"] [role="switch"]:visible`).first();
+    const card = couple.locator(`[data-inquire-step="services"] ${service} [role="switch"]:visible`).first();
     await expect(card).toBeVisible(LONG);
     const next = couple.locator('[data-testid="inquire-next"]:visible').first();
     if (await next.isDisabled()) await card.click();
     await next.click();
     await couple.locator('[data-testid="inquire-send"]:visible').first().click();
     await expect(couple.locator('[data-inquire-sent]:visible').first()).toBeVisible(LONG);
-    check('the shop page says it was sent');
     await couple.locator('[data-testid="inquire-open-chat"]:visible').first().click();
     await couple.waitForURL((u) => u.pathname.startsWith(`${event}/messages/`), LONG);
-    thread = new URL(couple.url()).pathname.split('/').pop() ?? '';
+    return new URL(couple.url()).pathname.split('/').pop() ?? '';
+  };
+  await walk.step(ASK, 'The couple asks the photographer', () => couple, async (check) => {
+    thread = await askShop(SHOP.slug, `[data-inquire-service="${SHOP.cardId}"]`);
+    check('the shop page says it was sent');
     check('the chat with the photographer opens');
   }, [SIGN]);
   await walk.step(ASK, 'On a computer, before answering, the supplier opens every part of "About this chat"', () => supplier, async (check) => {
@@ -173,6 +177,35 @@ test('one whole event, both sides', async ({ browser }) => {
     check('accepted: the ask is answered');
   });
 
+  // ── B2 · ANOTHER SHOP SAYS NO ───────────────────────────────────────────
+  const NO = 'B2 · Another shop says no';
+  let refused = '';
+  await walk.step(NO, 'The couple asks a second shop', () => couple, async (check) => {
+    refused = await askShop(FIXTURE.supplier.shopSlug, '[data-inquire-service]');
+    check('the second chat opens');
+  }, [SIGN]);
+  await walk.step(NO, 'That shop declines', () => team, async (check) => {
+    try {
+      await signIn(team, FIXTURE.supplier.email, '/vendor-dashboard', process.env.REHEARSAL_SUPPLIER_PASSWORD ?? '');
+      await open(team, `/vendor-dashboard/messages/${refused}`);
+      await team.locator('[data-inquiry-answers]:visible').first().getByRole('button', { name: 'Decline', exact: true }).click();
+      await expect(team.getByText(/You declined this inquiry/).filter({ visible: true }).first()).toBeVisible(LONG);
+      check('the shop reads that it declined');
+    } finally {
+      await team.context().clearCookies(); // this phone is Setnayan's team later on
+    }
+  });
+  await walk.step(NO, 'The couple is told, and is shown other shops', () => couple, async (check) => {
+    await open(couple, `${event}/messages/${refused}`);
+    await expect(couple.getByText(/declined this inquiry/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the chat says the shop declined');
+    await expect(couple.getByRole('link', { name: /similar suppliers/i }).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('and offers similar suppliers');
+    await open(couple, `${event}/messages/${thread}`);
+    await expect(couple.getByText(/declined this inquiry/)).toHaveCount(0);
+    check('the photographer’s chat says nothing of it');
+  });
+
   // ── C · QUOTE AND BOOK ──────────────────────────────────────────────────
   const BOOK = 'C · Quote and book';
   await walk.step(BOOK, 'The supplier sends a quote', () => supplier, async (check) => {
@@ -198,7 +231,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(button(couple, `Ask ${SHOP.name} to confirm your booking`)).toBeVisible(LONG);
     check('accepted: the next step is to ask for the booking');
   });
-  await walk.step(BOOK, 'The couple asks for the booking', () => couple, async (check) => {
+  const askToBook = async () => {
     await button(couple, `Ask ${SHOP.name} to confirm your booking`).click();
     const sent = couple.getByText(/Booking requested/).filter({ visible: true }).first();
     // A confirm may come first (what the booking closes, the date it sets): say yes to each, a person would.
@@ -214,7 +247,28 @@ test('one whole event, both sides', async ({ browser }) => {
       await couple.waitForTimeout(1_500);
     }
     await expect(sent).toBeVisible(LONG);
+  };
+  await walk.step(BOOK, 'The couple asks for the booking', () => couple, async (check) => {
+    await askToBook();
     check('the page says it is waiting for the photographer');
+  });
+  await walk.step(BOOK, 'The supplier turns it down, and says why', () => supplier, async (check) => {
+    await open(supplier, client);
+    await button(supplier, 'Turn down').click();
+    await supplier.locator('[data-decline-why]:visible').first().click();
+    await supplier.getByRole('option', { name: 'Fully booked' }).filter({ visible: true }).first().click();
+    await button(supplier, 'Turn it down').click();
+    await supplier.waitForURL((u) => u.searchParams.has('lock_decline'), LONG);
+    expect(new URL(supplier.url()).searchParams.get('lock_decline'), 'the answer to the supplier’s no').toMatch(/^(ok|declined)$/);
+    check('turned down');
+  });
+  await walk.step(BOOK, 'The couple reads why, and asks once more', () => couple, async (check) => {
+    await open(couple, `${event}/messages/${thread}`);
+    await expect(couple.getByText(/Not available · Fully booked/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(couple.getByText(/^Booked/).filter({ visible: true })).toHaveCount(0);
+    check('the chat gives the reason, and nothing reads Booked');
+    await askToBook();
+    check('they can ask the same shop again');
   });
   await walk.step(BOOK, 'The supplier agrees', () => supplier, async (check) => {
     await open(supplier, client);

@@ -1,3 +1,4 @@
+import { NOT_A_WITHDRAWN_ASK } from '@/lib/withdrawn-ask';
 import { eventDateWords, knownEventDay } from '@/lib/event-date-words';
 import 'server-only';
 
@@ -117,7 +118,7 @@ export async function readHomeSuppliers(
       .eq('event_id', eventId)
       .is('archived_at', null)
       .order('created_at', { ascending: true }),
-    supabase.from('chat_threads').select('thread_id, vendor_profile_id, inquiry_status').eq('event_id', eventId),
+    supabase.from('chat_threads').select('thread_id, vendor_profile_id, inquiry_status').eq('event_id', eventId).or(NOT_A_WITHDRAWN_ASK),
     // The categories the couple removed — Find's own read (`readExcludedTiles` on the vendors page).
     supabase.from('event_category_decisions').select('tile').eq('event_id', eventId).eq('decision', 'excluded').not('tile', 'is', null),
   ]);

@@ -1,4 +1,6 @@
 import { knownEventDay } from '@/lib/event-date-words';
+import { threadAsItStands } from '@/lib/withdrawn-ask';
+import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -115,13 +117,14 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const thread = await fetchThreadById(supabase, threadId);
-  if (!thread || thread.event_id !== eventId) {
+  const found = await fetchThreadById(supabase, threadId);
+  if (!found || found.event_id !== eventId) {
     // 🔒 A link to a supplier chat the hosts closed to this person says so; anything else is not found.
     const closed = await readClosedChatsWords(supabase, eventId, user.id).catch(() => null);
     if (!closed) notFound();
     return <CoupleChatsEmpty eventId={eventId} closed={closed} />;
   }
+  const thread = threadAsItStands(found);
   // A2-H3: only a host books or pays (owner 21 Nov "no booking, no paying"). Who the viewer is, started now and read
   // where Book and the pay card are worked out — the same reader and rule as the Suppliers page (`fetchEventViewer` → `isCouple`).
   // A failed read fails CLOSED: no Book and no Pay drawn (the server refuses a non-host anyway).
@@ -849,6 +852,13 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   const blocked = blockState.blockedByMe || blockState.blockedByThem;
   // 👀 A view-only helper reads: no box, plain words in its place (the database refuses the same writes).
   const readOnly = !chatPins.mayWrite;
+  const withdrawControl = (
+    <SafeForm action={withdrawInquiry} className="shrink-0">
+      <input type="hidden" name="event_id" value={eventId} />
+      <input type="hidden" name="thread_id" value={threadId} />
+      <SubmitButton pendingLabel="Withdrawing…" className="min-h-11 text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">Withdraw inquiry</SubmitButton>
+    </SafeForm>
+  );
   const composerOpen =
     !blocked &&
     !readOnly &&
@@ -953,10 +963,14 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             ) : composerOpen ? (
               <div className="space-y-1.5">
                 {thread.inquiry_status === 'pending' && coupleMsgCount > 0 ? (
-                  <p className="px-1 text-xs text-ink/70">
-                    You can send one follow-up while you wait for {vendorLabel} to
-                    accept.
-                  </p>
+                  <div className="flex items-center justify-between gap-3 px-1">
+                    <p className="text-xs text-ink/70">
+                      You can send one follow-up while you wait for {vendorLabel} to
+                      accept.
+                    </p>
+                    {/* A first ask can be taken back too: it was offered only after the follow-up (walk 30 Dec 2026). */}
+                    {withdrawControl}
+                  </div>
                 ) : null}
                 {/* ＋ · 📷 · 🖼 · message · send (chat prototype 2026-10-28, frame B). ONE ＋ opens the couple's tools —
                     Deal or meeting, and the ONE Share a file (frame C); 📵 no call. */}
@@ -979,15 +993,20 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   {vendorLabel} to accept before your chat opens. We&rsquo;ll notify you
                   the moment they reply.
                 </p>
-                <SafeForm action={withdrawInquiry}>
-                  <input type="hidden" name="event_id" value={eventId} />
-                  <input type="hidden" name="thread_id" value={threadId} />
-                  <SubmitButton pendingLabel="Withdrawing…" className="text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">Withdraw inquiry</SubmitButton>
-                </SafeForm>
+                {withdrawControl}
               </div>
             ) : (
               <div className="space-y-3 rounded-xl border border-ink/10 bg-ink/[0.03] p-4">
                 <p className="text-sm text-ink">{closing.sentence}</p>
+                {closing.kind === 'withdrawn' && thread.vendor_profile_id ? (
+                  <ContactShortlistVendorButton
+                    eventId={eventId}
+                    vendorProfileId={thread.vendor_profile_id}
+                    label="Ask again"
+                    className="ab ab-brand ab-main"
+                    wrapperClassName=""
+                  />
+                ) : null}
                 {closing.showSimilarVendors || closing.showWithdraw ? (
                   <div className="flex flex-wrap items-center gap-3">
                     {closing.showSimilarVendors ? (
@@ -998,15 +1017,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                         See similar suppliers
                       </Link>
                     ) : null}
-                    {closing.showWithdraw ? (
-                      <SafeForm action={withdrawInquiry}>
-                        <input type="hidden" name="event_id" value={eventId} />
-                        <input type="hidden" name="thread_id" value={threadId} />
-                        <SubmitButton pendingLabel="Withdrawing…" className="text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">
-                          Withdraw inquiry
-                        </SubmitButton>
-                      </SafeForm>
-                    ) : null}
+                    {closing.showWithdraw ? withdrawControl : null}
                   </div>
                 ) : null}
               </div>

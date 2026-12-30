@@ -24,6 +24,7 @@
  *   • `payments` / `payment` → Book & Budget at `#payments` · `quotation` → Book & Budget
  *   • `forms` / `form`       → Details at `#forms`
  *   • `script`   → Schedule (the Script is a fold at the END of Schedule, `#script` — 7 Nov ruling)
+ *   • `changes`  → Schedule at `#change-orders`, the "Propose a change" form open
  *   • `call`     → Chat (the chat has no calls)
  *   • `overview` → Details (the flag-off card's word for the brief)
  *   • `activity` → Report (the history lives there; the team's private notes are their own page, `notes`)
@@ -83,6 +84,7 @@ export const LEGACY_PAGE_ALIASES: Readonly<Record<string, PickedClientPage>> = {
   book: 'quote',
   budget: 'quote',
   decisions: 'details',
+  changes: 'schedule',
 };
 
 /** The part of its page a raw `?tab=` lands on (`#payments`, `#forms`), or null for the page's top. */
@@ -92,6 +94,7 @@ export function pickedAnchorOf(rawTab: string | null | undefined): string | null
   if (t === 'forms' || t === 'form') return 'forms';
   if (t === 'decisions') return 'decisions';
   if (t === 'script') return SCRIPT_FOLD_ID;
+  if (t === 'changes') return CHANGE_ORDERS_ID;
   return null;
 }
 
@@ -127,6 +130,12 @@ export function visiblePickedPage(rawTab: string | null | undefined, isBooked: b
   const p = pickedPageOf(rawTab);
   if (pickedMenuFor(isBooked).some((e) => e.id === p)) return p;
   return DEFAULT_PICKED_PAGE;
+}
+
+/** `?tab=changes` lands on Schedule at the Change orders card, its "Propose a change" form open. */
+export const CHANGE_ORDERS_ID = 'change-orders';
+export function wantsChangeForm(rawTab: string | null | undefined): boolean {
+  return pickedAnchorOf(rawTab) === CHANGE_ORDERS_ID;
 }
 
 /** `?tab=script` lands on Schedule scrolled to the Script fold. */

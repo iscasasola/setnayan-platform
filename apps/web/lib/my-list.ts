@@ -97,6 +97,8 @@ export type MyListView = {
 /** The words — the drawing's, said once. */
 export const LIST_WORDS = {
   notAsked: 'Not asked yet',
+  /** They asked, then withdrew it: asking again is the same press as a first ask. */
+  takenBack: 'Taken back · ask again',
   asked: 'Asked · waiting',
   /** ✍ Live walk M13 (9 Dec 2026): the supplier ACCEPTED the inquiry (`chat_threads.inquiry_status`) — their answer
    *  is said, never "Asked · waiting" as if they had not. */
@@ -185,6 +187,7 @@ export function askAwareLineOf(
   if (ended) return coupleAskEndedLine(ended);
   if (lockState === 'requested') return askLine('requested', 'couple');
   if (state === 'asked' && inquiryStatus === 'accepted') return LIST_WORDS.askAccepted;
+  if (state === 'not_asked' && inquiryStatus === 'withdrawn') return LIST_WORDS.takenBack;
   return listLineOf(state, quotePhp);
 }
 
@@ -282,7 +285,7 @@ export function buildMyList(args: {
   }
   const all = [...groups.flatMap((g) => g.rows), ...booked];
   const hasSet = all.some((r) => r.starred);
-  const notAsked = groups.flatMap((g) => g.rows).filter((r) => r.state === 'not_asked' && r.marketplaceVendorId != null);
+  const notAsked = groups.flatMap((g) => g.rows).filter((r) => r.state === 'not_asked' && r.line !== LIST_WORDS.takenBack && r.marketplaceVendorId != null);
   const askTargets = hasSet ? notAsked.filter((r) => r.starred) : notAsked;
   return { groups, booked, count: all.length, askTargets, hasSet };
 }

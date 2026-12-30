@@ -2,7 +2,9 @@ import { AlertTriangle, Check, Megaphone } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { SubmitButton } from '@/app/_components/submit-button';
-import { STAGE_NOTE_MAX, fetchStageNotes, type StageNote } from '@/lib/stage-notes';
+import { STAGE_NOTE_MAX, STAGE_NOTE_SAID, cannotGetNotes, fetchStageNotes, type StageNote } from '@/lib/stage-notes';
+import { withNoteReach } from '@/lib/stage-note-notice.server';
+import type { NoteFlash } from './note-flash';
 import { fetchEmceeRecipients } from '@/lib/stage-notes-recipients';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendStageNoteFromEvent } from '../stage-note-actions';
@@ -47,8 +49,8 @@ export async function TellTheHost({
   supabase: SupabaseClient;
   eventId: string;
   canSend: boolean;
-  /** `?note=sent|error` — set by the send action's redirect. */
-  flash: 'sent' | 'error' | null;
+  /** `?note=sent|sent_quiet|error` — set by the send action's redirect. */
+  flash: NoteFlash | null;
 }) {
   if (!canSend) return null;
 
@@ -58,6 +60,7 @@ export async function TellTheHost({
   // This component is already behind `canSend`. See fetchEmceeRecipients.
   const hosts = await fetchEmceeRecipients(supabase, eventId, createAdminClient());
   if (hosts.length === 0) return null;
+  const reach = await withNoteReach(eventId, hosts);
 
   // What has already gone across, so "did he get it?" is answerable here rather
   // than by walking to the booth. The sender may read these by policy
@@ -68,7 +71,7 @@ export async function TellTheHost({
   // empty result renders NOTHING at all; it never says "you have sent nothing",
   // which is the version that would lie after an error.
   const sent = await Promise.all(
-    hosts.map(async (h) => ({
+    reach.map(async (h) => ({
       host: h,
       notes: await fetchStageNotes(supabase, eventId, h.vendorProfileId),
     })),
@@ -89,18 +92,18 @@ export async function TellTheHost({
           Tell the host
         </h3>
         <p className="text-xs text-ink/70">
-          Goes straight to the screen your host reads from. They see your note and nothing
-          else of yours.
+          They get a notice, and it stands on top of their event day page. They see your note and
+          nothing else of yours.
         </p>
       </div>
 
-      {flash === 'sent' ? (
+      {flash === 'sent' || flash === 'sent_quiet' ? (
         <p
           role="status"
           className="flex items-center gap-2 rounded-lg bg-terracotta/[0.06] px-3 py-2 text-xs text-ink/75"
         >
           <Check aria-hidden className="h-3.5 w-3.5 flex-none text-terracotta" strokeWidth={2.25} />
-          Sent. It shows on their screen right away.
+          {STAGE_NOTE_SAID[flash]}
         </p>
       ) : null}
       {flash === 'error' ? (
@@ -109,13 +112,13 @@ export async function TellTheHost({
           className="flex items-center gap-2 rounded-lg bg-ink/[0.05] px-3 py-2 text-xs text-ink/80"
         >
           <AlertTriangle aria-hidden className="h-3.5 w-3.5 flex-none text-terracotta" strokeWidth={2.25} />
-          That didn&rsquo;t send. Nothing reached your host — please try again.
+          {STAGE_NOTE_SAID.error}
         </p>
       ) : null}
 
       {sent.map(({ host, notes }) => (
         <div key={host.vendorProfileId} className="space-y-2">
-          <StayForm door="schedule.sendStageNoteFromEvent" action={sendStageNoteFromEvent} resetOnSaved className="space-y-2">
+          {host.open ? <StayForm door="schedule.sendStageNoteFromEvent" action={sendStageNoteFromEvent} resetOnSaved className="space-y-2">
             <input type="hidden" name="event_id" value={eventId} />
             <input
               type="hidden"
@@ -142,7 +145,7 @@ export async function TellTheHost({
                 Send
               </SubmitButton>
             </div>
-          </StayForm>
+          </StayForm> : <p className="text-xs text-ink/70" data-no-notes-yet="">{cannotGetNotes(host.name)}</p>}
 
           {notes.length > 0 ? <SentList notes={notes} /> : null}
         </div>

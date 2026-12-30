@@ -3,11 +3,13 @@ import { MessageSquare } from 'lucide-react';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { Badge } from '@/app/_components/badge';
 import { unreadCount, type StageNote } from '@/lib/stage-notes';
+import { StageNoteSaid } from './stage-note-said';
 import { markStageNoteSeen } from './stage-notes-actions';
+import { ReadFailedNote } from '@/app/vendor-dashboard/_components/set-two/read-failed';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 /**
- * "From your coordinator" — on the emcee's own desk, above their script.
+ * "Notes from the control room" — on top of the booked supplier's event day page, in whichever role they opened it.
  *
  * ── ABOVE THE SCRIPT, ON PURPOSE ────────────────────────────────────────────
  * A note from the coordinator is almost always a change to what happens next —
@@ -22,14 +24,17 @@ export function StageNotesCard({
   notes,
 }: {
   eventId: string;
-  notes: StageNote[];
+  /** `null` = they could not be read, which is said: never an empty card, never silence. */
+  notes: StageNote[] | null;
 }) {
+  if (notes === null) return <ReadFailedNote mark="stage-notes">We couldn&rsquo;t load your notes from the control room right now.</ReadFailedNote>;
+  if (notes.length === 0) return null;
   const unread = unreadCount(notes);
   return (
     <section className="border-l-2 border-gild pl-3">
       <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]">
         <MessageSquare aria-hidden className="h-3.5 w-3.5 shrink-0 text-gild" strokeWidth={1.75} />
-        From your coordinator
+        Notes from the control room
         {unread > 0 ? (
           <span className="normal-case tracking-normal">
             <Badge tone="wait">{unread} new</Badge>
@@ -37,6 +42,7 @@ export function StageNotesCard({
         ) : null}
       </h4>
 
+      <StageNoteSaid only={['seen_error']} />
       <ul className="mt-1 divide-y divide-[color:var(--m-line)]">
         {notes.map((n) => (
           <li key={n.noteId} className="py-2.5">

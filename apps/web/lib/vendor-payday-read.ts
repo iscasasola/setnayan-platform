@@ -39,29 +39,18 @@ export type PaydayRead = {
   notForThisLogin?: true;
 };
 
-/**
- * @param client   the supplier's OWN session client — the RPC resolves the shop
- *                 from `auth.uid()` inside, so an admin client would read nothing.
- * @param opts.eventId  narrow to one event's rows (one customer's page).
- * @param opts.ledgerAdmin  a service client: the payments themselves, on the bookings the RPC just proved are this shop's
- *                 (`paydayRowsSettled`). Every screen passes it; without it a plan row is only what the RPC said.
- * @param opts.ownLogin  is the reader the login the shop was opened with (`vendor_profiles.user_id`)? The RPC answers that login
- *                 alone, with no error for anybody else, so a teammate's read is said as not read (`notForThisLogin`).
- */
-export async function readVendorPaydayInstallments(
-  client: SupabaseClient,
-  opts?: { eventId?: string; ledgerAdmin?: SupabaseClient; ownLogin?: boolean },
-): Promise<PaydayRead> {
-  // Nothing was read for them, and it says so: an empty list would add up to a shop nobody has paid.
-  if (opts?.ownLogin === false) return { rows: [], error: 'the payments are answered to the shop’s own login only', complete: false, notForThisLogin: true };
+/** The rows for one shop, paged to the server's count. `noShopQuestion` = this database cannot be asked by shop yet. */
+async function askForPayday(client: SupabaseClient, shop: string | undefined, eventId: string | undefined) {
+  let noShopQuestion = false;
   const read = await readAllPages(
     async (from, to) => {
-      let q = client.rpc('vendor_payday_installments', undefined, { count: 'exact' });
-      if (opts?.eventId) q = q.eq('event_id', opts.eventId);
+      let q = client.rpc('vendor_payday_installments', shop ? { p_vendor_profile_id: shop } : undefined, { count: 'exact' });
+      if (eventId) q = q.eq('event_id', eventId);
       const { data, error, count } = await q
         .order('event_vendor_id', { ascending: true })
         .order('seq', { ascending: true })
         .range(from, to);
+      if (shop && error?.code === 'PGRST202') noShopQuestion = true;
       return {
         rows: (data as unknown[] | null) ?? null,
         error: error ? error.message : null,
@@ -70,6 +59,30 @@ export async function readVendorPaydayInstallments(
     },
     { pageSize: 1000 },
   );
+  return { ...read, noShopQuestion };
+}
+
+/**
+ * @param client   the supplier's OWN session client — the RPC resolves the shop
+ *                 from `auth.uid()` inside, so an admin client would read nothing.
+ * @param opts.eventId  narrow to one event's rows (one customer's page).
+ * @param opts.ledgerAdmin  a service client: the payments themselves, on the bookings the RPC just proved are this shop's
+ *                 (`paydayRowsSettled`). Every screen passes it; without it a plan row is only what the RPC said.
+ * @param opts.shop  the shop (`vendor_profiles.vendor_profile_id`) whose clients are asked for: all of them for the owner and a
+ *                 Shop Manager, the given ones for whoever works their own clients. A person of two shops never reads both as one.
+ * @param opts.ownLogin  is the reader the login the shop was opened with? Only used while a database has no question by shop.
+ */
+export async function readVendorPaydayInstallments(
+  client: SupabaseClient,
+  opts?: { eventId?: string; ledgerAdmin?: SupabaseClient; shop?: string; ownLogin?: boolean },
+): Promise<PaydayRead> {
+  const read = await askForPayday(client, opts?.shop, opts?.eventId);
+  // The database does not answer by shop yet. The shop's own login is asked the older way; for anybody else that way answers
+  // nothing without an error, and an empty list would add up to a shop nobody has paid.
+  if (read.noShopQuestion) {
+    if (opts?.ownLogin === false) return { rows: [], error: 'the payments are answered to the shop’s own login only', complete: false, notForThisLogin: true };
+    return readVendorPaydayInstallments(client, { ...opts, shop: undefined });
+  }
   const rows = read.rows as PaydayInstallmentRow[];
   if (!opts?.ledgerAdmin || !read.complete || rows.length === 0) return { rows, error: read.error, complete: read.complete };
   return settleFromLedger(opts.ledgerAdmin, rows);

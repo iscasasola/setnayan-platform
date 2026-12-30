@@ -16,6 +16,7 @@ import { planPaymentOf, type PlanPaymentRow } from './plan-payments';
 import { markBeforeRefund, reopenedByRefund, takeRefundsOff, type RecordedRefund } from './refunds-taken-off';
 import { priceSummaryOf } from './price-summary';
 import { buildPaydayTimeline, type PaydayInstallmentRow } from './vendor-cashflow';
+import { computeEventMoneyPositions } from './vendor-customers';
 import { moneyPicture } from './vendor-money';
 import { paydayRowsSettled } from './vendor-payday-read';
 import { canClearPlan, computePlanRollup, computeStepper, markEstimated, type PlanInstance } from './vendor-service-payment-schedules';
@@ -100,6 +101,11 @@ test('the shop’s Money list: to agree, not overdue, and asked for from the cli
   const part = list([back(5000)]);
   assert.deepEqual(part.map((r) => [r.amount_php, r.confirmed, r.due_date, r.to_agree ?? false]), [[10000, true, '2026-12-10', false], [5000, false, null, true], [15000, false, '2026-12-28', false]]);
   assert.deepEqual([buildPaydayTimeline(part, TODAY).totals.overdueCount, buildPaydayTimeline(part, TODAY).totals.owedPhp], [1, 20000]);
+  // The clients list names the reopened one as next, before the balance that has a day.
+  const next = (r: PaydayInstallmentRow[]) => computeEventMoneyPositions(r).get('e1')!.nextDue;
+  assert.deepEqual(next(part), { amountPhp: 5000, dueDate: null, toAgree: true });
+  assert.deepEqual(next([...part].reverse()), { amountPhp: 5000, dueDate: null, toAgree: true });
+  assert.deepEqual(next(list([])), { amountPhp: 15000, dueDate: '2026-12-28' });
   const row = moneyPicture(part, 'all', TODAY).rows.find((r) => r.amountPhp === 5000)!;
   assert.deepEqual([row.badge?.word, row.line], ['To agree', 'First payment · open the client to ask']);
   assert.equal(list([back(15000)], [ask('2026-12-21T00:00:00Z')])[0]!.due_date, '2027-01-15');

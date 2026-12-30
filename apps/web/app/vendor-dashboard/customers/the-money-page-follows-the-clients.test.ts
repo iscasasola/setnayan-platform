@@ -74,11 +74,29 @@ test('many given clients are asked in parts, and a part that fell short makes th
   assert.equal((await readAllPagesOfEvents(ids, async () => ({ rows: [], error: null, complete: ++n < 2 }))).complete, false);
 });
 
-test('a login the payment list does not answer reads as not read, and nothing is asked', async () => {
-  const read = await readVendorPaydayInstallments({ rpc: () => assert.fail('asked') } as unknown as SupabaseClient, { ownLogin: false });
-  assert.deepEqual([read.rows, read.complete, read.notForThisLogin], [[], false, true]);
-  for (const f of ['app/vendor-dashboard/customers/page.tsx', 'app/vendor-dashboard/customers/_components/money-segment.tsx', 'app/vendor-dashboard/clients/[eventId]/page.tsx', 'lib/vendor-store-graphs.server.ts']) {
-    assert.match(code(f), /readVendorPaydayInstallments\([^)]*ownLogin/, f);
+test('the payments are asked for by the shop, and a database without that question is never read as ₱0', async () => {
+  const db = (byShop: boolean) => {
+    const asked: unknown[] = [];
+    const rpc = (_name: string, args?: { p_vendor_profile_id: string }) => {
+      asked.push(args?.p_vendor_profile_id ?? null);
+      const refused = !byShop && args !== undefined;
+      const b: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve(refused ? { data: null, error: { message: 'no such function', code: 'PGRST202' }, count: null } : { data: [], error: null, count: 0 }).then(ok) };
+      for (const m of ['eq', 'order', 'range']) b[m] = () => b;
+      return b;
+    };
+    return { asked, client: { rpc } as unknown as SupabaseClient };
+  };
+  const now = db(true);
+  assert.equal((await readVendorPaydayInstallments(now.client, { shop: 's1', ownLogin: false })).complete, true, 'a teammate is answered');
+  assert.deepEqual(now.asked, ['s1']);
+  const old = db(false);
+  const mate = await readVendorPaydayInstallments(old.client, { shop: 's1', ownLogin: false });
+  assert.deepEqual([mate.rows, mate.complete, mate.notForThisLogin, old.asked], [[], false, true, ['s1']]);
+  const own = db(false);
+  assert.equal((await readVendorPaydayInstallments(own.client, { shop: 's1', ownLogin: true })).complete, true);
+  assert.deepEqual(own.asked, ['s1', null], 'the shop’s own login is asked the older way');
+  for (const f of ['app/vendor-dashboard/customers/page.tsx', 'app/vendor-dashboard/customers/_components/money-segment.tsx', 'app/vendor-dashboard/clients/[eventId]/page.tsx', 'lib/vendor-store-graphs.server.ts', 'lib/vendor-overview.ts']) {
+    assert.match(code(f), /readVendorPaydayInstallments\([^)]*shop/, f);
   }
 });
 

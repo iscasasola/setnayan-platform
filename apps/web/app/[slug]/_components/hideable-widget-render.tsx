@@ -31,7 +31,7 @@ import { ScheduleWidget } from './schedule-widget';
 import { SpecialMessageWidget } from './special-message-widget';
 import { TierComparisonWidget } from './tier-comparison-widget';
 import { VenueWidget } from './venue-widget';
-import { VENUE_ROLE_LABEL } from '@/lib/event-venues';
+import { venueLabelOf } from '@/lib/event-venues';
 import { WhatToBringWidget } from './what-to-bring-widget';
 import { YourPhotosWidget } from './your-photos-widget';
 import { sceneCardClass } from '@/lib/scene-card-look';
@@ -206,7 +206,7 @@ function HideableWidgetBody({
               event.venues.map((v) => (
                 <Detail
                   key={v.role}
-                  label={VENUE_ROLE_LABEL[v.role]}
+                  label={venueLabelOf(v)}
                   value={[v.name, v.address].filter(Boolean).join(' · ') || '—'}
                   className="sm:col-span-2"
                 />

@@ -898,6 +898,7 @@ export const loadMedia = cache(
       }),
     };
     const resolvedVenues = resolveEventVenues(venueBookings, {
+      event_type: (event as { event_type?: string | null }).event_type ?? null,
       venue_name: event.venue_name,
       venue_address: event.venue_address,
       venue_latitude: event.venue_latitude,

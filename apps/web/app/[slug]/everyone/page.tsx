@@ -12,7 +12,7 @@ import { withSchemaRetry } from '@/lib/read-retry';
 import { createClient } from '@/lib/supabase/server';
 import { readGuestSession } from '@/lib/guest-session';
 import { canViewSlugEvent } from '@/lib/slug-access';
-import { resolveProfileByEvent, surfaceEnabled } from '@/lib/event-type-profile';
+import { resolveProfileByEvent, resolveRoleSetForEvent, surfaceEnabled } from '@/lib/event-type-profile';
 import { isHostMemberType } from '../_lib/host-scope';
 import { partDoorHidden } from '../_lib/part-door.server';
 import { loadEntourageSectionOrder, loadEventNameStyle, loadEventRoleNames } from '../_lib/loaders';
@@ -229,6 +229,12 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
   }
 
   const name = event.display_name ?? 'this event';
+  /* 🎂 ONLY A WEDDING HAS AN ENTOURAGE TO WAIT FOR (a debut walked as a guest, 30 Dec 2026). Its roles are the only ones
+     this list prints, and no other event type offers them — so off a wedding "hasn't been shared yet · check back" sent
+     guests back for a list that can never come. There the page is simply who is coming. */
+  const hasEntourage =
+    groups.length > 0 ||
+    (await resolveRoleSetForEvent(event.event_id)).offeredRoles.some((r) => (ENTOURAGE_ROLES as readonly string[]).includes(r));
   /* 🕯 AFTER THE DAY (guest walk round 3, 20 Dec 2026): "Everyone who will be there" · "Also coming" · "No one else has
      said yes yet." and the "check back" line were all said of a day already behind us. Once The Day has closed
      (06:00 the morning after the LAST day, at the venue) the same lists are named in the past. */
@@ -246,7 +252,11 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
           {dayOver ? 'Everyone who was there' : 'Everyone who will be there'}
         </h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink/65">
-          {dayOver
+          {!hasEntourage
+            ? dayOver
+              ? `For invited guests: everyone who said yes to ${name}.`
+              : `For invited guests: everyone coming to ${name}.`
+            : dayOver
             ? `The people who stood with ${name}, and — for invited guests — everyone else who said yes.`
             : `The people standing with ${name}, and — for invited guests — everyone else coming.`}
         </p>
@@ -254,7 +264,7 @@ export default async function EveryonePage({ params }: { params: Promise<{ slug:
 
       {groups.length > 0 ? (
         <EntourageSection groups={groups} />
-      ) : (
+      ) : !hasEntourage ? null : (
         /* 🖼 A frame only on what you press (owner rule; sweep 2026-10-19, C6): these two notes were dashed boxes
            that pressed nothing. They are words, so they are set as words — centred, in the page's quiet ink. */
         <p className="mx-auto max-w-md py-6 text-center text-sm leading-relaxed text-ink/70">

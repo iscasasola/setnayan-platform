@@ -117,9 +117,10 @@ test('and the page draws none of them for a reader', () => {
   const asked = board.indexOf('const refusal = await clientChangeRefusal(');
   assert.ok(board.indexOf('redirect(CLIENTS_CLOSED_HREF)') > 0 && board.indexOf('redirect(CLIENTS_CLOSED_HREF)') < asked);
   assert.ok(asked < board.indexOf("rpc('get_vendor_mood_board'"));
+  assert.ok(asked < board.indexOf('await resolveEventFeeGate('), 'whoever only reads the client never meets the fee page');
   assert.match(board, /\{holder\} can open their mood board\./);
   assert.match(board, /refusal === CLIENT_ONLY_READ \? await whoHasTheClient\(/, 'a role that could not be read names nobody');
-  assert.match(page, /\{isBooked && mayAnswer \? \(\s*<Link\s*href=\{`\/vendor-dashboard\/clients\/\$\{eventId\}\/mood-board`\}/);
+  assert.match(page, /\{isBooked && mayChange \? \(\s*<Link\s*href=\{`\/vendor-dashboard\/clients\/\$\{eventId\}\/mood-board`\}/);
   assert.match(page, /board: mayAnswer,/);
   assert.match(read('lib/their-event.server.ts'), /i\.board \? rows : rows\.filter\(\(r\) => r\.part !== 'mood_board'\)/);
   const times = read(`${C}/_components/supplier-schedule.tsx`);

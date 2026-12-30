@@ -3625,7 +3625,7 @@ function OverviewTab(props: {
   /** 🕵️ "Found you on Setnayan · from Search, 3 Nov" — `foundYouLine`, or null when there is no found-record. */
   foundLine: string | null;
   isBooked: boolean;
-  /** This reader may change the client (`mayChangeClient`); others get no form to write a photo challenge. */
+  /** This reader may change the client (`mayChangeClient`); others get no form to write a photo challenge and no mood-board door. */
   mayChange: boolean;
   paletteEntries: { key: string; label: string; colors: string[] }[];
   mealEntries: [string, number][];
@@ -3932,7 +3932,7 @@ function OverviewTab(props: {
               ))}
             </ul>
           )}
-          {isBooked && mayAnswer ? (
+          {isBooked && mayChange ? (
             <Link
               href={`/vendor-dashboard/clients/${eventId}/mood-board`}
               className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-mulberry hover:underline"

@@ -14,11 +14,14 @@ import { chargeMayaVaultCard, fetchMayaPaymentsByReference } from '@/lib/maya-ap
 import { judgeMayaPayment, judgeMayaPayments, mayaEnvironment } from '@/lib/maya-checkout';
 import { cardWords, vaultRedirectUrls } from '@/lib/maya-vault';
 import { readMayaVaultGate } from '@/lib/maya-vault.server';
-import { renewalPrice, type MakerPriceNotice } from '@/lib/maker-subscription';
+import { manilaDayWords, renewalPrice, type MakerPriceNotice } from '@/lib/maker-subscription';
 import { isMakerPeriod, isMakerStoreTool, makerSku, toolOfSku, type MakerPeriod, type MakerStoreTool } from '@/lib/supplier-store';
 import { attemptReference, graceUntilFor, jobMayAttempt, nextTryWords, type ChargeOutcome, type RenewalAttempt } from '@/lib/maker-renewals';
 import { buildMakerRenewalEmail, type MakerRenewalEmailKind } from '@/lib/maker-renewal-emails';
 import type { MayaConfig } from '@/lib/integration-config';
+import { cardNotChargedWords, type SavedCardHolder } from '@/lib/saved-card-holder';
+import { readSavedCardHolder } from '@/lib/saved-card-holder.server';
+import { emitNotification } from '@/lib/notification-emit';
 
 /**
  * lib/maker-renewals.server.ts — 🔁 THE RENEWAL CHARGE (owner 2026-12-01, DECISION_LOG f22db349 · 723109bc; scope specs
@@ -30,7 +33,8 @@ import type { MayaConfig } from '@/lib/integration-config';
  *   3 · the renewal order, ONCE (`orders_one_renewal_per_term`; a second run reuses it);
  *   4 · LOOK BEFORE CHARGING — every earlier attempt still unknown is asked about by its reference; a success there is
  *       settled and nothing new is charged (Maya has no idempotency header);
- *   5 · claim the attempt (`vendor_maker_charges`, status sending, unique per order × attempt), THEN charge;
+ *   5 · whose card is it (`readSavedCardHolder`): not the owner's of today nor a Shop Manager's → no charge, grace, one notice;
+ *       then claim the attempt (`vendor_maker_charges`, status sending, unique per order × attempt), THEN charge;
  *   6 · judge from Maya's answer — paid → the shipped settle path (`deps.settle`, Vault keys), which approves, receipts
  *       and stamps the next term from the old end; declined → grace (3 days), one email; unknown → no second charge.
  *
@@ -46,7 +50,7 @@ export type RenewalDeps = {
 
 export type RenewalResult =
   | { kind: 'not_due' }
-  | { kind: 'closed'; why: 'rail_off' | 'no_card' | 'no_plan' | 'no_price' | 'read_failed' }
+  | { kind: 'closed'; why: 'rail_off' | 'no_card' | 'no_plan' | 'no_price' | 'read_failed' | 'not_their_card' }
   | { kind: 'waiting' }
   | { kind: 'paid' }
   | { kind: 'declined' }
@@ -62,12 +66,12 @@ type Sub = {
   agreed_price_php: number | string;
   grace_until: string | null;
   auto_renew: boolean;
-  vendor_payment_cards: { state: string; maya_customer_id: string; maya_card_token: string; masked_pan: string | null; card_type: string | null } | null;
+  vendor_payment_cards: { state: string; added_by: string | null; maya_customer_id: string; maya_card_token: string; masked_pan: string | null; card_type: string | null } | null;
   vendor_profiles: { user_id: string; business_name: string | null; users: { email: string | null; display_name: string | null } | null } | null;
 };
 
 const SUB_COLS =
-  'sub_id, vendor_profile_id, tool_sku, period, card_id, agreed_price_php, grace_until, auto_renew, vendor_payment_cards(state, maya_customer_id, maya_card_token, masked_pan, card_type), vendor_profiles(user_id, business_name, users(email, display_name))';
+  'sub_id, vendor_profile_id, tool_sku, period, card_id, agreed_price_php, grace_until, auto_renew, vendor_payment_cards(state, added_by, maya_customer_id, maya_card_token, masked_pan, card_type), vendor_profiles(user_id, business_name, users(email, display_name))';
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://www.setnayan.com').replace(/\/+$/, '');
 
@@ -128,7 +132,7 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
   // ── The latest paid term of this maker (month or year, never a trial).
   const { data: terms, error: tErr } = await admin
     .from('orders')
-    .select('order_id, user_id, expires_at')
+    .select('order_id, expires_at')
     .eq('vendor_profile_id', sub.vendor_profile_id)
     .in('service_key', [makerSku(tool, 'month'), makerSku(tool, 'year')])
     .in('status', ['paid', 'fulfilled'])
@@ -137,7 +141,7 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
     .order('expires_at', { ascending: false })
     .limit(1);
   if (tErr) return { kind: 'closed', why: 'read_failed' };
-  const latest = ((terms ?? [])[0] ?? null) as { order_id: string; user_id: string; expires_at: string } | null;
+  const latest = ((terms ?? [])[0] ?? null) as { order_id: string; expires_at: string } | null;
   if (!latest) return { kind: 'not_due' };
   const termEndMs = Date.parse(latest.expires_at);
 
@@ -196,7 +200,10 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
   }
 
   // ── 3 · The renewal order, once.
-  const order = await renewalOrder(admin, sub, latest, sku, price, tool);
+  // Billed to the shop's owner of today, whoever pressed first; the amount and the day are the same.
+  const ownerId = sub.vendor_profiles?.user_id;
+  if (!ownerId) return { kind: 'closed', why: 'read_failed' };
+  const order = await renewalOrder(admin, sub, latest, ownerId, sku, price, tool);
   if (!order) return { kind: 'closed', why: 'read_failed' };
   if (order.status === 'paid' || order.status === 'fulfilled') return { kind: 'paid' };
 
@@ -231,7 +238,14 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
   }
   const attempts: RenewalAttempt[] = charges.map((c) => ({ attemptNo: c.attempt_no, startedBy: c.started_by, status: c.status === 'sending' || c.status === 'unverifiable' ? 'void' : c.status, attemptedAt: c.attempted_at }));
 
-  // ── 5 · Claim, then charge.
+  // ── 5 · Whose card, then claim, then charge. Asked at every charge, "Try again" too.
+  const holder = await readSavedCardHolder(admin, sub.vendor_profile_id, card.added_by);
+  if (holder.standing === 'unread') return { kind: 'closed', why: 'read_failed' };
+  if (holder.standing !== 'ok') {
+    await startGrace(admin, sub, latest.expires_at, nowIso);
+    if (by === 'job' && nowMs < Date.parse(graceUntilFor(latest.expires_at))) await tellOwnerOfTheCard(admin, sub, tool, holder, latest.expires_at);
+    return { kind: 'closed', why: 'not_their_card' };
+  }
   if (by === 'job' && !jobMayAttempt({ termEndMs, nowMs, attempts: charges.map((c) => ({ attemptNo: c.attempt_no, startedBy: c.started_by, status: c.status, attemptedAt: c.attempted_at })).filter((a) => a.status !== 'void') })) {
     return { kind: 'waiting' };
   }
@@ -283,10 +297,7 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
   if (outcome === 'unverifiable') return { kind: 'unverifiable' };
 
   // Declined (or 3DS demanded with nobody there): grace starts at the term's end; one email per job attempt.
-  if (!sub.grace_until) {
-    const { error: gErr } = await admin.from('vendor_maker_subscriptions').update({ grace_until: graceUntilFor(latest.expires_at), updated_at: nowIso }).eq('sub_id', sub.sub_id);
-    if (gErr) logQueryError('maker-renewals: start grace', gErr, { sub: sub.sub_id });
-  }
+  await startGrace(admin, sub, latest.expires_at, nowIso);
   if (by === 'job') {
     const all = [...attempts.filter((a) => a.status !== 'void'), { attemptNo, startedBy: by, status: 'declined', attemptedAt: nowIso }];
     await emailShop(sub, tool, nextTryWords(termEndMs, all) ? 'declined' : 'paused', { termEnd: latest.expires_at, attempts: all });
@@ -294,18 +305,53 @@ async function renewOne(admin: SupabaseClient, config: MayaConfig, sub: Sub, by:
   return { kind: 'declined' };
 }
 
+/** Grace, once per renewal: it counts from the term's end, so a second start could only write the same day. */
+async function startGrace(admin: SupabaseClient, sub: Sub, termEnd: string, nowIso: string): Promise<void> {
+  if (sub.grace_until) return;
+  const { error } = await admin.from('vendor_maker_subscriptions').update({ grace_until: graceUntilFor(termEnd), updated_at: nowIso }).eq('sub_id', sub.sub_id);
+  if (error) logQueryError('maker-renewals: start grace', error, { sub: sub.sub_id });
+}
+
+/** The owner hears once per renewal that the saved card was left alone, and why: in the app, and by the email they get anyway. */
+async function tellOwnerOfTheCard(admin: SupabaseClient, sub: Sub, tool: MakerStoreTool, holder: SavedCardHolder, termEnd: string): Promise<void> {
+  const ownerId = sub.vendor_profiles?.user_id;
+  if (!ownerId) return;
+  const relatedUrl = routes.vendorDashboard.shop.store.item('tools', tool);
+  const title = `Your ${makerTitle(tool)} needs another card`;
+  const { data, error } = await admin.from('notifications').select('notification_id').eq('user_id', ownerId).eq('related_url', relatedUrl).eq('title', title).gte('created_at', termEnd).limit(1);
+  if (error) return logQueryError('maker-renewals: was the owner told', error, { sub: sub.sub_id });
+  if ((data ?? []).length) return;
+  const card = sub.vendor_payment_cards;
+  const why = cardNotChargedWords(holder, cardWords(card?.card_type, card?.masked_pan));
+  let written = false;
+  await emitNotification({
+    userId: ownerId,
+    type: 'vendor_status_change',
+    title,
+    body: `${why} It stays open to ${manilaDayWords(graceUntilFor(termEnd))}. Use another card or pay another way.`,
+    relatedUrl,
+    inAppOnly: true,
+    onRow: () => {
+      written = true;
+    },
+  });
+  // Told in the app first: without that row the next hour would send the email again.
+  if (written) await emailShop(sub, tool, 'declined', { termEnd, attempts: [], notCharged: why });
+}
+
 /** The renewal order for this term: reused when it exists (the unique index makes a race mint only one). */
 async function renewalOrder(
   admin: SupabaseClient,
   sub: Sub,
-  latest: { order_id: string; user_id: string },
+  latest: { order_id: string },
+  ownerId: string,
   sku: string,
   price: number,
   tool: MakerStoreTool,
 ): Promise<{ orderId: string; reference: string; status: string } | null> {
   const find = async () => {
-    const { data } = await admin.from('orders').select('order_id, reference_code, status, requested_total_php').eq('renews_order_id', latest.order_id).neq('status', 'cancelled').maybeSingle();
-    return data as { order_id: string; reference_code: string; status: string; requested_total_php: number | string } | null;
+    const { data } = await admin.from('orders').select('order_id, user_id, reference_code, status, requested_total_php').eq('renews_order_id', latest.order_id).neq('status', 'cancelled').maybeSingle();
+    return data as { order_id: string; user_id: string | null; reference_code: string; status: string; requested_total_php: number | string } | null;
   };
   const found = await find();
   if (found) {
@@ -318,6 +364,14 @@ async function renewalOrder(
         return null;
       }
     }
+    // Made while somebody else was the owner, or billed to whoever bought first: the open bill follows the owner of today.
+    if (found.status === 'awaiting_payment' && found.user_id !== ownerId) {
+      const { error: oErr } = await createMoneyWriterClient().from('orders').update({ user_id: ownerId }).eq('order_id', found.order_id).eq('status', 'awaiting_payment');
+      if (oErr) {
+        logQueryError('maker-renewals: bill the owner of today', oErr, { order: found.order_id });
+        return null;
+      }
+    }
     return { orderId: found.order_id, reference: found.reference_code, status: found.status };
   }
   const reference = newReference();
@@ -325,7 +379,7 @@ async function renewalOrder(
     .from('orders')
     .insert(
       orderRowFor(
-        { userId: latest.user_id, eventId: null, vendorProfileId: sub.vendor_profile_id },
+        { userId: ownerId, eventId: null, vendorProfileId: sub.vendor_profile_id },
         { service_key: sku, description: `${makerTitle(tool)} — renewal`, requested_total_php: price, status: 'awaiting_payment', reference_code: reference, renews_order_id: latest.order_id },
       ),
     )
@@ -366,7 +420,7 @@ async function markCharge(admin: SupabaseClient, chargeId: string, status: strin
   if (error) logQueryError('maker-renewals: record the attempt', error, { charge: chargeId, status });
 }
 
-async function emailShop(sub: Sub, tool: MakerStoreTool, kind: MakerRenewalEmailKind, at: { termEnd: string; attempts: RenewalAttempt[] }): Promise<void> {
+async function emailShop(sub: Sub, tool: MakerStoreTool, kind: MakerRenewalEmailKind, at: { termEnd: string; attempts: RenewalAttempt[]; notCharged?: string }): Promise<void> {
   const to = sub.vendor_profiles?.users?.email;
   if (!to) return;
   const card = sub.vendor_payment_cards;
@@ -377,6 +431,7 @@ async function emailShop(sub: Sub, tool: MakerStoreTool, kind: MakerRenewalEmail
     card: cardWords(card?.card_type, card?.masked_pan),
     termEnd: at.termEnd,
     attempts: at.attempts,
+    notCharged: at.notCharged,
     pageUrl: `${APP_URL}${routes.vendorDashboard.shop.store.item('tools', tool)}`,
     price: formatPhp(Number(sub.agreed_price_php)),
   });

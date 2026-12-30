@@ -109,7 +109,7 @@ test('2 · the supplier’s board draws “Suggest a photo” on exactly the sho
   /* ③0-b: …from the LIVE parts (`getInspirationParts()`), never the seed — an admin edit must reach the board. */
   assert.match(page, /const inspirationParts = await getInspirationParts\(\);/, 'the supplier’s board does not read the live parts');
   assert.match(page, /const suggestParts = suggestablePartsForShop\(profile\.services, inspirationParts\);/);
-  assert.match(page, /suggestable: new Set\(suggestParts\.map\(\(p\) => p\.key\)\)/);
+  assert.match(page, /suggestable: new Set\(mayAnswer \? suggestParts\.map\(\(p\) => p\.key\) : \[\]\)/);
   const parts = code('lib/inspiration-suggestion-parts.ts');
   assert.match(parts, /libraryPhotoParts\(parts\)\.filter\(\(p\) => slotUploadVerdict\(p\.key, services, parts\)\.allowed\)/, 'the suggestable parts are not the library’s own verdict on the snapshot it was handed');
 });

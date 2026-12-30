@@ -171,12 +171,16 @@ jobs:
           echo "REF_SHA=$ref_sha" >> "$GITHUB_ENV"
           # /api/health and the service worker read this to report the version.
           echo "VERCEL_GIT_COMMIT_SHA=$ref_sha" >> "$GITHUB_ENV"
-          # STUB — file storage. The app builds every picture's address from
-          # this base and the Maker refuses to draw without one (lib/r2.ts
-          # `publicUrlFor`). It points at this machine, at a port nothing
-          # listens on: addresses are built, no picture loads, nothing leaves.
-          # No R2 KEY is given, so uploads take the app's "not configured" path.
-          echo "R2_PUBLIC_URL=http://127.0.0.1:54330" >> "$GITHUB_ENV"
+          # STAND-IN — file storage (tests/rehearsal/file-store.mts, started
+          # below). A made-up account with a made-up key, whose host names are
+          # pointed at this machine before anything can ask for them: a file
+          # sent on one phone opens on the other, and nothing leaves.
+          {
+            echo "R2_PUBLIC_URL=http://127.0.0.1:54330"
+            echo "R2_ACCOUNT_ID=rehearsal-local"
+            echo "R2_ACCESS_KEY_ID=rehearsal"
+            echo "R2_SECRET_ACCESS_KEY=rehearsal"
+          } >> "$GITHUB_ENV"
           live_sha=""
           if git rev-parse -q --verify "refs/tags/$LIVE_REF^{commit}" >/dev/null 2>&1; then
             live_sha=$(git rev-parse "refs/tags/$LIVE_REF^{commit}")
@@ -215,13 +219,21 @@ jobs:
       - name: Point the live hostnames at this machine
         run: |
           set -euo pipefail
+          store=rehearsal-local.r2.cloudflarestorage.com
+          # Both kinds of address: with only 127.0.0.1 pinned, a name can still be answered from outside over IPv6
+          # (Cloudflare answers for ANY account name). Every address a name gives must be this machine.
           for h in setnayan.com www.setnayan.com media.setnayan.com setnayan.ph www.setnayan.ph \
                    setnayan-platform-web.vercel.app \
-                   njrupjnvkjkitfctetvi.supabase.co db.njrupjnvkjkitfctetvi.supabase.co; do
-            echo "127.0.0.1 $h" | sudo tee -a /etc/hosts >/dev/null
+                   njrupjnvkjkitfctetvi.supabase.co db.njrupjnvkjkitfctetvi.supabase.co \
+                   "$store" setnayan-media.$store setnayan-thread-files.$store setnayan-vendor-contracts.$store \
+                   setnayan-samples.$store setnayan-vendor-verification.$store; do
+            printf '127.0.0.1 %s\n::1 %s\n' "$h" "$h" | sudo tee -a /etc/hosts >/dev/null
+            got=$( { getent hosts "$h"; getent ahosts "$h"; } | awk '{print $1}' | sort -u)
+            if [ -z "$got" ] || printf '%s\n' "$got" | grep -qvE '^(127\.0\.0\.1|::1)$'; then
+              echo "::error::$h does not resolve to this machine only"; exit 1
+            fi
           done
-          getent hosts www.setnayan.com | grep -q '^127\.0\.0\.1' || { echo "::error::the live hostname still resolves outward"; exit 1; }
-          echo "✅ live hostnames resolve to 127.0.0.1"
+          echo "✅ live and stand-in hostnames resolve to this machine only"
 
       - uses: pnpm/action-setup@v4
 
@@ -346,6 +358,25 @@ jobs:
           curl -sf http://127.0.0.1:24310/__rehearsal/report >/dev/null || { echo "::error::the request counter did not start"; cat "$REHEARSAL_OUT/counter.log"; ss -tanp | grep ':24310' || true; exit 1; }
           curl -sf "http://127.0.0.1:24310/__rehearsal/step?name=(the%20build)" >/dev/null
 
+      - name: Start the stand-in file storage
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/store"; mkdir -p "$d"
+          h=rehearsal-local.r2.cloudflarestorage.com
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout "$d/key.pem" -out "$d/cert.pem" \
+            -subj "/CN=$h" -addext "subjectAltName=DNS:$h,DNS:*.$h" 2>/dev/null
+          # The app's server trusts this one certificate, on this machine, for this run.
+          echo "NODE_EXTRA_CA_CERTS=$d/cert.pem" >> "$GITHUB_ENV"
+          sudo sysctl -q net.ipv4.ip_unprivileged_port_start=443
+          STORE_KEY="$d/key.pem" STORE_CERT="$d/cert.pem" STORE_LOG="$REHEARSAL_OUT/file-store.log" \
+            nohup pnpm --filter @setnayan/web exec tsx tests/rehearsal/file-store.mts > "$REHEARSAL_OUT/file-store.out" 2>&1 &
+          ok=""
+          for i in $(seq 1 30); do
+            if curl -s --cacert "$d/cert.pem" -o /dev/null -w '%{http_code}' "https://setnayan-media.$h/nothing" | grep -q 404; then ok=1; break; fi
+            sleep 1
+          done
+          [ -n "$ok" ] || { echo "::error::the file storage did not start"; cat "$REHEARSAL_OUT/file-store.out"; exit 1; }
+
       # The build is the slow part (and on Vercel, the whole bill). The same app
       # sources + the same public env give the same build, so a re-run of the
       # walk on an unchanged ref skips it.
@@ -356,7 +387,7 @@ jobs:
           key=$( { git ls-tree -r HEAD -- apps/web packages package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json \
                      | grep -v $'\tapps/web/tests/' ;
                    cat apps/web/tests/rehearsal/flags.env ;
-                   echo "$NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_APP_URL $REF_SHA phases=$WEBSITE_PHASES_ENABLED" ; } | sha256sum | cut -c1-32 )
+                   echo "$NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_APP_URL $REF_SHA phases=$WEBSITE_PHASES_ENABLED store=$R2_ACCOUNT_ID" ; } | sha256sum | cut -c1-32 )
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Reuse an identical build
@@ -526,7 +557,7 @@ jobs:
           cp "$REHEARSAL_OUT/REHEARSAL.md" "$RUNNER_TEMP/artifact/" 2>/dev/null || true
           cp "$REHEARSAL_OUT/SWEEP.md" "$RUNNER_TEMP/artifact/" 2>/dev/null || true
           cp "$REHEARSAL_OUT"/sweep-*.json "$RUNNER_TEMP/artifact/diagnostics/" 2>/dev/null || true
-          for f in requests.json steps.json whole-steps.json migrations.json db-push.log in-this-upload.txt blocked-requests.json timings.env; do
+          for f in requests.json steps.json whole-steps.json migrations.json db-push.log in-this-upload.txt blocked-requests.json timings.env file-store.log; do
             cp "$REHEARSAL_OUT/$f" "$RUNNER_TEMP/artifact/diagnostics/" 2>/dev/null || true
           done
           cp "$REHEARSAL_OUT"/failure-* "$RUNNER_TEMP/artifact/diagnostics/" 2>/dev/null || true

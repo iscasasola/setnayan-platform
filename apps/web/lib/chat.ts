@@ -790,6 +790,18 @@ export function withEarlier(earlier: ChatMessageRow[], shown: ChatMessageRow[]):
   return [...earlier.filter((m) => !have.has(m.message_id)), ...shown];
 }
 
+/**
+ * The page was drawn again by the server: any message it holds that is not on screen joins, in time order. It only ADDS —
+ * a line that came over the live connection after the server read the thread is never dropped, and a row already shown
+ * keeps its own copy (an edit may have landed since).
+ */
+export function withServerDraw(shown: ChatMessageRow[], drawn: ChatMessageRow[]): ChatMessageRow[] {
+  const have = new Set(shown.map((m) => m.message_id));
+  const missing = drawn.filter((m) => !have.has(m.message_id));
+  if (missing.length === 0) return shown;
+  return [...shown, ...missing].sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
 /** A fresh read of a chat's newest page keeps the earlier messages the reader had opened above it. */
 export function withFreshPage(shown: ChatMessageRow[], fresh: ChatMessageRow[]): ChatMessageRow[] {
   const first = fresh[0];

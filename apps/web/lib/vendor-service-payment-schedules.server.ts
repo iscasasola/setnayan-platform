@@ -32,6 +32,7 @@ import { readLinePayments } from '@/lib/package-line-payments';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
 import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
 import { budgetPaymentProofPolicy } from '@/lib/r2-client-ref';
+import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import {
   DEPOSIT_DISPUTE_COLUMNS,
   LEDGER_DISPUTE_COLUMNS,
@@ -427,7 +428,7 @@ export async function readPendingVendorPayments(opts: {
   //    deposit's refusal, which lives on the booking (lib/payment-refusal).
   const { data: bookings, error: bookingsError } = await adminClient
     .from('event_vendors')
-    .select(`vendor_id, ${DEPOSIT_DISPUTE_COLUMNS}`)
+    .select(`vendor_id, deposit_proof_url, ${DEPOSIT_DISPUTE_COLUMNS}`)
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId);
   if (bookingsError) {
@@ -435,7 +436,7 @@ export async function readPendingVendorPayments(opts: {
     return { payments: [], complete: false };
   }
   const bookingById = new Map(
-    ((bookings ?? []) as Array<DepositDisputeRow & { vendor_id: string }>).map((b) => [b.vendor_id, b]),
+    ((bookings ?? []) as Array<DepositDisputeRow & { vendor_id: string; deposit_proof_url: string | null }>).map((b) => [b.vendor_id, b]),
   );
   const eventVendorIds = Array.from(bookingById.keys()).filter(Boolean);
   if (eventVendorIds.length === 0) return { payments: [], complete: true };
@@ -504,6 +505,10 @@ export async function readPendingVendorPayments(opts: {
         } catch {
           proofUrl = null;
         }
+      } else if (p.is_deposit_record === true) {
+        // The first payment's receipt is kept on the BOOKING (`deposit_proof_url`), never on its ledger row: without
+        // this the supplier was asked to confirm money with no receipt beside it (found by the walk, 2026-12-30).
+        proofUrl = await depositProofDisplayUrl(bookingById.get(p.vendor_id)?.deposit_proof_url, eventId).catch(() => null);
       }
       return {
         paymentId: p.payment_id,

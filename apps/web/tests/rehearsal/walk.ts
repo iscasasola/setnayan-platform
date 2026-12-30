@@ -8,7 +8,7 @@
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { assertLocalUrl, isLocalUrl } from './local-only';
+import { assertLocalUrl, isLocalUrl, isStandInStore } from './local-only';
 
 const OUT = process.env.REHEARSAL_OUT ?? path.resolve(__dirname, '../../rehearsal-out');
 export const SCREENS = path.join(OUT, 'screens');
@@ -88,11 +88,12 @@ export async function phone(browser: Browser): Promise<BrowserContext> {
     // would simply wait through.
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
+    ignoreHTTPSErrors: true, // the stand-in store's own certificate (file-store.mts)
   });
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = request.url();
-    if (isLocalUrl(url)) {
+    if (isLocalUrl(url) || isStandInStore(url)) {
       if (running && url.startsWith(BASE)) {
         const h = request.headers();
         if (h['next-action']) running.app.presses += 1;

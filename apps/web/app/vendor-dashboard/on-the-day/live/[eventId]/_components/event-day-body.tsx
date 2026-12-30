@@ -119,6 +119,7 @@ export function EventDayBody({
   eventId,
   view,
   bar,
+  notes = null,
   counts,
   programUnread,
   focal,
@@ -137,6 +138,8 @@ export function EventDayBody({
   eventId: string;
   view: EventHubView;
   bar: ComponentProps<typeof EventHubBar>;
+  /** What the control room wrote to this shop, first thing under the bar: it changes what happens next. Null = none. */
+  notes?: ReactNode;
   /** Now · Next · Coming, as the page derived them. */
   counts: readonly DayCount[];
   /** The couple's program could not be read (`fetchRunOfShowBlocks` answered null) — never the same as an empty one. */
@@ -177,6 +180,7 @@ export function EventDayBody({
     <PartPage column="mx-auto w-full tab:max-w-5xl" mark="event-day">
       <div data-event-hub-view={view}>
         <EventHubBar {...bar} />
+        {notes}
         {view !== 'day' ? (
           <>
             {tilesBlock}

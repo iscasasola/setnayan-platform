@@ -4,7 +4,9 @@ import { SubmitButton } from '@/app/_components/submit-button';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchEmceeRecipients } from '@/lib/stage-notes-recipients';
-import { STAGE_NOTE_MAX } from '@/lib/stage-notes';
+import { STAGE_NOTE_MAX, cannotGetNotes } from '@/lib/stage-notes';
+import { withNoteReach } from '@/lib/stage-note-notice.server';
+import { StageNoteSaid } from './stage-note-said';
 import { sendStageNote } from './stage-notes-actions';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
@@ -30,20 +32,24 @@ export async function StageNoteCompose({ eventId }: { eventId: string }) {
   const theirs = Array.isArray(coordinated) && (coordinated as unknown[]).includes(eventId);
   // The service-category half is read with the service-role client: `vendor_services` is only readable under RLS for
   // PUBLISHED shops, which would drop a booked supplier from the answer. See fetchEmceeRecipients.
-  const hosts = await fetchEmceeRecipients(theirs ? admin : supabase, eventId, admin);
-  if (hosts.length === 0) return null;
+  const booked = await fetchEmceeRecipients(theirs ? admin : supabase, eventId, admin);
+  if (booked.length === 0) return null;
+  const hosts = await withNoteReach(eventId, booked);
 
   return (
     <section className="space-y-3">
       <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]">
         <Megaphone aria-hidden className="h-3.5 w-3.5 shrink-0 text-gild" strokeWidth={1.75} />
-        Tell the host
+        Tell the emcee
       </h4>
       <p className="text-sm text-[color:var(--m-slate-2)]">
-        Goes straight to their script screen. They see it and nothing else of yours.
+        They get a notice, and see only this note.
       </p>
+      <StageNoteSaid only={['sent', 'sent_quiet', 'error']} />
 
-      {hosts.map((h) => (
+      {hosts.map((h) => !h.open ? (
+        <p key={h.vendorProfileId} className="text-sm text-[color:var(--m-slate-2)]" data-no-notes-yet="">{cannotGetNotes(h.name)}</p>
+      ) : (
         <NotThroughForm key={h.vendorProfileId} action={sendStageNote} className="space-y-2">
           <input type="hidden" name="event_id" value={eventId} />
           <input

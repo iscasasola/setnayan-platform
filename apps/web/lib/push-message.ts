@@ -36,6 +36,7 @@ import { formatCount } from './format-number';
 import type { PushLevel } from './push-levels';
 import { ACCOUNT_NAME, HQ_NAME, HQ_STANCE, SHOP_STANCE } from './notification-place';
 import { RETURNING_CLIENT_LEAD } from './client-words';
+import { ASKED_AGAIN_TITLE } from './withdrawn-ask';
 
 /** What a lock screen shows before it cuts. */
 export const PUSH_TITLE_MAX = 40;
@@ -240,6 +241,8 @@ export function noticeSentence(n: {
       return { sentence: chatSentence({ from, preview: n.body }), collapseKey: `chat:${thread}` };
     }
     case 'vendor_inquiry_received': {
+      // Asked again after taking it back: the title says all of it, and the body is our copy, not their words.
+      if (n.title === ASKED_AGAIN_TITLE) return { sentence: `${ASKED_AGAIN_TITLE}. Their inquiry is open again.`, collapseKey: `inquiry:${url}` };
       const founder = /founder/i.test(n.title);
       // "A past client wants to book you again" (lib/reusable-bookings.server.ts) — its body is our copy, not theirs.
       const rebook = /past client/i.test(n.title);

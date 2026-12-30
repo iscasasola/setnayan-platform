@@ -52,6 +52,7 @@
 import { CHAT_SENT_AS_FIELD, type ChatSentAs } from '@/lib/chat-sent-as';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { ArrowLeft, Camera, ImageIcon, Lock, Paperclip, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { useChatHome } from '@/app/_components/chat/chat-home';
 import { KIND_CHIPS } from '@/lib/chat-kinds';
@@ -186,6 +187,8 @@ type Props = {
    * chat takes no files yet (`GROUP_FILES_NOT_YET`), and a voice note is a chat file.
    */
   voice?: boolean;
+  /** The page around the box says something else once a message is out (a waiting chat's one follow-up): draw it again. */
+  redrawOnSend?: boolean;
 };
 
 // The picker's list and the size ceilings are DERIVED from the one shared
@@ -194,7 +197,8 @@ type Props = {
 // which is how a picker comes to offer a type the server refuses, with a file
 // that simply will not send as the only symptom.
 
-export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId, sentAs, wordsOnly = null, whisper = null, kinds = false, voice = false }: Props) {
+export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId, sentAs, wordsOnly = null, whisper = null, kinds = false, voice = false, redrawOnSend = false }: Props) {
+  const router = useRouter();
   /* 💬 The chips (19 Nov 2026). The picked kind is the chat's own (`chat-kind-store`): the stream filters by it and
      publishes each kind's count; this box only shows and picks. The sliders button opens the chips; pressed again — or
      All — it shows everything. */
@@ -713,6 +717,8 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
     }
     forgetRetry(pending.tempId);
     settle(true);
+    // one-render: keep (no-revalidate) — a send revalidates nothing; a chat that takes one follow-up says so once it is sent.
+    if (redrawOnSend) router.refresh();
   };
 
   /** ✏️ Save the words in the box onto the message being edited. A refusal keeps the words and says why. */

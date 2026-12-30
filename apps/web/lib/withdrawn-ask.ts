@@ -17,3 +17,7 @@ export function askWasTakenBack(t: { inquiry_status: string | null; archived_at:
 export function threadAsItStands<T extends { inquiry_status: ChatInquiryStatus; archived_at: string | null }>(t: T): T {
   return askWasTakenBack(t) ? { ...t, inquiry_status: 'withdrawn' } : t;
 }
+
+/** What the shop reads when the hosts ask again. No name: before the shop accepts, an inquiry doesn't say who they are. */
+export const ASKED_AGAIN_TITLE = 'A client asks you again';
+export const ASKED_AGAIN_BODY = 'They had taken their inquiry back. It is open again and waits for your answer.';

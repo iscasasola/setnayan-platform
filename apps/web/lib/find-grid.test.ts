@@ -60,6 +60,17 @@ test('a shop with two services shows two cards, each under its own category, in 
   );
 });
 
+test('a shop that said no to this event offers its chat, not Add; on the list, the list says it', () => {
+  const items = findGridItems({
+    shops: [shop('a'), shop('b'), shop('c')],
+    cards: [card('a', 'florist', 's1'), card('b', 'florist', 's2'), card('c', 'florist', 's3')],
+    tileOfService: tiles,
+    inList: new Set(['b']),
+    saidNo: new Map([['a', 't1'], ['b', 't2']]),
+  });
+  assert.deepEqual(items.map((i) => i.saidNoThreadId), ['t1', null, null]);
+});
+
 test('a card outside the scope is never drawn', () => {
   const items = findGridItems({ shops: [shop('a')], cards: [card('a', 'catering', 's9')], tileOfService: tiles, inList: new Set() });
   assert.equal(items.length, 0);

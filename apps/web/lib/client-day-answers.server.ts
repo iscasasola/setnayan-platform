@@ -12,7 +12,7 @@ export async function readNewDayHolds(admin: SupabaseClient, vendorProfileId: st
   const [booked, blocks] = await Promise.all([
     admin
       .from('event_vendors')
-      .select('event_id, events!inner(event_date, event_date_precision)')
+      .select('event_id, events!event_vendors_event_id_fkey!inner(event_date, event_date_precision)')
       .eq('marketplace_vendor_id', vendorProfileId)
       .in('status', [...BOOKED_EVENT_VENDOR_STATUSES])
       .is('archived_at', null)

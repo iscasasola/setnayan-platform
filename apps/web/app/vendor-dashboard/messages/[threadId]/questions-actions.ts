@@ -9,6 +9,7 @@ import { emitNotification } from '@/lib/notification-emit';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchThreadById } from '@/lib/chat';
 import { formatCount } from '@/lib/format-number';
+import { clientChangeRefusal } from '@/lib/vendor-role';
 import { supplierQuestionsHref } from '@/lib/supplier-questions-href';
 
 /**
@@ -56,6 +57,8 @@ export async function sendQuestionsToEvent(
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) {
     return { status: 'error', message: 'That conversation is not yours.' };
   }
+  const onlyLooks = await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, thread.event_id);
+  if (onlyLooks) return { status: 'error', message: onlyLooks };
 
   const { data: asked, error: askedError } = await supabase
     .from('vendor_questions')

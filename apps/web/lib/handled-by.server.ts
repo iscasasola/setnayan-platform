@@ -48,3 +48,27 @@ export async function readHandledByForShop(admin: SupabaseClient, vendorProfileI
 
 /** The person a client is with right now: the cover while the holder is paused, else the holder. */
 export const currentHandlerOf = (h: HandledBy | undefined): string | null => h?.covering ?? h?.handledBy ?? null;
+
+/**
+ * The name of the person a client is with, for a teammate who may look but not change ("Ben Cruz sets these times"). Null
+ * when nobody holds it, the seat is paused, or a read was refused: the caller then names the shop's managers.
+ */
+export async function clientHolderName(admin: SupabaseClient, vendorProfileId: string, eventId: string): Promise<string | null> {
+  const thread = await admin
+    .from('chat_threads')
+    .select('handled_by_member_id, covering_member_id')
+    .eq('vendor_profile_id', vendorProfileId)
+    .eq('event_id', eventId)
+    .eq('kind', 'supplier')
+    .limit(1)
+    .maybeSingle();
+  const held = thread.data as { handled_by_member_id: string | null; covering_member_id: string | null } | null;
+  const seatId = held?.covering_member_id ?? held?.handled_by_member_id;
+  if (thread.error) logQueryError('clientHolderName', thread.error, { event_id: eventId }, 'graceful_degrade');
+  if (!seatId) return null;
+  const seat = await admin.from('vendor_team_members').select('user_id').eq('vendor_team_member_id', seatId).eq('vendor_profile_id', vendorProfileId).in('role', ['admin', 'agent']).is('deactivated_at', null).maybeSingle();
+  const userId = (seat.data as { user_id: string | null } | null)?.user_id;
+  if (!userId) return null;
+  const person = await admin.from('users').select('display_name').eq('user_id', userId).maybeSingle();
+  return (person.data as { display_name: string | null } | null)?.display_name?.trim() || null;
+}

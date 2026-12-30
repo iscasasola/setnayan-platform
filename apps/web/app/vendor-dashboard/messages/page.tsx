@@ -8,6 +8,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorThreadsDetailed, formatChatTimestamp } from '@/lib/chat';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { buildVendorConversationRows, type ConversationRow } from '@/lib/conversation-list';
+import { readMyShopGroups } from '@/lib/my-shop-groups.server';
 import { CLIENTS_CLOSED_HREF, clientMoneyAnswer, clientsAreClosed } from '@/lib/vendor-role';
 import { readVendorConversationInputs } from '@/lib/vendor-conversation-inputs.server';
 import { isActiveInboxThread, readCoupleUnread } from '@/lib/couple-inbox';
@@ -17,7 +18,7 @@ import { ThreadArchiveToggle } from '@/app/_components/chat/thread-archive-toggl
 import type { InboxRow } from '@/app/dashboard/[eventId]/messages/_components/chat-inbox';
 import { SUPPLIER_CHATS_HREF } from '../customers/anchors';
 import { foldByEvent } from '@/lib/chats-by-event';
-import { SupplierChats, type SupplierChatsRead } from './_components/supplier-chats';
+import { ShopGroups, SupplierChats, type SupplierChatsRead } from './_components/supplier-chats';
 import { LiveInboxRefresh } from '@/app/_components/live-inbox-refresh';
 import { ChatPanes } from '@/app/dashboard/[eventId]/messages/_components/chat-panes';
 import { ThreadArrival } from '@/app/_components/chat/thread-arrival';
@@ -46,7 +47,12 @@ export default async function SupplierChatsPage({
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
-  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
+  // A role without clients opens no client's chat here: only the groups a host put them in, if there are any.
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) {
+    const groups = besideThread ? [] : await readMyShopGroups();
+    if (groups?.length === 0) redirect(CLIENTS_CLOSED_HREF);
+    return <ShopGroups groups={groups} />;
+  }
 
   const read = await readSupplierChats(supabase, profile.vendor_profile_id, user.id);
   const list = (

@@ -18,7 +18,7 @@ const refresh = read('app/vendor-dashboard/messages/[threadId]/pay-confirm-actio
 const pending = read('lib/vendor-service-payment-schedules.server.ts');
 
 test('A6-17 · On the day keeps the bookings read’s `complete` and says an unread list, not "No events yet"', () => {
-  assert.match(hub, /complete: bookingsComplete \} = await fetchVendorRoomEventsDetailed/);
+  assert.match(hub, /complete: bookingsComplete \}, daysClosed\] = await Promise\.all\(\[\s*fetchVendorRoomEventsDetailed/);
   assert.match(hub, /const eventsUnread = !bookingsComplete \|\| !runsMeasured/);
   assert.ok(hub.indexOf('!selected && eventsUnread') < hub.indexOf('No events yet'), 'the unread answer comes before the empty one');
 });

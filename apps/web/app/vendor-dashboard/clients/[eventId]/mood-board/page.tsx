@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { mayChangeClient } from '@/lib/vendor-role';
 import { PALETTE_LIMITS, PALETTE_ORDER, sanitizeRolePalette, type PaletteKey } from '@/lib/mood-board';
 import {
   renderVenueSvg,
@@ -105,9 +106,11 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
     return <EventLockedPage eventId={eventId} gate={feeGate} />;
   }
 
+  const mayAnswerRead = mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
   const { data, error } = await supabase.rpc('get_vendor_mood_board', {
     p_event_id: eventId,
   });
+  const mayAnswer = await mayAnswerRead;
   // The board answers the shop's owner alone. A helper is told that, whichever way the read turned them down.
   if (profile.user_id !== user.id && (error?.message === 'not_a_vendor' || error?.message === 'not_booked')) {
     return (
@@ -396,13 +399,15 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         {/* MB12 — the ask sits ABOVE the design, because it is the reason the
             supplier opened this page. Renders nothing when there is nothing
             to answer. */}
-        <VendorPartSignoff
-          rows={signoffs}
-          unread={Boolean(signoffError)}
-          agreeAction={vendorAgreeToPart}
-          declineAction={vendorDeclinePart}
-          answerReopenAction={vendorAnswerPartReopen}
-        />
+        {mayAnswer ? (
+          <VendorPartSignoff
+            rows={signoffs}
+            unread={Boolean(signoffError)}
+            agreeAction={vendorAgreeToPart}
+            declineAction={vendorDeclinePart}
+            answerReopenAction={vendorAnswerPartReopen}
+          />
+        ) : null}
 
         {/* MB16 — the swatches this supplier may change, if the couple gave
             them any. Above the palette it changes, because a control

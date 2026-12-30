@@ -31,6 +31,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { emitShopNotice } from '@/lib/shop-notice.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { clientChangeRefusal } from '@/lib/vendor-role';
 import type { NotificationType } from '@/lib/notifications';
 import {
   APPOINTMENT_KIND_LABEL,
@@ -190,10 +191,26 @@ async function resolveRole(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   vendorProfileId: string | null,
+  eventId: string,
 ): Promise<AppointmentInitiator> {
   if (!vendorProfileId) return 'couple';
   const profile = await fetchOwnVendorProfile(supabase, userId);
-  return profile?.vendor_profile_id === vendorProfileId ? 'vendor' : 'couple';
+  if (profile?.vendor_profile_id !== vendorProfileId) return 'couple';
+  const refusal = await clientChangeRefusal(supabase, userId, vendorProfileId, eventId);
+  if (!refusal) return 'vendor';
+  // Somebody who only looks at the shop's clients answers no meeting for the shop. On the event themselves (a host, its
+  // coordinator), they answer as what they are there.
+  const { data, error } = await supabase
+    .from('event_members')
+    .select('member_type')
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .in('member_type', ['couple', 'coordinator'])
+    .limit(1);
+  if (error) logQueryError('appointments.resolveRole', error, { event_id: eventId }, 'graceful_degrade');
+  if (data && data.length > 0) return 'couple';
+  // Said by the form, which keeps what was typed.
+  throw new Error(refusal);
 }
 
 /**
@@ -221,7 +238,7 @@ export async function proposeAppointment(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const initiatedBy = await resolveRole(supabase, user.id, vendorProfileId);
+  const initiatedBy = await resolveRole(supabase, user.id, vendorProfileId, eventId);
 
   // Custom meetings require a free-text name.
   const customLabel = type === 'custom' ? str(formData.get('custom_label'), 120) : null;
@@ -294,7 +311,7 @@ export async function respondAppointment(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const actorRole = await resolveRole(supabase, user.id, vendorProfileId);
+  const actorRole = await resolveRole(supabase, user.id, vendorProfileId, eventId);
 
   // Read the current row (RLS-scoped) to enforce the counterparty rule + the
   // single-winner precondition, and to build a readable notification label.
@@ -410,7 +427,7 @@ async function cancelAppointment(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const actorRole = await resolveRole(supabase, user.id, vendorProfileId);
+  const actorRole = await resolveRole(supabase, user.id, vendorProfileId, eventId);
   const label = str(formData.get('label'), 120) ?? 'appointment';
 
   const { data: updated } = await supabase

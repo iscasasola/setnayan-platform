@@ -1,7 +1,7 @@
 import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_components/not-your-client';
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
-import { clientsAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, shopDaysAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
@@ -177,6 +177,13 @@ export default async function VendorOnTheDayLivePage({
   }
 
   if (!profile) redirect('/vendor-dashboard/profile#docs');
+
+  // Marketing has no event days: only somebody who also runs this event for the hosts keeps its Hub.
+  if (await shopDaysAreClosed(supabase, user.id, profile.vendor_profile_id)) {
+    const runs = await readEventsYouRun(supabase, user.id).catch(() => null);
+    if (!runs || !runs.measured) return <DayReadFailed eventId={eventId} />;
+    if (!runs.events.some((e) => e.eventId === eventId)) redirect(CLIENTS_CLOSED_HREF);
+  }
 
   if (!booking && ownRoomUnread) return <DayReadFailed eventId={eventId} />;
 

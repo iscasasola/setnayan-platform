@@ -29,6 +29,7 @@ import { fetchMyAreaGrants } from '@/lib/my-area-grants.server';
 import { eventFeeBlocksAction } from '@/lib/vendor-event-fee-access.server';
 import { plusGateRefusal } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
+import { accessAskRefusal } from '@/lib/vendor-role';
 
 export type AskAccessResult = {
   ok: boolean;
@@ -68,6 +69,9 @@ export async function askHostForAccess(
   // flag is off; a refused or missing fee read returns null (fail OPEN).
   const feeBlocked = await eventFeeBlocksAction(profile.vendor_profile_id, eventId);
   if (feeBlocked) return { ok: false, error: feeBlocked };
+
+  const onlyLooks = await accessAskRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (onlyLooks) return { ok: false, error: onlyLooks };
 
   const held = await fetchMyAreaGrants(eventId);
   const areas = normalizeRequestedAreas(rawAreas, held);

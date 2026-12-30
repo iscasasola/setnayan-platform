@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { bookingsWithNoCallTime, givenTodayRows } from './given-clients-today';
+import { bookingsWithNoCallTime, crewDayRows, givenTodayRows } from './given-clients-today';
 import { eventHubViewHref } from './event-hub-views';
+import { hubHref } from './hub-events';
 import { withSomebodyElse } from './shop-notice-people';
 import { giftStopWords } from './gift-stop-words';
 import { stripComments } from './strip-comments';
@@ -117,4 +118,28 @@ test('the owner is told a teammate had no gift to give, by name, once per ask', 
     read('app/vendor-dashboard/clients/[eventId]/actions.ts'),
     /judged\.status === 'needs_stock' && !\(await resolveVendorRole[\s\S]{0,300}tellOwnerTheGiftIsMissing/,
   );
+});
+
+test('Event Crew read the days they were given, each a door to its Hub, and never a client or money', () => {
+  const out = crewDayRows([{ eventId: 'a', eventName: 'Sample Event', date: '2028-03-01' }, { eventId: 'b', eventName: 'Second Event', date: '2028-04-15' }], '2028-03-01', () => 'Sat 15 Apr');
+  assert.deepEqual(out.map((r) => [r.label, r.line, r.target]), [
+    ['Sample Event is today', 'open the Hub', { to: 'given', href: eventHubViewHref('a', 'day') }],
+    ['Second Event', 'Sat 15 Apr · open the Hub', { to: 'given', href: hubHref('b') }],
+  ]);
+  const src = read('lib/given-clients-today.server.ts');
+  const crew = src.slice(src.indexOf('export async function readCrewDays'), src.indexOf('async function hasCallTime'));
+  assert.match(crew, /readClientsGivenToMe\(supabase, vendorProfileId\)/);
+  assert.match(crew, /if \(given === null \|\| given === 'before'\) return \{ rows: \[\], clients: 0, complete: false \};/);
+  assert.doesNotMatch(crew, /fetchVendorOverviewData|createAdminClient/);
+  assert.match(read('app/vendor-dashboard/page.tsx'), /standing\?\.duty === 'event_crew' && profile\s*\?\s*await readCrewDays/);
+});
+
+test('a role without clients and without event days is not shown the shop’s days in the Hub', () => {
+  const role = read('lib/vendor-role.ts');
+  assert.match(role, /standing !== 'unread' && !dutyMay\(standing\.duty, 'clients'\) && !dutyMay\(standing\.duty, 'event_day'\)/);
+  const hub = read('app/vendor-dashboard/on-the-day/page.tsx');
+  assert.match(hub, /const bookings = daysClosed \? \[\] : shopDays;/);
+  assert.match(hub, /if \(daysClosed && runsMeasured && runEvents\.length === 0\) redirect\(CLIENTS_CLOSED_HREF\);/);
+  assert.match(read('app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx'), /if \(!runs\.events\.some\(\(e\) => e\.eventId === eventId\)\) redirect\(CLIENTS_CLOSED_HREF\);/);
+  assert.match(read('app/vendor-dashboard/on-the-day/live/[eventId]/papic/page.tsx'), /shopDaysAreClosed\([^)]*\)\) redirect\(back\);/);
 });

@@ -59,7 +59,7 @@ function redrawToday(raw: FormDataEntryValue | null): void {
 }
 /** An answer that did not go through is said under the button that was pressed (`NotThroughForm`), never silent. */
 type PaymentAnswer = { status: 'error'; message: string } | void;
-const ANSWER_IS_THE_OWNERS: PaymentAnswer = { status: 'error', message: 'Nothing was saved. The shop’s owner says a payment arrived. Ask them.' };
+const ANSWER_IS_NOT_YOURS: PaymentAnswer = { status: 'error', message: 'Nothing was saved. The owner, a Shop Manager or whoever handles this client says a payment arrived. Ask them.' };
 const ANSWER_NOT_SAVED: PaymentAnswer = { status: 'error', message: 'Your answer was not saved. Try again.' };
 /** No row to answer: the hosts removed the payment. A read that failed says so, and nothing is saved either way. */
 function noPaymentToAnswer(error: { message: string } | null): PaymentAnswer {
@@ -117,7 +117,7 @@ export async function confirmVendorPayment(formData: FormData): Promise<PaymentA
   });
   if (error) {
     console.error('[pay-confirm] confirm_vendor_payment failed:', error.message);
-    if (error.code === '42501') return ANSWER_IS_THE_OWNERS;
+    if (error.code === '42501') return ANSWER_IS_NOT_YOURS;
     return ANSWER_NOT_SAVED;
   }
 

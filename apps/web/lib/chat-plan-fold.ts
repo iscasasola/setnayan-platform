@@ -74,6 +74,8 @@ export function isPastDue(dueDate: string | null | undefined, todayIso: string |
 export function planNextWords(rollup: PlanRollup, todayIso: string | null): string | null {
   if (!rollup.next) return null;
   const when = planShortDate(rollup.next.dueDate);
+  // Open again after a refund: it has no day until both sides agree one, and it is no guess.
+  if (rollup.next.toAgree) return `next ${peso(rollup.next.amountPhp)} to agree`;
   if (rollup.next.estimated) return `next estimated ${peso(rollup.next.amountPhp)}${when ? ` ${when}` : ''}`;
   if (when && isPastDue(rollup.next.dueDate, todayIso)) {
     return `${peso(rollup.next.amountPhp)} overdue since ${when}`;

@@ -985,6 +985,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   whisper={whisperCoHosts ? { supplierName: vendorLabel, coHosts: whisperCoHosts.ids.length, unread: whisperCoHosts.unread, side: 'hosts', reach: whisperCoHosts.reach } : null}
                   // 🎤 An empty box: Send is a mic — hold to record a voice note (Unichat H1, 20 Nov).
                   voice
+                  redrawOnSend={thread.inquiry_status === 'pending'}
                 />
               </div>
             ) : thread.inquiry_status === 'pending' ? (
@@ -1008,18 +1009,10 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                     wrapperClassName=""
                   />
                 ) : null}
-                {closing.showSimilarVendors || closing.showWithdraw ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    {closing.showSimilarVendors ? (
-                      <Link
-                        href={similarVendorsHref}
-                        className="ab ab-brand ab-main"
-                      >
-                        See similar suppliers
-                      </Link>
-                    ) : null}
-                    {closing.showWithdraw ? withdrawControl : null}
-                  </div>
+                {closing.showSimilarVendors ? (
+                  <Link href={similarVendorsHref} className="ab ab-brand ab-main">
+                    See similar suppliers
+                  </Link>
                 ) : null}
               </div>
             )

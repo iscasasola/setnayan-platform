@@ -70,8 +70,9 @@ export const PAGE_PARTNERS_EMPTY = 'Shops you invite show here.'
 export const OPEN_YOUR_SHOP_HEAD = ['Open your shop', 'Three answers. Free.'] as const;
 /** Door C's first screen (PC1): the same screen, Coordination pre-picked (`?as=coordinator`). */
 export const OPEN_YOUR_COORDINATION_HEAD = ['Open your coordination shop', 'Two answers. Free.'] as const;
-/** PB1's line under the answers — what Free is, and who couples find. No lead is promised. */
-export const OPEN_YOUR_SHOP_FREE_LINE = 'Free gives you the tools. Couples find verified shops.';
+/** PB1's line under the answers — what Free is, and who hosts find. No lead is promised. "Hosts", as the wizard's account
+ *  step says ("…when a host books you"): a shop serves every event type (walkthrough round 7, 30 Dec 2026). */
+export const OPEN_YOUR_SHOP_FREE_LINE = 'Free gives you the tools. Hosts find verified shops.';
 
 /* ───────────────────────── Door B in TWO steps (owner 2026-12-01) ───────────────────────── */
 

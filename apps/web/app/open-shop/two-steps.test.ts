@@ -25,7 +25,7 @@ import { stripComments } from '@/lib/strip-comments';
 import { OPEN_SHOP_FIELD_STEP, OPEN_SHOP_STEP_COUNT, refusalStep } from '@/lib/open-shop-error-field';
 import { openShopLocationError } from '@/lib/open-shop-location-gate';
 import { OPEN_SHOP_ERRORS } from '@/lib/open-shop-validation';
-import { SHOP_ROLES, SHOP_ROLE_HINT, shopRoleOf, shopRoleTitle } from '@/lib/supplier-onboarding';
+import { OPEN_YOUR_SHOP_FREE_LINE, SHOP_ROLES, SHOP_ROLE_HINT, shopRoleOf, shopRoleTitle } from '@/lib/supplier-onboarding';
 import type { PickerParentView } from '@/app/_components/service-picker';
 
 (globalThis as unknown as { React: unknown }).React = React;
@@ -180,4 +180,9 @@ test('6 · right after opening: "Add your logo and cover photo" — the cover th
   // The page hands the screen the shop and its stored Portfolio list — no new column, no new write path.
   assert.match(LOGO_PAGE, /cover=\{\{ vendorProfileId: row\.vendor_profile_id, storedRefs: \(row\.portfolio_r2_keys \?\? \[\]\)\.filter\(Boolean\) \}\}/);
   assert.match(LOGO_PAGE, /logo_zoom, portfolio_r2_keys'/);
+});
+
+test('the wizard names its customers one way: hosts (walkthrough rounds 6–7, 30 Dec 2026)', () => {
+  assert.equal(OPEN_YOUR_SHOP_FREE_LINE, 'Free gives you the tools. Hosts find verified shops.');
+  for (const line of [OPEN_YOUR_SHOP_FREE_LINE, SHOP_ROLE_HINT]) assert.doesNotMatch(line, /couple/i);
 });

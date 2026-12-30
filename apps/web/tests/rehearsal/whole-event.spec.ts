@@ -1043,7 +1043,8 @@ test('one whole event, both sides', async ({ browser }) => {
   await walk.step(DOOR, 'One is inside, the other is told kindly', () => welcome, async (check) => {
     await open(welcome, `/${E.slug}/request`);
     await welcome.waitForURL((u) => !u.pathname.endsWith('/request'), LONG);
-    await expect(welcome.getByText(new RegExp(strangers[0].first)).filter({ visible: true }).first()).toBeVisible(LONG);
+    // The name is drawn inside the ticket's picture, so the page's own words are what is read.
+    await expect(welcome.getByText('You’re on the list.').first()).toBeVisible(LONG);
     check('their link opens their own invitation');
     await open(stranger, `/${E.slug}/request`);
     await expect(stranger.locator('[data-request-state="declined"]').first()).toBeVisible(LONG);
@@ -1474,6 +1475,33 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(sponsorCard()).toContainText(ninang, LONG);
     check('they are marked attending');
   });
+
+  // ── L6 · THE GIFT ACCOUNTS ──────────────────────────────────────────────
+  const GIFT = 'L6 · The gift accounts';
+  const giftNumber = '0917 000 0123';
+  await walk.step(GIFT, 'The couple adds an account for gifts', () => couple, async (check) => {
+    await open(couple, `${event}/pabuya`);
+    await couple.getByRole('button', { name: /^Add/ }).filter({ visible: true }).last().click();
+    const form = couple.locator('section[aria-label="Add e-gift method"]:visible').first();
+    await form.getByRole('button', { name: 'GCash', exact: true }).click();
+    await form.getByLabel(/^Account name/).fill('Elena Villareal');
+    await form.getByPlaceholder(/09/).fill(giftNumber);
+    await form.getByRole('button', { name: 'Add method' }).click();
+    await expect(form).toBeHidden(LONG);
+    await again(couple);
+    await expect(couple.locator('section[aria-label="Your e-gift methods"]').first()).toContainText(giftNumber, LONG);
+    check('it is saved, and stays');
+  });
+  await walk.step(GIFT, 'An invited guest sees the number, and a stranger does not', () => guest, async (check) => {
+    await open(guest, `/${E.slug}/pabuya`);
+    await expect(guest.getByText(giftNumber).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the guest can read it');
+    await open(stranger, `/${E.slug}/pabuya`);
+    await stranger.waitForLoadState('load');
+    expect(await stranger.content(), 'the number never reaches a stranger’s page').not.toContain(giftNumber);
+    expect((await stranger.content()).replace(/\D/g, ''), 'in no other spelling either').not.toContain('09170000123');
+    check('the stranger’s page does not carry it at all');
+  }, [GIFT]);
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.

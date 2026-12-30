@@ -133,6 +133,8 @@ jobs:
       WEBSITE_PHASES_ENABLED: 'true'
       # Server-side too: with it on, a shop's payment options and the admin pages ask for a code (the walk enters one).
       TWO_STEP_SIGN_IN_ENABLED: 'true'
+      # The guests' gift page, on as it is in production (the owner turned it on; `isPabuyaPublicRouteEnabled`).
+      PABUYA_PUBLIC_ROUTE_ENABLED: 'true'
 
     steps:
       # ── FIRST, before a single file is fetched ──────────────────────────
@@ -395,7 +397,7 @@ jobs:
           key=$( { git ls-tree -r HEAD -- apps/web packages package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json \
                      | grep -v $'\tapps/web/tests/' ;
                    cat apps/web/tests/rehearsal/flags.env ;
-                   echo "$NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_APP_URL $REF_SHA phases=$WEBSITE_PHASES_ENABLED twostep=$TWO_STEP_SIGN_IN_ENABLED store=$R2_ACCOUNT_ID" ; } | sha256sum | cut -c1-32 )
+                   echo "$NEXT_PUBLIC_SUPABASE_URL $NEXT_PUBLIC_APP_URL $REF_SHA phases=$WEBSITE_PHASES_ENABLED twostep=$TWO_STEP_SIGN_IN_ENABLED gifts=$PABUYA_PUBLIC_ROUTE_ENABLED store=$R2_ACCOUNT_ID" ; } | sha256sum | cut -c1-32 )
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Reuse an identical build

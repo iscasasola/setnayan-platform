@@ -579,6 +579,8 @@ test('one whole event, both sides', async ({ browser }) => {
     for (const row of ['names', 'date', 'venues', 'papic-answer', 'colours']) {
       const at = await stands(couple, `${event}/details/field/${row}`);
       check(`${row} → ${at.pathname.replace(event, '') || '/'}${at.search}`);
+      // "Switch Papic on" must land where the switch is.
+      if (row === 'papic-answer') await expect(couple.locator('[data-papic-head-button]:visible').first(), 'the Papic switch').toBeVisible(LONG);
     }
   }, [SIGN]);
 

@@ -21,6 +21,7 @@ export function DetailsPage({ ctx, shipped }: PickedPageProps) {
   // (`a-client-open-draws-the-thread-once.test.ts`) still walks into it and still counts its reads.
   return (
     <>
+      {ctx.answerSaid ?? null}
       <div className="mb-5">
         <AgreedNow
           eventId={ctx.eventId}

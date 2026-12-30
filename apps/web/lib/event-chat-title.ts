@@ -59,12 +59,13 @@ export function eventDateOptionWords(ev: EventFitDates & { months?: readonly str
 }
 
 /**
- * The candidate days alone, for a sentence — "May 22, 2027" · "May 22, 2027 or Jun 5, 2027". Null unless the event's
- * date is its candidates (`fitDateScope` kind 'dates'). The couple's opening message says them (walk 13 Nov 2026).
+ * What the couple is considering, for a sentence — "May 22, 2027 or Jun 5, 2027" · "May 1, 2027 – May 20, 2027" ·
+ * "Feb or Apr 2027" · "July 2027" for a date known only to its month. The same words as `eventDateOptionWords`, without
+ * its tail. Null with a set day, or with nothing at all. The couple's opening message says them (`dates-asked-for`).
  */
-export function eventCandidateDays(ev: EventFitDates): string | null {
-  const scope = fitDateScope(ev);
-  return scope?.kind === 'dates' && scope.days.length > 0 ? scope.days.map(dayWithYear).join(' or ') : null;
+export function eventDaysConsidered(ev: EventFitDates & { months?: readonly string[] | null }): string | null {
+  const options = eventDateOptionWords(ev)?.replace(/ · (?:options?|window|months)$/, '').replaceAll(' · ', ' or ');
+  return options ?? (ev.eventDate && ev.precision === 'month' ? partDateWords(ev.eventDate.slice(0, 7), 'long') : null);
 }
 
 /** "Ana & Miguel" → "Ana"; "Indalecio Casasola" → "Indalecio"; "" → null. */

@@ -1,4 +1,5 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
 import Link from 'next/link';
@@ -216,7 +217,19 @@ import { PLUS_GATE_UNKNOWN, PLUS_NEEDS_VERIFIED } from '@/lib/shop-plus-gate';
 import { NotThroughForm } from '@/app/vendor-dashboard/_components/not-through-form';
 
 const CHAT_EVENT_COLUMNS =
-  `display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, ${EVENT_CLOCK_COLUMNS}` as const;
+  `display_name, event_type, region, setnayan_ai_active, created_at, budget_band, mood_feel_key, ceremony_type, date_candidates, date_window_start, date_window_end, date_mode, date_months, ${EVENT_CLOCK_COLUMNS}` as const;
+
+/** 📅 The couple's options while no day is set, off the event row this page already read. */
+function chatDateOptions(ev: { date_candidates?: unknown; date_window_start?: string | null; date_window_end?: string | null; date_mode?: string | null; date_months?: string[] | null }) {
+  return {
+    eventDate: null,
+    precision: null,
+    candidates: ev.date_candidates,
+    windowStart: ev.date_window_start ?? null,
+    windowEnd: ev.date_window_end ?? null,
+    months: ev.date_mode === 'months' ? (ev.date_months ?? null) : null,
+  };
+}
 
 export const metadata = { title: 'Thread · Supplier' };
 
@@ -575,6 +588,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // `resolveLivePax` used to WRITE (a lazy date-based guest-count lock); since
   // 2026-09-30 only the host's Finalize writes it, so this is a pure read. It
   // still waits for the three reads above, as it always did.
+  const noCountRead = eventsWithNoCountGiven(paxAdmin, [thread.event_id]);
   const livePaxRead = (async () => {
     await writesWaitFor;
     return resolveLivePax(paxAdmin, thread.event_id);
@@ -1081,6 +1095,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       logQueryError('vendorThread.event', evErr, { eventId: thread.event_id }, 'graceful_degrade');
       return null;
     }
+    // Candidate days or a month: there is no one day to answer for, and it is not "No date yet" either.
+    if (ev && !ev.event_date && eventDateOptionWords(chatDateOptions(ev))) return null;
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
@@ -1424,9 +1440,12 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     card below exists because of it. The accept card used to render a bare
     "150 pax" beside a header saying 170.
   */
+  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet". The quote's own
+  // count (`requestedPax` · `livePax` · `paxKnown` below) is not touched by this.
+  const noCount = (await noCountRead).has(thread.event_id);
   const guestCounts: GuestCounts = {
-    live: headerPax ?? null,
-    atInquiry: thread.pax_at_inquiry ?? null,
+    live: noCount ? null : (headerPax ?? null),
+    atInquiry: noCount ? null : (thread.pax_at_inquiry ?? null),
   };
 
   const peso = (n: number) =>
@@ -1478,13 +1497,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // 📅 No day set yet, but the couple picked candidate date(s) or a window (walk 13 Nov 2026) — said as options
   // wherever this page would otherwise say "Not set yet" / "(date not set)". `fitDateScope` underneath.
   const dateOptions = event && !event.event_date
-    ? eventDateOptionWords({
-        eventDate: null,
-        precision: null,
-        candidates: (event as { date_candidates?: unknown }).date_candidates,
-        windowStart: (event as { date_window_start?: string | null }).date_window_start ?? null,
-        windowEnd: (event as { date_window_end?: string | null }).date_window_end ?? null,
-      })
+    ? eventDateOptionWords(chatDateOptions(event))
     : null;
   const customerSummary = buildCustomerEventSummary({
     hostName: customerPlan.hostName,
@@ -1493,8 +1506,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     createdAt: event?.created_at ?? null,
     targetDate: knownEventDate(event?.event_date, event?.event_date_precision),
     targetDateOptions: dateOptions,
-    pax: headerPax ?? null,
-    paxAtInquiry: thread.pax_at_inquiry ?? null,
+    pax: guestCounts.live,
+    paxAtInquiry: guestCounts.atInquiry,
     dateDemandNote: vendorDateDemandNote(dateDemand),
     location: inquiryCity,
     lockedVendors: customerPlan.locked,
@@ -1604,7 +1617,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           // 👥 No guessed count: with neither, the maker says "No guest count yet" (walk 24 Nov; was `?? 100`).
           requestedPax={thread.pax_at_inquiry ?? headerPax ?? null}
           livePax={headerPax ?? null}
-          paxKnown={guestCounts.atInquiry != null || guestCounts.live != null}
+          paxKnown={thread.pax_at_inquiry != null || headerPax != null}
           coupleName={coupleLabel}
           packages={proposalPackages.filter((p) => !bundleIds.has(p.id))}
           cards={quoteCards}

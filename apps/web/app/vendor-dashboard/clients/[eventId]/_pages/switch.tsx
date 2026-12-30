@@ -120,6 +120,8 @@ export function pickedPageBodies(i: PickedPageInputs): Record<PickedClientPage, 
       />,
     ),
     hub: only('hub', <HubPage ctx={ctx} shipped={shipped.hub} />),
+    // 📝 The team's own notes: never on the page that goes to Setnayan.
+    notes: only('notes', shipped.notes ?? null),
     report: only('report', <ReportPage ctx={ctx} shipped={shipped.report} />),
   };
 }

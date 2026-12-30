@@ -57,7 +57,7 @@ export function InquiryCard({
     : plus.sent;
   const service = inquiryServiceOf(body);
   const day = facts.date && /^\d{4}-\d{2}-\d{2}/.test(facts.date) ? facts.date.slice(0, 10) : null;
-  const date = day ? `${dayMonth(day)} ${day.slice(0, 4)}` : dayMonth(facts.date); // or the month or year, when that is all they said
+  const date = day ? `${dayMonth(day)} ${day.slice(0, 4)}` : /^\d{4}/.test(facts.date ?? '') ? dayMonth(facts.date) : facts.date; // or the month or year, or the days they are thinking of, in words
   const reply = () => {
     // ONE (+) card at a time (owner 8 Nov): with one open, say which and go to it.
     const gate = plusGate(running ?? null);
@@ -85,7 +85,7 @@ export function InquiryCard({
         <Fact name="Guests" value={facts.guests} />
         <Fact name="Venue" value={facts.venue} />
         <Fact name="Budget" value={facts.budget} />
-        {date && calendar ? (
+        {day && calendar ? (
           <p className={`pt-1 text-[13px] font-medium ${calendar === 'open' ? 'text-success-700' : ''}`} style={calendar === 'busy' ? { color: 'rgb(var(--color-warn))' } : undefined} data-inquiry-calendar={calendar}>
             {calendar === 'open' ? 'Date is open on your calendar' : 'Date is busy on your calendar'}
           </p>

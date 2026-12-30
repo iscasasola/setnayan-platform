@@ -193,6 +193,7 @@ export function PaySheet({
                 depositRecordedAt={state.data.depositRecordedAt}
                 depositAcknowledgedAt={state.data.depositAcknowledgedAt}
                 dayHeld={state.data.dayHeld}
+                dayChosen={state.data.dayChosen}
                 mayPay={state.data.mayPay}
                 depositProofUrl={state.data.depositProofUrl}
                 depositDeclinedAt={state.data.depositDeclinedAt}

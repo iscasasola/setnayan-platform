@@ -61,6 +61,7 @@ export const PICKED_CLIENT_PAGE_IDS = [
   'schedule',
   'files',
   'hub',
+  'notes',
   'report',
 ] as const;
 export type PickedClientPage = (typeof PICKED_CLIENT_PAGE_IDS)[number];

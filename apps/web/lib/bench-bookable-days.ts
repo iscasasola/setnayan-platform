@@ -96,7 +96,7 @@ export function fitDateScope(ev: EventFitDates): UnbookableScope | null {
   }
 
   const candidates = Array.isArray(ev.candidates) ? (ev.candidates as string[]) : null;
-  const probe = candidates ? resolveProbeWindow({ eventDate: null, precision: null, candidates }) : null;
+  const probe = candidates ? resolveProbeWindow({ eventDate: null, precision: null, candidates, months: { mode: null, list: null } }) : null;
   if (probe && probe.dayKeys.length > 0) return { kind: 'dates', days: probe.dayKeys.slice(0, UNBOOKABLE_MAX_DAYS) };
 
   const ws = ev.windowStart;

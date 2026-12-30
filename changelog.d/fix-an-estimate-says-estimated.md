@@ -9,6 +9,7 @@ showed that guide as if it were agreed: an amount due on a day, then "Was due", 
   estimated.
 - The button says "Ask for a payment" and the card asks which one. The form does not fill in an amount nobody agreed to.
 - The hosts read "No amount set yet" and who will ask for it, until the supplier has asked.
+- A booking with no plan and no payment says "None recorded yet", not that the payments could not load.
 - A payment that came in partly says what is left of it.
 
 SPEC IMPACT: None.

@@ -63,8 +63,8 @@ export type StripInputs = {
   todayIso: string;
   peso: (php: number) => string;
   /**
-   * Booked: what is paid of what was agreed (`clientPaymentView`). `null` = unread. Inside it, a figure that could not
-   * be worked out is `null` too (a refused ledger with no plan).
+   * Booked: what is paid of what was agreed (`clientPaymentView`). `null` = unread. Inside it, `paidPhp: null` = the
+   * read was whole and there is nothing to add up yet: no plan and no payment.
    */
   paid: {
     paidPhp: number | null;
@@ -109,7 +109,7 @@ const estimatedDay = (text: string | null): string | null => text?.split(' · ')
 function moneyBox(i: StripInputs): StripBox {
   if (i.isBooked) {
     if (i.notTracked) return { key: 'money', label: 'Payments', value: 'Not tracked', tone: 'quiet', sub: null, door: 'payments', failed: false };
-    if (i.paid === null || i.paid.paidPhp === null) return failed('money', 'Paid', 'payments');
+    if (i.paid === null) return failed('money', 'Paid', 'payments');
     const { paidPhp, agreedPhp, next } = i.paid;
     const sub = next
       ? next.check
@@ -120,6 +120,8 @@ function moneyBox(i: StripInputs): StripBox {
       : i.paid.waitingPhp
         ? { text: `${i.peso(i.paid.waitingPhp)} to confirm`, tone: 'needs' as const }
         : null;
+    // The read came back and there is no plan and no payment: nothing failed, so nothing asks to be tried again.
+    if (paidPhp === null) return { key: 'money', label: 'Paid', value: 'None recorded yet', tone: 'quiet', sub, door: 'payments', failed: false };
     // 🛑 Never a bar, and never "of ₱0", when no amount was ever agreed — nothing owed is not everything paid.
     if (agreedPhp === null || agreedPhp <= 0) return { key: 'money', label: 'Paid', value: `${i.peso(paidPhp)} received`, tone: 'plain', sub, door: 'payments', failed: false };
     const all = paidPhp >= agreedPhp;

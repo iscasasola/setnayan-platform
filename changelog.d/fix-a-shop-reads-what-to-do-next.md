@@ -9,5 +9,6 @@
 - The account switcher says "On the team", not "Helper", for every role.
 - The set-up list on Today names a way to be paid. The list of services to ask about names each one once.
 - After a yes the hosts are told to open the booking, not that payment details will follow.
+- "Amount to pay" names what the shop asked for when no quote names an amount: on the card, in the code to pay with, and first in the form.
 
 SPEC IMPACT: None.

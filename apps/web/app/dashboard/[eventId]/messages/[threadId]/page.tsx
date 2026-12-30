@@ -405,6 +405,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
         requestedFirstPaymentCentavos: bookedMoney.terms?.firstPaymentCentavos ?? null,
         requestedFirstPaymentSentence: firstPaymentSentence(bookedMoney.terms),
         requestedTermsUnreadable: bookedMoney.termsUnreadable,
+        asked: bookedMoney.asked,
         step: bookedMoney.step,
         history: bookedMoney.history,
       };

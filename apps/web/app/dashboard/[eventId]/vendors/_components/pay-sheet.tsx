@@ -205,6 +205,7 @@ export function PaySheet({
                 requestedFirstPaymentCentavos={state.data.requestedFirstPaymentCentavos}
                 requestedFirstPaymentSentence={state.data.requestedFirstPaymentSentence}
                 requestedTermsUnreadable={state.data.requestedTermsUnreadable}
+                asked={state.data.asked}
                 step={state.data.step}
                 planShown={state.data.scheduleSource === 'plan'}
                 mainLineHref={state.data.mainLineHref ?? null}

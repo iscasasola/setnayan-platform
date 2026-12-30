@@ -34,6 +34,7 @@ import { agreedTotalNow } from './agreed-total-and-its-changes';
 import { readOneBookingMoney } from './event-vendor-money';
 import { paymentHistory, type PaymentHistory, type PaymentLedgerRow } from './payment-history';
 import { manilaToday } from './std-views';
+import { nextPaymentAsk, type PaymentAsked } from './next-payment-ask';
 import { CONFIRMED_VENDOR_STATUSES } from './events';
 import { MAIN_LINE_FACTS, mainLineOf, type PackagePart } from './package-part';
 import { readPackageParts } from './package-part.server';
@@ -90,9 +91,11 @@ export type BookedMoney = {
    * ₱0. null only when there is no booking to have a ledger.
    */
   history: PaymentHistory | null;
+  /** For the hosts, while the first payment is due and no quote names its amount: what the shop asked for. */
+  asked: PaymentAsked | null;
 };
 
-const NONE = { agreedDates: null, deposit: null, firstPaymentRowId: null, history: null } as const;
+const NONE = { agreedDates: null, deposit: null, firstPaymentRowId: null, history: null, asked: null } as const;
 
 const CONFIRMED = new Set<string>(CONFIRMED_VENDOR_STATUSES as readonly string[]);
 
@@ -293,7 +296,18 @@ export async function readBookedMoney(
       ),
     },
     firstPaymentRowId,
+    asked: viewer === 'couple' && step.kind === 'first_payment_due' && step.amountCentavos === null ? await readAsked(db, booking.vendor_id) : null,
   };
+}
+
+/** The open asks of one booking. A read that failed names no amount, as before; the page's own list says it was not read. */
+async function readAsked(db: SupabaseClient, vendorId: string): Promise<PaymentAsked | null> {
+  const { data, error } = await db.from('vendor_payment_asks').select('amount_php, due_date').eq('event_vendor_id', vendorId).eq('status', 'open').limit(50);
+  if (error) {
+    console.error('[readBookedMoney] the open asks were refused', error.message, { vendor_id: vendorId });
+    return null;
+  }
+  return nextPaymentAsk((data ?? []) as { amount_php: number | string | null; due_date: string | null }[]);
 }
 
 /** The shop's people by name, for "Confirmed by …". Asked only for the supplier's end. Unread = nobody is named. */

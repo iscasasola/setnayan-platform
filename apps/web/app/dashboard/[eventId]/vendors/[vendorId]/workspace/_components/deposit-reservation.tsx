@@ -57,6 +57,8 @@ import { FileUpload } from '@/app/_components/file-upload';
 import { moneyStepLine, nothingOwedYet, pesoFromCentavos, type MoneyStep } from '@/lib/accepted-quote-terms';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
 import type { PaymentHistory } from '@/lib/payment-history';
+import type { PaymentAsked } from '@/lib/next-payment-ask';
+import { formatCalendarDate } from '@/lib/event-date-words';
 import { ProofImage } from '@/app/_components/proof-image';
 import { ChosenProofField } from '@/app/_components/chosen-proof-field';
 import { useSaveLoader } from '@/components/sd-loader';
@@ -108,6 +110,11 @@ type Props = {
   requestedFirstPaymentCentavos?: number | null;
   /** "First payment requested: ₱3,350 — due on lock" (`firstPaymentSentence`). */
   requestedFirstPaymentSentence?: string | null;
+  /**
+   * What the shop asked for on this booking (an open ask), when nothing in a quote names an amount: the figure on the card,
+   * in the code to pay with and first in the form. Never a minimum: only a quote has one.
+   */
+  asked?: PaymentAsked | null;
   /** The accepted-quote read was refused — say so rather than show no request. */
   requestedTermsUnreadable?: boolean;
   /**
@@ -170,6 +177,7 @@ function AmountToPay({
   requestedFirstPaymentCentavos = null,
   requestedFirstPaymentSentence = null,
   requestedTermsUnreadable = false,
+  asked = null,
   step = null,
   planShown = false,
   mainLineHref = null,
@@ -249,11 +257,14 @@ function AmountToPay({
     });
   }
 
+  // Asked for, with no amount of its own in a quote.
+  const askedNow = asked && owed && firstPaymentOffered && !later && !notDueYet && minimumPhp === null ? asked : null;
+
   // The amount the top of the card shows big — what is due now, or the installment that is coming.
   const heroCentavos: number | null =
     later?.amountCentavos ??
     notDueYet?.amountCentavos ??
-    (owed && firstPaymentOffered && requestedFirstPaymentCentavos ? requestedFirstPaymentCentavos : null);
+    (owed && firstPaymentOffered && requestedFirstPaymentCentavos ? requestedFirstPaymentCentavos : (askedNow?.amountCentavos ?? null));
 
   // ↻ "Send it again" starts from what was sent: the refused first payment's own amount and method, never an empty form.
   const refusedFirst = declined && history?.state === 'rows' ? (history.rows.find((r) => r.isFirstPayment && !r.confirmed) ?? null) : null;
@@ -274,7 +285,7 @@ function AmountToPay({
               step="0.01"
               required
               inputMode="decimal"
-              defaultValue={refusedFirst ? refusedFirst.amountCentavos / 100 : (minimumPhp ?? undefined)}
+              defaultValue={refusedFirst ? refusedFirst.amountCentavos / 100 : (minimumPhp ?? (askedNow ? askedNow.amountCentavos / 100 : undefined))}
               aria-describedby={minimumPhp ? 'deposit_php_min' : undefined}
               className="sn-input min-h-12 w-full"
             />
@@ -463,6 +474,11 @@ function AmountToPay({
           {requestedFirstPaymentSentence}
         </p>
       ) : null}
+      {askedNow ? (
+        <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]" data-asked-amount="">
+          {vendorName} asked for this{askedNow.dueDate ? `, due ${formatCalendarDate(askedNow.dueDate)}` : ''}.
+        </p>
+      ) : null}
       {owed && firstPaymentOffered && requestedTermsUnreadable ? (
         <p role="status" className="text-[13px] leading-snug" style={{ color: 'rgb(var(--color-warn))' }}>
           We couldn&rsquo;t load the payment terms from your accepted quote, so the
@@ -496,7 +512,7 @@ function AmountToPay({
             <VendorDirectPay
               vendorName={vendorName}
               methods={payMethods}
-              amountPhp={minimumPhp}
+              amountPhp={minimumPhp ?? (askedNow ? askedNow.amountCentavos / 100 : null)}
             />
           )}
         </div>

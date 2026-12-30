@@ -2783,8 +2783,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
     answerSaid,
-    happened: feeUnlocked ? <ActivityFeed events={activityEvents} /> : null,
     waitsOnYou,
+    happened: feeUnlocked ? <ActivityFeed events={activityEvents} /> : null,
     agreedFacts: agreedFacts({
       venue: brief.event.venue_name || regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),

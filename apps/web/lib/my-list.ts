@@ -107,6 +107,8 @@ export const LIST_WORDS = {
   askAccepted: 'Said yes · waiting for their quote',
   quoteIn: 'Quote in',
   toPay: 'Pay the reservation fee',
+  /** 💸 Money is owed, and it is not the reservation fee (paid, or none is due now). */
+  stillToPay: 'Booked · still to pay',
   booked: THREAD_STAGE_LABEL.booked,
   /** 🤝 Registered after the event (`lib/registered-after.ts`). */
   worked: WORKED_YOUR_EVENT,
@@ -256,6 +258,7 @@ export function buildMyList(args: {
           line: askAwareLineOf(state, v.lockRequestState, quoteOf(standing), v.inquiryStatus),
           // The main row says how the booking ask stands; the package's other lines say whose ask they are in.
           ...(inAsk && v.lockRequestState !== 'requested' ? { line: LIST_WORDS.askedInPackage(inAsk.name) } : {}),
+          ...(state === 'to_pay' && payHref === null ? { line: LIST_WORDS.stillToPay } : {}),
           ...(partOf ? { line: `${LIST_WORDS.booked} · ${partOf}` } : {}),
           ...(review === undefined ? {} : { line: review === null ? LIST_WORDS.worked : `${LIST_WORDS.worked} · ${LIST_WORDS.leaveReview}` }),
           starred: locked || args.starredVendorIds.has(v.vendorId),

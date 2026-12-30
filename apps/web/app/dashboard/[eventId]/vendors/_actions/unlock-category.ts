@@ -30,7 +30,7 @@
  * undo the pick. We add the vendor regardless and report inquired=false.
  */
 
-import { eventCandidateDays } from '@/lib/event-chat-title';
+import { datesAskedFor } from '@/lib/dates-asked-for.server';
 import { revalidatePath } from 'next/cache';
 import { eventIsOver } from '@/lib/event-is-over.server';
 import { supplierInquiryBody } from '@/lib/supplier-inquiry-opening';
@@ -123,7 +123,7 @@ export async function unlockCategoryWithInquiry(input: {
   // Membership gate — events RLS restricts the read to members.
   const { data: ev } = await supabase
     .from('events')
-    .select('event_id, event_date, date_candidates')
+    .select('event_id')
     .eq('event_id', eventId)
     .maybeSingle();
   if (!ev) return { status: 'not_a_member' };
@@ -281,10 +281,7 @@ export async function unlockCategoryWithInquiry(input: {
           'body',
           // 📅 No date on the event → "no date yet", never "for our date" (Build 5 F3).
           supplierInquiryBody(await resolveProfileByEvent(eventId), {
-            dated: Boolean((ev as { event_date?: string | null }).event_date),
-            candidateDays: (ev as { event_date?: string | null }).event_date
-              ? null
-              : eventCandidateDays({ eventDate: null, precision: null, candidates: (ev as { date_candidates?: unknown }).date_candidates }),
+            ...(await datesAskedFor(supabase, eventId)),
             over: await eventIsOver(supabase, eventId),
           }),
         );

@@ -435,6 +435,7 @@ export default async function WebsiteEditorPage({
         featureName={featureName}
         unlockHref={proUnlockHref}
         priceLabel={proPriceLabel}
+        weddingOnlyParts={resolveWeddingOnlyParts(profile)}
       />
     );
 

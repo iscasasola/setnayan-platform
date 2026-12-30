@@ -119,6 +119,7 @@ import { firstRunHomeRows } from '@/lib/first-run-home';
 import { manilaToday } from '@/lib/chat-cards';
 import { labEventSettingsRows, labYourAccessRows } from './lab-event-settings';
 import { labTypeNeeds, labTypeTodo, labTypedEvent } from './lab-event-type';
+import { resolveWeddingOnlyParts } from '@/lib/wedding-only-parts';
 import { eventNoun } from '@/lib/event-noun';
 import { PapicBuySheet } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-buy-sheet';
 import { PapicCameraSettings } from '@/app/dashboard/[eventId]/studio/papic/_components/papic-camera-settings';
@@ -547,12 +548,14 @@ export default async function HomeLab({
   if (q.view === 'guests-see') return <LabGuestsSee page={q.page} eventId={E} typed={T} />;
   // 💎 Host 5 — far from the lab's Papic ladder seed, whose figures are not Event Pro's.
   if (q.view === 'pro') {
-    const offer = resolveHubProOffer({ channel: 'save_the_date', phase: 'plan', ownsPro: false });
+    // 🎂 `&type=` lists the type's own items (a debut: no Save-the-Date video, no Love Story).
+    const parts = T ? resolveWeddingOnlyParts(T.profile) : null;
+    const offer = resolveHubProOffer({ channel: 'save_the_date', phase: 'plan', ownsPro: false, weddingOnlyParts: parts });
     return (
       <div className="mx-auto w-full max-w-md px-4 py-4" data-lab-pro-list="">
         {offer ? <HubProOffer offer={offer} channelName="Save-the-Date" priceLabel={null} base={`/dashboard/${E}`} /> : null}
         <div className="mt-4">
-          <ProLockPanel featureName="Background music" unlockHref={`/dashboard/${E}/studio/website-pro`} priceLabel={null} />
+          <ProLockPanel featureName="Background music" unlockHref={`/dashboard/${E}/studio/website-pro`} priceLabel={null} weddingOnlyParts={parts} />
         </div>
       </div>
     );

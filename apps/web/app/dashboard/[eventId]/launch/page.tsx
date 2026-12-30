@@ -671,6 +671,8 @@ export default async function LaunchHubPage({ params, searchParams }: Props) {
     channel: standing.stage,
     phase: standing.phase,
     ownsPro: proActive || proOwned,
+    // 🎂 A debut's offer lists no Save-the-Date video or Love Story (owner 2026-12-29 walkthrough). Unread → the whole list.
+    weddingOnlyParts: await resolveProfileByEvent(eventId).then(resolveWeddingOnlyParts).catch(() => null),
   });
   const proSku = proRead.record;
   // E-03 (final check): a failed catalogue read says so where the price goes — never a price that silently vanished.

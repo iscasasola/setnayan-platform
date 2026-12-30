@@ -41,6 +41,8 @@
 // never holds funds. Recording does NOT change the order status (orthogonal).
 // ==========================================================================
 
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { sentHeard } from '@/lib/sent-once-words';
 import { useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { manilaDay } from '@/lib/manila-clock';
 import { useId, useState, useTransition } from 'react';
@@ -672,7 +674,8 @@ function LaterInstallment({
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErrorMsg(null);
-    const form = new FormData(e.currentTarget);
+    const sheet = e.currentTarget;
+    const form = new FormData(sheet);
     form.set('event_id', eventId);
     form.set('vendor_id', vendorId);
     startTransition(async () => {
@@ -684,6 +687,7 @@ function LaterInstallment({
           hint: 'Saving',
         })
         .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the payment was recorded. Check the payments here before recording it again.' }));
+      sentHeard(sheet, result.status === 'ok' ? null : result.message);
       if (result.status === 'ok') setOpen(false);
       else setErrorMsg(result.message);
     });
@@ -708,6 +712,7 @@ function LaterInstallment({
         )
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
+          <SentOnceField />
           <div className="space-y-1">
             <label htmlFor="later_amount_php" className="block text-[13px] font-medium text-[color:var(--m-slate-2)]">
               Amount you paid (₱)

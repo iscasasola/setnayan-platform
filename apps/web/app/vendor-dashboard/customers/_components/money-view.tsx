@@ -71,13 +71,18 @@ export type MoneyViewData = {
   pager: { param: string; keep: string };
   /** Where "Retry" reloads. */
   retryHref: string;
+  /** The reader works their own clients: every figure is of those, and the page says so. */
+  theirClientsOnly?: boolean;
+  /** The payments are not answered to this role yet: said as that, without a Retry that answers the same. */
+  notForRole?: boolean;
+  /** Null ⇒ not this reader's: the shop's own account with Setnayan is its owner's and its Shop Managers'. */
   fees: {
     /** False ⇒ the bills were not read: said, never "you owe nothing". */
     billsRead: boolean;
     bills: DueFeeBill[];
     copyFor: (b: DueFeeBill) => FeeDisclosure;
     waived: WaivedFeeCharge[];
-  };
+  } | null;
   /** 'locked' ⇒ the plan does not carry the year view; null ⇒ the ledger was not read. */
   year: MoneyYear | null | 'locked';
   /** The plan's line for a locked year (names the booking fee — `bookingFeeScheduleSummary`). */
@@ -88,7 +93,7 @@ export type MoneyViewData = {
    * The shop wallet's ONE home (prototype frame `money-wallet-row`). `read: false` ⇒ the balance was not read — the
    * row says so and offers Retry (frame `f1-wallet-unreadable`); it never shows a number.
    */
-  wallet: { read: boolean; title: string; line: string; href: string };
+  wallet: { read: boolean; title: string; line: string; href: string } | null;
 };
 
 /** The waived bills Money shows in place; the rest are one tap on, on the Booking fees page. */
@@ -100,6 +105,11 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
 
   return (
     <div data-customers-money="">
+      {data.theirClientsOnly ? (
+        <p className="pt-1 text-sn-md text-[color:var(--m-slate-2)]" data-money-theirs="">
+          The payments of your clients only.
+        </p>
+      ) : null}
       {/* ── RECEIVED · TO COME IN · the meter (frame 05's top block) ── */}
       <section className="border-b border-ink/10 pb-3 pt-1" data-money-totals={totals ? 'read' : 'unread'} data-tour="money-summary" aria-label="Your money">
         {totals ? (
@@ -132,12 +142,20 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
         ) : (
           // ⚠ NOT ₱0. A payday read that did not reach the end is said in the figures' own place (frame 15).
           <div className="flex min-h-14 items-center gap-3" role="status" data-money-unread="">
-            <p className="min-w-0 flex-1 text-[15px] text-ink/70">
-              <b className="font-semibold text-ink">Couldn&rsquo;t load your payments.</b> Nothing is lost — the figures are hidden, not zero.
-            </p>
-            <Link href={data.retryHref} className="sn-press inline-flex min-h-11 shrink-0 items-center gap-1.5 text-[15px] font-semibold text-sn-accent">
-              <RotateCw aria-hidden className="h-4 w-4" strokeWidth={2} /> Retry
-            </Link>
+            {data.notForRole ? (
+              <p className="min-w-0 flex-1 text-sn-lg text-ink/70">
+                <b className="font-semibold text-ink">Payments can&rsquo;t load here for your role yet.</b> The figures are hidden, not zero.
+              </p>
+            ) : (
+              <>
+                <p className="min-w-0 flex-1 text-[15px] text-ink/70">
+                  <b className="font-semibold text-ink">Couldn&rsquo;t load your payments.</b> Nothing is lost — the figures are hidden, not zero.
+                </p>
+                <Link href={data.retryHref} className="sn-press inline-flex min-h-11 shrink-0 items-center gap-1.5 text-[15px] font-semibold text-sn-accent">
+                  <RotateCw aria-hidden className="h-4 w-4" strokeWidth={2} /> Retry
+                </Link>
+              </>
+            )}
           </div>
         )}
       </section>
@@ -200,14 +218,14 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
       ) : null}
 
       {/* ── SETNAYAN — the shop's own bills from Setnayan, then the year ── */}
-      <div className="mt-5 flex min-h-11 items-center" data-money-eyebrow="setnayan">
+      {fees ? <div className="mt-5 flex min-h-11 items-center" data-money-eyebrow="setnayan">
         <InfoTip label="What you owe Setnayan" labelClassName="home-k2" align="start">
           Setnayan&rsquo;s booking fee for the couples we bring you, and your shop wallet. Every bill and receipt is one row
           down.
         </InfoTip>
-      </div>
+      </div> : null}
       <div data-money-setnayan="" data-tour="money-fees">
-        {data.wallet.read ? (
+        {!data.wallet ? null : data.wallet.read ? (
           <DatesRow
             data="shop-wallet"
             lead={
@@ -236,6 +254,7 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
             }
           />
         )}
+        {fees ? <>
         {fees.billsRead ? (
           <BookingFeeBills compact bills={fees.bills} copyFor={fees.copyFor} />
         ) : (
@@ -248,8 +267,9 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
           line={fees.waived.length > WAIVED_SHOWN ? `Every bill and receipt · ${formatCount(fees.waived.length - WAIVED_SHOWN)} more waived` : 'Every bill and receipt'}
           href={VENDOR_BOOKING_FEES_PATH}
         />
+        </> : null}
 
-        <div id="money-year" className="scroll-mt-24 border-t border-ink/10" data-money-fold="year">
+        {fees || year !== 'locked' ? <div id="money-year" className="scroll-mt-24 border-t border-ink/10" data-money-fold="year">
           <Fold title="This year" line={yearLine(year)} data="money-year">
             <div className="pb-3" data-money-year-body="">
               {year === 'locked' ? (
@@ -271,7 +291,7 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
                     key={m.ym}
                     data="money-month"
                     title={m.label}
-                    line={`${formatCount(m.payments)} payment${m.payments === 1 ? '' : 's'}`}
+                    line={`${formatCount(m.payments)} payment${m.payments === 1 ? '' : 's'}${m.givenBackPhp ? ` · ${formatPhp(m.givenBackPhp)} given back` : ''}`}
                     strong={<span className="text-[15px]">{formatPhp(m.php)}</span>}
                   />
                 ))
@@ -297,7 +317,7 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
               ) : null}
             </div>
           </Fold>
-        </div>
+        </div> : null}
       </div>
     </div>
   );

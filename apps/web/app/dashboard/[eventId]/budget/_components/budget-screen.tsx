@@ -759,6 +759,7 @@ function SupplierGroup({
                   ) : s.owedPhp > 0 ? (
                     <>
                       <Peso value={s.paidPhp} /> paid
+                      {s.givenBackPhp ? <> · <Peso value={s.givenBackPhp} /> given back</> : null}
                     </>
                   ) : (
                     'paid in full'

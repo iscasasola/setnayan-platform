@@ -104,8 +104,7 @@ export function GiftMoments({ url }: { url: string }) {
     if (!arrived || busy || showing || queueIndex >= queue.length) return;
     const v = queue[queueIndex]!;
     setShowing({ view: v, counter: queueCounter(queueIndex, queueTotal), startOpen: opened.has(v.key), fromQueue: true });
-    markSeen(v);
-  }, [arrived, busy, showing, queue, queueIndex, queueTotal, opened, markSeen]);
+  }, [arrived, busy, showing, queue, queueIndex, queueTotal, opened]);
 
   const later = useCallback(() => {
     setShowing((cur) => {
@@ -119,9 +118,8 @@ export function GiftMoments({ url }: { url: string }) {
       // Open from the line stops the self-playing queue: one thing at a time.
       setQueue([]);
       setShowing({ view: v, counter: null, startOpen: opened.has(v.key), fromQueue: false });
-      markSeen(v);
     },
-    [opened, markSeen],
+    [opened],
   );
 
   const waiting = useMemo(() => (views ? momentsWaiting(views) : []), [views]);
@@ -157,6 +155,9 @@ export function GiftMoments({ url }: { url: string }) {
           startOpen={showing.startOpen}
           stage={stageFor(showing.view)}
           arrive={showing.view.source === 'badge_reward' && !showing.startOpen}
+          // Seen = DRAWN, not queued: its code is still loading when it is queued, and a person who left the page in
+          // that moment never saw it — yet it was remembered as seen and never opened by itself again.
+          onShown={() => markSeen(showing.view)}
           onOpened={() => {
             const v = showing.view;
             setOpened((prev) => new Set([...prev, v.key]));

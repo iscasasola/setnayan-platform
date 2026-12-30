@@ -8,7 +8,10 @@ import { createRequire } from 'node:module';
   const Mod = createRequire(import.meta.url)('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
-    return request === 'server-only' ? {} : load.call(this, request, ...rest);
+    if (request === 'server-only') return {};
+    // No refund is recorded in these cases.
+    if (/supabase\/admin$/.test(request)) return { createAdminClient: () => client({}) };
+    return load.call(this, request, ...rest);
   };
 }
 
@@ -98,11 +101,10 @@ test('…and one sent anyway is refused in words, before anything is saved', () 
 });
 
 // SABOTAGE: drop the helper's own answer on the mood board → RED.
-test('a helper at the shop is told the mood board is the owner’s, before "not booked" or "couldn’t load"', () => {
+test('a helper at the shop is told who opens the mood board, before "not booked"', () => {
   const src = readFileSync('app/vendor-dashboard/clients/[eventId]/mood-board/page.tsx', 'utf8');
-  const owner = src.indexOf("if (profile.user_id !== user.id && (error?.message === 'not_a_vendor' || error?.message === 'not_booked'))");
-  assert.ok(owner > 0);
-  assert.ok(owner < src.indexOf("if (error?.message === 'not_booked')"));
-  assert.ok(owner < src.indexOf('load their mood board right now'));
-  assert.match(src, /Only the shop&rsquo;s owner can open their mood board\./);
+  const who = src.indexOf('{holder} can open their mood board.');
+  assert.ok(who > 0);
+  assert.ok(who < src.indexOf("if (error?.message === 'not_booked')"));
+  assert.doesNotMatch(src, /Only the shop&rsquo;s owner can open/);
 });

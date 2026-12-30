@@ -32,6 +32,19 @@ export type StageNote = {
 /** Matches the table's CHECK. Kept here so the form and the DB agree. */
 export const STAGE_NOTE_MAX = 240;
 
+/** How a send, or a "Got it", ended. The two "sent" differ in one thing: whether a notice reached the emcee's shop. */
+export type StageNoteFlash = 'sent' | 'sent_quiet' | 'error' | 'seen_error';
+
+export const STAGE_NOTE_SAID: Record<StageNoteFlash, string> = {
+  sent: 'Sent. They get a notice.',
+  sent_quiet: 'Sent. It is on their event day page.',
+  error: 'That didn’t send. Nothing reached them. Please try again.',
+  seen_error: 'That didn’t save. Please press Got it again.',
+};
+
+/** Said in place of the box when the emcee cannot open the event. Never why: that is between their shop and Setnayan. */
+export const cannotGetNotes = (name: string): string => `${name} can’t get notes here yet.`;
+
 /**
  * Is this a note we are willing to send?
  *
@@ -53,11 +66,16 @@ export function cleanStageNote(raw: unknown): string | null {
  * The policy is the real gate; this makes the intent legible at the call site
  * and means a future policy change cannot silently widen what this returns.
  */
-export async function fetchStageNotes(
+export async function fetchStageNotes(supabase: SupabaseClient, eventId: string, vendorProfileId: string): Promise<StageNote[]> {
+  return (await readStageNotes(supabase, eventId, vendorProfileId)) ?? [];
+}
+
+/** The same read, telling a failed one (`null`) from "no notes": the emcee's own page says it could not load them. */
+export async function readStageNotes(
   supabase: SupabaseClient,
   eventId: string,
   vendorProfileId: string,
-): Promise<StageNote[]> {
+): Promise<StageNote[] | null> {
   const { data, error } = await supabase
     .from('event_stage_notes')
     .select('note_id, body, created_at, read_at')
@@ -67,11 +85,8 @@ export async function fetchStageNotes(
     .limit(30);
   if (error) console.error('[supabase-error] lib/stage-notes.ts · from:event_stage_notes.select', error);
 
-  // A failed read returns nothing — but the CALLER must not render that as
-  // "the coordinator has sent you nothing". See the surface: it says the notes
-  // could not be loaded, because on a wedding floor an unread instruction that
-  // looks like an empty inbox is the dangerous version.
-  if (error || !data) return [];
+  // On a wedding floor an unread instruction that looks like an empty inbox is the dangerous version.
+  if (error || !data) return null;
 
   return (data as Array<Record<string, unknown>>).map((r) => ({
     noteId: String(r.note_id),

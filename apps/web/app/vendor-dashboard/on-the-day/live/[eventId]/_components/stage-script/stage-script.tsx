@@ -13,8 +13,6 @@ import type { SpecializationSurfaceProps } from '../specialization-registry';
 import { lentScheduleState, nextAdvanceAction, remainingBlockCount } from '@/lib/floor-command';
 import { deriveRunOfShow } from '@/lib/run-of-show';
 import { DEFAULT_EVENT_TZ, onlyTimedBlocks } from '@/lib/schedule';
-import { fetchStageNotes } from '@/lib/stage-notes';
-import { StageNotesCard } from '../stage-notes-card';
 import { fetchMyAreaGrants } from '@/lib/my-area-grants.server';
 import { ScheduleUpdater } from '../floor-command/schedule-updater';
 import { Badge } from '@/app/_components/badge';
@@ -138,11 +136,6 @@ export async function StageScript({
     );
   }
 
-  // Notes the coordinator addressed to THIS supplier. Read with the caller's
-  // own client — the policy names the recipient, so this returns their notes
-  // and nobody else's, and grants no other access to the event.
-  const stageNotes = await fetchStageNotes(supabase, eventId, vendorProfileId);
-
   /*
    * DAY-8 · THE SEGMENTS HE IS RUNNING, WHEN THE COUPLE HAS LENT THEM.
    *
@@ -164,7 +157,7 @@ export async function StageScript({
    * and a closed panel for a thing he was never meant to hold is furniture. The
    * coordinator's surface DOES show a reason when a panel is shut, because there
    * it is a missing half of that person's own job. Same rule, different role.
-   * (`StageNotesCard` above makes exactly this choice for the same reason.)
+   * (`StageNotesCard` on the day page makes exactly this choice for the same reason.)
    *
    * Best-effort, like his own lines above: `fetchMyAreaGrants` returns `{}` for
    * an unreadable grant, which resolves to "not lent" and simply draws nothing.
@@ -182,9 +175,6 @@ export async function StageScript({
 
   return (
     <div className="space-y-4">
-      {stageNotes.length > 0 ? (
-        <StageNotesCard eventId={eventId} notes={stageNotes} />
-      ) : null}
       {lent.state === 'ready' ? (
         <Card icon={Clock} title="Your segments">
           <ScheduleUpdater
@@ -296,7 +286,7 @@ function CueCard({
   const { cue } = model;
   const nowLine = cue.now ? myLines.get(cue.now.blockId) : undefined;
   const nextLine = cue.next ? myLines.get(cue.next.blockId) : undefined;
-  const timing = cue.next ? nextTimingLabel(cue.next.minutesAway) : null;
+  const timing = cue.next ? nextTimingLabel(cue.next.minutesAway, cue.next.startAt) : null;
   return (
     <Card icon={Radio} title="On now">
       <p className="text-2xl font-bold leading-snug text-ink">

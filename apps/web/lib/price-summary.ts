@@ -29,7 +29,7 @@
  * Pure: no React, no I/O. `today` is a parameter.
  */
 import { datesWaitLine, waitingDueWords } from './payment-day-waits';
-import { plainStepLabel, stepOpenPhp, stepReceivedPhp, type StepperInstallment } from './vendor-service-payment-schedules';
+import { plainStepLabel, stepOpenPhp, stepReceivedPhp, TO_AGREE, type StepperInstallment } from './vendor-service-payment-schedules';
 
 export type PriceSummaryViewer = 'couple' | 'supplier';
 export type PriceBadgeTone = 'ok' | 'warn' | 'soft' | 'late';
@@ -51,6 +51,8 @@ export type PriceSummaryRow = {
   estimated?: true;
   /** Was an estimate, and the shop has asked for it. */
   asked?: true;
+  /** Open again because the shop gave the money back: no day until it is asked for. */
+  toAgree?: true;
   state: StepperInstallment['state'];
   badge: { text: string; tone: PriceBadgeTone };
 };
@@ -144,9 +146,12 @@ export function priceSummaryOf(
         waits: waitingDueWords(s) !== null,
         ...(s.estimated && s.state !== 'paid' ? { estimated: true as const } : {}),
         ...(s.asked ? { asked: true as const } : {}),
+        ...(s.to_agree_since ? { toAgree: true as const } : {}),
         state: s.state,
         badge:
-          s.state === 'due' && s.estimated
+          s.to_agree_since
+            ? { text: TO_AGREE, tone: 'soft' }
+            : s.state === 'due' && s.estimated
             ? { text: estimatedText(s.due_date, opts.today), tone: 'soft' }
             : s.state === 'due'
             ? {

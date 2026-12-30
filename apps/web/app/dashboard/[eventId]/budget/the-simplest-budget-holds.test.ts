@@ -60,7 +60,7 @@ test('2 · an unread figure says "Couldn’t read", never ₱0 or "—"', () => 
   // A refused ledger hands the summary nulls — never a floor, never a legacy figure.
   assert.match(page, /ledgerRefused\s*\n?\s*\?\s*\{ agreedPhp: null, paidPhp: null, owedPhp: null \}/);
   // Due next and By category are null (said) when the ledger could not be read.
-  assert.match(page, /const due: DueNextView = money\s*\n?\s*\?/);
+  assert.match(page, /const due: DueNextView =\s*money && plans\s*\?/);
   assert.match(page, /const bars =\s*\n?\s*money && allocInputs/);
 });
 

@@ -12,6 +12,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
  * `sender_user_id = NULL` (never unread for anybody — 20271336137492). Used by (chat gaps, 8 Nov):
  *   · a payment ASK (`askForPaymentCore`) — the asked amount reaches the couple's open chat at once, and the stream
  *     refreshes the money step around it (`lib/chat-live-refresh.ts`);
+ *   · a payment TAKEN BACK (`deletePayment`) — the shop stops waiting for it, live and in the record;
  *   · an ACCESS ask from the supplier's (+) (`askAccessFromChat`) — "the thread shows a plain line".
  *
  * Never throws and never blocks the action it follows: no thread yet → nothing to post; a refused insert is logged.

@@ -12,9 +12,7 @@ import { createRequire } from 'node:module';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { agreedTotalNow, resolveAgreedTotal } from './agreed-total-and-its-changes';
-import { buildBudgetLiveSummary, describeSupplierBalance, fetchBudgetSnapshot, fetchVendorBudgetSummary } from './budget';
 import { buildBudgetList, categoryBars, filterBudgetList } from './budget-page-view';
-import { resolveEventMoney } from './budget-truth';
 
 // The card's own imports reach server-only modules; drawn here, those are empty.
 (globalThis as unknown as { React: unknown }).React = React;
@@ -22,9 +20,15 @@ import { resolveEventMoney } from './budget-truth';
   const Mod = createRequire(import.meta.url)('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
+    // Nothing was given back on these bookings.
+    if (/supabase\/admin$/.test(request)) return { createAdminClient: () => client({}) };
     return request === 'server-only' ? {} : load.call(this, request, ...rest);
   };
 }
+// Loaded after the stub above: these read what a shop gave back with the service client.
+const later = createRequire(import.meta.url);
+const { buildBudgetLiveSummary, describeSupplierBalance, fetchBudgetSnapshot, fetchVendorBudgetSummary } = later('./budget') as typeof import('./budget');
+const { resolveEventMoney } = later('./budget-truth') as typeof import('./budget-truth');
 
 type Row = Record<string, unknown>;
 type Case = { vendor?: Row; total?: number | null; lines?: Row[]; payments?: Row[]; listed?: number | null; tables?: Record<string, Row[]> };

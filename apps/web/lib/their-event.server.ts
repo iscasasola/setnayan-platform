@@ -69,6 +69,8 @@ export async function readTheirEvent(
     grants: Partial<Record<DelegateArea, AreaLevel>>;
     monogramSvg: string | null;
     tables: number | null;
+    /** The mood board opens for whoever may change this client (`get_vendor_mood_board`); others get no row for it. */
+    board: boolean;
   },
 ): Promise<{ rows: TheirEventRow[]; group: BookingGroupRead }> {
   const admin = createAdminClient();
@@ -89,5 +91,5 @@ export async function readTheirEvent(
     group: group?.status === 'ok' ? { label: group.label, count: group.guests.length } : null,
     groupNotYours: group?.status === 'not_your_client',
   });
-  return { rows, group };
+  return { rows: i.board ? rows : rows.filter((r) => r.part !== 'mood_board'), group };
 }

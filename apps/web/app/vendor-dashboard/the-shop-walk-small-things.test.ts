@@ -87,14 +87,12 @@ test('4 · the business start date says Saved, and only when it was', () => {
 });
 
 // SABOTAGE: drop the check in forYourServicePages or on the client page → RED.
-test('6 · the mood board is offered only where it opens', () => {
-  const mood = (stage: 'asking' | 'booked', onTheirList?: boolean) =>
-    forYourServicePages({ eventId: 'e1', stage, shopServices: ['stylist_decorator'], eventTiles: null, onTheirList }).some((d) => d.key === 'mood');
-  assert.equal(mood('booked'), true);
-  assert.equal(mood('asking', true), true);
-  assert.equal(mood('asking', false), false);
-  assert.equal(mood('asking'), false);
-  assert.match(read('app/vendor-dashboard/clients/[eventId]/page.tsx'), /\{isBooked \|\| eventVendorId \? \(\s*<Link\s*href=\{`\/vendor-dashboard\/clients\/\$\{eventId\}\/mood-board`\}/);
+test('6 · the mood board is offered only where it opens: once they book, and until then its row says so', () => {
+  const mood = (stage: 'asking' | 'booked') =>
+    forYourServicePages({ eventId: 'e1', stage, shopServices: ['stylist_decorator'], eventTiles: null }).find((d) => d.key === 'mood')?.line;
+  assert.equal(mood('booked'), 'Their palette and saved looks · view only');
+  assert.equal(mood('asking'), 'Opens once they book you');
+  assert.match(read('app/vendor-dashboard/clients/[eventId]/page.tsx'), /\{isBooked && mayChange \? \(\s*<Link\s*href=\{`\/vendor-dashboard\/clients\/\$\{eventId\}\/mood-board`\}/);
   assert.match(read('app/vendor-dashboard/clients/[eventId]/mood-board/page.tsx'), /error\?\.message === 'not_booked'[\s\S]{0,260}Their mood board opens once they book you\./);
 });
 

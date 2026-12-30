@@ -318,6 +318,14 @@ function SupplierView({
           </span>
         </div>
       ) : null}
+      {supplier.givenBackPhp ? (
+        <div className={styles.pl} data-budget-given-back="">
+          <span>Given back by {supplier.name}</span>
+          <span className={`${styles.plA} ${styles.num}`}>
+            <Peso value={supplier.givenBackPhp} />
+          </span>
+        </div>
+      ) : null}
       {dialog}
       {payments.map((p) => {
         const words = standingWords(p.standing, supplier.name);

@@ -19,7 +19,11 @@ const DASHBOARD = join(ROOT, 'app/vendor-dashboard');
 const SHARED = [
   'proposal-maker.tsx', 'chat-amendment-card.tsx', 'chat-appointment-card.tsx', 'chat/cards/negotiate-cards.tsx',
   'not-received-form.tsx', 'quote-shop-gifts.tsx', 'card-portfolio-section.tsx', 'chat-message-stream.tsx',
-].map((p) => join(ROOT, 'app/_components', p));
+  'chat/cards/quote-receipt.tsx',
+].map((p) => join(ROOT, 'app/_components', p)).concat(
+  // The supplier's booking answers and booking-fee lines (walkthrough round 10, 30 Dec 2026).
+  ['lib/lock-answer-notice.ts', 'lib/booking-fee-disclosure.ts'].map((p) => join(ROOT, p)),
+);
 /** A template slot token, not a sentence: the emcee script fills "the couple" with the event's names. */
 const SLOT = /fillSlots\(/;
 

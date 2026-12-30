@@ -2362,7 +2362,7 @@ export function ProposalMaker({
             >
               <option value="included">Included</option>
               <option value="charge">Charge</option>
-              <option value="offset">Offset — couple provides</option>
+              <option value="offset">Offset — client provides</option>
             </select>
           </div>
           {crew.mode === 'included' ? (

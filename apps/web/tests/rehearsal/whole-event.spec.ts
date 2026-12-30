@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import { FIXTURE, WHOLE_EVENT } from './fixture';
 import { assertLocalUrl } from './local-only';
 import { runDayJump, type DayJumpStage } from './day-jump';
-import { BASE, SCREENS, Walk, finishWalk, nameWalk, phone, records, rest } from './walk';
+import { BASE, SCREENS, Walk, finishWalk, nameWalk, phone, recordPresses, records, rest } from './walk';
 
 const PASSWORD = process.env.REHEARSAL_WHOLE_PASSWORD ?? '';
 const DB = assertLocalUrl(process.env.REHEARSAL_DB_URL ?? '', 'the rehearsal database');
@@ -66,6 +66,7 @@ test('one whole event, both sides', async ({ browser }) => {
 
   const walk = new Walk();
   const contexts = await Promise.all([phone(browser), phone(browser), phone(browser), phone(browser), phone(browser)]);
+  await Promise.all(contexts.map(recordPresses));
   const [couple, supplier, coordinator, guest, team] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page, Page];
 
   const event = `/dashboard/${E.eventId}`;
@@ -302,7 +303,7 @@ test('one whole event, both sides', async ({ browser }) => {
   // Before any money moved the couple may take a booking back; its quote is over with it (owner, 25 Dec 2026).
   const UNDO = 'C2 · Cancelled, and booked again';
   await walk.step(UNDO, 'The couple cancels the booking', () => couple, async (check) => {
-    await open(couple, `${event}/vendors/${booking}/workspace`);
+    await open(couple, `${event}/vendors/${booking}/workspace?tab=details`);
     await couple.getByRole('button', { name: `Cancel booking with ${SHOP.name}` }).filter({ visible: true }).first().click();
     await button(couple, 'Yes, cancel').click();
     await expect.poll(() => lookUp(`SELECT count(*) FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}'`), LONG).toBe('0');

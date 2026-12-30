@@ -55,7 +55,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { mayChangeClient, mayOnProfile } from '@/lib/vendor-role';
+import { canManageVendor, mayChangeClient, mayOnProfile, resolveVendorRole } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
@@ -72,6 +72,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { agreeGiftCodesOrPrefill, recordAgreeGifts } from '@/lib/agree-gifts.server';
 import { giftStoreHref } from '@/lib/agree-gifts';
+import { tellOwnerTheGiftIsMissing } from '@/lib/gift-stop-notice.server';
 import { routes } from '@/lib/routes';
 import { resolveOwnBookingId } from './own-booking.server';
 
@@ -1771,6 +1772,10 @@ export async function vendorAgreeToLock(formData: FormData) {
     if (judged.status !== 'ok') {
       const code = judged.codes[0] ?? giftCodes[0] ?? null;
       const shortOf = judged.status === 'none' || judged.status === 'needs_stock' || judged.status === 'error';
+      // Whoever may buy for the shop has the door on the screen; for anybody else, the owner is told.
+      if (judged.status === 'needs_stock' && !(await resolveVendorRole(supabase, user.id).then(canManageVendor, () => true))) {
+        await tellOwnerTheGiftIsMissing({ eventVendorId, shopId: booking.shopId, eventId: booking.eventId, actorId: user.id, giftCode: code });
+      }
       redirect(
         `${backTo}?lock_agree=${shortOf ? 'gift_needed' : 'gift_refused'}&gift_buy=${encodeURIComponent(giftStoreHref(code, backTo))}`,
       );

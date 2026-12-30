@@ -1,4 +1,5 @@
 import { apiEventDate } from '@/lib/event-date-words';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
   apiErrorResponse,
@@ -114,13 +115,15 @@ export async function GET(req: Request) {
     }
   }
 
+  const noCount = await eventsWithNoCountGiven(admin, eventIds);
+
   return vendorJson({
     data: pageRows.map((r) => ({
       public_id: r.public_id,
       event_id: r.event_id,
       ...apiEventDate(dateByEvent.get(r.event_id)),
       inquiry_status: r.inquiry_status,
-      pax: r.pax_current ?? r.pax_at_inquiry ?? null,
+      pax: noCount.has(r.event_id) ? null : (r.pax_current ?? r.pax_at_inquiry ?? null),
       requested_services: interestsByThread.get(r.thread_id) ?? [],
       created_at: r.created_at,
       accepted_at: r.accepted_at,

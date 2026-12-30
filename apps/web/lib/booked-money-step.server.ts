@@ -17,6 +17,7 @@
  */
 import 'server-only';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
+import { knownEventDay } from '@/lib/event-date-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   ACCEPTED_QUOTE_SELECT,
@@ -57,6 +58,8 @@ export type BookedMoney = {
     declineReason: string | null;
     /** 📅 A live seat in the shop's calendar holds this booking's day. False when it does not, or could not be read: only a day that IS held is said to be. */
     dayHeld: boolean;
+    /** 📅 The couple chose a day, so there is one to hold. A read that failed says yes: the words stay as they were. */
+    dayChosen: boolean;
     /**
      * The couple's receipt as a SHORT-LIVED SIGNED LINK, or null.
      *
@@ -153,7 +156,7 @@ export async function readBookedMoney(
   const booked = CONFIRMED.has(booking.status ?? '');
   // ⚡ The accepted quote and the ledger each need only the booking — asked together (speed pass 2026-11-14; was one
   // after the other). Each keeps its own refusal branch below, unchanged.
-  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines, dayHeld, now, agreedDates] = await Promise.all([
+  const [quoteRead, { data: payRows, error: payErr }, registered, parts, fromLines, dayHeld, now, agreedDates, dayChosen] = await Promise.all([
     booking.marketplace_vendor_id
       ? db
           .from('vendor_proposals')
@@ -186,6 +189,7 @@ export async function readBookedMoney(
       : false,
     booked && booking.marketplace_vendor_id ? readAgreedNow(db, args.eventId, booking.vendor_id) : null,
     booked && booking.marketplace_vendor_id ? readAgreedDates(db, args.eventId, booking.vendor_id) : null,
+    booking.deposit_recorded_at ? true : hasChosenDay(db, args.eventId),
   ]);
   if (quoteRead) {
     const { data: quoteRows, error: quoteErr } = quoteRead;
@@ -282,12 +286,28 @@ export async function readBookedMoney(
       declinedAt: booking.deposit_declined_at,
       declineReason: booking.deposit_decline_reason,
       dayHeld,
+      dayChosen,
       proofUrl: await depositProofDisplayUrl(booking.deposit_proof_url, args.eventId).catch(
         () => null,
       ),
     },
     firstPaymentRowId,
   };
+}
+
+/** Has this event a day, not only a month? */
+async function hasChosenDay(db: SupabaseClient, eventId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db.from('events').select('event_date, event_date_precision').eq('event_id', eventId).maybeSingle();
+    if (error) {
+      console.error('[readBookedMoney] the event day could not be read', error.message, { event_id: eventId });
+      return true;
+    }
+    return data ? knownEventDay(data.event_date, data.event_date_precision) !== null : true;
+  } catch (e) {
+    console.error('[readBookedMoney] the event day could not be read', eventId, e);
+    return true;
+  }
 }
 
 /** The saved plan's payments and their days. An estimated plan (nobody agreed to it) has none to keep. */

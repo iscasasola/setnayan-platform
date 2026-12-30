@@ -7,6 +7,7 @@ import { readOpenDateChange } from '@/lib/date-change.server';
 import { dateChangeAnswerLine, dateChangeHomeLine, dateChangeWhen } from '@/lib/date-change';
 import { hubDraftAction } from '../website/hub-draft-actions';
 import { updateEventDate } from '../actions';
+import { DateChangeForm } from './date-change-form';
 import { HomeTodayItem, TodaySheetItem } from './home-parts';
 
 /**
@@ -34,7 +35,7 @@ import { HomeTodayItem, TodaySheetItem } from './home-parts';
  *     closes the request and tells each of them the date moved.
  *
  * A server component: forms post to `hubDraftAction` (intent `date_change`) or
- * `updateEventDate`, each of which re-renders Home — no client JS.
+ * `updateEventDate`, each of which re-renders Home; the answer is said by the form (`date-change-form.tsx`).
  */
 /** The open date change's one read (`readOpenDateChange`) — Home's first screen runs it once for its Today list. */
 export type DateChangeRead = Awaited<ReturnType<typeof readOpenDateChange>>;
@@ -78,8 +79,8 @@ export async function DateChangeDoorway({ eventId, read: given }: { eventId: str
  */
 export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNullable<Extract<DateChangeRead, { ok: true }>['view']> }) {
   const now = Date.now();
-  const action = hubDraftAction.bind(null, eventId) as unknown as (formData: FormData) => Promise<void>;
-  const useDate = updateEventDate as unknown as (formData: FormData) => Promise<void>;
+  const action = hubDraftAction.bind(null, eventId);
+  const useDate = updateEventDate;
   const to = dateChangeWhen(view.proposedDate, view.proposedPrecision);
   const from = view.fromDate ? dateChangeWhen(view.fromDate, view.fromPrecision) : 'your current date';
 
@@ -109,7 +110,7 @@ export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNu
               </p>
               {s.overdue ? (
                 <div className="mt-2 flex flex-wrap gap-2" data-date-change-overdue={s.vendorProfileId}>
-                  <form action={action}>
+                  <DateChangeForm action={action}>
                     <input type="hidden" name="intent" value="date_change" />
                     <input type="hidden" name="action" value="wait" />
                     <input type="hidden" name="event_vendor_id" value={s.eventVendorIds[0]} />
@@ -119,8 +120,8 @@ export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNu
                     >
                       Keep waiting
                     </SubmitButton>
-                  </form>
-                  <form action={action}>
+                  </DateChangeForm>
+                  <DateChangeForm action={action}>
                     <input type="hidden" name="intent" value="date_change" />
                     <input type="hidden" name="action" value="drop" />
                     <input type="hidden" name="event_vendor_id" value={s.eventVendorIds[0]} />
@@ -130,7 +131,7 @@ export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNu
                     >
                       Drop {s.name}
                     </SubmitButton>
-                  </form>
+                  </DateChangeForm>
                 </div>
               ) : null}
             </li>
@@ -144,7 +145,7 @@ export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNu
         ) : null}
 
         {view.ready ? (
-          <form action={useDate}>
+          <DateChangeForm action={useDate} said={`Your date is ${to}`}>
             <input type="hidden" name="event_id" value={eventId} />
             <input type="hidden" name="event_date" value={view.proposedDate} />
             <input type="hidden" name="precision" value={view.proposedPrecision} />
@@ -155,10 +156,10 @@ export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNu
             >
               Every supplier answered — use {to}
             </SubmitButton>
-          </form>
+          </DateChangeForm>
         ) : null}
 
-        <form action={action}>
+        <DateChangeForm action={action}>
           <input type="hidden" name="intent" value="date_change" />
           <input type="hidden" name="action" value="withdraw" />
           <SubmitButton
@@ -167,7 +168,7 @@ export function DateChangeBody({ eventId, view }: { eventId: string; view: NonNu
           >
             {view.suppliers.some((s) => s.overdue) ? 'Cancel the change — keep my date' : 'Withdraw — keep my date'}
           </SubmitButton>
-        </form>
+        </DateChangeForm>
       </section>
     </>
   );

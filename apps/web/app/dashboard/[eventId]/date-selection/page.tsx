@@ -54,8 +54,7 @@ import { isChineseWedding } from '@/lib/chinese-wedding';
 import { fetchActiveCeremonyTypes } from '@/lib/religion-readiness';
 import { fetchEventVendors, displayServiceLabel } from '@/lib/vendors';
 import { fetchChangeLinesByVendor, withAgreedTotalNow } from '@/lib/agreed-total-and-its-changes';
-import { getBatchVendorAvailableDays } from '@/lib/vendor-availability';
-import { intersectViableCandidates } from '@/lib/candidate-dates';
+import { readTheirDays, stateOnDay } from '@/lib/picks-on-days.server';
 import { CONFIRMED_VENDOR_STATUSES, formatEventDateWithPrecision, type EventDatePrecision } from '@/lib/events';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { ReadRefusedNotice } from '@/app/dashboard/[eventId]/_components/read-refused-notice';
@@ -495,52 +494,26 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
     }
     const vpRows: VpRow[] = (vpRes.data ?? []) as VpRow[];
 
-    // Availability of shortlisted marketplace vendors across the FULL candidate
-    // span (so narrowing can consider every candidate, not just the first 3).
-    const marketplacePicks = vendors.filter((v) => v.marketplace_vendor_id);
-    const profileIds = [...new Set(marketplacePicks.map((v) => v.marketplace_vendor_id as string))];
-    const fullSorted = [...rawCandidates].sort();
-    let availByProfile = new Map<string, Set<string>>();
-    if (profileIds.length > 0) {
-      const [ys = 2027, ms = 1, ds = 1] = (fullSorted[0] ?? '2027-01-01').split('-').map(Number);
-      const [ye = 2027, me = 1, de = 1] = (
-        fullSorted[fullSorted.length - 1] ??
-        fullSorted[0] ??
-        '2027-01-01'
-      )
-        .split('-')
-        .map(Number);
-      availByProfile = await getBatchVendorAvailableDays(
-        admin,
-        profileIds,
-        new Date(ys, ms - 1, ds),
-        new Date(ye, me - 1, de),
-      );
-    }
+    // What each shortlisted supplier can do across the FULL candidate span (so narrowing can consider every candidate,
+    // not just the first 3): a full, closed or held day counts, not only a blocked one (`lib/picks-on-days.server.ts`).
+    // Unread → every one of them is "to confirm" and nothing is narrowed, never "free".
+    const read = await readTheirDays(admin, eventId, vendors, [...rawCandidates].sort()).catch((e: unknown) => {
+      Sentry.captureException(e, { tags: { feature: 'date-selection', query: 'suppliers_days' }, extra: { eventId } });
+      return null;
+    });
+    const stateOf = (v: (typeof vendors)[number], dateKey: string) => (read ? stateOnDay(v, dateKey, read) : 'unknown');
 
-    // Date-shrinking: dates the couple's ALREADY-LOCKED vendors are free on.
+    // Date-shrinking: dates the couple's ALREADY-LOCKED vendors can take.
     // The candidate set narrows to the intersection; if locks conflict on every
     // candidate we keep the full set (and the UI flags the conflict).
-    const lockedProfileIds = [
-      ...new Set(
-        vendors
-          .filter(
-            (v) =>
-              v.marketplace_vendor_id &&
-              (CONFIRMED_VENDOR_STATUSES as readonly string[]).includes(v.status),
-          )
-          .map((v) => v.marketplace_vendor_id as string),
-      ),
-    ];
-    const viableCandidates = intersectViableCandidates(
-      rawCandidates,
-      availByProfile,
-      lockedProfileIds,
+    const locked = vendors.filter(
+      (v) => v.marketplace_vendor_id && (CONFIRMED_VENDOR_STATUSES as readonly string[]).includes(v.status),
     );
+    const viableCandidates = rawCandidates.filter((dateKey) => locked.every((v) => stateOf(v, dateKey) !== 'booked'));
     const narrowedByLocks =
-      lockedProfileIds.length > 0 && viableCandidates.length < rawCandidates.length;
+      locked.length > 0 && viableCandidates.length < rawCandidates.length;
     const effectiveCandidates = viableCandidates.length > 0 ? viableCandidates : rawCandidates;
-    const lockConflict = lockedProfileIds.length > 0 && viableCandidates.length === 0;
+    const lockConflict = locked.length > 0 && viableCandidates.length === 0;
 
     const topCandidates = effectiveCandidates.slice(0, 3);
     const sorted = [...topCandidates].sort();
@@ -583,22 +556,13 @@ export default async function DateSelectionPage({ params, searchParams }: Props)
 
     const insights: CandidateInsight[] = topCandidates.map((dateKey) => {
       // Per-vendor states (drives both the count + the client-side pin re-rank).
-      const vendorStates: CandidateInsight['vendors'] = vendors.map((v) => {
-        let state: 'open' | 'booked' | 'unknown';
-        if (!v.marketplace_vendor_id) {
-          state = 'unknown';
-        } else {
-          const avail = availByProfile.get(v.marketplace_vendor_id);
-          state = avail ? (avail.has(dateKey) ? 'open' : 'booked') : 'open';
-        }
-        return {
-          key: v.vendor_id,
-          name: v.vendor_name,
-          category: v.category,
-          categoryLabel: v.category ? displayServiceLabel(v.category) : 'Supplier',
-          state,
-        };
-      });
+      const vendorStates: CandidateInsight['vendors'] = vendors.map((v) => ({
+        key: v.vendor_id,
+        name: v.vendor_name,
+        category: v.category,
+        categoryLabel: v.category ? displayServiceLabel(v.category) : 'Supplier',
+        state: stateOf(v, dateKey),
+      }));
       const available = vendorStates.filter((v) => v.state === 'open').length;
       const confirmNeeded = vendorStates.filter((v) => v.state === 'unknown').length;
       const booked = vendorStates.filter((v) => v.state === 'booked').length;

@@ -19,6 +19,8 @@
  *
  * Pure: no React, no I/O, no clock of its own (`now` is handed in).
  */
+import { eventDateWords } from '@/lib/event-date-words';
+import { dateMonthsWords } from '@/lib/event-date-options';
 import { formatCount } from '@/lib/format-number';
 import { formatPhpRounded } from '@/lib/php';
 import type { CountFormat } from '@/components/count';
@@ -250,6 +252,10 @@ export type HomeControlInput = {
     long: string | null;
     /** The card's ONE page — absent = the Date Finder on Home (`countdownDoor`). */
     door?: string;
+    /** "July 2027" — known so far while the day is still open (a month or a year picked); absent = no date at all. */
+    month?: string | null;
+    /** The same in the glance tile's room: "Jul 2027" · "Feb or Apr" · "3 months". */
+    monthShort?: string | null;
     /** "Sat 12 Dec" — the day beside the countdown on the event card (drawing 20 Nov 2026); absent = no firm day. */
     short?: string | null;
   };
@@ -587,11 +593,11 @@ export function countdownTile(input: HomeControlInput, today: HomeToday): HomeTi
       faces: [
         {
           id: 'count-none',
-          big: 'No date yet',
+          big: c.month ?? 'No date yet',
           sm: c.placeLine ?? '',
           // The couple's "Set your date" IS the Date Finder; a helper keeps the date-selection page it had.
           href: c.door ? `/dashboard/${e}/date-selection` : door,
-          action: { icon: 'cal', label: 'Set your date', href: c.door ? `/dashboard/${e}/date-selection` : door, main: today.target === 'count' },
+          action: { icon: 'cal', label: c.month ? 'Pick the day' : 'Set your date', href: c.door ? `/dashboard/${e}/date-selection` : door, main: today.target === 'count' },
         },
       ],
     };
@@ -1056,12 +1062,33 @@ export function cardDay(iso: string | null, firm: boolean): string | null {
  *   ledger     the resolved money (`EventMoney`) for the payments to settle;
  *   needs      what the event left off — a widget that is off is ABSENT (null), never greyed.
  */
+/** "July 2027" · "2027" · "Jul · Aug 2027" while the day is open; null when nothing is known. */
+function monthKnown(i: { eventDate: string | null; precision?: string | null; months?: readonly string[] | null }): string | null {
+  const said = eventDateWords(i.eventDate, i.precision);
+  if (said) return said;
+  const m = i.months ?? [];
+  return m.length === 1 ? eventDateWords(m[0], 'month') || null : dateMonthsWords(m);
+}
+
+/** What fits a third of a small phone (360 px): the month short, two by name, more by their number. */
+function monthTile(i: { eventDate: string | null; precision?: string | null; months?: readonly string[] | null }): string | null {
+  const m = [...(i.months ?? [])].sort();
+  const short = (iso: string) => eventDateWords(iso, 'month').slice(0, 3);
+  if (!eventDateWords(i.eventDate, i.precision) && m.length > 1) return m.length === 2 ? `${short(m[0]!)} or ${short(m[1]!)}` : `${formatCount(m.length)} months`;
+  const said = monthKnown(i);
+  return said ? said.replace(/^(\p{L}{3})\p{L}+ /u, '$1 ') : null;
+}
+
 export function composeHomeControl(i: {
   eventId: string;
   next: HomeNext;
   days: { value: string; label: string };
   daysN: number | null;
   eventDate: string | null;
+  /** `events.event_date_precision`: a month or a year is said as that, never as "no date". */
+  precision?: string | null;
+  /** `events.date_months` while the couple is choosing between months: one is said whole, several short. */
+  months?: readonly string[] | null;
   venueName: string | null;
   needs: { guestList: boolean; suppliers: boolean };
   roster: { yes: number; none: number; toInvite: number; no: number; total: number } | null;
@@ -1087,7 +1114,7 @@ export function composeHomeControl(i: {
   return {
     eventId: i.eventId,
     next: i.next,
-    countdown: { value: i.days.value, label: i.days.label, days: i.daysN, hasDate, long: longDay(i.eventDate, hasDate), short: cardDay(i.eventDate, hasDate), placeLine: i.venueName?.trim() || null, ...(i.countdownDoor ? { door: i.countdownDoor } : {}) },
+    countdown: { value: i.days.value, label: i.days.label, days: i.daysN, hasDate, long: longDay(i.eventDate, hasDate), short: cardDay(i.eventDate, hasDate), month: hasDate ? null : monthKnown(i), monthShort: hasDate ? null : monthTile(i), placeLine: i.venueName?.trim() || null, ...(i.countdownDoor ? { door: i.countdownDoor } : {}) },
     guests:
       i.needs.guestList === false
         ? null

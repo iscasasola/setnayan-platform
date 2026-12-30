@@ -43,7 +43,7 @@ test('after the celebration the couple is never shown a blank', () => {
   );
   assert.match(
     src,
-    /Waiting on \{displayName\}/,
+    /Waiting on \$\{displayName\}/,
     'the line must name WHO is being waited on — "nothing to do yet" is not the same as telling somebody why',
   );
   // The control itself already existed; RULE 0. This asserts it was not rebuilt.

@@ -86,7 +86,7 @@ export const VENDOR_DUTY_FOR_YOU: Record<VendorDuty, { line: string; detail: str
     line: 'Hub and photos for the events you’re given',
     detail: 'Can: on the events you’re given, the Hub and its photos. Can’t: any other event, clients, money.',
   },
-  helper: { line: VENDOR_DUTY_LINE.helper, detail: 'Can: read your shop’s clients, their schedule and their chats. Can’t: write, change anything, money.' },
+  helper: { line: VENDOR_DUTY_LINE.helper, detail: 'Can: read your shop’s clients, the schedule and the chats. Can’t: write, change anything, money.' },
 };
 
 /** Mirror of `public.vendor_duty_rank` — the RLS rank each role carries. */

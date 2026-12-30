@@ -77,7 +77,7 @@ export function LockRequestAnswer({
   eventVendorId,
   expiresAt,
   payoutReadiness,
-  feeForecast,
+  feeForecast: forecast,
   returnTo,
   mayAnswer,
   whoPays = null,
@@ -180,6 +180,8 @@ export function LockRequestAnswer({
   // Full = the RPC's own `slot_full || daily_full` for THIS ask (never recounted here). A failed read is not full.
   const dayFull = dayCheck?.kind === 'ok' && dayCheck.check.full;
   // A free booking (the shipped forecast's free arms) reads "Open now" on the panel; a billed one "When the fee is paid".
+  // Somebody who agrees but doesn't pay reads that the shop pays it.
+  const feeForecast = forecast && whoPays ? feeForATeammate(forecast) : forecast;
   const valueFree = feeForecast?.tone === 'good';
   const valueHeadingId = `booking-value-${eventVendorId}`;
   return (
@@ -210,7 +212,7 @@ export function LockRequestAnswer({
       <PayoutMethodNudge readiness={payoutReadiness} context="lock" ask={whoPays} />
       {/* ⚠ ABOVE THE BUTTON, NOT BELOW IT. A fee named after the press is a
           receipt, not a disclosure. */}
-      <BookingFeeNotice disclosure={feeForecast && whoPays ? feeForATeammate(feeForecast) : feeForecast} />
+      <BookingFeeNotice disclosure={feeForecast} />
       {feeForecast && whoPays ? (
         <p className="mt-1 text-sn-md text-ink/70" data-booking-ask-who-pays="">
           {whoPaysTheFee(whoPays)}

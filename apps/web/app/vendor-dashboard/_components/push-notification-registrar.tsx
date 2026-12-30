@@ -31,6 +31,7 @@
  * vendor who closed it before this change is not asked again early.
  */
 
+import { thrownWords } from '@/lib/thrown-words';
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, BellRing } from 'lucide-react';
 import { Notice } from '@/app/_components/notices/notices';
@@ -163,8 +164,7 @@ export function PushNotificationRegistrar() {
         setState('banner');
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unknown error';
-      setError(msg);
+      setError(thrownWords(err, 'That didn’t turn on. Try again.'));
       setState('banner');
       console.error('[PushNotificationRegistrar] push registration failed', err);
     }

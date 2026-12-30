@@ -203,7 +203,7 @@ export function PortfolioImportForm({
         </div>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-1.5 text-xs text-terracotta-700">
+        <p role="alert" className="mt-1.5 text-xs text-danger-700">
           {error}
         </p>
       ) : null}

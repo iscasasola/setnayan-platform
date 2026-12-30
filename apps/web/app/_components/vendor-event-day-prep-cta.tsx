@@ -1,5 +1,6 @@
 'use client';
 
+import { thrownWords } from '@/lib/thrown-words';
 import { useState, useTransition } from 'react';
 import { CloudDownload, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { getQueryClient } from '@/lib/query-client';
@@ -101,7 +102,7 @@ export function VendorEventDayPrepCta({
         setPhase('done');
       } catch (err) {
         setPhase('error');
-        setErrorMsg(err instanceof Error ? err.message : 'Failed to hydrate cache');
+        setErrorMsg(thrownWords(err, 'That couldn’t be saved on this phone. Try again.'));
       }
     });
   };

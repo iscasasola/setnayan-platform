@@ -90,6 +90,13 @@ export function inFinalWeek(eventDay: string | null, today: string): boolean {
   return daysLeft >= 0 && daysLeft <= 7;
 }
 
+/** How far off the day is, over "Confirm my times": it said "One week to go" on every one of those days, the day itself too. */
+export function finalWeekWords(eventDay: string | null, today: string): string {
+  const left = inFinalWeek(eventDay, today) ? Math.round((Date.parse(`${eventDay}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : 7;
+  const when = left === 0 ? 'Today is the day.' : left === 1 ? 'Tomorrow is the day.' : left === 7 ? 'One week to go.' : `${left} days to go.`;
+  return `${when} Check your times, then confirm them.`;
+}
+
 /**
  * Did anything on the supplier's part of the day change after they pressed Seen? `stamps` are the created/updated
  * times of their chapters and the moments in them. Never seen and there is a schedule = yes (it is all new to them).

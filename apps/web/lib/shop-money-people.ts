@@ -26,3 +26,6 @@ export const whoPaysTheFee = (who: string) => `${start(who)} pays this, not you.
 
 /** No way to be paid yet, said to somebody who may not add one. */
 export const askForAWayToBePaid = (who: string) => `Your shop hasn’t added a way to be paid yet, so your clients can’t see where to pay. Ask ${who} to add one.`;
+
+/** In place of "Record a refund", for a teammate who may not. */
+export const whoRecordsARefund = (who: string) => `${start(who)} records a refund. Ask them.`;

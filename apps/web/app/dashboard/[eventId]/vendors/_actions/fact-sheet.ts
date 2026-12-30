@@ -53,7 +53,7 @@ export async function openFactSheet(
     } = await supabase.auth.getUser();
     if (!user) return { ok: false, error: 'Please sign in again.' };
     const [viewer, profile] = await Promise.all([fetchEventViewer(supabase, eventId, user.id), resolveProfileByEvent(eventId)]);
-    if (!viewer.isCouple || !surfaceEnabled(profile, 'website')) return { ok: false, error: 'Only the couple can change the date and the place.' };
+    if (!viewer.isCouple || !surfaceEnabled(profile, 'website')) return { ok: false, error: 'Only the hosts can change the date and the place.' };
 
     const draft = await readHubDraft(supabase, eventId).catch(() => null);
     const drafted = (draft?.events ?? {}) as Record<string, unknown>;

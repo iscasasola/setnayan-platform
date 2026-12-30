@@ -627,8 +627,8 @@ export async function logPayment(formData: FormData) {
           vendorProfileId: ev.marketplace_vendor_id,
           userId: vp.user_id,
           type: 'payment_logged',
-          title: 'A couple logged a payment',
-          body: `The couple recorded a ${formatPhp(amount)} payment.${proofLine} Confirm it was received.`,
+          title: 'A client logged a payment',
+          body: `The hosts recorded a ${formatPhp(amount)} payment.${proofLine} Confirm it was received.`,
           relatedUrl: thread?.thread_id
             ? supplierChatHref(eventId, thread.thread_id)
             : '/vendor-dashboard/messages',

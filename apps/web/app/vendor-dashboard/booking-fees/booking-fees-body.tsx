@@ -10,6 +10,7 @@ import { WaivedFeeRows } from '@/app/_components/booking-fee-notice';
 import { BookingFeeLine } from '@/app/_components/booking-fee-line';
 import { InfoTip } from '@/app/_components/info-tip';
 import { FEE_FREE_DETAIL, FEE_FREE_RULE } from '@/lib/booking-fee-who-words';
+import { OtherShopFees } from './other-shop-fees';
 import { ShopPill, type ShopPillTone } from '../_components/kit';
 import { PartList, PartNote, PartPage, PartPin, PartRef, PartRow, PartSec, PartText } from '../_components/set-two/parts';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../_components/set-two/read-failed';
@@ -48,6 +49,7 @@ export function BookingFeesBody({
   freeRule,
   carryWaiting = 0,
   sent = new Map(),
+  elsewhere = [],
 }: {
   orders: readonly OrderRow[] | null;
   due: readonly OrderRow[];
@@ -64,6 +66,8 @@ export function BookingFeesBody({
   carryWaiting?: number | null;
   /** What was already sent for a due bill (`readBillsSent`). */
   sent?: ReadonlyMap<string, BillSent>;
+  /** Their other shops with a fee to pay. */
+  elsewhere?: ReadonlyArray<{ id: string; name: string }>;
 }) {
   // A bill whose payment we are checking is not one to pay: it has its own heading and no part in the total.
   const checking = due.filter((o) => sent.get(o.order_id) === 'checking');
@@ -106,6 +110,8 @@ export function BookingFeesBody({
           We couldn&rsquo;t check for a fee carried over from a cancelled booking. If you have one, it still comes off your next fee.
         </ReadFailedNote>
       ) : null}
+
+      <OtherShopFees shops={elsewhere} />
 
       {toPay.length > 0 ? (
         <PartNote tone="warn" icon={ReceiptText}>

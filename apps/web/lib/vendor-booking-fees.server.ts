@@ -13,7 +13,8 @@ import {
 import { bookingFeeNoticeCopy } from '@/lib/booking-fee-disclosure';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { myShopsFeeOrderIds } from '@/lib/shop-fee-pay.server';
-import { readBillsOnHold } from '@/lib/payment-so-far.server';
+import { readBillsOnHold, readBillsSent } from '@/lib/payment-so-far.server';
+import { asksToBePaid } from '@/lib/payment-so-far';
 import { readInChunks } from '@/lib/read-all-pages';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { feeOrdersToEmail } from '@/lib/booking-fee-top-up';
@@ -78,6 +79,34 @@ export async function fetchVendorFeeOrders(
     return FEE_ORDERS_UNREADABLE;
   }
   return here([...mine, ...rest.rows]).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
+/**
+ * THE OTHER SHOPS OF THIS PERSON THAT HAVE A FEE TO PAY, by name. The list shows one shop's bills, so somebody standing in
+ * the wrong shop read "Nothing to pay yet" over a due day. Only shops they own or run as Shop Manager (the database says
+ * which bills those are). `shops` = the shops of this login, as the account sheet lists them. A read that fails names none.
+ */
+export async function otherShopsWithAFee(
+  supabase: SupabaseClient,
+  userId: string,
+  here: string | null,
+  shops: ReadonlyArray<{ vendor_profile_id: string; business_name: string }>,
+  admin: () => SupabaseClient = createAdminClient,
+): Promise<Array<{ id: string; name: string }>> {
+  const others = shops.filter((s) => s.vendor_profile_id !== here);
+  if (others.length === 0) return [];
+  const run = await myShopsFeeOrderIds(supabase);
+  const bills = run.error ? null : await readInChunks<FeeOrderRow>(run.ids, (part) => supabase.from('orders').select(FEE_ORDER_SELECT).in('order_id', part));
+  if (!bills || bills.error) {
+    logQueryError('vendor-booking-fees: fees of the other shops', run.error ?? bills?.error);
+    return [];
+  }
+  const due = bills.rows.filter((o) => isFeeOrderPayable(o.status) && others.some((s) => s.vendor_profile_id === o.vendor_profile_id));
+  if (due.length === 0) return [];
+  // Sent already, or on hold: not one to pay, as on the list itself.
+  const sent = await readBillsSent(admin(), due, userId);
+  const asks = new Set(due.filter((o) => asksToBePaid(sent.get(o.order_id)?.sent)).map((o) => o.vendor_profile_id));
+  return others.filter((s) => asks.has(s.vendor_profile_id)).map((s) => ({ id: s.vendor_profile_id, name: s.business_name }));
 }
 
 /** Count of the caller's DUE (payable) fee orders — drives the doorway gate. */

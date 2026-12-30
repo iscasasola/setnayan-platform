@@ -7,9 +7,13 @@ import {
   fetchVendorFeeOrders,
   bucketFeeOrders,
   FEE_ORDERS_UNREADABLE,
+  otherShopsWithAFee,
 } from '@/lib/vendor-booking-fees.server';
 import { sumFeeOrderTotalsPhp } from '@/lib/vendor-booking-fees';
 import { BookingFeesBody } from './booking-fees-body';
+import { OtherShopFees } from './other-shop-fees';
+import { fetchUserRoleSummary } from '@/lib/roles';
+import { resolveActiveShopId } from '@/lib/active-shop';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import {
@@ -51,11 +55,14 @@ export default async function VendorBookingFeesPage() {
   // 🔒 Every booking's fee is the shop's money: its owner and its Shop Managers. Somebody else reads who opens it, never
   // "nothing to pay". The free bookings and the fee carried over are read with the server's rights, so they wait for this.
   const role = await resolveVendorRole(supabase, user.id);
+  // The list is one shop's: a fee due in another shop of theirs is named, so nobody reads "nothing to pay" over a due day.
+  const elsewhere = (async () => otherShopsWithAFee(supabase, user.id, await resolveActiveShopId(supabase, user.id), (await fetchUserRoleSummary(supabase, user.id)).vendorProfiles))().catch(() => []);
   if (role && !canManageVendor(role)) {
     return (
       <section className="mx-auto w-full max-w-xl px-4 pb-32 pt-6 sm:px-6" data-role-locked-page="money_settings">
         <h1 className="sn-h1">Booking fees</h1>
         <RoleLock duty={(await resolveVendorStanding(supabase, user.id).catch(() => null))?.duty ?? null} capability="money_settings" className="mt-4" />
+        <OtherShopFees shops={await elsewhere} />
       </section>
     );
   }
@@ -120,6 +127,7 @@ export default async function VendorBookingFeesPage() {
       launchLine={launchLine}
       carryWaiting={carryWaiting}
       freeRule={FEE_FREE_RULE_IN_APP}
+      elsewhere={await elsewhere}
     />
   );
 }

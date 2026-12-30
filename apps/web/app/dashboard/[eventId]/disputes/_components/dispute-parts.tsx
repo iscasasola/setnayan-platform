@@ -1,4 +1,5 @@
 import { formatLongTimestamp } from '@/lib/format-date';
+import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { Paperclip, Plus } from 'lucide-react';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { PostedPick } from '@/app/dashboard/[eventId]/_components/posted-pick';
@@ -15,6 +16,8 @@ import {
 } from '@/lib/force-majeure';
 import { formatCount } from '@/lib/format-number';
 import { fileForceMajeureFlag } from '../actions';
+
+const BOOKED: readonly string[] = BOOKED_EVENT_VENDOR_STATUSES;
 
 /**
  * 🚩 THE COUPLE'S REPORT A PROBLEM — the form and one filed report, drawn by BOTH the Disputes page
@@ -137,7 +140,7 @@ export function NewFlagForm({
               initial={chosen}
               options={[
                 { key: '', label: 'Whole event (no specific supplier)' },
-                ...vendors.map((v) => ({ key: v.vendor_id, label: `${v.vendor_name} · ${v.status === 'shortlisted' ? 'on your list' : 'booked'}` })),
+                ...vendors.map((v) => ({ key: v.vendor_id, label: `${v.vendor_name} · ${v.status === 'shortlisted' ? 'on your list' : BOOKED.includes(v.status) ? 'booked' : 'no longer booked'}` })),
               ]}
             />
             {vendors.length === 0 ? (

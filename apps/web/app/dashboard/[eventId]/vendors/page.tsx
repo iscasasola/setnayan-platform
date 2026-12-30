@@ -1154,6 +1154,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // lib/lock-request-state.ts and nowhere else.
       lock_request_state: v.lock_request_state ?? null,
       lock_request_expires_at: v.lock_request_expires_at ?? null,
+      lock_agreed_at: v.lock_agreed_at ?? null,
+      lock_requested_at: v.lock_requested_at ?? null,
       // The agreed total NOW (lock price + changes since), through the one rule
       // the budget uses. Every price this page derives from a pick — the card,
       // the plan-budget roll-up, "remaining budget", the build guard — reads

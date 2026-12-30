@@ -863,7 +863,7 @@ export function buildShortlistFolders(args: {
     const ext = enrichmentByVendorId?.get(v.vendor_id);
     const isLocked = isBookedStatus(v.status);
     const lockRequestState = lockRequestStateOf(
-      { status: v.status ?? null, lock_request_state: v.lock_request_state ?? null },
+      { status: v.status ?? null, lock_request_state: v.lock_request_state ?? null, lock_agreed_at: v.lock_agreed_at, lock_requested_at: v.lock_requested_at },
       lockHandshakeEnabled,
     );
     const totalCostPhp =

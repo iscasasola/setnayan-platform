@@ -297,7 +297,7 @@ export type ChangeAskRow = {
   subject: AskSubject;
   note: string;
   askedAt: string;
-  status: 'open' | 'revised' | 'declined' | 'accepted' | 'countered';
+  status: 'open' | 'revised' | 'declined' | 'accepted' | 'countered' | 'closed';
   proposalId: string | null;
   /** 🤝 A counter's price (the whole quote, or `scopeLabel`'s line); null = not a counter. */
   amountCentavos?: number | null;

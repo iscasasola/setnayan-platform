@@ -290,7 +290,7 @@ export function customerLaneOf(
   const { thread, booking } = input;
   const lockState = booking
     ? lockRequestStateOf(
-        { status: booking.status, lock_request_state: booking.lock_request_state },
+        { status: booking.status, lock_request_state: booking.lock_request_state, lock_agreed_at: booking.lock_agreed_at, lock_requested_at: booking.requestedAt },
         handshakeEnabled,
       )
     : 'none';

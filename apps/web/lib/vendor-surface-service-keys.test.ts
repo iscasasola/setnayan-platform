@@ -27,7 +27,7 @@ import {
   isVendorSurfaceServiceKey,
 } from './vendor-surface-service-keys';
 
-import { BOOKING_FEE_LOCK_SERVICE_PREFIX } from './booking-fee-lock';
+import { BOOKING_FEE_LOCK_SERVICE_PREFIX, BOOKING_FEE_RETURNED_SERVICE_PREFIX } from './booking-fee-lock';
 import { BRANCH_SERVICE_KEY_PREFIX } from './vendor-branches';
 import { SEAT_SERVICE_KEY_PREFIX } from './vendor-seats';
 import { COUNT_ADDON_SERVICE_KEY_PREFIXES } from './vendor-ultra-addons';
@@ -47,6 +47,7 @@ const CHECKOUT = join(
 test('every vendor-surface family is covered — the three left after Custom retired, and the four Ultra add-ons (2026-11-06)', () => {
   for (const prefix of [
     BOOKING_FEE_LOCK_SERVICE_PREFIX,
+    BOOKING_FEE_RETURNED_SERVICE_PREFIX,
     BRANCH_SERVICE_KEY_PREFIX,
     SEAT_SERVICE_KEY_PREFIX,
     ...COUNT_ADDON_SERVICE_KEY_PREFIXES,
@@ -56,7 +57,7 @@ test('every vendor-surface family is covered — the three left after Custom ret
       `${prefix} dropped out of the guard list`,
     );
   }
-  assert.equal(VENDOR_SURFACE_SERVICE_KEY_PREFIXES.length, 3 + COUNT_ADDON_SERVICE_KEY_PREFIXES.length);
+  assert.equal(VENDOR_SURFACE_SERVICE_KEY_PREFIXES.length, 4 + COUNT_ADDON_SERVICE_KEY_PREFIXES.length);
   assert.equal(COUNT_ADDON_SERVICE_KEY_PREFIXES.length, 4, 'an Ultra add-on family dropped out');
 });
 

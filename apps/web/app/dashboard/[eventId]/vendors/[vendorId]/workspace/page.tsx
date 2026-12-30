@@ -34,6 +34,9 @@
 // Vendors-tab cards): #conversation · #documents · #payments.
 // ============================================================================
 
+import { CoupleBookingEndPanel, CoupleEndAskDoor } from '@/app/_components/booking-end/for-the-couple';
+import { BOOKING_END_WORDS, bookingHasEnded } from '@/lib/booking-end';
+import { readBookingEnd } from '@/lib/booking-end.server';
 import { EVENT_DAYS_COLUMNS, knownEventDay } from '@/lib/event-date-words';
 import { ChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { limitedHelperRefusal } from '@/lib/host-gate';
@@ -1640,6 +1643,17 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   const offersCancel = !moneyMoved && ev.status === 'contracted' && !reads && !inPackage;
   const cancelStands = offersCancel ? await whyBookingNotTakenBack(supabase, eventId, { vendorId }, 'remove') : null;
 
+  // A booking with a confirmed payment ends by two people. A line of a package reads where its package stands and asks there.
+  const endRead = shopId ? await readBookingEnd(supabase, { eventVendorId: vendorId, may: isHost }) : null;
+  const endProps = endRead && {
+    read: endRead,
+    reader: { side: 'couple' as const, other: displayName, userId: user.id, mayAnswer: isHost, mayAsk: isHost },
+    eventId,
+    now: Date.now(),
+  };
+  const hasEnded = endRead !== null && bookingHasEnded(endRead);
+  const endUnread = Boolean(shopId) && !endRead && isHost && moneyMoved;
+
   const heroSection = (
       <section
         aria-labelledby="vendor-workspace-header"
@@ -1699,7 +1713,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               Booked
             </span>
           ) : (
-            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">Not booked yet</span>
+            <span className="inline-flex shrink-0 items-center rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink/70">{hasEnded ? 'Booking ended' : 'Not booked yet'}</span>
           )}
         </div>
 
@@ -1752,6 +1766,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           ) : null}
         </dl>
 
+        {endProps ? <div className="mt-5 empty:hidden"><CoupleBookingEndPanel {...endProps} /></div> : null}
+        {endUnread ? <p role="status" className="mt-5 text-sn-base text-ink/80">{BOOKING_END_WORDS.unread}</p> : null}
+
         {/* Action row — All services + (cancel | dispute) per status. */}
         <div className="mt-5 flex flex-wrap gap-2">
           <Link
@@ -1793,7 +1810,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             }
             // A line of a booked package goes with its package: "See the package" stands above.
             if (cancelStands) {
-              if (isHost) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
+              // While an ask to end it waits, the panel above says how it goes on; the report stays.
+              const endAsked = endRead?.ask?.state === 'open' && cancelStands.way === 'dispute';
+              if (isHost && !endAsked) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
+              if (isHost) return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
               return <p className="text-sm text-ink/70">{cancelRefusalForHelper(cancelStands)}</p>;
             }
             if (offersCancel) {
@@ -1807,8 +1827,10 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 />
               );
             }
-            return null;
+            // An ended booking that was paid keeps its report, however the payment was written down.
+            return hasEnded && isHost ? <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" /> : null;
           })()}
+          {endProps?.read.mayAsk && !inPackage ? <CoupleEndAskDoor {...endProps} /> : null}
         </div>
       </section>
   );
@@ -3079,7 +3101,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
   // step that nobody would ever take. A waiting-on-them line above a door
   // nobody is walking through is a worse lie than the blank.
   const reviewHref = `/dashboard/${eventId}/vendors/${ev.vendor_id}/review`;
-  const coupleCompletionSection = !runsEvent ? null :
+  const coupleCompletionSection = !runsEvent || hasEnded ? null :
     coupleHandshake === 'awaiting_confirm' ? (
       <section
         aria-labelledby="completion-heading"

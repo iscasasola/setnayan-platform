@@ -9,6 +9,7 @@
  * Quote expiry has no scheduler: when the newest quote is sent / viewed and past its Valid until (Manila), the page
  * calls `expire_lapsed_quotes()` once — the database moves it to `expired` and posts the chat line.
  */
+import { asksToBePaid } from '@/lib/payment-so-far';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -169,7 +170,7 @@ export async function readChatPinFacts(
       ? fetchDueFeeBills(supabase, args.userId, args.vendorProfileId).then((bills) =>
           bills === FEE_BILLS_UNREADABLE
             ? null
-            : bills.filter((b) => b.eventId === args.eventId && b.sent !== 'checking').map((b) => ({ orderId: b.orderId, amountPhp: b.amountPhp, dueOn: b.dueOn })),
+            : bills.filter((b) => b.eventId === args.eventId && asksToBePaid(b.sent)).map((b) => ({ orderId: b.orderId, amountPhp: b.amountPhp, dueOn: b.dueOn })),
         )
       : Promise.resolve(null);
 

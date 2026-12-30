@@ -277,6 +277,7 @@ const SHOP_QUESTIONS = ['clients_given_to_me'];
 const FUNCTION_EXCEPTIONS: Record<string, string> = {
   apply_colour_change: 'needs the hosts’ own colour grant for that person',
   ask_hosts_for_more_access: 'asks the hosts for access; it changes nothing',
+  booking_end_decide: 'Setnayan’s admins only; a seat on the event is named to turn away an admin who is a side of it',
   chat_blocker_shown: 'notes that a card was shown to the reader',
   chat_group_open: 'the event’s group chats, open to the hosts and their coordinator',
   chat_group_open_role: 'the event’s group chats, open to the hosts and their coordinator',

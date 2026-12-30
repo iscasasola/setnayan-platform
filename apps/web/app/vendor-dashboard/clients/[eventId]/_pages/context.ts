@@ -67,6 +67,8 @@ export type PickedPageContext = {
   happened?: ReactNode;
   /** What waits for the shop's answer (a booking ask, a date change, a removal), right after it. */
   waitsOnYou?: ReactNode;
+  /** This client's booking ended and there is no other. */
+  bookingEnded?: boolean;
   /** 🧾 Details › Agreed now's plain rows (Venue · Hosts · Coordinator · Supplier · Stage) — `agreedFacts`, part G. */
   agreedFacts?: readonly { label: string; value: string }[];
 };

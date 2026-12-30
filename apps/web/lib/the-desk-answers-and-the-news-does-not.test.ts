@@ -122,6 +122,7 @@ const SAMPLES: Record<WhatsNewCard['kind'], WhatsNewCard> = {
     deltaPhp: -6000,
     askedAt: T0,
   },
+  booking_end: { kind: 'booking_end', id: 'c-be', eventId: 'e1', coupleName: 'Ana & Miguel', eventDate: null, answerUntil: T0, askedAt: T0 },
   lock_request_lapsed: {
     kind: 'lock_request_lapsed',
     id: 'c-lrl',

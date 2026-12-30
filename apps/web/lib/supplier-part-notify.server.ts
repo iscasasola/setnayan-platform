@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
+import { readClientHolders } from '@/lib/shop-notice.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/vendor-funnel';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
@@ -177,11 +178,15 @@ async function notifyByPerson(eventId: string, byVendor: Map<string, PartChange[
   // One notice per PERSON per save: a person who owns two shops on this event gets their moments merged, once.
   const perPerson = new Map<string, PartChange[]>();
   for (const r of rows) {
-    const userId = ownerOf.get(r.marketplace_vendor_id);
-    if (!userId || userId === actorUserId) continue;
-    const list = perPerson.get(userId) ?? [];
-    for (const c of byVendor.get(r.vendor_id) ?? []) if (!list.some((x) => x.blockId === c.blockId)) list.push(c);
-    perPerson.set(userId, list);
+    const owner = ownerOf.get(r.marketplace_vendor_id);
+    if (!owner) continue;
+    // The shop's owner, and whoever holds this client.
+    for (const userId of new Set([owner, ...(await readClientHolders(admin, { vendorProfileId: r.marketplace_vendor_id, eventId }))])) {
+      if (userId === actorUserId) continue;
+      const list = perPerson.get(userId) ?? [];
+      for (const c of byVendor.get(r.vendor_id) ?? []) if (!list.some((x) => x.blockId === c.blockId)) list.push(c);
+      perPerson.set(userId, list);
+    }
   }
   const name = ((eventRes.data ?? null) as { display_name?: string | null } | null)?.display_name?.trim() || 'The host';
   for (const [userId, changes] of perPerson) {

@@ -35,6 +35,8 @@ import { SetnayanShopGiftLines } from './_components/setnayan-shop-gift-lines';
 import { readShopGifts } from '@/lib/setnayan-shop-gift.server';
 import { readPersonalInvitePlanPrices } from '@/lib/personal-invite-prices.server';
 import { manilaToday } from '@/lib/std-views';
+import { readGivenClientsToday, type GivenClientsToday } from '@/lib/given-clients-today.server';
+import { GivenClientsTodayList } from './_components/given-clients-today';
 import { shortDay } from '@/lib/supplier-today';
 
 import { PageMasthead } from '@/app/_components/page-masthead';
@@ -86,7 +88,7 @@ export const metadata = { title: 'Today' };
  * Team › Roles — so nobody lands on a page that only says "ask your owner". The per-role Today (each role's own tasks)
  * is the later Today-scoping PR; this says what is true now. With the role unread, the shipped line.
  */
-function AgentHome({ duty }: { duty: VendorDuty | null }) {
+function AgentHome({ duty, today }: { duty: VendorDuty | null; today: GivenClientsToday | null }) {
   return (
     <div className="mx-auto w-full max-w-6xl tab:max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <PageMasthead
@@ -96,6 +98,11 @@ function AgentHome({ duty }: { duty: VendorDuty | null }) {
           </>
         }
       />
+      {today ? (
+        <div className="mb-4">
+          <GivenClientsTodayList today={today} />
+        </div>
+      ) : null}
       <div className="sn-tile p-5 text-sm text-ink/65" data-agent-home-duty={duty ?? ''}>
         {duty ? (
           <>
@@ -238,7 +245,12 @@ export default async function VendorOverviewPage({
   ]);
   if (vendorRole && !canManageVendor(vendorRole)) {
     const standing = await resolveVendorStanding(supabase, user.id).catch(() => null);
-    return <AgentHome duty={standing?.duty ?? null} />;
+    // Somebody who works their own clients reads what waits on them there; a Helper, Marketing and Event Crew hold none.
+    const today =
+      vendorRole === 'agent' && profile
+        ? await readGivenClientsToday(supabase, { vendorProfileId: profile.vendor_profile_id, services: profile.services ?? [], userId: user.id })
+        : null;
+    return <AgentHome duty={standing?.duty ?? null} today={today} />;
   }
 
   // No profile yet (fresh team-member without an owned shop) — a light landing

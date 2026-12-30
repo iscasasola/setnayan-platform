@@ -22,6 +22,7 @@ import {
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readTagEventLines } from '@/lib/inspiration-tags.server';
 import { emitNotification } from '@/lib/notification-emit';
+import { readClientHolders } from '@/lib/shop-notice.server';
 import { sanitizeRolePalette, type PaletteKey, type RolePalette } from '@/lib/mood-board';
 import { sanitizeReceptionDesign, type ReceptionDesign } from '@/lib/reception-scene';
 import {
@@ -765,19 +766,17 @@ export async function shareMoodBoardWithVendors(
   const eventDisplay =
     (eventRow as { display_name: string | null } | null)?.display_name ?? 'A couple';
 
-  const userIds = Array.from(
-    new Set(
-      (profiles ?? [])
-        .map((p) => (p as { user_id: string | null }).user_id)
-        .filter((id): id is string => Boolean(id)),
-    ),
-  );
+  const shops = ((profiles ?? []) as { vendor_profile_id: string; user_id: string | null }[]).filter((p) => Boolean(p.user_id));
+  const userIds = Array.from(new Set(shops.map((p) => p.user_id as string)));
+  // Each shop's owner, and whoever holds this client there: one notice per person.
+  const holders = await Promise.all(shops.map((p) => readClientHolders(admin, { vendorProfileId: p.vendor_profile_id, eventId })));
+  const toTell = Array.from(new Set([...userIds, ...holders.flat()]));
 
   // Best-effort fan-out — emitNotification fails soft internally, so one vendor's
   // hiccup never blocks the rest. sharedCount reflects vendors we attempted to
   // notify (those with a resolvable account), which drives the couple's toast.
   await Promise.all(
-    userIds.map((vendorUserId) =>
+    toTell.map((vendorUserId) =>
       emitNotification({
         userId: vendorUserId,
         type: 'mood_board_share',

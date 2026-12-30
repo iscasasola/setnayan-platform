@@ -9,7 +9,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { demoBookingRefusal, DEMO_EVENT_BOOKS_DEMO_SHOPS_ONLY } from '@/lib/demo-scope';
-import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { isQuoteAnswer, quoteAnswerNotice, type QuoteAnswer } from '@/lib/quote-answer-notice';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -434,7 +434,8 @@ async function tellSupplierQuoteAnswered(proposalId: string, response: QuoteAnsw
   const who = (eventRes.data as { display_name: string | null } | null)?.display_name?.trim() || 'A couple';
   const threadId = (threadRes.data as { thread_id: string } | null)?.thread_id ?? null;
   const notice = quoteAnswerNotice({ response, who, quoteTitle: row.title ?? '' });
-  await emitNotification({
+  await emitShopNotice({
+    vendorProfileId: row.vendor_profile_id,
     userId: supplierUserId,
     type: response === 'accepted' ? 'quote_accepted' : 'quote_declined',
     title: notice.title,

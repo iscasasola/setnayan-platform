@@ -1,6 +1,7 @@
 import 'server-only';
 import type { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { routes } from '@/lib/routes';
 
 /**
@@ -128,7 +129,8 @@ export async function tellSupplierLockRequestWithdrawn(
   const vendorUserId = (vProfile as { user_id: string | null } | null)?.user_id ?? null;
   if (!vendorUserId) return false;
   const who = (evtRow as { display_name: string } | null)?.display_name ?? 'A couple';
-  await emitNotification({
+  await emitShopNotice({
+    vendorProfileId: args.marketplaceVendorId,
     userId: vendorUserId,
     type: 'lock_request_withdrawn',
     title: `${who} took their booking request back`,

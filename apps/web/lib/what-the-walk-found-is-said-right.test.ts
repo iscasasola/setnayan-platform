@@ -141,6 +141,7 @@ test('a short yes says the price first', () => {
 test('a short yes names the gift it gives, and never hides that it could not be read', () => {
   assert.equal(askGiftLine(basis(2)), 'Your yes also gives the couple 1 × Papic Small, from your stock.');
   assert.match(askGiftLine(basis(0)), /You have no Papic Small left to give/);
+  assert.match(askGiftLine({ ...basis(0), managerBuys: true, buyers: 'Lia' }), /The shop has no Papic Small left to give\. Ask Lia to add one\./);
   assert.match(askGiftLine(basis(null)), /couldn’t be read/, 'an unread stock is not an empty one');
   assert.match(askGiftLine(null), /couldn’t be read/);
   const panel = read('app/vendor-dashboard/clients/[eventId]/_components/booking-ask-panel.tsx');

@@ -424,6 +424,12 @@ export type EmitNotificationArgs = {
    * still counts as unread, so the chat's counts stay true.
    */
   silent?: boolean;
+  /**
+   * The bell row and the phone notice, and no email even when the type has one (owner 10/11 Oct 2026: new notices stay in
+   * the app). For somebody who newly hears a notice its first reader already gets by email. Nothing is written to the
+   * delivery log: nothing was owed.
+   */
+  inAppOnly?: boolean;
   /** Called once the bell row is written — for a sender that must know whether its notice landed (`lib/ghosting.ts`). */
   onRow?: () => void;
 };
@@ -559,7 +565,8 @@ export async function emitNotification(args: EmitNotificationArgs): Promise<void
   // written for the admins is never emailed — the bell row above and the phone notice below carry it; the morning
   // digest is the admin's one email a day. Withheld by ruling, not a failure, so no delivery row is written
   // (a row per admin per notice would flood the very log the console reads).
-  if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args)) {
+  // 🔕 `inAppOnly` is withheld the same way: a new reader of a notice that is already emailed to its first one.
+  if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args) && args.inAppOnly !== true) {
     await sendNoticeEmail({ userId, type, title, body, relatedUrl, eventId, email: args.email });
   }
 

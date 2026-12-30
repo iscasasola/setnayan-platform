@@ -28,6 +28,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { fetchThreadById } from '@/lib/chat';
 import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { chatNegotiationEnabled } from '@/lib/chat-negotiation-flag';
 import { bookVendorAtChatLock } from '@/lib/chat-lock-booking.server';
@@ -209,7 +210,9 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
         .maybeSingle();
       const vendorUserId = (prof as { user_id?: string | null } | null)?.user_id ?? null;
       if (vendorUserId) {
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: thread.vendor_profile_id,
+          eventId: thread.event_id,
           userId: vendorUserId,
           type: 'schedule_suggestion',
           title: `Meeting requested: ${label}`,
@@ -356,7 +359,9 @@ async function notifyChangeCounterparty(
         .maybeSingle();
       const vendorUserId = (vp as { user_id?: string | null } | null)?.user_id ?? null;
       if (vendorUserId) {
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: thread.vendor_profile_id,
+          eventId: thread.event_id,
           userId: vendorUserId,
           type: 'schedule_suggestion',
           title: `Couple ${verb}: ${title.slice(0, 60)}`,
@@ -989,8 +994,10 @@ export async function lockDeal(formData: FormData): Promise<void> {
         const vendorUserId = (vProfile as { user_id: string | null } | null)?.user_id ?? null;
         if (vendorUserId) {
           const who = (evtRow as { display_name: string } | null)?.display_name ?? 'A couple';
-          await emitNotification({
+          await emitShopNotice({
+            vendorProfileId: ctx.thread.vendor_profile_id,
             userId: vendorUserId,
+            holderUrl: routes.vendorDashboard.clients.detail(ctx.thread.event_id),
             type: 'lock_request_received',
             title: `${who} ${agree(who, 'wants', 'want')} to book you`,
             body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking at the price you agreed. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,

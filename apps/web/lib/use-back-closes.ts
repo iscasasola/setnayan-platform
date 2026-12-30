@@ -340,6 +340,8 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
      new layer about a second after it opened. Only the current holder ever steps back through the entry. */
   const id = useRef(`layer-${++nextLayer}`);
   const pushed = useRef(false);
+  /** When this layer last asked for its own step back; null once it is open anew. */
+  const askedAt = useRef<number | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const openRef = useRef(open);
@@ -359,6 +361,7 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
       if (step && 'push' in step) window.history.pushState(step.push, '');
       else if (step) window.history.replaceState(step.replace, '');
       pushed.current = true;
+      askedAt.current = null;
       layerUp(mine);
     };
     const letWaitGo = onceStepLands(takeEntry);
@@ -402,6 +405,10 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
   }, []);
 
   return useCallback(() => {
+    /* A second press before the step back has landed asks for nothing: it would step back once more and close the layer
+       under this one too (a double tap on a question's answer took the sheet with it). */
+    if (askedAt.current !== null && performance.now() - askedAt.current < STEP_LANDS_MS) return;
+    askedAt.current = performance.now();
     if (pushed.current) {
       /* Back through our own entry — `popstate` above then closes the layer. A link press leaving the page only drops
          the mark (no popstate follows), so the layer is closed here instead. */

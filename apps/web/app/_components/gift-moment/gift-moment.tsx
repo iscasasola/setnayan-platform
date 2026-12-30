@@ -41,6 +41,7 @@
  *   ticket      { src, label } — the reward ticket's picture (the award kit's ticket, as a data URI) and its words.
  *               Without one, the box opens on its lit lining and the card says what came.
  *   arrive      the box drops in (after a badge's own full screen).
+ *   onShown     it is on the screen (only then does the host remember it as seen).
  *   onOpened    the person tapped it open (the host remembers it, so it comes back open).
  *   onClaimed   (choiceId) => void — the claim is in ('auto' for an automatic one).
  *   onLater     ✕ / Esc / a tap once the card is up — shuts the moment; an unclaimed gift keeps its waiting line.
@@ -77,6 +78,7 @@ export type GiftMomentProps = {
   stage?: GiftStage;
   ticket?: GiftTicket | null;
   arrive?: boolean;
+  onShown?: () => void;
   onOpened?: () => void;
   onClaimed?: (choiceId: string) => void;
   onLater: () => void;
@@ -130,6 +132,7 @@ export default function GiftMoment({
   stage,
   ticket = null,
   arrive = false,
+  onShown,
   onOpened,
   onClaimed,
   onLater,
@@ -157,9 +160,11 @@ export default function GiftMoment({
 
   useEffect(() => {
     setMounted(true);
+    onShown?.();
     setReduced(prefersReducedMotion());
     const t = timers.current;
     return () => t.forEach((id) => window.clearTimeout(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it is drawn
   }, []);
 
   // `mounted`, not `true`: nothing is drawn on the first render, and the hook looks for its box once per opening. With

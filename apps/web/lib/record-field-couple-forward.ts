@@ -10,24 +10,23 @@
  * (read-only, their own access) exactly as before. Pure — `lib/dashboard-doors-resolve.test.ts` holds
  * that every field door outside the record has a forward here and that each forward names a place that edits it.
  */
-import { detailsItemHref } from '@/lib/maker-details-items';
 import { papicCardHref } from '@/lib/papic-home-href';
 import type { RecordRowKey } from '@/lib/event-details-record';
 
-type Forward = (eventId: string, makerOn: boolean) => string;
+type Forward = (eventId: string) => string;
 
 /**
  * Row → where the couple changes that fact.
- *   · papic-answer — "Photos from guests?" is the Maker's Papic answer (`details-answers-parts.tsx`, the `papic_on`
- *     AnswerPicker, `?tool=details&item=papic`); an event type with no Event Hub has no Maker, so Home's Papic card,
- *     whose head is the same `papic_on` switch (`PapicHeadPicker`).
+ *   · papic-answer — "Photos from guests?" is the Papic card in Memories, whose head IS the `papic_on` switch, live
+ *     (`PapicHeadPicker`, owner 22 Nov 2026). It used to open the Maker's Papic item; the Maker has had no page for
+ *     that item since Studio went (10 Nov 2026), so "Switch on" landed on the Hub's first scene with no switch on it.
  */
 export const COUPLE_RECORD_FIELD_FORWARD: Readonly<Partial<Record<RecordRowKey, Forward>>> = {
-  'papic-answer': (eventId, makerOn) => (makerOn ? detailsItemHref(eventId, 'papic') : papicCardHref(eventId)),
+  'papic-answer': (eventId) => papicCardHref(eventId),
 };
 
 /** Where a couple who opened `/details/field/<row>` belongs, or null (no forward — the sheet holds it). */
-export function coupleRecordFieldForward(eventId: string, row: unknown, makerOn: boolean): string | null {
+export function coupleRecordFieldForward(eventId: string, row: unknown): string | null {
   if (typeof row !== 'string' || !Object.prototype.hasOwnProperty.call(COUPLE_RECORD_FIELD_FORWARD, row)) return null;
-  return COUPLE_RECORD_FIELD_FORWARD[row as RecordRowKey]!(eventId, makerOn);
+  return COUPLE_RECORD_FIELD_FORWARD[row as RecordRowKey]!(eventId);
 }

@@ -296,7 +296,7 @@ function CueCard({
   const { cue } = model;
   const nowLine = cue.now ? myLines.get(cue.now.blockId) : undefined;
   const nextLine = cue.next ? myLines.get(cue.next.blockId) : undefined;
-  const timing = cue.next ? nextTimingLabel(cue.next.minutesAway) : null;
+  const timing = cue.next ? nextTimingLabel(cue.next.minutesAway, cue.next.startAt) : null;
   return (
     <Card icon={Radio} title="On now">
       <p className="text-2xl font-bold leading-snug text-ink">

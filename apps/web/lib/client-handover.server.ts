@@ -11,6 +11,8 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
+import { emitNotification } from '@/lib/notification-emit';
+import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { handledByLine } from '@/lib/handled-by-lines';
 import { memberChatName } from '@/lib/inquiry-routing.server';
 import { handoverWrite, mayAnswerHandOver, mayMoveClient, type HandoverCaller, type HandoverOp } from '@/lib/client-handover';
@@ -83,5 +85,29 @@ export async function answerClientHandling(
     const who = await memberChatName(admin, thread.vendor_profile_id, w.handledBy);
     if (who) await postThreadSystemLine(admin, { eventId: thread.event_id, vendorProfileId: thread.vendor_profile_id, body: handledByLine({ kind: 'moved', who }) });
   }
+  if (w.handledBy && w.handledBy !== thread.handled_by_member_id) {
+    await tellTheNewHolder(admin, { ...thread, holderSeat: w.handledBy, by: userId }).catch((e: unknown) => console.error('[client-handover] new holder not told:', e));
+  }
   return { ok: true };
+}
+
+/** The person who was just given a client hears of it, by who gave it, and lands in the client's chat. In the app only. */
+async function tellTheNewHolder(admin: SupabaseClient, a: { event_id: string; vendor_profile_id: string; thread_id: string; holderSeat: string; by: string }): Promise<void> {
+  const [seat, event, giver] = await Promise.all([
+    admin.from('vendor_team_members').select('user_id').eq('vendor_team_member_id', a.holderSeat).is('deactivated_at', null).maybeSingle(),
+    admin.from('events').select('display_name').eq('event_id', a.event_id).maybeSingle(),
+    admin.from('users').select('display_name').eq('user_id', a.by).maybeSingle(),
+  ]);
+  const to = (seat.data as { user_id: string | null } | null)?.user_id ?? null;
+  if (!to || to === a.by) return;
+  const client = (event.data as { display_name: string | null } | null)?.display_name?.trim() || 'A client';
+  const by = (giver.data as { display_name: string | null } | null)?.display_name?.trim() || 'Your shop';
+  await emitNotification({
+    userId: to,
+    eventId: a.event_id,
+    type: 'chat_message_in_app',
+    title: `${client} is with you now`,
+    body: `${by} gave you this client. You answer them from here.`,
+    relatedUrl: supplierChatHref(a.event_id, a.thread_id),
+  });
 }

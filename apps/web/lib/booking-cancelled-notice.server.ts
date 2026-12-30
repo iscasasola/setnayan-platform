@@ -3,7 +3,7 @@ import { knownEventDay, onEventDate } from '@/lib/event-date-words';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
-import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 
 /**
@@ -42,7 +42,8 @@ export async function tellShopBookingCancelled(
     const opens = knownEventDay(ev?.event_date, ev?.event_date_precision) ? ' and the date is open on your calendar again' : '';
     const what = packageName ? `booking of your ${packageName} package` : 'booking with you';
     const threadId = (thread as { thread_id: string } | null)?.thread_id;
-    await emitNotification({
+    await emitShopNotice({
+      vendorProfileId,
       userId,
       type: 'booking_cancelled',
       title: `${who} cancelled their ${what}`,

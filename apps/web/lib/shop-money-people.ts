@@ -25,7 +25,7 @@ export const whoPaysTheBookingFee = (who: string) => `${start(who)} pays the boo
 export const whoPaysTheFee = (who: string) => `${start(who)} pays this, not you.`;
 
 /** Above a "did it arrive?" answer: the amount when they gave one. True for the owner and for any teammate. */
-export const didItReachTheShop = (amount: string | null) => `Did ${amount ?? 'it'} reach the shop?`;
+export const didItReachTheShop = (pesoText: string | null) => `Did ${pesoText ?? 'it'} reach the shop?`;
 
 /** No way to be paid yet, said to somebody who may not add one. */
 export const askForAWayToBePaid = (who: string) => `Your shop hasn’t added a way to be paid yet, so your clients can’t see where to pay. Ask ${who} to add one.`;

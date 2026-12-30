@@ -16,7 +16,7 @@ DECLARE
   v_guest jsonb;
   r record;
 BEGIN
-  -- 1 · THE THREE SIGN-INS (made through the auth server; the real trigger made each public.users row).
+  -- 1 · THE SIGN-INS (made through the auth server; the real trigger made each public.users row).
   FOR r IN SELECT * FROM jsonb_each(c->'accounts') LOOP
     SELECT id INTO v_id FROM auth.users WHERE lower(email) = lower(r.value->>'email');
     IF v_id IS NULL THEN RAISE EXCEPTION 'whole event seed: the % has no sign-in', r.key; END IF;
@@ -105,7 +105,7 @@ BEGIN
   SELECT v_event, 'Whole event surprise', 'custom', e.event_date::timestamp AT TIME ZONE 'UTC', true, false, 4
     FROM public.events e WHERE e.event_id = v_event;
 
-  -- 4 · THE TWO SHOPS: published, verified, one live card, a schedule, a way to be paid, gifts in stock (every booking
+  -- 4 · THE SHOPS: published, verified, one live card, a schedule, a way to be paid, gifts in stock (every booking
   -- needs one: Agree refuses without).
   FOR r IN SELECT * FROM jsonb_each(c->'shops') LOOP
     v_shop := (r.value->>'id')::uuid;
@@ -130,6 +130,13 @@ BEGIN
     INSERT INTO public.shop_gift_stock_entries (vendor_profile_id, gift_kind, delta, kind, pack_code, packs)
     SELECT v_shop, 'papic', p.points * 5, 'bought', p.service_code, 5 FROM public.shop_gift_smallest_papic_pack() p;
   END LOOP;
+
+  -- 4b · THE CATERER'S PACKAGE: one price, two lines.
+  INSERT INTO public.vendor_packages (package_id, vendor_profile_id, package_name, primary_canonical_service, is_active, total_price_centavos)
+  VALUES ((c->'package'->>'id')::uuid, (c->'shops'->'caterer'->>'id')::uuid, c->'package'->>'name', 'catering', true, (c->'package'->>'pricePhp')::bigint * 100);
+  INSERT INTO public.vendor_package_items (package_id, canonical_service, service_description, replacement_value_centavos, display_order, is_default_included)
+  SELECT (c->'package'->>'id')::uuid, 'catering', l.words, 100000, l.n, true
+    FROM jsonb_array_elements_text(c->'package'->'lines') WITH ORDINALITY AS l(words, n);
 
   -- 5 · THE COORDINATOR, booked and seated before the walk begins (the seat a booked coordinator holds).
   INSERT INTO public.event_vendors (event_id, category, vendor_name, status, total_cost_php, marketplace_vendor_id, service_id)

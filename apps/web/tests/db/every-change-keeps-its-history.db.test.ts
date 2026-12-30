@@ -262,8 +262,8 @@ test("a moved chapter's chat line says the clock on the venue's wall, and the da
   const chapter = async (label: string, at: string, tba = false) =>
     (
       await db.query<{ block_id: string }>(
-        `INSERT INTO public.event_schedule_blocks (event_id, label, start_at, time_tba, responsible_vendor_ids)
-         VALUES ($1, $2, $3::timestamptz, $4, ARRAY[$5]::uuid[]) RETURNING block_id`,
+        `INSERT INTO public.event_schedule_blocks (event_id, label, start_at, time_tba, is_public, responsible_vendor_ids)
+         VALUES ($1, $2, $3::timestamptz, $4, NOT $4, ARRAY[$5]::uuid[]) RETURNING block_id`,
         [w.eventId, label, at, tba, booking],
       )
     ).rows[0]!.block_id;

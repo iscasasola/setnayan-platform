@@ -249,3 +249,85 @@ test('button · the guest offer locks while pressed and names the step', () => {
   assert.match(body, /disabled=\{pending\}/);
   assert.match(body, /Opening payment…/);
 });
+
+// ── 4 · a shop's own orders ─────────────────────────────────────────────────
+
+const SHOP_KEY: OrderTwinKey = { vendorProfileId: 'shop-1', userId: 'u-1', serviceKey: 'seat', amountPhp: 499, description: 'Extra Team Seat (28-day)' };
+const EMPTY_LINE = { payment_id: 'p', status: 'pending', reference_number: null, screenshot_url: null };
+const shopRow = (over: Partial<TwinRow> = {}) => row({ description: SHOP_KEY.description, requested_total_php: 499, payments: [EMPTY_LINE], ...over });
+
+test('a shop’s unpaid bill is reused with its empty payment line, never once a receipt, a reference or a code is on it', () => {
+  assert.equal(firstOpenTwin([shopRow()], SHOP_KEY, NOW)?.order_id, 'o-1');
+  assert.equal(firstOpenTwin([shopRow({ payments: [] })], SHOP_KEY, NOW)?.order_id, 'o-1');
+  const no: Partial<TwinRow>[] = [
+    { payments: [{ ...EMPTY_LINE, screenshot_url: 'r2://proof' }] },
+    { payments: [{ ...EMPTY_LINE, reference_number: '123' }] },
+    { payments: [{ ...EMPTY_LINE, status: 'matched' }] },
+    { payments: [EMPTY_LINE, EMPTY_LINE] },
+    { voucher_code_applied: 'SAVE' },
+    { requested_total_php: 500 },
+    { description: 'Another thing' },
+    { status: 'paid' },
+  ];
+  for (const over of no) assert.equal(firstOpenTwin([shopRow(over)], SHOP_KEY, NOW), null, JSON.stringify(over));
+});
+
+test('a shop’s twin is looked for on that shop and that buyer only', async () => {
+  const { client, calls } = standIn([shopRow()]);
+  assert.equal(await openTwinReference(client, SHOP_KEY, NOW), 'SNAAAA1111');
+  const f = JSON.stringify(calls[0]!.filters);
+  assert.ok(f.includes('"vendor_profile_id","shop-1"') && f.includes('"user_id","u-1"') && !f.includes('event_id'), f);
+});
+
+test('two shop orders made at the same moment: one bill stays open, and both presses land on it', async () => {
+  const rows: TwinRow[] = [];
+  const db = {
+    from: () => {
+      let change: Partial<TwinRow> | null = null;
+      let id = '';
+      const q: Record<string, unknown> = {};
+      for (const m of ['select', 'gte', 'order', 'limit']) q[m] = () => q;
+      q.eq = (c: string, v: string) => ((id = c === 'order_id' ? v : id), q);
+      q.update = (c: Partial<TwinRow>) => ((change = c), q);
+      q.then = (ok: (r: unknown) => unknown) =>
+        Promise.resolve().then(() => {
+          if (!change) return ok({ data: rows.filter((r) => r.status === 'submitted').map((r) => ({ ...r })), error: null });
+          const hit = rows.filter((r) => r.order_id === id && r.status === 'submitted');
+          hit.forEach((r) => Object.assign(r, change));
+          return ok({ data: hit.map((r) => ({ order_id: r.order_id })), error: null });
+        });
+      return q;
+    },
+  } as never;
+  const press = async (n: number) => {
+    const reuse = await openTwinReference(db, SHOP_KEY, NOW);
+    if (reuse) return reuse;
+    rows.push(shopRow({ order_id: `o-${n}`, reference_code: `SN${n}`, created_at: at(1000 - n), payments: [] }));
+    await Promise.resolve();
+    const kept = await keepFirstTwin(db, db, SHOP_KEY, { orderId: `o-${n}`, referenceCode: `SN${n}` }, NOW);
+    return kept.keptMine ? `SN${n}` : kept.reference;
+  };
+  assert.deepEqual(await Promise.all([press(1), press(2)]), ['SN1', 'SN1']);
+  assert.deepEqual(rows.map((r) => r.status), ['submitted', 'cancelled']);
+});
+
+test('every shop purchase that writes its order here looks for the unpaid bill first, and settles twins before the payment line', () => {
+  const doors: [string, string][] = [
+    ['app/vendor-dashboard/team/actions.ts', 'export async function buyExtraSeat'],
+    ['app/vendor-dashboard/branches/actions.ts', 'async function startBranchPayment'],
+    ['app/vendor-dashboard/subscription/ultra-addon-actions.ts', 'export async function buyUltraAddOn'],
+    ['app/vendor-dashboard/subscription/ai-addon-actions.ts', 'export async function activateVendorAiAddon'],
+    ['app/vendor-dashboard/subscription/booth-addon-actions.ts', 'export async function activateVendor3dBooth'],
+    ['app/vendor-dashboard/on-the-day/live/[eventId]/papic/portfolio-pack-actions.ts', 'export async function buyVendorPapicPortfolioPack'],
+    ['app/vendor-dashboard/on-the-day/live/[eventId]/papic/portfolio-pack-actions.ts', 'async function mintShopGiftCart'],
+  ];
+  for (const [file, name] of doors) {
+    const src = read(file);
+    const body = src.slice(src.indexOf(name));
+    const look = body.indexOf('openTwinReference(');
+    const mint = body.indexOf('orderRowFor(', look);
+    const settle = body.indexOf('keepFirstTwin(', mint);
+    const line = body.indexOf('paymentRowFor(', settle);
+    assert.ok(look > 0 && mint > look && settle > mint && line > settle, `${name}: ${[look, mint, settle, line]}`);
+  }
+});

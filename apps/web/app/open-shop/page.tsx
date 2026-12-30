@@ -51,7 +51,12 @@ import { readInviter } from '@/lib/supplier-invite.server';
  * checklist + Get-verified journey (owner 2026-07-05).
  */
 
-export const metadata = { title: 'Open your shop' };
+export const metadata = {
+  title: 'Open your shop',
+  description: 'Open your shop on Setnayan for free: your name, what you do and where you are. Two short steps.',
+  // One address for the wizard, whatever `?plan=`, `?step=` or `?claim=` it was opened with.
+  alternates: { canonical: '/open-shop' },
+};
 
 export default async function OpenShopPage({
   searchParams,

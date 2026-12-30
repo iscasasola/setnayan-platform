@@ -1023,9 +1023,15 @@ test('one whole event, both sides', async ({ browser }) => {
     check('they are asked to agree to ₱60,000');
     await awake(caterer);
     await yes.click();
+    // A billed shop's yes lands on the fee's payment page (owner, 9 Dec 2026), with a way to pay later.
+    await caterer.waitForURL(/\/pay\//, LONG);
+    await expect(caterer.locator('[data-pay-yes-landed]:visible').first()).toContainText('You took the booking', LONG);
+    await expect(caterer.getByText(/₱3,000/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the yes opens the payment page: "You took the booking", ₱3,000');
+    await caterer.getByRole('link', { name: 'Pay later' }).filter({ visible: true }).first().click();
     await caterer.waitForURL((u) => u.searchParams.has('lock_agree'), LONG);
     expect(new URL(caterer.url()).searchParams.get('lock_agree')).toBe('ok');
-    check('agreed');
+    check('"Pay later" goes back to the client, agreed');
   });
   let feeBill = '';
   await walk.step(PACK, 'Their yes made a booking fee, and its page says how to pay', () => caterer, async (check) => {

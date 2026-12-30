@@ -96,7 +96,7 @@ const STUBS: Record<string, unknown> = {
     isInternalUser: async () => true,
     createMayaCheckout: async () => ({ ok: true, checkoutId: `m${++tick}`, environment: 'production', redirectUrl: 'https://maya.sample.test' }),
     recordMayaCheckout: async (r: { checkoutId: string; orderId: string; userId: string }) => {
-      await client().from('maya_checkouts').insert!({ checkout_id: r.checkoutId, order_id: r.orderId, user_id: r.userId, status: 'created' } as never);
+      (db.maya_checkouts ??= []).push({ checkout_id: r.checkoutId, order_id: r.orderId, user_id: r.userId, status: 'created' });
       return true;
     },
     dropMayaCheckout: async (id: string) => void (db.maya_checkouts = (db.maya_checkouts ?? []).filter((r) => r.checkout_id !== id)),

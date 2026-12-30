@@ -24,6 +24,7 @@ export type PlanPaymentRow = {
   created_at?: string | null;
   /** What went back of it (`lib/refunds-taken-off.ts`). Never handed in where a plan is re-split. */
   given_back_php?: number;
+  before_refund?: PaymentSeqState['before_refund'];
 };
 
 export function planPaymentOf(p: PlanPaymentRow, depositDeclinedAt: string | null | undefined): PaymentSeqState {
@@ -34,6 +35,7 @@ export function planPaymentOf(p: PlanPaymentRow, depositDeclinedAt: string | nul
     amount_php: Number(p.amount_php) || 0,
     vendor_confirmed: confirmed,
     ...(p.given_back_php ? { given_back_php: p.given_back_php } : {}),
+    ...(p.before_refund ? { before_refund: p.before_refund } : {}),
     ...(p.created_at ? { logged_at: p.created_at } : {}),
     refused: p.payment_refused_at != null || (p.is_deposit_record === true && !confirmed && depositDeclinedAt != null),
   };

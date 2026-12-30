@@ -50,7 +50,7 @@
  */
 import { PLAN_PAYMENT_COLUMNS } from '@/lib/plan-payments';
 import { readRegisteredAfter } from './registered-after';
-import { keptPhp } from './refunds-taken-off';
+import { keptPhp, reopenedByRefund } from './refunds-taken-off';
 import { refundsTakenOff } from './refunds-taken-off-read';
 import { blockClosesDay, manilaDayOf, NOT_AVAILABLE_COLUMNS, notAvailableFieldsOf, type DayPart, type RepeatRule } from '@/lib/not-available';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -624,11 +624,13 @@ export async function buildPlanningSnapshot(
     const ev = (r as { event_vendors?: { vendor_name?: string } | { vendor_name?: string }[] })
       .event_vendors;
     const vendorName = Array.isArray(ev) ? ev[0]?.vendor_name : ev?.vendor_name;
+    const lineItemId = (r as { line_item_id?: string | null }).line_item_id ?? null;
     return {
       vendorName: vendorName ?? 'a supplier',
       amountPhp: Number((r as { amount_php: number }).amount_php) || 0,
-      dueDate: (r as { due_date: string | null }).due_date,
-      lineItemId: (r as { line_item_id?: string | null }).line_item_id ?? null,
+      // 💸 Paid, and open again because the shop gave the money back: no day, so no reminder.
+      dueDate: reopenedByRefund(Number(r.amount_php) || 0, (payments ?? []).filter((p) => p.line_item_id === lineItemId)) ? null : (r as { due_date: string | null }).due_date,
+      lineItemId,
     };
   });
   let totalPaymentsPhp = 0;

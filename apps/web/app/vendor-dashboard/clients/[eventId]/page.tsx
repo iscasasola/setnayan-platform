@@ -3187,7 +3187,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     eventDate: saidDay,
     isBooked,
     quoteWaiting: proposalRowsError || !money ? null : isQuoted && !isAccepted && !lockRequest,
-    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}) } : null,
+    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}), ...(nextDueRollup.toAgree ? { toAgree: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
     handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });

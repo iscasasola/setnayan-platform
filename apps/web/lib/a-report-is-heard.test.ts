@@ -1,6 +1,6 @@
 /**
  * 🚩 A PROBLEM THE HOSTS REPORT IS HEARD BY THE SHOP. The owner, every live Shop Manager and whoever holds the client are told
- * once each, in the app only, and it is a line on their Today until it is settled or they press "Got it". What the hosts
+ * once each (the owner by email too), and it is a line on their Today until it is settled or they press "Got it". What the hosts
  * wrote stays between them and Setnayan, and the form says so before they send it. It is with
  * Setnayan at once, and a report nobody settled is moved up after 7 days; the clock never settles one.
  */
@@ -55,7 +55,7 @@ function db(handler: string | null) {
   return { from: answer, rpc: async () => ({ data: ['owner', 'manager', 'both', 'holder'], error: null }) };
 }
 
-test('the owner, the Shop Managers and the holder are told once each, in the app only, without what was written', async () => {
+test('the owner, the Shop Managers and the holder are told once each, only the owner by email too, without what was written', async () => {
   const sent: Array<Record<string, unknown>> = [];
   let handler: string | null = 'm3';
   const need = createRequire(import.meta.url);
@@ -71,7 +71,10 @@ test('the owner, the Shop Managers and the holder are told once each, in the app
     const { tellShopOfReport } = need('./shop-notice.server') as typeof import('./shop-notice.server');
     await tellShopOfReport({ vendorProfileId: 'shop1', eventId: 'e1', about: 'Supplier cancellation', except: 'host' });
     assert.deepEqual(sent.map((n) => n.userId).sort(), ['both', 'holder', 'manager', 'owner'], 'somebody was missed, told twice, or told without a reason');
-    assert.ok(sent.every((n) => n.inAppOnly === true && n.type === 'dispute_filed'), 'a report was emailed');
+    assert.ok(sent.every((n) => n.type === 'dispute_filed'));
+    const inAppOnly = (id: string) => sent.find((n) => n.userId === id)!.inAppOnly === true;
+    assert.equal(inAppOnly('owner'), false, 'the owner lost the email about a report');
+    assert.deepEqual(['manager', 'both', 'holder'].filter((id) => !inAppOnly(id)), [], 'a report was emailed to somebody new');
     assert.equal(sent[0]!.title, 'Bea & Sam reported a problem');
     assert.match(String(sent[0]!.body), /^Supplier cancellation\. They sent it to Setnayan/);
     // With a Shop Manager on the client, no Account Manager hears of it; somebody who sent it themselves is not told.
@@ -79,6 +82,7 @@ test('the owner, the Shop Managers and the holder are told once each, in the app
     handler = 'm2';
     await tellShopOfReport({ vendorProfileId: 'shop1', eventId: 'e1', about: null, except: 'owner' });
     assert.deepEqual(sent.map((n) => n.userId).sort(), ['both', 'manager']);
+    assert.ok(sent.every((n) => n.inAppOnly === true));
     assert.match(String(sent[0]!.body), /^They sent it to Setnayan/);
   } finally {
     Mod._load = load;

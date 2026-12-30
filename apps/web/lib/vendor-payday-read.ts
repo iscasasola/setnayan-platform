@@ -27,8 +27,8 @@ import { agreedTotalNow, CHANGE_LINES_EMBED, type ChangeLineRow } from '@/lib/ag
 import { givenBackPhp } from '@/lib/refunds-taken-off';
 import { refundsTakenOff } from '@/lib/refunds-taken-off-read';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
-import { readAsks, withAsks, type OpenAsk } from '@/lib/asked-estimates';
-import { settleInstallments, type PaymentSeqState, type StepperInstallment } from '@/lib/vendor-service-payment-schedules';
+import { bookingsToReadAsksOf, readAsks, withAsks, type OpenAsk } from '@/lib/asked-estimates';
+import { reopenedInstallments, settleInstallments, type PaymentSeqState, type StepperInstallment } from '@/lib/vendor-service-payment-schedules';
 
 export type PaydayRead = {
   rows: PaydayInstallmentRow[];
@@ -102,7 +102,9 @@ export function paydayRowsSettled(
     if (!ledger.planned.has(id)) return withRefunds(mine, givenBackPhp(paid.get(id) ?? []), ledger.totals?.get(id));
     const money = (paid.get(id) ?? []).map((p) => planPaymentOf(p, ledger.declinedAt.get(id)));
     const settled = settleInstallments(mine, money);
-    const guesses = ledger.estimated?.has(id) ? askedRows(mine, settled, ledger.asks?.get(id) ?? [], money) : null;
+    const reopened = reopenedInstallments(mine, money, settled);
+    const guessed = ledger.estimated?.has(id) ?? false;
+    const guesses = guessed || reopened.size > 0 ? askedRows(mine, settled, ledger.asks?.get(id) ?? [], money, reopened, guessed) : null;
     return mine.flatMap((r): PaydayInstallmentRow[] => {
       const s = settled.get(r.seq)!;
       const total = Number(r.amount_php) || 0;
@@ -136,18 +138,25 @@ function withRefunds(rows: readonly PaydayInstallmentRow[], backPhp: number, tot
   return out.sort((a, b) => a.seq - b.seq);
 }
 
-/** On an estimated plan, what each unpaid row says: an estimate still, or the day the shop has asked for it. */
+/** What each unpaid row says: an estimate still, open again because the money went back (no day), or the day the shop has asked for it. */
 function askedRows(
   rows: readonly PaydayInstallmentRow[],
   settled: ReturnType<typeof settleInstallments>,
   asks: readonly OpenAsk[],
   money: readonly PaymentSeqState[],
+  reopened: ReadonlyMap<number, string>,
+  guessed: boolean,
 ): Map<number, Partial<PaydayInstallmentRow>> {
   const steps = rows.map((r) => {
     const s = settled.get(r.seq)!;
-    return { ...r, amount_php: Number(r.amount_php) || 0, state: s.state, received_php: s.receivedPhp, pending_php: s.pendingPhp, estimated: true } as unknown as StepperInstallment;
+    return { ...r, amount_php: Number(r.amount_php) || 0, state: s.state, received_php: s.receivedPhp, pending_php: s.pendingPhp, estimated: guessed, to_agree_since: reopened.get(r.seq) } as unknown as StepperInstallment;
   });
-  return new Map(withAsks(steps, asks, money).map((s) => [s.seq, s.asked ? { label: s.label, due_date: s.due_date } : { estimated: true as const }]));
+  return new Map(
+    withAsks(steps, asks, money).map((s) => [
+      s.seq,
+      s.asked ? { label: s.label, due_date: s.due_date } : { ...(s.estimated ? { estimated: true as const } : {}), ...(s.to_agree_since ? { due_date: null, to_agree: true as const } : {}) },
+    ]),
+  );
 }
 
 const BALANCE_SEQ = 9999;
@@ -215,6 +224,8 @@ async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentR
   if (failed) return { rows, error: failed.message, complete: false };
   const kept = await refundsTakenOff(payments.rows, ledger);
   if (kept === null) return { rows, error: 'what was given back could not be read', complete: false };
+  const declinedAt = new Map(bookings.rows.map((b) => [b.vendor_id, b.deposit_declined_at]));
+  const mainLines = mainLinesOf(bookings.rows);
   return {
     rows: paydayRowsSettled(rows, {
       planned: new Set(plans.rows.filter((p) => Array.isArray(p.instances_json) && p.instances_json.length > 0).map((p) => p.event_vendor_id)),
@@ -225,9 +236,9 @@ async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentR
           return total === null ? [] : [[b.vendor_id, total] as const];
         }),
       ),
-      declinedAt: new Map(bookings.rows.map((b) => [b.vendor_id, b.deposit_declined_at])),
-      mainLines: mainLinesOf(bookings.rows),
-      asks: await readAsks(ledger, plans.rows.filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id)),
+      declinedAt,
+      mainLines,
+      asks: await readAsks(ledger, bookingsToReadAsksOf(plans.rows.filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id), countedOnMainLine(kept, mainLines, declinedAt))),
       estimated: new Set(plans.rows.filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id)),
     }),
     error: null,

@@ -405,7 +405,15 @@ export type StepperInstallment = PlanInstance & {
   estimated?: boolean;
   /** Was an estimate until the shop asked for it (`lib/asked-estimates.ts`): a real payment, due on the day asked for. */
   asked?: true;
+  /**
+   * It was paid and is open again only because the shop gave the money back: when that was. Its old day is gone, it is
+   * neither due nor late, and it reads "To agree" until the shop asks for it (`lib/asked-estimates.ts`).
+   */
+  to_agree_since?: string;
 };
+
+/** The words of a payment that is open again because the money went back: on both sides, in place of a day. */
+export const TO_AGREE = 'To agree';
 
 /** The steps of a plan nobody agreed to say so, each of them; any other plan's steps are handed back as they are. */
 export function markEstimated(steps: StepperInstallment[], isDefaultSeeded: boolean | null | undefined): StepperInstallment[] {
@@ -455,6 +463,8 @@ export type PaymentSeqState = {
   logged_at?: string;
   /** What the shop gave back of it (`lib/refunds-taken-off.ts`): it pays down only the rest. */
   given_back_php?: number;
+  /** What the shop held of it before a refund (`lib/refunds-taken-off.ts`). On a booking with a refund every payment has it. */
+  before_refund?: { php: number; at: string };
 };
 
 const planCentavos = (php: number | string | null | undefined): number | null => {
@@ -545,17 +555,39 @@ export function settleInstallments<T extends Pick<PlanInstance, 'seq' | 'label' 
   return out;
 }
 
+/**
+ * The payments of the plan that are open again only because money went back, each with when it did: the fold covered them
+ * just before the refund and does not today. One that was never paid is not among them and keeps its own day.
+ */
+export function reopenedInstallments<T extends Pick<PlanInstance, 'seq' | 'label' | 'due_date' | 'amount_php'>>(
+  instances: readonly T[],
+  payments: readonly PaymentSeqState[],
+  settled = settleInstallments(instances, payments),
+): Map<number, string> {
+  const at = payments.find((p) => p.before_refund)?.before_refund?.at;
+  if (!at) return new Map();
+  const then = settleInstallments(
+    instances,
+    payments.filter((p) => p.vendor_confirmed).map((p) => (p.before_refund ? { ...p, amount_php: p.before_refund.php, given_back_php: 0 } : p)),
+  );
+  return new Map(instances.filter((i) => then.get(i.seq)!.state === 'paid' && settled.get(i.seq)!.state === 'due').map((i) => [i.seq, at]));
+}
+
 /** Fold a plan + its payments into per-installment states (`settleInstallments`), in seq order. Pure + total. */
 export function computeStepper(
   instances: PlanInstance[],
   payments: PaymentSeqState[],
 ): StepperInstallment[] {
   const settled = settleInstallments(instances, payments);
+  const reopened = reopenedInstallments(instances, payments, settled);
   return [...instances]
     .sort((a, b) => a.seq - b.seq)
     .map((inst): StepperInstallment => {
       const s = settled.get(inst.seq)!;
-      return { ...inst, state: s.state, received_php: s.receivedPhp, pending_php: s.pendingPhp };
+      const since = reopened.get(inst.seq);
+      // Its day went with the money: no date, and no rule that would make one again.
+      const noDay = since ? { due_date: null, due_anchor: undefined, authored: undefined, to_agree_since: since } : {};
+      return { ...inst, state: s.state, received_php: s.receivedPhp, pending_php: s.pendingPhp, ...noDay } as StepperInstallment;
     });
 }
 
@@ -608,7 +640,7 @@ export type PlanRollup = {
   /** Whole-number percent received (0–100); 0 when total is 0. */
   percentReceived: number;
   /** Earliest not-yet-paid installment (due or pending), or null if all paid. */
-  next: { label: string; amountPhp: number; dueDate: string | null; estimated?: true } | null;
+  next: { label: string; amountPhp: number; dueDate: string | null; estimated?: true; toAgree?: true } | null;
 };
 
 /**
@@ -672,7 +704,7 @@ export function computePlanRollup(steps: StepperInstallment[]): PlanRollup {
   const open = orderPlanSteps(steps).filter((s) => s.state !== 'paid');
   const n = open[0];
   const next = n
-    ? { label: n.label, amountPhp: stepOpenPhp(n), dueDate: n.due_date ?? null, ...(n.estimated ? { estimated: true as const } : {}) }
+    ? { label: n.label, amountPhp: stepOpenPhp(n), dueDate: n.due_date ?? null, ...(n.estimated ? { estimated: true as const } : {}), ...(n.to_agree_since ? { toAgree: true as const } : {}) }
     : null;
 
   return { total, received, pending, percentReceived, next };

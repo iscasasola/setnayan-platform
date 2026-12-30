@@ -140,6 +140,8 @@ test('whoever adds payments up takes the refunds off', () => {
   const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
   for (const f of [
     'lib/budget.ts', 'lib/budget-truth.ts', 'lib/booked-plans.server.ts', 'lib/booked-money-step.server.ts', 'lib/package-line-payments.ts',
-    'lib/vendor-service-payment-schedules.server.ts', 'lib/vendor-payday-read.ts', 'lib/preparation.ts', 'lib/setnayan-ai-snapshot.ts',
+    'lib/vendor-service-payment-schedules.server.ts', 'lib/vendor-payday-read.ts', 'lib/preparation.ts', 'lib/setnayan-ai-snapshot.ts', 'lib/upcoming-items.ts',
   ]) assert.match(read(f), /await refundsTakenOff\(/, f);
+  // Whoever says when a line of the couple's own ledger is due asks whether it is open again only because of a refund.
+  for (const f of ['lib/budget.ts', 'lib/preparation.ts', 'lib/setnayan-ai-snapshot.ts', 'lib/upcoming-items.ts']) assert.match(read(f), /reopenedByRefund\(/, f);
 });

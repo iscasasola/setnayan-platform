@@ -2,7 +2,7 @@ import { withFirstPaymentAnswer } from './first-payment-answer';
 import { readRegisteredAfter } from './registered-after';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { paidOnBookingCentavos } from './paid-to-vendor';
-import { givenBackPhp, keptPhp } from './refunds-taken-off';
+import { givenBackPhp, keptPhp, reopenedByRefund, type BeforeRefund } from './refunds-taken-off';
 import { refundsTakenOff } from './refunds-taken-off-read';
 import { countedOnMainLine, mainLinesOf, type CountedPayment, type PackageLineFacts } from './package-money';
 import { readLinePayments } from './package-line-payments';
@@ -67,6 +67,7 @@ export type PaymentRow = {
   is_deposit_record?: boolean | null;
   /** What the shop gave back of it (`lib/refunds-taken-off.ts`). The row keeps the amount that was logged. */
   given_back_php?: number;
+  before_refund?: BeforeRefund;
 };
 
 /** What was paid on one booking. A payment on a line of a booked package counts on its main line (`lib/package-money.ts`). */
@@ -240,6 +241,10 @@ export type BudgetSnapshot = {
   };
 };
 
+/** Paid, and open again because the shop gave the money back: it has no day to be called due on. */
+const openAgain = (li: Pick<LineItemRow, 'line_item_id' | 'amount_php'>, payments: readonly PaymentRow[]) =>
+  reopenedByRefund(Number(li.amount_php), payments.filter((p) => p.line_item_id === li.line_item_id && !p.payment_refused_at)) !== null;
+
 /**
  * A single still-owed milestone with a due date — one row in the budget
  * page's live "next coming payments" list. `remainingPhp` is the unpaid
@@ -312,7 +317,7 @@ export function buildBudgetLiveSummary(
         .filter((p) => p.line_item_id === li.line_item_id && !p.payment_refused_at)
         .reduce((acc, p) => acc + keptPhp(p), 0);
       const remainingForLine = amount - paidForLine;
-      if (remainingForLine <= 0) continue;
+      if (remainingForLine <= 0 || openAgain(li, s.payments)) continue;
       upcoming.push({
         key: li.line_item_id,
         vendorId: s.vendor.vendor_id,
@@ -930,7 +935,7 @@ export async function fetchBudgetSnapshot(
   for (const s of summaries) {
     if (s.notTracked || s.noAgreedTotal) continue; // nothing is owed on it
     for (const li of s.lineItems) {
-      if (!li.due_date) continue;
+      if (!li.due_date || openAgain(li, s.payments)) continue;
       const d = new Date(`${li.due_date}T00:00:00`);
       if (d >= now && d <= horizon) {
         upcomingDueAmount += Number(li.amount_php);
@@ -1006,7 +1011,7 @@ export function renderBudgetIcs(args: {
         .filter((p) => p.line_item_id === li.line_item_id && !p.payment_refused_at)
         .reduce((acc, p) => acc + keptPhp(p), 0);
       const isFullyPaid = paidForLine >= Number(li.amount_php) && Number(li.amount_php) > 0;
-      if (isFullyPaid) continue;
+      if (isFullyPaid || openAgain(li, summary.payments)) continue;
 
       const summaryText = `Payment due: ${summary.vendor.vendor_name} — ${li.label}`;
       const description =

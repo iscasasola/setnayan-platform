@@ -80,7 +80,7 @@ export async function emitShopNotice(args: ShopNoticeArgs): Promise<void> {
 
 /**
  * A PROBLEM THE HOSTS REPORTED TO SETNAYAN about one booking: the owner, every live Shop Manager and whoever holds the client
- * are told, in the app only, once each. What it is about is said; what the hosts wrote never is (they read that on the form).
+ * are told, once each. The owner's copy is emailed as it always was; everybody else's stays in the app. What it is about is said; what the hosts wrote never is (they read that on the form).
  */
 export async function tellShopOfReport(args: { vendorProfileId: string; eventId: string; about: string | null; except?: string | null }): Promise<void> {
   const admin = createAdminClient();
@@ -103,7 +103,7 @@ export async function tellShopOfReport(args: { vendorProfileId: string; eventId:
       title: `${eventName} reported a problem`,
       body: `${args.about ? `${args.about}. ` : ''}They sent it to Setnayan, who looks at it and writes to you if anything is needed. You can talk to them in your chat.`,
       relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
-      inAppOnly: true,
+      ...(userId === owner ? {} : { inAppOnly: true }),
     });
   }
 }

@@ -33,7 +33,7 @@ import {
 import { StayConfirmForm, StayForm } from '@/app/_components/stay-form';
 import { AgentServiceAssignment } from './who-works-what-services';
 import { keyOfBranchId, whoWorksWhatLine, type BranchScope, type ScopedService } from '@/lib/branch-copy';
-import { INVITE_SENT_WORDS, type ShopInvite } from '@/lib/team-invites';
+import { inviteSentWords, type ShopInvite } from '@/lib/team-invites';
 import { monthDay } from '@/lib/format-date';
 import { manilaDayKey } from '@/lib/manila-clock';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
@@ -186,7 +186,7 @@ export function HelpersView({
         ) : null}
         {search.invited ? (
           <ShopNotice tone="success" role="status">
-            {INVITE_SENT_WORDS}
+            {inviteSentWords(search.invited)}
           </ShopNotice>
         ) : null}
         {search.motion ? (

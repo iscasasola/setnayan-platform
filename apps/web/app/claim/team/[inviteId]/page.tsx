@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Home } from 'lucide-react';
 import { getCurrentUser } from '@/lib/auth';
+import { DisplayNameField } from '@/app/signup/you/_components/display-name-field';
+import { createClient } from '@/lib/supabase/server';
 import { DoorActions, DoorNotice, DoorShell } from '@/app/_components/door/door-shell';
 import { LinkNotActive } from '@/app/_components/door/link-not-active';
 import { StayForm } from '@/app/_components/stay-form';
@@ -23,6 +25,11 @@ import { inviteVendorTeamMember } from '@/app/vendor-dashboard/team/actions';
 export const metadata: Metadata = { title: 'Team invite', robots: { index: false, follow: false } };
 
 type Props = { params: Promise<{ inviteId: string }>; searchParams: Promise<{ said?: string }> };
+
+async function hasNoName(userId: string): Promise<boolean> {
+  const { data, error } = await (await createClient()).from('users').select('display_name').eq('user_id', userId).maybeSingle();
+  return !error && !!data && !(data.display_name as string | null)?.trim();
+}
 
 export default async function TeamInvitePage({ params, searchParams }: Props) {
   const [{ inviteId }, { said }] = await Promise.all([params, searchParams]);
@@ -75,6 +82,8 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
   }
 
   const masked = maskedEmail(invite.email);
+  // Somebody without a name would stand on the team, and before the clients, as an email address. A failed read asks nothing.
+  const nameless = mine && user ? await hasNoName(user.id) : false;
   const facts: Array<[string, string]> = [
     ['For', masked],
     ['Shop', invite.shopName],
@@ -124,6 +133,11 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
                   <input type="hidden" name="invite_id" value={invite.id} />
                   <input type="hidden" name="seen_duty" value={invite.duty} />
                   <input type="hidden" name="seen_branch" value={invite.branchId ?? ''} />
+                  {step === 'yes' && nameless ? (
+                    <div className="mb-3" data-team-invite-name="">
+                      <DisplayNameField initial="" />
+                    </div>
+                  ) : null}
                   <SubmitButton className={actionButtonClass(step === 'yes' ? 'brand' : 'neutral', { main: step === 'yes', extra: '!h-11 w-full' })} pendingLabel={step === 'yes' ? 'Joining…' : 'Sending…'}>
                     {step === 'yes' ? 'Yes, join the team' : 'No, thank you'}
                   </SubmitButton>

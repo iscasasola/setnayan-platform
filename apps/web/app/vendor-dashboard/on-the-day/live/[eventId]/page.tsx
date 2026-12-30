@@ -1,7 +1,7 @@
 import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_components/not-your-client';
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
-import { CLIENTS_CLOSED_HREF, clientsAreClosed, shopDaysAreClosed } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, resolveVendorRoleForProfile, shopDaysAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
@@ -375,6 +375,10 @@ export default async function VendorOnTheDayLivePage({
   const recent =
     view === 'announce' && run?.canAnnounce && announceOn ? await fetchLatestBroadcasts(supabase, eventId) : null;
   // 🎟 The claim scanner's services (booked here, scanner ON) — asked only on the Scanner view; the database decides.
+  // Turning a scanner on is the shop's page work: somebody whose role has no shop page reads who does it.
+  const maySetUpAScanner = view === 'scanner' && profile
+    ? resolveVendorRoleForProfile(supabase, user.id, profile.vendor_profile_id).then((r) => canManageVendor(r)).catch(() => false)
+    : false;
   const scanServices = view === 'scanner' ? await readEventScanServices(supabase, eventId) : [];
 
   return (
@@ -438,7 +442,7 @@ export default async function VendorOnTheDayLivePage({
           <>
             {/* 📶 R15 — Ready, New shot and Done grey to "Needs internet" with no signal; scans themselves are kept. */}
             <NeedsInternetGuard />
-            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
+            <EventHubScanner eventId={eventId} viewer={user.id} run={run} floorIsYours={frame.specialization?.set === 'floor_command'} maySetUp={await maySetUpAScanner} scan={scanServices} deskDoorParts={deskDoorParts ?? []} />
           </>
         ) : view === 'announce' ? (
           <EventHubAnnounce eventId={eventId} run={run} enabled={announceOn} recent={recent} />

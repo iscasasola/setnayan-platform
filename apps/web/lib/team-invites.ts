@@ -20,6 +20,19 @@ export const teamInvitePath = (inviteId: string): string => `/claim/team/${invit
 
 /** What the shop reads after a landed invite — the same line with or without an account. */
 export const INVITE_SENT_WORDS = 'Invite sent. They join when they say yes.';
+/** The same, for the role just given: an Account Manager opens only the clients given to them, so the shop reads how. */
+export function inviteSentWords(role: string | undefined): string {
+  return role === 'account_manager'
+    ? `${INVITE_SENT_WORDS} They see only the clients you give them: add them to a service card, or open a client and pick who handles it.`
+    : INVITE_SENT_WORDS;
+}
+
+/** The name somebody without one types beside their yes, so the team and its clients don't read an email. */
+export function cleanPersonName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const t = raw.replace(/\s+/g, ' ').trim().slice(0, 128);
+  return t.length > 0 ? t : null;
+}
 
 /** Every other answer `vendor_team_invite_send` gives. */
 export const SEND_REFUSALS: Readonly<Record<string, string>> = {

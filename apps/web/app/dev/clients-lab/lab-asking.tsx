@@ -139,6 +139,7 @@ export function LabAskingPick({ page, accepted }: { page: PickedClientPage; acce
     forms: later('Forms'),
     files: later('Files'),
     hub: later('Hub'),
+    notes: later('Private notes'),
     report: later('Report'),
   };
   return (

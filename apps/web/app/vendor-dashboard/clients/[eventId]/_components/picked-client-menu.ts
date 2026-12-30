@@ -12,6 +12,9 @@
  * The chat's (+) rows (`lib/chat-plus.ts`) follow this same order, and `lib/chat-plus.test.ts` derives the (+)'s order
  * from THIS list so the two can never drift.
  *
+ * **Private notes** (`notes`) is a page, not an eighth tab: ⚙ opens it. The notes are for the shop's own team and a report
+ * is for Setnayan, so the two are never on one page (30 Dec 2026).
+ *
  * Every page is a body under `clients/[eventId]/_pages/<page>.tsx`, rendered by the ONE route
  * `/vendor-dashboard/clients/[eventId]` and switched on the client with `history.replaceState(?tab=)` — a page
  * switch costs no request (the Vercel route ceiling is why it is one segment, not seven routes).
@@ -23,7 +26,7 @@
  *   • `script`   → Schedule (the Script is a fold at the END of Schedule, `#script` — 7 Nov ruling)
  *   • `call`     → Chat (the chat has no calls)
  *   • `overview` → Details (the flag-off card's word for the brief)
- *   • `activity` → Report (the activity feed + private notes live on Report)
+ *   • `activity` → Report (the history lives there; the team's private notes are their own page, `notes`)
  *   • anything unknown or missing → Chat (the page's first tab, owner 11 Nov)
  */
 import { BOOK_AND_BUDGET_LABEL } from '@/lib/book-and-budget';
@@ -50,6 +53,7 @@ export const PICKED_CLIENT_PAGES: readonly PickedClientMenuEntry[] = [
   { id: 'schedule', label: 'Schedule', bookedOnly: false },
   { id: 'files', label: 'Files', bookedOnly: false },
   { id: 'hub', label: 'Hub', bookedOnly: true },
+  { id: 'notes', label: 'Private notes', bookedOnly: false },
   { id: 'report', label: 'Report', bookedOnly: false },
 ] as const;
 

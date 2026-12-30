@@ -15,6 +15,12 @@ export function clientFeeLine(fee: ClientFeeState | null, who: string): string |
   return `The booking fee is not paid yet${fee.dueOn ? `, due ${formatCalendarDate(fee.dueOn)}` : ''}. ${start(who)} can pay it.`;
 }
 
+/** The person the shop's booking fees are billed to, when no name can be read. */
+export const SHOP_FEE_PAYER = 'the shop’s owner';
+
+/** After a yes by somebody else: who pays the fee. */
+export const whoPaysTheBookingFee = (who: string) => `${start(who)} pays the booking fee, not you.`;
+
 /** Under the fee named on a booking ask, for somebody who may answer the client but not pay for the shop. */
 export const whoPaysTheFee = (who: string) => `${start(who)} pays this, not you.`;
 

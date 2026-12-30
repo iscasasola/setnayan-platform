@@ -9,6 +9,8 @@
  *
  * Pure: no React, no database.
  */
+import type { GiftsMode } from '@/lib/event-type-profile';
+import { giftsLabel } from '@/lib/event-answers';
 import type { InvitationWidgetRow, LifecyclePhase, WidgetType } from './invitation-widgets';
 import { isCustomSectionType, sanitizeCustomSection } from './custom-sections';
 import { resolveSiteBodyPlan } from './site-body-plan';
@@ -126,6 +128,9 @@ export type GuestsSeeTableInput = Omit<GuestsSeeInput, 'stage' | 'reader'> & {
   hasEntourage: boolean;
   /** "Accept gifts? — No" (`events.gifts_on = false`). */
   giftsOff: boolean;
+  /** 🕊 The type's gifts word (`profileSetup(profile).giftsMode`): a wake's row reads "Abuloy", as Details' does. Absent or
+   *  'gifts' → "E-Gifts", as before (walkthrough round 9, 30 Dec 2026). */
+  giftsMode?: GiftsMode;
 };
 
 /** The page's plan for a stage with the couple's rows as they are — the always-on gates (the ticket, the reply, the names). */
@@ -192,7 +197,7 @@ function fixedRow(key: FixedKey, input: GuestsSeeTableInput): GuestsSeeRow {
     key,
     scene: null,
     write: part && def.cols.includes('B') ? `part:${part}` : null,
-    label: def.label,
+    label: key === 'gifts' && input.giftsMode && input.giftsMode !== 'gifts' && input.giftsMode !== 'none' ? giftsLabel(input.giftsMode) : def.label,
     note: key === 'entourage' && !input.hasEntourage ? GUESTS_SEE_WORDS.nobodyYet : (def.note ?? null),
     empty: false,
     cells,

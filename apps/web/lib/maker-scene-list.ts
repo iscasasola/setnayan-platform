@@ -438,6 +438,8 @@ export type MakerStageInput = {
   countdownPast?: boolean;
   /** 🗂 "Accept gifts? — No" (`events.gifts_on = false`, Your info): no E-Gifts tile. */
   giftsOff?: boolean;
+  /** 🕊 The type's gifts word, for the What-guests-see table's gifts row (`buildGuestsSeeTable`). */
+  giftsMode?: import('@/lib/event-type-profile').GiftsMode;
   /** 🔓 The event's type draws "Finish your Event Hub" (`hubSetupApplies`) — its empty parts read "Locked — finish ___". */
   setupLocks?: boolean;
   /**

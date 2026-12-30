@@ -108,7 +108,7 @@ function standIn(rows: TwinRow[] | 'error', cancelLands = true) {
         call.filters.push(['update', v]);
         return chain;
       };
-      for (const f of ['eq', 'gte', 'order', 'limit']) {
+      for (const f of ['eq', 'is', 'gte', 'order', 'limit']) {
         chain[f] = (...args: unknown[]) => {
           call.filters.push([f, args]);
           return self();
@@ -272,11 +272,14 @@ test('a shop’s unpaid bill is reused with its empty payment line, never once a
   for (const over of no) assert.equal(firstOpenTwin([shopRow(over)], SHOP_KEY, NOW), null, JSON.stringify(over));
 });
 
-test('a shop’s twin is looked for on that shop and that buyer only', async () => {
+test('a shop’s twin is looked for on that shop, whoever of the team started it', async () => {
   const { client, calls } = standIn([shopRow()]);
   assert.equal(await openTwinReference(client, SHOP_KEY, NOW), 'SNAAAA1111');
   const f = JSON.stringify(calls[0]!.filters);
-  assert.ok(f.includes('"vendor_profile_id","shop-1"') && f.includes('"user_id","u-1"') && !f.includes('event_id'), f);
+  assert.ok(f.includes('"vendor_profile_id","shop-1"') && !f.includes('"user_id"') && f.includes('"event_id",null'), f);
+  const couple = standIn([row({})]);
+  await openTwinReference(couple.client, KEY, NOW);
+  assert.ok(JSON.stringify(couple.calls[0]!.filters).includes('"user_id","u-1"'), 'a couple’s stays the buyer’s own');
 });
 
 test('two shop orders made at the same moment: one bill stays open, and both presses land on it', async () => {
@@ -286,7 +289,7 @@ test('two shop orders made at the same moment: one bill stays open, and both pre
       let change: Partial<TwinRow> | null = null;
       let id = '';
       const q: Record<string, unknown> = {};
-      for (const m of ['select', 'gte', 'order', 'limit']) q[m] = () => q;
+      for (const m of ['select', 'gte', 'order', 'limit', 'is']) q[m] = () => q;
       q.eq = (c: string, v: string) => ((id = c === 'order_id' ? v : id), q);
       q.update = (c: Partial<TwinRow>) => ((change = c), q);
       q.then = (ok: (r: unknown) => unknown) =>

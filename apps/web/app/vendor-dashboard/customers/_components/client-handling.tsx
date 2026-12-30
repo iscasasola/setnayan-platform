@@ -26,7 +26,18 @@ export type ClientHandlingView = {
   moveTo: { currentId: string | null; options: { key: string; label: string }[] } | null;
 };
 
-export function ClientHandling({ view, action, returnTo }: { view: ClientHandlingView; action: (fd: FormData) => Promise<void>; returnTo: string }) {
+export function ClientHandling({
+  view,
+  action,
+  returnTo,
+  nobody,
+}: {
+  view: ClientHandlingView;
+  action: (fd: FormData) => Promise<void>;
+  returnTo: string;
+  /** What the picker says while nobody has the client ("Nobody yet"). The list leaves it out and draws no row then. */
+  nobody?: string;
+}) {
   const form = useRef<HTMLFormElement>(null);
   const target = useRef<HTMLInputElement>(null);
   const hidden = (
@@ -40,6 +51,7 @@ export function ClientHandling({ view, action, returnTo }: { view: ClientHandlin
   const movingName =
     (view.moveTo?.currentId ? view.moveTo.options.find((o) => o.key === view.moveTo?.currentId)?.label?.trim() : null) ||
     view.handledByName?.trim() ||
+    (view.moveTo ? nobody : null) ||
     null;
   if (!view.handOver && !movingName) return null;
   return (

@@ -67,4 +67,14 @@ test('the Hub keeps the whole day for them, and leaves out the doors to the clie
   assert.match(hub, /moreHref=\{input\.opensClient \|\| run \? scheduleHref : null\} all=\{!input\.opensClient && !run\}/);
   assert.match(hub, /\{opensClient \? \(\s*<CaptureCard\s+icon=\{reviewTile\.open/);
   assert.match(hub, /\) : opensClient \|\| kind === 'caterer' \? \(\s*<NonPhotoConsole/);
+  // Nor does the live Hub's chat button, or the envelope in the top bar.
+  const live = read('app/vendor-dashboard/on-the-day/live/[eventId]/page.tsx');
+  assert.match(live, /clientsAreClosed\(supabase, user\.id, profile\.vendor_profile_id\),\s*\]\);/);
+  assert.match(live, /chatHref: booking\.threadId && !clientsClosed \? supplierChatHref/);
+  // Their photo page closes back to the Hub, where they came from.
+  const camera = read('app/vendor-dashboard/clients/[eventId]/editorial-media/page.tsx');
+  assert.match(camera, /const backTo = \(await clientsAreClosed\([^)]*\)\) \? \{ href: hubHref\(eventId\)/);
+  assert.equal((camera.match(/backTo=\{backTo\}/g) ?? []).length, 2);
+  assert.match(read('app/vendor-dashboard/_components/set-two/their-event-line.tsx'), /const close = backTo \?\? pageBackLink/);
+  assert.match(read('app/vendor-dashboard/layout.tsx'), /vendorStanding && !dutyMay\(vendorStanding\.duty, 'clients'\) \? null : \(\s*<UnreadMessagesBadge/);
 });

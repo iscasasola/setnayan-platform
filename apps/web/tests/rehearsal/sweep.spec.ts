@@ -33,7 +33,7 @@ import { test, expect, devices, type Browser, type BrowserContext, type Page } f
 import fs from 'node:fs';
 import path from 'node:path';
 import { FIXTURE, REPLY_STATE_GUESTS } from './fixture';
-import { assertLocalUrl, isLocalUrl } from './local-only';
+import { assertLocalUrl, isLocalUrl, isStandInStore } from './local-only';
 import {
   ERROR_SCREEN_HEADINGS,
   ERROR_SCREEN_TEXT,
@@ -1045,6 +1045,7 @@ async function openContext(browser: Browser, width: Width, blocked: Record<strin
     ...shape,
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
+    ignoreHTTPSErrors: true, // the stand-in store's own certificate (file-store.mts)
     locale: 'en-PH',
     timezoneId: 'Asia/Manila',
     acceptDownloads: true,
@@ -1053,7 +1054,7 @@ async function openContext(browser: Browser, width: Width, blocked: Record<strin
   });
   await context.route('**/*', async (route) => {
     const url = route.request().url();
-    if (isLocalUrl(url)) return route.continue();
+    if (isLocalUrl(url) || isStandInStore(url)) return route.continue();
     let host = 'unparseable';
     try {
       host = new URL(url).hostname;

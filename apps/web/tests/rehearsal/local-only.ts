@@ -37,3 +37,12 @@ export function assertLocalUrl(value: string, what: string): URL {
   }
   return new URL(value);
 }
+
+/** The stand-in file storage: a made-up account whose names the workflow points at this machine (file-store.mts). */
+export const isStandInStore = (value: string): boolean => {
+  try {
+    return new URL(value).hostname.endsWith('.rehearsal-local.r2.cloudflarestorage.com');
+  } catch {
+    return false;
+  }
+};

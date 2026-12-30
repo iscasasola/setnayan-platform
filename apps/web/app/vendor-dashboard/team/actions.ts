@@ -6,6 +6,7 @@ import { gearReturn } from '@/lib/gear-return.server';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { payPath } from '@/lib/pay-path';
+import { keepFirstTwin, openTwinReference } from '@/lib/one-press-one-order';
 import { railForNewOrder } from '@/lib/rail-for-new-order';
 import { PAYMENTS_PAUSED_MESSAGE } from '@/lib/payment-channels';
 import { after } from 'next/server';
@@ -629,6 +630,16 @@ export async function buyExtraSeat(formData: FormData) {
   const feePhp = await fetchSeatFeePhp(supabase);
   // 💰 No readable catalogue price ⇒ no order: never mint a seat at a remembered figure.
   if (feePhp === null) return err('We couldn’t read the seat price just now. Please try again.');
+  // ONE PRESS, ONE BILL: a second equal press lands on the unpaid bill the first one made (lib/one-press-one-order.ts).
+  const twin = {
+    vendorProfileId: ctx.vendorProfileId,
+    userId: currentUserId,
+    serviceKey: seatServiceKey(ctx.vendorProfileId),
+    amountPhp: feePhp,
+    description: 'Extra Team Seat (28-day)',
+  };
+  const unpaid = await openTwinReference(createAdminClient(), twin);
+  if (unpaid) redirect(payPath(unpaid));
   const referenceCode = generateSeatReferenceCode();
 
   // ── SEC-4b · service-role mint ─────────────────────────────────────────────
@@ -651,9 +662,9 @@ export async function buyExtraSeat(formData: FormData) {
       orderRowFor(
         { userId: currentUserId, eventId: null, vendorProfileId: ctx.vendorProfileId },
         {
-          service_key: seatServiceKey(ctx.vendorProfileId),
-          description: 'Extra Team Seat (28-day)',
-          requested_total_php: feePhp,
+          service_key: twin.serviceKey,
+          description: twin.description,
+          requested_total_php: twin.amountPhp,
           status: 'submitted',
           reference_code: referenceCode,
         },
@@ -665,6 +676,8 @@ export async function buyExtraSeat(formData: FormData) {
     return err('Could not start the seat order. Please try again.');
   }
   const orderId = (orderRow as { order_id: string }).order_id;
+  const kept = await keepFirstTwin(createAdminClient(), moneyWriter, twin, { orderId, referenceCode });
+  if (!kept.keptMine) redirect(payPath(kept.reference));
 
   const { error: pErr } = await moneyWriter.from('payments').insert(
     paymentRowFor(

@@ -25,6 +25,7 @@ import {
   manualCostingEditorShown,
   type AcceptedQuoteRow,
 } from '@/lib/accepted-quote-terms';
+import { firstPaymentThereWords, saveFirstPayment } from '@/lib/first-payment-once';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { ANSWER_IN_PLACE_FIELD, answersInPlace } from '@/lib/answer-in-place';
@@ -4626,12 +4627,13 @@ export async function cancelBookingAsHost(
   // host-on-event membership. If the row vanished between our read and
   // this delete (multi-host race), the delete affects 0 rows but doesn't
   // throw — we still return 'ok' because the desired state (row gone) is
-  // achieved.
-  const { error: deleteErr } = await supabase
+  // achieved. Only the press that took the row away tells the shop, so two at once tell it once.
+  const { data: taken, error: deleteErr } = await supabase
     .from('event_vendors')
     .delete()
     .eq('vendor_id', vendorIdRaw)
-    .eq('event_id', eventIdRaw);
+    .eq('event_id', eventIdRaw)
+    .select('vendor_id');
   if (deleteErr) {
     await insertFaultLog({
       event_type: 'SUPABASE_SAVE_ERROR',
@@ -4652,7 +4654,7 @@ export async function cancelBookingAsHost(
   // The accepted quote is retired with the booking, so it reads "Cancelled" and its price books nothing (owner, 25 Dec 2026).
   await retireQuoteOfCancelledBooking(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id, cancelled: true });
 
-  if (ev.marketplace_vendor_id) {
+  if (ev.marketplace_vendor_id && (taken ?? []).length > 0) {
     await tellShopBookingCancelled(createAdminClient(), { eventId: eventIdRaw, vendorProfileId: ev.marketplace_vendor_id, hostUserId: user.id });
   }
 
@@ -4868,6 +4870,26 @@ export async function recordDeposit(
     return { status: 'error', message: depositRecord.message };
   }
 
+  /** The booking's mark and the one first payment on it, read past the ledger's own rule only after the read above. */
+  const readFirstPayment = async () => {
+    const [mark, row] = await Promise.all([
+      createAdminClient().from('event_vendors').select('deposit_recorded_at').eq('vendor_id', vendorId).eq('event_id', eventId).maybeSingle(),
+      createAdminClient().from('event_vendor_payments').select('amount_php').eq('vendor_id', vendorId).eq('event_id', eventId).eq('is_deposit_record', true).maybeSingle(),
+    ]);
+    if (mark.error || row.error) {
+      console.error('[recordDeposit] the first payment could not be read', vendorId, mark.error?.message ?? row.error?.message);
+      return null;
+    }
+    return { marked: Boolean(mark.data?.deposit_recorded_at), savedPhp: row.data ? Number(row.data.amount_php) : null };
+  };
+  /** Already there, and not by this post: nothing is written, nobody is told again. */
+  const alreadyThere = (savedPhp: number | null): { status: 'ok' | 'error'; message?: string } => {
+    const words = firstPaymentThereWords(savedPhp, amountPhp);
+    return words ? { status: 'error', message: words } : { status: 'ok' };
+  };
+  // The same record sent a second time. Only "Not received" opens it again.
+  if (!depositRecord.insertLedgerRow && !ev.deposit_declined_at) return alreadyThere((await readFirstPayment())?.savedPhp ?? null);
+
   // Optional proof artifact — to the PRIVATE bucket under this event's deposit
   // folder, stored as a ref and read back only through a short-lived signed
   // link (lib/deposit-proof.server.ts). It used to go to the public media
@@ -4922,30 +4944,80 @@ export async function recordDeposit(
     }
   }
 
-  // Stamp the orthogonal markers. COALESCE keeps the ORIGINAL recorded moment
-  // on a re-record (the date was held then); a re-record never reopens the
-  // vendor's acknowledgement (we leave deposit_acknowledged_at alone — only the
-  // RPC may set it). Update proof_url only when a new file was uploaded.
+  // Stamp the orthogonal markers. The ORIGINAL recorded moment stays on a re-record (the date was held then); a re-record
+  // never reopens the vendor's acknowledgement (we leave deposit_acknowledged_at alone — only the RPC may set it).
+  // Update proof_url only when a new file was uploaded.
+  const markedAt = new Date().toISOString();
   const update: Record<string, unknown> = {
-    deposit_recorded_at: ev.deposit_recorded_at ?? new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    deposit_recorded_at: ev.deposit_recorded_at ?? markedAt,
+    updated_at: markedAt,
   };
   if (proofUrl !== null) update.deposit_proof_url = proofUrl;
 
-  const { data: stamped, error: updateErr } = await supabase
-    .from('event_vendors')
-    .update(update)
-    .eq('vendor_id', vendorId)
-    .eq('event_id', eventId)
-    .select('vendor_id');
-  if (updateErr || (stamped ?? []).length === 0) {
-    // The acquire above may have held a date for a record that never landed —
-    // free it so the date isn't phantom-held (only when WE just acquired it,
-    // i.e. this is the first record).
-    if (!ev.deposit_recorded_at) {
-      await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
+  // FIRST RECORD: the mark, then the money on the couple's ledger (their own record — not a charge through Setnayan).
+  // FAIL-CONSISTENT (2026-07-19): a ledger insert that fails takes this post's mark off and gives the day back, so deposit
+  // state and ledger never diverge. ONE WINNER (30 Dec 2026): of two posts at once only the one that sets the mark writes,
+  // and only it may undo (`lib/first-payment-once.ts`).
+  if (depositRecord.insertLedgerRow) {
+    // Only a host is here (above), so this is their own session; the other arm is never taken.
+    const ledgerClient =
+      !callerIsCouple && (await isCoordinatorConsentGateEnabled())
+        ? createAdminClient()
+        : supabase;
+    const instalmentSeq = await installmentForPayment(ledgerClient, eventId, vendorId, amountPhp);
+    const first = await saveFirstPayment({
+      mark: async () => {
+        const { data, error } = await supabase
+          .from('event_vendors')
+          .update(update)
+          .eq('vendor_id', vendorId)
+          .eq('event_id', eventId)
+          .is('deposit_recorded_at', null)
+          .select('vendor_id');
+        if (error) return { error: error.message };
+        return (data ?? []).length > 0 ? 'mine' : 'taken';
+      },
+      write: async () => {
+        const { error } = await ledgerClient.from('event_vendor_payments').insert({
+          event_id: eventId,
+          vendor_id: vendorId,
+          amount_php: amountPhp,
+          // 🗓 Manila's day: the column's own default is the server's, so before 8 AM a payment read as yesterday's.
+          paid_at: manilaTodayIso(),
+          method: nullIfBlank(formData.get('method')),
+          reference: nullIfBlank(formData.get('reference')),
+          notes: 'Deposit (date held · awaiting vendor confirmation)',
+          schedule_instance_seq: instalmentSeq,
+        });
+        if (error) console.error(`[recordDeposit] ledger insert failed for vendor_id=${vendorId}:`, error.message);
+        return error ? error.message : null;
+      },
+      unmark: async () => {
+        const { error } = await supabase
+          .from('event_vendors')
+          .update({ deposit_recorded_at: null, updated_at: new Date().toISOString() })
+          .eq('vendor_id', vendorId)
+          .eq('event_id', eventId)
+          .eq('deposit_recorded_at', markedAt);
+        if (error) console.error(`[recordDeposit] marker rollback failed for vendor_id=${vendorId}:`, error.message);
+      },
+      read: readFirstPayment,
+      letDayGo: async () => {
+        await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
+      },
+    });
+    if (first.kind === 'failed') return { status: 'error', message: first.message };
+    if (first.kind === 'there') return alreadyThere(first.savedPhp);
+  } else {
+    const { data: stamped, error: updateErr } = await supabase
+      .from('event_vendors')
+      .update(update)
+      .eq('vendor_id', vendorId)
+      .eq('event_id', eventId)
+      .select('vendor_id');
+    if (updateErr || (stamped ?? []).length === 0) {
+      return { status: 'error', message: updateErr?.message ?? 'Could not record the payment, so nothing was saved. Please try again.' };
     }
-    return { status: 'error', message: updateErr?.message ?? 'Could not record the payment, so nothing was saved. Please try again.' };
   }
 
   /*
@@ -5009,66 +5081,6 @@ export async function recordDeposit(
     } else if ((resend as { status?: string } | null)?.status === 'not_recorded') {
       // eslint-disable-next-line no-console
       console.error(`[recordDeposit] re-send found no recorded deposit for vendor_id=${vendorId}`);
-    }
-  }
-
-  // Log the money against the couple's ledger (their own record — not a charge
-  // through Setnayan). FAIL-CONSISTENT (bug fix 2026-07-19, unconditional): the
-  // old best-effort posture let the deposit marker land while the ledger insert
-  // failed silently — which is exactly what happened for coordinators, whose
-  // insert dies under the couple-only event_vendor_payments RLS (migration
-  // 20260513110000) while their event_vendors stamp succeeds. Now a failed
-  // ledger insert rolls back the marker we just stamped + releases the date
-  // hold and returns the error, so deposit state and ledger never diverge.
-  //
-  // IDEMPOTENT WITH THE MARKER: only insert the payment row on the FIRST record.
-  // The deposit_recorded_at marker above is COALESCE-idempotent (a re-record /
-  // double-submit / retry keeps the original moment), so the ledger insert must
-  // match — guarding on the PRE-update marker (ev.deposit_recorded_at) means a
-  // second call lands NO duplicate payment row (which would overstate "paid").
-  // The decision is `decideDepositRecord` (above), executed by its test.
-  if (depositRecord.insertLedgerRow) {
-    // Only a host is here (above), so this is their own session; the other arm is never taken.
-    const ledgerClient =
-      !callerIsCouple && (await isCoordinatorConsentGateEnabled())
-        ? createAdminClient()
-        : supabase;
-    const instalmentSeq = await installmentForPayment(ledgerClient, eventId, vendorId, amountPhp);
-    const { error: payErr } = await ledgerClient.from('event_vendor_payments').insert({
-      event_id: eventId,
-      vendor_id: vendorId,
-      amount_php: amountPhp,
-      // 🗓 Manila's day: the column's own default is the server's, so before 8 AM a payment read as yesterday's.
-      paid_at: manilaTodayIso(),
-      method: nullIfBlank(formData.get('method')),
-      reference: nullIfBlank(formData.get('reference')),
-      notes: 'Deposit (date held · awaiting vendor confirmation)',
-      schedule_instance_seq: instalmentSeq,
-    });
-    if (payErr) {
-      // eslint-disable-next-line no-console
-      console.error(`[recordDeposit] ledger insert failed for vendor_id=${vendorId}:`, payErr.message);
-      // Roll back the marker THIS call stamped (we're in the first-record
-      // branch, so the pre-update value was NULL) and free the date hold the
-      // acquire above may have taken — same unwind the updateErr path does.
-      const { error: rollbackErr } = await supabase
-        .from('event_vendors')
-        .update({ deposit_recorded_at: null, updated_at: new Date().toISOString() })
-        .eq('vendor_id', vendorId)
-        .eq('event_id', eventId);
-      if (rollbackErr) {
-        // eslint-disable-next-line no-console
-        console.error(
-          `[recordDeposit] marker rollback failed for vendor_id=${vendorId}:`,
-          rollbackErr.message,
-        );
-      }
-      await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
-      return {
-        status: 'error',
-        message:
-          'Could not record the payment in your payment ledger — nothing was saved. Please try again.',
-      };
     }
   }
 

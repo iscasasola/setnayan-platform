@@ -55,9 +55,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 /** How long after a press a twin still counts as "the same press". */
 export const TWIN_ORDER_WINDOW_MS = 10 * 60 * 1000;
 
-/** The purchase, exactly as the action is about to write it. */
-export type OrderTwinKey = {
-  eventId: string;
+/**
+ * The purchase, exactly as the action is about to write it: for an event, or for the buyer's own shop.
+ *
+ * 🏪 A shop's order (30 Dec 2026) is written together with a payment row that holds nothing yet: no reference, no
+ * screenshot. That row alone does not make the bill "being paid"; one with either does. A bill with a code on it is
+ * another price and never a twin.
+ */
+export type OrderTwinKey = ({ eventId: string; vendorProfileId?: undefined } | { vendorProfileId: string; eventId?: undefined }) & {
   userId: string;
   serviceKey: string;
   amountPhp: number;
@@ -71,11 +76,12 @@ export type TwinRow = {
   status: string;
   description: string | null;
   requested_total_php: number | string | null;
-  payments?: ReadonlyArray<unknown> | null;
+  voucher_code_applied?: string | null;
+  payments?: ReadonlyArray<{ payment_id?: string; status?: string | null; reference_number?: string | null; screenshot_url?: string | null }> | null;
 };
 
 const TWIN_SELECT =
-  'order_id, reference_code, created_at, status, description, requested_total_php, payments(payment_id)';
+  'order_id, reference_code, created_at, status, description, requested_total_php, voucher_code_applied, payments(payment_id, status, reference_number, screenshot_url)';
 
 /**
  * PURE. The twin that should survive — the earliest open one — or null.
@@ -85,7 +91,7 @@ const TWIN_SELECT =
  */
 export function firstOpenTwin(
   rows: readonly TwinRow[],
-  key: Pick<OrderTwinKey, 'amountPhp' | 'description'>,
+  key: Pick<OrderTwinKey, 'amountPhp' | 'description' | 'vendorProfileId'>,
   nowMs: number,
 ): TwinRow | null {
   const since = nowMs - TWIN_ORDER_WINDOW_MS;
@@ -93,7 +99,10 @@ export function firstOpenTwin(
     if (r.status !== 'submitted') return false;
     if ((r.description ?? '') !== key.description) return false;
     if (Number(r.requested_total_php) !== key.amountPhp) return false;
-    if (Array.isArray(r.payments) && r.payments.length > 0) return false;
+    if (r.voucher_code_applied) return false;
+    const paid = r.payments ?? [];
+    const emptyShopLine = Boolean(key.vendorProfileId) && paid.length === 1 && paid[0]!.status === 'pending' && !paid[0]!.reference_number && !paid[0]!.screenshot_url;
+    if (paid.length > 0 && !emptyShopLine) return false;
     const t = Date.parse(r.created_at);
     return Number.isFinite(t) && t >= since;
   });
@@ -111,11 +120,11 @@ async function readTwins(
   key: OrderTwinKey,
   nowMs: number,
 ): Promise<TwinRow[] | null> {
-  if (!key.eventId || !key.userId || !key.serviceKey) return null;
+  if (!(key.eventId || key.vendorProfileId) || !key.userId || !key.serviceKey) return null;
   const { data, error } = await db
     .from('orders')
     .select(TWIN_SELECT)
-    .eq('event_id', key.eventId)
+    .eq(key.vendorProfileId ? 'vendor_profile_id' : 'event_id', (key.vendorProfileId ?? key.eventId)!)
     .eq('user_id', key.userId)
     .eq('service_key', key.serviceKey)
     .eq('status', 'submitted')

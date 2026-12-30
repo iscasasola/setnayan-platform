@@ -172,6 +172,7 @@ const STAYS_OPEN: Record<string, string> = {
   event_access_requests: 'what they asked the hosts',
   event_change_requests: 'what they asked the hosts',
   event_feature_policy_override: 'which parts of the app are on for the event',
+  event_preparation_items: 'a shop’s own steps; the coordinator’s read asks the schedule area in its own rule',
   event_schedule_blocks: 'the public programme; the rest asks the schedule area',
   event_schedule_tasks: 'a booked supplier’s own calls',
   event_schedule_task_contacts: 'a booked supplier’s own calls',

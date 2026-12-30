@@ -283,7 +283,7 @@ export default async function AboutPage() {
                     {a.title}
                   </Link>
                 </dt>
-                <dd className="mt-2 text-sm leading-relaxed text-ink/70">
+                <dd className="mt-2 text-sm leading-relaxed text-ink/70 [overflow-wrap:anywhere]">
                   {a.body}
                 </dd>
               </div>

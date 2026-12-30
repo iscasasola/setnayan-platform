@@ -37,7 +37,7 @@ export async function StageNoteCompose({ eventId }: { eventId: string }) {
     <section className="space-y-3">
       <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]">
         <Megaphone aria-hidden className="h-3.5 w-3.5 shrink-0 text-gild" strokeWidth={1.75} />
-        Tell the emcee
+        Tell the host
       </h4>
       <p className="text-sm text-[color:var(--m-slate-2)]">
         Goes straight to their script screen. They see it and nothing else of yours.

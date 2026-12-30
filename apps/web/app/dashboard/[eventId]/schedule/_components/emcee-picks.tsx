@@ -38,7 +38,7 @@ function EmceePicksUnread() {
   return (
     // 📐 Design template rule 6: a failed read is one amber line with no box — never mistakable for "none".
     <p role="alert" className="py-2 text-sm text-warn-800">
-      We couldn&rsquo;t check what your emcee has planned — if they suggested anything, it hasn&rsquo;t gone away. Reload in
+      We couldn&rsquo;t check what your host has planned — if they suggested anything, it hasn&rsquo;t gone away. Reload in
       a moment.
     </p>
   );
@@ -118,7 +118,7 @@ export async function EmceePicks({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
           <Mic aria-hidden className="h-3.5 w-3.5 text-gild" strokeWidth={1.9} />
-          From {host.business_name ?? 'your emcee'}
+          From {host.business_name ?? 'your host'}
         </h2>
         {chosen.length > 0 ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink/70">
@@ -129,7 +129,7 @@ export async function EmceePicks({
       </div>
 
       <p className="max-w-prose text-sm leading-relaxed text-ink/70">
-        These are the segments your emcee actually runs. Tick what you want on the night
+        These are the segments your host actually runs. Tick what you want on the night
         and add them to your timeline — each one already knows how long it takes, so you
         can move them around instead of typing them out.
       </p>

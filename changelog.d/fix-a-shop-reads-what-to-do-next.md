@@ -14,6 +14,5 @@
 - A shop's ask shows what is still to pay of it: a payment logged after the ask counts for it.
 - A helper who doesn’t see the budget reads "Steps with amounts are hidden from you." where the planning steps stand.
 - A chat whose lines a teammate's role doesn't show, or that couldn't be loaded, is no longer called empty in the list of chats.
-- On the hosts' Schedule and the coordinator's day page the booked emcee is called the emcee: "Tell the emcee".
 
 SPEC IMPACT: None.

@@ -71,7 +71,7 @@ export async function HostQuestions({
   );
   if (questionnaire.rows.length === 0) return null;
 
-  const hostName = host.business_name ?? 'Your emcee';
+  const hostName = host.business_name ?? 'Your host';
   const remaining = questionnaire.total - questionnaire.answered;
 
   return (
@@ -89,7 +89,7 @@ export async function HostQuestions({
       </div>
 
       <p className="max-w-prose text-sm leading-relaxed text-ink/70">
-        Things only you can tell your emcee — most of all, how to say the names they will read
+        Things only you can tell your host — most of all, how to say the names they will read
         out loud. Spell them the way they sound.
       </p>
       <p className="flex items-start gap-2 text-xs leading-relaxed text-ink/70">
@@ -143,7 +143,7 @@ function HostQuestionsUnread() {
   return (
     // 📐 Design template rule 6: a failed read is one amber line with no box — never mistakable for "none".
     <p role="alert" className="py-2 text-sm text-warn-800">
-      We couldn&rsquo;t load your emcee&rsquo;s questions — anything you already answered is safe. Reload in a moment.
+      We couldn&rsquo;t load your host&rsquo;s questions — anything you already answered is safe. Reload in a moment.
     </p>
   );
 }

@@ -69,7 +69,7 @@ test('2 · the shipped parts: kind-26 rows, Confirm received · Not received, th
   assert.match(html, /data-price-summary=""/, 'the plan rows are not the shipped kind 26');
   assert.match(t, /Payment plan · frozen on booking · 2/);
   assert.match(html, /data-client-payment-pending="p1"/);
-  assert.match(t, /Payments the couple logged ₱30,000 · Balance · logged Nov 7/);
+  assert.match(t, /Payments the hosts logged ₱30,000 · Balance · logged Nov 7/);
   assert.match(t, /Their receipt/);
   const src = readFileSync(join(import.meta.dirname, 'payment.tsx'), 'utf8');
   assert.match(src, /<PendingPaymentAnswer payment=\{p\} threadId=\{ctx\.threadId \?\? ''\} returnTo=\{cardPath\} \/>/, 'the logged payment is not answered with the shipped answer');

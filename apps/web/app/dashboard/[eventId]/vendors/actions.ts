@@ -4861,7 +4861,7 @@ export async function recordDeposit(
   if (!ev.deposit_acknowledged_at) {
     const { data: ledgerRows, error: ledgerErr } = await createAdminClient()
       .from('event_vendor_payments')
-      .select('amount_php, is_deposit_record, payment_refused_at')
+      .select(PLAN_PAYMENT_COLUMNS)
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId);
     if (ledgerErr) {

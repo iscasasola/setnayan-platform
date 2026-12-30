@@ -676,7 +676,7 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
 
   const { data: paymentRow, error: readErr } = await supabase
     .from('event_vendor_payments')
-    .select('vendor_id, is_deposit_record, vendor_confirmed_at, payment_refused_at, payment_dispute_settled_at, booking:event_vendors!event_vendor_payments_vendor_id_fkey(deposit_declined_at)')
+    .select('vendor_id, vendor_confirmed_at, payment_refused_at, payment_dispute_settled_at')
     .eq('payment_id', paymentId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -685,14 +685,12 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
     return { ok: false, error: 'We couldn’t check that payment. Try again.' };
   }
   if (!paymentRow) return { ok: false, error: 'That payment is already gone. Refresh to see the latest.' };
-  const answer = paymentRow as unknown as { is_deposit_record: boolean | null; booking: { deposit_declined_at: string | null } | null; vendor_confirmed_at: string | null; payment_refused_at: string | null; payment_dispute_settled_at: string | null };
+  const answer = paymentRow as { vendor_confirmed_at: string | null; payment_refused_at: string | null; payment_dispute_settled_at: string | null };
   if (answer.vendor_confirmed_at) {
     return { ok: false, error: 'The supplier has confirmed this payment, so it stays.' };
   }
   // The database keeps these too (guard_vendor_payment_confirmation): the row is what Setnayan settles the question from.
-  // The first payment's answer stands on its booking.
-  const firstRefused = answer.is_deposit_record === true && Boolean(answer.booking?.deposit_declined_at);
-  if (answer.payment_refused_at || answer.payment_dispute_settled_at || firstRefused) {
+  if (answer.payment_refused_at || answer.payment_dispute_settled_at) {
     return { ok: false, error: 'The supplier said this payment did not arrive, so it stays on record.' };
   }
 
@@ -707,6 +705,8 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
   if (error) {
     // Never the database's own sentence on a couple's screen (walk, 24 Dec 2026). The detail is in the log.
     logQueryError('deletePayment', error, { eventId, paymentId });
+    // The first payment's answer stands on its booking, and the database asks it in the same step.
+    if (error.code === '42501') return { ok: false, error: 'The supplier has answered this payment, so it stays on record.' };
     return { ok: false, error: 'We couldn’t remove that payment. Nothing changed. Try again.' };
   }
   if (!gone || gone.length === 0) return { ok: false, error: 'That payment could not be removed. Refresh and try again.' };

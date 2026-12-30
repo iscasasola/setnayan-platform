@@ -150,17 +150,20 @@ test('once the shop says a payment never arrived, the host can go back; until th
     const w = await booked(kind, 'first payment recorded');
     const waits = await ask(w, does);
     assert.equal(waits?.way, 'answer');
-    assert.match(waits!.message, /^You marked a first payment to this supplier, so this (booking|package) can’t be (undone|released) yet\. If that was a mistake, ask them in the chat to answer “Not received”\. Then you can (change your pick|release the package)\. If they don’t answer, report a problem\.$/);
-    // Deleting the payment on the Budget page is not enough: the first payment stays marked.
+    assert.match(waits!.message, /^You recorded a first payment to this supplier, so this (booking|package) can’t be (undone|released) yet\. If it was entered by mistake, remove the payment on your Budget page first\. Then you can (change your pick|release the package)\. If you paid and they don’t answer, report a problem\.$/);
+    // The way it names works: the mark goes with the payment (30 Dec 2026).
     const ledger = await run(w.couple, `DELETE FROM public.event_vendor_payments WHERE vendor_id = $1 RETURNING payment_id`, [w.main]);
     assert.equal(ledger.length, 1);
-    assert.equal((await ask(w, does))?.way, 'answer');
-    // The way it names works, with the payment gone and with it there.
-    for (const x of [w, await booked(kind, 'first payment recorded')]) {
-      assert.match(String((await run(owner, `SELECT public.reject_vendor_deposit($1)::text AS r`, [x.main]))[0]!.r), /"ok"/);
-      assert.equal(await ask(x, does), null, 'the shop said it did not arrive');
-    }
-    assert.equal((await ask(w, 'remove'))?.way, kind === 'package' ? 'package' : 'dispute', 'removing would take the record away');
+    assert.equal(await ask(w, does), null, 'nothing is recorded any more');
+    // A mark from before that, with no payment behind it, still holds the booking, and the words say so.
+    const old = await booked(kind, 'nothing paid');
+    await run(old.couple, `UPDATE public.event_vendors SET deposit_recorded_at = now() WHERE vendor_id = $1`, [old.main]);
+    assert.match((await ask(old, does))!.message, /^A first payment is marked on this (booking|package), but it is not in your payments/);
+    // The other way: the shop says it did not arrive.
+    const x = await booked(kind, 'first payment recorded');
+    assert.match(String((await run(owner, `SELECT public.reject_vendor_deposit($1)::text AS r`, [x.main]))[0]!.r), /"ok"/);
+    assert.equal(await ask(x, does), null, 'the shop said it did not arrive');
+    assert.equal((await ask(x, 'remove'))?.way, kind === 'package' ? 'package' : 'dispute', 'removing would take the record away');
     if (kind === 'single') continue;
     // Let go, the supplier is on their own again; the payment that did not arrive is still the couple's record.
     const y = await booked(kind, 'first payment recorded');

@@ -81,7 +81,7 @@ test('the reads that ask "has money been logged?" leave a refused payment out', 
   }
   // This one reads every row (a refused first payment is still its row) and counts without the refused ones.
   const all = asks(file('app/dashboard/[eventId]/vendors/actions.ts'), 'let ledgerCount');
-  assert.match(all, /select\('amount_php, is_deposit_record, payment_refused_at'\)/);
+  assert.match(all, /select\(PLAN_PAYMENT_COLUMNS\)/);
   const src = file('app/dashboard/[eventId]/vendors/actions.ts');
   assert.match(src, /const rows = all\.filter\(\(r\) => !r\.payment_refused_at\);\s*ledgerCount = rows\.length;/);
 });

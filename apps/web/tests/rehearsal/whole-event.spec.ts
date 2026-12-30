@@ -1015,11 +1015,14 @@ test('one whole event, both sides', async ({ browser }) => {
   await walk.step(PACK, 'The caterer agrees to it', () => caterer, async (check) => {
     await signIn(caterer, E.accounts.caterer.email, '/vendor-dashboard');
     await open(caterer, client);
-    const ask = caterer.locator('[data-chat-blocker="booking_ask"]');
-    await expect(ask, 'the ask covers the chat').toBeVisible(LONG);
-    await expect(ask).toContainText('60,000');
+    await caterer.locator('[data-ask-without-chat] a:visible').first().click();
+    check('no one has written yet, and the client’s page still says they asked');
+    const yes = caterer.getByRole('button', { name: /^(Agree to this booking|Agree and book)$/ }).filter({ visible: true }).first();
+    await expect(yes).toBeVisible(LONG);
+    await expect(caterer.getByText(/60,000/).filter({ visible: true }).first()).toBeVisible(LONG);
     check('they are asked to agree to ₱60,000');
-    await ask.getByRole('button', { name: /^(Agree to this booking|Agree and book)$/ }).filter({ visible: true }).first().click();
+    await awake(caterer);
+    await yes.click();
     await caterer.waitForURL((u) => u.searchParams.has('lock_agree'), LONG);
     expect(new URL(caterer.url()).searchParams.get('lock_agree')).toBe('ok');
     check('agreed');
@@ -1213,6 +1216,7 @@ test('one whole event, both sides', async ({ browser }) => {
     check('it says what is missing');
     await typed('title', cardName);
     await form.locator('[data-maker-gallery] input[type="file"]').first().setInputFiles({ name: 'album.png', mimeType: 'image/png', buffer: picture(1200, 900, [70, 110, 90]) });
+    await button(supplier, 'Looks good').click();
     await expect(form.locator('input[name="primary_photo_r2_key"]')).toHaveCount(1, LONG);
     check('its photo is up');
     await typed('price', '12500');

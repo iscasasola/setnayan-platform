@@ -48,6 +48,7 @@ import { VendorBottomNav } from './_components/vendor-bottom-nav';
 import { BottomDock } from '@/app/_components/nav/bottom-nav';
 import { resolveVendorRole, resolveVendorStanding, canManageVendor } from '@/lib/vendor-role';
 import { dutyMay } from '@/lib/vendor-duties';
+import { readMyShopGroups } from '@/lib/my-shop-groups.server';
 import { scopedMemberAvatarRows, supplierAvatarRows } from './_components/supplier-avatar-rows';
 import { getNavSlotMap } from '@/lib/nav-registry';
 import { PushNotificationRegistrar } from './_components/push-notification-registrar';
@@ -287,6 +288,9 @@ export default async function VendorDashboardLayout({
       // Bookings badge — pending-inquiry count (chained on the vendor profile).
       bookingsPendingPromise,
     ]));
+  // ✉ Event Crew and Marketing have no clients: their Chats hold only the groups a host put them in, so the envelope
+  // stands only when there is one. A read that failed keeps it, and the page says it couldn't load.
+  const showsChats = !vendorStanding || dutyMay(vendorStanding.duty, 'clients') || (await readMyShopGroups().catch(() => null))?.length !== 0;
   const profile = profileRes.data;
   // An Account Manager answers his own clients' payments and can't see the shop's bank: the page names who can.
   const moneyCheckWith = vendorRole === 'agent' && tierProbe.vendorId ? await shopMoneyPeople(tierProbe.vendorId).catch(() => null) : null;
@@ -532,8 +536,7 @@ export default async function VendorDashboardLayout({
       */}
       {/* ✉ NO NUMBER ON THE ENVELOPE (five tabs, owner 1 Dec 2026): the Clients cell keeps the only unread count —
           one count, one place. The envelope is the plain door to Chats. */}
-      {/* Event Crew and Marketing have no clients: Chats would send them back to Today, so there is no envelope. */}
-      {vendorStanding && !dutyMay(vendorStanding.duty, 'clients') ? null : (
+      {showsChats ? (
         <UnreadMessagesBadge
           userId={user.id}
           initialUnread={threadsUnread}
@@ -541,7 +544,7 @@ export default async function VendorDashboardLayout({
           tour="supplier-messages"
           count={false}
         />
-      )}
+      ) : null}
       <UnreadBellBadge
         userId={user.id}
         initialUnread={unreadCount}

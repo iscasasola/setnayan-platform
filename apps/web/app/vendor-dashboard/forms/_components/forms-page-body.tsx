@@ -47,6 +47,7 @@ export function FormsPageBody({
   answersOpen,
   shopId,
   clientCardIds,
+  mayWrite = true,
 }: {
   eventId: string | null;
   coupleName: string;
@@ -68,6 +69,8 @@ export function FormsPageBody({
    * library); absent = no client (the lab's library alone).
    */
   clientCardIds?: string[] | null;
+  /** False: this reader only looks at the client. They read what was sent and answered; no form is made, edited or sent. */
+  mayWrite?: boolean;
 }) {
   const loadTitle = useId();
   // The forms this client may be sent: null while either read is refused.
@@ -147,7 +150,7 @@ export function FormsPageBody({
           {event === null ? (
             <Unread what="the forms you sent" />
           ) : event.sent.length === 0 ? (
-            <p className="text-sm text-ink/70">None yet. Load a form and send it to the chat — they answer in their event.</p>
+            <p className="text-sm text-ink/70">{mayWrite ? 'None yet. Load a form and send it to the chat — they answer in their event.' : 'None yet.'}</p>
           ) : (
             <ul className="space-y-2" data-forms-sent>
               {event.sent.map((s) => (
@@ -214,7 +217,7 @@ export function FormsPageBody({
           {eventForms === null ? (
             <Unread what="this event’s forms" />
           ) : eventForms.length === 0 ? (
-            <p className="text-sm text-ink/70">None yet. Open a form from your library and tap Edit — the edit is saved for {coupleName} as a new form.</p>
+            <p className="text-sm text-ink/70">{mayWrite ? `None yet. Open a form from your library and tap Edit — the edit is saved for ${coupleName} as a new form.` : 'None yet.'}</p>
           ) : (
             <ul className="space-y-2">
               {eventForms.map((f) => {
@@ -239,7 +242,7 @@ export function FormsPageBody({
         </section>
       ) : null}
 
-      {clientCardIds !== undefined ? (
+      {!mayWrite ? null : clientCardIds !== undefined ? (
         <section className="space-y-3" aria-labelledby="forms-lib-h" data-forms-for-client="">
           <h2 id="forms-lib-h" className={H2}>
             Forms for {coupleName}
@@ -276,7 +279,7 @@ export function FormsPageBody({
       </section>
       )}
 
-      {eventId ? (
+      {eventId && mayWrite ? (
         <section className="space-y-3" aria-labelledby="forms-booked-h">
           <h2 id="forms-booked-h" className={H2}>
             Added from the service cards they booked
@@ -309,7 +312,7 @@ export function FormsPageBody({
         </p>
       ) : null}
 
-      <SupplierThumbRow
+      {!mayWrite ? null : <SupplierThumbRow
         name="client-forms"
         label="Form tools"
         row={
@@ -319,7 +322,7 @@ export function FormsPageBody({
             action={{ node: <ActionButton tone="brand" main icon={Plus} label="New form" onClick={fresh} data-testid="forms-new" className="!h-11" /> }}
           />
         }
-      />
+      />}
 
       <Sheet open={loadOpen} onClose={() => setLoadOpen(false)} labelledById={loadTitle} rise page>
         <div className="space-y-5 px-4 pb-4 pt-3" data-forms-load>
@@ -379,7 +382,7 @@ export function FormsPageBody({
           sent={viewing ? sentOf(viewing.formId) : null}
           open={viewing !== null}
           onClose={() => setViewing(null)}
-          onEdit={editFromView}
+          onEdit={mayWrite ? editFromView : null}
           eventId={eventId}
           canSend={canSend}
           returnPath={returnPath}

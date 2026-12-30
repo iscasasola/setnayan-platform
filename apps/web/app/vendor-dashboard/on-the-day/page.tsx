@@ -96,7 +96,7 @@ import {
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
-import { canManageVendor, clientsAreClosed, resolveVendorRole } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, canManageVendor, clientsAreClosed, resolveVendorRole, shopDaysAreClosed } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -242,7 +242,12 @@ export default async function VendorOnTheDayPage({
   // per (event, date).
   // 🧾 A6-17 (final check 25 Nov): the read's `complete` is kept — an empty list from a read that did not reach the
   // end is not "No events yet" (below, `eventsUnread`).
-  const { events: bookings, complete: bookingsComplete } = await fetchVendorRoomEventsDetailed(supabase, profile.vendor_profile_id);
+  // A role without clients and without event days (Marketing) has none of the shop's days here; what they run for the hosts stays.
+  const [{ events: shopDays, complete: bookingsComplete }, daysClosed] = await Promise.all([
+    fetchVendorRoomEventsDetailed(supabase, profile.vendor_profile_id),
+    shopDaysAreClosed(supabase, user.id, profile.vendor_profile_id),
+  ]);
+  const bookings = daysClosed ? [] : shopDays;
 
   // ONE ROW PER DAY YOU ARE ON, never one per event. The rule (and the bug
   // it replaces) lives in `lib/vendor-day-picker.ts`, pure and tested; this file
@@ -276,6 +281,7 @@ export default async function VendorOnTheDayPage({
 
   // 🗓 THE HUB'S ONE LIST — booked days + events you run, one row per event (`lib/hub-events.ts`).
   const [{ events: runEvents, measured: runsMeasured }, announceOn] = await Promise.all([eventsYouRunP, announceOnP]);
+  if (daysClosed && runsMeasured && runEvents.length === 0) redirect(CLIENTS_CLOSED_HREF);
   const eventsUnread = !bookingsComplete || !runsMeasured;
   const hub = hubEvents({
     days: pickerBookings,

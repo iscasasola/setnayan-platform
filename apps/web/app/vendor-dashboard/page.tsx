@@ -35,7 +35,7 @@ import { SetnayanShopGiftLines } from './_components/setnayan-shop-gift-lines';
 import { readShopGifts } from '@/lib/setnayan-shop-gift.server';
 import { readPersonalInvitePlanPrices } from '@/lib/personal-invite-prices.server';
 import { manilaToday } from '@/lib/std-views';
-import { readGivenClientsToday, type GivenClientsToday } from '@/lib/given-clients-today.server';
+import { readCrewDays, readGivenClientsToday, type GivenClientsToday } from '@/lib/given-clients-today.server';
 import { GivenClientsTodayList } from './_components/given-clients-today';
 import { shortDay } from '@/lib/supplier-today';
 
@@ -107,7 +107,7 @@ function AgentHome({ duty, today, askWho, clientsClosed }: { duty: VendorDuty | 
       ) : null}
       {today ? (
         <div className="mb-4">
-          <GivenClientsTodayList today={today} />
+          <GivenClientsTodayList today={today} crew={duty === 'event_crew'} />
         </div>
       ) : null}
       <div className="sn-tile p-5 text-sm text-ink/65" data-agent-home-duty={duty ?? ''}>
@@ -254,11 +254,14 @@ export default async function VendorOverviewPage({
   ]);
   if (vendorRole && !canManageVendor(vendorRole)) {
     const standing = await resolveVendorStanding(supabase, user.id).catch(() => null);
-    // Somebody who works their own clients reads what waits on them there; a Helper, Marketing and Event Crew hold none.
+    // Somebody who works their own clients reads what waits on them there; Event Crew read the days they were given, each a
+    // door to its Hub. A Helper and Marketing hold none.
     const today =
       vendorRole === 'agent' && profile
         ? await readGivenClientsToday(supabase, { vendorProfileId: profile.vendor_profile_id, services: profile.services ?? [], userId: user.id })
-        : null;
+        : standing?.duty === 'event_crew' && profile
+          ? await readCrewDays(supabase, profile.vendor_profile_id)
+          : null;
     const clientsClosed = search.clients === 'closed' && standing !== null && !dutyMay(standing.duty, 'clients');
     return <AgentHome duty={standing?.duty ?? null} today={today} askWho={profile ? (await shopFeePayer(profile.vendor_profile_id)).name : SHOP_FEE_PAYER} clientsClosed={clientsClosed} />;
   }

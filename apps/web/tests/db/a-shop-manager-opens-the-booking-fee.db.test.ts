@@ -46,10 +46,11 @@ const fee = async (name: string, at: string, by: string, set: { kind?: string; s
   const ledger =
     (await one<string>(`SELECT ledger_id AS v FROM public.booking_fee_ledger WHERE vendor_profile_id = $1`, [at])) ??
     (await one<string>(`INSERT INTO public.booking_fee_ledger (vendor_profile_id) VALUES ($1) RETURNING ledger_id AS v`, [at]));
+  const booking = await one<string>(`INSERT INTO public.event_vendors (event_id, category, vendor_name) VALUES ($1,'photographer','Sample') RETURNING vendor_id AS v`, [set.event ?? event]);
   const charge = (await one<string>(
-    `INSERT INTO public.booking_fee_charges (ledger_id, vendor_profile_id, event_id, proposal_amount_centavos, computed_fee_centavos, amount_charged_centavos, schedule_version, source, kind)
-     VALUES ($1,$2,$3,100000,1000,1000,'t','lock',$4) RETURNING charge_id AS v`,
-    [ledger, at, set.event ?? event, set.kind ?? 'primary'],
+    `INSERT INTO public.booking_fee_charges (ledger_id, vendor_profile_id, event_id, proposal_amount_centavos, computed_fee_centavos, amount_charged_centavos, schedule_version, source, kind, event_vendor_id)
+     VALUES ($1,$2,$3,100000,1000,1000,'t','lock',$4,$5) RETURNING charge_id AS v`,
+    [ledger, at, set.event ?? event, set.kind ?? 'primary', booking],
   ))!;
   await order(name, by, `vendor_booking_fee__${charge}`, { shop: set.orderShop ?? at, status: set.status, event: set.event });
   return charge;

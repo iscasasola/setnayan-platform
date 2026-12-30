@@ -153,6 +153,14 @@ test('3 · a role that only reads puts nothing in the chat: a message, a service
   }
 });
 
+test('3 · the shop’s booking fees open for its owner and its Shop Managers', () => {
+  const page = read('app/vendor-dashboard/booking-fees/page.tsx');
+  const gate = page.indexOf('if (role && !canManageVendor(role)) {');
+  assert.ok(gate > 0 && gate < page.indexOf('fetchVendorFeeOrders(supabase, user.id)'), 'asked before anything is read');
+  assert.match(page, /<RoleLock [^>]*capability="money_settings"/);
+  assert.match(page, /role \? profile\?\.vendor_profile_id : null,/, 'a role that was not read opens no shop-wide list');
+});
+
 test('4 · somebody on the event itself keeps what that seat gives', async () => {
   const helper = [seat('viewer', 'helper')];
   const only = (s: Parameters<typeof session>[0]) => onlyReadsAsShop(session(s), 'u', 'shop', 'ev');

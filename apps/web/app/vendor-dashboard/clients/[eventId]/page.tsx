@@ -279,6 +279,7 @@ import {
   type ChatFileInput,
   type SharedFileEntry,
 } from '@/lib/chat-shared-files';
+import { contractFileHref } from '@/lib/contract-file';
 // The tree kit (W4-B): `Card` here IS ShopCard — the local definition this
 // file used to carry was byte-identical to the kit's dominant card recipe.
 import { ShopCard, ShopCard as Card, ShopEmpty, shopInputClass } from '../../_components/kit';
@@ -1434,7 +1435,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           datesWait: datedTerms.datesWait,
         }
       : null;
-  const contracts = (contractRows ?? []) as ContractRow[];
+  // Each file's own signed link: the column holds a private ref, never an address a browser can open.
+  const contracts = await Promise.all(
+    ((contractRows ?? []) as ContractRow[]).map(async (c) => ({
+      ...c,
+      file_url: await contractFileHref({ file_url: c.file_url, vendor_profile_id: profile.vendor_profile_id }),
+    })),
+  );
   // 🧾 A6-47 (final check 25 Nov): a refused contracts read is not "no contract" — the Contract door then opens the
   // contracts list (which says what it could read), never a second upload for a couple who may already have one.
   if (contractRowsError) logQueryError('VendorClientPage.contracts', contractRowsError, { eventId }, 'graceful_degrade');

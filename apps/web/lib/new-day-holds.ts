@@ -3,13 +3,13 @@ import { blockClosesDay, notAvailableShapeOf } from '@/lib/not-available';
 /**
  * 🗓 WHAT THE SHOP ALREADY HAS ON THE DAY A CLIENT ASKS TO MOVE TO, said above "Move to <date>" (walk, 30 Dec 2026: the page
  * said the new date "clashes with your calendar" inside a tip and never with what). Numbers only, no other client's name:
- * the teammate who answers may not be the one who has those clients. `null` = it could not be read, which is said too.
+ * the teammate who answers may not be the one who has those clients. `null` = it could not be read:
+ * nothing is said then, and never that the day is free.
  */
 export type NewDayHolds = { bookings: number; closed: boolean };
 
 export function newDayHoldsWords(holds: NewDayHolds | null | undefined, day: string): string | null {
-  if (holds === undefined) return null;
-  if (holds === null) return `Couldn’t check what you already have on ${day}. Look at your calendar first.`;
+  if (!holds) return null;
   if (holds.bookings > 0) return `You already have ${holds.bookings === 1 ? 'a booking' : `${holds.bookings} bookings`} on ${day}.`;
   return holds.closed ? `Your calendar is closed on ${day}.` : null;
 }

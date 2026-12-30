@@ -49,12 +49,12 @@ test('the date and removal answers are said on the page they were given on', () 
   assert.match(dayAnswerNotice({ deletion: 'anything' })!.text, /did not go through/);
 });
 
-test('what the shop has on the new day is a number, never another client’s name, and an unread day says so', () => {
+test('what the shop has on the new day is a number, never another client’s name, and an unread day says nothing', () => {
   assert.equal(newDayHoldsWords({ bookings: 1, closed: false }, 'Jul 6'), 'You already have a booking on Jul 6.');
   assert.equal(newDayHoldsWords({ bookings: 2, closed: true }, 'Jul 6'), 'You already have 2 bookings on Jul 6.');
   assert.equal(newDayHoldsWords({ bookings: 0, closed: true }, 'Jul 6'), 'Your calendar is closed on Jul 6.');
   assert.equal(newDayHoldsWords({ bookings: 0, closed: false }, 'Jul 6'), null);
-  assert.match(newDayHoldsWords(null, 'Jul 6')!, /Couldn’t check/);
+  assert.equal(newDayHoldsWords(null, 'Jul 6'), null, 'an unread day is never called free');
   assert.equal(newDayHoldsWords(undefined, 'Jul 6'), null);
 });
 

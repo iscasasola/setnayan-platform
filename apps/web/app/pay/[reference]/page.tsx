@@ -775,6 +775,7 @@ export default async function PayPage({ params, searchParams }: Props) {
         */
         setup={setup}
         proofSent={false}
+        receiptOnly={pastMaya}
         resubmitNotice={resubmitNotice}
         amountPhp={payable.amountPhp}
         reference={payable.reference}

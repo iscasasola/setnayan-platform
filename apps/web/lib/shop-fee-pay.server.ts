@@ -56,7 +56,7 @@ export async function readFeeBillInHand(orderId: string, viewerId: string): Prom
       .eq('order_id', orderId)
       .order('created_at', { ascending: false })
       .limit(200),
-    admin.from('maya_checkouts').select('checkout_id,user_id,created_at').eq('order_id', orderId).eq('status', 'created').order('created_at', { ascending: false }).limit(50),
+    admin.from('maya_checkouts').select('checkout_id,user_id,created_at,status').eq('order_id', orderId).order('created_at', { ascending: false }).limit(50),
   ]);
   const refused = payments.error ?? maya.error;
   if (refused) {
@@ -64,7 +64,7 @@ export async function readFeeBillInHand(orderId: string, viewerId: string): Prom
     return null;
   }
   const rows = (payments.data ?? []) as FeePaymentRow[];
-  const hand = feeInOtherHands({ viewerId, payments: rows, openMaya: (maya.data ?? []) as FeeMayaRow[], now: Date.now() });
+  const hand = feeInOtherHands({ viewerId, payments: rows, maya: (maya.data ?? []) as FeeMayaRow[], now: Date.now() });
   return { other: hand ? { hand, words: feeInOtherHandsWords(hand, await payerName(hand.userId)) } : null, payments: rows };
 }
 

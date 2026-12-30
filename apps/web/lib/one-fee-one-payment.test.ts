@@ -229,12 +229,39 @@ test('a receipt and a Maya page at the same moment: the receipt stays, the Maya 
 
 test('whoever has sent a receipt is not told to wait for a Maya page', () => {
   const mine = { payment_id: 'p', user_id: 'owner', status: 'pending', created_at: '2028-03-01T00:00:00Z', reference_number: null, screenshot_url: 'x' };
-  const openMaya = [{ checkout_id: 'm', user_id: 'manager', created_at: '2028-03-01T00:00:00Z' }];
+  const maya = [{ checkout_id: 'm', user_id: 'manager', created_at: '2028-03-01T00:00:00Z', status: 'created' }];
   const now = Date.parse('2028-03-01T00:05:00Z');
-  assert.equal(feeInOtherHands({ viewerId: 'owner', payments: [mine], openMaya, now }), null);
-  assert.equal(feeInOtherHands({ viewerId: 'owner', payments: [], openMaya, now })!.kind, 'maya');
+  assert.equal(feeInOtherHands({ viewerId: 'owner', payments: [mine], maya, now }), null);
+  assert.equal(feeInOtherHands({ viewerId: 'owner', payments: [], maya, now })!.kind, 'maya');
   const page = readFileSync(path.join(process.cwd(), 'app/pay/[reference]/page.tsx'), 'utf8');
   assert.match(page, /other\?\.hand\.kind === 'maya' \? \([\s\S]{0,120}Already paid by bank\?/);
+});
+
+test('a Maya page that was given up frees the bill, also with an older one behind it', () => {
+  const at = (iso: string, status: string, user = 'manager') => ({ checkout_id: iso, user_id: user, created_at: `2028-03-01T${iso}:00Z`, status });
+  const sees = (maya: ReturnType<typeof at>[], now: string) => feeInOtherHands({ viewerId: 'owner', payments: [], maya, now: Date.parse(`2028-03-01T${now}:00Z`) })?.at ?? null;
+  // Open, and still payable.
+  assert.equal(sees([at('10:00', 'created')], '10:30'), '2028-03-01T10:00:00Z');
+  // Its hour is over: the visit asked Maya, and closed it.
+  assert.equal(sees([at('10:00', 'expired')], '11:30'), null);
+  // The visit could not ask Maya: it may have been paid, so it still stands.
+  assert.equal(sees([at('10:00', 'created')], '11:30'), '2028-03-01T10:00:00Z');
+  // Two were opened. The newer is closed; the older is never asked about again, and stands only as long as it can be paid.
+  assert.equal(sees([at('10:20', 'cancelled'), at('10:00', 'created')], '10:30'), '2028-03-01T10:00:00Z');
+  assert.equal(sees([at('10:20', 'expired'), at('10:00', 'created')], '11:40'), null);
+  // The owner's own newer page does not keep the manager's old one alive.
+  assert.equal(sees([at('10:20', 'created', 'owner'), at('10:00', 'created')], '11:15'), null);
+});
+
+test('past an open Maya page there is only the receipt form', () => {
+  const page = readFileSync(path.join(process.cwd(), 'app/pay/[reference]/page.tsx'), 'utf8');
+  const panel = readFileSync(path.join(process.cwd(), 'app/pay/[reference]/_components/pay-panel.tsx'), 'utf8');
+  assert.match(page, /receiptOnly=\{pastMaya\}/);
+  // Whatever the address says, and with no way to a step that shows how to pay.
+  assert.match(panel, /useState<PayStage>\(receiptOnly \? PROOF_STAGE :/);
+  assert.match(panel, /if \(receiptOnly\) return;\n\s*const onPop/);
+  for (const part of ['<StageRail ', '(\n      <div hidden={stage !== 1}>', '(\n      <div hidden={stage !== 2 || mayaMode}>']) assert.ok(panel.includes(`{!receiptOnly && ${part}`), part);
+  assert.match(panel, /\{!receiptOnly && \(\s*<div className="mt-4">\s*<StageLink\s+stage=\{2\}[\s\S]{0,300}Back to the code/);
 });
 
 test('not known whether it was paid: nothing is sent', async () => {
@@ -267,6 +294,6 @@ test('what one sent is no reference, picture or note to the other', () => {
 });
 
 test('no name on the account still says that it was sent', () => {
-  const hand = feeInOtherHands({ viewerId: 'owner', payments: [{ payment_id: 'p', user_id: null, status: 'pending', created_at: '2028-03-01T00:00:00Z', reference_number: null, screenshot_url: 'x' }], openMaya: [], now: 0 });
+  const hand = feeInOtherHands({ viewerId: 'owner', payments: [{ payment_id: 'p', user_id: null, status: 'pending', created_at: '2028-03-01T00:00:00Z', reference_number: null, screenshot_url: 'x' }], maya: [], now: 0 });
   assert.match(feeInOtherHandsWords(hand!, null), /^Someone in your shop already sent/);
 });

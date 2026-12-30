@@ -19,7 +19,7 @@ export type FeePaymentRow = {
   screenshot_url: string | null;
   client_idempotency_key?: string | null;
 };
-export type FeeMayaRow = { checkout_id: string; user_id: string | null; created_at: string };
+export type FeeMayaRow = { checkout_id: string; user_id: string | null; created_at: string; status: string };
 
 export type FeeInHand = { kind: 'receipt' | 'maya'; userId: string | null; at: string };
 
@@ -27,8 +27,8 @@ export type FeeInHand = { kind: 'receipt' | 'maya'; userId: string | null; at: s
 export function feeInOtherHands(input: {
   viewerId: string;
   payments: readonly FeePaymentRow[];
-  /** Newest first. */
-  openMaya: readonly FeeMayaRow[];
+  /** Every Maya page opened for this bill, newest first, answered or not. */
+  maya: readonly FeeMayaRow[];
   now: number;
 }): FeeInHand | null {
   const live = input.payments.filter((p) => isLive(p) && paymentWasLogged(p));
@@ -36,8 +36,8 @@ export function feeInOtherHands(input: {
   if (sent) return { kind: 'receipt', userId: sent.user_id, at: sent.created_at };
   if (live.length > 0) return null;
   // The newest one stands until Maya has answered for it (every visit asks, and closes it once its hour is over). An
-  // older one beside it was given up for the newer: it counts only while Maya could still take a payment on it.
-  const open = input.openMaya.find((m, i) => m.user_id !== input.viewerId && (i === 0 || input.now - Date.parse(m.created_at) < MAYA_CHECKOUT_OPEN_MS));
+  // older one was given up for the newer, and nobody asks Maya about it again: it counts only while it can still be paid.
+  const open = input.maya.find((m, i) => m.status === 'created' && m.user_id !== input.viewerId && (i === 0 || input.now - Date.parse(m.created_at) < MAYA_CHECKOUT_OPEN_MS));
   return open ? { kind: 'maya', userId: open.user_id, at: open.created_at } : null;
 }
 

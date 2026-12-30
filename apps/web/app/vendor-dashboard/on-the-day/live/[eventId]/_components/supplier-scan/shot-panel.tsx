@@ -206,7 +206,7 @@ export function ShotPanel({
     ) : null;
   const button = open && look === 'roaming' ? (
     <ActionButton tone="brand" main icon={ArrowRight} label="Next group" disabled={pending || checking || guests === 0} onClick={goNext} data-needs-internet="" />
-  ) : reviewing ? (
+  ) : open && reviewing ? (
     <>
       <ActionButton
         tone="brand"

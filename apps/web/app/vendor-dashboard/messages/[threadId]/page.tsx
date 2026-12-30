@@ -1235,6 +1235,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       displayNames: listInputs.displayNames,
       labels: listInputs.labels,
       lastMessages,
+      noLine: listInputs.noLine,
       unreadThreadIds: listUnread,
       formatTime: formatChatTimestamp,
     });

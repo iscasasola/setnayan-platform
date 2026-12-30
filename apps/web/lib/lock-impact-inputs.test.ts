@@ -41,6 +41,7 @@ function vendor(over: Partial<ImpactVendorRow> & { vendorId: string }): ImpactVe
 
 // ── The redeclared status set ───────────────────────────────────────────────
 
+const NO_MONTHS = { mode: null, list: null };
 test('IMPACT_LOCKED_STATUSES is the same set the rest of the app calls locked', () => {
   // It is redeclared in lock-impact-inputs.ts only to keep that module free of a
   // 'use server' import chain. If the canonical sets ever grow a status and this
@@ -216,6 +217,7 @@ const PROBE = resolveProbeWindow({
   eventDate: null,
   precision: null,
   candidates: ['2027-09-11', '2027-09-12'],
+    months: NO_MONTHS,
 })!;
 
 function bench(rows: ImpactBenchRow[]) {
@@ -257,6 +259,7 @@ test('an ANCHORED window issues no soft verdicts — the couple already has a da
     eventDate: '2027-09-12',
     precision: 'day',
     candidates: null,
+    months: NO_MONTHS,
   })!;
   const sunk = sunkVendors({
     probe: anchored,

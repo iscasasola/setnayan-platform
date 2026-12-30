@@ -206,7 +206,7 @@ test('5 · the days strip draws only a day-precise event day, and keeps the day 
   assert.equal(eventDayForStrip('2027-02-01', undefined), '2027-02-01', 'an unread precision never hides the day');
   assert.equal(eventDayForStrip(null, 'day'), null);
   const page = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
-  assert.match(page, /select\(`supplier_requests_auto_agree, \$\{EVENT_DAYS_COLUMNS\}`\)/, 'the precision rides the existing read');
+  assert.match(page, /select\(`supplier_requests_auto_agree, \$\{EVENT_DAYS_COLUMNS\}[^`]*`\)/, 'the precision rides the existing read');
   assert.match(
     page,
     /const agendaEventDate = eventDayForStrip\(brief\.event\.event_date \?\? null, factsEvent\.error \|\| !factsRow \? undefined : \(factsRow\.event_date_precision \?\? null\)\)/,

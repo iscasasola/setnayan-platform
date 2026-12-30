@@ -1,12 +1,14 @@
 import 'server-only';
 
 import type { createAdminClient } from '@/lib/supabase/admin';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { readShopPerGuest } from '@/lib/claimed-per-guest-shop.server';
 import { readInChunks } from '@/lib/read-all-pages';
 import { ENTOURAGE_COLUMNS } from '@/lib/entourage';
 import { eventTypeLabel } from '@/lib/demand-radar';
+import { regionLabel } from '@/lib/region-source';
 import { displayServiceLabel } from '@/lib/vendors';
 import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
 import { sanitizeRoleNames } from '@/lib/role-names';
@@ -68,7 +70,7 @@ export async function readSupplierEventLines(
   if (ids.length === 0) return out;
   const me = input.vendorProfileId;
 
-  const [threadsRead, eventsRead, membersRead, planRead, servicesRead, seatsRead, honoreesRead, perGuest, shopPeople] = await Promise.all([
+  const [threadsRead, eventsRead, membersRead, planRead, servicesRead, seatsRead, honoreesRead, perGuest, shopPeople, noCount] = await Promise.all([
     readInChunks<{
       thread_id: string;
       event_id: string;
@@ -89,6 +91,7 @@ export async function readSupplierEventLines(
       display_name: string | null;
       event_type: string | null;
       venue_name: string | null;
+      region: string | null;
       event_date: string | null;
       event_date_precision: string | null;
       estimated_pax: number | null;
@@ -103,7 +106,7 @@ export async function readSupplierEventLines(
     }>(ids, (part) =>
       admin
         .from('events')
-        .select('event_id, display_name, event_type, venue_name, event_date, event_date_precision, estimated_pax, role_names, honoree_label, signature_details, date_candidates, date_window_start, date_window_end, date_mode, date_months')
+        .select('event_id, display_name, event_type, venue_name, region, event_date, event_date_precision, estimated_pax, role_names, honoree_label, signature_details, date_candidates, date_window_start, date_window_end, date_mode, date_months')
         .in('event_id', part),
     ),
     // Every HOST of the event — the couple and every co-host (a live co-host seat makes a `couple` member,
@@ -161,6 +164,7 @@ export async function readSupplierEventLines(
     readShopPerGuest(admin, me, ids).catch(() => null),
     // 🏪 THE SHOP'S OWN PEOPLE (L6 · S10): needs only the shop id, so it rides this first round (Today's depth holds).
     input.shopPeople ? Promise.resolve(shopPeopleIdsOf(input.shopPeople)) : readShopPeopleIds(admin, me),
+    eventsWithNoCountGiven(admin, ids),
   ]);
   for (const [site, r] of [
     ['threads', threadsRead],
@@ -362,7 +366,8 @@ export async function readSupplierEventLines(
             honoreeLabel: ev.honoree_label,
           })
         : null,
-      location: ev?.venue_name?.trim() || null,
+      // No venue yet → the area the couple gave, as the chat's own summary already says it.
+      location: ev?.venue_name?.trim() || regionLabel(ev?.region),
       // 📅 No day yet → the couple's candidate date(s) / window ("May 22, 2027 · option"), never "Not set yet" over them.
       date:
         eventDayWords(ev?.event_date ?? null, ev?.event_date_precision ?? null) ??
@@ -379,7 +384,7 @@ export async function readSupplierEventLines(
       // 👥 RW-08: a claimed per-guest booking counts the couple's guests (the figure it bills) — never the event's
       // estimate, which on Wanda & Indigo read 150 against 4 counted.
       perGuest: perGuest?.get(eventId) ?? null,
-      pax: perGuest?.get(eventId)?.guests ?? t?.pax_current ?? t?.pax_at_inquiry ?? ev?.estimated_pax ?? null,
+      pax: perGuest?.get(eventId)?.guests ?? (noCount.has(eventId) ? null : t?.pax_current ?? t?.pax_at_inquiry ?? ev?.estimated_pax ?? null),
       hosts: membersRead.error || usersRead.error
         ? null
         : [

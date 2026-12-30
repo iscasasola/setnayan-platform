@@ -87,6 +87,10 @@ export function rankWithPin(dates: MatrixDate[], pinnedKey: string | null): Matr
 export function coverageHeadline(date: MatrixDate): string {
   // Only reachable in Details (`find-date-in-parts.tsx`): with no suppliers picked there is nothing to count.
   if (date.totalCategories === 0) return 'No suppliers to check yet';
+  if (date.totalCategories === 1) {
+    if (date.coveredCount === 0) return 'No supplier on your list is free';
+    return date.topPicksKept === 1 ? 'Your supplier is free' : 'Free with another supplier on your list';
+  }
   const swaps = date.coveredCount - date.topPicksKept;
   if (date.coveredCount === date.totalCategories) {
     if (date.topPicksKept === date.totalCategories) {

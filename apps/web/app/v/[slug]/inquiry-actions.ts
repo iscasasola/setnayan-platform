@@ -27,7 +27,7 @@ import { readShopsMainLine } from '@/lib/shops-main-line';
 import { revalidatePath } from 'next/cache';
 import { eventIsOver } from '@/lib/event-is-over.server';
 import { inquiryServicesLine, supplierInquiryBody } from '@/lib/supplier-inquiry-opening';
-import { eventCandidateDays } from '@/lib/event-chat-title';
+import { datesAskedFor } from '@/lib/dates-asked-for.server';
 import { cardKindLabeller } from '@/lib/card-kind-labeller';
 import { resolveProfileByEvent } from '@/lib/event-type-profile';
 import * as Sentry from '@sentry/nextjs';
@@ -641,9 +641,8 @@ export async function startServiceInquiry(input: {
       supabase,
       threadId,
       `${supplierInquiryBody(await resolveProfileByEvent(eventId), {
-        dated: Boolean(theEvent?.event_date),
-        // 📅 No date yet, but candidate day(s) → the message names them (walk 13 Nov 2026).
-        candidateDays: theEvent?.event_date ? null : eventCandidateDays({ eventDate: null, precision: null, candidates: theEvent?.date_candidates }),
+        // 📅 No day yet, but candidate days, a window or a month → the message names them (walk 13 Nov 2026).
+        ...(await datesAskedFor(supabase, eventId)),
         over: await eventIsOver(supabase, eventId),
       })}${servicesLine}${requirementsBlock}${packagePicksBlock}${bundleAsk}`,
     );

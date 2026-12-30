@@ -1,4 +1,4 @@
-import { NOT_A_WITHDRAWN_ASK } from '@/lib/withdrawn-ask';
+import { askWasTakenBack } from '@/lib/withdrawn-ask';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -41,10 +41,9 @@ export async function readCardInList(
       .limit(1),
     supabase
       .from('chat_threads')
-      .select('thread_id, inquiry_status')
+      .select('thread_id, inquiry_status, archived_at')
       .eq('event_id', eventId)
       .eq('vendor_profile_id', vendorProfileId)
-      .or(NOT_A_WITHDRAWN_ASK)
       .maybeSingle(),
   ]);
   if (rowRes.error) {
@@ -66,7 +65,9 @@ export async function readCardInList(
   if (!raw) return { eventId, row: null, standing: null, depositStep: null, category: null, starOn: false };
 
   if (threadRes.error) logQueryError('cardInList.thread', threadRes.error, { event_id: eventId }, 'graceful_degrade');
-  const thread = threadRes.error ? null : (threadRes.data as { thread_id: string; inquiry_status: string | null } | null);
+  const read = threadRes.error ? null : (threadRes.data as { thread_id: string; inquiry_status: string | null; archived_at: string | null } | null);
+  const takenBack = askWasTakenBack(read);
+  const thread = takenBack ? null : read;
   const tile = homeTileForRow({ category: raw.category, category_key: raw.category_key });
   const planGroupId = planGroupForCategory(raw.category as VendorCategory);
   const categories = tile ? categoriesForTile(tile) : [];
@@ -112,7 +113,7 @@ export async function readCardInList(
       status: raw.status,
       lockRequestState: lockRequestStateOf({ status: raw.status, lock_request_state: raw.lock_request_state }, isLockHandshakeEnabled()),
       threadId: thread?.thread_id ?? null,
-      inquiryStatus: thread?.inquiry_status ?? null,
+      inquiryStatus: takenBack ? 'withdrawn' : (thread?.inquiry_status ?? null),
       planGroupId,
     },
     standing: standings?.get(raw.vendor_id) ?? null,

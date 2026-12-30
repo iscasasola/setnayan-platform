@@ -5,3 +5,8 @@
  * A refusal, or a conversation that was accepted, stays what it was. Asking again takes the thread out of the archive.
  */
 export const NOT_A_WITHDRAWN_ASK = 'archived_at.is.null,inquiry_status.neq.pending';
+
+/** The same rule on one row, for a list that says it: such a supplier has no open conversation and stands as `withdrawn`. */
+export function askWasTakenBack(t: { inquiry_status: string | null; archived_at: string | null } | null | undefined): boolean {
+  return t != null && t.archived_at !== null && t.inquiry_status === 'pending';
+}

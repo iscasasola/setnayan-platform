@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { listStateOf } from './my-list';
+import { askAwareLineOf, LIST_WORDS, listStateOf } from './my-list';
 import { stripComments } from './strip-comments';
-import { NOT_A_WITHDRAWN_ASK } from './withdrawn-ask';
+import { askWasTakenBack, NOT_A_WITHDRAWN_ASK } from './withdrawn-ask';
 
 const read = (f: string) => stripComments(readFileSync(join(import.meta.dirname, '..', f), 'utf8'));
 
@@ -23,12 +23,27 @@ test('the colour card says "booked for this event" only of a booking', () => {
   assert.match(page, /tradeLine=\{stage === null \? categoryLabel : `\$\{categoryLabel\} · booked for this event`\}/);
 });
 
-test('an ask that was taken back no longer reads "Asked · waiting": the lists leave it out', () => {
+test('an ask that was taken back reads "Taken back · ask again", never "Asked · waiting"', () => {
+  const at = '2026-12-30T00:00:00Z';
+  assert.equal(askWasTakenBack({ inquiry_status: 'pending', archived_at: at }), true);
+  assert.equal(askWasTakenBack({ inquiry_status: 'pending', archived_at: null }), false, 'it still waits');
+  assert.equal(askWasTakenBack({ inquiry_status: 'declined', archived_at: at }), false, 'a refusal stays a refusal');
+  assert.equal(askWasTakenBack({ inquiry_status: 'accepted', archived_at: at }), false, 'an open talk put away is no withdrawn ask');
+  assert.equal(askWasTakenBack(null), false);
+  const state = listStateOf({ v: { status: 'considering', threadId: null, inquiryStatus: 'withdrawn' } as never, standing: null, payDue: false });
+  assert.equal(state, 'not_asked', 'the row opens the ask, as before');
+  assert.equal(askAwareLineOf(state, null, null, 'withdrawn'), LIST_WORDS.takenBack);
+  assert.equal(askAwareLineOf('not_asked', null, null, null), LIST_WORDS.notAsked);
+  assert.equal(askAwareLineOf('booked', null, null, 'withdrawn'), LIST_WORDS.booked, 'a booking outranks it');
+  assert.match(read('lib/my-list.ts'), /r\.state === 'not_asked' && r\.line !== LIST_WORDS\.takenBack/, 'one press for all does not ask them again');
+});
+
+test('both lists read it from the thread they already read, and Home counts no withdrawn ask', () => {
+  const page = read('app/dashboard/[eventId]/vendors/page.tsx');
+  assert.match(page, /if \(askWasTakenBack\(t\)\) \{\s*inquiryByProfile\.set\(t\.vendor_profile_id, 'withdrawn'\);\s*continue;/, 'no thread and no "waiting since"');
+  const card = read('lib/card-in-list.server.ts');
+  assert.match(card, /const takenBack = askWasTakenBack\(read\);\s*const thread = takenBack \? null : read;/);
+  assert.match(card, /inquiryStatus: takenBack \? 'withdrawn' :/);
   assert.equal(NOT_A_WITHDRAWN_ASK, 'archived_at.is.null,inquiry_status.neq.pending');
-  for (const f of ['app/dashboard/[eventId]/vendors/page.tsx', 'lib/home-control.server.ts', 'lib/card-in-list.server.ts']) {
-    assert.match(read(f), /\.select\('thread_id, (?:vendor_profile_id, )?inquiry_status(?:, created_at)?'\)\s*\.eq\('event_id', eventId\)[\s\S]{0,80}?\.or\(NOT_A_WITHDRAWN_ASK\)/, f);
-  }
-  const v = { status: 'considering', inquiryStatus: null };
-  assert.equal(listStateOf({ v: { ...v, threadId: null } as never, standing: null, payDue: false }), 'not_asked');
-  assert.equal(listStateOf({ v: { ...v, threadId: 't', inquiryStatus: 'pending' } as never, standing: null, payDue: false }), 'asked');
+  assert.match(read('lib/home-control.server.ts'), /\.eq\('event_id', eventId\)\.or\(NOT_A_WITHDRAWN_ASK\)/);
 });

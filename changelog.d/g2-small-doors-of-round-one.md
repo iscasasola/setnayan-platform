@@ -4,7 +4,7 @@
 - Asking a supplier from an event's own suppliers list starts on that event.
 - The old "find a date" address opens the date finder on Home.
 - A supplier reads the months or days a couple is still choosing between at the top of their chat.
-- An inquiry can be withdrawn from its first message on, not only after a follow-up. A supplier whose inquiry was withdrawn reads "Not asked yet" in My list and on Home, not "Asked · waiting".
+- An inquiry can be withdrawn from its first message on, not only after a follow-up. A supplier whose inquiry was withdrawn reads "Taken back · ask again" in My list, not "Asked · waiting".
 - "Update this quote" opens with the quote that was sent, never with an older one kept on the device.
 - "Propose a change" in the chat opens at its form.
 

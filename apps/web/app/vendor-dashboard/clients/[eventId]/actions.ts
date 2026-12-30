@@ -15,6 +15,7 @@ import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { mintBookingFeeForBooking, type BookingFeeMintOutcome } from '@/lib/booking-fee-mint.server';
 import { referenceOfTheYesBill } from '@/lib/yes-lands-on-pay.server';
 import { yesLandsOnPayHref } from '@/lib/yes-lands-on-pay';
+import { shopFeePayer } from '@/lib/shop-money-people.server';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
 import { overdueTopUps } from '@/lib/booking-fee-top-up';
 import { bookingShopHasOverdueFee } from '@/lib/booking-fee-overdue.server';
@@ -30,7 +31,7 @@ import { formatPhp } from '@/lib/php';
 import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { backstageSetLine, timeAskLine } from '@/lib/schedule-time-ask';
 import { paymentAskedLine } from '@/lib/chat-gap-lines';
-import { LOCK_AGREE_FEE_HELD, lockAgreeHallsParam, lockAnswerReturnTo } from '@/lib/lock-answer-notice';
+import { LOCK_AGREE_FEE_HELD, LOCK_AGREE_FEE_THEIRS, lockAgreeHallsParam, lockAnswerReturnTo } from '@/lib/lock-answer-notice';
 import { heldServiceOfAsk } from '@/lib/service-plan-hold.server';
 import { closedDayOfAsk } from '@/lib/closed-day.server';
 import { fullSchedulesOfAsk } from '@/lib/schedule-pools';
@@ -53,7 +54,7 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { uploadPublicAsset } from '@/lib/storage';
 import { recordServerShopUpload } from '@/lib/supplier-storage.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { mayChangeClient, mayOnProfile } from '@/lib/vendor-role';
+import { canManageVendor, mayChangeClient, mayOnProfile, resolveVendorRole } from '@/lib/vendor-role';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 import { isSupplierDateAnswer } from '@/lib/date-change';
 import { answerDateChange } from '@/lib/date-change.server';
@@ -70,6 +71,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { agreeGiftCodesOrPrefill, recordAgreeGifts } from '@/lib/agree-gifts.server';
 import { giftStoreHref } from '@/lib/agree-gifts';
+import { tellOwnerTheGiftIsMissing } from '@/lib/gift-stop-notice.server';
 import { routes } from '@/lib/routes';
 import { resolveOwnBookingId } from './own-booking.server';
 
@@ -1769,6 +1771,10 @@ export async function vendorAgreeToLock(formData: FormData) {
     if (judged.status !== 'ok') {
       const code = judged.codes[0] ?? giftCodes[0] ?? null;
       const shortOf = judged.status === 'none' || judged.status === 'needs_stock' || judged.status === 'error';
+      // Whoever may buy for the shop has the door on the screen; for anybody else, the owner is told.
+      if (judged.status === 'needs_stock' && !(await resolveVendorRole(supabase, user.id).then(canManageVendor, () => true))) {
+        await tellOwnerTheGiftIsMissing({ eventVendorId, shopId: booking.shopId, eventId: booking.eventId, actorId: user.id, giftCode: code });
+      }
       redirect(
         `${backTo}?lock_agree=${shortOf ? 'gift_needed' : 'gift_refused'}&gift_buy=${encodeURIComponent(giftStoreHref(code, backTo))}`,
       );
@@ -1973,12 +1979,18 @@ export async function vendorAgreeToLock(formData: FormData) {
   // `feeHeld`, which since 9 Dec means "billed, unpaid" — the couple has already been told).
   const feeHeld = flag === 'ok' && feeBilledUnpaid ? `&fee=${LOCK_AGREE_FEE_HELD}` : '';
   const gift = giftStatus && giftStatus !== 'none' ? `&gift=${encodeURIComponent(giftStatus)}` : '';
+  // The fee is billed to one account, and only that account can open its pay page. Anybody else who said yes reads, on the
+  // client's page, that it is booked and who pays. Payer unread → neither: today's landing below.
+  const feePayer = flag === 'ok' && feeBilledUnpaid ? (await shopFeePayer(booking.shopId)).userId : null;
+  if (feePayer && feePayer !== user.id && eventId) {
+    redirect(`${routes.vendorDashboard.clients.detail(eventId)}?tab=details&lock_agree=ok&fee=${LOCK_AGREE_FEE_THEIRS}${gift}`);
+  }
   // ── 4 · 💳 THE YES LANDS ON THE PAY PAGE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; plan #8939 § 8 item 2,
   // drawing C). A fresh yes that left a BILLED, UNPAID fee goes straight to that fee's pay page — no stop at the card's
   // note, the fee list or the bill. The page says "You took the booking …" and offers "Pay later", which comes back here
   // with the same answer (`lock_agree=ok&fee=held`). A free yes, a refusal, a gift that still needs the card
   // (`gift` other than ok/none), or a bill whose reference cannot be read keep today's landing below.
-  if (flag === 'ok' && feeBilledUnpaid && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
+  if (flag === 'ok' && feeBilledUnpaid && feePayer === user.id && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
     const reference = await referenceOfTheYesBill(createAdminClient(), feeOutcome);
     if (reference) redirect(yesLandsOnPayHref(reference, back));
   }

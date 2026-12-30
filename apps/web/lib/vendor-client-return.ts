@@ -49,6 +49,8 @@ export const VENDOR_CLIENT_TABS = [
   'details',
   'forms',
   'hub',
+  // The team's private notes on this client, on a page of their own.
+  'notes',
   'report',
 ] as const;
 export type VendorClientTab = (typeof VENDOR_CLIENT_TABS)[number];
@@ -96,13 +98,12 @@ export type VendorCardTab = (typeof VENDOR_CARD_TABS)[number];
  *                   notice, the "Deliver the handover" panel AND the
  *                   Change-Order Trail. All three notices render there and
  *                   nowhere else, so all three land there.
- *  • `notes`      — the activity feed + private CRM notes (`activityNode`)
+ *  • `notes`      — the team's private notes: their own page on the ON shell, inside Activity on the OFF one
  *  • `completion` — `VendorCompletionCard`
  *  • `brief`      — the rest of `OverviewTab` (Papic challenges, booth, cocktail)
  *
- * ⚠ `notes`, `completion` and `brief` are three different tabs on the OFF
- * shell and ONE tab on the ON shell, because the ON shell folds Overview and
- * Activity into Details. Keeping them as separate surfaces is what lets the
+ * ⚠ `completion` and `brief` share one tab on both shells (Overview, which the
+ * ON shell calls Details). Keeping them as separate surfaces is what lets the
  * OFF arm stay precise instead of dumping everything on `overview`.
  */
 export type VendorClientSurface = 'asks' | 'delivery' | 'notes' | 'completion' | 'brief';
@@ -113,7 +114,7 @@ export const SURFACE_TABS: Record<
 > = {
   asks: { shellOn: 'quote', shellOff: 'quote' },
   delivery: { shellOn: 'schedule', shellOff: 'schedule' },
-  notes: { shellOn: 'details', shellOff: 'activity' },
+  notes: { shellOn: 'notes', shellOff: 'activity' },
   completion: { shellOn: 'details', shellOff: 'overview' },
   brief: { shellOn: 'details', shellOff: 'overview' },
 };

@@ -41,7 +41,7 @@ test('the rule: a per-event notice for the admins is never emailed', () => {
 test('an admin notice never reaches sendEmail — the bell and the push still carry it', () => {
   const src = read('lib/notification-emit.ts');
   assert.match(src, /emitAdminNotice\(args: Omit<EmitNotificationArgs, 'adminNotice'>\)[\s\S]{0,120}emitNotification\(\{ \.\.\.args, adminNotice: true \}\)/);
-  const gate = src.indexOf('if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args)) {');
+  const gate = src.indexOf('if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args) && args.inAppOnly !== true) {');
   assert.ok(gate > 0, 'the email gate no longer withholds an admin notice');
   const push = src.indexOf('isAnyPushConfigured() && pushDecision(type');
   assert.ok(push > gate, 'the push must still run for an admin notice (push is unchanged)');

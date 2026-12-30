@@ -15,7 +15,7 @@ import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { PAX_UNREAD, PAX_UNREAD_WORDS, resolveLivePax } from '@/lib/pax';
 import { packageCreditEnabled } from '@/lib/package-credit-flag';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
-import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import {
   priceCustomizedPackage,
   unresolvedRequiredChoices,
@@ -622,8 +622,10 @@ export async function lockPackage(
       const vendorUserId = (vProfile as { user_id: string | null } | null)?.user_id ?? null;
       if (vendorUserId) {
         const who = (evtRow as { display_name: string } | null)?.display_name ?? 'A couple';
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: pkg.vendor_profile_id,
           userId: vendorUserId,
+          holderUrl: routes.vendorDashboard.clients.detail(eventId),
           type: 'lock_request_received',
           title: wantsToBookWords(who, pkg.package_name),
           body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,
@@ -1007,7 +1009,8 @@ export async function removeItemFromPackage(formData: FormData): Promise<{ error
           packageName: pkg.package_name,
           takenOffPhp: taken.takenOffCentavos / 100,
         });
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: taken.vendorProfileId,
           userId: shopUserId,
           type: 'change_order_answered',
           title: notice.title,

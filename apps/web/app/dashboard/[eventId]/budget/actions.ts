@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { coupleMoneyNotYet } from '@/lib/couple-booked-and-settled.server';
 import { packageLinePaymentRefusal } from '@/lib/package-part.server';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
-import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { formatPhp } from '@/lib/php';
 import { decideLogPayment } from '@/lib/accepted-quote-terms';
@@ -605,7 +605,8 @@ export async function logPayment(formData: FormData) {
         .maybeSingle();
       if (vp?.user_id) {
         const proofLine = proofR2Key ? ' A receipt is attached.' : '';
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: ev.marketplace_vendor_id,
           userId: vp.user_id,
           type: 'payment_logged',
           title: 'A couple logged a payment',

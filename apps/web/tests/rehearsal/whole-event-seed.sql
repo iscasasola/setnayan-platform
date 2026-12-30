@@ -22,14 +22,14 @@ BEGIN
     IF v_id IS NULL THEN RAISE EXCEPTION 'whole event seed: the % has no sign-in', r.key; END IF;
     v_people := v_people || jsonb_build_object(r.key, v_id);
     -- is_internal stays FALSE: an internal account passes every paid gate. is_test_account waives the booking fee, so
-    -- the walk reaches the event without a fee payment nobody can approve here.
+    -- the walk reaches the event without a fee payment. The caterer is billed like any shop: their yes makes a fee.
     UPDATE public.users
        SET first_name = split_part(r.value->>'fullName', ' ', 1),
            last_name = substr(r.value->>'fullName', length(split_part(r.value->>'fullName', ' ', 1)) + 2),
            display_name = r.value->>'fullName',
            terms_accepted_at = now(), terms_version = c->>'termsVersion',
            tour_seen_keys = ARRAY(SELECT jsonb_array_elements_text(c->'toursSeen')),
-           is_test_account = true
+           is_test_account = (r.key <> 'caterer')
      WHERE user_id = v_id;
     IF NOT FOUND THEN RAISE EXCEPTION 'whole event seed: no public.users row for the %', r.key; END IF;
   END LOOP;

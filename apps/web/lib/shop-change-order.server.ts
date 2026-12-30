@@ -55,7 +55,7 @@ export async function raiseShopChangeOrder(supabase: SupabaseClient, c: ShopChan
       if (!m.user_id) continue;
       await emitNotification({
         userId: m.user_id,
-        type: 'change_order_proposed',
+        type: c.guestCount === undefined ? 'change_order_proposed' : 'pax_surcharge_changed',
         title: notice.title,
         body: notice.body,
         relatedUrl: `${routes.dashboard.vendors.workspace(c.eventId, c.eventVendorId)}?tab=payments`,

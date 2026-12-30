@@ -189,6 +189,7 @@ export const COUPLE_SUPPLIER_NOTICES = {
   },
   change_order_proposed: { to: 'either', reach: 'app_only', why: NO_NEW_EMAILS },
   change_order_answered: { to: 'either', reach: 'app_only', why: NO_NEW_EMAILS },
+  pax_surcharge_changed: { to: 'couple', reach: 'app_only', why: NO_NEW_EMAILS },
   // ── The date ──────────────────────────────────────────────────────────────
   date_change_requested: {
     to: 'supplier',

@@ -86,7 +86,7 @@ test('a list that was not read is said, never shown as nothing waiting', () => {
 test('the notices open where the change is answered', () => {
   const couple = code('app/dashboard/[eventId]/vendors/actions.ts');
   assert.equal(couple.split("relatedUrl: vendorClientTabHref(eventId, 'schedule')").length, 3);
-  assert.match(code('lib/shop-change-order.server.ts'), /type: 'change_order_proposed',[\s\S]{0,160}\?tab=payments/);
+  assert.match(code('lib/shop-change-order.server.ts'), /type: c\.guestCount === undefined \? 'change_order_proposed' : 'pax_surcharge_changed',[\s\S]{0,160}\?tab=payments/);
 });
 
 test('nothing waits that the shop was never asked, or can no longer answer', () => {

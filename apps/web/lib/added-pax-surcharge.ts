@@ -53,14 +53,38 @@ export function agreedGuestBase(i: { onBooking: number | null; asked: number | n
   return Math.max(given, i.cardCovers ?? 0);
 }
 
+/** The couple's yes or no to a guest-count change, and the count it was for. */
+export type GuestCountAnswer = { guests: number; said: 'yes' | 'no'; at: string | null };
+
+/**
+ * Was TODAY'S count answered already? Only the LATEST answer for the booking counts: a count that comes back after
+ * another answer is a new question (52 yes → 45 yes → 52 owes the difference again; 52 no → 60 yes → 52 is a drop).
+ * A held price is an answer too. Its time is in the audit, which may miss a row: then a hold still silences a rise, and
+ * a drop only while the couple agreed to nothing, so a price that became too high is never kept quiet.
+ */
+export function countIsAnswered(i: { livePax: number; delta: number; held: { guests: number; at: string | null } | null; answers: readonly GuestCountAnswer[] }): boolean {
+  const time = (at: string | null) => (at ? Date.parse(at) : 0) || 0;
+  const last = [...i.answers].sort((a, b) => time(b.at) - time(a.at))[0];
+  const lastIsNow = last?.guests === i.livePax;
+  if (i.held?.guests !== i.livePax) {
+    // A hold for another count that came later is the latest answer, so an older yes or no no longer speaks.
+    return lastIsNow && !(i.held && time(i.held.at) > time(last!.at));
+  }
+  if (!last || lastIsNow) return true;
+  if (time(i.held.at) > 0) return time(i.held.at) > time(last.at);
+  return i.delta > 0 || !i.answers.some((a) => a.said === 'yes');
+}
+
 /** What a change in the count is, for the shop: ask the couple · it was asked and waits · a changed quote says it better. */
 export type PaxChangeState = 'ask' | 'waiting' | 'no_number' | 'not_booked';
 
 /** The sentence the couple reads and agrees to. */
-export function guestCountChangeWords(p: { livePax: number; quoteBasePax: number; ratePhp: number; block: number; delta: number }, peso: (n: number) => string): { title: string; description: string } {
+export function guestCountChangeWords(p: { livePax: number; quoteBasePax: number; ratePhp: number; block: number; delta: number; agreedBefore: number }, peso: (n: number) => string): { title: string; description: string } {
   const per = p.block > 1 ? `each ${p.block} added guests` : 'each added guest';
+  // Said so the sum can be followed: a drop gives back part of what was agreed for the added guests.
+  const before = p.agreedBefore === 0 ? '' : ` ${peso(p.agreedBefore)} was agreed for added guests before.`;
   return {
     title: `Guest count: ${p.livePax} guests now`,
-    description: `${p.livePax} guests now. The price covers ${p.quoteBasePax} guests, and ${peso(p.ratePhp)} for ${per} above that. The difference: ${p.delta > 0 ? '+' : '−'}${peso(Math.abs(p.delta))}.`,
+    description: `${p.livePax} guests now. The price covers ${p.quoteBasePax} guests, and ${peso(p.ratePhp)} for ${per} above that.${before} The difference: ${p.delta > 0 ? '+' : '−'}${peso(Math.abs(p.delta))}.`,
   };
 }

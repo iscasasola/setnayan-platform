@@ -214,13 +214,12 @@ export function paxProposalsToGuestCounts(
   proposals: readonly PaxSurchargeProposal[],
   nowMs: number,
 ): GuestCountFact[] {
-  return proposals.map((p) => ({
-    id: p.eventVendorId,
-    changedAtMs: nowMs,
-    livePax: p.livePax,
-    quotedPax: p.quoteBasePax,
-    surchargePhp: p.delta,
-  }));
+  // Only a difference the shop can send: one that waits is on the list as the change order it is.
+  return proposals.flatMap((p) =>
+    p.state === 'ask' && p.quoteBasePax !== null
+      ? [{ id: p.eventVendorId, changedAtMs: nowMs, livePax: p.livePax, quotedPax: p.quoteBasePax, surchargePhp: p.delta }]
+      : [],
+  );
 }
 
 /**

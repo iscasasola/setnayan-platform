@@ -132,7 +132,7 @@ export type NotificationType =
   //   dispute_resolved      → couple/vendor: an open dispute flag was closed
   //   vendor_review_reply   → couple: vendor replied to their review
   //   schedule_suggestion   → couple: vendor/coordinator suggested a timeline edit
-  //   pax_surcharge_changed → couple: vendor adjusted the pax-based surcharge
+  //   pax_surcharge_changed → couple: the guest count moved and the supplier asks for the difference
   //   vendor_joined         → couple: an invited vendor claimed their profile
   //   vendor_invite_declined → couple: the supplier they added declined their claim link (in-app only)
   //   editorial_decision    → vendor/couple: editorial/sponsored decision landed
@@ -747,7 +747,7 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   deletion_request_agreed: 'A supplier agreed to the removal',
   deletion_request_declined: 'A supplier would rather keep it for now',
   event_deletion_answered: 'About removing an event',
-  pax_surcharge_changed: 'Guest-count charge updated',
+  pax_surcharge_changed: 'Guest count and price',
   vendor_joined: 'Supplier joined',
   vendor_invite_declined: 'Link declined',
   editorial_decision: 'Editorial decision',
@@ -1411,6 +1411,7 @@ export const NOTIFICATION_TYPE_ICON: Partial<Record<NotificationType, Notificati
   quote_accepted: 'receipt',
   quote_declined: 'receipt',
   change_order_proposed: 'receipt',
+  pax_surcharge_changed: 'receipt',
   change_order_answered: 'receipt',
   booking_fee_waived: 'receipt',
   fee_dispute_opened: 'receipt',

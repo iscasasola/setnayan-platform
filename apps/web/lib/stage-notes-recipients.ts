@@ -57,7 +57,7 @@ export function pickEmceeRecipients(
     });
     if (!tiles || !tiles.includes(EMCEE_TILE)) continue;
     seen.add(b.vendorProfileId);
-    out.push({ vendorProfileId: b.vendorProfileId, name: b.name?.trim() || 'Your host' });
+    out.push({ vendorProfileId: b.vendorProfileId, name: b.name?.trim() || 'Your emcee' });
   }
   return out;
 }

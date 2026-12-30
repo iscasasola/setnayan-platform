@@ -14,6 +14,7 @@ import {
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
 import { routes } from '@/lib/routes';
+import { tellShopReportSettled } from '@/lib/shop-notice.server';
 function nullIfBlank(raw: FormDataEntryValue | null): string | null {
   if (typeof raw !== 'string') return null;
   const t = raw.trim();
@@ -106,7 +107,7 @@ export async function resolveFlag(formData: FormData) {
     // open-only guard) — otherwise a second press overwrites the refund record
     // and tells the couple again.
     .is('resolved_at', null)
-    .select('flag_id, public_id, event_id, couple_user_id')
+    .select('flag_id, public_id, event_id, couple_user_id, event_vendor_id')
     .maybeSingle();
   if (error) refuse('Couldn’t save the resolution. Nothing changed. Try again.');
   if (!updated) refuse('This flag is already resolved. Nothing was changed.');
@@ -126,6 +127,22 @@ export async function resolveFlag(formData: FormData) {
       });
     } catch (e) {
       console.error('[force-majeure] couple notification failed:', e);
+    }
+  }
+
+  // The supplier it was about hears the same outcome and the same words. One the hosts added themselves has no shop to tell.
+  if (updated?.event_vendor_id) {
+    try {
+      const { data: booking, error: bookingError } = await admin
+        .from('event_vendors')
+        .select('marketplace_vendor_id')
+        .eq('vendor_id', updated.event_vendor_id as string)
+        .maybeSingle();
+      if (bookingError) console.error('[force-majeure] the reported booking could not be read:', bookingError.message);
+      const shop = (booking as { marketplace_vendor_id: string | null } | null)?.marketplace_vendor_id;
+      if (shop) await tellShopReportSettled({ vendorProfileId: shop, eventId: updated.event_id as string, outcome: FLAG_STATUS_LABEL[newStatus], note: notes, except: updated.couple_user_id as string | null });
+    } catch (e) {
+      console.error('[force-majeure] supplier notification failed:', e);
     }
   }
 

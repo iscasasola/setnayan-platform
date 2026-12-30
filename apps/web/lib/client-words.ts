@@ -43,6 +43,12 @@ export function returningClientLine(noun: string, priorEventName: string): strin
 /** Strips {@link returningClientLine} off a stored body — any noun, so rows written before this change still strip. */
 export const RETURNING_CLIENT_LEAD = /^This [a-z][a-z ]*? previously booked you for [^.]*\.\s*/;
 
+/** A package named in a sentence: "Full Day package", and "Dinner package" as it is, never "Dinner package package". */
+export function packageCalled(name: string): string {
+  const n = name.trim();
+  return /\bpackage$/i.test(n) ? n : `${n} package`;
+}
+
 /** What the shop reads when a client asks to book: the package by its name, or the shop. Its notice and its Today card. */
 export function wantsToBookWords(who: string, packageName: string | null): string {
   return `${who} ${agree(who, 'wants', 'want')} to book ${packageName ? `your ${packageName}` : 'you'}`;

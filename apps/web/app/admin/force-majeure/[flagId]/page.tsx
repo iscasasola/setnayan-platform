@@ -17,6 +17,7 @@ import {
   FLAG_STATUS_LABEL,
   FLAG_STATUS_TONE,
   FLAG_TYPE_LABEL,
+  REPORT_NOTE_IS_READ_BY,
   RESOLUTION_ACTIONS,
   reportMovesUpWords,
   type FlagStatus,
@@ -503,16 +504,12 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
                           ? '(required — amount + channel)'
                           : '(optional)'}
                       </span>
+                      <span className="block text-xs text-ink/70">{REPORT_NOTE_IS_READ_BY}</span>
                       <textarea
                         name="resolution_notes"
                         rows={3}
                         required={
                           act === 'refund_issued' || act === 'partial_credit'
-                        }
-                        placeholder={
-                          act === 'refund_issued'
-                            ? undefined
-                            : 'Short note for the couple and the audit trail.'
                         }
                         className="input-field min-h-[72px] py-2 text-sm"
                       />

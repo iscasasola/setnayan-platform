@@ -15,6 +15,7 @@ import type {
   VendorStoreSnapshot,
 } from './types';
 import { formatCount } from '@/lib/format-number';
+import { packageCalled } from '@/lib/client-words';
 
 const PESO = '₱'; // ₱
 
@@ -90,7 +91,7 @@ function buildPrice(store: VendorStoreSnapshot): string | null {
   else if (lines.length > 1) parts.push(`Our starting rates — ${lines.slice(0, 3).join('; ')}.`);
   const firstPkg = pkgs[0];
   if (firstPkg) {
-    parts.push(`Our ${firstPkg.name} package is ${formatCentavosPhpApprox(firstPkg.totalPriceCentavos)}.`);
+    parts.push(`Our ${packageCalled(firstPkg.name)} is ${formatCentavosPhpApprox(firstPkg.totalPriceCentavos)}.`);
   }
   return parts.join(' ');
 }

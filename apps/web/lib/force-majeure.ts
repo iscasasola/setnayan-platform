@@ -84,6 +84,18 @@ export const RESOLUTION_ACTIONS = [
 
 export type ResolutionAction = (typeof RESOLUTION_ACTIONS)[number];
 
+/** Said to the admin above the box, before they write: both sides read the same words. */
+export const REPORT_NOTE_IS_READ_BY = 'The hosts and the supplier both read this. Keep anything internal out of it.';
+
+/** What the shop reads once Setnayan settled a problem its hosts reported: the outcome, and the note the hosts read. */
+export function reportSettledWords(args: { eventName: string; outcome: string; note: string | null }): { title: string; body: string } {
+  const note = args.note?.trim();
+  return {
+    title: `${args.eventName}: the reported problem is settled`,
+    body: note ? `Setnayan’s answer: ${args.outcome}. ${note}` : `Setnayan’s answer: ${args.outcome}.`,
+  };
+}
+
 export function isFlagType(value: unknown): value is FlagType {
   return typeof value === 'string' && (FLAG_TYPES as readonly string[]).includes(value);
 }

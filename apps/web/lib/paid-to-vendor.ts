@@ -53,6 +53,8 @@ export type LoggedPayment = {
    * to confirm, so the host's own log is the record there.
    */
   vendor_confirmed_at?: string | null;
+  /** What the shop gave back of it (`lib/refunds-taken-off.ts`). */
+  given_back_php?: number;
 };
 
 /**
@@ -87,7 +89,7 @@ export function paidToVendorCentavos(
   supplierConfirms: boolean,
 ): number {
   if (payments.length > 0) {
-    return payments.reduce((acc, p) => acc + (paymentCounts(p, supplierConfirms) ? centavosOf(p.amount_php) : 0), 0);
+    return payments.reduce((acc, p) => acc + (paymentCounts(p, supplierConfirms) ? centavosOf(p.amount_php) - centavosOf(p.given_back_php) : 0), 0);
   }
   return Math.max(0, centavosOf(legacyDepositPhp));
 }

@@ -150,6 +150,15 @@ const SAMPLES: Record<WhatsNewCard['kind'], WhatsNewCard> = {
     createdAt: T0,
     threadHref: null,
   },
+  report: {
+    kind: 'report',
+    id: 'c-rp',
+    eventId: 'e1',
+    eventName: 'Lim wedding',
+    about: 'Supplier cancellation',
+    createdAt: T0,
+    threadHref: null,
+  },
   message: {
     kind: 'message',
     id: 'c-ms',
@@ -195,12 +204,12 @@ const SAMPLES: Record<WhatsNewCard['kind'], WhatsNewCard> = {
 };
 
 /**
- * The kinds that render NO control, checked against the three card bodies that
- * carry none: `LockRequestLapsedBody`, a passed meeting, and `DisputeBody`.
+ * The kinds that ask for NO answer, checked against the card bodies that carry
+ * none: `LockRequestLapsedBody`, a passed meeting, `DisputeBody` and `ReportBody`.
  * Written out here on purpose — if a future change makes one of these
  * answerable, this list is where somebody has to say so out loud.
  */
-const NEWS_KINDS = ['lock_request_lapsed', 'dispute'] as const;
+const NEWS_KINDS = ['lock_request_lapsed', 'dispute', 'report'] as const;
 
 test('every card kind lands on one side, and the silent ones land on news', () => {
   const kinds = Object.keys(SAMPLES) as WhatsNewCard['kind'][];

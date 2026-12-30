@@ -1,3 +1,4 @@
+import { CLIENT_REFUND_SELECT } from '@/lib/client-refunds';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   DEPOSIT_DISPUTE_COLUMNS,
@@ -73,7 +74,9 @@ export type VendorEarningRow = {
   requested_total_php: number;
   event_display_name: string | null;
   paid_at: string;
+  /** Below zero on a refund this shop recorded. */
   payment_amount_php: number;
+  refund?: true;
 };
 
 export type MonthlySubtotal = {
@@ -85,6 +88,8 @@ export type MonthlySubtotal = {
   total_php: number;
   /** Number of paid orders in this month. */
   order_count: number;
+  /** What the shop gave back in this month, already off the total. */
+  given_back_php?: number;
 };
 
 /**
@@ -186,6 +191,34 @@ export function ledgerEarningRows(
   return rows;
 }
 
+/** A refund as the ledger of the year reads it. `created_at`: the moment the shop recorded it. */
+export type LedgerRefund = { refund_id: string; event_vendor_id: string; event_id: string | null; amount_php: number | string; created_at: string };
+
+const MANILA_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** What the shop gave back, as rows below zero in the month it recorded them: the month of the payment stays as it was. */
+export function refundRows(bookings: LedgerBooking[], refunds: LedgerRefund[], eventNames: Map<string, string | null>): VendorEarningRow[] {
+  const byVendorId = new Map(bookings.map((b) => [b.vendor_id, b]));
+  return refunds.flatMap((r) => {
+    const booking = byVendorId.get(r.event_vendor_id);
+    const amount = Number(r.amount_php);
+    if (!booking || !Number.isFinite(amount) || amount <= 0) return [];
+    return [{
+      order_id: r.refund_id,
+      public_id: r.refund_id,
+      reference_code: '',
+      description: 'Refund',
+      service_key: booking.category,
+      confirmed_total_php: -amount,
+      requested_total_php: -amount,
+      event_display_name: (r.event_id && eventNames.get(r.event_id)) || null,
+      paid_at: MANILA_DAY.format(new Date(r.created_at)),
+      payment_amount_php: -amount,
+      refund: true as const,
+    }];
+  });
+}
+
 /**
  * The money couples have paid THIS shop and the shop has confirmed, newest
  * first. Admin client (a supplier holds no RLS on the couple's ledger or on
@@ -258,6 +291,28 @@ export async function fetchVendorLedgerEarnings(
     throw new Error(`fetchVendorLedgerEarnings payments: ${paymentError.message}`);
   }
 
+  const { rows: refunds, error: refundError } = await readInChunks<LedgerRefund>(
+    bookings.map((b) => b.vendor_id),
+    async (part) => {
+      const chunk = await readAllPages(
+        async (from, to) => {
+          const { data, error, count } = await adminClient
+            .from('event_vendor_refunds')
+            // The one refund column list (dup-rule GUARD 2).
+            .select(CLIENT_REFUND_SELECT, { count: 'exact' })
+            .in('event_vendor_id', part)
+            .is('removed_at', null)
+            .order('refund_id', { ascending: true })
+            .range(from, to);
+          return { rows: data ?? null, error: error ? error.message : null, total: count };
+        },
+        { pageSize: 1000 },
+      );
+      return { data: chunk.rows, error: chunk.complete ? null : { message: chunk.error ?? 'read did not reach the server count' } };
+    },
+  );
+  if (refundError) throw new Error(`fetchVendorLedgerEarnings refunds: ${refundError.message}`);
+
   const eventIds = Array.from(new Set(payments.map((p) => p.event_id)));
   const eventNames = new Map<string, string | null>();
   if (eventIds.length > 0) {
@@ -272,7 +327,9 @@ export async function fetchVendorLedgerEarnings(
       for (const e of events) eventNames.set(e.event_id, e.display_name);
     }
   }
-  return ledgerEarningRows(bookings, payments, eventNames);
+  const back = refundRows(bookings, refunds, eventNames);
+  const earned = ledgerEarningRows(bookings, payments, eventNames);
+  return back.length === 0 ? earned : [...earned, ...back].sort((a, b) => b.paid_at.localeCompare(a.paid_at));
 }
 
 /**
@@ -308,7 +365,8 @@ export function computeMonthlySubtotals(
     const slot = byYm.get(ym);
     if (slot) {
       slot.total_php += row.payment_amount_php;
-      slot.order_count += 1;
+      if (row.refund) slot.given_back_php = (slot.given_back_php ?? 0) - row.payment_amount_php;
+      else slot.order_count += 1;
     }
     if (d.getFullYear() === thisYear) {
       ytdTotal += row.payment_amount_php;

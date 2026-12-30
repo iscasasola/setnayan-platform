@@ -241,7 +241,6 @@ import { ClientChatStrip } from './_components/client-chat-strip';
 import { chatStrip, nextDated, suggestedStep } from '@/lib/client-chat-strip';
 import { manilaDayAndTime } from '@/lib/schedule-days';
 import { readOpenFormCount } from '@/lib/vendor-forms.server';
-import { refundedTotalPhp } from '@/lib/client-refunds';
 import { clientNextStep, workColumnDefault } from '@/lib/client-next-step';
 import { hostRows } from './_components/hosts-rows';
 // 🗂 THE PICKED CLIENT (THE ONE BUILD, 8 Nov 2026) — the flag-ON shell, its nine page bodies and the page-id switch.
@@ -2574,7 +2573,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // ⚖ A plan read cut short (bookings, plans or payments refused) is not a booking with nothing paid: the whole
         // view says "couldn't load" — the same rule the Details tiles follow (`plan: !planReadComplete ? 'unread'`).
         ledgerUnreadable: ledgerUnreadable || !planReadComplete,
-        refundedPhp: clientRefunds ? (clientRefunds.measured ? refundedTotalPhp(clientRefunds.rows) : null) : bookingRowUnread ? null : 0,
+        refundsUnread: clientRefunds ? !clientRefunds.measured : Boolean(bookingRowUnread),
         pending: awaitingPayments,
       })
     : null;
@@ -2716,6 +2715,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     vendorProfileId: profile.vendor_profile_id,
     viewerUserId: user.id,
     threadId,
+    threadMayBeHidden: !threadId && !mayBuy,
     eventName,
     stage: brief.stage,
     isBooked,
@@ -3200,7 +3200,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     eventDate: saidDay,
     isBooked,
     quoteWaiting: proposalRowsError || !money ? null : isQuoted && !isAccepted && !lockRequest,
-    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}) } : null,
+    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}), ...(nextDueRollup.toAgree ? { toAgree: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
     handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });

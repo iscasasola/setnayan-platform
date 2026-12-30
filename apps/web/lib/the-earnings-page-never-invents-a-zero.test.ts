@@ -70,6 +70,10 @@ function fakeServer(tables: Record<string, Row[]>, opts?: { failAtRequest?: numb
         });
         return b;
       },
+      is: (col: string, v: unknown) => {
+        filters.push((r) => (r[col] ?? null) === v);
+        return b;
+      },
       order: () => b,
       range: (from: number, to: number) => {
         window = [from, to];

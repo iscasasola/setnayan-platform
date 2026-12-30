@@ -174,6 +174,31 @@ export async function readChangeOrderAsks(admin: SupabaseClient, vendorProfileId
   return { rows: read.rows as unknown as ChangeOrderAskRow[], error: read.error, complete: read.complete };
 }
 
+export type OpenReportRow = { flag_id: string; event_id: string; flag_type: string; created_at: string };
+
+/**
+ * Reports the hosts sent Setnayan about a booking of this shop, not settled yet, oldest first. 🔒 Never `description`,
+ * the evidence or the handler's notes: the hosts were told that the shop does not read what they wrote.
+ */
+export async function readOpenReports(admin: SupabaseClient, vendorProfileId: string): Promise<DeskRead<OpenReportRow>> {
+  const read = await readAllPages(
+    async (from, to) => {
+      const { data, error, count } = await admin
+        .from('force_majeure_flags')
+        .select('flag_id, event_id, flag_type, created_at, booking:event_vendors!force_majeure_flags_event_vendor_id_fkey!inner(marketplace_vendor_id, archived_at)', { count: 'exact' })
+        .eq('booking.marketplace_vendor_id', vendorProfileId)
+        .is('booking.archived_at', null)
+        .is('resolved_at', null)
+        .order('created_at', { ascending: true })
+        .order('flag_id', { ascending: true })
+        .range(from, to);
+      return { rows: data ?? null, error: error ? error.message : null, total: count };
+    },
+    { pageSize: PAGE },
+  );
+  return { rows: read.rows as unknown as OpenReportRow[], error: read.error, complete: read.complete };
+}
+
 /**
  * Claims this shop already ANSWERED with "it never arrived". Its own read (not
  * a filter on the one above) so the answered set is a separate fact; an

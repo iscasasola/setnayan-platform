@@ -1,3 +1,4 @@
+import { reportAbout } from '@/lib/force-majeure';
 import type { NewDayHolds } from '@/lib/new-day-holds';
 import 'server-only';
 
@@ -54,6 +55,7 @@ import {
   readBookingsAwaitingCompletion,
   readDateChangeAsks,
   readChangeOrderAsks,
+  readOpenReports,
   readDeletionRequests,
   readLaterPaymentsAwaiting,
   readDepositsAwaitingAcknowledgement,
@@ -259,6 +261,20 @@ export type WhatsNewCard =
       /** 1–5, or null when unreadable. Decides the card's words AND its colour. */
       rating: number | null;
       createdAt: string;
+    }
+  /*
+    THE COUPLE REPORTED A PROBLEM WITH THIS SHOP to Setnayan (`force_majeure_flags`), and it is not settled. The row says that
+    and what it is about, never what they wrote: only the hosts and Setnayan read that.
+  */
+  | {
+      kind: 'report';
+      id: string;
+      eventId: string;
+      eventName: string;
+      /** "Supplier cancellation", or null when they chose "Other". */
+      about: string | null;
+      createdAt: string;
+      threadHref: string | null;
     }
   | {
       kind: 'dispute';
@@ -567,11 +583,12 @@ export async function fetchVendorOverviewData(
     readDateChangeAsks(admin, vendorProfileId),
     readLaterPaymentsAwaiting(admin, vendorProfileId, ownLogin),
     readChangeOrderAsks(admin, vendorProfileId),
+    readOpenReports(admin, vendorProfileId),
   ]);
 
   const [
     [threadsRead, reviews, contracts, roomRead, disputes, meetingsRead, quotesRead],
-    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks],
+    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks, reports],
   ] = await Promise.all([ownReads, adminReads]);
 
   const threads = threadsRead.threads;
@@ -696,7 +713,8 @@ export async function fetchVendorOverviewData(
     !declinedRead.complete ||
     !dateChangeRead.complete ||
     !laterPayments.complete ||
-    !changeAsks.complete;
+    !changeAsks.complete ||
+    !reports.complete;
 
   /*
     THE ASK SPLITS BY ITS OWN MATERIALIZED DEADLINE. `fetchLockAgreementRequests`
@@ -727,6 +745,7 @@ export async function fetchVendorOverviewData(
       ...dateChangeRead.rows.map((r) => r.event_id),
       ...laterPayments.rows.map((r) => r.event_id),
       ...changeAsks.rows.map((r) => r.event_id),
+      ...reports.rows.map((r) => r.event_id),
       // The four kinds added with the desk. Their event ids all come from rows
       // the vendor's OWN session returned; the meta read is admin-scoped
       // enrichment of ids already proved, never a way to reach a new event.
@@ -1029,6 +1048,19 @@ export async function fetchVendorOverviewData(
     });
   }
 
+  for (const r of reports.rows) {
+    const thread = acceptedThreads.find((t) => t.event_id === r.event_id);
+    whatsNew.push({
+      kind: 'report',
+      id: `rpt-${r.flag_id}`,
+      eventId: r.event_id,
+      eventName: eventMeta.get(r.event_id)?.displayName ?? 'A client',
+      about: reportAbout(r.flag_type),
+      createdAt: r.created_at,
+      threadHref: thread ? supplierChatHref(r.event_id, thread.thread_id) : null,
+    });
+  }
+
   // Newest first across every card type.
   whatsNew.sort(
     // OLDEST WAITING FIRST (design § 2.4 EXTEND 3). The shipped order was
@@ -1286,7 +1318,7 @@ export async function fetchVendorEarningsSummary(
 
   return {
     earnedThisYearPhp: ytdTotal,
-    bookingCount: earnings?.length ?? 0,
+    bookingCount: earnings?.filter((e) => !e.refund).length ?? 0,
     earningsMeasured: earnings !== null,
     confirmedPhp: payday?.totals.confirmedPhp ?? 0,
     expectedPhp: payday?.totals.expectedPhp ?? 0,
@@ -1336,6 +1368,7 @@ export function cardTimestamp(card: WhatsNewCard): Date {
     case 'review':
       return new Date(card.createdAt);
     case 'dispute':
+    case 'report':
       return new Date(card.createdAt);
     // The lapsed ask keeps the answerable card's key on purpose — it must not
     // move when the window closes, only change what it says.

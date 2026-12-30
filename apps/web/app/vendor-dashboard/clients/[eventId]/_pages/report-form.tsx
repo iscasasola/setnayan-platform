@@ -42,7 +42,7 @@ export function ReportForm({
       <form ref={formRef} id={formId} action={action} className="space-y-3">
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="page" value="report" />
-        <p className="text-[15px] font-semibold text-ink" data-report-reader="">
+        <p className="text-sn-lg font-semibold text-ink" data-report-reader="">
           Setnayan reads this
         </p>
         <div key={lastSent ?? 'first'} className="space-y-1">

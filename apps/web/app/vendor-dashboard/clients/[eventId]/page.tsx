@@ -2825,7 +2825,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     <div className="space-y-6">
       {historyNode}
       <div>
-        <p className="mb-3 text-[13px] font-semibold text-[color:var(--m-slate-2)]">Private notes · only your team</p>
+        <p className="mb-3 text-sn-md font-semibold text-[color:var(--m-slate-2)]">Private notes · only your team</p>
         {notesNode}
       </div>
     </div>

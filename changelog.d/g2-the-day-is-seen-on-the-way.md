@@ -12,5 +12,8 @@
 - A supplier who declined no longer narrows the free days. One that is booked always counts.
 - Without a chosen day the first payment is not said to hold a date, and before the celebration no review is said to be waited for.
 - A supplier reads "Not set yet" when nobody gave a guest count and only the hosts are on the list. The inquiry card says the days or months the couple is thinking of.
+- The small tile on Home says one month short, two months by name, and more by their number, so nothing is cut off.
+- "Fill your build from your quotes" leaves out a supplier who declined.
+- With one category on the list, a free day says so in plain words.
 
 SPEC IMPACT: None

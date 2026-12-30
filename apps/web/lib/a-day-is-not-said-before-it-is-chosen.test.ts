@@ -37,6 +37,11 @@ test('every door that counts the free days leaves them out', () => {
     assert.match(read(f), /withoutWhoSaidNo\(supabase, eventId, vendors\)/, f);
 });
 
+test('a supplier who said no is not offered as a quote to fill the build with, nor put in it', () => {
+  assert.match(read('app/dashboard/[eventId]/vendors/build-3state-actions.ts'), /const vendors = await withoutWhoSaidNo\(supabase, input\.eventId, allVendors\);/);
+  assert.match(read('app/dashboard/[eventId]/vendors/page.tsx'), /p\.total_cost_php != null && \(isBookedStatus\(p\.raw_status\) \|\| enrichmentByVendorId\.get\(p\.vendor_id\)\?\.inquiry_status !== 'declined'\)/);
+});
+
 test('without a chosen day no date is said to be held, and no review is waited for', () => {
   const card = read('app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/deposit-reservation.tsx');
   assert.match(card, /\{dayChosen \? `Holds your date on/);

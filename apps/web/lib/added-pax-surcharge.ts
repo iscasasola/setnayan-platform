@@ -1,6 +1,6 @@
 /**
  * added-pax-surcharge.ts — the ONE rule for guests above the count a price was
- * quoted against. PURE, import-free.
+ * quoted against. PURE (only `formatCount`, itself pure).
  *
  * ── WHY IT LEFT `lib/pax.ts` (2026-09-22) ──────────────────────────────────
  * `lib/pax.ts` imports the admin Supabase client, so nothing that must stay
@@ -12,6 +12,7 @@
  * verbatim; `lib/pax.ts` re-exports it under the same name, so every existing
  * importer is unchanged.
  */
+import { formatCount } from './format-number';
 
 /**
  * The vendor surcharge (PHP) for the live pax above the count their base price
@@ -80,11 +81,11 @@ export type PaxChangeState = 'ask' | 'waiting' | 'no_number' | 'not_booked';
 
 /** The sentence the couple reads and agrees to. */
 export function guestCountChangeWords(p: { livePax: number; quoteBasePax: number; ratePhp: number; block: number; delta: number; agreedBefore: number }, peso: (n: number) => string): { title: string; description: string } {
-  const per = p.block > 1 ? `each ${p.block} added guests` : 'each added guest';
+  const per = p.block > 1 ? `each ${formatCount(p.block)} added guests` : 'each added guest';
   // Said so the sum can be followed: a drop gives back part of what was agreed for the added guests.
   const before = p.agreedBefore === 0 ? '' : ` ${peso(p.agreedBefore)} was agreed for added guests before.`;
   return {
-    title: `Guest count: ${p.livePax} guests now`,
-    description: `${p.livePax} guests now. The price covers ${p.quoteBasePax} guests, and ${peso(p.ratePhp)} for ${per} above that.${before} The difference: ${p.delta > 0 ? '+' : '−'}${peso(Math.abs(p.delta))}.`,
+    title: `Guest count: ${formatCount(p.livePax)} guests now`,
+    description: `${formatCount(p.livePax)} guests now. The price covers ${formatCount(p.quoteBasePax)} guests, and ${peso(p.ratePhp)} for ${per} above that.${before} The difference: ${p.delta > 0 ? '+' : '−'}${peso(Math.abs(p.delta))}.`,
   };
 }

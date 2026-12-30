@@ -360,8 +360,8 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
       const step = layerOpens(st, id.current, over);
       if (step && 'push' in step) window.history.pushState(step.push, '');
       else if (step) window.history.replaceState(step.replace, '');
-      pushed.current = true;
       askedAt.current = null;
+      pushed.current = true;
       layerUp(mine);
     };
     const letWaitGo = onceStepLands(takeEntry);

@@ -181,3 +181,10 @@ test('what somebody can’t do is not on their list, and a chat they may not ope
   assert.match(file('app/vendor-dashboard/clients/[eventId]/_pages/chat.tsx'), /threadMayBeHidden \? 'No conversation with this client is open to you\./);
   assert.match(file('app/vendor-dashboard/clients/[eventId]/page.tsx'), /threadMayBeHidden: !threadId && !mayBuy/);
 });
+
+test('a role that cannot read the shop’s list is told so, never "No disputes"', () => {
+  const page = file('app/vendor-dashboard/disputes/page.tsx');
+  const gate = page.indexOf('!canManageVendor(role)');
+  assert.ok(gate > 0 && gate < page.indexOf('await readVendorDisputes'), 'the role is asked before the list is read');
+  assert.match(page, /data-disputes-closed/);
+});

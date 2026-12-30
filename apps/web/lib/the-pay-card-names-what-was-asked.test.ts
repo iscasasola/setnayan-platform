@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { payCardAmount } from './pay-card-amount';
 import { asksStillOpen, nextPaymentAsk } from './next-payment-ask';
 
-const day = (n: number) => new Date(Date.UTC(2026, 11, 20 + n)).toISOString();
+const day = (n: number) => new Date(Date.UTC(2026, 11, 20) + n * 864e5).toISOString();
 const ask = (ask_id: string, amount_php: number | string | null, due_date: string | null, asked = 0) => ({ ask_id, amount_php, due_date, created_at: day(asked) });
 const paid = (php: number, d: number) => ({ amountCentavos: php * 100, loggedAt: day(d) });
 const read = (p: string) => readFileSync(p, 'utf8');

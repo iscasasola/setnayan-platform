@@ -2976,10 +2976,11 @@ export async function finalizeVendor(
       // (two tabs / a server-action retry race here since the generic-write
       // status precondition doesn't exclude 'contracted'). Only the winner logs
       // the ledger row + notifies — no double-log, no duplicate notification.
+      const markedAt = new Date().toISOString();
       const { data: stampWon } = await supabase
         .from('event_vendors')
         .update({
-          deposit_recorded_at: new Date().toISOString(),
+          deposit_recorded_at: markedAt,
           deposit_method_id: dpChosen.payment_method_id,
           deposit_method_label: methodLabel,
           ...(proofUrl ? { deposit_proof_url: proofUrl } : {}),
@@ -3012,8 +3013,17 @@ export async function finalizeVendor(
             `[finalizeVendor] downpayment ledger insert failed for vendor_id=${vendorId}:`,
             payErr.message,
           );
+          // The mark never stands without its payment: it goes again, with the day it held, and the shop is asked nothing.
+          const { error: unmarkErr } = await supabase
+            .from('event_vendors')
+            .update({ deposit_recorded_at: null, updated_at: new Date().toISOString() })
+            .eq('vendor_id', vendorId)
+            .eq('event_id', eventId)
+            .eq('deposit_recorded_at', markedAt);
+          if (unmarkErr) console.error(`[finalizeVendor] the mark could not be taken off for vendor_id=${vendorId}:`, unmarkErr.message);
+          await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
         }
-        if (targetVendor.marketplace_vendor_id) {
+        if (!payErr && targetVendor.marketplace_vendor_id) {
           const { data: vp } = await createAdminClient()
             .from('vendor_profiles')
             .select('user_id')
@@ -4783,7 +4793,7 @@ export async function recordDeposit(
   const { data: row, error: readErr } = await supabase
     .from('event_vendors')
     .select(
-      'vendor_id, vendor_name, marketplace_vendor_id, service_id, category, deposit_recorded_at, deposit_declined_at, contact_email',
+      'vendor_id, vendor_name, marketplace_vendor_id, service_id, category, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, updated_at, contact_email',
     )
     .eq('vendor_id', vendorId)
     .eq('event_id', eventId)
@@ -4798,7 +4808,9 @@ export async function recordDeposit(
     service_id: string | null;
     category: string | null;
     deposit_recorded_at: string | null;
+    deposit_acknowledged_at: string | null;
     deposit_declined_at: string | null;
+    updated_at: string | null;
     contact_email: string | null;
   };
 
@@ -4870,25 +4882,29 @@ export async function recordDeposit(
   // the ledger's RLS is couple-only, and a coordinator is held to the same rule.
   let ledgerCount: number | null = null;
   let ledgerPhp: number | null = null;
-  if (!ev.deposit_recorded_at) {
+  // 💳 A mark that nobody confirmed, with no payment behind it, is not a recorded payment: this record writes the row,
+  // and keeps the first moment and the picture that is there (a new picture replaces it).
+  let markAlone = false;
+  if (!ev.deposit_acknowledged_at) {
     const { data: ledgerRows, error: ledgerErr } = await createAdminClient()
       .from('event_vendor_payments')
-      .select('amount_php')
+      .select(PLAN_PAYMENT_COLUMNS)
       .eq('event_id', eventId)
-      .eq('vendor_id', vendorId)
-      // A payment that was "Not received" is not money on the ledger, and it can't be deleted either.
-      .is('payment_refused_at', null);
+      .eq('vendor_id', vendorId);
     if (ledgerErr) {
       // eslint-disable-next-line no-console
       console.error(`[recordDeposit] ledger read failed for vendor_id=${vendorId}:`, ledgerErr.message);
     } else {
-      const rows = (ledgerRows ?? []) as { amount_php: number | string | null }[];
+      const all = (ledgerRows ?? []) as { amount_php: number | string | null; is_deposit_record: boolean | null; payment_refused_at: string | null }[];
+      markAlone = Boolean(ev.deposit_recorded_at) && !all.some((r) => r.is_deposit_record);
+      // A payment that was "Not received" is not money on the ledger, and it can't be deleted either.
+      const rows = all.filter((r) => !r.payment_refused_at);
       ledgerCount = rows.length;
       ledgerPhp = rows.reduce((sum, r) => sum + (Number(r.amount_php) || 0), 0);
     }
   }
   const depositRecord = decideDepositRecord({
-    depositRecordedAt: ev.deposit_recorded_at,
+    depositRecordedAt: markAlone ? null : ev.deposit_recorded_at,
     paymentsOnLedger: ledgerCount,
     paymentsLoggedPhp: ledgerPhp,
     vendorName: ev.vendor_name,
@@ -4994,13 +5010,12 @@ export async function recordDeposit(
     const instalmentSeq = await installmentForPayment(ledgerClient, eventId, vendorId, amountPhp);
     const first = await saveFirstPayment({
       mark: async () => {
-        const { data, error } = await supabase
-          .from('event_vendors')
-          .update(update)
-          .eq('vendor_id', vendorId)
-          .eq('event_id', eventId)
-          .is('deposit_recorded_at', null)
-          .select('vendor_id');
+        const booking = supabase.from('event_vendors').update(update).eq('vendor_id', vendorId).eq('event_id', eventId);
+        // A mark that stands alone is taken by whoever still finds the booking as it was read.
+        const { data, error } = await (markAlone
+          ? booking.eq('updated_at', ev.updated_at ?? '')
+          : booking.is('deposit_recorded_at', null)
+        ).select('vendor_id');
         if (error) return { error: error.message };
         return (data ?? []).length > 0 ? 'mine' : 'taken';
       },
@@ -5030,6 +5045,8 @@ export async function recordDeposit(
       },
       read: readFirstPayment,
       letDayGo: async () => {
+        // A day held since the first record stays with it.
+        if (markAlone) return;
         await releaseSchedulePoolsForBooking(createAdminClient(), eventId, vendorId, 'status_downgrade');
       },
     });

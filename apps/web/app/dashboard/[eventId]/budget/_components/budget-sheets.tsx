@@ -33,6 +33,8 @@ import { Sheet } from '@/app/_components/sheet';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { SwipeToDelete } from '@/app/_components/swipe-to-delete';
 import { deleteWithUndo } from '@/app/_components/undo/delete-with-undo';
+import { useConfirm } from '@/app/_components/confirm-dialog';
+import { removePaymentWords } from '@/lib/first-payment-once';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
 import { OTHER_BUCKET } from '@/lib/budget-buckets';
@@ -222,6 +224,7 @@ function SupplierView({
   onPay: () => void;
 }) {
   const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
+  const { confirm, dialog } = useConfirm();
   const hold = (id: string, on: boolean) =>
     setGone((g) => {
       const next = new Set(g);
@@ -315,6 +318,7 @@ function SupplierView({
           </span>
         </div>
       ) : null}
+      {dialog}
       {payments.map((p) => {
         const words = standingWords(p.standing, supplier.name);
         const row = (
@@ -341,7 +345,11 @@ function SupplierView({
             key={p.paymentId}
             label={`Remove the payment of ${shortDate(p.paidAt)}`}
             radiusClass=""
-            onDelete={() =>
+            onDelete={async (close) => {
+              if (p.asksTheSupplier) {
+                const ask = removePaymentWords(true, supplier.name);
+                if (!(await confirm({ title: ask.title, body: ask.body, confirmLabel: 'Remove', cancelLabel: 'Keep it', destructive: true }))) return close();
+              }
               deleteWithUndo({
                 label: 'Payment removed',
                 hide: () => hold(p.paymentId, true),
@@ -353,8 +361,8 @@ function SupplierView({
                   return deletePayment(fd);
                 },
                 failed: 'Couldn’t remove that payment. It’s back. Try again.',
-              })
-            }
+              });
+            }}
           >
             {row}
           </SwipeToDelete>

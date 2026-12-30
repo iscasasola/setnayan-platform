@@ -9,7 +9,8 @@ import { isOffPlatformSupplier } from '@/lib/supplier-invite-eligibility';
  * switch, and a package's release — so a paid booking ends through the same steps, package or not.
  *
  *   dispute   money has moved (`bookingMoneyMoved`), or the supplier confirmed a logged payment → "Report a problem"
- *   answer    the host marked a first payment and the shop has not answered yet → ask it for "Not received"
+ *   answer    the host recorded a first payment and the shop has not answered yet → the host can remove it (30 Dec 2026: it
+ *             takes its mark with it), or the shop answers; a mark with no payment behind it is recorded again first
  *   budget    a payment is logged that nobody confirmed → the Budget page, where the host can delete it
  *   package   one line of a booked package → its package is released, on the package's own page
  *   unread    the answer could not be read → refused: an absence here would authorise the step
@@ -42,10 +43,11 @@ export function cancelRefusalForHelper(refusal: CancelRefusal): string {
 /** What the button does: take the supplier off, walk the booking back to the shortlist, or release a package. */
 export type TakeBack = 'remove' | 'undo' | 'release';
 
-const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; logged: (what: string) => string }> = {
+const WORDS: Record<TakeBack, { moved: string; waiting: string; markOnly: string; unread: string; logged: (what: string) => string }> = {
   remove: {
     moved: 'Money has already moved on this booking, so it can’t be removed with a button. If something is wrong, report a problem.',
     waiting: 'Money has already moved on this booking, so it can’t be removed with a button. If something is wrong, report a problem.',
+    markOnly: 'Money has already moved on this booking, so it can’t be removed with a button. If something is wrong, report a problem.',
     unread: 'We could not check this supplier’s payments, so nothing was removed. Please try again.',
     logged: (what) =>
       `You've logged ${what}, so removing them would erase that record. If it was entered by mistake, ` +
@@ -54,7 +56,8 @@ const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; 
   // Neither of these erases the payment, so neither says so.
   undo: {
     moved: 'Money has already moved on this booking, so it can’t be undone with a button. If something is wrong, report a problem.',
-    waiting: 'You marked a first payment to this supplier, so this booking can’t be undone yet. If that was a mistake, ask them in the chat to answer “Not received”. Then you can change your pick. If they don’t answer, report a problem.',
+    waiting: 'You recorded a first payment to this supplier, so this booking can’t be undone yet. If it was entered by mistake, remove the payment on your Budget page first. Then you can change your pick. If you paid and they don’t answer, report a problem.',
+    markOnly: 'A first payment is marked on this booking, but it is not in your payments, so this booking can’t be undone yet. If you paid, record it again. If not, report a problem.',
     unread: 'We could not check this supplier’s payments, so nothing was changed. Please try again.',
     logged: (what) =>
       `You've logged ${what}, so this booking can't be undone. If it was entered by mistake, ` +
@@ -62,7 +65,8 @@ const WORDS: Record<TakeBack, { moved: string; waiting: string; unread: string; 
   },
   release: {
     moved: 'Money has already moved on this booking, so it can’t be released with a button. If something is wrong, report a problem.',
-    waiting: 'You marked a first payment to this supplier, so this package can’t be released yet. If that was a mistake, ask them in the chat to answer “Not received”. Then you can release the package. If they don’t answer, report a problem.',
+    waiting: 'You recorded a first payment to this supplier, so this package can’t be released yet. If it was entered by mistake, remove the payment on your Budget page first. Then you can release the package. If you paid and they don’t answer, report a problem.',
+    markOnly: 'A first payment is marked on this package, but it is not in your payments, so this package can’t be released yet. If you paid, record it again. If not, report a problem.',
     unread: 'We could not check the payments of this package, so nothing was released. Please try again.',
     logged: (what) =>
       `You've logged ${what}, so this package can't be released. If it was entered by mistake, ` +
@@ -99,7 +103,7 @@ export function cancelRefusalOf(rows: readonly BookingRow[], logged: readonly Lo
     if (rows.some((r) => (shop ? bookingMoneyMoved(r) : MONEY_MOVED_STATUSES.has(r.status ?? '')))) return { way: 'dispute', message: say.moved };
   } else if (shop) {
     if (rows.some((r) => r.deposit_acknowledged_at || r.status === 'delivered' || r.status === 'complete')) return { way: 'dispute', message: say.moved };
-    if (rows.some((r) => !notReceived.has(r.vendor_id) && bookingMoneyMoved(r))) return { way: 'answer', message: say.waiting };
+    if (rows.some((r) => !notReceived.has(r.vendor_id) && bookingMoneyMoved(r))) return { way: 'answer', message: payments.some((p) => p.is_deposit_record) ? say.waiting : say.markOnly };
   }
   if (payments.length === 0) return null;
   const total = payments.reduce((sum, p) => sum + (Number(p.amount_php) || 0), 0);

@@ -844,6 +844,13 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   const blocked = blockState.blockedByMe || blockState.blockedByThem;
   // 👀 A view-only helper reads: no box, plain words in its place (the database refuses the same writes).
   const readOnly = !chatPins.mayWrite;
+  const withdrawControl = (
+    <SafeForm action={withdrawInquiry} className="shrink-0">
+      <input type="hidden" name="event_id" value={eventId} />
+      <input type="hidden" name="thread_id" value={threadId} />
+      <SubmitButton pendingLabel="Withdrawing…" className="min-h-11 text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">Withdraw inquiry</SubmitButton>
+    </SafeForm>
+  );
   const composerOpen =
     !blocked &&
     !readOnly &&
@@ -947,10 +954,14 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             ) : composerOpen ? (
               <div className="space-y-1.5">
                 {thread.inquiry_status === 'pending' && coupleMsgCount > 0 ? (
-                  <p className="px-1 text-xs text-ink/70">
-                    You can send one follow-up while you wait for {vendorLabel} to
-                    accept.
-                  </p>
+                  <div className="flex items-center justify-between gap-3 px-1">
+                    <p className="text-xs text-ink/70">
+                      You can send one follow-up while you wait for {vendorLabel} to
+                      accept.
+                    </p>
+                    {/* A first ask can be taken back too: it was offered only after the follow-up (walk 30 Dec 2026). */}
+                    {withdrawControl}
+                  </div>
                 ) : null}
                 {/* ＋ · 📷 · 🖼 · message · send (chat prototype 2026-10-28, frame B). ONE ＋ opens the couple's tools —
                     Deal or meeting, and the ONE Share a file (frame C); 📵 no call. */}
@@ -973,11 +984,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   {vendorLabel} to accept before your chat opens. We&rsquo;ll notify you
                   the moment they reply.
                 </p>
-                <SafeForm action={withdrawInquiry}>
-                  <input type="hidden" name="event_id" value={eventId} />
-                  <input type="hidden" name="thread_id" value={threadId} />
-                  <SubmitButton pendingLabel="Withdrawing…" className="text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">Withdraw inquiry</SubmitButton>
-                </SafeForm>
+                {withdrawControl}
               </div>
             ) : (
               <div className="space-y-3 rounded-xl border border-ink/10 bg-ink/[0.03] p-4">
@@ -992,15 +999,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                         See similar suppliers
                       </Link>
                     ) : null}
-                    {closing.showWithdraw ? (
-                      <SafeForm action={withdrawInquiry}>
-                        <input type="hidden" name="event_id" value={eventId} />
-                        <input type="hidden" name="thread_id" value={threadId} />
-                        <SubmitButton pendingLabel="Withdrawing…" className="text-[12px] uppercase tracking-[0.15em] text-ink/70 underline-offset-2 hover:text-terracotta hover:underline">
-                          Withdraw inquiry
-                        </SubmitButton>
-                      </SafeForm>
-                    ) : null}
+                    {closing.showWithdraw ? withdrawControl : null}
                   </div>
                 ) : null}
               </div>

@@ -14,6 +14,7 @@
  * The old page is preserved at page.flat-list.bak.tsx.txt (not compiled).
  */
 
+import { NOT_A_WITHDRAWN_ASK } from '@/lib/withdrawn-ask';
 import { daysUntilEventDay, manilaTodayISO } from '@/lib/event-board';
 import { routes } from '@/lib/routes';
 import { FINDABLE_SHOP_GATE, shopVerifiedNote, threadShowsNotYetVerified } from '@/lib/findable-shop';
@@ -782,6 +783,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
         .from('chat_threads')
         .select('thread_id, vendor_profile_id, inquiry_status, created_at')
         .eq('event_id', eventId)
+        .or(NOT_A_WITHDRAWN_ASK)
         .in('vendor_profile_id', marketplaceIds),
       // INNER / OUTER SERVICE RADIUS (owner 2026-07-27 · spec §17 · migration
       // 20271013561924). Two columns off the SAME `marketplaceIds` list — no

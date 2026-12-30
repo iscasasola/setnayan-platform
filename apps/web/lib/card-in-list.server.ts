@@ -1,3 +1,4 @@
+import { NOT_A_WITHDRAWN_ASK } from '@/lib/withdrawn-ask';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
@@ -43,6 +44,7 @@ export async function readCardInList(
       .select('thread_id, inquiry_status')
       .eq('event_id', eventId)
       .eq('vendor_profile_id', vendorProfileId)
+      .or(NOT_A_WITHDRAWN_ASK)
       .maybeSingle(),
   ]);
   if (rowRes.error) {

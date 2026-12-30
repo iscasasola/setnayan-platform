@@ -125,7 +125,9 @@ for (const [slug, vis] of Object.entries(VIS)) {
       attire: null, gender: null, email: null, mobile: null, avatar_url: null, invitation_sent_at: null,
     });
     if (g % 10 === 1) {
-      db.event_tables.push({ table_id: T, event_id: EV, table_label: `Table ${Math.ceil(g / 10)}`, link_group_label: null, table_type: 'round', capacity: 10, sort_order: Math.ceil(g / 10) });
+      db.event_tables.push({ table_id: T, event_id: EV, table_label: `Table ${Math.ceil(g / 10)}`, link_group_label: null, table_type: 'round', capacity: 10, sort_order: Math.ceil(g / 10),
+        // Four across the hall, rows down it: a room a couple could have drawn (the 3D room and the seat map read these).
+        public_id: `S89T-LAB${e}${String(Math.ceil(g / 10)).padStart(6, '0')}`, x_pos: 20 + ((Math.ceil(g / 10) - 1) % 4) * 20, y_pos: Math.min(88, 38 + Math.floor((Math.ceil(g / 10) - 1) / 4) * 14), rotation_deg: 0, removed_seats: [], link_group_id: null });
     }
     db.event_seat_assignments.push({ event_id: EV, guest_id: G, table_id: T, seat_number: (g - 1) % 10 });
   }
@@ -137,7 +139,10 @@ for (const [slug, vis] of Object.entries(VIS)) {
     sort_order: h, block_type: 'ceremony', description: null, released_at: null,
   });
   db.event_schedule_blocks.push(block(1, 'Ceremony', 15, 'done'), block(2, 'Cocktails', 17, 'live'), block(3, 'Dinner', 19, 'upcoming'));
-  db.event_floor_plan.push({ event_id: EV, published_at: '2026-10-01T00:00:00Z' });
+  db.event_floor_plan.push({
+    event_id: EV, published_at: '2026-10-01T00:00:00Z', venue_width_m: 24, venue_length_m: 30, stage_x: 50, stage_y: 8, stage_w: 36, stage_h: 10,
+    entrance_enabled: true, entrance_x: 50, entrance_y: 98, entrance_kind: 'door', entrance_depth_m: 2, dance_enabled: true, dance_x: 50, dance_y: 23, dance_w: 26, dance_h: 12,
+  });
   db.coordinator_broadcasts.push({ broadcast_id: `cb-${e}`, event_id: EV, body: 'Dinner is served in the main hall.', created_at: new Date(Date.now() - 3600_000).toISOString(), created_by: HOST });
 }
 
@@ -237,6 +242,37 @@ function keepWrite(method, table, url, raw) {
     else rows.push({ final_ref: null, settled_at: null, ...n });
   }
   return { code: 201, rows: incoming };
+}
+
+/** `public_venue_scene`: the posted room, who sits where (no names), and the pass holder's own table — the function's own shape. */
+function venueScene(a) {
+  const ev = db.events.find((r) => r.slug === a.p_slug);
+  const fp = ev && db.event_floor_plan.find((r) => r.event_id === ev.event_id);
+  if (!fp) return { published: false };
+  const tables = db.event_tables.filter((t) => t.event_id === ev.event_id);
+  const seats = db.event_seat_assignments.filter((r) => r.event_id === ev.event_id);
+  const at = (id) => tables.find((t) => t.table_id === id)?.public_id;
+  const me = a.p_token && db.guests.find((g) => g.event_id === ev.event_id && g.qr_token === a.p_token);
+  const mine = me && seats.find((r) => r.guest_id === me.guest_id);
+  return {
+    published: true,
+    floor: {
+      venueWidthM: fp.venue_width_m, venueLengthM: fp.venue_length_m,
+      stage: { xPct: fp.stage_x, yPct: fp.stage_y, wPct: fp.stage_w, hPct: fp.stage_h },
+      entrance: { enabled: fp.entrance_enabled, xPct: fp.entrance_x, yPct: fp.entrance_y, kind: fp.entrance_kind, depthM: fp.entrance_depth_m },
+      dance: { enabled: fp.dance_enabled, xPct: fp.dance_x, yPct: fp.dance_y, wPct: fp.dance_w, hPct: fp.dance_h },
+    },
+    tables: tables.map((t) => ({ id: t.public_id, type: t.table_type, capacity: t.capacity, xPct: t.x_pos, yPct: t.y_pos, rotationDeg: t.rotation_deg, removedSeats: [], linkGroupId: null })),
+    objects: [], booths: [], signs: [], cocktail: null,
+    occupancy: tables.map((t) => ({ table: t.public_id, seats: seats.filter((r) => r.table_id === t.table_id).map((r) => r.seat_number).sort((x, y) => x - y) })).filter((o) => o.seats.length),
+    receptionDesign: {}, venueSetting: 'banquet_hall', photoVisibility: 'table', photos: [], avatars: [],
+    you: mine
+      ? {
+          table: at(mine.table_id), seatNumber: mine.seat_number, avatarConfig: null,
+          tablemates: seats.filter((r) => r.table_id === mine.table_id).map((r) => ({ name: db.guests.find((g) => g.guest_id === r.guest_id)?.display_name, seatNumber: r.seat_number })),
+        }
+      : null,
+  };
 }
 
 /** `papic_record_guest_capture_and_spend`: one row per shot id, and the event's credits spent once. */
@@ -518,6 +554,10 @@ const server = http.createServer((req, res) => {
         });
       }
       if (RUSH && name === 'papic_record_guest_capture_and_spend') return send(200, await recordShot(a));
+      if (name === 'public_venue_scene') return send(200, venueScene(a));
+      if (RUSH && name === 'papic_event_pool_status') {
+        return send(200, [{ applies: true, guest_count: GUESTS, base_points: 1_000_000, granted_points: 0, total_points: 1_000_000, used_points: rush.spent, remaining_points: 1_000_000 - rush.spent, soft_stop_at: 900_000 }]);
+      }
       if (RUSH && name === 'papic_event_points_remaining') return send(200, 1_000_000);
       if (RUSH && name === 'check_rate_limit') return send(200, [{ allowed: true, remaining: 50, retry_after_secs: 0 }]);
       const fixed = {

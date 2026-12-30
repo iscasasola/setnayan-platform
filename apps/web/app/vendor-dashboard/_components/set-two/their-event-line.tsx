@@ -21,14 +21,17 @@ export function TheirEventLine({
   route,
   eventId,
   eventName,
+  backTo,
 }: {
   /** The part's own route pattern, as on disk — Close reads its home from the map. */
   route: string;
   eventId: string;
   /** The couple's event name; null when it could not be read. */
   eventName: string | null;
+  /** Where Close goes for somebody who can't open the client: the event's Hub. */
+  backTo?: { href: string; label: string } | null;
 }) {
-  const close = pageBackLink(route, { eventId });
+  const close = backTo ?? pageBackLink(route, { eventId });
   return (
     <div role="note" className={s.line} data-their-event-line="">
       <DoorOpen aria-hidden strokeWidth={1.9} />
@@ -71,6 +74,7 @@ export function TheirEventPart({
   title,
   end,
   intro,
+  backTo,
   children,
 }: {
   column: string;
@@ -81,12 +85,13 @@ export function TheirEventPart({
   title: ReactNode;
   end?: ReactNode;
   intro?: ReactNode;
+  backTo?: { href: string; label: string } | null;
   children: ReactNode;
 }) {
-  const back = pageBackLink(route, { eventId });
+  const back = backTo ?? pageBackLink(route, { eventId });
   return (
     <PartPage column={column} mark={mark}>
-      <TheirEventLine route={route} eventId={eventId} eventName={eventName} />
+      <TheirEventLine route={route} eventId={eventId} eventName={eventName} backTo={backTo} />
       <PartTop heading={1} title={title} end={end} back={back}>
         {intro}
       </PartTop>

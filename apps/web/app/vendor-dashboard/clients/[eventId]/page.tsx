@@ -182,7 +182,8 @@ import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } 
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { canManageVendor, mayChangeClient, resolveVendorRole, seesClientMoney } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
+import { RoleNotRead } from '../../_components/role-not-read';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
 import { overdueTopUps, topUpOwedPhp, topUpStage } from '@/lib/booking-fee-top-up';
@@ -299,6 +300,7 @@ import {
   type SupplierFirstPaymentStatus,
 } from '@/lib/accepted-quote-terms';
 import { readBookedMoney } from '@/lib/booked-money-step.server';
+import { readFirstPaymentRecordedAt } from '@/lib/first-payment-there.server';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
 import type { PaymentHistory } from '@/lib/payment-history';
 import { recordedDepositPhp, type LoggedPayment } from '@/lib/paid-to-vendor';
@@ -716,9 +718,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
   // 💳 A role without `client_money` gets no amount, quote, receipt or contract: nothing below reads them for it, and the
   // parts that show them are left out.
-  const money = await seesClientMoney(supabase, user.id, profile.vendor_profile_id);
+  const moneyAnswer = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
+  if (moneyAnswer === 'unread') return <RoleNotRead />;
+  const money = moneyAnswer === 'yes';
   // 🗂 Does this person RUN this couple's event as their coordinator, live? (owner "approved", 2026-10-28) — the
   // layout's cache()d read of their own seats, started now and read at the header, so it adds no trip. Fails closed.
   const eventsYouRunP = readEventsYouRun(supabase, user.id).catch(() => ({ events: [], measured: false }));
@@ -1102,6 +1107,14 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const completion = completionRow
     ? {
         ...completionRow,
+        // A mark with no payment behind it asks nobody to confirm one.
+        deposit_recorded_at: completionRow.vendor_id
+          ? await readFirstPaymentRecordedAt(admin, completionRow.vendor_id, {
+              recordedAt: completionRow.deposit_recorded_at,
+              acknowledgedAt: completionRow.deposit_acknowledged_at,
+              declinedAt: completionRow.deposit_declined_at,
+            })
+          : completionRow.deposit_recorded_at,
         deposit_proof_url: money ? await depositProofDisplayUrl(completionRow.deposit_proof_url, eventId) : null,
       }
     : null;

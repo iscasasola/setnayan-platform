@@ -7,6 +7,7 @@
  *   5  what a photo needs is fetched when the camera opens, not at the shutter (27 Dec: the first photo was lost when the
  *      look's code failed to load)
  */
+import { savedPhotoWords, shotFileName } from './save-photo';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -92,4 +93,18 @@ test('8 · 📷 a camera’s photo goes to the number open when it was taken, on
   assert.match(hook, /taken\.current\.has\(p\.id\) \|\| early\.current\.some/);
   const roaming = hook.slice(hook.indexOf('const fits = frameForPhoto('));
   assert.ok(roaming.indexOf('await save(') < roaming.indexOf('cable.drop(p.id)'), 'the app forgets a photo before this phone keeps it');
+});
+
+test('9 · 💾 Save photo keeps the finished photo here: it never sends, and says only what happened', () => {
+  assert.equal(shotFileName(107), 'photo-0107.jpg');
+  assert.equal(shotFileName(107, 2), 'photo-0107-2.jpg');
+  assert.equal(savedPhotoWords('shared'), null);
+  assert.equal(savedPhotoWords('dismissed'), null);
+  assert.match(savedPhotoWords('downloaded')!, /downloads/);
+  assert.match(savedPhotoWords('failed')!, /Couldn’t/);
+  const button = read('save-photo.tsx');
+  assert.match(button, /saveFileToDevice\(new File\(\[photo\]/);
+  assert.doesNotMatch(button, /supplierScan|saveShot|\.send\(/);
+  assert.match(read('shot-panel.tsx'), /<SavePhoto quiet photo=\{photos\?\.proofPhoto \?\? null\}/);
+  assert.match(read('shot-stages.tsx'), /<SavePhoto photo=\{last\.blob\}/);
 });

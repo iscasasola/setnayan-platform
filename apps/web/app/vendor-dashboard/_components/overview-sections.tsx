@@ -1120,8 +1120,8 @@ export function LockBody({
   rejectLock,
 }: {
   card: Extract<WhatsNewCard, { kind: 'lock' }>;
-  confirmLock: (formData: FormData) => void | Promise<void>;
-  rejectLock: (formData: FormData) => void | Promise<void>;
+  confirmLock: (formData: FormData) => void | Promise<unknown>;
+  rejectLock: (formData: FormData) => void | Promise<unknown>;
 }) {
   const detail = metaLine([
     'They say they have made your first payment',

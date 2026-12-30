@@ -1,5 +1,7 @@
 'use server';
 
+import { NO_FIRST_PAYMENT_WORDS } from '@/lib/first-payment-once';
+import { whyNoFirstPayment } from '@/lib/first-payment-there.server';
 import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
 import { repeatFlag } from '@/lib/sent-once-words';
 import { PRICE_SEEN_FIELD, priceSeenOf } from '@/lib/ask-facts';
@@ -246,6 +248,9 @@ export async function vendorMarkServiceComplete(formData: FormData) {
   );
 }
 
+/** Said under the button that was pressed (`NotThroughForm`); every other answer moves to the page it belongs on. */
+type DepositAnswer = { status: 'error'; message: string } | void;
+
 /**
  * Vendor-side deposit acknowledgement (Deposit Reservation Lock-Free · Wave 3).
  * The couple recorded a deposit off-platform and the date is held; the vendor
@@ -256,7 +261,7 @@ export async function vendorMarkServiceComplete(formData: FormData) {
  * directly under the vendor's own RLS client. No money moves: acknowledge is a
  * signal, Setnayan never holds funds. Notifies the couple best-effort.
  */
-export async function vendorAcknowledgeDeposit(formData: FormData) {
+export async function vendorAcknowledgeDeposit(formData: FormData): Promise<DepositAnswer> {
   const eventId = formData.get('event_id');
   const eventVendorId = formData.get('vendor_id');
   if (typeof eventId !== 'string' || typeof eventVendorId !== 'string') {
@@ -268,6 +273,10 @@ export async function vendorAcknowledgeDeposit(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  // The answer is to a payment, so its row is asked for first: a yes starts the fee, gives the gift and locks the day.
+  const notThere = await whyNoFirstPayment(supabase, createAdminClient(), eventVendorId);
+  if (notThere) return { status: 'error', message: NO_FIRST_PAYMENT_WORDS[notThere] };
+
   const { data, error } = await supabase.rpc('acknowledge_vendor_deposit', {
     p_event_vendor_id: eventVendorId,
   });
@@ -275,6 +284,8 @@ export async function vendorAcknowledgeDeposit(formData: FormData) {
   // Notify the couple only on a fresh acknowledgement (status 'ok'); a re-call
   // ('already') stays silent. Best-effort — never blocks the ack itself.
   const env = (data ?? {}) as { status?: string };
+  // Removed while this was pressed: the mark went with it, and nothing was confirmed.
+  if (!error && env.status === 'not_recorded') return { status: 'error', message: NO_FIRST_PAYMENT_WORDS.takenBack };
   if (!error && env.status === 'ok') {
     try {
       const admin = createAdminClient();
@@ -380,7 +391,7 @@ export async function vendorAcknowledgeDeposit(formData: FormData) {
  * 🔒 THE POSTED VALUE IS NEVER USED AS A PATH. It selects one of two known
  * surfaces; anything else falls back to the customer card.
  */
-export async function vendorRejectDeposit(formData: FormData) {
+export async function vendorRejectDeposit(formData: FormData): Promise<DepositAnswer> {
   const eventId = formData.get('event_id');
   const eventVendorId = formData.get('vendor_id');
   const reasonRaw = formData.get('reason');
@@ -397,6 +408,10 @@ export async function vendorRejectDeposit(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
+  // The answer is to a payment, so its row is asked for first: a yes starts the fee, gives the gift and locks the day.
+  const notThere = await whyNoFirstPayment(supabase, createAdminClient(), eventVendorId);
+  if (notThere) return { status: 'error', message: NO_FIRST_PAYMENT_WORDS[notThere] };
+
   const { data, error } = await supabase.rpc('reject_vendor_deposit', {
     p_event_vendor_id: eventVendorId,
     p_reason: reason,
@@ -404,6 +419,7 @@ export async function vendorRejectDeposit(formData: FormData) {
 
   // Notify the couple only on a fresh reject (status 'ok'). Best-effort.
   const env = (data ?? {}) as { status?: string };
+  if (!error && env.status === 'not_recorded') return { status: 'error', message: NO_FIRST_PAYMENT_WORDS.takenBack };
   if (!error && env.status === 'ok') {
     try {
       const admin = createAdminClient();

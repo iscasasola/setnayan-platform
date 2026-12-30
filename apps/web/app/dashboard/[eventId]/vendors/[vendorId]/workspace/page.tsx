@@ -2107,7 +2107,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           eventId={eventId}
           vendorId={ev.vendor_id}
           vendorName={displayName}
-          depositRecordedAt={ev.deposit_recorded_at}
+          depositRecordedAt={bookedMoney.deposit ? bookedMoney.deposit.recordedAt : ev.deposit_recorded_at}
           depositAcknowledgedAt={ev.deposit_acknowledged_at}
           dayHeld={bookedMoney.deposit?.dayHeld === true}
           dayChosen={bookedMoney.deposit?.dayChosen !== false}

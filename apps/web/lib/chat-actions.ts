@@ -148,7 +148,8 @@ export async function sendChatMessage(formData: FormData): Promise<void | ChatSe
     // A refusal that a Try again cannot change (a rule, not a fault) is said the same way.
     // The rules live in ONE list (`lib/chat-send-refusals.ts`); `attachment_failed` is said the same way but stays a fault.
     const rule = isChatRuleRefusal(result.code) ? result.code : null;
-    if (rule || result.code === 'attachment_failed') {
+    // So is a role that could not be read (`role_unread`): nothing was sent, and trying again may do it.
+    if (rule || result.code === 'attachment_failed' || result.code === 'role_unread') {
       if (isSafeNext(returnTo)) {
         redirect(
           `${returnTo}${returnTo.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(result.message)}`,

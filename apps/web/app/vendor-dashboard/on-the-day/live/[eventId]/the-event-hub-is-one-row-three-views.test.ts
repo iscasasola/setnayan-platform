@@ -26,7 +26,7 @@ const BODY = read('_components/event-day-body.tsx');
 const DRAWN = `${PAGE}\n${BODY}\n${read('_components/day-run-of-show.tsx')}`;
 
 test('1 · one row and the count row; the ▾ is the three views, each its own address', () => {
-  assert.match(PAGE, /<EventDayBody[\s\S]*?bar=\{\{[\s\S]*?exitHref: hubHref\(eventId\),\s*chatHref: booking\.threadId \? supplierChatHref\(eventId, booking\.threadId\) : null,/);
+  assert.match(PAGE, /<EventDayBody[\s\S]*?bar=\{\{[\s\S]*?exitHref: hubHref\(eventId\),\s*chatHref: booking\.threadId && !clientsClosed \? supplierChatHref\(eventId, booking\.threadId\) : null,/);
   assert.match(BODY, /<EventHubBar \{\.\.\.bar\} \/>/);
   assert.match(BODY, /<EventHubCounts tiles=\{shownCounts\} \/>/);
   assert.match(PAGE, /counts=\{counts\}/);

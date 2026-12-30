@@ -57,7 +57,8 @@ import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { displayServiceLabel } from '@/lib/vendors';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
-import { canManageVendor, mayChangeClient, resolveVendorRoleForProfile, seesClientMoney } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { RoleNotRead } from '../../_components/role-not-read';
 import { ChatForAReader } from './_components/chat-for-a-reader';
 import { fetchShopVerified } from '@/lib/own-clients.server';
 import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
@@ -386,6 +387,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
   // 🪪 ＋ FINAL: is this shop verified? Started here and awaited where the ＋ is drawn — never a waterfall. Null = the
   // read failed: the tray draws open and the server's gate (`lib/shop-plus-gate.server.ts`) still decides each send.
   const shopVerifiedRead = fetchShopVerified(supabase, profile.vendor_profile_id);
@@ -425,7 +427,11 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
 
   // 👁 A role without `client_money` reads the chat and does nothing in it: what people typed and the lines about a day.
   // It stops here, so no quote, payment or offer below is read for it.
-  if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) {
+  const moneyAnswer = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
+  if (moneyAnswer === 'unread') {
+    return embedded ? { full: null, chat: <RoleNotRead inside />, quotation: null, decisions: null } : { full: <RoleNotRead />, chat: null, quotation: null, decisions: null };
+  }
+  if (moneyAnswer === 'no') {
     const event = await createAdminClient().from('events').select('display_name').eq('event_id', thread.event_id).maybeSingle();
     if (event.error) console.error('[supplier thread] event name read failed', event.error);
     const reader = (

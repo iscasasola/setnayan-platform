@@ -16,6 +16,7 @@
  * supplier owns this booking (a supplier holds no `event_vendors` RLS).
  */
 import 'server-only';
+import { firstPaymentRecordedAt } from '@/lib/first-payment-once';
 import { depositProofDisplayUrl } from '@/lib/deposit-proof.server';
 import { knownEventDay } from '@/lib/event-date-words';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -250,6 +251,12 @@ export async function readBookedMoney(
     };
   }
 
+  // 💳 A mark with no payment behind it is not a recorded payment: the first one is asked for again.
+  const recordedAt = firstPaymentRecordedAt(
+    { recordedAt: booking.deposit_recorded_at, acknowledgedAt: booking.deposit_acknowledged_at, declinedAt: booking.deposit_declined_at },
+    ledger === null ? 'unread' : ledger.recordedFirstCentavos !== null,
+  );
+
   // 🤝 THE TOTAL IS WHAT THEY AGREED LAST: an accepted change moves it here as it does on the Budget and in the plan.
   // Unread, it is not said, and nothing after the first payment is called due or paid in full.
   const totalUnread = now?.unread === true;
@@ -269,7 +276,7 @@ export async function readBookedMoney(
       // before in Manila.
       today: manilaToday(),
       deposit: {
-        recordedAt: booking.deposit_recorded_at,
+        recordedAt,
         acknowledgedAt: booking.deposit_acknowledged_at,
         declinedAt: booking.deposit_declined_at,
       },
@@ -292,7 +299,7 @@ export async function readBookedMoney(
     agreedDates,
     eventVendorId: booking.vendor_id,
     deposit: {
-      recordedAt: booking.deposit_recorded_at,
+      recordedAt,
       acknowledgedAt: booking.deposit_acknowledged_at,
       declinedAt: booking.deposit_declined_at,
       declineReason: booking.deposit_decline_reason,

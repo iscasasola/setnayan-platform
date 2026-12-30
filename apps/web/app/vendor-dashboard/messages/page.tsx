@@ -8,7 +8,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorThreadsDetailed, formatChatTimestamp } from '@/lib/chat';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { buildVendorConversationRows, type ConversationRow } from '@/lib/conversation-list';
-import { seesClientMoney } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientMoneyAnswer, clientsAreClosed } from '@/lib/vendor-role';
 import { readVendorConversationInputs } from '@/lib/vendor-conversation-inputs.server';
 import { isActiveInboxThread, readCoupleUnread } from '@/lib/couple-inbox';
 import { chatRowTellApart, eventChatTitle } from '@/lib/event-chat-title';
@@ -46,6 +46,7 @@ export default async function SupplierChatsPage({
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
 
   const read = await readSupplierChats(supabase, profile.vendor_profile_id, user.id);
   const list = (
@@ -81,6 +82,8 @@ async function readSupplierChats(
   vendorProfileId: string,
   userId: string,
 ): Promise<SupplierChatsRead> {
+  const moneyAnswer = await clientMoneyAnswer(supabase, userId, vendorProfileId);
+  if (moneyAnswer === 'unread') return { kind: 'refused' };
   let listed: Awaited<ReturnType<typeof fetchVendorThreadsDetailed>>;
   try {
     listed = await fetchVendorThreadsDetailed(supabase, vendorProfileId);
@@ -105,7 +108,7 @@ async function readSupplierChats(
       threads,
       nowMs,
       logAs: 'SupplierChats',
-      money: await seesClientMoney(supabase, userId, vendorProfileId),
+      money: moneyAnswer === 'yes',
     }),
     // The ✉ badge's own rule (`count_unread_message_threads()`), per thread — so the dots and the number agree.
     readCoupleUnread(

@@ -97,7 +97,8 @@ import { ClientsMonthSheet } from './_components/clients-month-sheet';
 import { readClientsUnread } from './clients-unread.server';
 import { readClientsGivenToMe } from '@/lib/clients-given-to-me.server';
 import { ReadFailedBody } from '../_components/set-two/read-failed';
-import { canManageVendor, resolveVendorStanding, seesClientMoney } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, clientMoneyAnswer, resolveVendorStanding } from '@/lib/vendor-role';
+import { RoleNotRead } from '../_components/role-not-read';
 import { EventsYouRunRows } from '../_components/events-you-run-rows';
 import { readEventsYouRunWithNeeds } from '@/lib/events-you-run.server';
 import { OPEN_MEETING_STATUSES, openMeetingsWindow, type ClientMeeting } from './clients-tiles';
@@ -265,10 +266,13 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
 
   const vendorProfileId = profile.vendor_profile_id;
   // 💳 A role without `client_money` gets the list with no money line, no payment word and no price.
-  const money = await seesClientMoney(supabase, user.id, vendorProfileId);
+  const moneyAnswer = await clientMoneyAnswer(supabase, user.id, vendorProfileId);
+  if (moneyAnswer === 'unread') return <RoleNotRead inside />;
+  const money = moneyAnswer === 'yes';
   const todayIso = manilaTodayIso();
   // 📅 The month on top (Build 2 #43a): its own reads start NOW, beside the list's — one round, not a waterfall.
   const month = /^\d{4}-\d{2}$/.test(search.m ?? '') ? (search.m as string) : todayIso.slice(0, 7);
@@ -2013,7 +2017,9 @@ export default async function VendorCustomersHub({ searchParams }: Props) {
     if (!user) redirect('/login');
     const profile = await fetchOwnVendorProfile(supabase, user.id);
     if (!profile) redirect('/vendor-dashboard');
-    if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) redirect('/vendor-dashboard/customers');
+    const moneyAnswer = await clientMoneyAnswer(supabase, user.id, profile.vendor_profile_id);
+    if (moneyAnswer === 'unread') return <RoleNotRead />;
+    if (moneyAnswer === 'no') redirect('/vendor-dashboard/customers');
   }
   const openRaw =
     (typeof sp.open === 'string' && sp.open) ||

@@ -31,7 +31,7 @@ test('1 · the action hands a refusal back on the JS path, and the bubble says i
     assert.ok(isChatRuleRefusal(code), `a ${code} refusal is no longer in CHAT_RULE_REFUSALS`);
   }
   assert.match(send, /const rule = isChatRuleRefusal\(result\.code\) \? result\.code : null;/, 'the action no longer reads the one rule list');
-  assert.match(send, /if \(rule \|\| result\.code === 'attachment_failed'\) \{/, 'a rule refusal or a broken upload is not said back in words');
+  assert.match(send, /if \(rule \|\| result\.code === 'attachment_failed' \|\| result\.code === 'role_unread'\) \{/, 'a rule refusal, a broken upload or a role that was not read is not said back in words');
   assert.match(send, /return rule \? \{ ok: false, reason: result\.message, rule \} : \{ ok: false, reason: result\.message \};/, 'a refused send returns nothing — the bubble reads it as sent');
 
   const form = read('app/_components/chat-send-form.tsx');

@@ -58,6 +58,7 @@ import { logScheduledPayment } from '@/app/dashboard/[eventId]/budget/actions';
 import { FileUpload } from '@/app/_components/file-upload';
 import { moneyStepLine, nothingOwedYet, pesoFromCentavos, type MoneyStep } from '@/lib/accepted-quote-terms';
 import { payCardAmount } from '@/lib/pay-card-amount';
+import { WrongPicture } from './wrong-picture';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
 import type { PaymentHistory } from '@/lib/payment-history';
 import type { PaymentAsked } from '@/lib/next-payment-ask';
@@ -146,6 +147,8 @@ type Props = {
    * chat bubble, where a sheet over a sheet would trap the couple: there it opens in place, as before.
    */
   logInSheet?: boolean;
+  /** The Pay sheet holds its own copy of the payments: it asks again once one is removed. */
+  onRemoved?: () => void;
 };
 
 // 🗓 The Manila day, like the rest of the app (owner 23 Dec 2026, "yes to all"). Display only: a formatter with no
@@ -190,6 +193,7 @@ function AmountToPay({
   history = null,
   compact = false,
   logInSheet = false,
+  onRemoved,
 }: Omit<Props, 'mayPay'>) {
   const minimumPhp =
     requestedFirstPaymentCentavos && requestedFirstPaymentCentavos > 0
@@ -642,6 +646,7 @@ function AmountToPay({
       {/* WHAT HAS ALREADY BEEN PAID — one mount, so the Payments tab and the
           chat quote card (which mounts this card) show the same history. */}
       <PaymentHistoryList history={history} className="border-t border-[color:var(--m-line)] pt-2" />
+      {readOnly ? null : <WrongPicture eventId={eventId} vendorName={vendorName} history={declined ? null : history} onRemoved={onRemoved} />}
     </div>
   );
 }

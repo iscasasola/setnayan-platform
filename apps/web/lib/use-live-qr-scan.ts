@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCameraThatComesBack } from '@/lib/use-camera-that-comes-back';
 import { openPapicStream } from '@/lib/papic-camera-stream';
+import { openChosenCamera } from '@/lib/camera-choice';
 
 /** The one line a scanner says when the browser refuses the camera. */
 export const NO_CAMERA_ACCESS = 'No camera access. Check the browser’s permission for this site.';
@@ -115,16 +116,21 @@ export function forgetLastCode(last: LastCode): void {
  * `photos` (Photobooth / Photoman, 27 Dec 2026): the same picture is also photographed, so the camera is asked for the
  * Papic camera's still size instead of the browser's default. Read when the camera opens.
  *
+ * `camera` (Choose camera, 30 Dec 2026): the camera somebody picked on a computer, read at every open; `onGone` when it is
+ * no longer there and the browser's own pick took over. Absent = the back camera, as before.
+ *
  * `forget()` drops the last code seen (`forgetLastCode`) without touching the camera — the code in view is answered on
  * the next frame.
  */
 export function useLiveQrScan(
   onCode: (raw: string) => void | Promise<void>,
-  opts: { repeatAfterMs?: number; photos?: boolean } = {},
+  opts: { repeatAfterMs?: number; photos?: boolean; camera?: { wantedId: () => string | null; onGone: () => void } } = {},
 ) {
   const repeatAfterMs = opts.repeatAfterMs ?? null;
   const photosRef = useRef(false);
   photosRef.current = opts.photos === true;
+  const cameraRef = useRef(opts.camera);
+  cameraRef.current = opts.camera;
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
@@ -160,9 +166,14 @@ export function useLiveQrScan(
     await openCamera({
       refs: { stream: streamRef, generation: generationRef },
       getStream: () =>
-        photosRef.current
-          ? openPapicStream((c) => navigator.mediaDevices.getUserMedia(c), { facing: 'environment', deviceId: null, audio: false })
-          : navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }),
+        openChosenCamera(
+          cameraRef.current?.wantedId() ?? null,
+          (deviceId) =>
+            photosRef.current
+              ? openPapicStream((c) => navigator.mediaDevices.getUserMedia(c), { facing: 'environment', deviceId, audio: false })
+              : navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'environment' } }),
+          () => cameraRef.current?.onGone(),
+        ),
       loadDetector: async () => {
         detectRef.current = detectRef.current ?? (await (await import('@/lib/qr-scan')).makeQrDetector());
       },

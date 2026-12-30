@@ -47,6 +47,7 @@ import { appPreloadPlan, hostedEventOf } from '@/lib/app-preload-sets';
 import { VendorBottomNav } from './_components/vendor-bottom-nav';
 import { BottomDock } from '@/app/_components/nav/bottom-nav';
 import { resolveVendorRole, resolveVendorStanding, canManageVendor } from '@/lib/vendor-role';
+import { dutyMay } from '@/lib/vendor-duties';
 import { scopedMemberAvatarRows, supplierAvatarRows } from './_components/supplier-avatar-rows';
 import { getNavSlotMap } from '@/lib/nav-registry';
 import { PushNotificationRegistrar } from './_components/push-notification-registrar';
@@ -531,13 +532,16 @@ export default async function VendorDashboardLayout({
       */}
       {/* ✉ NO NUMBER ON THE ENVELOPE (five tabs, owner 1 Dec 2026): the Clients cell keeps the only unread count —
           one count, one place. The envelope is the plain door to Chats. */}
-      <UnreadMessagesBadge
-        userId={user.id}
-        initialUnread={threadsUnread}
-        href={SUPPLIER_CHATS_HREF}
-        tour="supplier-messages"
-        count={false}
-      />
+      {/* Event Crew and Marketing have no clients: Chats would send them back to Today, so there is no envelope. */}
+      {vendorStanding && !dutyMay(vendorStanding.duty, 'clients') ? null : (
+        <UnreadMessagesBadge
+          userId={user.id}
+          initialUnread={threadsUnread}
+          href={SUPPLIER_CHATS_HREF}
+          tour="supplier-messages"
+          count={false}
+        />
+      )}
       <UnreadBellBadge
         userId={user.id}
         initialUnread={unreadCount}

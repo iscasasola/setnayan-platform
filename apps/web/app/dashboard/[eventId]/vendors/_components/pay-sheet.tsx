@@ -210,6 +210,7 @@ export function PaySheet({
                 planShown={state.data.scheduleSource === 'plan'}
                 mainLineHref={state.data.mainLineHref ?? null}
                 history={state.data.history}
+                onRemoved={() => void load()}
                 compact
               />
             </section>

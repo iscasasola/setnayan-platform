@@ -28,7 +28,7 @@ test('2 · a line item and a logged payment: no trash — the row is the swipe, 
   const card = read('../_components/vendor-itemization-card.tsx');
   assert.doesNotMatch(card, /aria-label="Delete line item"|aria-label="Delete payment"/);
   assert.match(card, /<ConfirmSwipe\s+key=\{li\.line_item_id\}\s+action=\{deleteLineItem\}\s+fields=\{\{ event_id: eventId, line_item_id: li\.line_item_id \}\}\s+title="Delete this line item\?"/);
-  assert.match(card, /<ConfirmSwipe\s+key=\{p\.payment_id\}\s+action=\{deletePayment\}\s+fields=\{\{ event_id: eventId, payment_id: p\.payment_id \}\}\s+title="Remove this logged payment\?"/);
+  assert.match(card, /<ConfirmSwipe\s+key=\{p\.payment_id\}\s+action=\{deletePayment\}\s+fields=\{\{ event_id: eventId, payment_id: p\.payment_id \}\}\s+title=\{ask\.title\}\s+message=\{ask\.body\}/);
   const swipe = read('../_components/confirm-swipe.tsx');
   assert.match(swipe, /const ok = await confirm\(\{ title, body: message, confirmLabel[\s\S]*?if \(!ok\) return close\(\);\s*deleteWithUndo\(\{/);
 });

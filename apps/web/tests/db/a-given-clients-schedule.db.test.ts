@@ -258,3 +258,48 @@ test('a client taken back in the middle: the next press is refused, and the open
       assert.equal(await as('owner', () => one(`SELECT public.withdraw_schedule_request($1) AS v`, [id])), 'yes', 'the shop can still take it back');
     });
 });
+
+const TIMES = `INSERT INTO public.supplier_own_times (event_id, vendor_profile_id, call_clock, updated_by) VALUES ($1,$2,$3,$4)
+  ON CONFLICT (event_id, vendor_profile_id) DO UPDATE SET call_clock = EXCLUDED.call_clock, updated_by = EXCLUDED.updated_by`;
+const setTimes = (c: Client, who: string, call = '06:00') => run(TIMES, [c.event, shop, call, U[who]]);
+const callTime = (c: Client) => one<string>(`SELECT call_clock AS v FROM public.supplier_own_times WHERE event_id = $1 AND vendor_profile_id = $2`, [c.event, shop]);
+/** Times a teammate wrote before the rule. */
+const older = async (c: Client) => void (await db.query(TIMES, [c.event, shop, '05:00', U.helper]));
+
+test('the shop’s own times are set and changed by whoever has the client; the rest of the shop reads them', async () => {
+  await byWhom((c, who) => setTimes(c, who));
+  await byWhom((c, who) => setTimes(c, who), older);
+  await byWhom((c, who) => run(`UPDATE public.supplier_own_times SET call_clock = '07:00', updated_by = $2 WHERE event_id = $1`, [c.event, U[who]]), older);
+  for (const who of [...YES, 'otherAccountManager', 'helper', 'helperWithTheCard', 'eventCrewWithTheCard', 'marketing'])
+    assert.equal(await aside(async () => (await older(client), as(who, () => callTime(client)))), 'yes', `${who} reads`);
+  for (const who of ['pausedManager', 'pausedAccountManager', 'anotherShop', 'stranger'])
+    assert.notEqual(await aside(async () => (await older(client), as(who, () => callTime(client)))), 'yes', `${who} reads`);
+});
+
+test('times a Helper set before stay, the holder can change them, and nobody signs as somebody else', async () => {
+  await aside(async () => {
+    await older(client);
+    assert.match(await as('helper', () => setTimes(client, 'helper')), /^refused/);
+    assert.equal(await callTime(client), '05:00');
+    assert.match(await as('handles', () => setTimes(client, 'owner')), /^refused/);
+    assert.equal(await as('handles', () => setTimes(client, 'handles')), 'yes');
+    assert.equal(await callTime(client), '06:00');
+  });
+});
+
+test('a client taken back between opening the form and saving: the save is refused and the times stay', async () => {
+  await aside(async () => {
+    assert.equal(await as('handles', () => setTimes(client, 'handles')), 'yes');
+    await db.query(`UPDATE public.chat_threads SET handled_by_member_id = $2 WHERE thread_id = $1`, [client.thread, SEAT.otherAccountManager]);
+    assert.match(await as('handles', () => setTimes(client, 'handles', '09:00')), /^refused/);
+    assert.equal(await callTime(client), '06:00');
+    assert.equal(await as('otherAccountManager', () => setTimes(client, 'otherAccountManager', '10:00')), 'yes', 'whoever has the client now');
+  });
+});
+
+test('while the booking fee waits, the times wait too, for them as for the owner', async () => {
+  await aside(async () => {
+    await db.query(`UPDATE public.platform_settings SET booking_fee_minting_live = TRUE, fee_unlocks_event_enforced = TRUE WHERE id = 1`);
+    for (const who of ['owner', ...GIVEN]) assert.match(await aside(() => as(who, () => setTimes(client, who))), /^refused/, who);
+  });
+});

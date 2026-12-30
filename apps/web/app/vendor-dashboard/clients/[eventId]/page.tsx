@@ -173,7 +173,8 @@ import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
 import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
-import { clientFeeLine } from '@/lib/shop-money-people';
+import { SHOP_MONEY_PEOPLE, clientFeeLine } from '@/lib/shop-money-people';
+import { clientHolderName } from '@/lib/handled-by.server';
 import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
@@ -1074,6 +1075,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
   // Who does buy and pay for the shop, by name, for a reader who may not.
   const whoPays = mayBuy ? null : await shopMoneyPeople(profile.vendor_profile_id);
+  // Who sets the shop's times on this client, for a reader who may only look at them.
+  const timesBy = mayAnswer ? null : ((await clientHolderName(admin, profile.vendor_profile_id, eventId)) ?? whoPays ?? SHOP_MONEY_PEOPLE);
   // This reader said yes and the fee is billed to somebody else: the answer names that person, once.
   const feePayer = search.lock_agree === 'ok' && search.fee === LOCK_AGREE_FEE_THEIRS ? (await shopFeePayer(profile.vendor_profile_id)).name : null;
   const lockNotice = lockAnswerFor(
@@ -1921,6 +1924,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           const r = myOwnTimesRes.data as { call_clock: string | null; arrive_clock: string | null; done_clock: string | null; filed_at: string | null } | null;
           return { call: r?.call_clock ?? null, arrive: r?.arrive_clock ?? null, done: r?.done_clock ?? null, filedAt: r?.filed_at ?? null };
         })(),
+    timesBy,
     eventDate: saidDay,
   };
   // The couple's invitation to arrange the cocktail area is a WORKING control

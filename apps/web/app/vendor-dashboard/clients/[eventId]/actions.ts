@@ -65,7 +65,7 @@ import { answerScheduleAsk } from '@/lib/schedule-ask.server';
 import { isNoteOnlySuggestion } from '@/lib/schedule-ros';
 import { shiftWall } from '@/lib/schedule-chapters';
 import { crewFromText, momentMinutes, momentStartIn, timesRequests } from '@/lib/supplier-schedule';
-import { isOwnClock, supplierTimesNotice } from '@/lib/supplier-own-times';
+import { isOwnClock, supplierTimesNotice, whoSetsTheTimes } from '@/lib/supplier-own-times';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { agreeGiftCodesOrPrefill, recordAgreeGifts } from '@/lib/agree-gifts.server';
@@ -865,6 +865,8 @@ export async function suggestScheduleChange(formData: FormData): Promise<Supplie
   // ── My times — an arrive and a done per linked chapter ───────────────────────────────────────────────────────────
   // ── 🕕 Your times — kept before the program exists; slotted in once a linked chapter does (cut 5) ─────────────
   if (request === 'own_times') {
+    // Asked again at the save: the client may have been given to somebody else while the form stood open.
+    if (!(await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId))) return { ok: false, error: whoSetsTheTimes('the person who has this client') };
     const own = ownTimesFromForm(formData);
     if (!own.ok) return { ok: false, error: own.error };
     // 🕕 What they had, so the hosts are told only of a real set or change (rule 3) — never of the same times again. A

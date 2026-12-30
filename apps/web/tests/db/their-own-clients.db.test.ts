@@ -301,8 +301,9 @@ test('the chat of a client is read and written, from the shop’s side, by whoev
   const say = (c: Client, by = 'x') => one<string>(`INSERT INTO public.chat_messages (thread_id, event_id, vendor_profile_id, body, sent_as) VALUES ($1,$2,$3,$4,'vendor') RETURNING sender_role AS v`, [c.thread, c.event, shop, by]);
   const line = async (c: Client) => void (await run(`INSERT INTO public.chat_messages (thread_id, event_id, vendor_profile_id, body, sender_role, sender_user_id) VALUES ($1,$2,$3,'Hello','couple',$4)`, [c.thread, c.event, shop, U.host]));
   await byWhom((c) => one(`SELECT 1 AS v FROM public.chat_threads WHERE thread_id = $1`, [c.thread]), undefined, chat);
-  await byWhom((c) => one(`SELECT 1 AS v FROM public.chat_messages WHERE thread_id = $1`, [c.thread]), line, chat);
-  await byWhom(async (c, who) => (await say(c, who)) === 'vendor', undefined, chat);
+  // The role decides the rest (20271417500495): a Helper reads what people typed; Event Crew has no clients, and neither writes.
+  await byWhom((c) => one(`SELECT 1 AS v FROM public.chat_messages WHERE thread_id = $1`, [c.thread]), line, [...YES, 'helperWithTheCard']);
+  await byWhom(async (c, who) => (await say(c, who)) === 'vendor');
   for (const who of [...YES, ...NO])
     for (const c of [mine(), other]) {
       await setAuthUid(db, U[who]!);

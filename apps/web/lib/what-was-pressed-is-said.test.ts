@@ -81,3 +81,15 @@ test('a new date and a proposed meeting stand in the shop’s chat until they ar
   assert.match(facts[1]!.title, /^They propose Food tasting · Thu, Feb 11.* 2:00/);
   assert.deepEqual(pins({ side: 'couple', dateAsk, meetingAsks }), []);
 });
+
+test('Today stops asking for a call time once the shop asked the hosts for one, by the chat’s own read', () => {
+  const today = read('lib/given-clients-today.server.ts');
+  assert.match(today, /return Boolean\(ask\.data\) \|\| callTimeIsSet\(/);
+  assert.match(today, /rpc\.error \?\? own\.error \?\? ask\.error/, 'an ask that could not be read is not "nothing asked"');
+  assert.match(read('lib/chat-pin-facts.server.ts'), /openTimeAsk\(supabase, args\.eventId, args\.vendorProfileId\)/);
+});
+
+test('an ask taken back or answered on the Schedule is read again in the chat under it', () => {
+  assert.match(read('app/vendor-dashboard/clients/[eventId]/_components/supplier-schedule.tsx'), /'take_back' \|\| fields\.request === 'answer'\)\) window\.dispatchEvent\(new Event\(SCHEDULE_ASKS_CHANGED\)\)/);
+  assert.match(read('app/_components/chat/cards/schedule-time-ask-card.tsx'), /addEventListener\(SCHEDULE_ASKS_CHANGED, load\)/);
+});

@@ -8,6 +8,7 @@
 - "Record a refund" says who records it, for a teammate who may not.
 - Appointments name who they wait for. "One week to go" is said only a week before. A note no longer offers "Remind me", which never reminded anybody.
 - A save the server did not take is said in plain words and in red, never as a raw server line, and what was typed stays.
-- "Decisions" on top of the client's chat counts a new date or a proposed meeting that waits on the supplier.
+- "Decisions" on top of the client's chat counts a booking ask, a new date or a proposed meeting that waits on the supplier.
+- An ask taken back on the Schedule is taken back in the chat behind it too.
 
 SPEC IMPACT: None.

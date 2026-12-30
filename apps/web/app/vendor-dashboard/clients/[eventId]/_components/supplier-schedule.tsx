@@ -23,6 +23,7 @@ import {
   type SupplierRequestRow,
 } from '@/lib/supplier-schedule';
 import { suggestScheduleChange, type SupplierScheduleAnswer } from '../actions';
+import { SCHEDULE_ASKS_CHANGED } from '@/lib/schedule-time-ask';
 import { askerWords, type ScheduleAsk } from '@/lib/schedule-ask';
 import { markDay } from '@/lib/supplier-schedule-marks';
 import { OUTSIDE_WORDS, VERDICT_WORDS, backstageVerdict, venueWindowOf, venueWindowWords, windowSetByWords } from '@/lib/venue-window';
@@ -84,7 +85,10 @@ function realSend(eventId: string): Send {
       else fd.set(k, v);
     }
     return suggestScheduleChange(fd).then(
-      (r) => r ?? { ok: false as const, error: 'That didn’t send — try again.' },
+      (r) => {
+        if (r?.ok && (fields.request === 'take_back' || fields.request === 'answer')) window.dispatchEvent(new Event(SCHEDULE_ASKS_CHANGED));
+        return r ?? { ok: false as const, error: 'That didn’t send — try again.' };
+      },
       () => ({ ok: false as const, error: 'That didn’t send — try again.' }),
     );
   };

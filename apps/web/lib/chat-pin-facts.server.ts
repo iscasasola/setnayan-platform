@@ -49,6 +49,22 @@ export type ChatPinRead = {
   expiredQuoteId: string | null;
 };
 
+/** The newest time this shop asked the hosts for and nobody answered yet. The chat and Today ask here alike. */
+export function openTimeAsk(supabase: SupabaseClient, eventId: string, vendorProfileId: string) {
+  return supabase
+    .from('event_schedule_suggestions')
+    .select('suggestion_id, proposed_start_at, created_at')
+    .eq('event_id', eventId)
+    .eq('vendor_profile_id', vendorProfileId)
+    .eq('direction', 'to_host')
+    .eq('status', 'open')
+    .in('kind', ['new', 'adjust'])
+    .not('proposed_start_at', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+}
+
 export async function readChatPinFacts(
   supabase: SupabaseClient,
   args: {
@@ -118,18 +134,7 @@ export async function readChatPinFacts(
           .eq('event_id', args.eventId)
           .eq('vendor_profile_id', args.vendorProfileId)
           .maybeSingle(),
-        supabase
-          .from('event_schedule_suggestions')
-          .select('suggestion_id, proposed_start_at, created_at')
-          .eq('event_id', args.eventId)
-          .eq('vendor_profile_id', args.vendorProfileId)
-          .eq('direction', 'to_host')
-          .eq('status', 'open')
-          .in('kind', ['new', 'adjust'])
-          .not('proposed_start_at', 'is', null)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+        openTimeAsk(supabase, args.eventId, args.vendorProfileId),
       ]).then(([{ data, error }, own, ask]) => {
         if (error) {
           logQueryError('chatPins.callTime', error, { event_id: args.eventId }, 'graceful_degrade');

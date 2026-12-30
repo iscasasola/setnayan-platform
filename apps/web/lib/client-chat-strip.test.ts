@@ -1,3 +1,4 @@
+import { pageAsksOf, type PinFact } from './chat-pins';
 /**
  * 💬 THE SUMMARY STRIP SAYS WHAT IS TRUE — and a failed read never looks empty (owner 19 Nov 2026, DECISION_LOG "THE
  * CLIENT PAGE IS ONE CHAT THAT HOLDS EVERYTHING"; drawing S9ScH2Ps v3, screens 2 · 7 · 11).
@@ -160,11 +161,14 @@ test('7 · the strip’s Good until says the same days left as the counter cards
   assert.equal(quoteGoodUntil(null, '2026-11-23').words, null);
 });
 
-test('a new date or a proposed meeting that waits on them is counted, and opens where it is answered', () => {
-  const box = (w: number | null | undefined, dates: number, meetings: number) => decisionsBox(w, { dates, meetings });
+test('a booking ask, a new date or a proposed meeting that waits on them is counted, and opens where it is answered', () => {
+  const box = (w: number | null | undefined, details: number, schedule: number) => decisionsBox(w, { details, schedule });
   assert.deepEqual([box(0, 1, 1).value, box(0, 1, 1).door], ['2 waiting on you', 'details']);
   assert.deepEqual([box(0, 0, 1).value, box(0, 0, 1).door], ['1 waiting on you', 'schedule']);
   assert.deepEqual([box(2, 1, 0).value, box(2, 1, 0).door], ['3 waiting on you', 'decisions']);
   assert.equal(box(0, 0, 0).value, 'None open');
+  const pin = (kind: PinFact['kind'], more: Partial<PinFact> = {}): PinFact => ({ key: kind, kind, title: '', answerer: 'you', sinceMs: 0, ...more });
+  assert.deepEqual(pageAsksOf([pin('booking_ask'), pin('date_ask'), pin('meeting_ask'), pin('call_time'), pin('payment_due')]), { details: 2, schedule: 1 });
+  assert.deepEqual(pageAsksOf([pin('booking_ask', { answerer: 'them' }), pin('date_ask', { seeOnly: true })]), { details: 0, schedule: 0 }, 'what somebody else answers is not theirs');
   assert.equal(box(null, 1, 0).failed, true, 'an unread count is still not a count');
 });

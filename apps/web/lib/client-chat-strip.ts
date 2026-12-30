@@ -174,15 +174,15 @@ export function chatStrip(i: StripInputs): StripBox[] {
  * Decisions — counted from the SAME merge the chat's cards and Details › Decisions are drawn from, so the box can never
  * disagree with the list it opens. `undefined` = the chat has not counted yet (its first frame); `null` = some cards
  * could not be loaded, so the count is not known (never drawn as "none").
- * `asks` = a new date or a proposed meeting that waits on them and is answered on a page: counted too, so the box never says
+ * `asks` = a booking ask, a new date or a proposed meeting that waits on them and is answered on a page: counted too, so the box never says
  * "None open" over a pin that says "They ask". With no card waiting, the box opens the page that answers it.
  */
-export function decisionsBox(waiting: number | null | undefined, asks: { dates: number; meetings: number } = { dates: 0, meetings: 0 }): StripBox {
+export function decisionsBox(waiting: number | null | undefined, asks: { details: number; schedule: number } = { details: 0, schedule: 0 }): StripBox {
   if (waiting === null) return failed('decisions', 'Decisions', 'decisions');
   if (waiting === undefined) return { key: 'decisions', label: 'Decisions', value: 'Checking…', tone: 'quiet', door: 'decisions', failed: false };
-  const all = waiting + asks.dates + asks.meetings;
+  const all = waiting + asks.details + asks.schedule;
   if (all > 0) {
-    const door: StripDoor = waiting > 0 ? 'decisions' : asks.dates > 0 ? 'details' : 'schedule';
+    const door: StripDoor = waiting > 0 ? 'decisions' : asks.details > 0 ? 'details' : 'schedule';
     return { key: 'decisions', label: 'Decisions', value: `${all.toLocaleString('en-PH')} waiting on you`, tone: 'needs', door, failed: false };
   }
   return { key: 'decisions', label: 'Decisions', value: 'None open', tone: 'quiet', door: 'decisions', failed: false };

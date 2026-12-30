@@ -9,7 +9,7 @@
  *   · `counts`     how many rows of each kind the chat holds — published by the stream; null until it has counted.
  *   · `waiting`    decisions waiting on the reader — the strip's Decisions box. `undefined` = not counted yet;
  *                  `null` = some cards could not be loaded, so the count is not known (never drawn as 0).
- *   · `asks`       what else waits on the reader and is answered on a page, not on a card: a new date, a proposed meeting.
+ *   · `asks`       what else waits on the reader and is answered on a page, not on a card: `details`: a booking ask, a new date · `schedule`: a proposed meeting.
  *   · `deal`       a tick: the strip's Deal box asks the chat to raise Every version.
  *   · `talk`       how many typed messages (Chat) and private lines (Private) the reader sees — the two chips that are
  *                  not a kind of card (20 Nov 2026). null until the stream has counted.
@@ -18,7 +18,7 @@ import { useSyncExternalStore } from 'react';
 import type { KindCounts, TalkCounts } from './chat-kinds';
 import { withThreadView, type ThreadView } from './thread-view';
 
-export type PageAsks = { dates: number; meetings: number };
+export type PageAsks = { details: number; schedule: number };
 
 export type KindState = {
   view: ThreadView;
@@ -29,7 +29,7 @@ export type KindState = {
   talk: TalkCounts | null;
 };
 
-const EMPTY: KindState = { view: 'all', counts: null, waiting: undefined, asks: { dates: 0, meetings: 0 }, deal: 0, talk: null };
+const EMPTY: KindState = { view: 'all', counts: null, waiting: undefined, asks: { details: 0, schedule: 0 }, deal: 0, talk: null };
 const states = new Map<string, KindState>();
 const listeners = new Map<string, Set<() => void>>();
 
@@ -47,7 +47,7 @@ export function patchKinds(threadId: string, patch: Partial<KindState>): void {
   const prev = readKinds(threadId);
   const next = { ...prev, ...patch };
   const sameTalk = next.talk === prev.talk || (!!next.talk && !!prev.talk && next.talk.chat === prev.talk.chat && next.talk.private === prev.talk.private);
-  if (next.view === prev.view && sameCounts(next.counts, prev.counts) && next.waiting === prev.waiting && next.asks.dates === prev.asks.dates && next.asks.meetings === prev.asks.meetings && next.deal === prev.deal && sameTalk) return;
+  if (next.view === prev.view && sameCounts(next.counts, prev.counts) && next.waiting === prev.waiting && next.asks.details === prev.asks.details && next.asks.schedule === prev.asks.schedule && next.deal === prev.deal && sameTalk) return;
   states.set(threadId, next);
   listeners.get(threadId)?.forEach((l) => l());
 }

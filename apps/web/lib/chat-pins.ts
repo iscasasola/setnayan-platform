@@ -121,6 +121,12 @@ export type PinFact = {
   seeOnly?: boolean;
 };
 
+/** What waits on the reader and is answered on a page, not on a card in the chat: on Details, or on the Schedule. */
+export function pageAsksOf(facts: readonly Pick<PinFact, 'kind' | 'answerer' | 'seeOnly'>[]): { details: number; schedule: number } {
+  const n = (...kinds: PinKind[]) => facts.filter((f) => f.answerer === 'you' && !f.seeOnly && kinds.includes(f.kind)).length;
+  return { details: n('booking_ask', 'date_ask'), schedule: n('meeting_ask') };
+}
+
 export type NeedsYouLevel = 'blocker' | 'due' | 'waiting';
 
 const DAY = 86_400_000;

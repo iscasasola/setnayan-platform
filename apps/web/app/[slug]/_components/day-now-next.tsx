@@ -52,6 +52,9 @@ export function DayNowNext({
   const current = nn.currentIndex >= 0 ? nn.ordered[nn.currentIndex] : null;
   const next = nn.upNextIndex >= 0 ? nn.ordered[nn.upNextIndex] : null;
   const timeOf = (b: ScheduleBlockRow) => formatBlockTimeRange(b.start_at, null);
+  /* 🕰 "SINCE" IS WHEN IT TRULY BEGAN (guest walk, 30 Dec 2026): once the hosts run the day, a part started at 4:10 for
+     5:00 read "since 5:00 PM" — a time still to come. Their Start is a real instant, said on the venue's clock. */
+  const sinceOf = (b: ScheduleBlockRow) => (nn.triggered && b.actual_start_at ? venueTimeOf(b.actual_start_at, eventTz) : null) ?? timeOf(b);
   const placeOf = (b: ScheduleBlockRow) => (b.location?.trim() ? b.location.trim() : null);
   const minutesTo = (b: ScheduleBlockRow) => Math.max(1, Math.round((venueInstant(b.start_at, eventTz) - nowMs) / 60_000));
 
@@ -75,7 +78,7 @@ export function DayNowNext({
     moment === 'during' ? 'Happening now' : moment === 'before' ? `Starts in ${waitWords(minutesTo(lead))}` : `Up next · in ${waitWords(minutesTo(lead))}`;
   const line =
     moment === 'during'
-      ? [placeOf(lead), `since ${timeOf(lead)}`].filter(Boolean).join(' · ')
+      ? [placeOf(lead), `since ${sinceOf(lead)}`].filter(Boolean).join(' · ')
       : [timeOf(lead), placeOf(lead)].filter(Boolean).join(' · ');
 
   return (
@@ -97,6 +100,14 @@ export function DayNowNext({
       ) : null}
     </section>
   );
+}
+
+/** "4:10 PM" — a real instant on the venue's clock; null when it cannot be read. A plain space always: browsers and the
+ *  server disagree on the one before "PM", and the first paint must match. */
+export function venueTimeOf(iso: string, eventTz: string): string | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: eventTz }).replace(/\s/g, ' ');
 }
 
 /** "18 min", "1 h 48 min", "2 h". */

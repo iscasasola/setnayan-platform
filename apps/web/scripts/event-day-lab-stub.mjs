@@ -33,6 +33,7 @@
  *
  * THE RUSH (2026-12-29, for `scripts/load-test-rsvp-papic.mjs`) — `--rush 1` adds, and without it NOTHING here changes:
  *   · a fifth event, `lab-invite`: 60 days away, its Invitation open, `--guests N` guests who have not replied;
+ *   · a sixth event, `lab-after`: yesterday, its story out, so a walk can end where a real event does;
  *   · the writes a reply and a photo make are KEPT (`RUSH_KEPT`), a chair refuses a second guest (23505, as
  *     `event_seat_assignments_chair_uniq` does), and `papic_record_guest_capture_and_spend` writes one row per shot id;
  *   · an object store at `/__r2/<bucket>/<key>` (PUT · GET · HEAD · COPY · DELETE), reached through `lab-only-network.cjs`;
@@ -65,7 +66,7 @@ const iso = (h) => `${today}T${String(h).padStart(2, '0')}:00:00+00:00`;
 const uuid = (prefix, n) => `${prefix}-${String(n).padStart(4, '0')}-4000-8000-${String(n).padStart(12, '0')}`;
 const HOST = '11111111-1111-4111-8111-111111111111';
 const SEAT_USER = '11111111-1111-4111-8111-222222222222';
-const VIS = { 'lab-public': 'public', 'lab-unlisted': 'unlisted', 'lab-private': 'private', 'lab-invited': 'invited_accounts', ...(RUSH ? { 'lab-invite': 'public' } : {}) };
+const VIS = { 'lab-public': 'public', 'lab-unlisted': 'unlisted', 'lab-private': 'private', 'lab-invited': 'invited_accounts', ...(RUSH ? { 'lab-invite': 'public', 'lab-after': 'public' } : {}) };
 
 const db = {
   events: [],
@@ -113,7 +114,7 @@ for (const [slug, vis] of Object.entries(VIS)) {
     widget_id: uuid(`5555${String(e).padStart(4, '0')}`, i + 1), event_id: EV, widget_type, display_order: i + 1, is_visible: true,
     is_always_on, tier: 'basic', config_json: {}, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', mode: 'auto', audience: 'public',
   }));
-  const n = slug === 'lab-public' || slug === 'lab-invite' ? GUESTS : 3;
+  const n = slug === 'lab-public' || slug === 'lab-invite' || slug === 'lab-after' ? GUESTS : 3;
   for (let g = 1; g <= n; g++) {
     const G = uuid(`3333${String(e).padStart(4, '0')}`, g);
     const T = uuid(`4444${String(e).padStart(4, '0')}`, Math.ceil(g / 10));
@@ -135,7 +136,8 @@ for (const [slug, vis] of Object.entries(VIS)) {
   db.event_members.push({ event_id: EV, user_id: SEAT_USER, member_type: 'guest', guest_id: uuid(`3333${String(e).padStart(4, '0')}`, 1), hidden_at: null });
   const block = (id, label, h, state) => ({
     block_id: `${EV.slice(0, 8)}-b${id}`, event_id: EV, label, start_at: iso(h), end_at: iso(h + 1), location: 'Hall', run_state: state,
-    actual_start_at: state === 'upcoming' ? null : iso(h), is_public: true, audience: null, visibility: 'couple', parent_block_id: null,
+    // A real instant (the moment the host pressed Start), unlike the program's own parked wall clock.
+    actual_start_at: state === 'upcoming' ? null : new Date(Date.parse(iso(h)) - 8 * 3_600_000).toISOString(), is_public: true, audience: null, visibility: 'couple', parent_block_id: null,
     sort_order: h, block_type: 'ceremony', description: null, released_at: null,
   });
   db.event_schedule_blocks.push(block(1, 'Ceremony', 15, 'done'), block(2, 'Cocktails', 17, 'live'), block(3, 'Dinner', 19, 'upcoming'));
@@ -157,6 +159,13 @@ if (RUSH) {
   const inSixtyDays = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
   Object.assign(invite, { event_date: inSixtyDays, manual_phase: 'rsvp', event_date_precision: 'day', rsvp_ask_config: null, guest_count_locked_at: null });
   Object.assign(db.events.find((r) => r.slug === 'lab-public'), { papic_on: true, papic_guest_capture_early: true, event_date_precision: 'day' });
+  // The day after: yesterday's event, its story out (`editorial`), its program all done.
+  const after = db.events.find((r) => r.slug === 'lab-after');
+  const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+  Object.assign(after, { event_date: yesterday, manual_phase: 'editorial', event_date_precision: 'day', papic_on: true });
+  for (const b of db.event_schedule_blocks) {
+    if (b.event_id === after.event_id) Object.assign(b, { run_state: 'done', start_at: b.start_at.replace(today, yesterday), end_at: b.end_at.replace(today, yesterday), actual_start_at: b.start_at.replace(today, yesterday) });
+  }
   for (const g of db.guests) {
     Object.assign(g, { passed_away: false, ugc_terms_accepted_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', mobile: '09170000000' });
   }

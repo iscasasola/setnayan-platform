@@ -37,6 +37,8 @@ import { MarchRead } from './_components/march-read';
 import { readHubToolSuggestions } from '@/lib/hub-tool-suggestions.server';
 import { entourageSheet } from '@/lib/supplier-march';
 import { EventDayBody } from './_components/event-day-body';
+import { StageNotesCard } from './_components/stage-notes-card';
+import { readStageNotes } from '@/lib/stage-notes';
 import { HubToolPanels, hubToolModules } from './_components/hub-tools/hub-tool-panels';
 import { EventHubAnnounce, EventHubScanner } from './_components/event-hub-views';
 import { NeedsInternetGuard } from '@/app/_components/offline-ready/needs-internet-guard';
@@ -257,10 +259,12 @@ export default async function VendorOnTheDayLivePage({
       }
     | null;
 
-  const [blocksRaw, override, reviews] = await Promise.all([
+  const [blocksRaw, override, reviews, stageNotes] = await Promise.all([
     fetchRunOfShowBlocks(eventId),
     fetchDayOfOverride(supabase, profile.vendor_profile_id, eventId),
     fetchReviewsForVendorWithCouple(supabase, profile.vendor_profile_id, { limit: 20 }),
+    // The reader's own session: the table's rule names the shop, and only its people who hold this client.
+    readStageNotes(supabase, eventId, profile.vendor_profile_id),
   ]);
   /* 🔒 THE COUPLE'S PROGRAM IS READ OR SAID UNREAD (supplier pages set two, page 8, 21 Nov 2026: "The couple’s program
      could not be read"). `fetchRunOfShowBlocks` answers `null` for a refused read and `[]` for a program with no moment
@@ -390,6 +394,7 @@ export default async function VendorOnTheDayLivePage({
         chatHref: booking.threadId && !clientsClosed ? supplierChatHref(eventId, booking.threadId) : null,
         about: [place, brief ? `${formatCount(attending)} of ${formatCount(invited)} guests coming` : null, 'Your tools for the day — only this event.'].filter(Boolean).join(' · '),
       }}
+      notes={<StageNotesCard eventId={eventId} notes={stageNotes} />}
       counts={counts}
       programUnread={programUnread}
       focal={{ coupleName, place, viewer: user.id, eventDate: booking.bookedDate, checkin: run != null || (deskDoorParts?.length ?? 0) > 0 }}

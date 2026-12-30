@@ -47,5 +47,8 @@ test('only an inquiry that was taken back and still waits counts, once per time,
 
 test('a waiting chat is drawn again after its one follow-up, so its line does not stay', () => {
   assert.match(read('app/dashboard/[eventId]/messages/[threadId]/page.tsx'), /redrawOnSend=\{thread\.inquiry_status === 'pending'\}/);
-  assert.match(read('app/_components/chat-send-form.tsx'), /settle\(true\);\s*if \(redrawOnSend\) router\.refresh\(\);/);
+  const form = read('app/_components/chat-send-form.tsx');
+  assert.match(form, /settle\(true\);\s*setSentHere\(\(n\) => n \+ 1\);/, 'a message that went out is not counted');
+  assert.match(form, /\{redrawOnSend && sentHere > 0 \? <RedrawThePage key=\{sentHere\} \/> : null\}/);
+  assert.match(form, /function RedrawThePage\(\) \{[\s\S]*?router\.refresh\(\);/);
 });

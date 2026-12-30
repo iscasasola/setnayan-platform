@@ -197,8 +197,18 @@ type Props = {
 // which is how a picker comes to offer a type the server refuses, with a file
 // that simply will not send as the only symptom.
 
-export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId, sentAs, wordsOnly = null, whisper = null, kinds = false, voice = false, redrawOnSend = false }: Props) {
+/** Mounted once per message that went out, so the box itself asks for no router. */
+function RedrawThePage() {
   const router = useRouter();
+  useEffect(() => {
+    // one-render: keep (no-revalidate) — a send revalidates nothing; a chat that takes one follow-up says so once it is sent.
+    router.refresh();
+  }, [router]);
+  return null;
+}
+
+export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId, sentAs, wordsOnly = null, whisper = null, redrawOnSend = false, kinds = false, voice = false }: Props) {
+  const [sentHere, setSentHere] = useState(0);
   /* 💬 The chips (19 Nov 2026). The picked kind is the chat's own (`chat-kind-store`): the stream filters by it and
      publishes each kind's count; this box only shows and picks. The sliders button opens the chips; pressed again — or
      All — it shows everything. */
@@ -717,8 +727,7 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
     }
     forgetRetry(pending.tempId);
     settle(true);
-    // one-render: keep (no-revalidate) — a send revalidates nothing; a chat that takes one follow-up says so once it is sent.
-    if (redrawOnSend) router.refresh();
+    setSentHere((n) => n + 1);
   };
 
   /** ✏️ Save the words in the box onto the message being edited. A refusal keeps the words and says why. */
@@ -795,6 +804,7 @@ export function ChatSendForm({ threadId, sendAction, lead, attachInputId, userId
 
   return (
     <div className="relative" data-chat-comp={toolInBox ? 'tool' : col3 ? 'col3' : 'plain'}>
+    {redrawOnSend && sentHere > 0 ? <RedrawThePage key={sentHere} /> : null}
     {/* 🧰 THE BOX GROWS INTO THE TOOL (a phone): the editor opens upward out of the box, one frame with its row below.
         It is OUTSIDE the send form — a card posts its own form, and a form may not sit inside another. */}
     <div className="sn-chat-toolwrap" data-chat-tool-wrap={toolInBox ? 'open' : 'shut'}>

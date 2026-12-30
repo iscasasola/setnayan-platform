@@ -4711,7 +4711,7 @@ function ScheduleTab(props: {
       {/* Change-Order Trail (Wave 3). */}
       {eventVendorId ? (
         <ShopCard>
-          <div id={CHANGE_ORDERS_ID} className="mb-3 flex scroll-mt-4 items-center gap-2">
+          <div className="mb-3 flex items-center gap-2">
             <FilePlus2 aria-hidden className="h-4 w-4 shrink-0 text-terracotta" strokeWidth={1.75} />
             <h2 className="text-sm font-semibold text-ink">Change orders</h2>
           </div>
@@ -4732,7 +4732,7 @@ function ScheduleTab(props: {
             declines, and an accepted change updates their budget. Setnayan never holds the money.
           </p>
 
-          <details open={wantsChangeForm(search.tab)} className="mb-4 sn-row p-3">
+          <details id={CHANGE_ORDERS_ID} open={wantsChangeForm(search.tab)} className="mb-4 sn-row p-3">
             <summary className="cursor-pointer text-sm font-medium text-terracotta-700">
               Propose a change
             </summary>

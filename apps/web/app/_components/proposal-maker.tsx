@@ -88,7 +88,7 @@ import {
   type LineFold,
 } from '@/lib/quote-money';
 import { firstPaymentOf, giftName, type OfferGift } from '@/lib/offers';
-import { cardMakerFromQuote, quoteDraftKey, quoteSentKey, QUOTE_CARD_PARAM, QUOTE_SENT_NOTICES } from '@/lib/quote-card-return';
+import { cardMakerFromQuote, quoteDraftKey, quoteSentKey, sendStillOpen, QUOTE_CARD_PARAM, QUOTE_SENT_NOTICES } from '@/lib/quote-card-return';
 import { parseSavedQuoteDraft } from '@/lib/saved-quote';
 import type { QuoteBundleSeed } from '@/lib/quote-from-bundle';
 import type { QuoteDoors } from '@/lib/quote-doors';
@@ -1313,7 +1313,7 @@ export function ProposalMaker({
     try {
       window.sessionStorage.setItem(
         quoteSentKey(threadId),
-        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId }),
+        JSON.stringify({ draft: draftForSave(), title, minPax, hours, picked: cards.filter((c) => pickedCards[c.id]).map((c) => c.id), offerId: appliedOfferId, replaces: revision?.of.publicId ?? null }),
       );
     } catch {
       /* a private window keeps nothing — the notice still says why */
@@ -1322,7 +1322,7 @@ export function ProposalMaker({
 
   /** The quote kept at the last Send, put back when that send did not go. True when one was put back. */
   function restoreQuoteAfterRefusal(): boolean {
-    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null } | null = null;
+    let kept: { draft?: unknown; title?: string; minPax?: number; hours?: number; picked?: string[]; offerId?: string | null; replaces?: string | null } | null = null;
     try {
       const notice = new URLSearchParams(window.location.search).get('notice');
       const raw = window.sessionStorage.getItem(quoteSentKey(threadId));
@@ -1330,6 +1330,9 @@ export function ProposalMaker({
       window.sessionStorage.removeItem(quoteSentKey(threadId));
       if (notice && QUOTE_SENT_NOTICES.has(notice)) return false;
       kept = JSON.parse(raw);
+      // The send is known to have landed when the quote it would have replaced is no longer the one on the table: the
+      // address may have lost its notice by now, and old numbers must not lie over the quote that stands.
+      if (!sendStillOpen(kept?.replaces, revision?.of.publicId)) return false;
     } catch {
       return false;
     }

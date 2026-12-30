@@ -62,7 +62,9 @@ test('CHAT-19 · "use a change order" opens the shipped change orders', () => {
   // The supplier's shipped Change orders live on the picked client's Schedule.
   const clients = read('vendor-dashboard/clients/[eventId]/page.tsx');
   assert.ok(clients.includes('vendorRaiseChangeOrder'), 'the change-order form moved — re-point supplierChangeOrderHref');
-  assert.match(clients, /<div id=\{CHANGE_ORDERS_ID\}[\s\S]{0,1800}<details open=\{wantsChangeForm\(search\.tab\)\}[\s\S]{0,200}Propose a change/, 'the link lands on the open form');
+  assert.match(clients, /<details id=\{CHANGE_ORDERS_ID\} open=\{wantsChangeForm\(search\.tab\)\}[\s\S]{0,200}Propose a change/, 'the link lands on the open form');
+  // From the chat the page is already drawn: the shell opens the fold it lands on.
+  assert.match(read('_components/picked/picked-shell.tsx'), /if \(part instanceof HTMLDetailsElement\) part\.open = true;\s*const top =/);
   const card = read('_components/chat/cards/quote-step-card.tsx');
   const locked = card.slice(card.indexOf('const refused ='), card.indexOf('// 🧾 No quote'));
   assert.match(locked, /why === 'deal_locked' \?[\s\S]*href=\{supplierChangeOrderHref\(eventId\)\}/, 'the locked card names its door');

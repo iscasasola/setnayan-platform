@@ -213,7 +213,9 @@ test('one whole event, both sides', async ({ browser }) => {
       wide.on('pageerror', heard);
       try {
         for (const part of parts) {
-          await open(wide, `${inbox}/${thread}`);
+          // From the inbox, which opens the newest chat beside the list: the chat's own address leads a supplier elsewhere.
+          await open(wide, inbox);
+          await wide.waitForURL((u) => u.pathname.endsWith(`/messages/${thread}`), LONG);
           await awake(wide);
           await button(wide, 'About this chat').click();
           await wide.getByRole('menuitem', { name: part, exact: true }).filter({ visible: true }).first().click();

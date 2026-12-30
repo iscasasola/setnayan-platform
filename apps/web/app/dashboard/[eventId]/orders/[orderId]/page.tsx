@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import { getCurrentUser } from '@/lib/auth';
 import { plainRefusal } from '@/app/dashboard/[eventId]/guests/_components/plain-refusal';
 import Link from 'next/link';
@@ -230,7 +231,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
           </p>
           {resubmitRequested.reviewedAt ? (
             <p className="text-xs uppercase tracking-[0.06em] text-warn-900/60">
-              Requested {resubmitRequested.reviewedAt.slice(0, 10)}
+              Requested {manilaDayKey(resubmitRequested.reviewedAt)}
             </p>
           ) : null}
         </div>
@@ -450,7 +451,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
                   </p>
                   <p className="text-xs uppercase tracking-[0.06em] text-ink/70">
                     Paid {p.paid_at}
-                    {p.reviewed_at ? ` · reviewed ${p.reviewed_at.slice(0, 10)}` : ''}
+                    {p.reviewed_at ? ` · reviewed ${manilaDayKey(p.reviewed_at)}` : ''}
                   </p>
                   {p.admin_notes ? (
                     <p className="text-xs text-ink/65">{p.admin_notes}</p>

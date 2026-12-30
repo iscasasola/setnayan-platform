@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import { Check, Clock, Flag, Info, Send } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { namesPhrase, openAccounts } from '@/lib/payment-channels';
@@ -347,7 +348,7 @@ export function BookingFeeBody({
                       <>
                         Paid {p.paid_at}
                         {p.sent_by_other ? ` · sent by ${sentBy[p.user_id] ?? 'someone in your shop'}` : ''}
-                        {p.reviewed_at ? ` · reviewed ${p.reviewed_at.slice(0, 10)}` : ''}
+                        {p.reviewed_at ? ` · reviewed ${manilaDayKey(p.reviewed_at)}` : ''}
                         {p.screenshot_url && paymentScreenshotMap[p.payment_id] ? (
                           <>
                             {' · '}

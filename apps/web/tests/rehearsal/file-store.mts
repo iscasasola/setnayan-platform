@@ -137,7 +137,7 @@ const door = (publicDoor: boolean) => (req: http.IncomingMessage, res: http.Serv
 
 const tls = { key: fs.readFileSync(process.env.STORE_KEY ?? ''), cert: fs.readFileSync(process.env.STORE_CERT ?? '') };
 https.createServer(tls, door(false)).listen(Number(process.env.STORE_PORT ?? 443), '127.0.0.1');
-http.createServer(door(true)).listen(Number(process.env.STORE_PUBLIC_PORT ?? 54330), '127.0.0.1');
+http.createServer(door(true)).listen(Number(process.env.STORE_PUBLIC_PORT ?? 24330), '127.0.0.1');
 // The names are pinned to ::1 as well. A machine without IPv6 just uses the door above.
 https
   .createServer(tls, door(false))

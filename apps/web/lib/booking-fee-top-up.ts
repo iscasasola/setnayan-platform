@@ -18,6 +18,7 @@
  * state. The SQL twin of `topUpIsHeld` is `public.booking_fee_top_up_is_held` (migration 20271340632149).
  */
 import { feePesos, formatDueDate } from '@/lib/booking-fee-disclosure';
+import { manilaDayKey } from '@/lib/manila-clock';
 
 /** The charge kind the re-derive mints for a rise — the top-up. */
 export const TOP_UP_CHARGE_KIND = 'amendment_delta';
@@ -28,10 +29,10 @@ const TOP_UP_OWING: ReadonlySet<string> = new Set(['pending', 'failed']);
 /** Where a top-up stands on `todayPh` (Manila `YYYY-MM-DD`): before its day · on it · after it. */
 export type TopUpStage = 'held' | 'due_today' | 'overdue';
 
-/** `YYYY-MM-DD` or a timestamp → its `YYYY-MM-DD` (the same `slice(0, 10)` every due-date reader uses). */
+/** `YYYY-MM-DD` as it is, or a timestamp → its Manila day (as SQL's `booking_fee_top_up_is_held` reads it; the UTC day is yesterday until 8 AM). */
 function ymd(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const d = raw.slice(0, 10);
+  const d = raw.length > 10 ? manilaDayKey(raw) : raw;
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
 }
 

@@ -156,7 +156,7 @@ test('6 · ONE list, mounted on the customer page and in the chat; Guests read o
   assert.ok(body.indexOf("if (!open)") > 0 && body.indexOf("if (!open)") < body.indexOf("part === 'guests'"), 'a shut part draws its content');
   for (const f of [part, body]) assert.doesNotMatch(f, /\.from\('guests'\)/, 'the part reads the guest list directly');
   assert.match(code('lib/their-event.server.ts'), /\.rpc\('supplier_booking_group'/);
-  assert.match(code('app/vendor-dashboard/clients/[eventId]/mood-board/page.tsx'), /fromTheirEvent \? \(\s*<TheirEventLine /, 'mood-board/page.tsx opens without the Their event line');
+  assert.match(code('app/vendor-dashboard/clients/[eventId]/mood-board/page.tsx'), /if \(fromTheirEvent\) return <TheirEventLine /, 'mood-board/page.tsx opens without the Their event line');
   // Seats is drawn by supplier pages set two (main, 21 Nov): EVERY visit opens under the line, door or not.
   assert.match(code('app/vendor-dashboard/clients/[eventId]/seat-plan/seat-plan-body.tsx'), /<TheirEventPart\b/, 'the seat plan opens without the Their event line');
 });

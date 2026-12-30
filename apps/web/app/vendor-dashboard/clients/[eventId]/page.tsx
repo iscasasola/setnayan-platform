@@ -279,6 +279,7 @@ import {
   type ChatFileInput,
   type SharedFileEntry,
 } from '@/lib/chat-shared-files';
+import { contractFileHref } from '@/lib/contract-file';
 // The tree kit (W4-B): `Card` here IS ShopCard — the local definition this
 // file used to carry was byte-identical to the kit's dominant card recipe.
 import { ShopCard, ShopCard as Card, ShopEmpty, shopInputClass } from '../../_components/kit';
@@ -871,6 +872,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // Only what the host has not already shared — asking for what you hold
   // spends the host's attention on nothing.
   const askableAreas = FLOOR_REQUESTABLE_AREAS.filter((a) => !myGrants[a]) as DelegateArea[];
+  // Who answers this client's ask: the same question the answer itself asks.
+  const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
   // 🚪 "THEIR EVENT" (owner 2026-11-21): a booked supplier who is NOT the coordinator gets a short list of links to only
   // their parts — here and in the chat. The coordinator has the hosts' dashboard instead ("Open their event").
   const theirEvent =
@@ -882,6 +885,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           grants: myGrants,
           monogramSvg: brief.monogram?.custom_svg ?? null,
           tables: brief.seat_plan?.table_count ?? null,
+          board: mayAnswer,
         })
       : null;
   const theirEventNode = theirEvent ? <TheirEventList eventId={eventId} rows={theirEvent.rows} /> : null;
@@ -1088,8 +1092,6 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // 🔑 Who may change how the shop is paid and buy its gifts: the Shop Manager (the layout asked this same question, so
   // this is its answer). Somebody they put on the client gets no door the server would refuse; no answer opens none.
   const mayBuy = await resolveVendorRole(supabase, user.id).then(canManageVendor, () => false);
-  // Who answers this client's ask: the same question the answer itself asks.
-  const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
   // Who does buy and pay for the shop, by name, for a reader who may not.
   const whoPays = mayBuy ? null : await shopMoneyPeople(profile.vendor_profile_id);
   // Who sets the shop's times on this client, for a reader who may only look at them.
@@ -1433,7 +1435,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           datesWait: datedTerms.datesWait,
         }
       : null;
-  const contracts = (contractRows ?? []) as ContractRow[];
+  // Each file's own signed link: the column holds a private ref, never an address a browser can open.
+  const contracts = await Promise.all(
+    ((contractRows ?? []) as ContractRow[]).map(async (c) => ({
+      ...c,
+      file_url: await contractFileHref({ file_url: c.file_url, vendor_profile_id: profile.vendor_profile_id }),
+    })),
+  );
   // 🧾 A6-47 (final check 25 Nov): a refused contracts read is not "no contract" — the Contract door then opens the
   // contracts list (which says what it could read), never a second upload for a couple who may already have one.
   if (contractRowsError) logQueryError('VendorClientPage.contracts', contractRowsError, { eventId }, 'graceful_degrade');
@@ -3624,7 +3632,7 @@ function OverviewTab(props: {
   /** 🕵️ "Found you on Setnayan · from Search, 3 Nov" — `foundYouLine`, or null when there is no found-record. */
   foundLine: string | null;
   isBooked: boolean;
-  /** This reader may change the client (`mayChangeClient`); others get no form to write a photo challenge. */
+  /** This reader may change the client (`mayChangeClient`); others get no form to write a photo challenge and no mood-board door. */
   mayChange: boolean;
   paletteEntries: { key: string; label: string; colors: string[] }[];
   mealEntries: [string, number][];
@@ -3931,7 +3939,7 @@ function OverviewTab(props: {
               ))}
             </ul>
           )}
-          {isBooked || eventVendorId ? (
+          {isBooked && mayChange ? (
             <Link
               href={`/vendor-dashboard/clients/${eventId}/mood-board`}
               className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-mulberry hover:underline"

@@ -43,7 +43,7 @@ import {
 import { CHAT_PRIVATE_RECIPIENT_COLUMN, CHAT_PRIVATE_RECIPIENTS_COLUMN, PRIVATE_WORDS_ONLY_MESSAGE } from './chat-private';
 import type { ChatSentAs } from './chat-sent-as';
 import { voiceLength } from './chat-message-extras';
-import { CHAT_IS_READ_ONLY, mayWriteInChat } from './chat-write-right';
+import { CHAT_IS_READ_ONLY, SHOP_SEAT_ONLY_READS, mayWriteInChat } from './chat-write-right';
 
 /**
  * The allowlist and the size ceilings now live in `lib/chat-attachment-limits.ts`
@@ -129,6 +129,7 @@ export type SendMessageError =
   | 'private_recipient'
   | 'whisper_refused'
   | 'tool_share_refused'
+  | 'role_unread'
   | 'insert_failed';
 
 export type SendMessageResult =
@@ -271,12 +272,16 @@ export async function sendChatMessageCore(
     return shopPeople;
   };
   // 👀 A view-only helper reads this chat and does not write in it — said in words; the insert refuses it too.
+  const asSide = input.asSide ?? null;
+  // From the shop's own screen: whoever could not be found out is told to try again, never that they are nobody here.
+  if (asSide === 'vendor' && !vendorCheck.data && (vendorCheck.error || !(await shopPeopleRead()).measured)) {
+    return { ok: false, code: 'role_unread', message: ROLE_NOT_READ_TRY_AGAIN };
+  }
   if (!(await mayWriteInChat(supabase, thread.thread_id))) {
-    return { ok: false, code: 'read_only', message: CHAT_IS_READ_ONLY };
+    return { ok: false, code: 'read_only', message: asSide === 'vendor' ? SHOP_SEAT_ONLY_READS : CHAT_IS_READ_ONLY };
   }
   let senderRole: 'couple' | 'vendor';
   let senderIsCoordinator = false;
-  const asSide = input.asSide ?? null;
   if (asSide === 'vendor') {
     // 🏪 Typed in the shop's chat: the shop speaks — never the host this same login also is.
     if (vendorCheck.data || (await shopPeopleRead()).userIds.includes(user.id)) {
@@ -302,9 +307,14 @@ export async function sendChatMessageCore(
   }
   // 👀 A shop role that only reads its clients' chats (Helper, Event Crew, Marketing) doesn't write as the shop.
   const mayWrite = senderRole === 'vendor' && !vendorCheck.data ? await clientMoneyAnswer(supabase, user.id, thread.vendor_profile_id) : 'yes';
-  if (mayWrite === 'unread') return { ok: false, code: 'insert_failed', message: ROLE_NOT_READ_TRY_AGAIN };
+  if (mayWrite === 'unread') return { ok: false, code: 'role_unread', message: ROLE_NOT_READ_TRY_AGAIN };
   if (mayWrite === 'no') {
-    return { ok: false, code: 'read_only', message: 'You can read this chat. Your role doesn’t write in it.' };
+    // Somebody who helps in the shop and is on the event itself speaks, on the hosts' side, as what they are there.
+    if (asSide === 'vendor' || !(await readIsCoordinator(supabase, thread.event_id, user.id))) {
+      return { ok: false, code: 'read_only', message: SHOP_SEAT_ONLY_READS };
+    }
+    senderRole = 'couple';
+    senderIsCoordinator = true;
   }
 
   // 💸 WORDS ONLY ON A NEW INQUIRY WHILE A BOOKING-FEE TOP-UP IS OVERDUE (owner 2026-11-12, booking-fee top-up rules;

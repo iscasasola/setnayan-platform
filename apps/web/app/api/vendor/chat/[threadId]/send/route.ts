@@ -31,6 +31,7 @@ const STATUS_BY_CODE: Record<SendMessageError, number> = {
   private_recipient: 403, // the private recipient is not in this chat
   whisper_refused: 403, // a whisper nobody can hear, or from a non-host — refused, never sent to everyone
   tool_share_refused: 403, // a tool share from a shop that is not verified or does not hold that tool
+  role_unread: 503, // the seat could not be read just now — nothing was sent; try again
   insert_failed: 500,
 };
 

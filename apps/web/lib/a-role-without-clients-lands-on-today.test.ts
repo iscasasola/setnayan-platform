@@ -42,7 +42,7 @@ test('a seat that was not read, or is not there, is not told what its role opens
 
 test('the client page, the chats and the list ask before they read a client', () => {
   for (const [p, first] of [
-    ['app/vendor-dashboard/clients/[eventId]/page.tsx', 'const money = await seesClientMoney('],
+    ['app/vendor-dashboard/clients/[eventId]/page.tsx', 'const moneyAnswer = await clientMoneyAnswer('],
     ['app/vendor-dashboard/customers/page.tsx', 'const vendorProfileId = profile.vendor_profile_id;'],
     ['app/vendor-dashboard/messages/page.tsx', 'await readSupplierChats('],
     ['app/vendor-dashboard/messages/[threadId]/page.tsx', 'await fetchThreadById('],

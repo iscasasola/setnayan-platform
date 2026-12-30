@@ -60,7 +60,8 @@ const DB_MS = RUSH ? Number(args['db-ms'] ?? 2) : 0;
 
 // ── Fixtures ───────────────────────────────────────────────────────────────────────────────────────────────────
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
-const iso = (h) => `${today}T${String(h).padStart(2, '0')}:00:00+08:00`;
+// The program stores the event's own wall clock, parked in UTC (see `formatBlockTimeRange`), as the database returns it.
+const iso = (h) => `${today}T${String(h).padStart(2, '0')}:00:00+00:00`;
 const uuid = (prefix, n) => `${prefix}-${String(n).padStart(4, '0')}-4000-8000-${String(n).padStart(12, '0')}`;
 const HOST = '11111111-1111-4111-8111-111111111111';
 const SEAT_USER = '11111111-1111-4111-8111-222222222222';
@@ -76,6 +77,7 @@ const db = {
   event_schedule_blocks: [],
   event_floor_plan: [],
   coordinator_broadcasts: [],
+  invitation_widgets: [],
   guest_checkins: [],
   orders: [],
   users: [
@@ -83,6 +85,13 @@ const db = {
     { user_id: SEAT_USER, email: 'seat@example.test', display_name: 'Lab Seat', account_type: 'couple', is_internal: false, is_team_member: false },
   ],
 };
+// The 16 rows the database trigger `populate_default_invitation_widgets` gives every new event ([type, always on]).
+// Without them a guest's ticket and most of the invitation are not drawn, which no real event can show.
+const WIDGETS = [
+  ['hero', true], ['greeting', true], ['qr_card', true], ['event_details', false], ['countdown', false], ['schedule', false],
+  ['rsvp', true], ['venue_map', false], ['dress_code', false], ['photo_moments', false], ['your_photos', false],
+  ['tier_comparison', false], ['special_message', false], ['what_to_bring', false], ['our_photos', false], ['our_love_story', false],
+];
 const revs = {};
 let e = 0;
 for (const [slug, vis] of Object.entries(VIS)) {
@@ -100,6 +109,10 @@ for (const [slug, vis] of Object.entries(VIS)) {
     monogram_text: 'L&C', reveal_stages: null, style_preferences: null,
   });
   db.event_members.push({ event_id: EV, user_id: HOST, member_type: 'couple', guest_id: null, hidden_at: null, can_edit_site: true });
+  WIDGETS.forEach(([widget_type, is_always_on], i) => db.invitation_widgets.push({
+    widget_id: uuid(`5555${String(e).padStart(4, '0')}`, i + 1), event_id: EV, widget_type, display_order: i + 1, is_visible: true,
+    is_always_on, tier: 'basic', config_json: {}, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', mode: 'auto', audience: 'public',
+  }));
   const n = slug === 'lab-public' || slug === 'lab-invite' ? GUESTS : 3;
   for (let g = 1; g <= n; g++) {
     const G = uuid(`3333${String(e).padStart(4, '0')}`, g);
@@ -114,7 +127,7 @@ for (const [slug, vis] of Object.entries(VIS)) {
     if (g % 10 === 1) {
       db.event_tables.push({ table_id: T, event_id: EV, table_label: `Table ${Math.ceil(g / 10)}`, link_group_label: null, table_type: 'round', capacity: 10, sort_order: Math.ceil(g / 10) });
     }
-    db.event_seat_assignments.push({ event_id: EV, guest_id: G, table_id: T, seat_number: ((g - 1) % 10) + 1 });
+    db.event_seat_assignments.push({ event_id: EV, guest_id: G, table_id: T, seat_number: (g - 1) % 10 });
   }
   // The seat-holder account is bound to the first guest of every event.
   db.event_members.push({ event_id: EV, user_id: SEAT_USER, member_type: 'guest', guest_id: uuid(`3333${String(e).padStart(4, '0')}`, 1), hidden_at: null });

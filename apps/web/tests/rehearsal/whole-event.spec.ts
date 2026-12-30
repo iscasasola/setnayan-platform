@@ -1293,7 +1293,17 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect
       .poll(() => Number(lookUp(`SELECT count(*) FROM public.vendor_packages WHERE vendor_profile_id = '${SHOP.id}' AND package_name = 'Photos and album ${run}' AND total_price_centavos = 4250000`)), LONG)
       .toBe(1);
-    check('it is saved');
+    await expect(supplier.locator('[data-bundle-saved-offline]:visible').first()).toBeVisible(LONG);
+    check('it is saved, and it says couples don’t see it yet');
+    await supplier.getByRole('link', { name: 'Turn it online' }).filter({ visible: true }).first().click();
+    const bundle = supplier.locator('[data-shop-bundle]:visible', { hasText: `Photos and album ${run}` }).first();
+    await expect(bundle).toBeVisible(LONG);
+    await awake(supplier);
+    await bundle.getByRole('switch').click();
+    await expect
+      .poll(() => lookUp(`SELECT is_active FROM public.vendor_packages WHERE vendor_profile_id = '${SHOP.id}' AND package_name = 'Photos and album ${run}'`).trim(), LONG)
+      .toMatch(/^t/);
+    check('its switch turns it online');
     await open(guest, `/v/${SHOP.slug}`);
     await expect(guest.getByText(`Photos and album ${run}`).filter({ visible: true }).first()).toBeVisible(LONG);
     check('it is on the shop’s page');
@@ -1303,7 +1313,7 @@ test('one whole event, both sides', async ({ browser }) => {
   const BUDGET = 'L3 · The budget';
   await walk.step(BUDGET, 'The couple adds a cost of their own', () => couple, async (check) => {
     await open(couple, `${event}/budget`);
-    await couple.locator('[data-budget-record]:visible').first().click();
+    await couple.getByRole('button', { name: 'Record', exact: true }).filter({ visible: true }).first().click();
     const what = couple.locator('[data-budget-expense-name]:visible').first();
     if (!(await what.waitFor({ timeout: 3_000 }).then(() => true, () => false))) {
       await couple.locator('[data-budget-for]:visible').first().click();

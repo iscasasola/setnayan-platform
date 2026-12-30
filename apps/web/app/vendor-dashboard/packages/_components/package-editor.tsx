@@ -35,6 +35,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2, Lock, ChevronDown, Check, Send, Settings, AlertCircle, Info } from 'lucide-react';
 
@@ -133,6 +134,7 @@ export function PackageEditor({
   initial,
   version,
   frozen,
+  live = false,
   canonicalServices,
   cards,
   shopName,
@@ -146,6 +148,8 @@ export function PackageEditor({
   version?: string;
   /** True when a live booking exists — structure is locked, metadata is not. */
   frozen: boolean;
+  /** Online: couples see it on the shop's page. A new bundle starts offline (its switch is under Service cards). */
+  live?: boolean;
   canonicalServices: { value: string; label: string }[];
   /** The shop's service cards with their prices — `null` = the read was refused (said on the page, never "none"). */
   cards: BundleCard[] | null;
@@ -515,7 +519,16 @@ export function PackageEditor({
           ) : null}
           {saved ? (
             <p role="status" className="flex items-center gap-2 px-4 text-[13px] font-medium text-success-700">
-              <Check aria-hidden className="h-4 w-4" strokeWidth={2} /> Saved · the bundle shows under Bundles.
+              <Check aria-hidden className="h-4 w-4" strokeWidth={2} /> {live ? (
+                'Saved · couples see it on your page.'
+              ) : (
+                <span data-bundle-saved-offline="">
+                  Saved · couples don’t see it yet.{' '}
+                  <Link href="/vendor-dashboard/services#bundles" className="font-semibold text-link underline">
+                    Turn it online
+                  </Link>
+                </span>
+              )}
             </p>
           ) : null}
 

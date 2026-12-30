@@ -24,6 +24,7 @@ const me = new AsyncLocalStorage<string>();
 let tick = 0;
 let paysForShop = true;
 let unread = false;
+let shopBill = false;
 /** Runs once, while a Maya page is being opened. */
 let meanwhile: (() => Promise<unknown>) | null = null;
 const NAMES: Record<string, string> = { owner: 'Lia', manager: 'Ben' };
@@ -82,7 +83,7 @@ const STUBS: Record<string, unknown> = {
   '@/lib/supabase/admin': { createAdminClient: client, createMoneyWriterClient: client },
   '@/lib/payable-by-reference': {
     fetchPayableByReference: async (_c: unknown, reference: string, viewer: string) => ({
-      orderId: ORDER, reference, eventId: 'event', ownerUserId: 'owner', isBookingFee: true, title: 'Booking fee', amountPhp: 1000, status: 'awaiting_payment', paysForShop: viewer !== 'owner' && paysForShop,
+      orderId: ORDER, reference, eventId: shopBill ? null : 'event', ownerUserId: 'owner', isBookingFee: !shopBill, isShopBill: shopBill, title: shopBill ? 'Pro plan' : 'Booking fee', amountPhp: 1000, status: 'awaiting_payment', paysForShop: viewer !== 'owner' && paysForShop,
     }),
   },
   '@/lib/notification-emit': { emitNotification: async (n: (typeof told)[number]) => void told.push(n) },
@@ -136,6 +137,7 @@ beforeEach(() => {
   team.length = 0;
   paysForShop = true;
   unread = false;
+  shopBill = false;
   meanwhile = null;
 });
 
@@ -291,6 +293,23 @@ test('what one sent is no reference, picture or note to the other', () => {
   assert.equal(paymentRefusedWords(seen), RECEIPT_REFUSED_TO_OTHERS);
   assert.doesNotMatch(RECEIPT_REFUSED_TO_OTHERS, /Wrong account/);
   assert.match(String(paymentRefusedWords(asSeenByTheOtherPayer([row], 'manager'))), /Wrong account/);
+});
+
+test('a bill of the shop itself: a second person pays it, never twice, and whoever started it hears once', async () => {
+  shopBill = true;
+  assert.equal(await press('manager', 'receipt'), 'sent');
+  assert.match(String(await press('owner', 'receipt')), /^Ben already sent a payment for this on /);
+  assert.match(String(await press('owner', 'maya')), /^Ben already sent a payment/);
+  assert.deepEqual(receipts(), ['manager']);
+  assert.deepEqual(told.map((t) => [t.userId, t.title, t.inAppOnly]), [['owner', 'Ben sent the payment for Pro plan', true]]);
+  db.payments = [];
+  const out = await Promise.all([press('owner', 'receipt'), press('manager', 'receipt')]);
+  assert.equal(receipts().length, 1, out.join(' | '));
+  db.payments = [];
+  assert.equal(await press('manager', 'maya'), 'maya');
+  assert.match(String(await press('owner', 'maya')), /^Ben opened a Maya payment for this on /);
+  unread = true;
+  assert.match(String(await press('owner', 'receipt')), /^We couldn’t check whether this was already paid/);
 });
 
 test('no name on the account still says that it was sent', () => {

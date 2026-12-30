@@ -36,7 +36,7 @@ export function GivenClientsTodayList({ today, crew = false }: { today: GivenCli
       ) : rows.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 py-3" data-given-today-empty="">
           <p className="text-sn-base text-ink">
-            {crew ? 'No event day is with you yet. A Shop Manager gives you events.' : clients > 0 ? 'Nothing waits with your clients right now.' : 'No client is with you yet. A Shop Manager gives you clients.'}
+            {crew ? 'No event day is with you yet. The shop’s owner or a Shop Manager gives you events.' : clients > 0 ? 'Nothing waits with your clients right now.' : 'No client is with you yet. A Shop Manager gives you clients.'}
           </p>
           {clients > 0 && !crew ? (
             <ActionButton tone="brand" icon={<Users aria-hidden className="h-4 w-4" strokeWidth={1.9} />} label="Open Clients" href="/vendor-dashboard/customers" />

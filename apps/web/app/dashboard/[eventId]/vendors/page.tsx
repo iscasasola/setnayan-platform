@@ -192,8 +192,8 @@ import {
   computeCandidateWindow,
   formatDayKey,
 } from '@/lib/vendor-availability';
-import { CONFIRMED_VENDOR_STATUSES, formatEventDateWithPrecision, type EventDatePrecision } from '@/lib/events';
 import { knownEventDay } from '@/lib/event-date-words';
+import { CONFIRMED_VENDOR_STATUSES, formatEventDateWithPrecision, type EventDatePrecision } from '@/lib/events';
 import { PageMasthead } from '@/app/_components/page-masthead';
 import { ViewerBooksProvider } from './_components/viewer-books';
 import { WorkedOurEvent } from './_components/worked-our-event';
@@ -2310,7 +2310,6 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       rows={teamRowList}
       facts={bookedFacts}
       firstOpen={typeof sp.team === 'string' && sp.team ? sp.team : null}
-      noDayYet={Boolean(ev) && !knownEventDay(ev?.event_date, ev?.event_date_precision)}
       // A delegate the host kept out of the Schedule reads no moments — their rows draw no call-time line.
       scheduleShared={!isDelegateWithoutArea(viewer, 'schedule')}
       face={face}
@@ -2873,6 +2872,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
                 filled: shellTally.filled,
                 total: shellTally.total,
                 booked: teamCountsLine(teamRowList).booked,
+                noDayYet: Boolean(ev) && !knownEventDay(ev?.event_date, ev?.event_date_precision),
                 knownPhp: shellTally.knownPhp,
                 unpriced: shellTally.unpriced,
                 budgetPhp: setBudgetPhp,

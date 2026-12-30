@@ -52,6 +52,7 @@ export function BookRequestCard({
   const answered = state === 'asked' && answeredAs && answeredAs !== 'asked' ? ANSWERED[answeredAs] : null;
   const words = answered ?? (state === 'not_available' && reason ? reason : w.line(supplierName));
   const noDay = noDayYet && (state === 'booked' || (state === 'asked' && !answered));
+  // The settled line is one short line on a phone: "Booked · No day is held yet", not a second sentence that is cut off.
   // An ask still open is a card (the supplier's turn); anything answered or ended is one settled line.
   if (state !== 'asked' || answered) {
     return (
@@ -63,8 +64,7 @@ export function BookRequestCard({
         turn={state === 'booked' || answeredAs === 'booked' ? 'done' : 'old'}
         settled={
           <>
-            {w.title.replace(/ ✓$/, '')} · <span data-book-request={state} data-book-request-answered={answered ? answeredAs : undefined}>{words}</span>
-            {noDay ? <span data-no-day-held=""> {NO_DAY_HELD}.</span> : null}
+            {w.title.replace(/ ✓$/, '')} · <span data-book-request={state} data-book-request-answered={answered ? answeredAs : undefined}>{noDay ? NO_DAY_HELD : words}</span>
           </>
         }
       />

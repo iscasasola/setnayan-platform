@@ -166,7 +166,6 @@ import {
   vendorDeclineLock,
   vendorWaitlistTheAsk,
 } from './actions';
-import { DAY_CHECK_NO_DATE } from '@/lib/day-check';
 import { readDayCheck } from '@/lib/day-check.server';
 import { readBookedDayNotSetForAsk } from '@/lib/booked-day-not-set.server';
 import { piecesAskOf, type PiecesAsk } from '@/lib/pieces-ask.server';
@@ -2316,12 +2315,6 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         <BookingAskOutcomeLine outcome={askOutcome} />
       ) : isBooked && !depositAcked ? (
         <PayoutMethodNudge readiness={payoutReadiness} context="client" ask={whoPays} />
-      ) : null}
-      {/* Before the yes the day line under the ask says it. */}
-      {isBooked && !myScheduleFacts[0].error && !payDay ? (
-        <p className="mt-3 text-sm text-ink/70" data-no-day-held="">
-          {DAY_CHECK_NO_DATE}
-        </p>
       ) : null}
       {clientFeeWords && !feePayer ? (
         <p className="mt-3 text-sm text-ink" data-client-fee-state="">

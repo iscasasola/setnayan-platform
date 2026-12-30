@@ -2746,7 +2746,8 @@ export function ChatMessageStream({
                                   : `Book ${counterpartyLabel}`
                               }
                               pendingLabel={isLockHandshakeEnabled() ? 'Asking…' : 'Booking…'}
-                              className={actionButtonClass('brand', { filled: true })}
+                              // A long shop name wraps inside the card, never past its edge.
+                              className={actionButtonClass('brand', { filled: true, extra: '!h-auto min-h-11 max-w-full !whitespace-normal py-2 text-left !leading-snug' })}
                               wrapperClassName="flex w-full flex-col items-start"
                             />
                           ) : (

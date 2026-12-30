@@ -166,7 +166,7 @@ export async function readChatPinFacts(
 
   const feeRead =
     args.side === 'vendor'
-      ? fetchDueFeeBills(supabase, args.userId).then((bills) =>
+      ? fetchDueFeeBills(supabase, args.userId, args.vendorProfileId).then((bills) =>
           bills === FEE_BILLS_UNREADABLE
             ? null
             : bills.filter((b) => b.eventId === args.eventId && b.sent !== 'checking').map((b) => ({ orderId: b.orderId, amountPhp: b.amountPhp, dueOn: b.dueOn })),

@@ -11,5 +11,6 @@
 - After a yes the hosts are told to open the booking, not that payment details will follow.
 - "Amount to pay" names what the shop asked for when no quote names an amount: on the card, in the code to pay with, and first in the form.
 - A shop's ask shows what is still to pay of it: a payment logged after the ask counts for it.
+- A helper who doesn’t see the budget reads "Steps with amounts are hidden from you." where the planning steps stand.
 
 SPEC IMPACT: None.

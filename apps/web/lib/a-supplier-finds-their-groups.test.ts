@@ -32,7 +32,6 @@ const row = (id: string, at: string, unread = false) => ({ thread_id: id, group_
 const react = load.call(null, 'react') as { cache?: unknown };
 react.cache = (f: unknown) => f;
 (globalThis as { React?: unknown }).React = react;
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- after the stand-ins above
 const { readMyShopGroups } = require('./my-shop-groups.server') as typeof import('./my-shop-groups.server');
 
 beforeEach(() => {
@@ -63,7 +62,6 @@ test('no group is an empty answer; a read that failed is not', async () => {
 });
 
 test('the groups stand above the clients, with no heading when there is none, and a failed read leaves the clients', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { GroupsList } = require('../app/dashboard/[eventId]/messages/_components/event-groups') as typeof import('../app/dashboard/[eventId]/messages/_components/event-groups');
   const html = renderToStaticMarkup(createElement(GroupsList, { rows: [row('crew', '2028-03-02T00:00:00Z', true)] as never, newGroup: null, under: 'Clients' }));
   assert.match(html, />Groups<[\s\S]*Group crew[\s\S]*aria-label="Unread"[\s\S]*>Clients</);

@@ -6,6 +6,7 @@
 - An ask to book mentions an accepted quote only when there was one.
 - Today, and the invite, tell a teammate about "your own clients". With no client yet, Clients says who gives them.
 - The shop's lowest price is not asked of somebody who can't see it.
+- A teammate whose role doesn’t open something reads the owner’s name, not "a Shop Manager".
 - The account switcher says "On the team", not "Helper", for every role.
 - The set-up list on Today names a way to be paid. The list of services to ask about names each one once.
 - After a yes the hosts are told to open the booking, not that payment details will follow.

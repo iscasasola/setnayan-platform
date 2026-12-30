@@ -7,9 +7,9 @@
 # migrations in [ledger] below and asserts the result matches [columns]
 # AND that the same columns are NOT NULL on both sides ([notnull]).
 #
-# ledger: 2241
+# ledger: 2244
 # tables: 603
-# columns: 7136
+# columns: 7137
 # notnull: 4285
 [ledger]
 20260512000000
@@ -2251,8 +2251,11 @@
 20271416650380
 20271416650390
 20271416650400
+20271416650440
 20271416912565
 20271417281469
+20271417500430
+20271417500450
 [columns]
 account_deletion_requests.admin_note
 account_deletion_requests.created_at
@@ -7768,6 +7771,7 @@ vendor_change_orders.delta_amount_php
 vendor_change_orders.description
 vendor_change_orders.event_id
 vendor_change_orders.event_vendor_id
+vendor_change_orders.guest_count
 vendor_change_orders.proposed_by_user_id
 vendor_change_orders.proposed_due_date
 vendor_change_orders.raised_by

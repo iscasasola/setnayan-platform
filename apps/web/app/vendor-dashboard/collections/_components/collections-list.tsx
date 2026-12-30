@@ -332,7 +332,7 @@ export function CollectionsList({
         {looks === null || looks.length === 0 ? (
           <EmptyRail
             id="moodboard"
-            line={libraryOpen ? 'No sets yet · couples match your sets to their palette' : 'None approved yet'}
+            line={libraryOpen ? 'No sets yet · clients match your sets to their palette' : 'None approved yet'}
             door={libraryOpen ? libraryDoor : null}
             icon={ic(Palette)}
             unread={looks === null}
@@ -355,7 +355,7 @@ export function CollectionsList({
         {songs === null || songs.count === 0 ? (
           <EmptyRail
             id="songs"
-            line="No songs yet · couples request and preview from it"
+            line="No songs yet · clients request and preview from it"
             door={{ kind: 'link', label: 'Add a song', href: SONG_BANK_HREF, icon: Music }}
             icon={ic(Music)}
             unread={songs === null}
@@ -380,12 +380,12 @@ export function CollectionsList({
   const storiesSection = (
     <PortfolioSection
       id="stories"
-      title="Stories couples published"
+      title="Stories clients published"
       pill={stories && stories.length > 0 ? { kind: 'link', label: 'Share them', href: '/vendor-dashboard/shop/promote#share', icon: Share } : null}
       rise={riseOf(stories && stories.length > 0 ? n(stories.length, 'story', 'stories') : null, null, { title: 'Share them', line: 'Promote', href: '/vendor-dashboard/shop/promote#share' })}
     >
       {stories === null || stories.length === 0 ? (
-        <EmptyRail id="stories" line="None yet · a couple you worked with publishes their event to Stories" door={null} icon={ic(BookOpen)} unread={stories === null} />
+        <EmptyRail id="stories" line="None yet · a client you worked with publishes their event to Stories" door={null} icon={ic(BookOpen)} unread={stories === null} />
       ) : (
         <Rail data="stories">
           {stories.map((s) => (
@@ -411,7 +411,7 @@ export function CollectionsList({
         'albums',
         sorted(groups.events, (a) => a.title),
         '/vendor-dashboard/collections/albums',
-        'Nothing yet · fills when a couple shares their Papic photos with you',
+        'Nothing yet · fills when a client shares their Papic photos with you',
         { kind: 'link', label: 'Open Clients', href: '/vendor-dashboard/customers', icon: Users },
         ic(BookImage),
         groups.events && groups.events.length > 0 ? n(groups.events.length, 'event', 'events') : null,
@@ -427,8 +427,8 @@ export function CollectionsList({
     delivered: countSection(
         'delivered',
         '/vendor-dashboard/customers',
-        delivered && delivered.items > 0 ? n(delivered.couples, 'couple', 'couples') : null,
-        'Nothing yet · what you send a couple lands here',
+        delivered && delivered.items > 0 ? n(delivered.couples, 'client', 'clients') : null,
+        'Nothing yet · what you send a client lands here',
         { kind: 'link', label: 'Open Clients', href: '/vendor-dashboard/customers', icon: Send },
         ic(Send),
       ),

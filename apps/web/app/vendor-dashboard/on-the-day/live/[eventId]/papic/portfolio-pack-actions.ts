@@ -201,11 +201,11 @@ export async function buyVendorPapicPortfolioPack(
           // The /pay page's title (lib/payable-by-reference.ts reads
           // orders.description) — the pack's own name.
           description: bundle
-            ? `Gifts for your couples — ${formatCount(quantity)} × ${bundle.title} (${formatCount(quantity * bundle.quantity)} × ${pack.title})`
+            ? `Gifts for your clients — ${formatCount(quantity)} × ${bundle.title} (${formatCount(quantity * bundle.quantity)} × ${pack.title})`
             : unlockGift
-            ? `Gifts for your couples — ${formatCount(quantity)} × ${pack.title}`
+            ? `Gifts for your clients — ${formatCount(quantity)} × ${pack.title}`
             : forGift
-              ? `Gifts for your couples — ${quantity} × ${pack.title} (${formatCount(pack.credits * quantity)} credits)`
+              ? `Gifts for your clients — ${quantity} × ${pack.title} (${formatCount(pack.credits * quantity)} credits)`
               : `${pack.title} — ${formatCount(pack.credits)} credits for your shop`,
           requested_total_php: pricePhp,
           status: 'submitted',
@@ -325,7 +325,7 @@ async function mintShopGiftCart(
         {
           service_key: shopGiftServiceKey(SHOP_GIFT_CART_CODE),
           // The /pay page's title (lib/payable-by-reference.ts reads orders.description).
-          description: `Gifts for your couples — ${countNoun(summary.tickets, 'ticket', 'tickets')} (${what})`.slice(0, 480),
+          description: `Gifts for your clients — ${countNoun(summary.tickets, 'ticket', 'tickets')} (${what})`.slice(0, 480),
           requested_total_php: totalPhp,
           status: 'submitted',
           reference_code: referenceCode,

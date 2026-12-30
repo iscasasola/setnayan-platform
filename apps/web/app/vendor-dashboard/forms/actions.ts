@@ -359,7 +359,7 @@ async function sendFormIntoEvent(
     .eq('vendor_profile_id', args.shop)
     .maybeSingle();
   if (tErr) return { error: 'We couldn’t send this form. Please try again.' };
-  if (!thread) return { error: 'Start a conversation with this couple first.' };
+  if (!thread) return { error: 'Start a conversation with this client first.' };
   const t = thread as { thread_id: string; event_id: string; vendor_profile_id: string };
 
   const { data: form, error: fErr } = await supabase

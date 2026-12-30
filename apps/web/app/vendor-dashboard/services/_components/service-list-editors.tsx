@@ -49,7 +49,7 @@ const DISCOUNT_TYPE_LABELS: Record<DiscountType, string> = {
   off_peak: 'Off-Peak',
   bundle: 'Package Bundle',
   promo: 'Limited-Time Promo',
-  returning: 'Returning Couple',
+  returning: 'Returning Client',
 };
 const DISCOUNT_TYPE_KEYS = Object.keys(DISCOUNT_TYPE_LABELS) as DiscountType[];
 
@@ -350,7 +350,7 @@ export function DiscountsEditor({ initial }: { initial: DiscountDraft[] }) {
       </summary>
       <div className="space-y-3 px-1 pb-3 pt-1">
         <InfoTip label="Add as many as you like." labelAs="p" labelClassName="text-xs text-[color:var(--m-slate-2)]" align="start">
-          Couples are shown the single best discount they qualify for. A Limited-Time Promo needs an expiry date.
+          Clients are shown the single best discount they qualify for. A Limited-Time Promo needs an expiry date.
         </InfoTip>
         <InfoTip label="Add more than one Early Booking row to build a ladder." labelAs="p" labelClassName="text-xs text-[color:var(--m-slate-2)]" align="start">
           For example, a bigger discount the further ahead they book. The client&rsquo;s event date

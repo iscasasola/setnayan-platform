@@ -98,7 +98,7 @@ export function PublicLineCard({
         the sentence was true; only the website half was not.
       */}
       <p className="mt-1 text-sm text-[color:var(--m-slate-2)]">
-        The one line couples read under your name on your page and in search results.
+        The one line clients read under your name on your page and in search results.
       </p>
 
       <div className="mt-2 divide-y divide-[color:var(--m-line)]">
@@ -155,7 +155,7 @@ export function PublicLineCard({
               and phone are absent. Saved, not published. The rest (no link off the app; the one free read
               that suggests coverage) sits behind the ⓘ beside the label. */}
           <p className="mt-1 text-sm text-[color:var(--m-slate-2)]">
-            Couples don&rsquo;t see this. Leave blank if you don&rsquo;t have one.
+            Clients don&rsquo;t see this. Leave blank if you don&rsquo;t have one.
           </p>
         </div>
       </div>

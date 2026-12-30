@@ -2346,7 +2346,7 @@ export function ProposalMaker({
       <div className="space-y-2 border-b border-ink/10 p-4">
         {coupleCrewProvider ? (
           <div className="flex items-center gap-2 rounded-lg border border-success-300/60 bg-success-100/40 px-3 py-2 text-xs text-success-700">
-            ✓ Couple booked <strong>{coupleCrewProvider}</strong> — your crew is covered.
+            ✓ The hosts booked <strong>{coupleCrewProvider}</strong> — your crew is covered.
           </div>
         ) : null}
 

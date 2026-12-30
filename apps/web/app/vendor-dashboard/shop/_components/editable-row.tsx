@@ -684,8 +684,8 @@ function LogoRowControl({ data, onDirty, pickedFiles = null }: { data: ProfileFi
           setFrame(f);
           onDirty();
         }}
-        alt="Your logo, as couples see it"
-        tipTitle="The circle is what couples see"
+        alt="Your logo, as clients see it"
+        tipTitle="The circle is what clients see"
       />
       <FileUpload
         bucket="media"
@@ -745,7 +745,7 @@ function FieldControl({
           htmlFor="logo_url"
           required
           // 📏 Written from the one logo rule (F-W1-09) — never a size or a type list typed here.
-          help={`${shopLogoLimitsWords()}. Couples see this on every supplier card.`}
+          help={`${shopLogoLimitsWords()}. Clients see this on every supplier card.`}
         >
           <LogoRowControl data={data} onDirty={onDirty} pickedFiles={pickedFiles} />
         </Field>
@@ -777,7 +777,7 @@ function FieldControl({
           label="Company address"
           htmlFor="hq_address"
           required
-          help="Lets couples see how far you are from their venue. Drop the pin on your exact HQ."
+          help="Lets clients see how far you are from their venue. Drop the pin on your exact HQ."
         >
           <HqAddressControl data={data} onDirty={onDirty} />
         </Field>
@@ -810,7 +810,7 @@ function FieldControl({
         <Field
           label="Room size & capacity"
           htmlFor="venue_width_m"
-          help="The rectangle that best fits your function room, in metres. A couple who books you gets their seating plan sized to it instead of guessing."
+          help="The rectangle that best fits your function room, in metres. A client who books you gets their seating plan sized to it instead of guessing."
         >
           <VenueSizeFields
             widthId="venue_width_m"

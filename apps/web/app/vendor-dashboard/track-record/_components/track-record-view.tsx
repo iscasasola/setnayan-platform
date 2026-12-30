@@ -25,7 +25,7 @@ export function TrackRecordView({ rows }: { rows: VendorTrackRecordRow[] | null 
       ) : (
         <ToolSection label="Across life events" data="track-record">
           <ToolEmpty data="track-record">
-            No completed events yet. Once a couple marks a booking delivered, it lands here.
+            No completed events yet. Once a client marks a booking delivered, it lands here.
           </ToolEmpty>
         </ToolSection>
       )}

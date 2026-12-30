@@ -66,7 +66,7 @@ export function ShopSettingsRows({
           data="shop-gear-page"
           tour="shop-your-page"
           title="Your page"
-          line={pageLive ? 'What couples see, part by part · all your reviews inside' : 'What couples will see · not shown yet · all your reviews inside'}
+          line={pageLive ? 'What clients see, part by part · all your reviews inside' : 'What clients will see · not shown yet · all your reviews inside'}
           href={YOUR_PAGE_HREF}
         />
       </div>

@@ -280,7 +280,7 @@ export function TeamInviteDoor({
           <p className="text-[11.5px] font-bold uppercase tracking-[0.1em] text-[color:var(--m-slate-2)]">What you get</p>
           <ul className="mt-2 divide-y divide-[color:var(--m-line)] border-y border-[color:var(--m-line)] text-[15px] text-ink">
             <Perk>A free supplier page, found by your own link and QR</Perk>
-            <Perk>Chat with couples in-app</Perk>
+            <Perk>Chat with clients in-app</Perk>
             <Perk>Calendar + bookings dashboard</Perk>
             {/* A perk list is where half a promise hides best: short form, still BOTH halves. */}
             <Perk>{commissionPerk}</Perk>

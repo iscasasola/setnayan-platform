@@ -105,7 +105,7 @@ export function RecommendationsPanel({
         title="Recommend"
         sub={
           <InfoTip label="Add-ons we’d pair with what you do." align="start">
-            Recommend to your couples. Hand-picked add-ons that make <em>your</em> work shine — the Setnayan services
+            Recommend to your clients. Hand-picked add-ons that make <em>your</em> work shine — the Setnayan services
             we&rsquo;d pair with what you do. Browse them here, switch on the ones you want to stand behind, and tell us
             when something doesn&rsquo;t fit or when you&rsquo;d add another.
           </InfoTip>
@@ -286,7 +286,7 @@ function SuggestToCoupleControl({
   if (connectedCouples.length === 0) {
     return (
       <p className="text-[14px] text-[color:var(--m-slate-2)]">
-        Connect with a couple first to suggest this.
+        Connect with a client first to suggest this.
       </p>
     );
   }
@@ -305,7 +305,7 @@ function SuggestToCoupleControl({
 
   return (
     <>
-      <ActionButton tone="neutral" icon={Send} label="Suggest to a couple" onClick={() => setOpen(true)} />
+      <ActionButton tone="neutral" icon={Send} label="Suggest to a client" onClick={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} labelledById={headId}>
           <NotThroughForm
             action={suggestToCouple}
@@ -314,7 +314,7 @@ function SuggestToCoupleControl({
             <input type="hidden" name="addon_key" value={addonKey} />
             <div>
               <h2 id={headId} className="sn-sheet-name pr-12 text-ink">
-                Suggest to a couple
+                Suggest to a client
               </h2>
               <p className="text-[14px] text-[color:var(--m-slate-2)]">{title} · they see it in their Studio</p>
             </div>
@@ -326,7 +326,7 @@ function SuggestToCoupleControl({
                 className="input-field cursor-pointer appearance-none pr-9"
               >
                 <option value="" disabled>
-                  Pick a couple…
+                  Pick a client…
                 </option>
                 {remaining.map((c) => (
                   <option key={c.eventId} value={c.eventId}>

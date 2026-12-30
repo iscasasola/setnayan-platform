@@ -769,7 +769,7 @@ function PermitPin({
         Is this your address?
       </p>
       <p className="text-xs" style={{ color: MUTE }}>
-        {branch ? 'Read from this branch’s Business Permit.' : 'Read from your Business Permit. Couples see this pin on your shop.'}
+        {branch ? 'Read from this branch’s Business Permit.' : 'Read from your Business Permit. Clients see this pin on your shop.'}
       </p>
       <CityPin defaultAddress={address} defaultCity={city} onConfirmedChange={setConfirmedCity} />
       <p className="text-xs" style={{ color: MUTE }}>

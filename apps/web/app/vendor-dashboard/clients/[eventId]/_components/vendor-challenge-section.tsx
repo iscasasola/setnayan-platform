@@ -48,7 +48,7 @@ import { formatCount } from '@/lib/format-number';
 import { StayForm } from '@/app/_components/stay-form';
 
 const STATUS_BADGE: Record<VendorChallengeStatus, { label: string; tone: BadgeTone }> = {
-  pending: { label: 'Awaiting couple', tone: 'wait' },
+  pending: { label: 'Awaiting the hosts', tone: 'wait' },
   live: { label: 'Live', tone: 'ok' },
   rejected: { label: 'Declined', tone: 'no' },
 };

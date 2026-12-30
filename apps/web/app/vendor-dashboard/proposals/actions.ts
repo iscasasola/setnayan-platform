@@ -431,7 +431,7 @@ async function tellSupplierQuoteAnswered(proposalId: string, response: QuoteAnsw
   // the quotes list — because the answer is the news, not the label on it.
   if (eventRes.error) console.error('[respondToProposal] event name read failed:', eventRes.error.message);
   if (threadRes.error) console.error('[respondToProposal] thread read failed:', threadRes.error.message);
-  const who = (eventRes.data as { display_name: string | null } | null)?.display_name?.trim() || 'A couple';
+  const who = (eventRes.data as { display_name: string | null } | null)?.display_name?.trim() || 'A client';
   const threadId = (threadRes.data as { thread_id: string } | null)?.thread_id ?? null;
   const notice = quoteAnswerNotice({ response, who, quoteTitle: row.title ?? '' });
   await emitNotification({

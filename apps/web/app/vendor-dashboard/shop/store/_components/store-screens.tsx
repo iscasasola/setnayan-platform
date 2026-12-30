@@ -623,7 +623,7 @@ function GraphsShelf({ d }: { d: StoreData }) {
 }
 
 /** What the pick does, said on the picker (15 Dec 2026): it is the supplier's own Shop tab, not what couples see. */
-export const BADGE_PICK_WHAT = 'These show on the Badges card of your Shop tab once you have earned them. Your seals always show. Couples do not see this card.';
+export const BADGE_PICK_WHAT = 'These show on the Badges card of your Shop tab once you have earned them. Your seals always show. Clients do not see this card.';
 
 /**
  * 🏅 THE BADGE PICKER — which badges show on the Shop ("On your Shop" · "More badges" with Install · Setnayan Verified).
@@ -1592,7 +1592,7 @@ function TemplateItem({ d, of, templateKey }: { d: StoreData; of: TemplateKind; 
             ? [
                 ['Tap Install', 'The plan opens in your payment plan maker, filled in.'],
                 ['Change it, or keep it', 'Move any percent or due day. The parts must add up to 100%.'],
-                ['Use it on a card', 'On a service card, pick it under Pay plan. Couples see each part in pesos, worked out from the card’s price.'],
+                ['Use it on a card', 'On a service card, pick it under Pay plan. Clients see each part in pesos, worked out from the card’s price.'],
               ]
             : [
                 ['Tap Install', 'It joins your templates in the card maker.'],

@@ -165,7 +165,7 @@ export function AgreeGiftPicker({ basis, regift = false, afterEvent = false }: {
             align="start"
           >
             Every booking needs at least 1 gift. Everything you give together stays within your gift limit — a share of
-            this booking&rsquo;s fee, at the price couples pay; the smallest Papic pack can always be given. Gifts come
+            this booking&rsquo;s fee, at the price clients pay; the smallest Papic pack can always be given. Gifts come
             from your stock, or from gifts you bought whose payment is waiting for approval. None left? Add more in Your
             gifts and come back here.{' '}
             {afterEvent ? 'The hosts get the gift when your shop is listed.' : <>Stock gifts land at the hosts&rsquo; first payment.</>}

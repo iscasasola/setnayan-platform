@@ -96,7 +96,7 @@ function getVideoDuration(file: File): Promise<number> {
 
 function StatusBadge({ m }: { m: ExistingMedia }) {
   const [label, tone]: readonly [string, BadgeTone] = m.hiddenByCouple
-    ? ['Hidden by couple', 'quiet']
+    ? ['Hidden by the hosts', 'quiet']
     : m.moderationState === 'clean'
       ? m.chosen === 'in'
         ? ['Live on their Story', 'ok']

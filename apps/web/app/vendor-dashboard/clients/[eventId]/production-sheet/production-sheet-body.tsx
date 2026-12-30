@@ -114,7 +114,7 @@ export function ProductionSheetBody({
             <PartNote tone="warn" icon={Info}>
               {formatCount(metrics.dietary_restriction_count)}{' '}
               {metrics.dietary_restriction_count === 1 ? 'guest has' : 'guests have'} dietary restriction notes — ask the
-              couple for specifics.
+              hosts for specifics.
             </PartNote>
           ) : null}
         </section>

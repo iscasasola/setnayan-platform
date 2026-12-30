@@ -194,7 +194,7 @@ export function PushNotificationRegistrar() {
       mark={<Bell aria-hidden className="h-4 w-4 shrink-0 text-ink/60" strokeWidth={1.75} data-notice-mark="bell" />}
       detail={
         <>
-          Your phone tells you the moment a couple sends you an inquiry. You can turn it off in your browser settings.
+          Your phone tells you the moment a client sends you an inquiry. You can turn it off in your browser settings.
           {error ? <span className="mt-1 block text-danger-700">{error}</span> : null}
         </>
       }

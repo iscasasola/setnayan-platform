@@ -174,7 +174,7 @@ function DaySheetBody({ check }: { check: DayCheck }) {
 
       <Section
         label="Shortlisted you for that day"
-        tip="Couples who saved your shop for an event on this date and have not asked yet. Accepting this one may use the day they want."
+        tip="Clients who saved your shop for an event on this date and have not asked yet. Accepting this one may use the day they want."
         empty={check.shortlisted.length === 0}
       >
         {check.shortlisted.map((s) => (

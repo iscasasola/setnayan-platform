@@ -66,7 +66,7 @@ export function ClientDayAnswersBody({
     <section data-client-day-answers={eventId} aria-label="Waiting on your answer" className="space-y-4">
       {!read.complete ? (
         <p role="status" className="text-[13px] text-danger-700" data-client-day-answers-unread="">
-          Some of this couple’s requests couldn’t load. Refresh to try again — nothing is lost.
+          Some of this client’s requests couldn’t load. Refresh to try again — nothing is lost.
         </p>
       ) : null}
       <UndoableAnswers>

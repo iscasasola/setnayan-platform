@@ -158,7 +158,7 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
         <>
           <div className="mt-4 flex min-h-11 items-center gap-3" data-money-eyebrow="">
             <InfoTip label="Payments" labelClassName="home-k2" align="start">
-              A payment a couple logs waits for your Confirm on their booking — nothing counts as received until you confirm
+              A payment a client logs waits for your Confirm on their booking — nothing counts as received until you confirm
               it. The window picks which payments still to come in are listed.
             </InfoTip>
             <span className="flex-1" aria-hidden />
@@ -174,7 +174,7 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
                   href={data.windowHref('all')}
                 />
               ) : (
-                <DatesRow data="money-all-in" title="Everything is in" line="No payment is waiting on a couple" />
+                <DatesRow data="money-all-in" title="Everything is in" line="No payment is waiting on a client" />
               )
             ) : (
               rows.items.map((r) => (
@@ -201,7 +201,7 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
       {/* ── SETNAYAN — the shop's own bills from Setnayan, then the year ── */}
       <div className="mt-5 flex min-h-11 items-center" data-money-eyebrow="setnayan">
         <InfoTip label="What you owe Setnayan" labelClassName="home-k2" align="start">
-          Setnayan&rsquo;s booking fee for the couples we bring you, and your shop wallet. Every bill and receipt is one row
+          Setnayan&rsquo;s booking fee for the clients we bring you, and your shop wallet. Every bill and receipt is one row
           down.
         </InfoTip>
       </div>

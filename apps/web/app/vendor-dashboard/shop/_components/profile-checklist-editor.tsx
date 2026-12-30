@@ -104,7 +104,7 @@ export function ProfileChecklistEditor({
             labelClassName="text-[13px] text-[color:var(--m-slate-2)]"
             align="start"
           >
-            A complete profile is what lets couples see and contact you, and it&rsquo;s what unlocks getting verified.
+            A complete profile is what lets clients see and contact you, and it&rsquo;s what unlocks getting verified.
           </InfoTip>
         ) : (
           <p

@@ -38,8 +38,8 @@ const JOIN_OPTIONS = [
   { key: 'booked', label: 'Booked' },
 ] as const;
 const JOIN_LINE: Record<ShareAs, string> = {
-  shortlist: 'Adds your shop to their shortlist and opens this design in your chat. One code, any number of couples.',
-  booked: 'Books them with you and opens this design in your chat. Works once, for one couple. Their date and the deal go on the next screen.',
+  shortlist: 'Adds your shop to their shortlist and opens this design in your chat. One code, any number of clients.',
+  booked: 'Books them with you and opens this design in your chat. Works once, for one client. Their date and the deal go on the next screen.',
 };
 
 export function GownShareSheet({

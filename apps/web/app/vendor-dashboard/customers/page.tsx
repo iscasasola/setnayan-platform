@@ -1217,7 +1217,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
       </div>
     ) : (
       <p className="py-4 text-sn-base text-[color:var(--m-slate-2)]" data-clients-coordinating-none="">
-        No events you run. When a couple makes you their coordinator, the event shows here.
+        No events you run. When a client makes you their coordinator, the event shows here.
       </p>
     ),
   };
@@ -1575,7 +1575,7 @@ async function customersMonth({
           </p>
         ) : pools.length === 0 ? (
           <p className="mb-2 text-[13.5px] text-ink/70" data-dates-no-calendar="">
-            Set how many events you take a day so couples see if your date is open.{' '}
+            Set how many events you take a day so clients see if your date is open.{' '}
             <Link href={SET_HOW_MANY_A_DAY_HREF} className="font-semibold text-ink underline underline-offset-2" data-dates-set-it="">
               Set it
             </Link>
@@ -1846,7 +1846,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
       threadId: a.threadId,
       // The holder's event, so its Chat opens the picked client (supplierChatHref), not the full-screen thread.
       eventId: threadsRead.threads.find((t) => t.thread_id === a.threadId)?.event_id ?? null,
-      title: a.name ?? 'A couple',
+      title: a.name ?? 'A client',
       // 📅 F-W1-68: an agreed booking waiting on its first payment is Booked — the date held once that payment is in.
       line: a.agreed ? BOOKED_DATE_HELD_LINE : `${askedOn(a.askedAt)} · not booked`,
       agreed: a.agreed,
@@ -1904,7 +1904,7 @@ async function CustomersDay({ day, search }: { day: string; search: Awaited<Prop
       ) : null}
       {!waitlistRead.ok ? (
         <p role="status" className="mb-3 text-[13px] text-warn" data-dates-day-waitlist-unread="">
-          This day&rsquo;s waiting list couldn&rsquo;t load, so couples waiting for it may not show. Reload the page to try again.
+          This day&rsquo;s waiting list couldn&rsquo;t load, so clients waiting for it may not show. Reload the page to try again.
         </p>
       ) : null}
       {dayStates === null ? (

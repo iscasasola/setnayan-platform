@@ -47,7 +47,7 @@ export function RepertoireView({
         right={`${formatCount(repertoire.length)} ${repertoire.length === 1 ? 'song' : 'songs'}`}
         sub={
           <InfoTip label="The songs you perform." align="start">
-            The songs you perform. When a couple&apos;s chosen songs overlap your set list, you rank as a better match for
+            The songs you perform. When a client&apos;s chosen songs overlap your set list, you rank as a better match for
             their wedding — we promote you, never hide anyone else.
           </InfoTip>
         }
@@ -68,7 +68,7 @@ export function RepertoireView({
           <ToolSection
             label={query ? `Results for “${query}”` : 'From the song library'}
             count={query ? results.length : undefined}
-            tip={query ? undefined : 'Songs couples pick most, until you search. The more complete your set list, the more couples you match.'}
+            tip={query ? undefined : 'Songs clients pick most, until you search. The more complete your set list, the more clients you match.'}
             data="repertoire-library"
           >
             {results.length === 0 ? (
@@ -141,7 +141,7 @@ export function RepertoireLocked({ saved, owned }: { saved: number; owned: boole
           <Lock aria-hidden className="h-4 w-4 text-[color:var(--m-slate-2)]" strokeWidth={1.8} /> Song bank
         </p>
         <p className="text-sn-base text-[color:var(--m-slate-2)]">
-          The songs you play, each with a video, on your shop page: couples comparing bands see what you can do.
+          The songs you play, each with a video, on your shop page: clients comparing bands see what you can do.
         </p>
         {owned ? (
           /* 🧰 Owned, off-plan (a02673ac): locked and kept — the plans door, never a second Buy. */
@@ -191,7 +191,7 @@ export function RepertoireNotMusic() {
         </p>
         <p className="text-[14px] text-[color:var(--m-slate-2)]">
           This is for music acts — bands, singers, orchestras, choirs, and DJs. Add a music service to your profile and
-          your set list will appear here, so couples whose chosen songs you play see you as a better match.
+          your set list will appear here, so clients whose chosen songs you play see you as a better match.
         </p>
         {/* Same dead end as the Shop's Create button: this renders for an act that has NO music service yet, which is
             the state that lands on Coverage with the picker shut. */}

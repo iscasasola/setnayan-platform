@@ -72,7 +72,7 @@ export function FilesPage(props: FilesPageProps) {
         <div className="flex min-h-14 flex-wrap items-center gap-x-2 border-b border-ink/10 text-[15px] text-ink/70" data-files-empty="">
           <TOPIC_ICON.files aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           <InfoTip label="No files shared yet." align="start">
-            Contracts you upload for this couple appear here, and so does anything either of you attaches in the
+            Contracts you upload for this client appear here, and so does anything either of you attaches in the
             conversation.
           </InfoTip>
           {threadId ? (

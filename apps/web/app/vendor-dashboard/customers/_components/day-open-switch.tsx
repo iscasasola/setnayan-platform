@@ -67,8 +67,8 @@ export function DayOpenSwitch({
         on={on}
         disabled={pending || Boolean(lockedBy)}
         data="dates-day-open"
-        about={{ words: 'Off marks this day not available on every schedule — couples cannot ask for it. Your bookings on it stay.' }}
-        note={lockedBy ? `Closed by “${lockedBy}” — open the day to change it` : 'Off = blocked · couples can’t ask for it'}
+        about={{ words: 'Off marks this day not available on every schedule — clients cannot ask for it. Your bookings on it stay.' }}
+        note={lockedBy ? `Closed by “${lockedBy}” — open the day to change it` : 'Off = blocked · clients can’t ask for it'}
         problem={problem}
         onChange={(next) => {
           setOn(next);

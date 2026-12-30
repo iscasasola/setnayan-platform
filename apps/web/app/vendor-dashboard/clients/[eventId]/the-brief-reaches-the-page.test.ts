@@ -28,12 +28,12 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = stripComments(readFileSync(join(HERE, 'page.tsx'), 'utf8'));
 
 test('"This couple" is only the fallback for a missing or blank name', () => {
-  const helper = PAGE.match(/function coupleNameOrFallback\(name: string \| null\): string \{\s*return name\?\.trim\(\) \|\| 'This couple';\s*\}/g) ?? [];
+  const helper = PAGE.match(/function coupleNameOrFallback\(name: string \| null\): string \{\s*return name\?\.trim\(\) \|\| 'This client';\s*\}/g) ?? [];
   assert.equal(helper.length, 1, `expected one trimming fallback helper, found ${helper.length}`);
   const uses = PAGE.match(/const eventName = coupleNameOrFallback\(brief\.event\.display_name\);/g) ?? [];
   assert.equal(uses.length, 1, `the card title must go through the helper, found ${uses.length}`);
-  const literal = PAGE.match(/'This couple'/g) ?? [];
-  assert.equal(literal.length, 1, `"This couple" must appear only inside the helper, found ${literal.length}`);
+  const literal = PAGE.match(/'This client'/g) ?? [];
+  assert.equal(literal.length, 1, `"This client" must appear only inside the helper, found ${literal.length}`);
 });
 
 test('no lock row says the brief’s data unlocks on booking', () => {

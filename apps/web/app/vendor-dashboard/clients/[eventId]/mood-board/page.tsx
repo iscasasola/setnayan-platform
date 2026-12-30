@@ -358,7 +358,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
     photosBySlot,
     suggestable: new Set(suggestParts.map((p) => p.key)),
   });
-  const coupleName = board.display_name?.trim() || 'This couple';
+  const coupleName = board.display_name?.trim() || 'This client';
   /* The photos the board above already draws on their parts — the older grid below keeps only the rest. */
   const drawnSlots = new Set([suggestBoard.main.slotKey, ...suggestBoard.lanes.flatMap((l) => l.parts.map((p) => p.slotKey))]);
   const otherInspirations = board.inspirations.filter((it) => !drawnSlots.has(it.slot_key));

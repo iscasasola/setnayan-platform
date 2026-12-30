@@ -13,6 +13,7 @@
  *   Not set        the shop has no schedule at all — calendar truth (owner 2026-10-10, P5): NEVER "Free"
  *   Booked         this couple already booked you — the day question is answered
  *   No date yet    the couple has not picked a day
+ *   Jul or Aug …   no day yet, but the days or months they are thinking of (`eventDateOptionWords`): said, not judged
  *
  * ⚖ A READ THAT FAILED SAYS NOTHING (`null`) — never "Free" (the calendar-truth rule: silence beats a wrong yes).
  * Pure; the read is `thread-day-answer.server.ts`.
@@ -21,6 +22,7 @@ import type { CustomerCalendarDay } from './vendor-customers';
 
 export type ThreadDayAnswer =
   | { kind: 'no_date' }
+  | { kind: 'options'; words: string }
   | { kind: 'booked' }
   | { kind: 'not_set' }
   | { kind: 'not_available' }
@@ -77,6 +79,8 @@ export function threadDayWords(answer: ThreadDayAnswer): { word: string; tone: T
       return { word: 'Schedule not set', tone: 'neutral' };
     case 'booked':
       return { word: 'Booked', tone: 'ok' };
+    case 'options':
+      return { word: answer.words, tone: 'neutral' };
     case 'no_date':
       return { word: 'No date yet', tone: 'neutral' };
     default: {

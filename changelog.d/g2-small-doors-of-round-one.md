@@ -3,5 +3,6 @@
 - A supplier with several bookings is named once when a new day does not fit.
 - Asking a supplier from an event's own suppliers list starts on that event.
 - The old "find a date" address opens the date finder on Home.
+- A supplier reads the months or days a couple is still choosing between at the top of their chat.
 
 SPEC IMPACT: None

@@ -1087,8 +1087,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       logQueryError('vendorThread.event', evErr, { eventId: thread.event_id }, 'graceful_degrade');
       return null;
     }
-    // Candidate days or a month: there is no one day to answer for, and it is not "No date yet" either.
-    if (ev && !ev.event_date && eventDateOptionWords(chatDateOptions(ev))) return null;
+    // Candidate days or months: there is no one day to answer for, and it is not "No date yet" either — the head says them.
+    const options = ev && !ev.event_date ? eventDateOptionWords(chatDateOptions(ev)) : null;
+    if (options) return { kind: 'options', words: options };
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
@@ -2656,7 +2657,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // shipped "Their ask" above carries it with Accept · Ask · Decline) and Every version behind the Deal box.
             oneChat={embedded}
             inquiryPending={thread.inquiry_status === 'pending'}
-            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
+            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'options' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
             // The SAME three actions this page's own sections post to — the
             // payment-confirm row and the guest-count surcharge card above. One
             // way to answer each request; Decisions is a second door to it.

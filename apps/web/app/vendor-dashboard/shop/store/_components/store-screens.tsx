@@ -1052,18 +1052,20 @@ function ToolItem({ d, toolKey }: { d: StoreData; toolKey: string }) {
           </Card>
           {cardSub && (sub || (declined && notCharged)) ? (
             // 💳 The card row (frames 7, 8): which card, what happens next, and Change (renewing) or Remove (renewal off).
-            <div className="sn-frame mt-3 flex items-center gap-3 px-4 py-3" data-store-card="">
-              <span className="min-w-0 flex-1">
+            <div className="sn-frame mt-3 flex flex-wrap items-center gap-3 px-4 py-3" data-store-card="">
+              <span className="min-w-0 grow basis-40">
                 <b className="block text-sn-lg font-semibold leading-tight text-ink">{cardSub.card}</b>
                 {cardAddedByWords(cardSub.holder) ? <span className="block text-sn-md text-[color:var(--m-slate-2)]">{cardAddedByWords(cardSub.holder)}</span> : null}
                 <span className="block text-sn-md text-[color:var(--m-slate-2)]">{cardSub.autoRenew && !notCharged ? `Next charge ${runsTo}` : 'Not charged again'}</span>
               </span>
-              {sub?.autoRenew ? (
+              <span className="flex items-center gap-3">
+                {sub?.autoRenew ? (
                 <MakerCardChange tool={tool.key} rail={rail} label="Change" />
               ) : null}
               {!cardSub.autoRenew || notCharged ? (
                 <StoreOp op="card" fields={{ act: 'remove', tool: tool.key }} tone="neutral" quiet icon={<MinusCircle aria-hidden strokeWidth={1.8} />} label="Remove" data="maker-card-remove" />
               ) : null}
+              </span>
             </div>
           ) : null}
           <ItemStrip cells={[{ k: 'Price', v: isMakerStoreTool(tool.key) ? makerCatalogPriceWords(tool.key, d.tools, php, false) : priceWord(s) }, { k: 'Works in', v: tool.shelves.map((p) => WIDGET_SHELF_WORD[p]).join(' · ') }, { k: 'For', v: forWord(tags) }]} />

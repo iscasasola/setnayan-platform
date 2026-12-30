@@ -70,6 +70,25 @@ export const VENDOR_DUTY_DETAIL: Record<VendorDuty, string> = {
   helper: 'One Helper is free on every plan. Sees the schedule; changes nothing.',
 };
 
+/** The same two lines said to the person who holds the role: "your own clients", never "their". */
+export const VENDOR_DUTY_FOR_YOU: Record<VendorDuty, { line: string; detail: string }> = {
+  shop_manager: { line: VENDOR_DUTY_LINE.shop_manager, detail: VENDOR_DUTY_DETAIL.shop_manager },
+  branch_manager: {
+    line: VENDOR_DUTY_LINE.branch_manager,
+    detail: 'Can: your branch’s clients, bookings, payments, event days and team. Can’t: the plan, other branches, shop-wide money settings.',
+  },
+  account_manager: {
+    line: 'Your own clients, from booking to event day',
+    detail: 'Can: take bookings, chat, log payments and run event day, for your own clients. Can’t: other people’s clients, the shop page, the plan.',
+  },
+  marketing: { line: VENDOR_DUTY_LINE.marketing, detail: VENDOR_DUTY_DETAIL.marketing },
+  event_crew: {
+    line: 'Hub and photos for the events you’re given',
+    detail: 'Can: on the events you’re given, the Hub and its photos. Can’t: any other event, clients, money.',
+  },
+  helper: { line: VENDOR_DUTY_LINE.helper, detail: 'Can: read your shop’s clients, the schedule and the chats. Can’t: write, change anything, money.' },
+};
+
 /** Mirror of `public.vendor_duty_rank` — the RLS rank each role carries. */
 export const VENDOR_DUTY_RANK: Record<VendorDuty, Exclude<VendorTeamRole, 'owner'>> = {
   shop_manager: 'admin',
@@ -200,6 +219,11 @@ export function roleNameOf(names: VendorRoleNames | null | undefined, duty: Vend
 export function roleIsRenamed(names: VendorRoleNames | null | undefined, duty: VendorDuty): boolean {
   const own = names?.[duty]?.trim();
   return !!own && own !== VENDOR_DUTY_NAME[duty];
+}
+
+/** What a client reads after the name: the owner holds the Shop Manager's role, and is called Owner unless the shop named that role itself. */
+export function chatRoleOf(names: VendorRoleNames | null | undefined, duty: VendorDuty, rank: string | null | undefined): string {
+  return rank === 'owner' && !roleIsRenamed(names, duty) ? 'Owner' : roleNameOf(names, duty);
 }
 
 /** The role pick's option — "COO · Shop Manager" when renamed, the fixed name otherwise (drawing (c)). */

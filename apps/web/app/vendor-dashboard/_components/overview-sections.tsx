@@ -1,6 +1,8 @@
 import { routes } from '@/lib/routes';
 import { manilaDay } from '@/lib/manila-clock';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
+import { CheckFirst } from './money-check';
+import { didItReachTheShop } from '@/lib/shop-money-people';
 import { newDayHoldsWords } from '@/lib/new-day-holds';
 import type { ReactNode } from 'react';
 import { WhyRow } from './why-row';
@@ -1042,11 +1044,13 @@ export function LaterPaymentBody({
         <AgeLine since={card.recordedAt} />
       </p>
       <LoggedPayment amountPhp={card.amountPhp} method={card.method} receiptUrl={card.proofUrl} />
+      <p className="mt-3 text-sm font-medium text-ink">{didItReachTheShop(card.amountPhp ? formatPhp(card.amountPhp) : null)}</p>
+      <CheckFirst className="mt-0.5 text-sm text-ink/70" />
       <NotThroughForm action={confirm} className="mt-3">
         {id}
         <SupplierSubmit tone="brand" main icon={<Check {...ico} />} label="Yes, it arrived" pendingLabel="Confirming…" />
       </NotThroughForm>
-      <Fold data="answer-no" title="It hasn’t reached you?" className="mt-1">
+      <Fold data="answer-no" title="It hasn’t arrived?" className="mt-1">
         <NotThroughForm action={refuse} className="mb-1 flex flex-wrap items-center gap-2">
           {id}
           <WhyRow />
@@ -1140,6 +1144,8 @@ export function LockBody({
         <AgeLine since={card.recordedAt} />
       </p>
       <LoggedPayment amountPhp={card.amountPhp ?? null} method={card.method ?? null} receiptUrl={card.proofUrl} />
+      <p className="mt-3 text-sm font-medium text-ink">{didItReachTheShop(card.amountPhp ? formatPhp(card.amountPhp) : null)}</p>
+      <CheckFirst className="mt-0.5 text-sm text-ink/70" />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <NotThroughForm action={confirmLock} className="contents">
           <input type="hidden" name="event_id" value={card.eventId} />
@@ -1150,7 +1156,7 @@ export function LockBody({
         </NotThroughForm>
         {/* 📋 Today v2 (drawing part 5, "What v2 removes"): one main button — "View the payment" left the row. */}
       </div>
-      <Fold data="answer-no" title="It hasn’t reached you?" className="mt-1">
+      <Fold data="answer-no" title="It hasn’t arrived?" className="mt-1">
         <NotThroughForm action={rejectLock} className="mb-1 flex flex-wrap items-center gap-2">
           <input type="hidden" name="event_id" value={card.eventId} />
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />

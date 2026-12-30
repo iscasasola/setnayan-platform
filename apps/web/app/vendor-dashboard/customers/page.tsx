@@ -1005,7 +1005,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
   const allTotal = CUSTOMERS_DOORS.reduce((n, k) => n + doorCount(k), 0);
 
   const DOOR_EMPTY: Record<CustomersListKey, string> = {
-    all: 'No clients yet. New inquiries and bookings show here, by date.',
+    all: viewerIsAgent ? 'No client is with you yet. The shop’s owner or a Shop Manager gives you clients.' : 'No clients yet. New inquiries and bookings show here, by date.',
     asking: 'Nobody is asking right now. When somebody asks about a date, their event shows up here first.',
     booked: 'No bookings yet. A booking from outside Setnayan goes here too — add it with Add.',
     done: 'No finished events yet.',

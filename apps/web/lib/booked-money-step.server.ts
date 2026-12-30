@@ -36,6 +36,7 @@ import { agreedTotalNow } from './agreed-total-and-its-changes';
 import { readOneBookingMoney } from './event-vendor-money';
 import { paymentHistory, type PaymentHistory, type PaymentLedgerRow } from './payment-history';
 import { manilaToday } from './std-views';
+import { nextPaymentAsk, type AskPayment, type AskRow, type PaymentAsked } from './next-payment-ask';
 import { CONFIRMED_VENDOR_STATUSES } from './events';
 import { MAIN_LINE_FACTS, mainLineOf, type PackagePart } from './package-part';
 import { readPackageParts } from './package-part.server';
@@ -96,9 +97,13 @@ export type BookedMoney = {
    * ₱0. null only when there is no booking to have a ledger.
    */
   history: PaymentHistory | null;
+  /** For the hosts, while a payment is due and no quote names its amount: what is still to pay of what the shop asked for. */
+  asked: PaymentAsked | null;
+  /** The payments an ask can be paid by: all but those the shop said never arrived. null = the ledger was not read. */
+  counted: AskPayment[] | null;
 };
 
-const NONE = { agreedDates: null, deposit: null, firstPaymentRowId: null, history: null } as const;
+const NONE = { agreedDates: null, deposit: null, firstPaymentRowId: null, history: null, asked: null, counted: null } as const;
 
 const CONFIRMED = new Set<string>(CONFIRMED_VENDOR_STATUSES as readonly string[]);
 
@@ -175,7 +180,7 @@ export async function readBookedMoney(
     db
       .from('event_vendor_payments')
       .select(
-        'payment_id, vendor_id, amount_php, is_deposit_record, vendor_confirmed_at, paid_at, method, payment_refused_at, created_at',
+        'payment_id, vendor_id, amount_php, is_deposit_record, vendor_confirmed_at, paid_at, method, payment_refused_at, vendor_confirmed_by, payment_refused_by_user_id, created_at',
       )
       .eq('event_id', args.eventId)
       .eq('vendor_id', booking.vendor_id)
@@ -184,7 +189,7 @@ export async function readBookedMoney(
     // Only a covered row can be part of one. The row above is already this reader's own.
     booking.package_role === 'covered' ? readPackageParts(createAdminClient(), { vendorIds: [booking.vendor_id] }) : new Map<string, PackagePart>(),
     // 📦 What was logged on the lines its package covers counts here.
-    readLinePayments<PaymentLedgerRow & { vendor_id: string }>(db, booking, 'payment_id, amount_php, paid_at, method'),
+    readLinePayments<PaymentLedgerRow & { vendor_id: string; created_at: string }>(db, booking, 'payment_id, amount_php, paid_at, method, created_at'),
     // The booking above is already this reader's own; a coordinator's session reads no seats.
     booking.deposit_recorded_at
       ? (async () => bookingDayHeld(createAdminClient(), { eventId: args.eventId, eventVendorId: booking.vendor_id, packageBookingId: booking.event_vendor_package_id }))().catch((e) => {
@@ -210,10 +215,11 @@ export async function readBookedMoney(
   }
 
   // 💸 What the shop gave back is not paid any more.
-  const kept = payErr ? null : await refundsTakenOff((payRows ?? []) as (PaymentLedgerRow & { payment_id: string; vendor_id: string; is_deposit_record: boolean | null; vendor_confirmed_at: string | null })[]);
+  const kept = payErr ? null : await refundsTakenOff((payRows ?? []) as (PaymentLedgerRow & { payment_id: string; vendor_id: string; is_deposit_record: boolean | null; vendor_confirmed_at: string | null; created_at: string })[]);
   const backCentavos = Math.round(givenBackPhp([...(kept ?? []), ...(fromLines ?? [])]) * 100);
   let ledger: { count: number; paidCentavos: number; recordedFirstCentavos: number | null } | null = null;
   let firstPaymentRowId: string | null = null;
+  let counted: AskPayment[] | null = null;
   // 🔑 A REFUSED READ IS NOT AN EMPTY LEDGER. `rowsOrNull` stays null on
   // `payErr`, so the history renders "we couldn't load your payments" and
   // never the "no payments recorded yet" sentence.
@@ -233,6 +239,9 @@ export async function readBookedMoney(
       const n = Number(v);
       return Number.isFinite(n) ? Math.round(n * 100) : 0;
     };
+    counted = [...pays, ...fromLines]
+      .filter((p) => !p.payment_refused_at && !(p.is_deposit_record === true && !p.vendor_confirmed_at && booking.deposit_declined_at))
+      .map((p) => ({ amountCentavos: c(p.amount_php), loggedAt: p.created_at }));
     const first = pays.filter((p) => p.is_deposit_record === true);
     firstPaymentRowId = first.find((p) => !p.vendor_confirmed_at)?.payment_id ?? null;
     ledger = {
@@ -288,6 +297,7 @@ export async function readBookedMoney(
       totalCentavos: totalUnread ? null : (terms?.totalCentavos ?? null),
       viewer,
       otherName,
+      shopPeople: viewer === 'vendor' && historyRows?.length ? await shopNames(booking.marketplace_vendor_id) : undefined,
       supplierConfirms: Boolean(booking.marketplace_vendor_id),
     }),
     terms,
@@ -306,7 +316,40 @@ export async function readBookedMoney(
       ),
     },
     firstPaymentRowId,
+    asked:
+      viewer === 'couple' && counted && (step.kind === 'first_payment_due' || step.kind === 'installment_due') && step.amountCentavos === null
+        ? await readAsked(db, booking.vendor_id, counted)
+        : null,
+    counted,
   };
+}
+
+/** The open asks of one booking. A read that failed names no amount, as before; the page's own list says it was not read. */
+async function readAsked(db: SupabaseClient, vendorId: string, counted: AskPayment[]): Promise<PaymentAsked | null> {
+  const { data, error } = await db.from('vendor_payment_asks').select('ask_id, amount_php, due_date, created_at').eq('event_vendor_id', vendorId).eq('status', 'open').limit(50);
+  if (error) {
+    console.error('[readBookedMoney] the open asks were refused', error.message, { vendor_id: vendorId });
+    return null;
+  }
+  return nextPaymentAsk((data ?? []) as AskRow[], counted);
+}
+
+/** The shop's people by name, for "Confirmed by …". Asked only for the supplier's end. Unread = nobody is named. */
+async function shopNames(vendorProfileId: string | null): Promise<ReadonlyMap<string, string>> {
+  if (!vendorProfileId) return new Map();
+  try {
+    const admin = createAdminClient();
+    const [shop, team] = await Promise.all([
+      admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', vendorProfileId).maybeSingle(),
+      admin.from('vendor_team_members').select('user_id').eq('vendor_profile_id', vendorProfileId),
+    ]);
+    const ids = [(shop.data as { user_id: string | null } | null)?.user_id, ...((team.data ?? []) as { user_id: string | null }[]).map((t) => t.user_id)].filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return new Map();
+    const { data } = await admin.from('users').select('user_id, display_name').in('user_id', [...new Set(ids)]);
+    return new Map(((data ?? []) as { user_id: string; display_name: string | null }[]).flatMap((u) => (u.display_name?.trim() ? [[u.user_id, u.display_name.trim()] as const] : [])));
+  } catch {
+    return new Map();
+  }
 }
 
 /** Has this event a day, not only a month? */

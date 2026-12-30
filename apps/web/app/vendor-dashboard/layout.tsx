@@ -1,4 +1,6 @@
 import '@/app/_base-styles/full';
+import { MoneyCheck } from './_components/money-check';
+import { shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { Suspense } from 'react';
 import { Arriving } from '@/components/page-enter';
 import { getUserRow } from '@/lib/user-row';
@@ -291,6 +293,8 @@ export default async function VendorDashboardLayout({
   // stands only when there is one. A read that failed keeps it, and the page says it couldn't load.
   const showsChats = !vendorStanding || dutyMay(vendorStanding.duty, 'clients') || (await readMyShopGroups().catch(() => null))?.length !== 0;
   const profile = profileRes.data;
+  // An Account Manager answers his own clients' payments and can't see the shop's bank: the page names who can.
+  const moneyCheckWith = vendorRole === 'agent' && tierProbe.vendorId ? await shopMoneyPeople(tierProbe.vendorId).catch(() => null) : null;
   // 🔁 Asked once when the agreement on record is not to the Terms in force; a failed read is not asked.
   const termsAsk = needsTermsAgreement(profile, { isAnonymous: !!user.is_anonymous });
 
@@ -684,11 +688,14 @@ export default async function VendorDashboardLayout({
             {/* 🔔 The supplier pages' TOP for notices (one notice system, owner approved 14 Nov 2026) — every page but
                 Today, whose top sits under the photo (badge-earned-line.tsx). */}
             <VendorNoticeTop />
-            <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
-            {/* ⚠ Never bare in this <div>: a late child here has React begin the <div> again (see `Arriving`). */}
-            <Arriving>{rise}</Arriving>
-            {/* 🚪 A press on a link to a page that opens on top opens it over this screen (`lib/supplier-panels.ts`). */}
-            <SupplierPanelDoors />
+            {/* Around the panel too: a client or a chat opened on top answers payments as its own page does. */}
+            <MoneyCheck who={moneyCheckWith}>
+              <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
+              {/* ⚠ Never bare in this <div>: a late child here has React begin the <div> again (see `Arriving`). */}
+              <Arriving>{rise}</Arriving>
+              {/* 🚪 A press on a link to a page that opens on top opens it over this screen (`lib/supplier-panels.ts`). */}
+              <SupplierPanelDoors />
+            </MoneyCheck>
             {/* Live vendor deal — an OFFER, registered for the END of the page (one notice system). Self-gates to null when
                 PROMO_FREE_WINDOWS_ENABLED is off or nothing is granting THIS vendor right now. */}
             {/* ⚠ ITS OWN BOUNDARY. This one reads the database, so on a slow read it is a late child of this <div>

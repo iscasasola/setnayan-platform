@@ -179,6 +179,11 @@ export type FeeDisclosure = {
  */
 export const BILLABLE_AT_THE_YES = 'You pay it once, after you agree. Your couple never pays it.';
 
+/** The same notice for a teammate who may say yes but not pay: the shop pays it, not the reader. */
+export function feeForATeammate(fee: FeeDisclosure): FeeDisclosure {
+  return fee.detail === BILLABLE_AT_THE_YES ? { ...fee, detail: 'The shop pays it once, after the yes. The couple never pays it.' } : fee;
+}
+
 /** 🎉 The words on a waived event (owner 13 Dec 2026: "All suppliers for Cale-Ice will have no booking fee"). */
 export const EVENT_WAIVED_WORDS = {
   headline: 'No booking fee for this event.',

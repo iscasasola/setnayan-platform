@@ -8,6 +8,7 @@
  * the first payment still open for that much. An ask for another amount changes no payment of the plan.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { asksStillOpen } from './next-payment-ask';
 import { isMissingRelationError, logQueryError } from './supabase/error-detect';
 import { plainStepLabel, stepOpenPhp, type PaymentSeqState, type StepperInstallment } from './vendor-service-payment-schedules';
 
@@ -15,21 +16,10 @@ export type OpenAsk = { event_vendor_id: string; amount_php: number | string | n
 
 const cents = (php: number | string | null) => Math.round((Number(php) || 0) * 100);
 
-/** The asks still waiting for money: a payment logged after an ask answers the oldest one first. */
+/** The asks still waiting for money, by the one rule (`asksStillOpen`). An amount that was not read matches no payment. */
 function waitingAsks(asks: readonly OpenAsk[], payments: readonly PaymentSeqState[]) {
-  const open = [...asks].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map((a) => ({ ...a, left: cents(a.amount_php) }));
-  for (const p of payments) {
-    if (!p.logged_at || p.refused) continue;
-    let money = cents(p.amount_php ?? 0);
-    for (const a of open) {
-      if (money <= 0) break;
-      if (a.left <= 0 || Date.parse(a.created_at) > Date.parse(p.logged_at)) continue;
-      const taken = Math.min(a.left, money);
-      a.left -= taken;
-      money -= taken;
-    }
-  }
-  return open.filter((a) => a.left > 0);
+  const counted = payments.flatMap((p) => (p.logged_at && !p.refused ? [{ amountCentavos: cents(p.amount_php ?? 0), loggedAt: p.logged_at }] : []));
+  return asksStillOpen(asks, counted).flatMap(({ row, left }) => (left === null ? [] : [{ ...row, left }]));
 }
 
 /** The steps, with each estimate or given back payment the shop has asked for turned into a payment due on the day it asked for. */

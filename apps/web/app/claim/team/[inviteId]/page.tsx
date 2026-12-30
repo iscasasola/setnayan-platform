@@ -8,7 +8,7 @@ import { StayForm } from '@/app/_components/stay-form';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { ActionButton } from '@/components/action-button';
 import { actionButtonClass } from '@/components/action-button-class';
-import { VENDOR_DUTY_LINE } from '@/lib/vendor-duties';
+import { VENDOR_DUTY_FOR_YOU } from '@/lib/vendor-duties';
 import { maskedEmail, teamInvitePath, whatTheRoleOpens } from '@/lib/team-invites';
 import { inviteEndsOn, readTeamInvite } from '@/lib/team-invites.server';
 import { inviteVendorTeamMember } from '@/app/vendor-dashboard/team/actions';
@@ -106,7 +106,7 @@ export default async function TeamInvitePage({ params, searchParams }: Props) {
           ))}
         </dl>
         <div className="text-sn-lg text-ink/75" data-team-invite-opens="">
-          <p>{VENDOR_DUTY_LINE[invite.duty]}. This role opens:</p>
+          <p>{VENDOR_DUTY_FOR_YOU[invite.duty].line}. This role opens:</p>
           <ul className="mt-1 list-disc pl-5">
             {whatTheRoleOpens(invite.duty).map((what) => (
               <li key={what}>{what}</li>

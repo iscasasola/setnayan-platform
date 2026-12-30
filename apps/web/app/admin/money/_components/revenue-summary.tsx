@@ -20,7 +20,7 @@ import { TEMPLATE_MONEY, TEMPLATE_SUBLINE, TemplateFail, TemplateSection } from 
 export async function RevenueSummary() {
   const admin = createAdminClient();
 
-  const [ordersRes, feesRes, refundsRes, receiptsRes] = await Promise.all([
+  const [ordersRes, feesRes, refundsRes, receiptsRes, returnedRes] = await Promise.all([
     // `lapsed` is paid money too: a subscription whose term ran out, or a service
     // switched off when its value became Papic credits (owner 2026-11-05). Only a
     // `paid` order is ever lapsed, and nothing was sent back — so it stays revenue.
@@ -30,14 +30,17 @@ export async function RevenueSummary() {
       .in('status', ['paid', 'carried_over']),
     admin.from('order_refunds').select('refund_amount_centavos'),
     admin.from('receipts').select('gross_total_php'),
+    // ↩ Paid and given back, with the refund on record: the refund is subtracted below, so the sale it takes back is counted.
+    // One without a refund on record (Apple hands those back itself) has no line to subtract either, and stays out.
+    admin.from('orders').select('service_key, requested_total_php, confirmed_total_php, voucher_discount_centavos, order_refunds!inner(refund_id)').eq('status', 'refunded'),
   ]);
 
   const unreadable =
-    ordersRes.error || feesRes.error || refundsRes.error || receiptsRes.error;
+    ordersRes.error || feesRes.error || refundsRes.error || receiptsRes.error || returnedRes.error;
   if (unreadable) {
     for (const [what, res] of [
       ['orders', ordersRes], ['booking_fee_charges', feesRes],
-      ['order_refunds', refundsRes], ['receipts', receiptsRes],
+      ['order_refunds', refundsRes], ['receipts', receiptsRes], ['refunded orders', returnedRes],
     ] as const) {
       if (res.error) logQueryError(`admin/money revenue: ${what}`, res.error);
     }
@@ -52,7 +55,7 @@ export async function RevenueSummary() {
   }
 
   // 🧾 F-A-02: a booking fee paid through its order counts under Booking fees, never under Software sales.
-  const split = splitPaidRevenue(ordersRes.data ?? [], feesRes.data ?? []);
+  const split = splitPaidRevenue(ordersRes.data ?? [], feesRes.data ?? [], returnedRes.data ?? []);
   const s = revenueStatement({
     softwarePhp: split.softwarePhp,
     bookingFeePhp: split.bookingFeePhp,
@@ -93,8 +96,8 @@ export async function RevenueSummary() {
           <p className="text-[32px] font-bold leading-none tabular-nums text-ink">{formatPhp(s.netPhp)}</p>
         </div>
         <div className="mt-2 divide-y divide-[color:var(--m-line)]">
-          <Row label="Software sales" value={formatPhp(s.softwarePhp)} note={`${formatCount(s.paidOrderCount)} paid order${s.paidOrderCount === 1 ? '' : 's'}`} />
-          <Row label="Booking fees" value={formatPhp(s.bookingFeePhp)} note={`${formatCount(s.paidFeeCount)} paid`} />
+          <Row label="Software sales" value={formatPhp(s.softwarePhp)} note={`${formatCount(s.paidOrderCount)} paid order${s.paidOrderCount === 1 ? '' : 's'}${split.returnedOrderCount ? ` · ${formatCount(split.returnedOrderCount)} refunded` : ''}`} />
+          <Row label="Booking fees" value={formatPhp(s.bookingFeePhp)} note={`${formatCount(s.paidFeeCount)} paid${split.returnedFeeCount ? ` · ${formatCount(split.returnedFeeCount)} refunded` : ''}`} />
           <Row label="Refunds" value={`− ${formatPhp(s.refundedPhp)}`} />
         </div>
         {/* Outside the divide: it is NOT part of the sum above. */}

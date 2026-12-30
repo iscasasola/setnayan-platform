@@ -61,6 +61,8 @@ import { payCardAmount } from '@/lib/pay-card-amount';
 import { WrongPicture } from './wrong-picture';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
 import type { PaymentHistory } from '@/lib/payment-history';
+import type { PaymentAsked } from '@/lib/next-payment-ask';
+import { formatCalendarDate } from '@/lib/event-date-words';
 import { ProofImage } from '@/app/_components/proof-image';
 import { ChosenProofField } from '@/app/_components/chosen-proof-field';
 import { useSaveLoader } from '@/components/sd-loader';
@@ -112,6 +114,11 @@ type Props = {
   requestedFirstPaymentCentavos?: number | null;
   /** "First payment requested: ₱3,350 — due on lock" (`firstPaymentSentence`). */
   requestedFirstPaymentSentence?: string | null;
+  /**
+   * What the shop asked for on this booking (an open ask), when nothing in a quote names an amount: the figure on the card,
+   * in the code to pay with and first in the form. Never a minimum: only a quote has one.
+   */
+  asked?: PaymentAsked | null;
   /** Does this supplier have a payment ask open? Absent = not known here, or nobody will ask: then nothing is said. */
   askOpen?: boolean;
   /** The accepted-quote read was refused — say so rather than show no request. */
@@ -179,6 +186,7 @@ function AmountToPay({
   requestedFirstPaymentSentence = null,
   askOpen,
   requestedTermsUnreadable = false,
+  asked = null,
   step = null,
   planShown = false,
   mainLineHref = null,
@@ -259,8 +267,11 @@ function AmountToPay({
     });
   }
 
+  // Asked for, with no amount of its own in a quote.
+  const askedNow = asked && (later ? later.amountCentavos === null : owed && firstPaymentOffered && minimumPhp === null) ? asked : null;
+
   // The amount the top of the card shows big — what is due now, or the installment that is coming.
-  const heroCentavos = payCardAmount({ step, firstDue: owed && firstPaymentOffered, firstCentavos: requestedFirstPaymentCentavos });
+  const heroCentavos = payCardAmount({ step, firstDue: owed && firstPaymentOffered, firstCentavos: requestedFirstPaymentCentavos, askedCentavos: askedNow?.amountCentavos });
 
   // ↻ "Send it again" starts from what was sent: the refused first payment's own amount and method, never an empty form.
   const refusedFirst = declined && history?.state === 'rows' ? (history.rows.find((r) => r.isFirstPayment && !r.confirmed) ?? null) : null;
@@ -281,7 +292,7 @@ function AmountToPay({
               step="0.01"
               required
               inputMode="decimal"
-              defaultValue={refusedFirst ? refusedFirst.amountCentavos / 100 : (minimumPhp ?? undefined)}
+              defaultValue={refusedFirst ? refusedFirst.amountCentavos / 100 : (minimumPhp ?? (askedNow ? askedNow.amountCentavos / 100 : undefined))}
               aria-describedby={minimumPhp ? 'deposit_php_min' : undefined}
               className="sn-input min-h-12 w-full"
             />
@@ -470,6 +481,11 @@ function AmountToPay({
           {requestedFirstPaymentSentence}
         </p>
       ) : null}
+      {askedNow ? (
+        <p className="text-sn-md leading-snug text-[color:var(--m-slate-2)]" data-asked-amount="">
+          {vendorName} asked for this{askedNow.dueDate ? `, due ${formatCalendarDate(askedNow.dueDate)}` : ''}.
+        </p>
+      ) : null}
       {owed && firstPaymentOffered && heroCentavos === null && !requestedTermsUnreadable && askOpen === false ? (
         <p className="text-sn-md leading-snug text-[color:var(--m-slate-2)]" data-no-amount-yet="">
           No amount set yet. {vendorName} will ask for it.
@@ -592,7 +608,7 @@ function AmountToPay({
           label={later.label}
           line={stepLine ?? (compact ? null : '')}
           overdue={later.overdue}
-          amountCentavos={later.amountCentavos}
+          amountCentavos={later.amountCentavos ?? askedNow?.amountCentavos ?? null}
         />
       ) : null}
 

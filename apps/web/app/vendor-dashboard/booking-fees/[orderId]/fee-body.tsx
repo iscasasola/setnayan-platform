@@ -270,8 +270,8 @@ export function BookingFeeBody({
         </div>
 
         <div className={setTwo.col}>
-          {/* ── SENDING THE MONEY LIVES ON THE ONE PAYMENT PAGE (owner 2026-08-21). ⚖ The owner's 2026-08-06 rule — a
-              reference is REQUIRED on this lane — travels with it: `requiresReference` makes it mandatory there. */}
+          {/* ── SENDING THE MONEY LIVES ON THE ONE PAYMENT PAGE (owner 2026-08-21). ⚖ Nothing is typed there: the receipt is
+              uploaded and its reference is read off it (owner 2026-11-17, over the 2026-08-06 typed reference). */}
           {payable && !soFar ? (
             <section>
               <PartSec>{again ? 'Your receipt' : 'Paying this fee'}</PartSec>
@@ -283,7 +283,7 @@ export function BookingFeeBody({
               ) : (
                 <PartText>
                   {feeWords.pointer} Have your {namesPhrase(openAccounts(settings).map((a) => a.label), 'bank or e-wallet')}{' '}
-                  confirmation to hand — we need its reference number to match your payment.
+                  receipt to hand — you upload a screenshot of it there, and we read the rest.
                 </PartText>
               )}
               <PartFoot mark="booking-fee-pay" label={again ? 'Send the receipt' : 'Pay this fee'}>

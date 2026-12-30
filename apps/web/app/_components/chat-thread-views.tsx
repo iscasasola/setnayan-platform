@@ -16,6 +16,7 @@ import { respondAppointment } from './appointments-actions';
 import { respondAmendmentFromChat } from './negotiation-actions';
 import { SubmitButton } from './submit-button';
 import { PILL_TRACK_CLASS, PILL_TRACK_GROUND, PillThumb, pillSegClass } from './pill-selector';
+import { GuestCountAskFields } from '@/app/_components/guest-count-ask-fields';
 import { formatPhp } from '@/lib/orders';
 import { THREAD_STAGE_TONE } from '@/lib/vendor-thread-stage';
 import { STANDING_LABEL, standingSentence, type SupplierStanding } from '@/lib/supplier-standing';
@@ -408,14 +409,14 @@ export function ReplyControls({ reply, ctx }: { reply: DecisionReply; ctx: Reply
       const s = reply.surchargePhp;
       return (
         <div className="mt-2.5 flex flex-wrap gap-2">
-          <NotThroughForm action={apply}>
-            {hidden}
-            <SubmitButton className={PRIMARY} pendingLabel="Applying…">
-              {s != null && s !== 0
-                ? `Apply ${s > 0 ? '+' : '−'}${formatPhp(Math.abs(s))}`
-                : 'Apply the new count'}
-            </SubmitButton>
-          </NotThroughForm>
+          {s ? (
+            <NotThroughForm action={apply}>
+              <GuestCountAskFields eventVendorId={reply.eventVendorId} threadId={ctx.threadId} livePax={reply.livePax} deltaPhp={s} />
+              <SubmitButton className={PRIMARY} pendingLabel="Sending…">
+                {`Send to the couple · ${s > 0 ? '+' : '−'}${formatPhp(Math.abs(s))}`}
+              </SubmitButton>
+            </NotThroughForm>
+          ) : null}
           <NotThroughForm action={hold}>
             {hidden}
             <SubmitButton className={QUIET} pendingLabel="Holding…">

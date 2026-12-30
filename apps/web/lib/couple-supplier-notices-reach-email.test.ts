@@ -114,6 +114,7 @@ const SCOPE_FILES = [
   'lib/schedule-request-notify.server.ts',
   // The one accept path's "accepted / declined your timeline suggestion" moved here from schedule/actions.ts (Step 4b).
   'lib/schedule-suggestion-decide.server.ts',
+  'lib/shop-change-order.server.ts',
   // 🤝 E1 (2026-11-02): a paid coordinator booking tells the coordinator their invite is waiting — in the app only.
   'lib/coordinator-grant.ts',
   // 🗓 D2 (2026-11-02): a host's or the coordinator's ask of a booked supplier — `schedule_ask`, in the app only.
@@ -664,7 +665,8 @@ test('8 · the four change-order notices left the in-app-only register, and the 
   const doors: Array<[string, string, string]> = [
     [COUPLE, 'raiseChangeOrder', 'change_order_proposed'],
     [COUPLE, 'respondChangeOrder', 'change_order_answered'],
-    [SUPPLIER, 'vendorRaiseChangeOrder', 'change_order_proposed'],
+    // The shop's one way in: "Propose a change" and a change in the guest count both raise it.
+    ['lib/shop-change-order.server.ts', 'raiseShopChangeOrder', 'change_order_proposed'],
     [SUPPLIER, 'vendorRespondChangeOrder', 'change_order_answered'],
   ];
   for (const [file, fn, type] of doors) {

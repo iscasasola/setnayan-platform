@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from './supabase/admin';
 import { guestListIsClosed } from './guest-list-closed';
-import { computeAddedPaxSurcharge } from './added-pax-surcharge';
+import { agreedGuestBase, computeAddedPaxSurcharge, countSomebodyGave, type PaxChangeState } from './added-pax-surcharge';
+import { HOSTS_OWN_ROLES } from './hosts-own-names';
 import { PASSED_AWAY, REPRESENTED_BY, REQUEST_ENTRY_SOURCE } from './guests';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { withBookingMoney } from '@/lib/event-vendor-money';
@@ -274,29 +275,45 @@ export { computeAddedPaxSurcharge } from './added-pax-surcharge';
 const BOOKED_STATUSES: ReadonlySet<string> = new Set<string>(BOOKED_EVENT_VENDOR_STATUSES);
 
 export type PaxSurchargeProposal = {
-  /** event_vendors.vendor_id (the booking row id) — Accept/Decline target. */
+  /** event_vendors.vendor_id (the booking row id). */
   eventVendorId: string;
   label: string;
+  state: PaxChangeState;
   livePax: number;
-  /** Count the base price covers (the surcharge floor). */
-  quoteBasePax: number;
+  /** The guests the agreed price covers (`agreedGuestBase`). null only for 'no_number'. */
+  quoteBasePax: number | null;
   ratePhp: number;
   block: number;
-  /** Surcharge currently baked into total_cost_php. */
-  appliedSurcharge: number;
-  /** Surcharge the live pax now implies. */
-  targetSurcharge: number;
-  /** What Accept would change total_cost_php by (can be negative on a drop). */
+  /** What the couple is asked to agree to: the charge at today's count, minus what was applied and agreed before. */
   delta: number;
+  /** 'waiting' = the change the couple has not answered yet: its own count and amount, not today's. */
+  waiting?: { changeOrderId: string; pax: number; deltaPhp: number };
 };
 
+type GuestCountOrder = { change_order_id: string; event_vendor_id: string; status: string; delta_amount_php: number | string; guest_count: number };
+
+/** How many of the names on the list are the hosts' own. null = the read was refused. */
+async function hostsOwnNamesOn(supabase: SupabaseClient, eventId: string): Promise<number | null> {
+  const [members, guests] = await Promise.all([
+    supabase.from('event_members').select('guest_id').eq('event_id', eventId).eq('member_type', 'couple'),
+    supabase.from('guests').select('guest_id').eq('event_id', eventId).is('deleted_at', null).in('role', [...HOSTS_OWN_ROLES]),
+  ]);
+  if (members.error || guests.error || !members.data || !guests.data) {
+    logQueryError('lib/pax.ts hostsOwnNamesOn', members.error ?? guests.error, { event_id: eventId }, 'graceful_degrade');
+    return null;
+  }
+  const own = new Set([...members.data, ...guests.data].map((r) => r.guest_id as string | null));
+  own.delete(null);
+  return own.size;
+}
+
 /**
- * Pending surcharge proposals for one vendor on one event: the booked services
- * (total_cost_php set) that carry a per-added-guest rate AND whose live pax has
- * moved away from the count last decided on (cost_basis_pax), producing a cost
- * delta the vendor must confirm. Symmetric — a drop yields a negative delta.
- * Base defaults to the inquiry snapshot when not yet locked. Returns [] when
- * nothing is pending (no rate, no movement, or no committed cost).
+ * What a change in the guest count means for one shop's services on one event, for each service with a price per added
+ * guest. A booked total never moves here (owner 2026-11-21: "never changes the price by itself"): the shop sends the
+ * difference to the couple as a change order (`acceptPaxSurcharge`), and it counts with their yes.
+ *
+ * A drop gives a negative difference. A read that was refused offers nothing. [] = nothing to say (no rate, no movement,
+ * no agreed total, or this count was already answered or held).
  */
 export async function fetchVendorPaxProposals(
   supabase: SupabaseClient,
@@ -310,91 +327,85 @@ export async function fetchVendorPaxProposals(
   },
 ): Promise<PaxSurchargeProposal[]> {
   const { eventId, vendorProfileId, livePax, paxAtInquiry } = opts;
-  if (livePax == null) return [];
+  // 👥💸 ONE PAX MECHANISM, NEVER TWO: a quote with its own per-head rate is repriced by `quote_follow_guest_count` as the
+  // list grows, booked ones too (migration 20271341557835). A charge on top would count the same guests twice.
+  if (livePax == null || opts.quoteFollowsGuestList !== false) return [];
+  const refused = (what: string, error: unknown) => {
+    logQueryError(`lib/pax.ts fetchVendorPaxProposals (${what})`, error, { event_id: eventId }, 'graceful_degrade');
+    return [];
+  };
 
-  // Pricing-view mode (decision #5, Phase 9): in 'final_only' the couple opted
-  // to settle the adjustment ONCE at finalization — so suppress surcharge
-  // proposals while the count is still moving (not yet locked). Realtime (the
-  // default) proposes continuously. Once finalized, the binding adjustment
-  // proposal appears in both modes.
-  const { data: ev } = await supabase
+  // Pricing-view mode (decision #5, Phase 9): in 'final_only' the couple settles the adjustment ONCE, when the count is final.
+  const { data: ev, error: evError } = await supabase
     .from('events')
     .select('adaptive_pricing_mode, guest_count_locked_at')
     .eq('event_id', eventId)
     .maybeSingle();
-  if (ev?.adaptive_pricing_mode === 'final_only' && !ev?.guest_count_locked_at) {
-    return [];
-  }
+  if (evError || !ev) return refused('event', evError);
+  if (ev.adaptive_pricing_mode === 'final_only' && !ev.guest_count_locked_at) return [];
 
   // 🔒 total_cost_php + pax_surcharge_php come from event_vendor_money_read (#5936), not the row select.
-  const { data: rawRows } = await supabase
+  const { data: rawRows, error: rowsError } = await supabase
     .from('event_vendors')
     .select('vendor_id, category, vendor_name, service_id, status, pax_quote_base, cost_basis_pax')
     .eq('event_id', eventId)
     .eq('marketplace_vendor_id', vendorProfileId);
+  if (rowsError) return refused('bookings', rowsError);
   if (!rawRows || rawRows.length === 0) return [];
-  const rows = await withBookingMoney(supabase, eventId, rawRows);
 
-  const serviceIds = Array.from(
-    new Set(rows.map((r) => r.service_id).filter((v): v is string => !!v)),
-  );
-  const rateByService = new Map<string, { rate: number | null; block: number }>();
-  if (serviceIds.length > 0) {
-    const { data: svcs } = await supabase
-      .from('vendor_services')
-      .select('vendor_service_id, added_pax_price_php, added_pax_block, title')
-      .in('vendor_service_id', serviceIds);
-    for (const s of svcs ?? []) {
-      rateByService.set(s.vendor_service_id, {
-        rate: s.added_pax_price_php ?? null,
-        block: s.added_pax_block ?? 1,
-      });
-    }
-  }
+  const serviceIds = [...new Set(rawRows.map((r) => r.service_id as string | null).filter((v): v is string => !!v))];
+  if (serviceIds.length === 0) return [];
+  const { data: svcs, error: svcError } = await supabase
+    .from('vendor_services')
+    .select('vendor_service_id, added_pax_price_php, added_pax_block, base_pax')
+    .in('vendor_service_id', serviceIds);
+  if (svcError) return refused('services', svcError);
+  const rated = new Map((svcs ?? []).filter((s) => (s.added_pax_price_php ?? 0) > 0).map((s) => [s.vendor_service_id as string, s]));
+  if (rated.size === 0) return []; // no price per added guest → nothing to say (owner fallback)
 
-  // 👥💸 ONE PAX MECHANISM, NEVER TWO (Piece 1 · PR-2, migration 20271339826198). A not-yet-booked booking whose
-  // standing quote carries its own per-head rate is repriced by `quote_follow_guest_count` as the list grows; an
-  // added-guest surcharge on top would charge the same guests twice (the database refuses it too —
-  // `event_vendors_pax_follow_owns_the_count`). The caller reads the quote (`standingQuoteFollowsGuestList`); a refused
-  // read (null) proposes NOTHING rather than a possible double charge.
-  const followed = opts.quoteFollowsGuestList;
-  if (followed === null) return [];
+  const [rows, hostNames, orders] = await Promise.all([
+    withBookingMoney(supabase, eventId, rawRows),
+    hostsOwnNamesOn(supabase, eventId),
+    supabase
+      .from('vendor_change_orders')
+      .select('change_order_id, event_vendor_id, status, delta_amount_php, guest_count')
+      .eq('event_id', eventId)
+      .eq('vendor_profile_id', vendorProfileId)
+      .not('guest_count', 'is', null)
+      .returns<GuestCountOrder[]>(),
+  ]);
+  if (hostNames === null) return [];
+  if (orders.error || !orders.data) return refused('changes', orders.error);
+  // Only the hosts' own names are listed: nothing was added yet.
+  if (countSomebodyGave(livePax, hostNames) === null) return [];
 
-  const proposals: PaxSurchargeProposal[] = [];
+  const out: PaxSurchargeProposal[] = [];
   for (const r of rows) {
-    if (followed === true && !BOOKED_STATUSES.has(String(r.status))) continue;
-    // Only committed costs can be surcharged — nothing to adjust otherwise.
-    if (r.total_cost_php == null) continue;
-    const svc = r.service_id ? rateByService.get(r.service_id) : undefined;
-    const ratePhp = svc?.rate ?? null;
-    if (!ratePhp || ratePhp <= 0) continue; // no rate → no surcharge (owner fallback)
+    const svc = r.service_id ? rated.get(r.service_id) : undefined;
+    // Only a total somebody agreed to can change.
+    if (!svc || r.total_cost_php == null) continue;
+    const mine = orders.data.filter((o) => o.event_vendor_id === r.vendor_id);
+    const ratePhp = svc.added_pax_price_php as number;
+    const block = svc.added_pax_block ?? 1;
+    const base = agreedGuestBase({ onBooking: r.pax_quote_base, asked: paxAtInquiry, cardCovers: svc.base_pax ?? null, hostNames });
+    const said = { eventVendorId: r.vendor_id, label: r.vendor_name ?? r.category ?? 'Service', livePax, quoteBasePax: base, ratePhp, block };
 
-    const quoteBasePax = r.pax_quote_base ?? paxAtInquiry ?? livePax;
-    const block = svc?.block ?? 1;
-    const targetSurcharge = computeAddedPaxSurcharge({
-      livePax,
-      quoteBasePax,
-      ratePhp,
-      block,
-    });
-    const appliedSurcharge = r.pax_surcharge_php ?? 0;
-    const delta = targetSurcharge - appliedSurcharge;
-    // Pending = the count has moved since the last decision AND the surcharge
-    // it implies differs from what's already applied.
+    const open = mine.find((o) => o.status === 'proposed');
+    if (open) {
+      out.push({ ...said, state: 'waiting', delta: 0, waiting: { changeOrderId: open.change_order_id, pax: open.guest_count, deltaPhp: Number(open.delta_amount_php) } });
+      continue;
+    }
+    // This count was answered already: the shop held its price, or the couple said yes or no to it.
+    if (r.cost_basis_pax === livePax) continue;
+    if (mine.some((o) => o.guest_count === livePax && (o.status === 'accepted' || o.status === 'declined'))) continue;
+    if (base === null) {
+      out.push({ ...said, state: 'no_number', delta: 0 });
+      continue;
+    }
+    const agreedBefore = Number(r.pax_surcharge_php ?? 0) + mine.filter((o) => o.status === 'accepted').reduce((sum, o) => sum + Number(o.delta_amount_php), 0);
+    const delta = computeAddedPaxSurcharge({ livePax, quoteBasePax: base, ratePhp, block }) - agreedBefore;
     if (delta === 0) continue;
-    if (r.cost_basis_pax != null && r.cost_basis_pax === livePax) continue;
-
-    proposals.push({
-      eventVendorId: r.vendor_id,
-      label: r.vendor_name ?? r.category ?? 'Service',
-      livePax,
-      quoteBasePax,
-      ratePhp,
-      block,
-      appliedSurcharge,
-      targetSurcharge,
-      delta,
-    });
+    out.push({ ...said, state: BOOKED_STATUSES.has(String(r.status)) ? 'ask' : 'not_booked', delta });
   }
-  return proposals;
+  return out;
 }

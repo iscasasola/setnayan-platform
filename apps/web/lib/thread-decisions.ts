@@ -172,7 +172,7 @@ export type DecisionNow = {
  *   meeting      → `respondAppointment`        (confirm | decline)
  *   adjustment   → `respondAmendmentFromChat`  (accept  | decline)
  *   payment      → `confirmVendorPayment` | `refuseVendorPayment` (supplier only)
- *   guest_count  → `acceptPaxSurcharge` / `declinePaxSurcharge` (supplier only)
+ *   guest_count  → `acceptPaxSurcharge` (sends the difference to the couple) / `declinePaxSurcharge` (supplier only)
  *   quote        → a LINK to `/proposals/<public id>`, not an action
  *
  * Every one of those actions re-checks, server-side, that the caller is the
@@ -200,7 +200,7 @@ export type DecisionReply =
   /** A change to an agreed booking. The shop answers here (`vendorRespondChangeOrder`); the host at the booking's payments. */
   | { kind: 'change_order'; changeOrderId: string; eventVendorId: string }
   | { kind: 'payment'; paymentId: string }
-  | { kind: 'guest_count'; eventVendorId: string; surchargePhp: number | null }
+  | { kind: 'guest_count'; eventVendorId: string; livePax: number; surchargePhp: number | null }
   | { kind: 'quote_review'; publicId: string };
 
 export type DecisionEntry = {
@@ -905,6 +905,7 @@ export function buildThreadDecisions(facts: ThreadDecisionFacts): DecisionEntry[
       ...withReply(guestCountNow(g, facts), {
         kind: 'guest_count',
         eventVendorId: g.id,
+        livePax: g.livePax,
         surchargePhp: g.surchargePhp,
       }),
     });

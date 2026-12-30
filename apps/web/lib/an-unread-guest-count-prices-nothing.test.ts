@@ -21,7 +21,7 @@ function stub(byTable: Record<string, Result>): SupabaseClient {
   const build = (table: string) => {
     const result = byTable[table] ?? { data: null, error: null };
     const b: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'neq', 'in', 'is', 'order', 'limit']) b[m] = () => b;
+    for (const m of ['select', 'eq', 'neq', 'in', 'is', 'not', 'order', 'limit', 'returns']) b[m] = () => b;
     b.maybeSingle = async () => result;
     b.then = (resolve: (v: Result) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(result).then(resolve, reject);
     return b;
@@ -63,6 +63,8 @@ test('unread → no price, no charge: priceablePax is null, and a surcharge comp
  */
 const BOOKING = {
   events: EVENT_OK,
+  event_members: { data: [] },
+  vendor_change_orders: { data: [] },
   event_vendors: { data: [{ vendor_id: 'ev1', category: 'catering', vendor_name: 'Test', service_id: 's1', status: 'contracted', pax_quote_base: 100, cost_basis_pax: 100 }] },
   vendor_services: { data: [{ vendor_service_id: 's1', added_pax_price_php: 10, added_pax_block: 1, title: 'Test' }] },
   'rpc:event_vendor_money_read': { data: [{ vendor_id: 'ev1', total_cost_php: 1000, deposit_paid_php: 0, transport_php: 0, food_allowance_php: 0, pax_surcharge_php: 0, money_shown: true }] },
@@ -78,7 +80,7 @@ async function chargeFor(guests: Result) {
 test('no charge: a refused count computes NO surcharge on a priced booking; a read count does', async () => {
   const refused = await chargeFor({ data: null, count: null, error: { message: 'refused' } });
   assert.equal(refused, 0, 'a refused guest count charged something');
-  const read = await chargeFor({ data: null, count: 150 });
+  const read = await chargeFor({ data: [], count: 150 });
   assert.ok(read > 0, 'the same booking with a READ count must charge (the path is live, so the 0 above is the refusal)');
 });
 

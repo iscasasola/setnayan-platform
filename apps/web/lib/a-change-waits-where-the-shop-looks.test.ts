@@ -51,7 +51,7 @@ test('each of the four actions writes its line only after the change was saved',
   for (const [file, from, saved] of [
     ['app/dashboard/[eventId]/vendors/actions.ts', 'raiseChangeOrder', 'if (insertErr) return'],
     ['app/dashboard/[eventId]/vendors/actions.ts', 'respondChangeOrder', "if (env.status === 'ok')"],
-    ['app/vendor-dashboard/clients/[eventId]/actions.ts', 'vendorRaiseChangeOrder', 'if (!error)'],
+    ['lib/shop-change-order.server.ts', 'raiseShopChangeOrder', 'if (error) return { error }'],
     ['app/vendor-dashboard/clients/[eventId]/actions.ts', 'vendorRespondChangeOrder', "env.status === 'ok'"],
   ] as const) {
     const src = code(file);
@@ -86,7 +86,7 @@ test('a list that was not read is said, never shown as nothing waiting', () => {
 test('the notices open where the change is answered', () => {
   const couple = code('app/dashboard/[eventId]/vendors/actions.ts');
   assert.equal(couple.split("relatedUrl: vendorClientTabHref(eventId, 'schedule')").length, 3);
-  assert.match(code('app/vendor-dashboard/clients/[eventId]/actions.ts'), /type: 'change_order_proposed',[\s\S]{0,160}\?tab=payments/);
+  assert.match(code('lib/shop-change-order.server.ts'), /type: 'change_order_proposed',[\s\S]{0,160}\?tab=payments/);
 });
 
 test('nothing waits that the shop was never asked, or can no longer answer', () => {

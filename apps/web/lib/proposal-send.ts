@@ -1,4 +1,6 @@
 import { NO_NEW_QUOTE, noNewQuoteOf } from '@/lib/no-new-quote-words';
+import { heldPax } from '@/lib/guest-count-given';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
 import { needsGuestCount } from '@/lib/quote-money';
 import { keepLineStructure, lineStructureOf } from '@/lib/quote-line-structure';
@@ -738,7 +740,10 @@ export async function sendCustomProposalCore(
 
   // 👥 No guessed guest count (supplier walk 24 Nov 2026): per-guest lines billed against nobody are refused at the
   // door — the maker dims Send for the same rule (`needsGuestCount`), this holds for any other client.
-  if (input.pax && needsGuestCount(input.lineItems ?? [], quotePaxSnapshot(input.pax).billed_pax ?? 0)) {
+  // Nobody's number is no number here either: with only the hosts' own names on the list, the sender's count is not used.
+  const hostNames = input.pax && needsGuestCount(input.lineItems ?? [], 0) ? (await eventsWithNoCountGiven(createAdminClient(), [eventId])).get(eventId) : undefined;
+  const paxSent = heldPax(input.pax, thread.pax_at_inquiry ?? null, hostNames);
+  if (paxSent && needsGuestCount(input.lineItems ?? [], quotePaxSnapshot(paxSent).billed_pax ?? 0)) {
     return { ok: false, code: 'needs_guest_count', message: 'Add a guest count (Bill at least) before sending a per-guest quote.' };
   }
 
@@ -763,7 +768,7 @@ export async function sendCustomProposalCore(
         source: 'proposal_maker',
         resolved_at: new Date().toISOString(),
         // 👥 Pax follows their guest list (owner 12 Nov): what this quote billed, and the supplier's ONE minimum.
-        ...quotePaxSnapshot(input.pax),
+        ...quotePaxSnapshot(paxSent),
       },
       rendered_body: renderedBody,
       rendered_terms: quoteTerms,

@@ -129,13 +129,14 @@ test('the live pending quote: the couple reviews & accepts or counters; the supp
   }
 });
 
-test('the live accepted quote: the couple is pointed at Lock only when no lock is asked; the supplier may still update until one is', () => {
+test('the live accepted quote: the couple is pointed at Lock while no ask is waiting; the supplier may still update until one is', () => {
   const asked = new Set<LockRequestState | null>(['requested', 'locked']);
   for (const handshake of HANDSHAKES) {
     const couple = quoteCardState({ status: 'accepted', isLatest: true, viewer: 'couple', handshake });
     const vendor = quoteCardState({ status: 'accepted', isLatest: true, viewer: 'vendor', handshake });
-    // Lock is offered on exactly one known state: 'none'. Unknown stays quiet.
-    assert.equal(couple.offerLock, handshake === 'none', `couple/accepted/${handshake}: offerLock`);
+    // Lock is offered whenever no ask is waiting and nothing is booked: never asked, or an ask that was turned down,
+    // lapsed or withdrawn (owner 2026-09-11: "Lock stays (they may be asked again)"). Unknown stays quiet.
+    assert.equal(couple.offerLock, handshake !== null && !asked.has(handshake), `couple/accepted/${handshake}: offerLock`);
     assert.equal(vendor.offerLock, false, `vendor/accepted/${handshake}: a supplier is offered Lock`);
     // 2026-09-19 · BOTH ENDS OF ONE CONNECTION. The couple's ask is answered
     // only by the supplier, only while it is open; unknown stays quiet.

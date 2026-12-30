@@ -99,7 +99,7 @@ export async function FormsPage({ ctx }: PickedPageProps) {
         ) : null}
         {/* The couple's own words open with the event, as on the shipped card (fee-gated). */}
         {ctx.feeUnlocked ? (
-          <CoupleAnswers supabase={supabase} eventId={ctx.eventId} vendorProfileId={ctx.vendorProfileId} coupleName={ctx.eventName} quietWhenEmpty={ctx.mayChange} />
+          <CoupleAnswers supabase={supabase} eventId={ctx.eventId} vendorProfileId={ctx.vendorProfileId} coupleName={ctx.eventName} quietWhenEmpty={ctx.mayChange} mayAsk={ctx.mayChange} />
         ) : null}
       </section>
       <FormsPageBody

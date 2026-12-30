@@ -200,6 +200,7 @@ const ctx = {
   feeUnlocked: true,
   eventVendorId: null,
   money: true,
+  mayChange: true,
   eventDate: '2026-12-12',
 };
 

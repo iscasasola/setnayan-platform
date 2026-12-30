@@ -346,9 +346,16 @@ test('one whole event, both sides', async ({ browser }) => {
     await askToBook();
     check('the page says it is waiting for the photographer');
   });
+  // The ask covers the whole screen, with its own buttons; the same ones lie under it in the page. Press the ones a
+  // person sees — pressing before it had risen hit the covered copy and waited for nothing (r53).
+  const theAsk = async (name: string | RegExp) => {
+    const panel = supplier.locator('[data-chat-blocker="booking_ask"]');
+    await expect(panel, 'the ask covers the chat').toBeVisible(LONG);
+    return panel.getByRole('button', { name }).filter({ visible: true }).first();
+  };
   await walk.step(BOOK, 'The supplier turns it down, and says why', () => supplier, async (check) => {
     await open(supplier, client);
-    await button(supplier, 'Turn down').click();
+    await (await theAsk(/^Turn down$/)).click();
     await supplier.locator('[data-decline-why]:visible').first().click();
     await supplier.getByRole('option', { name: 'Fully booked' }).filter({ visible: true }).first().click();
     await button(supplier, 'Turn it down').click();
@@ -366,7 +373,7 @@ test('one whole event, both sides', async ({ browser }) => {
   });
   const agree = async () => {
     await open(supplier, client);
-    await button(supplier, /^(Agree to this booking|Agree and book)$/).click();
+    await (await theAsk(/^(Agree to this booking|Agree and book)$/)).click();
     await supplier.waitForURL((u) => u.searchParams.has('lock_agree'), LONG);
     expect(new URL(supplier.url()).searchParams.get('lock_agree'), 'the answer to the supplier’s yes').toBe('ok');
     booking = lookUp(`SELECT vendor_id FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}' AND archived_at IS NULL LIMIT 1`);

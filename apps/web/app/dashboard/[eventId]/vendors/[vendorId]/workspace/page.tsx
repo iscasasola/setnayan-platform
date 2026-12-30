@@ -1811,8 +1811,9 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             // A line of a booked package goes with its package: "See the package" stands above.
             if (cancelStands) {
               // While an ask to end it waits, the panel above says how it goes on; the report stays.
-              if (isHost && endRead?.ask?.state === 'open' && cancelStands.way === 'dispute') return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
-              if (isHost) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
+              const endAsked = endRead?.ask?.state === 'open' && cancelStands.way === 'dispute';
+              if (isHost && !endAsked) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
+              if (isHost) return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
               return <p className="text-sm text-ink/70">{cancelRefusalForHelper(cancelStands)}</p>;
             }
             if (offersCancel) {

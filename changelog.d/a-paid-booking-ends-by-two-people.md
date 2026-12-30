@@ -6,6 +6,7 @@
 - An unpaid booking fee of a booking that ended this way is on hold until an admin says whether the booking is off: then it closes, or it is due again 7 days later. The amount never changes.
 - Admin: asks to end a booking stand above the reports on Force majeure; fees on hold have their own section on Booking fees.
 - The lists on both sides read "Booking ended" where they read that an ask was taken back.
+- An ended booking reads as ended on every list, in the chat and in the Budget, and leads on: find another supplier, ask this shop again, report a problem.
 - Migration 20271417500482.
 
 SPEC IMPACT: None

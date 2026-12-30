@@ -406,6 +406,8 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── G2 · THE GUEST LIST, A SEAT, A CONTRACT ─────────────────────────────
   const LIST = 'G2 · Guest list and seats';
+  const tableOf = (id: string) =>
+    lookUp(`SELECT coalesce((SELECT t.table_label FROM public.event_seat_assignments a JOIN public.event_tables t USING (table_id) WHERE a.event_id = '${E.eventId}' AND a.guest_id = '${id}'), 'no chair')`);
   const late = { first: 'Marisol', last: `Walk${run}` };
   let added = '';
   await walk.step(LIST, 'The couple adds one more guest', () => couple, async (check) => {
@@ -438,6 +440,59 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(couple.locator('[data-seat-bar]:visible').first()).toContainText('Table 1', LONG);
     check('a tap on it opens the seat plan at Table 1');
   }, [LIST]);
+  await walk.step(LIST, 'The couple moves them to another table from their card', () => couple, async (check) => {
+    await open(couple, `${event}/guests?q=${encodeURIComponent(late.last)}`);
+    const row = couple.locator(`[data-guest-row][data-guest-id="${added}"]:visible`).first();
+    await row.getByRole('button', { name: /^Open / }).or(row.getByRole('link', { name: /^Open / })).first().click();
+    // The card keeps the seat folded in its own row.
+    await couple.locator('.sn-inspector-sheet:visible').locator('[data-fold-head]').filter({ hasText: /^Seat/ }).filter({ visible: true }).first().click();
+    await couple.getByRole('button', { name: /^Table: / }).filter({ visible: true }).first().click();
+    await couple.getByRole('option', { name: /Table 2/ }).filter({ visible: true }).first().click();
+    await expect.poll(() => tableOf(added), LONG).toBe('Table 2');
+    check('saved: they sit at Table 2');
+    await open(coordinator, `${event}/guests?q=${encodeURIComponent(late.last)}`);
+    await expect(coordinator.locator(`[data-guest-row][data-guest-id="${added}"]:visible [data-row-table-tag]`).first()).toHaveText('Table 2', LONG);
+    check('the coordinator’s list says Table 2');
+  }, [LIST]);
+
+  // ── G2b · A YES BECOMES A NO, AND A YES AGAIN ────────────────────────────
+  const CHANGE = 'G2b · The guest changes their mind';
+  const answer = async (words: string) => {
+    await open(guest, `/${E.slug}/invite/reply`);
+    await guest.locator('label[data-rsvp-answer]:visible', { hasText: words }).first().click();
+    const terms = guest.locator('#rsvp_terms:visible').first();
+    if ((await terms.count()) && !(await terms.isChecked())) await terms.check();
+    await button(guest, /^(Send|Change|Update|Save) (my )?reply$/).click();
+    await guest.waitForURL((u) => u.searchParams.get('rsvp') === 'ok', LONG);
+  };
+  const reads = async (page: Page, reply: 'attending' | 'declined') => {
+    await open(page, `${event}/guests?q=${encodeURIComponent(E.guest.lastName)}`);
+    await expect(page.locator(`[data-guest-row][data-guest-id="${E.guest.id}"]:visible [data-reply="${reply}"]`).first()).toBeAttached(LONG);
+  };
+  let coming = Number.NaN;
+  await walk.step(CHANGE, 'The guest can no longer come', () => guest, async (check) => {
+    coming = await headcount();
+    expect(tableOf(E.guest.id), 'they had a chair').toBe('Table 1');
+    await answer('Regretfully declines');
+    check('their no is sent');
+    await expect.poll(() => tableOf(E.guest.id), LONG).toBe('no chair');
+    check('their chair is free');
+  }, [REPLY]);
+  await walk.step(CHANGE, 'The couple and the supplier see the no', () => couple, async (check) => {
+    await reads(couple, 'declined');
+    check('not coming, on the couple’s list');
+    expect(await headcount()).toBe(coming - 1);
+    check(`the supplier’s count went ${coming} → ${coming - 1}`);
+  }, [CHANGE, BOOK]);
+  await walk.step(CHANGE, 'They can come after all, and get their chair back', () => guest, async (check) => {
+    await answer('Joyfully accepts');
+    check('their yes is sent');
+    await expect.poll(() => tableOf(E.guest.id), LONG).toBe('Table 1');
+    check('the same table is theirs again');
+    await reads(couple, 'attending');
+    expect(await headcount()).toBe(coming);
+    check(`the couple reads Coming, and the supplier’s count is ${coming} again`);
+  }, [CHANGE]);
   const PAPER = 'G3 · Contract';
   const paper = `Whole event contract ${run}`;
   let contract = '';

@@ -1,5 +1,7 @@
 'use server';
 
+import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
+import { repeatFlag } from '@/lib/sent-once-words';
 import { PRICE_SEEN_FIELD, priceSeenOf } from '@/lib/ask-facts';
 import { feeBaseTotalPhp } from '@/lib/booking-fee-disclosure.server';
 import { readShopsMainLine } from '@/lib/shops-main-line';
@@ -1391,7 +1393,8 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
   }
 
   // RLS enforces: booked on the event, own profile, raised_by='vendor', proposer=auth.uid(), status='proposed'.
-  const { error } = await raiseShopChangeOrder(supabase, {
+  const { error, repeat } = await raiseShopChangeOrder(supabase, {
+    sent: formData,
     eventId,
     eventVendorId,
     shop: { id: profile.vendor_profile_id, name: profile.business_name },
@@ -1406,7 +1409,7 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {
       shellOn: isRelationshipWorkspaceEnabled(),
-      query: { change_order: error ? floorFlagOf(error.message) ?? 'error' : 'sent' },
+      query: { change_order: error ? floorFlagOf(error.message) ?? 'error' : repeat && repeat.state !== 'same' ? repeatFlag(repeat) : 'sent' },
     }),
   );
 }
@@ -2257,7 +2260,7 @@ export async function vendorAskForPayment(formData: FormData): Promise<void> {
 /** What a payment ask came to — every refusal NAMED. */
 export type PaymentAskOutcome =
   | { ok: true }
-  | { ok: false; code: 'event' | 'amount' | 'pastdate' | 'signin' | 'shop' | 'notbooked' | 'nottracked' | 'unverified' | 'unknown' | 'error' };
+  | { ok: false; code: 'event' | 'amount' | 'pastdate' | 'signin' | 'shop' | 'notbooked' | 'nottracked' | 'unverified' | 'unknown' | 'error' | `again_${string}` };
 
 /**
  * The ask itself, with no redirect. NOT exported (each export is a Vercel route): `vendorAskForPayment` above is this
@@ -2297,7 +2300,9 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
   // RLS is the fence: confirmed booking ∩ own profile ∩ status='open' ∩
   // asked_by_user_id = auth.uid(). A shop that is merely in conversation is
   // refused HERE, not by a TypeScript check somebody could route around.
+  const askId = sentRowId({ kind: 'payment_ask', userId: user.id, place: eventVendorId, form: formData });
   const { error } = await supabase.from('vendor_payment_asks').insert({
+    ...(askId ? { ask_id: askId } : {}),
     event_vendor_id: eventVendorId,
     event_id: eventId,
     vendor_profile_id: profile.vendor_profile_id,
@@ -2307,6 +2312,13 @@ async function askForPaymentCore(formData: FormData): Promise<PaymentAskOutcome>
     status: 'open',
     asked_by_user_id: user.id,
   });
+  // 🧾 The same sheet a second time (`lib/sent-once.ts`): nothing was written, so nobody is told again.
+  if (askId && isTheSameRow(error, 'vendor_payment_asks')) {
+    const { data: first } = await supabase.from('vendor_payment_asks').select('event_vendor_id, amount_php, due_date, note').eq('ask_id', askId).maybeSingle();
+    const repeat = repeatOf(first, (r) => r.event_vendor_id === eventVendorId, { amount_php: amount, due_date: dueDate }, { note }, (r) => ({ amountPhp: Number(r.amount_php), day: r.due_date }));
+    revalidatePath(`/vendor-dashboard/clients/${eventId}`);
+    return repeat.state === 'same' ? { ok: true } : { ok: false, code: repeatFlag(repeat) };
+  }
 
   if (!error) {
     try {

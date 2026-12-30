@@ -8,6 +8,8 @@
  * payment is the auto "Final balance", paid rows never change. Send posts the SHIPPED ask (`vendorAskForPayment` with `inline=1`, the
  * same row and couple notice the client page's "Ask for a payment" writes), without leaving the chat.
  */
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { sentHeard } from '@/lib/sent-once-words';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
 import { TypedRow } from '@/app/_components/form-row';
@@ -156,12 +158,15 @@ function PaymentSteps({
       action={async (fd) => {
         setSending(true);
         setProblem(null);
+        const sheet = document.getElementById(formId);
         const r = await heard(askForPaymentFromChat(fd));
+        sentHeard(sheet, r.ok ? null : r.message);
         setSending(false);
         if (r.ok) onSent?.();
         else setProblem(r.message);
       }}
     >
+      <SentOnceField />
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="amount_php" value={amountPhp > 0 ? String(amountPhp) : ''} />
       <input type="hidden" name="due_date" value={by ?? ''} />

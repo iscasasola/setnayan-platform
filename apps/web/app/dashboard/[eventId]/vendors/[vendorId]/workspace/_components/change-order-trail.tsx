@@ -17,6 +17,8 @@
 // the SECURITY DEFINER RPCs (single-winner + idempotent).
 // ==========================================================================
 
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { sentHeard } from '@/lib/sent-once-words';
 import { manilaDay } from '@/lib/manila-clock';
 import { useEffect, useState, useTransition } from 'react';
 import { ASK_FOR_A_CHANGE } from './ask-for-a-change';
@@ -128,7 +130,8 @@ export function ChangeOrderTrail({
     e.preventDefault();
     if (tooLow) return; // said under the amount
     setErrorMsg(null);
-    const form = new FormData(e.currentTarget);
+    const sheet = e.currentTarget;
+    const form = new FormData(sheet);
     form.set('event_id', eventId);
     form.set('vendor_id', vendorId);
     form.set('change_kind', kind);
@@ -141,6 +144,7 @@ export function ChangeOrderTrail({
           hint: 'Saving',
         })
         .catch(() => ({ status: 'error' as const, message: 'We couldn’t confirm the change was sent. Check the list here before proposing it again.' }));
+      sentHeard(sheet, result.status === 'ok' ? null : (result.message ?? ''));
       if (result.status === 'ok') {
         setOpen(false);
         setAmount('');
@@ -280,6 +284,7 @@ export function ChangeOrderTrail({
         }
       >
         <form id="co_form" onSubmit={handleRaise} className="space-y-3 px-4 pb-4 pt-3">
+          <SentOnceField />
           <h2 id="co_sheet_title" className="pr-12 text-[17px] font-semibold text-ink">
             Propose a change
           </h2>

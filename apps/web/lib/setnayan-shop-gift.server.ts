@@ -20,6 +20,9 @@ import {
   type ShopGiftView,
 } from '@/lib/setnayan-shop-gift';
 import { routes } from '@/lib/routes';
+import { TIER_LABEL } from '@/lib/vendor-tier-caps';
+import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
+import { repeatWords, savedAlreadyAs } from '@/lib/sent-once-words';
 
 /**
  * 🎁 SETNAYAN GIFTS TO A SHOP — the I/O half of `lib/setnayan-shop-gift.ts` (owner 14 Nov 2026).
@@ -77,10 +80,10 @@ export function stockLineOf(row: Pick<GiftRow, 'stock_kind' | 'stock_units' | 's
 }
 
 export type SendShopGiftInput =
-  | { vendorProfileId: string; adminUserId: string; type: 'stock'; packCode: string; units: number; note: string | null }
-  | { vendorProfileId: string; adminUserId: string; type: 'plan'; tier: string; note: string | null };
+  | { vendorProfileId: string; adminUserId: string; type: 'stock'; packCode: string; units: number; note: string | null; sent?: FormData }
+  | { vendorProfileId: string; adminUserId: string; type: 'plan'; tier: string; note: string | null; sent?: FormData };
 
-export type SendShopGiftResult = { ok: true; giftId: string } | { ok: false; error: string };
+export type SendShopGiftResult = { ok: true; giftId: string; again?: true } | { ok: false; error: string };
 
 /** The admin's send. Stock is named by a LIVE catalogue pack code; its kind and credits are read, never typed. */
 export async function sendSetnayanShopGift(admin: SupabaseClient, input: SendShopGiftInput): Promise<SendShopGiftResult> {
@@ -104,11 +107,24 @@ export async function sendSetnayanShopGift(admin: SupabaseClient, input: SendSho
     if (!(SHOP_GIFT_PLAN_TIERS as readonly string[]).includes(input.tier)) return { ok: false, error: 'Pick a plan to send.' };
     row = { gift_type: 'plan', plan_tier: input.tier };
   }
+  const giftId = sentRowId({ kind: 'shop_gift', userId: input.adminUserId, place: input.vendorProfileId, form: input.sent });
   const { data, error } = await admin
     .from('setnayan_shop_gifts')
-    .insert({ ...row, vendor_profile_id: input.vendorProfileId, sent_by: input.adminUserId, note })
+    .insert({ ...(giftId ? { gift_id: giftId } : {}), ...row, vendor_profile_id: input.vendorProfileId, sent_by: input.adminUserId, note })
     .select('gift_id')
     .single();
+  // 🧾 The same form a second time (`lib/sent-once.ts`): one gift, and the log keeps one line.
+  if (giftId && isTheSameRow(error, 'setnayan_shop_gifts')) {
+    const { data: first } = await admin
+      .from('setnayan_shop_gifts')
+      .select('vendor_profile_id, gift_type, plan_tier, stock_kind, stock_units, stock_credits_each, note')
+      .eq('gift_id', giftId)
+      .maybeSingle();
+    const repeat = repeatOf(first, (r) => r.vendor_profile_id === input.vendorProfileId, row, { note }, () => ({ amountPhp: 0 }));
+    if (repeat.state === 'same') return { ok: true, giftId, again: true };
+    if (repeat.state !== 'other') return { ok: false, error: repeatWords(repeat)! };
+    return { ok: false, error: savedAlreadyAs(first!.gift_type === 'plan' ? `28 days of ${TIER_LABEL[first!.plan_tier as keyof typeof TIER_LABEL] ?? first!.plan_tier}` : stockLineOf(first!, null)) };
+  }
   if (error || !data) {
     console.error('[sendSetnayanShopGift] insert refused', error?.message);
     return { ok: false, error: error?.message ?? 'Nothing was sent.' };

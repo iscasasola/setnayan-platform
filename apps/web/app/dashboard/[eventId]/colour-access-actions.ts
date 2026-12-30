@@ -39,6 +39,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { callerClientRefusal } from '@/lib/caller-client-refusal.server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
@@ -168,6 +169,8 @@ export async function applyColourChange(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
+  const onlyLooks = await callerClientRefusal(supabase, eventId);
+  if (onlyLooks) return { status: 'error', message: onlyLooks };
 
   const { data, error } = await supabase.rpc('apply_colour_change', {
     p_event_id: eventId,

@@ -30,7 +30,8 @@ const ask = (eventId: string): WhatsNewCard => ({
 });
 const paid = (eventId: string) =>
   ({ kind: 'later_payment', id: `pay-${eventId}`, eventId, eventVendorId: `ev-${eventId}`, coupleName: 'Sample Event', amountPhp: 15000 }) as unknown as WhatsNewCard;
-const rows = (cards: WhatsNewCard[], given: string[]) => givenTodayRows({ cards, given: new Set(given), now: NOW });
+const rows = (cards: WhatsNewCard[], given: string[], noCallTime: Parameters<typeof givenTodayRows>[0]['noCallTime'] = []) =>
+  givenTodayRows({ cards, given: new Set(given), noCallTime, dayWords: (d) => d, now: NOW });
 
 test('only the clients given to them are on the list', () => {
   assert.deepEqual(rows([ask('mine'), ask('theirs'), paid('theirs')], ['mine']).map((r) => r.key), ['ask-mine']);
@@ -43,11 +44,12 @@ test('the booking ask says how long is left, and opens the client', () => {
   assert.deepEqual([row!.target.to, 'eventId' in row!.target && row!.target.eventId], ['card', 'mine']);
 });
 
-test('a payment to confirm is a row; a review and a dispute are not', () => {
+test('a payment to confirm and a call time not set are rows; a review and a dispute are not', () => {
   const review = { kind: 'review', id: 'r', eventId: 'mine', reviewId: 'r', coupleName: 'x', rating: 5 } as unknown as WhatsNewCard;
   const dispute = { kind: 'dispute', id: 'd', eventId: 'mine', eventName: 'x' } as unknown as WhatsNewCard;
-  const out = rows([paid('mine'), review, dispute], ['mine']);
-  assert.deepEqual(out.map((r) => [r.label, r.waits]), [['Confirm a payment', true]]);
+  const out = rows([paid('mine'), review, dispute], ['mine'], [{ eventId: 'mine', eventName: 'Sample Event', date: '2028-04-15' }]);
+  assert.deepEqual(out.map((r) => r.label), ['Confirm a payment', 'Set your call time']);
+  assert.deepEqual(out.map((r) => r.waits), [true, false]);
 });
 
 test('a time the couple proposed for a meeting is a row, until that time has gone by', () => {
@@ -62,15 +64,15 @@ test('a time the couple proposed for a meeting is a row, until that time has gon
 
 test('a client whose day is today comes first, and opens the Hub', () => {
   const b = { eventId: 'mine', eventName: 'Sample Event', date: '2028-03-01' };
-  const out = givenTodayRows({ cards: [paid('mine')], given: new Set(['mine']), onTheDay: [b], now: NOW });
-  assert.deepEqual(out.map((r) => r.label), ['Sample Event is today', 'Confirm a payment']);
+  const out = givenTodayRows({ cards: [paid('mine')], given: new Set(['mine']), onTheDay: [b], noCallTime: [b], dayWords: (d) => d, now: NOW });
+  assert.deepEqual(out.map((r) => r.label), ['Sample Event is today', 'Confirm a payment', 'Set your call time']);
   assert.equal(out[0]!.target.to === 'given' && out[0]!.target.href, eventHubViewHref('mine', 'day'));
 });
 
 test('the reader cuts to the database’s own list of their clients, and says when a read fell short', () => {
   const src = read('lib/given-clients-today.server.ts');
   assert.match(src, /rpc\('my_given_clients'\)/);
-  assert.match(src, /complete: holdersRead && !desk\.deskIncomplete && room\.complete/);
+  assert.match(src, /complete: holdersRead && !desk\.deskIncomplete && room\.complete && !times\.includes\(null\)/);
   const page = read('app/vendor-dashboard/page.tsx');
   assert.match(page, /vendorRole === 'agent' && profile\s*\?\s*await readGivenClientsToday/, 'a Helper, Marketing or Event Crew seat has no such list');
   const list = read('app/vendor-dashboard/_components/given-clients-today.tsx');

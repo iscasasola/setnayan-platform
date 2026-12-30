@@ -33,6 +33,9 @@ export function givenTodayRows(input: {
   given: ReadonlySet<string>;
   /** Booked, theirs, and today: the day itself comes first. */
   onTheDay?: readonly GivenBooking[];
+  /** Booked, theirs, still ahead, with no call time kept anywhere. */
+  noCallTime: readonly GivenBooking[];
+  dayWords: (isoDay: string) => string | null;
   now: number;
 }): GivenTodayRow[] {
   const desk = input.cards
@@ -44,6 +47,16 @@ export function givenTodayRows(input: {
       const fuse = c.kind === 'lock_request' ? lockRequestFuseLabel(c.expiresAt, new Date(input.now)) : null;
       return { key: need.key, label: need.label, line: [need.line, fuse].filter(Boolean).join(' · '), icon: need.icon, waits: true, target: need.target };
     });
+  const times = input.noCallTime.map(
+    (b): GivenTodayRow => ({
+      key: `call-time-${b.eventId}`,
+      label: 'Set your call time',
+      line: [b.eventName, input.dayWords(b.date)].filter(Boolean).join(' · '),
+      icon: 'clock',
+      waits: false,
+      target: { to: 'card', eventId: b.eventId, tab: 'schedule' },
+    }),
+  );
   const days = (input.onTheDay ?? []).map(
     (b): GivenTodayRow => ({
       key: `day-${b.eventId}`,
@@ -54,5 +67,5 @@ export function givenTodayRows(input: {
       target: { to: 'given', href: eventHubViewHref(b.eventId, 'day') },
     }),
   );
-  return [...days, ...desk];
+  return [...days, ...desk, ...times];
 }

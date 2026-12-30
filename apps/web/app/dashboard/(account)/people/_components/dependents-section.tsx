@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import Link from 'next/link';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { headers } from 'next/headers';
@@ -223,7 +224,7 @@ export async function DependentsSection() {
                       <Badge tone={claimedByMe ? 'ok' : 'quiet'}>
                         {claimedByMe
                           ? 'Your own profile'
-                          : `Their own account since ${fmt(d.handed_over_at!.slice(0, 10))}`}
+                          : `Their own account since ${fmt(manilaDayKey(d.handed_over_at))}`}
                       </Badge>
                       {claimedByMe ? (
                         // The claimant owns the record now — RA 10173 erasure
@@ -269,7 +270,7 @@ export async function DependentsSection() {
                           label={isPersonRow ? 'Copy hand-over link' : 'Copy transfer link'}
                         />
                         <span className="text-xs text-[color:var(--sn-ink-500)]">
-                          expires {fmt(d.claim_token_expires_at!.slice(0, 10))}
+                          expires {fmt(manilaDayKey(d.claim_token_expires_at))}
                         </span>
                         <StayForm door="accPeople.revokeHandoverLink" action={revokeHandoverLink}>
                           <input type="hidden" name="dependent_id" value={d.dependent_id} />

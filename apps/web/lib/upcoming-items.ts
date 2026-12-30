@@ -67,6 +67,7 @@ import { fetchPlanGroupScope, planGroupsForEventType } from './plan-groups-by-ev
 import { venueNowMs, DEFAULT_EVENT_TZ, onlyTimedBlocks } from '@/lib/schedule';
 import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { plannedInstant } from '@/lib/run-of-show';
+import { manilaDayKey } from '@/lib/manila-clock';
 
 // ----------------------------------------------------------------------------
 // Public types
@@ -370,9 +371,7 @@ async function fetchVendorPaymentItems(
   // Schema reference: 20260513110000_iteration_0007_budget.sql
   //   event_vendor_line_items(line_item_id, vendor_id, label, amount_php,
   //                            due_date, sort_order, created_at)
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const todayIso = today.toISOString().slice(0, 10); // YYYY-MM-DD for DATE comparison
+  const todayIso = manilaDayKey(now); // YYYY-MM-DD for DATE comparison; the server's own day is yesterday until 8 AM Manila
 
   const { data: dated, error: lineItemsErr } = await supabase
     .from('event_vendor_line_items')

@@ -93,6 +93,17 @@ test('the owner, the Shop Managers and the holder are told once each, only the o
     assert.ok(sent.every((n) => n.inAppOnly === true && n.type === 'dispute_resolved'));
     assert.equal(sent[0]!.title, 'Bea & Sam: the reported problem is settled');
     assert.equal(sent[0]!.body, 'Setnayan’s answer: Dismissed. Nothing was cancelled.');
+    // About the delivery: the same people, nobody by email, and the same people once more when the hosts say it is sorted.
+    const { tellShopItIsSorted } = need('./shop-notice.server') as typeof import('./shop-notice.server');
+    for (const [tell, type] of [
+      [() => tellShopOfReport({ vendorProfileId: 'shop1', eventId: 'e1', about: 'They say you didn’t come', except: 'host', theyReadIt: true }), 'dispute_filed'],
+      [() => tellShopItIsSorted({ vendorProfileId: 'shop1', eventId: 'e1', except: 'host' }), 'completion_accepted'],
+    ] as const) {
+      sent.length = 0;
+      await tell();
+      assert.deepEqual(sent.map((n) => n.userId).sort(), ['both', 'holder', 'manager', 'owner']);
+      assert.ok(sent.every((n) => n.inAppOnly === true && n.type === type));
+    }
   } finally {
     Mod._load = load;
   }

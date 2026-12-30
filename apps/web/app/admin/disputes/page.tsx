@@ -75,6 +75,8 @@ type DisputeRow = {
   vendor_profile_id: string;
   payout_id: string | null;
   order_id: string | null;
+  /** The booking it is about, and its event. Null on a report from before bookings were named. */
+  event_id: string | null;
   opened_by_user_id: string | null;
   category:
     | 'no_show'
@@ -191,7 +193,7 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
   let listQuery = admin
     .from('vendor_disputes')
     .select(
-      'dispute_id,public_id,vendor_profile_id,payout_id,order_id,opened_by_user_id,category,description,status,resolved_at,resolution_notes,counts_toward_demotion,vendor_contest,vendor_contested_at,created_at',
+      'dispute_id,public_id,vendor_profile_id,payout_id,order_id,event_id,opened_by_user_id,category,description,status,resolved_at,resolution_notes,counts_toward_demotion,vendor_contest,vendor_contested_at,created_at',
     )
     .order('created_at', { ascending: false })
     .limit(LIST_LIMIT);
@@ -214,11 +216,13 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
     new Set(rows.map((r) => r.opened_by_user_id).filter((v): v is string => Boolean(v))),
   );
 
+  const eventIds = Array.from(new Set(rows.map((r) => r.event_id).filter((v): v is string => Boolean(v))));
+
   // The vendor-name + opener-user FK lookups both derive from `rows` but not
   // from each other — one parallel batch instead of two serial round-trips
   // (owner perf pass 2026-06-03). An empty id list resolves to {data:[]} with
   // no query (same pattern as vendor-dashboard/bookings).
-  const [{ data: vendorData, error: vendorErr }, { data: openerData, error: openerErr }] = await Promise.all([
+  const [{ data: vendorData, error: vendorErr }, { data: openerData, error: openerErr }, { data: eventData, error: eventErr }] = await Promise.all([
     vendorIds.length > 0
       ? admin
           .from('vendor_profiles')
@@ -231,7 +235,12 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
           .select('user_id, display_name, email')
           .in('user_id', openerIds)
       : Promise.resolve({ data: [], error: null }),
+    eventIds.length > 0
+      ? admin.from('events').select('event_id, display_name').in('event_id', eventIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  if (eventErr) logQueryError('AdminDisputesPage (events)', eventErr);
+  const eventMap = new Map((eventData ?? []).map((e) => [e.event_id as string, ((e.display_name as string | null) ?? '').trim() || 'An event without a name']));
   // A8·E-4: a refused name / opener read is said on the row — never "Unnamed supplier" with a "Free" chip.
   if (vendorErr) logQueryError('AdminDisputesPage (suppliers)', vendorErr);
   if (openerErr) logQueryError('AdminDisputesPage (openers)', openerErr);
@@ -411,6 +420,7 @@ export default async function AdminDisputesPage({ searchParams }: Props) {
           vendorMap={vendorMap}
           vendorTierMap={vendorTierMap}
           openerMap={openerMap}
+          eventMap={eventMap}
           policyAcksByVendor={policyAcksByVendor}
           handoversByVendor={handoversByVendor}
           quoteVersionsByVendor={quoteVersionsByVendor}
@@ -530,6 +540,7 @@ function DisputesTable({
   vendorMap,
   vendorTierMap,
   openerMap,
+  eventMap,
   policyAcksByVendor,
   handoversByVendor,
   quoteVersionsByVendor,
@@ -541,6 +552,7 @@ function DisputesTable({
   vendorMap: Map<string, string>;
   vendorTierMap: Map<string, VendorTier>;
   openerMap: Map<string, { name: string; email: string | null }>;
+  eventMap: Map<string, string>;
   policyAcksByVendor: Map<string, PolicyAcknowledgement[]> | null;
   handoversByVendor: Map<string, HandoverEvidenceRow[]> | null;
   /** null = the read was refused — each row says so rather than showing nothing. */
@@ -563,7 +575,7 @@ function DisputesTable({
         Icon: Gavel,
         title: 'No disputes here',
         blurb:
-          'A row appears here when a couple says a supplier did not deliver a booking with a Setnayan order, or when the team upholds that. What a couple sends with “Report a problem” goes to Force majeure. The filters above decide which ones you are looking at.',
+          'A row appears here when a couple says a supplier did not deliver, or when the team upholds that. What a couple sends with “Report a problem” goes to Force majeure. The filters above decide which ones you are looking at.',
       }}
       columns={[
         {
@@ -587,6 +599,7 @@ function DisputesTable({
               <span className="block">
                 {vendorMap.get(r.vendor_profile_id) ?? (suppliersUnread ? 'Couldn’t read the supplier' : 'Unnamed supplier')}
               </span>
+              {r.event_id ? <span className="block text-sn-sm font-normal text-ink/70">{eventMap.get(r.event_id) ?? 'Couldn’t read the event'}</span> : null}
               {suppliersUnread ? null : <TierChip tier={vendorTierMap.get(r.vendor_profile_id) ?? 'free'} />}
             </span>
           ),
@@ -624,7 +637,14 @@ function DisputesTable({
             const handovers = handoversByVendor?.get(r.vendor_profile_id) ?? [];
             return (
               <div className="text-ink/80">
-                <p title={r.description}>{truncate(r.description, 80)}</p>
+                {r.description.length > 80 ? (
+                  <details>
+                    <summary className="cursor-pointer">{truncate(r.description, 80)}</summary>
+                    <p className="mt-1 whitespace-pre-wrap">{r.description}</p>
+                  </details>
+                ) : (
+                  <p>{r.description}</p>
+                )}
                 {r.vendor_contest ? (
                   <details className="mt-2">
                     <summary className="inline-flex cursor-pointer select-none items-center gap-1 text-[12px] font-medium text-mulberry">

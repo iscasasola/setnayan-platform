@@ -274,7 +274,9 @@ import { isRelationshipWorkspaceEnabled } from '@/lib/relationship-workspace-fla
 import { completionDay, reviewState, type CompletionEvent, type ReviewState } from '@/lib/completion-handshake';
 import { markableFrom } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
-import { coupleConfirmReceived, coupleReportNonDelivery } from '../review/actions';
+import { coupleConfirmReceived } from '../review/actions';
+import { ReportedProblem } from '../review/_components/reported-problem';
+import { SomethingMissing } from '../review/_components/something-missing';
 import { DEPOSIT_DISPUTE_COLUMNS } from '@/lib/payment-refusal';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
 import { HOSTS_ONLY } from '@/lib/money-mask';
@@ -3107,16 +3109,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
               Yes, I got everything
             </SubmitButton>
           </StayForm>
-          <StayForm door="vendorReview.coupleReportNonDelivery" action={coupleReportNonDelivery}>
-            <input type="hidden" name="event_id" value={eventId} />
-            <input type="hidden" name="vendor_id" value={ev.vendor_id} />
-            <SubmitButton
-              pendingLabel="Reporting…"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ink/15 bg-cream px-4 py-2 text-sm font-medium text-ink/70 transition-colors hover:border-ink/30 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
-            >
-              Something&rsquo;s missing
-            </SubmitButton>
-          </StayForm>
+          <SomethingMissing eventId={eventId} vendorId={ev.vendor_id} vendorName={displayName} />
         </div>
         <p className="mt-3 text-[11px] text-ink/55">
           If you don&rsquo;t respond, this auto-confirms after 7 days so your review can still
@@ -3153,10 +3146,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           <Info aria-hidden className="h-4 w-4 text-warn-700" strokeWidth={1.75} />
           You reported a problem
         </h2>
-        <p className="mt-1.5 text-xs text-ink/70">
-          We&rsquo;ve noted that something was missing from {displayName}. Your review is on hold
-          while this is sorted out — once it&rsquo;s resolved, you can leave a review.
-        </p>
+        <ReportedProblem eventId={eventId} vendorId={ev.vendor_id} vendorName={displayName} />
       </section>
     ) : coupleHandshake === 'reviewable' &&
       ev.status !== 'delivered' &&

@@ -1,4 +1,6 @@
 import { reportAbout } from '@/lib/force-majeure';
+import { routes } from '@/lib/routes';
+import { reportSaid } from '@/lib/booking-report';
 import type { NewDayHolds } from '@/lib/new-day-holds';
 import 'server-only';
 
@@ -56,6 +58,7 @@ import {
   readDateChangeAsks,
   readChangeOrderAsks,
   readOpenReports,
+  readOpenDeliveryReports,
   readDeletionRequests,
   readLaterPaymentsAwaiting,
   readDepositsAwaitingAcknowledgement,
@@ -275,6 +278,8 @@ export type WhatsNewCard =
       about: string | null;
       createdAt: string;
       threadHref: string | null;
+      /** A report about the delivery: this shop may read what they wrote, on the client's page. */
+      wordsHref?: string;
     }
   | {
       kind: 'dispute';
@@ -584,11 +589,12 @@ export async function fetchVendorOverviewData(
     readLaterPaymentsAwaiting(admin, vendorProfileId, ownLogin),
     readChangeOrderAsks(admin, vendorProfileId),
     readOpenReports(admin, vendorProfileId),
+    readOpenDeliveryReports(admin, vendorProfileId),
   ]);
 
   const [
     [threadsRead, reviews, contracts, roomRead, disputes, meetingsRead, quotesRead],
-    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks, reports],
+    [lockRead, lockAgreementRead, deletionRead, declinedRead, completionAwaiting, dateChangeRead, laterPayments, changeAsks, reports, deliveryReports],
   ] = await Promise.all([ownReads, adminReads]);
 
   const threads = threadsRead.threads;
@@ -714,7 +720,8 @@ export async function fetchVendorOverviewData(
     !dateChangeRead.complete ||
     !laterPayments.complete ||
     !changeAsks.complete ||
-    !reports.complete;
+    !reports.complete ||
+    !deliveryReports.complete;
 
   /*
     THE ASK SPLITS BY ITS OWN MATERIALIZED DEADLINE. `fetchLockAgreementRequests`
@@ -746,6 +753,7 @@ export async function fetchVendorOverviewData(
       ...laterPayments.rows.map((r) => r.event_id),
       ...changeAsks.rows.map((r) => r.event_id),
       ...reports.rows.map((r) => r.event_id),
+      ...deliveryReports.rows.map((r) => r.event_id),
       // The four kinds added with the desk. Their event ids all come from rows
       // the vendor's OWN session returned; the meta read is admin-scoped
       // enrichment of ids already proved, never a way to reach a new event.
@@ -1058,6 +1066,20 @@ export async function fetchVendorOverviewData(
       about: reportAbout(r.flag_type),
       createdAt: r.created_at,
       threadHref: thread ? supplierChatHref(r.event_id, thread.thread_id) : null,
+    });
+  }
+
+  for (const r of deliveryReports.rows) {
+    const thread = acceptedThreads.find((t) => t.event_id === r.event_id);
+    whatsNew.push({
+      kind: 'report',
+      id: `rpt-${r.dispute_id}`,
+      eventId: r.event_id,
+      eventName: eventMeta.get(r.event_id)?.displayName ?? 'A client',
+      about: reportSaid(r.category),
+      createdAt: r.created_at,
+      threadHref: thread ? supplierChatHref(r.event_id, thread.thread_id) : null,
+      wordsHref: routes.vendorDashboard.clients.detail(r.event_id),
     });
   }
 

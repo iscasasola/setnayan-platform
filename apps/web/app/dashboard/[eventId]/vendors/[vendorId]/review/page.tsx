@@ -27,7 +27,10 @@ import {
   SELF_REVIEW_SIGNALS,
   type SelfReviewSignal,
 } from '@/lib/self-review-gate';
-import { submitCoupleReview, submitReviewAppeal, coupleConfirmReceived, coupleReportNonDelivery } from './actions';
+import { submitCoupleReview, submitReviewAppeal, coupleConfirmReceived } from './actions';
+import { reportNews } from '@/lib/booking-report';
+import { ReportedProblem } from './_components/reported-problem';
+import { SomethingMissing } from './_components/something-missing';
 import { completionDay, reviewState } from '@/lib/completion-handshake';
 import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
 import { withSupplierPart } from '@/lib/supplier-took-part';
@@ -71,7 +74,7 @@ const STAR_AXES: ReadonlyArray<ReviewAxis> = [
 
 type Props = {
   params: Promise<{ eventId: string; vendorId: string }>;
-  searchParams: Promise<{ blocked?: string; appeal_filed?: string; recommend?: string; refused?: string; sent?: string }>;
+  searchParams: Promise<{ blocked?: string; appeal_filed?: string; recommend?: string; refused?: string; sent?: string; report?: string; confirm?: string }>;
 };
 
 type EventVendorLookup = {
@@ -144,12 +147,12 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
 
   if (!credit && handshake === 'awaiting_confirm') {
     return (
-      <ConfirmReceiptState eventId={eventId} vendorId={vendorId} vendorName={eventVendor.vendor_name} />
+      <ConfirmReceiptState eventId={eventId} vendorId={vendorId} vendorName={eventVendor.vendor_name} news={reportNews(search)} />
     );
   }
   if (!credit && handshake === 'disputed') {
     return (
-      <DisputedState eventId={eventId} vendorName={eventVendor.vendor_name} />
+      <DisputedState eventId={eventId} vendorId={vendorId} vendorName={eventVendor.vendor_name} news={reportNews(search)} />
     );
   }
   if (!credit && handshake === 'awaiting_vendor') {
@@ -448,6 +451,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           How was {vendorProfile.business_name || eventVendor.vendor_name}?
         </h1>
+        <PressNews text={reportNews(search)} />
         <p className="max-w-prose text-base text-ink/65">
           Reviews are public on the Setnayan marketplace and on the supplier&rsquo;s landing
           page. They&rsquo;re permanent per the Vendor Agreement &sect;&nbsp;3.10 — the
@@ -594,10 +598,13 @@ function ConfirmReceiptState({
   eventId,
   vendorId,
   vendorName,
+  news,
 }: {
   eventId: string;
   vendorId: string;
   vendorName: string;
+  /** What the last press did, when it did not simply save (`reportNews`). */
+  news: string | null;
 }) {
   return (
     <section className="space-y-4">
@@ -611,6 +618,7 @@ function ConfirmReceiptState({
       <h1 className="text-2xl font-semibold tracking-tight">
         Did you get everything from {vendorName}?
       </h1>
+      <PressNews text={news} />
       <p className="max-w-prose text-base text-ink/65">
         <span className="font-medium text-ink">{vendorName}</span> marked their service
         complete. Confirm you received everything to unlock your review and photos — or, if
@@ -624,13 +632,7 @@ function ConfirmReceiptState({
             Yes, I got everything
           </SubmitButton>
         </StayForm>
-        <StayForm door="vendorReview.coupleReportNonDelivery" action={coupleReportNonDelivery}>
-          <input type="hidden" name="event_id" value={eventId} />
-          <input type="hidden" name="vendor_id" value={vendorId} />
-          <SubmitButton className="button-secondary" pendingLabel="Reporting…">
-            Something&rsquo;s missing
-          </SubmitButton>
-        </StayForm>
+        <SomethingMissing eventId={eventId} vendorId={vendorId} vendorName={vendorName} />
       </div>
       <p className="text-xs text-ink/50">
         If you don&rsquo;t respond, this auto-confirms after 7 days so your review can still go up.
@@ -639,7 +641,7 @@ function ConfirmReceiptState({
   );
 }
 
-function DisputedState({ eventId, vendorName }: { eventId: string; vendorName: string }) {
+function DisputedState({ eventId, vendorId, vendorName, news }: { eventId: string; vendorId: string; vendorName: string; news: string | null }) {
   return (
     <section className="space-y-4">
       <Link
@@ -650,13 +652,19 @@ function DisputedState({ eventId, vendorName }: { eventId: string; vendorName: s
         Back to suppliers
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight">You reported a problem</h1>
-      <p className="max-w-prose text-base text-ink/65">
-        We&rsquo;ve noted that something was missing from{' '}
-        <span className="font-medium text-ink">{vendorName}</span>. Your review is on hold while
-        this is sorted out — once it&rsquo;s resolved, you&rsquo;ll be able to leave a review.
-      </p>
+      <PressNews text={news} />
+      <ReportedProblem eventId={eventId} vendorId={vendorId} vendorName={vendorName} />
     </section>
   );
+}
+
+/** Read from the address, so a press from a phone without JavaScript, or from another page, is answered too. */
+function PressNews({ text }: { text: string | null }) {
+  return text ? (
+    <p role="alert" className="max-w-prose rounded-lg bg-warn-50 px-3 py-2 text-sn-sm text-warn-900">
+      {text}
+    </p>
+  ) : null;
 }
 
 function NoLinkedProfileState({

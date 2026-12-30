@@ -2,6 +2,7 @@ import 'server-only';
 import type { VendorReviewStayDoor } from '@/lib/stay-doors/vendorReview';
 import type { StayWords } from '@/lib/save-in-place';
 import { coupleConfirmReceived, coupleReportNonDelivery, recommendVendor } from '@/app/dashboard/[eventId]/vendors/[vendorId]/review/actions';
+import { reportNews } from '@/lib/booking-report';
 import { kind, type Door } from './_door';
 
 /**
@@ -14,7 +15,10 @@ const VENDOR_REVIEW_WORDS: StayWords = {
   refuse: (q) =>
     q.get('recommend') === 'blocked'
       ? 'We couldn’t save that yet — a recommendation needs the supplier’s service marked complete for this event.'
-      : null,
+      : q.get('confirm') === 'open'
+        ? null
+        : reportNews({ report: q.get('report'), confirm: q.get('confirm') }),
+  note: (q) => (q.get('confirm') === 'open' ? reportNews({ confirm: 'open' }) : null),
 };
 const vendorReview = kind(VENDOR_REVIEW_WORDS, null);
 

@@ -235,6 +235,38 @@ test('who reads a report is who read one before: who filed it and the shop, not 
   assert.deepEqual([await seen(w.couple), await seen(w.supplier), await seen(cohost), await seen(elsewhere), await seen(await newUser())], [1, 1, 0, 0, 0]);
 });
 
+test('a settled report can’t be opened again beside a newer open one of the same booking', async () => {
+  const w = await world();
+  const old = await report(w.shop, w.booking, { by: w.couple });
+  const set = async (status: string) => {
+    await setClaimRole('service_role');
+    try {
+      await db.query(`UPDATE public.vendor_disputes SET status = $2 WHERE dispute_id = $1`, [old.dispute_id, status]);
+    } finally {
+      await setClaimRole(null);
+    }
+  };
+  await set('withdrawn');
+  const newer = await report(w.shop, w.booking, { by: w.couple });
+  await assert.rejects(set('open'), /vendor_disputes_one_open_per_booking/);
+  assert.deepEqual([(await row(old.dispute_id)).status, (await row(newer.dispute_id)).status], ['withdrawn', 'open']);
+});
+
+test('an order a report names can be deleted by the server, and the report stays; a host can’t delete an order', async () => {
+  const w = await world();
+  const order = await newOrder(w);
+  const r = await report(w.shop, null, { order, by: w.couple });
+  const byHost = await attempt(w.couple, () => db.query(`DELETE FROM public.orders WHERE order_id = $1`, [order]));
+  assert.match(String(byHost), /permission denied for table orders/);
+  assert.equal((await row(r.dispute_id)).order_id, order);
+  // As the app's server deletes: before this migration the CHECK refused it, because the report would have named nothing.
+  await setClaimRole('service_role');
+  await db.query(`DELETE FROM public.orders WHERE order_id = $1`, [order]);
+  await setClaimRole(null);
+  const after = await row(r.dispute_id);
+  assert.deepEqual([after.order_id, after.status, after.description], [null, 'open', 'The album is missing.']);
+});
+
 test('run twice, it is the same', async () => {
   const w = await world();
   const r = await report(w.shop, w.booking, { by: w.couple });

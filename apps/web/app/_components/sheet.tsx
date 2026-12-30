@@ -1,11 +1,12 @@
 'use client';
 
-import { createContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, X } from 'lucide-react';
 import { useModalA11y } from '@/lib/use-modal-a11y';
 import { useBackCloses } from '@/lib/use-back-closes';
 import { usePortalHost } from '@/lib/use-portal-host';
+import { useKeyboardRide } from '@/lib/keyboard-ride';
 import { OverlayBackdrop } from './overlay-backdrop';
 import { useShellBoundary, type ShellBoundary } from './shell-boundary';
 import { closeWindow, growPlan, playGrowParts, riseOriginNow, sheetGrowFrames, watchRiseOrigins, type GrowParts, type GrowPlan } from '@/lib/rise-screen';
@@ -242,7 +243,7 @@ function playSheetSnap(panel: HTMLElement, fromTop: number): void {
  */
 const SHEET_AT: Record<
   ShellBoundary,
-  { root: string; panel: string; narrow: string; wide: string; full: string; page: string; half: string; max: string; handle: string }
+  { root: string; panel: string; narrow: string; wide: string; full: string; page: string; half: string; max: string; typing: string; handle: string }
 > = {
   lg: {
     root: 'fixed inset-0 z-50 flex h-[100dvh] items-end justify-center lg:items-stretch lg:justify-end focus:outline-none',
@@ -253,6 +254,7 @@ const SHEET_AT: Record<
     full: 'max-lg:h-[100dvh] max-lg:max-h-[100dvh] max-lg:rounded-t-none',
     half: 'max-lg:max-h-[52dvh]',
     max: 'max-lg:max-h-[calc(100dvh-48px)]',
+    typing: 'max-lg:mb-[var(--sheet-kb-b)] max-lg:max-h-[var(--sheet-kb-h)]',
     handle: 'lg:hidden',
     page:
       'relative flex max-h-[90dvh] w-full flex-col rounded-t-3xl bg-frame shadow-sn-sheet lg:mx-auto lg:my-6 lg:h-[calc(100dvh-3rem)] lg:max-h-none lg:w-[min(50rem,calc(100vw-3.5rem))] lg:rounded-3xl lg:shadow-[0_30px_80px_-40px_rgba(26,26,26,0.4)]', // no-card-ok: the modal sheet's own panel, the same surface as `panel` above, centred
@@ -269,6 +271,7 @@ const SHEET_AT: Record<
     full: 'max-tab:h-[100dvh] max-tab:max-h-[100dvh] max-tab:rounded-t-none',
     half: 'max-tab:max-h-[52dvh]',
     max: 'max-tab:max-h-[calc(100dvh-48px)]',
+    typing: 'max-tab:mb-[var(--sheet-kb-b)] max-tab:max-h-[var(--sheet-kb-h)]',
     handle: 'tab:hidden',
     /* 📄 A FORM THAT IS A PAGE (makers-match § 1, approved 2026-11-07 — the Add manually sheet draws a wide form
        column on a tablet and a computer, and "always maximize the screen", owner 2026-10-29): centred, as wide as
@@ -389,6 +392,11 @@ export function Sheet({
      already open is drawn in place for its first frame, and the hook must hold the element that stays, not that one. */
   useModalA11y({ open: open && host !== null, onClose: close, containerRef: dialogRef, back: false });
   const at = SHEET_AT[useShellBoundary()];
+  /* ⌨ TYPING IN A SHEET: a phone's keyboard covers the foot of the screen, and with it most of a half-height sheet. While
+     it is up the sheet stands on the keyboard and may fill what is still seen (less the 48 px of the max); closed, the
+     sheet is back at the height it had. Phone only — the drawer keeps its own. A `full` sheet is the screen: untouched. */
+  const kb = useKeyboardRide();
+  const typing = kb.open && !full;
   /* 📐 OPENS AT HALF, DRAG UP FOR MORE (Piece 3c · prototype legend row 138, approved 2026-11-12): on a phone every
      bottom sheet opens at about half the screen (≈7 rows) and scrolls inside itself; a drag up on its handle grows it
      to the max (100dvh − 48px), a drag down from the max returns to half, a drag down past the half closes it. A
@@ -485,7 +493,8 @@ export function Sheet({
       <div
         data-sheet-panel=""
         data-sheet-snap={full ? undefined : snap}
-        className={`${page ? at.page : `${at.panel} ${wide ? at.wide : at.narrow}`}${full ? ` ${at.full}` : ` ${snap === 'max' ? at.max : at.half}`}`}
+        className={`${page ? at.page : `${at.panel} ${wide ? at.wide : at.narrow}`}${full ? ` ${at.full}` : ` ${typing ? at.typing : snap === 'max' ? at.max : at.half}`}`}
+        style={typing ? ({ '--sheet-kb-b': `${Math.round(kb.bottom)}px`, '--sheet-kb-h': `${Math.round(kb.height) - 48}px` } as CSSProperties) : undefined}
       >
         {full ? null : (
           <button

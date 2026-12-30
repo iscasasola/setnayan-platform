@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
 import { createReview, isHostReviewer, parseReviewerDisplay, type ReviewAxis } from '@/lib/reviews';
 import {
@@ -539,7 +540,8 @@ export async function coupleConfirmReceived(formData: FormData) {
         const storyOpen = addsStillTaken(
           afterTheDayAdds({ eventDate: day?.event_date, eventDatePrecision: day?.event_date_precision, eventEndDate: day?.event_end_date, archived: day?.archived }),
         );
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: marketplaceVendorId,
           userId: vendorUserId,
           type: 'completion_accepted',
           title: `${coupleName} confirmed your service`,

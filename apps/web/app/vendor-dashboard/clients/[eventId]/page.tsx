@@ -1,4 +1,6 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { eventDateOptionWords } from '@/lib/event-chat-title';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { CopyButton } from '@/app/_components/copy-button';
 import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -866,6 +868,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const theirEventNode = theirEvent ? <TheirEventList eventId={eventId} rows={theirEvent.rows} /> : null;
 
   const admin = createAdminClient();
+  // 👥 Nobody gave a guest count (only the hosts' own names are on the list): said as not set, never as "2".
+  const noCountRead = eventsWithNoCountGiven(admin, [eventId]);
   const clientTimer = new ServerTimer('vendor-dashboard/customer-card');
 
   // One parallel round-trip for everything the card needs beyond the brief.
@@ -999,7 +1003,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .maybeSingle(),
       Promise.all([
-        admin.from('events').select(`supplier_requests_auto_agree, ${EVENT_DAYS_COLUMNS}`).eq('event_id', eventId).maybeSingle(),
+        admin.from('events').select(`supplier_requests_auto_agree, ${EVENT_DAYS_COLUMNS}, date_candidates, date_window_start, date_window_end, date_mode, date_months`).eq('event_id', eventId).maybeSingle(),
         admin
           .from('event_vendors')
           .select('vendor_id, category, status, vendor_name')
@@ -1859,10 +1863,22 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // 🔒 CHANGE LOCK (audit D7): their part is locked — the host's changes are refused until they unlock.
         lockedAt: (myMarksRes.data as { locked_at: string | null } | null)?.locked_at ?? null,
       };
-  const factsRow = (factsEvent.data ?? null) as { supplier_requests_auto_agree: boolean | null; event_date: string | null; event_date_precision?: string | null } | null;
+  const factsRow = (factsEvent.data ?? null) as { supplier_requests_auto_agree: boolean | null; event_date: string | null; event_date_precision?: string | null; date_candidates?: string[] | null; date_window_start?: string | null; date_window_end?: string | null; date_mode?: string | null; date_months?: string[] | null } | null;
   // 📅 The date as far as they said it: a year or a month is never shown as its first day.
   const saidDate = knownEventDate(brief.event.event_date ?? null, factsRow?.event_date_precision);
   const saidDay = saidDate?.length === 10 ? saidDate : null;
+  // 🗓 No date yet, but the days or months they are thinking of are known: the inquiry card says those, not "Not given".
+  const optionsSaid =
+    factsRow && !factsRow.event_date
+      ? eventDateOptionWords({
+          eventDate: null,
+          precision: null,
+          candidates: factsRow.date_candidates,
+          windowStart: factsRow.date_window_start ?? null,
+          windowEnd: factsRow.date_window_end ?? null,
+          months: factsRow.date_mode === 'months' ? (factsRow.date_months ?? null) : null,
+        })
+      : null;
   // 🚗 ONE CREW, TWO EVENTS (slice 5, owner 2026-11-04): their crews' moments here, against the same crews on their
   // other events that day. Only when this event's crews were read — an unread crew list is never "no clash".
   const timedHere = new Map(blocksWithAClock(everyBlock).map((b) => [b.block_id, b]));
@@ -2657,6 +2673,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const quoteNodeFlagOff = quoteTab(<ReservationLine acknowledgedAt={reservationAcknowledgedAt} />);
 
   /* 🗂 What every picked-client page is handed (`_pages/context.ts`) — facts this page already resolved, no new read. */
+  const noCount = (await noCountRead).has(eventId);
   const pickedCtx: PickedPageContext = {
     eventId,
     vendorProfileId: profile.vendor_profile_id,
@@ -2699,7 +2716,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           }),
           dateLine: fmtShortDate(saidDate) || null,
           placeLine:
-            [brief.event.venue_name || null, brief.pax ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
+            [brief.event.venue_name || null, brief.pax && !noCount ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
         }
       : null,
     threadSearch: supplierThreadNoticeSearch(search as Readonly<Record<string, string | string[] | undefined>>),
@@ -3219,12 +3236,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   });
   // 💬 The first inquiry, as a card (drawing screen 10): what the supplier may already see of the event. A fact the
   // brief holds back until they book is `undefined` (said as "After they book"), never "Not given".
-  const paxAsked = thread?.pax_current ?? thread?.pax_at_inquiry ?? null;
+  const paxAsked = noCount ? null : (thread?.pax_current ?? thread?.pax_at_inquiry ?? null);
   // A6-B10: a BOOKED client's first inquiry is history, not a turn — no "An inquiry · Your turn · Reply with an offer".
   const inquiryFacts = threadId && !isBooked
     ? {
-        date: saidDate,
-        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
+        date: saidDate ?? optionsSaid,
+        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : !noCount && brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
         venue: brief.event.venue_name || regionLabel(brief.event.region),
         budget: brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
         hasQuote: proposalRowsError ? null : Boolean(sentQuote),

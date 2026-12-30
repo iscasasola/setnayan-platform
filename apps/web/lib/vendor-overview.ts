@@ -2,6 +2,7 @@ import type { NewDayHolds } from '@/lib/new-day-holds';
 import 'server-only';
 
 import { knownEventDate, lastPossibleEventDay } from './event-date-words';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { isNewInquiry } from '@/lib/new-inquiry';
 import { readAskedPackages, type AskedPackage } from '@/lib/booked-packages';
 import { bookedThisMonthCount } from '@/lib/booked-this-month';
@@ -741,7 +742,7 @@ export async function fetchVendorOverviewData(
       ...completionAwaiting.rows.map((b) => b.event_id),
     ]),
   ];
-  const eventMeta = await fetchEventMeta(admin, eventIds);
+  const [eventMeta, noCount] = await Promise.all([fetchEventMeta(admin, eventIds), eventsWithNoCountGiven(admin, inquiryEventIds)]);
   // --- Assemble WHAT'S NEW ---------------------------------------------------
   const whatsNew: WhatsNewCard[] = [];
 
@@ -767,7 +768,7 @@ export async function fetchVendorOverviewData(
         // Both permitted pre-accept by the 2026-07-15 decision; neither is
         // identity. `pax_at_inquiry` already rides the thread DTO, so it costs
         // no query.
-        paxAtInquiry: t.pax_at_inquiry ?? null,
+        paxAtInquiry: noCount.has(t.event_id) ? null : (t.pax_at_inquiry ?? null),
         messageExcerpt: firstMessageByThread.get(t.thread_id) ?? null,
       }),
     );

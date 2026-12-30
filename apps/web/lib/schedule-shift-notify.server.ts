@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
+import { readClientHolders } from '@/lib/shop-notice.server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/vendor-funnel';
 import {
@@ -87,17 +88,21 @@ export async function notifyScheduleShifted(input: {
     const body = input.skip ? scheduleSkipBody(name, input.skip) : scheduleShiftBody(name, input.fromLabel);
     const told = new Set<string>();
     for (const o of (owners ?? []) as { vendor_profile_id: string; user_id: string | null }[]) {
-      // One notice per PERSON per shift: a person who owns two booked shops is told once; the actor never.
-      if (!o.user_id || o.user_id === input.actorUserId || told.has(o.user_id)) continue;
-      told.add(o.user_id);
-      await emitNotification({
-        userId: o.user_id,
-        type: 'schedule_shifted',
-        title,
-        body,
-        relatedUrl: href,
-        eventId: input.eventId,
-      });
+      if (!o.user_id) continue;
+      // One notice per PERSON per shift: a person who owns two booked shops is told once; the actor never. The owner, and
+      // whoever holds this client.
+      for (const userId of [o.user_id, ...(await readClientHolders(admin, { vendorProfileId: o.vendor_profile_id, eventId: input.eventId }))]) {
+        if (userId === input.actorUserId || told.has(userId)) continue;
+        told.add(userId);
+        await emitNotification({
+          userId,
+          type: 'schedule_shifted',
+          title,
+          body,
+          relatedUrl: href,
+          eventId: input.eventId,
+        });
+      }
     }
   } catch (e) {
     console.error('[notifyScheduleShifted] best-effort notice failed:', e);

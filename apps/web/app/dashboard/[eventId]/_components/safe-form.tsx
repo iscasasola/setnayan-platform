@@ -1,5 +1,6 @@
 'use client';
 
+import { sentHeard } from '@/lib/sent-once-words';
 import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef, type Ref } from 'react';
 import { announceMakerSave } from '@/lib/maker-save-status';
 import { FORM_NOT_SAVED, guardFormAction, keepWhatWasTyped } from '@/lib/safe-form';
@@ -54,6 +55,7 @@ export function SafeForm({
      read as nothing (walk, 24 Dec 2026). `nearest` moves nothing that already shows it. */
   useEffect(() => {
     if (failed) said.current?.scrollIntoView({ block: 'nearest' });
+    if (failed) sentHeard(own.current, failed); // "record again" is a new record (`sent-once-field.tsx`)
   }, [failed]);
   const guarded = useCallback(
     (formData: FormData) => {

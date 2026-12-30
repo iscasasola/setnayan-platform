@@ -1027,6 +1027,20 @@ test('one whole event, both sides', async ({ browser }) => {
     expect(new URL(caterer.url()).searchParams.get('lock_agree')).toBe('ok');
     check('agreed');
   });
+  let feeBill = '';
+  await walk.step(PACK, 'Their yes made a booking fee, and its page says how to pay', () => caterer, async (check) => {
+    feeBill = lookUp(`SELECT o.order_id FROM public.orders o JOIN public.users u ON u.user_id = o.user_id WHERE u.email = '${E.accounts.caterer.email}' AND o.service_key LIKE 'vendor_booking_fee__%'`);
+    await open(caterer, '/vendor-dashboard/booking-fees');
+    await caterer.locator(`a[href*="${feeBill}"]:visible`).first().click();
+    await caterer.waitForURL(new RegExp(feeBill), LONG);
+    await expect(caterer.getByText('Amount to send').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(caterer.getByText('₱3,000').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the bill opens from the list, at 5% of ₱60,000');
+    await caterer.getByRole('link', { name: 'Send your payment' }).filter({ visible: true }).first().click();
+    await caterer.waitForURL(/\/pay\//, LONG);
+    await expect(caterer.getByText(/3,000/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('"Send your payment" opens the payment page, at the same amount');
+  });
   await walk.step(PACK, 'The couple sees it booked, line by line', () => couple, async (check) => {
     await open(couple, packPage);
     for (const line of E.package.lines) await expect(couple.getByText(line).filter({ visible: true }).first()).toBeVisible(LONG);
@@ -1049,6 +1063,10 @@ test('one whole event, both sides', async ({ browser }) => {
     await open(caterer, '/vendor-dashboard/notifications');
     await expect(caterer.getByText(`cancelled their booking of your ${E.package.name}`).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the caterer is told');
+    await open(caterer, `/vendor-dashboard/booking-fees/${feeBill}`);
+    await expect(caterer.getByText('Payment log').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(caterer.getByRole('link', { name: 'Send your payment' })).toHaveCount(0);
+    check('and their fee asks for nothing more');
     // Their yes came with a gift, and Home plays it once: let it, so it does not cover the day.
     await open(couple, event);
     const gift = couple.locator('[data-gift-surface]:visible');

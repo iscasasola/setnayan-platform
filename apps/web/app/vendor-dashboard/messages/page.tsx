@@ -54,10 +54,10 @@ export default async function SupplierChatsPage({
     return <ShopGroups groups={groups} />;
   }
 
-  const read = await readSupplierChats(supabase, profile.vendor_profile_id, user.id);
+  const [read, groups] = await Promise.all([readSupplierChats(supabase, profile.vendor_profile_id, user.id), readMyShopGroups().catch(() => null)]);
   const list = (
     <>
-      <SupplierChats read={read} viewerId={user.id} />
+      <SupplierChats read={read} viewerId={user.id} groups={groups} />
       {/* ⚡ Re-renders when a message arrives — only with NEXT_PUBLIC_CHAT_LIVE_ENABLED on (renders nothing). */}
       <LiveInboxRefresh userId={user.id} />
     </>

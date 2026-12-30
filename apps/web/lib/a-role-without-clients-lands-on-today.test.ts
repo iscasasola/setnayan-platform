@@ -44,7 +44,7 @@ test('the client page, the chats and the list ask before they read a client', ()
   for (const [p, first] of [
     ['app/vendor-dashboard/clients/[eventId]/page.tsx', 'const moneyAnswer = await clientMoneyAnswer('],
     ['app/vendor-dashboard/customers/page.tsx', 'const vendorProfileId = profile.vendor_profile_id;'],
-    ['app/vendor-dashboard/messages/page.tsx', 'await readSupplierChats('],
+    ['app/vendor-dashboard/messages/page.tsx', '[readSupplierChats('],
     ['app/vendor-dashboard/messages/[threadId]/page.tsx', 'await fetchThreadById('],
   ] as const) {
     const src = read(p);
@@ -86,7 +86,7 @@ test('a teammate without clients keeps the groups a host put them in, and the en
   assert.match(layout, /const showsChats = !vendorStanding \|\| dutyMay\(vendorStanding\.duty, 'clients'\) \|\| \(await readMyShopGroups\(\)\.catch\(\(\) => null\)\)\?\.length !== 0;/);
   assert.match(layout, /\{showsChats \? \(\s*<UnreadMessagesBadge/);
   const page = read('app/vendor-dashboard/messages/page.tsx');
-  const closed = page.slice(page.indexOf('if (await clientsAreClosed('), page.indexOf('const read = await readSupplierChats('));
+  const closed = page.slice(page.indexOf('if (await clientsAreClosed('), page.indexOf('[readSupplierChats('));
   assert.match(closed, /if \(groups\?\.length === 0\) redirect\(CLIENTS_CLOSED_HREF\);\s*return <ShopGroups groups=\{groups\} \/>;/, 'no client’s chat is read for them');
   const groups = read('lib/my-shop-groups.server.ts');
   assert.match(groups, /h\.my_kind === 'supplier' && h\.is_member/, 'a group of an event they host or attend is not the shop’s');

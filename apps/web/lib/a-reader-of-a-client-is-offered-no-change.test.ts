@@ -81,6 +81,9 @@ test('every action behind a door asks before it writes', () => {
     ['app/vendor-dashboard/forms/actions.ts', 'export async function formsAction', 'shopFormsRefusal(', 'saveDraft(supabase'],
     [`${C}/script-actions.ts`, 'export async function saveBlockScript', 'clientChangeRefusal(', ".from('vendor_block_scripts')"],
     [`${C}/finalization-actions.ts`, 'async function callVendorRpc', 'callerClientRefusal(', 'supabase.rpc(fn, args)'],
+    [`${C}/mood-board/suggestion-actions.ts`, 'export async function suggestInspirationPhoto', 'callerClientRefusal(', "rpc('vendor_begin_inspiration_suggestion'"],
+    [`${C}/mood-board/suggestion-actions.ts`, 'export async function withdrawInspirationSuggestion', 'callerClientRefusal(', "rpc('vendor_withdraw_inspiration_suggestion'"],
+    ['app/dashboard/[eventId]/colour-access-actions.ts', 'export async function applyColourChange', 'callerClientRefusal(', "rpc('apply_colour_change'"],
     ['app/vendor-dashboard/activities/question-actions.ts', 'async function ensureProfile', 'shopFormsRefusal(', 'return { supabase, profile }'],
   ] as const) {
     const b = body(p, from);
@@ -109,7 +112,12 @@ test('and the page draws none of them for a reader', () => {
   assert.match(page, /isBooked && mayChange && boothStudioEnabled\(\)/);
   assert.match(page, /<ScriptTab[\s\S]{0,160}mayWrite=\{mayAnswer\}/);
   assert.match(read(`${C}/_components/script-tab.tsx`), /\{mayWrite \? \(\s*<ScriptComposer/);
-  assert.match(read(`${C}/mood-board/page.tsx`), /\{mayAnswer \? \(\s*<VendorPartSignoff/);
+  const board = read(`${C}/mood-board/page.tsx`);
+  assert.match(board, /\{mayAnswer \? \(\s*<VendorPartSignoff/);
+  assert.match(board, /\{mayAnswer \? \(\s*<ColourLaneEditor/);
+  assert.match(board, /suggestable: new Set\(mayAnswer \? suggestParts\.map\(\(p\) => p\.key\) : \[\]\)/);
+  assert.match(board, /mayChange=\{mayAnswer\}/);
+  assert.match(read(`${C}/_components/supplier-suggest-board.tsx`), /mineHere\.map\(\(s\) =>\s*mayChange \? \(\s*<ActionButton/);
   const times = read(`${C}/_components/supplier-schedule.tsx`);
   assert.match(times, /\{timesBy \? null : lockedAt \? \(/);
   assert.match(times, /\{timesBy \? null : <ScheduleThumbRow/);

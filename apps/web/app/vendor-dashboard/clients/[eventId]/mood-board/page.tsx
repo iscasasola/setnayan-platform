@@ -8,7 +8,9 @@ import { redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { mayChangeClient } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, CLIENT_ONLY_READ, clientChangeRefusal, clientsAreClosed } from '@/lib/vendor-role';
+import { clientHolderName } from '@/lib/handled-by.server';
+import { shopFeePayer } from '@/lib/shop-money-people.server';
 import { PALETTE_LIMITS, PALETTE_ORDER, sanitizeRolePalette, type PaletteKey } from '@/lib/mood-board';
 import {
   renderVenueSvg,
@@ -84,6 +86,11 @@ type MoodBoardData = {
 
 type Props = { params: Promise<{ eventId: string }>; searchParams?: Promise<{ door?: string }> };
 
+/** Whoever has the client, by name; else the shop's owner. */
+async function whoHasTheClient(vendorProfileId: string, eventId: string): Promise<string> {
+  return (await clientHolderName(createAdminClient(), vendorProfileId, eventId)) ?? (await shopFeePayer(vendorProfileId)).name;
+}
+
 export default async function VendorMoodBoardPage({ params, searchParams }: Props) {
   const { eventId } = await params;
   // 🚪 Opened from "Their event" (owner 2026-11-21): the part alone, with the one line on top and ✕ Close.
@@ -106,19 +113,25 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
     return <EventLockedPage eventId={eventId} gate={feeGate} />;
   }
 
-  const mayAnswerRead = mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
-  const { data, error } = await supabase.rpc('get_vendor_mood_board', {
-    p_event_id: eventId,
-  });
-  const mayAnswer = await mayAnswerRead;
-  // The board answers the shop's owner alone. A helper is told that, whichever way the read turned them down.
-  if (profile.user_id !== user.id && (error?.message === 'not_a_vendor' || error?.message === 'not_booked')) {
+  // 🔑 The board opens for whoever works this client for the shop: its owner, a Shop Manager, the person who has the
+  // client (`get_vendor_mood_board` asks the same). A Helper reads who can; a role without clients has no client page.
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
+  const refusal = await clientChangeRefusal(supabase, user.id, profile.vendor_profile_id, eventId);
+  if (refusal) {
+    const holder = refusal === CLIENT_ONLY_READ ? await whoHasTheClient(profile.vendor_profile_id, eventId) : null;
     return (
       <PartPage column="mx-auto w-full tab:max-w-3xl" mark="mood-board">
-        <TemplateEmpty data="mood-board-owner-only">Only the shop&rsquo;s owner can open their mood board.</TemplateEmpty>
+        {holder ? (
+          <TemplateEmpty data="mood-board-not-yours">{holder} can open their mood board.</TemplateEmpty>
+        ) : (
+          <ReadFailedBody mark="mood-board">We couldn&rsquo;t load their mood board right now.</ReadFailedBody>
+        )}
       </PartPage>
     );
   }
+  const { data, error } = await supabase.rpc('get_vendor_mood_board', {
+    p_event_id: eventId,
+  });
   // A shop that is not on this event's list of suppliers is told so: the read answered, and the answer was no.
   if (error?.message === 'not_booked') {
     return (
@@ -359,8 +372,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
     palette,
     five: shownMainFive(palette, themeSeedPalette('house').reception),
     photosBySlot,
-    // Who only looks at this client adds no photo in the shop's name.
-    suggestable: new Set(mayAnswer ? suggestParts.map((p) => p.key) : []),
+    suggestable: new Set(suggestParts.map((p) => p.key)),
   });
   const coupleName = board.display_name?.trim() || 'This couple';
   /* The photos the board above already draws on their parts — the older grid below keeps only the rest. */
@@ -391,8 +403,7 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         eventId={eventId}
         couple={coupleName}
         eventLine={eventLine}
-        roleLine={mayAnswer ? supplierRoleLine(supplierTradeWord(profile.services, firstOwnPart(suggestBoard), inspirationParts), ownLaneWords(suggestBoard)) : 'You can read this board.'}
-        mayChange={mayAnswer}
+        roleLine={supplierRoleLine(supplierTradeWord(profile.services, firstOwnPart(suggestBoard), inspirationParts), ownLaneWords(suggestBoard))}
         board={suggestBoard}
         mine={mine}
         actions={{ suggest: suggestInspirationPhoto, withdraw: withdrawInspirationSuggestion, listShopPhotos: listShopPhotosForSuggestion }}
@@ -401,26 +412,22 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         {/* MB12 — the ask sits ABOVE the design, because it is the reason the
             supplier opened this page. Renders nothing when there is nothing
             to answer. */}
-        {mayAnswer ? (
-          <VendorPartSignoff
-            rows={signoffs}
-            unread={Boolean(signoffError)}
-            agreeAction={vendorAgreeToPart}
-            declineAction={vendorDeclinePart}
-            answerReopenAction={vendorAnswerPartReopen}
-          />
-        ) : null}
+        <VendorPartSignoff
+          rows={signoffs}
+          unread={Boolean(signoffError)}
+          agreeAction={vendorAgreeToPart}
+          declineAction={vendorDeclinePart}
+          answerReopenAction={vendorAnswerPartReopen}
+        />
 
         {/* MB16 — the swatches this supplier may change, if the couple gave
             them any. Above the palette it changes, because a control
             underneath the thing it controls is one nobody finds; renders
             nothing at all without a grant. */}
-        {mayAnswer ? (
-          <ColourLaneEditor
-            swatches={colourSwatches}
-            applyAction={applyColourChange.bind(null, eventId)}
-          />
-        ) : null}
+        <ColourLaneEditor
+          swatches={colourSwatches}
+          applyAction={applyColourChange.bind(null, eventId)}
+        />
       </SupplierSuggestBoard>
 
       {board.theme_name || board.mood_board_updated_at ? (

@@ -8,7 +8,7 @@
 # Regenerate: node apps/web/scripts/lint-migrations-never-deleted.mjs --write
 # NEVER delete a line to go green — restore the migration file instead.
 #
-# versions: 2249
+# versions: 2250
 20260512000000	20260512000000_setnayan_base.sql
 20260513000000	20260513000000_iteration_0000_shell_schema.sql
 20260513010000	20260513010000_iteration_0001_guests.sql
@@ -2258,3 +2258,4 @@
 20271417500490	20271417500490_one_sheet_asks_for_one_change.sql
 20271417500495	20271417500495_the_team_role_decides_what_a_chat_returns.sql
 20271417500498	20271417500498_a_first_payment_can_be_taken_back.sql
+20271417500499	20271417500499_who_has_the_client_opens_the_mood_board.sql

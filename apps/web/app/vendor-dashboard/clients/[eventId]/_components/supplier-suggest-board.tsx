@@ -47,7 +47,6 @@ export function SupplierSuggestBoard({
   roleLine,
   board,
   mine,
-  mayChange = true,
   actions,
   cardsByPart,
   children,
@@ -59,8 +58,6 @@ export function SupplierSuggestBoard({
   board: SupplierBoard;
   /** This shop's photos waiting on the couple's parts. `null` = the read was refused — said, never drawn as none. */
   mine: SupplierSuggestion[] | null;
-  /** False = a reader of this client: the waiting photos are shown, and none can be taken back. */
-  mayChange?: boolean;
   actions: SuggestBoardActions;
   /**
    * 🔗 "Which of your services is this?" (owner 2026-10-30) — per part, this shop's live cards whose Service links it
@@ -154,24 +151,19 @@ export function SupplierSuggestBoard({
             // eslint-disable-next-line @next/next/no-img-element -- the couple's own photo, already sized by the board
             <img key={`c${i}`} src={u} alt="" className="h-[34px] w-[34px] flex-none rounded-lg object-cover" />
           ))}
-          {mineHere.map((s) =>
-            mayChange ? (
-              <ActionButton
-                key={s.id}
-                tone="neutral"
-                quiet
-                iconOnly
-                // eslint-disable-next-line @next/next/no-img-element -- the photo this shop sent, waiting
-                icon={<img src={s.url} alt="" className="h-[34px] w-[34px] rounded-lg object-cover opacity-[0.78]" />}
-                label="Take this photo back"
-                name={`Take this photo back from ${part.label}`}
-                onClick={() => void takeBack(s)}
-              />
-            ) : (
+          {mineHere.map((s) => (
+            <ActionButton
+              key={s.id}
+              tone="neutral"
+              quiet
+              iconOnly
               // eslint-disable-next-line @next/next/no-img-element -- the photo this shop sent, waiting
-              <img key={s.id} src={s.url} alt="" className="h-[34px] w-[34px] flex-none rounded-lg object-cover opacity-[0.78]" />
-            ),
-          )}
+              icon={<img src={s.url} alt="" className="h-[34px] w-[34px] rounded-lg object-cover opacity-[0.78]" />}
+              label="Take this photo back"
+              name={`Take this photo back from ${part.label}`}
+              onClick={() => void takeBack(s)}
+            />
+          ))}
           <span className="ml-1 min-w-0 flex-1 truncate text-[14px] text-[color:var(--m-slate-2)]" data-suggest-count={crowded ? undefined : part.slotKey}>
             {crowded ? '' : supplierCountLine(part.photos.length, mineHere.length)}
           </span>

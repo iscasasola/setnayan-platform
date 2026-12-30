@@ -179,7 +179,7 @@ import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } 
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
-import { canManageVendor, mayChangeClient, resolveVendorRole, seesClientMoney } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, canManageVendor, mayChangeClient, resolveVendorRole, seesClientMoney } from '@/lib/vendor-role';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
 import { overdueTopUps, topUpOwedPhp, topUpStage } from '@/lib/booking-fee-top-up';
@@ -713,6 +713,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
   // 💳 A role without `client_money` gets no amount, quote, receipt or contract: nothing below reads them for it, and the
   // parts that show them are left out.
   const money = await seesClientMoney(supabase, user.id, profile.vendor_profile_id);

@@ -8,7 +8,7 @@ import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { fetchVendorThreadsDetailed, formatChatTimestamp } from '@/lib/chat';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { buildVendorConversationRows, type ConversationRow } from '@/lib/conversation-list';
-import { seesClientMoney } from '@/lib/vendor-role';
+import { CLIENTS_CLOSED_HREF, clientsAreClosed, seesClientMoney } from '@/lib/vendor-role';
 import { readVendorConversationInputs } from '@/lib/vendor-conversation-inputs.server';
 import { isActiveInboxThread, readCoupleUnread } from '@/lib/couple-inbox';
 import { chatRowTellApart, eventChatTitle } from '@/lib/event-chat-title';
@@ -46,6 +46,7 @@ export default async function SupplierChatsPage({
 
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  if (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(CLIENTS_CLOSED_HREF);
 
   const read = await readSupplierChats(supabase, profile.vendor_profile_id, user.id);
   const list = (

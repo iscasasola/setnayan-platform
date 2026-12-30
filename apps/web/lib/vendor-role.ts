@@ -192,6 +192,18 @@ export const seesClientMoney = cache(async (supabase: SupabaseClient, userId: st
   mayOnProfile(supabase, userId, vendorProfileId, 'client_money').catch(() => false),
 );
 
+/** Today, with the one line saying who opens clients (`AgentHome`). */
+export const CLIENTS_CLOSED_HREF = '/vendor-dashboard?clients=closed';
+
+/**
+ * Are the shop's clients closed to this person's role — Marketing and Event Crew (no `clients`)? True only when the role
+ * was read: an unread seat is not told "your role doesn't open this", and it sees no money either way (`seesClientMoney`).
+ */
+export const clientsAreClosed = cache(async (supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<boolean> => {
+  const standing = await resolveVendorStandingForProfile(supabase, userId, vendorProfileId).catch(() => null);
+  return standing !== null && !dutyMay(standing.duty, 'clients');
+});
+
 /**
  * Is this chat open to this person ONLY through a shop seat without `client_money`? For a door that a host, a
  * coordinator and a shop's seat all use (a chat's file, a receipt's link): whoever is on the event itself keeps what

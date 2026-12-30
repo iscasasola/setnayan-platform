@@ -42,10 +42,9 @@ import { tellCoupleLockRequestExpired } from '@/lib/lock-request-notices.server'
 import {
   changeOrderAnsweredNotice,
   changeOrderLine,
-  changeOrderProposedNotice,
   type ChangeOrderForNotice,
 } from '@/lib/change-order-notice';
-import { readChangeOrderJustRaised } from '@/lib/change-order-notice.server';
+import { raiseShopChangeOrder } from '@/lib/shop-change-order.server';
 import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { freezePaymentPlanAfterSupplierAgreed } from '@/lib/booking-payment-plan.server';
 import { revalidationTarget } from '@/lib/return-path';
@@ -1390,61 +1389,17 @@ export async function vendorRaiseChangeOrder(formData: FormData) {
     );
   }
 
-  // RLS enforces: booked on the event, own profile, raised_by='vendor',
-  // proposer=auth.uid(), status='proposed'.
-  const { error } = await supabase.from('vendor_change_orders').insert({
-    event_vendor_id: eventVendorId,
-    event_id: eventId,
-    vendor_profile_id: profile.vendor_profile_id,
-    raised_by: 'vendor',
-    title: (title as string).trim().slice(0, 120),
+  // RLS enforces: booked on the event, own profile, raised_by='vendor', proposer=auth.uid(), status='proposed'.
+  const { error } = await raiseShopChangeOrder(supabase, {
+    eventId,
+    eventVendorId,
+    shop: { id: profile.vendor_profile_id, name: profile.business_name },
+    userId: user.id,
+    title: title as string,
     description: nullIfBlank(formData.get('description'), 2000),
-    delta_amount_php: delta,
-    proposed_due_date: dueDate,
-    status: 'proposed',
-    proposed_by_user_id: user.id,
+    deltaPhp: delta,
+    dueDate,
   });
-
-  // Notify the couple a change order awaits their okay (best-effort).
-  if (!error) {
-    try {
-      const admin = createAdminClient();
-      const vendorName = profile.business_name?.trim() || 'A supplier';
-      const { data: members } = await admin
-        .from('event_members')
-        .select('user_id')
-        .eq('event_id', eventId)
-        .eq('member_type', 'couple');
-      // Its OWN type since 2026-10-10 — it moves what the couple owes, so it
-      // has its own label and names its figure; `schedule_suggestion` carried
-      // it before. In-app only (owner 2026-10-11). The figure is read back off
-      // the row, never taken from the form.
-      const row = await readChangeOrderJustRaised(admin, { eventVendorId, raisedByUserId: user.id });
-      await postThreadSystemLine(admin, {
-        eventId,
-        vendorProfileId: profile.vendor_profile_id,
-        body: changeOrderLine('asked', row, title as string),
-      });
-      const notice = changeOrderProposedNotice({
-        from: 'supplier',
-        supplierName: vendorName,
-        row,
-        typedTitle: title as string,
-      });
-      for (const m of members ?? []) {
-        if (!m.user_id) continue;
-        await emitNotification({
-          userId: m.user_id,
-          type: 'change_order_proposed',
-          title: notice.title,
-          body: notice.body,
-          relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
-        });
-      }
-    } catch (e) {
-      console.error('[vendorRaiseChangeOrder] couple notify failed:', e);
-    }
-  }
 
   revalidatePath(`/vendor-dashboard/clients/${eventId}`);
   redirect(
@@ -1578,6 +1533,12 @@ export async function vendorWithdrawChangeOrder(formData: FormData) {
 
   revalidatePath(`/vendor-dashboard/clients/${eventId}`);
   const flag = error ? 'error' : env.status ?? 'ok';
+  // Taken back in the chat: back there, where it can be sent again or the refusal is said.
+  const back = changeAnswerReturnTo(formData.get('return_to'), eventId);
+  if (back) {
+    revalidatePath(revalidationTarget(back));
+    redirect(error ? `${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent('It was not taken back. Try again.')}` : back);
+  }
   redirect(
     vendorClientSurfaceHref(eventId, 'delivery', {
       shellOn: isRelationshipWorkspaceEnabled(),

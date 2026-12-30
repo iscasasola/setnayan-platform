@@ -226,8 +226,8 @@ export function FrameStep({ src, isVideo = false, shape, previews, mark, initial
           if (!alive) return;
           setSource({ el: img, w: img.naturalWidth, h: img.naturalHeight });
         }
-      } catch (err) {
-        if (alive) setLoadError(err instanceof Error ? err.message : 'This photo could not be opened.');
+      } catch {
+        if (alive) setLoadError('This photo could not be opened.');
       }
     })();
     return () => {

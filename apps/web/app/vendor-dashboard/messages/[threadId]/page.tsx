@@ -1,4 +1,6 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { threadAsItStands } from '@/lib/withdrawn-ask';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -113,6 +115,7 @@ import {
   readPlanProgressForVendor,
 } from '@/lib/vendor-service-payment-schedules.server';
 import { acceptPaxSurcharge, declinePaxSurcharge } from './pax-actions';
+import { GuestCountChange } from './_components/guest-count-change';
 import { confirmVendorPayment, refuseVendorPayment } from './pay-confirm-actions';
 import { vendorAgreeToLock, vendorDeclineLock, vendorRespondChangeOrder, vendorWaitlistTheAsk } from '../../clients/[eventId]/actions';
 import { readDayCheck } from '@/lib/day-check.server';
@@ -267,6 +270,13 @@ type Props = {
 
 const PROPOSAL_NOTICE: Record<string, string> = {
   proposal_sent: 'Quote sent — it’s in the conversation.',
+  // 👥 A change in the guest count (`pax-actions.ts`): the couple answers it, so nothing says the total moved.
+  pax_sent: 'Sent to the couple. The total changes when they say yes.',
+  pax_ask_first: 'Send the new price to the couple first. Nothing changed.',
+  pax_already_sent: 'This was sent already. The couple has not answered yet.',
+  pax_moved: 'The guest count or the price moved while you were looking. Check the new amount, then send it.',
+  pax_floor: 'Not sent: the total would go below what they paid for.',
+  pax_not_sent: 'Not sent. Nothing changed.',
   proposal_failed: 'Couldn’t send that quote. Please try again.',
   proposal_needs_template: 'Pick a template to send a quote.',
   proposal_tier_free: 'Get your account verified to send quotes to couples.',
@@ -387,7 +397,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     return null;
   });
 
-  const thread = await fetchThreadById(supabase, threadId);
+  const found = await fetchThreadById(supabase, threadId);
+  const thread = found ? threadAsItStands(found) : null;
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) notFound();
 
   // 🚪 EVERY WAY IN LANDS ON THE CLIENT'S CHAT (owner 17 Nov, #7901 preview): a plain arrival — a stored notice, an old
@@ -1087,8 +1098,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       logQueryError('vendorThread.event', evErr, { eventId: thread.event_id }, 'graceful_degrade');
       return null;
     }
-    // Candidate days or a month: there is no one day to answer for, and it is not "No date yet" either.
-    if (ev && !ev.event_date && eventDateOptionWords(chatDateOptions(ev))) return null;
+    // Candidate days or months: there is no one day to answer for, and it is not "No date yet" either — the head says them.
+    const options = ev && !ev.event_date ? eventDateOptionWords(chatDateOptions(ev)) : null;
+    if (options) return { kind: 'options', words: options };
     if (!ev?.event_date) return { kind: 'no_date' };
     if (THREAD_STAGE_HAS_AGREEMENT[stage]) return { kind: 'booked' };
     // Only a month is known: there is no day to be free on, so nothing is answered.
@@ -1432,13 +1444,10 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     card below exists because of it. The accept card used to render a bare
     "150 pax" beside a header saying 170.
   */
-  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet". The quote's own
-  // count (`requestedPax` · `livePax` · `paxKnown` below) is not touched by this.
-  const noCount = (await noCountRead).has(thread.event_id);
-  const guestCounts: GuestCounts = {
-    live: noCount ? null : (headerPax ?? null),
-    atInquiry: noCount ? null : (thread.pax_at_inquiry ?? null),
-  };
+  // 👥 Nobody gave a count (only the hosts' own names are on the list): the words say "Not set yet", and the quote opens
+  // with no count and waits for a "Bill at least" (`pricedCounts`; the send holds the same line).
+  const hostNames = (await noCountRead).get(thread.event_id);
+  const guestCounts: GuestCounts = pricedCounts({ live: headerPax, atInquiry: thread.pax_at_inquiry }, hostNames);
 
   const peso = (n: number) =>
     `₱${Math.abs(Math.round(n)).toLocaleString('en-PH')}`;
@@ -1607,9 +1616,9 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
           shopGifts={shopGifts.basis}
           shopGiftsBuy={shopGifts.buy}
           // 👥 No guessed count: with neither, the maker says "No guest count yet" (walk 24 Nov; was `?? 100`).
-          requestedPax={thread.pax_at_inquiry ?? headerPax ?? null}
-          livePax={headerPax ?? null}
-          paxKnown={thread.pax_at_inquiry != null || headerPax != null}
+          requestedPax={guestCounts.atInquiry ?? guestCounts.live}
+          livePax={guestCounts.live}
+          paxKnown={guestCounts.atInquiry != null || guestCounts.live != null}
           coupleName={coupleLabel}
           packages={proposalPackages.filter((p) => !bundleIds.has(p.id))}
           cards={quoteCards}
@@ -1935,7 +1944,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     hasAgreement: THREAD_STAGE_HAS_AGREEMENT[railStage],
     askOpen,
     paymentsToConfirm: pendingPayments.length,
-    guestCountChanges: paxProposals.length,
+    guestCountChanges: paxProposals.filter((p) => p.state !== 'waiting').length,
   };
   // A6-02: an unread list never shuts the confirm door with "No payment from them to confirm yet" — the door stays open
   // and the Payment page it opens says what it could read.
@@ -2322,64 +2331,19 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         </div>
       ) : null}
 
-      {/* Pending surcharge confirms (Adaptive Pax Pricing Phase 5) — the count
-          moved a booked service's cost; nothing changes until the vendor taps
-          Accept. Symmetric: a drop shows a credit. Owner-locked confirm flow. */}
+      {/* A change in the guest count (Adaptive Pax Pricing). A booked total never moves here: the shop sends the
+          difference to the couple, or holds its price. */}
       <div id="guest-count" className="space-y-2 scroll-mt-24 empty:hidden">
-      {paxProposals.map((p) => {
-        const up = p.delta > 0;
-        return (
-          <div
-            key={p.eventVendorId}
-            // It needs an answer, so it is the one thing here that may wear a frame (rule 2): the warm surface.
-            className="rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4"
-          >
-            <p className="text-[15px] font-semibold text-ink">
-              Guest count changed — {p.label}
-            </p>
-            <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
-              Now planning for <span className="font-semibold">{formatCount(p.livePax)}</span> guests
-              (you quoted ~{formatCount(p.quoteBasePax)}). At {peso(p.ratePhp)}/guest, your total
-              would {up ? 'increase' : 'decrease'} by{' '}
-              <span className={TEMPLATE_MONEY}>
-                {up ? '+' : '−'}{peso(p.delta)}
-              </span>
-              .
-            </p>
-            {mayAnswer ? (
-            <div className="mt-3 flex gap-2">
-              <NotThroughForm action={acceptPaxSurcharge}>
-                <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
-                <input type="hidden" name="thread_id" value={threadId} />
-                {/* Rule 3 · green confirms money; outlined — Send stays the screen's one filled button. */}
-                <SupplierSubmit
-                  tone="ok"
-                  icon={<CircleCheck aria-hidden strokeWidth={1.9} />}
-                  label={up ? `Apply +${peso(p.delta)}` : `Apply −${peso(p.delta)}`}
-                  pendingLabel="Applying…"
-                  className="!min-h-11"
-                />
-              </NotThroughForm>
-              <NotThroughForm action={declinePaxSurcharge}>
-                <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
-                <input type="hidden" name="thread_id" value={threadId} />
-                <SupplierSubmit
-                  tone="neutral"
-                  icon={<Undo2 aria-hidden strokeWidth={1.9} />}
-                  label="Hold price"
-                  pendingLabel="Holding…"
-                  className="!min-h-11"
-                />
-              </NotThroughForm>
-            </div>
-            ) : (
-              <p className="mt-3 text-sm text-ink" data-guest-count-who="">
-                {CLIENT_IS_NOT_YOURS}
-              </p>
-            )}
-          </div>
-        );
-      })}
+      {paxProposals.map((p) => (
+        <GuestCountChange
+          key={p.eventVendorId}
+          change={p}
+          threadId={threadId}
+          eventId={thread.event_id}
+          mayAnswer={mayAnswer}
+          returnPath={embedded ? `/vendor-dashboard/clients/${thread.event_id}?tab=chat` : supplierThreadPageHref(threadId)}
+        />
+      ))}
       </div>
 
       {/* 💳 Full screen, the folded plan row stays in this band (the `#pending-payments` deep links land here); inside
@@ -2656,7 +2620,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // shipped "Their ask" above carries it with Accept · Ask · Decline) and Every version behind the Deal box.
             oneChat={embedded}
             inquiryPending={thread.inquiry_status === 'pending'}
-            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
+            inquiryCalendar={dayAnswer === null || dayAnswer.kind === 'no_date' || dayAnswer.kind === 'options' || dayAnswer.kind === 'not_set' || dayAnswer.kind === 'booked' ? null : threadDayIsOpen(dayAnswer) ? 'open' : 'busy'}
             // The SAME three actions this page's own sections post to — the
             // payment-confirm row and the guest-count surcharge card above. One
             // way to answer each request; Decisions is a second door to it.

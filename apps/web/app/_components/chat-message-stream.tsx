@@ -105,7 +105,7 @@ import {
 import { ChatPins } from './chat/chat-pins';
 import { ChatBlocker, type ChatBlockerProps } from './chat/chat-blocker';
 import { PlusDraft } from './chat/plus-draft';
-import { MONEY_STEP_ANCHOR, pinsFromDecisions, type PinFact } from '@/lib/chat-pins';
+import { MONEY_STEP_ANCHOR, pageAsksOf, pinsFromDecisions, type PinFact } from '@/lib/chat-pins';
 import { HOSTS_ONLY } from '@/lib/money-mask';
 import { PLUS_CARD_TITLE, RISING_DRAFTS, type RunningTopic } from '@/lib/chat-plus';
 import { PLUS_DRAFT_ANCHOR, patchPlus, usePlus } from '@/lib/chat-plus-store';
@@ -1425,6 +1425,7 @@ export function ChatMessageStream({
     for (const p of pinFacts) if (p.kind === 'decision' && p.answerer === 'you') keys.add(p.key);
     return keys.size;
   }, [decisions, pinFacts]);
+  const pageAsks = useMemo(() => pageAsksOf(pinFacts), [pinFacts]);
   // 💬 The two chips that are not a kind: what people typed (Chat), and the private lines among them (Private).
   const talkCounts = useMemo(() => {
     let chat = 0;
@@ -1437,8 +1438,8 @@ export function ChatMessageStream({
     return { chat, private: priv };
   }, [messages, currentUserId]);
   useEffect(() => {
-    if (oneChat) patchKinds(threadId, { counts: kindCounts, waiting: cardsDegraded || decisionChangeOrders === null ? null : waitingOnYou, talk: talkCounts });
-  }, [oneChat, threadId, kindCounts, waitingOnYou, cardsDegraded, decisionChangeOrders, talkCounts]);
+    if (oneChat) patchKinds(threadId, { counts: kindCounts, waiting: cardsDegraded || decisionChangeOrders === null ? null : waitingOnYou, asks: pageAsks, talk: talkCounts });
+  }, [oneChat, threadId, kindCounts, waitingOnYou, pageAsks, cardsDegraded, decisionChangeOrders, talkCounts]);
   // 🤝 The strip's Deal box raises Every version here (a tick in the store — the strip is another subtree).
   const [dealOpen, setDealOpen] = useState(false);
   const dealTick = useRef(kinds.deal);

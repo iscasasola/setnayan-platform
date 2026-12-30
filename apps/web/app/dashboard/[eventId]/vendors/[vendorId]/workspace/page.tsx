@@ -2257,6 +2257,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             changeOrders={changeOrders}
             readFailed={Boolean(changeOrderRowsError)}
             floor={changeFloor}
+            totalNowPhp={vendorBudgetSummary ? rolledTotalNum : null}
+            chatHref={chatThread ? routes.dashboard.messages.detail(eventId, chatThread.thread_id) : null}
           />
         </ChatReadOnly>
 
@@ -2388,7 +2390,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
          reception scope — so it says the true thing instead of the specific
          one. Inventing "reception" would be wrong for every ceremony-only
          supplier on the platform. */
-      tradeLine={`${categoryLabel} · booked for this event`}
+      tradeLine={stage === null ? categoryLabel : `${categoryLabel} · booked for this event`}
       lane={colourLane}
       isOn={colourAccessOn}
       changes={colourChanges}
@@ -2743,7 +2745,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 )
               </>
             ) : null}
-            .{reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
+            .{serviceNowNum !== serviceCostNum || serviceCostNum * 100 !== acceptedQuote.totalCentavos ? <> With the changes since, it is <span className="font-medium text-ink">{pesoFromCentavos(Math.round(serviceNowNum * 100))}</span>.</> : null}
+            {reads ? null : <> To change it, ask {displayName} to send an updated quote.</>}
           </p> : null}
           <CostsForm className="space-y-3">
             <input type="hidden" name="event_id" value={eventId} />

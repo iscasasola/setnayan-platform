@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { HOSTS_OWN_ROLES_FILTER } from './hosts-own-names';
 
 import {
   computeSatisfiedChecklistKeys,
@@ -131,6 +132,7 @@ test('a new event’s own chapters and the hosts’ own names are nobody’s wor
   assert.equal(scheduleHasOwnBlocks(signUp), false);
   assert.equal(scheduleHasOwnBlocks([...signUp, '2026-12-30T09:00:00Z']), true);
   const reads = readFileSync(join(__dirname, '..', 'app/dashboard/[eventId]/checklist-actions.ts'), 'utf8');
-  assert.match(reads, /from\('guests'\)[^\n]*\.not\('role', 'in', '\(bride,groom,celebrant\)'\)/);
+  assert.match(reads, /from\('guests'\)[^\n]*\.not\('role', 'in', HOSTS_OWN_ROLES_FILTER\)/);
+  assert.equal(HOSTS_OWN_ROLES_FILTER, '(bride,groom,celebrant,host)');
   assert.match(reads, /guestListFinal: ev\.guest_count_locked_at != null/);
 });

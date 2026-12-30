@@ -57,6 +57,8 @@ export type PickedPageContext = {
   coordinatorPane?: { rows: readonly CoordinatorRow[]; dateLine: string | null; placeLine: string | null } | null;
   /** What the answer just given to a booking ask did (booked and who pays the fee, or why not): the first thing on Details. */
   answerSaid?: ReactNode;
+  /** What waits for the shop's answer (a booking ask, a date change, a removal), right after it. */
+  waitsOnYou?: ReactNode;
   /** 🧾 Details › Agreed now's plain rows (Venue · Hosts · Coordinator · Supplier · Stage) — `agreedFacts`, part G. */
   agreedFacts?: readonly { label: string; value: string }[];
 };

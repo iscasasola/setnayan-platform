@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import type { DateClash } from '@/lib/date-fits-booked';
+import { shopsThatClash, type DateClash } from '@/lib/date-fits-booked';
 import { makerSave, requestMakerRefresh } from '@/lib/maker-refresh';
 import { hubDraftAction } from '../../website/hub-draft-actions';
 import { DATE_CHANGE_DUE_DAYS } from '@/lib/rule-constants';
@@ -42,10 +42,11 @@ export function DateClashNote({
   useEffect(() => {
     if (box.current) revealAboveChrome(box.current);
   }, [clash]);
+  const shops = shopsThatClash(clash.list);
   const who =
-    clash.list.length === 1
-      ? clash.list[0]!.name
-      : `${clash.list.slice(0, -1).map((c) => c.name).join(', ')} and ${clash.list[clash.list.length - 1]!.name}`;
+    shops.length === 1
+      ? shops[0]!.name
+      : `${shops.slice(0, -1).map((c) => c.name).join(', ')} and ${shops[shops.length - 1]!.name}`;
 
   const ask = () => {
     setSaid(null);
@@ -103,7 +104,7 @@ export function DateClashNote({
           {said.text}
         </p>
       ) : null}
-      {clash.list.map((c) => (
+      {shops.map((c) => (
         <a
           key={c.vendorId}
           href={c.href}

@@ -90,7 +90,7 @@ export type PaymentPageProps = PickedPageProps & {
   /** The shipped `PaymentAsksPanel`, drawn by the page (it posts the shipped `vendorAskForPayment`). */
   asks?: ReactNode;
   /** 💸 B2-E: the refunds this shop recorded for this booking (one read by the page). Absent → no refunds section. */
-  refunds?: { eventVendorId: string; clientName: string; measured: boolean; rows: ClientRefundView[] };
+  refunds?: { eventVendorId: string; clientName: string; measured: boolean; rows: ClientRefundView[]; whoRecords?: string | null };
 };
 
 const H = 'home-k2 !mt-0 !mb-0';
@@ -232,6 +232,7 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
           clientName={refunds.clientName}
           refunds={refunds.rows}
           measured={refunds.measured}
+          whoRecords={refunds.whoRecords}
         />
       ) : null}
 

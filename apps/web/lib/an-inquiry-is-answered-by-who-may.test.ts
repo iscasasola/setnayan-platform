@@ -52,7 +52,7 @@ test('that one question stands before both answers, and a no is said in words wh
 test('the couple is told only when a row changed', () => {
   for (const [name, answer] of Object.entries({ accept, decline })) {
     const stop = answer.search(/if \(!answered\?\.length\) (?:fail|sayAtTheInquiry)\(/);
-    assert.match(answer, /\.eq\('thread_id', thread\.thread_id\)\s*\.select\('thread_id'\);/, name);
+    assert.match(answer, /\.eq\('thread_id', thread\.thread_id\)\s*\.is\('archived_at', null\)\s*\.select\('thread_id'\);/, name);
     assert.ok(stop > 0 && stop < answer.indexOf('await notifyCoupleOfInquiryOutcome('), `${name}: told before it is known`);
   }
 });

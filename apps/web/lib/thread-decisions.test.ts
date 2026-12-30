@@ -529,7 +529,7 @@ test('a confirmed payment stops asking and starts reporting', () => {
   assert.match(e.now.text, /of/);
 });
 
-test('a guest-count change waits on the supplier and says what the quote still reads', () => {
+test('a guest-count change waits on the supplier and says what the agreed price covers', () => {
   const g = {
     id: 'g1',
     changedAtMs: SEP_08,
@@ -539,11 +539,11 @@ test('a guest-count change waits on the supplier and says what the quote still r
   };
   const vendor = only(buildThreadDecisions(facts({ viewer: 'vendor', guestCounts: [g] })));
   assert.equal(vendor.now.needsYou, true);
-  assert.match(vendor.now.text, /the quote still reads 150 guests/);
+  assert.match(vendor.now.text, /the agreed price covers 150 guests/);
 
   const couple = only(buildThreadDecisions(facts({ viewer: 'couple', guestCounts: [g] })));
   assert.equal(couple.now.needsYou, false);
-  assert.match(couple.now.text, /the quote still reads 150 guests/);
+  assert.match(couple.now.text, /the agreed price covers 150 guests/);
 });
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -775,7 +775,7 @@ test('money the couple logged, and a headcount change, are answered by the suppl
     }],
   })));
   assert.deepEqual(pax('vendor').reply, {
-    kind: 'guest_count', eventVendorId: 'ev1', surchargePhp: 25_000,
+    kind: 'guest_count', eventVendorId: 'ev1', livePax: 170, surchargePhp: 25_000,
   });
   assert.equal(pax('couple').reply, null);
 });
@@ -798,15 +798,15 @@ test('the couple is never described to themselves in the third person', () => {
   assert.doesNotMatch(pay('couple').kindLabel, /the couple/i);
 });
 
-test('"you quoted" belongs to whoever is reading', () => {
+test('the number a changed count is held against is what the price covers, for both readers', () => {
   const g = (viewer: DecisionViewer) => only(buildThreadDecisions(facts({
     viewer,
     guestCounts: [{
       id: 'ev1', changedAtMs: SEP_08, livePax: 170, quotedPax: 150, surchargePhp: 25_000,
     }],
   })));
-  assert.match(g('vendor').title, /— you quoted 150/);
-  assert.match(g('couple').title, /— they quoted 150/);
+  assert.match(g('vendor').title, /— the price covers 150/);
+  assert.match(g('couple').title, /— the price covers 150/);
 });
 
 test('every kind has a label for both readers', () => {

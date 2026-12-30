@@ -20,6 +20,9 @@ import { clockWords } from './schedule-chapters';
 
 import { TIME_ASK_HEADS as HEADS, timeAskFromLine, type TimeAskBy, type TimeAskLine } from './chat-card-lines';
 
+/** Said on the page when the Schedule over the chat took back or answered an ask, so its card in the chat is read again. */
+export const SCHEDULE_ASKS_CHANGED = 'schedule-asks-changed';
+
 // The reader lives with the stream's other line readers (`lib/chat-card-lines.ts` — no imports, so the stream can ask
 // "is this a card?" for free); the writer and the row matching live here.
 export { timeAskFromLine, type TimeAskBy, type TimeAskLine };

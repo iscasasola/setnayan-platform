@@ -77,7 +77,7 @@ after(async () => {
 async function newShop(owner: string, name: string): Promise<string> {
   return (await one<string>(
     `INSERT INTO public.vendor_profiles (user_id, business_name, location_city, services, verification_state, last_verified_at, public_visibility)
-     VALUES ($1, $2, 'Manila', ARRAY['florist']::text[], 'verified', now(), 'verified') RETURNING vendor_profile_id AS v`,
+     VALUES ($1, $2, 'Manila', ARRAY['florals']::text[], 'verified', now(), 'verified') RETURNING vendor_profile_id AS v`,
     [U[owner], name],
   ))!;
 }
@@ -88,7 +88,7 @@ async function seat(at: string, who: string, role: string, duty: string, paused 
   ))!;
 }
 async function newEvent(name: string): Promise<string> {
-  const id = (await one<string>(`INSERT INTO public.events (display_name, event_type, event_date) VALUES ($1, 'wedding', '2028-05-05') RETURNING event_id AS v`, [name]))!;
+  const id = (await one<string>(`INSERT INTO public.events (display_name, event_type, event_date) VALUES ($1, 'debut', '2028-05-05') RETURNING event_id AS v`, [name]))!;
   await db.query(`INSERT INTO public.event_members (event_id, user_id, member_type) VALUES ($1,$2,'couple')`, [id, U.host]);
   return id;
 }

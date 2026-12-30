@@ -3367,7 +3367,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       bodies={bodies}
       landAt={wantsScriptFold(rawTab) ? (showScript ? SCRIPT_FOLD_ID : null) : pickedAnchorOf(rawTab)}
       workDefault={workColumnDefault({ todayIso: manilaTodayIso(), eventDate: saidDay, isBooked })}
-      strip={<ClientChatStrip boxes={stripBoxes} threadId={threadId} agenda={stripAgenda} />}
+      strip={<ClientChatStrip boxes={stripBoxes} threadId={threadId} agenda={stripAgenda} decides={money} />}
       suggest={stripSuggest}
       inquiry={inquiryFacts}
       settingsLine={{

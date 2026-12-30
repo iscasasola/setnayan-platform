@@ -823,7 +823,7 @@ export async function fetchDueFeeBills(
     );
   }
 
-  const sent = await readBillsSent(admin, due);
+  const sent = await readBillsSent(admin, due, userId);
 
   const eventIds = Array.from(
     new Set(due.map((o) => o.event_id).filter((id): id is string => !!id)),

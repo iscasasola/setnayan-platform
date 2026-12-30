@@ -341,7 +341,7 @@ export async function ScriptTab({
                 />
               ) : (
                 // Who only looks at the client reads the lines that were saved, never a suggestion as if it were one.
-                <p className="mt-2 whitespace-pre-wrap text-[15px] text-ink/80" data-script-read="">{saved ?? 'No line written yet.'}</p>
+                <p className="mt-2 whitespace-pre-wrap text-sn-lg text-ink/80" data-script-read="">{saved ?? 'No line written yet.'}</p>
               )}
             </li>
           );

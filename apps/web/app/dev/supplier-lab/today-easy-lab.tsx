@@ -365,7 +365,7 @@ const LAB_CLIENT = {
   stage: 'booked' as const,
   isBooked: true,
   feeUnlocked: true,
-  money: true,
+  money: true, mayChange: true,
   eventVendorId: 'lab-ev',
   eventDate: '2026-11-08',
 };

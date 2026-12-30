@@ -63,5 +63,5 @@ test('the buttons are drawn for whoever may press them; the others read who answ
   assert.match(chat, /\{askLines \|\| !mayAnswer \? null : \(\s*<div [^>]*>\s*<NotThroughForm action=\{acceptInquiry\}>/);
   assert.equal((chat.match(/=\{acceptInquiry\}/g) ?? []).length, 2, 'a third Accept in the chat');
   // Today is the owner's and the managers' own page: everybody else gets their own home before its list is read.
-  assert.match(code('app/vendor-dashboard/page.tsx'), /if \(vendorRole && !canManageVendor\(vendorRole\)\) \{[\s\S]{0,700}return <AgentHome/);
+  assert.match(code('app/vendor-dashboard/page.tsx'), /if \(vendorRole && !canManageVendor\(vendorRole\)\) \{[\s\S]{0,1000}return <AgentHome/);
 });

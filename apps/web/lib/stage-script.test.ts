@@ -481,6 +481,15 @@ test('nextTimingLabel states lateness instead of hiding it', () => {
   assert.equal(nextTimingLabel(-1), 'due 1 min ago');
   assert.equal(nextTimingLabel(-15), 'due 15 min ago');
   assert.equal(nextTimingLabel(null), null, 'unknown time says nothing at all');
+  // Over an hour it says hours, from a day on the date.
+  assert.equal(nextTimingLabel(60), 'in 60 min');
+  assert.equal(nextTimingLabel(61), 'in 1 h 1 min');
+  assert.equal(nextTimingLabel(120), 'in 2 h');
+  assert.equal(nextTimingLabel(-135), 'due 2 h 15 min ago');
+  assert.equal(nextTimingLabel(23 * 60 + 59, '2027-06-05T18:00:00+00:00'), 'in 23 h 59 min');
+  assert.equal(nextTimingLabel(246633, '2027-06-05T23:30:00+00:00'), 'on Jun 5, 2027');
+  assert.equal(nextTimingLabel(-24 * 60, '2026-12-28T18:00:00+00:00'), 'was due Dec 28, 2026');
+  assert.equal(nextTimingLabel(246633), null, 'a count of minutes nobody can read is not said');
 });
 
 test('a late show reports the next block as overdue, end to end', () => {

@@ -471,6 +471,19 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the couple is told it was cancelled');
   }, [PAPER]);
 
+  await walk.step('G2 · The guest list', 'A guest’s card holds the list behind it still, and closes', () => couple, async (check) => {
+    await open(couple, `${event}/guests`);
+    await couple.locator(`[data-guest-row][data-guest-id="${E.guest.id}"]:visible`).getByRole('button', { name: /^Open / }).or(couple.locator(`[data-guest-row][data-guest-id="${E.guest.id}"]:visible`).getByRole('link', { name: /^Open / })).first().click();
+    const card = couple.locator('.sn-inspector-sheet:visible').first();
+    await expect(card).toBeVisible(LONG);
+    await expect(couple.locator('html[data-overlay-locked]'), 'the list behind is held still').toHaveCount(1, LONG);
+    check('the list behind is held still');
+    await couple.keyboard.press('Escape');
+    await expect(couple.locator('.sn-inspector-sheet:visible')).toHaveCount(0, LONG);
+    await expect(couple.locator('html[data-overlay-locked]'), 'and let go').toHaveCount(0, LONG);
+    check('closed, and the list moves again');
+  });
+
   // ── G4 · THE DAY'S PLAN, FROM BOTH SIDES ────────────────────────────────
   const DAYPLAN = 'G4 · The day’s plan';
   const extra = `Cake cutting ${run}`;

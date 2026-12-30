@@ -20,7 +20,7 @@
 import { manilaDay } from '@/lib/manila-clock';
 import { useEffect, useState, useTransition } from 'react';
 import { ASK_FOR_A_CHANGE } from './ask-for-a-change';
-import { CheckCircle2, FilePlus2, MinusCircle, PlusCircle, XCircle } from 'lucide-react';
+import { CheckCircle2, FilePlus2, MessageCircle, MinusCircle, PlusCircle, XCircle } from 'lucide-react';
 import { useChatReadOnly } from '@/app/_components/chat/chat-read-only';
 import { ActionButton, EqualRow } from '@/components/action-button';
 import { Badge, type BadgeTone } from '@/app/_components/badge';
@@ -34,6 +34,7 @@ import {
 import { useSaveLoader } from '@/components/sd-loader';
 import { lowestTotalLine, removalRefusal, type ChangeFloor } from '@/lib/change-floor';
 import { formatCalendarDate } from '@/lib/event-date-words';
+import { formatPhp } from '@/lib/php';
 
 export type ChangeOrderRow = {
   change_order_id: string;
@@ -57,6 +58,10 @@ type Props = {
   readFailed?: boolean;
   /** The lowest the agreed total may become; null = nothing to say (withheld or unread). */
   floor?: ChangeFloor | null;
+  /** The agreed total now, changes included — the number Budget shows. A waiting change says what it would become. */
+  totalNowPhp?: number | null;
+  /** The chat with this supplier, for a question before the answer. */
+  chatHref?: string | null;
 };
 
 function fmtPHP(raw: number | string | null): string {
@@ -96,6 +101,8 @@ export function ChangeOrderTrail({
   changeOrders,
   readFailed = false,
   floor = null,
+  totalNowPhp = null,
+  chatHref = null,
 }: Props) {
   // The hosts and the shop settle a change; anybody else reads the list.
   const readOnly = useChatReadOnly();
@@ -303,7 +310,7 @@ export function ChangeOrderTrail({
               type="text"
               maxLength={120}
               required
-              className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-[15px] text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
+              className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-sn-lg text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
             />
           </div>
 
@@ -326,7 +333,7 @@ export function ChangeOrderTrail({
                   setErrorMsg(null);
                 }}
                 aria-describedby={kind === 'removal' && floor ? 'co_floor' : undefined}
-                className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-[15px] text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta tabular-nums"
+                className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-sn-lg text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta tabular-nums"
               />
             </div>
             <div className="space-y-1">
@@ -337,7 +344,7 @@ export function ChangeOrderTrail({
                 id="co_due"
                 name="proposed_due_date"
                 type="date"
-                className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-[15px] text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
+                className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-sn-lg text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
               />
             </div>
           </div>
@@ -352,7 +359,7 @@ export function ChangeOrderTrail({
               rows={2}
               maxLength={2000}
               placeholder="Anything the supplier should know"
-              className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-[15px] text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
+              className="min-h-12 w-full rounded-xl border border-ink/15 bg-white dark:bg-raised px-3 py-2 text-sn-lg text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
             />
           </div>
 
@@ -382,7 +389,7 @@ export function ChangeOrderTrail({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold text-ink">{co.title ?? 'Change order'}</p>
+                    <p className="text-sn-lg font-semibold text-ink">{co.title ?? 'Change order'}</p>
                     <p className="text-[13px] text-ink/70">
                       {proposedBy} proposed ·{' '}
                       {manilaDay(co.created_at)}
@@ -399,7 +406,7 @@ export function ChangeOrderTrail({
                   </div>
                   <span className="flex shrink-0 flex-col items-end gap-1">
                     <span
-                      className={`text-[15px] font-bold tabular-nums ${
+                      className={`text-sn-lg font-bold tabular-nums ${
                         delta < 0 ? 'text-[rgb(var(--color-ok))]' : 'text-ink'
                       }`}
                     >
@@ -410,8 +417,13 @@ export function ChangeOrderTrail({
                 </div>
 
                 {/* Couple is the counterparty to a VENDOR-raised proposed order. */}
+                {isProposed && isVendorRaised && !readOnly && totalNowPhp !== null ? (
+                  <p className="mt-1.5 text-sn-lg text-ink" data-change-new-total="">
+                    Your new total: <span className="font-bold tabular-nums">{formatPhp(totalNowPhp + delta)}</span>
+                  </p>
+                ) : null}
                 {isProposed && isVendorRaised && !readOnly ? (
-                  <div className="mt-2 flex items-center gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <ActionButton
                       tone="ok"
                       icon={CheckCircle2}
@@ -428,6 +440,7 @@ export function ChangeOrderTrail({
                       onClick={() => handleRespond(co.change_order_id, 'decline')}
                       disabled={pending}
                     />
+                    {chatHref ? <ActionButton href={chatHref} tone="neutral" quiet icon={MessageCircle} label="Ask in the chat" /> : null}
                   </div>
                 ) : null}
 

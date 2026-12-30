@@ -775,7 +775,7 @@ test('money the couple logged, and a headcount change, are answered by the suppl
     }],
   })));
   assert.deepEqual(pax('vendor').reply, {
-    kind: 'guest_count', eventVendorId: 'ev1', surchargePhp: 25_000,
+    kind: 'guest_count', eventVendorId: 'ev1', livePax: 170, surchargePhp: 25_000,
   });
   assert.equal(pax('couple').reply, null);
 });

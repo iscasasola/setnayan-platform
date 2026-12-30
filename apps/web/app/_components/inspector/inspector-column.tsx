@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useModalA11y } from '@/lib/use-modal-a11y';
+import { usePortalHost } from '@/lib/use-portal-host';
 import { useBackCloses } from '@/lib/use-back-closes';
 import { MOTION_TABLE, MOVE_MS } from '@/lib/motion-table';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -411,11 +412,10 @@ function InspectorSheet({
   layer?: string;
   children: ReactNode;
 }) {
-  const [portal, setPortal] = useState<HTMLElement | null>(null);
+  // <body> on the first draw of a tap, and the hook below opens once there is one (null while a page hydrates). With a
+  // plain `open: true` it looked once, found no sheet, and never held the page behind it still (30 Dec 2026).
+  const portal = usePortalHost();
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    setPortal(document.body);
-  }, []);
 
   /* The shared hook, not a hand-rolled copy: focus-in on open, Tab trap, Esc to
    * close, body-scroll lock, and focus RESTORED to the trigger on close.
@@ -424,7 +424,7 @@ function InspectorSheet({
    * leaving focus loose strands a screen-reader user behind the sheet with no
    * way back — which is what `lib/modal-a11y-adoption.test.ts` exists to catch,
    * and did catch, on the first draft of this component. */
-  useModalA11y({ open: true, onClose, containerRef: ref, back: false });
+  useModalA11y({ open: portal !== null, onClose, containerRef: ref, back: false });
 
   if (!portal) return null;
   const sheet = (

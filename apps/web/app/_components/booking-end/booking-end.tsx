@@ -47,7 +47,11 @@ function usePress({ press, eventId, read }: Pick<Shared, 'press' | 'eventId' | '
       const out = await press(form).catch(notThroughWith<BookingEndOutcome>({ ok: false, said: NOT_THROUGH }));
       setSaid(out);
       then?.(out);
-      router.refresh();
+      // A press that landed is redrawn by its own answer (both sides' actions revalidate); only a refused one re-reads.
+      if (!out.ok) {
+        // one-render: keep (after-failure) — a refused press revalidated nothing, and the other side may have answered meanwhile.
+        router.refresh();
+      }
     });
   };
   return { pending, doing: pending ? what : null, said, send };

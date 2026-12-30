@@ -522,7 +522,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   if (payable.onHold && !waiting && !receiptOnly) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6 text-center" data-pay-on-hold="">
-        <h1 className="text-xl font-semibold text-ink">{payable.title}</h1>
+        <h1 className="text-xl font-semibold text-ink">Booking fee on hold</h1>
         <p className="mt-3 text-sn-base text-ink/80">{feeOnHoldWords(payable.amountPhp)}</p>
         {search.error && search.error !== feeOnHoldWords(payable.amountPhp) ? <p role="alert" className="mt-3 text-sn-base text-danger-700">{search.error}</p> : null}
         <p className="mt-3 text-sn-base text-ink/80" data-pay-hold-receipt="">

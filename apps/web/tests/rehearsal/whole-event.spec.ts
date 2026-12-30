@@ -1275,6 +1275,145 @@ test('one whole event, both sides', async ({ browser }) => {
     check('name, price and photo are as they left them');
   });
 
+  await walk.step(CARD, 'The supplier makes a package of two cards, and anyone can see it', () => supplier, async (check) => {
+    await open(supplier, '/vendor-dashboard/packages');
+    await supplier.getByRole('link', { name: 'Build a package' }).filter({ visible: true }).first().click();
+    const maker = supplier.locator('[data-bundle-maker]:visible').first();
+    await expect(maker).toBeVisible(LONG);
+    await awake(supplier);
+    for (const name of [SHOP.cardTitle, cardName]) {
+      await maker.locator('[data-bundle-add-card]:visible').first().click();
+      await supplier.getByRole('option', { name: new RegExp(name) }).filter({ visible: true }).first().click();
+      await expect(maker.locator('[data-bundle-line="card"]', { hasText: name }).first()).toBeVisible(LONG);
+    }
+    await expect(maker.locator('[data-bundle-total]').first()).toHaveText('₱42,500', LONG);
+    check('two cards add up to ₱42,500');
+    await maker.locator('#pkg-name').fill(`Photos and album ${run}`);
+    await supplier.locator('[data-testid="bundle-save"]:visible').first().click();
+    await expect
+      .poll(() => Number(lookUp(`SELECT count(*) FROM public.vendor_packages WHERE vendor_profile_id = '${SHOP.id}' AND package_name = 'Photos and album ${run}' AND total_price_centavos = 4250000`)), LONG)
+      .toBe(1);
+    await expect(supplier.locator('[data-bundle-saved-offline]:visible').first()).toBeVisible(LONG);
+    check('it is saved, and it says couples don’t see it yet');
+    await supplier.getByRole('link', { name: 'Turn it online' }).filter({ visible: true }).first().click();
+    const bundle = supplier.locator('[data-shop-bundle]:visible', { hasText: `Photos and album ${run}` }).first();
+    await expect(bundle).toBeVisible(LONG);
+    await awake(supplier);
+    await bundle.getByRole('switch').click();
+    await expect
+      .poll(() => lookUp(`SELECT is_active FROM public.vendor_packages WHERE vendor_profile_id = '${SHOP.id}' AND package_name = 'Photos and album ${run}'`).trim(), LONG)
+      .toMatch(/^t/);
+    check('its switch turns it online');
+    await open(guest, `/v/${SHOP.slug}`);
+    await expect(guest.getByText(`Photos and album ${run}`).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('it is on the shop’s page');
+  });
+
+  // ── L3 · THE BUDGET ─────────────────────────────────────────────────────
+  const BUDGET = 'L3 · The budget';
+  await walk.step(BUDGET, 'The couple adds a cost of their own', () => couple, async (check) => {
+    await open(couple, `${event}/budget`);
+    await couple.getByRole('button', { name: 'Record', exact: true }).filter({ visible: true }).first().click();
+    const what = couple.locator('[data-budget-expense-name]:visible').first();
+    if (!(await what.waitFor({ timeout: 3_000 }).then(() => true, () => false))) {
+      await couple.locator('[data-budget-for]:visible').first().click();
+      await couple.getByRole('option', { name: 'Something else' }).filter({ visible: true }).first().click();
+    }
+    await what.fill(`Wedding rings ${run}`);
+    await couple.locator('[data-budget-expense-amount]:visible').first().fill('18000');
+    await couple.getByRole('textbox', { name: 'Paid so far' }).filter({ visible: true }).first().fill('5000');
+    await couple.locator('[data-budget-expense-add]:visible').first().click();
+    await expect(what).toBeHidden(LONG);
+    await again(couple);
+    const line = couple.locator('[data-budget-row]:visible', { hasText: `Wedding rings ${run}` }).first();
+    await expect(line).toBeVisible(LONG);
+    await expect(line).toContainText('18,000');
+    check(`its line stays: "${(await line.innerText()).replace(/\s+/g, ' ').trim()}"`);
+  }, [SIGN]);
+
+  // ── L4 · A PROBLEM ──────────────────────────────────────────────────────
+  const PROBLEM = 'L4 · A problem';
+  const wrong = `The album came with two pages missing from the middle. ${run}`;
+  await walk.step(PROBLEM, 'The couple reports a problem with a supplier', () => couple, async (check) => {
+    await open(couple, `${event}/disputes?supplier=${booking}`);
+    const form = couple.locator('details[open]', { hasText: 'Open a new dispute' }).first();
+    await expect(form).toContainText(SHOP.name, LONG);
+    check('the supplier is already chosen');
+    await form.locator('#description').fill(wrong);
+    await form.getByRole('button', { name: 'Send report' }).click();
+    await expect(couple.getByText('Your disputes (1)')).toBeVisible(LONG);
+    await again(couple);
+    await expect(couple.getByText(wrong).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('it is on their list, and stays');
+  }, [BOOK]);
+  await walk.step(PROBLEM, 'The supplier is told, but not what was written', () => supplier, async (check) => {
+    await open(supplier, '/vendor-dashboard/notifications');
+    await expect(supplier.getByText(/reported a problem/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(supplier.getByText(wrong)).toHaveCount(0);
+    check('told that there is a problem, and nothing more');
+  });
+
+  const settled = `The studio prints the album again and brings it to you. ${run}`;
+  await walk.step(PROBLEM, 'Setnayan’s team settles it with a note', () => team, async (check) => {
+    await open(team, '/admin/force-majeure');
+    const flag = lookUp(`SELECT flag_id FROM public.force_majeure_flags WHERE event_id = '${E.eventId}' AND description = '${wrong}'`).trim();
+    await team.locator(`a[href*="/admin/force-majeure/${flag}"]:visible`).first().click();
+    await expect(team.getByText(wrong).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the team reads what was written');
+    await awake(team);
+    const how = team.locator('details', { has: team.getByRole('button', { name: 'Apply Resolved', exact: true, includeHidden: true }) }).first();
+    await how.locator('summary').click();
+    await how.locator('textarea[name="resolution_notes"]').fill(settled);
+    await how.getByRole('button', { name: 'Apply Resolved', exact: true }).click();
+    await expect
+      .poll(() => lookUp(`SELECT status FROM public.force_majeure_flags WHERE flag_id = '${flag}'`).trim(), LONG)
+      .toBe('resolved');
+    check('settled');
+  });
+  await walk.step(PROBLEM, 'The couple and the supplier read the same answer', () => couple, async (check) => {
+    await open(couple, `${event}/disputes`);
+    await expect(couple.getByText(settled).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the couple reads it on their list');
+    await open(supplier, '/vendor-dashboard/notifications');
+    await expect(supplier.getByText(new RegExp(settled.replace(/[.]/g, '\\.'))).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the supplier reads the same note');
+    await open(supplier, '/vendor-dashboard');
+    await expect(supplier.getByText('They reported a problem').filter({ visible: true })).toHaveCount(0);
+    check('and it no longer waits on their Today page');
+  });
+
+  // ── L5 · THE SPONSORS ───────────────────────────────────────────────────
+  const SPONSOR = 'L5 · The sponsors';
+  const ninang = `Corazon Reyes${run}`;
+  const sponsorCard = () => couple.locator('[data-principal-walk="1"]').first();
+  await walk.step(SPONSOR, 'The couple adds a principal sponsor, and they are on the guest list', () => couple, async (check) => {
+    await open(couple, `${event}/sponsors`);
+    await sponsorCard().getByRole('button', { name: 'Add sponsor' }).last().click();
+    const form = couple.locator('form:visible', { has: couple.locator('input[name="full_name"]') }).first();
+    await form.locator('input[name="full_name"]').fill(ninang);
+    await form.locator('button[type="submit"]').click();
+    await expect(sponsorCard()).toContainText(ninang, LONG);
+    check('they stand in walk 1');
+    await open(couple, `${event}/guests`);
+    await expect(couple.getByText(new RegExp(ninang)).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('and on the guest list, before they answer');
+  });
+  await walk.step(SPONSOR, 'The invitation is sent, and their yes is saved', () => couple, async (check) => {
+    await open(couple, `${event}/sponsors`);
+    await sponsorCard().getByRole('button', { name: ninang, exact: true }).click();
+    const message = couple.locator('textarea:visible').first();
+    await expect(message).toHaveValue(new RegExp('Corazon'), LONG);
+    check('the invitation is written to them by name');
+    await couple.getByRole('button', { name: 'Mark invitation sent' }).filter({ visible: true }).click();
+    await sponsorCard().getByRole('button', { name: 'Marked yes' }).click(LONG);
+    await expect
+      .poll(() => lookUp(`SELECT rsvp_status FROM public.guests WHERE event_id = '${E.eventId}' AND last_name = 'Reyes${run}' AND deleted_at IS NULL`).trim(), LONG)
+      .toBe('attending');
+    await again(couple);
+    await expect(sponsorCard()).toContainText(ninang, LONG);
+    check('they are marked attending');
+  });
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

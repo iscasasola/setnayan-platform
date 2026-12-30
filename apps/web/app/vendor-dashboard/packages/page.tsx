@@ -84,7 +84,7 @@ export default async function VendorPackagesPage() {
           </TemplateFail>
         ) : rows.length === 0 ? (
           <TemplateEmpty data="packages">
-            No packages yet. Build one and it appears on your page for couples to customize.
+            No packages yet. Build one, then turn it online under Service cards. Couples see it from then on.
           </TemplateEmpty>
         ) : (
           <TemplateRows label="Your packages">

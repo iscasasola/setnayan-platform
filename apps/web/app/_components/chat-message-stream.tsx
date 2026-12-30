@@ -333,6 +333,8 @@ type Props = {
    * picker (today → day before the event). Negotiation Phase 1.
    */
   eventDate?: string | null;
+  /** The event was read and its day isn't chosen. `eventDate` null alone may also be a refused read. */
+  noDayYet?: boolean;
   /**
    * WHERE THIS SUPPLIER STANDS — derived ONCE on the server by
    * `buildSupplierStanding` (S6) and handed here to be drawn. ⛔ Never rebuilt
@@ -546,6 +548,7 @@ export function ChatMessageStream({
   viewerRole,
   counterpartyLabel,
   eventDate = null,
+  noDayYet = false,
   decisionPayments = [],
   decisionGuestCounts = [],
   decisionChangeOrders = NO_CHANGES,
@@ -3029,6 +3032,7 @@ export function ChatMessageStream({
                     meId={currentUserId}
                     nameOf={personName}
                     answeredAs={bookAskAnswers.get(m.message_id) ?? null}
+                    noDayYet={noDayYet}
                   />
                 </li>
               );

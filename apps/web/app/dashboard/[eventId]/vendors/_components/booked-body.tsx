@@ -33,6 +33,7 @@ import {
   type BookedView,
 } from '@/lib/booked-rows';
 import { BookedRowList, WaitingRowItem } from './booked-row';
+import { NO_DAY_HELD } from '@/lib/booking-ask-words';
 import { BOOK_STATUS_PAY } from '@/lib/your-team-rows';
 import { BookedTie } from './booked-tie';
 import type { ServiceCounts } from '@/lib/supplier-count';
@@ -85,6 +86,7 @@ export function BookedBody({
   eventId,
   state,
   dateChangeUnread = false,
+  noDayYet = false,
   firstOpen = null,
   counts = null,
   face = null,
@@ -103,6 +105,8 @@ export function BookedBody({
   firstOpen?: string | null;
   /** The date-change read was refused — said once, never drawn as "no request". */
   dateChangeUnread?: boolean;
+  /** The event's day isn't chosen: no supplier asked or booked holds one. */
+  noDayYet?: boolean;
   /** The Budget section, under the rows. */
   children?: ReactNode;
 }) {
@@ -147,6 +151,11 @@ export function BookedBody({
     <div data-booked-body="view">
       <style>{BOOKED_CSS}</style>
       <div className="space-y-7">
+      {noDayYet && waiting.length + booked.length > 0 ? (
+        <p className="text-sn-base text-ink/70" data-no-day-held="">
+          {NO_DAY_HELD}. The day isn’t chosen.
+        </p>
+      ) : null}
 
       {waiting.length > 0 ? (
         <section data-booked-section="waiting" aria-labelledby="bk-waiting-h">

@@ -10,6 +10,7 @@
  */
 import { KindCard } from './card-bits';
 import type { BookRequestState } from '@/lib/chat-cards';
+import { NO_DAY_HELD } from '@/lib/booking-ask-words';
 import { BOOK_REQUEST_TITLE as T } from '@/lib/chat-card-lines';
 
 const WORDS: Record<BookRequestState, { title: string; line: (who: string) => string; tone: string }> = {
@@ -36,6 +37,7 @@ export function BookRequestCard({
   supplierName,
   at,
   answeredAs = null,
+  noDayYet = false,
 }: {
   state: BookRequestState;
   reason: string | null;
@@ -43,10 +45,13 @@ export function BookRequestCard({
   at: string;
   /** The state of the later line that answered this ask; null = nothing answered it yet. */
   answeredAs?: BookRequestState | null;
+  /** The event's day isn't chosen: an open ask and a booking say that no day is held. */
+  noDayYet?: boolean;
 }) {
   const w = WORDS[state];
   const answered = state === 'asked' && answeredAs && answeredAs !== 'asked' ? ANSWERED[answeredAs] : null;
   const words = answered ?? (state === 'not_available' && reason ? reason : w.line(supplierName));
+  const noDay = noDayYet && (state === 'booked' || (state === 'asked' && !answered));
   // An ask still open is a card (the supplier's turn); anything answered or ended is one settled line.
   if (state !== 'asked' || answered) {
     return (
@@ -59,6 +64,7 @@ export function BookRequestCard({
         settled={
           <>
             {w.title.replace(/ ✓$/, '')} · <span data-book-request={state} data-book-request-answered={answered ? answeredAs : undefined}>{words}</span>
+            {noDay ? <span data-no-day-held=""> {NO_DAY_HELD}.</span> : null}
           </>
         }
       />
@@ -69,6 +75,11 @@ export function BookRequestCard({
       <p className={`text-[15px] font-medium ${w.tone}`} data-book-request={state}>
         {words}
       </p>
+      {noDay ? (
+        <p className="mt-0.5 text-sn-md text-ink/70" data-no-day-held="">
+          {NO_DAY_HELD}.
+        </p>
+      ) : null}
     </KindCard>
   );
 }

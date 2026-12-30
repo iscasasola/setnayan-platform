@@ -42,6 +42,7 @@ export async function BookedSlot({
   rows,
   facts,
   scheduleShared = true,
+  noDayYet = false,
   firstOpen = null,
   face = null,
 }: {
@@ -56,6 +57,8 @@ export async function BookedSlot({
    * not drawn at all, rather than "No call time yet" over moments they simply cannot see.
    */
   scheduleShared?: boolean;
+  /** The event was read and its day isn't chosen. */
+  noDayYet?: boolean;
   /** 🔗 Open on this supplier's row (`?team=`) — the invite nudge lands on their claim door. */
   firstOpen?: string | null;
 }) {
@@ -117,5 +120,5 @@ export async function BookedSlot({
   }
   // The Budget is its own page (Team · Budget · Schedule, owner 2026-10-29; Home's page since 2026-11-01), a door in
   // the body's "Team ▾" — so the small block that sat under the rows is not drawn here.
-  return <BookedBody eventId={eventId} state={{ kind: 'view', view }} dateChangeUnread={!dateChange.ok} firstOpen={firstOpen} counts={counts} face={face} />;
+  return <BookedBody eventId={eventId} state={{ kind: 'view', view }} dateChangeUnread={!dateChange.ok} noDayYet={noDayYet} firstOpen={firstOpen} counts={counts} face={face} />;
 }

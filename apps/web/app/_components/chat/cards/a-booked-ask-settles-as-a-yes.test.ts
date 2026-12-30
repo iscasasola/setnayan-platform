@@ -35,3 +35,11 @@ test('an ask answered "not available" stays a no: old, struck', async () => {
   assert.match(html, /data-card-turn="old"/);
   assert.match(html, /line-through/);
 });
+
+test('with no day chosen, an open ask and a booking say that no day is held; a no, and a chosen day, do not', async () => {
+  assert.match(await draw({ ...base, state: 'asked', noDayYet: true }), /No day is held yet\./);
+  assert.match(await draw({ ...base, state: 'booked', noDayYet: true }), /The booking is confirmed\.<\/span><span data-no-day-held=""> No day is held yet\./);
+  assert.doesNotMatch(await draw({ ...base, state: 'not_available', noDayYet: true }), /No day is held/);
+  assert.doesNotMatch(await draw({ ...base, state: 'asked', answeredAs: 'withdrawn', noDayYet: true }), /No day is held/);
+  assert.doesNotMatch(await draw({ ...base, state: 'booked' }), /No day is held/);
+});

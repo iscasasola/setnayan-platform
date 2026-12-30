@@ -619,6 +619,9 @@ export type NextQuoteInstallment = {
   /** `paymentWaits`: its day is not known, so it is not due yet. */
   waits: boolean;
   isFirstPayment: boolean;
+  /** The whole of this payment, and the money that covers the plan up to and with it. */
+  rowCentavos: number;
+  throughCentavos: number;
 };
 
 /**
@@ -682,6 +685,8 @@ export function nextQuoteInstallment(
         dueOnISO: row.dueOnISO,
         waits: paymentWaits(row),
         isFirstPayment: row.isFirstPayment,
+        rowCentavos: row.amountCentavos,
+        throughCentavos: cumulative,
       };
     }
   }
@@ -757,6 +762,11 @@ export type MoneyStepInput = {
    * every logged row; `recordedFirstCentavos` is the `is_deposit_record` row.
    */
   ledger: { count: number; paidCentavos: number; recordedFirstCentavos: number | null } | null;
+  /**
+   * The next payment was paid and is open again because the shop gave the money back: it has no day until the shop asks
+   * for it, and then the day it asked for.
+   */
+  reopened?: { asked: boolean; dayISO: string | null } | null;
 };
 
 export type MoneyStep =
@@ -810,6 +820,8 @@ export type MoneyStep =
       /** Its rule in words, said when there is no date yet. */
       dueText?: string;
       dueOnISO: string | null;
+      /** Open again because the money went back: there is no day to say. */
+      toAgree?: true;
     }
   | { kind: 'paid_in_full'; paidCentavos: number };
 
@@ -830,8 +842,24 @@ function laterStep(
   firstConfirmed: boolean,
   today: string | null,
   ofPackage = false,
+  reopened: MoneyStepInput['reopened'] = null,
 ): MoneyStep {
-  const next = nextQuoteInstallment(terms, paidCentavos);
+  const quoted = nextQuoteInstallment(terms, paidCentavos);
+  if (quoted && reopened && !reopened.asked) {
+    return {
+      kind: 'installment_not_due_yet',
+      action: 'log_payment',
+      label: `${quoted.label} · to agree`,
+      installmentLabel: quoted.label,
+      amountCentavos: quoted.amountCentavos,
+      firstConfirmed,
+      dueOn: null,
+      dueOnISO: null,
+      toAgree: true,
+    };
+  }
+  const askedOn = reopened?.dayISO ? shortDate(new Date(`${reopened.dayISO}T00:00:00Z`)) : null;
+  const next = quoted && reopened ? { ...quoted, waits: false, dueOnISO: reopened.dayISO, dueOn: askedOn, dueText: askedOn ?? 'now' } : quoted;
   if (next) {
     const state = next.waits ? 'not_due_yet' : installmentDueState(next.dueOnISO, today);
     if (state === 'not_due_yet') {
@@ -890,7 +918,7 @@ export function moneyStep(input: MoneyStepInput): MoneyStep {
   if (dep === undefined) return { kind: 'unknown' };
   const today = input.today ?? null;
   const paid = input.ledger ? input.ledger.paidCentavos : null;
-  if (dep.acknowledgedAt) return laterStep(input.terms, paid, true, today, input.ofPackage);
+  if (dep.acknowledgedAt) return laterStep(input.terms, paid, true, today, input.ofPackage, input.reopened);
   if (dep.recordedAt && dep.declinedAt) {
     return {
       kind: 'first_payment_due',
@@ -908,7 +936,7 @@ export function moneyStep(input: MoneyStepInput): MoneyStep {
   // Money already logged with no deposit recorded (older rows, or the Budget
   // page's "already paid"): `decideDepositRecord` will not record it again, so
   // the next step is the next installment after it.
-  if (input.ledger.count > 0) return laterStep(input.terms, paid, false, today, input.ofPackage);
+  if (input.ledger.count > 0) return laterStep(input.terms, paid, false, today, input.ofPackage, input.reopened);
   return {
     kind: 'first_payment_due',
     action: 'record_deposit',
@@ -995,7 +1023,7 @@ export function moneyStepLine(
       // see what is coming — but no due-now call to action rides beside it.
       const amt3 = step.amountCentavos === null ? '' : ` ${pesoFromCentavos(step.amountCentavos)}`;
       const by = step.dueOn ?? step.dueText;
-      const when = by ? ` due ${by}` : '';
+      const when = step.toAgree ? ' · to agree' : by ? ` due ${by}` : '';
       return couple
         ? `Nothing due now · ${step.installmentLabel}${amt3}${when}`
         : `Nothing due from the couple now · ${step.installmentLabel}${amt3}${when}`;

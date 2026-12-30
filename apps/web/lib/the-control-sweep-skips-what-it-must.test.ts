@@ -77,8 +77,8 @@ test('every error boundary heading in the app is recognised as the error screen'
 
 test('the rehearsal stubs are noise; everything else is a failure', () => {
   assert.ok(consoleNoise('Failed to load resource: net::ERR_BLOCKED_BY_CLIENT', 'https://fonts.example/x.woff2'));
-  assert.ok(consoleNoise('Failed to load resource: net::ERR_CONNECTION_REFUSED', 'http://127.0.0.1:54330/media/a.webp'));
-  assert.ok(responseNoise('http://localhost:3000/_next/image?url=http%3A%2F%2F127.0.0.1%3A54330%2Fa.webp&w=640&q=75'));
+  assert.ok(consoleNoise('Failed to load resource: net::ERR_CONNECTION_REFUSED', 'http://127.0.0.1:24330/media/a.webp'));
+  assert.ok(responseNoise('http://localhost:3000/_next/image?url=http%3A%2F%2F127.0.0.1%3A24330%2Fa.webp&w=640&q=75'));
   assert.equal(consoleNoise('TypeError: Cannot read properties of undefined (reading \'map\')', ''), null);
   assert.equal(consoleNoise('Failed to load resource: the server responded with a status of 404 ()', 'http://localhost:3000/x'), null);
   const gone = 'Failed to load resource: the server responded with a status of 404 (Not Found)';

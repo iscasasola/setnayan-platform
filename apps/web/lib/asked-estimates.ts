@@ -1,6 +1,8 @@
 /**
  * lib/asked-estimates.ts: once the shop asks for an estimated amount, that payment is a real one. It takes the day the
  * shop asked for, stops saying "Estimated" and may be overdue; the payments nobody asked for stay estimates.
+ * The same for a payment that is open again because the shop gave the money back ("To agree"): an ask made after the
+ * refund gives it a day again.
  *
  * An ask names no payment of the plan, so it is matched by its amount: what of it no later payment has answered, against
  * the first payment still open for that much. An ask for another amount changes no payment of the plan.
@@ -20,18 +22,25 @@ function waitingAsks(asks: readonly OpenAsk[], payments: readonly PaymentSeqStat
   return asksStillOpen(asks, counted).flatMap(({ row, left }) => (left === null ? [] : [{ ...row, left }]));
 }
 
-/** The steps, with each estimate the shop has asked for turned into a payment due on the day it asked for. */
+/** The steps, with each estimate or given back payment the shop has asked for turned into a payment due on the day it asked for. */
 export function withAsks(steps: StepperInstallment[], asks: readonly OpenAsk[], payments: readonly PaymentSeqState[]): StepperInstallment[] {
   const waiting = asks.length > 0 ? waitingAsks(asks, payments) : [];
   if (waiting.length === 0) return steps;
   return steps.map((s) => {
-    if (!s.estimated || s.state !== 'due') return s;
-    const at = waiting.findIndex((a) => a.left === cents(stepOpenPhp(s)) || cents(a.amount_php) === cents(s.amount_php));
+    if ((!s.estimated && !s.to_agree_since) || s.state !== 'due') return s;
+    // An older ask was for the money that has come and gone.
+    const since = s.to_agree_since ? Date.parse(s.to_agree_since) : -Infinity;
+    const at = waiting.findIndex((a) => Date.parse(a.created_at) >= since && (a.left === cents(stepOpenPhp(s)) || cents(a.amount_php) === cents(s.amount_php)));
     if (at < 0) return s;
     const [ask] = waiting.splice(at, 1);
     // The estimate's own rule for its day ("2 weeks before the event") goes with the estimate.
-    return { ...s, label: plainStepLabel(s.label), due_date: ask!.due_date, due_anchor: undefined, authored: undefined, estimated: false, asked: true };
+    return { ...s, label: plainStepLabel(s.label), due_date: ask!.due_date, due_anchor: undefined, authored: undefined, estimated: false, to_agree_since: undefined, asked: true };
   });
+}
+
+/** The bookings whose asks matter to their plan: one that is estimated, or one with money given back. */
+export function bookingsToReadAsksOf(estimated: readonly string[], payments: readonly { vendor_id: string; before_refund?: unknown }[]): string[] {
+  return [...new Set([...estimated, ...payments.filter((p) => p.before_refund).map((p) => p.vendor_id)])];
 }
 
 /** The open asks on these bookings. A refused read is no ask: the amounts then stay "Estimated", never due. */

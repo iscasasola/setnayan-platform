@@ -91,6 +91,8 @@ test('3 · a payment’s and a member’s line are read by their exact words', (
   assert.deepEqual(paymentLineOf('Payment logged · ₱9,000 · GCash · ref 123 · proof attached · waiting for the supplier to confirm'), { verb: 'logged', amount: '₱9,000', hasProof: true });
   assert.deepEqual(paymentLineOf('First payment confirmed · ₱9,000'), { verb: 'confirmed', amount: '₱9,000', hasProof: false });
   assert.equal(paymentLineOf('Payment asked · ₱5,000 · due 12 Dec 2026')!.verb, 'asked');
+  assert.equal(chatKindOf(sys('Payment taken back · ₱15,000')), 'money');
+  assert.deepEqual(paymentLineOf('Payment taken back · ₱15,000'), { verb: 'other', amount: '₱15,000', hasProof: false });
   assert.equal(paymentLineOf('Booked ✓'), null);
   assert.equal(paymentLineOf('We logged the payment yesterday'), null);
   assert.deepEqual(memberLineOf('Liza joined'), { name: 'Liza', verb: 'joined' });

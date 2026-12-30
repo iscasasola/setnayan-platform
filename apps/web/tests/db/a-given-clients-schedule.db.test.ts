@@ -270,9 +270,9 @@ test('the shop’s own times are set and changed by whoever has the client; the 
   await byWhom((c, who) => setTimes(c, who));
   await byWhom((c, who) => setTimes(c, who), older);
   await byWhom((c, who) => run(`UPDATE public.supplier_own_times SET call_clock = '07:00', updated_by = $2 WHERE event_id = $1`, [c.event, U[who]]), older);
-  for (const who of [...YES, 'otherAccountManager', 'helper', 'helperWithTheCard', 'eventCrewWithTheCard', 'marketing'])
+  for (const who of [...YES, 'helper', 'helperWithTheCard', 'eventCrewWithTheCard', 'marketing'])
     assert.equal(await aside(async () => (await older(client), as(who, () => callTime(client)))), 'yes', `${who} reads`);
-  for (const who of ['pausedManager', 'pausedAccountManager', 'anotherShop', 'stranger'])
+  for (const who of ['otherAccountManager', 'pausedManager', 'pausedAccountManager', 'anotherShop', 'stranger'])
     assert.notEqual(await aside(async () => (await older(client), as(who, () => callTime(client)))), 'yes', `${who} reads`);
 });
 

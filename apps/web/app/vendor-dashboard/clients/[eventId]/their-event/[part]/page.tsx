@@ -76,6 +76,8 @@ export default async function TheirEventPartPage({ params }: { params: Promise<{
     grants,
     monogramSvg: brief.monogram?.custom_svg ?? null,
     tables: brief.seat_plan?.table_count ?? null,
+    // The mood board has a page of its own and is never a part of this one.
+    board: false,
   });
   const name = brief.event.display_name;
   const open = rows.some((r) => r.part === part);

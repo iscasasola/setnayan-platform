@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import { billPaidByCredit, carryCentavos, carryOnTheBill } from '@/lib/booking-fee-carry';
 import { openAccounts } from '@/lib/payment-channels';
 import { paymentWasLogged } from '@/lib/payment-logged';
@@ -194,13 +195,13 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     }
     // 🤝 Registered after the event and its last day has passed: closed, nothing owed, so there is no bill to show (unless
     // the money was already sent, which is checked first).
-    if (payable && c?.work_credit_id && !c.event_vendor_id && (c.expires_at?.slice(0, 10) ?? '9999') < manilaToday() && !payments.some(paymentWasLogged)) {
+    if (payable && c?.work_credit_id && !c.event_vendor_id && (c.expires_at ? manilaDayKey(c.expires_at) : '9999') < manilaToday() && !payments.some(paymentWasLogged)) {
       await tidyWorkCredits(admin, c.vendor_profile_id);
       redirect(VENDOR_BOOKING_FEES_PATH);
     }
-    if (payable && c?.work_credit_id && !c.event_vendor_id) lastDayLine = afterEventLastDay(c.expires_at?.slice(0, 10) ?? null);
+    if (payable && c?.work_credit_id && !c.event_vendor_id) lastDayLine = afterEventLastDay(c.expires_at ? manilaDayKey(c.expires_at) : null);
     if (payable && c?.kind === TOP_UP_CHARGE_KIND) {
-      const dueOn = c.expires_at ? c.expires_at.slice(0, 10) : null;
+      const dueOn = c.expires_at ? manilaDayKey(c.expires_at) : null;
       topUp = { stage: topUpStage(dueOn, manilaToday()), dueOn };
     }
   }

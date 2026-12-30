@@ -1,3 +1,4 @@
+import { manilaDayKey } from '@/lib/manila-clock';
 import 'server-only';
 
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -109,7 +110,7 @@ export async function loadChaptersOnThisDay(
       href: linkable ? `/u/${author!.slug}/c/${r.public_id}` : null,
       authorName: author?.display_name?.trim() || 'Someone who was there',
       isPublic: r.status === 'published',
-      day: r.happened_on ?? (r.published_at ? r.published_at.slice(0, 10) : null),
+      day: r.happened_on ?? (r.published_at ? manilaDayKey(r.published_at) : null),
     };
   });
 }

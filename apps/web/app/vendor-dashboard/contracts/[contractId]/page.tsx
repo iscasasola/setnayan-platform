@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readContract } from '@/lib/contracts';
+import { contractFileHref } from '@/lib/contract-file';
 import { ContractBody, ContractReadFailed } from './contract-body';
 
 export const metadata = { title: 'Contract · Supplier' };
@@ -49,5 +50,5 @@ export default async function VendorContractDetailPage({ params }: Props) {
   }
   const event = eventLookup.data;
 
-  return <ContractBody contract={contract} event={event ?? null} eventFailed={Boolean(eventLookup.error)} />;
+  return <ContractBody contract={contract} fileHref={await contractFileHref(contract)} event={event ?? null} eventFailed={Boolean(eventLookup.error)} />;
 }

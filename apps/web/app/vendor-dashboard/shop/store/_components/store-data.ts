@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
+import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readStoreBadges, readStoreGraphUnlocks, readStoreLayout, readStoreToolFacts } from '@/lib/supplier-store.server';
 import { analyticsGraphs, type StoreLayout, type ToolFacts } from '@/lib/supplier-store';
@@ -52,7 +53,7 @@ export async function loadStore(): Promise<StoreData> {
 
   const layoutRead = readStoreLayout(supabase, id);
   const badgesRead = readStoreBadges(admin, id);
-  const [layout, tools, badges, unlocks, plans, storeShell, parts] = await Promise.all([
+  const [layout, tools, badges, unlocks, plans, storeShell, parts, role] = await Promise.all([
     layoutRead,
     layoutRead.then((l) => readStoreToolFacts(supabase, admin, id, services, l)),
     badgesRead,
@@ -64,7 +65,10 @@ export async function loadStore(): Promise<StoreData> {
     readPayPlanTemplates(supabase, id),
     isStoreShellRequest(),
     getInspirationParts(),
+    resolveVendorRoleForProfile(supabase, user.id, id),
   ]);
+  // 💳 Who added the saved card is said by name to the owner and the Shop Managers only.
+  if (!canManageVendor(role)) for (const m of Object.values(tools.makerSubs ?? {})) if (m?.holder) m.holder = { ...m.holder, name: null };
   // 🧰 The Shop tools' gates, decided from the profile already read (the pure half — no second read), as Settings did.
   const shopTools = toolkitShopTools({
     hasMoodboardLibraryAccess: moodboardLibraryAccessForProfile(profile, parts).allowed,

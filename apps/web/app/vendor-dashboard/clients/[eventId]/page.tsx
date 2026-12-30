@@ -1,4 +1,5 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventDateOptionWords } from '@/lib/event-chat-title';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
@@ -2674,7 +2675,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const quoteNodeFlagOff = quoteTab(<ReservationLine acknowledgedAt={reservationAcknowledgedAt} />);
 
   /* 🗂 What every picked-client page is handed (`_pages/context.ts`) — facts this page already resolved, no new read. */
-  const noCount = (await noCountRead).has(eventId);
+  const hostNames = (await noCountRead).get(eventId);
+  const noCount = hostNames !== undefined;
   const pickedCtx: PickedPageContext = {
     eventId,
     vendorProfileId: profile.vendor_profile_id,
@@ -3237,7 +3239,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   });
   // 💬 The first inquiry, as a card (drawing screen 10): what the supplier may already see of the event. A fact the
   // brief holds back until they book is `undefined` (said as "After they book"), never "Not given".
-  const paxAsked = noCount ? null : (thread?.pax_current ?? thread?.pax_at_inquiry ?? null);
+  const askedCounts = pricedCounts({ live: thread?.pax_current, atInquiry: thread?.pax_at_inquiry }, hostNames);
+  const paxAsked = askedCounts.live ?? askedCounts.atInquiry;
   // A6-B10: a BOOKED client's first inquiry is history, not a turn — no "An inquiry · Your turn · Reply with an offer".
   const inquiryFacts = threadId && !isBooked
     ? {

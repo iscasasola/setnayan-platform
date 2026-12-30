@@ -1503,6 +1503,66 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the stranger’s page does not carry it at all');
   }, [GIFT]);
 
+  const wish = `Mabuhay kayong dalawa! ${run}`;
+  await walk.step(GIFT, 'The guest tells the couple they sent one', () => guest, async (check) => {
+    await open(guest, `/${E.slug}/pabuya`);
+    await awake(guest);
+    await guest.locator('[data-gift-tell]:visible').first().click();
+    const sheet = guest.locator('[data-gift-record]').first();
+    await expect(sheet.locator('[data-gift-from="invitation"]')).toContainText(E.guest.lastName, LONG);
+    check('it already knows who they are, from their invitation');
+    await sheet.locator('[data-gift-amount]').fill('2500');
+    await sheet.locator('[data-gift-message]').fill(wish);
+    await sheet.locator('[data-gift-send]').click();
+    await expect(sheet.locator('[data-gift-thanks]')).toBeVisible(LONG);
+    check('they are thanked');
+  }, [GIFT]);
+  await walk.step(GIFT, 'The couple reads the gift and the words', () => couple, async (check) => {
+    await open(couple, `${event}/pabuya`);
+    await couple.locator('[data-gifts-sent-door]:visible').first().click();
+    const row = couple.locator('[data-gift-row="counted"]:visible', { hasText: E.guest.lastName }).first();
+    await expect(row).toBeVisible(LONG);
+    await expect(row).toContainText('2,500');
+    await row.locator('[data-gift-open]').click();
+    await expect(couple.getByText(wish).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('₱2,500, from the guest, with what they wrote');
+  }, [GIFT]);
+
+  // ── L7 · TWO SUPPLIERS LINK UP ──────────────────────────────────────────
+  const PARTNERS = 'L7 · Two suppliers link up';
+  await walk.step(PARTNERS, 'The photographer asks the coordinator they served with', () => supplier, async (check) => {
+    await open(supplier, '/vendor-dashboard/partnerships');
+    const other = supplier.locator('[data-served-with="list"] > li', { hasText: E.shops.coordinator.name }).first();
+    await expect(other).toBeVisible(LONG);
+    check('the coordinator is offered: they served this event together');
+    await awake(supplier);
+    await other.getByRole('button', { name: new RegExp(E.shops.coordinator.name) }).first().click();
+    const kind = other.locator('select[name="relationship_type"]');
+    await kind.selectOption({ index: 1 });
+    await other.getByRole('button', { name: 'Send request' }).click();
+    await expect
+      .poll(() => lookUp(`SELECT count(*) FROM public.vendor_partnerships WHERE recommending_vendor_id = '${SHOP.id}' AND status = 'proposed' AND is_active`).trim(), LONG)
+      .toBe('1');
+    check('the request is sent');
+  });
+  await walk.step(PARTNERS, 'The coordinator accepts, and both see it', () => coordinator, async (check) => {
+    await open(coordinator, '/vendor-dashboard/partnerships');
+    await coordinator.locator('li', { hasText: SHOP.name }).getByRole('button', { name: 'Accept', exact: true }).first().click();
+    await expect
+      .poll(() => lookUp(`SELECT count(*) FROM public.vendor_partnerships WHERE recommending_vendor_id = '${SHOP.id}' AND status = 'accepted' AND is_active`).trim(), LONG)
+      .toBe('1');
+    // "Trusted" waits for the event to be done and paid; the couple still owes the coordinator here, so the tie is what is read.
+    const tied = async (page: Page, other: string) => {
+      await open(page, '/vendor-dashboard/partnerships');
+      const list = page.locator('section', { has: page.getByRole('heading', { name: /Partners \(1\)/ }) }).first();
+      await expect(list).toContainText(other, LONG);
+    };
+    await tied(coordinator, SHOP.name);
+    check('the coordinator sees their partner');
+    await tied(supplier, E.shops.coordinator.name);
+    check('and so does the photographer');
+  }, [PARTNERS]);
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

@@ -137,6 +137,7 @@ async function readSupplierChats(
     displayNames: inputs.displayNames,
     labels: inputs.labels,
     lastMessages: inputs.lastMessages,
+    noLine: inputs.noLine,
     unreadThreadIds: new Set(unread.threadIds),
     formatTime: formatChatTimestamp,
   });

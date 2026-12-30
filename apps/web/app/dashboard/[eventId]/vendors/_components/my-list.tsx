@@ -26,6 +26,7 @@ import { ChevronRight, Clock, Columns2, List, Lock, Send, Star, Store } from 'lu
 import { useClosedReason, useIsHost } from '@/app/dashboard/[eventId]/_components/closed-controls';
 import { ActionButton } from '@/components/action-button';
 import { Fold } from '@/app/_components/fold';
+import { NO_DAY_HELD } from '@/lib/booking-ask-words';
 import { INVITE_STATUS_UNREAD_LINE } from '@/lib/supplier-invite-status';
 import { cardUnread, unreadBadgeAria, unreadBadgeLabel, type BenchUnread } from '@/lib/bench-unread';
 import { EmptyState } from '@/app/_components/states/empty-state';
@@ -73,6 +74,8 @@ export type SetStrip = {
   /** `events_host.estimated_budget_centavos` in pesos; null = none set; 'unread' = the read failed ("Couldn't read");
    *  'hidden' = this seat has no Budget & payments. */
   budgetPhp: SetBudget;
+  /** Somebody is booked and the event's day isn't chosen: nobody holds a day. */
+  noDayYet?: boolean;
   /** The total includes a ★ not booked yet (at its quote or "from") → "estimate". */
   estimate: boolean;
 };
@@ -281,6 +284,11 @@ export function MyList({
             <p className="mt-1 text-sn-sm text-ink/70">
               {formatCount(strip.filled)} of {countNoun(strip.total, 'category', 'categories')} · {formatCount(strip.booked)} booked
             </p>
+            {strip.noDayYet && strip.booked > 0 ? (
+              <p className="mt-1 text-sn-sm text-ink/70" data-no-day-held="">
+                {NO_DAY_HELD}
+              </p>
+            ) : null}
             {total.words ? (
               <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sn-base text-ink" data-set-total="">
                 {/* `setStripTotalOf`: nothing priced is said, never ₱0; a failed budget read says "Couldn't read". */}

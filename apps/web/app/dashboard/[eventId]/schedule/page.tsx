@@ -891,6 +891,7 @@ export default async function CoupleSchedulePage({ params, searchParams }: Props
     <PreparationAgendaView
       eventId={eventId}
       agenda={agenda}
+      amountsHidden={isDelegateWithoutArea(viewer, 'budget')}
       hasEventDate={eventDate !== null}
       eventWord={eventNoun(eventRow?.event_type)}
       line={oneLine}

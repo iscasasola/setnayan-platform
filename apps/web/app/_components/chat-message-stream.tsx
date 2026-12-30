@@ -21,6 +21,7 @@
 // resubscribe we refetch the latest messages so any inserts that happened
 // while we were offline catch up without a page reload.
 
+import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
 import { affordancePanelId } from '@/lib/chat-box-tools';
 import { revealThreadTool } from '@/app/_components/chat/reveal-thread-tool';
 import { shopInitials } from '@/lib/shop-initials';
@@ -333,6 +334,8 @@ type Props = {
    * picker (today → day before the event). Negotiation Phase 1.
    */
   eventDate?: string | null;
+  /** The event was read and its day isn't chosen. `eventDate` null alone may also be a refused read. */
+  noDayYet?: boolean;
   /**
    * WHERE THIS SUPPLIER STANDS — derived ONCE on the server by
    * `buildSupplierStanding` (S6) and handed here to be drawn. ⛔ Never rebuilt
@@ -497,7 +500,7 @@ type Props = {
    * THE RECEIPT THE COUPLE SENT, on the one card where the supplier says the
    * money reached them (owner, live, 2026-09-20).
    *
-   * "Confirm it reached you" was a button with NOTHING to look at: the proof
+   * "Confirm it reached the shop" was a button with NOTHING to look at: the proof
    * lived on the client page, one navigation away, so the honest answer to
    * "did it arrive?" required leaving the screen that asks. A short-lived
    * presigned link resolved by the page (`depositProofDisplayUrl`) — never the
@@ -546,6 +549,7 @@ export function ChatMessageStream({
   viewerRole,
   counterpartyLabel,
   eventDate = null,
+  noDayYet = false,
   decisionPayments = [],
   decisionGuestCounts = [],
   decisionChangeOrders = NO_CHANGES,
@@ -2743,7 +2747,8 @@ export function ChatMessageStream({
                                   : `Book ${counterpartyLabel}`
                               }
                               pendingLabel={isLockHandshakeEnabled() ? 'Asking…' : 'Booking…'}
-                              className={actionButtonClass('brand', { filled: true })}
+                              // A long shop name wraps inside the card, never past its edge.
+                              className={actionButtonClass('brand', { filled: true, extra: '!h-auto min-h-11 max-w-full !whitespace-normal py-2 text-left !leading-snug' })}
                               wrapperClassName="flex w-full flex-col items-start"
                             />
                           ) : (
@@ -2864,13 +2869,14 @@ export function ChatMessageStream({
                           supplierFirstPaymentRowId &&
                           supplierReplyActions?.confirmPayment ? (
                             <NotThroughForm action={supplierReplyActions.confirmPayment}>
+                              <CheckFirst className="mb-2 text-sm text-ink/70" />
                               <input type="hidden" name="payment_id" value={supplierFirstPaymentRowId} />
                               <input type="hidden" name="thread_id" value={threadId} />
                               <button
                                 type="submit"
                                 className={actionButtonClass('brand', { filled: true })}
                               >
-                                Confirm it reached you
+                                Confirm it reached the shop
                               </button>
                             </NotThroughForm>
                           ) : null}
@@ -3029,6 +3035,7 @@ export function ChatMessageStream({
                     meId={currentUserId}
                     nameOf={personName}
                     answeredAs={bookAskAnswers.get(m.message_id) ?? null}
+                    noDayYet={noDayYet}
                   />
                 </li>
               );
@@ -3043,7 +3050,7 @@ export function ChatMessageStream({
                   ? `Payment logged${pay.amount ? ` · ${pay.amount}` : ''}`
                   : pay.verb === 'confirmed'
                     ? viewerRole === 'vendor'
-                      ? 'You confirmed it reached you'
+                      ? 'The shop confirmed it arrived'
                       : `Payment confirmed${pay.amount ? ` · ${pay.amount}` : ''}`
                     : (m.body ?? '').split(' · ').slice(0, 2).join(' · ')
                 : member

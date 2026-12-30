@@ -190,7 +190,7 @@ export function dayCheckLine(check: DayCheck, day: string): { tone: 'ok' | 'warn
 
 /** The line when the day could not be checked, or has no day to check. Never "0 booked". */
 export const DAY_CHECK_FAILED = 'Couldn’t check this day. Agree still checks it for you.';
-export const DAY_CHECK_NO_DATE = 'Their date isn’t set to a day yet, so there is no day to check.';
+export const DAY_CHECK_NO_DATE = 'No day is held yet: they haven’t chosen their day.';
 
 /** The full-day sentence in the sheet (prototype `.lead`). */
 export const DAY_CHECK_FULL_LEAD =

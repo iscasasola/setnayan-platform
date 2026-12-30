@@ -297,9 +297,9 @@ export function InquireSheet({
         {step === 'services' ? (
           <>
             <h2 id="inquire-sheet-title" className="pr-12 text-[17px] font-bold">
-              Which services?
+              {services.length > 1 ? 'Which services?' : 'Pick the service'}
             </h2>
-            <p className="mb-2 text-[13px] text-ink/60">{shop.name} · pick one or more</p>
+            <p className="mb-2 text-[13px] text-ink/60">{shop.name}{services.length > 1 ? ' · pick one or more' : ''}</p>
             <FormRows data="inquire-services">
               {services.map((s) => (
                 <SwitchRow

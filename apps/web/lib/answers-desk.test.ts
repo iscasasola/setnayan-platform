@@ -273,7 +273,7 @@ test('the money row offers BOTH answers, and shows what they sent', () => {
   assert.match(logged, /They attached no receipt\./, 'the no-receipt case says nothing at all');
   // The refusal stays behind a fold: a no must not be one mis-tap from a yes.
   // (The fold is the shared `Fold` since 2026-10-12 — kind 19, one open at a time; it was a hand-made <details>.)
-  assert.match(body, /<Fold\b[^>]*title="It hasn’t reached you\?"[\s\S]*action=\{rejectLock\}[\s\S]*<\/Fold>/, 'the refusal came out from behind its fold');
+  assert.match(body, /<Fold\b[^>]*title="It hasn’t arrived\?"[\s\S]*action=\{rejectLock\}[\s\S]*<\/Fold>/, 'the refusal came out from behind its fold');
   // 🦘 THE ONE BUILD: the money row JUMPS to the client (`todayRowTarget` → `?tab=payments`), whose page posts the
   // SAME shipped "no" — Today itself no longer mounts it.
   assert.doesNotMatch(read(PAGE), /vendorRejectDeposit/, 'Today answers a payment in place again — its row jumps');

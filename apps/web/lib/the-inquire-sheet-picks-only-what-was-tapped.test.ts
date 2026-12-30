@@ -62,3 +62,10 @@ test('“1 new inquiry” — one count, one noun', () => {
   assert.equal(vendorCustomersBadge(1, 1)?.label, '1 new inquiry · 1 unread thread');
   assert.equal(vendorCustomersBadge(3, 0)?.label, '3 new inquiries · 0 unread threads');
 });
+
+test('two spellings that read the same to a couple are one row', () => {
+  const words: Record<string, string> = { florist: 'Florist', flowers: 'Florist', sash: 'Sash' };
+  const names = (cards: Parameters<typeof inquireServiceList>[0], keys: string[]) => inquireServiceList(cards, keys, (k) => words[k] ?? k).map((r) => r.label);
+  assert.deepEqual(names([], ['florist', 'flowers', 'sash']), ['Florist', 'Sash']);
+  assert.deepEqual(names([{ serviceId: 'c1', label: 'Garden set', price: 'x', category: 'flowers' }], ['florist', 'sash']), ['Garden set', 'Sash']);
+});

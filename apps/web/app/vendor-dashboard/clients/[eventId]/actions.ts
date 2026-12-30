@@ -1896,8 +1896,8 @@ export async function vendorAgreeToLock(formData: FormData) {
           // the one message they are guaranteed to receive about this agreement
           // is the message that has to say so.
           body: narrowedDate
-            ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. They will send you their payment details next.`
-            : `${vendorName} agreed to your booking. They will send you their payment details next.`,
+            ? `${vendorName} agreed to your booking. That leaves one day everyone you have booked can make, so your date is now ${formatCandidateDate(narrowedDate)}. Open it to see what comes next.`
+            : `${vendorName} agreed to your booking. Open it to see what comes next.`,
           relatedUrl: `${routes.dashboard.vendors.workspace(eventId, eventVendorId)}?tab=payments`,
         });
       }

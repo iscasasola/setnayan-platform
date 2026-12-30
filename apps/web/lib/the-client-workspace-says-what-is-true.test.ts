@@ -30,6 +30,7 @@ import { stripComments } from './strip-comments';
 import { QUOTED_AFTER_SITE_CHECK, quoteLineDetailWords, quoteLinePriceWords } from './quote-line-price-words';
 import { quoteChanges, versionsSideBySide, type QuoteSide, type QuoteVersion } from './quote-versions';
 import { isPastDue } from './chat-plan-fold';
+import { pickedClient } from './picked-client.fixture';
 
 (globalThis as unknown as { React: unknown }).React = React;
 {
@@ -230,12 +231,12 @@ test('3b · the Payment page says Overdue the same way Details and Chat do (rend
   const { PaymentPage } = await import('@/app/vendor-dashboard/clients/[eventId]/_pages/payment');
   const step = (seq: number, label: string, amount: number, due: string, state: string) =>
     ({ seq, label, amount_php: amount, due_date: due, amount_kind: 'fixed', percent_bps: null, state });
-  const CTX = { eventId: 'e1', vendorProfileId: 'v1', viewerUserId: 'u1', threadId: 't1', eventName: 'Debut 18', stage: 'booked', isBooked: true, feeUnlocked: true, eventVendorId: 'ev1', eventDate: '2027-05-12' };
+  const CTX = pickedClient({ eventName: 'Debut 18', eventDate: '2027-05-12' });
   const draw = (todayIso: string | null, firstDue = '2026-11-13') =>
     text(
       renderToStaticMarkup(
         h(PaymentPage, {
-          ctx: CTX as never,
+          ctx: CTX,
           reservationAcknowledgedAt: null,
           money: {
             steps: [step(1, 'First payment', 5350, firstDue, 'due'), step(2, 'Final balance', 21400, '2027-04-28', 'due')],

@@ -1,4 +1,5 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { threadAsItStands } from '@/lib/withdrawn-ask';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { getCurrentUser } from '@/lib/auth';
 import { MONEY_NOT_OWED, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -395,7 +396,8 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     return null;
   });
 
-  const thread = await fetchThreadById(supabase, threadId);
+  const found = await fetchThreadById(supabase, threadId);
+  const thread = found ? threadAsItStands(found) : null;
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) notFound();
 
   // 🚪 EVERY WAY IN LANDS ON THE CLIENT'S CHAT (owner 17 Nov, #7901 preview): a plain arrival — a stored notice, an old

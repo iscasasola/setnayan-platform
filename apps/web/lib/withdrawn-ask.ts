@@ -1,3 +1,5 @@
+import type { ChatInquiryStatus } from '@/lib/chat';
+
 /**
  * An ask the couple took back is no ask any more. "Withdraw inquiry" only stamps `chat_threads.archived_at` and the thread
  * keeps its `pending` status (`lib/thread-closing-copy.ts`), so a list that reads the status alone goes on saying
@@ -9,4 +11,9 @@ export const NOT_A_WITHDRAWN_ASK = 'archived_at.is.null,inquiry_status.neq.pendi
 /** The same rule on one row, for a list that says it: such a supplier has no open conversation and stands as `withdrawn`. */
 export function askWasTakenBack(t: { inquiry_status: string | null; archived_at: string | null } | null | undefined): boolean {
   return t != null && t.archived_at !== null && t.inquiry_status === 'pending';
+}
+
+/** The conversation as both sides read it: one whose ask was taken back is closed, so nobody waits for it or answers it. */
+export function threadAsItStands<T extends { inquiry_status: ChatInquiryStatus; archived_at: string | null }>(t: T): T {
+  return askWasTakenBack(t) ? { ...t, inquiry_status: 'withdrawn' } : t;
 }

@@ -1,4 +1,6 @@
 import { knownEventDay } from '@/lib/event-date-words';
+import { threadAsItStands } from '@/lib/withdrawn-ask';
+import { ContactShortlistVendorButton } from '@/app/dashboard/[eventId]/vendors/_components/contact-shortlist-vendor-button';
 import { readChatLastLines } from '@/lib/chat-last-lines';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -113,13 +115,14 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   const user = await getCurrentUser();
   if (!user) redirect('/login');
 
-  const thread = await fetchThreadById(supabase, threadId);
-  if (!thread || thread.event_id !== eventId) {
+  const found = await fetchThreadById(supabase, threadId);
+  if (!found || found.event_id !== eventId) {
     // 🔒 A link to a supplier chat the hosts closed to this person says so; anything else is not found.
     const closed = await readClosedChatsWords(supabase, eventId, user.id).catch(() => null);
     if (!closed) notFound();
     return <CoupleChatsEmpty eventId={eventId} closed={closed} />;
   }
+  const thread = threadAsItStands(found);
   // A2-H3: only a host books or pays (owner 21 Nov "no booking, no paying"). Who the viewer is, started now and read
   // where Book and the pay card are worked out — the same reader and rule as the Suppliers page (`fetchEventViewer` → `isCouple`).
   // A failed read fails CLOSED: no Book and no Pay drawn (the server refuses a non-host anyway).
@@ -989,6 +992,15 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             ) : (
               <div className="space-y-3 rounded-xl border border-ink/10 bg-ink/[0.03] p-4">
                 <p className="text-sm text-ink">{closing.sentence}</p>
+                {closing.kind === 'withdrawn' && thread.vendor_profile_id ? (
+                  <ContactShortlistVendorButton
+                    eventId={eventId}
+                    vendorProfileId={thread.vendor_profile_id}
+                    label="Ask again"
+                    className="ab ab-brand ab-main"
+                    wrapperClassName=""
+                  />
+                ) : null}
                 {closing.showSimilarVendors || closing.showWithdraw ? (
                   <div className="flex flex-wrap items-center gap-3">
                     {closing.showSimilarVendors ? (

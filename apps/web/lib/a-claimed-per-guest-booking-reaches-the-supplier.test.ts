@@ -38,7 +38,7 @@ test('the Clients row says the figure, not "no quote yet"', () => {
 
 test('the client card counts the couple’s guests and shows the total', () => {
   const server = code('lib/supplier-event-lines.server.ts');
-  assert.match(server, /pax: perGuest\?\.get\(eventId\)\?\.guests \?\? \(noCount\.has\(eventId\) \? null : t\?\.pax_current/);
+  assert.match(server, /pax: perGuest\?\.get\(eventId\)\?\.guests \?\? askedPax \?\? ev\?\.estimated_pax/);
   const card = code('app/vendor-dashboard/_components/event-lines.tsx');
   assert.match(card, /k: 'Guests counted'/);
   assert.match(card, /k: 'Total · priced per guest', v: unread \? null : formatPhp\(lines\.perGuest\.totalPhp\)/);

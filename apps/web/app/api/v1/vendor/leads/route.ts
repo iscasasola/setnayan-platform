@@ -1,4 +1,5 @@
 import { apiEventDate } from '@/lib/event-date-words';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import {
@@ -116,6 +117,10 @@ export async function GET(req: Request) {
   }
 
   const noCount = await eventsWithNoCountGiven(admin, eventIds);
+  const counted = (r: { event_id: string; pax_current: number | null; pax_at_inquiry: number | null }) => {
+    const c = pricedCounts({ live: r.pax_current, atInquiry: r.pax_at_inquiry }, noCount.get(r.event_id));
+    return c.live ?? c.atInquiry;
+  };
 
   return vendorJson({
     data: pageRows.map((r) => ({
@@ -123,7 +128,7 @@ export async function GET(req: Request) {
       event_id: r.event_id,
       ...apiEventDate(dateByEvent.get(r.event_id)),
       inquiry_status: r.inquiry_status,
-      pax: noCount.has(r.event_id) ? null : (r.pax_current ?? r.pax_at_inquiry ?? null),
+      pax: counted(r),
       requested_services: interestsByThread.get(r.thread_id) ?? [],
       created_at: r.created_at,
       accepted_at: r.accepted_at,

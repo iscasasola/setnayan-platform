@@ -70,7 +70,7 @@ export function GuestCountChange({ change: p, threadId, eventId, mayAnswer, retu
             </NotThroughForm>
           ) : null}
           {/* A booked quote cannot be changed: a booking changes through its change order. */}
-          {p.state === 'no_number' ? <ActionButton tone="ok" icon={FilePlus2} label="Propose a change" href={supplierChangeOrderHref(eventId)} className="!min-h-11" /> : null}
+          {p.state === 'no_number' ? <ActionButton tone="ok" icon={<FilePlus2 aria-hidden strokeWidth={1.9} />} label="Propose a change" href={supplierChangeOrderHref(eventId)} className="!min-h-11" /> : null}
           <NotThroughForm action={declinePaxSurcharge}>
             <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
             <input type="hidden" name="thread_id" value={threadId} />

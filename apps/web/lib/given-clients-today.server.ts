@@ -4,9 +4,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { openTimeAsk } from '@/lib/chat-pin-facts.server';
+import { readClientsGivenToMe } from '@/lib/clients-given-to-me.server';
 import { currentHandlerOf, readHandledByForShop } from '@/lib/handled-by.server';
 import { withSomebodyElse } from '@/lib/shop-notice-people';
-import { bookingsWithNoCallTime, givenTodayRows, type GivenBooking, type GivenTodayRow } from '@/lib/given-clients-today';
+import { bookingsWithNoCallTime, crewDayRows, givenTodayRows, type GivenBooking, type GivenTodayRow } from '@/lib/given-clients-today';
 import { callTimeIsSet } from '@/lib/supplier-own-times';
 import { manilaToday } from '@/lib/std-views';
 import { shortDay, UPCOMING_READ_CAP } from '@/lib/supplier-today';
@@ -57,19 +58,37 @@ export async function readGivenClientsToday(
     fetchVendorRoomEventsDetailed(supabase, args.vendorProfileId).catch(() => ({ events: [], complete: false })),
   ]);
   if (!desk) return { rows: [], clients: given.size, complete: false };
-  const ahead = new Map<string, GivenBooking>();
   const today = manilaToday();
-  for (const b of [...room.events].sort((x, y) => x.bookedDate.localeCompare(y.bookedDate))) {
-    if (b.bookedDate < today || !given.has(b.eventId) || ahead.has(b.eventId) || ahead.size >= UPCOMING_READ_CAP) continue;
-    ahead.set(b.eventId, { eventId: b.eventId, eventName: b.eventName?.trim() || 'Their event', date: b.bookedDate });
-  }
+  const ahead = givenAhead(room.events, given, today);
   const now = Date.now();
-  const times = await bookingsWithNoCallTime([...ahead.values()], now, (eventId) => hasCallTime(supabase, args.vendorProfileId, eventId));
+  const times = await bookingsWithNoCallTime(ahead, now, (eventId) => hasCallTime(supabase, args.vendorProfileId, eventId));
   return {
-    rows: givenTodayRows({ cards: desk.whatsNew, given, onTheDay: [...ahead.values()].filter((b) => b.date === today), noCallTime: times.none, dayWords: shortDay, now }),
+    rows: givenTodayRows({ cards: desk.whatsNew, given, onTheDay: ahead.filter((b) => b.date === today), noCallTime: times.none, dayWords: shortDay, now }),
     clients: given.size,
     complete: holdersRead && !desk.deskIncomplete && room.complete && !times.short,
   };
+}
+
+/** The next booked days of these events, soonest first, one row per event. */
+function givenAhead(events: readonly { eventId: string; eventName: string | null; bookedDate: string }[], given: ReadonlySet<string>, today: string): GivenBooking[] {
+  const ahead = new Map<string, GivenBooking>();
+  for (const b of [...events].sort((x, y) => x.bookedDate.localeCompare(y.bookedDate))) {
+    if (b.bookedDate < today || !given.has(b.eventId) || ahead.has(b.eventId) || ahead.size >= UPCOMING_READ_CAP) continue;
+    ahead.set(b.eventId, { eventId: b.eventId, eventName: b.eventName?.trim() || 'Their event', date: b.bookedDate });
+  }
+  return [...ahead.values()];
+}
+
+/** The days Event Crew were given (`clients_given_to_me`, the same question as the Hub's own changes). No client, no money. */
+export async function readCrewDays(supabase: SupabaseClient, vendorProfileId: string): Promise<GivenClientsToday> {
+  const [given, room] = await Promise.all([
+    readClientsGivenToMe(supabase, vendorProfileId),
+    fetchVendorRoomEventsDetailed(supabase, vendorProfileId).catch(() => ({ events: [], complete: false })),
+  ]);
+  if (given === null || given === 'before') return { rows: [], clients: 0, complete: false };
+  const today = manilaToday();
+  const ahead = givenAhead(room.events, given, today);
+  return { rows: crewDayRows(ahead, today, shortDay), clients: ahead.length, complete: room.complete };
 }
 
 /**

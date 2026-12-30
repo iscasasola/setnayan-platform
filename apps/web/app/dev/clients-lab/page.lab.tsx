@@ -64,6 +64,7 @@ import { BookedQrsList, type BookedQrRow } from '@/app/vendor-dashboard/invite/_
 import { LockedQrGenerator, type LockedQrInitial } from '@/app/vendor-dashboard/invite/_components/locked-qr-generator';
 import { PaymentPage, type PaymentMoney } from '@/app/vendor-dashboard/clients/[eventId]/_pages/payment';
 import type { ClientRefundView } from '@/app/vendor-dashboard/clients/[eventId]/_components/client-refunds';
+import { pickedClient } from '@/lib/picked-client.fixture';
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -237,19 +238,7 @@ function pickedBodies(
       <>
       <section id="payments" aria-label="Payments" className="scroll-mt-4" data-picked-part="payments">
       <PaymentPage
-        ctx={{
-          eventId: 'ev-reyes',
-          vendorProfileId: 'lab-shop',
-          viewerUserId: 'lab-viewer',
-          threadId: null,
-          eventName: 'Reyes & Santos wedding',
-          stage: 'booked',
-          isBooked: true,
-          feeUnlocked: true,
-          money: true,
-          eventVendorId: ME,
-          eventDate: '2026-12-12',
-        }}
+        ctx={pickedClient({ eventId: 'ev-reyes', vendorProfileId: 'lab-shop', viewerUserId: 'lab-viewer', threadId: null, eventVendorId: ME, eventDate: '2026-12-12' })}
         reservationAcknowledgedAt={null}
         money={LAB_PAYMENT_MONEY}
         refunds={{ eventVendorId: ME, clientName: 'Reyes & Santos', measured: !refundsFail, rows: refundsFail ? [] : LAB_REFUNDS }}

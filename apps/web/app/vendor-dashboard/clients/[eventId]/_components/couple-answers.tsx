@@ -29,12 +29,15 @@ export function TheyToldYou({
   unread,
   questionnaire,
   quietWhenEmpty = false,
+  mayAsk = true,
 }: {
   coupleName: string;
   unread: boolean;
   questionnaire: Questionnaire;
   /** No questions → nothing (the Forms page says it once, in `QuestionsSection`). Default: the shipped line. */
   quietWhenEmpty?: boolean;
+  /** False = a reader of this client: the questions are written by whoever has the client. */
+  mayAsk?: boolean;
 }) {
   if (unread) {
     return (
@@ -46,6 +49,7 @@ export function TheyToldYou({
   }
   if (questionnaire.rows.length === 0) {
     if (quietWhenEmpty) return null;
+    if (!mayAsk) return <p className="text-xs text-ink/70">No questions for {coupleName} yet.</p>;
     return (
       <p className="text-xs text-ink/70">
         Ask {coupleName} what only they can tell you —{' '}
@@ -131,13 +135,15 @@ export async function CoupleAnswers({
   vendorProfileId,
   coupleName,
   quietWhenEmpty = false,
+  mayAsk = true,
 }: {
   supabase: SupabaseClient;
   eventId: string;
   vendorProfileId: string;
   coupleName: string;
   quietWhenEmpty?: boolean;
+  mayAsk?: boolean;
 }) {
   const { unread, questionnaire } = await readCoupleAnswers(supabase, eventId, vendorProfileId);
-  return <TheyToldYou coupleName={coupleName} unread={unread} questionnaire={questionnaire} quietWhenEmpty={quietWhenEmpty} />;
+  return <TheyToldYou coupleName={coupleName} unread={unread} questionnaire={questionnaire} quietWhenEmpty={quietWhenEmpty} mayAsk={mayAsk} />;
 }

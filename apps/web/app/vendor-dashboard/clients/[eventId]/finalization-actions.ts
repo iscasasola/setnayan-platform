@@ -27,6 +27,8 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { renderPartLabel } from '@/lib/moodboard-finalization';
+import { callerClientRefusal } from '@/lib/caller-client-refusal.server';
+import { ROLE_NOT_READ_NOTHING_SAVED } from '@/lib/vendor-role';
 import type { NotificationType } from '@/lib/notifications';
 import { routes } from '@/lib/routes';
 
@@ -118,6 +120,18 @@ async function callVendorRpc(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
+
+  // Who of the shop may answer for this client (not whose part it is: the function judges that). A part that was not found
+  // goes on to the function, which says so.
+  const asked = await createAdminClient()
+    .from('moodboard_part_finalizations')
+    .select('event_id')
+    .eq('finalization_id', args.p_finalization_id)
+    .maybeSingle();
+  if (asked.error) return { status: 'error', message: ROLE_NOT_READ_NOTHING_SAVED };
+  const eventId = (asked.data as { event_id: string } | null)?.event_id;
+  const onlyLooks = eventId ? await callerClientRefusal(supabase, eventId) : null;
+  if (onlyLooks) return { status: 'error', message: onlyLooks };
 
   const { data, error } = await supabase.rpc(fn, args);
   if (error) return { status: 'error', message: shopRefusal('callVendorRpc', error) };

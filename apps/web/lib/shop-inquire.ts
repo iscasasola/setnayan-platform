@@ -31,6 +31,11 @@ export function withNewInquireEvent(nextPath: string, eventId: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 /** The Undo window before the ask is sent — the same five seconds as Check a date. */
+/** 🔗 The event a link to this page was made for (`?event=`), so the ask starts on that event and not on none. */
+export function inquireEventOf(search: string): string | null {
+  return new URLSearchParams(search).get('event')?.trim() || null;
+}
+
 export const INQUIRE_UNDO_MS = 5000;
 
 /**

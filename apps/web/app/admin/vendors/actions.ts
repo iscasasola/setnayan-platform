@@ -940,7 +940,7 @@ async function sendSetnayanGiftFromPanel(formData: FormData, adminUserId: string
   const note = String(formData.get('note') ?? '').trim() || null;
   const admin = createAdminClient();
   const res = what.startsWith('plan:')
-    ? await sendSetnayanShopGift(admin, { vendorProfileId: vendorId, adminUserId, type: 'plan', tier: what.slice(5), note })
+    ? await sendSetnayanShopGift(admin, { vendorProfileId: vendorId, adminUserId, type: 'plan', tier: what.slice(5), note, sent: formData })
     : what.startsWith('stock:')
       ? await sendSetnayanShopGift(admin, {
           vendorProfileId: vendorId,
@@ -949,9 +949,10 @@ async function sendSetnayanGiftFromPanel(formData: FormData, adminUserId: string
           packCode: what.slice(6),
           units: Number(formData.get('units') ?? 1),
           note,
+          sent: formData,
         })
       : ({ ok: false, error: 'Pick a gift to send.' } as const);
-  if (res.ok) {
+  if (res.ok && !res.again) {
     const { error: auditErr } = await admin.from('admin_audit_log').insert({
       action: 'setnayan_shop_gift_sent',
       target_id: vendorId,

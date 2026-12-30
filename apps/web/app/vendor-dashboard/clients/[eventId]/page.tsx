@@ -1,4 +1,6 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { repeatFlagWords } from '@/lib/sent-once-words';
 import { pricedCounts } from '@/lib/guest-count-given';
 import { eventDateOptionWords } from '@/lib/event-chat-title';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
@@ -4468,7 +4470,7 @@ function ScheduleTab(props: {
     changeFloor,
     search,
   } = props;
-  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
+  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
 
   // PRE-AGREEMENT (an inquiry, a shortlist row, or an outstanding ask). The
   // run-of-show itself is theirs from first contact (owner, 2026-09-20 —
@@ -4777,6 +4779,7 @@ function ScheduleTab(props: {
               Propose a change
             </summary>
             <StayForm door="supClients.vendorRaiseChangeOrder" action={vendorRaiseChangeOrder} className="mt-3 space-y-3">
+              <SentOnceField />
               <input type="hidden" name="event_id" value={eventId} />
               <div className="flex flex-wrap items-center gap-4 text-xs text-ink/70">
                 <label className="inline-flex items-center gap-1.5">

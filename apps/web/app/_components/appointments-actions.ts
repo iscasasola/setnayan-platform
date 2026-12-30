@@ -29,6 +29,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import type { NotificationType } from '@/lib/notifications';
 import {
@@ -48,6 +49,7 @@ import { datetimeLocalToIso } from '@/lib/schedule';
 import { revalidationTarget } from '@/lib/return-path';
 import { safeNext } from '@/lib/safe-next';
 import { routes } from '@/lib/routes';
+import { customerCardHref } from '@/lib/upcoming-schedule-door';
 
 function str(v: FormDataEntryValue | null, max = 200): string | null {
   if (typeof v !== 'string') return null;
@@ -75,6 +77,9 @@ function toDuration(v: FormDataEntryValue | null): number | null {
 }
 
 /** A readable Manila-time label for a confirmed appointment reminder. */
+/** The time on the bell itself, and what to do about it: the person reads both before opening anything. */
+const askedTime = (iso: string | null): string => `${iso ? `${formatWhenManila(iso)}. ` : ''}Say yes, or pick another time.`;
+
 function formatWhenManila(iso: string | null): string {
   if (!iso) return 'the agreed time';
   const d = new Date(iso);
@@ -158,12 +163,14 @@ async function notifyOtherParty(opts: {
         .maybeSingle();
       const vendorUserId = (prof as { user_id?: string | null } | null)?.user_id ?? null;
       if (vendorUserId) {
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: opts.vendorProfileId,
+          eventId: opts.eventId,
           userId: vendorUserId,
           type: notificationType,
           title: opts.title,
           body: opts.body,
-          relatedUrl: routes.vendorDashboard.clients.detail(opts.eventId),
+          relatedUrl: customerCardHref(opts.eventId, 'schedule'),
         });
       }
     }
@@ -251,7 +258,7 @@ export async function proposeAppointment(formData: FormData): Promise<void> {
       eventId,
       vendorProfileId,
       title: `Meeting proposed: ${label}`,
-      body: 'Open the relationship page to confirm or propose a new time.',
+      body: askedTime(toIso(formData.get('scheduled_at'))),
     });
   }
 
@@ -367,15 +374,15 @@ export async function respondAppointment(formData: FormData): Promise<void> {
         vendorProfileId,
         type: 'appointment_reminder',
         title: `Appointment confirmed: ${label}`,
-        body: `Your ${kindLabel} "${label}" is confirmed for ${when}. Add it to your calendar — and Join from the relationship page when it starts.`,
+        body: `Your ${kindLabel} "${label}" is confirmed for ${when}. Open Schedule in this booking to add it to your calendar, or to join when it starts.`,
       });
     } else {
       const title =
         decision === 'decline' ? `Meeting declined: ${label}` : `New time proposed: ${label}`;
       const body =
         decision === 'propose_new'
-          ? 'Open the relationship page to confirm the new time.'
-          : 'Open the relationship page for details.';
+          ? askedTime(toIso(formData.get('scheduled_at')))
+          : 'If you still want to meet, pick another time.';
       await notifyOtherParty({ party: otherParty, eventId, vendorProfileId, title, body });
     }
   }

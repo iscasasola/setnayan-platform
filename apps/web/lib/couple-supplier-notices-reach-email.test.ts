@@ -259,8 +259,9 @@ function emitSites(): EmitSite[] {
     const file = relative(WEB, abs).split(sep).join('/');
     const src = stripComments(readFileSync(abs, 'utf8'));
     // `deps.emit({` is the same emitter, handed in so a db test can count the
-    // notices a money function sends (lib/booking-payment-plan.server.ts).
-    const calls = [...src.matchAll(/\b(?:emitNotification|deps\.emit)\(\{/g)].map((m) => m.index!);
+    // notices a money function sends (lib/booking-payment-plan.server.ts). `emitShopNotice({` is the emitter for a notice
+    // that goes to the shop's owner and to whoever holds the client (lib/shop-notice.server.ts).
+    const calls = [...src.matchAll(/\b(?:emitNotification|emitShopNotice|deps\.emit)\(\{/g)].map((m) => m.index!);
     for (const at of calls) {
       const open = src.indexOf('{', at);
       const block = src.slice(open + 1, matchBrace(src, open) - 1);
@@ -703,7 +704,7 @@ test('9 · the "released" notice says the approved 2026-09-22 sentence, read fro
   const fn = functionBody('app/dashboard/[eventId]/vendors/actions.ts', 'finalizeVendor');
   const at = fn.indexOf("type: 'inquiry_displaced'");
   assert.ok(at > -1, 'the released notice is gone from finalizeVendor');
-  const call = fn.slice(fn.lastIndexOf('emitNotification({', at), fn.indexOf('});', at));
+  const call = fn.slice(fn.lastIndexOf('emitShopNotice({', at), fn.indexOf('});', at));
   // Its body is the module's sentence — a variable, never a second copy of the words.
   assert.match(call, /body: released,/, 'the released notice types its own words');
   assert.match(

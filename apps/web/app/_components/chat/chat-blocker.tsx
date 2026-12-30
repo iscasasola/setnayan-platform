@@ -17,6 +17,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'next/navigation';
 import { afterPageArrives } from '@/lib/page-arrival';
 
 import { ActionButton } from '@/components/action-button';
@@ -52,7 +53,17 @@ export type ChatBlockerProps = {
 
 const RING = 2 * Math.PI * 15;
 
-export function ChatBlocker({
+/**
+ * Never over the page its own button leads to. "Set your call time" opens the client's Schedule (`?tab=schedule`), which
+ * rises over the chat: a layer left on top hid the control it asks for, and its button went to the address already open.
+ * Back on the chat it is there again, until the time is set.
+ */
+export function ChatBlocker(props: ChatBlockerProps) {
+  const tab = useSearchParams()?.get('tab');
+  return props.kind === 'call_time' && tab === 'schedule' ? null : <BlockerLayer {...props} />;
+}
+
+function BlockerLayer({
   threadId,
   kind,
   subjectKey,

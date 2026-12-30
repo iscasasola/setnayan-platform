@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from './supabase/admin';
 import { emitNotification } from './notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { logQueryError } from './supabase/error-detect';
 import { isNoteOnlySuggestion } from './schedule-ros';
 import { editsOwnItem, settleSupplierRequest, type SettleOutcome } from './supplier-schedule';
@@ -283,7 +284,10 @@ export async function decideSuggestion(
         const eventName = eventRes.data?.display_name?.trim() || 'the couple';
         const accepted = decision === 'accept';
         const chaptersAsked = suggestion.kind === 'where' ? await chapterNames(suggestion.proposed_block_ids) : null;
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: suggestion.vendor_profile_id,
+          eventId,
+          except: userId,
           userId: vendorRes.data.user_id,
           type: 'schedule_suggestion',
           // 📍 A Where pick reads as chapters, never as "a timeline suggestion".

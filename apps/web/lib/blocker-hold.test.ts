@@ -58,3 +58,10 @@ test('4 · the ONE blocker part reads the ladder, never disables its action, and
   assert.doesNotMatch(src.slice(src.indexOf('data-blocker-action')), /^[^\n]*\bdisabled\b/m, 'nothing disables the action');
   assert.match(src, /\{free \? \([\s\S]*?Return to chat[\s\S]*?\) : \([\s\S]*?holdLine\(/, 'Return to chat only when free');
 });
+
+test('5 · the call-time layer is not drawn over the Schedule its button opens', () => {
+  const src = readFileSync(join(import.meta.dirname, '..', 'app/_components/chat/chat-blocker.tsx'), 'utf8');
+  assert.match(src, /props\.kind === 'call_time' && tab === 'schedule' \? null : <BlockerLayer/);
+  // The count is the layer's own: a layer that is not drawn is not a show.
+  assert.ok(src.indexOf('function BlockerLayer') < src.indexOf('void recordBlockerShow('));
+});

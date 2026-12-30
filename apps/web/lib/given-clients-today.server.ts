@@ -5,7 +5,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { currentHandlerOf, readHandledByForShop } from '@/lib/handled-by.server';
 import { withSomebodyElse } from '@/lib/shop-notice-people';
-import { givenTodayRows, type GivenBooking, type GivenTodayRow } from '@/lib/given-clients-today';
+import { bookingsWithNoCallTime, givenTodayRows, type GivenBooking, type GivenTodayRow } from '@/lib/given-clients-today';
 import { callTimeIsSet } from '@/lib/supplier-own-times';
 import { manilaToday } from '@/lib/std-views';
 import { shortDay, UPCOMING_READ_CAP } from '@/lib/supplier-today';
@@ -62,13 +62,12 @@ export async function readGivenClientsToday(
     if (b.bookedDate < today || !given.has(b.eventId) || ahead.has(b.eventId) || ahead.size >= UPCOMING_READ_CAP) continue;
     ahead.set(b.eventId, { eventId: b.eventId, eventName: b.eventName?.trim() || 'Their event', date: b.bookedDate });
   }
-  const times = await Promise.all([...ahead.values()].map((b) => hasCallTime(supabase, args.vendorProfileId, b.eventId)));
-  // A call time that could not be read is not "none": no row is drawn, and the list says it is short.
-  const noCallTime = [...ahead.values()].filter((_, i) => times[i] === false);
+  const now = Date.now();
+  const times = await bookingsWithNoCallTime([...ahead.values()], now, (eventId) => hasCallTime(supabase, args.vendorProfileId, eventId));
   return {
-    rows: givenTodayRows({ cards: desk.whatsNew, given, onTheDay: [...ahead.values()].filter((b) => b.date === today), noCallTime, dayWords: shortDay, now: Date.now() }),
+    rows: givenTodayRows({ cards: desk.whatsNew, given, onTheDay: [...ahead.values()].filter((b) => b.date === today), noCallTime: times.none, dayWords: shortDay, now }),
     clients: given.size,
-    complete: holdersRead && !desk.deskIncomplete && room.complete && !times.includes(null),
+    complete: holdersRead && !desk.deskIncomplete && room.complete && !times.short,
   };
 }
 

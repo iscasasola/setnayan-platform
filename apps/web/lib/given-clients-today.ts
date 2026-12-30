@@ -1,3 +1,4 @@
+import { needsYouLevel } from '@/lib/chat-pins';
 import { eventHubViewHref } from '@/lib/event-hub-views';
 import { lockRequestFuseLabel } from '@/lib/lock-request-state';
 import { todayNeedOf, type SupplierNextTarget, type TodayRowIcon } from '@/lib/supplier-today';
@@ -28,12 +29,26 @@ export type GivenTodayRow = {
 
 export type GivenBooking = { eventId: string; eventName: string; date: string };
 
+/**
+ * Which of these bookings has no call time, asked only from the day the chat's own full-screen question starts
+ * (`needsYouLevel`), so Today and the chat ask on the same days. An answer that could not be read is no row, and `short`.
+ */
+export async function bookingsWithNoCallTime(
+  ahead: readonly GivenBooking[],
+  now: number,
+  hasCallTime: (eventId: string) => Promise<boolean | null>,
+): Promise<{ none: GivenBooking[]; short: boolean }> {
+  const near = ahead.filter((b) => needsYouLevel({ kind: 'call_time', answerer: 'you' }, { nowMs: now, eventDate: b.date }) === 'blocker');
+  const kept = await Promise.all(near.map((b) => hasCallTime(b.eventId)));
+  return { none: near.filter((_, i) => kept[i] === false), short: kept.includes(null) };
+}
+
 export function givenTodayRows(input: {
   cards: readonly WhatsNewCard[];
   given: ReadonlySet<string>;
   /** Booked, theirs, and today: the day itself comes first. */
   onTheDay?: readonly GivenBooking[];
-  /** Booked, theirs, still ahead, with no call time kept anywhere. */
+  /** Booked, theirs, near, with no call time kept anywhere (`bookingsWithNoCallTime`). */
   noCallTime: readonly GivenBooking[];
   dayWords: (isoDay: string) => string | null;
   now: number;

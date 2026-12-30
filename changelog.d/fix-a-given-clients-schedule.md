@@ -5,7 +5,7 @@
   still say yes or no to a change.
 - They read the control room's notes to the shop and can mark them read; nothing else of a note can be written.
 - It ends when the client is given to somebody else or their seat is paused.
-- Their Today says "Set your call time" for a client whose call time is not set.
+- Their Today says "Set your call time" in the last week before a client's day, when no call time is set.
 
 Database: one migration (`20271416650440`). It adds rules and changes no data, and it goes in before the app.
 

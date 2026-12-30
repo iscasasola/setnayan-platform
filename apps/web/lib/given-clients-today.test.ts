@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { givenTodayRows } from './given-clients-today';
+import { bookingsWithNoCallTime, givenTodayRows } from './given-clients-today';
 import { eventHubViewHref } from './event-hub-views';
 import { withSomebodyElse } from './shop-notice-people';
 import { giftStopWords } from './gift-stop-words';
@@ -69,10 +69,26 @@ test('a client whose day is today comes first, and opens the Hub', () => {
   assert.equal(out[0]!.target.to === 'given' && out[0]!.target.href, eventHubViewHref('mine', 'day'));
 });
 
+test('a call time is asked for only from the day the chat asks for it full screen, and only then read', async () => {
+  const day = (date: string) => ({ eventId: date, eventName: 'Sample Event', date });
+  const now = Date.parse('2028-03-01T10:00:00+08:00');
+  const asked: string[] = [];
+  const run = (ahead: ReturnType<typeof day>[], answer: boolean | null) =>
+    bookingsWithNoCallTime(ahead, now, async (id) => {
+      asked.push(id);
+      return answer;
+    });
+  assert.deepEqual(await run([day('2029-02-01'), day('2028-03-09')], false), { none: [], short: false });
+  assert.deepEqual(asked, [], 'a day further away is not even read');
+  assert.deepEqual((await run([day('2028-03-01'), day('2028-03-08')], false)).none.map((b) => b.date), ['2028-03-01', '2028-03-08']);
+  assert.deepEqual(await run([day('2028-03-08')], true), { none: [], short: false });
+  assert.deepEqual(await run([day('2028-03-08')], null), { none: [], short: true }, 'not read is no row, and the list says it is short');
+});
+
 test('the reader cuts to the database’s own list of their clients, and says when a read fell short', () => {
   const src = read('lib/given-clients-today.server.ts');
   assert.match(src, /rpc\('my_given_clients'\)/);
-  assert.match(src, /complete: holdersRead && !desk\.deskIncomplete && room\.complete && !times\.includes\(null\)/);
+  assert.match(src, /complete: holdersRead && !desk\.deskIncomplete && room\.complete && !times\.short/);
   const page = read('app/vendor-dashboard/page.tsx');
   assert.match(page, /vendorRole === 'agent' && profile\s*\?\s*await readGivenClientsToday/, 'a Helper, Marketing or Event Crew seat has no such list');
   const list = read('app/vendor-dashboard/_components/given-clients-today.tsx');

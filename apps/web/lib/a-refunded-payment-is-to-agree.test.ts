@@ -101,7 +101,7 @@ test('the shop’s Money list: to agree, not overdue, and asked for from the cli
   assert.deepEqual(part.map((r) => [r.amount_php, r.confirmed, r.due_date, r.to_agree ?? false]), [[10000, true, '2026-12-10', false], [5000, false, null, true], [15000, false, '2026-12-28', false]]);
   assert.deepEqual([buildPaydayTimeline(part, TODAY).totals.overdueCount, buildPaydayTimeline(part, TODAY).totals.owedPhp], [1, 20000]);
   const row = moneyPicture(part, 'all', TODAY).rows.find((r) => r.amountPhp === 5000)!;
-  assert.deepEqual([row.badge?.word, row.line], ['To agree', 'First payment · open the client to ask for it']);
+  assert.deepEqual([row.badge?.word, row.line], ['To agree', 'First payment · open the client to ask']);
   assert.equal(list([back(15000)], [ask('2026-12-21T00:00:00Z')])[0]!.due_date, '2027-01-15');
 });
 

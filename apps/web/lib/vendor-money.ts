@@ -137,7 +137,7 @@ export function moneyBadge(inst: Pick<PaydayInstallment, 'due_date' | 'overdue' 
 
 function rowLine(inst: PaydayInstallment): string {
   const label = inst.label?.trim() || `Payment ${inst.seq}`;
-  if (inst.to_agree) return `${plainStepLabel(label)} · open the client to ask for it`;
+  if (inst.to_agree) return `${plainStepLabel(label)} · open the client to ask`;
   if (!inst.due_date) return `${label} · no date yet`;
   return `${label} · ${inst.estimated ? '' : 'due '}${monthDay(inst.due_date) ?? inst.due_date}`;
 }

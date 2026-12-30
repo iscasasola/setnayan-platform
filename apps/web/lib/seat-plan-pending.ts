@@ -311,14 +311,25 @@ export function savedSeatsStamp(guests: readonly SeatFacts[], tables: ReadonlyAr
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 
+type OpOf<T extends PendingSeatOp['type']> = Extract<PendingSeatOp, { type: T }>;
+
+/**
+ * One reader per kind of op. The mapped type makes a missing one a type error: `priority` was added to the list without
+ * a reader (seat plan 2a), so a kept draft holding one priority change read as malformed and EVERY change in it was lost.
+ */
+const OP_READERS: { [T in PendingSeatOp['type']]: (r: Record<string, unknown>) => OpOf<T> | null } = {
+  seat: (r) => (isStr(r.guestId) && isStr(r.tableId) && (r.seat === null || isNum(r.seat)) ? { type: 'seat', guestId: r.guestId, tableId: r.tableId, seat: r.seat } : null),
+  unseat: (r) => (isStr(r.guestId) ? { type: 'unseat', guestId: r.guestId } : null),
+  lock: (r) => (isStr(r.guestId) && typeof r.locked === 'boolean' ? { type: 'lock', guestId: r.guestId, locked: r.locked } : null),
+  priority: (r) => (isStr(r.guestId) && (r.value === null || isNum(r.value)) ? { type: 'priority', guestId: r.guestId, value: r.value } : null),
+  seatGroup: (r) => (isStr(r.tableId) && Array.isArray(r.ids) && r.ids.every(isStr) ? { type: 'seatGroup', ids: r.ids, tableId: r.tableId } : null),
+};
+
 function readOp(o: unknown): PendingSeatOp | null {
   if (!o || typeof o !== 'object') return null;
   const r = o as Record<string, unknown>;
-  if (r.type === 'seat' && isStr(r.guestId) && isStr(r.tableId) && (r.seat === null || isNum(r.seat))) return { type: 'seat', guestId: r.guestId, tableId: r.tableId, seat: r.seat as number | null };
-  if (r.type === 'unseat' && isStr(r.guestId)) return { type: 'unseat', guestId: r.guestId };
-  if (r.type === 'lock' && isStr(r.guestId) && typeof r.locked === 'boolean') return { type: 'lock', guestId: r.guestId, locked: r.locked };
-  if (r.type === 'seatGroup' && isStr(r.tableId) && Array.isArray(r.ids) && r.ids.every(isStr)) return { type: 'seatGroup', ids: r.ids as string[], tableId: r.tableId };
-  return null;
+  if (!isStr(r.type) || !Object.hasOwn(OP_READERS, r.type)) return null;
+  return OP_READERS[r.type as PendingSeatOp['type']](r);
 }
 
 function readChange(o: unknown): PendingSeatChange | null {

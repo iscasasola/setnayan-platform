@@ -127,7 +127,7 @@ export async function CustomersMoney({ search }: { search: SP }) {
   const [paydayRead, feeBillsRead, waivedRead, earningsRead, payoutRead, feeSchedule, feeEnforced, wallet, firstToConfirm, laterToConfirm] = await Promise.all([
     readVendorPaydayInstallments(supabase, { ledgerAdmin: admin, shop: vendorProfileId, ownLogin: profile.user_id === user.id }),
     // UNREADABLE renders a "couldn't load" row; it must never read as "you owe nothing".
-    wholeShop ? fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE) : null,
+    wholeShop ? fetchDueFeeBills(supabase, user.id, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE) : null,
     wholeShop ? fetchWaivedFeeCharges(admin, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE) : null,
     yearLocked ? Promise.resolve(null) : readVendorEarnings(() => fetchVendorLedgerEarnings(admin, vendorProfileId, theirs)),
     yearLocked || !wholeShop

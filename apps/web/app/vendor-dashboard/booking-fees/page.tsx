@@ -61,9 +61,11 @@ export default async function VendorBookingFeesPage() {
 
   // ⚡ A6-61: the reads that ask nothing of each other go in one batch (design-and-wiring D16); only the waived
   // charges wait, because they need the shop id.
+  const profileRead = fetchOwnVendorProfile(supabase, user.id);
   const [read, profile, feeSchedule] = await Promise.all([
-    fetchVendorFeeOrders(supabase, user.id),
-    fetchOwnVendorProfile(supabase, user.id),
+    // The bills of the shop they stand in. A shop that could not be read leaves nobody without their bills.
+    profileRead.then((p) => fetchVendorFeeOrders(supabase, user.id, p?.vendor_profile_id ?? null)),
+    profileRead,
     getLiveBookingFeeSchedule(),
   ]);
   const unreadable = read === FEE_ORDERS_UNREADABLE;

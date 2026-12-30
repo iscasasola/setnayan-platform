@@ -1231,7 +1231,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     : null;
   // 🎁 An agreed booking whose gift was cleared (its store payment refused or refunded): "Needs at least 1 gift."
   const giftNeededP = money ? startRead(fetchGiftNeeded(admin, { vendorProfileId: profile.vendor_profile_id, eventId })) : null;
-  const feeBillsP = money ? startRead(fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE)) : [];
+  const feeBillsP = money ? startRead(fetchDueFeeBills(supabase, user.id, profile.vendor_profile_id).catch(() => FEE_BILLS_UNREADABLE)) : [];
   const clientWaivedP = money ? startRead(fetchWaivedFeeCharges(
     admin,
     profile.vendor_profile_id,

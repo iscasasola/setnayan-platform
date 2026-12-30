@@ -1702,7 +1702,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // The card draws "Settle ₱X to accept" in Agree's place; this is the server half — a hidden button is not a gate.
   // An unreadable bill list refuses nothing (fail open, as every fee read does).
   {
-    const bills = await fetchDueFeeBills(supabase, user.id);
+    const bills = await fetchDueFeeBills(supabase, user.id, booking.shopId);
     if (bills !== FEE_BILLS_UNREADABLE && overdueTopUps(bills, manilaTodayYmd()).length > 0) {
       redirect(`${lockAnswerReturnTo(formData.get('return_to'))}?lock_agree=top_up_owed`);
     }

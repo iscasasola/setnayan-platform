@@ -3,6 +3,7 @@
  * side and reads "To agree". Its day comes back when the shop asks for it after the refund. A payment that was never
  * paid keeps its own day.
  */
+import { planNextWords } from './chat-plan-fold';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { moneyStep, moneyStepLine, type AcceptedQuoteTerms } from './accepted-quote-terms';
@@ -65,6 +66,13 @@ test('an ask made after the refund gives it a day again; an older one does not',
   assert.deepEqual(said(stepsOf([pay()], [back(15000)], [ask('2026-12-15T00:00:00Z')]))[0], ['due', null, true], 'an ask from before the refund asked for the money again');
   assert.deepEqual(said(stepsOf([pay()], [back(5000)], [ask('2026-12-21T00:00:00Z', 5000)]))[0], ['due', '2027-01-15', false], 'an ask for the rest was not read');
   assert.equal(stepsOf([pay()], [back(15000)], [ask('2026-12-21T00:00:00Z')], true)[0]!.estimated, false);
+});
+
+test('the chat’s folded plan row says it in the page’s own words', () => {
+  const next = { label: 'First payment', amountPhp: 15000, dueDate: null };
+  const say = (n: object) => planNextWords({ received: 0, total: 30000, pending: 0, next: { ...next, ...n } } as never, '2026-12-30');
+  assert.equal(say({ toAgree: true, estimated: true }), 'next ₱15,000 to agree');
+  assert.equal(say({ estimated: true }), 'next estimated ₱15,000');
 });
 
 test('both sides read "To agree" and never a day, a "late" or an "estimated"', () => {

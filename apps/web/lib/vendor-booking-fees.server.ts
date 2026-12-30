@@ -27,7 +27,7 @@ import { feeOrdersToEmail } from '@/lib/booking-fee-top-up';
  */
 
 const FEE_ORDER_SELECT =
-  'order_id,public_id,event_id,user_id,service_key,description,requested_total_php,confirmed_total_php,status,reference_code,admin_notes,created_at,updated_at';
+  'order_id,public_id,event_id,user_id,vendor_profile_id,service_key,description,requested_total_php,confirmed_total_php,status,reference_code,admin_notes,created_at,updated_at';
 
 /**
  * The caller's OWN booking-fee orders, newest first. Uses the CALLER-scoped
@@ -39,10 +39,16 @@ const FEE_ORDER_SELECT =
  * yet." to a shop that may owe one (S41, reads-are-honest).
  */
 export const FEE_ORDERS_UNREADABLE = 'unreadable' as const;
+type FeeOrderRow = OrderRow & { vendor_profile_id: string | null };
 
+/**
+ * `shop` is the shop the reader stands in: a person who owns one shop and runs another reads each shop's bills in that shop,
+ * never the two together. A bill from before orders named their shop stays in every list. `null` = every bill of this login.
+ */
 export async function fetchVendorFeeOrders(
   supabase: SupabaseClient,
   userId: string,
+  shop: string | null,
 ): Promise<OrderRow[] | typeof FEE_ORDERS_UNREADABLE> {
   const [own, shops] = await Promise.all([
     supabase
@@ -60,24 +66,26 @@ export async function fetchVendorFeeOrders(
     logQueryError('vendor-booking-fees: own fee orders', own.error ?? shops.error);
     return FEE_ORDERS_UNREADABLE;
   }
-  const mine = (own.data ?? []) as OrderRow[];
+  const here = (rows: FeeOrderRow[]): OrderRow[] => (shop === null ? rows : rows.filter((o) => !o.vendor_profile_id || o.vendor_profile_id === shop));
+  const mine = (own.data ?? []) as FeeOrderRow[];
   const seen = new Set(mine.map((o) => o.order_id));
   const others = shops.ids.filter((id) => !seen.has(id));
-  if (others.length === 0) return mine;
-  const rest = await readInChunks<OrderRow>(others, (part) => supabase.from('orders').select(FEE_ORDER_SELECT).in('order_id', part));
+  if (others.length === 0) return here(mine);
+  const rest = await readInChunks<FeeOrderRow>(others, (part) => supabase.from('orders').select(FEE_ORDER_SELECT).in('order_id', part));
   if (rest.error) {
     logQueryError('vendor-booking-fees: fees of the shops they run', rest.error);
     return FEE_ORDERS_UNREADABLE;
   }
-  return [...mine, ...rest.rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  return here([...mine, ...rest.rows]).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 }
 
 /** Count of the caller's DUE (payable) fee orders — drives the doorway gate. */
 export async function countDueVendorFeeOrders(
   supabase: SupabaseClient,
   userId: string,
+  shop: string | null,
 ): Promise<number> {
-  const orders = await fetchVendorFeeOrders(supabase, userId);
+  const orders = await fetchVendorFeeOrders(supabase, userId, shop);
   // Unreadable → 0 hides only the DOORWAY; the reason is already logged above,
   // and the booking-fees page itself says it could not load.
   if (orders === FEE_ORDERS_UNREADABLE) return 0;

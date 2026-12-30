@@ -306,9 +306,9 @@ type Names = { eventName: string; shop: string; shopPeople: string[] };
 
 async function readAsk(admin: Client, askId: string): Promise<Ask | null> {
   if (!askId) return null;
-  const { data, error } = await admin.from('booking_end_asks').select('ask_id, event_id, event_vendor_id, vendor_profile_id, asked_side, answer_until').eq('ask_id', askId).maybeSingle();
+  const { data, error } = await admin.from('booking_end_asks').select(BOOKING_END_COLUMNS).eq('ask_id', askId).maybeSingle();
   if (error) logQueryError('booking-end: the ask', error, { ask_id: askId }, 'graceful_degrade');
-  return (data as Ask | null) ?? null;
+  return (data as unknown as Ask | null) ?? null;
 }
 
 async function sides(a: Ask): Promise<Names> {
@@ -435,14 +435,14 @@ export type ShopEndAsk = { askId: string; eventVendorId: string; shop: string; a
 export async function readEndAsksForHosts(supabase: Client, eventId: string): Promise<ShopEndAsk[] | null> {
   const { data, error } = await supabase
     .from('booking_end_asks')
-    .select('ask_id, event_vendor_id, vendor_profile_id, answer_until, asked_side, state, with_setnayan_at')
+    .select(BOOKING_END_COLUMNS)
     .eq('event_id', eventId).eq('asked_side', 'shop').eq('state', 'open').is('with_setnayan_at', null)
     .order('asked_at', { ascending: true });
   if (error) {
     logQueryError('readEndAsksForHosts', error, { event_id: eventId }, 'graceful_degrade');
     return null;
   }
-  const rows = ((data ?? []) as BookingEndAsk[]).filter((a) => waitsForAnswer(a, 'couple', Date.now()));
+  const rows = ((data ?? []) as unknown as BookingEndAsk[]).filter((a) => waitsForAnswer(a, 'couple', Date.now()));
   if (rows.length === 0 || !(await mayAnswerQuotes(supabase, eventId))) return [];
   const shops = await createAdminClient().from('vendor_profiles').select('vendor_profile_id, business_name').in('vendor_profile_id', rows.map((a) => a.vendor_profile_id));
   const names = new Map(((shops.data ?? []) as Array<{ vendor_profile_id: string; business_name: string | null }>).map((s) => [s.vendor_profile_id, s.business_name?.trim()]));

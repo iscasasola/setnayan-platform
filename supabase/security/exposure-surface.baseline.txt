@@ -9,15 +9,15 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9118
+# facts: 9150
 #   schema    4
 #   rls       0
 #   rlsforce  0
-#   tpriv     704
-#   col       6392
-#   policy    1531
+#   tpriv     705
+#   col       6414
+#   policy    1534
 #   view      9
-#   func      478
+#   func      484
 #
 schema	auth	usage=anon,authenticated
 schema	extensions	usage=anon,authenticated
@@ -56,6 +56,7 @@ tpriv	public.booking_fee_ledger|authenticated	SIUD
 tpriv	public.booking_gift_lines|authenticated	S
 tpriv	public.booking_handovers|anon	S
 tpriv	public.booking_handovers|authenticated	S
+tpriv	public.booking_refund_question_answers|authenticated	S
 tpriv	public.bouquet_designs|authenticated	S
 tpriv	public.budget_allocation_config|anon	SIUD
 tpriv	public.budget_allocation_config|authenticated	SIUD
@@ -906,6 +907,24 @@ col	public.booking_changes.from_value	anon=- authenticated=S
 col	public.booking_changes.subject_id	anon=- authenticated=S
 col	public.booking_changes.to_value	anon=- authenticated=S
 col	public.booking_changes.vendor_profile_id	anon=- authenticated=S
+col	public.booking_end_asks.answer_until	anon=- authenticated=S
+col	public.booking_end_asks.ask_id	anon=- authenticated=S
+col	public.booking_end_asks.asked_at	anon=- authenticated=S
+col	public.booking_end_asks.asked_by	anon=- authenticated=S
+col	public.booking_end_asks.asked_side	anon=- authenticated=S
+col	public.booking_end_asks.closed_at	anon=- authenticated=S
+col	public.booking_end_asks.closed_by	anon=- authenticated=S
+col	public.booking_end_asks.day_is_free	anon=- authenticated=S
+col	public.booking_end_asks.decision_reason	anon=- authenticated=S
+col	public.booking_end_asks.event_id	anon=- authenticated=S
+col	public.booking_end_asks.event_vendor_id	anon=- authenticated=S
+col	public.booking_end_asks.reason	anon=- authenticated=S
+col	public.booking_end_asks.refused_at	anon=- authenticated=S
+col	public.booking_end_asks.refused_by	anon=- authenticated=S
+col	public.booking_end_asks.refused_reason	anon=- authenticated=S
+col	public.booking_end_asks.state	anon=- authenticated=S
+col	public.booking_end_asks.vendor_profile_id	anon=- authenticated=S
+col	public.booking_end_asks.with_setnayan_at	anon=- authenticated=S
 col	public.booking_fee_charges.amount_charged_centavos	anon=- authenticated=S
 col	public.booking_fee_charges.badge_reward_id	anon=- authenticated=S
 col	public.booking_fee_charges.charge_id	anon=- authenticated=S
@@ -989,6 +1008,10 @@ col	public.booking_handovers.label	anon=S authenticated=SI
 col	public.booking_handovers.payload	anon=S authenticated=SI
 col	public.booking_handovers.status	anon=S authenticated=SI
 col	public.booking_handovers.vendor_profile_id	anon=S authenticated=SI
+col	public.booking_refund_question_answers.answered_at	anon=- authenticated=S
+col	public.booking_refund_question_answers.answered_by	anon=- authenticated=S
+col	public.booking_refund_question_answers.event_vendor_id	anon=- authenticated=S
+col	public.booking_refund_question_answers.vendor_profile_id	anon=- authenticated=S
 col	public.bouquet_designs.config	anon=- authenticated=S
 col	public.bouquet_designs.counts	anon=- authenticated=S
 col	public.bouquet_designs.created_at	anon=- authenticated=S
@@ -7173,6 +7196,8 @@ policy	public.booking_changes|booking_changes_admin_read	mode=PERMISSIVE cmd=SEL
 policy	public.booking_changes|booking_changes_couple_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) check=NULL
 policy	public.booking_changes|booking_changes_given_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id, event_id) IN ( SELECT g.vendor_profile_id, g.event_id FROM my_given_clients() g(vendor_profile_id, event_id))) check=NULL
 policy	public.booking_changes|booking_changes_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ((vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) AND (event_id IN ( SELECT agent_customer_event_ids() AS agent_customer_event_ids))) OR ((vendor_profile_id IS NULL) AND ((event_id IN ( SELECT t.event_id FROM chat_threads t WHERE (t.vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)))) OR (event_id IN ( SELECT agent_customer_event_ids() AS agent_customer_event_ids))))) check=NULL
+policy	public.booking_end_asks|booking_end_asks_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((event_id IN ( SELECT current_couple_or_coordinator_event_ids() AS current_couple_or_coordinator_event_ids)) OR may_change_client(vendor_profile_id, event_id) OR ( SELECT is_admin() AS is_admin)) check=NULL
+policy	public.booking_end_asks|pt_read_booking_end_asks	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids))) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
 policy	public.booking_fee_charges|booking_fee_charges_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
 policy	public.booking_fee_charges|booking_fee_charges_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.booking_fee_disputes|booking_fee_disputes_admin_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=( SELECT is_admin() AS is_admin) check=NULL
@@ -7185,6 +7210,7 @@ policy	public.booking_handovers|booking_handovers_couple_read	mode=PERMISSIVE cm
 policy	public.booking_handovers|booking_handovers_vendor_insert	mode=PERMISSIVE cmd=INSERT roles=authenticated using=NULL check=((event_id IN ( SELECT current_vendor_booked_event_ids() AS current_vendor_booked_event_ids)) AND (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) AND (status = 'delivered'::text) AND ((event_vendor_id, event_id, vendor_profile_id) IN ( SELECT o.event_vendor_id, o.event_id, o.vendor_profile_id FROM current_vendor_booking_rows() o(event_vendor_id, event_id, vendor_profile_id))))
 policy	public.booking_handovers|booking_handovers_vendor_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) check=NULL
 policy	public.booking_handovers|pt_read_booking_handovers	mode=RESTRICTIVE cmd=SELECT roles=authenticated using=((NOT (event_id IN ( SELECT seat_closed_event_ids('vendors'::text) AS seat_closed_event_ids))) OR (vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR (vendor_profile_id IN ( SELECT current_vendor_ids() AS current_vendor_ids))) check=NULL
+policy	public.booking_refund_question_answers|booking_refund_question_answers_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=((vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ( SELECT is_admin() AS is_admin)) check=NULL
 policy	public.bouquet_designs|bouquet_designs_given_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(thread_id IN ( SELECT t.thread_id FROM chat_threads t WHERE ((t.vendor_profile_id, t.event_id) IN ( SELECT g.vendor_profile_id, g.event_id FROM my_given_clients() g(vendor_profile_id, event_id))))) check=NULL
 policy	public.bouquet_designs|bouquet_designs_member_read	mode=PERMISSIVE cmd=SELECT roles=authenticated using=(thread_id IN ( SELECT t.thread_id FROM chat_threads t WHERE ((t.event_id IN ( SELECT current_couple_event_ids() AS current_couple_event_ids)) OR (t.vendor_profile_id IN ( SELECT current_vendor_profile_ids() AS current_vendor_profile_ids)) OR ((t.vendor_profile_id IN ( SELECT current_vendor_ids('viewer'::text) AS current_vendor_ids)) AND (t.event_id IN ( SELECT agent_customer_event_ids() AS agent_customer_event_ids)))))) check=NULL
 policy	public.budget_allocation_config|budget_allocation_config_admin_all	mode=PERMISSIVE cmd=ALL roles=PUBLIC using=( SELECT is_admin() AS is_admin) check=( SELECT is_admin() AS is_admin)
@@ -8709,6 +8735,12 @@ func	public.ask_hosts_for_more_access(p_event_id uuid, p_area text, p_note text)
 func	public.assert_seating_lock_held(p_event_id uuid, p_lock_id uuid)	secdef=yes exec=anon,authenticated search_path=public
 func	public.badge_counts_start()	secdef=no exec=anon,authenticated search_path=public
 func	public.begin_mood_board_change(p_event_id uuid, p_kind text, p_slot_key text)	secdef=yes exec=authenticated search_path=public
+func	public.booking_end_answer(p_ask_id uuid, p_agree boolean, p_reason text)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.booking_end_ask(p_event_vendor_id uuid, p_reason text)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.booking_end_decide(p_ask_id uuid, p_ended boolean, p_reason text)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.booking_end_facts(p_ask_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.booking_end_refund_stands(p_event_vendor_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
+func	public.booking_end_take_back(p_ask_id uuid)	secdef=yes exec=authenticated search_path=public, pg_temp
 func	public.booking_fee_centavos(p_amount_centavos bigint)	secdef=no exec=anon,authenticated search_path=public
 func	public.booking_fee_free_window_active(p_at timestamp with time zone)	secdef=no exec=anon,authenticated search_path=public
 func	public.booking_fee_proposal_cleared(p_proposal_id uuid)	secdef=no exec=anon,authenticated search_path=public

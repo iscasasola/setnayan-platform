@@ -2213,7 +2213,12 @@ export async function vendorAnswerDateChange(formData: FormData): Promise<void> 
   // `vendorAskForPayment` does with `inline=1`; the declared return stays a form action's.
   if (formData.get('booking_end')) {
     const outcome = await runBookingEnd(await createClient(), formData, 'shop');
-    if (outcome.ok) revalidatePath('/vendor-dashboard', 'layout');
+    if (outcome.ok) {
+      revalidatePath('/vendor-dashboard');
+      revalidatePath('/vendor-dashboard/customers');
+      revalidatePath('/vendor-dashboard/booking-fees');
+      revalidatePath('/vendor-dashboard/clients/[eventId]', 'page');
+    }
     return outcome as unknown as void;
   }
   const eventVendorId = formData.get('vendor_id');

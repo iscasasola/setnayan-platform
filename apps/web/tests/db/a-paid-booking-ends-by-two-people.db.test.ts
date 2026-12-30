@@ -8,7 +8,6 @@
  */
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import type { PGlite } from '@electric-sql/pglite';
 import { createReplayedDb, setAuthUid } from './replay-migrations';
 

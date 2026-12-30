@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, DoorOpen, MessageCircle, Search, Send, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { TypedRow } from '@/app/_components/form-row';
 import { ConfirmDialog } from '@/app/_components/confirm-dialog';
 import { Sheet } from '@/app/_components/sheet';
 import {
@@ -29,8 +30,6 @@ export type BookingEndPresser = (form: FormData) => Promise<BookingEndOutcome>;
 type Shared = { read: BookingEndRead; reader: BookingEndReader; eventId: string; now: number; press: BookingEndPresser;
   /** The hosts' way on from an ended booking: this shop again, or another one. */
   onward?: { again: string; find: string } | null };
-
-const FIELD = 'mt-1 w-full resize-y rounded-lg border border-ink/15 bg-raised px-3 py-2 text-base text-ink focus:border-terracotta focus:outline-none';
 
 function usePress({ press, eventId, read }: Pick<Shared, 'press' | 'eventId' | 'read'>) {
   const router = useRouter();
@@ -73,15 +72,13 @@ function Terms({ terms }: { terms: readonly string[] }) {
 
 /** "End this booking": why, what it does and doesn't do, and the terms, before the press. */
 export function EndAskForm({ read, reader, eventId, press, onSent }: Shared & { onSent?: () => void }) {
-  const id = useId();
   const [why, setWhy] = useState('');
   const { pending, said, send } = usePress({ press, eventId, read });
   const sent = said?.ok === true;
   return (
     <div className="space-y-4" data-booking-end-form="">
       <div>
-        <label htmlFor={id} className="text-sn-base font-semibold text-ink">{W.why}</label>
-        <textarea id={id} name="reason" required maxLength={1000} rows={4} value={why} onChange={(e) => setWhy(e.target.value)} disabled={pending || sent} className={FIELD} />
+        <TypedRow name={W.why} value={why} boxed long required readOnly={pending || sent} maxLength={1000} empty="Write why" onType={setWhy} onKeep={setWhy} data="booking-end-why" />
       </div>
       <ul className="space-y-1 text-sn-base text-ink/80">
         {endAskFormLines(reader.side, reader.other, read.giftGiven).map((l) => <li key={l}>{l}</li>)}
@@ -122,7 +119,6 @@ export function BookingEndPanel(props: Shared) {
 }
 
 function AskPanel({ view, ...props }: Shared & { view: NonNullable<ReturnType<typeof bookingEndView>> }) {
-  const id = useId();
   const { pending, doing, said, send } = usePress(props);
   const [sure, setSure] = useState(false);
   const [refusing, setRefusing] = useState(false);
@@ -132,7 +128,7 @@ function AskPanel({ view, ...props }: Shared & { view: NonNullable<ReturnType<ty
     <section
       aria-label={W.door}
       data-booking-end={view.tone}
-      className={`space-y-3 rounded-xl border p-4 ${view.tone === 'answer' ? 'border-warn-300 bg-warn-50' : 'border-ink/10 bg-raised'}`}
+      className={`space-y-3 rounded-xl p-4 ${view.tone === 'answer' ? 'bg-warn-50' : 'bg-frame shadow-sn-frame'}`}
     >
       <p className="text-base font-semibold text-ink">{view.title}</p>
       {view.words.map((w) => (
@@ -145,8 +141,7 @@ function AskPanel({ view, ...props }: Shared & { view: NonNullable<ReturnType<ty
       <Said said={said} />
       {refusing ? (
         <div className="space-y-2">
-          <label htmlFor={id} className="text-sn-base font-semibold text-ink">{W.refuseWhy}</label>
-          <textarea id={id} name="reason" required maxLength={1000} rows={3} value={why} onChange={(e) => setWhy(e.target.value)} disabled={pending} className={FIELD} />
+          <TypedRow name={W.refuseWhy} value={why} boxed long required readOnly={pending} maxLength={1000} empty="Write why" onType={setWhy} onKeep={setWhy} data="booking-end-refuse-why" />
           <p className="text-sn-base text-ink/80">{`${props.reader.other} will read it. Then Setnayan looks at it.`}</p>
           <div className="flex flex-wrap gap-2">
             <ActionButton main tone="neutral" icon={Send} label="Send" busy={pending ? 'Sending…' : null} waiting={why.trim().length < 3} onClick={() => send('refuse', why.trim(), (o) => o.ok && setRefusing(false))} />
@@ -186,7 +181,7 @@ function RefundQuestion(props: Shared) {
   const { pending, said, send } = usePress(props);
   const [asking, setAsking] = useState(false);
   return (
-    <section aria-label={W.refundTitle} data-booking-end="refund" className="space-y-3 rounded-xl border border-ink/10 bg-raised p-4">
+    <section aria-label={W.refundTitle} data-booking-end="refund" className="space-y-3 rounded-xl bg-frame p-4 shadow-sn-frame">
       <p className="text-base font-semibold text-ink">{W.refundTitle}</p>
       {asking ? (
         <EndAskForm {...props} />

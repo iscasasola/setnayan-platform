@@ -1,0 +1,7 @@
+### Small doors in the couple's screens
+
+- A supplier with several bookings is named once when a new day does not fit.
+- Asking a supplier from an event's own suppliers list starts on that event.
+- The old "find a date" address opens the date finder on Home.
+
+SPEC IMPACT: None

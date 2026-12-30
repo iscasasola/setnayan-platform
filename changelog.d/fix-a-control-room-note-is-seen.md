@@ -11,6 +11,7 @@ the emcee's app, and nothing rang.
 - An emcee who can't open the event yet is not offered: "<name> can't get notes here yet."
 - "Got it" that did not save says so.
 - A shop that was only shortlisted, or was let go, is no longer in the list of emcees.
+- On the hosts' Schedule and the coordinator's day page the booked emcee is called the emcee: "Tell the emcee".
 
 One new kind of notice in the database. Until it is there, the note is saved and shown as before and only the notice is
 missing.

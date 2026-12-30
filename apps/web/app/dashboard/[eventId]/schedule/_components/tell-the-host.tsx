@@ -89,11 +89,10 @@ export async function TellTheHost({
           className="flex items-center gap-2 text-sm font-semibold text-ink"
         >
           <Megaphone aria-hidden className="h-4 w-4 shrink-0 text-terracotta" strokeWidth={2} />
-          Tell the host
+          Tell the emcee
         </h3>
         <p className="text-xs text-ink/70">
-          They get a notice, and it stands on top of their event day page. They see your note and
-          nothing else of yours.
+          They get a notice, and see only this note.
         </p>
       </div>
 

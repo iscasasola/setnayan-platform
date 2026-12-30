@@ -6,6 +6,9 @@ import { paymentWasLogged } from '@/lib/payment-logged';
  * ONE BILL, ONE PAYMENT. A shop's booking fee may be paid by its owner or by a Shop Manager, so two people can stand on
  * the same pay page. While a receipt from one of them is being checked, or a Maya payment of theirs is open, the other
  * reads who sent it and when, and is offered nothing to pay with. The server asks the same question before it writes.
+ *
+ * A receipt says the money has left the bank already; an open Maya page says nothing was paid yet. So a receipt gives way
+ * only to another receipt, and Maya gives way to both.
  */
 export type FeePaymentRow = {
   payment_id: string;
@@ -20,7 +23,7 @@ export type FeeMayaRow = { checkout_id: string; user_id: string | null; created_
 
 export type FeeInHand = { kind: 'receipt' | 'maya'; userId: string | null; at: string };
 
-/** What somebody ELSE has under way on this bill, or null. A payment sent comes before one only opened. */
+/** What somebody ELSE has under way on this bill, or null. A payment sent comes before one only opened, the viewer's too. */
 export function feeInOtherHands(input: {
   viewerId: string;
   payments: readonly FeePaymentRow[];
@@ -28,8 +31,10 @@ export function feeInOtherHands(input: {
   openMaya: readonly FeeMayaRow[];
   now: number;
 }): FeeInHand | null {
-  const sent = input.payments.find((p) => p.user_id !== input.viewerId && isLive(p) && paymentWasLogged(p));
+  const live = input.payments.filter((p) => isLive(p) && paymentWasLogged(p));
+  const sent = live.find((p) => p.user_id !== input.viewerId);
   if (sent) return { kind: 'receipt', userId: sent.user_id, at: sent.created_at };
+  if (live.length > 0) return null;
   // The newest one stands until Maya has answered for it (every visit asks, and closes it once its hour is over). An
   // older one beside it was given up for the newer: it counts only while Maya could still take a payment on it.
   const open = input.openMaya.find((m, i) => m.user_id !== input.viewerId && (i === 0 || input.now - Date.parse(m.created_at) < MAYA_CHECKOUT_OPEN_MS));

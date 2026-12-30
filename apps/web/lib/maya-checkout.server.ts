@@ -8,6 +8,7 @@ import { paymentRowFor } from '@/lib/order-mint-identity';
 import { fetchPayableByReference } from '@/lib/payable-by-reference';
 import { notifyAdminsPaymentProofSubmitted } from '@/lib/order-admin-notify';
 import { insertFaultLog } from '@/lib/telemetry/fault-log';
+import { paymentWasLogged } from '@/lib/payment-logged';
 import { MAYA_CHANNEL, mayaRailState, type MayaEnvironment, type MayaRailState } from '@/lib/maya-checkout';
 import { fetchMayaPayment, fetchMayaPaymentsByReference } from '@/lib/maya-api';
 
@@ -142,7 +143,13 @@ export function mayaSettleDeps(
       // A supplier plan switches on through `approve_vendor_subscription`, which
       // needs an admin's OWN session (lib/sku-activation.ts) — a gateway has
       // none, so the plan would be paid and stay off. Those wait for a press.
-      return { amountPhp: payable.amountPhp, status: payable.status, needsAdminToActivate: payable.isVendorPlan };
+      let receiptWaiting = false;
+      if (payable.isBookingFee) {
+        const { data, error } = await admin.from('payments').select('reference_number, screenshot_url, channel').eq('order_id', payable.orderId).eq('status', 'pending');
+        if (error) return 'error';
+        receiptWaiting = ((data ?? []) as { reference_number: string | null; screenshot_url: string | null; channel: string | null }[]).some((p) => p.channel !== MAYA_CHANNEL && paymentWasLogged(p));
+      }
+      return { amountPhp: payable.amountPhp, status: payable.status, needsAdminToActivate: payable.isVendorPlan, receiptWaiting };
     },
     verifyById: (id) => fetchMayaPayment(config, id, fetchImpl),
     verifyByReference: (ref) => fetchMayaPaymentsByReference(config, ref, fetchImpl),

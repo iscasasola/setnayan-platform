@@ -64,7 +64,8 @@ function stubClient(result: { data: unknown; error: unknown }, shops: { data: un
   for (const m of ['from', 'select', 'eq', 'like', 'in', 'order', 'limit']) {
     builder[m] = () => builder;
   }
-  builder.rpc = () => Promise.resolve(shops);
+  let shopPages = 0;
+  builder.rpc = () => ({ range: async () => (shops.error || shopPages++ === 0 ? shops : { data: [], error: null }) });
   builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return builder as unknown as SupabaseClient;
 }

@@ -13,12 +13,32 @@ import { feeInOtherHands, feeInOtherHandsWords, type FeeInHand, type FeeMayaRow,
  * for everybody else.
  */
 export async function paysThisFeeForTheShop(supabase: SupabaseClient, orderId: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('my_shops_fee_order_ids');
-  if (error) {
-    logQueryError('paysThisFeeForTheShop', error, { order_id: orderId }, 'graceful_degrade');
+  // Asked for this one id: the whole list is cut at the API's row limit. `pgrst_scalar` is the API's own name for the
+  // value of a function that returns bare values; an API that does not know it gives the list, read to its end.
+  const one = await supabase.rpc('my_shops_fee_order_ids').eq('pgrst_scalar', orderId).limit(1);
+  if (!one.error) return ((one.data ?? []) as string[]).includes(orderId);
+  const all = await myShopsFeeOrderIds(supabase);
+  if (all.error) {
+    logQueryError('paysThisFeeForTheShop', all.error, { order_id: orderId }, 'graceful_degrade');
     return false;
   }
-  return ((data ?? []) as string[]).includes(orderId);
+  return all.ids.includes(orderId);
+}
+
+const LIST_PAGE = 1000;
+
+/** The booking fees of the shops the person signed in runs, to the end of the list. */
+export async function myShopsFeeOrderIds(supabase: SupabaseClient): Promise<{ ids: string[]; error: { message: string; code?: string } | null }> {
+  const ids = new Set<string>();
+  for (let from = 0; ; ) {
+    const { data, error } = await supabase.rpc('my_shops_fee_order_ids').range(from, from + LIST_PAGE - 1);
+    if (error) return { ids: [], error };
+    const page = (data ?? []) as string[];
+    // The API may give less than was asked for: only an empty page is the end.
+    if (page.length === 0) return { ids: [...ids], error: null };
+    page.forEach((id) => ids.add(id));
+    from += page.length;
+  }
 }
 
 export type FeeBillInHand = { hand: FeeInHand; words: string };

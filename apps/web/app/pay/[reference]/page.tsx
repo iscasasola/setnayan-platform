@@ -77,6 +77,8 @@ type Props = {
     code_error?: string;
     /** 💳 Arrived straight from the supplier's yes (`lib/yes-lands-on-pay.ts`): the way back for "Pay later". */
     yes?: string;
+    /** 🧾 A booking fee the other payer has open at Maya: this person paid by bank already and sends the receipt. */
+    bank?: string;
   }>;
 };
 
@@ -164,6 +166,8 @@ export default async function PayPage({ params, searchParams }: Props) {
   // sent is read here (the bill is proven the reader's by the gate): who, when and how it went, never their note or picture.
   const fee = payable.isBookingFee ? await readFeeBillInHand(payable.orderId, user.id) : null;
   const other = fee?.other ?? null;
+  // An open Maya page is a warning, not a wall: whoever has paid by bank already sends the receipt past it.
+  const pastMaya = other?.hand.kind === 'maya' && (search.bank === '1' || Boolean(search.recheck));
   const newest = fee ? (fee.payments.find(paymentWasLogged) ?? null) : null;
   const theirs = newest && newest.user_id !== user.id ? { status: newest.status, screenshot_url: newest.screenshot_url, reference_number: newest.reference_number, created_at: newest.created_at } : null;
   const latestPayment = theirs ?? (paymentsError ? null : (paymentRows?.[0] ?? null));
@@ -177,7 +181,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   } | null;
   const latestStatus = latestRow?.status ?? null;
   /** Only the receipt is missing: the page opens where it is uploaded, and asks for no money (no Maya, no first step). */
-  const receiptOnly = latestStatus === 'resubmit_requested';
+  const receiptOnly = pastMaya || latestStatus === 'resubmit_requested';
   const needsBetterProof = latestStatus === 'resubmit_requested' || latestStatus === 'rejected';
   const carriesProof = Boolean(
     latestRow?.screenshot_url?.trim() || latestRow?.reference_number?.trim(),
@@ -187,7 +191,7 @@ export default async function PayPage({ params, searchParams }: Props) {
    * We are waiting on OUR team, not on this person. The `sent=1` arm is the
    * redirect straight after the form posts, before the proof row is readable.
    */
-  const waiting = Boolean(other) || proofSent || (search.sent === '1' && !needsBetterProof);
+  const waiting = (Boolean(other) && !pastMaya) || proofSent || (search.sent === '1' && !needsBetterProof);
 
   /**
    * ── THE LAST STEP OF SETTING UP, RATHER THAN A BILL SOMEBODY CAME BACK TO ──
@@ -210,7 +214,9 @@ export default async function PayPage({ params, searchParams }: Props) {
   // Not confirmed: said at the top, whatever route is on, with the reason; the page then asks for the payment as before.
   const refused = theirs?.status === 'rejected' ? RECEIPT_REFUSED_TO_OTHERS : latestStatus === 'rejected' && latestRow ? paymentRefusedWords([{ status: 'rejected', reference_number: latestRow.reference_number ?? null, screenshot_url: latestRow.screenshot_url ?? null, admin_notes: latestRow.admin_notes, created_at: latestRow.created_at ?? '' }]) : null;
   const resubmitNotice =
-    receiptOnly
+    pastMaya
+      ? other!.words
+      : receiptOnly
       ? [
           theirs ? RECEIPT_REFUSED_TO_OTHERS : latestRow?.admin_resubmit_notice?.trim() || 'We could not read the last picture you sent. Please send a clearer one.',
           DO_NOT_SEND_AGAIN,
@@ -492,7 +498,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // 💳 BACK FROM MAYA, NOT CONFIRMED YET: what they bought and "Checking your payment…" — and NOTHING to pay with.
   // Never a live QR beside a started payment (ship review 21 Nov, item 5). Its own early return, like "Couldn't
   // check" above, so the shipped render below stays exactly as it is.
-  if (maya.phase === 'checking' && !waiting) {
+  if (maya.phase === 'checking' && !waiting && !pastMaya) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-maya-checking-page="">
         {summaryFor(true)}
@@ -592,6 +598,14 @@ export default async function PayPage({ params, searchParams }: Props) {
             {other ? <>Already in hand</> : byMaya ? <>We&rsquo;re checking this by hand</> : <>We&rsquo;re verifying your purchase</>}
           </h2>
           {other ? <p className="mx-auto mt-2 max-w-sm text-sm text-ink" data-pay-other-has-it={other.hand.kind}>{other.words}</p> : null}
+          {other?.hand.kind === 'maya' ? (
+            <p className="mt-3 text-sm text-ink/70" data-pay-past-maya="">
+              Already paid by bank?{' '}
+              <Link href={`${payPath(payable.reference)}?bank=1`} className="text-link underline">
+                Send your receipt
+              </Link>
+            </p>
+          ) : null}
           {/* Who sent it hears from us; to the other one there is nothing to wait for and nothing to promise. */}
           {other ? null : (
             <>
@@ -783,6 +797,7 @@ export default async function PayPage({ params, searchParams }: Props) {
           error: search.error,
           recheck: search.recheck,
           yes: search.yes,
+          bank: pastMaya ? '1' : undefined,
         }}
       />
       )}

@@ -141,10 +141,11 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
   }
 
   // 🧾 ONE BILL, ONE PAYMENT: a booking fee may be paid by the owner or by a Shop Manager. While the other one's receipt is
-  // being checked, or a Maya payment of theirs is open, this one is not taken. Asked of the bill just proven theirs.
+  // being checked, this one is not taken. A Maya page that is only open does not refuse it: this person's money has left
+  // their bank already. Asked of the bill just proven theirs.
   const inHand = payable.isBookingFee ? await readFeeBillInHand(payable.orderId, user.id) : undefined;
   if (inHand === null) back(reference, 'error', FEE_PAYMENT_UNREAD);
-  if (inHand?.other) back(reference, 'error', inHand.other.words);
+  if (inHand?.other?.hand.kind === 'receipt') back(reference, 'error', inHand.other.words);
 
   // The screenshot is optional, but a ref that is not bound to THIS order's
   // private-bucket prefix is dropped rather than stored: a bare `r2://` prefix
@@ -318,17 +319,11 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
   // 23505 on (order_id, client_idempotency_key) means their first submit landed
   // and they pressed again — that is success, not a failure.
   const duplicateRetry = (error as { code?: string } | null)?.code === '23505';
-  if (inHand) {
+  if (inHand && duplicateRetry) {
+    // The key was taken: by this person's own first press, or by the other one's receipt in the same moment.
     const now = await readFeeBillInHand(payable.orderId, user.id);
-    // The other one's landed first (the same key), or their Maya payment opened in the same moment.
-    if (now?.other) {
-      const mine = (inserted as { payment_id: string } | null)?.payment_id ?? null;
-      if (mine) {
-        const { error: undoError } = await moneyWriter.from('payments').delete().eq('payment_id', mine).eq('user_id', user.id).eq('status', 'pending');
-        if (undoError) console.error('[pay] the second receipt was not taken back', { orderId: payable.orderId, undoError });
-      }
-      back(reference, 'error', now.other.words);
-    }
+    if (!now) back(reference, 'error', FEE_PAYMENT_UNREAD);
+    if (now?.other?.hand.kind === 'receipt') back(reference, 'error', now.other.words);
   }
   if (error && !duplicateRetry) {
     back(reference, 'error', "We couldn't record that just now. Please try again.");

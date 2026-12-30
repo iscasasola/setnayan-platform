@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 
 import { feeInOtherHands, feeInOtherHandsWords, feeReceiptKey } from './shop-fee-pay';
 import { RECEIPT_REFUSED_TO_OTHERS, asSeenByTheOtherPayer, paymentRefusedWords } from './payment-so-far';
@@ -23,12 +24,14 @@ const me = new AsyncLocalStorage<string>();
 let tick = 0;
 let paysForShop = true;
 let unread = false;
+/** Runs once, while a Maya page is being opened. */
+let meanwhile: (() => Promise<unknown>) | null = null;
 const NAMES: Record<string, string> = { owner: 'Lia', manager: 'Ben' };
 
 /** Enough of the client: filters, the one-row-per-bill-and-key rule, and an answer on a later tick, as a real one gives. */
 function client() {
   return {
-    rpc: async () => ({ data: [ORDER], error: null }),
+    rpc: () => ({ eq: () => ({ limit: async () => ({ data: [ORDER], error: null }) }) }),
     from(table: string) {
       const tests: ((r: Row) => boolean)[] = [];
       let act: 'read' | 'insert' | 'delete' = 'read';
@@ -97,6 +100,9 @@ const STUBS: Record<string, unknown> = {
     createMayaCheckout: async () => ({ ok: true, checkoutId: `m${++tick}`, environment: 'production', redirectUrl: 'https://maya.sample.test' }),
     recordMayaCheckout: async (r: { checkoutId: string; orderId: string; userId: string }) => {
       (db.maya_checkouts ??= []).push({ checkout_id: r.checkoutId, order_id: r.orderId, user_id: r.userId, status: 'created' });
+      const go = meanwhile;
+      meanwhile = null;
+      await go?.();
       return true;
     },
     dropMayaCheckout: async (id: string) => void (db.maya_checkouts = (db.maya_checkouts ?? []).filter((r) => r.checkout_id !== id)),
@@ -130,6 +136,7 @@ beforeEach(() => {
   team.length = 0;
   paysForShop = true;
   unread = false;
+  meanwhile = null;
 });
 
 /** Where the press left them: `sent`, `maya`, or the words of the refusal. */
@@ -179,19 +186,55 @@ test('both at the same moment: one receipt, and the other one reads it', async (
   assert.equal(team.length, 1);
 });
 
-test('a Maya payment open or a receipt beside it: never two ways to pay at once', async () => {
+test('two Maya pages, one after the other or at the same moment: never two open', async () => {
   assert.equal(await press('manager', 'maya'), 'maya');
   assert.match(String(await press('owner', 'maya')), /^Ben opened a Maya payment for this on .+ Please don’t pay it a second time\.$/);
-  assert.match(String(await press('owner', 'receipt')), /^Ben opened a Maya payment/);
-  assert.deepEqual([db.maya_checkouts!.length, receipts().length], [1, 0]);
+  assert.equal(db.maya_checkouts!.length, 1);
+  db.maya_checkouts = [];
+  const out = await Promise.all([press('owner', 'maya'), press('manager', 'maya')]);
+  assert.ok(out.filter((o) => o === 'maya').length <= 1, out.join(' | '));
+  assert.ok(db.maya_checkouts!.length <= 1);
+});
 
-  for (const [a, b] of [['maya', 'maya'], ['maya', 'receipt'], ['receipt', 'maya']] as const) {
+test('a receipt sent while the other one’s Maya page is open is taken, for their money has left the bank', async () => {
+  for (const [a, b] of [['manager', 'owner'], ['owner', 'manager']] as const) {
+    db.maya_checkouts = [];
+    db.payments = [];
+    assert.equal(await press(a, 'maya'), 'maya');
+    assert.equal(await press(b, 'receipt'), 'sent');
+    assert.deepEqual(receipts(), [b]);
+    assert.match(String(await press(a, 'maya')), /already sent a payment/, 'and the Maya side is told of it');
+  }
+});
+
+test('a receipt and a Maya page at the same moment: the receipt stays, the Maya page gives way', async () => {
+  for (const [sender, opener] of [['owner', 'manager'], ['manager', 'owner']] as const) {
+    db.maya_checkouts = [];
+    db.payments = [];
+    let sent: unknown;
+    meanwhile = async () => void (sent = await press(sender, 'receipt'));
+    assert.match(String(await press(opener, 'maya')), /already sent a payment/);
+    assert.equal(sent, 'sent');
+    assert.deepEqual([receipts(), db.maya_checkouts], [[sender], []]);
+  }
+  // However the two fall, the receipt is kept.
+  for (const [a, b] of [['maya', 'receipt'], ['receipt', 'maya']] as const) {
     db.maya_checkouts = [];
     db.payments = [];
     const out = await Promise.all([press('owner', a), press('manager', b)]);
-    assert.ok(out.filter((o) => o === 'maya' || o === 'sent').length <= 1, `${a} and ${b}: ${out.join(' | ')}`);
-    assert.ok(db.maya_checkouts!.length + receipts().length <= 1, `${a} and ${b}`);
+    assert.deepEqual(receipts(), [a === 'receipt' ? 'owner' : 'manager'], out.join(' | '));
+    assert.equal(out[a === 'receipt' ? 0 : 1], 'sent');
   }
+});
+
+test('whoever has sent a receipt is not told to wait for a Maya page', () => {
+  const mine = { payment_id: 'p', user_id: 'owner', status: 'pending', created_at: '2028-03-01T00:00:00Z', reference_number: null, screenshot_url: 'x' };
+  const openMaya = [{ checkout_id: 'm', user_id: 'manager', created_at: '2028-03-01T00:00:00Z' }];
+  const now = Date.parse('2028-03-01T00:05:00Z');
+  assert.equal(feeInOtherHands({ viewerId: 'owner', payments: [mine], openMaya, now }), null);
+  assert.equal(feeInOtherHands({ viewerId: 'owner', payments: [], openMaya, now })!.kind, 'maya');
+  const page = readFileSync(path.join(process.cwd(), 'app/pay/[reference]/page.tsx'), 'utf8');
+  assert.match(page, /other\?\.hand\.kind === 'maya' \? \([\s\S]{0,120}Already paid by bank\?/);
 });
 
 test('not known whether it was paid: nothing is sent', async () => {

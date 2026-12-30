@@ -165,7 +165,7 @@ export function closingCopy(
         // sentence is this session's, and is flagged as such in the report.
         return {
           kind,
-          sentence: `You withdrew this inquiry. ${other} was told, and the conversation is kept as your record.`,
+          sentence: `You withdrew this inquiry. The conversation is kept as your record.`,
           showSimilarVendors: false,
           showWithdraw: false,
         };

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { stripComments } from './strip-comments';
-import { quoteSentKey, QUOTE_SENT_NOTICES } from './quote-card-return';
+import { quoteSentKey, sendStillOpen, QUOTE_SENT_NOTICES } from './quote-card-return';
 import { offerDayWords } from './personal-invite-offer';
 
 const WEB = join(import.meta.dirname, '..');
@@ -31,6 +31,13 @@ test('RW-24 · a refused quote says why on a pending inquiry, and the built quot
   assert.match(maker, /if \(restoreQuoteAfterRefusal\(\)\) return;/);
   assert.equal(quoteSentKey('t1'), 'sn-quote-sent:t1');
   assert.deepEqual([...QUOTE_SENT_NOTICES].sort(), ['proposal_sent', 'proposal_sent_no_card']);
+  // A quote that went is never put back over the one that stands, whatever the address says.
+  assert.equal(sendStillOpen(null, null), true, 'a refused first quote comes back');
+  assert.equal(sendStillOpen('Q1', 'Q1'), true, 'a refused new version comes back');
+  assert.equal(sendStillOpen(null, 'Q1'), false, 'the first quote went');
+  assert.equal(sendStillOpen('Q1', 'Q2'), false, 'the new version went, or another took its place');
+  assert.match(maker, /if \(!sendStillOpen\(kept\?\.replaces, revision\?\.of\.publicId\)\) return false;/);
+  assert.match(maker, /offerId: appliedOfferId, replaces: revision\?\.of\.publicId \?\? null \}/);
 });
 
 test('RW-26 · the couple’s booking button reads the live switch before the press', () => {

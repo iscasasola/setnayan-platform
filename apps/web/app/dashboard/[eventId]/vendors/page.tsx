@@ -14,6 +14,7 @@
  * The old page is preserved at page.flat-list.bak.tsx.txt (not compiled).
  */
 
+import { askWasTakenBack } from '@/lib/withdrawn-ask';
 import { daysUntilEventDay, manilaTodayISO } from '@/lib/event-board';
 import { routes } from '@/lib/routes';
 import { FINDABLE_SHOP_GATE, shopVerifiedNote, threadShowsNotYetVerified } from '@/lib/findable-shop';
@@ -780,7 +781,7 @@ export default async function VendorsPage({ params, searchParams }: Props) {
       // of cards — a per-card `.maybeSingle()` probe is explicitly forbidden.
       supabase
         .from('chat_threads')
-        .select('thread_id, vendor_profile_id, inquiry_status, created_at')
+        .select('thread_id, vendor_profile_id, inquiry_status, created_at, archived_at')
         .eq('event_id', eventId)
         .in('vendor_profile_id', marketplaceIds),
       // INNER / OUTER SERVICE RADIUS (owner 2026-07-27 · spec §17 · migration
@@ -946,8 +947,13 @@ export default async function VendorsPage({ params, searchParams }: Props) {
           vendor_profile_id: string;
           inquiry_status: ChatInquiryStatus;
           created_at: string | null;
+          archived_at: string | null;
         }[]
       | null) ?? []) {
+      if (askWasTakenBack(t)) {
+        inquiryByProfile.set(t.vendor_profile_id, 'withdrawn');
+        continue;
+      }
       inquiryByProfile.set(t.vendor_profile_id, t.inquiry_status);
       if (t.thread_id) threadIdByProfile.set(t.vendor_profile_id, t.thread_id);
       if (t.inquiry_status === 'pending') {

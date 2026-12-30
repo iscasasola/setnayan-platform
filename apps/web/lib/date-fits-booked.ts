@@ -32,16 +32,27 @@
  */
 import type { MatrixDate, ScheduleMatrix } from './schedule-matrix';
 
-/** A booked supplier that cannot do the picked day or month. */
+/** A booking that cannot move to the picked day or month. A shop with several bookings has one for each. */
 export type DateClash = {
   /** `event_vendors.vendor_id` — the workspace route's id. */
   vendorId: string;
   name: string;
   /** "Photography", "Catering" … — the service label. */
   service: string;
+  /** The shop behind it, so a shop with several bookings is named once (`shopsThatClash`); null = off the platform. */
+  shop?: string | null;
   /** Where the couple asks them to move or unlock: that supplier's thread. */
   href: string;
 };
+
+/** The clashing bookings to NAME: one for each shop. The ask itself still goes to every booking. */
+export function shopsThatClash(list: readonly DateClash[]): DateClash[] {
+  const seen = new Set<string>();
+  return list.filter((c) => {
+    const k = c.shop ?? c.vendorId;
+    return seen.has(k) ? false : Boolean(seen.add(k));
+  });
+}
 
 export type ClashingVendor = { key: string; name: string; service: string };
 
@@ -92,7 +103,8 @@ export function clashesForMatrix(matrix: ScheduleMatrix): ClashingVendor[] {
  */
 export function clashReason(services: readonly string[], precision: 'day' | 'month' | 'year'): string {
   const when = precision === 'day' ? 'that day' : precision === 'month' ? 'that month' : 'that year';
-  const yours = services.map((s) => `your ${s.toLowerCase()}`);
+  // One supplier may hold several bookings, and two may do the same service: each service is said once.
+  const yours = [...new Set(services.map((s) => `your ${s.toLowerCase()}`))];
   const who =
     yours.length === 0
       ? 'A supplier you booked'

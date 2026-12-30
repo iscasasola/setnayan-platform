@@ -210,10 +210,10 @@ test('walking alone (a name dragged out of its pair) happens IN PLACE — the Gu
   assert.doesNotMatch(roster, /unpairGuestAction/);
 });
 
-test('/find-date lands on Details › Date with "Help me choose" open — for a couple whose event has an Event Hub', () => {
+test('/find-date lands on Home with the date finder up — for a couple whose event has an Event Hub', () => {
   const page = read('app/dashboard/[eventId]/find-date/page.tsx');
   assert.match(page, /\.eq\('member_type', 'couple'\)/);
-  assert.match(page, /if \(coupleRes\.data && surfaceEnabled\(profile, 'website'\)\) \{\s*redirect\(detailsItemHref\(eventId, 'date', '&date=help'\)\);/);
+  assert.match(page, /if \(coupleRes\.data && surfaceEnabled\(profile, 'website'\)\) \{\s*redirect\(dateFinderHref\(eventId\)\);/);
   // Everyone else keeps the page.
   assert.match(page, /return <FindYourDate eventId=\{eventId\} matrix=\{matrix\} \/>;/);
   const launch = read('app/dashboard/[eventId]/launch/page.tsx');

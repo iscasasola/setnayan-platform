@@ -113,6 +113,7 @@ export async function datePickClash({
       vendorId: c.key,
       name: c.name,
       service: c.service,
+      shop: booked.find((v) => v.vendor_id === c.key)?.marketplace_vendor_id ?? null,
       href: `${routes.dashboard.vendors.workspace(eventId, c.key)}?tab=chat`,
     })),
   };

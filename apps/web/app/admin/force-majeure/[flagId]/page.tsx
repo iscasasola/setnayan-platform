@@ -18,7 +18,7 @@ import {
   FLAG_STATUS_TONE,
   FLAG_TYPE_LABEL,
   RESOLUTION_ACTIONS,
-  formatAutoResolveCountdown,
+  reportMovesUpWords,
   type FlagStatus,
   type FlagType,
 } from '@/lib/force-majeure';
@@ -198,7 +198,7 @@ export default async function AdminForceMajeureDetailPage({ params }: Props) {
   const isResolved = Boolean(row.resolved_at);
   const countdown = isResolved
     ? `Resolved ${row.resolved_at ? manilaDayLabel(row.resolved_at) : ''}`
-    : formatAutoResolveCountdown(row.auto_resolve_at);
+    : reportMovesUpWords(row.auto_resolve_at, undefined, true);
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 pb-8 pt-2 sm:px-6">

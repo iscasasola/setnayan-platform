@@ -24,6 +24,7 @@ import {
   ACCEPTED_QUOTE_SELECT,
   acceptedQuoteTerms,
   moneyStep,
+  nextQuoteInstallment,
   quoteTermsNow,
   withAgreedDueDates,
   type AgreedPlanDates,
@@ -40,6 +41,10 @@ import { CONFIRMED_VENDOR_STATUSES } from './events';
 import { MAIN_LINE_FACTS, mainLineOf, type PackagePart } from './package-part';
 import { readPackageParts } from './package-part.server';
 import { readRegisteredAfter } from './registered-after';
+import { readAsks, withAsks } from '@/lib/asked-estimates';
+import { givenBackPhp, keptCentavos, type GivenBack } from '@/lib/refunds-taken-off';
+import type { StepperInstallment } from '@/lib/vendor-service-payment-schedules';
+import { refundsTakenOff } from '@/lib/refunds-taken-off-read';
 import { readLinePayments } from '@/lib/package-line-payments';
 import { bookingDayHeld } from '@/lib/schedule-pools';
 import { createAdminClient } from './supabase/admin';
@@ -175,7 +180,7 @@ export async function readBookedMoney(
     db
       .from('event_vendor_payments')
       .select(
-        'payment_id, amount_php, is_deposit_record, vendor_confirmed_at, paid_at, method, payment_refused_at, vendor_confirmed_by, payment_refused_by_user_id, created_at',
+        'payment_id, vendor_id, amount_php, is_deposit_record, vendor_confirmed_at, paid_at, method, payment_refused_at, vendor_confirmed_by, payment_refused_by_user_id, created_at',
       )
       .eq('event_id', args.eventId)
       .eq('vendor_id', booking.vendor_id)
@@ -209,6 +214,9 @@ export async function readBookedMoney(
     }
   }
 
+  // 💸 What the shop gave back is not paid any more.
+  const kept = payErr ? null : await refundsTakenOff((payRows ?? []) as (PaymentLedgerRow & { payment_id: string; vendor_id: string; is_deposit_record: boolean | null; vendor_confirmed_at: string | null; created_at: string })[]);
+  const backCentavos = Math.round(givenBackPhp([...(kept ?? []), ...(fromLines ?? [])]) * 100);
   let ledger: { count: number; paidCentavos: number; recordedFirstCentavos: number | null } | null = null;
   let firstPaymentRowId: string | null = null;
   let counted: AskPayment[] | null = null;
@@ -216,15 +224,10 @@ export async function readBookedMoney(
   // `payErr`, so the history renders "we couldn't load your payments" and
   // never the "no payments recorded yet" sentence.
   let historyRows: PaymentLedgerRow[] | null = null;
-  if (payErr || fromLines === null) {
-    console.error('[readBookedMoney] ledger read refused', payErr?.message ?? 'the lines of the package', { event_id: args.eventId });
+  if (payErr || kept === null || fromLines === null) {
+    console.error('[readBookedMoney] ledger read refused', payErr?.message ?? 'its refunds, or the lines of the package', { event_id: args.eventId });
   } else {
-    const pays = (payRows ?? []) as (PaymentLedgerRow & {
-      payment_id: string;
-      is_deposit_record: boolean | null;
-      vendor_confirmed_at: string | null;
-      created_at: string;
-    })[];
+    const pays = kept;
     // 🚫 The first payment's "Not received" stands on the BOOKING (`deposit_declined_at`), never on its row: the history is
     // told, or it goes on reading "Awaiting their confirmation" under "Hasn't reached them" (walk, 24 Dec 2026).
     historyRows = [...pays, ...fromLines].sort((a, b) => (a.paid_at ?? '').localeCompare(b.paid_at ?? '')).map((p) =>
@@ -246,7 +249,7 @@ export async function readBookedMoney(
       // The two saves (`recordDeposit`, the payments log) leave it out the same way.
       count: pays.filter((p) => !p.payment_refused_at).length,
       // 🚫 A payment the shop says never arrived pays for nothing: the instalment it was for is still the next one.
-      paidCentavos: [...pays, ...fromLines].reduce((sum, p) => sum + (p.payment_refused_at ? 0 : c(p.amount_php)), 0),
+      paidCentavos: [...pays, ...fromLines].reduce((sum, p) => sum + (p.payment_refused_at ? 0 : c(p.amount_php)), 0) - backCentavos,
       recordedFirstCentavos: first.length > 0 ? first.reduce((s, p) => s + c(p.amount_php), 0) : null,
     };
   }
@@ -262,8 +265,10 @@ export async function readBookedMoney(
   const totalUnread = now?.unread === true;
   if (terms && now && !now.unread) {
     const php = agreedTotalNow(now.pricePhp ?? terms.totalCentavos / 100, now.changes);
-    if (php !== null) terms = quoteTermsNow(terms, Math.round(php * 100), ledger?.paidCentavos ?? null);
+    // How a change was spread over the plan is by what was paid (`lib/plan-payments.ts`), so a refund does not move it.
+    if (php !== null) terms = quoteTermsNow(terms, Math.round(php * 100), ledger ? ledger.paidCentavos + backCentavos : null);
   }
+  const reopened = ledger && kept ? await reopenedNext(db, booking.vendor_id, terms, ledger.paidCentavos, [...kept, ...(fromLines ?? [])]) : null;
   const step: MoneyStep =
     registered === null || parts === null ? { kind: 'unknown' } : moneyStep({
       notTracked: registered.has(booking.vendor_id),
@@ -281,6 +286,7 @@ export async function readBookedMoney(
         declinedAt: booking.deposit_declined_at,
       },
       ledger,
+      reopened,
     });
 
   return {
@@ -359,6 +365,32 @@ async function hasChosenDay(db: SupabaseClient, eventId: string): Promise<boolea
     console.error('[readBookedMoney] the event day could not be read', eventId, e);
     return true;
   }
+}
+
+/**
+ * The next payment, when it is open again only because the shop gave the money back (`lib/refunds-taken-off.ts`), and the
+ * day the shop has asked for it since. Null = it was never paid, so its own day stands.
+ */
+async function reopenedNext(
+  db: SupabaseClient,
+  bookingId: string,
+  terms: AcceptedQuoteTerms | null,
+  paidCentavos: number,
+  payments: readonly (GivenBack & { amount_php: number | string | null; created_at?: string | null; vendor_confirmed_at?: string | null; payment_refused_at?: string | null })[],
+): Promise<{ asked: boolean; dayISO: string | null } | null> {
+  const since = payments.find((p) => p.before_refund)?.before_refund?.at;
+  const next = since ? nextQuoteInstallment(terms, paidCentavos) : null;
+  if (!since || !next) return null;
+  const before = payments.reduce((sum, p) => sum + (p.before_refund ? Math.round(p.before_refund.php * 100) : p.vendor_confirmed_at ? keptCentavos(p) : 0), 0);
+  if (before < next.throughCentavos) return null;
+  const step: StepperInstallment = {
+    seq: 0, label: next.label, amount_php: next.rowCentavos / 100, received_php: (next.rowCentavos - next.amountCentavos) / 100,
+    amount_kind: 'fixed', percent_bps: null, due_date: null, state: 'due', to_agree_since: since,
+  };
+  const asks = (await readAsks(db, [bookingId])).get(bookingId) ?? [];
+  const logged = payments.map((p) => ({ schedule_instance_seq: null, amount_php: p.amount_php, vendor_confirmed: Boolean(p.vendor_confirmed_at), refused: Boolean(p.payment_refused_at), ...(p.created_at ? { logged_at: p.created_at } : {}) }));
+  const now = withAsks([step], asks, logged)[0]!;
+  return { asked: now.asked === true, dayISO: now.due_date };
 }
 
 /** The saved plan's payments and their days. An estimated plan (nobody agreed to it) has none to keep. */

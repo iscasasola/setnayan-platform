@@ -11,7 +11,7 @@ import {
   FLAG_STATUS_LABEL,
   FLAG_STATUS_TONE,
   FLAG_TYPE_LABEL,
-  formatAutoResolveCountdown,
+  reportMovesUpWords,
   sweepEscalateStaleFlags,
   type FlagStatus,
   type FlagType,
@@ -159,14 +159,13 @@ export default async function AdminForceMajeurePage({ searchParams }: Props) {
     <div className="mx-auto w-full max-w-6xl xl:max-w-7xl 2xl:max-w-screen-2xl px-4 py-8 sm:px-6 lg:px-8">
       {/* The page starts at its content; the decorative tile goes with the
           name.
-          ⚖ The sentence survives: there is a 7-DAY AUTO-RESOLUTION TIMER on
-          this queue. A judgement desk where not deciding is itself a decision
-          has to say so on the screen. */}
+          ⚖ The sentence survives: after 7 DAYS a flag nobody settled is marked
+          Escalated. Nothing here is ever settled by the clock. */}
       <PageMasthead title="Force majeure" />
       <div className="mb-6">
         <InfoTip label="What this page does" align="start" labelClassName="text-[13px] font-semibold text-ink/70">
           Inbound flags from <code className="text-xs">/dashboard/&lt;event&gt;/disputes</code>.
-        7-day auto-resolution timer; review and route to one of 6 resolutions.
+        After 7 days an open flag is marked Escalated; it is never settled by itself. Review and route to one of 6 resolutions.
         </InfoTip>
       </div>
 
@@ -206,7 +205,7 @@ export default async function AdminForceMajeurePage({ searchParams }: Props) {
         cap={ROW_LIMIT}
         label="Force majeure flags"
         minWidth="52rem"
-        note="A flag left alone auto-resolves on its 7-day timer, so an unread queue still moves. Open a flag to route it; there is nothing to press on the list itself."
+        note="A flag left alone is marked Escalated after 7 days and stays here until somebody settles it. Open a flag to route it; there is nothing to press on the list itself."
         rowKey={(f) => f.flag_id}
         empty={{
           Icon: AlertTriangle,
@@ -281,7 +280,7 @@ export default async function AdminForceMajeurePage({ searchParams }: Props) {
               <span className="whitespace-nowrap text-xs text-ink/70">
                 {(f.resolved_at
                   ? `Resolved ${manilaDayLabel(f.resolved_at)}`
-                  : formatAutoResolveCountdown(f.auto_resolve_at)) ?? '—'}
+                  : reportMovesUpWords(f.auto_resolve_at, undefined, true)) ?? '—'}
               </span>
             ),
           },

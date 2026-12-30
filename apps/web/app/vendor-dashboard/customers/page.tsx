@@ -373,7 +373,7 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
     fetchVendorThreadsDetailed(supabase, vendorProfileId),
     // Frozen installment plan across all booked events (ownership-gated RPC),
     // paged to the server's exact count — see `lib/vendor-payday-read.ts`.
-    money ? readVendorPaydayInstallments(supabase, { ledgerAdmin: rosterAdmin }) : { rows: [], complete: true, error: null },
+    money ? readVendorPaydayInstallments(supabase, { ledgerAdmin: rosterAdmin, shop: vendorProfileId, ownLogin: profile.user_id === user.id }) : { rows: [], complete: true, error: null },
     /*
       🗓 SCHEDULES (v113 tile, spec §9 #7) — the shop's meetings still to come: tastings, ocular visits, run-throughs
       (`event_appointments`, its own vendor-read policy). Counted exactly; the first 200 are listed.
@@ -1262,8 +1262,8 @@ async function CustomersPipeline({ search }: { search: Awaited<Props['searchPara
             <WorkCreditRows rows={workCredits} />
             {paydayIncomplete ? (
               <p role="status" className="mb-2 text-sn-md text-[color:var(--m-slate-2)]">
-                Some payments couldn&rsquo;t load, so a client may show Booked while a payment is due. Reload the page to try
-                again.
+                Some payments couldn&rsquo;t load, so a client may show Booked while a payment is due.
+                {'notForThisLogin' in paydayRes ? null : ' Reload the page to try again.'}
               </p>
             ) : null}
             </>
@@ -1368,7 +1368,7 @@ function moneyNote(
   if (m.fullyPaid) return { text: `${formatPhp(m.expectedPhp)} · paid in full`, tone: 'ok' };
   if (m.balancePhp > 0) {
     const next = m.nextDue
-      ? `next ${m.nextDue.estimated ? 'estimated ' : ''}${formatPhp(m.nextDue.amountPhp)}${m.nextDue.dueDate ? ` ${shortDay(m.nextDue.dueDate)}` : ''}`
+      ? `next ${m.nextDue.estimated && !m.nextDue.toAgree ? 'estimated ' : ''}${formatPhp(m.nextDue.amountPhp)}${m.nextDue.dueDate ? ` ${shortDay(m.nextDue.dueDate)}` : m.nextDue.toAgree ? ' to agree' : ''}`
       : null;
     return {
       text: [formatPhp(m.expectedPhp), `${formatPhp(m.collectedPhp)} paid`, next].filter(Boolean).join(' · '),

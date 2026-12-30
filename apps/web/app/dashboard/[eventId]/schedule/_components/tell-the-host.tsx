@@ -86,7 +86,7 @@ export async function TellTheHost({
           className="flex items-center gap-2 text-sm font-semibold text-ink"
         >
           <Megaphone aria-hidden className="h-4 w-4 shrink-0 text-terracotta" strokeWidth={2} />
-          Tell the host
+          Tell the emcee
         </h3>
         <p className="text-xs text-ink/70">
           Goes straight to the screen your host reads from. They see your note and nothing

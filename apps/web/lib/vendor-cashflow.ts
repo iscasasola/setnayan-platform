@@ -31,6 +31,8 @@ export type PaydayInstallmentRow = {
   confirmed: boolean;
   /** From a plan nobody agreed to (`is_default_seeded`), added by `readVendorPaydayInstallments`. Never overdue. */
   estimated?: true;
+  /** It was paid and the money went back: no day until the shop asks for it (`reopenedInstallments`). */
+  to_agree?: true;
 };
 
 /** A single installment enriched for display. */

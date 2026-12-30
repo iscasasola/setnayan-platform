@@ -319,6 +319,7 @@ const readOneAnalytics = cache(async (supabase: SupabaseClient, userId: string, 
     vendorProfileId: profile.vendor_profile_id,
     pageKeys: profile.portfolio_r2_keys ?? [],
     nowMs,
+    ownLogin: profile.user_id === userId,
   });
   // Live partnerships, either direction — so the "link up" card stops being
   // shown to a vendor who has already built their circle. Fail-soft to 0: a

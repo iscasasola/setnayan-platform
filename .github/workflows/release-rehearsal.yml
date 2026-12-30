@@ -184,7 +184,7 @@ jobs:
           # pointed at this machine before anything can ask for them: a file
           # sent on one phone opens on the other, and nothing leaves.
           {
-            echo "R2_PUBLIC_URL=http://127.0.0.1:54330"
+            echo "R2_PUBLIC_URL=http://127.0.0.1:24330"
             echo "R2_ACCOUNT_ID=rehearsal-local"
             echo "R2_ACCESS_KEY_ID=rehearsal"
             echo "R2_SECRET_ACCESS_KEY=rehearsal"

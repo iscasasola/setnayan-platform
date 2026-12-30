@@ -25,7 +25,7 @@ import { SignJWT, jwtVerify } from 'jose';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.GATEWAY_PORT ?? 54321);
-const PGRST_PORT = Number(process.env.PGRST_PORT ?? 54330);
+const PGRST_PORT = Number(process.env.PGRST_PORT ?? 24330);
 const PGHOST = process.env.PGHOST ?? '/tmp';
 const PGPORT = process.env.PGPORT ?? '54329';
 const PGDATABASE = process.env.PGDATABASE ?? 'setnayan_demo';

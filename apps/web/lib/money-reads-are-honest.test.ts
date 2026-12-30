@@ -197,6 +197,6 @@ test('booking fees: a person of two shops reads each shop’s bills in that shop
   assert.deepEqual(await ids(null), ['own-shop', 'run-shop', 'older']);
   assert.equal(await fees.countDueVendorFeeOrders(stubClient(rows), 'u_1', 'vp_run'), 2);
   // The button carries the bill itself, so it can only pay the one it stands on.
-  const { feePayHref } = await import('./booking-fee-disclosure');
+  const { feePayHref } = await import('./vendor-booking-fees');
   assert.match(feePayHref({ orderId: 'run-shop' } as never), /run-shop$/);
 });

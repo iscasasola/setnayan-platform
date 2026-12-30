@@ -47,7 +47,7 @@ test('the account lookup, the email and the notice run after the answer has left
 test('no answer to the shop speaks of an account, and the sent line promises only an invite', () => {
   for (const words of [INVITE_SENT_WORDS, SEND_FAILED, ...Object.values(SEND_REFUSALS)]) assert.doesNotMatch(words, /account|sign up|signed up|exist/i);
   assert.equal(INVITE_SENT_WORDS, 'Invite sent. They join when they say yes.');
-  assert.match(VIEW, /\{INVITE_SENT_WORDS\}/);
+  assert.match(VIEW, /\{inviteSentWords\(search\.invited\)\}/);
   assert.doesNotMatch(VIEW, /They are on your team/);
 });
 

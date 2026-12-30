@@ -141,7 +141,7 @@ test('5 · the team’s private notes and the report to Setnayan are two pages',
   assert.match(page, /notes: feeUnlocked \? notesNode : feeLockPanel,/);
   assert.match(page, /report: feeUnlocked \? undefined : feeLockPanel,/);
   assert.match(page, /happened: feeUnlocked \? <ActivityFeed events=\{activityEvents\} \/> : null,/);
-  assert.match(read('_pages/details.tsx'), /<\/AgreedNow>|<AgreedNow[\s\S]*What happened so far[\s\S]*ctx\.happened/);
+  assert.match(read('_pages/details.tsx'), /<AgreedNow[\s\S]*What happened so far[\s\S]*ctx\.happened/);
   assert.match(page, /const historyNode = <ActivityFeed events=\{activityEvents\} \/>;/);
   assert.ok(!/ClientNotes|createClientNote/.test(read('_components/customer-card-activity.tsx')), 'the history draws a note box');
   assert.ok(!/ReportForm|ReportPage|submitSupplierReport/.test(read('_components/customer-card-notes.tsx')), 'the notes draw a report form');

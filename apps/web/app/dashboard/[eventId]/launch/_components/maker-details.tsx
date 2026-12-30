@@ -109,6 +109,7 @@ import { PRINT_KINDLY_REPLY_TIP, PRINT_SCHEDULE_TIP } from '@/lib/studio-prints-
 import type { StudioParent } from './studio-prints-six';
 import { GIFTS_OFF_LINE, GIFTS_OFF_TITLE, studioWishIsGot, type StudioWishList } from '@/lib/wish-list-studio';
 import { MoodBoardPieces } from '../../studio/mood-board/_components/mood-board-parts';
+import { moodBoardRoomWord } from '@/lib/ceremony-time-label';
 import { ItemPieces } from './details-piece';
 import { DetailsGoTo } from './details-go';
 import { yourEventParts, type YourEventInput } from './details-your-event-parts';
@@ -1466,7 +1467,7 @@ export function MakerDetails(props: MakerDetailsProps) {
         pieces={{
           ...(look
             ? {
-                'mood-board': <MoodBoardPieces />,
+                'mood-board': <MoodBoardPieces roomWord={moodBoardRoomWord(eventContext.profile.eventType)} />,
                 hero: <DetailsLookPieces item="hero" />,
                 reveal: <DetailsLookPieces item="reveal" />,
               }

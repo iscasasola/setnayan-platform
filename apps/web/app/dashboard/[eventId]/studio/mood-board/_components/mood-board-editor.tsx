@@ -102,6 +102,7 @@ import { readRoleNames } from '@/lib/role-names.server';
 import { incDressCodeStarter } from './inc-dress-code-starter';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchScheduleBlocks } from '@/lib/schedule';
+import { moodBoardRoomWord } from '@/lib/ceremony-time-label';
 
 /** The suppliers a part may be ASKED — the booked marketplace shop, named by its key (see the read). */
 export const BOOKED_SUPPLIER_SELECT = 'vendor_id, vendor_name, shop:vendor_profiles!event_vendors_marketplace_vendor_id_fkey ( services )';
@@ -226,7 +227,7 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
     supabase
       .from('events')
       .select(
-        'event_id, display_name, role_palette, mood_board_updated_at, reception_design, mood_feel_key, ceremony_type, secondary_ceremony_type, moodboard_theme_name, moodboard_theme_description, venue_setting, ceremony_venue_setting, moodboard_style_family, dress_code_config',
+        'event_id, event_type, display_name, role_palette, mood_board_updated_at, reception_design, mood_feel_key, ceremony_type, secondary_ceremony_type, moodboard_theme_name, moodboard_theme_description, venue_setting, ceremony_venue_setting, moodboard_style_family, dress_code_config',
       )
       .eq('event_id', eventId)
       .maybeSingle(),
@@ -343,6 +344,8 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
     console.error(`[moodBoard] board read refused for event_id=${eventId}`, inspirationRes.error ?? finalizationRes.error);
     return { ok: false as const };
   }
+  /** The room part's name — "Reception" on a wedding or a christening, "Venue" on every other type. */
+  const roomWord = moodBoardRoomWord((event as { event_type?: string | null }).event_type);
 
   /* ✅ THE DO'S AND DON'TS (owner 2026-09-30). In the Maker they are read
      through the couple's draft — the same place the Dress code scene saves —
@@ -815,7 +818,7 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
     { href: '#inspiration', label: 'Inspiration' },
     { href: '#palette', label: 'Palette' },
     { href: '#dos-and-donts', label: 'Do’s & don’ts' },
-    { href: '#reception', label: 'Reception' },
+    { href: '#reception', label: roomWord },
     { href: '#colors', label: 'In your colors' },
     { href: '#share', label: 'Share & export' },
   ];
@@ -874,7 +877,7 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
         <h2 className="text-2xl font-semibold text-ink">Palette</h2>
         <p className="text-sm text-ink/70">Derived live from your main colours above — change a role to make it yours.</p>
       </header>
-      <PaletteSection visibleKeys={Array.from(visibleKeys)} venueLabel={venueLabel} />
+      <PaletteSection visibleKeys={Array.from(visibleKeys)} venueLabel={venueLabel} roomWord={roomWord} />
     </section>
   );
   /* MB12 — sign-off, per attire role. The palette is what the couple DESIGNS;
@@ -903,7 +906,7 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
   const reception = (
     <section id="reception" className="scroll-mt-24 space-y-4">
       <header>
-        <h2 className="text-2xl font-semibold text-ink">Your reception design</h2>
+        <h2 className="text-2xl font-semibold text-ink">{roomWord === 'Reception' ? 'Your reception design' : 'Your venue design'}</h2>
         <p className="text-sm text-ink/70">
           Ceiling, backdrop, stage, tables, walls, and more — designed together with your Seat Plan now, since
           it&rsquo;s really the same room.
@@ -1000,6 +1003,7 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
     ok: true as const,
     storeShell,
     jumpLinks,
+    roomWord,
     provider,
     parts: { lastSaved, theme, inspiration, paletteSection, peopleAgreed, dressLists: dressListsPart, reception, roomAgreed, colours, shareWords, shareButton, pdfs },
     /* 🧭 What Studio › Mood Board & Dress Code draws from — the SAME reads, nothing re-fetched. */

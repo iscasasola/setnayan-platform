@@ -223,3 +223,24 @@ export const DATE_ANSWER_NOTICE: Record<string, string> = {
   owner_or_manager_only: 'You can say yes to the new date. Turning it down releases the booking, so the shop’s owner or a Shop Manager does that. Nothing changed.',
   failed: 'That did not go through. Nothing changed — please try again.',
 };
+
+/** What the two answers did, on the page they were given on (`?date_answer=` · `?deletion=`, `dayAnswerBack`). */
+export function dayAnswerNotice(search: { date_answer?: string; deletion?: string }): { tone: 'ok' | 'noop' | 'refused'; text: string } | null {
+  const date = search.date_answer;
+  if (date) {
+    const tone = date === 'moved' || date === 'unlocked' ? 'ok' : date === 'already' || date === 'not_yours' ? 'noop' : 'refused';
+    return { tone, text: DATE_ANSWER_NOTICE[date] ?? DATE_ANSWER_NOTICE.failed! };
+  }
+  const gone = search.deletion;
+  if (!gone) return null;
+  const tone = gone === 'agreed' || gone === 'declined' ? 'ok' : gone === 'withdrawn' || gone === 'already' ? 'noop' : 'refused';
+  return { tone, text: DELETION_ANSWER_NOTICE[gone] ?? DELETION_ANSWER_NOTICE.failed! };
+}
+
+const DELETION_ANSWER_NOTICE: Record<string, string> = {
+  agreed: 'Done — you told them the event may be removed.',
+  declined: 'Done — you told them to keep the event for now.',
+  withdrawn: 'They took the request back — nothing changed.',
+  already: 'That was already answered — nothing changed.',
+  failed: 'That did not go through. Nothing changed — please try again.',
+};

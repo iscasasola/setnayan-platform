@@ -1,4 +1,5 @@
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
+import { newDayHoldsWords } from '@/lib/new-day-holds';
 import type { ReactNode } from 'react';
 import { WhyRow } from './why-row';
 import {
@@ -837,6 +838,7 @@ export function DateChangeBody({
   const to = dateChangeShort(card.proposedDate, card.proposedPrecision);
   const from = card.fromDate ? dateChangeShort(card.fromDate, card.fromPrecision) : 'their current date';
   const overdue = new Date(card.dueAt).getTime() <= Date.now();
+  const holds = newDayHoldsWords(card.newDayHolds, to);
   return (
     <>
       <p className="text-sm font-semibold text-ink">{card.coupleName} asks to move their date</p>
@@ -855,6 +857,11 @@ export function DateChangeBody({
           The new date clashes with your calendar. Tell them whether you can move with them.
         </InfoTip>
       </div>
+      {holds ? (
+        <p className="mt-2 text-sm font-semibold text-ink" data-new-day-holds="">
+          {holds}
+        </p>
+      ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-2" data-date-change-answer={card.eventVendorId}>
         <NotThroughForm action={answerDateChange}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />

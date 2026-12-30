@@ -117,15 +117,30 @@ export async function readChatPinFacts(
           .eq('event_id', args.eventId)
           .eq('vendor_profile_id', args.vendorProfileId)
           .maybeSingle(),
-      ]).then(([{ data, error }, own]) => {
+        supabase
+          .from('event_schedule_suggestions')
+          .select('suggestion_id, proposed_start_at, created_at')
+          .eq('event_id', args.eventId)
+          .eq('vendor_profile_id', args.vendorProfileId)
+          .eq('direction', 'to_host')
+          .eq('status', 'open')
+          .in('kind', ['new', 'adjust'])
+          .not('proposed_start_at', 'is', null)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]).then(([{ data, error }, own, ask]) => {
         if (error) {
           logQueryError('chatPins.callTime', error, { event_id: args.eventId }, 'graceful_degrade');
           return null;
         }
         if (own.error) logQueryError('chatPins.ownCallTime', own.error, { event_id: args.eventId }, 'graceful_degrade');
+        // Unread = not asked: the line then says what it said before.
+        if (ask.error) logQueryError('chatPins.callTimeAsk', ask.error, { event_id: args.eventId }, 'graceful_degrade');
+        const open = ask.error ? null : (ask.data as { suggestion_id: string; proposed_start_at: string; created_at: string } | null);
         const rpcAt = (data as string | null) ?? null;
         const ownCall = own.error ? null : ((own.data as { call_clock: string | null } | null)?.call_clock ?? null);
-        return { at: callTimeIsSet(rpcAt, ownCall) ? (rpcAt ?? `own:${ownCall}`) : null };
+        return { at: callTimeIsSet(rpcAt, ownCall) ? (rpcAt ?? `own:${ownCall}`) : null, asked: open ? { suggestionId: open.suggestion_id, at: open.proposed_start_at, since: open.created_at } : null };
       })
     : Promise.resolve(null);
 

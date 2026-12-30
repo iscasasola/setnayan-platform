@@ -101,6 +101,7 @@ export function SupplierSchedule({
   marks,
   changed,
   finalWeek,
+  finalWeekLine = 'One week to go. Check your times, then confirm them.',
   tasksRead,
   answered,
   asked = [],
@@ -118,6 +119,8 @@ export function SupplierSchedule({
   marks: Marks;
   changed: boolean;
   finalWeek: boolean;
+  /** `finalWeekWords`: how far off the day is. */
+  finalWeekLine?: string;
   /** false = the moments' crews could not be read, so "no crew" is not a fact. */
   tasksRead: boolean;
   /** Their latest answered requests (accepted · declined · taken back). */
@@ -145,6 +148,11 @@ export function SupplierSchedule({
     | null
   >(null);
   const [said, setSaid] = useState<{ tone: 'ok' | 'bad'; words: string } | null>(null);
+  // The answer to a press stands above the chapters; the press may be a screen below it, so it comes into view.
+  const saidRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (said) saidRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [said]);
   const [marking, setMarking] = useState<'seen' | 'confirm' | 'lock' | 'unlock' | null>(null);
   const [seenNow, setSeenNow] = useState(false);
   const [confirmedNow, setConfirmedNow] = useState(false);
@@ -230,7 +238,7 @@ export function SupplierSchedule({
       ) : null}
       {finalWeek && marks !== null && !confirmed ? (
         <div data-confirm-times="" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-terracotta/10 px-3 py-2 text-sm">
-          <span>One week to go. Check your times, then confirm them.</span>
+          <span>{finalWeekLine}</span>
           <ActionButton tone="brand" main icon={Check} label={marking === 'confirm' ? 'Confirming…' : 'Confirm my times'} disabled={marking !== null} onClick={() => void mark('confirm')} data-testid="confirm-times" />
         </div>
       ) : confirmed ? (
@@ -285,7 +293,7 @@ export function SupplierSchedule({
       ) : null}
 
       {said ? (
-        <p role={said.tone === 'bad' ? 'alert' : 'status'} className={`text-sm ${said.tone === 'bad' ? 'font-semibold text-danger-700' : 'text-success-900'}`}>
+        <p ref={saidRef} role={said.tone === 'bad' ? 'alert' : 'status'} className={`scroll-my-24 text-sm ${said.tone === 'bad' ? 'font-semibold text-danger-700' : 'text-success-900'}`}>
           {said.words}
         </p>
       ) : null}

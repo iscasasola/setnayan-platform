@@ -71,7 +71,12 @@ test('3 · one read, narrowed to this event, and a refusal is said', () => {
 
 test('4 · the client page mounts it for a booked client, on Details', () => {
   const page = read('page.tsx');
-  const details = page.slice(page.indexOf('const detailsShipped = ('), page.indexOf('const bodies = pickedPageBodies('));
-  assert.match(details, /\{askAnswerBlock\}[\s{}]*\{isBooked \? \(\s*<ClientDayAnswers\b/);
+  const waits = page.slice(page.indexOf('const waitsOnYou = ('), page.indexOf('const identityBlock = ('));
+  assert.match(waits, /\{askAnswerBlock\}[\s{}]*\{isBooked \? \(\s*<ClientDayAnswers\b/);
+  // First on the page, before Agreed now and the locks.
+  const details = read('_pages/details.tsx');
+  assert.match(details, /\{ctx\.answerSaid \?\? null\}\s*\{ctx\.waitsOnYou \?\? null\}\s*<div className="mb-5">\s*<AgreedNow/);
+  assert.match(page, /answerSaid,\s*waitsOnYou,/);
+  assert.equal((page.match(/\{askAnswerBlock\}/g) ?? []).length, 2, 'the ask is drawn twice on one page');
   assert.doesNotMatch(page, /ClientDeskAnswersBlock|readClientDeskAnswers/);
 });

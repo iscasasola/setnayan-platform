@@ -19,6 +19,7 @@ import type { MoneyStep, QuoteScheduleRow } from './accepted-quote-terms';
 import { pesoFromCentavos } from './accepted-quote-terms';
 import { paymentReminder, stackPins, type PinFact } from './chat-pins';
 import { formatPhp } from './php';
+import { clockWords } from './schedule-chapters';
 import { scheduleChangeFromLine } from './chat-card-lines';
 import { scheduleChangeHeadline, scheduleChangePinned } from './schedule-hand-in-hand';
 import type { BlockerKind } from '@/app/_components/chat/blocker-show';
@@ -39,7 +40,8 @@ export type PinFactInputs = {
   /** `readBookedMoney().step` + its schedule; null = not read. */
   money: { step: MoneyStep; schedule: readonly QuoteScheduleRow[] } | null;
   /** Booked + the call time read: `at` null = none set. Null = not booked or not read. */
-  callTime: { at: string | null } | null;
+  callTime: { at: string | null; asked?: { suggestionId: string; at: string; since: string } | null } | null;
+  // `asked`: the time this shop already asked the hosts for, still open on their Schedule.
   /** The event's day (yyyy-mm-dd); null when none is set, or only its month or year. */
   eventDay?: string | null;
   /** This shop's pending access asks on the event. */
@@ -144,7 +146,22 @@ export function buildPinFacts(i: PinFactInputs): PinFact[] {
 
   // Once the day has passed there is no call time left to set: nothing to ask of either side.
   const dayPassed = i.eventDay != null && i.eventDay.slice(0, 10) < i.todayPh;
-  if (i.callTime && i.callTime.at == null && !dayPassed) {
+  const asked = i.callTime?.at == null ? i.callTime?.asked : null;
+  if (asked && !dayPassed) {
+    // The shop has done its part, so it is not asked again (the full screen came back after the ask, walk 30 Dec 2026).
+    // The hosts answer it on their Schedule and on its card here: no second line on their side.
+    if (i.side === 'vendor') {
+      push({
+        key: `call_time:asked:${asked.suggestionId}`,
+        kind: 'call_time',
+        title: `You asked for ${clockWords(asked.at)}`,
+        answerer: 'them',
+        themName: i.themName,
+        sinceMs: ms(asked.since, i.nowMs),
+        dueMs: null,
+      });
+    }
+  } else if (i.callTime && i.callTime.at == null && !dayPassed) {
     push({
       key: 'call_time:unset',
       kind: 'call_time',

@@ -2167,6 +2167,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // scheduler is meaningless at the inquiry stage. One cheap reference read of
   // the category → meeting-type catalog + this org's appointment rows on the
   // event, both under the vendor's own RLS.
+  // A teammate who reads this client without having it (the page let them in above) reads its meetings too: their own
+  // session gets no rows and no error for them, and "No appointments yet" was drawn over a meeting that stood.
+  const meetingsDb = mayAnswer ? supabase : admin;
   let appointmentPresets: AppointmentTypePreset[] = [];
   let appointmentViews: AppointmentView[] = [];
   // 🔎 A refused appointments read is KEPT (19 Nov 2026 review): the days strip says "couldn't load", never an empty day.
@@ -2179,7 +2182,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .select('category, type, label, default_mode, default_duration_min, sort_order')
         .eq('is_active', true)
         .order('sort_order', { ascending: true }),
-      supabase
+      meetingsDb
         .from('event_appointments')
         .select(
           'appointment_id, kind, type, custom_label, location, scheduled_at, duration_min, status, initiated_by, note, thread_id, room_created_at',
@@ -2222,7 +2225,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // is the rows it returned.
   let openMeetingRows: { type: string; custom_label: string | null; scheduled_at: string | null; status: string }[] = [];
   if (!isBooked) {
-    const { data: meetingRows, error } = await supabase
+    const { data: meetingRows, error } = await meetingsDb
       .from('event_appointments')
       .select('appointment_id, type, custom_label, scheduled_at, status')
       .eq('event_id', eventId)

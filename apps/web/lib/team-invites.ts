@@ -20,10 +20,13 @@ export const teamInvitePath = (inviteId: string): string => `/claim/team/${invit
 
 /** What the shop reads after a landed invite — the same line with or without an account. */
 export const INVITE_SENT_WORDS = 'Invite sent. They join when they say yes.';
+/** What an Account Manager's invite leads to: without a client given to them, their pages are empty. */
+export const GIVE_THEM_CLIENTS = 'They see only the clients you give them: add them to a service card, or open a client and pick who handles it.';
+
 /** The same, for the role just given: an Account Manager opens only the clients given to them, so the shop reads how. */
 export function inviteSentWords(role: string | undefined): string {
   return role === 'account_manager'
-    ? `${INVITE_SENT_WORDS} They see only the clients you give them: add them to a service card, or open a client and pick who handles it.`
+    ? `${INVITE_SENT_WORDS} ${GIVE_THEM_CLIENTS}`
     : INVITE_SENT_WORDS;
 }
 

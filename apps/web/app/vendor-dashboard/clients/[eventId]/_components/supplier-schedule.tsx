@@ -387,10 +387,12 @@ export function SupplierSchedule({
       {marks !== null ? (
         <div data-times-lock={lockedAt ? 'locked' : 'open'} className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <InfoTip
-            label={lockedAt ? `Your times are locked${markDay(lockedAt) ? ` · ${markDay(lockedAt)}` : ''}` : 'Your times are open to changes'}
+            label={`${timesBy ? 'The shop’s' : 'Your'} times are ${lockedAt ? `locked${markDay(lockedAt) ? ` · ${markDay(lockedAt)}` : ''}` : 'open to changes'}`}
             labelClassName={lockedAt ? 'font-semibold text-ink' : 'text-ink/70'}
           >
-            {lockedAt
+            {timesBy
+              ? 'While they are locked, the hosts and the coordinator can’t change the shop’s moments or crew. They send a request instead.'
+              : lockedAt
               ? 'The hosts and the coordinator can’t change your moments or your crew while this is on. They send you a request instead. Your own requests still go to them. Unlock any time.'
               : 'Lock your times when your part is final. After that, the hosts and the coordinator can’t change your moments or your crew — they send you a request instead. You can unlock any time.'}
           </InfoTip>

@@ -33,7 +33,7 @@ import {
 import { StayConfirmForm, StayForm } from '@/app/_components/stay-form';
 import { AgentServiceAssignment } from './who-works-what-services';
 import { keyOfBranchId, whoWorksWhatLine, type BranchScope, type ScopedService } from '@/lib/branch-copy';
-import { inviteSentWords, type ShopInvite } from '@/lib/team-invites';
+import { GIVE_THEM_CLIENTS, inviteSentWords, type ShopInvite } from '@/lib/team-invites';
 import { monthDay } from '@/lib/format-date';
 import { manilaDayKey } from '@/lib/manila-clock';
 import { PLAN_PERIOD } from '@/lib/vendor-plan-change-words';
@@ -298,6 +298,10 @@ export function HelpersView({
                 }`}
                 badge={i.state === 'waiting' ? null : { tone: 'quiet', word: i.state === 'said_no' ? 'Said no' : 'No answer' }}
               />
+              {/* An invite is saved with the page still, so the line after it is said here, where the invite appears. */}
+              {i.state === 'waiting' && i.duty === 'account_manager' ? (
+                <p className="pb-2 text-sn-md text-ink/70" data-give-them-clients="">{GIVE_THEM_CLIENTS}</p>
+              ) : null}
               {/* A waiting invite has a button too: beside the address it left a phone no room to read it. */}
               {i.state === 'waiting' ? (
                 <div className="flex items-center justify-between gap-3 pb-3">

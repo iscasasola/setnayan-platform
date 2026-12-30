@@ -43,6 +43,7 @@ export function StreamLineCard({
   meId,
   nameOf,
   answeredAs = null,
+  noDayYet = false,
 }: {
   body: string;
   createdAt: string;
@@ -59,6 +60,7 @@ export function StreamLineCard({
   nameOf?: (userId: string) => string;
   /** A booking ask a later line answered → that answer's state (`answeredBookAsks`). */
   answeredAs?: BookRequestState | null;
+  noDayYet?: boolean;
 }) {
   if (pollFromLine(body) && messageId && meId && nameOf) {
     return <PollCard threadId={threadId} messageId={messageId} meId={meId} nameOf={nameOf} />;
@@ -67,7 +69,7 @@ export function StreamLineCard({
   const nego = negotiationFromLine(body);
   if (nego) return <NegotiationCard threadId={threadId} kind={nego} askedAt={createdAt} viewer={viewer} />;
   const book = bookRequestFromLine(body);
-  if (book) return <BookRequestCard state={book.state} reason={book.reason} supplierName={supplierName} at={at} answeredAs={answeredAs} />;
+  if (book) return <BookRequestCard state={book.state} reason={book.reason} supplierName={supplierName} at={at} answeredAs={answeredAs} noDayYet={noDayYet} />;
   const ask = changeAskFromLine(body);
   if (ask) {
     // Only the ASK line carries its card; the answer line ("Change asked · … · declined") stays a plain line.

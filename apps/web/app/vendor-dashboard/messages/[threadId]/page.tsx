@@ -2638,6 +2638,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             privateFilterWho={await teamWhisperRead.then((t) => (t ? { who: t.filterWho, unread: t.unread } : null))}
             counterpartyLabel={coupleLabel}
             eventDate={eventDay}
+            noDayYet={Boolean(event) && eventDay === null}
             standing={threadStanding}
             decisionPayments={decisionPayments}
             decisionChangeOrders={decisionChangeOrders}

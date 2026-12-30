@@ -12,7 +12,7 @@ import {
   updateVendorTeamMember,
   voteAdminMotion,
 } from '@/app/vendor-dashboard/team/actions';
-import { INVITE_SENT_WORDS } from '@/lib/team-invites';
+import { inviteSentWords } from '@/lib/team-invites';
 import { kind, type Door } from './_door';
 
 /**
@@ -25,14 +25,14 @@ import { kind, type Door } from './_door';
 const SUP_TEAM_WORDS: StayWords = {
   within: [supplierScreen('team'), supplierScreen('shop'), ...SHOP_GEAR_SCREENS.map(supplierScreen)],
   refuse: (q) => q.get('error'),
-  note: (q) => (q.get('saved') === '1' ? 'Saved.' : q.get('invited') === '1' ? INVITE_SENT_WORDS : null),
+  note: (q) => (q.get('saved') === '1' ? 'Saved.' : q.get('invited') ? inviteSentWords(q.get('invited') ?? undefined) : null),
 };
 const supTeam = kind(SUP_TEAM_WORDS, false);
 /**
  * Team › Roles — Save names lands back on `/vendor-dashboard/team/roles`; the d–h writes that ride the same action
  * (Keep · Give · Handled by ▾ · Adjust · Reset) land on Clients, Who gets new inquiries, or Team (their `return_to`).
  */
-const ROLES_WITHIN = [supplierScreen('team/roles'), supplierScreen('team/roles/inquiries'), supplierScreen('customers'), supplierScreen('team')];
+const ROLES_WITHIN = [supplierScreen('team/roles'), supplierScreen('team/roles/inquiries'), supplierScreen('customers'), supplierScreen('clients'), supplierScreen('team')];
 const supTeamRoles = kind({ within: ROLES_WITHIN, refuse: (q) => q.get('error') }, false);
 
 export const SUP_TEAM: Readonly<Record<SupTeamStayDoor, Door>> = {

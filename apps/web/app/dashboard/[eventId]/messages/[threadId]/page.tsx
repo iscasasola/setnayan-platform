@@ -1075,6 +1075,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             counterpartyLabel={vendorLabel}
             shopLogoUrl={shopLogoUrl}
             eventDate={eventDate}
+            noDayYet={eventDay !== null && eventDate === null}
             standing={threadStanding}
             // A2-H2: a viewer whose amounts the database hides gets no payment facts at all — they were read with the
             // admin client, past the per-column close (lib/event-vendor-money.ts), so they never reach that viewer.

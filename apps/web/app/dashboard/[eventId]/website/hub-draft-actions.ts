@@ -253,6 +253,8 @@ export async function hubDraftAction(
          draws backwards is the server's newest. */
       const stamp = hubDraftStamp(next);
       const said = matched === undefined ? { stamp } : { stamp, matched };
+      // The bar was read beside the write: it is as new as the write that landed.
+      if (bar) bar.at = Date.now();
       return bar ? { ...done(), bar, ...said } : { ...done(), ...said };
     };
     if (intent === 'save') {
@@ -340,6 +342,7 @@ export async function hubDraftAction(
          in this same answer — the SAME summary the render counts with, for both
          answers to "owns Pro" (this action never asks — the view switch must
          not reach a save; the toolbar picks). */
+      if (bar) bar.at = Date.now();
       if (!bar) return { ...done(), stamp, ...elsewhere };
       return { ...done(), bar, stamp, ...elsewhere };
     }

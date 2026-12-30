@@ -22,6 +22,7 @@ import {
   hubDraftAnswer,
   hubDraftOutcome,
   isHubDraftIntent,
+  renderReadAfterSave,
   HUB_DROP_ALL_PRO,
   type HubDraftActionResult,
   type HubDraftBarLive,
@@ -72,6 +73,8 @@ import { useBackCloses } from '@/lib/use-back-closes';
 
 export type HubDraftBarProps = {
   eventId: string;
+  /** When the render that drew this bar started reading the draft (`HubDraftBarData.readAt`). */
+  readAt?: number;
   summary: HubDraftSummary;
   storeShell: boolean;
   priceLabel: string | null;
@@ -269,6 +272,7 @@ const quietButton =
  */
 export function HubDraftToolbar({
   eventId,
+  readAt,
   summary: renderedSummary,
   storeShell,
   priceLabel: renderedPriceLabel,
@@ -287,17 +291,20 @@ export function HubDraftToolbar({
   /* ⚡ THE COUNT FROM THE SAVE ITSELF (owner 2026-09-30, SPEED FIRST). A pick
      the bridge drew is followed by no render of the Maker (`lib/maker-refresh.ts`),
      so its save answers with the bar and `makerSave` hands it here. The render's
-     own props win again the moment a new render arrives (a new `summary`). */
-  const [fromSave, setFromSave] = useState<HubDraftBarLive | null>(null);
+     own props win again once a render that READ LATER arrives — one that set out before the save and came back after
+     it put the old count back beside "live" (the rehearsal, 31 Dec 2026). */
+  const [savedBar, setSavedBar] = useState<HubDraftBarLive | null>(null);
   useEffect(() => {
     const onBar = (e: Event) => {
       const bar = (e as CustomEvent<HubDraftBarLive>).detail;
-      if (bar && typeof bar === 'object' && bar.free && bar.owned) setFromSave(bar);
+      if (bar && typeof bar === 'object' && bar.free && bar.owned) setSavedBar(bar);
     };
     window.addEventListener(MAKER_DRAFT_BAR_EVENT, onBar);
     return () => window.removeEventListener(MAKER_DRAFT_BAR_EVENT, onBar);
   }, []);
-  useEffect(() => setFromSave(null), [renderedSummary]);
+  // With no times to compare (a lab), the newest render wins, as before.
+  useEffect(() => setSavedBar((bar) => (bar?.at !== undefined && readAt !== undefined ? bar : null)), [renderedSummary, readAt]);
+  const fromSave = savedBar && !renderReadAfterSave(readAt, savedBar.at) ? savedBar : null;
   /* The save answers for both; this viewer's half is the one the render drew
      with (`ownsPro`, as viewed). In the store shell there is no Apply sheet. */
   /* 💎 Part by part (2026-10-22): an event that owns some parts gets its half DERIVED from the free one — the save asked

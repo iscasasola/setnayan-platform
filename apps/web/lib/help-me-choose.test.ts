@@ -100,6 +100,7 @@ test('the ladders say what is known, and a typed place says it is for guests', (
   // No known booked day → never claimed.
   assert.equal(dateLadder({ date: '2026-12-12', precision: 'day', ceremonyTime: null, bookedNames: ['Seda Vertis North'], bookedDay: null })[2]!.note ?? null, null);
   assert.match(rungs[3]!.value, /3:00 PM ceremony/);
+  assert.deepEqual(dateLadder({ date: '2026-12-01', precision: 'month', ceremonyTime: '13:30', bookedNames: [], bookedDay: null })[3], { key: 'time', on: false, label: 'Time', value: '1:30 PM ceremony, for now' });
   const month = dateLadder({ date: '2026-12-01', precision: 'month', ceremonyTime: null, bookedNames: [], bookedDay: null });
   assert.deepEqual(month.map((r) => r.on), [true, true, false, false]);
   const place = placeLadder({

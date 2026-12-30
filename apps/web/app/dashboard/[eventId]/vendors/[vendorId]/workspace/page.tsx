@@ -1810,6 +1810,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
             }
             // A line of a booked package goes with its package: "See the package" stands above.
             if (cancelStands) {
+              // While an ask to end it waits, the panel above says how it goes on; the report stays.
+              if (isHost && endRead?.ask?.state === 'open' && cancelStands.way === 'dispute') return <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" />;
               if (isHost) return <CancelRefusalNote eventId={eventId} vendorId={vendorId} refusal={cancelStands} />;
               return <p className="text-sm text-ink/70">{cancelRefusalForHelper(cancelStands)}</p>;
             }
@@ -1824,7 +1826,8 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
                 />
               );
             }
-            return null;
+            // An ended booking that was paid keeps its report, however the payment was written down.
+            return hasEnded && isHost ? <DisputeLinkButton eventId={eventId} vendorId={vendorId} variant="cta" /> : null;
           })()}
           {endProps?.read.mayAsk && !inPackage ? <CoupleEndAskDoor {...endProps} /> : null}
         </div>

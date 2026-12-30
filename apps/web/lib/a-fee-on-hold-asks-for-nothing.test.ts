@@ -88,6 +88,15 @@ test('Setnayan’s answer on a booking and the answer on its fee are two answers
   assert.match(src('app/admin/force-majeure/end-ask-answer.tsx'), /Both sides read this/);
 });
 
+test('an ended booking keeps its ways on: the report, this shop again, another supplier', () => {
+  assert.match(src('app/dashboard/[eventId]/disputes/page.tsx'), /\.or\(`status\.in\.\(\$\{\[\.\.\.BOOKED_EVENT_VENDOR_STATUSES, 'shortlisted'\]\.join\(','\)\}\),lock_agreed_at\.not\.is\.null`\)/);
+  assert.match(src('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), /return hasEnded && isHost \? <DisputeLinkButton/);
+  const couple = src('app/_components/booking-end/for-the-couple.tsx');
+  assert.match(couple, /askAgain=\{\{\}\}/);
+  assert.match(couple, /p\.reader\.mayAsk \?/, 'only who may ask is offered the ways on');
+  assert.match(src('app/_components/booking-end/booking-end.tsx'), /props\.onward && bookingHasEnded\(props\.read\)/);
+});
+
 test('the desk is read behind its page’s own check, and the amounts and the answer are an admin’s', () => {
   const section = src('app/admin/force-majeure/end-asks-section.tsx');
   assert.match(section, /await requireAdmin\(\);\s*const \{ data: decides \} = await \(await createClient\(\)\)\.rpc\('is_admin'\);\s*const asks = await readEndAsksOnTheDesk\(\{ money: decides === true \}\)/);

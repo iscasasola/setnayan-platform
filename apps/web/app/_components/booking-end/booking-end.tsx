@@ -1,8 +1,8 @@
 'use client';
 
-import { useId, useState, useTransition } from 'react';
+import { useId, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, DoorOpen, MessageCircle, Search, Send, Undo2, X } from 'lucide-react';
+import { Check, DoorOpen, Search, Send, Undo2, X } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
 import { TypedRow } from '@/app/_components/form-row';
 import { ConfirmDialog } from '@/app/_components/confirm-dialog';
@@ -18,7 +18,6 @@ import {
   type BookingEndReader,
   type BookingEndPress,
 } from '@/lib/booking-end';
-import { ASK_THIS_SHOP_AGAIN } from '@/lib/cancelled-quote';
 import { NOT_THROUGH, notThroughWith } from '@/lib/not-through';
 
 /**
@@ -29,7 +28,7 @@ export type BookingEndPresser = (form: FormData) => Promise<BookingEndOutcome>;
 
 type Shared = { read: BookingEndRead; reader: BookingEndReader; eventId: string; now: number; press: BookingEndPresser;
   /** The hosts' way on from an ended booking: this shop again, or another one. */
-  onward?: { again: string; find: string } | null };
+  onward?: { again: ReactNode; find: string } | null };
 
 function usePress({ press, eventId, read }: Pick<Shared, 'press' | 'eventId' | 'read'>) {
   const router = useRouter();
@@ -158,7 +157,7 @@ function AskPanel({ view, ...props }: Shared & { view: NonNullable<ReturnType<ty
       {props.onward && bookingHasEnded(props.read) ? (
         <div className="flex flex-wrap gap-2" data-end-onward="">
           <ActionButton tone="neutral" icon={Search} label="Find another supplier" href={props.onward.find} />
-          <ActionButton tone="neutral" quiet icon={MessageCircle} label={ASK_THIS_SHOP_AGAIN} href={props.onward.again} />
+          {props.onward.again}
         </div>
       ) : null}
       <ConfirmDialog

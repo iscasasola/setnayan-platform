@@ -1269,7 +1269,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       }),
       // This event's rows only, paged to the server's exact count
       // (`lib/vendor-payday-read.ts`) — never one capped request.
-      readVendorPaydayInstallments(supabase, { eventId, ledgerAdmin: admin, ownLogin: profile.user_id === user.id }),
+      readVendorPaydayInstallments(supabase, { eventId, ledgerAdmin: admin, shop: profile.vendor_profile_id, ownLogin: profile.user_id === user.id }),
     ])) : null;
   const refundsP = money && isBooked && eventVendorId ? startRead(supabase
       .from('event_vendor_refunds')

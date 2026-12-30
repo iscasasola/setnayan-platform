@@ -114,8 +114,8 @@ async function readEventKinds(session: SupabaseClient, vendorProfileId: string):
   return { kinds: k.kinds.map((x) => ({ key: x.key || 'other', label: x.label, count: x.count })), total: k.total, atLeast: k.atLeast };
 }
 
-async function readOwed(session: SupabaseClient, admin: SupabaseClient, nowMs: number, ownLogin: boolean): Promise<OwedTotals | null> {
-  const read = await readVendorPaydayInstallments(session, { ledgerAdmin: admin, ownLogin });
+async function readOwed(session: SupabaseClient, admin: SupabaseClient, shop: string, nowMs: number, ownLogin: boolean): Promise<OwedTotals | null> {
+  const read = await readVendorPaydayInstallments(session, { ledgerAdmin: admin, shop, ownLogin });
   // A read that did not reach the end is not a smaller total (lib/vendor-payday-read.ts).
   if (!read.complete) return null;
   const t = moneyPicture(read.rows, 'all', manilaDay(nowMs)).totals;
@@ -145,7 +145,7 @@ export async function readStoreGraphs(input: {
   /** `vendor_profiles.portfolio_r2_keys` — only photos still on the page count. */
   pageKeys: readonly string[];
   nowMs: number;
-  /** Is the reader the shop's own login? `readVendorPaydayInstallments` answers that login alone. */
+  /** Is the reader the shop's own login (`readVendorPaydayInstallments`)? */
   ownLogin: boolean;
 }): Promise<ByWindow<StoreGraphs>> {
   const { session, admin, vendorProfileId, pageKeys, nowMs, ownLogin } = input;
@@ -163,7 +163,7 @@ export async function readStoreGraphs(input: {
     soft(fetchInquiryHeatmap(session, vendorProfileId, since12), 'whenask'),
     soft(fetchInquiryMissed(session, vendorProfileId, since30), 'missed30'),
     soft(fetchInquiryMissed(session, vendorProfileId, since12), 'missed12'),
-    soft(readOwed(session, admin, nowMs, ownLogin), 'owed'),
+    soft(readOwed(session, admin, vendorProfileId, nowMs, ownLogin), 'owed'),
     soft(fetchLeadTime(session, vendorProfileId, since12), 'lead'),
     soft(readEventKinds(session, vendorProfileId), 'types'),
     soft(fetchReviewMonthly(session, vendorProfileId, 12), 'revmonth'),

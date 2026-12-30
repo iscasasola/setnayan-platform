@@ -117,7 +117,7 @@ export function RequestsInbox({ eventId, initialRows, side }: Props) {
           labelClassName="text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]"
         >
           {canTriageHere
-            ? 'Everything raised on the day — by the couple, the hosts, your suppliers, or you. Tap an item to move it from open to seen to done.'
+            ? 'Everything raised on the day — by the hosts, your suppliers, or you. Tap an item to move it from open to seen to done.'
             : 'What you have reported to the coordinator today. They clear each one as it is handled.'}
         </InfoTip>
         <div className="flex items-center gap-2">

@@ -756,7 +756,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
           <div className="sn-tile">
             <div className="flex items-center gap-2">
               <CheckCircle2 aria-hidden className="h-5 w-5" style={{ color: 'var(--m-sage-deep)' }} strokeWidth={1.75} />
-              <p className="text-sm font-semibold text-ink">Delivery to the couple</p>
+              <p className="text-sm font-semibold text-ink">Delivery to the hosts</p>
             </div>
             <div className="mt-3 flex items-baseline gap-2">
               <span className="tabular-nums text-2xl font-bold text-ink">{deliveryUnread ? '—' : `${DELIVERY_PCT}%`}</span>
@@ -779,7 +779,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
               <span className="text-sm text-[color:var(--m-slate-2)]">{attending == null ? 'couldn’t load' : 'pax'}</span>
             </div>
             <p className="mt-3 text-xs text-[color:var(--m-slate-2)]">
-              Attending of invited — pulled live from the couple’s RSVPs. Know the headcount before you set up.
+              Attending of invited — pulled live from the hosts’ RSVPs. Know the headcount before you set up.
             </p>
           </div>
         </div>
@@ -814,7 +814,7 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
           />
           <CaptureCard
             icon={reviewTile.open ? Star : Circle}
-            title="Review the couple"
+            title="Review the hosts"
             value={reviewTile.value}
             sub={reviewTile.sub}
             // "Opens once you mark complete" — and Mark complete is VendorCompletionCard, at the top of the card's
@@ -1090,13 +1090,13 @@ function ShotListSection({
           className="tabular-nums text-[12px] uppercase tracking-[0.2em]"
           style={{ color: 'var(--m-slate-3)' }}
         >
-          Shot list · the couple can follow along
+          Shot list · the hosts can follow along
         </h2>
         <p
           className="sn-tile mt-3 text-sm"
           style={{ color: 'var(--m-slate-2)' }}
         >
-          Your must-get shot list appears here on an event day, ready to check off as you shoot. Once you save it, the couple sees it on their supplier page.
+          Your must-get shot list appears here on an event day, ready to check off as you shoot. Once you save it, the hosts see it on their supplier page.
         </p>
       </div>
     );
@@ -1104,7 +1104,7 @@ function ShotListSection({
   // Saved to the DB; localStorage is only its offline cache.
   return (
     <div>
-      <h2 className="sn-sec">Shot list · the couple can follow along</h2>
+      <h2 className="sn-sec">Shot list · the hosts can follow along</h2>
       <div className="mt-3">
         <ShotList eventId={eventId} eventName={eventName ?? 'this event'} />
       </div>
@@ -1195,17 +1195,17 @@ function NonPhotoConsole({
     coordinator: {
       icon: UserCheck,
       title: 'Run the floor',
-      sub: 'Follow the live run-of-show, keep suppliers moving, and log anything that comes up — all from the couple’s brief.',
+      sub: 'Follow the live run-of-show, keep suppliers moving, and log anything that comes up — all from the hosts’ brief.',
     },
     caterer: {
       icon: UtensilsCrossed,
       title: 'Final headcount & meal splits',
-      sub: 'Attending pax + per-part counts, pulled live from the couple’s RSVPs, with your portion math on the production sheet.',
+      sub: 'Attending pax + per-part counts, pulled live from the hosts’ RSVPs, with your portion math on the production sheet.',
     },
     band: {
       icon: Music,
       title: 'Your setlist',
-      sub: 'The songs you play, ready against the couple’s requests so you go on knowing the room.',
+      sub: 'The songs you play, ready against the hosts’ requests so you go on knowing the room.',
     },
     general: {
       icon: PackageCheck,

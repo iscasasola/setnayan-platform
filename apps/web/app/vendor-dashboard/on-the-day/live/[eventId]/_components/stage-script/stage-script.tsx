@@ -405,7 +405,7 @@ function AnnouncementsCard({ items }: { items: StageAnnouncement[] }) {
     <Card icon={Megaphone} title="Announcements">
       {items.length === 0 ? (
         <p className="text-sm leading-relaxed text-[color:var(--m-slate-2)]">
-          The couple hasn’t written notes on the program yet. Whatever they write shows here, in their words.
+          The hosts haven’t written notes on the program yet. Whatever they write shows here, in their words.
         </p>
       ) : (
         <ul className="divide-y divide-[color:var(--m-line)]">

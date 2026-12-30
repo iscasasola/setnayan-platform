@@ -86,7 +86,7 @@ function headingLinesAboutTheCouple(): string[] {
   return code(CONSOLE_PAGE)
     .split('\n')
     .map((line, i) => ({ line, n: i + 1 }))
-    .filter(({ line }) => /shot\s*list/i.test(line) && /\bcouple\b/i.test(line))
+    .filter(({ line }) => /shot\s*list/i.test(line) && /\b(couple|hosts)\b/i.test(line)) // "the hosts" since 30 Dec 2026
     .map(({ n, line }) => `${n}: ${line.trim()}`);
 }
 
@@ -142,7 +142,7 @@ test('the device cache is kept, and it is a cache — the component still says w
   assert.match(comp, /window\.localStorage\.setItem/, 'the offline cache must stay');
   // The three states the status line must be able to say. Anchored on the
   // copy the supplier reads, because that sentence is the property.
-  for (const phrase of [/Saved — the couple can see/, /Not shared yet/, /Not saved to Setnayan — changes are on this device only/]) {
+  for (const phrase of [/Saved — the hosts can see/, /Not shared yet/, /Not saved to Setnayan — changes are on this device only/]) {
     assert.match(comp, phrase, `status line lost a state: ${phrase}`);
   }
 });

@@ -146,7 +146,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
           <div className="flex items-center gap-1.5">
             <QrCode aria-hidden className="h-4 w-4 shrink-0 text-gild" strokeWidth={1.75} />
             <InfoTip label="The event QR kit" labelAs="h4" labelClassName="text-sm font-semibold text-ink" align="start">
-              The printed table signs and place cards for tonight — the same pack the couple published. Open it if you
+              The printed table signs and place cards for tonight — the same pack the hosts published. Open it if you
               need to reprint a card at the door.
             </InfoTip>
           </div>
@@ -207,7 +207,7 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
             </>
           ) : (
             <p className="text-sm text-[color:var(--m-slate-2)]">
-              Everything raised today by the couple, hosts or suppliers shows here once this event is on your books.
+              Everything raised today by the hosts or suppliers shows here once this event is on your books.
             </p>
           )}
         </section>
@@ -226,8 +226,8 @@ export async function FloorCommand({ eventId, coupleName }: SpecializationSurfac
 function Closed({ title, reason }: { title: string; reason: PanelReason | null }) {
   const copy: Record<PanelReason, string> = {
     not_shared: 'The host hasn’t shared this with you yet — ask them above.',
-    not_published: 'The couple hasn’t published their seating plan yet.',
-    no_schedule: 'The couple hasn’t built a run-of-show yet.',
+    not_published: 'The hosts haven’t published their seating plan yet.',
+    no_schedule: 'The hosts haven’t built a run-of-show yet.',
     control_off: 'Not switched on for this event yet.',
   };
   return (

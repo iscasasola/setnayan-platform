@@ -163,7 +163,7 @@ const ENTRY_WORDS: Record<string, { placeholder: string; empty: string; second?:
   },
   proofs_and_approval: {
     placeholder: '',
-    empty: 'List each proof you send the couple, and tick it when they approve it.',
+    empty: 'List each proof you send the hosts, and tick it when they approve it.',
   },
   safety_permit_and_cue: {
     placeholder: '',

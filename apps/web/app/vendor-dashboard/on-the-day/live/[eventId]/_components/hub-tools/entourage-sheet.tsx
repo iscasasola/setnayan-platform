@@ -16,7 +16,7 @@ export function EntourageSheet({ sections }: { sections: readonly EntourageSheet
       <div data-hub-tool="entourage" data-state="unreadable">
         <EntourageTitle />
         <p role="alert" className="mt-2 text-sn-md text-warn-800">
-          We couldn’t load the couple’s entourage right now. Refresh to try again.
+          We couldn’t load the hosts’ entourage right now. Refresh to try again.
         </p>
       </div>
     );
@@ -30,10 +30,10 @@ export function EntourageSheet({ sections }: { sections: readonly EntourageSheet
           {formatCount(count)} {count === 1 ? 'person' : 'people'}
         </span>
       </div>
-      <p className="mt-1 text-sn-md text-[color:var(--m-slate-2)]">From the couple’s list. Only they can change it.</p>
+      <p className="mt-1 text-sn-md text-[color:var(--m-slate-2)]">From the hosts’ list. Only they can change it.</p>
       {count === 0 ? (
         <p className="mt-3 text-sn-md text-[color:var(--m-slate-2)]" data-entourage-empty="">
-          The couple hasn’t named their entourage yet.
+          The hosts haven’t named the entourage yet.
         </p>
       ) : (
         <div className="mt-2">

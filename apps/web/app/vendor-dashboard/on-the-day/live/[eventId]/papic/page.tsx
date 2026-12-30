@@ -206,7 +206,7 @@ export default async function VendorPapicCapturePage({
           vendorProfileId={profile.vendor_profile_id}
           driveReach={driveReach}
           eventEnded={eventEnded}
-          coupleName={booking.eventName ?? 'the couple'}
+          coupleName={booking.eventName ?? 'the hosts'}
         />
       }
       // Shots guests took FOR this supplier's sponsored challenge — the only guest photographs a supplier may ever see

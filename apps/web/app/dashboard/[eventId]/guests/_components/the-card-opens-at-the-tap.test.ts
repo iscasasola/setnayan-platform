@@ -123,10 +123,11 @@ test('3 路 in place, InspectorLayout opens and closes without a server render 鈥
   assert.match(COLUMN, /<InspectorSheet onClose=\{close\}>\{shown\}<\/InspectorSheet>/, 'the phone sheet must draw what is shown (the held body), not only the server鈥檚');
 });
 
-test('4 路 the page鈥檚 card counts only for the id the address names; a newer server card replaces the held one', () => {
+test('4 路 the page鈥檚 card counts only for the id the address names; a newer server card never shuts the open one', () => {
   assert.match(PAGE, /inspectorId=\{inspectorBody && inspectedGuest \? inspectedGuest\.guest_id : null\}/, 'the Guests page must say whose card it rendered');
   assert.match(COLUMN, /const serverBody = hasSelection && \(!inPlace \|\| inspectorId === selectedId\) \? inspector : null;/);
-  assert.match(COLUMN, /setHeld\(\(cur\) => \(cur && hasSelection && inspectorId === cur\.id \? null : cur\)\);/, 'a newer server card for the held id must take over');
+  // What it does to the open card: app/_components/inspector/an-open-card-stays-open.test.ts.
+  assert.match(PAGE, /inspectorSpeaks=\{typeof search\.error === 'string' \|\| search\.new_qr === '1'\}/, 'a failed save鈥檚 words must still reach the open card');
 });
 
 test('5 路 the card-only opener ships with the list (no code fetched at the first tap), and answers for the list', () => {

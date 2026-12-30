@@ -949,7 +949,7 @@ const NOT_A_PRICE_SHOWN: Record<string, string> = {
   'app/dashboard/[eventId]/budget/actions.ts':
     'suggest-a-split runs only when the supplier has NO line item at all, so there is no change line to add',
   'app/vendor-dashboard/messages/[threadId]/pax-actions.ts':
-    'WRITES a guest-count surcharge into the headline it adjusts',
+    'reads the total it HOLDS, for the audit row of a held price; it writes no amount',
   'lib/chat-lock-booking.server.ts':
     'WRITES the lock price; a post-lock Deal goes through record_agreed_price_change, never over it',
   'lib/reusable-bookings.server.ts': 'WRITES a reused quote as a new booking’s headline',

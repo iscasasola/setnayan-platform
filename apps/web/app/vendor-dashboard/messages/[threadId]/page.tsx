@@ -113,6 +113,7 @@ import {
   readPlanProgressForVendor,
 } from '@/lib/vendor-service-payment-schedules.server';
 import { acceptPaxSurcharge, declinePaxSurcharge } from './pax-actions';
+import { GuestCountChange } from './_components/guest-count-change';
 import { confirmVendorPayment, refuseVendorPayment } from './pay-confirm-actions';
 import { vendorAgreeToLock, vendorDeclineLock, vendorRespondChangeOrder, vendorWaitlistTheAsk } from '../../clients/[eventId]/actions';
 import { readDayCheck } from '@/lib/day-check.server';
@@ -267,6 +268,13 @@ type Props = {
 
 const PROPOSAL_NOTICE: Record<string, string> = {
   proposal_sent: 'Quote sent — it’s in the conversation.',
+  // 👥 A change in the guest count (`pax-actions.ts`): the couple answers it, so nothing says the total moved.
+  pax_sent: 'Sent to the couple. The total changes when they say yes.',
+  pax_ask_first: 'Send the new price to the couple first. Nothing changed.',
+  pax_already_sent: 'This was sent already. The couple has not answered yet.',
+  pax_moved: 'The guest count or the price moved while you were looking. Check the new amount, then send it.',
+  pax_floor: 'Not sent: the total would go below what they paid for.',
+  pax_not_sent: 'Not sent. Nothing changed.',
   proposal_failed: 'Couldn’t send that quote. Please try again.',
   proposal_needs_template: 'Pick a template to send a quote.',
   proposal_tier_free: 'Get your account verified to send quotes to couples.',
@@ -1936,7 +1944,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     hasAgreement: THREAD_STAGE_HAS_AGREEMENT[railStage],
     askOpen,
     paymentsToConfirm: pendingPayments.length,
-    guestCountChanges: paxProposals.length,
+    guestCountChanges: paxProposals.filter((p) => p.state !== 'waiting').length,
   };
   // A6-02: an unread list never shuts the confirm door with "No payment from them to confirm yet" — the door stays open
   // and the Payment page it opens says what it could read.
@@ -2323,64 +2331,19 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         </div>
       ) : null}
 
-      {/* Pending surcharge confirms (Adaptive Pax Pricing Phase 5) — the count
-          moved a booked service's cost; nothing changes until the vendor taps
-          Accept. Symmetric: a drop shows a credit. Owner-locked confirm flow. */}
+      {/* A change in the guest count (Adaptive Pax Pricing). A booked total never moves here: the shop sends the
+          difference to the couple, or holds its price. */}
       <div id="guest-count" className="space-y-2 scroll-mt-24 empty:hidden">
-      {paxProposals.map((p) => {
-        const up = p.delta > 0;
-        return (
-          <div
-            key={p.eventVendorId}
-            // It needs an answer, so it is the one thing here that may wear a frame (rule 2): the warm surface.
-            className="rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4"
-          >
-            <p className="text-[15px] font-semibold text-ink">
-              Guest count changed — {p.label}
-            </p>
-            <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
-              Now planning for <span className="font-semibold">{formatCount(p.livePax)}</span> guests
-              (you quoted ~{formatCount(p.quoteBasePax)}). At {peso(p.ratePhp)}/guest, your total
-              would {up ? 'increase' : 'decrease'} by{' '}
-              <span className={TEMPLATE_MONEY}>
-                {up ? '+' : '−'}{peso(p.delta)}
-              </span>
-              .
-            </p>
-            {mayAnswer ? (
-            <div className="mt-3 flex gap-2">
-              <NotThroughForm action={acceptPaxSurcharge}>
-                <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
-                <input type="hidden" name="thread_id" value={threadId} />
-                {/* Rule 3 · green confirms money; outlined — Send stays the screen's one filled button. */}
-                <SupplierSubmit
-                  tone="ok"
-                  icon={<CircleCheck aria-hidden strokeWidth={1.9} />}
-                  label={up ? `Apply +${peso(p.delta)}` : `Apply −${peso(p.delta)}`}
-                  pendingLabel="Applying…"
-                  className="!min-h-11"
-                />
-              </NotThroughForm>
-              <NotThroughForm action={declinePaxSurcharge}>
-                <input type="hidden" name="event_vendor_id" value={p.eventVendorId} />
-                <input type="hidden" name="thread_id" value={threadId} />
-                <SupplierSubmit
-                  tone="neutral"
-                  icon={<Undo2 aria-hidden strokeWidth={1.9} />}
-                  label="Hold price"
-                  pendingLabel="Holding…"
-                  className="!min-h-11"
-                />
-              </NotThroughForm>
-            </div>
-            ) : (
-              <p className="mt-3 text-sm text-ink" data-guest-count-who="">
-                {CLIENT_IS_NOT_YOURS}
-              </p>
-            )}
-          </div>
-        );
-      })}
+      {paxProposals.map((p) => (
+        <GuestCountChange
+          key={p.eventVendorId}
+          change={p}
+          threadId={threadId}
+          eventId={thread.event_id}
+          mayAnswer={mayAnswer}
+          returnPath={embedded ? `/vendor-dashboard/clients/${thread.event_id}?tab=chat` : supplierThreadPageHref(threadId)}
+        />
+      ))}
       </div>
 
       {/* 💳 Full screen, the folded plan row stays in this band (the `#pending-payments` deep links land here); inside

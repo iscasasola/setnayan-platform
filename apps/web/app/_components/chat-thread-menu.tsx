@@ -198,7 +198,7 @@ export function ChatThreadMenu({
                   </button>
                 ) : null}
                 {leaveRefused ? (
-                  <p role="alert" className="px-3 py-2 text-sm text-terracotta">
+                  <p role="alert" className="px-3 py-2 text-sm text-danger-700">
                     You did not leave the chat just now. Try again.
                   </p>
                 ) : null}

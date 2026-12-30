@@ -159,3 +159,12 @@ test('7 · the strip’s Good until says the same days left as the counter cards
   assert.equal(goodUntilWords('2026-11-10', '2026-11-23').expired, true);
   assert.equal(quoteGoodUntil(null, '2026-11-23').words, null);
 });
+
+test('a new date or a proposed meeting that waits on them is counted, and opens where it is answered', () => {
+  const box = (w: number | null | undefined, dates: number, meetings: number) => decisionsBox(w, { dates, meetings });
+  assert.deepEqual([box(0, 1, 1).value, box(0, 1, 1).door], ['2 waiting on you', 'details']);
+  assert.deepEqual([box(0, 0, 1).value, box(0, 0, 1).door], ['1 waiting on you', 'schedule']);
+  assert.deepEqual([box(2, 1, 0).value, box(2, 1, 0).door], ['3 waiting on you', 'decisions']);
+  assert.equal(box(0, 0, 0).value, 'None open');
+  assert.equal(box(null, 1, 0).failed, true, 'an unread count is still not a count');
+});

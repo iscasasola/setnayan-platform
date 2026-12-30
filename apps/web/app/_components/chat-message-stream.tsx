@@ -1419,6 +1419,7 @@ export function ChatMessageStream({
     for (const p of pinFacts) if (p.kind === 'decision' && p.answerer === 'you') keys.add(p.key);
     return keys.size;
   }, [decisions, pinFacts]);
+  const pageAsks = useMemo(() => ({ dates: pinFacts.filter((p) => p.kind === 'date_ask').length, meetings: pinFacts.filter((p) => p.kind === 'meeting_ask').length }), [pinFacts]);
   // 💬 The two chips that are not a kind: what people typed (Chat), and the private lines among them (Private).
   const talkCounts = useMemo(() => {
     let chat = 0;
@@ -1431,8 +1432,8 @@ export function ChatMessageStream({
     return { chat, private: priv };
   }, [messages, currentUserId]);
   useEffect(() => {
-    if (oneChat) patchKinds(threadId, { counts: kindCounts, waiting: cardsDegraded || decisionChangeOrders === null ? null : waitingOnYou, talk: talkCounts });
-  }, [oneChat, threadId, kindCounts, waitingOnYou, cardsDegraded, decisionChangeOrders, talkCounts]);
+    if (oneChat) patchKinds(threadId, { counts: kindCounts, waiting: cardsDegraded || decisionChangeOrders === null ? null : waitingOnYou, asks: pageAsks, talk: talkCounts });
+  }, [oneChat, threadId, kindCounts, waitingOnYou, pageAsks, cardsDegraded, decisionChangeOrders, talkCounts]);
   // 🤝 The strip's Deal box raises Every version here (a tick in the store — the strip is another subtree).
   const [dealOpen, setDealOpen] = useState(false);
   const dealTick = useRef(kinds.deal);

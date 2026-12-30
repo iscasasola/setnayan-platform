@@ -63,7 +63,7 @@ export function ClientNotes({
   return (
     <div className="space-y-3">
       {failed ? (
-        <p role="alert" className="text-sm text-terracotta-700" data-note-failed="">
+        <p role="alert" className="text-sm text-danger-700" data-note-failed="">
           Couldn’t save that — try again.
         </p>
       ) : null}

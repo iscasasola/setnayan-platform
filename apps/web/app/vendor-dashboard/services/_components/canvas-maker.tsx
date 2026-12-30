@@ -2189,7 +2189,7 @@ export function CanvasMaker({
           {deleteGate?.refusal ? (
             // An open booking: no Delete at all — the same words the list's swipe and the server say.
             <>
-              <p role="alert" className="whitespace-pre-line text-[15px] leading-snug text-terracotta-700" data-maker-delete-refusal="">
+              <p role="alert" className="whitespace-pre-line text-[15px] leading-snug text-danger-700" data-maker-delete-refusal="">
                 {deleteGate.refusal}
               </p>
               <div className="flex flex-wrap gap-2">

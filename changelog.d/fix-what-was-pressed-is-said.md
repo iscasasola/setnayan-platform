@@ -7,5 +7,7 @@
 - After the answer to a new date or a removal, the page says what it did. Before it, it says whether the shop already has a booking that day, as a number.
 - "Record a refund" says who records it, for a teammate who may not.
 - Appointments name who they wait for. "One week to go" is said only a week before. A note no longer offers "Remind me", which never reminded anybody.
+- A save the server did not take is said in plain words and in red, never as a raw server line, and what was typed stays.
+- "Decisions" on top of the client's chat counts a new date or a proposed meeting that waits on the supplier.
 
 SPEC IMPACT: None.

@@ -1,0 +1,8 @@
+## 2026-12-30 · fix(team): who only looks at a client is offered no change
+
+- A Helper reads a client's page and gets no button that changes it or writes to its hosts: proposing a meeting, locking or sending times, asking for access, questions and forms, photo challenges. The action behind each asks for the role too.
+- On the Schedule, "<name> sets these times" says who does.
+- Event Crew given an event still ask its hosts for access from the Hub. Somebody who is on the event themselves answers its meetings as before.
+- When a role can't be read for a moment, the answer is "try again", and nothing is saved.
+
+SPEC IMPACT: None.

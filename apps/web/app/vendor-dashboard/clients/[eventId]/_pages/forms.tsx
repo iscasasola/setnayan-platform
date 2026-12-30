@@ -83,8 +83,11 @@ export async function FormsPage({ ctx }: PickedPageProps) {
     // same room the Payment page leaves.
     <div className="space-y-8 pb-24" data-picked-page="forms">
       <section className="space-y-4" aria-label={`Questions for the ${clientNoun}`}>
-        <QuestionsSection supabase={supabase} vendorProfileId={ctx.vendorProfileId} starters={starters} clientNoun={clientNoun} />
-        {ctx.threadId ? (
+        {/* A reader of this client keeps what the hosts answered; the questions, and the sending, are for whoever has it. */}
+        {ctx.mayChange ? (
+          <QuestionsSection supabase={supabase} vendorProfileId={ctx.vendorProfileId} starters={starters} clientNoun={clientNoun} />
+        ) : null}
+        {ctx.threadId && ctx.mayChange ? (
           <QuestionsSendPanel
             supabase={supabase}
             threadId={ctx.threadId}
@@ -96,13 +99,14 @@ export async function FormsPage({ ctx }: PickedPageProps) {
         ) : null}
         {/* The couple's own words open with the event, as on the shipped card (fee-gated). */}
         {ctx.feeUnlocked ? (
-          <CoupleAnswers supabase={supabase} eventId={ctx.eventId} vendorProfileId={ctx.vendorProfileId} coupleName={ctx.eventName} quietWhenEmpty />
+          <CoupleAnswers supabase={supabase} eventId={ctx.eventId} vendorProfileId={ctx.vendorProfileId} coupleName={ctx.eventName} quietWhenEmpty={ctx.mayChange} />
         ) : null}
       </section>
       <FormsPageBody
         eventId={ctx.eventId}
         coupleName={ctx.eventName}
-        canSend={Boolean(ctx.threadId)}
+        canSend={Boolean(ctx.threadId) && ctx.mayChange}
+        mayWrite={ctx.mayChange}
         returnPath={`/vendor-dashboard/clients/${ctx.eventId}`}
         library={lib ? lib.forms : null}
         eventForms={lib ? lib.eventForms : null}

@@ -175,6 +175,7 @@ export function InspectorLayout({
   className,
   mobileSheet = false,
   inspectorId,
+  inspectorSpeaks = false,
 }: {
   paramKey?: string;
   /**
@@ -184,6 +185,9 @@ export function InspectorLayout({
    * changes: every open and close is a navigation, as before.
    */
   inspectorId?: string | null;
+  /** With `inspectorId`: the server's body carries something to say that a body read here cannot (a save that failed, "a new
+   *  QR and link") — it replaces the held one. Otherwise the held body stays, and only its facts are read again. */
+  inspectorSpeaks?: boolean;
   /**
    * OPT-IN (2026-09-22, for the guest card). Below xl this layout normally
    * hides the rail and its triggers navigate to a standalone route. With
@@ -225,9 +229,35 @@ export function InspectorLayout({
       () => settle(null, 'This couldn’t open just now — try again.'),
     );
   }, []);
-  // The page rendered a body for the id we hold → it is newer than ours (a save's revalidation): it takes over.
+  /* The page rendered a body for the id we hold → our facts are older than its. Every save does this, and so does the bell
+     when a notification arrives. The body on screen is NOT swapped for the page's: the two are different trees, so the swap
+     drew a new card with every row shut again, 0.2 s after one was opened, taking unsaved words with it (the whole-event
+     walk, 30 Dec 2026). Its facts are read again instead, into the same card. The page's own body takes over when it has
+     something to say (`inspectorSpeaks`), when ours has not arrived yet, or when the re-read fails.
+     🔒 app/_components/inspector/an-open-card-stays-open.test.ts */
+  const heldRef = useRef(held);
+  heldRef.current = held;
+  const speaks = useRef(inspectorSpeaks);
+  speaks.current = inspectorSpeaks;
+  const rereading = useRef<number | null>(null);
   useEffect(() => {
-    setHeld((cur) => (cur && hasSelection && inspectorId === cur.id ? null : cur));
+    const cur = heldRef.current;
+    if (!cur || !hasSelection || inspectorId !== cur.id) return;
+    if (speaks.current || cur.card === null) {
+      setHeld(null);
+      return;
+    }
+    if (rereading.current === cur.seq) return; // one re-read at a time: it already asks for the newest facts
+    const mine = cur.seq;
+    rereading.current = mine;
+    const land = (card: ReactNode | null) => {
+      if (rereading.current === mine) rereading.current = null;
+      setHeld((now) => (now && now.seq === mine ? (card === null ? null : { ...now, card, reason: null }) : now));
+    };
+    cur.load().then(
+      (got) => land(got.ok ? got.card : null),
+      () => land(null),
+    );
   }, [inspector, inspectorId, hasSelection]);
 
   // The server's body counts only while it is for the id the address names (in place), else as before.

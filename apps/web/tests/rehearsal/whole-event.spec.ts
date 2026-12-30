@@ -527,6 +527,10 @@ test('one whole event, both sides', async ({ browser }) => {
     await couple.getByRole('option', { name: /Table 2/ }).filter({ visible: true }).first().click();
     await expect.poll(() => tableOf(added), LONG).toBe('Table 2');
     check('saved: they sit at Table 2');
+    await couple.waitForTimeout(3_000);
+    await expect(seat, 'a save does not shut the row').toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+    await expect(seat).toContainText('Table 2', LONG);
+    check('the row is still open, and says Table 2');
     await open(coordinator, `${event}/guests?q=${encodeURIComponent(late.last)}`);
     await expect(coordinator.locator(`[data-guest-row][data-guest-id="${added}"]:visible [data-row-table-tag]`).first()).toHaveText('Table 2', LONG);
     check('the coordinator’s list says Table 2');

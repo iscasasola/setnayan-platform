@@ -4,5 +4,6 @@
 - Asking a supplier from an event's own suppliers list starts on that event.
 - The old "find a date" address opens the date finder on Home.
 - A supplier reads the months or days a couple is still choosing between at the top of their chat.
+- "Propose a change" in the chat opens at its form.
 
 SPEC IMPACT: None

@@ -58,10 +58,11 @@ test('CHAT-19 · the sheets pass the booked fact the other booked rows read', ()
 });
 
 test('CHAT-19 · "use a change order" opens the shipped change orders', () => {
-  assert.equal(supplierChangeOrderHref('ev-1'), '/vendor-dashboard/clients/ev-1?tab=schedule');
+  assert.equal(supplierChangeOrderHref('ev-1'), '/vendor-dashboard/clients/ev-1?tab=changes');
   // The supplier's shipped Change orders live on the picked client's Schedule.
   const clients = read('vendor-dashboard/clients/[eventId]/page.tsx');
   assert.ok(clients.includes('vendorRaiseChangeOrder'), 'the change-order form moved — re-point supplierChangeOrderHref');
+  assert.match(clients, /<div id=\{CHANGE_ORDERS_ID\}[\s\S]{0,1800}<details open=\{wantsChangeForm\(rawTab\)\}[\s\S]{0,200}Propose a change/, 'the link lands on the open form');
   const card = read('_components/chat/cards/quote-step-card.tsx');
   const locked = card.slice(card.indexOf('const refused ='), card.indexOf('// 🧾 No quote'));
   assert.match(locked, /why === 'deal_locked' \?[\s\S]*href=\{supplierChangeOrderHref\(eventId\)\}/, 'the locked card names its door');

@@ -8,7 +8,10 @@ import { createRequire } from 'node:module';
   const Mod = createRequire(import.meta.url)('node:module');
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
-    return request === 'server-only' ? {} : load.call(this, request, ...rest);
+    if (request === 'server-only') return {};
+    // No refund is recorded in these cases.
+    if (/supabase\/admin$/.test(request)) return { createAdminClient: () => client({}) };
+    return load.call(this, request, ...rest);
   };
 }
 

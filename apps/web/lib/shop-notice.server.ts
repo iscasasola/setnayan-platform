@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { routes } from '@/lib/routes';
 import { emitNotification, type EmitNotificationArgs } from '@/lib/notification-emit';
 import { holdersOfTheClient } from '@/lib/shop-notice-people';
 
@@ -15,8 +16,8 @@ import { holdersOfTheClient } from '@/lib/shop-notice-people';
  * to, by the database's own rule (`chat_shop_team_user_ids`). A paused or removed seat is on neither list, and a Helper,
  * Marketing or Event Crew seat never is.
  *
- * ⚠ NEVER for what only the owner or a Shop Manager may see: the booking fee, the plan, gifts bought, refunds, disputes.
- * Those keep `emitNotification` with the owner alone.
+ * ⚠ NEVER for what only the owner or a Shop Manager may see: the booking fee, the plan, gifts bought, refunds, a delivery
+ * dispute. Those keep `emitNotification` with the owner alone. A problem the hosts report has its own list (`tellShopOfReport`).
  */
 export async function readClientHolders(admin: SupabaseClient, args: { vendorProfileId: string; eventId: string }): Promise<string[]> {
   const [team, seats, thread] = await Promise.all([
@@ -74,5 +75,35 @@ export async function emitShopNotice(args: ShopNoticeArgs): Promise<void> {
   for (const holder of holders) {
     if (holder === userId || holder === except) continue;
     await emitNotification({ ...notice, relatedUrl: holderUrl ?? notice.relatedUrl, userId: holder, inAppOnly: true });
+  }
+}
+
+/**
+ * A PROBLEM THE HOSTS REPORTED TO SETNAYAN about one booking: the owner, every live Shop Manager and whoever holds the client
+ * are told, once each. The owner's copy is emailed as it always was; everybody else's stays in the app. What it is about is said; what the hosts wrote never is (they read that on the form).
+ */
+export async function tellShopOfReport(args: { vendorProfileId: string; eventId: string; about: string | null; except?: string | null }): Promise<void> {
+  const admin = createAdminClient();
+  const [shop, managers, event, holders] = await Promise.all([
+    admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', args.vendorProfileId).maybeSingle(),
+    admin.from('vendor_team_members').select('user_id').eq('vendor_profile_id', args.vendorProfileId).in('role', ['owner', 'admin']).is('deactivated_at', null),
+    admin.from('events').select('display_name').eq('event_id', args.eventId).maybeSingle(),
+    readClientHolders(admin, args),
+  ]);
+  for (const r of [shop, managers, event]) if (r.error) logQueryError('tellShopOfReport', r.error, { vendor_profile_id: args.vendorProfileId, event_id: args.eventId }, 'graceful_degrade');
+  const owner = (shop.data as { user_id: string | null } | null)?.user_id ?? null;
+  const people = new Set([owner, ...((managers.data ?? []) as Array<{ user_id: string | null }>).map((m) => m.user_id), ...holders].filter((id): id is string => Boolean(id)));
+  const eventName = (event.data as { display_name: string | null } | null)?.display_name?.trim() || 'One of your clients';
+  for (const userId of people) {
+    if (userId === args.except) continue;
+    await emitNotification({
+      userId,
+      eventId: args.eventId,
+      type: 'dispute_filed',
+      title: `${eventName} reported a problem`,
+      body: `${args.about ? `${args.about}. ` : ''}They sent it to Setnayan, who looks at it and writes to you if anything is needed. You can talk to them in your chat.`,
+      relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
+      ...(userId === owner ? {} : { inAppOnly: true }),
+    });
   }
 }

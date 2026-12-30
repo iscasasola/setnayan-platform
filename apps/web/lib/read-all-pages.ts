@@ -48,6 +48,23 @@ export async function readAllPages(
   return { rows, error: null, complete: false };
 }
 
+/** Every page of a list, or of the part of it that belongs to these events. `null` = the whole list, as before. */
+type PagedRead = { rows: unknown[]; error: string | null; complete: boolean };
+export async function readAllPagesOfEvents(
+  events: ReadonlySet<string> | null | undefined,
+  read: (part: string[] | null) => Promise<PagedRead>,
+): Promise<PagedRead> {
+  if (!events) return read(null);
+  const ids = [...events];
+  const rows: unknown[] = [];
+  for (let i = 0; i < ids.length; i += IN_LIST_CHUNK) {
+    const got = await read(ids.slice(i, i + IN_LIST_CHUNK));
+    rows.push(...got.rows);
+    if (!got.complete) return { rows, error: got.error, complete: false };
+  }
+  return { rows, error: null, complete: true };
+}
+
 /**
  * How many ids go into one `in.(…)` list. The filter is a URL query string, and
  * measured against production on 2026-09-20 an `in.()` of 700 random UUIDs is

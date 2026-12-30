@@ -208,7 +208,7 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── C · QUOTE AND BOOK ──────────────────────────────────────────────────
   const BOOK = 'C · Quote and book';
-  await walk.step(BOOK, 'The supplier sends a quote', () => supplier, async (check) => {
+  const sendQuote = async () => {
     await open(supplier, `/vendor-dashboard/messages/${thread}?compose=quote`);
     const form = supplier.locator('form[data-quote-one-screen]:visible').first();
     await expect(form.locator('[data-quote-line-title]:visible').first()).toHaveValue(SHOP.cardTitle, LONG);
@@ -218,17 +218,24 @@ test('one whole event, both sides', async ({ browser }) => {
     const send = supplier.getByRole('button', { name: 'Send quote', exact: true }).filter({ visible: true }).first();
     await send.click();
     await expect(supplier.locator('form[data-quote-one-screen]:visible')).toHaveCount(0, LONG);
-    check('the quote left the form');
-  }, [ASK]);
-  await walk.step(BOOK, 'The couple reads the quote and accepts it', () => couple, async (check) => {
+  };
+  /** Opens the newest quote in the chat, and accepts it. */
+  const acceptQuote = async () => {
     await open(couple, `${event}/messages/${thread}`);
-    await couple.getByRole('link', { name: 'See the quote' }).filter({ visible: true }).first().click();
+    await couple.getByRole('link', { name: 'See the quote' }).filter({ visible: true }).last().click();
     // It rises over the chat as a sheet; the address keeps which quote it is.
     await couple.waitForURL((u) => (u.searchParams.get('panel') ?? u.pathname).startsWith('/proposals/'), LONG);
     await expect(couple.getByText('30,000').filter({ visible: true }).first()).toBeVisible(LONG);
-    check('the quote shows ₱30,000');
     await button(couple, 'Accept quote').click();
     await expect(button(couple, `Ask ${SHOP.name} to confirm your booking`)).toBeVisible(LONG);
+  };
+  await walk.step(BOOK, 'The supplier sends a quote', () => supplier, async (check) => {
+    await sendQuote();
+    check('the quote left the form');
+  }, [ASK]);
+  await walk.step(BOOK, 'The couple reads the quote and accepts it', () => couple, async (check) => {
+    await acceptQuote();
+    check('the quote shows ₱30,000');
     check('accepted: the next step is to ask for the booking');
   });
   const askToBook = async () => {
@@ -271,18 +278,72 @@ test('one whole event, both sides', async ({ browser }) => {
     await askToBook();
     check('they can ask the same shop again');
   });
-  await walk.step(BOOK, 'The supplier agrees', () => supplier, async (check) => {
+  const agree = async () => {
     await open(supplier, client);
     await button(supplier, /^(Agree to this booking|Agree and book)$/).click();
     await supplier.waitForURL((u) => u.searchParams.has('lock_agree'), LONG);
     expect(new URL(supplier.url()).searchParams.get('lock_agree'), 'the answer to the supplier’s yes').toBe('ok');
-    check('the booking is agreed');
     booking = lookUp(`SELECT vendor_id FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}' AND archived_at IS NULL LIMIT 1`);
+  };
+  const seesBooked = async () => {
+    await open(couple, `${event}/messages/${thread}`);
+    await expect(couple.getByText(/^Booked/).filter({ visible: true }).first()).toBeVisible(LONG);
+  };
+  await walk.step(BOOK, 'The supplier agrees', () => supplier, async (check) => {
+    await agree();
+    check('the booking is agreed');
   });
   await walk.step(BOOK, 'The couple sees it is booked', () => couple, async (check) => {
-    await again(couple);
-    await expect(couple.getByText(/^Booked/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await seesBooked();
     check('their quote now reads Booked');
+  });
+
+  // ── C2 · CANCELLED, AND BOOKED AGAIN ────────────────────────────────────
+  // Before any money moved the couple may take a booking back; its quote is over with it (owner, 25 Dec 2026).
+  const UNDO = 'C2 · Cancelled, and booked again';
+  await walk.step(UNDO, 'The couple cancels the booking', () => couple, async (check) => {
+    await open(couple, `${event}/vendors/${booking}/workspace`);
+    await couple.getByRole('button', { name: `Cancel booking with ${SHOP.name}` }).filter({ visible: true }).first().click();
+    await button(couple, 'Yes, cancel').click();
+    await expect.poll(() => lookUp(`SELECT count(*) FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}'`), LONG).toBe('0');
+    check('the booking is gone');
+    await open(couple, `${event}/messages/${thread}`);
+    await expect(couple.getByText(/Booking cancelled by the hosts/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(button(couple, 'Ask this shop again')).toBeVisible(LONG);
+    await expect(button(couple, `Ask ${SHOP.name} to confirm your booking`)).toHaveCount(0);
+    check('the chat says so; the old price can’t be booked, and they may ask again');
+  }, [BOOK]);
+  await walk.step(UNDO, 'The supplier is told, and their day is open', () => supplier, async (check) => {
+    await expect.poll(() => lookUp(`SELECT count(*) FROM public.notifications WHERE event_id = '${E.eventId}' AND type = 'booking_cancelled'`), LONG).toBe('1');
+    check('one notice, not two');
+    expect(lookUp(`SELECT count(*) FROM public.vendor_schedule_pool_bookings b WHERE b.vendor_profile_id = '${SHOP.id}' AND b.event_id = '${E.eventId}' AND b.released_at IS NULL`), 'days still held for this event').toBe('0');
+    check('nothing is held on their calendar for it');
+    await open(supplier, `/vendor-dashboard/messages/${thread}`);
+    await expect(supplier.getByText(/Booking cancelled by the hosts/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await open(supplier, '/vendor-dashboard');
+    await expect(supplier.locator('main:visible, [role="main"]:visible').first()).toBeVisible(LONG);
+    check('the chat says it was cancelled, and Today still opens');
+  });
+  await walk.step(UNDO, 'The couple asks the same shop again', () => couple, async (check) => {
+    await button(couple, 'Ask this shop again').click();
+    await expect(couple.getByText(/we would like to ask again/).filter({ visible: true }).first()).toBeVisible(LONG);
+    expect(new URL(couple.url()).pathname, 'the same conversation').toContain(thread);
+    await expect(button(couple, 'Ask this shop again')).toHaveCount(0, LONG);
+    check('it is said once, in the same chat');
+  });
+  await walk.step(UNDO, 'The supplier sends a new quote, and the couple accepts it', () => couple, async (check) => {
+    await sendQuote();
+    check('the new quote left the form');
+    await acceptQuote();
+    check('the couple accepted the new one');
+  });
+  await walk.step(UNDO, 'They book again', () => couple, async (check) => {
+    await askToBook();
+    await agree();
+    await seesBooked();
+    check('asked, agreed, and it reads Booked');
+    expect(lookUp(`SELECT count(*) FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}' AND archived_at IS NULL`), 'bookings of this shop').toBe('1');
+    check('one booking, not two');
   });
 
   // ── D · PAY ─────────────────────────────────────────────────────────────
@@ -297,7 +358,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await couple.locator('button[type="submit"]:visible', { hasText: 'Record payment' }).last().click();
     await expect(couple.getByText(/Waiting (to|for).*confirm/i).filter({ visible: true }).first()).toBeVisible(LONG);
     check('₱10,000 is recorded and waits for the photographer');
-  }, [BOOK]);
+  }, [BOOK, UNDO]);
   await walk.step(PAY, 'The supplier confirms it arrived', () => supplier, async (check) => {
     await open(supplier, `${client}?tab=payments`);
     const row = supplier.locator('[data-client-payment-pending]:visible').first();

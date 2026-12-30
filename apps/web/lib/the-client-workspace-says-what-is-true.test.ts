@@ -210,7 +210,7 @@ test('+b · every client-workspace section label draws through the one house lab
     [`${CLIENT}/_components/customer-money-fold.tsx`, /className="home-k2[^"]*">Waiting for you</],
     [`${CLIENT}/_components/hosts-list.tsx`, /className="home-k2">Hosts/],
     [`${CLIENT}/_components/suppliers-list.tsx`, /className="home-k2">Suppliers on this event/],
-    [`${CLIENT}/_components/supplier-schedule.tsx`, /className="home-k2">Your times/],
+    [`${CLIENT}/_components/supplier-schedule.tsx`, /className="home-k2">\{by \? 'The shop’s times' : 'Your times'\}/],
     [`${CLIENT}/_components/details-decisions.tsx`, /className="home-k2">Decisions/],
     [`${CLIENT}/_components/details-decisions-list.tsx`, /labelClassName="home-k2"/],
     [`${CLIENT}/_components/payment-asks-panel.tsx`, /className="home-k2[^"]*">Ask for a payment/],

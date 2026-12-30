@@ -85,6 +85,12 @@ on:
         description: 'Control sweep: minutes per persona × width (0 = no sweep)'
         required: false
         default: '110'
+      sweep_half:
+        description: 'Control sweep: whole list, or only the later half (the screens a whole sweep runs out of time for)'
+        required: false
+        type: choice
+        options: [whole, second]
+        default: whole
       event_day:
         description: 'Control sweep: the day the event stands on'
         required: false
@@ -517,6 +523,7 @@ jobs:
           REHEARSAL_BASE_URL: http://localhost:3000
           REHEARSAL_COUNTER_URL: http://127.0.0.1:24310
           SWEEP_MINUTES: ${{ inputs.sweep_minutes || '110' }}
+          SWEEP_HALF: ${{ inputs.sweep_half || 'whole' }}
           CI: 'true'
         run: |
           set -euo pipefail

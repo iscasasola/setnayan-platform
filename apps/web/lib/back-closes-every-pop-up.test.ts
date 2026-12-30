@@ -165,6 +165,16 @@ test('🪜 a layer opened over one still up stacks; over one already closing (a 
   // Back from the pop-up lands on the sheet's entry: the pop-up goes, the sheet stays.
   assert.equal(layerPopCloses(sheet, 'popup'), true);
   assert.equal(layerPopCloses(sheet, 'sheet'), false);
+  // THREE DEEP (walk 30 Dec 2026): a page risen over the chat, a sheet on it, a question on the sheet. Answering the question
+  // lands on the sheet's entry: the question closes, the sheet and the page under it stay.
+  const three = ['page', 'sheet', 'question'];
+  assert.deepEqual(three.map((l) => layerPopCloses({ snLayer: 'sheet' }, l, three)), [false, false, true]);
+  // Back from the sheet closes the sheet alone; Back from the page closes it, and a jump past all of them closes all.
+  assert.deepEqual(['page', 'sheet'].map((l) => layerPopCloses({ snLayer: 'page' }, l, ['page', 'sheet'])), [false, true]);
+  assert.equal(layerPopCloses({}, 'page', ['page']), true);
+  assert.deepEqual(three.map((l) => layerPopCloses(null, l, three)), [true, true, true]);
+  // An entry of a layer that is gone holds nothing open.
+  assert.equal(layerPopCloses({ snLayer: 'gone' }, 'page', ['page']), true);
   // A swap: the sheet is already closing (not in the open set) → the next one takes its entry over (RW-146).
   assert.equal(layerStacks(sheet, new Set()), false);
   assert.ok('replace' in (layerOpens(sheet, 'next', layerStacks(sheet, new Set())) ?? {}));

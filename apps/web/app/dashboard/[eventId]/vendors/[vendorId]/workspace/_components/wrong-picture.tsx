@@ -21,7 +21,7 @@ export function WrongPicture({ eventId, vendorName, history, onRemoved }: { even
     <div data-wrong-picture="">
       {dialog}
       {waiting.map((r) => (
-        <p key={r.id} className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
+        <div key={r.id} className="text-[13px] leading-snug text-[color:var(--m-slate-2)]">
           {waiting.length > 1 ? `${pesoFromCentavos(r.amountCentavos)}: wrong` : 'Wrong'} picture?{' '}
           <button
             type="button"
@@ -44,7 +44,7 @@ export function WrongPicture({ eventId, vendorName, history, onRemoved }: { even
             {pending ? 'Removing…' : 'Remove it'}
           </button>{' '}
           and record again.
-        </p>
+        </div>
       ))}
       {refused ? (
         <p role="alert" className="text-[13px] font-medium text-danger-700">

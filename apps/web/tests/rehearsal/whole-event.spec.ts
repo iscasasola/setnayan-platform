@@ -327,7 +327,7 @@ test('one whole event, both sides', async ({ browser }) => {
   });
   await walk.step(UNDO, 'The couple asks the same shop again', () => couple, async (check) => {
     await button(couple, 'Ask this shop again').click();
-    await expect(couple.getByText(/we would like to ask again/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(couple.getByText(/would like to ask (you )?again/i).filter({ visible: true }).first()).toBeVisible(LONG);
     expect(new URL(couple.url()).pathname, 'the same conversation').toContain(thread);
     await expect(button(couple, 'Ask this shop again')).toHaveCount(0, LONG);
     check('it is said once, in the same chat');

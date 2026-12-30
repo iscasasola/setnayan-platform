@@ -62,10 +62,16 @@ export function layerStacks(state: unknown, open: ReadonlySet<unknown>, over = f
 
 /**
  * Whether a `popstate` closes this layer (pure): not when the entry it landed on is still this layer's own — then the
- * Back closed a layer stacked over it (`over`), and this one stays up.
+ * Back closed a layer stacked over it (`over`), and this one stays up. Nor when it landed on a layer that is open ABOVE
+ * this one (walk 30 Dec 2026: a page risen over the chat → a sheet → a question; answering the question landed on the
+ * sheet's entry, the risen page took that for its own Back and closed under both, and what was answered was not sent).
+ * `open` = the layers up now, lowest first.
  */
-export function layerPopCloses(state: unknown, id: string): boolean {
-  return layerHolder(state) !== id;
+export function layerPopCloses(state: unknown, id: string, open: readonly string[] = []): boolean {
+  const held = layerHolder(state);
+  if (held === id) return false;
+  const mine = open.indexOf(id);
+  return mine < 0 || typeof held !== 'string' || open.indexOf(held) < mine;
 }
 
 /** Whether a layer's clean-up may step back through the entry on top: only while that layer still holds it (pure). */
@@ -358,7 +364,7 @@ export function useBackCloses(open: boolean, onClose: () => void, { over: overAs
     const letWaitGo = onceStepLands(takeEntry);
     const onPop = () => {
       if (!pushed.current) return;
-      if (!layerPopCloses(window.history.state, id.current)) return;
+      if (!layerPopCloses(window.history.state, id.current, openLayers)) return;
       pushed.current = false;
       layerDown(mine);
       closeRef.current();

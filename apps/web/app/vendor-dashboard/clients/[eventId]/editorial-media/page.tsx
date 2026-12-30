@@ -3,11 +3,12 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { dayReach } from '@/lib/vendor-role';
+import { clientsAreClosed, dayReach } from '@/lib/vendor-role';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { NotYourClient } from '../_components/not-your-client';
 import { NOT_YOUR_CLIENT, partReadOutcome } from '@/lib/vendor-part-read';
 import { routes } from '@/lib/routes';
+import { hubHref } from '@/lib/hub-events';
 import { getEditorialEligibility } from '@/lib/editorial-vendor-media';
 import { storyAddsClosedWords, storyAddsOpensWords, storyAddsUntilWords } from '@/lib/story-photo-adds';
 import { displayUrlForStoredAsset } from '@/lib/uploads';
@@ -55,6 +56,8 @@ export default async function VendorEditorialMediaPage({
     return <EventLockedPage eventId={eventId} gate={feeGate} />;
   }
 
+  const backTo = (await clientsAreClosed(supabase, user.id, profile.vendor_profile_id)) ? { href: hubHref(eventId), label: 'the Hub' } : null;
+
   // The client's own page and its other parts ask this brief first; this part asks it too. Its gates are an answer —
   // back to Clients, as always. A brief that did not answer is SAID, with no event name on the line.
   const { data: brief, error: briefErr } = await supabase.rpc('get_vendor_event_brief', { p_event_id: eventId });
@@ -65,7 +68,7 @@ export default async function VendorEditorialMediaPage({
   if (briefRead === 'failed') {
     logQueryError('VendorEditorialMedia.brief', briefErr!, { eventId }, 'graceful_degrade');
     return (
-      <EditorialMediaBody eventId={eventId} eventName={null} vendorProfileId={profile.vendor_profile_id} view={{ kind: 'unread' }} />
+      <EditorialMediaBody eventId={eventId} eventName={null} vendorProfileId={profile.vendor_profile_id} view={{ kind: 'unread' }} backTo={backTo} />
     );
   }
 
@@ -136,6 +139,7 @@ export default async function VendorEditorialMediaPage({
       eventName={evErr ? null : ((ev?.display_name as string | null) ?? null)}
       vendorProfileId={profile.vendor_profile_id}
       view={view}
+      backTo={backTo}
     />
   );
 }

@@ -144,6 +144,17 @@ export async function resolveVendorStandingForProfile(
   vendorProfileId: string,
   known?: { ownsIt: boolean },
 ): Promise<VendorStanding | null> {
+  const read = await readVendorStanding(supabase, userId, vendorProfileId, known);
+  return read === 'unread' ? null : read;
+}
+
+/** The same answer, with a read that failed told apart from no seat at all: a page must not say one for the other. */
+async function readVendorStanding(
+  supabase: SupabaseClient,
+  userId: string,
+  vendorProfileId: string,
+  known?: { ownsIt: boolean },
+): Promise<VendorStanding | null | 'unread'> {
   const { data, error } = await supabase
     .from('vendor_team_members')
     .select('role,duty,branch_id')
@@ -153,7 +164,7 @@ export async function resolveVendorStandingForProfile(
   if (error) {
     // A refused read denies (null) — and says why in the log, never silently.
     console.error('[supabase-error] lib/vendor-role.ts · resolveVendorStandingForProfile', error.message);
-    return null;
+    return 'unread';
   }
   const rows = (data ?? []) as { role: VendorTeamRole; duty: string | null; branch_id: string | null }[];
   const best = rows
@@ -165,7 +176,17 @@ export async function resolveVendorStandingForProfile(
     const duty = known ?? dutyOfRank(best.role);
     return { role: best.role, duty, branchId: best.branch_id ?? null };
   }
-  const role = await resolveVendorRoleForProfile(supabase, userId, vendorProfileId, known);
+  let role: VendorTeamRole | null;
+  if (rows.length > 0 || known) role = await resolveVendorRoleForProfile(supabase, userId, vendorProfileId, known);
+  else {
+    // No seat row: the founding owner of this shop, as in `resolveVendorRoleForProfile`.
+    const owned = await supabase.from('vendor_profiles').select('vendor_profile_id').eq('vendor_profile_id', vendorProfileId).eq('user_id', userId).maybeSingle();
+    if (owned.error) {
+      console.error('[supabase-error] lib/vendor-role.ts · resolveVendorStandingForProfile (owner)', owned.error.message);
+      return 'unread';
+    }
+    role = owned.data ? 'admin' : null;
+  }
   return role ? { role, duty: dutyOfRank(role), branchId: null } : null;
 }
 
@@ -188,9 +209,38 @@ export async function mayOnProfile(
  * for every page, message and file (`client_money`). An unread seat or an unknown role answers NO, and a page that hears
  * no leaves the part out: it is neither read nor said to have failed.
  */
-export const seesClientMoney = cache(async (supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<boolean> =>
-  mayOnProfile(supabase, userId, vendorProfileId, 'client_money').catch(() => false),
+export async function seesClientMoney(supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<boolean> {
+  return (await clientMoneyAnswer(supabase, userId, vendorProfileId)) === 'yes';
+}
+
+const standingOnce = cache((supabase: SupabaseClient, userId: string, vendorProfileId: string) =>
+  readVendorStanding(supabase, userId, vendorProfileId).catch((): 'unread' => 'unread'),
 );
+
+/**
+ * {@link seesClientMoney}, with "the role could not be read" told apart. The door is shut on both; the words differ: an
+ * owner whose role wasn't read must never read "your role doesn't", or a client without any payment (`RoleNotRead`).
+ */
+export async function clientMoneyAnswer(supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<'yes' | 'no' | 'unread'> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  if (standing === 'unread') return 'unread';
+  return dutyMay(standing?.duty ?? null, 'client_money') ? 'yes' : 'no';
+}
+
+/** What an action says back when the role could not be read: nothing was done, and it may be tried again. */
+export const ROLE_NOT_READ_TRY_AGAIN = 'We couldn’t check your role just now, so nothing was sent. Please try again.';
+
+/** Today, with the one line saying who opens clients (`AgentHome`). */
+export const CLIENTS_CLOSED_HREF = '/vendor-dashboard?clients=closed';
+
+/**
+ * Are the shop's clients closed to this person's role — Marketing and Event Crew (no `clients`)? True only when the role
+ * was read: an unread seat is not told "your role doesn't open this", and it sees no money either way (`seesClientMoney`).
+ */
+export async function clientsAreClosed(supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<boolean> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  return standing !== null && standing !== 'unread' && !dutyMay(standing.duty, 'clients');
+}
 
 /**
  * Is this chat open to this person ONLY through a shop seat without `client_money`? For a door that a host, a

@@ -592,18 +592,23 @@ export default async function PayPage({ params, searchParams }: Props) {
             {other ? <>Already in hand</> : byMaya ? <>We&rsquo;re checking this by hand</> : <>We&rsquo;re verifying your purchase</>}
           </h2>
           {other ? <p className="mx-auto mt-2 max-w-sm text-sm text-ink" data-pay-other-has-it={other.hand.kind}>{other.words}</p> : null}
-          <p className="mx-auto mt-2 max-w-sm text-sm text-ink/70">
-            Please allow up to 24 hours.{' '}
-            <InfoTip label="" ariaLabel="What happens next" align="center">
-              You&rsquo;ll get an email the moment it&rsquo;s confirmed — there&rsquo;s nothing else for you to do.
-            </InfoTip>
-          </p>
-          {byMaya ? (
-            <p className="mt-3 text-sm text-ink/70">Your money is safe — nothing is lost while we check.</p>
-          ) : null}
-          <p className="mt-4 text-xs text-ink/70">
-            {activates}
-          </p>
+          {/* Who sent it hears from us; to the other one there is nothing to wait for and nothing to promise. */}
+          {other ? null : (
+            <>
+              <p className="mx-auto mt-2 max-w-sm text-sm text-ink/70">
+                Please allow up to 24 hours.{' '}
+                <InfoTip label="" ariaLabel="What happens next" align="center">
+                  You&rsquo;ll get an email the moment it&rsquo;s confirmed — there&rsquo;s nothing else for you to do.
+                </InfoTip>
+              </p>
+              {byMaya ? (
+                <p className="mt-3 text-sm text-ink/70">Your money is safe — nothing is lost while we check.</p>
+              ) : null}
+              <p className="mt-4 text-xs text-ink/70">
+                {activates}
+              </p>
+            </>
+          )}
         </section>
       )}
 
@@ -705,9 +710,11 @@ export default async function PayPage({ params, searchParams }: Props) {
             <Link href={payable.back.href} className={actionButtonClass('brand', { main: true, extra: '!h-11' })}>
               {payable.back.label}
             </Link>
-            <p className="mt-2 text-xs text-ink/70">
-              Nothing else to do here — we&rsquo;ll email you the moment it&rsquo;s confirmed.
-            </p>
+            {other ? null : (
+              <p className="mt-2 text-xs text-ink/70">
+                Nothing else to do here — we&rsquo;ll email you the moment it&rsquo;s confirmed.
+              </p>
+            )}
           </div>
         ) : null)}
 

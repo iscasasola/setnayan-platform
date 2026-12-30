@@ -13,11 +13,13 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { FIXTURE, WHOLE_EVENT } from './fixture';
 import { assertLocalUrl } from './local-only';
 import { runDayJump, type DayJumpStage } from './day-jump';
+import { ERROR_SCREEN_TEXT } from './sweep-rules';
 import { BASE, SCREENS, Walk, finishWalk, nameWalk, phone, recordPresses, records, rest } from './walk';
 
 const PASSWORD = process.env.REHEARSAL_WHOLE_PASSWORD ?? '';
@@ -62,6 +64,17 @@ function picture(width: number, height: number, [r, g, b]: [number, number, numb
 }
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n', 'latin1');
 
+/** The six digits an authenticator app shows now for this key (RFC 6238: SHA-1, 30 seconds). */
+function sixDigits(key: string): string {
+  let bits = '';
+  for (const c of key.replace(/[\s=]/g, '').toUpperCase()) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0');
+  const secret = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const at = Buffer.alloc(8);
+  at.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const mac = createHmac('sha1', secret).update(at).digest();
+  return String((mac.readUInt32BE(mac[19]! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
 /**
  * Waits until the controls on screen answer: a page is drawn before React has taken its buttons over, and a press in
  * between does nothing. A control React never owns must not hold the walk, so the wait ends by itself.
@@ -81,7 +94,7 @@ async function awake(page: Page): Promise<void> {
 }
 
 test('one whole event, both sides', async ({ browser }) => {
-  test.setTimeout(35 * 60_000);
+  test.setTimeout(40 * 60_000);
   expect(PASSWORD, 'the workflow hands the password in by env').not.toBe('');
   fs.mkdirSync(SCREENS, { recursive: true });
   nameWalk({ file: 'whole-steps.json', prefix: 'whole-' });
@@ -116,7 +129,26 @@ test('one whole event, both sides', async ({ browser }) => {
     await page.locator('#hr-si-email:visible').first().fill(email);
     await page.locator('#hr-si-password:visible').first().fill(password);
     await button(page, 'Continue').click();
-    await page.waitForURL((u) => !u.pathname.startsWith('/login'), LONG);
+    await page.waitForURL((u) => u.pathname !== '/login', LONG); // `/login/code` when the account owes a code
+  };
+  const boxes = (page: Page) => page.locator('[data-code-boxes]:visible input[name="code"]').first();
+  /** Profile › Sign-in & security: turns two-step sign-in on with an authenticator, and gives back its key. */
+  const turnOnTwoStep = async (page: Page): Promise<string> => {
+    await page.locator('[data-two-step="off"]:visible').getByRole('button', { name: 'Turn on' }).click();
+    const name = page.locator('[data-two-step-name]:visible').first();
+    await expect(name).toBeVisible(LONG);
+    const box = name.locator('input:visible');
+    if (!(await box.count())) await name.locator('[data-form-row-pill]').first().click();
+    await box.first().fill('Walk phone');
+    await name.getByRole('button', { name: 'Continue', exact: true }).click();
+    const shown = page.locator('[data-two-step-key]:visible').first();
+    await expect(shown).toBeVisible(LONG);
+    const key = (await shown.innerText()).replace(/\s/g, '');
+    await boxes(page).fill(sixDigits(key));
+    await expect(boxes(page)).toBeHidden(LONG);
+    const codes = page.locator('[data-two-step-backup-codes]:visible').first();
+    if (await codes.isVisible()) await button(page, 'I saved them').click();
+    return key;
   };
   /** Says it in the chat, and waits until it is in the conversation. */
   const say = async (page: Page, words: string) => {
@@ -314,9 +346,16 @@ test('one whole event, both sides', async ({ browser }) => {
     await askToBook();
     check('the page says it is waiting for the photographer');
   });
+  // The ask covers the whole screen, with its own buttons; the same ones lie under it in the page. Press the ones a
+  // person sees — pressing before it had risen hit the covered copy and waited for nothing (r53).
+  const theAsk = async (name: string | RegExp) => {
+    const panel = supplier.locator('[data-chat-blocker="booking_ask"]');
+    await expect(panel, 'the ask covers the chat').toBeVisible(LONG);
+    return panel.getByRole('button', { name }).filter({ visible: true }).first();
+  };
   await walk.step(BOOK, 'The supplier turns it down, and says why', () => supplier, async (check) => {
     await open(supplier, client);
-    await button(supplier, 'Turn down').click();
+    await (await theAsk(/^Turn down$/)).click();
     await supplier.locator('[data-decline-why]:visible').first().click();
     await supplier.getByRole('option', { name: 'Fully booked' }).filter({ visible: true }).first().click();
     await button(supplier, 'Turn it down').click();
@@ -334,7 +373,7 @@ test('one whole event, both sides', async ({ browser }) => {
   });
   const agree = async () => {
     await open(supplier, client);
-    await button(supplier, /^(Agree to this booking|Agree and book)$/).click();
+    await (await theAsk(/^(Agree to this booking|Agree and book)$/)).click();
     await supplier.waitForURL((u) => u.searchParams.has('lock_agree'), LONG);
     expect(new URL(supplier.url()).searchParams.get('lock_agree'), 'the answer to the supplier’s yes').toBe('ok');
     booking = lookUp(`SELECT vendor_id FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}' AND archived_at IS NULL LIMIT 1`);
@@ -476,8 +515,19 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(couple.locator('[data-event-services-plan="free"]')).toBeAttached(LONG);
     check('the event is still on the free plan');
   }, [PLAN]);
-  await walk.step(PLAN, 'Setnayan’s team records the money that arrived', () => team, async (check) => {
+  await walk.step(PLAN, 'Setnayan’s team turns two-step sign-in on before the admin pages open', () => team, async (check) => {
     await signIn(team, E.accounts.team.email, '/admin/payments');
+    const setUp = team.locator('a[href*="tab=security"]:visible').first();
+    await expect(setUp).toBeVisible(LONG);
+    check('a password alone does not open the admin pages');
+    await setUp.click();
+    await expect(team.locator('[data-two-step="off"]:visible').first()).toBeVisible(LONG);
+    await awake(team);
+    await turnOnTwoStep(team);
+    await team.waitForURL((u) => u.pathname.startsWith('/admin'), LONG);
+    check('with a code, they do');
+  });
+  await walk.step(PLAN, 'Setnayan’s team records the money that arrived', () => team, async (check) => {
     await open(team, `/admin/payments?q=${encodeURIComponent(reference)}`);
     const form = team.locator('#record-payment-form:visible');
     await form.locator('input[name="amount_php"]').fill(price);
@@ -499,6 +549,48 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(couple.locator(`[data-event-services-plan="${pack}"]`)).toBeAttached(LONG);
     check(`the event is on ${pack}`);
   }, [PLAN]);
+
+  await walk.step(PLAN, 'The couple opens the order and its receipt', () => couple, async (check) => {
+    await open(couple, `${event}/orders/${order}`);
+    await expect(couple.getByText(reference).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(couple.getByText('Payment log').filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(couple.getByRole('link', { name: 'Send your payment' })).toHaveCount(0);
+    check('the order opens, and asks for no more money');
+    const paid = couple.getByRole('link', { name: 'Open receipt' }).filter({ visible: true }).first();
+    await expect(paid).toBeVisible(LONG);
+    await open(couple, (await paid.getAttribute('href')) ?? '');
+    await expect(couple.getByText(reference).filter({ visible: true }).first()).toBeVisible(LONG);
+    expect((await couple.locator('body').innerText()).replace(/,/g, ''), 'the receipt says what was paid').toContain(price);
+    check(`the receipt says ${reference} and ₱${price}`);
+  }, [PLAN]);
+
+  // ── D3 · THE PAGES A LINK OPENS ─────────────────────────────────────────
+  // Nothing on the couple's Home walks into these; a shared link or an old message does.
+  const LINKS = 'D3 · Pages a link opens';
+  const stands = async (page: Page, path: string) => {
+    const res = await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
+    await awake(page);
+    expect(res?.status() ?? 0, `${path} answers`).toBeLessThan(400);
+    const heading = page.locator('h1, h2').filter({ visible: true }).first();
+    await expect(heading, `${path} says what it is`).toBeVisible(LONG);
+    await expect(page.getByText(ERROR_SCREEN_TEXT).filter({ visible: true }), path).toHaveCount(0);
+    return new URL(page.url());
+  };
+  await walk.step(LINKS, 'Every "About this service" page opens', () => couple, async (check) => {
+    // Not 'pakanta': it lands on Home, where the shop's gift would play now — G5 is where the walk looks for it.
+    for (const addon of ['papic', 'panood', 'website-pro', 'mood-board', 'seating', 'animated-monogram', 'photo-delivery', 'thank-you', 'indoor-blueprint']) {
+      const at = await stands(couple, `${event}/studio/about/${addon}`);
+      check(`${addon} → ${at.pathname.replace(event, '') || '/'}${at.search}`);
+    }
+  }, [SIGN]);
+  await walk.step(LINKS, 'A link to one detail opens that detail', () => couple, async (check) => {
+    for (const row of ['names', 'date', 'venues', 'papic-answer', 'colours']) {
+      const at = await stands(couple, `${event}/details/field/${row}`);
+      check(`${row} → ${at.pathname.replace(event, '') || '/'}${at.search}`);
+      // "Switch Papic on" must land where the switch is.
+      if (row === 'papic-answer') await expect(couple.locator('[data-papic-head-button]:visible').first(), 'the Papic switch').toBeVisible(LONG);
+    }
+  }, [SIGN]);
 
   // ── E · CHAT ────────────────────────────────────────────────────────────
   const CHAT = 'E · Chat';
@@ -743,10 +835,17 @@ test('one whole event, both sides', async ({ browser }) => {
   const paper = `Whole event contract ${run}`;
   let contract = '';
   await walk.step(PAPER, 'The supplier shares a contract with the couple', () => supplier, async (check) => {
-    // The upload itself needs the real file store, which a rehearsal never reaches: the draft is put in by hand.
-    contract = lookUp(`INSERT INTO public.vendor_contracts (vendor_profile_id, event_id, uploaded_by_user_id, title, file_url, file_name, file_size_bytes)
-      SELECT p.vendor_profile_id, '${E.eventId}', p.user_id, '${paper}', 'r2://media/test-fixtures/contract.pdf', 'contract.pdf', 1024
-        FROM public.vendor_profiles p WHERE p.vendor_profile_id = '${SHOP.id}' RETURNING contract_id`).split(/\s/)[0]!;
+    await open(supplier, `/vendor-dashboard/contracts/new?event=${E.eventId}`);
+    const form = supplier.locator('[data-contract-upload]:visible').first();
+    await form.locator('[data-form-row="contract-title"] [data-form-row-pill]').click();
+    const title = form.locator('[data-form-row="contract-title"] input:visible').first();
+    await title.fill(paper);
+    await title.press('Enter');
+    await form.locator('input[name="file"]').setInputFiles({ name: 'contract.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await button(supplier, 'Upload draft').click();
+    await supplier.waitForURL(/\/vendor-dashboard\/contracts\/[0-9a-f-]{36}/, LONG);
+    contract = new URL(supplier.url()).pathname.split('/').pop()!;
+    check('the draft is uploaded from their phone');
     await open(couple, `${event}/contracts`);
     await expect(couple.getByText(paper)).toHaveCount(0);
     check('the couple does not see the draft');
@@ -761,6 +860,13 @@ test('one whole event, both sides', async ({ browser }) => {
     // It rises over the list as a sheet.
     await expect(couple.getByText('This contract was uploaded by').filter({ visible: true }).first()).toContainText(SHOP.name, LONG);
     check(`it says it is from ${SHOP.name}`);
+    const file = await couple.locator('a[data-open-file]:visible').first().getAttribute('href');
+    const start = await couple.evaluate(async (u) => {
+      const res = await fetch(u);
+      return `${res.status} ${(await res.text()).slice(0, 8)}`;
+    }, file ?? '');
+    expect(start, 'what opening the file brings').toBe('200 %PDF-1.4');
+    check('and the PDF opens');
   }, [PAPER]);
   await walk.step(PAPER, 'The supplier takes it back, and the couple is not shown it as live', () => supplier, async (check) => {
     await open(supplier, `/vendor-dashboard/contracts/${contract}`);
@@ -771,6 +877,29 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(couple.getByText(/cancelled by the supplier|not found/i).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the couple is told it was cancelled');
   }, [PAPER]);
+
+  const PARTS = 'G4 · Their event';
+  await walk.step(PARTS, 'The supplier opens their parts of the event', () => supplier, async (check) => {
+    const part = (name: string) => open(supplier, `${client}/their-event/${name}`);
+    await part('schedule');
+    const day = supplier.locator('[data-their-event-schedule]:visible').first();
+    await expect(day).toContainText('Whole event ceremony', LONG);
+    await expect(day).toContainText('3:00 PM');
+    check('Schedule: the ceremony at 3:00 PM');
+    await part('numbers');
+    const sheet = supplier.locator('[data-their-event-numbers]:visible').first();
+    await expect(sheet).toBeVisible(LONG);
+    const sums = await sheet.locator('dl > div').evaluateAll((rows) => rows.map((r) => Number(r.querySelector('dd')?.textContent?.replace(/\D/g, ''))));
+    expect(sums.slice(1).reduce((n, x) => n + x, 0), 'the replies add up to the invited').toBe(sums[0]);
+    check(`Numbers: ${sums[0]} invited, and the replies add up`);
+    await part('guests');
+    await expect(supplier.locator('[data-their-event-guests]:visible').first()).toBeVisible(LONG);
+    await expect(supplier.locator('[data-group-refused]')).toHaveCount(0);
+    check('Guests: opens');
+    await part('hub');
+    await expect(supplier.locator('[data-their-event-shut]:visible').first()).toContainText('Hub is not open to you', LONG);
+    check('Hub: a photographer is told it is not theirs');
+  }, [BOOK]);
 
   await walk.step('G2 · The guest list', 'A guest’s card holds the list behind it still, and closes', () => couple, async (check) => {
     await open(couple, `${event}/guests`);
@@ -1006,6 +1135,62 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(supplier.getByText(/Elena|Marco/).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the supplier’s client page');
   }, [SIGN]);
+
+  // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
+  // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
+  const CODE = 'M · Two-step sign-in';
+  let key = '';
+  const methods = () => Number(lookUp(`SELECT count(*) FROM public.vendor_payment_methods WHERE vendor_profile_id = '${SHOP.id}'`));
+  await walk.step(CODE, 'Adding a way to be paid asks for a code first', () => supplier, async (check) => {
+    await open(supplier, '/vendor-dashboard/payment-options');
+    await button(supplier, 'Add a payment option').click();
+    await expect(supplier.locator('[data-pay-second-step="setup"]:visible').first()).toBeVisible(LONG);
+    await expect(supplier.locator('#account_number:visible')).toHaveCount(0);
+    check('it is said before anything is typed');
+    await supplier.locator('[data-pay-second-step] a:visible', { hasText: 'Set it up' }).first().click();
+    await expect(supplier.locator('[data-two-step="off"]:visible').first()).toBeVisible(LONG);
+    check('"Set it up" opens Sign-in & security');
+  }, [SIGN]);
+  await walk.step(CODE, 'The supplier turns two-step sign-in on, and is back at the form', () => supplier, async (check) => {
+    await awake(supplier);
+    key = await turnOnTwoStep(supplier);
+    await supplier.waitForURL(/\/vendor-dashboard\/profile/, LONG);
+    await expect(supplier.locator('#account_number:visible').first()).toBeVisible(LONG);
+    check('the payment form is open, ready to type');
+  });
+  await walk.step(CODE, 'Now the payment option is saved', () => supplier, async (check) => {
+    const before = methods();
+    await supplier.locator('#account_name:visible').first().fill('Fixture Walk');
+    await supplier.locator('#account_number:visible').first().fill('0000 0000 01');
+    await button(supplier, 'Save payment option').click();
+    await expect.poll(methods, LONG).toBe(before + 1);
+    check('one more way to be paid');
+  });
+  await walk.step(CODE, 'Signing in again asks for the code, and a wrong one opens nothing', () => supplier, async (check) => {
+    await supplier.context().clearCookies();
+    await signIn(supplier, E.accounts.supplier.email, '/vendor-dashboard').catch(() => {}); // the code may be asked on /login itself
+    await expect(boxes(supplier)).toBeVisible(LONG);
+    check('the password alone stops at the code');
+    await open(supplier, '/vendor-dashboard/customers');
+    await expect(boxes(supplier)).toBeVisible(LONG);
+    check('so does going straight to the shop');
+    const right = sixDigits(key);
+    await boxes(supplier).fill(right === '000000' ? '111111' : '000000');
+    await expect(supplier.locator('[data-code-says="wrong"]:visible').first()).toBeVisible(LONG);
+    check('a wrong code says so');
+    await boxes(supplier).fill(sixDigits(key));
+    await supplier.waitForURL(/\/vendor-dashboard/, LONG);
+    await expect(supplier.getByText(SHOP.name).first()).toBeAttached(LONG);
+    check('the right one opens the shop');
+  });
+  await walk.step(CODE, 'The supplier turns it off again', () => supplier, async (check) => {
+    await open(supplier, '/dashboard/profile?tab=security');
+    const row = supplier.locator('[data-two-step="on"]:visible').first();
+    await expect(row).toBeVisible(LONG);
+    await row.getByRole('button', { name: 'Remove' }).first().click();
+    await expect(supplier.locator('[data-two-step="off"]:visible').first()).toBeVisible(LONG);
+    check('it reads Off');
+  });
 
   await Promise.all([rest(couple), rest(supplier), rest(coordinator), rest(guest)]);
   finishWalk();

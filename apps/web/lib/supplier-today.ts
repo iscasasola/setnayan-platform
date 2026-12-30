@@ -35,6 +35,7 @@
  * `lint-port-no-lost-controls` can see it (the host learned this on its guided
  * flow's door).
  */
+import { manilaDayKey } from '@/lib/manila-clock';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import type { UpcomingEventRow, WhatsNewCard } from '@/lib/vendor-overview';
 import { feeDueStage, feePesos, sentRowCopy, type DueFeeBill, type FeeDisclosure } from '@/lib/booking-fee-disclosure';
@@ -855,7 +856,7 @@ export const PAYOUT_DOOR_WORDS = { title: 'Where couples pay you', body: 'Add GC
 export function creditDoorWords(creditPhp: number, tierExpiresAt: string | null): { title: string; body: string } {
   return {
     title: 'Credits expiring',
-    body: join([formatPhp(creditPhp), tierExpiresAt ? shortDay(tierExpiresAt.slice(0, 10)) : null]),
+    body: join([formatPhp(creditPhp), tierExpiresAt ? shortDay(manilaDayKey(tierExpiresAt)) : null]),
   };
 }
 

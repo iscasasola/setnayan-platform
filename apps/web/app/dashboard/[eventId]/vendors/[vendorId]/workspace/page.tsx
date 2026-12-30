@@ -43,6 +43,7 @@ import { readAgreedPriceStands } from '@/lib/agreed-price.server';
 import { AskForAChange } from './_components/ask-for-a-change';
 import { LIMITED_HELPER_CHECK_FAILED } from '@/lib/limited-helper-gate';
 import { mayAnswerQuotes } from '@/lib/quote-answer-right';
+import { contractFileHref } from '@/lib/contract-file';
 import { ContractsEmptyState } from '@/app/_components/contracts/contract-card';
 import { CopyButton } from '@/app/_components/copy-button';
 import { bookedCounterpartyPhone, shopIsBookedOnEvent } from '@/lib/shop-booking.server';
@@ -1059,6 +1060,16 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     sent_for_signature_at: string | null;
     fully_signed_at: string | null;
   }>;
+
+  // Each file's own signed link: the column holds a private ref, never an address a browser can open.
+  const contractHrefs = new Map(
+    await Promise.all(
+      contracts.map(
+        async (c) =>
+          [c.contract_id, await contractFileHref({ file_url: c.file_url, vendor_profile_id: ev.marketplace_vendor_id })] as const,
+      ),
+    ),
+  );
 
   // Booking↔contract derived indicator (2026-06-22). The couple's contract
   // fetch above already excludes drafts (RLS + .neq('status','draft')), so from
@@ -2465,7 +2476,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           ) : (
             <ul className="space-y-2">
               {contracts.map((c) => {
-                const fileHref = safeHttpUrl(c.file_url);
+                const fileHref = contractHrefs.get(c.contract_id) ?? null;
                 return (
                 <li
                   key={c.contract_id}

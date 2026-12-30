@@ -12,6 +12,8 @@ const CONNECT_ERRORS: Record<string, string> = {
   bad_channel_pool_id: 'That channel is not in the pool any more. Refresh and try again.',
   state_failed: 'Couldn’t start the connection just now. Try again.',
   state_expired: 'The sign-in took too long and expired. Press Connect again.',
+  signed_out: 'You were signed out on the way, so nothing was connected. Press Connect again.',
+  someone_else: 'Somebody else started this, so nothing was connected. Press Connect to start it yourself.',
   exchange_failed: 'YouTube did not finish the sign-in. Press Connect again.',
   no_refresh_token: 'YouTube did not grant lasting access. Press Connect again and allow access when asked.',
   channel_lookup_failed: 'Couldn’t read which YouTube channel signed in. Press Connect again.',

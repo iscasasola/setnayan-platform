@@ -24,15 +24,21 @@ export async function ClientDayAnswers({
   vendorProfileId,
   coupleName = null,
   eventDate = null,
+  mayMove = true,
+  decides = null,
 }: {
   eventId: string;
   vendorProfileId: string;
   /** `events.display_name` — the card names who is asking ("A couple" when the event has none). */
   coupleName?: string | null;
   eventDate?: string | null;
+  /** May this person answer for the client (`mayChangeClient`)? */
+  mayMove?: boolean;
+  /** Who releases a booking or lets an event be removed, when the reader may not. Null = the reader may. */
+  decides?: string | null;
 }) {
   const read = await readClientDayAnswers(createAdminClient(), vendorProfileId, eventId, { coupleName, eventDate });
-  return <ClientDayAnswersBody eventId={eventId} cards={read.cards} complete={read.complete} />;
+  return <ClientDayAnswersBody eventId={eventId} cards={read.cards} complete={read.complete} mayMove={mayMove} decides={decides} />;
 }
 
 /**
@@ -43,10 +49,14 @@ export function ClientDayAnswersBody({
   eventId,
   cards,
   complete,
+  mayMove = true,
+  decides = null,
 }: {
   eventId: string;
   cards: readonly ClientDayAnswerCard[];
   complete: boolean;
+  mayMove?: boolean;
+  decides?: string | null;
 }) {
   const read = { cards, complete };
   // An answer given here stays here (`dayAnswerBack` in clients/[eventId]/actions.ts) — never thrown back to Today.
@@ -63,8 +73,12 @@ export function ClientDayAnswersBody({
         {read.cards.map((card) => (
           // `data-today-row-item`: the row the Undo holder hides at the press (`undoable-answers.tsx`), then shows again on Undo.
           <div key={card.id} data-client-day-answer={card.kind} data-today-row-item="" className="py-2">
-            {card.kind === 'date_change' ? (
-              <DateChangeBody card={card} answerDateChange={vendorAnswerDateChange} returnTo={back} />
+            {decides && (card.kind !== 'date_change' || !mayMove) ? (
+              <p className="text-sm text-ink" data-day-answer-who="">
+                {card.kind === 'date_change' ? 'This client asks to move their date.' : 'An event your shop was paid for is being removed.'} {`Ask ${decides} to answer.`}
+              </p>
+            ) : card.kind === 'date_change' ? (
+              <DateChangeBody card={card} answerDateChange={vendorAnswerDateChange} returnTo={back} decides={decides} />
             ) : (
               <DeleteRequestBody card={card} agreeDeletion={vendorAgreeToDeletion} declineDeletion={vendorDeclineDeletion} returnTo={back} />
             )}

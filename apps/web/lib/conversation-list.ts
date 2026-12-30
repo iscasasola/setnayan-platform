@@ -663,7 +663,8 @@ export async function buildCoupleConversationRows({
       eventId,
       displayName,
       initials: initialsForSupplierName(displayName),
-      preview: previewFor(last, 'couple'),
+      // A no is the last word of this chat: said here, in place of the line before it.
+      preview: t.inquiry_status === 'declined' ? 'Declined your inquiry' : previewFor(last, 'couple'),
       timeLabel: formatTime(t.updated_at),
       updatedAt: t.updated_at,
       stage,

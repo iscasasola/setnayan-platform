@@ -1,4 +1,5 @@
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
+import { newDayHoldsWords } from '@/lib/new-day-holds';
 import type { ReactNode } from 'react';
 import { WhyRow } from './why-row';
 import {
@@ -824,16 +825,20 @@ export function DateChangeBody({
   card,
   answerDateChange,
   returnTo,
+  decides = null,
 }: {
   card: Extract<WhatsNewCard, { kind: 'date_change' }>;
   answerDateChange: (formData: FormData) => void | Promise<void>;
   /** The client card path when answered on Details — the answer lands back there (`dayAnswerBack`). Absent → Today. */
   returnTo?: string;
+  /** Who releases a booking, when the reader may not: they still say yes to the new date. Null = the reader may. */
+  decides?: string | null;
 }) {
   // The short words the Next card says ("Move to Sun 25 Oct") — one way to say the date on one screen.
   const to = dateChangeShort(card.proposedDate, card.proposedPrecision);
   const from = card.fromDate ? dateChangeShort(card.fromDate, card.fromPrecision) : 'their current date';
   const overdue = new Date(card.dueAt).getTime() <= Date.now();
+  const holds = newDayHoldsWords(card.newDayHolds, to);
   return (
     <>
       <p className="text-sm font-semibold text-ink">{card.coupleName} asks to move their date</p>
@@ -852,6 +857,11 @@ export function DateChangeBody({
           The new date clashes with your calendar. Tell them whether you can move with them.
         </InfoTip>
       </div>
+      {holds ? (
+        <p className="mt-2 text-sm font-semibold text-ink" data-new-day-holds="">
+          {holds}
+        </p>
+      ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-2" data-date-change-answer={card.eventVendorId}>
         <NotThroughForm action={answerDateChange}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
@@ -859,18 +869,24 @@ export function DateChangeBody({
           <input type="hidden" name="answer" value="moved" />
           <SupplierSubmit tone="brand" main icon={<CalendarClock {...ico} />} label={`Move to ${to}`} pendingLabel="Saving…" />
         </NotThroughForm>
+        {decides ? null : (
         <NotThroughForm action={answerDateChange}>
           <input type="hidden" name="vendor_id" value={card.eventVendorId} />
           {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
           <input type="hidden" name="answer" value="unlocked" />
           <SupplierSubmit tone="neutral" icon={<LogOut {...ico} />} label="Unlock my service" pendingLabel="Releasing…" />
         </NotThroughForm>
+        )}
       </div>
       <div className="mt-2 text-[13px] text-ink/70">
+        {decides ? (
+          `Can’t do the new date? Ask ${decides} to answer.`
+        ) : (
         <InfoTip label="What unlocking does" align="start">
           Unlocking releases this booking. Any payment is settled by the cancellation terms on the booking — Setnayan
           never decides a refund.
         </InfoTip>
+        )}
       </div>
     </>
   );

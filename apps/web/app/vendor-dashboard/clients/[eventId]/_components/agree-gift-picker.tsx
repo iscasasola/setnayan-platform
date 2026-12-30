@@ -27,7 +27,7 @@ import { pesoFromCentavos } from '@/lib/accepted-quote-terms';
 import { formatCount } from '@/lib/format-number';
 import {
   AGREE_GIFT_NEEDED,
-  MANAGER_ADDS_THE_GIFT,
+  askToAddTheGift,
   agreeGiftItems,
   agreeGiftOptions,
   agreeGiftStart,
@@ -119,7 +119,7 @@ export function AgreeGiftPicker({ basis, regift = false, afterEvent = false }: {
                   </Link>
                 </>
               ) : basis.managerBuys ? (
-                ` ${MANAGER_ADDS_THE_GIFT}`
+                ` ${askToAddTheGift(basis.buyers)}`
               ) : null}
             </p>
           ) : null}

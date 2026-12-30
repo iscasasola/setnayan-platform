@@ -42,7 +42,14 @@ export const TWO_STEP_WORDS = {
   messageUs: 'Message Setnayan',
   // Set-up asked by a page (requireStrongSession, PR 2 / PR 3).
   setupTitle: 'Turn on two-step sign-in',
-  setupLead: 'This page asks for a code from an authenticator app. Set it up once; Setnayan then asks for it when you sign in.',
+  setupLead: 'This page asks for a 6-digit code on top of your usual sign-in. Set it up once; Setnayan then asks for it when you sign in.',
+  whichApp: 'You need a free app that shows a 6-digit code. On an iPhone, the Passwords app you already have does it.',
+  onlyPhone: "Only one phone? If you lose it, message us from your account email. We check it's you, then reset it. A second device added as your backup lets you in at once.",
+  notNow: 'Not now',
+  // Before a form that saves money settings: said first, so nothing typed is lost.
+  payTitle: 'This needs a code first',
+  payLead: 'Clients send money to what you add here, so signing in alone can’t change it.',
+  payBack: 'You come straight back here after.',
   setupButton: 'Set it up',
   // Profile › Sign-in & security (P1 / P1b).
   rowTitle: 'Two-step sign-in',
@@ -56,7 +63,7 @@ export const TWO_STEP_WORDS = {
   factorsCouldntRead: "Couldn't read your two-step sign-in. Try again.",
   // Enrol (P2 / P2k).
   enrolTitle: 'Add Setnayan to your authenticator',
-  enrolLead: "Google Authenticator, 1Password or the iPhone's Passwords app.",
+  enrolLead: 'In the free app that shows your codes: Google Authenticator, 1Password, or on an iPhone the Passwords app you already have.',
   openApp: 'Open authenticator app',
   typeKey: 'Or type this key',
   copy: 'Copy',

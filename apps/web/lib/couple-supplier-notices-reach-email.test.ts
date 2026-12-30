@@ -114,6 +114,7 @@ const SCOPE_FILES = [
   'lib/schedule-request-notify.server.ts',
   // The one accept path's "accepted / declined your timeline suggestion" moved here from schedule/actions.ts (Step 4b).
   'lib/schedule-suggestion-decide.server.ts',
+  'lib/shop-change-order.server.ts',
   // 🤝 E1 (2026-11-02): a paid coordinator booking tells the coordinator their invite is waiting — in the app only.
   'lib/coordinator-grant.ts',
   // 🗓 D2 (2026-11-02): a host's or the coordinator's ask of a booked supplier — `schedule_ask`, in the app only.
@@ -259,8 +260,9 @@ function emitSites(): EmitSite[] {
     const file = relative(WEB, abs).split(sep).join('/');
     const src = stripComments(readFileSync(abs, 'utf8'));
     // `deps.emit({` is the same emitter, handed in so a db test can count the
-    // notices a money function sends (lib/booking-payment-plan.server.ts).
-    const calls = [...src.matchAll(/\b(?:emitNotification|deps\.emit)\(\{/g)].map((m) => m.index!);
+    // notices a money function sends (lib/booking-payment-plan.server.ts). `emitShopNotice({` is the emitter for a notice
+    // that goes to the shop's owner and to whoever holds the client (lib/shop-notice.server.ts).
+    const calls = [...src.matchAll(/\b(?:emitNotification|emitShopNotice|deps\.emit)\(\{/g)].map((m) => m.index!);
     for (const at of calls) {
       const open = src.indexOf('{', at);
       const block = src.slice(open + 1, matchBrace(src, open) - 1);
@@ -567,7 +569,7 @@ test('5 · the emitter builds the mail from the notice\'s own link and event, an
   // The gate is the TYPE (and, since 2026-11-15, the AUDIENCE: a notice for the admins stays in the app — never a
   // couple's or a supplier's). With the configuration check in front of it, an unconfigured mailer skipped the block
   // and wrote nothing anywhere.
-  const GATE = 'if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args)) {';
+  const GATE = 'if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args) && args.inAppOnly !== true) {';
   assert.ok(fn.includes(`\n  ${GATE}`), 'the email block is not gated on the allowlist (and the admin audience) alone');
   const gated = fn.slice(fn.indexOf(GATE), fn.indexOf('isAnyPushConfigured()'));
   assert.equal(gated.split('await sendNoticeEmail(').length - 1, 1, 'the gate must hand the notice to the one email sender, once');
@@ -664,12 +666,14 @@ test('8 · the four change-order notices left the in-app-only register, and the 
   const doors: Array<[string, string, string]> = [
     [COUPLE, 'raiseChangeOrder', 'change_order_proposed'],
     [COUPLE, 'respondChangeOrder', 'change_order_answered'],
-    [SUPPLIER, 'vendorRaiseChangeOrder', 'change_order_proposed'],
+    // The shop's one way in: "Propose a change" and a change in the guest count both raise it.
+    ['lib/shop-change-order.server.ts', 'raiseShopChangeOrder', 'change_order_proposed'],
     [SUPPLIER, 'vendorRespondChangeOrder', 'change_order_answered'],
   ];
   for (const [file, fn, type] of doors) {
     const body = functionBody(file, fn);
-    assert.equal(body.split(`type: '${type}'`).length - 1, 1, `${fn} must emit ${type} exactly once`);
+    const at = fn === 'raiseShopChangeOrder' ? `type: c.guestCount === undefined ? '${type}' : 'pax_surcharge_changed'` : `type: '${type}'`;
+    assert.equal(body.split(at).length - 1, 1, `${fn} must emit ${type} exactly once`);
     assert.ok(!body.includes("type: 'schedule_suggestion'"), `${fn} still sends a money change on the in-app-only schedule register`);
     // The figure comes off the row — read back after a raise, selected on an answer.
     assert.match(
@@ -703,7 +707,7 @@ test('9 · the "released" notice says the approved 2026-09-22 sentence, read fro
   const fn = functionBody('app/dashboard/[eventId]/vendors/actions.ts', 'finalizeVendor');
   const at = fn.indexOf("type: 'inquiry_displaced'");
   assert.ok(at > -1, 'the released notice is gone from finalizeVendor');
-  const call = fn.slice(fn.lastIndexOf('emitNotification({', at), fn.indexOf('});', at));
+  const call = fn.slice(fn.lastIndexOf('emitShopNotice({', at), fn.indexOf('});', at));
   // Its body is the module's sentence — a variable, never a second copy of the words.
   assert.match(call, /body: released,/, 'the released notice types its own words');
   assert.match(

@@ -24,11 +24,12 @@
  * security boundary.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Landmark, QrCode, Link2, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 import { PaidMark } from '@/app/_components/paid-mark';
 import { routes } from '@/lib/routes';
+import { PaySecondStep, type SecondStep } from './pay-second-step';
 import {
   PAYMENT_PROVIDERS,
   accountNumberProblem,
@@ -38,6 +39,7 @@ import {
 import { FileUpload } from '@/app/_components/file-upload';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { addPaymentMethod } from '../actions';
+import { withoutOnce } from '@/app/_components/nav/tab-memory';
 import { StayForm } from '@/app/_components/stay-form';
 import { ActionButton } from '@/components/action-button';
 import { PickMenu } from '@/app/dashboard/[eventId]/website/editor/_components/pick-menu';
@@ -48,6 +50,10 @@ type Props = {
   linkAsks: boolean;
   /** Mounted in Customers ⚙ — the save comes back there, sheet open (`return_to=customers`). */
   returnTo?: { to: 'customers'; seg: string } | null;
+  /** This sign-in still owes its code: said here, before the form, with the door that comes back to it. */
+  secondStep?: SecondStep | null;
+  /** Back from the code (`?addpay=1`): the form is open again. */
+  startOpen?: boolean;
 };
 
 const TYPE_TILES: ReadonlyArray<{
@@ -61,19 +67,29 @@ const TYPE_TILES: ReadonlyArray<{
   { key: 'link', label: 'Payment link', hint: 'Maya, PayPal, Stripe…', icon: Link2 },
 ];
 
-export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null }: Props) {
-  const [open, setOpen] = useState(false);
+export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null, secondStep = null, startOpen = false }: Props) {
+  const [open, setOpen] = useState(startOpen);
   const [type, setType] = useState<PaymentMethodType>('bank');
   const [linkDraft, setLinkDraft] = useState('');
   const [provider, setProvider] = useState<string>('BDO');
   const [accountNumber, setAccountNumber] = useState('');
   const numberProblem = accountNumberProblem(accountNumber);
 
+  // The mark that opened the form is spent: a reload, or a later press on Shop, must not open it again.
+  useEffect(() => {
+    if (!startOpen) return;
+    const { pathname, search, hash } = window.location;
+    // State `null`, so the router follows the address too (toast-from-params.tsx).
+    window.history.replaceState(null, '', withoutOnce(pathname + search) + hash);
+  }, [startOpen]);
+
   if (!open) {
     return (
       <ActionButton tone="brand" icon={Plus} label="Add a payment option" onClick={() => setOpen(true)} />
     );
   }
+
+  if (secondStep) return <PaySecondStep {...secondStep} onNotNow={() => setOpen(false)} />;
 
   // Live link classification — only meaningful for Pro vendors on the link tile.
   const cls = type === 'link' && linkDraft.trim().length > 0 ? classifyPaymentLink(linkDraft) : null;
@@ -164,7 +180,7 @@ export function AddPaymentMethod({ vendorProfileId, linkAsks, returnTo = null }:
               className="input-field tabular-nums"
             />
             {numberProblem ? (
-              <span id="account_number_problem" role="alert" className="block text-sn-md text-terracotta-700">
+              <span id="account_number_problem" role="alert" className="block text-sn-md text-danger-700">
                 {numberProblem}
               </span>
             ) : null}

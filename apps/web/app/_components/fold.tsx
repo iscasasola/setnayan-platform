@@ -14,6 +14,10 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 /** How many OPEN folds this one sits inside — its head pins that many slim lines further down (flush under theirs). */
 const FoldDepth = createContext(0);
+/** Is every fold this sits in open? What is inside a shut fold stays mounted, so a thing that counts as "open" once it is
+ *  drawn (`useOneOpenTakeover`) asks this first — in a shut row nobody sees it. True outside any fold. */
+const FoldsOpen = createContext(true);
+export const useFoldsOpen = () => useContext(FoldsOpen);
 /** Whether the fold this one sits in is clipping its body right now (moving, or shut) — a head cannot pin through a
  *  clip, so a nested head re-checks the moment its parent stops clipping (a `popovers` fold, once settled). */
 const FoldClips = createContext(false);
@@ -294,6 +298,7 @@ export function Fold({
     });
   }, [open]);
   const depth = useContext(FoldDepth);
+  const around = useContext(FoldsOpen);
   const { pinRef, box } = useSlimPin(open, depth);
   // 🔭 A USER'S open glides the head to the pin line when the body runs past the bottom (owner 2026-11-04, app-wide —
   // `reveal-on-open.ts`). Only the head's own press counts: never `defaultOpen`, a controlled open or the `#anchor`.
@@ -425,9 +430,11 @@ export function Fold({
         {/* min-w-0: once a `popovers` fold stops clipping, its widest row must not widen the fold past the screen. */}
         <div className={`-mx-1 min-h-0 min-w-0 ${popovers && open && settled ? 'overflow-visible' : 'overflow-hidden'} px-1 transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} data-fold-inner="">
           <FoldClips.Provider value={!(popovers && open && settled)}>
+          <FoldsOpen.Provider value={around && open}>
           <FoldDepth.Provider value={open ? depth + 1 : depth}>
             <OneOpenScope id={scope}>{children}</OneOpenScope>
           </FoldDepth.Provider>
+          </FoldsOpen.Provider>
           </FoldClips.Provider>
         </div>
       </div>

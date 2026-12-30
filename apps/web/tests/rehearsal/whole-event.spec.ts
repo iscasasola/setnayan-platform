@@ -14,7 +14,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { WHOLE_EVENT } from './fixture';
+import { FIXTURE, WHOLE_EVENT } from './fixture';
 import { assertLocalUrl } from './local-only';
 import { runDayJump, type DayJumpStage } from './day-jump';
 import { BASE, SCREENS, Walk, finishWalk, nameWalk, phone, records, rest } from './walk';
@@ -88,10 +88,10 @@ test('one whole event, both sides', async ({ browser }) => {
     const r = runDayJump(DB, E.eventId, stage);
     return `the event now stands on "${stage.replace(/_/g, ' ')}" (${r.from} → ${r.to})`;
   };
-  const signIn = async (page: Page, email: string, next: string) => {
+  const signIn = async (page: Page, email: string, next: string, password = PASSWORD) => {
     await open(page, `/login?next=${encodeURIComponent(next)}`);
     await page.locator('#hr-si-email:visible').first().fill(email);
-    await page.locator('#hr-si-password:visible').first().fill(PASSWORD);
+    await page.locator('#hr-si-password:visible').first().fill(password);
     await button(page, 'Continue').click();
     await page.waitForURL((u) => !u.pathname.startsWith('/login'), LONG);
   };
@@ -125,22 +125,47 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── B · ASK ─────────────────────────────────────────────────────────────
   const ASK = 'B · Ask';
-  await walk.step(ASK, 'The couple asks the photographer', () => couple, async (check) => {
-    await open(couple, `/v/${SHOP.slug}`);
+  /** From the shop's own page to the chat it opens; answers with the chat's id. */
+  const askShop = async (slug: string, service: string) => {
+    await open(couple, `/v/${slug}`);
     await couple.locator('a[data-shop-main-inquire]:visible').first().click();
-    const card = couple.locator(`[data-inquire-step="services"] [data-inquire-service="${SHOP.cardId}"] [role="switch"]:visible`).first();
+    const card = couple.locator(`[data-inquire-step="services"] ${service} [role="switch"]:visible`).first();
     await expect(card).toBeVisible(LONG);
     const next = couple.locator('[data-testid="inquire-next"]:visible').first();
     if (await next.isDisabled()) await card.click();
     await next.click();
     await couple.locator('[data-testid="inquire-send"]:visible').first().click();
     await expect(couple.locator('[data-inquire-sent]:visible').first()).toBeVisible(LONG);
-    check('the shop page says it was sent');
     await couple.locator('[data-testid="inquire-open-chat"]:visible').first().click();
     await couple.waitForURL((u) => u.pathname.startsWith(`${event}/messages/`), LONG);
-    thread = new URL(couple.url()).pathname.split('/').pop() ?? '';
+    return new URL(couple.url()).pathname.split('/').pop() ?? '';
+  };
+  await walk.step(ASK, 'The couple asks the photographer', () => couple, async (check) => {
+    thread = await askShop(SHOP.slug, `[data-inquire-service="${SHOP.cardId}"]`);
+    check('the shop page says it was sent');
     check('the chat with the photographer opens');
   }, [SIGN]);
+  await walk.step(ASK, 'On a computer, before answering, the supplier opens every part of "About this chat"', () => supplier, async (check) => {
+    const small = supplier.viewportSize();
+    await supplier.setViewportSize({ width: 1280, height: 900 });
+    try {
+      for (const part of ['Quote & payments', 'Files & contracts', 'Schedule', 'Full customer profile']) {
+        await open(supplier, '/vendor-dashboard/messages');
+        // On a computer the inbox opens the newest chat beside the list by itself.
+        await supplier.waitForURL((u) => u.pathname.endsWith(`/messages/${thread}`), LONG);
+        await awake(supplier);
+        await button(supplier, 'About this chat').click();
+        await supplier.getByRole('menuitem', { name: part, exact: true }).filter({ visible: true }).first().click();
+        // An unanswered ask sends some of these straight back to the chat; either way it is never the error screen.
+        await supplier.waitForTimeout(5_000);
+        await expect(supplier.getByText('Couldn’t open your shop console'), part).toHaveCount(0);
+        await expect(supplier.getByText(/Elena|Marco/).filter({ visible: true }).first(), part).toBeVisible(LONG);
+        check(`${part} → ${new URL(supplier.url()).pathname.startsWith(client) ? 'the client page' : 'the chat'}`);
+      }
+    } finally {
+      if (small) await supplier.setViewportSize(small);
+    }
+  });
   await walk.step(ASK, 'The supplier sees the ask and accepts it', () => supplier, async (check) => {
     await open(supplier, `/vendor-dashboard/messages/${thread}`);
     const ask = supplier.locator('[data-chat-inquiry-card]:visible').first();
@@ -150,6 +175,35 @@ test('one whole event, both sides', async ({ browser }) => {
     await supplier.locator('[data-inquiry-answers]:visible').first().getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(supplier.locator('[data-chat-inquiry-card]:visible')).toHaveCount(0, LONG);
     check('accepted: the ask is answered');
+  });
+
+  // ── B2 · ANOTHER SHOP SAYS NO ───────────────────────────────────────────
+  const NO = 'B2 · Another shop says no';
+  let refused = '';
+  await walk.step(NO, 'The couple asks a second shop', () => couple, async (check) => {
+    refused = await askShop(FIXTURE.supplier.shopSlug, '[data-inquire-service]');
+    check('the second chat opens');
+  }, [SIGN]);
+  await walk.step(NO, 'That shop declines', () => team, async (check) => {
+    try {
+      await signIn(team, FIXTURE.supplier.email, '/vendor-dashboard', process.env.REHEARSAL_SUPPLIER_PASSWORD ?? '');
+      await open(team, `/vendor-dashboard/messages/${refused}`);
+      await team.locator('[data-inquiry-answers]:visible').first().getByRole('button', { name: 'Decline', exact: true }).click();
+      await expect(team.getByText(/You declined this inquiry/).filter({ visible: true }).first()).toBeVisible(LONG);
+      check('the shop reads that it declined');
+    } finally {
+      await team.context().clearCookies(); // this phone is Setnayan's team later on
+    }
+  });
+  await walk.step(NO, 'The couple is told, and is shown other shops', () => couple, async (check) => {
+    await open(couple, `${event}/messages/${refused}`);
+    await expect(couple.getByText(/declined this inquiry/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the chat says the shop declined');
+    await expect(couple.getByRole('link', { name: /similar suppliers/i }).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('and offers similar suppliers');
+    await open(couple, `${event}/messages/${thread}`);
+    await expect(couple.getByText(/declined this inquiry/)).toHaveCount(0);
+    check('the photographer’s chat says nothing of it');
   });
 
   // ── C · QUOTE AND BOOK ──────────────────────────────────────────────────
@@ -177,9 +231,10 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(button(couple, `Ask ${SHOP.name} to confirm your booking`)).toBeVisible(LONG);
     check('accepted: the next step is to ask for the booking');
   });
-  await walk.step(BOOK, 'The couple asks for the booking', () => couple, async (check) => {
+  const askToBook = async () => {
     await button(couple, `Ask ${SHOP.name} to confirm your booking`).click();
-    const sent = couple.getByText(/Booking requested/).filter({ visible: true }).first();
+    // The quote's own page and the chat's card say it in their own words.
+    const sent = couple.getByText(/Booking requested|you asked them to confirm your booking/).filter({ visible: true }).first();
     // A confirm may come first (what the booking closes, the date it sets): say yes to each, a person would.
     // The quote itself is a sheet too, and stays up behind them.
     for (let i = 0; i < 4 && !(await sent.isVisible().catch(() => false)); i++) {
@@ -193,7 +248,28 @@ test('one whole event, both sides', async ({ browser }) => {
       await couple.waitForTimeout(1_500);
     }
     await expect(sent).toBeVisible(LONG);
+  };
+  await walk.step(BOOK, 'The couple asks for the booking', () => couple, async (check) => {
+    await askToBook();
     check('the page says it is waiting for the photographer');
+  });
+  await walk.step(BOOK, 'The supplier turns it down, and says why', () => supplier, async (check) => {
+    await open(supplier, client);
+    await button(supplier, 'Turn down').click();
+    await supplier.locator('[data-decline-why]:visible').first().click();
+    await supplier.getByRole('option', { name: 'Fully booked' }).filter({ visible: true }).first().click();
+    await button(supplier, 'Turn it down').click();
+    await supplier.waitForURL((u) => u.searchParams.has('lock_decline'), LONG);
+    expect(new URL(supplier.url()).searchParams.get('lock_decline'), 'the answer to the supplier’s no').toMatch(/^(ok|declined)$/);
+    check('turned down');
+  });
+  await walk.step(BOOK, 'The couple reads why, and asks once more', () => couple, async (check) => {
+    await open(couple, `${event}/messages/${thread}`);
+    await expect(couple.getByText(/Not available · Fully booked/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(couple.getByText(/^Booked/).filter({ visible: true })).toHaveCount(0);
+    check('the chat gives the reason, and nothing reads Booked');
+    await askToBook();
+    check('they can ask the same shop again');
   });
   await walk.step(BOOK, 'The supplier agrees', () => supplier, async (check) => {
     await open(supplier, client);
@@ -385,6 +461,8 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── G2 · THE GUEST LIST, A SEAT, A CONTRACT ─────────────────────────────
   const LIST = 'G2 · Guest list and seats';
+  const tableOf = (id: string) =>
+    lookUp(`SELECT coalesce((SELECT t.table_label FROM public.event_seat_assignments a JOIN public.event_tables t USING (table_id) WHERE a.event_id = '${E.eventId}' AND a.guest_id = '${id}'), 'no chair')`);
   const late = { first: 'Marisol', last: `Walk${run}` };
   let added = '';
   await walk.step(LIST, 'The couple adds one more guest', () => couple, async (check) => {
@@ -417,6 +495,85 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(couple.locator('[data-seat-bar]:visible').first()).toContainText('Table 1', LONG);
     check('a tap on it opens the seat plan at Table 1');
   }, [LIST]);
+  await walk.step(LIST, 'The couple moves them to another table from their card', () => couple, async (check) => {
+    await open(couple, `${event}/guests?q=${encodeURIComponent(late.last)}`);
+    const row = couple.locator(`[data-guest-row][data-guest-id="${added}"]:visible`).first();
+    await row.getByRole('button', { name: /^Open / }).or(row.getByRole('link', { name: /^Open / })).first().click();
+    // The card keeps the seat folded in its own row; it must stay open once opened. Every change to it is written down.
+    await couple.evaluate(() => {
+      const t0 = performance.now();
+      const log: string[] = [];
+      (window as unknown as { __seat: string[] }).__seat = log;
+      let last: Element | null = null;
+      let was = '';
+      const look = () => {
+        const head = [...document.querySelectorAll('.sn-inspector-sheet [data-fold-head]')].find((h) => /^Seat/.test(h.textContent ?? '')) ?? null;
+        const now = head ? String(head.getAttribute('aria-expanded')) : 'none';
+        if (head !== last || now !== was) log.push(`${Math.round(performance.now() - t0)}ms ${head === last ? 'same' : 'NEW'} row, open=${now}`);
+        last = head;
+        was = now;
+      };
+      look();
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded'] });
+      document.addEventListener('click', (e) => log.push(`${Math.round(performance.now() - t0)}ms press on ${(e.target as Element).textContent?.slice(0, 20)}`), true);
+    });
+    const seat = couple.locator('.sn-inspector-sheet:visible [data-fold-head]').filter({ hasText: /^Seat/ }).first();
+    await seat.click();
+    await couple.waitForTimeout(4_000);
+    const history = await couple.evaluate(() => (window as unknown as { __seat: string[] }).__seat.join(' · '));
+    await expect(seat, history).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+    check(`the Seat row stays open (${history})`);
+    await couple.getByRole('button', { name: /^Table: / }).filter({ visible: true }).first().click();
+    await couple.getByRole('option', { name: /Table 2/ }).filter({ visible: true }).first().click();
+    await expect.poll(() => tableOf(added), LONG).toBe('Table 2');
+    check('saved: they sit at Table 2');
+    await couple.waitForTimeout(3_000);
+    await expect(seat, 'a save does not shut the row').toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 });
+    await expect(seat).toContainText('Table 2', LONG);
+    check('the row is still open, and says Table 2');
+    await open(coordinator, `${event}/guests?q=${encodeURIComponent(late.last)}`);
+    await expect(coordinator.locator(`[data-guest-row][data-guest-id="${added}"]:visible [data-row-table-tag]`).first()).toHaveText('Table 2', LONG);
+    check('the coordinator’s list says Table 2');
+  }, [LIST]);
+
+  // ── G2b · A YES BECOMES A NO, AND A YES AGAIN ────────────────────────────
+  const CHANGE = 'G2b · The guest changes their mind';
+  const answer = async (words: string) => {
+    await open(guest, `/${E.slug}/invite/reply`);
+    await guest.locator('label[data-rsvp-answer]:visible', { hasText: words }).first().click();
+    const terms = guest.locator('#rsvp_terms:visible').first();
+    if ((await terms.count()) && !(await terms.isChecked())) await terms.check();
+    await button(guest, /^(Send|Change|Update|Save) (my )?reply$/).click();
+    await guest.waitForURL((u) => u.searchParams.get('rsvp') === 'ok', LONG);
+  };
+  const reads = async (page: Page, reply: 'attending' | 'declined') => {
+    await open(page, `${event}/guests?q=${encodeURIComponent(E.guest.lastName)}`);
+    await expect(page.locator(`[data-guest-row][data-guest-id="${E.guest.id}"]:visible [data-reply="${reply}"]`).first()).toBeAttached(LONG);
+  };
+  let coming = Number.NaN;
+  await walk.step(CHANGE, 'The guest can no longer come', () => guest, async (check) => {
+    coming = await headcount();
+    expect(tableOf(E.guest.id), 'they had a chair').toBe('Table 1');
+    await answer('Regretfully declines');
+    check('their no is sent');
+    await expect.poll(() => tableOf(E.guest.id), LONG).toBe('no chair');
+    check('their chair is free');
+  }, [REPLY]);
+  await walk.step(CHANGE, 'The couple and the supplier see the no', () => couple, async (check) => {
+    await reads(couple, 'declined');
+    check('not coming, on the couple’s list');
+    expect(await headcount()).toBe(coming - 1);
+    check(`the supplier’s count went ${coming} → ${coming - 1}`);
+  }, [CHANGE, BOOK]);
+  await walk.step(CHANGE, 'They can come after all, and get their chair back', () => guest, async (check) => {
+    await answer('Joyfully accepts');
+    check('their yes is sent');
+    await expect.poll(() => tableOf(E.guest.id), LONG).toBe('Table 1');
+    check('the same table is theirs again');
+    await reads(couple, 'attending');
+    expect(await headcount()).toBe(coming);
+    check(`the couple reads Coming, and the supplier’s count is ${coming} again`);
+  }, [CHANGE]);
   const PAPER = 'G3 · Contract';
   const paper = `Whole event contract ${run}`;
   let contract = '';
@@ -449,6 +606,19 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(couple.getByText(/cancelled by the supplier|not found/i).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the couple is told it was cancelled');
   }, [PAPER]);
+
+  await walk.step('G2 · The guest list', 'A guest’s card holds the list behind it still, and closes', () => couple, async (check) => {
+    await open(couple, `${event}/guests`);
+    await couple.locator(`[data-guest-row][data-guest-id="${E.guest.id}"]:visible`).getByRole('button', { name: /^Open / }).or(couple.locator(`[data-guest-row][data-guest-id="${E.guest.id}"]:visible`).getByRole('link', { name: /^Open / })).first().click();
+    const card = couple.locator('.sn-inspector-sheet:visible').first();
+    await expect(card).toBeVisible(LONG);
+    await expect(couple.locator('html[data-overlay-locked]'), 'the list behind is held still').toHaveCount(1, LONG);
+    check('the list behind is held still');
+    await couple.keyboard.press('Escape');
+    await expect(couple.locator('.sn-inspector-sheet:visible')).toHaveCount(0, LONG);
+    await expect(couple.locator('html[data-overlay-locked]'), 'and let go').toHaveCount(0, LONG);
+    check('closed, and the list moves again');
+  });
 
   // ── G4 · THE DAY'S PLAN, FROM BOTH SIDES ────────────────────────────────
   const DAYPLAN = 'G4 · The day’s plan';

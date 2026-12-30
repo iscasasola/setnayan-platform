@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { useModalA11y } from '@/lib/use-modal-a11y';
+import { usePortalHost } from '@/lib/use-portal-host';
 import { useBackCloses } from '@/lib/use-back-closes';
 import { MOTION_TABLE, MOVE_MS } from '@/lib/motion-table';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -174,6 +175,7 @@ export function InspectorLayout({
   className,
   mobileSheet = false,
   inspectorId,
+  inspectorSpeaks = false,
 }: {
   paramKey?: string;
   /**
@@ -183,6 +185,9 @@ export function InspectorLayout({
    * changes: every open and close is a navigation, as before.
    */
   inspectorId?: string | null;
+  /** With `inspectorId`: the server's body carries something to say that a body read here cannot (a save that failed, "a new
+   *  QR and link") — it replaces the held one. Otherwise the held body stays, and only its facts are read again. */
+  inspectorSpeaks?: boolean;
   /**
    * OPT-IN (2026-09-22, for the guest card). Below xl this layout normally
    * hides the rail and its triggers navigate to a standalone route. With
@@ -209,6 +214,8 @@ export function InspectorLayout({
 }) {
   const { selectedId, push, shallow } = useInspector(paramKey);
   const isXl = useIsInspectorViewport();
+  const [measured, setMeasured] = useState(false);
+  useEffect(() => setMeasured(true), []);
   const inPlace = inspectorId !== undefined;
 
   // 🪪 A body this layout read itself (`InspectorHeld`) — for one id; `card` null while it is being read.
@@ -224,9 +231,35 @@ export function InspectorLayout({
       () => settle(null, 'This couldn’t open just now — try again.'),
     );
   }, []);
-  // The page rendered a body for the id we hold → it is newer than ours (a save's revalidation): it takes over.
+  /* The page rendered a body for the id we hold → our facts are older than its. Every save does this, and so does the bell
+     when a notification arrives. The body on screen is NOT swapped for the page's: the two are different trees, so the swap
+     drew a new card with every row shut again, 0.2 s after one was opened, taking unsaved words with it (the whole-event
+     walk, 30 Dec 2026). Its facts are read again instead, into the same card. The page's own body takes over when it has
+     something to say (`inspectorSpeaks`), when ours has not arrived yet, or when the re-read fails.
+     🔒 app/_components/inspector/an-open-card-stays-open.test.ts */
+  const heldRef = useRef(held);
+  heldRef.current = held;
+  const speaks = useRef(inspectorSpeaks);
+  speaks.current = inspectorSpeaks;
+  const rereading = useRef<number | null>(null);
   useEffect(() => {
-    setHeld((cur) => (cur && hasSelection && inspectorId === cur.id ? null : cur));
+    const cur = heldRef.current;
+    if (!cur || !hasSelection || inspectorId !== cur.id) return;
+    if (speaks.current || cur.card === null) {
+      setHeld(null);
+      return;
+    }
+    if (rereading.current === cur.seq) return; // one re-read at a time: it already asks for the newest facts
+    const mine = cur.seq;
+    rereading.current = mine;
+    const land = (card: ReactNode | null) => {
+      if (rereading.current === mine) rereading.current = null;
+      setHeld((now) => (now && now.seq === mine ? (card === null ? null : { ...now, card, reason: null }) : now));
+    };
+    cur.load().then(
+      (got) => land(got.ok ? got.card : null),
+      () => land(null),
+    );
   }, [inspector, inspectorId, hasSelection]);
 
   // The server's body counts only while it is for the id the address names (in place), else as before.
@@ -347,7 +380,10 @@ export function InspectorLayout({
           {/* Persistent rail so the width transition can play on both open AND
               close (the body inside comes/goes with the server render). */}
           <div className="sn-inspector-rail" aria-hidden={open ? undefined : true}>
-            {isXl ? shown : serverBody}
+            {/* Below xl the sheet draws the card. A second, unseen copy here ran everything the card runs: its seat map
+                arriving counted as an opening and shut the row just opened in the sheet (the walk, 30 Dec 2026). Until
+                the width is known it is drawn, so a computer's first paint has its card. */}
+            {isXl ? shown : mobileSheet && measured ? null : serverBody}
           </div>
         </div>
         {sheetOpen ? (
@@ -411,11 +447,10 @@ function InspectorSheet({
   layer?: string;
   children: ReactNode;
 }) {
-  const [portal, setPortal] = useState<HTMLElement | null>(null);
+  // <body> on the first draw of a tap, and the hook below opens once there is one (null while a page hydrates). With a
+  // plain `open: true` it looked once, found no sheet, and never held the page behind it still (30 Dec 2026).
+  const portal = usePortalHost();
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    setPortal(document.body);
-  }, []);
 
   /* The shared hook, not a hand-rolled copy: focus-in on open, Tab trap, Esc to
    * close, body-scroll lock, and focus RESTORED to the trigger on close.
@@ -424,7 +459,7 @@ function InspectorSheet({
    * leaving focus loose strands a screen-reader user behind the sheet with no
    * way back — which is what `lib/modal-a11y-adoption.test.ts` exists to catch,
    * and did catch, on the first draft of this component. */
-  useModalA11y({ open: true, onClose, containerRef: ref, back: false });
+  useModalA11y({ open: portal !== null, onClose, containerRef: ref, back: false });
 
   if (!portal) return null;
   const sheet = (

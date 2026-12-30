@@ -1,5 +1,6 @@
 import 'server-only';
 import { knownEventDate } from '@/lib/event-date-words';
+import { withFirstPaymentAnswer } from '@/lib/first-payment-answer';
 import { CLIENT_REFUND_SELECT } from '@/lib/client-refunds';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -118,7 +119,7 @@ export async function fetchSupplierBillingMeasured(
       .limit(SUPPLIER_BILLING_ROW_LIMIT),
     admin
       .from('event_vendors')
-      .select('vendor_id, event_id, events!event_vendors_event_id_fkey(display_name, event_date, event_date_precision)')
+      .select('vendor_id, event_id, deposit_declined_at, events!event_vendors_event_id_fkey(display_name, event_date, event_date_precision)')
       .eq('marketplace_vendor_id', vendorProfileId)
       .eq('voided_by_fraud', false),
     admin
@@ -191,7 +192,8 @@ export async function fetchSupplierBillingMeasured(
   } else {
     payments = {
       measured: true,
-      rows: (paymentsRes.data as PaymentRow[])
+      // A first payment answered "Not received" carries that answer on its booking.
+      rows: withFirstPaymentAnswer(paymentsRes.data as PaymentRow[], (bookingsRes.data ?? []) as Array<{ vendor_id: string; deposit_declined_at?: string | null }>)
         .filter((p) => shopBookingIds.has(p.vendor_id))
         .map((p): PaymentReceivedRow => {
           const ev = nameOf.get(p.event_id);

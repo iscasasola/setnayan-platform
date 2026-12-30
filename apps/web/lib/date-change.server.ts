@@ -4,6 +4,7 @@ import { eventDateFloorExempt } from '@/lib/event-date-floor.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emitAdminNotice, emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { datePickClash } from '@/lib/date-clash.server';
 import { eventDatePrecisionOf, type EventDatePrecision } from '@/lib/events';
 import { notifyWaitlistIfBookingReleased } from '@/lib/vendor-waitlist';
@@ -22,6 +23,7 @@ import {
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import type { SeatNotHeld } from '@/lib/picked-day-seats.server';
 import { routes } from '@/lib/routes';
+import { customerCardHref } from '@/lib/upcoming-schedule-door';
 
 /**
  * date-change.server.ts — THE CLASHING-DATE FLOW, SERVER HALF (owner 2026-10-01;
@@ -228,8 +230,10 @@ export async function askDateChange({
     for (const vp of vps) {
       const userId = users.get(vp);
       if (!userId) continue;
-      await emitNotification({
+      await emitShopNotice({
+        vendorProfileId: vp,
         userId,
+        holderUrl: customerCardHref(eventId, 'details'),
         type: 'date_change_requested',
         title: `${who} asks to move their date`,
         body: `From ${from} to ${dateChangeWhen(date, precision)}. Move to the new date, or unlock your service — please answer within 3 days.`,
@@ -280,8 +284,10 @@ export async function settleDateChange({
       for (const s of still) {
         const userId = users.get(s.vendorProfileId);
         if (!userId) continue;
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: s.vendorProfileId,
           userId,
+          holderUrl: customerCardHref(eventId, 'details'),
           type: 'date_change_closed',
           title: `${who} kept their date`,
           body: `They withdrew the ask to move to ${dateChangeWhen(view.proposedDate, view.proposedPrecision)}. Nothing changes for your booking.`,
@@ -301,8 +307,10 @@ export async function settleDateChange({
     if (!vp) return;
     const userId = (await supplierUserIds(admin, [vp])).get(vp);
     if (!userId) return;
-    await emitNotification({
+    await emitShopNotice({
+      vendorProfileId: vp,
       userId,
+      holderUrl: customerCardHref(eventId, 'details'),
       type: 'date_change_closed',
       title: `${who} released your booking`,
       body: `You had not answered their ask to move to ${dateChangeWhen(view.proposedDate, view.proposedPrecision)} after 3 days, so they released the booking. Any payment is settled by the cancellation terms on the booking.`,
@@ -496,7 +504,8 @@ export async function afterDateApplied({
       const userId = users.get(vp);
       if (!userId) continue;
       const words = notHeld.filter((n) => n.shopId === vp).map((n) => n.toShop);
-      await emitNotification({
+      await emitShopNotice({
+        vendorProfileId: vp,
         userId,
         type: 'date_moved',
         title: dateMovedNotice(next.date, next.precision),

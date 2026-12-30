@@ -53,7 +53,7 @@ export default async function LoginCodePage({
   // Set-up is offered only once enrolment is open (`twoStepSignInOn`, default off; ON before or with M1, #8900).
   if (params.setup === '1' && noAuthenticator && !twoStepSignInOn()) redirect(next);
   if (params.setup === '1' && noAuthenticator) {
-    return <CodeStepCard mode="setup" next={next} setupHref={SECURITY_PANE_HREF} />;
+    return <CodeStepCard mode="setup" next={next} setupHref={routes.twoStepSetup(next)} />;
   }
   if (!owesCode(assurance)) {
     if (!unsure) redirect(next);

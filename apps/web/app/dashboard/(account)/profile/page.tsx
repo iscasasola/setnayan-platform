@@ -93,6 +93,7 @@ import { QuickSignInRow } from './_components/quick-sign-in-row';
 import { passkeysOn } from '@/lib/auth/passkey-flag';
 import { isStrongSession, readAssurance } from '@/lib/auth/assurance';
 import { twoStepSignInOn } from '@/lib/auth/two-step-flag';
+import { safeNext } from '@/lib/safe-next';
 import { whoMayRemoveTwoStep } from '@/lib/auth/two-step-remove';
 import { isAdminProfile } from '@/lib/admin/require-admin';
 import { dayMonth } from '@/lib/format-date';
@@ -103,6 +104,8 @@ export const metadata = { title: 'Profile' };
 
 type Props = {
   searchParams: Promise<{
+    /** The page that asked for two-step sign-in (`routes.twoStepSetup`). */
+    next?: string;
     saved?: string;
     error?: string;
     tour_restarted?: string;
@@ -1252,6 +1255,7 @@ export default async function ProfilePage({ searchParams }: Props) {
                 since={twoStepFactors[0]?.added || null}
                 strong={twoStepStrong}
                 removeRule={whoMayRemoveTwoStep({ isAdmin: Boolean(isAdmin), holdsShopMoney: false, factorCount: twoStepFactors.length })}
+                next={search.next && safeNext(search.next) !== '/' ? safeNext(search.next) : null}
               />
             ) : null}
 

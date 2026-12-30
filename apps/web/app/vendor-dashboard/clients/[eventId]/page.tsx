@@ -1,4 +1,6 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { eventDateOptionWords } from '@/lib/event-chat-title';
+import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { CopyButton } from '@/app/_components/copy-button';
 import { MONEY_NOT_OWED, ReadFailedBody, ReadFailedNote } from '../../_components/set-two/read-failed';
@@ -146,7 +148,7 @@ import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
 // screens. See `lib/one-word-per-category.test.ts`.
 import { displayServiceLabel } from '@/lib/vendors';
 import { ActivityFeed, type ActivityEvent } from './_components/customer-card-activity';
-import type { ClientNote } from './_components/customer-card-notes';
+import { ClientNotes, type ClientNote } from './_components/customer-card-notes';
 import {
   suggestScheduleChange,
   vendorMarkServiceComplete,
@@ -170,6 +172,9 @@ import { fetchAgreeGiftBasis, fetchGiftNeeded } from '@/lib/agree-gifts.server';
 import { GiftNeededRow } from './_components/gift-needed-row';
 import { UnheldDayOnBooking } from '@/app/vendor-dashboard/_components/unheld-day-lines';
 import { agreeGiftBasisFor, agreeGiftOutcomeLine } from '@/lib/agree-gifts';
+import { clientFeeLine } from '@/lib/shop-money-people';
+import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } from '@/lib/shop-money-people.server';
+import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
 import { canManageVendor, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
 import { TheTie } from '@/app/_components/signature/the-tie';
@@ -181,7 +186,7 @@ import type { SettlePay } from '@/app/_components/payment/settle-pay-by';
 import { TopUpSettleSheet } from '@/app/_components/top-up-settle-sheet';
 import { feePayHref } from '@/lib/vendor-booking-fees';
 import { ASKED, supplierAskOutcomeOf, type SupplierAskRow } from '@/lib/booking-ask-words';
-import { lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockAnswerFor, lockDeclineNotice } from '@/lib/lock-answer-notice';
+import { LOCK_AGREE_FEE_THEIRS, lockAgreeFeeHeld, lockAgreeGiftBuy, lockAgreeHalls, lockAgreeNotice, lockAgreePayHref, lockAnswerFor, lockDeclineNotice } from '@/lib/lock-answer-notice';
 import { isStoreShellRequest } from '@/lib/request-platform';
 import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { PaymentAsksPanel } from './_components/payment-asks-panel';
@@ -314,7 +319,7 @@ import { formatWallClock } from '@/lib/schedule-datetime-local';
 import { formatCount } from '@/lib/format-number';
 import { VENUE_CATEGORIES, supplierOwnWhere, whereChaptersFrom, type OwnBooking } from '@/lib/supplier-where';
 import { readTradeChapters, suggestedChapters } from '@/lib/trade-chapters';
-import { blocksWithAClock, buildSupplierDay, changedSinceSeen, inFinalWeek, type SupplierContactRow, type SupplierTaskRow } from '@/lib/supplier-schedule';
+import { blocksWithAClock, buildSupplierDay, changedSinceSeen, finalWeekWords, inFinalWeek, type SupplierContactRow, type SupplierTaskRow } from '@/lib/supplier-schedule';
 import { SCHEDULE_MARK_COLUMNS } from '@/lib/supplier-schedule-marks';
 import { TASK_COLUMNS } from '@/lib/schedule-chapters';
 import { SupplierSchedule } from './_components/supplier-schedule';
@@ -659,6 +664,9 @@ type Props = {
     /** `vendorAgreeToLock` / `vendorDeclineLock` answered from THIS card
      *  (`return_to`) — the sentence is said where the supplier pressed. */
     lock_agree?: string;
+    /** 🗓 What the date-change and removal answers did (`dayAnswerBack`). */
+    date_answer?: string;
+    deletion?: string;
     /** `held` — the couple's news waits on the booking fee (`vendorAgreeToLock`). */
     fee?: string;
     /** 💳 The fee the yes left (`payLaterHref`), so its Pay opens that fee's pay page. */
@@ -860,6 +868,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const theirEventNode = theirEvent ? <TheirEventList eventId={eventId} rows={theirEvent.rows} /> : null;
 
   const admin = createAdminClient();
+  // 👥 Nobody gave a guest count (only the hosts' own names are on the list): said as not set, never as "2".
+  const noCountRead = eventsWithNoCountGiven(admin, [eventId]);
   const clientTimer = new ServerTimer('vendor-dashboard/customer-card');
 
   // One parallel round-trip for everything the card needs beyond the brief.
@@ -993,7 +1003,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .maybeSingle(),
       Promise.all([
-        admin.from('events').select(`supplier_requests_auto_agree, ${EVENT_DAYS_COLUMNS}`).eq('event_id', eventId).maybeSingle(),
+        admin.from('events').select(`supplier_requests_auto_agree, ${EVENT_DAYS_COLUMNS}, date_candidates, date_window_start, date_window_end, date_mode, date_months`).eq('event_id', eventId).maybeSingle(),
         admin
           .from('event_vendors')
           .select('vendor_id, category, status, vendor_name')
@@ -1061,10 +1071,15 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const mayBuy = await resolveVendorRole(supabase, user.id).then(canManageVendor, () => false);
   // Who answers this client's ask: the same question the answer itself asks.
   const mayAnswer = await mayChangeClient(supabase, user.id, profile.vendor_profile_id, eventId);
+  // Who does buy and pay for the shop, by name, for a reader who may not.
+  const whoPays = mayBuy ? null : await shopMoneyPeople(profile.vendor_profile_id);
+  // This reader said yes and the fee is billed to somebody else: the answer names that person, once.
+  const feePayer = search.lock_agree === 'ok' && search.fee === LOCK_AGREE_FEE_THEIRS ? (await shopFeePayer(profile.vendor_profile_id)).name : null;
   const lockNotice = lockAnswerFor(
-    lockAgreeNotice(search.lock_agree, { competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), priceNow: priceNowOf(search.price_now), storeShell: await isStoreShellRequest() }) ??
+    lockAgreeNotice(search.lock_agree, { feePayer, bookedWith: coupleNameOrFallback(brief.event.display_name), competing: Number(search.competing) || null, feeHeld: lockAgreeFeeHeld(search.fee), payHref: lockAgreePayHref(search.ref), feeLocksEvent: lockAgreeFeeHeld(search.fee) ? await resolveFeeEnforcement() : false, halls: lockAgreeHalls(search.taken, search.free), giftBuy: lockAgreeGiftBuy(search.gift_buy), priceNow: priceNowOf(search.price_now), storeShell: await isStoreShellRequest() }) ??
     lockDeclineNotice(search.lock_decline),
     mayBuy,
+    whoPays ?? undefined,
   );
   // 🔒 The couple's deposit receipt is a PRIVATE file. What reaches the card is
   // a short-lived link scoped to THIS event's deposit folder — never the stored
@@ -1140,7 +1155,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
      the last. They START here, on the same conditions as before, and each is still AWAITED where it was, so every
      refusal branch below reads exactly as it did (`startRead` keeps an early failure for its await). The same
      requests, in one wave — none added, none dropped. */
-  const payoutReadinessP: Promise<PayoutReadiness> = payoutMatters && mayBuy
+  const payoutReadinessP: Promise<PayoutReadiness> = !payoutMatters
+    ? Promise.resolve('unreadable')
+    : mayBuy
     ? startRead(readSupplierPayoutReadiness({
         adminClient: admin,
         vendorProfileId: profile.vendor_profile_id,
@@ -1148,7 +1165,11 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // and a team member may be the one looking.
         vendorUserId: profile.user_id,
       }).catch((): PayoutReadiness => 'unreadable'))
+    : mayAnswer
+    ? startRead(myShopsWayToBePaid(supabase, profile.vendor_profile_id))
     : Promise.resolve('unreadable');
+  // Where the fee stands, for somebody who has the client but does not pay for the shop (no amount in it).
+  const clientFeeP = isBooked && whoPays && mayAnswer ? startRead(myClientsFeeState(supabase, profile.vendor_profile_id, eventId)) : null;
   const askReadsP = lockRequest?.event_vendor_id
     ? startRead(Promise.all([
         forecastForBooking(admin, {
@@ -1251,9 +1272,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     .eq('vendor_profile_id', profile.vendor_profile_id)
     .eq('event_id', eventId)
     .order('created_at', { ascending: false }));
-  const payoutReadiness: PayoutReadiness = payoutMatters && mayBuy
-    ? await payoutReadinessP
-    : 'unreadable';
+  const payoutReadiness: PayoutReadiness = await payoutReadinessP;
+  const clientFeeWords = whoPays && clientFeeP ? clientFeeLine(await clientFeeP, whoPays) : null;
 
   // ── THE BOOKING FEE, BOTH HALVES ────────────────────────────────────────
   // BEFORE they agree: what agreeing will cost them, priced by the same
@@ -1272,7 +1292,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? await askReadsP!
     : [null, null, null, null];
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
-  const giftBasis = agreeGiftBasisFor(giftBasisP ? await giftBasisP : null, mayBuy);
+  const giftBasis = agreeGiftBasisFor(giftBasisP ? await giftBasisP : null, mayBuy, whoPays ?? undefined);
   const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
   const askBase = askTotalP ? await askTotalP : null;
   const dayNotSet = dayNotSetP ? await dayNotSetP : null;
@@ -1737,6 +1757,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const notes: ClientNote[] = rawNotes.map((n) => ({
     ...n,
     author_label: n.author_user_id === user.id ? 'You' : authorLabels.get(n.author_user_id) ?? null,
+    may_change: mayBuy || n.author_user_id === user.id,
   }));
 
   const everyBlock = (liveBlocks ?? []) as LiveBlock[];
@@ -1842,10 +1863,22 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // 🔒 CHANGE LOCK (audit D7): their part is locked — the host's changes are refused until they unlock.
         lockedAt: (myMarksRes.data as { locked_at: string | null } | null)?.locked_at ?? null,
       };
-  const factsRow = (factsEvent.data ?? null) as { supplier_requests_auto_agree: boolean | null; event_date: string | null; event_date_precision?: string | null } | null;
+  const factsRow = (factsEvent.data ?? null) as { supplier_requests_auto_agree: boolean | null; event_date: string | null; event_date_precision?: string | null; date_candidates?: string[] | null; date_window_start?: string | null; date_window_end?: string | null; date_mode?: string | null; date_months?: string[] | null } | null;
   // 📅 The date as far as they said it: a year or a month is never shown as its first day.
   const saidDate = knownEventDate(brief.event.event_date ?? null, factsRow?.event_date_precision);
   const saidDay = saidDate?.length === 10 ? saidDate : null;
+  // 🗓 No date yet, but the days or months they are thinking of are known: the inquiry card says those, not "Not given".
+  const optionsSaid =
+    factsRow && !factsRow.event_date
+      ? eventDateOptionWords({
+          eventDate: null,
+          precision: null,
+          candidates: factsRow.date_candidates,
+          windowStart: factsRow.date_window_start ?? null,
+          windowEnd: factsRow.date_window_end ?? null,
+          months: factsRow.date_mode === 'months' ? (factsRow.date_months ?? null) : null,
+        })
+      : null;
   // 🚗 ONE CREW, TWO EVENTS (slice 5, owner 2026-11-04): their crews' moments here, against the same crews on their
   // other events that day. Only when this event's crews were read — an unread crew list is never "no clash".
   const timedHere = new Map(blocksWithAClock(everyBlock).map((b) => [b.block_id, b]));
@@ -1874,6 +1907,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     marks: scheduleMarks,
     changed: supplierDay ? changedSinceSeen(supplierDay.stamps, scheduleMarks?.seenAt ?? null) : false,
     finalWeek: inFinalWeek(saidDay, manilaToday()),
+    finalWeekLine: finalWeekWords(saidDay, manilaToday()),
     tasksRead: !myTasksRes.error,
     answered: suggestions.filter((r) => r.status !== 'open').slice(0, 6),
     asked: askedOfThem,
@@ -2179,15 +2213,11 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   /* The booking ask, its outcome, and this couple's fee bills — one node, drawn in the flag-off header and at the top of
      the picked client's Details page (THE ONE BUILD), so the answer is where the supplier is looking on both. */
-  const askAnswerBlock = (
-    <>
-      {/* PR-H · THE ANSWER BELONGS WHERE THE SUPPLIER IS LOOKING.
-          The Overview feed already carries this card, but a supplier who
-          follows the notification's link, or who opens the client from their
-          list, lands HERE — and before this they landed on a page that showed
-          them a request they could read and not answer. A decision with a
-          seven-day fuse may not be reachable from exactly one screen. Same two
-          server actions, no second state machine. */}
+  // What the last answer did, said FIRST on Details (`DetailsPage`): on a phone the list below is several screens long, and
+  // "you're booked, and who pays the fee" was read only by scrolling to the ask it had just answered.
+  const dayAnswered = dayAnswerNotice(search);
+  const answerSaid = lockNotice || giftOutcome || dayAnswered ? (
+    <div className="mb-4" data-answer-said="">
       {/* 🕯 The Tie (motion standard § 9 ①) — the supplier just agreed (`?lock_agree=ok`): once per booking on this device,
           still on a reload. It takes "booking confirmed" from Celebrate — Celebrate's booking hook renders this part. */}
       {search.lock_agree === 'ok' && lockNotice?.tone === 'ok' ? (
@@ -2200,8 +2230,20 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         </div>
       ) : null}
       {lockNotice && !(heldNotice && search.lock_agree === 'service_on_hold') ? <LockAnswerLine notice={lockNotice} /> : null}
-      {heldNotice ? <LockAnswerLine notice={heldNotice} /> : null}
       {giftOutcome ? <LockAnswerLine notice={giftOutcome} /> : null}
+      {dayAnswered ? <LockAnswerLine notice={dayAnswered} /> : null}
+    </div>
+  ) : null;
+  const askAnswerBlock = (
+    <>
+      {/* PR-H · THE ANSWER BELONGS WHERE THE SUPPLIER IS LOOKING.
+          The Overview feed already carries this card, but a supplier who
+          follows the notification's link, or who opens the client from their
+          list, lands HERE — and before this they landed on a page that showed
+          them a request they could read and not answer. A decision with a
+          seven-day fuse may not be reachable from exactly one screen. Same two
+          server actions, no second state machine. */}
+      {heldNotice ? <LockAnswerLine notice={heldNotice} /> : null}
       {depositAcked ? (
         <Suspense fallback={null}>
           <UnheldDayOnBooking vendorProfileId={profile.vendor_profile_id} eventId={eventId} />
@@ -2210,7 +2252,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       {giftNeeded ? (
         <GiftNeededRow
           eventVendorId={giftNeeded.eventVendorId}
-          basis={agreeGiftBasisFor(giftNeeded.basis, mayBuy)}
+          basis={agreeGiftBasisFor(giftNeeded.basis, mayBuy, whoPays ?? undefined)}
           mayAnswer={mayAnswer}
           returnTo={`/vendor-dashboard/clients/${eventId}`}
           action={vendorAgreeToLock}
@@ -2224,6 +2266,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           feeForecast={feeForecast}
           returnTo={`/vendor-dashboard/clients/${eventId}`}
           mayAnswer={mayAnswer}
+          whoPays={whoPays}
           agreeLock={vendorAgreeToLock}
           declineLock={vendorDeclineLock}
           dayCheck={dayCheck}
@@ -2241,7 +2284,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ) : askOutcome ? (
         <BookingAskOutcomeLine outcome={askOutcome} />
       ) : isBooked && !depositAcked ? (
-        <PayoutMethodNudge readiness={payoutReadiness} context="client" />
+        <PayoutMethodNudge readiness={payoutReadiness} context="client" ask={whoPays} />
+      ) : null}
+      {clientFeeWords && !feePayer ? (
+        <p className="mt-3 text-sm text-ink" data-client-fee-state="">
+          {clientFeeWords}
+        </p>
       ) : null}
       {/* The bill for THIS couple, where the supplier already is. Not inside
           the ask panel: by the time a fee exists the ask has been answered. */}
@@ -2328,6 +2376,25 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     </div>
   );
 
+  // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date
+  // change · removal request; C1's ONE mount, A2 A8), read only for a booked client. An answer given here lands back here.
+  // It stood under Agreed now and the locks, three phone screens down, while Today and the notice send people here for it.
+  const waitsOnYou = (
+    <div className="mb-4 space-y-4 empty:hidden" data-waits-on-you="">
+      {askAnswerBlock}
+      {isBooked ? (
+        <ClientDayAnswers
+          eventId={eventId}
+          vendorProfileId={profile.vendor_profile_id}
+          coupleName={eventName}
+          eventDate={saidDate}
+          mayMove={mayAnswer}
+          decides={whoPays}
+        />
+      ) : null}
+    </div>
+  );
+
   const identityBlock = (
     <div className="flex items-start gap-4">
       <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-ink/10 bg-raised text-lg font-semibold text-ink/70">
@@ -2340,6 +2407,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         {metaBits.length > 0 ? (
           <p className="mt-0.5 truncate text-sm text-ink/55">{metaBits.join(' · ')}</p>
         ) : null}
+        {answerSaid}
         {askAnswerBlock}
         {badgesRow}
       </div>
@@ -2605,6 +2673,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const quoteNodeFlagOff = quoteTab(<ReservationLine acknowledgedAt={reservationAcknowledgedAt} />);
 
   /* 🗂 What every picked-client page is handed (`_pages/context.ts`) — facts this page already resolved, no new read. */
+  const noCount = (await noCountRead).has(eventId);
   const pickedCtx: PickedPageContext = {
     eventId,
     vendorProfileId: profile.vendor_profile_id,
@@ -2647,12 +2716,14 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           }),
           dateLine: fmtShortDate(saidDate) || null,
           placeLine:
-            [brief.event.venue_name || null, brief.pax ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
+            [brief.event.venue_name || null, brief.pax && !noCount ? `${formatCount(brief.pax.invited)} guests` : null].filter(Boolean).join(' · ') || null,
         }
       : null,
     threadSearch: supplierThreadNoticeSearch(search as Readonly<Record<string, string | string[] | undefined>>),
     // 🧾 Details › Agreed now, as drawn (part G, 20 Nov): Venue · Hosts · Coordinator · Supplier · Stage — every one a
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
+    answerSaid,
+    waitsOnYou,
     agreedFacts: agreedFacts({
       venue: brief.event.venue_name || regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
@@ -2790,18 +2861,28 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // same `activityNode`), so the notice cannot appear on one and not the other.
   // 🔤 The event kind's word for this client ("celebrant" on a debut — owner, 17 Nov: "about this couple" on a debut).
   const clientNoun = await readClientNoun(eventId);
-  const activityNode = (
-    <>
+  const historyNode = <ActivityFeed events={activityEvents} />;
+  const notesNode = (
+    <div data-private-notes="">
       {!notesMeasured ? (
         <p role="alert" className="mb-2 px-1 text-xs text-ink/70">
           <strong className="text-ink">We couldn&rsquo;t load your private notes.</strong>{' '}
-          Notes you and your team wrote about this client are missing from the
-          feed below, along with any reminder set on them. Nothing has been
-          deleted.
+          Notes you and your team wrote about this client are missing below, along
+          with any reminder set on them. Nothing has been deleted.
         </p>
       ) : null}
-      <ActivityFeed eventId={eventId} events={activityEvents} notes={notes} noteFailed={search.note === 'error'} clientNoun={clientNoun} />
-    </>
+      <ClientNotes eventId={eventId} notes={notes} failed={search.note === 'error'} clientNoun={clientNoun} />
+    </div>
+  );
+  // The flag-off card has one Activity tab and no report form: the history, then the notes.
+  const activityNode = (
+    <div className="space-y-6">
+      {historyNode}
+      <div>
+        <p className="mb-3 text-sn-md font-semibold text-[color:var(--m-slate-2)]">Private notes · only your team</p>
+        {notesNode}
+      </div>
+    </div>
   );
 
   // ── THE FEE GATE, APPLIED ONCE FOR BOTH LAYOUTS ─────────────────────────
@@ -2820,6 +2901,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       withheld={feeWithheld}
       threadId={threadId}
       eventId={eventId}
+      whoPays={whoPays}
     />
   );
   const gated = (node: React.ReactNode): React.ReactNode => (feeUnlocked ? node : feeLockPanel);
@@ -2910,7 +2992,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
             eventId={eventId}
             initialPending={pendingPayments}
             initialPlans={planRowsAll}
-            mayClear={profile.user_id === user.id}
+            mayClear={mayBuy}
             agreedPhp={agreedNowPhp}
           />
         </div>
@@ -2936,7 +3018,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       • Chat     — the conversation, in place (C2 lands the shared thread body).
       • Schedule — the supplier's part of the day + appointments, then the Script fold (`?tab=script`).
       • Quotation · Payment · Files — the shipped money and files sections.
-      • Report   — the activity feed + private notes until C3's Report lands.
+      • Notes    — the team's private notes, alone · Report — the form to Setnayan, then the history.
   */
   // 🔢 The three numbers (v113): every input already read above — no new request. A refused read says so.
   const sentQuote = [...proposals]
@@ -3010,8 +3092,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   /*
     📋 DETAILS, IN v113's ORDER (owner 2026-11-08; v113 `strip+three+hosts+det+acc+sups+dec+forms`; B1 step 6):
     the stage strip · the three numbers · Hosts · the brief's details · the access request · Suppliers on this event ·
-    Decisions · Forms sent. The answers waiting on the shop (an inquiry, a date change, a removal) sit right under the
-    numbers — they are the next thing to do. Decisions is the LIST, in place (Build 2 #42): drawn by the thread page
+    Decisions · Forms sent. The answers waiting on the shop (an inquiry, a date change, a removal) come before all of it:
+    `waitsOnYou`, first on the page (`DetailsPage`), because they are the next thing to do. Decisions is the LIST, in place (Build 2 #42): drawn by the thread page
     from the ONE draw Chat and Quotation share — 0 requests of Details' own.
   */
   // 🖥 From 701: the Details list left, "Your next move" right. The pane sits inside the picked screen's own scroller, so
@@ -3026,17 +3108,6 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           <div className="space-y-4 tab:pr-4" data-details-shipped="">
             {pipelineBlock}
             <DetailsNumbersRow cells={numbersCells} />
-            {askAnswerBlock}
-            {/* 🗓 The two answers Today used to own (date change · removal request), on THIS client — C1's ONE mount (A2 A8),
-                read only for a booked client (both ask a booked/paid shop); an answer given here lands back here. */}
-            {isBooked ? (
-              <ClientDayAnswers
-                eventId={eventId}
-                vendorProfileId={profile.vendor_profile_id}
-                coupleName={eventName}
-                eventDate={saidDate}
-              />
-            ) : null}
             {badgesRow}
             {/* 🗂 The coordinator's door (owner 2026-10-28). */}
             {runsThisEvent ? (
@@ -3165,12 +3236,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   });
   // 💬 The first inquiry, as a card (drawing screen 10): what the supplier may already see of the event. A fact the
   // brief holds back until they book is `undefined` (said as "After they book"), never "Not given".
-  const paxAsked = thread?.pax_current ?? thread?.pax_at_inquiry ?? null;
+  const paxAsked = noCount ? null : (thread?.pax_current ?? thread?.pax_at_inquiry ?? null);
   // A6-B10: a BOOKED client's first inquiry is history, not a turn — no "An inquiry · Your turn · Reply with an offer".
   const inquiryFacts = threadId && !isBooked
     ? {
-        date: saidDate,
-        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
+        date: saidDate ?? optionsSaid,
+        guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : !noCount && brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
         venue: brief.event.venue_name || regionLabel(brief.event.region),
         budget: brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
         hasQuote: proposalRowsError ? null : Boolean(sentQuote),
@@ -3214,7 +3285,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ),
       quote: quoteNode,
       payments: paymentsTabNode,
-      report: feeUnlocked ? activityNode : feeLockPanel,
+      notes: feeUnlocked ? notesNode : feeLockPanel,
+      report: feeUnlocked ? historyNode : feeLockPanel,
       // Files are fee-gated as before: while the fee withholds the event, the page draws the one lock panel.
       files: feeUnlocked ? undefined : feeLockPanel,
     },
@@ -3239,7 +3311,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       asks: askPanel,
       refunds:
         isBooked && eventVendorId && clientRefunds
-          ? { eventVendorId, clientName: eventName, measured: clientRefunds.measured, rows: clientRefunds.rows }
+          ? { eventVendorId, clientName: eventName, measured: clientRefunds.measured, rows: clientRefunds.rows, whoRecords: whoPays }
           : undefined,
     },
     // 🧾 Owner 18 Nov 2026: "Paid N of M · Next due ›" → Payment and "Who it counts · rule · N", above the quote. Both

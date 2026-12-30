@@ -10,6 +10,7 @@ import {
   type EventAccessStage,
   type WithheldBriefField,
 } from '@/lib/event-access-stage';
+import { clientFeeLine } from '@/lib/shop-money-people';
 import { VENDOR_BOOKING_FEES_PATH, feePayHref } from '@/lib/vendor-booking-fees';
 
 /**
@@ -33,6 +34,7 @@ export function EventLockedByFee({
   withheld,
   threadId,
   eventId = null,
+  whoPays = null,
   className,
 }: {
   stage: EventAccessStage;
@@ -42,6 +44,8 @@ export function EventLockedByFee({
   threadId?: string | null;
   /** The event, so "Message the couple" opens the client's Chat (owner 17 Nov); with none, the thread page. */
   eventId?: string | null;
+  /** Who pays the shop's fees, when the reader may not: named in place of the amount and the pay button. */
+  whoPays?: string | null;
   className?: string;
 }) {
   if (stage === 'unlocked') return null;
@@ -58,6 +62,7 @@ export function EventLockedByFee({
   // 🔒 A BILLED LOCK (plan #8939 § 8 item 5, drawing E): what is left, one amount, one button straight to the pay page,
   // then a plain list of what opens, then what is open now. One frame with hairline rows; the shipped pieces only.
   // The SAME one section (and one mount marker) as every other lock: only its inside differs.
+  const askWho = whoPays && access.owed ? clientFeeLine({ state: 'open', dueOn: null }, whoPays) : null;
   const billedCta = copy.lead && cta ? cta : null;
   const billed = billedCta !== null;
   const billedInner = billedCta ? (
@@ -66,11 +71,13 @@ export function EventLockedByFee({
         <Lock className="mt-0.5 h-5 w-5 shrink-0 text-ink/60" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="text-sn-xl font-bold text-ink">{headline}</h2>
-          {copy.amountLine ? <p className="mt-sn-1 text-sn-lg font-semibold tabular-nums text-ink">{copy.amountLine}</p> : null}
-          <p className="mt-sn-1 text-sn-base text-ink/70">{copy.lead}</p>
-          <div className="mt-sn-3">
-            <ActionButton tone="brand" main href={payHref} icon={<Wallet className="h-4 w-4" aria-hidden />} label={billedCta} />
-          </div>
+          {copy.amountLine && !askWho ? <p className="mt-sn-1 text-sn-lg font-semibold tabular-nums text-ink">{copy.amountLine}</p> : null}
+          <p className="mt-sn-1 text-sn-base text-ink/70">{askWho ?? copy.lead}</p>
+          {askWho ? null : (
+            <div className="mt-sn-3">
+              <ActionButton tone="brand" main href={payHref} icon={<Wallet className="h-4 w-4" aria-hidden />} label={billedCta} />
+            </div>
+          )}
         </div>
       </div>
       {copy.opens && copy.opens.length > 0 ? (
@@ -110,9 +117,9 @@ export function EventLockedByFee({
         <Lock className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" aria-hidden />
         <div className="min-w-0">
           <h2 className="text-[17px] font-bold text-ink">{headline}</h2>
-          <p className="mt-1 text-[15px] text-ink/70">{detail}</p>
+          <p className="mt-1 text-sn-lg text-ink/70">{askWho ?? detail}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {cta ? (
+            {cta && !askWho ? (
               <ActionButton tone="brand" main href={payHref} icon={<Wallet className="h-4 w-4" aria-hidden />} label={cta} />
             ) : null}
             {!cta && stage === 'booked_fee_due' && access.reason === 'no_charge' && eventId ? (

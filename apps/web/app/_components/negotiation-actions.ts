@@ -28,6 +28,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { fetchThreadById } from '@/lib/chat';
 import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { chatNegotiationEnabled } from '@/lib/chat-negotiation-flag';
 import { bookVendorAtChatLock } from '@/lib/chat-lock-booking.server';
@@ -52,7 +53,7 @@ import { acceptClaimChangeQuote } from '@/lib/supplier-purchase-change.server';
 import { plusGateRefusal } from '@/lib/shop-plus-gate';
 import { shopPlusGate } from '@/lib/shop-plus-gate.server';
 import { routes } from '@/lib/routes';
-import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { mayChangeClient } from '@/lib/vendor-role';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 import { floorFlagOf, floorFlagWords } from '@/lib/change-floor';
 import { pickChatBooking, type ChatBookingRow } from '@/lib/chat-booking';
@@ -209,7 +210,9 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
         .maybeSingle();
       const vendorUserId = (prof as { user_id?: string | null } | null)?.user_id ?? null;
       if (vendorUserId) {
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: thread.vendor_profile_id,
+          eventId: thread.event_id,
           userId: vendorUserId,
           type: 'schedule_suggestion',
           title: `Meeting requested: ${label}`,
@@ -262,16 +265,16 @@ export async function createScheduleRequestFromChat(formData: FormData): Promise
 type ThreadRole = { userId: string; thread: NonNullable<Awaited<ReturnType<typeof fetchThreadById>>>; role: 'couple' | 'vendor' };
 
 /**
- * Which side of this conversation is the caller on? A host of the event, or the SHOP: its owner and its managers, the
- * same people the database counts as the shop (`current_vendor_profile_ids`). Other staff are neither, and the page
- * draws them no button (`canAnswer`).
+ * Which side of this conversation is the caller on? A host of the event, or the SHOP: its owner, its managers, or
+ * the Account Manager who has this client (`mayChangeClient`, the database's own line). Other staff are neither, and the
+ * page draws them no button (`canAnswer`).
  */
 async function sideOfThread(
   supabase: Awaited<ReturnType<typeof createClient>>,
   thread: { event_id: string; vendor_profile_id: string },
   userId: string,
 ): Promise<'couple' | 'vendor' | null> {
-  const [coupleCheck, shopRole] = await Promise.all([
+  const [coupleCheck, forTheShop] = await Promise.all([
     supabase
       .from('event_members')
       .select('event_id')
@@ -279,9 +282,9 @@ async function sideOfThread(
       .eq('user_id', userId)
       .eq('member_type', 'couple')
       .maybeSingle(),
-    resolveVendorRoleForProfile(supabase, userId, thread.vendor_profile_id),
+    mayChangeClient(supabase, userId, thread.vendor_profile_id, thread.event_id),
   ]);
-  return coupleCheck.data ? 'couple' : canManageVendor(shopRole) ? 'vendor' : null;
+  return coupleCheck.data ? 'couple' : forTheShop ? 'vendor' : null;
 }
 
 /** Load the thread + resolve the caller's role, or null if unauthenticated /
@@ -356,7 +359,9 @@ async function notifyChangeCounterparty(
         .maybeSingle();
       const vendorUserId = (vp as { user_id?: string | null } | null)?.user_id ?? null;
       if (vendorUserId) {
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: thread.vendor_profile_id,
+          eventId: thread.event_id,
           userId: vendorUserId,
           type: 'schedule_suggestion',
           title: `Couple ${verb}: ${title.slice(0, 60)}`,
@@ -989,8 +994,10 @@ export async function lockDeal(formData: FormData): Promise<void> {
         const vendorUserId = (vProfile as { user_id: string | null } | null)?.user_id ?? null;
         if (vendorUserId) {
           const who = (evtRow as { display_name: string } | null)?.display_name ?? 'A couple';
-          await emitNotification({
+          await emitShopNotice({
+            vendorProfileId: ctx.thread.vendor_profile_id,
             userId: vendorUserId,
+            holderUrl: routes.vendorDashboard.clients.detail(ctx.thread.event_id),
             type: 'lock_request_received',
             title: `${who} ${agree(who, 'wants', 'want')} to book you`,
             body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking at the price you agreed. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,

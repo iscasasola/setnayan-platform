@@ -6,6 +6,9 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchThreadById } from './chat';
+import { routes } from './routes';
+import { CLIENT_IS_NOT_YOURS } from './vendor-duties';
+import { mayChangeClient } from './vendor-role';
 import { refuseLimitedHelper } from './host-gate';
 import { sendChatMessageCore } from './chat-send';
 import { isChatRuleRefusal, type ChatRuleRefusal } from './chat-send-refusals';
@@ -167,7 +170,15 @@ export async function sendChatMessage(formData: FormData): Promise<void | ChatSe
 // declines it (the couple is told + pointed at alternatives). Only the vendor
 // on the thread may respond — a couple calling these fails the vendor check.
 
-async function loadVendorThreadForActor(threadId: string) {
+/** Back where the answer was pressed, with the reason in words. */
+function sayAtTheInquiry(returnTo: FormDataEntryValue | null, threadId: string, msg: string): never {
+  const back = isSafeNext(returnTo) ? returnTo : supplierThreadPageHref(threadId);
+  redirect(`${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(msg)}`);
+}
+const NOT_ANSWERED = 'That did not go through. Nothing changed — please try again.';
+const NOT_WAITING = 'This inquiry is no longer waiting for an answer.';
+
+async function loadVendorThreadForActor(threadId: string, returnTo: FormDataEntryValue | null) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -177,13 +188,8 @@ async function loadVendorThreadForActor(threadId: string) {
   const thread = await fetchThreadById(supabase, threadId);
   if (!thread) throw new Error('Thread not found');
 
-  const { data: vendor } = await supabase
-    .from('vendor_profiles')
-    .select('vendor_profile_id')
-    .eq('vendor_profile_id', thread.vendor_profile_id)
-    .eq('user_id', user.id)
-    .maybeSingle();
-  if (!vendor) throw new Error('Only the supplier can respond to this inquiry');
+  // The shop's owner, a Shop Manager, or the Account Manager who has this client.
+  if (!(await mayChangeClient(supabase, user.id, thread.vendor_profile_id, thread.event_id))) sayAtTheInquiry(returnTo, threadId, CLIENT_IS_NOT_YOURS);
 
   return { supabase, thread };
 }
@@ -195,14 +201,9 @@ export async function acceptInquiry(formData: FormData) {
 
   // Expected token/tier failures below redirect back with ?error= (the toast
   // bridge surfaces it inline) instead of throwing to the error boundary.
-  const back =
-    isSafeNext(returnTo)
-      ? returnTo
-      : supplierThreadPageHref(threadId);
-  const fail = (msg: string): never =>
-    redirect(`${back}${back.includes('?') ? '&' : '?'}error=1&msg=${encodeURIComponent(msg)}`);
+  const fail = (msg: string): never => sayAtTheInquiry(returnTo, threadId, msg);
 
-  const { supabase, thread } = await loadVendorThreadForActor(threadId);
+  const { supabase, thread } = await loadVendorThreadForActor(threadId, returnTo);
 
   if (thread.inquiry_status !== 'accepted') {
     // ── The inbox is ungated (owner 2026-07-24) ───────────────────────────────
@@ -240,10 +241,11 @@ export async function acceptInquiry(formData: FormData) {
       fail('Could not accept right now — please try again in a moment.');
     }
 
-    const { error } = await supabase
+    const { data: answered, error } = await supabase
       .from('chat_threads')
       .update({ inquiry_status: 'accepted', accepted_at: new Date().toISOString() })
-      .eq('thread_id', thread.thread_id);
+      .eq('thread_id', thread.thread_id)
+      .select('thread_id');
     if (error) {
       // WHITELIST_DATE_LIMIT — the vendor already holds their plan's number of
       // accepted-but-not-yet-locked clients for THIS couple's date (owner
@@ -259,7 +261,7 @@ export async function acceptInquiry(formData: FormData) {
       // PENDING inquiry (20271222263716). A stale page on a thread the couple has
       // since set aside must read as a sentence, not an error page.
       if (error.message.includes('CHAT_THREAD_SIDE_REFUSED')) {
-        fail('This inquiry is no longer waiting for an answer.');
+        fail(NOT_WAITING);
       }
       if (error.message.includes('WHITELIST_DATE_LIMIT')) {
         fail(
@@ -268,6 +270,8 @@ export async function acceptInquiry(formData: FormData) {
       }
       throw new Error(error.message);
     }
+    // No row changed: the couple is told nothing.
+    if (!answered?.length) fail(NOT_ANSWERED);
     // The reveal_vendor_name_on_thread_accept trigger stamps name_revealed_at.
     await notifyCoupleOfInquiryOutcome({
       eventId: thread.event_id,
@@ -319,18 +323,21 @@ export async function declineInquiry(formData: FormData) {
       : null;
   if (typeof threadId !== 'string') throw new Error('Invalid input');
 
-  const { supabase, thread } = await loadVendorThreadForActor(threadId);
+  const { supabase, thread } = await loadVendorThreadForActor(threadId, returnTo);
 
   if (thread.inquiry_status === 'pending') {
-    const { error } = await supabase
+    const { data: answered, error } = await supabase
       .from('chat_threads')
       .update({
         inquiry_status: 'declined',
         declined_at: new Date().toISOString(),
         decline_reason: reason,
       })
-      .eq('thread_id', thread.thread_id);
+      .eq('thread_id', thread.thread_id)
+      .select('thread_id');
+    if (error?.message.includes('CHAT_THREAD_SIDE_REFUSED')) sayAtTheInquiry(returnTo, threadId, NOT_WAITING);
     if (error) throw new Error(error.message);
+    if (!answered?.length) sayAtTheInquiry(returnTo, threadId, NOT_ANSWERED);
     await notifyCoupleOfInquiryOutcome({
       eventId: thread.event_id,
       vendorProfileId: thread.vendor_profile_id,
@@ -359,21 +366,19 @@ async function notifyCoupleOfInquiryOutcome(args: {
   threadId: string;
   type: 'inquiry_accepted' | 'inquiry_declined';
   /** Vendor's decline reason (declined only) · surfaced to the couple so the
-   *  "no" crosses the wire. Anonymity preserved — no vendor name with it. */
+   *  "no" crosses the wire. */
   reason?: string | null;
 }): Promise<void> {
   const admin = createAdminClient();
   const accepted = args.type === 'inquiry_accepted';
 
-  let vendorName = 'A supplier';
-  if (accepted) {
-    const { data } = await admin
-      .from('vendor_profiles')
-      .select('business_name')
-      .eq('vendor_profile_id', args.vendorProfileId)
-      .maybeSingle();
-    vendorName = data?.business_name?.trim() || 'A supplier';
-  }
+  // Named on a yes and on a no: the couple asked this shop by name, and may be waiting for several.
+  const { data: shop } = await admin
+    .from('vendor_profiles')
+    .select('business_name')
+    .eq('vendor_profile_id', args.vendorProfileId)
+    .maybeSingle();
+  const vendorName = shop?.business_name?.trim() || 'A supplier';
 
   const { data: members } = await admin
     .from('event_members')
@@ -387,15 +392,14 @@ async function notifyCoupleOfInquiryOutcome(args: {
       type: args.type,
       title: accepted
         ? `${vendorName} accepted your inquiry`
-        : 'A supplier declined your inquiry',
+        : `${vendorName} declined your inquiry`,
       body: accepted
         ? 'Your chat is open — send a message to keep planning together.'
         : args.reason
           ? `Why: “${args.reason}” — browse similar suppliers to keep your options open.`
-          : 'They are not available — browse similar suppliers to keep your options open.',
-      relatedUrl: accepted
-        ? `/dashboard/${args.eventId}/messages/${args.threadId}`
-        : `/dashboard/${args.eventId}/vendors`,
+          : 'Browse similar suppliers to keep your options open.',
+      // The chat, on a no as well: it holds "See similar suppliers" for the service they asked about.
+      relatedUrl: routes.dashboard.messages.detail(args.eventId, args.threadId),
     });
   }
 }

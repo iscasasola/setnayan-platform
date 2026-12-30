@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripComments } from './strip-comments';
 import { moneyStepLine, type MoneyStep } from './accepted-quote-terms';
-import { agreeGiftBasisFor, MANAGER_ADDS_THE_GIFT, type AgreeGiftBasis } from './agree-gifts';
+import { agreeGiftBasisFor, askToAddTheGift, type AgreeGiftBasis } from './agree-gifts';
 import { hostPlusRows } from './chat-plus';
 import { lockAgreeNotice, lockAnswerFor } from './lock-answer-notice';
 
@@ -41,7 +41,9 @@ test('a gift is bought by a Shop Manager; the rest of the team is told who, with
   assert.equal(lockAnswerFor(needed, true), needed);
   const told = lockAnswerFor(needed, false)!;
   assert.equal(told.door, undefined);
-  assert.equal(told.text, `${needed.text} ${MANAGER_ADDS_THE_GIFT}`);
+  assert.equal(told.text, `${needed.text} ${askToAddTheGift()}`);
+  assert.equal(lockAnswerFor(needed, false, 'Mila or Ana')!.text, `${needed.text} Ask Mila or Ana to add one.`);
+  assert.equal(agreeGiftBasisFor(basis, false, 'Mila')!.buyers, 'Mila');
   // Any other answer keeps its own door.
   const other = lockAgreeNotice('not_verified');
   assert.equal(lockAnswerFor(other, false), other);
@@ -51,9 +53,10 @@ test('a gift is bought by a Shop Manager; the rest of the team is told who, with
 test('the shop’s client page and chat ask it before they draw a way to be paid or a gift to buy', () => {
   const client = read('app/vendor-dashboard/clients/[eventId]/page.tsx');
   assert.match(client, /const mayBuy = await resolveVendorRole\(supabase, user\.id\)\.then\(canManageVendor, \(\) => false\);/);
-  assert.match(client, /payoutMatters && mayBuy/);
+  assert.match(client, /mayBuy\s+\? startRead\(readSupplierPayoutReadiness/);
+  assert.match(client, /myShopsWayToBePaid\(supabase, profile\.vendor_profile_id\)/);
   const chat = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
-  assert.match(chat, /const payoutDoor: PayoutReadiness = canAnswer \? payoutReadiness : 'unreadable';/);
+  assert.match(chat, /const payoutDoor: PayoutReadiness = canAnswer \? payoutReadiness : mayAnswer \? await myShopsWayToBePaid\(supabase, profile\.vendor_profile_id\) : 'unreadable';/);
   assert.doesNotMatch(chat, /payoutReadiness=\{payoutReadiness\}/);
   assert.doesNotMatch(chat, /giftBasis=\{askFacts/);
 });

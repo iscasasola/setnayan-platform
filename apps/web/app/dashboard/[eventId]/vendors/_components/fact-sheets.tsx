@@ -69,6 +69,7 @@ import {
 } from '@/lib/suppliers-fact-sheets';
 import { hubDraftAction } from '../../website/hub-draft-actions';
 import { openFactSheet } from '../_actions/fact-sheet';
+import { revealAboveChrome } from '@/lib/reveal-above-chrome';
 import { DateClashNote } from '../../launch/_components/details-date-clash';
 import { CategoryLine, comboSummary, coverageHeadline, rankWithPin } from '../../find-date/_components/find-your-date';
 import { PickMenu } from '../../website/editor/_components/pick-menu';
@@ -274,6 +275,11 @@ function Ladder({ rungs }: { rungs: readonly LadderRung[] }) {
     </ol>
   );
 }
+/** 👁 The answer to a save stands at the end of a half-height sheet: brought into view when it appears. */
+const bringIntoView = (el: HTMLElement | null) => {
+  if (el) revealAboveChrome(el);
+};
+
 
 
 /* ── DATE ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -354,6 +360,8 @@ function DateBody({
   };
   const ladder = dateLadder({ ...data, date: shown.date, precision: shown.precision, endDate: shown.end, options: hasOptions && !shown.date ? opts : undefined });
   const lastDayShown = asksHowManyDays(maxDays);
+  /* 📅 The calendar opens where the event is: its own month, else the first month or day being considered. */
+  const openAt = shown.date ?? (monthsPicked > 0 ? (opts.months ?? [])[0]! : (opts.windowStart ?? [...opts.candidates].sort()[0] ?? null));
 
   return (
     <>
@@ -374,7 +382,10 @@ function DateBody({
           ...(fewOffered ? [{ key: 'few' as const, label: 'A few dates' }] : []),
           { key: 'help', label: 'Help me choose' },
         ]}
-        onPick={(k) => setMode(k)}
+        onPick={(k) => {
+          setMode(k);
+          setClash(null); // the answer to a press on the other side
+        }}
       />
       {mode === 'have' ? (
         <>
@@ -385,6 +396,7 @@ function DateBody({
               value={shown.precision === 'day' ? shown.date : null}
               empty="Pick the day"
               min={eventDateMinFor(todayKey(), data.dateExempt === true)}
+              startAt={openAt}
               onKeep={(day) => save(day, 'day')}
               pillAttrs={{ 'data-fact-date-row': '' }}
             />
@@ -399,6 +411,7 @@ function DateBody({
                 empty="Same day"
                 min={shown.precision === 'day' && shown.date ? shown.date : eventDateMinFor(todayKey(), data.dateExempt === true)}
                 max={shown.precision === 'day' && shown.date ? addDaysIso(shown.date, maxDays - 1) : null}
+                startAt={openAt}
                 onKeep={(day) =>
                   shown.precision === 'day' && shown.date
                     ? save(shown.date, 'day', day === shown.date ? null : day)
@@ -451,7 +464,7 @@ function DateBody({
       )}
       {clash ? <DateClashNote eventId={eventId} clash={clash} /> : null}
       {note ? (
-        <p className="text-[13px] text-ink/70" data-date-note="" role="status">
+        <p ref={bringIntoView} className="text-[13px] text-ink/70" data-date-note="" role="status">
           {note}
         </p>
       ) : null}
@@ -682,7 +695,7 @@ function HelpBody({
       <p className={SHEET_LABEL}>The days you’re considering — ranked by your suppliers</p>
       {help.pricedCount > 0 ? (
         <p className="text-[12.5px] text-ink/70" data-help-priced="">
-          Only days all {formatCount(help.pricedCount)} of your priced suppliers can take are offered.
+          {help.pricedCount === 1 ? 'Only days your priced supplier can take are offered.' : `Only days all ${formatCount(help.pricedCount)} of your priced suppliers can take are offered.`}
         </p>
       ) : null}
       {ranked.length === 0 ? (
@@ -767,7 +780,7 @@ function HelpBody({
       ) : null}
       <p className="text-[12.5px] text-ink/70">
         {data.bookedNames.length > 0
-          ? `Only days every booked supplier can do are offered — ${listWords(data.bookedNames)} ${data.bookedNames.length === 1 ? 'holds' : 'hold'} your date.`
+          ? `Only days ${listWords(data.bookedNames)} can do are offered — ${data.bookedNames.length === 1 ? 'they are' : 'they are all'} booked with you.`
           : 'Nobody is booked yet, so every Saturday your priced suppliers can take is offered — ranked by who is free.'}
       </p>
       {help.offPlatformCount > 0 ? (

@@ -209,6 +209,10 @@ export function VendorPaymentLive({
   // Skip a redundant refetch on the first subscribe (`initial` is already
   // fresh); only re-pull on reconnects, which may have missed events.
   const subscribedOnce = useRef(false);
+  // 🔀 ONE TOPIC PER SUBSCRIBER (as `use-seating-live-refresh.ts`): on a computer the chat and the client page stand side
+  // by side and both draw this. supabase-js hands back the SAME channel for a topic it holds, so the second one's `.on()`
+  // threw and the whole console fell to its error screen (sweep, 30 Dec 2026: "About this chat" › any row).
+  const instance = useId().replace(/[^A-Za-z0-9]/g, '');
 
   useEffect(() => {
     const supabase = createClient();
@@ -216,7 +220,7 @@ export function VendorPaymentLive({
     // re-subscribes, and the re-SUBSCRIBED below re-pulls — a payment logged meanwhile is on screen.
     return pauseWhileHidden(() => {
       const channel = supabase
-        .channel(`vendor-pay-${threadId}`)
+        .channel(`vendor-pay-${threadId}:${instance}`)
         .on(
           'postgres_changes',
           {
@@ -249,7 +253,7 @@ export function VendorPaymentLive({
         });
       return () => supabase.removeChannel(channel);
     });
-  }, [threadId, eventId, refetch]);
+  }, [threadId, eventId, refetch, instance]);
 
   // 💳 THE FOLD (chat only — CHAT-09): a newly logged payment opens the row ONCE on this device, like the due-now pins;
   // a deep link to `#pending-payments` (the customer card's "Log payment") opens it too.
@@ -334,7 +338,7 @@ export function VendorPaymentLive({
     const stepper = <PaymentPlanStepper steps={steps} clearedAt={p.clearedAt} stayedSeqs={p.stayedSeqs} lined={folded} />;
     const clearForm = cleared ? null : !mayClear ? (
       <p className={TEMPLATE_SUBLINE} data-plan-clear-who="">
-        When every payment has arrived, the shop&rsquo;s owner marks it cleared.
+        When every payment has arrived, the shop&rsquo;s owner or a Shop Manager marks it cleared.
       </p>
     ) : (
       <NotThroughForm action={clearVendorPaymentPlan}>

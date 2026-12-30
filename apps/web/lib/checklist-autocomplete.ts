@@ -80,13 +80,15 @@ export type ChecklistSignals = {
   confirmedCategories: ReadonlySet<string>;
   /** events.estimated_budget_centavos > 0 */
   budgetSet: boolean;
-  /** events.estimated_pax > 0 OR ≥1 guest row. */
+  /** events.estimated_pax > 0 OR ≥1 guest who is not a host. */
   guestEstimateSet: boolean;
-  /** ≥1 guest on the list. */
+  /** ≥1 guest on the list who is not one of the hosts (their own names are written at sign-up, by nobody's hand). */
   hasGuests: boolean;
+  /** The hosts pressed Finalize on the guest list (events.guest_count_locked_at). */
+  guestListFinal: boolean;
   /** ≥1 seating table created. */
   seatingStarted: boolean;
-  /** ≥1 schedule block created. */
+  /** ≥1 schedule block added after the chapters every new event starts with. */
   scheduleStarted: boolean;
   /** events.palette_finalized_at is set. */
   paletteFinalized: boolean;
@@ -98,7 +100,18 @@ export type ChecklistSignals = {
   psaReceived: boolean;
   /** events.date_status = 'locked' — the couple has committed to a specific date. */
   dateStatusLocked: boolean;
+  /** The couple named when: a day, a month, days to choose from, or a stretch of days. */
+  datesNamed: boolean;
 };
+
+/** Minutes after the first block of the day in which the blocks every new event starts with are written. */
+const STARTING_BLOCKS_MINUTES = 10;
+
+/** Did somebody add to the day, or is it still only what every new event starts with? */
+export function scheduleHasOwnBlocks(createdAt: readonly string[]): boolean {
+  const at = createdAt.map((t) => Date.parse(t)).filter(Number.isFinite);
+  return at.length > 0 && Math.max(...at) - Math.min(...at) > STARTING_BLOCKS_MINUTES * 60_000;
+}
 
 /**
  * The set of template_keys the given signals satisfy. Pure + deterministic:
@@ -121,10 +134,8 @@ export function computeSatisfiedChecklistKeys(signals: ChecklistSignals): Set<st
   // First-party milestones (one structural fact each).
   if (signals.budgetSet) done.add('set_budget');
   if (signals.guestEstimateSet) done.add('guest_estimate');
-  if (signals.hasGuests) {
-    done.add('draft_guest_list');
-    done.add('guest_list');
-  }
+  if (signals.hasGuests) done.add('draft_guest_list');
+  if (signals.guestListFinal) done.add('guest_list');
   if (signals.seatingStarted) done.add('seating');
   if (signals.scheduleStarted) done.add('schedule');
   if (signals.paletteFinalized) {
@@ -134,6 +145,7 @@ export function computeSatisfiedChecklistKeys(signals: ChecklistSignals): Set<st
   if (signals.monogramSet) done.add('monogram');
   if (signals.marriageLicenseReceived) done.add('marriage_license');
   if (signals.psaReceived) done.add('psa_cenomar');
+  if (signals.datesNamed) done.add('shortlist_dates');
   if (signals.dateStatusLocked) done.add('set_date');
 
   return done;
@@ -153,5 +165,6 @@ export const AUTO_COMPLETABLE_KEYS: ReadonlySet<string> = new Set<string>([
   'monogram',
   'marriage_license',
   'psa_cenomar',
+  'shortlist_dates',
   'set_date',
 ]);

@@ -42,6 +42,7 @@ import { packageLinePaymentRefusal, readPackagePrice } from '@/lib/package-part.
 import { refusalWords } from '@/lib/safe-form';
 import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { emitNotification } from '@/lib/notification-emit';
+import { emitShopNotice } from '@/lib/shop-notice.server';
 import { sweepShopBadgesAfter } from '@/lib/badge-earned.server';
 import { supplierChatHref, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
 import { uploadPublicAsset } from '@/lib/storage';
@@ -990,7 +991,7 @@ async function resolveLockImpact(args: {
       await Promise.all([
         args.supabase
           .from('events')
-          .select('event_date, event_date_precision, date_candidates')
+          .select('event_date, event_date_precision, date_candidates, date_mode, date_months')
           .eq('event_id', args.eventId)
           .maybeSingle(),
         args.supabase
@@ -1046,6 +1047,7 @@ async function resolveLockImpact(args: {
             (c): c is string => typeof c === 'string',
           ))
         : null,
+      months: { mode: (evRow as { date_mode?: string | null } | null)?.date_mode, list: (evRow as { date_months?: unknown[] | null } | null)?.date_months },
     });
 
     let sunkBefore: ReturnType<typeof sunkVendors> = [];
@@ -2316,8 +2318,10 @@ export async function finalizeVendor(
       if (vendorUserId) {
         const who =
           (evRow as { display_name: string } | null)?.display_name ?? 'A couple';
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: targetVendor.marketplace_vendor_id as string,
           userId: vendorUserId,
+          holderUrl: routes.vendorDashboard.clients.detail(eventId),
           type: 'lock_request_received',
           title: `${who} ${agree(who, 'wants', 'want')} to book you`,
           body: `${who} ${agree(who, 'has', 'have')} asked you to take their booking. You have 48 hours to agree or decline — if nobody answers, the request closes and they will look elsewhere.`,
@@ -2429,7 +2433,8 @@ export async function finalizeVendor(
           'A couple';
         const threadId =
           (threadRow as { thread_id: string } | null)?.thread_id ?? null;
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: targetVendor.marketplace_vendor_id,
           userId: vendorUserId,
           type: 'booking_confirmed',
           // ⚠ THE COUPLE'S SIDE ONLY — the vendor has not agreed to anything at
@@ -2750,7 +2755,8 @@ export async function finalizeVendor(
             for (const t of openThreads) {
               const uid = userByVpid.get(t.vendor_profile_id);
               if (!uid) continue;
-              await emitNotification({
+              await emitShopNotice({
+                vendorProfileId: t.vendor_profile_id,
                 userId: uid,
                 type: 'inquiry_displaced',
                 title: 'An inquiry was released',
@@ -3010,7 +3016,8 @@ export async function finalizeVendor(
             .maybeSingle();
           const vendorUserId = (vp as { user_id?: string } | null)?.user_id ?? null;
           if (vendorUserId) {
-            await emitNotification({
+            await emitShopNotice({
+              vendorProfileId: targetVendor.marketplace_vendor_id,
               userId: vendorUserId,
               type: 'payment_logged',
               title: 'First payment submitted — please confirm',
@@ -5076,7 +5083,8 @@ export async function recordDeposit(
       .maybeSingle();
     const vendorUserId = (vp as { user_id?: string } | null)?.user_id ?? null;
     if (vendorUserId) {
-      await emitNotification({
+      await emitShopNotice({
+        vendorProfileId: ev.marketplace_vendor_id,
         userId: vendorUserId,
         type: 'payment_logged',
         title: 'Payment recorded — please confirm',
@@ -5350,7 +5358,8 @@ export async function raiseChangeOrder(
         row: asked,
         typedTitle: title,
       });
-      await emitNotification({
+      await emitShopNotice({
+        vendorProfileId: ev.marketplace_vendor_id,
         userId: vendorUserId,
         type: 'change_order_proposed',
         title: notice.title,
@@ -5436,7 +5445,8 @@ export async function respondChangeOrder(
           decision,
           row: (co as ChangeOrderForNotice | null) ?? null,
         });
-        await emitNotification({
+        await emitShopNotice({
+          vendorProfileId: vendorProfileId,
           userId: vendorUserId,
           type: 'change_order_answered',
           title: notice.title,

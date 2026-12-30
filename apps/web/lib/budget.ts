@@ -1,3 +1,4 @@
+import { withFirstPaymentAnswer } from './first-payment-answer';
 import { readRegisteredAfter } from './registered-after';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { paidOnBookingCentavos } from './paid-to-vendor';
@@ -60,6 +61,8 @@ export type PaymentRow = {
   payment_refused_at?: string | null;
   /** Set when the supplier confirms it arrived (20270202160006). Until then the hosts may remove it (3 Dec 2026). */
   vendor_confirmed_at?: string | null;
+  /** The first payment: its "Not received" stands on the booking (`withFirstPaymentAnswer`). */
+  is_deposit_record?: boolean | null;
 };
 
 /** What was paid on one booking. A payment on a line of a booked package counts on its main line (`lib/package-money.ts`). */
@@ -682,7 +685,7 @@ export async function fetchVendorBudgetSummary(
     supabase
       .from('event_vendors')
       .select(
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud',
+        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud,deposit_declined_at',
       )
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId)
@@ -698,7 +701,7 @@ export async function fetchVendorBudgetSummary(
       .from('event_vendor_payments')
       .select(
         // Both answers are read: without `vendor_confirmed_at` a confirmed payment counts as ₱0 (`paymentCounts`).
-        'payment_id,event_id,vendor_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at,payment_refused_at,vendor_confirmed_at',
+        'payment_id,event_id,vendor_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at,payment_refused_at,vendor_confirmed_at,is_deposit_record',
       )
       .eq('event_id', eventId)
       .eq('vendor_id', vendorId)
@@ -722,7 +725,7 @@ export async function fetchVendorBudgetSummary(
     readLinePayments<PaymentRow>(supabase, vendor, 'payment_id,event_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at'),
     readMainLine(supabase, vendor),
   ]);
-  const ownPayments = (paymentsRes.data ?? []) as PaymentRow[];
+  const ownPayments = withFirstPaymentAnswer((paymentsRes.data ?? []) as PaymentRow[], [vendorRes.data as { vendor_id: string; deposit_declined_at?: string | null }]);
   const myPayments: CountedPayment<PaymentRow>[] = [...ownPayments, ...(fromLines ?? [])].sort((a, b) => b.paid_at.localeCompare(a.paid_at));
   // Supabase RESOLVES with `{ error }` rather than throwing, so a refused read
   // arrives here as `data: null` and `?? []` erases the difference between
@@ -819,7 +822,7 @@ export async function fetchBudgetSnapshot(
         // lineage). Both fields are nullable + non-breaking — when the
         // column is missing in prod, Supabase returns undefined and the
         // downstream code treats it as null + falls back to 'manual'.
-        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud',
+        'vendor_id,public_id,event_id,category,vendor_name,contact_email,contact_phone,status,notes,created_at,marketplace_vendor_id,manual_vendor_id,event_vendor_package_id,package_role,archived_at,voided_by_fraud,deposit_declined_at',
       )
       .eq('event_id', eventId)
       .order('created_at', { ascending: true }),
@@ -832,7 +835,7 @@ export async function fetchBudgetSnapshot(
     supabase
       .from('event_vendor_payments')
       .select(
-        'payment_id,event_id,vendor_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at,payment_refused_at,vendor_confirmed_at',
+        'payment_id,event_id,vendor_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at,payment_refused_at,vendor_confirmed_at,is_deposit_record',
       )
       .eq('event_id', eventId)
       .order('paid_at', { ascending: false }),
@@ -846,7 +849,7 @@ export async function fetchBudgetSnapshot(
   if (paymentsRes.error) throw new Error(paymentsRes.error.message);
 
   const lineItems = (lineItemsRes.data ?? []) as LineItemRow[];
-  const payments = (paymentsRes.data ?? []) as PaymentRow[];
+  const payments = withFirstPaymentAnswer((paymentsRes.data ?? []) as PaymentRow[], (vendorsRes.data ?? []) as Array<{ vendor_id: string; deposit_declined_at?: string | null }>);
   // 💳 BOOKED IF PAID (owner 2026-10-20): a hand-added supplier with a recorded
   // payment reads as booked — the one resolver, at the load (lib/booked-by-payment.ts).
   const vendors = withBookedByPayment(

@@ -1,4 +1,4 @@
-import { Check, Clock3, Lock, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, Lock, RotateCcw, Trash2 } from 'lucide-react';
 import { AskSubmit } from '@/app/_components/ask-submit';
 import { SubmitButton } from '@/app/_components/submit-button';
 import { createClientNote, toggleClientNoteDone, deleteClientNote } from '../actions';
@@ -12,7 +12,7 @@ import { MANILA_TZ } from '@/lib/manila-clock';
  * Backed by vendor_client_notes (vendor-org-only RLS — off-limits to couples
  * and to Setnayan HQ admins). Plain <form> + server actions so the whole card
  * stays a server component. Every note carries a lock affordance ("Only your
- * team sees this"); an optional remind date drives a follow-up chip.
+ * team sees this"). A date kept on an older note still shows as "Follow-up".
  */
 
 export type ClientNote = {
@@ -22,6 +22,8 @@ export type ClientNote = {
   done_at: string | null;
   author_user_id: string;
   author_label: string | null;
+  /** Theirs, or the reader is the shop's owner or a Shop Manager: only then is there a Done or a Delete. */
+  may_change?: boolean;
   created_at: string;
 };
 
@@ -61,7 +63,7 @@ export function ClientNotes({
   return (
     <div className="space-y-3">
       {failed ? (
-        <p role="alert" className="text-sm text-terracotta-700" data-note-failed="">
+        <p role="alert" className="text-sm text-danger-700" data-note-failed="">
           Couldn’t save that — try again.
         </p>
       ) : null}
@@ -97,6 +99,8 @@ export function ClientNotes({
               <span>
                 {n.author_label ?? 'Your team'} · {fmtNoteDate(n.created_at)}
               </span>
+              {n.may_change === false ? null : (
+              <>
               <StayForm door="supClients.toggleClientNoteDone" action={toggleClientNoteDone}>
                 <input type="hidden" name="event_id" value={eventId} />
                 <input type="hidden" name="note_id" value={n.note_id} />
@@ -126,12 +130,15 @@ export function ClientNotes({
                   <Trash2 aria-hidden className="h-3 w-3" /> Delete
                 </SubmitButton>
               </StayForm>
+              </>
+              )}
             </div>
           </div>
         );
       })}
 
-      {/* Composer — textarea + optional remind date, plain form + server action. */}
+      {/* Composer — textarea, plain form + server action. (No date to be reminded on: nothing ever reminded anybody. A date
+          saved before still shows on its note.) */}
       <StayForm
         door="supClients.createClientNote"
         action={createClientNote}
@@ -151,14 +158,6 @@ export function ClientNotes({
           className="w-full resize-y rounded-lg border border-ink/15 bg-raised px-3 py-2 text-sm text-ink focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
         />
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs text-ink/70">
-            <Clock3 aria-hidden className="h-3.5 w-3.5 text-ink/70" /> Remind me
-            <input
-              type="date"
-              name="remind_at"
-              className="h-11 rounded-lg border border-ink/15 bg-raised px-3 text-[13px] text-ink focus:border-terracotta focus:outline-none"
-            />
-          </label>
           <AskSubmit tone="brand" icon={<Check aria-hidden className="h-4 w-4" />} label="Save note" pendingLabel="Saving…" className="ml-auto" />
         </div>
       </StayForm>

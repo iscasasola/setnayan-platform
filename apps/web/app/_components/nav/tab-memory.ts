@@ -58,6 +58,17 @@ export function tabOwnsView(
   return bottomNavItemMatches(path, item) || path === door || path.startsWith(`${door}/`);
 }
 
+/** A mark that opens something ONCE, on arrival (`?addpay=1`: back from the code, the form is open). Never a tab's last view. */
+const ONCE_PARAMS = ['addpay'];
+
+/** `href` without its once-only marks (pure). */
+export function withoutOnce(href: string): string {
+  const [path = '', query] = href.split('?');
+  if (!query) return href;
+  const kept = query.split('&').filter((p) => !ONCE_PARAMS.includes(p.split('=')[0]!));
+  return kept.length > 0 ? `${path}?${kept.join('&')}` : path;
+}
+
 /** Whether `href` sits under one of a tab's `forgets` prefixes (pure; a prefix matches itself or `prefix/…`). */
 export function tabForgets(href: string, forgets: readonly string[] | undefined): boolean {
   if (!forgets || forgets.length === 0) return false;
@@ -80,7 +91,7 @@ export function saveTabView(store: TabStore, tab: string, view: TabView, forgets
     store.removeItem(viewKey(tab));
     return;
   }
-  store.setItem(viewKey(tab), JSON.stringify({ href: view.href, y: Math.max(0, Math.round(view.y)) }));
+  store.setItem(viewKey(tab), JSON.stringify({ href: withoutOnce(view.href), y: Math.max(0, Math.round(view.y)) }));
 }
 
 export function readTabView(store: TabStore, tab: string): TabView | null {

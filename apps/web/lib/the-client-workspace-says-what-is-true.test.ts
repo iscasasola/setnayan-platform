@@ -131,7 +131,7 @@ test('8 · with no real count the Quotation says "No count yet", and the thread 
   assert.match(maker, /data-quote-live-pax="none"[^>]*>\s*No guest count yet/, 'with no count the row stops saying so');
   assert.match(maker, /paxKnown = true,/);
   const thread = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
-  assert.match(thread, /paxKnown=\{guestCounts\.atInquiry != null \|\| guestCounts\.live != null\}/, 'the thread page never says whether the count is real');
+  assert.match(thread, /paxKnown=\{thread\.pax_at_inquiry != null \|\| headerPax != null\}/, 'the thread page never says whether the count is real');
 });
 
 test('10 · the category chips never say "Booked" — the stage pill does', () => {
@@ -147,7 +147,7 @@ test('11 · on the client Chat page the quote card does not repeat the payment-m
   assert.ok(at > 0, 'anti-vacuity: the nudge left the stream');
   assert.match(stream.slice(at - 300, at), /!inPicked &&/, 'the quote card draws the prompt inside the client workspace too');
   const details = read(`${CLIENT}/page.tsx`);
-  assert.match(details, /<PayoutMethodNudge readiness=\{payoutReadiness\} context="client" \/>/, 'Details lost its one prompt');
+  assert.match(details, /<PayoutMethodNudge readiness=\{payoutReadiness\} context="client" ask=\{whoPays\} \/>/, 'Details lost its one prompt');
 });
 
 test('13 · a long line title ends in "…" before the price, and the price never shrinks', () => {

@@ -42,6 +42,7 @@ import { feeEnforcementSentence } from '@/lib/event-access-stage';
 import { formatCount } from '@/lib/format-number';
 import { dayMonth, formatLongDate } from '@/lib/format-date';
 import { formatCentavosPhp, formatPhp } from '@/lib/php';
+import { manilaDay } from '@/lib/maker-renewals';
 import { waitingAge } from '@/lib/waiting-age';
 import { changeOrderAmountPhrase } from '@/lib/change-order-notice';
 import { dateChangeWhen } from '@/lib/date-change';
@@ -787,7 +788,7 @@ export function todayRowWords(card: WhatsNewCard, now: number): TodayRowWords {
     case 'review':
       return { label: 'Reply to a review', line: join([card.coupleName, card.rating ? `${card.rating} ★` : null]), icon: 'star' };
     case 'meeting':
-      return { label: `${card.coupleName} proposed a time`, line: card.label, icon: 'calendar' };
+      return { label: `${card.coupleName} proposed a time`, line: join([card.label, card.scheduledAt ? shortDay(manilaDay(Date.parse(card.scheduledAt))) : null]), icon: 'calendar' };
     case 'quote_draft':
       return {
         label: 'Finish quote draft',

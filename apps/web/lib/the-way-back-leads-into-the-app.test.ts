@@ -28,7 +28,7 @@ const req = (ua: string, path = '/', cookies: Record<string, string> = {}) => ({
 });
 const answer = (at: string, state: string) => `${at}?${new URLSearchParams({ state, code: CODE, scope: 'x', authuser: '1' })}`;
 
-const CALLBACKS = ['/api/oauth/drive/callback', '/api/oauth/photo-delivery/callback', '/api/vendor/instagram/callback'];
+const CALLBACKS = ['/api/oauth/drive/callback', '/api/oauth/photo-delivery/callback', '/api/vendor/instagram/callback', '/api/oauth/youtube/callback', '/api/tiktok/auth/callback'];
 
 for (const at of CALLBACKS) {
   // The phone's browser is signed out, or somebody else is signed in there: the page is the same, as nobody is asked.
@@ -70,7 +70,7 @@ test('Cancel on Google leads back to the app too', () => {
 
 test('each start marks its state, and each answer is handed on before anything is read or spent', () => {
   const src = (f: string) => stripComments(readFileSync(join(import.meta.dirname, '../app', f), 'utf8'));
-  for (const [f, n] of [['api/oauth/drive/start/route.ts', 2], ['api/oauth/photo-delivery/start/route.ts', 1], ['api/vendor/instagram/connect/route.ts', 1]] as const) {
+  for (const [f, n] of [['api/oauth/drive/start/route.ts', 2], ['api/oauth/photo-delivery/start/route.ts', 1], ['api/vendor/instagram/connect/route.ts', 1], ['api/oauth/youtube/start/route.ts', 1], ['api/oauth/youtube/pool/start/route.ts', 1], ['api/tiktok/auth/start/route.ts', 1]] as const) {
     assert.equal(src(f).split('const state = stateFrom(req, ').length - 1, n, f);
   }
   for (const at of CALLBACKS) {

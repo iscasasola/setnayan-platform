@@ -514,6 +514,8 @@ export const routes = {
       .join('&');
     return q ? `/login/code?${q}` : `/login/code`;
   },
+  /** Profile › Sign-in & security, where two-step sign-in is turned on; `next` = the page that asked, gone back to after. */
+  twoStepSetup: (next = '/') => `/dashboard/profile?tab=security${next !== '/' ? `&next=${encodeURIComponent(next)}` : ''}`,
   onboarding: {
     wedding: () => `/onboarding/wedding`,
   },

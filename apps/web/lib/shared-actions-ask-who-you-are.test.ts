@@ -158,7 +158,7 @@ test('the day’s two song writes go through the asking door, and crew take away
   assert.match(body(STORY, 'deleteVendorEditorialMedia'), /if \(reach === 'day'\) gone = gone\.eq\('created_by', user\.id\);/);
 });
 
-test('the way back from Google or Instagram belongs to the person who set out, and asks before the code is used', () => {
+test('the way back from Google, Instagram or TikTok belongs to the person who set out, and asks before the code is used', () => {
   const back = body('lib/oauth-way-back.server.ts', 'cameBackAs');
   assert.match(back, /if \(!user\) return \{ ok: false, reason: 'signed_out' \}/);
   assert.match(back, /if \(!startedBy \|\| user\.id !== startedBy\) return \{ ok: false, reason: 'someone_else' \}/);
@@ -168,6 +168,9 @@ test('the way back from Google or Instagram belongs to the person who set out, a
     [DRIVE, 'GET', 'hostsThisEvent(back.supabase, back.userId, eventId)', 'exchangeDriveCodeForToken('],
     ['app/api/oauth/photo-delivery/callback/route.ts', 'GET', 'hostsThisEvent(back.supabase, back.userId, eventId)', 'exchangeDriveCodeForToken('],
     ['app/api/vendor/instagram/callback/route.ts', 'GET', ".eq('user_id', back.userId)", 'exchangeInstagramCodeForToken('],
+    ['app/api/oauth/youtube/callback/route.ts', 'GET', 'hostsThisEvent(back.supabase, back.userId, eventId)', 'exchangeYoutubeCodeForToken('],
+    ['app/api/oauth/youtube/callback/route.ts', 'completePoolChannelConnect', 'await requireAdmin()', 'exchangeYoutubeCodeForToken('],
+    ['app/api/tiktok/auth/callback/route.ts', 'GET', 'hostsThisEvent(back.supabase, back.userId, eventId)', 'exchangeCodeForToken('],
   ] as const) {
     const b = body(file, fn);
     const at = ['await cameBackAs(', asks, uses].map((w) => b.indexOf(w));
@@ -181,7 +184,7 @@ test('whoever may not press reads who can: the same question draws the buttons',
   const thread = src('app/vendor-dashboard/messages/[threadId]/page.tsx');
   for (const [name, s, asks] of [
     ['the client’s page', card, 2],
-    ['the chat', thread, 2],
+    ['the chat', thread, 3], // the booking ask, the answer line, and the guest-count change
   ] as const) {
     assert.match(s, /const mayAnswer = .*await mayChangeClient\(/, name);
     assert.equal(s.split('mayAnswer={mayAnswer}').length - 1, asks, name);

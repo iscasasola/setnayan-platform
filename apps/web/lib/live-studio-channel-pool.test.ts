@@ -147,7 +147,7 @@ test('the shared callback keeps the BYO branch first — the pool branch is pure
   // The pool branch sits inside the `if (!stateRow)` arm, i.e. exactly where the
   // route already returned state_not_found — so no existing connection changes.
   assert.match(cb, /if \(!stateRow\) \{[\s\S]{0,900}completePoolChannelConnect/);
-  assert.match(cb, /return redirectWithError\(url, null, 'state_not_found'\);/);
+  assert.match(cb, /return redirectWithError\(req, null, 'state_not_found'\);/);
 });
 
 /* ══════════════════════════════════════════════════════════════════════════════

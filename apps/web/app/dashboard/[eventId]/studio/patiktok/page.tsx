@@ -1,3 +1,4 @@
+import { hostWayBackWords } from '@/lib/oauth-way-back-words';
 import { redirectUnlessEventKeepsRetired } from '@/lib/retired-products.server';
 import { eventRowOnce } from '@/lib/event-row-once';
 import { getCurrentUser } from '@/lib/auth';
@@ -343,6 +344,8 @@ export default async function PatiktokGallery({
           <AlertCircle aria-hidden className="mt-0.5 h-4 w-4" strokeWidth={1.75} />
           {tiktokError === 'needs_patiktok' ? (
             <span>Posting to TikTok comes with Patiktok — add it below to connect.</span>
+          ) : hostWayBackWords(tiktokError, 'TikTok') ? (
+            <span>{hostWayBackWords(tiktokError, 'TikTok')}</span>
           ) : (
           <span>
             TikTok connection failed (

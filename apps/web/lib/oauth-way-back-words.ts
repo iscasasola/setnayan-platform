@@ -5,3 +5,8 @@ export function hostWayBackWords(code: string | null | undefined, service: strin
   if (code === 'not_a_host') return `Only the hosts can connect ${service}, so nothing was connected.`;
   return null;
 }
+
+/** The YouTube answer a host reads: why it did not finish, else the reason as it came. */
+export function youtubeAnswerWords(code: string): string {
+  return hostWayBackWords(code, 'YouTube') ?? `YouTube connection failed (${code}). Try again, or contact support if this persists.`;
+}

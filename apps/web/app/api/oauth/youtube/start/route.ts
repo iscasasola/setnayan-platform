@@ -1,3 +1,4 @@
+import { stateFrom } from '@/lib/oauth-app-return';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   liveStudioPoolOnly,
@@ -92,7 +93,7 @@ export async function GET(req: NextRequest) {
   // --- CSRF: persist a single-use state nonce via service role ---
   // Service role is used because oauth_state has no couple-write policy —
   // tokens never appear in browser-visible RLS scope.
-  const state = generateYoutubeStateToken();
+  const state = stateFrom(req, generateYoutubeStateToken());
   const admin = createAdminClient();
   const { error: stateError } = await admin.from('oauth_state').insert({
     state_token: state,

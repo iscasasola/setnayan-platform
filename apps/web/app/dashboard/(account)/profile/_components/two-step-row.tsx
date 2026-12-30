@@ -25,6 +25,7 @@ import { Sheet } from '@/app/_components/sheet';
 import { useToast } from '@/app/_components/toast/toast-provider';
 import { supabaseTwoStep, type Enrolment, type TwoStepApi } from '@/lib/auth/two-step-client';
 import { deviceOs } from '@/lib/apple-device';
+import { goOnceLayerCloses, markLeaving } from '@/lib/use-back-closes';
 import type { RecoveryCodesStatus } from '@/lib/auth/recovery-codes';
 import type { RemoveRule } from '@/lib/auth/two-step-remove';
 import { backupsLeftWords, factorLabel, suggestDeviceName, TWO_STEP_WORDS as W, type CodeOutcome } from '@/lib/auth/two-step-words';
@@ -44,6 +45,7 @@ export function TwoStepRow({
   since,
   strong: strongAtLoad,
   removeRule,
+  next = null,
   api = supabaseTwoStep,
 }: {
   email: string | null;
@@ -54,6 +56,8 @@ export function TwoStepRow({
   /** This session already typed a code (`isStrongSession`): Remove and New codes ask for none. */
   strong: boolean;
   removeRule: RemoveRule;
+  /** The page that asked for two-step sign-in: gone back to once it is on. */
+  next?: string | null;
   api?: TwoStepApi;
 }) {
   const router = useRouter();
@@ -87,6 +91,9 @@ export function TwoStepRow({
   const [nameRefusal, setNameRefusal] = useState<string | null>(null);
   const [suggested, setSuggested] = useState('');
   const on = Boolean(factors && factors.length > 0);
+  /** Turned on just now: the row reads On at once, before the server's list is read again. */
+  const [justOn, setJustOn] = useState(false);
+  const showsOn = on || justOn;
   const ids = (factors ?? []).map((f) => f.id);
   const takenNames = (factors ?? []).map((f) => factorLabel(f.name, email));
 
@@ -134,11 +141,31 @@ export function TwoStepRow({
     });
   }
 
-  function finish(toastWords: string) {
+  /** Close the sheet, and read the row again once its step back has landed: a refresh under way is undone by it. */
+  function closeAndReread() {
     setView(null);
+    goOnceLayerCloses(() => {
+      // one-render: keep (client-write) — the authenticator was changed by the browser's auth client, no server action rendered; re-read the row.
+      router.refresh();
+    });
+  }
+
+  function finish(toastWords: string) {
+    closeAndReread();
     toast.success(toastWords);
-    // one-render: keep (client-write) — the authenticator was changed by the browser's auth client, no server action rendered; re-read the row.
-    router.refresh();
+  }
+
+  /**
+   * Turned on for the first time: back to the page that asked, as a whole load so its server reads the new session.
+   * The sheet closes WITHOUT its step back (`markLeaving`): that step cancelled this very move. The page takes the
+   * sheet's own entry, so Back from there comes here once.
+   */
+  function goBack(): boolean {
+    if (!next) return false;
+    markLeaving();
+    setView(null);
+    window.location.replace(next);
+    return true;
   }
 
   async function verifyNew(code: string): Promise<CodeOutcome> {
@@ -148,12 +175,10 @@ export function TwoStepRow({
     setStrong(true);
     if (on) {
       // A second (or third) device: the backup itself. No backup-codes screen for it.
-      setView(null);
-      toast.success(W.addedAnother);
-      // one-render: keep (client-write) — the new authenticator was verified by the browser's auth client, no server action rendered; re-read the row.
-      router.refresh();
+      finish(W.addedAnother);
       return 'ok';
     }
+    setJustOn(true);
     const made = await api.makeBackups(false);
     if (made.kind === 'made') {
       setCodes(made.codes);
@@ -161,12 +186,10 @@ export function TwoStepRow({
       setView('codes');
     } else {
       // The project has backup codes switched off (or they could not be made): skip the screen, never fake codes.
-      setView(null);
-      toast.success(W.turnedOn);
+      if (goBack()) return 'ok';
+      finish(W.turnedOn);
       if (made.kind === 'failed') toast.error(W.backupMakeFailed);
       else if (made.kind === 'off') toast.info(W.backupOff);
-      // one-render: keep (client-write) — the code was verified by the browser's auth client, no server action rendered; re-read the row.
-      router.refresh();
     }
     return 'ok';
   }
@@ -177,8 +200,10 @@ export function TwoStepRow({
     setWorking(id);
     const r = await api.remove(id);
     setWorking(null);
-    if (r === 'ok') finish(ids.length > 1 ? W.removedOne : W.turnedOff);
-    else if (r === 'needs-code') setView('confirm-remove');
+    if (r === 'ok') {
+      setJustOn(false);
+      finish(ids.length > 1 ? W.removedOne : W.turnedOff);
+    } else if (r === 'needs-code') setView('confirm-remove');
     else toast.error(W.removeFailed);
   }
 
@@ -211,7 +236,7 @@ export function TwoStepRow({
     <div className="flex items-center gap-sn-3">
       <span
         aria-hidden
-        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${on ? 'bg-success-50 text-success-700' : 'bg-ink/5 text-ink/70'}`}
+        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${showsOn ? 'bg-success-50 text-success-700' : 'bg-ink/5 text-ink/70'}`}
       >
         <ShieldCheck className="h-5 w-5" strokeWidth={1.9} />
       </span>
@@ -220,7 +245,7 @@ export function TwoStepRow({
         <span className="block text-sn-sm text-ink/60">
           {factors === null ? (
             W.factorsCouldntRead
-          ) : on ? (
+          ) : showsOn ? (
             <>
               <em className="font-semibold not-italic text-success-700">On</em>
               {since ? ` · since ${since}` : null}
@@ -241,14 +266,14 @@ export function TwoStepRow({
             router.refresh();
           }}
         />
-      ) : on ? null : (
+      ) : showsOn ? null : (
         <ActionButton type="button" tone="brand" filled icon={ShieldCheck} label={W.turnOn} onClick={askName} />
       )}
     </div>
   );
 
   return (
-    <div className="sn-row p-4" data-two-step={factors === null ? 'unread' : on ? 'on' : 'off'}>
+    <div className="sn-row p-4" data-two-step={factors === null ? 'unread' : showsOn ? 'on' : 'off'}>
       {head}
       {on && factors ? (
         <ul className="mt-sn-3 divide-y divide-ink/10 border-t border-ink/10">
@@ -338,6 +363,7 @@ export function TwoStepRow({
             codes={codes}
             onSaved={() => {
               setCodes([]);
+              if (after === 'on' && goBack()) return;
               finish(after === 'on' ? W.turnedOn : W.newCodesMade);
               readBackups();
             }}

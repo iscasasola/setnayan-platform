@@ -27,7 +27,7 @@ export const metadata = { title: 'Your details' };
 export default async function YourDetailsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ msg?: string; error?: string; gear?: string; gsec?: string }>;
+  searchParams: Promise<{ msg?: string; error?: string; gear?: string; gsec?: string; addpay?: string }>;
 }) {
   const supabase = await createClient();
   const user = await getCurrentUser();

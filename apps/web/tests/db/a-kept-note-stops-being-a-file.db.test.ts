@@ -126,19 +126,17 @@ test('a kept note is still fully the supplier’s — readable, editable, deleta
   const s = await seed('rls');
   await db.query(`DELETE FROM public.events WHERE event_id = $1`, [s.eventId]);
 
-  const pol = await db.query<{ using_expr: string | null }>(
-    `SELECT pg_get_expr(polqual, polrelid) AS using_expr
+  // The owner's own line (every verb) keys on the shop alone. Other lines may key on the event: they are for a teammate
+  // who was given that client, and a kept note has no client left.
+  const pol = await db.query<{ cmd: string; using_expr: string | null }>(
+    `SELECT polcmd AS cmd, pg_get_expr(polqual, polrelid) AS using_expr
        FROM pg_policy pol JOIN pg_class c ON c.oid = pol.polrelid
        JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname='public' AND c.relname='vendor_client_notes'`,
+      WHERE n.nspname='public' AND c.relname='vendor_client_notes' AND pol.polpermissive`,
   );
-  assert.ok(pol.rows.length > 0, 'the org policy must still exist');
-  for (const row of pol.rows) {
-    assert.ok(
-      !/event_id/.test(row.using_expr ?? ''),
-      'the policy must not key on the event, or every kept note becomes unreachable',
-    );
-  }
+  const owners = pol.rows.filter((r) => r.cmd === '*' && /current_vendor_profile_ids/.test(r.using_expr ?? ''));
+  assert.equal(owners.length, 1, 'the shop’s own line must still exist');
+  assert.doesNotMatch(owners[0]!.using_expr ?? '', /event_id/, 'it must not key on the event, or every kept note becomes unreachable');
 });
 
 test('the note is NOT reachable from the per-event Customer Card any more', async () => {

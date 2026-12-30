@@ -378,7 +378,7 @@ async function resetGuestToFresh(eventId: string, guestId: string): Promise<SetR
   if (gErr) return { ok: false, error: gErr.message };
   if (!g) return { ok: false, error: 'Couldn’t find that guest.' };
   // The couple and the honoree are always attending; a +1's reply is their guest's — Reset that guest instead.
-  if (!hostMaySetReply({ role: g.role as GuestRole })) return { ok: false, error: 'The couple’s own rows are always attending — there is nothing to reset.' };
+  if (!hostMaySetReply({ role: g.role as GuestRole })) return { ok: false, error: 'The hosts’ own rows are always attending — there is nothing to reset.' };
   if (g.plus_one_of_guest_id) return { ok: false, error: 'A +1 answers through their guest — reset the guest who brings them.' };
 
   // Their seats — the ones the REPLY named (the guest's mark on the seat), never one an account holds.

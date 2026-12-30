@@ -190,7 +190,7 @@ export const GUEST_CARD_ERROR_COPY: Record<string, string> = {
   swap_after_day: 'The day has passed — this spot can no longer be given away.',
   swap_failed: 'The spot could not be given away just now — nothing was changed. Please try again.',
   // "Unlink" (lib/seat-unlink.ts).
-  unlink_not_allowed: 'Only the couple can unlink an account from an invitation.',
+  unlink_not_allowed: 'Only the hosts can unlink an account from an invitation.',
   unlink_nothing_linked: 'No account holds this invitation — there is nothing to unlink.',
   unlink_holds_access:
     'That account is a Co-host or helper through this guest. Set their Access back to None first, then unlink. (On the bride, groom or celebrant row a Co-host cannot be removed here — ask Setnayan support.)',

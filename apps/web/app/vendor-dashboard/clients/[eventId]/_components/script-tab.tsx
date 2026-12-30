@@ -67,10 +67,13 @@ export async function ScriptTab({
   eventId,
   vendorProfileId,
   coupleName,
+  mayWrite = true,
 }: {
   eventId: string;
   vendorProfileId: string;
   coupleName: string;
+  /** This reader may change the client (`mayChangeClient`); others read the saved lines. */
+  mayWrite?: boolean;
 }) {
   const supabase = await createClient();
 
@@ -325,16 +328,21 @@ export async function ScriptTab({
                   {match.rung === 'by_name' ? 'Matched by name — glance it' : 'From your usual line'}
                 </p>
               ) : null}
-              <ScriptComposer
-                eventId={eventId}
-                blockId={e.blockId}
-                coupleName={coupleName}
-                label={e.label}
-                initialBody={saved ?? suggestion?.text ?? ''}
-                isDraft={!saved && !!suggestion}
-                isPrivate={isPrivate}
-                unfilled={suggestion?.unfilled ?? []}
-              />
+              {mayWrite ? (
+                <ScriptComposer
+                  eventId={eventId}
+                  blockId={e.blockId}
+                  coupleName={coupleName}
+                  label={e.label}
+                  initialBody={saved ?? suggestion?.text ?? ''}
+                  isDraft={!saved && !!suggestion}
+                  isPrivate={isPrivate}
+                  unfilled={suggestion?.unfilled ?? []}
+                />
+              ) : (
+                // Who only looks at the client reads the lines that were saved, never a suggestion as if it were one.
+                <p className="mt-2 whitespace-pre-wrap text-[15px] text-ink/80" data-script-read="">{saved ?? 'No line written yet.'}</p>
+              )}
             </li>
           );
         })}

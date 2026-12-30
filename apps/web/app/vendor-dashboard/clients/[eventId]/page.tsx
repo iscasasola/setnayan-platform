@@ -1947,7 +1947,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // The couple's invitation to arrange the cocktail area is a WORKING control
   // (ruling item 7): its own page is gated, so the door to it is too — a link
   // that only ever lands on a locked screen is a dead end, not an invitation.
-  const canEditCocktail = !!cocktailEdit && feeUnlocked;
+  const canEditCocktail = !!cocktailEdit && feeUnlocked && mayAnswer;
 
   // Booth poster: the stored ref is raw (r2://bucket/key), so resolve it to a
   // display URL for the preview — the same ref → URL step the 3D scenes do.
@@ -2855,6 +2855,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       eventId={eventId}
       vendorProfileId={profile.vendor_profile_id}
       coupleName={eventName}
+      mayWrite={mayAnswer}
     />
   ) : null;
 
@@ -4252,7 +4253,7 @@ function OverviewTab(props: {
           poster belongs to the vendor's presence at the event, not to the
           cocktail room, so a vendor whose booth sits in the reception must be
           able to dress it — matching vendor_set_booth_poster's wider gate. */}
-      {isBooked ? (
+      {isBooked && mayChange ? (
         <BoothPosterCard
           eventId={eventId}
           vendorProfileId={vendorProfileId}
@@ -4264,7 +4265,7 @@ function OverviewTab(props: {
       {/* Booth Studio — the words on the booth, drawn in the couple's palette.
           Same reach as the poster (any BOOKED vendor, the RPC's own gate) and
           dark behind the same flag the 3D renderer reads. */}
-      {isBooked && boothStudioEnabled() ? (
+      {isBooked && mayChange && boothStudioEnabled() ? (
         <BoothStudioCard eventId={eventId} initial={boothStudioContent} />
       ) : null}
 

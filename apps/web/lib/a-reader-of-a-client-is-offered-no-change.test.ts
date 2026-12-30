@@ -79,11 +79,18 @@ test('every action behind a door asks before it writes', () => {
     ['app/vendor-dashboard/messages/[threadId]/questions-actions.ts', 'export async function sendQuestionsToEvent', 'clientChangeRefusal(', '.upsert('],
     ['app/vendor-dashboard/forms/actions.ts', "if (op === 'send') {", 'clientChangeRefusal(', 'sendFormIntoEvent('],
     ['app/vendor-dashboard/forms/actions.ts', 'export async function formsAction', 'shopFormsRefusal(', 'saveDraft(supabase'],
+    [`${C}/script-actions.ts`, 'export async function saveBlockScript', 'clientChangeRefusal(', ".from('vendor_block_scripts')"],
+    [`${C}/finalization-actions.ts`, 'async function callVendorRpc', 'callerClientRefusal(', 'supabase.rpc(fn, args)'],
     ['app/vendor-dashboard/activities/question-actions.ts', 'async function ensureProfile', 'shopFormsRefusal(', 'return { supabase, profile }'],
   ] as const) {
     const b = body(p, from);
     assert.ok(b.indexOf(asks) > 0 && b.indexOf(asks) < b.indexOf(writes), `${p} · ${from}`);
   }
+  // The booth and the cocktail area: every write in the file, the poster and the booth's words among them.
+  const booth = read(`${C}/cocktail/actions.ts`);
+  const writes = booth.split('\nexport async function ').slice(1);
+  assert.ok(writes.length >= 8);
+  for (const w of writes) assert.ok(w.indexOf('callerClientRefusal(') > 0 && w.indexOf('callerClientRefusal(') < w.indexOf('supabase.rpc('), w.slice(0, 40));
   // A meeting: the side is decided before each of the three writes, and it is where the role is asked.
   const m = read('app/_components/appointments-actions.ts');
   assert.equal((m.match(/await resolveRole\(supabase, user\.id, vendorProfileId, eventId\)/g) ?? []).length, 3);
@@ -98,6 +105,11 @@ test('and the page draws none of them for a reader', () => {
   assert.match(page, /!callTimeAlreadyRequested && !supplierPart\.timesBy \?/);
   assert.match(page, /mayAsk=\{mayChange\}/);
   assert.match(page, /mayChange: mayAnswer,/);
+  assert.match(page, /isBooked && mayChange \? \(\s*<BoothPosterCard/);
+  assert.match(page, /isBooked && mayChange && boothStudioEnabled\(\)/);
+  assert.match(page, /<ScriptTab[\s\S]{0,160}mayWrite=\{mayAnswer\}/);
+  assert.match(read(`${C}/_components/script-tab.tsx`), /\{mayWrite \? \(\s*<ScriptComposer/);
+  assert.match(read(`${C}/mood-board/page.tsx`), /\{mayAnswer \? \(\s*<VendorPartSignoff/);
   const times = read(`${C}/_components/supplier-schedule.tsx`);
   assert.match(times, /\{timesBy \? null : lockedAt \? \(/);
   assert.match(times, /\{timesBy \? null : <ScheduleThumbRow/);

@@ -70,6 +70,7 @@ import { readFairSweep } from '@/lib/fair-presentation-sweep.server';
 import { todayHealthRows } from '@/lib/supplier-today-v2';
 import { todaySetupRows } from '@/lib/supplier-setup';
 import { SHOP_FEE_PAYER } from '@/lib/shop-money-people';
+import { RoleNotRead } from './_components/role-not-read';
 import { shopFeePayer } from '@/lib/shop-money-people.server';
 
 /**
@@ -299,6 +300,9 @@ export default async function VendorOverviewPage({
     );
   }
 
+  // Everything below is the whole shop's, read with the server's rights. A role that could not be read is not a yes to it.
+  if (!vendorRole) return <RoleNotRead />;
+
   const timer = new ServerTimer('vendor-dashboard/overview');
   const todayIso = manilaToday();
   const vendorProfileId = profile.vendor_profile_id;
@@ -351,7 +355,7 @@ export default async function VendorOverviewPage({
   let schedules: TodaySchedules;
   try {
     [data, shopRow, schedules] = await timer.track('overview-data', () =>
-      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? [], profile.user_id === user.id), shopRowP, schedulesP]),
+      Promise.all([fetchVendorOverviewData(supabase, vendorProfileId, profile.services ?? [], true), shopRowP, schedulesP]),
     );
   } catch (err) {
     // eslint-disable-next-line no-console

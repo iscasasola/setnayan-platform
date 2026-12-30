@@ -57,7 +57,7 @@ export const KIND_LABEL: Record<ThreadKind, string> = { decisions: 'Decisions', 
  * A payment's own line, as the ledger trigger and the app write it (migration 20271329937802 · `chat-gap-lines.ts`):
  * "First payment logged · ₱9,000 · …", "Payment confirmed · ₱9,000", "Payment asked · ₱5,000 · due 12 Dec 2026".
  */
-const PAYMENT_LINE = /^(?:First payment|Payment|Reservation|Deposit|Installment)[^·\n]{0,40}\b(?:logged|confirmed|recorded|asked|not received|sent again|proof added)\b/;
+const PAYMENT_LINE = /^(?:First payment|Payment|Reservation|Deposit|Installment)[^·\n]{0,40}\b(?:logged|confirmed|recorded|asked|not received|sent again|proof added|taken back)\b/;
 
 /** "Payment logged · ₱9,000 · GCash · ref 123 · proof attached · waiting…" → its short record, or null. */
 export function paymentLineOf(body: string | null | undefined): { verb: 'logged' | 'confirmed' | 'asked' | 'not_received' | 'other'; amount: string | null; hasProof: boolean } | null {

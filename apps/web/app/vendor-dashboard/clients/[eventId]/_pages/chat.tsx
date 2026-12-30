@@ -53,7 +53,7 @@ export function ChatPage({ ctx }: PickedPageProps) {
             </Link>
           </p>
         ) : null}
-        <p>No conversation with this client yet.</p>
+        <p>{ctx.threadMayBeHidden ? 'No conversation with this client is open to you. Ask a Shop Manager if you need to read it.' : 'No conversation with this client yet.'}</p>
         <Link href={SUPPLIER_CHATS_HREF} className="mt-2 inline-flex min-h-11 items-center text-terracotta-700 underline">
           Your chats ›
         </Link>

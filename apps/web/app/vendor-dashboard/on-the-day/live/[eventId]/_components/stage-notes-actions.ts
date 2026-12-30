@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/server';
-import { cleanStageNote } from '@/lib/stage-notes';
+import { cleanStageNote, type StageNoteFlash } from '@/lib/stage-notes';
+import { mayGetStageNote, tellOfStageNote } from '@/lib/stage-note-notice.server';
 import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
 
 /**
@@ -17,7 +18,7 @@ import { callerEventFeeBlocksAction } from '@/lib/caller-event-fee-gate.server';
  * service-role client here would replace all of that with our own idea of it.
  */
 
-function back(eventId: string, flash?: string): never {
+function back(eventId: string, flash?: StageNoteFlash): never {
   redirect(
     `/vendor-dashboard/on-the-day/live/${eventId}${flash ? `?stageNote=${flash}` : ''}`,
   );
@@ -45,6 +46,9 @@ export async function sendStageNote(formData: FormData): Promise<void> {
   const feeBlocked = await callerEventFeeBlocksAction(supabase, eventId);
   if (feeBlocked) back(eventId);
 
+  // Only an emcee booked here who can open the event: the box offers nobody else, and the form is not believed.
+  if (!(await mayGetStageNote(eventId, recipient))) back(eventId, 'error');
+
   const { error } = await supabase.from('event_stage_notes').insert({
     event_id: eventId,
     recipient_vendor_profile_id: recipient,
@@ -56,8 +60,9 @@ export async function sendStageNote(formData: FormData): Promise<void> {
 
   if (error) back(eventId, 'error');
 
+  const told = await tellOfStageNote({ eventId, vendorProfileId: recipient, body, authorUserId: user.id });
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
-  back(eventId, 'sent');
+  back(eventId, told ? 'sent' : 'sent_quiet');
 }
 
 /**
@@ -72,11 +77,17 @@ export async function markStageNoteSeen(formData: FormData): Promise<void> {
   if (!eventId || !noteId) redirect('/vendor-dashboard/on-the-day');
 
   const supabase = await createClient();
-  await supabase
+  const { data: marked, error } = await supabase
     .from('event_stage_notes')
     .update({ read_at: new Date().toISOString() })
     .eq('note_id', noteId)
-    .is('read_at', null);
+    .is('read_at', null)
+    .select('note_id');
+  if (error || (marked ?? []).length === 0) {
+    // A teammate may have pressed it first: then it is seen, which is what was asked.
+    const { data: now } = await supabase.from('event_stage_notes').select('read_at').eq('note_id', noteId).maybeSingle();
+    if (!(now as { read_at: string | null } | null)?.read_at) back(eventId, 'seen_error');
+  }
 
   revalidatePath(`/vendor-dashboard/on-the-day/live/${eventId}`);
   back(eventId);

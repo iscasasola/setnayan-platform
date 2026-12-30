@@ -97,7 +97,7 @@ export function earningsView(read: EarningsRead, now: Date = new Date()): Earnin
     ytdPhp: ytdTotal,
     thisMonthPhp: current?.total_php ?? 0,
     thisMonthCount: current?.order_count ?? 0,
-    paymentCount: read.rows.length,
+    paymentCount: read.rows.filter((r) => !r.refund).length,
     months,
     rows: read.rows,
     ledger: read.rows.length === 0 ? 'empty' : 'rows',

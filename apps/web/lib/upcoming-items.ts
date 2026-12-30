@@ -47,6 +47,9 @@
  * feed, not the "next-up" surface.
  */
 
+import { PLAN_PAYMENT_COLUMNS, type PlanPaymentRow } from './plan-payments';
+import { keptPhp, reopenedByRefund } from './refunds-taken-off';
+import { refundsTakenOff } from './refunds-taken-off-read';
 import { readRegisteredAfter } from './registered-after';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findSku } from './sku-catalog';
@@ -388,7 +391,23 @@ async function fetchVendorPaymentItems(
   // 🤝 A booking registered after the event owes nothing.
   const registered = await readRegisteredAfter(supabase, { eventId });
   if (!registered) return refusedSource();
-  const lineItems = (dated as VendorLineItemRow[]).filter((row) => !registered.has(row.vendor_id));
+  const tracked = (dated as VendorLineItemRow[]).filter((row) => !registered.has(row.vendor_id));
+  if (tracked.length === 0) return [];
+  // 💸 A milestone that is paid is not due, nor is one that is open again because the shop gave the money back.
+  const { data: payRows, error: payError } = await supabase
+    .from('event_vendor_payments')
+    .select(`vendor_id, line_item_id, ${PLAN_PAYMENT_COLUMNS}`)
+    .in('line_item_id', tracked.map((row) => row.line_item_id))
+    .is('payment_refused_at', null);
+  if (payError) console.error('[supabase-error] lib/upcoming-items.ts · from:event_vendor_payments.select', payError);
+  const payments = payError ? null : await refundsTakenOff((payRows ?? []) as unknown as (PlanPaymentRow & { vendor_id: string; line_item_id: string | null })[]);
+  if (payments === null) return refusedSource();
+  const lineItems = tracked.filter((row) => {
+    const mine = payments.filter((p) => p.line_item_id === row.line_item_id);
+    const amount = Number(row.amount_php) || 0;
+    const paid = amount > 0 && mine.reduce((sum, p) => sum + keptPhp(p), 0) >= amount;
+    return !paid && reopenedByRefund(amount, mine) === null;
+  });
   if (lineItems.length === 0) return [];
 
   // Resolve vendor names via a single batched lookup. RLS already

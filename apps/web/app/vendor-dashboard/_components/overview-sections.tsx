@@ -1,3 +1,4 @@
+import { routes } from '@/lib/routes';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { newDayHoldsWords } from '@/lib/new-day-holds';
 import type { ReactNode } from 'react';
@@ -179,6 +180,7 @@ const CARD_KIND: Record<
     eyebrow: 'A couple wants to remove an event',
   },
   dispute: { accent: 'var(--sn-danger)', eye: 'var(--sn-danger)', eyebrow: 'Delivery delay flagged' },
+  report: { accent: 'var(--sn-danger)', eye: 'var(--sn-danger)', eyebrow: 'A problem was reported' },
   /*
     Amber — a question on a deadline (3 days), like the booking ask; the real
     tokens (`--sn-warning` fill, `--sn-warning-deep` text), never `--sn-warn`.
@@ -592,6 +594,8 @@ function FeedCard({
         <ContractDraftBody card={card} />
       ) : card.kind === 'later_payment' || card.kind === 'change_order' ? (
         <ActionButton tone="brand" icon={<ArrowRight {...ico} />} label="Open" name={`Open ${card.coupleName}`} href={nextHref(todayRowTarget(card, Date.now()))} className={TAP} />
+      ) : card.kind === 'report' ? (
+        <ReportBody card={card} />
       ) : (
         <DisputeBody card={card} />
       )}
@@ -1235,6 +1239,36 @@ export function ReviewBody({
           </div>
         </div>
       </NotThroughForm>
+    </>
+  );
+}
+
+/**
+ * The hosts reported a problem with this booking to Setnayan. The card says so, what it is about and who has it; what they
+ * wrote is between them and Setnayan (the hosts were told that before they sent it). Its one door is the conversation.
+ */
+export function ReportBody({ card }: { card: Extract<WhatsNewCard, { kind: 'report' }> }) {
+  return (
+    <>
+      <p className="text-sm font-semibold text-ink">They reported a problem to Setnayan</p>
+      <p className="mt-0.5 text-sn-md tabular-nums text-ink/70">
+        {metaLine([card.eventName, card.about])}
+        {' · '}
+        <AgeLine since={card.createdAt} />
+      </p>
+      <p className="mt-2 text-sn-md text-ink">
+        Setnayan looks at it and writes to you if anything is needed. Nothing is decided yet and no money moves.
+      </p>
+      <div className="mt-3">
+        <ActionButton
+          tone="brand"
+          main
+          icon={card.threadHref ? <MessageSquare {...ico} /> : <ArrowRight {...ico} />}
+          label={card.threadHref ? 'Talk to them' : 'Open the client'}
+          href={card.threadHref ?? routes.vendorDashboard.clients.detail(card.eventId)}
+          className={TAP}
+        />
+      </div>
     </>
   );
 }

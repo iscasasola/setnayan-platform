@@ -168,6 +168,13 @@ const NOW = new Date('2026-09-21T04:00:00Z');
 
 /* ── 1 · THE SCOPING DECISION, EXECUTED ───────────────────────────────── */
 
+test('for somebody who works their own clients, the ledger holds only those bookings', async () => {
+  const only = async (events: string[]) => (await fetchVendorLedgerEarnings(twoShopsInOneCategory(), SHOP_A, new Set(events))).map((r) => r.order_id);
+  assert.deepEqual(await only(['e-ana']), ['pay-ana']);
+  assert.deepEqual(await only(['e-tina']), [], 'an event of another shop adds nothing');
+  assert.deepEqual(await only([]), [], 'nobody given is nothing, never the whole shop');
+});
+
 test('two shops in ONE category: shop A is never shown shop B’s money or its couple', async () => {
   const rows = await fetchVendorLedgerEarnings(twoShopsInOneCategory(), SHOP_A);
   assert.deepEqual(

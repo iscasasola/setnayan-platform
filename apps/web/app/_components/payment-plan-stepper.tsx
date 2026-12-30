@@ -1,7 +1,7 @@
 import { CheckCircle2, Circle, Clock, PartyPopper } from 'lucide-react';
 import { DUE_DATE_STAYED } from '@/lib/plan-date-moved';
 import { datesWaitLine, waitingDueWords } from '@/lib/payment-day-waits';
-import { orderPlanSteps, planDatesOutOfOrder, type StepperInstallment } from '@/lib/vendor-service-payment-schedules';
+import { orderPlanSteps, plainStepLabel, planDatesOutOfOrder, type StepperInstallment } from '@/lib/vendor-service-payment-schedules';
 import { formatPhp } from '@/lib/orders';
 
 /**
@@ -151,7 +151,7 @@ export function PaymentPlanStepper({
                   <Icon aria-hidden className="h-3.5 w-3.5" strokeWidth={2} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-ink">{s.label}</p>
+                  <p className="truncate text-xs font-medium text-ink">{s.estimated && s.state === 'due' ? plainStepLabel(s.label) : s.label}</p>
                   <p className={['text-[11px]', meta.labelClass].join(' ')}>
                     {/* "Due Nov 15, 2026" — the state IS the word, so it is said once (CHAT-10: it read "Due · due"). */}
                     {s.state === 'due' && s.estimated ? ['Estimated', due].filter(Boolean).join(' · ') : s.state === 'due' ? (due ? `Due ${due}` : meta.label) : `${meta.label}${due ? ` · due ${due}` : ''}`}

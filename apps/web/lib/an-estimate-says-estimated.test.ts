@@ -18,7 +18,7 @@ import { quotePlanLine } from './quote-top-lines';
 import { buildPaydayTimeline, type PaydayInstallmentRow } from './vendor-cashflow';
 import { computeEventMoneyPositions } from './vendor-customers';
 import { moneyPicture } from './vendor-money';
-import { computePlanRollup, computeStepper, markEstimated, type PlanInstance } from './vendor-service-payment-schedules';
+import { computePlanRollup, computeStepper, estimatedAsks, markEstimated, type PlanInstance } from './vendor-service-payment-schedules';
 import { paydayRowsSettled } from './vendor-payday-read';
 import { yourBookingView } from './your-booking';
 
@@ -113,4 +113,17 @@ test('a plan with no amount and no day keeps nobody waiting; the host’s next s
   assert.equal(pins({ amountCentavos: 100000 }).length, 1);
   const page = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), 'utf8');
   assert.match(page, /nextDueStep && !planProgress\.isDefaultSeeded \? \{ amountPhp/);
+});
+
+test('the payment card offers each estimate still open, with what is left of it; an agreed plan has none to offer', () => {
+  const steps = (estimated: boolean) => markEstimated([
+    { seq: 1, label: 'First payment (estimated)', amount_kind: 'fixed', amount_php: 15000, percent_bps: null, due_date: '2026-12-30', state: 'due', received_php: 14000 },
+    { seq: 2, label: 'Balance (estimated)', amount_kind: 'fixed', amount_php: 15000, percent_bps: null, due_date: null, state: 'due' },
+    { seq: 3, label: 'Paid', amount_kind: 'fixed', amount_php: 5, percent_bps: null, due_date: null, state: 'paid' },
+  ] as Parameters<typeof markEstimated>[0], estimated);
+  assert.deepEqual(estimatedAsks(steps(true)), [{ seq: 1, label: 'First payment', amountPhp: 1000 }, { seq: 2, label: 'Balance', amountPhp: 15000 }]);
+  assert.deepEqual(estimatedAsks(steps(false)), []);
+  const card = readFileSync(join(process.cwd(), 'app/_components/chat/cards/payment-step-card.tsx'), 'utf8');
+  assert.match(card, /· estimated`/);
+  assert.match(card, /const guesses = ledger \? \[\] : estimates;/);
 });

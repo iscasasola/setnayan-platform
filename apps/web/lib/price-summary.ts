@@ -29,7 +29,7 @@
  * Pure: no React, no I/O. `today` is a parameter.
  */
 import { datesWaitLine, waitingDueWords } from './payment-day-waits';
-import { stepOpenPhp, stepReceivedPhp, type StepperInstallment } from './vendor-service-payment-schedules';
+import { plainStepLabel, stepOpenPhp, stepReceivedPhp, type StepperInstallment } from './vendor-service-payment-schedules';
 
 export type PriceSummaryViewer = 'couple' | 'supplier';
 export type PriceBadgeTone = 'ok' | 'warn' | 'soft' | 'late';
@@ -129,7 +129,7 @@ export function priceSummaryOf(
       const words = PRICE_BADGE[viewer][s.state];
       return {
         seq: s.seq,
-        label: s.label,
+        label: s.estimated && s.state === 'due' ? plainStepLabel(s.label) : s.label,
         amountPhp: amount,
         openPhp: amount === null ? null : stepOpenPhp(s),
         amountWords:

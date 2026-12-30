@@ -81,7 +81,8 @@ import {
   fetchPendingVendorPayments,
   readPendingVendorPayments,
 } from '@/lib/vendor-service-payment-schedules.server';
-import { computePlanRollup } from '@/lib/vendor-service-payment-schedules';
+import { computePlanRollup, estimatedAsks } from '@/lib/vendor-service-payment-schedules';
+import { EstimatedPayments } from '@/app/_components/chat/estimated-payments';
 import { awaitsTheSupplier } from '@/lib/payment-refusal';
 import { readVendorHeadcountRule, type SupplierHeadcount } from '@/lib/supplier-count.server';
 import { loadRoleNames } from '@/lib/role-names.server';
@@ -3335,6 +3336,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const myMute = await myMuteP;
 
   return (
+    <EstimatedPayments value={estimatedAsks(nextStepSteps)}>
     <PickedClientShell
       eventId={eventId}
       eventName={eventName}
@@ -3375,6 +3377,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         calendar: feeUnlocked && allBlocks.length > 0 ? { href: `/vendor-dashboard/clients/${eventId}/calendar.ics`, filename: `schedule-${eventId}.ics` } : null,
       }}
     />
+    </EstimatedPayments>
   );
 }
 

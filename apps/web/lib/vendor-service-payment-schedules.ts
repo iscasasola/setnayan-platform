@@ -415,6 +415,17 @@ export function stepReceivedPhp(s: Pick<StepperInstallment, 'state' | 'amount_ph
   return s.received_php ?? (s.state === 'paid' ? Number(s.amount_php) || 0 : 0);
 }
 
+/** "First payment (estimated)" → "First payment", where the word Estimated stands beside it already. */
+export const plainStepLabel = (label: string): string => label.replace(/ \(estimated\)$/, '');
+
+/** What the shop may ask for when nobody agreed to a plan: each payment still open, with what is left of it. */
+export function estimatedAsks(steps: readonly StepperInstallment[]): { seq: number; label: string; amountPhp: number }[] {
+  return steps
+    .filter((s) => s.estimated && s.state === 'due')
+    .map((s) => ({ seq: s.seq, label: plainStepLabel(s.label), amountPhp: stepOpenPhp(s) }))
+    .filter((s) => s.amountPhp > 0);
+}
+
 /** What of this step nobody has paid or logged yet, in pesos. */
 export function stepOpenPhp(s: Pick<StepperInstallment, 'state' | 'amount_php' | 'received_php' | 'pending_php'>): number {
   const open = (Number(s.amount_php) || 0) - stepReceivedPhp(s) - (s.pending_php ?? 0);

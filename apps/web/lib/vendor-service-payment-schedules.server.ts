@@ -205,7 +205,8 @@ export async function fetchPlanProgressForCouple(opts: {
 
   // A refused payments read folds as "nothing paid" — every installment would read 'due'. Said, not hidden.
   const steps = markEstimated(computeStepper(instances, payments), isDefaultSeeded);
-  const [stayedSeqs] = clearedAt
+  // Nobody agreed to an estimate's days, so none of them "stayed".
+  const [stayedSeqs] = clearedAt || isDefaultSeeded
     ? [[]]
     : await readStayedDueDates(authedClient, eventId, [{ planMadeAt: (planRow as { created_at?: string | null }).created_at ?? null, steps }]);
   return { steps, clearedAt, isDefaultSeeded, stayedSeqs, readComplete: !payError && !bookingError && fromLines !== null };
@@ -358,7 +359,7 @@ export async function readPlanProgressForVendor(opts: {
   const stayed = await readStayedDueDates(
     adminClient,
     eventId,
-    rows.map((r, i) => ({ planMadeAt: planRows[i]!.created_at, steps: r.clearedAt ? [] : r.steps })),
+    rows.map((r, i) => ({ planMadeAt: planRows[i]!.created_at, steps: r.clearedAt || r.isDefaultSeeded ? [] : r.steps })),
   );
   return { plans: rows.map((r, i) => ({ ...r, stayedSeqs: stayed[i] })), complete: !payError };
 }

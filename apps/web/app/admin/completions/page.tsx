@@ -189,6 +189,10 @@ export default async function AdminCompletionsPage() {
   const open = ((openReports ?? []) as unknown as Array<OpenReportRow & { public_id: string; order: { event_id: string | null } | null }>).map((r) => ({ ...r, event_id: r.event_id ?? r.order?.event_id ?? null }));
   const settled = await settledBookingsOf(admin, open);
   const stillOpen = open.filter((r) => settled.get(r.dispute_id) === 'team');
+  const stillOpenLine =
+    stillOpen.length === 1
+      ? 'A report about a booking marked complete here is still open.'
+      : `${stillOpen.length} reports about bookings marked complete here are still open.`;
 
   // `null` when nothing was counted — "0 open disputes" over a refused read is
   // the same lie in a smaller box.
@@ -217,7 +221,7 @@ export default async function AdminCompletionsPage() {
 
       {stillOpen.length > 0 ? (
         <div role="status" className="mb-4 rounded-lg bg-[var(--sn-warning-soft)] px-4 py-3 text-sn-md text-[color:var(--sn-warning)]" data-reports-still-open={stillOpen.length}>
-          <p>{stillOpen.length === 1 ? 'A report about a booking marked complete here is still open.' : `${stillOpen.length} reports about bookings marked complete here are still open.`}</p>
+          <p>{stillOpenLine}</p>
           <Link href="/admin/disputes" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">
             {stillOpen.length === 1 ? `Settle ${stillOpen[0]!.public_id} on Disputes` : 'Settle them on Disputes'}
           </Link>

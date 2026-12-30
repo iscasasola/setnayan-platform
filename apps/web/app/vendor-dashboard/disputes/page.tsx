@@ -59,9 +59,10 @@ export default async function VendorDisputesPage({ searchParams }: Props) {
       <ToolPage name="disputes">
         <ToolPin route="/vendor-dashboard/disputes" title="Disputes" />
         {role ? (
-          <p className="mt-3 text-sn-base text-ink" data-disputes-closed="">
-            This list is for the shop&rsquo;s owner and Shop Managers. A report about one of your own clients is on that client&rsquo;s page.
-          </p>
+          <div className="mt-3 space-y-1 text-sn-base text-ink" data-disputes-closed="">
+            <p>This list is for the shop&rsquo;s owner and Shop Managers.</p>
+            <p>A report about one of your own clients is on that client&rsquo;s page.</p>
+          </div>
         ) : (
           <ToolFail data="disputes-role" title="Couldn’t read your role just now" line="Nothing was changed." retryHref="/vendor-dashboard/disputes" />
         )}

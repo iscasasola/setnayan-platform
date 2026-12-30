@@ -553,7 +553,7 @@ test('screens: the Overview desk reads through the paged helpers and reports a s
     lib,
     // Supplier audit T-2 (2026-11-17): the threads, meetings and unsent-quotes reads joined the desk's short-read flag,
     // ahead of the five below — every one of the original five is still pinned, in order.
-    /const deskIncomplete =\s*!threadsRead\.complete \|\|\s*meetingsRead === null \|\|\s*quotesRead === null \|\|\s*!lockRead\.complete \|\|\s*!lockAgreementRead\.complete \|\|\s*!deletionRead\.complete \|\|\s*!declinedRead\.complete \|\|\s*!dateChangeRead\.complete \|\|\s*!laterPayments\.complete \|\|\s*!changeAsks\.complete \|\|\s*!reports\.complete;/,
+    /const deskIncomplete =\s*!threadsRead\.complete \|\|\s*meetingsRead === null \|\|\s*quotesRead === null \|\|\s*!lockRead\.complete \|\|\s*!lockAgreementRead\.complete \|\|\s*!deletionRead\.complete \|\|\s*!declinedRead\.complete \|\|\s*!dateChangeRead\.complete \|\|\s*!laterPayments\.complete \|\|\s*!changeAsks\.complete \|\|\s*!reports\.complete \|\|\s*!deliveryReports\.complete;/,
   );
   // 📸 + nextDay, bookedThisMonth (THE ONE BUILD A3/A4) — read off the same room read, no read of their own.
   assert.match(lib, /return \{ whatsNew, ongoing, upcoming, deskIncomplete, bookingsComplete, inquiries28, newAsks: pendingThreads\.length, askDayHolds, nextDay, bookedThisMonth \};/);

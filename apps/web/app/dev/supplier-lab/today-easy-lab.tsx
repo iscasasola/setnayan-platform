@@ -670,6 +670,7 @@ function sinceOf(c: WhatsNewCard): string {
     case 'quote_draft':
     case 'contract_draft':
     case 'dispute':
+    case 'report':
     case 'mark_complete':
       return c.createdAt;
     case 'lock_request':

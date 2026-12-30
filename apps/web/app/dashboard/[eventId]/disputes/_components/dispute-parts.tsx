@@ -9,7 +9,7 @@ import {
   FLAG_TYPE_LABEL,
   FLAG_STATUS_LABEL,
   FLAG_STATUS_TONE,
-  formatAutoResolveCountdown,
+  reportMovesUpWords,
   type FlagStatus,
   type FlagType,
 } from '@/lib/force-majeure';
@@ -175,6 +175,12 @@ export function NewFlagForm({
           />
         </div>
 
+        {/* 👂 Who hears of it, said before the press (the notice `fileForceMajeureFlag` gives the shop). */}
+        <p className="text-sm text-ink/70" data-report-who-is-told="">
+          This goes to Setnayan. {supplier ? supplier.name : 'A supplier on Setnayan that you pick'} is told that you reported a problem
+          and its kind, not what you wrote.
+        </p>
+
         <SubmitButton className="button-primary" pendingLabel="Filing…">
           Send report
         </SubmitButton>
@@ -201,7 +207,7 @@ export function FlagCard({
   const evidenceCount = resolvedEvidenceUrls?.length ?? flag.evidence_urls?.length ?? 0;
   const countdown = flag.resolved_at
     ? null
-    : formatAutoResolveCountdown(flag.auto_resolve_at);
+    : reportMovesUpWords(flag.auto_resolve_at);
 
   return (
     <li className="sn-row space-y-3 p-4">
@@ -259,9 +265,7 @@ export function FlagCard({
       <p className="text-xs uppercase tracking-[0.06em] text-ink/70">
         {flag.resolved_at
           ? `Resolved ${formatLongTimestamp(flag.resolved_at)}`
-          : countdown
-            ? `Auto-resolve: ${countdown}`
-            : 'In progress'}
+          : (countdown ?? 'In progress')}
       </p>
     </li>
   );

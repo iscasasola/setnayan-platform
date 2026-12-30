@@ -9,11 +9,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import type { PaydayInstallmentRow } from './vendor-cashflow';
 import { countedOnMainLine, mainLinesOf } from './package-money';
-import { fetchBudgetSnapshot, fetchVendorBudgetSummary, describeSupplierBalance } from './budget';
 import { buildBudgetList } from './budget-page-view';
-import { checkMoneyInvariant, resolveEventMoney } from './budget-truth';
 import { bookingMoney } from './vendor-cashflow';
-import { paydayRowsSettled } from './vendor-payday-read';
 
 type Row = Record<string, unknown>;
 let db: ReturnType<typeof client>;
@@ -22,10 +19,15 @@ let db: ReturnType<typeof client>;
   const load = Mod._load;
   Mod._load = function (request: string, ...rest: unknown[]) {
     if (request === 'server-only') return {};
-    if (/supabase\/admin$/.test(request)) return { createAdminClient: () => db };
+    if (/supabase\/admin$/.test(request)) return { createAdminClient: () => db ?? client({}) };
     return load.call(this, request, ...rest);
   };
 }
+// Loaded after the stub above: these read what a shop gave back with the service client.
+const later = createRequire(import.meta.url);
+const { fetchBudgetSnapshot, fetchVendorBudgetSummary, describeSupplierBalance } = later('./budget') as typeof import('./budget');
+const { checkMoneyInvariant, resolveEventMoney } = later('./budget-truth') as typeof import('./budget-truth');
+const { paydayRowsSettled } = later('./vendor-payday-read') as typeof import('./vendor-payday-read');
 
 const MAIN = 'main', LINE = 'line', OTHER = 'line2';
 const supplier = (vendor_id: string, over: Row = {}): Row => ({

@@ -148,6 +148,8 @@ export type BookedNext =
       label: string;
       amountPhp: number | null;
       dueDate: string | null;
+      /** Open again because the shop gave the money back. */
+      toAgree?: true;
       /**
        * The due date has passed — the SAME test the Pay sheet's rows use (`priceSummaryOf`: due and
        * `due_date < priceToday()`), so the row says "was due" exactly when the sheet does (batch-5 walk).
@@ -254,6 +256,8 @@ export type BookedPlanRow = {
   dueDate: string | null;
   /** "30 days before the event" while it waits for the event's day (`waitingDueWords`). */
   waits?: string | null;
+  /** Paid once, and open again because the shop gave the money back. */
+  toAgree?: true;
   /** paid = they confirmed it · pending = recorded, waiting on them · due = still to pay. */
   state: 'paid' | 'pending' | 'due';
   /** The instalment the Next line names. */
@@ -497,7 +501,7 @@ function bookedRowOf(
   const instalment = plan && plan.isDefaultSeeded !== true ? (plan.steps?.find((s) => s.state === 'due') ?? null) : null;
   if (instalment) {
     return withVerbs(
-      { kind: 'due', label: instalment.label, amountPhp: instalment.amount_php, dueDate: instalment.due_date, late: isLate(instalment.due_date) },
+      { kind: 'due', label: instalment.label, amountPhp: instalment.amount_php, dueDate: instalment.due_date, late: isLate(instalment.due_date), ...(instalment.to_agree_since ? { toAgree: true as const } : {}) },
       verb('pay', { main: true }),
     );
   }
@@ -785,6 +789,7 @@ export function planFor(
         amountPhp: s.amount_php,
         dueDate: s.due_date,
         waits: waitingDueWords(s),
+        ...(s.to_agree_since ? { toAgree: true as const } : {}),
         state: s.state,
         next: s.seq === nextSeq,
         late: s.state === 'due' && late(s.due_date),

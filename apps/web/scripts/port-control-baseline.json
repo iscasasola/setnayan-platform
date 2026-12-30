@@ -9687,8 +9687,7 @@
       "destinations": [],
       "actions": [
         "fileForceMajeureFlag",
-        "routes.admin.forceMajeure.detail",
-        "routes.vendorDashboard.customersBookings"
+        "routes.admin.forceMajeure.detail"
       ],
       "blocks": [
         "FileUpload",

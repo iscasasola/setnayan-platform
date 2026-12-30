@@ -264,6 +264,7 @@ function pickedBodies(
     forms: null,
     files: later('Files'),
     hub: later('Hub'),
+    notes: later('Private notes'),
     report: later('Report'),
   };
 }

@@ -6,17 +6,15 @@ import {
   PackageCheck,
   Wallet,
 } from 'lucide-react';
-import { ClientNotes, type ClientNote } from './customer-card-notes';
 import { MANILA_TZ } from '@/lib/manila-clock';
 
 /**
  * Customer Card — Activity tab.
  *
  * A merged, newest-first feed of the booking's system events (proposals sent /
- * resolved, completion handshake, schedule suggestions, payment confirmations)
- * interleaved with the vendor team's private CRM notes + the note composer.
- * Everything is passed in pre-shaped from the page (which owns every read); this
- * component is pure render + the notes island.
+ * resolved, completion handshake, schedule suggestions, payment confirmations).
+ * The team's private notes are drawn by `ClientNotes`, on their own page.
+ * Everything is passed in pre-shaped from the page (which owns every read).
  */
 
 export type ActivityEvent = {
@@ -57,19 +55,9 @@ function fmtWhen(iso: string | null): string {
 }
 
 export function ActivityFeed({
-  eventId,
   events,
-  notes,
-  noteFailed = false,
-  clientNoun,
 }: {
-  eventId: string;
   events: ActivityEvent[];
-  notes: ClientNote[];
-  /** A note write was refused (`?note=error`). */
-  noteFailed?: boolean;
-  /** The event kind's word for the client, for the note box (`readClientNoun`). */
-  clientNoun?: string;
 }) {
   const ordered = [...events].sort((a, b) => b.sortAt - a.sortAt);
   return (
@@ -101,13 +89,6 @@ export function ActivityFeed({
             })}
           </ul>
         )}
-      </div>
-
-      <div>
-        <p className="mb-3 text-[13px] font-semibold text-[color:var(--m-slate-2)]">
-          Private notes · only your team
-        </p>
-        <ClientNotes eventId={eventId} notes={notes} failed={noteFailed} clientNoun={clientNoun} />
       </div>
     </div>
   );

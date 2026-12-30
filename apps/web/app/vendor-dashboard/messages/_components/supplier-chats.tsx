@@ -41,9 +41,19 @@ export type SupplierChatsRead =
       complete: boolean;
     };
 
-export function SupplierChats({ read, viewerId }: { read: SupplierChatsRead; viewerId: string }) {
+export function SupplierChats({
+  read,
+  viewerId,
+  groups = [],
+}: {
+  read: SupplierChatsRead;
+  viewerId: string;
+  /** The groups a host put this person in, above the clients. None = no heading; null = they could not be read. */
+  groups?: readonly GroupListRow[] | null;
+}) {
   return (
     <ChatsFrame>
+      {groups?.length === 0 ? null : <GroupsList rows={groups} newGroup={null} under="Clients" />}
       {read.kind === 'refused' ? (
         <TimelineReadProblem title="Couldn’t load your chats">
           This does not mean you have none — your chats are safe. Try again in a moment.
@@ -78,7 +88,7 @@ export function SupplierChats({ read, viewerId }: { read: SupplierChatsRead; vie
 export function ShopGroups({ groups }: { groups: readonly GroupListRow[] | null }) {
   return (
     <ChatsFrame>
-      <GroupsList rows={groups} newGroup={null} only />
+      <GroupsList rows={groups} newGroup={null} under={null} />
     </ChatsFrame>
   );
 }

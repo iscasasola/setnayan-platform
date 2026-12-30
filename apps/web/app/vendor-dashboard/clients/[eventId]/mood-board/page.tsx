@@ -359,7 +359,8 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
     palette,
     five: shownMainFive(palette, themeSeedPalette('house').reception),
     photosBySlot,
-    suggestable: new Set(suggestParts.map((p) => p.key)),
+    // Who only looks at this client adds no photo in the shop's name.
+    suggestable: new Set(mayAnswer ? suggestParts.map((p) => p.key) : []),
   });
   const coupleName = board.display_name?.trim() || 'This couple';
   /* The photos the board above already draws on their parts — the older grid below keeps only the rest. */
@@ -390,7 +391,8 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
         eventId={eventId}
         couple={coupleName}
         eventLine={eventLine}
-        roleLine={supplierRoleLine(supplierTradeWord(profile.services, firstOwnPart(suggestBoard), inspirationParts), ownLaneWords(suggestBoard))}
+        roleLine={mayAnswer ? supplierRoleLine(supplierTradeWord(profile.services, firstOwnPart(suggestBoard), inspirationParts), ownLaneWords(suggestBoard)) : 'You can read this board.'}
+        mayChange={mayAnswer}
         board={suggestBoard}
         mine={mine}
         actions={{ suggest: suggestInspirationPhoto, withdraw: withdrawInspirationSuggestion, listShopPhotos: listShopPhotosForSuggestion }}
@@ -413,10 +415,12 @@ export default async function VendorMoodBoardPage({ params, searchParams }: Prop
             them any. Above the palette it changes, because a control
             underneath the thing it controls is one nobody finds; renders
             nothing at all without a grant. */}
-        <ColourLaneEditor
-          swatches={colourSwatches}
-          applyAction={applyColourChange.bind(null, eventId)}
-        />
+        {mayAnswer ? (
+          <ColourLaneEditor
+            swatches={colourSwatches}
+            applyAction={applyColourChange.bind(null, eventId)}
+          />
+        ) : null}
       </SupplierSuggestBoard>
 
       {board.theme_name || board.mood_board_updated_at ? (

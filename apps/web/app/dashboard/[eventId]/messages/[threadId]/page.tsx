@@ -984,6 +984,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                   whisper={whisperCoHosts ? { supplierName: vendorLabel, coHosts: whisperCoHosts.ids.length, unread: whisperCoHosts.unread, side: 'hosts', reach: whisperCoHosts.reach } : null}
                   // 🎤 An empty box: Send is a mic — hold to record a voice note (Unichat H1, 20 Nov).
                   voice
+                  redrawOnSend={thread.inquiry_status === 'pending'}
                 />
               </div>
             ) : thread.inquiry_status === 'pending' ? (
@@ -1007,18 +1008,10 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
                     wrapperClassName=""
                   />
                 ) : null}
-                {closing.showSimilarVendors || closing.showWithdraw ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    {closing.showSimilarVendors ? (
-                      <Link
-                        href={similarVendorsHref}
-                        className="ab ab-brand ab-main"
-                      >
-                        See similar suppliers
-                      </Link>
-                    ) : null}
-                    {closing.showWithdraw ? withdrawControl : null}
-                  </div>
+                {closing.showSimilarVendors ? (
+                  <Link href={similarVendorsHref} className="ab ab-brand ab-main">
+                    See similar suppliers
+                  </Link>
                 ) : null}
               </div>
             )
@@ -1081,6 +1074,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
             counterpartyLabel={vendorLabel}
             shopLogoUrl={shopLogoUrl}
             eventDate={eventDate}
+            noDayYet={eventDay !== null && eventDate === null}
             standing={threadStanding}
             // A2-H2: a viewer whose amounts the database hides gets no payment facts at all — they were read with the
             // admin client, past the per-column close (lib/event-vendor-money.ts), so they never reach that viewer.

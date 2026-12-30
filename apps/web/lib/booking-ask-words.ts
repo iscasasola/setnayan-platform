@@ -59,6 +59,9 @@ export function askLine(state: AskState, viewer: AskViewer): string {
 export const BOOKED_DATE_HELD_LINE = 'Date held once the first payment is in';
 export const BOOKED_DATE_HELD = `Booked · ${BOOKED_DATE_HELD_LINE.charAt(0).toLowerCase()}${BOOKED_DATE_HELD_LINE.slice(1)}`;
 
+/** 📅 A booking (or an ask) for an event whose day isn't chosen: no seat in the shop's calendar. Said to both sides. */
+export const NO_DAY_HELD = 'No day is held yet';
+
 /** After a no, a lapse or a take-back the couple may simply ask again (the
  *  shipped rule — `lib/bench-card-actions.ts` offers Book again). */
 export const ASK_AGAIN = 'you can ask again';

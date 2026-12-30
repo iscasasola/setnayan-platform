@@ -20,6 +20,7 @@ import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { eventHostHoldsFounderSeat } from '@/lib/entitlements';
 import { FOUNDER_INQUIRY_NOTIFICATION_TITLE, FOUNDER_INQUIRY_NOTIFICATION_PREFIX } from '@/lib/founder-seats';
 import { teamWhisperTitle } from '@/lib/chat-whisper';
+import { ASKED_AGAIN_BODY, ASKED_AGAIN_TITLE } from '@/lib/withdrawn-ask';
 
 
 export async function notifyOtherParty(args: {
@@ -311,5 +312,31 @@ async function findPriorLockedEventName(
   } catch {
     // Best-effort enrichment only — never let it break inquiry delivery.
     return null;
+  }
+}
+
+/**
+ * THE HOSTS ASK AGAIN after taking a waiting inquiry back. The chat keeps its first message, so nothing new is posted there
+ * and no message notice goes out: this one does, to the same people a first message reaches. In the app only, no email.
+ */
+export async function tellShopAskedAgain(args: { threadId: string; eventId: string; vendorProfileId: string; senderUserId: string }): Promise<void> {
+  const admin = createAdminClient();
+  const [people, mutes] = await Promise.all([
+    readShopChatPeople(admin, { vendorProfileId: args.vendorProfileId, eventId: args.eventId }),
+    readThreadMutes(admin, args.threadId),
+  ]);
+  const told = new Set([people.ownerUserId, ...people.userIds]);
+  for (const userId of told) {
+    if (!userId || userId === args.senderUserId) continue;
+    await emitNotification({
+      userId,
+      type: 'vendor_inquiry_received',
+      title: ASKED_AGAIN_TITLE,
+      body: ASKED_AGAIN_BODY,
+      eventId: args.eventId,
+      relatedUrl: supplierChatHref(args.eventId, args.threadId),
+      silent: chatNoticeSilentFor(mutes, userId),
+      inAppOnly: true,
+    });
   }
 }

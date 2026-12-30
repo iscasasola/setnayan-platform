@@ -175,7 +175,7 @@ import { lastPlanReplot } from '@/lib/plan-replot';
 import { PLAN_PAYMENT_COLUMNS, planMoney, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
 import { manilaTodayIso } from '@/lib/vendor-cashflow';
 import { budgetPaymentProofPolicy, parseClientRef } from '@/lib/r2-client-ref';
-import { readPayWaysForRecord, writePayWaysToContactCard } from '@/lib/self-added-pay-ways.server';
+import { contactCardHasPayWays, readPayWaysForRecord, writePayWaysToContactCard } from '@/lib/self-added-pay-ways.server';
 import {
   PAY_WAYS_PRESENT_FIELD,
   PAY_WAY_NEEDED_WORDS,
@@ -5687,16 +5687,16 @@ async function whatTheAddLeft(eventId: string, eventVendorId: string, manualVend
   const supabase = await createClient();
   const [row, card, plan, payments, money] = await Promise.all([
     supabase.from('event_vendors').select('host_inclusions, covers_plan_groups').eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
-    supabase.from('event_manual_vendors').select('pay_ways').eq('event_id', eventId).eq('manual_vendor_id', manualVendorId).maybeSingle(),
+    contactCardHasPayWays(supabase, eventId, manualVendorId),
     supabase.from('event_vendor_payment_plan').select('plan_id').eq('event_id', eventId).eq('event_vendor_id', eventVendorId).maybeSingle(),
     supabase.from('event_vendor_payments').select('payment_id, proof_r2_key').eq('event_id', eventId).eq('vendor_id', eventVendorId),
     readOneBookingMoney(supabase, eventId, eventVendorId),
   ]);
-  if (row.error || !row.data || card.error || !card.data || plan.error || payments.error || !money.money_shown) return null;
+  if (row.error || !row.data || card === null || plan.error || payments.error || !money.money_shown) return null;
   const some = (v: unknown) => Array.isArray(v) && v.length > 0;
   return {
     pricePhp: money.total_cost_php == null ? null : Number(money.total_cost_php),
-    payWays: some(card.data.pay_ways),
+    payWays: card,
     details: some(row.data.host_inclusions) || some(row.data.covers_plan_groups),
     plan: Boolean(plan.data),
     payments: new Map((payments.data ?? []).map((p) => [p.payment_id as string, p.proof_r2_key != null])),

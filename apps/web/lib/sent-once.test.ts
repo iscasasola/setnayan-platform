@@ -346,7 +346,7 @@ function hostSuppliers() {
       readOneBookingMoney: async (_: unknown, __: string, id: string) => ({ money_shown: true, total_cost_php: db.rows('event_vendors').find((r) => r.vendor_id === id)?.total_cost_php ?? null }),
     },
     'next/cache': cache,
-  }, /sent-once|php$|next\/|redirect-error|manual-venue-address$|vendors$|coordinator-trade$|answer-in-place$|self-added[a-z-]*$|add-your-own$|safe-form$|shop-change-order.server$|pay-ways$/);
+  }, /sent-once|php$|next\/|redirect-error|manual-venue-address$|vendors$|coordinator-trade$|answer-in-place$|self-added[a-z-]*$|add-your-own$|safe-form$|shop-change-order.server$|pay-ways(\.server)?$|r2-client-ref$/);
   return { db, told, mod };
 }
 

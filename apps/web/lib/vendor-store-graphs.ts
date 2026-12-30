@@ -150,13 +150,13 @@ export function valueLine(months: readonly MonthValue[]): string {
 // ── paid and still owed ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The Clients › Money picture's own totals (`moneyPicture`, lib/vendor-money.ts) — the one reader of this fact. */
-export type OwedTotals = { receivedPhp: number; toComePhp: number; overdue: number; unresolved: number; bookings: number };
+export type OwedTotals = { receivedPhp: number; toComePhp: number; estimatedPhp?: number; overdue: number; unresolved: number; bookings: number };
 
 export const owedEmpty = (o: OwedTotals): boolean => o.receivedPhp === 0 && o.toComePhp === 0 && o.unresolved === 0;
 
 export function owedLine(o: OwedTotals): string {
   const head = `${formatPhpRounded(o.receivedPhp)} received · ${formatPhpRounded(o.toComePhp)} still to come in, across ${formatCount(o.bookings)} ${plural(o.bookings, 'booking', 'bookings')}`;
-  const tail = [o.overdue > 0 ? `${formatCount(o.overdue)} overdue` : null, o.unresolved > 0 ? `${formatCount(o.unresolved)} with no amount set` : null].filter(Boolean);
+  const tail = [o.estimatedPhp ? `includes ${formatPhpRounded(o.estimatedPhp)} estimated` : null, o.overdue > 0 ? `${formatCount(o.overdue)} overdue` : null, o.unresolved > 0 ? `${formatCount(o.unresolved)} with no amount set` : null].filter(Boolean);
   return tail.length ? `${head} · ${tail.join(' · ')}.` : `${head}.`;
 }
 

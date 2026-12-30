@@ -49,6 +49,8 @@ export type MoneyTotals = {
   pct: number | null;
   /** Instalments whose amount never resolved (a % of a total that was not set) — said, never summed as 0. */
   unresolved: number;
+  /** Of `toComePhp`, what comes from a plan nobody agreed to. */
+  estimatedPhp?: number;
   /** Past their date and not confirmed. */
   overdue: number;
   /** Booked events behind the figures. */
@@ -121,7 +123,8 @@ export function inWindow(inst: Pick<PaydayInstallment, 'due_date' | 'overdue'>, 
 }
 
 /** The state a row shows — a word on a soft fill (kind 11), never colour alone, never pressed. */
-export function moneyBadge(inst: Pick<PaydayInstallment, 'due_date' | 'overdue'>, todayIso: string): MoneyRow['badge'] {
+export function moneyBadge(inst: Pick<PaydayInstallment, 'due_date' | 'overdue' | 'estimated'>, todayIso: string): MoneyRow['badge'] {
+  if (inst.estimated) return { tone: 'quiet', word: 'Estimated' };
   if (inst.overdue) return { tone: 'no', word: 'Overdue' };
   if (!inst.due_date) return { tone: 'quiet', word: 'No date' };
   const d = daysUntil(todayIso, inst.due_date);
@@ -133,7 +136,7 @@ export function moneyBadge(inst: Pick<PaydayInstallment, 'due_date' | 'overdue'>
 function rowLine(inst: PaydayInstallment): string {
   const label = inst.label?.trim() || `Payment ${inst.seq}`;
   if (!inst.due_date) return `${label} · no date yet`;
-  return `${label} · due ${monthDay(inst.due_date) ?? inst.due_date}`;
+  return `${label} · ${inst.estimated ? '' : 'due '}${monthDay(inst.due_date) ?? inst.due_date}`;
 }
 
 /**
@@ -158,6 +161,7 @@ export function moneyPicture(
     bookedPhp,
     pct: bookedPhp > 0 ? Math.round((t.confirmedPhp / bookedPhp) * 100) : null,
     unresolved: t.unresolvedCount,
+    estimatedPhp: t.estimatedPhp,
     overdue: t.overdueCount,
     bookings: t.eventCount,
   };
@@ -188,7 +192,7 @@ export function moneyPicture(
     const next = overdueFirst.find((i) => i.event_id === eventId) ?? null;
     const name = list[0]?.event_name?.trim() || 'A booking';
     const line = next
-      ? `${next.amount_php === null ? 'Amount not set ·' : formatPhp(next.amount_php)} ${next.overdue ? 'overdue' : next.due_date ? `due ${monthDay(next.due_date) ?? next.due_date}` : 'no date yet'}`
+      ? `${next.amount_php === null ? 'Amount not set ·' : formatPhp(next.amount_php)} ${next.estimated ? 'estimated' : next.overdue ? 'overdue' : next.due_date ? `due ${monthDay(next.due_date) ?? next.due_date}` : 'no date yet'}`
       : 'Paid in full';
     return { eventId, name, line, open: next !== null };
   });

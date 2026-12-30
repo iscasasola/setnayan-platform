@@ -14,6 +14,7 @@
  * re-zone); a meeting's `scheduled_at` is an instant, read in Manila (UTC+8, no daylight saving) by arithmetic; a due
  * date is already a civil day.
  */
+import { plainStepLabel } from './vendor-service-payment-schedules';
 export type ScheduleDayKind = 'event' | 'meeting' | 'payment';
 
 export type ScheduleDayItem = {
@@ -31,7 +32,7 @@ export type ScheduleDayInputs = {
   eventDate: string | null;
   chapters: readonly { start_at: string | null }[];
   meetings: readonly { appointment_id: string; label: string; scheduled_at: string | null; status: string }[];
-  payments: readonly { label: string; due_date?: string | null; state: 'paid' | 'pending' | 'due' }[];
+  payments: readonly { label: string; due_date?: string | null; state: 'paid' | 'pending' | 'due'; estimated?: boolean }[];
 };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -91,9 +92,9 @@ export function clientScheduleDays(input: ScheduleDayInputs): ScheduleDayItem[] 
       day: d,
       kind: 'payment',
       time: 'All day',
-      title: `${p.label || 'A payment'} due`,
+      title: p.estimated && p.state === 'due' ? plainStepLabel(p.label) || 'A payment' : `${p.label || 'A payment'} due`,
       sub: "From the booking's payment plan",
-      chip: p.state === 'paid' ? 'Paid' : p.state === 'pending' ? 'Waiting for you to confirm' : 'Not paid yet',
+      chip: p.state === 'paid' ? 'Paid' : p.state === 'pending' ? 'Waiting for you to confirm' : p.estimated ? 'Estimated' : 'Not paid yet',
     });
   });
   const order: Record<ScheduleDayKind, number> = { event: 0, meeting: 1, payment: 2 };

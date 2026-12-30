@@ -63,7 +63,7 @@ function dayLabel(iso: string): string {
  * figure, the label and the due words all come from the plan read, so the empty line can say what IS due ("No ask sent
  * yet · ₱X · First payment · Was due Nov 13") instead of "Nothing outstanding", and the form opens filled with it.
  */
-export type PaymentAskSuggestion = { amountPhp: number; name: string; dueDate: string | null; late: boolean; dueText: string | null };
+export type PaymentAskSuggestion = { amountPhp: number; name: string; dueDate: string | null; late: boolean; dueText: string | null; estimated?: true };
 
 export function PaymentAsksPanel({
   eventId,
@@ -227,7 +227,8 @@ export function PaymentAsksPanel({
               required
               inputMode="decimal"
               // The plan's next payment, never an invented example figure (owner, 17 Nov: "18000" on every client).
-              defaultValue={suggest ? String(suggest.amountPhp) : undefined}
+              // An estimate is nobody's price: it is named above and left for the shop to type.
+              defaultValue={suggest && !suggest.estimated ? String(suggest.amountPhp) : undefined}
             />
           </label>
           <label className="min-w-32 flex-1">
@@ -240,7 +241,7 @@ export function PaymentAsksPanel({
               name="due_date"
               min={manilaTodayISO()}
               // The plan's due day only while it is still ahead — a past day would ask them to pay "by" yesterday.
-              defaultValue={suggest && suggest.dueDate && !suggest.late ? suggest.dueDate : undefined}
+              defaultValue={suggest && suggest.dueDate && !suggest.late && !suggest.estimated ? suggest.dueDate : undefined}
             />
           </label>
         </div>
@@ -254,7 +255,7 @@ export function PaymentAsksPanel({
             name="note"
             maxLength={500}
             placeholder="Second payment"
-            defaultValue={suggest ? suggest.name : undefined}
+            defaultValue={suggest && !suggest.estimated ? suggest.name : undefined}
           />
         </label>
         <div className="mt-3 flex flex-wrap items-center gap-2">

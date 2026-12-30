@@ -135,3 +135,11 @@ test('both send boxes ask before they write; the card stands on the day page and
   assert.match(read(`${live}_components/event-day-body.tsx`), /<EventHubBar \{\.\.\.bar\} \/>\s*\{notes\}/);
   assert.doesNotMatch(read(`${live}_components/stage-script/stage-script.tsx`), /<StageNotesCard/);
 });
+
+test('a sent note says so under its box, and a refused one keeps what was typed', () => {
+  const read = (rel: string) => readFileSync(path.join(process.cwd(), rel), 'utf8');
+  const door = read('app/_actions/stay-registry/schedule.ts');
+  assert.match(door, /note: \(q\) => \{\s*const sent = parseNoteFlash\(q\.get\('note'\)\);\s*return sent \? STAGE_NOTE_SAID\[sent\] : null;/);
+  assert.match(door, /q\.get\('note'\) === 'error'\s*\? STAGE_NOTE_SAID\.error/);
+  assert.match(read('app/dashboard/[eventId]/schedule/_components/tell-the-host.tsx'), /door="schedule\.sendStageNoteFromEvent"[^>]* sayNote /);
+});

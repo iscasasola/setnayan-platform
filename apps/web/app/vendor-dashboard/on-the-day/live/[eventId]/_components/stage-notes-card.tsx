@@ -31,7 +31,7 @@ export function StageNotesCard({
   if (notes.length === 0) return null;
   const unread = unreadCount(notes);
   return (
-    <section className="border-l-2 border-gild pl-3">
+    <section className="mx-4 mt-2 border-l-2 border-gild pl-3 tab:mx-0">
       <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[color:var(--m-slate-2)]">
         <MessageSquare aria-hidden className="h-3.5 w-3.5 shrink-0 text-gild" strokeWidth={1.75} />
         Notes from the control room

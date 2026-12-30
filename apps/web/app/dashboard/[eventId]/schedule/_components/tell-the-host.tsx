@@ -118,7 +118,7 @@ export async function TellTheHost({
 
       {sent.map(({ host, notes }) => (
         <div key={host.vendorProfileId} className="space-y-2">
-          {host.open ? <StayForm door="schedule.sendStageNoteFromEvent" action={sendStageNoteFromEvent} resetOnSaved className="space-y-2">
+          {host.open ? <StayForm door="schedule.sendStageNoteFromEvent" action={sendStageNoteFromEvent} resetOnSaved sayNote className="space-y-2">
             <input type="hidden" name="event_id" value={eventId} />
             <input
               type="hidden"

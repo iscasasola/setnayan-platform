@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readChatLastLines } from '@/lib/chat-last-lines';
+import { readChatLastLines, readReaderLastLines } from '@/lib/chat-last-lines';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchInquiryCustomerFacts, type InquiryCustomerFacts } from '@/lib/inquiry-customer.server';
 import { interestLabeller } from '@/lib/thread-interest-labels.server';
@@ -53,6 +53,7 @@ export async function readVendorConversationInputs({
   threads,
   nowMs,
   logAs,
+  money,
 }: {
   supabase: SupabaseClient;
   /** A vendor's own RLS nulls `events` on every thread — the customer facts need service role. The caller's ownership
@@ -63,6 +64,8 @@ export async function readVendorConversationInputs({
   nowMs: number;
   /** The log's name for the page asking ("VendorThreadPage", "SupplierChats"). */
   logAs: string;
+  /** The reader's role sees what a client pays (`seesClientMoney`): without it a quote's or a payment's line is never shown. */
+  money: boolean;
 }): Promise<VendorConversationInputs> {
   const listThreadIds = threads.map((t) => t.thread_id);
   const listEventIds = [...new Set(threads.map((t) => t.event_id))];
@@ -73,7 +76,7 @@ export async function readVendorConversationInputs({
     // ownership proof is fetchVendorThreads.
     fetchInquiryCustomerFacts(adminClient, listEventIds),
     // The last line of each conversation: one row per thread, however busy another one is.
-    readChatLastLines(supabase, listThreadIds),
+    money ? readChatLastLines(supabase, listThreadIds) : readReaderLastLines(supabase, listThreadIds),
     // The service each couple asked about — one grey tag on the row.
     listThreadIds.length > 0
       ? supabase

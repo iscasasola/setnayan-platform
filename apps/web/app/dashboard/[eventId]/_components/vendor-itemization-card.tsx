@@ -41,6 +41,7 @@
 //     when the per-vendor VendorBudgetSummary loads.
 // ============================================================================
 
+import { SentOnceField } from '@/app/_components/sent-once-field';
 import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
 import Link from 'next/link';
@@ -1122,8 +1123,9 @@ function PaymentSection({
         <SafeForm
           action={logScheduledPayment}
           notSaved="We couldn’t confirm the payment was recorded. Check the payments here before recording it again."
-          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+ className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
+        <SentOnceField />
         <input type="hidden" name="event_id" value={eventId} />
         <input type="hidden" name="vendor_id" value={vendorId} />
         {/* Optional installment attribution (Phase 2 PR-C). Only shown when the

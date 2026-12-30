@@ -1,4 +1,6 @@
 import { manilaDay } from '@/lib/manila-clock';
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { repeatFlagWords } from '@/lib/sent-once-words';
 import { REGISTERED_AFTER_LINE } from '@/lib/registered-after';
 import { Wallet, X } from 'lucide-react';
 import { AskSubmit } from '@/app/_components/ask-submit';
@@ -127,6 +129,11 @@ export function PaymentAsksPanel({
           Taken back. It is off their page.
         </p>
       ) : null}
+      {repeatFlagWords(notice) ? (
+        <p role="alert" className={`${NOTE} text-warn-800`}>
+          {repeatFlagWords(notice)}
+        </p>
+      ) : null}
       {notice === 'amount' ? (
         <p role="alert" className={`${NOTE} text-warn-800`}>
           Put in an amount above zero.
@@ -212,6 +219,7 @@ export function PaymentAsksPanel({
         action={vendorAskForPayment}
         className="pt-3"
       >
+        <SentOnceField />
         <input type="hidden" name="event_id" value={eventId} />
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-28 flex-1">

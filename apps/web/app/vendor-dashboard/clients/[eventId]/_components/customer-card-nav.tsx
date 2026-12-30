@@ -50,13 +50,16 @@ export function CardTabs({
   eventId,
   active,
   showScript = false,
+  money = true,
 }: {
   eventId: string;
   active: CustomerCardTab;
   /** Host/MC only — see the note on `CustomerCardTab`. */
   showScript?: boolean;
+  /** The person's role has `client_money` (lib/vendor-duties.ts); without it there is no quote to open. */
+  money?: boolean;
 }) {
-  const tabs = showScript ? CARD_TABS : BASE_TABS;
+  const tabs = (showScript ? CARD_TABS : BASE_TABS).filter((t) => money || t.key !== 'quote');
   return (
     <nav
       aria-label="Customer card sections"

@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupClientsStayDoor } from '@/lib/stay-doors/supClients';
 import { floorFlagWords } from '@/lib/change-floor';
 import type { StayWords } from '@/lib/save-in-place';
+import { repeatFlagWords } from '@/lib/sent-once-words';
 import {
   createClientNote,
   createVendorChallengeAction,
@@ -53,11 +54,11 @@ const SUP_CLIENT_CARD_WORDS: StayWords = {
     const handover = q.get('handover');
     if (handover && handover !== 'sent') return HANDOVER_REFUSED[handover] ?? 'That didn’t send — try again.';
     const asked = q.get('change_order');
-    if (asked && asked !== 'sent') return floorFlagWords(asked, 'ask', 'shop') ?? CHANGE_ORDER_REFUSED;
+    if (asked && asked !== 'sent') return floorFlagWords(asked, 'ask', 'shop') ?? repeatFlagWords(asked) ?? CHANGE_ORDER_REFUSED;
     const resp = q.get('change_order_resp');
     if (resp && resp !== 'ok') return floorFlagWords(resp, 'accept', 'shop') ?? CHANGE_ORDER_REFUSED;
     const ask = q.get('ask');
-    if (ask && ASK_REFUSED[ask]) return ASK_REFUSED[ask];
+    if (ask) return ASK_REFUSED[ask] ?? repeatFlagWords(ask);
     return null;
   },
   // ✅ The handover's own "sent" banner, said under the form that sent it (F-W1-69) — a saved press stays on the page,

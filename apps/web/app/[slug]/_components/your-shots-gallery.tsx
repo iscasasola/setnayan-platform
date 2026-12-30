@@ -94,7 +94,8 @@ export function YourShotsGallery({
     return (
       <section aria-label="Your shots" data-your-shots="" className="space-y-3">
         <p className="sn-eye text-ink/70">Your shots</p>
-        <p className="text-sm text-ink/65">Photos you take with the Camera land here.</p>
+        {/* After the day the camera is closed: the line names the one way left to fill this, the door below it. */}
+        <p className="text-sm text-ink/65">{phoneDoor ? 'Photos you add from your phone land here.' : 'Photos you take with the Camera land here.'}</p>
         {cameraHref ? (
           <a
             data-your-shots-camera=""

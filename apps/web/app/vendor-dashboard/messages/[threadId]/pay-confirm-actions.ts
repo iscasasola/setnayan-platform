@@ -25,7 +25,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { emitNotification } from '@/lib/notification-emit';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { mayOnProfile } from '@/lib/vendor-role';
+import { mayOnProfile, seesClientMoney } from '@/lib/vendor-role';
 import { fetchThreadById } from '@/lib/chat';
 import { lockAnswerReturnTo } from '@/lib/lock-answer-notice';
 import { parseClientRef, lockedQrProofPolicy } from '@/lib/r2-client-ref';
@@ -409,6 +409,7 @@ export async function getVendorPaymentState(threadId: string): Promise<{
   if (!profile) return null;
   const thread = await fetchThreadById(supabase, threadId);
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) return null;
+  if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) return null;
 
   const admin = createAdminClient();
   try {

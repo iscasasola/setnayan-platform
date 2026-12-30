@@ -21,6 +21,7 @@
  * through Suppliers' Pay sheet (`onPay`) — one door (20 Sep, #5717).
  */
 
+import { useSentId } from '@/app/_components/sent-once-field';
 import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
 import { manilaDayKey } from '@/lib/manila-clock';
@@ -489,6 +490,7 @@ function PaymentForm({
   const [amount, setAmount] = useState(suggested ? pesoText(suggested.amountPhp) : '');
   const [date, setDate] = useState(todayLocal);
   const [how, setHow] = useState<string>(HOW[0]);
+  const sent = useSentId();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
@@ -506,13 +508,15 @@ function PaymentForm({
     fd.set('amount_php', String(php));
     fd.set('paid_at', date);
     fd.set('method', how);
+    sent.put(fd);
     let message: string | null = null;
     try {
       const res = await logScheduledPayment(fd);
       if (res.status !== 'ok') message = res.message;
     } catch {
-      message = 'Could not record that payment. Try again.';
+      message = 'We couldn’t confirm the payment was recorded. Check the payments here before recording it again.';
     }
+    sent.heard(message);
     setBusy(false);
     if (message) {
       // Stay open and say why. Nothing was recorded.
@@ -616,6 +620,7 @@ function ExpenseForm({
   const [paid, setPaid] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [due, setDue] = useState('');
+  const sent = useSentId();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
@@ -645,6 +650,7 @@ function ExpenseForm({
     fd.set('plan_group_id', category ?? OTHER_BUCKET);
     // 📅 An optional due date (answer 9): an unpaid expense with one shows in Due next. `recordEventCost` already took it.
     fd.set('due_date', due);
+    sent.put(fd);
     let error: string | null = null;
     try {
       const res = await recordEventCost(fd);
@@ -652,6 +658,7 @@ function ExpenseForm({
     } catch {
       error = 'Could not add that. Try again.';
     }
+    sent.heard(error);
     setBusy(false);
     if (error) {
       setRefused(error);

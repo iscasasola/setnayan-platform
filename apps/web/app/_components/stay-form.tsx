@@ -1,5 +1,6 @@
 'use client';
 
+import { sentHeard } from '@/lib/sent-once-words';
 import { useEffect, useRef, useState, useTransition, type ComponentProps, type FormEvent, type FormHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { saveInPlace } from '@/app/_actions/save-in-place';
@@ -146,6 +147,7 @@ export function useStaySubmit(
         if (!r.ok) {
           setError(r.error);
           onRefused?.();
+          sentHeard(form, r.error);
         } else {
           if (r.note) setNote(r.note);
           if (resetOnSaved) form.reset();

@@ -611,9 +611,9 @@ export function paymentStanding(args: {
   return args.onSetnayan ? 'waiting' : 'own';
 }
 
-/** The hosts may remove a payment only until the supplier confirms it (answer 8). The server re-checks. */
+/** The hosts may remove a payment only until the supplier answers: a confirmed one stays, and so does one it said never arrived. The server re-checks. */
 export function paymentRemovable(standing: PaymentStanding): boolean {
-  return standing !== 'confirmed';
+  return standing === 'waiting' || standing === 'own';
 }
 
 /** The words under a payment, as the couple reads them. */

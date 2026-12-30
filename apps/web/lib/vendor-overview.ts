@@ -1563,19 +1563,23 @@ async function fetchLockRequests(
   */
   const loggedBy = new Map<string, Array<{ amount_php: number | string | null; is_deposit_record: boolean | null; method: string | null }>>();
   const lockIds = read.rows.map((r) => r.vendor_id);
+  let loggedRead = true;
   if (lockIds.length > 0) {
     const { data: logged, error: loggedError } = await admin
       .from('event_vendor_payments')
       .select('vendor_id, amount_php, is_deposit_record, method')
       .in('vendor_id', lockIds)
       .eq('is_deposit_record', true);
+    if (loggedError) loggedRead = false;
     if (loggedError) logQueryError('vendor-overview:lockLogged', loggedError, { vendor_profile_id: vendorProfileId }, 'graceful_degrade');
     for (const l of (logged ?? []) as Array<{ vendor_id: string; amount_php: number | string | null; is_deposit_record: boolean | null; method: string | null }>) {
       loggedBy.set(l.vendor_id, [...(loggedBy.get(l.vendor_id) ?? []), l]);
     }
   }
+  // 💳 A mark with no payment behind it asks nobody to confirm one. A refused read keeps the row: the yes itself asks again.
+  const withPayment = loggedRead ? read.rows.filter((r) => loggedBy.has(r.vendor_id)) : read.rows;
   const rows = await Promise.all(
-    read.rows.map(async (r) => ({
+    withPayment.map(async (r) => ({
       eventId: r.event_id,
       eventVendorId: r.vendor_id,
       // event_vendors.vendor_name is the vendor's own business name — NOT the

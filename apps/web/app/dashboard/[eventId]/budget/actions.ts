@@ -674,6 +674,7 @@ export async function logScheduledPayment(
  * supplier confirms it (owner 3 Dec 2026, SIMPLEST BUDGET answer 8). The server re-checks: a confirmed payment is the
  * supplier's word as much as the hosts', so it is refused here whatever the screen offered. Returns a result (never
  * throws for a refusal) so the Undo toast can put the row back and say why.
+ * 💳 A first payment takes its mark on the booking with it, in the same step (`first_payment_row_takes_its_mark`).
  */
 export async function deletePayment(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'budget');
@@ -720,6 +721,8 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
   if (error) {
     // Never the database's own sentence on a couple's screen (walk, 24 Dec 2026). The detail is in the log.
     logQueryError('deletePayment', error, { eventId, paymentId });
+    // The first payment's answer stands on its booking, and the database asks it in the same step.
+    if (error.code === '42501') return { ok: false, error: 'The supplier has answered this payment, so it stays on record.' };
     return { ok: false, error: 'We couldn’t remove that payment. Nothing changed. Try again.' };
   }
   if (!gone || gone.length === 0) return { ok: false, error: 'That payment could not be removed. Refresh and try again.' };

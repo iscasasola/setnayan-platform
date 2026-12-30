@@ -63,3 +63,31 @@ export function firstPaymentThereWords(savedPhp: number | null, sentPhp: number)
   if (Math.round(savedPhp * 100) === Math.round(sentPhp * 100)) return null;
   return `This was saved already as ${formatPhp(savedPhp)}. Check it, then record again.`;
 }
+
+/** The three marks a first payment leaves on its booking. */
+export type FirstPaymentMark = { recordedAt: string | null; acknowledgedAt: string | null; declinedAt: string | null };
+
+/**
+ * When the first payment was recorded, or null when there is none to answer: a mark nobody answered, with no payment
+ * behind it, is not a recorded payment. The hosts record it again, and the shop is not asked. `unread` changes nothing.
+ */
+export function firstPaymentRecordedAt(mark: FirstPaymentMark, rowThere: boolean | 'unread'): string | null {
+  return rowThere === false && !mark.acknowledgedAt && !mark.declinedAt ? null : mark.recordedAt;
+}
+
+/** What the shop reads when it answers a first payment that is not there. The mark went with the row = it was removed. */
+export const NO_FIRST_PAYMENT_WORDS = {
+  takenBack: 'The couple took this payment back.',
+  noRow: 'There is no payment on this booking. Ask the couple to record it again.',
+  unread: 'We couldn’t check this payment, so nothing was saved. Try again.',
+} as const;
+
+/** The question before a payment that waits for the supplier's yes is removed. */
+export function removePaymentWords(first: boolean, supplier: string): { title: string; body: string } {
+  return {
+    title: 'Remove this logged payment?',
+    body: first
+      ? `${supplier} is no longer asked to confirm it. If this payment holds your day, the day is open again until you record it.`
+      : 'The running total updates. Log it again if you remove it by mistake.',
+  };
+}

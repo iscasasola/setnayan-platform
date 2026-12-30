@@ -78,6 +78,8 @@ export type SupplierPayment = {
   method: string | null;
   /** Confirmed · waiting · refused · own (`paymentStanding`). A refused one does not count as Paid. */
   standing: PaymentStanding;
+  /** The first payment, still waiting for the supplier: removing it stops asking them, so that is asked first. */
+  asksTheSupplier: boolean;
   /** The receipt document (`routes.receipts.payment`) — a supplier on Setnayan only; null elsewhere. */
   receiptHref: string | null;
 };

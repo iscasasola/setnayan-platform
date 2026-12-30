@@ -568,7 +568,7 @@ test('5 · the emitter builds the mail from the notice\'s own link and event, an
   // The gate is the TYPE (and, since 2026-11-15, the AUDIENCE: a notice for the admins stays in the app — never a
   // couple's or a supplier's). With the configuration check in front of it, an unconfigured mailer skipped the block
   // and wrote nothing anywhere.
-  const GATE = 'if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args)) {';
+  const GATE = 'if (EMAIL_ENABLED_TYPES.has(type) && !isAdminNotice(args) && args.inAppOnly !== true) {';
   assert.ok(fn.includes(`\n  ${GATE}`), 'the email block is not gated on the allowlist (and the admin audience) alone');
   const gated = fn.slice(fn.indexOf(GATE), fn.indexOf('isAnyPushConfigured()'));
   assert.equal(gated.split('await sendNoticeEmail(').length - 1, 1, 'the gate must hand the notice to the one email sender, once');

@@ -50,6 +50,7 @@ export async function tellOwnerTheGiftIsMissing(args: { eventVendorId: string; s
       }),
       relatedUrl: giftStoreHref(args.giftCode, customerCardHref(args.eventId, 'details')),
       eventId: args.eventId,
+      inAppOnly: true,
     });
   } catch (e) {
     console.error('[tellOwnerTheGiftIsMissing] failed:', e);

@@ -60,7 +60,10 @@ export type ShopNoticeArgs = Omit<EmitNotificationArgs, 'userId' | 'eventId'> & 
   except?: string | null;
 };
 
-/** One notice about one client: to the owner, and to whoever holds the client. Never twice to one person. */
+/**
+ * One notice about one client: to the owner, and to whoever holds the client. Never twice to one person. The owner's copy is
+ * what it always was, email included; the holder's stays in the app (`inAppOnly`).
+ */
 export async function emitShopNotice(args: ShopNoticeArgs): Promise<void> {
   const { vendorProfileId, holderUrl, except, userId, ...notice } = args;
   const holders = await readClientHolders(createAdminClient(), { vendorProfileId, eventId: args.eventId }).catch((e: unknown) => {
@@ -70,6 +73,6 @@ export async function emitShopNotice(args: ShopNoticeArgs): Promise<void> {
   if (userId !== except) await emitNotification({ ...notice, userId });
   for (const holder of holders) {
     if (holder === userId || holder === except) continue;
-    await emitNotification({ ...notice, relatedUrl: holderUrl ?? notice.relatedUrl, userId: holder });
+    await emitNotification({ ...notice, relatedUrl: holderUrl ?? notice.relatedUrl, userId: holder, inAppOnly: true });
   }
 }

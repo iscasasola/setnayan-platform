@@ -1,0 +1,93 @@
+/**
+ * A plan nobody agreed to (Setnayan's own 50/50 split) says "Estimated" wherever its amount or its day stands on the shop's
+ * side, and is never late, never sorted as due and never asked for by its amount. An agreed plan reads as it always did.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { clientPaymentView } from './client-payment-view';
+import { chatStrip, suggestedStep } from './client-chat-strip';
+import { clientNextStep } from './client-next-step';
+import { clientScheduleDays } from './schedule-days';
+import { formatPhp } from './php';
+import { priceSummaryOf } from './price-summary';
+import { quotePlanLine } from './quote-top-lines';
+import { buildPaydayTimeline, type PaydayInstallmentRow } from './vendor-cashflow';
+import { computeEventMoneyPositions } from './vendor-customers';
+import { moneyPicture } from './vendor-money';
+import { computePlanRollup, computeStepper, markEstimated, type PlanInstance } from './vendor-service-payment-schedules';
+import { paydayRowsSettled } from './vendor-payday-read';
+import { yourBookingView } from './your-booking';
+
+const TODAY = '2027-01-10';
+const plan = [
+  { seq: 1, label: 'First payment (estimated)', amount_kind: 'fixed', amount_php: 15000, percent_bps: null, due_date: '2026-12-30' },
+  { seq: 2, label: 'Balance (estimated)', amount_kind: 'fixed', amount_php: 15000, percent_bps: null, due_date: '2027-06-01' },
+] as unknown as PlanInstance[];
+const guess = markEstimated(computeStepper(plan, []), true);
+const agreed = markEstimated(computeStepper(plan, []), false);
+const view = (steps: typeof guess) =>
+  clientPaymentView({ steps, clearedAt: null, ledgerMoney: { rows: [], receivedPhp: 0, expectedPhp: 0 }, ledgerUnreadable: false, today: TODAY });
+
+test('the client page: the next line, Details and the rows say Estimated and are not late', () => {
+  const next = view(guess).next!;
+  assert.deepEqual([next.late, next.estimated, next.dueText], [false, true, 'Estimated · Dec 30, 2026']);
+  assert.equal(yourBookingView({ pay: view(guess), peso: formatPhp, notTracked: false, quoteLines: undefined } as never).next!.status, 'Estimated · Dec 30, 2026');
+  assert.deepEqual(priceSummaryOf(guess, 'couple', { today: TODAY }).rows.map((r) => r.badge), [
+    { text: 'Estimated · Dec 30, 2026', tone: 'soft' },
+    { text: 'Estimated · Jun 1', tone: 'soft' },
+  ]);
+  assert.equal(view(agreed).next!.dueText, 'Was due Dec 30, 2026', 'an agreed plan is still late when it is');
+  assert.equal(view(guess).collectPhp, 30000, 'the figures do not change');
+});
+
+test('the box on top of the chat and its button', () => {
+  const box = (steps: typeof guess) =>
+    chatStrip({ isBooked: true, todayIso: TODAY, peso: formatPhp, paid: { ...view(steps) }, quote: undefined, theirAsk: undefined, next: undefined, forms: null })[0]!.sub!.text;
+  assert.equal(box(guess), 'Estimated · ₱15,000 · Dec 30, 2026');
+  assert.equal(box(agreed), '₱15,000 · Was due Dec 30, 2026');
+  const button = (nextDue: { amountPhp: number; estimated?: true }) =>
+    suggestedStep({ hasThread: true, isBooked: true, peso: formatPhp, hasQuote: true, hasMeetingAhead: true, nextDue })!.label;
+  assert.equal(button({ amountPhp: 15000, estimated: true }), 'Ask for a payment');
+  assert.equal(button({ amountPhp: 15000 }), 'Ask for ₱15,000');
+});
+
+test('an estimate is nobody’s next step, and its line on the quote and the schedule says so', () => {
+  const step = (steps: typeof guess) =>
+    clientNextStep({ todayIso: TODAY, eventDate: '2027-07-01', isBooked: true, quoteWaiting: false, nextDue: computePlanRollup(steps).next, crewCallAt: null, handoverSent: false });
+  assert.equal(step(guess), null);
+  assert.match(step(agreed)!.line, /^₱15,000 due/);
+  assert.deepEqual(quotePlanLine(true, guess, computePlanRollup(guess).next), { paid: 0, total: 2, nextDue: '2026-12-30', estimated: true });
+  const day = (payments: typeof guess) => clientScheduleDays({ eventDate: null, chapters: [], meetings: [], payments })[0]!;
+  assert.deepEqual([day(guess).title, day(guess).chip], ['First payment (estimated)', 'Estimated']);
+  assert.deepEqual([day(agreed).title, day(agreed).chip], ['First payment (estimated) due', 'Not paid yet']);
+});
+
+const row = (id: string, seq: number, php: number, due: string | null): PaydayInstallmentRow =>
+  ({ event_vendor_id: id, event_id: id, event_name: id, seq, label: `Payment ${seq}`, amount_php: php, due_date: due, confirmed: false }) as PaydayInstallmentRow;
+const settled = paydayRowsSettled([row('guess', 1, 15000, '2026-12-30'), row('guess', 2, 15000, '2027-06-01'), row('sure', 1, 8000, '2027-01-05')], {
+  planned: new Set(['guess', 'sure']),
+  estimated: new Set(['guess']),
+  payments: [{ vendor_id: 'guess', schedule_instance_seq: 1, amount_php: 14000, vendor_confirmed_at: '2027-01-01', vendor_declined_at: null, is_deposit: false } as never],
+  declinedAt: new Map(),
+});
+
+test('the shop’s money: same rows and total, never overdue, last in the order, and the total says how much is estimated', () => {
+  const t = buildPaydayTimeline(settled, TODAY);
+  assert.deepEqual(t.overdue.map((r) => r.event_vendor_id), ['sure']);
+  assert.equal(t.totals.expectedPhp, 38000);
+  assert.equal(t.totals.estimatedPhp + t.totals.confirmedPhp + 8000, 38000, 'an estimated row that came in is not an estimate any more');
+  assert.equal(t.months.at(-1)!.installments.every((r) => r.estimated), true);
+  const m = moneyPicture(settled, 'all', TODAY);
+  assert.equal(m.totals!.overdue, 1);
+  assert.equal(m.rows[0]!.eventId, 'sure');
+  assert.deepEqual([...new Set(m.rows.filter((r) => r.eventId === 'guess').map((r) => r.badge!.word))], ['Estimated']);
+  assert.ok(m.rows.every((r) => r.eventId !== 'guess' || !/due/.test(r.line)));
+  assert.equal(computeEventMoneyPositions(settled).get('guess')!.nextDue!.estimated, true);
+  assert.equal(computeEventMoneyPositions(settled).get('sure')!.nextDue!.estimated, undefined);
+});
+
+test('part of a payment came in: what is left of it is asked, not the whole', () => {
+  const part = markEstimated(computeStepper(plan, [{ schedule_instance_seq: 1, vendor_confirmed: true, amount_php: 14000 } as never]), true);
+  assert.equal(view(part).next!.amountPhp, 1000);
+  assert.equal(priceSummaryOf(part, 'supplier', { today: TODAY }).rows[0]!.openPhp, 1000);
+});

@@ -2122,6 +2122,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           requestedFirstPaymentCentavos={acceptedQuote?.firstPaymentCentavos ?? null}
           requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
           requestedTermsUnreadable={acceptedQuoteUnreadable}
+          askOpen={ev.marketplace_vendor_id && paymentAsks.measured ? paymentAsks.rows.length > 0 : undefined}
           step={bookedMoney.step}
           planShown={scheduleSource === 'plan'}
           mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}

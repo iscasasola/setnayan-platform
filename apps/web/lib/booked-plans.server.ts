@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logQueryError } from './supabase/error-detect';
 import {
-  computeStepper,
+  computeStepper, markEstimated,
   type PaymentSeqState,
   type PlanInstance,
   type PlanProgress,
@@ -68,7 +68,7 @@ export async function readBookedPlans(
   }>) {
     const instances: PlanInstance[] = Array.isArray(row.instances_json) ? (row.instances_json as PlanInstance[]) : [];
     out.set(row.event_vendor_id, {
-      steps: computeStepper(instances, paymentsByVendor.get(row.event_vendor_id) ?? []),
+      steps: markEstimated(computeStepper(instances, paymentsByVendor.get(row.event_vendor_id) ?? []), row.is_default_seeded),
       clearedAt: row.cleared_at ?? null,
       isDefaultSeeded: row.is_default_seeded ?? false,
     });

@@ -18,6 +18,7 @@ import {
   type PaymentScheduleItemRow,
   type PaymentSeqState,
   type PlanInstance,
+  markEstimated,
   type PlanProgress,
   type PolicySnapshot,
 } from '@/lib/vendor-service-payment-schedules';
@@ -203,7 +204,7 @@ export async function fetchPlanProgressForCouple(opts: {
   ];
 
   // A refused payments read folds as "nothing paid" — every installment would read 'due'. Said, not hidden.
-  const steps = computeStepper(instances, payments);
+  const steps = markEstimated(computeStepper(instances, payments), isDefaultSeeded);
   const [stayedSeqs] = clearedAt
     ? [[]]
     : await readStayedDueDates(authedClient, eventId, [{ planMadeAt: (planRow as { created_at?: string | null }).created_at ?? null, steps }]);
@@ -294,7 +295,7 @@ export async function readPlanProgressForVendor(opts: {
   // 2. Frozen plans on those bookings.
   const { data: plans, error: plansError } = await adminClient
     .from('event_vendor_payment_plan')
-    .select('event_vendor_id, instances_json, cleared_at, created_at')
+    .select('event_vendor_id, instances_json, cleared_at, created_at, is_default_seeded')
     .eq('event_id', eventId)
     .in('event_vendor_id', eventVendorIds);
   const planRows = (plans ?? []) as Array<{
@@ -302,6 +303,7 @@ export async function readPlanProgressForVendor(opts: {
     instances_json: unknown;
     cleared_at: string | null;
     created_at: string | null;
+    is_default_seeded: boolean | null;
   }>;
   if (plansError) {
     logQueryError('readPlanProgressForVendor.plans', plansError, { eventId, vendorProfileId }, 'graceful_degrade');
@@ -346,7 +348,8 @@ export async function readPlanProgressForVendor(opts: {
     return {
       eventVendorId: plan.event_vendor_id,
       vendorLabel: nameByVendor.get(plan.event_vendor_id)?.trim() || 'this booking',
-      steps: computeStepper(instances, paymentsByVendor.get(plan.event_vendor_id) ?? []),
+      steps: markEstimated(computeStepper(instances, paymentsByVendor.get(plan.event_vendor_id) ?? []), plan.is_default_seeded),
+      isDefaultSeeded: plan.is_default_seeded === true,
       clearedAt: plan.cleared_at,
       reservationAcknowledgedAt: ackByVendor.get(plan.event_vendor_id) ?? null,
     };

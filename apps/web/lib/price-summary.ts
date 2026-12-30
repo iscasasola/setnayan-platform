@@ -47,6 +47,8 @@ export type PriceSummaryRow = {
   dueDate: string | null;
   /** No date yet: it waits for the event's day, and its badge says the rule. */
   waits?: boolean;
+  /** Still open, and nobody agreed to its amount or its day. */
+  estimated?: true;
   state: StepperInstallment['state'];
   badge: { text: string; tone: PriceBadgeTone };
 };
@@ -85,6 +87,11 @@ export function priceDueText(iso: string, today: string = priceToday()): string 
   });
 }
 
+/** "Estimated · Dec 30" · "Estimated" — the one way an estimate's day is said. */
+export function estimatedText(dueDate: string | null, today: string = priceToday()): string {
+  return dueDate ? `Estimated · ${priceDueText(dueDate, today)}` : 'Estimated';
+}
+
 const sentenceCase = (s: string | null): string | null => (s ? s.charAt(0).toUpperCase() + s.slice(1) : null);
 
 const cents = (php: number) => Math.round(php * 100);
@@ -117,7 +124,8 @@ export function priceSummaryOf(
         leftC += cents(amount) - got;
       }
       if (s.state === 'pending') waiting += 1;
-      const late = s.state === 'due' && s.due_date !== null && s.due_date < opts.today;
+      // An amount nobody agreed to is never late: its day is a guess too.
+      const late = !s.estimated && s.state === 'due' && s.due_date !== null && s.due_date < opts.today;
       const words = PRICE_BADGE[viewer][s.state];
       return {
         seq: s.seq,
@@ -132,9 +140,12 @@ export function priceSummaryOf(
               : 'Amount not set yet',
         dueDate: s.due_date,
         waits: waitingDueWords(s) !== null,
+        ...(s.estimated && s.state !== 'paid' ? { estimated: true as const } : {}),
         state: s.state,
         badge:
-          s.state === 'due'
+          s.state === 'due' && s.estimated
+            ? { text: estimatedText(s.due_date, opts.today), tone: 'soft' }
+            : s.state === 'due'
             ? {
                 text: s.due_date ? `${late ? 'Was due' : 'Due'} ${priceDueText(s.due_date, opts.today)}` : (sentenceCase(waitingDueWords(s)) ?? words),
                 tone: late ? 'late' : 'soft',

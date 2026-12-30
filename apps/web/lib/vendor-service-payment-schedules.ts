@@ -401,7 +401,14 @@ export type StepperInstallment = PlanInstance & {
   received_php?: number;
   /** What of it is logged and waiting on the supplier (PHP). */
   pending_php?: number;
+  /** The plan is Setnayan's own 50/50 split (`is_default_seeded`): nobody agreed to this amount or this day. */
+  estimated?: boolean;
 };
+
+/** The steps of a plan nobody agreed to say so, each of them; any other plan's steps are handed back as they are. */
+export function markEstimated(steps: StepperInstallment[], isDefaultSeeded: boolean | null | undefined): StepperInstallment[] {
+  return isDefaultSeeded ? steps.map((s) => ({ ...s, estimated: true })) : steps;
+}
 
 /** What of this step is confirmed, in pesos. */
 export function stepReceivedPhp(s: Pick<StepperInstallment, 'state' | 'amount_php' | 'received_php'>): number {
@@ -583,7 +590,7 @@ export type PlanRollup = {
   /** Whole-number percent received (0–100); 0 when total is 0. */
   percentReceived: number;
   /** Earliest not-yet-paid installment (due or pending), or null if all paid. */
-  next: { label: string; amountPhp: number; dueDate: string | null } | null;
+  next: { label: string; amountPhp: number; dueDate: string | null; estimated?: true } | null;
 };
 
 /**
@@ -647,7 +654,7 @@ export function computePlanRollup(steps: StepperInstallment[]): PlanRollup {
   const open = orderPlanSteps(steps).filter((s) => s.state !== 'paid');
   const n = open[0];
   const next = n
-    ? { label: n.label, amountPhp: stepOpenPhp(n), dueDate: n.due_date ?? null }
+    ? { label: n.label, amountPhp: stepOpenPhp(n), dueDate: n.due_date ?? null, ...(n.estimated ? { estimated: true as const } : {}) }
     : null;
 
   return { total, received, pending, percentReceived, next };

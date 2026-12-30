@@ -140,7 +140,7 @@ export function PaymentPlanStepper({
               <li
                 key={s.seq}
                 className={lined ? 'flex min-h-11 items-center gap-2.5 py-1' : 'flex items-center gap-2.5'}
-                aria-label={`${s.label}: ${meta.label}`}
+                aria-label={`${s.label}: ${s.estimated && s.state === 'due' ? 'Estimated' : meta.label}`}
               >
                 <span
                   className={[
@@ -154,7 +154,7 @@ export function PaymentPlanStepper({
                   <p className="truncate text-xs font-medium text-ink">{s.label}</p>
                   <p className={['text-[11px]', meta.labelClass].join(' ')}>
                     {/* "Due Nov 15, 2026" — the state IS the word, so it is said once (CHAT-10: it read "Due · due"). */}
-                    {s.state === 'due' ? (due ? `Due ${due}` : meta.label) : `${meta.label}${due ? ` · due ${due}` : ''}`}
+                    {s.state === 'due' && s.estimated ? ['Estimated', due].filter(Boolean).join(' · ') : s.state === 'due' ? (due ? `Due ${due}` : meta.label) : `${meta.label}${due ? ` · due ${due}` : ''}`}
                   </p>
                   {stayedSeqs.includes(s.seq) ? (
                     <p className="text-sn-xs text-ink/70" data-plan-date-stayed="">

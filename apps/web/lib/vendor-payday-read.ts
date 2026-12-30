@@ -80,6 +80,8 @@ export function paydayRowsSettled(
     declinedAt: ReadonlyMap<string, string | null>;
     /** `mainLinesOf` the shop's bookings. */
     mainLines?: ReadonlyMap<string, string | null>;
+    /** The bookings whose plan is Setnayan's own split: its unpaid rows are marked. */
+    estimated?: ReadonlySet<string>;
   },
 ): PaydayInstallmentRow[] {
   const mainLines = ledger.mainLines ?? new Map<string, string | null>();
@@ -91,14 +93,15 @@ export function paydayRowsSettled(
   return [...byBooking].flatMap(([id, mine]) => {
     if (!ledger.planned.has(id)) return mine;
     const settled = settleInstallments(mine, (paid.get(id) ?? []).map((p) => planPaymentOf(p, ledger.declinedAt.get(id))));
+    const guess = ledger.estimated?.has(id) ? { estimated: true as const } : {};
     return mine.flatMap((r): PaydayInstallmentRow[] => {
       const s = settled.get(r.seq)!;
       const total = Number(r.amount_php) || 0;
-      if (s.state === 'paid' || s.receivedPhp <= 0) return [{ ...r, confirmed: s.state === 'paid' }];
+      if (s.state === 'paid' || s.receivedPhp <= 0) return [{ ...r, ...(s.state === 'paid' ? {} : guess), confirmed: s.state === 'paid' }];
       return [
         // Half a step before its rest: (booking, seq) stays unique.
         { ...r, seq: r.seq - 0.5, amount_php: s.receivedPhp, confirmed: true },
-        { ...r, amount_php: Math.round((total - s.receivedPhp) * 100) / 100, confirmed: false },
+        { ...r, ...guess, amount_php: Math.round((total - s.receivedPhp) * 100) / 100, confirmed: false },
       ];
     });
   });
@@ -139,8 +142,8 @@ function onTheirMainLine(
 async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentRow[]): Promise<PaydayRead> {
   const ids = [...new Set(rows.map((r) => r.event_vendor_id))];
   const [plans, bookings, payments] = await Promise.all([
-    readInChunks<{ event_vendor_id: string; instances_json: unknown }>(ids, (part) =>
-      ledger.from('event_vendor_payment_plan').select('event_vendor_id, instances_json').in('event_vendor_id', part),
+    readInChunks<{ event_vendor_id: string; instances_json: unknown; is_default_seeded: boolean | null }>(ids, (part) =>
+      ledger.from('event_vendor_payment_plan').select('event_vendor_id, instances_json, is_default_seeded').in('event_vendor_id', part),
     ),
     readInChunks<PackageLineFacts & { deposit_declined_at: string | null }>(ids, (part) =>
       ledger.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).in('vendor_id', part),
@@ -173,6 +176,7 @@ async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentR
       payments: payments.rows,
       declinedAt: new Map(bookings.rows.map((b) => [b.vendor_id, b.deposit_declined_at])),
       mainLines: mainLinesOf(bookings.rows),
+      estimated: new Set(plans.rows.filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id)),
     }),
     error: null,
     complete: true,

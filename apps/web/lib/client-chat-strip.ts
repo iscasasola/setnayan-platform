@@ -69,7 +69,7 @@ export type StripInputs = {
   paid: {
     paidPhp: number | null;
     agreedPhp: number | null;
-    next: { amountPhp: number; dueText: string | null; check: boolean; late: boolean } | null;
+    next: { amountPhp: number; dueText: string | null; check: boolean; late: boolean; estimated?: true } | null;
     /** Everything they logged that waits for this shop (`clientPaymentView`), so this box and the plan row say one sum. */
     waitingPhp?: number;
   } | null;
@@ -103,6 +103,9 @@ const failed = (key: StripBox['key'], label: string, door: StripDoor | null): St
   failed: true,
 });
 
+/** The day out of "Estimated · Dec 30", so the box can put the amount between. */
+const estimatedDay = (text: string | null): string | null => text?.split(' · ')[1] ?? null;
+
 function moneyBox(i: StripInputs): StripBox {
   if (i.isBooked) {
     if (i.notTracked) return { key: 'money', label: 'Payments', value: 'Not tracked', tone: 'quiet', sub: null, door: 'payments', failed: false };
@@ -111,6 +114,8 @@ function moneyBox(i: StripInputs): StripBox {
     const sub = next
       ? next.check
         ? { text: `${i.peso(i.paid.waitingPhp || next.amountPhp)} to confirm`, tone: 'needs' as const }
+        : next.estimated
+          ? { text: ['Estimated', i.peso(next.amountPhp), estimatedDay(next.dueText)].filter(Boolean).join(' · '), tone: 'quiet' as const }
         : { text: `${i.peso(next.amountPhp)} · ${next.dueText ?? 'to collect'}`, tone: next.late ? ('danger' as const) : ('quiet' as const) }
       : i.paid.waitingPhp
         ? { text: `${i.peso(i.paid.waitingPhp)} to confirm`, tone: 'needs' as const }
@@ -219,7 +224,7 @@ export type SuggestInputs = {
   /** A meeting is set and still to come. `null` = unread. */
   hasMeetingAhead: boolean | null;
   /** Booked: the next payment still to come that is not waiting on the supplier to confirm. `undefined` = unread. */
-  nextDue: { amountPhp: number } | null | undefined;
+  nextDue: { amountPhp: number; estimated?: true } | null | undefined;
 };
 
 /**
@@ -230,6 +235,8 @@ export function suggestedStep(i: SuggestInputs): { label: string; card: 'quote' 
   if (!i.hasThread) return null;
   if (i.isBooked) {
     if (!i.nextDue) return null;
+    // Nobody agreed to an estimate, so the button names no amount: the card asks which.
+    if (i.nextDue.estimated) return { label: 'Ask for a payment', card: 'payment' };
     return { label: `Ask for ${i.peso(i.nextDue.amountPhp)}`, card: 'payment' };
   }
   if (i.hasQuote === null) return null;

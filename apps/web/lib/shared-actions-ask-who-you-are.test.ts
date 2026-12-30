@@ -184,7 +184,7 @@ test('whoever may not press reads who can: the same question draws the buttons',
   const thread = src('app/vendor-dashboard/messages/[threadId]/page.tsx');
   for (const [name, s, asks] of [
     ['the client’s page', card, 2],
-    ['the chat', thread, 2],
+    ['the chat', thread, 3], // the booking ask, the answer line, and the guest-count change
   ] as const) {
     assert.match(s, /const mayAnswer = .*await mayChangeClient\(/, name);
     assert.equal(s.split('mayAnswer={mayAnswer}').length - 1, asks, name);

@@ -341,6 +341,10 @@ const NOT_A_SHOP_SAVE: Record<string, string> = {
     "a quote is drawn only in the signed-in couple's own list box on the live render (S6 `readCardInList`); a stranger's cached copy has no session and draws no quote",
   'app/vendor-dashboard/proposals/actions.ts :: deleteDraftProposal':
     "a draft quote is drawn nowhere on a shop page; a sent one only in the signed-in couple's own list box on the live render (S6 `readCardInList`), never in a stranger's cached copy",
+  // `lib/pax.ts` is in the shop tree for the signed-in couple's own guest count; its change-order read is
+  // `fetchVendorPaxProposals`, which only the supplier's chat calls (held below, so this reason cannot go stale).
+  'app/dashboard/[eventId]/vendors/actions.ts :: raiseChangeOrder':
+    "a change order on one booking — read by the supplier's chat and the booking's own pages, never drawn on a shop page",
   'app/vendor-dashboard/shop/store/store-actions.ts :: storeAction':
     "writes `vendor_profiles.store_layout` (the order of the supplier's OWN Shop tab rows — no public page reads it) and submits a Toolkit order; a bought widget (the Song bank's set list) reaches the shop page only once the order is PAID, which the admin's approval decides, never this save",
   // The supplier camera route's body lives in its lane module (app 1.1 PR 2), which the scan reads by name above.
@@ -432,4 +436,9 @@ test('§5 · every save that writes what a shop page draws calls revalidateShopP
       'after the write, or list it in NOT_A_SHOP_SAVE with the reason no stranger can see the change.',
   );
   assert.deepEqual(Object.keys(NOT_A_SHOP_SAVE).filter((k) => !used.has(k)), [], 'listed saves that no longer write a shop table');
+  for (const f of cachedShopTree()) {
+    const src = stripComments(fs.readFileSync(f, 'utf8'));
+    if (/\.from\(\s*['"]vendor_change_orders['"]/.test(src)) assert.ok(f.endsWith('lib/pax.ts'), `${f} draws change orders on a shop page`);
+    if (!f.endsWith('lib/pax.ts')) assert.doesNotMatch(src, /fetchVendorPaxProposals/, `${f} reads change orders on a shop page`);
+  }
 });

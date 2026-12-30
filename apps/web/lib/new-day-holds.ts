@@ -1,3 +1,4 @@
+import { formatCount } from '@/lib/format-number';
 import { blockClosesDay, notAvailableShapeOf } from '@/lib/not-available';
 
 /**
@@ -10,7 +11,7 @@ export type NewDayHolds = { bookings: number; closed: boolean };
 
 export function newDayHoldsWords(holds: NewDayHolds | null | undefined, day: string): string | null {
   if (!holds) return null;
-  if (holds.bookings > 0) return `You already have ${holds.bookings === 1 ? 'a booking' : `${holds.bookings} bookings`} on ${day}.`;
+  if (holds.bookings > 0) return `You already have ${holds.bookings === 1 ? 'a booking' : `${formatCount(holds.bookings)} bookings`} on ${day}.`;
   return holds.closed ? `Your calendar is closed on ${day}.` : null;
 }
 

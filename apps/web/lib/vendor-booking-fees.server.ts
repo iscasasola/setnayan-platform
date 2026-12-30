@@ -85,6 +85,8 @@ export async function countDueVendorFeeOrders(
   supabase: SupabaseClient,
   userId: string,
   shop: string | null,
+  /** The server's client: which of these bills are on hold is not a shop's to read. */
+  admin: () => SupabaseClient = createAdminClient,
 ): Promise<number> {
   const orders = await fetchVendorFeeOrders(supabase, userId, shop);
   // Unreadable → 0 hides only the DOORWAY; the reason is already logged above,
@@ -92,7 +94,7 @@ export async function countDueVendorFeeOrders(
   if (orders === FEE_ORDERS_UNREADABLE) return 0;
   const due = orders.filter((o) => isFeeOrderPayable(o.status));
   // A bill on hold has nothing to pay now.
-  const held = due.length > 0 ? await readBillsOnHold(createAdminClient(), due) : null;
+  const held = due.length > 0 ? await readBillsOnHold(admin(), due) : null;
   return due.filter((o) => !held?.has(o.order_id)).length;
 }
 

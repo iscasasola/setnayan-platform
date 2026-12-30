@@ -84,6 +84,6 @@ test('Setnayan’s answer on a booking and the answer on its fee are two answers
   const desk = src('app/admin/force-majeure/actions.ts');
   assert.doesNotMatch(desk, /booking_fee_confirm/);
   assert.match(src('app/admin/force-majeure/page.tsx'), /<EndAsksSection \/>/);
-  assert.match(src('app/admin/force-majeure/end-asks-section.tsx'), /changes nothing about the supplier&rsquo;s booking fee/);
+  assert.match(src('app/admin/force-majeure/end-asks-section.tsx'), /The booking fee is a second answer/);
   assert.match(src('app/admin/force-majeure/end-ask-answer.tsx'), /Both sides read this/);
 });

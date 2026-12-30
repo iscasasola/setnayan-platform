@@ -158,7 +158,7 @@ test('a read that fails offers nothing', async () => {
 
 test('with no agreed number a booking is changed by its own change order: a booked quote cannot be sent again', () => {
   const card = code('app/vendor-dashboard/messages/[threadId]/_components/guest-count-change.tsx');
-  assert.match(card, /No guest number was agreed\. Propose a change if the price should follow the guests\./);
+  assert.match(card, /p\.state === 'no_number' \? \([^:]*No guest number was agreed\.<\/p>\s*<p className=\{LINE\}>Propose a change if the price should follow the guests\.<\/p>/);
   assert.match(card, /p\.state === 'no_number' \? <ActionButton tone="ok" icon=\{<FilePlus2[^>]*\/>\} label="Propose a change" href=\{supplierChangeOrderHref\(eventId\)\}/);
 });
 

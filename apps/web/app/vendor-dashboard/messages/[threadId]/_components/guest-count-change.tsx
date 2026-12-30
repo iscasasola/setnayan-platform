@@ -14,6 +14,8 @@ import { acceptPaxSurcharge, declinePaxSurcharge } from '../pax-actions';
 
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${formatPhp(Math.abs(n))}`;
 
+const LINE = `mt-1 ${TEMPLATE_SUBLINE}`;
+
 /**
  * 👥 THE GUEST COUNT CHANGED, for the shop. A booked total never moves by itself (owner 2026-11-21): the shop sends the
  * difference and the couple answers, or the shop holds its price. With no agreed number nothing can be charged by itself:
@@ -26,29 +28,39 @@ export function GuestCountChange({ change: p, threadId, eventId, mayAnswer, retu
   mayAnswer: boolean;
   returnPath: string;
 }) {
-  const now = <span className="font-semibold">{formatCount(p.livePax)}</span>;
+  const live = <><span className="font-semibold">{formatCount(p.livePax)}</span> guests</>;
   const per = p.block > 1 ? `each ${formatCount(p.block)} added guests` : 'each added guest';
   return (
     // It needs an answer, so it is the one thing here that may wear a frame (rule 2): the warm surface.
     <div className="rounded-[var(--m-r-lg)] bg-[color:var(--m-paper-2)] p-4" data-guest-count-change={p.state}>
       <p className="text-sn-lg font-semibold text-ink">Guest count changed — {p.label}</p>
-      <p className={`mt-1 ${TEMPLATE_SUBLINE}`}>
-        {p.state === 'waiting' && p.waiting ? (
-          <>
-            You sent <span className={`whitespace-nowrap ${TEMPLATE_MONEY}`}>{signed(p.waiting.deltaPhp)}</span> for {formatCount(p.waiting.pax)} guests. The couple
-            has not answered yet.{p.waiting.pax === p.livePax ? null : <> They are at {now} guests now: take it back to send a new one.</>}
-          </>
-        ) : p.state === 'no_number' ? (
-          <>Now {now} guests. No guest number was agreed. Propose a change if the price should follow the guests.</>
-        ) : p.state === 'not_booked' ? (
-          <>Now {now} guests{p.quoteBasePax === null ? '. No guest number was agreed' : `, and your price covers ${formatCount(p.quoteBasePax)}`}. Send a changed quote if the price should follow the guests.</>
-        ) : (
-          <>
-            Now {now} guests, and the agreed price covers {formatCount(p.quoteBasePax ?? 0)}. At {formatPhp(p.ratePhp)} for {per}
-            {p.agreedBefore === 0 ? null : <>, with {formatPhp(p.agreedBefore)} agreed before</>}, the difference is <span className={`whitespace-nowrap ${TEMPLATE_MONEY}`}>{signed(p.delta)}</span>. The total changes only when the couple says yes.
-          </>
-        )}
-      </p>
+      {p.state === 'waiting' && p.waiting ? (
+        <>
+          <p className={LINE}>
+            You sent <span className={`whitespace-nowrap ${TEMPLATE_MONEY}`}>{signed(p.waiting.deltaPhp)}</span> for {formatCount(p.waiting.pax)} guests. The couple has not answered yet.
+          </p>
+          {p.waiting.pax === p.livePax ? null : <p className={LINE}>They are at {live} now: take it back to send a new one.</p>}
+        </>
+      ) : p.state === 'no_number' ? (
+        <>
+          <p className={LINE}>Now {live}. No guest number was agreed.</p>
+          <p className={LINE}>Propose a change if the price should follow the guests.</p>
+        </>
+      ) : p.state === 'not_booked' ? (
+        <>
+          <p className={LINE}>Now {live}{p.quoteBasePax === null ? '. No guest number was agreed.' : `, and your price covers ${formatCount(p.quoteBasePax)}.`}</p>
+          <p className={LINE}>Send a changed quote if the price should follow the guests.</p>
+        </>
+      ) : (
+        <>
+          <p className={LINE}>Now {live}, and the agreed price covers {formatCount(p.quoteBasePax ?? 0)}.</p>
+          <p className={LINE}>
+            At {formatPhp(p.ratePhp)} for {per}{p.agreedBefore === 0 ? null : <>, with {formatPhp(p.agreedBefore)} agreed before</>}, the difference is{' '}
+            <span className={`whitespace-nowrap ${TEMPLATE_MONEY}`}>{signed(p.delta)}</span>.
+          </p>
+          <p className={LINE}>The total changes only when the couple says yes.</p>
+        </>
+      )}
       {!mayAnswer ? (
         <p className="mt-3 text-sm text-ink" data-guest-count-who="">
           {CLIENT_IS_NOT_YOURS}

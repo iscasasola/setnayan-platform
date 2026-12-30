@@ -4,6 +4,7 @@
 - On the Schedule, "<name> sets these times" says who does.
 - Event Crew given an event still ask its hosts for access from the Hub. Somebody who is on the event themselves answers its meetings as before.
 - When a role can't be read for a moment, the answer is "try again", and nothing is saved.
+- A teammate without clients who is in a group chat a host made finds it under Messages; without one there is no Messages icon.
 - Event Crew find the events they were given on their Today, each opening its Hub. The Hub no longer lists the shop's days for a role that has neither clients nor event days (Marketing).
 
 SPEC IMPACT: None.

@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { clientsAreClosed } from './vendor-role';
-import { whoCanOpen } from './vendor-duties';
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
@@ -56,11 +55,11 @@ test('the client page, the chats and the list ask before they read a client', ()
   assert.match(read('app/api/chat/attachment/[messageId]/route.ts'), /await clientsAreClosed\(supabase, user\.id, row\.vendor_profile_id\)/);
 });
 
-test('Today says who opens clients, only to a role without them', () => {
+test('Today says whom to ask, by name, only to a role without clients', () => {
   const today = read('app/vendor-dashboard/page.tsx');
   assert.match(today, /search\.clients === 'closed' && standing !== null && !dutyMay\(standing\.duty, 'clients'\)/);
-  assert.match(today, /A \{whoCanOpen\('clients'\)\} can open them\./);
-  assert.equal(whoCanOpen('clients'), 'Shop Manager, Branch Manager, Account Manager or Helper');
+  assert.match(today, /askWho=\{clientsClosed \? \(profile \? \(await shopFeePayer\(profile\.vendor_profile_id\)\)\.name : SHOP_FEE_PAYER\) : null\}/);
+  assert.match(today, /Clients aren&rsquo;t part of your role\. Ask \{askWho\}\./);
 });
 
 test('the Hub keeps the whole day for them, and leaves out the doors to the client’s page', () => {

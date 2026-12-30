@@ -15,7 +15,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { businessProfileChecklist, fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readAlertsOn, readCouplePhotosWaiting, readTodaySchedules, readTodayShopRow, type TodaySchedules, type TodayShopRow } from '@/lib/supplier-today.server';
 import { resolveVendorRole, resolveVendorStanding, canManageVendor } from '@/lib/vendor-role';
-import { VENDOR_DUTY_DETAIL, VENDOR_DUTY_LINE, VENDOR_DUTY_NAME, dutyMay, whoCanOpen, type VendorDuty } from '@/lib/vendor-duties';
+import { VENDOR_DUTY_DETAIL, VENDOR_DUTY_LINE, VENDOR_DUTY_NAME, dutyMay, type VendorDuty } from '@/lib/vendor-duties';
 import { fetchVendorOverviewData, cardTimestamp } from '@/lib/vendor-overview';
 import { ServerTimer } from '@/lib/server-timing';
 // ⤴ THE ONE BUILD (8 Nov 2026, owner v112 "Jump"): the date change and delete request are answered on the client's
@@ -69,6 +69,8 @@ import { buildTodayV2 } from './_components/today-v2-assemble';
 import { readFairSweep } from '@/lib/fair-presentation-sweep.server';
 import { todayHealthRows } from '@/lib/supplier-today-v2';
 import { todaySetupRows } from '@/lib/supplier-setup';
+import { SHOP_FEE_PAYER } from '@/lib/shop-money-people';
+import { shopFeePayer } from '@/lib/shop-money-people.server';
 
 /**
  * /vendor-dashboard — the supplier's TODAY (the console root lands here; the key stays `overview`, four systems read it).
@@ -88,7 +90,7 @@ export const metadata = { title: 'Today' };
  * Team › Roles — so nobody lands on a page that only says "ask your owner". The per-role Today (each role's own tasks)
  * is the later Today-scoping PR; this says what is true now. With the role unread, the shipped line.
  */
-function AgentHome({ duty, today, clientsClosed }: { duty: VendorDuty | null; today: GivenClientsToday | null; clientsClosed: boolean }) {
+function AgentHome({ duty, today, askWho }: { duty: VendorDuty | null; today: GivenClientsToday | null; /** A client was opened by a role without clients: whom to ask. */ askWho: string | null }) {
   return (
     <div className="mx-auto w-full max-w-6xl tab:max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <PageMasthead
@@ -98,9 +100,9 @@ function AgentHome({ duty, today, clientsClosed }: { duty: VendorDuty | null; to
           </>
         }
       />
-      {clientsClosed ? (
+      {askWho ? (
         <p role="status" className="mb-4 text-sm text-ink/75" data-clients-closed="">
-          Clients aren&rsquo;t part of your role. A {whoCanOpen('clients')} can open them.
+          Clients aren&rsquo;t part of your role. Ask {askWho}.
         </p>
       ) : null}
       {today ? (
@@ -257,7 +259,8 @@ export default async function VendorOverviewPage({
       vendorRole === 'agent' && profile
         ? await readGivenClientsToday(supabase, { vendorProfileId: profile.vendor_profile_id, services: profile.services ?? [], userId: user.id })
         : null;
-    return <AgentHome duty={standing?.duty ?? null} today={today} clientsClosed={search.clients === 'closed' && standing !== null && !dutyMay(standing.duty, 'clients')} />;
+    const clientsClosed = search.clients === 'closed' && standing !== null && !dutyMay(standing.duty, 'clients');
+    return <AgentHome duty={standing?.duty ?? null} today={today} askWho={clientsClosed ? (profile ? (await shopFeePayer(profile.vendor_profile_id)).name : SHOP_FEE_PAYER) : null} />;
   }
 
   // No profile yet (fresh team-member without an owned shop) — a light landing

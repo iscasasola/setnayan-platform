@@ -2,6 +2,7 @@
  * A plan nobody agreed to (Setnayan's own 50/50 split) says "Estimated" wherever its amount or its day stands on the shop's
  * side, and is never late, never sorted as due and never asked for by its amount. An agreed plan reads as it always did.
  */
+import { planNextWords } from './chat-plan-fold';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clientPaymentView } from './client-payment-view';
@@ -90,4 +91,10 @@ test('part of a payment came in: what is left of it is asked, not the whole', ()
   const part = markEstimated(computeStepper(plan, [{ schedule_instance_seq: 1, vendor_confirmed: true, amount_php: 14000 } as never]), true);
   assert.equal(view(part).next!.amountPhp, 1000);
   assert.equal(priceSummaryOf(part, 'supplier', { today: TODAY }).rows[0]!.openPhp, 1000);
+});
+
+test('the chat’s plan row and Details’ Balance say estimated, and never overdue', () => {
+  const rollup = (estimated: boolean) => ({ next: { amountPhp: 1250, dueDate: '2028-02-01', estimated } }) as unknown as Parameters<typeof planNextWords>[0];
+  assert.equal(planNextWords(rollup(true), '2028-03-01'), 'next estimated ₱1,250 Feb 1');
+  assert.equal(planNextWords(rollup(false), '2028-03-01'), '₱1,250 overdue since Feb 1');
 });

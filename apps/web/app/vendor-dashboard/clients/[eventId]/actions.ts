@@ -15,7 +15,8 @@ import { openTheCoordinatorsSeatForBooking } from '@/lib/coordinator-grant';
 import { runDepositAcknowledgedEffects } from '@/lib/deposit-acknowledged-effects.server';
 import { areBookingsOpen } from '@/lib/bookings-open.server';
 import { mintBookingFeeForBooking, type BookingFeeMintOutcome } from '@/lib/booking-fee-mint.server';
-import { referenceOfTheYesBill } from '@/lib/yes-lands-on-pay.server';
+import { orderOfTheYesBill, referenceOfTheYesBill } from '@/lib/yes-lands-on-pay.server';
+import { paysThisFeeForTheShop } from '@/lib/shop-fee-pay.server';
 import { yesLandsOnPayHref } from '@/lib/yes-lands-on-pay';
 import { shopFeePayer } from '@/lib/shop-money-people.server';
 import { fetchDueFeeBills, FEE_BILLS_UNREADABLE } from '@/lib/booking-fee-disclosure.server';
@@ -1943,10 +1944,12 @@ export async function vendorAgreeToLock(formData: FormData) {
   // `feeHeld`, which since 9 Dec means "billed, unpaid" — the couple has already been told).
   const feeHeld = flag === 'ok' && feeBilledUnpaid ? `&fee=${LOCK_AGREE_FEE_HELD}` : '';
   const gift = giftStatus && giftStatus !== 'none' ? `&gift=${encodeURIComponent(giftStatus)}` : '';
-  // The fee is billed to one account, and only that account can open its pay page. Anybody else who said yes reads, on the
-  // client's page, that it is booked and who pays. Payer unread → neither: today's landing below.
+  // The fee is billed to one account; that account and a Shop Manager of the shop can open its pay page. Anybody else who
+  // said yes reads, on the client's page, that it is booked and who pays. Payer unread → neither: today's landing below.
   const feePayer = flag === 'ok' && feeBilledUnpaid ? (await shopFeePayer(booking.shopId)).userId : null;
-  if (feePayer && feePayer !== user.id && eventId) {
+  const feeOrder = orderOfTheYesBill(feeOutcome);
+  const paysIt = feePayer === user.id || Boolean(feePayer && feeOrder && (await paysThisFeeForTheShop(supabase, feeOrder)));
+  if (feePayer && !paysIt && eventId) {
     redirect(`${routes.vendorDashboard.clients.detail(eventId)}?tab=details&lock_agree=ok&fee=${LOCK_AGREE_FEE_THEIRS}${gift}`);
   }
   // ── 4 · 💳 THE YES LANDS ON THE PAY PAGE (owner 9 Dec 2026, DECISION_LOG cb0e43d2 decision 5; plan #8939 § 8 item 2,
@@ -1954,7 +1957,7 @@ export async function vendorAgreeToLock(formData: FormData) {
   // note, the fee list or the bill. The page says "You took the booking …" and offers "Pay later", which comes back here
   // with the same answer (`lock_agree=ok&fee=held`). A free yes, a refusal, a gift that still needs the card
   // (`gift` other than ok/none), or a bill whose reference cannot be read keep today's landing below.
-  if (flag === 'ok' && feeBilledUnpaid && feePayer === user.id && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
+  if (flag === 'ok' && feeBilledUnpaid && paysIt && (!giftStatus || giftStatus === 'none' || giftStatus === 'ok')) {
     const reference = await referenceOfTheYesBill(createAdminClient(), feeOutcome);
     if (reference) redirect(yesLandsOnPayHref(reference, back));
   }

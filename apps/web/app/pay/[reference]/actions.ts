@@ -8,6 +8,8 @@ import { createMoneyWriterClient } from '@/lib/supabase/admin';
 import { paymentRowFor } from '@/lib/order-mint-identity';
 import { parseClientRef, orderPaymentProofPolicy } from '@/lib/r2-client-ref';
 import { fetchPayableByReference } from '@/lib/payable-by-reference';
+import { readFeeBillInHand, tellOwnerTheFeeWasSent } from '@/lib/shop-fee-pay.server';
+import { FEE_PAYMENT_UNREAD, feeReceiptKey } from '@/lib/shop-fee-pay';
 import { notifyAdminsPaymentProofSubmitted } from '@/lib/order-admin-notify';
 import { coordinatorMoneyScopeAllowed, ONLY_A_HOST_PAYS } from '@/lib/coordinator-money-scope';
 import { CANCELLABLE_ORDER_STATUSES } from '@/lib/event-deletion-gate';
@@ -85,7 +87,7 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login?next=' + encodeURIComponent(`/pay/${reference}`));
 
-  const payable = await fetchPayableByReference(supabase, reference);
+  const payable = await fetchPayableByReference(supabase, reference, user.id);
   if (!payable) {
     // Same answer as "no such reference" — never confirm a stranger's code.
     redirect('/dashboard');
@@ -122,7 +124,7 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
   // would refuse a shop, in the couple's words, on a page where no couple is
   // involved. The gate is about acting ON the couple's behalf, not about the
   // order carrying their event.
-  if (payable.eventId && payable.ownerUserId !== user.id) {
+  if (payable.eventId && payable.ownerUserId !== user.id && !payable.paysForShop) {
     const allowed = await coordinatorMoneyScopeAllowed(
       createMoneyWriterClient(),
       payable.eventId,
@@ -137,6 +139,13 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
       );
     }
   }
+
+  // 🧾 ONE BILL, ONE PAYMENT: a booking fee may be paid by the owner or by a Shop Manager. While the other one's receipt is
+  // being checked, this one is not taken. A Maya page that is only open does not refuse it: this person's money has left
+  // their bank already. Asked of the bill just proven theirs.
+  const inHand = payable.isBookingFee ? await readFeeBillInHand(payable.orderId, user.id) : undefined;
+  if (inHand === null) back(reference, 'error', FEE_PAYMENT_UNREAD);
+  if (inHand?.other?.hand.kind === 'receipt') back(reference, 'error', inHand.other.words);
 
   // The screenshot is optional, but a ref that is not bound to THIS order's
   // private-bucket prefix is dropped rather than stored: a bare `r2://` prefix
@@ -205,8 +214,10 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
   }
 
   const idempotencyRaw = formData.get('client_idempotency_key');
-  const idempotencyKey =
-    typeof idempotencyRaw === 'string' && idempotencyRaw.trim().length > 0
+  // On a booking fee the key is the bill's next receipt, so two people sending at once write one row between them.
+  const idempotencyKey = inHand
+    ? feeReceiptKey(inHand.payments)
+    : typeof idempotencyRaw === 'string' && idempotencyRaw.trim().length > 0
       ? idempotencyRaw.trim().slice(0, 64)
       : null;
 
@@ -308,6 +319,12 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
   // 23505 on (order_id, client_idempotency_key) means their first submit landed
   // and they pressed again — that is success, not a failure.
   const duplicateRetry = (error as { code?: string } | null)?.code === '23505';
+  if (inHand && duplicateRetry) {
+    // The key was taken: by this person's own first press, or by the other one's receipt in the same moment.
+    const now = await readFeeBillInHand(payable.orderId, user.id);
+    if (!now) back(reference, 'error', FEE_PAYMENT_UNREAD);
+    if (now?.other?.hand.kind === 'receipt') back(reference, 'error', now.other.words);
+  }
   if (error && !duplicateRetry) {
     back(reference, 'error', "We couldn't record that just now. Please try again.");
   }
@@ -350,6 +367,11 @@ export async function submitPaymentProof(formData: FormData): Promise<void> {
       amountPhp: payable.amountPhp,
       channel,
     });
+  }
+
+  // The owner hears once that a Shop Manager sent it. Told apart from the team's own notice above; no amount in it.
+  if (!error && payable.paysForShop && payable.ownerUserId) {
+    await tellOwnerTheFeeWasSent({ ownerUserId: payable.ownerUserId, payerUserId: user.id, orderId: payable.orderId, eventId: payable.eventId });
   }
 
   // File what we read against the row we just made, so the admin sees it too.

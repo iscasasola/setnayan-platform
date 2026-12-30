@@ -9,6 +9,7 @@ import { getEffectiveVatRatePct } from './platform-settings';
 import { isBookingFeeOrder, payBackLink, payHomeHref } from './pay-back-link';
 import { SHOP_GIFT_KEY_PREFIX } from './shop-gifts';
 import { chargeIdFromBookingFeeLockServiceKey } from './booking-fee-lock';
+import { paysThisFeeForTheShop } from './shop-fee-pay.server';
 
 export type { PayableStatus };
 
@@ -68,6 +69,11 @@ export type Payable = {
    * words on a page where no couple is involved.
    */
   ownerUserId: string | null;
+  /**
+   * A booking fee billed to somebody else, of a shop the viewer runs (`my_shops_fee_order_ids`, the database's answer for
+   * the person signed in). They pay it for the shop: the bill stays the owner's. Absent = no.
+   */
+  paysForShop?: boolean;
   /** Where this buyer came from, so the page is not a dead end. */
   back: { label: string; href: string } | null;
   /** The payer's HOME — where the sent screen's countdown lands (owner 2026-11-17). */
@@ -236,10 +242,11 @@ export async function fetchPayableByReference(
   // needs to know WHICH celebration their money is for.
   // Every read here is best-effort: a payment page must still render when the
   // decoration cannot be fetched.
-  const [who, lines, carriesGift] = await Promise.all([
+  const [who, lines, carriesGift, paysForShop] = await Promise.all([
     fetchWho(supabase, order),
     fetchRows(supabase, order),
     isBookingFee ? bookingFeeCarriesGift(supabase, order.service_key) : Promise.resolve(false),
+    isBookingFee && viewerUserId && order.user_id !== viewerUserId ? paysThisFeeForTheShop(supabase, order.order_id) : Promise.resolve(false),
   ]);
 
   const backInput = {
@@ -249,6 +256,7 @@ export async function fetchPayableByReference(
     vendorProfileId: order.vendor_profile_id ?? null,
     ownerUserId: order.user_id ?? null,
     viewerUserId: viewerUserId ?? null,
+    viewerPaysForShop: paysForShop,
     isShopGift: Boolean(order.service_key?.startsWith(SHOP_GIFT_KEY_PREFIX)),
   };
 
@@ -264,6 +272,7 @@ export async function fetchPayableByReference(
     isVendorPlan,
     eventId: order.event_id ?? null,
     ownerUserId: order.user_id ?? null,
+    paysForShop,
     back: payBackLink(backInput),
     home: payHomeHref(backInput),
     requiresReference: isBookingFee,

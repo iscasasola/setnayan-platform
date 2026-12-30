@@ -81,8 +81,9 @@ export default async function VendorBookingFeesPage() {
   // `null` when ANY due order's total could not be read — the banner then names
   // the count and says the amount is unreadable, instead of printing a sum that
   // silently counted the unreadable one as ₱0.
+  // Read with the server's rights, for bills just proven the reader's: the owner and a Shop Manager may each have sent one.
   // What was already sent leaves the sum: a payment we are checking is not one to make.
-  const sent = new Map([...(await readBillsSent(supabase, due))].flatMap(([id, s]) => (s.sent ? [[id, s.sent] as const] : [])));
+  const sent = new Map([...(await readBillsSent(createAdminClient(), due, user.id))].flatMap(([id, s]) => (s.sent ? [[id, s.sent] as const] : [])));
   const totalDue = sumFeeOrderTotalsPhp(due.filter((o) => sent.get(o.order_id) !== 'checking'));
 
   // The owner's LIVE rate for the fee line below (`feeSchedule`, read in the batch) — null prints no rate, never the

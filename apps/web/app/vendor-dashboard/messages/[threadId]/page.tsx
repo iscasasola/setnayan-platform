@@ -65,7 +65,7 @@ import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
 import { EventLinesBody, InquiryAnswers } from '../../_components/event-lines';
 import { InfoTip } from '@/app/_components/info-tip';
 import { VENDOR_PACKAGE_SELECT } from '@/lib/vendor-packages';
-import { fetchOwnPaymentMethods } from '@/lib/vendor-payment-methods';
+import { fetchOwnPaymentMethods, payMethodName } from '@/lib/vendor-payment-methods';
 import { sendChatMessage, acceptInquiry, declineInquiry, markThreadRead } from '@/lib/chat-actions';
 import { knownEventDate, knownEventDay } from '@/lib/event-date-words';
 import { formatLongDate } from '@/lib/format-date';
@@ -1446,7 +1446,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
   // method picker (default-selects the publishable ones).
   const proposalPaymentMethods = (ownPaymentMethods ?? []).map((m) => ({
     id: m.payment_method_id,
-    label: m.label,
+    label: payMethodName(m),
     methodType: m.method_type,
     provider: m.provider,
     publishable: m.is_shown && m.moderation_status === 'approved',

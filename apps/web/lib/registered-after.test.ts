@@ -95,7 +95,7 @@ test('a saved row with old dated lines and a logged payment: the payment counts 
   assert.deepEqual([depositStepOf(declined, true), depositStepOf(declined, false)], ['none', 'refused']);
   // An ask left open is not drawn on the couple's page, and the shop's page has no ask form.
   const page = stripComments(readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx', 'utf8'));
-  assert.match(page, /asks=\{\(paymentsNotTracked \? \[\] : paymentAsks\.rows\)\.map/);
+  assert.match(page, /asks=\{asksStillOpen\(paymentsNotTracked \? \[\] : paymentAsks\.rows, /);
   assert.match(stripComments(readFileSync('app/vendor-dashboard/clients/[eventId]/page.tsx', 'utf8')), /canAsk=\{isBooked && !paymentsNotTracked\}/);
 });
 

@@ -286,8 +286,8 @@ test('3 · each banner’s meaning is still a row of the assembly with its door 
   const view = code('lib/supplier-today-view.ts');
   const screen = code('app/vendor-dashboard/_components/supplier-today-screen.tsx');
   assert.match(page, /payoutReadiness,\s*payoutHref: PAYMENT_OPTIONS_HREF,/, 'the payout nudge lost its row');
-  // Five tabs (owner 1 Dec 2026): the payout read runs only to say a booking ask's Agree is blocked (`hasLockAsk`).
-  assert.match(page, /hasLockAsk\s*\?\s*readSupplierPayoutReadiness\(/, 'the payout read no longer follows the booking ask');
+  // Five tabs (owner 1 Dec 2026): the payout read runs to say a booking ask's Agree is blocked (`hasLockAsk`), and for the set-up row of a new shop.
+  assert.match(page, /setupPayP\.then\(\(pay\) => pay \?\? \(hasLockAsk \? readPay\(\) : 'unreadable'\)\)/, 'the payout read no longer follows the booking ask');
   assert.match(view, /if \(r === 'none'\) return \{ body: PAYOUT_DOOR_WORDS\.body, button: 'Set up' \};/);
   assert.match(view, /input\.shop\.awardWord,\s*input\.shop\.milestoneWord,/, 'the award and the milestone left the Shop row');
   assert.match(view, /bills: allBills,/, 'the fee bills are no longer all on Today');

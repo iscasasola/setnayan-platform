@@ -6,7 +6,7 @@ import { logQueryError } from '@/lib/supabase/error-detect';
 import { fetchInquiryCustomerFacts, type InquiryCustomerFacts } from '@/lib/inquiry-customer.server';
 import { interestLabeller } from '@/lib/thread-interest-labels.server';
 import { dayMonth } from '@/lib/format-date';
-import { isDateTagWorthShowing, serviceTagVaries } from '@/lib/conversation-list';
+import { isDateTagWorthShowing, noLineWords, serviceTagVaries } from '@/lib/conversation-list';
 
 /**
  * THE SUPPLIER'S CONVERSATION ROWS — WHAT EACH ROW SAYS, READ ONCE, FOR EVERY LIST THAT DRAWS THEM.
@@ -44,6 +44,8 @@ export type VendorConversationInputs = {
   lastMessages: Map<string, { sender_role: string; body: string | null }>;
   /** thread_id → when that last message was said. */
   lastMessageAt: Map<string, string>;
+  /** What a row says when it holds no last line: nothing was written, it could not be read, or the reader's role reads none of it. */
+  noLine: string;
 };
 
 export async function readVendorConversationInputs({
@@ -147,5 +149,5 @@ export async function readVendorConversationInputs({
     labels.set(t.event_id, tags);
   }
 
-  return { customers: listCustomers, displayNames, labels, lastMessages, lastMessageAt };
+  return { customers: listCustomers, displayNames, labels, lastMessages, lastMessageAt, noLine: noLineWords({ failed: Boolean(lastMessageRes.error), readsAll: money }) };
 }

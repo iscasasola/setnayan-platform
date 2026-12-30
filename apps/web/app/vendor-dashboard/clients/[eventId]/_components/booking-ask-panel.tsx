@@ -31,7 +31,7 @@ import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
 import { BlockerAskRow } from '@/app/_components/chat/blocker-ask-row';
 import { PayoutMethodNudge } from '@/app/vendor-dashboard/_components/payout-method-nudge';
 import { askLine, type SupplierAskOutcome } from '@/lib/booking-ask-words';
-import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
+import { feeForATeammate, type FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 import { whoPaysTheFee } from '@/lib/shop-money-people';
 import { formatLongTimestamp } from '@/lib/format-date';
@@ -77,7 +77,7 @@ export function LockRequestAnswer({
   eventVendorId,
   expiresAt,
   payoutReadiness,
-  feeForecast,
+  feeForecast: forecast,
   returnTo,
   mayAnswer,
   whoPays = null,
@@ -180,6 +180,8 @@ export function LockRequestAnswer({
   // Full = the RPC's own `slot_full || daily_full` for THIS ask (never recounted here). A failed read is not full.
   const dayFull = dayCheck?.kind === 'ok' && dayCheck.check.full;
   // A free booking (the shipped forecast's free arms) reads "Open now" on the panel; a billed one "When the fee is paid".
+  // Somebody who agrees but doesn't pay reads that the shop pays it.
+  const feeForecast = forecast && whoPays ? feeForATeammate(forecast) : forecast;
   const valueFree = feeForecast?.tone === 'good';
   const valueHeadingId = `booking-value-${eventVendorId}`;
   return (

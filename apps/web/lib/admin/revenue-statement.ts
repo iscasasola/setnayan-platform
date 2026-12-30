@@ -29,17 +29,23 @@
  */
 
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
+import { orderGrossOwed } from '@/lib/orders';
 
 /**
  * 🧾 EACH PAID ORDER IN ITS REAL KIND (admin walk 13 Nov 2026, F-A-02). A supplier pays a booking fee through an
  * ORDER keyed `vendor_booking_fee__<chargeId>` — so a paid fee sat in "Software sales" while "Booking fees" read
  * "0 paid · ₱0". The total was right and the split was wrong. Fee orders now count under Booking fees; a paid
  * `booking_fee_charges` row is added only when no paid order already carries that charge, so nothing counts twice.
+ *
+ * ↩ `returned`: orders that were paid and then given back, with a refund on record (30 Dec 2026). The refund is subtracted,
+ * so the sale it takes back stays in: a full refund comes to ₱0 and a part refund to what was kept. They are counted
+ * apart, because no receipt is owed for them.
  */
 export function splitPaidRevenue(
   orders: readonly { service_key: string | null; requested_total_php: number | string | null }[],
   paidCharges: readonly { charge_id: string; amount_charged_centavos: number | string | null }[],
-): { softwarePhp: number; paidOrderCount: number; bookingFeePhp: number; paidFeeCount: number; paidFeeOrderCount: number } {
+  returned: readonly { service_key: string | null; requested_total_php: number | string | null; confirmed_total_php: number | string | null; voucher_discount_centavos?: number | null }[] = [],
+): { softwarePhp: number; paidOrderCount: number; bookingFeePhp: number; paidFeeCount: number; paidFeeOrderCount: number; returnedOrderCount: number; returnedFeeCount: number } {
   let softwarePhp = 0;
   let paidOrderCount = 0;
   let bookingFeePhp = 0;
@@ -64,7 +70,24 @@ export function splitPaidRevenue(
     bookingFeePhp += Number(c.amount_charged_centavos ?? 0) / 100;
     paidFeeCount += 1;
   }
-  return { softwarePhp, paidOrderCount, bookingFeePhp, paidFeeCount, paidFeeOrderCount };
+  let returnedOrderCount = 0;
+  let returnedFeeCount = 0;
+  for (const o of returned) {
+    // What was really paid, a discount code taken off: the amount the refund was measured against.
+    const php = orderGrossOwed({
+      requestedTotalPhp: Number(o.requested_total_php ?? 0),
+      confirmedTotalPhp: o.confirmed_total_php === null ? null : Number(o.confirmed_total_php),
+      voucherDiscountPhp: Number(o.voucher_discount_centavos ?? 0) / 100,
+    });
+    if (o.service_key?.startsWith('vendor_booking_fee')) {
+      bookingFeePhp += php;
+      returnedFeeCount += 1;
+    } else {
+      softwarePhp += php;
+      returnedOrderCount += 1;
+    }
+  }
+  return { softwarePhp, paidOrderCount, bookingFeePhp, paidFeeCount, paidFeeOrderCount, returnedOrderCount, returnedFeeCount };
 }
 
 export type RevenueInput = {

@@ -160,6 +160,7 @@ export async function loadPaySheet(input: {
       requestedFirstPaymentCentavos: money.terms?.firstPaymentCentavos ?? null,
       requestedFirstPaymentSentence: firstPaymentSentence(money.terms),
       requestedTermsUnreadable: money.termsUnreadable,
+      asked: money.asked,
       step: money.step,
       history: money.history,
     },

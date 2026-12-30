@@ -11,6 +11,7 @@
  * order — an overdue fee never jumps ahead of a couple's ask), the queue is `supplierWaiting`, the row words are
  * `todayRowWords`, a fee row is `feeRowCopy`, the lock is `feeLockLine` (the gate's own sentence).
  */
+import { asksToBePaid } from '@/lib/payment-so-far';
 import type { DueFeeBill, FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import { feeDueCopy, feeDueStage } from '@/lib/booking-fee-disclosure';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
@@ -210,7 +211,7 @@ export function assembleSupplierToday(input: SupplierTodayInput): SupplierTodayV
     ? { title: input.firstSteps.current.title, body: input.firstSteps.current.body, cta: input.firstSteps.current.cta, href: input.firstSteps.current.href }
     : null;
   // A bill whose payment we are checking asks nothing of the shop, so it is no task here; its own page says where it stands.
-  const toPay = input.feeBills.filter((b) => b.sent !== 'checking');
+  const toPay = input.feeBills.filter((b) => asksToBePaid(b.sent));
   const feeRule = toPay[0]
     ? { bill: toPay[0], copy: feeDueCopy(toPay[0], todayIso, input.feeEnforced) }
     : null;

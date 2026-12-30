@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { maybeRunLockRequestExpiry } from '@/lib/lock-request-expiry';
 import { maybeRunDeletionRequestNudge } from '@/lib/deletion-request-nudge';
+import { maybeRunBookingEndAsksStep } from '@/lib/booking-end.server';
 import { maybeRunUnbilledFeeRepair } from '@/lib/unbilled-fee-repair.server';
 import { maybeRunTopUpUnlist } from '@/lib/booking-fee-top-up.server';
 import { maybeRunSupplierPagePublish } from '@/lib/supplier-page-notice.server';
@@ -216,6 +217,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // admin-only mount would leave a supplier's reminder waiting on somebody
   // opening /admin.
   after(() => maybeRunDeletionRequestNudge().catch(() => {}));
+  after(() => maybeRunBookingEndAsksStep().catch(() => {}));
   // 🔴 The booking fee is the only revenue path, and it could open without ever
   // being billed: the collector opens the charge through the RPC first and can
   // fail at five later points, leaving a `pending` charge with no `orders` row

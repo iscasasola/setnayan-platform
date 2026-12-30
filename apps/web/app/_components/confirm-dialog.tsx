@@ -212,6 +212,7 @@ type ConfirmOptions = {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  confirmIcon?: ConfirmDialogProps['confirmIcon'];
 };
 
 type ConfirmState = ConfirmOptions & {
@@ -273,6 +274,7 @@ export function useConfirm() {
       confirmLabel={state.confirmLabel}
       cancelLabel={state.cancelLabel}
       destructive={state.destructive}
+      confirmIcon={state.confirmIcon}
       onConfirm={onConfirm}
       onCancel={onCancel}
     />

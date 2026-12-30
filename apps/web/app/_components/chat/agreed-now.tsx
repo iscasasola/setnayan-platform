@@ -33,6 +33,7 @@ export async function AgreedNow({
   viewerUserId,
   threadId,
   isBooked,
+  ended = false,
   quoteBy = 'You',
   facts,
   money = true,
@@ -42,6 +43,8 @@ export async function AgreedNow({
   viewerUserId: string;
   threadId: string | null;
   isBooked: boolean;
+  /** The booking ended (`lib/booking-end.ts`). */
+  ended?: boolean;
   quoteBy?: string;
   /** 🧾 The plain rows as drawn (part G, 20 Nov: Venue · Hosts · Coordinator · Supplier · Stage) — facts the page
    *  already read. The Event row is added here, from this card's own event read. Absent: the card as shipped. */
@@ -120,7 +123,7 @@ export async function AgreedNow({
     event_type: string | null;
   };
   const versions = orderQuoteVersions((quotes.data ?? []) as unknown as QuoteVersionRow[]);
-  const outcome = agreedOutcome({ isBooked, declined: false }, versions);
+  const outcome = agreedOutcome({ isBooked, declined: false, ended }, versions);
   const rows = agreedRows({
     viewerUserId,
     quotes: versions,

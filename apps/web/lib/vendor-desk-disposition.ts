@@ -61,6 +61,7 @@ export function deskDisposition(card: WhatsNewCard): DeskDisposition {
     case 'lock':
     case 'later_payment':
     case 'change_order':
+    case 'booking_end':
     case 'review':
     case 'message':
     case 'quote_draft':

@@ -8,6 +8,7 @@ import {
   DateChangeBody,
   DeleteRequestBody,
   DisputeBody,
+  BookingEndAskBody,
   ReportBody,
   InquiryBody,
   LaterPaymentBody,
@@ -144,6 +145,8 @@ function ScreenBody({ card, a, todayIso, onDesk }: { card: WhatsNewCard; a: Toda
           </div>
         </>
       );
+    case 'booking_end':
+      return <BookingEndAskBody card={card} />;
     case 'report':
       return (
         <>

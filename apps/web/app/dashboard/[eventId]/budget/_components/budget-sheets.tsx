@@ -253,12 +253,12 @@ function SupplierView({
       }
       title={supplier.name}
     >
-      <p className={styles.psub}>{supplier.service} · booked</p>
+      <p className={styles.psub}>{supplier.service} · {supplier.notBooked ? 'not booked' : 'booked'}</p>
       <div className={styles.mini}>
         <div>
           <div className={styles.k}>Agreed</div>
           <div className={`${styles.v} ${styles.num}`}>
-            {supplier.noAgreedTotal ? 'Not yet' : <Peso value={supplier.agreedPhp} />}
+            {supplier.notBooked ? 'Nothing' : supplier.noAgreedTotal ? 'Not yet' : <Peso value={supplier.agreedPhp} />}
           </div>
         </div>
         <div>
@@ -379,7 +379,7 @@ function SupplierView({
         );
       })}
 
-      {door === 'unknown' && canEdit && !untracked ? (
+      {door === 'unknown' && canEdit && !untracked && !supplier.notBooked ? (
         <p className={styles.said} role="status">
           We couldn&rsquo;t check how a payment to {supplier.name} is recorded, so recording one is paused. Refresh to
           try again.

@@ -8,6 +8,8 @@
 // manual reload. Same canonical fix as wizard-actions.ts (PR #514) — see
 // CLAUDE.md 2026-05-24 "Fix: chrome monogram (+ layout-cached fields) stay
 // stale after wizard save".
+import type { BookingEndOutcome } from '@/lib/booking-end';
+import { runBookingEnd } from '@/lib/booking-end.server';
 import { formatPhp } from '@/lib/php';
 import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
 import { SENT_FIELD, repeatWords, savedAlreadyAs } from '@/lib/sent-once-words';
@@ -4565,6 +4567,8 @@ export type CancelBookingAsHostResult =
   // SUP-67: money is logged against this supplier. Not a dispute — the couple
   // may simply have recorded it on the budget page — so it carries the words.
   | { status: 'has_logged_payments'; message: string }
+  // A booking with a confirmed payment ends by two people (`lib/booking-end.server.ts`); the outcome carries its own words.
+  | { status: 'booking_end'; outcome: BookingEndOutcome }
   | { status: 'error'; message: string };
 
 const DOWNPAID_STATUSES = new Set<VendorStatus>([
@@ -4610,6 +4614,13 @@ export async function cancelBookingAsHost(
   } = await supabase.auth.getUser();
   if (!user) {
     return { status: 'not_signed_in' };
+  }
+
+  // Ask to end it, take that back, agree or refuse: the database decides, nothing below runs.
+  if (formData.get('booking_end')) {
+    const outcome = await runBookingEnd(supabase, formData, 'couple');
+    if (outcome.ok) revalidatePath(`/dashboard/${eventIdRaw}`, 'layout');
+    return { status: 'booking_end', outcome };
   }
 
   // Read the target row — RLS gates this to host-on-event members. A

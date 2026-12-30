@@ -13,8 +13,49 @@ import {
 // Shared admin gate (require-admin.ts) — identical contract to the local
 // requireAdmin this file used to duplicate (login redirect · Forbidden throw).
 import { requireAdminAction as requireAdmin } from '@/lib/admin/require-admin';
+import { decideBookingEnd } from '@/lib/booking-end.server';
 import { routes } from '@/lib/routes';
+import { createClient } from '@/lib/supabase/server';
 import { tellShopReportSettled } from '@/lib/shop-notice.server';
+
+/**
+ * "Is this booking over?" The two sides didn't agree, or nobody answered in 3 days. The database decides on the admin's own
+ * session, with a reason both sides read. It says nothing about the shop's booking fee: that is answered on Booking fees.
+ */
+async function decideEndAsk(formData: FormData, userId: string) {
+  const askId = nullIfBlank(formData.get('ask_id')) ?? '';
+  const ended = formData.get('booking_end') === 'ended';
+  const reason = nullIfBlank(formData.get('reason')) ?? '';
+  const back = (ok: boolean, msg: string): never =>
+    redirect(ok ? `/admin/force-majeure?saved=1&msg=${encodeURIComponent(msg)}` : `/admin/force-majeure?error=1&msg=${encodeURIComponent(msg)}#booking-end-${encodeURIComponent(askId)}`);
+  if (reason.length < 3) back(false, 'Write why. Both sides read it.');
+  const { result } = await decideBookingEnd(await createClient(), { askId, ended, reason: reason.slice(0, 1000) });
+  if (result === 'ended' || result === 'stands') {
+    const { error } = await createAdminClient().from('admin_audit_log').insert({
+      action: result === 'ended' ? 'booking_ended_by_setnayan' : 'booking_end_ask_refused',
+      target_id: askId,
+      actor_user_id: userId,
+      metadata: { table: 'booking_end_asks', reason: reason.slice(0, 1000) },
+    });
+    if (error) console.error('[force-majeure] the audit row was not written:', error.message);
+    revalidatePath('/admin/force-majeure');
+    revalidatePath('/admin/booking-fees');
+    back(true, result === 'ended' ? 'The booking ended. Both sides were told.' : 'The booking stands. Both sides were told.');
+  }
+  back(false, END_REFUSED[result] ?? 'That didn’t go through. Nothing changed. Try again.');
+}
+
+const END_REFUSED: Record<string, string> = {
+  reason_needed: 'Write why. Both sides read it.',
+  your_own_booking: 'You are on one side of this booking, so another admin has to answer it.',
+  still_with_them: 'The two sides still have time to answer. Nothing changed.',
+  already_closed: 'This was answered already. Nothing changed.',
+  not_found: 'This ask is gone. Reload the page.',
+  day_came: 'The day has come, so this booking can’t be ended here. Nothing changed.',
+  not_booked: 'This booking is not booked any more. Nothing changed.',
+  not_yours: 'You can’t answer this one. Nothing changed.',
+};
+
 function nullIfBlank(raw: FormDataEntryValue | null): string | null {
   if (typeof raw !== 'string') return null;
   const t = raw.trim();
@@ -73,6 +114,7 @@ export async function takeOwnership(formData: FormData) {
  */
 export async function resolveFlag(formData: FormData) {
   const { userId } = await requireAdmin();
+  if (formData.get('booking_end')) return decideEndAsk(formData, userId);
   const flagId = formData.get('flag_id');
   const action = formData.get('action');
   const notes = nullIfBlank(formData.get('resolution_notes'));

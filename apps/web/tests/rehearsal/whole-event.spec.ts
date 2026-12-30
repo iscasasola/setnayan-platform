@@ -992,6 +992,68 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the guest list is back');
   }, [ACCESS]);
 
+  // ── G6a · SOMEBODY WITHOUT AN INVITATION ─────────────────────────────────
+  // Two people with no key ask to join: one is let in, one is not. The couple's choice "Anyone, I approve" is set in the
+  // database: the Maker's own switch is a draft-and-Done of its own, which the launch journey walks.
+  const DOOR = 'G6a · Somebody without an invitation';
+  const strangers = [
+    { first: 'Lourdes', last: `Bautista${run}` },
+    { first: 'Danilo', last: `Ferrer${run}` },
+  ] as const;
+  const [welcome, stranger] = (await Promise.all([phone(browser), phone(browser)]).then((c) => Promise.all(c.map((one) => one.newPage())))) as [Page, Page];
+  const asks = async (page: Page, who: { first: string; last: string }) => {
+    await open(page, `/join/${E.eventId}`);
+    await awake(page);
+    await page.locator('[data-find-me="name"] input[name="first_name"]').fill(who.first);
+    await page.locator('[data-find-me="name"] input[name="last_name"]').fill(who.last);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const form = page.locator('[data-find-me="none"]').first();
+    await expect(form).toBeVisible(LONG);
+    await awake(page);
+    await form.locator('input[name="terms"]').check();
+    await form.getByRole('button', { name: 'Send request' }).click();
+    await expect(page.locator('[data-request-state="sent"]').first()).toBeVisible(LONG);
+  };
+  const request = (who: { first: string; last: string }) => couple.locator('[data-request]:visible', { hasText: `${who.first} ${who.last}` }).first();
+  await walk.step(DOOR, 'Two people without an invitation ask to join', () => welcome, async (check) => {
+    lookUp(`UPDATE public.events SET rsvp_ask_config = coalesce(rsvp_ask_config, '{}'::jsonb) || '{"whoCanRsvp":"anyone"}'::jsonb WHERE event_id = '${E.eventId}' RETURNING event_id`);
+    await asks(welcome, strangers[0]);
+    check('the first is told the couple will check their list');
+    await asks(stranger, strangers[1]);
+    check('and so is the second');
+    await open(welcome, `/${E.slug}/request`);
+    await expect(welcome.locator('[data-request-state="waiting"]').first()).toBeVisible(LONG);
+    check('opened again, it says they are still waiting');
+  });
+  await walk.step(DOOR, 'The couple lets one in and says no to the other', () => couple, async (check) => {
+    await open(couple, `${event}/guests/claims`);
+    await expect(request(strangers[0])).toBeVisible(LONG);
+    await expect(request(strangers[1])).toBeVisible(LONG);
+    check('both are waiting for an answer');
+    await awake(couple);
+    await request(strangers[1]).getByRole('button', { name: 'Decline', exact: true }).click();
+    await expect(couple.locator('[data-request-decided="declined"]').first()).toBeVisible(LONG);
+    check('the no is saved, with an Undo');
+    await awake(couple);
+    await request(strangers[0]).locator('summary', { hasText: 'Accept' }).click();
+    await request(strangers[0]).getByRole('button', { name: 'Add to my list' }).click();
+    await expect(couple.locator('[data-request-decided="accepted"]').first()).toBeVisible(LONG);
+    check('the yes is saved');
+  }, [DOOR]);
+  await walk.step(DOOR, 'One is inside, the other is told kindly', () => welcome, async (check) => {
+    await open(welcome, `/${E.slug}/request`);
+    await welcome.waitForURL((u) => !u.pathname.endsWith('/request'), LONG);
+    // The name is drawn inside the ticket's picture, so the page's own words are what is read.
+    await expect(welcome.getByText('You’re on the list.').first()).toBeVisible(LONG);
+    check('their link opens their own invitation');
+    await open(stranger, `/${E.slug}/request`);
+    await expect(stranger.locator('[data-request-state="declined"]').first()).toBeVisible(LONG);
+    check('the other reads that it was not approved');
+    await open(coordinator, `${event}/guests?q=${encodeURIComponent(strangers[0].last)}`);
+    await expect(coordinator.getByText(new RegExp(strangers[0].last)).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('and the new guest is on the coordinator’s list');
+  }, [DOOR]);
+
   // ── G6 · A PACKAGE ──────────────────────────────────────────────────────
   const PACK = 'G6 · A package';
   const KITCHEN = E.shops.caterer;
@@ -1413,6 +1475,33 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(sponsorCard()).toContainText(ninang, LONG);
     check('they are marked attending');
   });
+
+  // ── L6 · THE GIFT ACCOUNTS ──────────────────────────────────────────────
+  const GIFT = 'L6 · The gift accounts';
+  const giftNumber = '0917 000 0123';
+  await walk.step(GIFT, 'The couple adds an account for gifts', () => couple, async (check) => {
+    await open(couple, `${event}/pabuya`);
+    await couple.getByRole('button', { name: /^Add/ }).filter({ visible: true }).last().click();
+    const form = couple.locator('section[aria-label="Add e-gift method"]:visible').first();
+    await form.getByRole('button', { name: 'GCash', exact: true }).click();
+    await form.getByLabel(/^Account name/).fill('Elena Villareal');
+    await form.getByPlaceholder(/09/).fill(giftNumber);
+    await form.getByRole('button', { name: 'Add method' }).click();
+    await expect(form).toBeHidden(LONG);
+    await again(couple);
+    await expect(couple.locator('section[aria-label="Your e-gift methods"]').first()).toContainText(giftNumber, LONG);
+    check('it is saved, and stays');
+  });
+  await walk.step(GIFT, 'An invited guest sees the number, and a stranger does not', () => guest, async (check) => {
+    await open(guest, `/${E.slug}/pabuya`);
+    await expect(guest.getByText(giftNumber).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the guest can read it');
+    await open(stranger, `/${E.slug}/pabuya`);
+    await stranger.waitForLoadState('load');
+    expect(await stranger.content(), 'the number never reaches a stranger’s page').not.toContain(giftNumber);
+    expect((await stranger.content()).replace(/\D/g, ''), 'in no other spelling either').not.toContain('09170000123');
+    check('the stranger’s page does not carry it at all');
+  }, [GIFT]);
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.

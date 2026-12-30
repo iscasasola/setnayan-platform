@@ -1029,6 +1029,27 @@ export const AUTHOR_UUID_NULLS: ReadonlyArray<{
     why: 'Who moved a booking value (the date, the guest count, a call time, a meeting time). A plain uuid with NO foreign key, the event_vendor_refunds.recorded_by_user_id shape (migration 20271329937802 says so). The row is the event\u2019s and its suppliers\u2019 shared history of what changed — the stamp goes, the change stays.',
   },
   // Supplier Build 3 · lane C (2026-11-09) — the ask for a change (migration 20271332041210).
+  // Ending a paid booking (30 Dec 2026, migration 20271417500482).
+  {
+    table: 'booking_end_asks',
+    column: 'asked_by',
+    why: 'Who asked to end a booking. The ask belongs to the event and the shop, who both read it; the stamp goes, the ask stays.',
+  },
+  {
+    table: 'booking_end_asks',
+    column: 'refused_by',
+    why: 'Who did not agree to end the booking. Same record: the stamp goes, the answer stays for the other side.',
+  },
+  {
+    table: 'booking_end_asks',
+    column: 'closed_by',
+    why: 'Who agreed, took the ask back or decided on it. Same record: the stamp goes, how it ended stays.',
+  },
+  {
+    table: 'booking_refund_question_answers',
+    column: 'answered_by',
+    why: 'Which member of the shop said that a refunded booking stands. The shop’s own answer: the stamp goes, the answer stays.',
+  },
   {
     table: 'booking_change_asks',
     column: 'asked_by',

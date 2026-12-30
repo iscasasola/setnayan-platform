@@ -3,7 +3,7 @@
  * (`the-more-menu-holds-places-to-go.test.ts`). Drawn by the ONE picked shell (`app/_components/picked/picked-shell.tsx`).
  */
 import type { ReactNode } from 'react';
-import { BellOff, CalendarPlus, ListMusic, Phone, ScrollText, Users } from 'lucide-react';
+import { BellOff, CalendarPlus, DoorOpen, ListMusic, Phone, ScrollText, Users } from 'lucide-react';
 import type { PickedMoreRow } from '@/app/_components/picked/picked-shell';
 import { TOPIC_ICON } from '@/lib/topic-icons';
 import type { PickedClientPage } from './picked-client-menu';
@@ -23,6 +23,7 @@ import type { PickedClientPage } from './picked-client-menu';
  *   **Add to my calendar** — the shipped `calendar.ics`, only once the day has a timed moment (the file is a 404 before).
  *   **Mute this chat / Unmute this chat** — the viewer's own switch (`MuteChatRow`, a `control` row), handed in only
  *     when their mute is READ (a refused read draws no switch rather than a wrong one). Per person (controller 21 Nov).
+ *   **End this booking** — only when a payment is confirmed and this person may ask (`lib/booking-end.ts`).
  *   **Report a problem** — LAST. Owner 20 Nov: the approved design moves it into ⋯, superseding 9 Nov "last row of (+)".
  *
  * ⛔ Not here, on purpose: Book & Budget · Schedule · Forms · Decisions (the strip's four boxes open them) and anything
@@ -39,13 +40,15 @@ export type ClientMoreFacts = {
   crewDay?: string | null;
   /** 📞 The Call · Viber page (`BookedCallChoices`) — handed in only when the shop is booked and the hosts saved a number. */
   call?: ReactNode;
+  /** 🚪 "End this booking" — handed in only when a booking here has a confirmed payment and this person may ask. */
+  end?: ReactNode;
   /** 🔕 The viewer's Mute this chat switch (`MuteChatRow`) — handed in only when their mute was read. */
   mute?: ReactNode;
   /** The event's timeline file, or null while it has no timed moment. */
   calendar?: { href: string; filename: string } | null;
 };
 
-export function clientMoreRows({ songs, script, crewHref, crewDay, call, calendar, mute }: ClientMoreFacts): PickedMoreRow<PickedClientPage>[] {
+export function clientMoreRows({ songs, script, crewHref, crewDay, call, calendar, mute, end }: ClientMoreFacts): PickedMoreRow<PickedClientPage>[] {
   const rows: PickedMoreRow<PickedClientPage>[] = [];
   if (songs) rows.push({ id: 'songs', label: 'Song list', icon: ListMusic, heading: 'For your trade', body: songs });
   if (script) rows.push({ id: 'script', label: 'Script', icon: ScrollText, heading: songs ? undefined : 'For your trade', body: script });
@@ -54,6 +57,7 @@ export function clientMoreRows({ songs, script, crewHref, crewDay, call, calenda
   if (call) rows.push({ id: 'call', label: 'Call · Viber', icon: Phone, body: call });
   if (calendar) rows.push({ id: 'calendar', label: 'Add to my calendar', icon: CalendarPlus, file: calendar });
   if (mute) rows.push({ id: 'mute', label: 'Mute this chat', icon: BellOff, control: mute });
+  if (end) rows.push({ id: 'end', label: 'End this booking', icon: DoorOpen, body: end });
   rows.push({ id: 'report', label: 'Report a problem', icon: TOPIC_ICON.report, page: 'report' });
   return rows;
 }

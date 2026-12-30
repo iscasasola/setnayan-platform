@@ -80,7 +80,7 @@ export async function emitShopNotice(args: ShopNoticeArgs): Promise<void> {
 }
 
 /** Who in the shop hears about a reported problem: the owner, every live Shop Manager and whoever holds the client. */
-async function readReportPeople(args: { vendorProfileId: string; eventId: string }): Promise<{ owner: string | null; people: Set<string>; eventName: string }> {
+export async function readReportPeople(args: { vendorProfileId: string; eventId: string }): Promise<{ owner: string | null; people: Set<string>; eventName: string }> {
   const admin = createAdminClient();
   const [shop, managers, event, holders] = await Promise.all([
     admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', args.vendorProfileId).maybeSingle(),

@@ -339,5 +339,5 @@ test('every button that takes a booking back asks before it writes', () => {
   assert.ok(contact.indexOf('if (input.openOnly) return openQuietly(') < contact.indexOf('return startServiceInquiry('), 'the quiet way comes first');
   // The words of a waiting first payment name the Budget page (it is removed there), so its button stands beside them.
   assert.match(read(`${D}_components/cancel-refusal-note.tsx`), /refusal\.way === 'answer' \? \(\s*<Link href=\{routes\.dashboard\.budget\(eventId\)\}/);
-  assert.match(page, /refusal && refusalAbout \? \(\s*<CancelRefusalNote[\s\S]*\) : isLocked \? \(\s*<SafeForm action=\{releasePackage\}>/);
+  assert.match(page, /refusal && refusalAbout \? \(\s*<div[^>]*>\s*<CancelRefusalNote[\s\S]*\) : refusal \? \([\s\S]*\) : isLocked \? \(\s*<SafeForm action=\{releasePackage\}>/);
 });

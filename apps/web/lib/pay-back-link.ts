@@ -34,7 +34,7 @@
  * everything here is executed by `the-way-out-follows-the-payer.test.ts` and
  * `app/admin/payments/the-notice-follows-the-payer.test.ts`.
  */
-import { chargeIdFromBookingFeeLockServiceKey } from './booking-fee-lock';
+import { isAnyBookingFeeServiceKey } from './booking-fee-lock';
 
 export type PayBackInput = {
   orderId: string;
@@ -261,7 +261,7 @@ export function orderPaidBodyForRow(
  * into it, and two private copies of "is this a fee" is how they drift.
  */
 export function isBookingFeeOrder(serviceKey: string | null | undefined): boolean {
-  return chargeIdFromBookingFeeLockServiceKey(serviceKey ?? '') !== null;
+  return isAnyBookingFeeServiceKey(serviceKey);
 }
 
 /**

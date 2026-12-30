@@ -1,3 +1,4 @@
+import { asksToBePaid } from '@/lib/payment-so-far';
 import { readBillsSent } from '@/lib/payment-so-far.server';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -100,7 +101,7 @@ export default async function VendorBookingFeesPage() {
   // Read with the server's rights, for bills just proven the reader's: the owner and a Shop Manager may each have sent one.
   // What was already sent leaves the sum: a payment we are checking is not one to make.
   const sent = new Map([...(await readBillsSent(createAdminClient(), due, user.id))].flatMap(([id, s]) => (s.sent ? [[id, s.sent] as const] : [])));
-  const totalDue = sumFeeOrderTotalsPhp(due.filter((o) => sent.get(o.order_id) !== 'checking'));
+  const totalDue = sumFeeOrderTotalsPhp(due.filter((o) => asksToBePaid(sent.get(o.order_id))));
 
   // The owner's LIVE rate for the fee line below (`feeSchedule`, read in the batch) — null prints no rate, never the
   // code default. 🎁 F-W1-30: the launch offer, said where the supplier reads their fees — from the live settings.

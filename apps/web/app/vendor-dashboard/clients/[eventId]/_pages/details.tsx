@@ -31,6 +31,7 @@ export function DetailsPage({ ctx, shipped }: PickedPageProps) {
           viewerUserId={ctx.viewerUserId}
           threadId={ctx.threadId}
           isBooked={ctx.isBooked}
+          ended={ctx.bookingEnded}
           facts={ctx.agreedFacts}
           money={ctx.money}
         />

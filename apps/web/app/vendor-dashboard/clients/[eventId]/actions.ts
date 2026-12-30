@@ -1,5 +1,6 @@
 'use server';
 
+import { runBookingEnd } from '@/lib/booking-end.server';
 import { NO_FIRST_PAYMENT_WORDS } from '@/lib/first-payment-once';
 import { whyNoFirstPayment } from '@/lib/first-payment-there.server';
 import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
@@ -2207,7 +2208,19 @@ async function answerDeletionRequest(formData: FormData, agree: boolean) {
  * ⚠ THE EVENT IS READ OFF THE ROW, NEVER FROM THE FORM — the function returns
  * it. Every outcome ends on a named flag the Today page says out loud.
  */
-export async function vendorAnswerDateChange(formData: FormData) {
+export async function vendorAnswerDateChange(formData: FormData): Promise<void> {
+  // The other answer about a booked day: the booking ends (`lib/booking-end.server.ts`). It answers in place, as
+  // `vendorAskForPayment` does with `inline=1`; the declared return stays a form action's.
+  if (formData.get('booking_end')) {
+    const outcome = await runBookingEnd(await createClient(), formData, 'shop');
+    if (outcome.ok) {
+      revalidatePath('/vendor-dashboard');
+      revalidatePath('/vendor-dashboard/customers');
+      revalidatePath('/vendor-dashboard/booking-fees');
+      revalidatePath('/vendor-dashboard/clients/[eventId]', 'page');
+    }
+    return outcome as unknown as void;
+  }
   const eventVendorId = formData.get('vendor_id');
   const answer = formData.get('answer');
   if (typeof eventVendorId !== 'string' || !eventVendorId || !isSupplierDateAnswer(answer)) {

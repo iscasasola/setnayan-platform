@@ -1,4 +1,9 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { feeIsOnHold } from '@/lib/payment-so-far.server';
+import { feeOnHoldWords } from '@/lib/payment-so-far';
+import { ShopBookingEndPanel, ShopEndAskForm } from '@/app/_components/booking-end/for-the-shop';
+import { BOOKING_END_WORDS, bookingHasEnded, type BookingEndRead } from '@/lib/booking-end';
+import { readShopBookingEnds, type ShopBookingEnd } from '@/lib/booking-end.server';
 import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
 import { SentOnceField } from '@/app/_components/sent-once-field';
 import { repeatFlagWords } from '@/lib/sent-once-words';
@@ -934,7 +939,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       admin
         .from('event_vendors')
         .select(
-          'vendor_id, source, status, lock_request_state, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at, completion_status, service_marked_complete_at, customer_confirmed_received_at, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, package_role, archived_at, created_at',
+          'vendor_id, source, status, lock_request_state, lock_requested_at, lock_agreed_at, lock_declined_at, lock_decline_reason, lock_request_expires_at, lock_request_cancelled_at, completion_status, service_marked_complete_at, customer_confirmed_received_at, deposit_recorded_at, deposit_acknowledged_at, deposit_declined_at, deposit_decline_reason, deposit_proof_url, package_role, archived_at, created_at',
         )
         .eq('event_id', eventId)
         .eq('marketplace_vendor_id', profile.vendor_profile_id)
@@ -1219,6 +1224,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     ? startRead(myShopsWayToBePaid(supabase, profile.vendor_profile_id))
     : Promise.resolve('unreadable');
   // Where the fee stands, for somebody who has the client but does not pay for the shop (no amount in it).
+  // Ending a paid booking: a Helper, Marketing or Event Crew reads nothing of it.
+  const endingsP = startRead(mayAnswer ? readShopBookingEnds(supabase, { eventId, vendorProfileId: profile.vendor_profile_id, may: mayAnswer, decides: mayBuy }) : Promise.resolve([]));
   const clientFeeP = isBooked && whoPays && mayAnswer ? startRead(myClientsFeeState(supabase, profile.vendor_profile_id, eventId)) : null;
   const askReadsP = money && lockRequest?.event_vendor_id
     ? startRead(Promise.all([
@@ -1323,7 +1330,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     .eq('event_id', eventId)
     .order('created_at', { ascending: false }));
   const payoutReadiness: PayoutReadiness = await payoutReadinessP;
-  const clientFeeWords = whoPays && clientFeeP ? clientFeeLine(await clientFeeP, whoPays) : null;
+  // A bill on hold after the booking ended is said without its amount too.
+  const clientFeeWords = whoPays && clientFeeP ? clientFeeLine(await clientFeeP, whoPays) : whoPays && mayAnswer && (await feeIsOnHold(admin, profile.vendor_profile_id, eventId)) ? feeOnHoldWords(null) : null;
 
   // ── THE BOOKING FEE, BOTH HALVES ────────────────────────────────────────
   // BEFORE they agree: what agreeing will cost them, priced by the same
@@ -2439,9 +2447,28 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // ⏳ WHAT WAITS FOR THE SHOP'S ANSWER, first on Details: the booking ask, then the two answers Today used to own (date
   // change · removal request; C1's ONE mount, A2 A8), read only for a booked client. An answer given here lands back here.
   // It stood under Agreed now and the locks, three phone screens down, while Today and the notice send people here for it.
+  const endings = await endingsP;
+  const endingProps = (e: ShopBookingEnd & { read: BookingEndRead }) => ({
+    read: e.read,
+    reader: { side: 'shop' as const, other: eventName, userId: user.id, mayAnswer: mayBuy, mayAsk: mayAnswer, answers: whoPays },
+    eventId,
+    now: Date.now(),
+  });
+  const endingsRead = (endings ?? []).flatMap((e) => (e.read ? [{ ...e, read: e.read }] : []));
+  const endable = endingsRead.filter((e) => e.read.mayAsk);
+  const endingName = (e: ShopBookingEnd) => ((endings ?? []).length > 1 && e.category ? displayServiceLabel(e.category) : null);
   const waitsOnYou = (
     <div className="mb-4 space-y-4 empty:hidden" data-waits-on-you="">
       {askAnswerBlock}
+      {endings === null || endingsRead.length < endings.length ? (
+        <p role="status" className="text-sn-base text-ink/80">{BOOKING_END_WORDS.unread}</p>
+      ) : null}
+      {endingsRead.map((e) => (
+        <div key={e.lineId} className="space-y-1 empty:hidden">
+          {endingName(e) && (e.read.ask || e.read.refundQuestion) ? <p className="text-sn-md font-semibold text-ink/70">{endingName(e)}</p> : null}
+          <ShopBookingEndPanel {...endingProps(e)} />
+        </div>
+      ))}
       {isBooked ? (
         <ClientDayAnswers
           eventId={eventId}
@@ -2800,6 +2827,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
     answerSaid,
     waitsOnYou,
+    bookingEnded: !isBooked && endingsRead.some((e) => bookingHasEnded(e.read)),
     happened: feeUnlocked ? <ActivityFeed events={activityEvents} /> : null,
     agreedFacts: agreedFacts({
       venue: brief.event.venue_name || regionLabel(brief.event.region),
@@ -3456,6 +3484,16 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         script: showScript ? gated(scriptNode) : null,
         crewHref: isBooked ? hubHref(eventId, 'crew') : null,
         crewDay: dayMonth(saidDate),
+        end: endable.length ? (
+          <div className="space-y-8 p-4">
+            {endable.map((e) => (
+              <div key={e.lineId} className="space-y-2">
+                {endingName(e) ? <p className="text-base font-semibold text-ink">{endingName(e)}</p> : null}
+                <ShopEndAskForm {...endingProps(e)} />
+              </div>
+            ))}
+          </div>
+        ) : null,
         call: bookedCallReachable(bookedCall.booked, bookedCall.phone) ? (
           <BookedCallChoices booked={bookedCall.booked} phone={bookedCall.phone} who={eventName} />
         ) : null,

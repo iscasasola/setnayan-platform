@@ -13,6 +13,7 @@ import {
 import { bookingFeeNoticeCopy } from '@/lib/booking-fee-disclosure';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { myShopsFeeOrderIds } from '@/lib/shop-fee-pay.server';
+import { readBillsOnHold } from '@/lib/payment-so-far.server';
 import { readInChunks } from '@/lib/read-all-pages';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { feeOrdersToEmail } from '@/lib/booking-fee-top-up';
@@ -84,12 +85,17 @@ export async function countDueVendorFeeOrders(
   supabase: SupabaseClient,
   userId: string,
   shop: string | null,
+  /** The server's client: which of these bills are on hold is not a shop's to read. */
+  admin: () => SupabaseClient = createAdminClient,
 ): Promise<number> {
   const orders = await fetchVendorFeeOrders(supabase, userId, shop);
   // Unreadable → 0 hides only the DOORWAY; the reason is already logged above,
   // and the booking-fees page itself says it could not load.
   if (orders === FEE_ORDERS_UNREADABLE) return 0;
-  return orders.filter((o) => isFeeOrderPayable(o.status)).length;
+  const due = orders.filter((o) => isFeeOrderPayable(o.status));
+  // A bill on hold has nothing to pay now.
+  const held = due.length > 0 ? await readBillsOnHold(admin(), due) : null;
+  return due.filter((o) => !held?.has(o.order_id)).length;
 }
 
 /** Split the caller's fee orders into the three surfacing buckets. */
@@ -252,8 +258,8 @@ async function readFeeChargeKinds(
   ];
   if (chargeIds.length === 0) return [];
   // 🤝 A booking registered after the event is told once, at the yes, and never chased (owner 26 Dec 2026): not read here,
-  // so not emailed.
-  const { data, error } = await admin.from('booking_fee_charges').select('charge_id,kind').in('charge_id', chargeIds).is('work_credit_id', null);
+  // so not emailed. Nor is a bill whose booking ended: nothing is to pay on it.
+  const { data, error } = await admin.from('booking_fee_charges').select('charge_id,kind').in('charge_id', chargeIds).is('work_credit_id', null).is('booking_ended_at', null);
   if (error) {
     logQueryError('vendor-booking-fees: charge kinds (sweep skipped, nobody emailed)', error);
     return null;

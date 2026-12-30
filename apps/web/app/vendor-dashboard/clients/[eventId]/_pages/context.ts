@@ -31,6 +31,8 @@ export type PickedPageContext = {
   eventName: string;
   stage: PickedClientStage;
   isBooked: boolean;
+  /** This reader's role sees what the client pays (`client_money`). False: those parts were not read and are not drawn. */
+  money: boolean;
   /** False while the booking fee withholds the operating detail (`redactBriefForStage`). */
   feeUnlocked: boolean;
   /** `event_vendors.vendor_id` of this shop's row on the event, when there is one. */

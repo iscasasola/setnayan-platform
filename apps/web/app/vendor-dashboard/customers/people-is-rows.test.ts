@@ -274,7 +274,7 @@ test('4 · an unread payday says "couldn’t load" on a booked row — never "No
   const unread = fn.indexOf("if (unread) return { text: 'couldn’t load'");
   assert.ok(unread > 0, 'an unread payday no longer says so on the row');
   assert.ok(unread < fn.indexOf("'No plan yet'"), 'a row can say "No plan yet" before asking whether payday was read');
-  assert.match(PAGE, /note: moneyNote\(r, moneyByEvent\.get\(r\.eventId\) \?\? null, paydayIncomplete\)/, 'the rows are not told whether payday was read');
+  assert.match(PAGE, /note: !money \? null : moneyNote\(r, moneyByEvent\.get\(r\.eventId\) \?\? null, paydayIncomplete\)/, 'the rows are not told whether payday was read');
 });
 
 // ── 5 · OUTSIDE CLIENTS ───────────────────────────────────────────────────

@@ -20,7 +20,7 @@ const src = stripComments(readFileSync(join(__dirname, '[eventId]', 'page.tsx'),
 test('the Files tab reads the column chat files are stored in', () => {
   const at = src.indexOf(".from('chat_messages')");
   assert.ok(at > 0, 'the chat-files read exists');
-  const block = src.slice(at, at + 900);
+  const block = src.slice(at, at + 1400);
   const select = /\.select\(\s*'([^']+)'/.exec(block)?.[1] ?? '';
   assert.ok(select.split(',').includes('attachment_r2_key'), `select names attachment_r2_key: ${select}`);
   const or = /\.or\('([^']+)'\)/.exec(block)?.[1] ?? '';

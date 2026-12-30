@@ -79,7 +79,7 @@ test('every role and capability is named, and every capability opens for someone
 
 test('the matrix is the owner’s rulings', () => {
   for (const c of CAPS) assert.equal(dutyMay('shop_manager', c), true, `Shop Manager: ${c}`);
-  for (const c of ['clients', 'all_clients', 'plan', 'money_settings', 'team'] as const) {
+  for (const c of ['clients', 'client_money', 'all_clients', 'plan', 'money_settings', 'team'] as const) {
     assert.equal(dutyMay('marketing', c), false, `Marketing must not open ${c} ("no bookings, no money")`);
     assert.equal(dutyMay('event_crew', c), false, `Event Crew must not open ${c}`);
   }
@@ -90,8 +90,8 @@ test('the matrix is the owner’s rulings', () => {
     assert.equal(dutyMay('branch_manager', c), false, `Branch Manager: ${c}`);
     assert.equal(dutyMay('account_manager', c), false, `Account Manager: ${c}`);
   }
-  for (const c of ['team', 'clients', 'event_day'] as const) assert.equal(dutyMay('branch_manager', c), true);
-  for (const c of ['clients', 'event_day'] as const) assert.equal(dutyMay('account_manager', c), true);
+  for (const c of ['team', 'clients', 'client_money', 'event_day'] as const) assert.equal(dutyMay('branch_manager', c), true);
+  for (const c of ['clients', 'client_money', 'event_day'] as const) assert.equal(dutyMay('account_manager', c), true);
   // Fail closed.
   for (const c of CAPS) {
     assert.equal(dutyMay(null, c), false);

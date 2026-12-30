@@ -20,6 +20,7 @@ import { ShareButtons } from '@/app/realstories/_components/share-buttons';
 import { loadRecapCoupleSummary } from '@/lib/auto-recap';
 import { getDriveOAuthConfig } from '@/lib/papic-drive';
 import { publishRecap, unpublishRecap } from './actions';
+import { readMagazineCard } from '../_components/magazine-card';
 import { RecapDriveNudge } from './_components/recap-drive-nudge';
 import { RecapSocialFeatureToggle } from './_components/recap-social-feature-toggle';
 import { GuestPhoneReview, PublishRecapForm } from './_components/guest-phone-review';
@@ -73,7 +74,7 @@ export default async function CoupleRecapPage({
     redirect(`/dashboard/${eventId}`);
   }
 
-  const summary = await loadRecapCoupleSummary(eventId);
+  const [summary, magazine] = await Promise.all([loadRecapCoupleSummary(eventId), readMagazineCard(eventId)]);
   // 📲 Guests' phone photos still waiting for the couple's check (guest upload v2). Null = unread — said, never "none".
   const phoneWaiting = await readWaitingPhoneUploads(eventId);
   const isPublished = summary.status === 'published';
@@ -290,20 +291,23 @@ export default async function CoupleRecapPage({
         </InfoTip>
       </section>
 
-      {/* Link to the private keepsake */}
-      <Link
-        href={`/dashboard/${eventId}/studio/papic/magazine`}
-        className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-surface p-5 hover:border-terracotta/40"
-      >
-        <ImageIcon aria-hidden className="h-5 w-5 shrink-0 text-terracotta" strokeWidth={1.75} />
-        <span className="flex-1">
-          <span className="block text-sm font-semibold text-ink">Your keepsake magazine</span>
-          <span className="block text-sm text-ink/70">
-            The full, private edition — every photo unblurred. Para sa inyo lang.
+      {/* The private keepsake: a PDF drawn when it is asked for, so a plain link (a `Link` had the whole file drawn just
+          by being on screen, sweep 30 Dec 2026), and none before the first photo — as `MagazineCard` on Memories. */}
+      {magazine.photos === 0 ? null : (
+        <a
+          href={`/dashboard/${eventId}/studio/papic/magazine`}
+          className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-surface p-5 hover:border-terracotta/40"
+        >
+          <ImageIcon aria-hidden className="h-5 w-5 shrink-0 text-terracotta" strokeWidth={1.75} />
+          <span className="flex-1">
+            <span className="block text-sm font-semibold text-ink">Your keepsake magazine</span>
+            <span className="block text-sm text-ink/70">
+              The full, private edition — every photo unblurred. Para sa inyo lang.
+            </span>
           </span>
-        </span>
-        <ExternalLink aria-hidden className="h-4 w-4 text-ink/70" strokeWidth={1.75} />
-      </Link>
+          <ExternalLink aria-hidden className="h-4 w-4 text-ink/70" strokeWidth={1.75} />
+        </a>
+      )}
     </div>
   );
 }

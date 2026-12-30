@@ -55,6 +55,7 @@ export const PAY_CODE_ERRORS = {
   used_up: 'That code has reached its usage limit.',
   not_yours: 'That code isn’t for your account.',
   not_usable: 'That code can’t be used on this one.',
+  owners: 'Only the shop’s owner can use a code on this bill.',
   not_free: 'There is still an amount to pay on this one.',
 } as const;
 export type PayCodeErrorKey = keyof typeof PAY_CODE_ERRORS;

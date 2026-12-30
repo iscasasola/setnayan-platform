@@ -1,4 +1,5 @@
 import { NO_NEW_QUOTE, noNewQuoteOf } from '@/lib/no-new-quote-words';
+import { seesClientMoney } from '@/lib/vendor-role';
 import { heldPax } from '@/lib/guest-count-given';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { manilaTodayIsoFor, validUntilRefusal } from '@/lib/quote-valid-until';
@@ -178,6 +179,9 @@ async function gateVendorProposalThread(
   const thread = await fetchThreadById(supabase, threadId);
   if (!thread || thread.vendor_profile_id !== profile.vendor_profile_id) {
     return { ok: false, code: 'not_owner', message: 'This conversation isn’t yours.' };
+  }
+  if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) {
+    return { ok: false, code: 'not_owner', message: 'Your role doesn’t send quotes.' };
   }
   // A quote is a real reply — only on an open (accepted) conversation.
   if (thread.inquiry_status !== 'accepted') {

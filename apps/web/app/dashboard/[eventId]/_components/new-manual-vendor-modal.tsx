@@ -1,5 +1,6 @@
 'use client';
 
+import { useSentId } from '@/app/_components/sent-once-field';
 import Image from 'next/image';
 import {
   useCallback,
@@ -184,6 +185,7 @@ export function NewManualVendorModal({
   const portalHost = usePortalHost();
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const sent = useSentId();
   /* The two categories that ARE a place owe an exact address (owner
      2026-09-20). The same predicate `createManualVendor` re-asks server-side —
      this only decides the label, the hint and the `required` attribute. */
@@ -498,10 +500,12 @@ export function NewManualVendorModal({
       });
       return;
     }
+    sent.put(fd);
     startTransition(async () => {
       // 📵 an unanswered request is a refusal said here, never the app's error screen (`a-failed-press-never-takes-the-hosts-screen.test.ts`) — the sheet and everything typed in it stay.
       const unheard = () => ({ status: 'error' as const, message: 'We couldn’t confirm that saved. Check My list before trying again.' });
       const result = addSupplier ? await addSupplier(fd).catch(unheard) : await addManualSupplier(fd).catch(unheard);
+      sent.heard(result.status === 'error' ? (result.message ?? '') : result.status === 'ok' ? null : '');
       if (result.status === 'not_signed_in') {
         const next = encodeURIComponent(
           window.location.pathname + window.location.search,

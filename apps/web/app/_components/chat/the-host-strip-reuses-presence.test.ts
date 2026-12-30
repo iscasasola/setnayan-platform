@@ -27,7 +27,7 @@ test('the strip and the heart chip open no channel and read presence from props'
 test('the stream opens no NEW channel for the strip or the hearts', () => {
   const stream = read('app/_components/chat-message-stream.tsx');
   const channels = [...stream.matchAll(/\.channel\(`([^`]+)`/g)].map((m) => m[1]);
-  assert.deepEqual(channels.sort(), ['chat-${threadId}', 'chat-presence-${threadId}'].sort(), `channels: ${channels.join(', ')}`);
+  assert.deepEqual(channels.sort(), ['chat-${threadId}:${instance}', 'chat-presence-${threadId}'].sort(), `channels: ${channels.join(', ')}`);
   assert.match(stream, /table: 'chat_message_hearts',\s*filter: `thread_id=eq\.\$\{threadId\}`/, 'hearts are not on the shared channel');
   assert.match(stream, /setPresentIds\(new Set\(Object\.keys\(state\)\)\)/, 'the ring is not fed by the existing presence channel');
 });

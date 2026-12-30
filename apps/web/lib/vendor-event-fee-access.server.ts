@@ -232,6 +232,8 @@ export async function readEventFeeCharges(
       const php = Math.max(0, Number(r.amount_charged_centavos ?? 0)) / 100;
       return order ? [{ order_id: order.orderId, requested_total_php: php, confirmed_total_php: null }] : [];
     }),
+    // Said to everybody who works this client, so never with what we wrote to the payer.
+    null,
   );
 
   for (const id of unique) {

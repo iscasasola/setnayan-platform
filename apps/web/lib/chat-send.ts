@@ -1,4 +1,5 @@
 import { after } from 'next/server';
+import { seesClientMoney } from '@/lib/vendor-role';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { uploadPublicAsset } from '@/lib/storage';
@@ -298,6 +299,10 @@ export async function sendChatMessageCore(
     senderIsCoordinator = true;
   } else {
     return { ok: false, code: 'not_member', message: 'Not a member of this thread' };
+  }
+  // 👀 A shop role that only reads its clients' chats (Helper, Event Crew, Marketing) doesn't write as the shop.
+  if (senderRole === 'vendor' && !vendorCheck.data && !(await seesClientMoney(supabase, user.id, thread.vendor_profile_id))) {
+    return { ok: false, code: 'read_only', message: 'You can read this chat. Your role doesn’t write in it.' };
   }
 
   // 💸 WORDS ONLY ON A NEW INQUIRY WHILE A BOOKING-FEE TOP-UP IS OVERDUE (owner 2026-11-12, booking-fee top-up rules;

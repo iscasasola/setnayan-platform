@@ -57,7 +57,8 @@ import { CONFIRMED_VENDOR_STATUSES } from '@/lib/events';
 import { displayServiceLabel } from '@/lib/vendors';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { CLIENT_IS_NOT_YOURS } from '@/lib/vendor-duties';
-import { canManageVendor, mayChangeClient, resolveVendorRoleForProfile } from '@/lib/vendor-role';
+import { canManageVendor, mayChangeClient, resolveVendorRoleForProfile, seesClientMoney } from '@/lib/vendor-role';
+import { ChatForAReader } from './_components/chat-for-a-reader';
 import { fetchShopVerified } from '@/lib/own-clients.server';
 import { readSupplierEventLines } from '@/lib/supplier-event-lines.server';
 import { EventLinesBody, InquiryAnswers } from '../../_components/event-lines';
@@ -420,6 +421,25 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       const forward = supplierThreadForward(thread.event_id, search, drawn === threadId);
       if (forward) redirect(forward);
     }
+  }
+
+  // 👁 A role without `client_money` reads the chat and does nothing in it: what people typed and the lines about a day.
+  // It stops here, so no quote, payment or offer below is read for it.
+  if (!(await seesClientMoney(supabase, user.id, profile.vendor_profile_id))) {
+    const event = await createAdminClient().from('events').select('display_name').eq('event_id', thread.event_id).maybeSingle();
+    if (event.error) console.error('[supplier thread] event name read failed', event.error);
+    const reader = (
+      <ChatForAReader
+        supabase={supabase}
+        threadId={threadId}
+        viewerId={user.id}
+        hosts={(event.data as { display_name: string | null } | null)?.display_name ?? 'The hosts'}
+        shop={profile.business_name || 'Your shop'}
+      />
+    );
+    return embedded
+      ? { full: null, chat: reader, quotation: null, decisions: null }
+      : { full: <div className="mx-auto flex h-[80svh] w-full max-w-3xl flex-col px-4 pb-6 pt-3">{reader}</div>, chat: null, quotation: null, decisions: null };
   }
 
   /*
@@ -1156,6 +1176,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
         threads: listThreads,
         nowMs: Date.now(),
         logAs: 'VendorThreadPage',
+        money: true,
       }),
       // When this viewer last opened each thread — the dot and the bold preview.
       // ⚠ The read markers are a LATER migration than the threads themselves, so

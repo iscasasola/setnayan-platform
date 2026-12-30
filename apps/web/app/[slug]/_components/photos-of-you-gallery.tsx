@@ -144,10 +144,8 @@ export function PhotosOfYouGallery({
           ) : null}
           Memories of you{isLive ? ' — so far' : ''}
         </p>
-        <p className="sn-gal-soft text-sm">
-          {(gallery?.total ?? 0).toLocaleString()}
-          {isLive ? ' so far' : ''}
-        </p>
+        {/* The title beside it already says "so far"; said twice, both broke onto a second line at 360 px. */}
+        <p className="sn-gal-soft text-sm">{(gallery?.total ?? 0).toLocaleString()}</p>
       </div>
 
       {/* The day after: where these photos go. They stood under "These close about a day after the wedding. Save the ones

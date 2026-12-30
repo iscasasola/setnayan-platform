@@ -160,7 +160,9 @@ export async function resolveVendorStandingForProfile(
     .filter((r) => r.role in ROLE_RANK)
     .sort((a, b) => ROLE_RANK[b.role] - ROLE_RANK[a.role])[0];
   if (best) {
-    const duty = isVendorDuty(best.duty) ? best.duty : dutyOfRank(best.role);
+    // No role chosen yet: the rank says it. A role this app doesn't know is the least one, except for the owner.
+    const known = isVendorDuty(best.duty) ? best.duty : best.duty && best.role !== 'owner' ? 'helper' : null;
+    const duty = known ?? dutyOfRank(best.role);
     return { role: best.role, duty, branchId: best.branch_id ?? null };
   }
   const role = await resolveVendorRoleForProfile(supabase, userId, vendorProfileId, known);
@@ -179,6 +181,43 @@ export async function mayOnProfile(
 ): Promise<boolean> {
   const standing = await resolveVendorStandingForProfile(supabase, userId, vendorProfileId);
   return dutyMay(standing?.duty ?? null, capability);
+}
+
+/**
+ * May this person see what a client pays — quotes, plans, payments, receipts, contracts, changes and refunds? One answer
+ * for every page, message and file (`client_money`). An unread seat or an unknown role answers NO, and a page that hears
+ * no leaves the part out: it is neither read nor said to have failed.
+ */
+export const seesClientMoney = cache(async (supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<boolean> =>
+  mayOnProfile(supabase, userId, vendorProfileId, 'client_money').catch(() => false),
+);
+
+/**
+ * Is this chat open to this person ONLY through a shop seat without `client_money`? For a door that a host, a
+ * coordinator and a shop's seat all use (a chat's file, a receipt's link): whoever is on the event itself keeps what
+ * that seat gives. A read that failed says yes, so the door stays shut.
+ */
+export async function onlyReadsAsShop(
+  supabase: SupabaseClient,
+  userId: string,
+  vendorProfileId: string,
+  eventId: string,
+): Promise<boolean> {
+  if (await seesClientMoney(supabase, userId, vendorProfileId)) return false;
+  const [seat, onEvent] = await Promise.all([
+    supabase
+      .from('vendor_team_members')
+      .select('user_id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('vendor_profile_id', vendorProfileId)
+      .is('deactivated_at', null),
+    supabase.rpc('current_couple_or_coordinator_event_ids'),
+  ]);
+  if (seat.error) console.error('[supabase-error] lib/vendor-role.ts · onlyReadsAsShop', seat.error.message);
+  if (onEvent.error) console.error('[supabase-error] lib/vendor-role.ts · onlyReadsAsShop (event)', onEvent.error.message);
+  if (!seat.error && (seat.count ?? 0) === 0) return false;
+  const events = onEvent.error ? [] : ((onEvent.data ?? []) as unknown[]).map(String);
+  return !events.includes(eventId);
 }
 
 /**

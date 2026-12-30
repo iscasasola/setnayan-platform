@@ -1,5 +1,7 @@
 import { priceNowOf } from '@/lib/ask-facts';
 import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
+import { SentOnceField } from '@/app/_components/sent-once-field';
+import { repeatFlagWords } from '@/lib/sent-once-words';
 import { pricedCounts } from '@/lib/guest-count-given';
 import { eventDateOptionWords } from '@/lib/event-chat-title';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
@@ -179,7 +181,8 @@ import { clientFeeLine } from '@/lib/shop-money-people';
 import { myClientsFeeState, myShopsWayToBePaid, shopFeePayer, shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { dayAnswerNotice } from '@/lib/date-change';
 import { MANAGER_DOES_THIS } from '@/lib/vendor-duties';
-import { canManageVendor, mayChangeClient, resolveVendorRole } from '@/lib/vendor-role';
+import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
+import { canManageVendor, mayChangeClient, resolveVendorRole, seesClientMoney } from '@/lib/vendor-role';
 import { TheTie } from '@/app/_components/signature/the-tie';
 import type { CarryOverTopUp } from './_components/top-up-carry-over';
 import { overdueTopUps, topUpOwedPhp, topUpStage } from '@/lib/booking-fee-top-up';
@@ -499,6 +502,9 @@ function fmtDelta(raw: number | string | null): string {
   return n < 0 ? `−${abs}` : `+${abs}`;
 }
 
+/** A read this person's role doesn't have: nothing was asked, so nothing failed. */
+const NOT_READ = { data: [], error: null };
+
 function fmtPeso(php: number | null): string {
   if (php == null || !Number.isFinite(php)) return '—';
   return `₱${php.toLocaleString('en-PH', {
@@ -710,6 +716,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   if (!user) redirect('/login');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  // 💳 A role without `client_money` gets no amount, quote, receipt or contract: nothing below reads them for it, and the
+  // parts that show them are left out.
+  const money = await seesClientMoney(supabase, user.id, profile.vendor_profile_id);
   // 🗂 Does this person RUN this couple's event as their coordinator, live? (owner "approved", 2026-10-28) — the
   // layout's cache()d read of their own seats, started now and read at the header, so it adds no trip. Fails closed.
   const eventsYouRunP = readEventsYouRun(supabase, user.id).catch(() => ({ events: [], measured: false }));
@@ -917,13 +926,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // A package is several rows: this page is about its main line.
         .order('package_role', { ascending: true, nullsFirst: true })
         .limit(50),
-      supabase
+      !money ? NOT_READ : supabase
         .from('vendor_proposals')
         .select('proposal_id, public_id, title, status, total_centavos, valid_until, valid_until_legacy, sent_at, created_at, resolved_at, line_items, payment_schedule')
         .eq('vendor_profile_id', profile.vendor_profile_id)
         .eq('event_id', eventId)
         .order('created_at', { ascending: false }),
-      supabase
+      !money ? NOT_READ : supabase
         .from('vendor_contracts')
         .select('contract_id, title, file_name, file_url, status, created_at')
         .eq('vendor_profile_id', profile.vendor_profile_id)
@@ -1093,7 +1102,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const completion = completionRow
     ? {
         ...completionRow,
-        deposit_proof_url: await depositProofDisplayUrl(completionRow.deposit_proof_url, eventId),
+        deposit_proof_url: money ? await depositProofDisplayUrl(completionRow.deposit_proof_url, eventId) : null,
       }
     : null;
 
@@ -1108,7 +1117,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     completion?.source != null &&
     (bookingFeeAttribution(completion.source) === 'sourced' || SETNAYAN_SAVE_SOURCES.has(completion.source));
 
-  const depositRecorded = Boolean(completion?.deposit_recorded_at);
+  const depositRecorded = money && Boolean(completion?.deposit_recorded_at);
   const depositAcked = Boolean(completion?.deposit_acknowledged_at);
   /*
     THE SUPPLIER'S OWN ANSWER, KEPT (2026-08-27). A refusal used to ERASE the
@@ -1117,12 +1126,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     now (owner ruling), which means the claim survives a refusal and this card
     must SAY so, or it would ask the same question again forever.
   */
-  const depositDeclined = Boolean(completion?.deposit_declined_at);
+  const depositDeclined = money && Boolean(completion?.deposit_declined_at);
 
   // S19 · can this couple see anywhere to pay you? Read only when the answer is
   // about to be shown — a booking ask on screen, or a booked client whose
   // deposit is still outstanding. The supplier's OWN profile id, never a param.
-  const payoutMatters = Boolean(lockRequest) || (isBooked && !depositAcked);
+  const payoutMatters = money && (Boolean(lockRequest) || (isBooked && !depositAcked));
   const eventVendorId = completion?.vendor_id ?? null;
 
   const isCompleteConfirmed =
@@ -1175,7 +1184,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     : Promise.resolve('unreadable');
   // Where the fee stands, for somebody who has the client but does not pay for the shop (no amount in it).
   const clientFeeP = isBooked && whoPays && mayAnswer ? startRead(myClientsFeeState(supabase, profile.vendor_profile_id, eventId)) : null;
-  const askReadsP = lockRequest?.event_vendor_id
+  const askReadsP = money && lockRequest?.event_vendor_id
     ? startRead(Promise.all([
         forecastForBooking(admin, {
           vendorProfileId: profile.vendor_profile_id,
@@ -1187,28 +1196,28 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ]))
     : null;
   // 📦 The package they asked for, by its name and total, as the notice and Today say it.
-  const askedPackageP = lockRequest?.event_vendor_id ? startRead(readAskedPackages(admin, { vendorIds: [lockRequest.event_vendor_id] })) : null;
+  const askedPackageP = money && lockRequest?.event_vendor_id ? startRead(readAskedPackages(admin, { vendorIds: [lockRequest.event_vendor_id] })) : null;
   // 🎁 GIFT FOR SERVICES (owner 2026-11-15): the picker above Agree — read beside the forecast, null when no bill.
-  const giftBasisP = lockRequest?.event_vendor_id
+  const giftBasisP = money && lockRequest?.event_vendor_id
     ? startRead(fetchAgreeGiftBasis(admin, {
         vendorProfileId: profile.vendor_profile_id,
         eventVendorId: lockRequest.event_vendor_id,
       }))
     : null;
-  const askTotalP = lockRequest?.event_vendor_id
+  const askTotalP = money && lockRequest?.event_vendor_id
     ? startRead(feeBaseTotalPhp(admin, lockRequest.event_vendor_id).catch(() => null))
     : null;
   // 📅 …and the shop's other bookings in that month whose day is not set yet.
-  const dayNotSetP = lockRequest?.event_vendor_id
+  const dayNotSetP = money && lockRequest?.event_vendor_id
     ? startRead(readBookedDayNotSetForAsk(admin, { vendorProfileId: profile.vendor_profile_id, eventVendorId: lockRequest.event_vendor_id }))
     : null;
   // 🎁 An agreed booking whose gift was cleared (its store payment refused or refunded): "Needs at least 1 gift."
-  const giftNeededP = startRead(fetchGiftNeeded(admin, { vendorProfileId: profile.vendor_profile_id, eventId }));
-  const feeBillsP = startRead(fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE));
-  const clientWaivedP = startRead(fetchWaivedFeeCharges(
+  const giftNeededP = money ? startRead(fetchGiftNeeded(admin, { vendorProfileId: profile.vendor_profile_id, eventId })) : null;
+  const feeBillsP = money ? startRead(fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE)) : [];
+  const clientWaivedP = money ? startRead(fetchWaivedFeeCharges(
     admin,
     profile.vendor_profile_id,
-  ).catch(() => FEE_BILLS_UNREADABLE));
+  ).catch(() => FEE_BILLS_UNREADABLE)) : [];
   const depositRowsP =
     acceptedTerms?.firstPaymentCentavos != null && completion?.vendor_id && completion.deposit_recorded_at
       ? startRead(admin
@@ -1218,7 +1227,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       .eq('vendor_id', completion.vendor_id)
       .eq('is_deposit_record', true))
       : null;
-  const supplierMoneyP = acceptedTerms || isBooked ? startRead(readBookedMoney(admin, {
+  const supplierMoneyP = money && (acceptedTerms || isBooked) ? startRead(readBookedMoney(admin, {
           eventId,
           vendorProfileId: profile.vendor_profile_id,
           eventDate: payDay,
@@ -1232,7 +1241,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       .eq('event_id', eventId)
       .limit(1)
       .maybeSingle()) : null;
-  const plansP = isBooked ? startRead(Promise.all([
+  const plansP = money && isBooked ? startRead(Promise.all([
       readPlanProgressForVendor({
         adminClient: admin,
         eventId,
@@ -1247,7 +1256,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       // (`lib/vendor-payday-read.ts`) — never one capped request.
       readVendorPaydayInstallments(supabase, { eventId, ledgerAdmin: admin }),
     ])) : null;
-  const refundsP = isBooked && eventVendorId ? startRead(supabase
+  const refundsP = money && isBooked && eventVendorId ? startRead(supabase
       .from('event_vendor_refunds')
       .select(CLIENT_REFUND_SELECT)
       .eq('event_vendor_id', eventVendorId)
@@ -1255,15 +1264,15 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       .is('removed_at', null)
       .order('refunded_on', { ascending: false })
       .order('created_at', { ascending: false })) : null;
-  const changeOrdersP = eventVendorId ? startRead(supabase
+  const changeOrdersP = money && eventVendorId ? startRead(supabase
         .from('vendor_change_orders')
         .select(
           'change_order_id, raised_by, title, description, delta_amount_php, proposed_due_date, status, acknowledged_at, decline_reason, created_at',
         )
         .eq('event_vendor_id', eventVendorId)
         .order('created_at', { ascending: false })) : null;
-  const changeFloorP = eventVendorId ? startRead(readChangeFloor(supabase, eventVendorId)) : null;
-  const openAsksP = isBooked && eventVendorId ? startRead(readOpenPaymentAsks(supabase, eventVendorId)) : null;
+  const changeFloorP = money && eventVendorId ? startRead(readChangeFloor(supabase, eventVendorId)) : null;
+  const openAsksP = money && isBooked && eventVendorId ? startRead(readOpenPaymentAsks(supabase, eventVendorId)) : null;
   const handoversP = isBooked ? startRead(supabase
         .from('booking_handovers')
         .select('handover_id, kind, label, payload, status, delivered_at, couple_acknowledged_at')
@@ -1293,12 +1302,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // rule the yes enforces (`vendor_day_check`), read beside the forecast — same moment, no extra wait.
   // 🧭 …and whether the asked-for service is on PLAN hold (owner 2026-11-06, SERVICES LIFE CYCLE) — then Agree gives way
   // to "Pick which stay on" and the card says why, naming the service.
-  const [feeForecast, dayCheck, heldService, askPieces]: [FeeDisclosure | null, Awaited<ReturnType<typeof readDayCheck>> | null, string | null, PiecesAsk | null] = lockRequest?.event_vendor_id
-    ? await askReadsP!
+  const [feeForecast, dayCheck, heldService, askPieces]: [FeeDisclosure | null, Awaited<ReturnType<typeof readDayCheck>> | null, string | null, PiecesAsk | null] = askReadsP
+    ? await askReadsP
     : [null, null, null, null];
   const heldNotice = heldService ? lockAgreeNotice('service_on_hold', { heldService }) : null;
   const giftBasis = agreeGiftBasisFor(giftBasisP ? await giftBasisP : null, mayBuy, whoPays ?? undefined);
-  const askedPackage = lockRequest?.event_vendor_id ? (await askedPackageP)?.get(lockRequest.event_vendor_id) ?? null : null;
+  const askedPackage = askedPackageP && lockRequest?.event_vendor_id ? (await askedPackageP).get(lockRequest.event_vendor_id) ?? null : null;
   const askBase = askTotalP ? await askTotalP : null;
   const dayNotSet = dayNotSetP ? await dayNotSetP : null;
   const giftNeeded = await giftNeededP;
@@ -1382,9 +1391,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // payment HISTORY ("show the current payments done as well") exists whenever
   // money has been recorded, quote or no quote.
   const supplierMoney =
-    acceptedTerms || isBooked
-      ? await supplierMoneyP
-      : null;
+    supplierMoneyP ? await supplierMoneyP : null;
   // 🤝 Registered after the event: no payment is asked for or tracked on this page.
   const paymentsNotTracked = supplierMoney?.step.kind === 'not_tracked';
   const supplierNextLine =
@@ -1459,7 +1466,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // newest open counter (the Deal box, before booking) and how many sent forms are still open (booked only — Forms is
   // shut before). Everything else the strip says comes from reads this page already made.
   const stripAsksP =
-    relationshipShellEnabled && !isBooked && threadId ? startRead(supabase.rpc('change_asks_read', { p_thread_id: threadId })) : null;
+    relationshipShellEnabled && money && !isBooked && threadId ? startRead(supabase.rpc('change_asks_read', { p_thread_id: threadId })) : null;
   const stripFormsP =
     relationshipShellEnabled && isBooked
       ? startRead(readOpenFormCount(supabase, { eventId, vendorProfileId: profile.vendor_profile_id }).catch(() => ({ status: 'unread' as const })))
@@ -1517,7 +1524,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         // 📎 CHAT-02 (live, 14 Nov): `attachment_r2_key` is WHERE every chat file has been stored since 2026-09-09
         // (`attachment_url` is legacy and nothing writes it). Read without it, every file arrived with no reference
         // and was listed "File expired", unlinked — `chatAttachmentHref` needs either column.
-        'message_id,sender_role,created_at,attachment_name,attachment_mime,attachment_size_bytes,attachment_r2_key,attachment_url',
+        'message_id,sender_role,created_at,attachment_name,attachment_mime,attachment_size_bytes,attachment_r2_key,attachment_url,body,proposal_id,change_order_id,amendment_id,vendor_offer_id,offered_service_id',
       )
       .eq('thread_id', threadId)
       // A row counts as a file if EITHER the stored reference or the filename
@@ -1535,7 +1542,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       );
       chatFilesMeasured = false;
     } else {
-      chatFiles = (chatFileRows ?? []) as ChatFileInput[];
+      // A file on a quote's or a change's line belongs to that line: without `client_money` it is left out with it.
+      const rows = (chatFileRows ?? []) as (ChatFileInput & ReaderRow)[];
+      chatFiles = money ? rows : rows.filter(readerMayOpenFile);
     }
   }
 
@@ -1587,8 +1596,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   let ledgerUnreadable = false;
   // ⚖ The plan read was whole (bookings, plans AND payments) — else Details says "couldn't load", never "₱0 paid".
   let planReadComplete = true;
-  if (isBooked) {
-    const [planRead, pending, payday] = (await plansP)!;
+  if (plansP) {
+    const [planRead, pending, payday] = await plansP;
     const plans = planRead.plans;
     planRowsAll = plans;
     planReadComplete = planRead.complete;
@@ -1619,8 +1628,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // in parallel, only when a refund carries one). Refused → `measured: false`: the page says so and Paid is "part of
   // this couldn't load" — never a Paid figure that silently ignores a refund.
   let clientRefunds: { measured: boolean; rows: ClientRefundView[] } | null = null;
-  if (isBooked && eventVendorId) {
-    const { data: refundRows, error: refundErr } = (await refundsP)!;
+  if (refundsP) {
+    const { data: refundRows, error: refundErr } = await refundsP;
     if (refundErr) {
       logQueryError('VendorClientPage.refunds', refundErr, { eventId }, 'graceful_degrade');
       clientRefunds = { measured: false, rows: [] };
@@ -1641,8 +1650,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const awaitingPayments = pendingPayments.filter(awaitsTheSupplier);
 
   // Change-Order Trail — depends on the event_vendor id resolved above.
-  const { data: changeOrderRows, error: changeOrderRowsError } = eventVendorId
-    ? (await changeOrdersP)!
+  const { data: changeOrderRows, error: changeOrderRowsError } = changeOrdersP
+    ? await changeOrdersP
     : { data: null, error: null };
   // ⚠ CHANGE ORDERS CARRY MONEY (`delta_amount_php`) AND CAN BE AWAITING AN
   // ⚠ ANSWER. Refused, `?? []` hides one raised by the couple, so the supplier
@@ -1681,8 +1690,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // A6-43: a refused booking row is an unread ask list (`complete: false`), never "nothing asked".
   const askRead = bookingRowUnread
     ? { rows: [] as OpenPaymentAskRow[], error: null, complete: false }
-    : isBooked && eventVendorId
-    ? (await openAsksP)!
+    : openAsksP
+    ? await openAsksP
     : { rows: [] as OpenPaymentAskRow[], error: null, complete: true };
   const askRowsError = askRead.error;
   // 🪤 SAME DEPLOY-WINDOW CARVE-OUT AS THE COUPLE'S SIDE. A relation this build
@@ -2071,7 +2080,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       sortAt: Date.parse(s.created_at),
     });
   }
-  if (completion?.deposit_recorded_at) {
+  if (money && completion?.deposit_recorded_at) {
     activityEvents.push({
       id: 'deposit-recorded',
       kind: 'deposit',
@@ -2239,7 +2248,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       {dayAnswered ? <LockAnswerLine notice={dayAnswered} /> : null}
     </div>
   ) : null;
-  const askAnswerBlock = (
+  const askAnswerBlock = !money ? null : (
     <>
       {/* PR-H · THE ANSWER BELONGS WHERE THE SUPPLIER IS LOOKING.
           The Overview feed already carries this card, but a supplier who
@@ -2430,13 +2439,13 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
           <MessageSquare aria-hidden className="h-3.5 w-3.5" /> Open chat
         </Link>
       ) : null}
-      <Link
+      {!money ? null : <Link
         href={customerLandingHref('proposals')}
         className="inline-flex items-center gap-1.5 rounded-lg border border-ink/15 bg-raised px-3 py-2 text-xs font-semibold text-ink/70 hover:border-terracotta/40"
       >
         <FileText aria-hidden className="h-3.5 w-3.5" /> New quote
-      </Link>
-      <Link
+      </Link>}
+      {!money ? null : <Link
         href={
           hasContract
             ? customerLandingHref('contracts')
@@ -2445,7 +2454,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         className="inline-flex items-center gap-1.5 rounded-lg border border-ink/15 bg-raised px-3 py-2 text-xs font-semibold text-ink/70 hover:border-terracotta/40"
       >
         <FilePlus2 aria-hidden className="h-3.5 w-3.5" /> {hasContract ? 'Contract' : 'Contract'}
-      </Link>
+      </Link>}
       <Link
         href={`/vendor-dashboard/clients/${eventId}?tab=files`}
         className="inline-flex items-center gap-1.5 rounded-lg border border-ink/15 bg-raised px-3 py-2 text-xs font-semibold text-ink/70 hover:border-terracotta/40"
@@ -2458,7 +2467,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       >
         <CalendarDays aria-hidden className="h-3.5 w-3.5" /> Schedule
       </Link>
-      {threadId ? (
+      {money && threadId ? (
         <Link
           href={`${supplierChatHref(eventId, threadId)}#pending-payments`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-ink/15 bg-raised px-3 py-2 text-xs font-semibold text-ink/70 hover:border-terracotta/40"
@@ -2519,7 +2528,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     </div>
   ) : null;
 
-  const pipelineBlock = (
+  // Without `client_money` the quotes were not read, so before a booking the strip would name a stage it doesn't know.
+  const pipelineBlock = !money && !isBooked ? null : (
     <div className="mt-3">
       <PipelineStrip
         reached={reached}
@@ -2536,7 +2546,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
   // 💳 THE BOOKING'S MONEY, folded ONCE (`clientPaymentView`) — the chat strip and Details › Your booking both read it.
   // Built before `overviewNode`, which is drawn eagerly below. Every input is a read above.
-  const stripPay = isBooked
+  const stripPay = money && isBooked
     ? clientPaymentView({
         steps: planStepRows?.steps ?? null,
         clearedAt: planStepRows?.clearedAt ?? null,
@@ -2629,7 +2639,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const askSuggestion = askNext && !askNext.check && !paymentsNotTracked ? askNext : null;
   // Rendered when the shop CAN ask, or when it just tried and needs to be told
   // why it could not — never nothing in the second case.
-  const askPanel = (isBooked && !paymentsNotTracked) || askNotice ? (
+  const askPanel = money && ((isBooked && !paymentsNotTracked) || askNotice) ? (
     <PaymentAsksPanel
       eventId={eventId}
       customerName={eventName}
@@ -2688,6 +2698,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     eventName,
     stage: brief.stage,
     isBooked,
+    money,
     feeUnlocked,
     eventVendorId,
     eventDate: saidDay,
@@ -2736,7 +2747,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       roster: isBooked ? (brief as { vendor_roster?: unknown }).vendor_roster : undefined,
       coordinatorTrade: COORDINATOR_TRADE_SERVICES,
       supplier: profile.business_name,
-      stage: isBooked ? 'Booked' : lockRequest ? ASKED : isAccepted ? 'Quote accepted' : proposalRowsError ? null : isQuoted ? 'Quoted' : 'Inquiry',
+      stage: isBooked ? 'Booked' : lockRequest ? ASKED : isAccepted ? 'Quote accepted' : proposalRowsError || !money ? null : isQuoted ? 'Quoted' : 'Inquiry',
     }),
   };
 
@@ -2783,6 +2794,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         mayHandOver={mayBuy}
         handoversMeasured={handoversMeasured}
         eventVendorId={eventVendorId}
+        money={money}
         changeOrders={changeOrders}
         changeOrdersMeasured={changeOrdersMeasured}
         changeFloor={changeFloorP ? await changeFloorP : null}
@@ -2926,7 +2938,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
 
             {/* Tab rail */}
             <div className="mt-2">
-              <CardTabs eventId={eventId} active={tab} showScript={showScript} />
+              <CardTabs eventId={eventId} active={tab} showScript={showScript} money={money} />
             </div>
           </header>
 
@@ -2942,7 +2954,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
                 REDACTED payload: a quoting supplier still prices the job. */}
             {tab === 'overview' ? overviewNode : null}
             {tab === 'overview' ? coupleAnswersNode : null}
-            {tab === 'quote' ? quoteNodeFlagOff : null}
+            {tab === 'quote' && money ? quoteNodeFlagOff : null}
             {tab === 'files' ? gated(filesNode) : null}
             {tab === 'schedule' ? gated(scheduleNode) : null}
             {tab === 'script' ? gated(scriptNode) : null}
@@ -3031,7 +3043,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     .filter((p) => p.status !== 'draft')
     .sort((a, b) => (b.sent_at ?? b.created_at ?? '').localeCompare(a.sent_at ?? a.created_at ?? ''))[0];
   // 👥 RW-108: a claimed per-guest booking — the couple's figure and count (the same read as Customers, #7633).
-  const shopPerGuest = isBooked || sentQuote ? null : (await readShopPerGuest(admin, profile.vendor_profile_id, [eventId]))?.get(eventId) ?? null;
+  const shopPerGuest = !money || isBooked || sentQuote ? null : (await readShopPerGuest(admin, profile.vendor_profile_id, [eventId]))?.get(eventId) ?? null;
   const numbersCells = detailsNumbers({
     isBooked,
     todayIso: manilaTodayIso(),
@@ -3050,7 +3062,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     meetings: openMeetings,
     notTracked: paymentsNotTracked,
     peso: (php) => fmtPeso(php),
-  });
+  }).filter((c) => money || (c.key !== 'paid' && c.key !== 'balance' && c.key !== 'quote'));
 
   // ------------------------------------------------------------------------
   // "Your next move" — decided in lib/supplier-next-move.ts and EXECUTED by its test. It was the desktop context
@@ -3073,7 +3085,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     },
     eventName,
   );
-  const nextMoveCard = (
+  // The shop's next move is to quote, confirm or ask for money: a role that sees none of it has no such card.
+  const nextMoveCard = !money ? null : (
     <div data-next-move="">
       <ShopCard pad="tight">
         <p className="home-k2 !mt-0 !mb-0">Your next move</p>
@@ -3104,13 +3117,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   */
   // 🖥 From 701: the Details list left, "Your next move" right. The pane sits inside the picked screen's own scroller, so
   // it pins to that scroller's top (not the frame's pin line) and is as tall as the card.
-  const detailsShipped = (
-    <div className="tab:[&_.sn-cols-pane]:top-0 tab:[&_.sn-cols-pane]:h-auto" data-details-cols="">
-      <SupplierColumns
-        name="client-details"
-        paneLabel={`${eventName} · your next move`}
-        pane={<div className="tab:pl-4">{nextMoveCard}</div>}
-        list={
+  const detailsList = (
           <div className="space-y-4 tab:pr-4" data-details-shipped="">
             {pipelineBlock}
             <DetailsNumbersRow cells={numbersCells} />
@@ -3144,7 +3151,15 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
               />
             ) : null}
           </div>
-        }
+  );
+  // No next move, no right column: it is never drawn empty.
+  const detailsShipped = !nextMoveCard ? detailsList : (
+    <div className="tab:[&_.sn-cols-pane]:top-0 tab:[&_.sn-cols-pane]:h-auto" data-details-cols="">
+      <SupplierColumns
+        name="client-details"
+        paneLabel={`${eventName} · your next move`}
+        pane={<div className="tab:pl-4">{nextMoveCard}</div>}
+        list={detailsList}
       />
     </div>
   );
@@ -3159,7 +3174,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     todayIso: manilaTodayIso(),
     eventDate: saidDay,
     isBooked,
-    quoteWaiting: proposalRowsError ? null : isQuoted && !isAccepted && !lockRequest,
+    quoteWaiting: proposalRowsError || !money ? null : isQuoted && !isAccepted && !lockRequest,
     nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
     handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
@@ -3195,12 +3210,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     paid: stripPay && !(stripPay.partial && stripPay.paidPhp === null)
       ? { paidPhp: stripPay.paidPhp, agreedPhp: stripPay.agreedPhp, next: stripPay.next, waitingPhp: stripPay.waitingPhp }
       : null,
-    quote: proposalRowsError ? null : sentQuote ? { totalPhp: sentQuote.total_centavos / 100, sentAt: sentQuote.sent_at ?? sentQuote.created_at ?? null, validUntil: sentQuote.valid_until ?? null } : undefined,
+    quote: proposalRowsError || !money ? null : sentQuote ? { totalPhp: sentQuote.total_centavos / 100, sentAt: sentQuote.sent_at ?? sentQuote.created_at ?? null, validUntil: sentQuote.valid_until ?? null } : undefined,
     theirAsk: !threadId ? undefined : stripAsks === null ? null : theirAskTotal != null ? theirAskTotal / 100 : undefined,
     next: stripNext,
     forms: stripForms && stripForms.status === 'ok' ? { open: stripForms.open, sent: stripForms.sent } : null,
     step: nextStep ? { line: nextStep.line, page: nextStep.page } : null,
-  });
+  }).filter((b) => money || b.key !== 'money');
   // 📅 Unichat F — the dated list the Next box raises: the same days the Schedule's strip draws (meetings, payment due
   // days), plus the live quote's good-until until booking locks it. Its version is its place among this shop's SENT
   // quotes for the event, oldest first (`orderQuoteVersions`' rule). A refused read is said on the list, never hidden.
@@ -3232,7 +3247,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     autoAgree: supplierPart.autoAgree,
     tasksRead: supplierPart.tasksRead,
   };
-  const stripSuggest = suggestedStep({
+  const stripSuggest = !money ? null : suggestedStep({
     hasThread: Boolean(threadId),
     isBooked,
     peso: (php) => fmtPeso(php),
@@ -3250,15 +3265,15 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         date: saidDate ?? optionsSaid,
         guests: paxAsked && paxAsked > 0 ? `~${paxAsked.toLocaleString('en-PH')}` : !noCount && brief.pax.invited > 0 ? brief.pax.invited.toLocaleString('en-PH') : null,
         venue: brief.event.venue_name || regionLabel(brief.event.region),
-        budget: brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
-        hasQuote: proposalRowsError ? null : Boolean(sentQuote),
+        budget: money && brief.budget_band ? `${fmtPesoCentavos(brief.budget_band.lo_centavos)} – ${fmtPesoCentavos(brief.budget_band.hi_centavos)}` : null,
+        hasQuote: proposalRowsError || !money ? null : Boolean(sentQuote),
       }
     : null;
 
   const bodies = pickedPageBodies({
     ctx: pickedCtx,
     // Decisions — the list in place (Build 2 #42), from the thread's one draw; no read of its own. After Forms on Details.
-    decisions: <DetailsDecisions threadId={threadId} eventId={eventId} threadSearch={pickedCtx.threadSearch} />,
+    decisions: !money ? null : <DetailsDecisions threadId={threadId} eventId={eventId} threadSearch={pickedCtx.threadSearch} />,
     shipped: {
       details: detailsShipped,
       schedule: (
@@ -3323,7 +3338,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     },
     // 🧾 Owner 18 Nov 2026: "Paid N of M · Next due ›" → Payment and "Who it counts · rule · N", above the quote. Both
     // from reads above (the plan, `get_vendor_headcount_rule`) — booked only, as Payment is.
-    quoteTop: isBooked && !paymentsNotTracked ? (
+    quoteTop: money && isBooked && !paymentsNotTracked ? (
       <QuoteTopLines
         eventId={eventId}
         plan={(() => {
@@ -3349,12 +3364,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       muted={myMute === true}
       chatUnread={await chatUnreadP}
       closeHref={pickedClientCloseHref(search.from)}
-      menu={pickedMenuFor(isBooked).map((m) => ({ id: m.id, label: m.label }))}
-      initialPage={visiblePickedPage(rawTab, isBooked)}
+      menu={pickedMenuFor(isBooked, money).map((m) => ({ id: m.id, label: m.label }))}
+      initialPage={visiblePickedPage(rawTab, isBooked, money)}
       bodies={bodies}
       landAt={wantsScriptFold(rawTab) ? (showScript ? SCRIPT_FOLD_ID : null) : pickedAnchorOf(rawTab)}
       workDefault={workColumnDefault({ todayIso: manilaTodayIso(), eventDate: saidDay, isBooked })}
-      strip={<ClientChatStrip boxes={stripBoxes} threadId={threadId} agenda={stripAgenda} />}
+      strip={<ClientChatStrip boxes={stripBoxes} threadId={threadId} agenda={stripAgenda} decides={money} />}
       suggest={stripSuggest}
       inquiry={inquiryFacts}
       settingsLine={{
@@ -4423,6 +4438,8 @@ function ScheduleTab(props: {
   /** false = the handover read was refused, so "none delivered" is not a fact. */
   handoversMeasured: boolean;
   eventVendorId: string | null;
+  /** This reader's role sees what the client pays: without it the change requests are not drawn. */
+  money: boolean;
   changeOrders: VendorChangeOrderRow[];
   /** false = the change-order read was refused, so "none raised" is not a fact. */
   changeOrdersMeasured: boolean;
@@ -4445,12 +4462,13 @@ function ScheduleTab(props: {
     mayHandOver,
     handoversMeasured,
     eventVendorId,
+    money,
     changeOrders,
     changeOrdersMeasured,
     changeFloor,
     search,
   } = props;
-  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
+  const changeRefused = floorFlagWords(search.change_order, 'ask', 'shop') ?? repeatFlagWords(search.change_order) ?? floorFlagWords(search.change_order_resp, 'accept', 'shop');
 
   // PRE-AGREEMENT (an inquiry, a shortlist row, or an outstanding ask). The
   // run-of-show itself is theirs from first contact (owner, 2026-09-20 —
@@ -4731,7 +4749,7 @@ function ScheduleTab(props: {
       </ShopCard>
 
       {/* Change-Order Trail (Wave 3). */}
-      {eventVendorId ? (
+      {eventVendorId && money ? (
         <ShopCard>
           <div className="mb-3 flex items-center gap-2">
             <FilePlus2 aria-hidden className="h-4 w-4 shrink-0 text-terracotta" strokeWidth={1.75} />
@@ -4759,6 +4777,7 @@ function ScheduleTab(props: {
               Propose a change
             </summary>
             <StayForm door="supClients.vendorRaiseChangeOrder" action={vendorRaiseChangeOrder} className="mt-3 space-y-3">
+              <SentOnceField />
               <input type="hidden" name="event_id" value={eventId} />
               <div className="flex flex-wrap items-center gap-4 text-xs text-ink/70">
                 <label className="inline-flex items-center gap-1.5">

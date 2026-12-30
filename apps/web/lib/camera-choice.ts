@@ -14,7 +14,7 @@ export function cameraLabel(raw: string): string {
   const name = raw.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').trim();
   if (/macbook/i.test(name)) return 'MacBook camera';
   if (/^facetime\b/i.test(name)) return 'Mac camera';
-  if (/^iphone camera$/i.test(name)) return 'iPhone camera';
+  if (name.toLowerCase() === 'iphone camera') return 'iPhone camera';
   return name;
 }
 

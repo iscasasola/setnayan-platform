@@ -146,7 +146,7 @@ import { tilesForVendorCategories } from '@/lib/vendor-category-taxonomy';
 // screens. See `lib/one-word-per-category.test.ts`.
 import { displayServiceLabel } from '@/lib/vendors';
 import { ActivityFeed, type ActivityEvent } from './_components/customer-card-activity';
-import type { ClientNote } from './_components/customer-card-notes';
+import { ClientNotes, type ClientNote } from './_components/customer-card-notes';
 import {
   suggestScheduleChange,
   vendorMarkServiceComplete,
@@ -2844,18 +2844,28 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // same `activityNode`), so the notice cannot appear on one and not the other.
   // 🔤 The event kind's word for this client ("celebrant" on a debut — owner, 17 Nov: "about this couple" on a debut).
   const clientNoun = await readClientNoun(eventId);
-  const activityNode = (
-    <>
+  const historyNode = <ActivityFeed events={activityEvents} />;
+  const notesNode = (
+    <div data-private-notes="">
       {!notesMeasured ? (
         <p role="alert" className="mb-2 px-1 text-xs text-ink/70">
           <strong className="text-ink">We couldn&rsquo;t load your private notes.</strong>{' '}
-          Notes you and your team wrote about this client are missing from the
-          feed below, along with any reminder set on them. Nothing has been
-          deleted.
+          Notes you and your team wrote about this client are missing below, along
+          with any reminder set on them. Nothing has been deleted.
         </p>
       ) : null}
-      <ActivityFeed eventId={eventId} events={activityEvents} notes={notes} noteFailed={search.note === 'error'} clientNoun={clientNoun} />
-    </>
+      <ClientNotes eventId={eventId} notes={notes} failed={search.note === 'error'} clientNoun={clientNoun} />
+    </div>
+  );
+  // The flag-off card has one Activity tab and no report form: the history, then the notes.
+  const activityNode = (
+    <div className="space-y-6">
+      {historyNode}
+      <div>
+        <p className="mb-3 text-sn-md font-semibold text-[color:var(--m-slate-2)]">Private notes · only your team</p>
+        {notesNode}
+      </div>
+    </div>
   );
 
   // ── THE FEE GATE, APPLIED ONCE FOR BOTH LAYOUTS ─────────────────────────
@@ -2991,7 +3001,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       • Chat     — the conversation, in place (C2 lands the shared thread body).
       • Schedule — the supplier's part of the day + appointments, then the Script fold (`?tab=script`).
       • Quotation · Payment · Files — the shipped money and files sections.
-      • Report   — the activity feed + private notes until C3's Report lands.
+      • Notes    — the team's private notes, alone · Report — the form to Setnayan, then the history.
   */
   // 🔢 The three numbers (v113): every input already read above — no new request. A refused read says so.
   const sentQuote = [...proposals]
@@ -3258,7 +3268,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       ),
       quote: quoteNode,
       payments: paymentsTabNode,
-      report: feeUnlocked ? activityNode : feeLockPanel,
+      notes: feeUnlocked ? notesNode : feeLockPanel,
+      report: feeUnlocked ? historyNode : feeLockPanel,
       // Files are fee-gated as before: while the fee withholds the event, the page draws the one lock panel.
       files: feeUnlocked ? undefined : feeLockPanel,
     },

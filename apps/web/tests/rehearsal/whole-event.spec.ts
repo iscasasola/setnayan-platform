@@ -1047,7 +1047,7 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(button(couple, 'Release this package')).toHaveCount(0);
     check('it is released, and stays so');
     await open(caterer, '/vendor-dashboard/notifications');
-    await expect(caterer.getByText(`Package released by the hosts: ${E.package.name}`).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(caterer.getByText(`cancelled their booking of your ${E.package.name}`).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the caterer is told');
     // Their yes came with a gift, and Home plays it once: let it, so it does not cover the day.
     await open(couple, event);

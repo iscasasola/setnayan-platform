@@ -25,7 +25,7 @@
  * the range windows cannot skip or repeat a row between pages.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readAllPages } from '@/lib/read-all-pages';
+import { readAllPages, readAllPagesOfEvents } from '@/lib/read-all-pages';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
 
 export type DeskRead<T> = { rows: T[]; error: string | null; complete: boolean };
@@ -52,12 +52,13 @@ export async function readDepositsAwaitingAcknowledgement(
   admin: SupabaseClient,
   vendorProfileId: string,
   columns: string,
+  /** Only these events are read (somebody who works their own clients). Left out = the whole shop. */
+  events?: ReadonlySet<string> | null,
 ): Promise<DeskRead<DepositAwaitingRow>> {
-  const read = await readAllPages(
+  const read = await readAllPagesOfEvents(events, (part) => readAllPages(
     async (from, to) => {
-      const { data, error, count } = await admin
-        .from('event_vendors')
-        .select(columns, { count: 'exact' })
+      const asked = admin.from('event_vendors').select(columns, { count: 'exact' });
+      const { data, error, count } = await (part ? asked.in('event_id', part) : asked)
         .eq('marketplace_vendor_id', vendorProfileId)
         .not('deposit_recorded_at', 'is', null)
         .is('deposit_acknowledged_at', null)
@@ -74,7 +75,7 @@ export async function readDepositsAwaitingAcknowledgement(
       return { rows: data ?? null, error: error ? error.message : null, total: count };
     },
     { pageSize: PAGE },
-  );
+  ));
   return { rows: read.rows as DepositAwaitingRow[], error: read.error, complete: read.complete };
 }
 
@@ -106,18 +107,21 @@ export function shopWasAskedAbout(paymentLoggedAt: string, booking: LaterPayment
 export async function readLaterPaymentsAwaiting(
   admin: SupabaseClient,
   vendorProfileId: string,
-  /** Only the shop's own login can confirm a payment (`confirm_vendor_payment`); a helper is not asked what they cannot answer. */
+  /** Who may confirm a payment is the database's (`confirm_vendor_payment`); somebody who cannot is not asked. */
   mayConfirm: boolean,
+  /** Only these events are read (somebody who works their own clients). Left out = the whole shop. */
+  events?: ReadonlySet<string> | null,
 ): Promise<DeskRead<LaterPaymentRow>> {
   if (!mayConfirm) return { rows: [], error: null, complete: true };
-  const read = await readAllPages(
+  const read = await readAllPagesOfEvents(events, (part) => readAllPages(
     async (from, to) => {
-      const { data, error, count } = await admin
+      const asked = admin
         .from('event_vendor_payments')
         .select(
           'payment_id, event_id, amount_php, method, proof_r2_key, created_at, booking:event_vendors!event_vendor_payments_vendor_id_fkey!inner(marketplace_vendor_id, archived_at, status, lock_agreed_at, deposit_acknowledged_at, source, created_at)',
           { count: 'exact' },
-        )
+        );
+      const { data, error, count } = await (part ? asked.in('event_id', part) : asked)
         .eq('booking.marketplace_vendor_id', vendorProfileId)
         .is('booking.archived_at', null)
         .in('booking.status', [...BOOKED_EVENT_VENDOR_STATUSES])
@@ -130,7 +134,7 @@ export async function readLaterPaymentsAwaiting(
       return { rows: data ?? null, error: error ? error.message : null, total: count };
     },
     { pageSize: PAGE },
-  );
+  ));
   const rows = (read.rows as unknown as Array<LaterPaymentRow & { booking: LaterPaymentBooking }>).filter((r) => shopWasAskedAbout(r.created_at, r.booking));
   return { rows, error: read.error, complete: read.complete };
 }

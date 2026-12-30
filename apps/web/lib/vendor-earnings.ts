@@ -7,7 +7,7 @@ import {
   type DepositDisputeRow,
   type LedgerDisputeRow,
 } from '@/lib/payment-refusal';
-import { readAllPages, readInChunks } from '@/lib/read-all-pages';
+import { readAllPages, readAllPagesOfEvents, readInChunks } from '@/lib/read-all-pages';
 
 /**
  * Default Setnayan Pay convenience-fee percentage. Disclosed transparently
@@ -229,6 +229,8 @@ export function refundRows(bookings: LedgerBooking[], refunds: LedgerRefund[], e
 export async function fetchVendorLedgerEarnings(
   adminClient: SupabaseClient,
   vendorProfileId: string,
+  /** Only the bookings of these events (somebody who works their own clients). Left out = the whole shop. */
+  events?: ReadonlySet<string> | null,
 ): Promise<VendorEarningRow[]> {
   // ⚠ MONEY — EVERY READ HERE GOES TO THE END OR THROWS. This was one
   // un-ranged booking read (PostgREST caps it at 1000 rows, `error: null`),
@@ -237,11 +239,12 @@ export async function fetchVendorLedgerEarnings(
   // YTD total was silently short. Now: bookings paged to the server's exact
   // count, payments asked 100 bookings at a time and each chunk paged to ITS
   // count. Anything short throws, like a refusal: never a smaller total.
-  const bookingRead = await readAllPages(
+  const bookingRead = await readAllPagesOfEvents(events, (part) => readAllPages(
     async (from, to) => {
-      const { data, error, count } = await adminClient
+      const asked = adminClient
         .from('event_vendors')
-        .select(`vendor_id, event_id, category, ${DEPOSIT_DISPUTE_COLUMNS}`, { count: 'exact' })
+        .select(`vendor_id, event_id, category, ${DEPOSIT_DISPUTE_COLUMNS}`, { count: 'exact' });
+      const { data, error, count } = await (part ? asked.in('event_id', part) : asked)
         .eq('marketplace_vendor_id', vendorProfileId)
         .eq('voided_by_fraud', false)
         .order('vendor_id', { ascending: true })
@@ -249,7 +252,7 @@ export async function fetchVendorLedgerEarnings(
       return { rows: data ?? null, error: error ? error.message : null, total: count };
     },
     { pageSize: 1000 },
-  );
+  ));
   if (!bookingRead.complete) {
     throw new Error(
       `fetchVendorLedgerEarnings bookings: ${bookingRead.error ?? 'read did not reach the server count'}`,

@@ -227,6 +227,18 @@ export async function clientMoneyAnswer(supabase: SupabaseClient, userId: string
   return dutyMay(standing?.duty ?? null, 'client_money') ? 'yes' : 'no';
 }
 
+/**
+ * How far this person reads the shop's money when it is added up: `'shop'` = every client (the owner, a Shop Manager),
+ * `'given'` = only the clients given to them (Account and Branch Manager), `'no'` = none, `'unread'` = the role could not
+ * be read. Ask it BEFORE a read made with the server's rights: those see the whole shop, whoever is asking.
+ */
+export async function clientMoneyReach(supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<'shop' | 'given' | 'no' | 'unread'> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  if (standing === 'unread') return 'unread';
+  if (!standing || !dutyMay(standing.duty, 'client_money')) return 'no';
+  return canManageVendor(standing.role) && dutyMay(standing.duty, 'all_clients') ? 'shop' : 'given';
+}
+
 /** What an action says back when the role could not be read: nothing was done, and it may be tried again. */
 export const ROLE_NOT_READ_TRY_AGAIN = 'We couldn’t check your role just now, so nothing was sent. Please try again.';
 

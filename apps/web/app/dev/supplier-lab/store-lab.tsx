@@ -40,7 +40,7 @@ import type { CardKey } from '@/app/vendor-dashboard/performance/_components/ana
 import type { ShelfTile } from '@/lib/shop-badge-shelf';
 import type { MakerSubscription } from '@/lib/maker-subscription';
 
-export const STORE_LAB_STATES = ['store', 'store-tools', 'store-cake', 'store-cake-buy', 'store-cake-plus', 'store-cake-owned', 'store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended', 'store-cake-card', 'store-cake-renews', 'store-cake-renewal-off', 'store-cake-price-notice', 'store-cake-declined', 'store-cake-paused', 'store-graphs', 'store-graph', 'store-badges', 'badges-page', 'badges-page-stage', 'badges-page-tier', 'badges-page-seal', 'store-plans', 'store-av', 'store-plan', 'store-plan-new', 'store-av-item'] as const;
+export const STORE_LAB_STATES = ['store', 'store-tools', 'store-cake', 'store-cake-buy', 'store-cake-plus', 'store-cake-owned', 'store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended', 'store-cake-card', 'store-cake-renews', 'store-cake-renewal-off', 'store-cake-price-notice', 'store-cake-declined', 'store-cake-paused', 'store-cake-card-left', 'store-cake-card-left-grace', 'store-graphs', 'store-graph', 'store-badges', 'badges-page', 'badges-page-stage', 'badges-page-tier', 'badges-page-seal', 'store-plans', 'store-av', 'store-plan', 'store-plan-new', 'store-av-item'] as const;
 
 /** 🧩 The lab's installed template: "Reserve with 20%", saved as the shop's plan, on two cards. */
 const LAB_PLAN_ID = '0f000000-0000-4000-8000-000000000020';
@@ -57,17 +57,21 @@ function labManilaMidnight(days: number): string {
 }
 
 const TRIAL_LAB_STATES: readonly StoreLabState[] = ['store-cake-trial', 'store-cake-trial-run', 'store-cake-trial-ended', 'store-cake-card'];
-const CARD_LAB_STATES: readonly StoreLabState[] = ['store-cake-renews', 'store-cake-renewal-off', 'store-cake-price-notice'];
-const DECLINED_LAB_STATES: readonly StoreLabState[] = ['store-cake-declined', 'store-cake-paused'];
+const CARD_LAB_STATES: readonly StoreLabState[] = ['store-cake-renews', 'store-cake-renewal-off', 'store-cake-price-notice', 'store-cake-card-left'];
+const DECLINED_LAB_STATES: readonly StoreLabState[] = ['store-cake-declined', 'store-cake-paused', 'store-cake-card-left-grace'];
 
 /** 🧪 SAMPLE card path for the lab: the sandbox host and a placeholder key — a press here reaches nothing real. */
 const LAB_RAIL = { open: true as const, endpoint: 'https://pg-sandbox.paymaya.com/checkout/v1/checkouts', publicKey: 'pk-lab-sample' };
+
+/** 🧪 The card of a sample teammate who left. */
+const LAB_LEFT = { standing: 'gone' as const, name: 'Sample Teammate' };
 
 /** A lab "kept by card" row: sample card, the agreed price, renewal on or off, a price rise to come or none. */
 function labSub(state: StoreLabState): MakerSubscription {
   if (DECLINED_LAB_STATES.includes(state)) {
     const paused = state === 'store-cake-paused';
     const from = labManilaMidnight(paused ? -3 : 0);
+    if (state === 'store-cake-card-left-grace') return { period: 'month', autoRenew: true, agreedPrice: LAB_SAMPLE_MAKER.month, card: 'Visa ·· 4242', cardState: 'verified', holder: LAB_LEFT, graceUntil: labManilaMidnight(3), renewalOffAt: null, notice: null };
     const tries = (paused ? [0, 1, 2] : [0]).map((d, i) => ({ attemptNo: i + 1, startedBy: 'job' as const, status: 'declined', attemptedAt: new Date(Date.parse(from) + d * 86_400_000 + 5 * 60_000).toISOString() }));
     return { period: 'month', autoRenew: true, agreedPrice: LAB_SAMPLE_MAKER.month, card: 'Visa ·· 4242', cardState: 'verified', graceUntil: paused ? labManilaMidnight(0) : labManilaMidnight(3), renewalOffAt: null, notice: null, tries, renewingFrom: from };
   }
@@ -77,6 +81,7 @@ function labSub(state: StoreLabState): MakerSubscription {
     agreedPrice: LAB_SAMPLE_MAKER.month,
     card: 'Visa ·· 4242',
     cardState: 'verified',
+    holder: state === 'store-cake-card-left' ? LAB_LEFT : { standing: 'ok', name: 'Sample Owner' },
     graceUntil: null,
     renewalOffAt: state === 'store-cake-renewal-off' ? labManilaMidnight(-1) : null,
     notice: state === 'store-cake-price-notice' ? { sku: 'vendor_tool_cake_tool', oldPrice: LAB_SAMPLE_MAKER.month, newPrice: LAB_SAMPLE_MAKER.month + 100, effectiveAt: labManilaMidnight(40) } : null,

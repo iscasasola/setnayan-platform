@@ -35,6 +35,8 @@ export type PaydayRead = {
   error: string | null;
   /** True only when every row the server counted was read. */
   complete: boolean;
+  /** Not read because the reader is not the shop's own login: another try answers the same. */
+  notForThisLogin?: true;
 };
 
 /**
@@ -43,11 +45,15 @@ export type PaydayRead = {
  * @param opts.eventId  narrow to one event's rows (one customer's page).
  * @param opts.ledgerAdmin  a service client: the payments themselves, on the bookings the RPC just proved are this shop's
  *                 (`paydayRowsSettled`). Every screen passes it; without it a plan row is only what the RPC said.
+ * @param opts.ownLogin  is the reader the login the shop was opened with (`vendor_profiles.user_id`)? The RPC answers that login
+ *                 alone, with no error for anybody else, so a teammate's read is said as not read (`notForThisLogin`).
  */
 export async function readVendorPaydayInstallments(
   client: SupabaseClient,
-  opts?: { eventId?: string; ledgerAdmin?: SupabaseClient },
+  opts?: { eventId?: string; ledgerAdmin?: SupabaseClient; ownLogin?: boolean },
 ): Promise<PaydayRead> {
+  // Nothing was read for them, and it says so: an empty list would add up to a shop nobody has paid.
+  if (opts?.ownLogin === false) return { rows: [], error: 'the payments are answered to the shop’s own login only', complete: false, notForThisLogin: true };
   const read = await readAllPages(
     async (from, to) => {
       let q = client.rpc('vendor_payday_installments', undefined, { count: 'exact' });

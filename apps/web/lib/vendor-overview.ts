@@ -516,7 +516,7 @@ export async function fetchVendorOverviewData(
   supabase: SupabaseClient,
   vendorProfileId: string,
   services: string[],
-  /** The shop's own login is looking (not a helper): it can confirm a later payment. */
+  /** May the reader confirm a later payment (`confirm_vendor_payment`)? The owner, a Shop Manager and whoever has the client. */
   ownLogin = true,
 ): Promise<VendorOverviewData> {
 

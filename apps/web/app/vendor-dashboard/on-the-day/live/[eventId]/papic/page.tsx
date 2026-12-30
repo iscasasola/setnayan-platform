@@ -7,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchPlatformSettings } from '@/lib/platform-settings';
 import { openRailOptions } from '@/lib/payment-channels';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
-import { resolveVendorRoleForProfile, canManageVendor, dayReach } from '@/lib/vendor-role';
+import { resolveVendorRoleForProfile, canManageVendor, dayReach, shopDaysAreClosed } from '@/lib/vendor-role';
 import { fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 import { isVendorPapicCaptureEnabled } from '@/lib/vendor-dayof-flags';
 import { SponsoredShotsStrip } from '../_components/sponsored-shots-strip';
@@ -64,6 +64,7 @@ export default async function VendorPapicCapturePage({
     return <PapicReadFailed eventId={eventId} />;
   }
   if (!profile) redirect(back);
+  if (await shopDaysAreClosed(supabase, user.id, profile.vendor_profile_id)) redirect(back);
 
   const room = await fetchVendorRoomEventsDetailed(supabase, profile.vendor_profile_id).catch(() => null);
   const booking = room?.events.find((b) => b.eventId === eventId) ?? null;

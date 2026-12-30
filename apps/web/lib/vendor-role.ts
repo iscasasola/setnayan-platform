@@ -243,6 +243,15 @@ export async function clientsAreClosed(supabase: SupabaseClient, userId: string,
 }
 
 /**
+ * Are the shop's event days closed to this person's role too — Marketing (neither `event_day` nor `clients`)? Event Crew
+ * and a Helper keep the Hub. Only when the role was read, like {@link clientsAreClosed}.
+ */
+export async function shopDaysAreClosed(supabase: SupabaseClient, userId: string, vendorProfileId: string): Promise<boolean> {
+  const standing = await standingOnce(supabase, userId, vendorProfileId);
+  return standing !== null && standing !== 'unread' && !dutyMay(standing.duty, 'clients') && !dutyMay(standing.duty, 'event_day');
+}
+
+/**
  * Is this chat open to this person ONLY through a shop seat without `client_money`? For a door that a host, a
  * coordinator and a shop's seat all use (a chat's file, a receipt's link): whoever is on the event itself keeps what
  * that seat gives. A read that failed says yes, so the door stays shut.

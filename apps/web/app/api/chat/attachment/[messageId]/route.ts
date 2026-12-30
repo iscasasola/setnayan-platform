@@ -65,9 +65,7 @@ export async function GET(
   // is answered exactly as if the message did not exist.
   const { data, error } = await supabase
     .from('chat_messages')
-    .select(
-      'thread_id, event_id, vendor_profile_id, sender_role, body, proposal_id, change_order_id, amendment_id, vendor_offer_id, offered_service_id, attachment_r2_key, attachment_url',
-    )
+    .select('thread_id, event_id, vendor_profile_id, sender_role, body, proposal_id, change_order_id, amendment_id, vendor_offer_id, offered_service_id, attachment_r2_key, attachment_url')
     .eq('message_id', messageId)
     .maybeSingle();
 

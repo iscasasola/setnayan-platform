@@ -49,7 +49,7 @@ export function SupplierCountTile({ count, names = null }: { count: SupplierHead
           <dt className="text-ink/70">Not counted</dt>
           <dd className="text-right font-medium">
             {count.notCounted} {count.notCounted === 1 ? 'guest' : 'guests'}
-            <small className="block text-xs font-normal text-ink/70">The couple picked them · names stay private</small>
+            <small className="block text-xs font-normal text-ink/70">The hosts picked them · names stay private</small>
           </dd>
         </div>
         <div className="flex items-start justify-between gap-3 border-t border-ink/10 py-2">

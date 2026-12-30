@@ -107,8 +107,8 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
   const cardPath = `/vendor-dashboard/clients/${ctx.eventId}?tab=payments`;
   // Answering a payment they logged asks for nothing, so it stays also where payments are not tracked.
   const logged = money.pending.length > 0 ? (
-    <section id="payment-logged" aria-label="Payments the couple logged" data-client-payment-logged={money.pending.length}>
-      <p className={H}>Payments the couple logged</p>
+    <section id="payment-logged" aria-label="Payments the hosts logged" data-client-payment-logged={money.pending.length}>
+      <p className={H}>Payments the hosts logged</p>
       <ul role="list">
         {money.pending.map((p) => (
           <li key={p.paymentId} className="border-t border-ink/10 py-3 first:border-t-0" data-client-payment-pending={p.paymentId}>

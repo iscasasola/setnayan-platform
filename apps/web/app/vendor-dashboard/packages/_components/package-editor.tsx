@@ -611,7 +611,7 @@ export function PackageEditor({
           {/* ---- What the couple gets — gathered from the cards, then the extra lines ---- */}
           <div className={topic} data-bundle-gets="">
             <div className={lab}>
-              <span>What the couple gets</span>
+              <span>What the client gets</span>
               <InfoTip label="" ariaLabel="About inclusions" align="end">
                 <span className="block font-semibold">What’s included</span>
                 <span className="mt-1 block">Everything the picked cards include gathers here, merged, each line labelled with its card. Add a line for anything beyond the cards.</span>
@@ -878,7 +878,7 @@ export function PackageEditor({
                   </label>
                   <InfoTip label="" ariaLabel="About money freed" align="end">
                     <span className="block font-semibold">Money freed</span>
-                    <span className="mt-1 block">Off: the couple simply pays less. On: they spend it on something else of yours — so you keep the full price.</span>
+                    <span className="mt-1 block">Off: the client simply pays less. On: they spend it on something else of yours — so you keep the full price.</span>
                   </InfoTip>
                 </div>
               </div>

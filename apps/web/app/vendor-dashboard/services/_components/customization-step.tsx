@@ -95,10 +95,10 @@ const GROUP_SEED_STATE: Record<LineGroup, LineState> = {
 };
 
 const GROUP_BLURB: Record<LineGroup, string> = {
-  included: 'Part of the price. Nothing to decide — the couple just gets it.',
-  choices: 'The couple picks. The standard pick is in the price; the rest add to it.',
-  quantities: 'The couple adds more of this — you set the price each and how far they can go.',
-  addons: 'Not in the price. The couple adds it if they want it.',
+  included: 'Part of the price. Nothing to decide — the client just gets it.',
+  choices: 'The client picks. The standard pick is in the price; the rest add to it.',
+  quantities: 'The client adds more of this — you set the price each and how far they can go.',
+  addons: 'Not in the price. The client adds it if they want it.',
 };
 
 const field =

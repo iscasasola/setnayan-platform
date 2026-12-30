@@ -1599,10 +1599,10 @@ export function ProposalMaker({
           <p>
             <span className="font-semibold text-ink">Updating “{revision.of.title}”</span>
             {revision.of.totalCentavos > 0 ? ` · ${formatCentavos(revision.of.totalCentavos)}` : ''}
-            {revision.of.status === 'accepted' ? ' · accepted by the couple' : ''}
+            {revision.of.status === 'accepted' ? ' · accepted by the hosts' : ''}
           </p>
           <p className="mt-0.5 text-xs text-ink/60">
-            Sending replaces that quote. It stays in the conversation as history, and the couple
+            Sending replaces that quote. It stays in the conversation as history, and the hosts
             must review and accept the new one
             {revision.of.status === 'accepted' ? ' — their earlier acceptance no longer stands' : ''}.
           </p>
@@ -2629,7 +2629,7 @@ export function ProposalMaker({
       <QuoteSection
         id="plan"
         title="Payment schedule"
-        info={`The first payment is what the couple pays to lock the date. The final balance always settles the plan to ₱0${credit > 0 ? '; the crew-meal credit comes off it first' : ''}. Pick a plan, or edit the rows to make it Custom.`}
+        info={`The first payment is what the hosts pay to lock the date. The final balance always settles the plan to ₱0${credit > 0 ? '; the crew-meal credit comes off it first' : ''}. Pick a plan, or edit the rows to make it Custom.`}
       >
       {/* Payment schedule — self-balancing, pays to ₱0 (§ 8) */}
       <div className="space-y-2 border-b border-ink/10 p-4">
@@ -2874,7 +2874,7 @@ export function ProposalMaker({
         {paymentMethods.length === 0 ? (
           <p className="text-xs text-ink/55">
             No published payment methods yet. Add BDO / GCash / Maya details in your dashboard settings —
-            the couple will pay you directly, off-platform.
+            the hosts will pay you directly, off-platform.
           </p>
         ) : (
           <>
@@ -2928,7 +2928,7 @@ export function ProposalMaker({
             />
           </div>
         <label className="block space-y-1">
-          <span className={lbl}>Note to the couple (optional)</span>
+          <span className={lbl}>Note to the hosts (optional)</span>
           <textarea
             rows={2}
             maxLength={2000}
@@ -3054,7 +3054,7 @@ export function ProposalMaker({
           broken except what we said about it.
         */}
         <p className="text-xs text-ink/55">
-          The quote appears in this chat. The couple reviews and accepts it —
+          The quote appears in this chat. The hosts review and accept it —
           accepting shortlists you at this price so they can compare
           combinations of suppliers. It books nothing and pays nothing; their
           plan fills only when they Lock.

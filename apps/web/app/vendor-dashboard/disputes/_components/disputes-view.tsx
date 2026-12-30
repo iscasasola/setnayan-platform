@@ -46,7 +46,7 @@ const CATEGORY_LABEL: Record<DisputeRow['category'], string> = {
 const STATUS_LABEL: Record<DisputeRow['status'], string> = {
   open: 'Under review',
   resolved_for_vendor: 'Resolved · in your favor',
-  resolved_for_couple: 'Resolved · for the couple',
+  resolved_for_couple: 'Resolved · for the hosts',
   withdrawn: 'Withdrawn',
 };
 
@@ -84,7 +84,7 @@ export function DisputesView({
             <InfoTip label="An open dispute does not count against you." align="start">
               Stand up for yourself. If a couple raises a concern about a booking, a neutral Setnayan team reviews the
               record first — and you get to add your side before anything is decided. An open dispute is under review
-              only — it does not count against your rating or listing unless the team resolves it in the couple&rsquo;s
+              only — it does not count against your rating or listing unless the team resolves it in the hosts&rsquo;
               favor. Add your side below while it&rsquo;s still open.
             </InfoTip>
           </>

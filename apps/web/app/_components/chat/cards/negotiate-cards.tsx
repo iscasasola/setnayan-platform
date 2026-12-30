@@ -698,7 +698,7 @@ function PlanRows({ rows, paid, owedBack = 0 }: { rows: readonly StoredPlanRow[]
       ))}
       {owedBack > 0 ? (
         <p className="text-[13px] font-semibold text-warn-900" data-owed-back="">
-          {pesos(owedBack)} owed back to the couple
+          {pesos(owedBack)} owed back to the hosts
         </p>
       ) : null}
     </div>

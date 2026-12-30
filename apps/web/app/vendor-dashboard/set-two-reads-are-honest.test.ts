@@ -99,7 +99,7 @@ test('every read on a set-two page binds the error it may be refused with', () =
  */
 const PARTS: ReadonlyArray<[page: string, failed: string, words: RegExp, body: string]> = [
   ['clients/[eventId]/cocktail/page.tsx', 'CocktailReadFailed', /We couldn&rsquo;t load the cocktail area right now\./, 'clients/[eventId]/cocktail/cocktail-body.tsx'],
-  ['clients/[eventId]/seat-plan/page.tsx', 'SeatPlanReadFailed', /We couldn&rsquo;t load the couple&rsquo;s floor plan right now\./, 'clients/[eventId]/seat-plan/seat-plan-body.tsx'],
+  ['clients/[eventId]/seat-plan/page.tsx', 'SeatPlanReadFailed', /We couldn&rsquo;t load the hosts&rsquo; floor plan right now\./, 'clients/[eventId]/seat-plan/seat-plan-body.tsx'],
   ['clients/[eventId]/production-sheet/page.tsx', 'ProductionSheetReadFailed', /We couldn&rsquo;t load the live counts right now\. Every number on this sheet comes from them, so none is shown\./, 'clients/[eventId]/production-sheet/production-sheet-body.tsx'],
 ];
 

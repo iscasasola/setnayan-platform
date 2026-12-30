@@ -357,7 +357,7 @@ export function BookingAskOutcomeLine({ outcome }: { outcome: SupplierAskOutcome
       {outcome.words ? <p className="mt-0.5 text-sm text-ink/70">Your words: &ldquo;{outcome.words}&rdquo;</p> : null}
       <p className="mt-0.5 text-sm text-ink/70">
         {outcome.state === 'declined'
-          ? 'The couple was told. If they ask again, it shows here to answer.'
+          ? 'The hosts were told. If they ask again, it shows here to answer.'
           : outcome.state === 'expired'
             ? 'The ask closed on its own. If they ask again, it shows here to answer.'
             : 'Nothing to answer. If they ask again, it shows here.'}

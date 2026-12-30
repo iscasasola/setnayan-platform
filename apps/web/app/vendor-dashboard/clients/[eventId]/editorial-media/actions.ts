@@ -92,7 +92,7 @@ export async function submitVendorEditorialMedia(
   if (!eventVendorId && !creditId) {
     return {
       ok: false,
-      error: 'Only the couple’s recommended supplier for a category can add editorial media.',
+      error: 'Only the hosts’ recommended supplier for a category can add editorial media.',
     };
   }
   if (adds !== 'open') return { ok: false, error: storyAddsRefusal(adds, gate) };

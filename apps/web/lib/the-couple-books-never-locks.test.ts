@@ -36,7 +36,7 @@ const ALLOW: readonly WordAllow[] = [
   { prefix: 'app/_components/card-badges/card-locked-medals.tsx', text: /· Locked/, why: "a MEDAL a card has not earned yet, on the supplier's own Services list (owner 18 Nov: \"we still want to see how they look like\") — only app/vendor-dashboard may import it (lib/card-locked-medals.test.ts), never shown to couples, not a booking" },
   { prefix: 'app/_components/lock/locked-feature.tsx', why: "supplier plan-feature lock, not a couple booking — owner 10 Nov 'Every lock shows Problem → Solution'" },
   { prefix: 'app/_components/proposal-maker.tsx', why: "the supplier's quote builder — supplier side" },
-  { prefix: 'app/_components/chat-amendment-card.tsx', text: /Waiting for the couple to lock/, why: 'the supplier’s view of the same card; the couple’s button reads "Book this deal"' },
+  { prefix: 'app/_components/chat-amendment-card.tsx', text: /Waiting for the hosts to lock/, why: 'the supplier’s view of the same card ("the hosts" since 30 Dec 2026); the couple’s button reads "Book this deal"' },
   { prefix: 'app/_components/negotiation-actions.ts', text: /Deal locked/, why: 'the notification title the SUPPLIER receives when the couple books' },
   { prefix: 'app/_components/chat/cards/card-calls.ts', text: /form_id, locked, vendor_forms/, why: 'a column list in a select (`event_form_sends.locked` — a form made final), never a word on screen' },
   { prefix: 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/supplier-forms-card.tsx', text: /form_id, sent_at, locked/, why: 'a column list in a select (`event_form_sends.locked`); the couple reads the word "Final" (Piece 3a)' },

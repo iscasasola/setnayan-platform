@@ -195,7 +195,7 @@ export async function saveBlockScript(
   // wrong one. Read-then-write is explicit and correct.
   let savedToLibrary = false;
   const key = labelKey(row.label);
-  const template = coupleName ? toTemplate(body, { 'the couple': coupleName }) : body;
+  const template = coupleName ? toTemplate(body, { 'the hosts': coupleName }) : body;
 
   if (key) {
     const { data: existing, error: findError } = await supabase

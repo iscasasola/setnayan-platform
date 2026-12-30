@@ -389,7 +389,7 @@ export function ShopGiftsSection({ data }: { data: ShopGiftsSectionData }) {
         ) : null}
 
         <p className="mt-2 text-[13px] text-ink/55">
-          You give them on a quote — they come out of here when the couple&rsquo;s first payment clears.
+          You give them on a quote — they come out of here when the client&rsquo;s first payment clears.
         </p>
       </div>
 

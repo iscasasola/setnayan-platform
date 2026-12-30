@@ -53,7 +53,7 @@ export function SegmentForm({ activity, submit }: { activity?: VendorActivity; s
       <TypedRow
         name="What it is"
         value={blurb}
-        empty={activity ? 'What happens, in your words.' : 'What happens, in your words — the couple reads this while choosing.'}
+        empty={activity ? 'What happens, in your words.' : 'What happens, in your words — the hosts read this while choosing.'}
         long
         boxed
         maxLength={400}

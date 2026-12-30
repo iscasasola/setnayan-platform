@@ -1006,7 +1006,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       vendorProfileId: profile.vendor_profile_id,
       eventDate: eventError ? null : knownEventDay(event?.event_date, event?.event_date_precision),
       viewer: 'vendor',
-      otherName: 'the couple',
+      otherName: 'the hosts',
     });
   })();
   // 📌 THE PINS' OWN FACTS (Build 3 round 2) — payment due · call time · access ask · booking fee · coordinator Agree
@@ -1031,7 +1031,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
       vendorProfileId: profile.vendor_profile_id,
       threadId,
       userId: user.id,
-      themName: ev?.display_name ?? 'the couple',
+      themName: ev?.display_name ?? 'the hosts',
       supplierName: profile.business_name,
       bookedMoney: money,
       eventDay: knownEventDay(ev?.event_date, ev?.event_date_precision),
@@ -2130,7 +2130,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
                     the chat keeping the whole column (the card was a docked column from 1024 until 2026-10-29). The
                     private inquiry-source and returning chips are on that card now, not a second row under the name. */}
                 <ChatInfoRailTrigger {...railProps} />
-                <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the couple'} />
+                <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the hosts'} />
                 <ChatThreadMenu
                   threadId={threadId}
                   returnTo={supplierThreadPageHref(threadId)}
@@ -2681,7 +2681,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
             // 📞 Inside the picked client the routed head is not drawn — its Call · Video call stand in the picked head row
             // (title · 📞 · 🎥 · 📎 · ⚙ · ✕, v8.3), and the privacy words sit behind the strip's ⓘ instead of a notice row.
             // (Kept LAST: its JSX value closes with `/>`, and the guards that read this tag walk to the first `>`.)
-            {...(embedded ? { headCalls: <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the couple'} />, headNote: <ChatPrivacyTip viewer="vendor" /> } : {})}
+            {...(embedded ? { headCalls: <BookedCallButtons booked={shopBooked} phone={couplePhone} who={event?.display_name ?? 'the hosts'} />, headNote: <ChatPrivacyTip viewer="vendor" /> } : {})}
           />
         </ChatBox>
   );

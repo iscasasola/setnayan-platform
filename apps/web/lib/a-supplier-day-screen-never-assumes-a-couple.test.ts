@@ -13,6 +13,15 @@ import { stripComments } from './strip-comments';
 
 const ROOT = join(__dirname, '..');
 const DAY = join(ROOT, 'app/vendor-dashboard/on-the-day');
+/** Owner 30 Dec 2026, "Extend the hosts across the supplier dashboard": the whole dashboard, and the chat/quote cards a
+ *  supplier works in. Event screens say "the hosts"; the shop's catalog (services, packages, offers, forms, shop) "the client". */
+const DASHBOARD = join(ROOT, 'app/vendor-dashboard');
+const SHARED = [
+  'proposal-maker.tsx', 'chat-amendment-card.tsx', 'chat-appointment-card.tsx', 'chat/cards/negotiate-cards.tsx',
+  'not-received-form.tsx', 'quote-shop-gifts.tsx', 'card-portfolio-section.tsx', 'chat-message-stream.tsx',
+].map((p) => join(ROOT, 'app/_components', p));
+/** A template slot token, not a sentence: the emcee script fills "the couple" with the event's names. */
+const SLOT = /fillSlots\(/;
 
 function tsxUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -27,6 +36,16 @@ test('no supplier event-day screen says "the couple"', () => {
     stripComments(readFileSync(f, 'utf8'))
       .split('\n')
       .filter((l) => /\b[Tt]he couple\b/.test(l))
+      .map((l) => `${relative(ROOT, f)}: ${l.trim()}`),
+  );
+  assert.deepEqual(said, []);
+});
+
+test('no supplier dashboard screen or supplier chat card says "the couple" or "this wedding"', () => {
+  const said = [...tsxUnder(DASHBOARD), ...SHARED].flatMap((f) =>
+    stripComments(readFileSync(f, 'utf8'))
+      .split('\n')
+      .filter((l) => /\b[Tt]he couple\b|\bthis wedding\b|\bon a wedding day\b/.test(l) && !SLOT.test(l))
       .map((l) => `${relative(ROOT, f)}: ${l.trim()}`),
   );
   assert.deepEqual(said, []);

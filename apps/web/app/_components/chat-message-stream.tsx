@@ -2817,7 +2817,7 @@ export function ChatMessageStream({
                           paymentProofUrl ? (
                             <ProofImage
                               url={paymentProofUrl}
-                              alt="The payment proof the couple sent"
+                              alt="The payment proof the hosts sent"
                             />
                           ) : null}
                           {viewerRole === 'vendor' &&

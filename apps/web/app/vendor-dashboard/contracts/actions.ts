@@ -100,7 +100,7 @@ export async function uploadVendorContract(formData: FormData) {
     .maybeSingle();
   if (!threadCheck) {
     throw new Error(
-      'You can only upload contracts for events you are in conversation with. Start a thread with the couple first.',
+      'You can only upload contracts for events you are in conversation with. Start a thread with the hosts first.',
     );
   }
 

@@ -47,7 +47,7 @@ export function EventLinesBody({ lines }: { lines: EventLines }) {
         ]}
       />
 
-      <Section title="Hosted by" tip="Everyone hosting this event — the couple, every co-host, and the coordinator once one is booked. The one marked “Asked you” first messaged your shop — your main contact.">
+      <Section title="Hosted by" tip="Everyone hosting this event — every host and co-host, and the coordinator once one is booked. The one marked “Asked you” first messaged your shop — your main contact.">
         {lines.hosts === null ? (
           <Unread what="who hosts this" />
         ) : lines.hosts.length === 0 ? (

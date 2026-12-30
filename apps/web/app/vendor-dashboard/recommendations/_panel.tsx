@@ -115,7 +115,7 @@ export function RecommendationsPanel({
       {errorFlash ? <ToolFail data="recommend" title={errorFlash} /> : null}
       {savedFlash ? <SupplierToast tone="ok" text="Saved." line={false} /> : null}
       {flaggedFlash ? <SupplierToast tone="ok" text="Thanks — we’ll review your note and get back to you." line={false} /> : null}
-      {suggestedFlash ? <SupplierToast tone="ok" text="Suggested — the couple will see it in their Studio." line={false} /> : null}
+      {suggestedFlash ? <SupplierToast tone="ok" text="Suggested — the hosts will see it in their Studio." line={false} /> : null}
 
       {readFailed ? (
         <ToolFail
@@ -344,7 +344,7 @@ function SuggestToCoupleControl({
               name="note"
               rows={2}
               maxLength={280}
-              placeholder="Add a short note for the couple (optional)"
+              placeholder="Add a short note for the hosts (optional)"
               className="input-field resize-none text-sm"
             />
             <div className="flex items-center justify-end gap-3">

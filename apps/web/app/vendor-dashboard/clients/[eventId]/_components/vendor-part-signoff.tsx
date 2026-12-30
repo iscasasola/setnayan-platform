@@ -65,7 +65,7 @@ export function VendorPartSignoff({
   if (unread && rows.length === 0) {
     return (
       <p role="status" className="text-sm font-medium" style={{ color: 'rgb(var(--color-warn))' }} data-signoff-unread="">
-        Couldn&rsquo;t load the couple&rsquo;s sign-off asks. Refresh in a moment — one may be waiting on you.
+        Couldn&rsquo;t load the hosts&rsquo; sign-off asks. Refresh in a moment — one may be waiting on you.
       </p>
     );
   }
@@ -82,7 +82,7 @@ export function VendorPartSignoff({
         // late is when they press the button. A silent no-op would look exactly
         // like a successful answer.
         if (r.status === 'expired') {
-          setMessage('That request had already run out of time. The couple can ask again.');
+          setMessage('That request had already run out of time. The hosts can ask again.');
         } else if (r.status !== 'ok') {
           setMessage('Somebody already answered that one. Reload to see where it stands.');
         } else {
@@ -100,7 +100,7 @@ export function VendorPartSignoff({
   return (
     <TemplateSection
       label="Sign-off"
-      tip="The couple asked you to agree to part of this design. Agreeing freezes it until you say yes to a change."
+      tip="The hosts asked you to agree to part of this design. Agreeing freezes it until you say yes to a change."
       data="part-signoff"
     >
       {message ? (
@@ -216,7 +216,7 @@ export function VendorPartSignoff({
             <Lock className="h-4 w-4 flex-none" style={{ color: 'rgb(var(--color-ok))' }} aria-hidden />
             <span className="min-w-0 flex-1">
               <b className="block text-[15px] font-semibold text-ink">{row.partLabel}</b>
-              <span className={`block ${TEMPLATE_SUBLINE}`}>Agreed — the couple cannot change it</span>
+              <span className={`block ${TEMPLATE_SUBLINE}`}>Agreed — the hosts cannot change it</span>
             </span>
           </li>
         ))}

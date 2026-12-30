@@ -949,7 +949,7 @@ export function moneyStepLine(
       if (step.resend) {
         return couple
           ? `${otherName} says your first payment hasn't reached them. Your record is kept — send it again.`
-          : `You said the first payment hasn't reached you. Waiting for the couple to send it again.`;
+          : `You said the first payment hasn't reached you. Waiting for the hosts to send it again.`;
       }
       // ✍ Live walk M9 (9 Dec 2026): with no amount read, "Waiting for the the payment first payment". The amount sits
       // in the line only when there is one.
@@ -960,7 +960,7 @@ export function moneyStepLine(
     case 'first_payment_sent':
       return couple
         ? `${amt(step.recordedCentavos)} recorded — waiting for ${otherName} to confirm`
-        : `${amt(step.recordedCentavos)} recorded by the couple — confirm once it reaches you`;
+        : `${amt(step.recordedCentavos)} recorded by the hosts — confirm once it reaches you`;
     case 'installment_due': {
       // OVERDUE — the mirror of "not due yet", said plainly. No consequence is
       // named because the code implements none: no fee, no cancellation, no
@@ -970,7 +970,7 @@ export function moneyStepLine(
         const when = step.dueOn ? ` was due ${step.dueOn}` : ' is past its due date';
         return couple
           ? `Overdue · ${step.installmentLabel}${amt2}${when}`
-          : `Overdue · ${step.installmentLabel}${amt2}${when} — not recorded by the couple`;
+          : `Overdue · ${step.installmentLabel}${amt2}${when} — not recorded by the hosts`;
       }
       const lead = step.firstConfirmed ? 'First payment confirmed. ' : '';
       // A7-33: no schedule to read (or the ledger was refused) — never "Amount to pay: Next payment", a label with no
@@ -985,10 +985,10 @@ export function moneyStepLine(
         }
         return couple
           ? `${lead}No payment amount is set yet.${records ? ' Record each payment as you make it.' : ''}`
-          : `${lead}No payment amount is set yet for the couple.`;
+          : `${lead}No payment amount is set yet for the hosts.`;
       }
       const what = step.amountCentavos === null ? step.label : `${step.label} · ${pesoFromCentavos(step.amountCentavos)}`;
-      return couple ? `${lead}Amount to pay: ${what}` : `${lead}Next from the couple: ${what}`;
+      return couple ? `${lead}Amount to pay: ${what}` : `${lead}Next from the hosts: ${what}`;
     }
     case 'installment_not_due_yet': {
       // NOTHING IS OWED TODAY. The next date is still named, so the couple can
@@ -998,7 +998,7 @@ export function moneyStepLine(
       const when = by ? ` due ${by}` : '';
       return couple
         ? `Nothing due now · ${step.installmentLabel}${amt3}${when}`
-        : `Nothing due from the couple now · ${step.installmentLabel}${amt3}${when}`;
+        : `Nothing due from the hosts now · ${step.installmentLabel}${amt3}${when}`;
     }
     case 'paid_in_full':
       return `Paid in full — ${pesoFromCentavos(step.paidCentavos)}`;

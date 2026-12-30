@@ -264,7 +264,7 @@ export function VendorPrepForBooking({
               name="notes"
               rows={3}
               maxLength={2000}
-              placeholder="Any detail the couple should know"
+              placeholder="Any detail the hosts should know"
               disabled={isPending}
             />
           </SheetField>

@@ -110,10 +110,12 @@ function paymentDuePin(i: PinFactInputs): PinFact | null {
   const payer = i.side === 'couple' ? 'you' : 'them';
   if (step.kind === 'first_payment_due') {
     const amount = step.amountCentavos ?? step.minimumCentavos;
+    // No amount anywhere: nothing was asked, so nobody waits for anything.
+    if (amount == null) return null;
     return {
       key: 'payment_due:first',
       kind: 'payment_due',
-      title: `${step.label}${amount != null ? ` · ${pesoFromCentavos(amount)}` : ''}`,
+      title: `${step.label} · ${pesoFromCentavos(amount)}`,
       answerer: payer,
       themName: i.themName,
       sinceMs: i.nowMs,
@@ -121,6 +123,8 @@ function paymentDuePin(i: PinFactInputs): PinFact | null {
     };
   }
   if (step.kind === 'installment_due') {
+    // No amount and no day anywhere: nothing was asked, so nobody waits for anything.
+    if (step.amountCentavos === null && step.dueOn === null) return null;
     const row = i.money.schedule.find((r) => r.label === step.installmentLabel && r.dueOnISO);
     const due = row?.dueOnISO ?? null;
     const reminder = due ? paymentReminder(due, i.nowMs) : null;

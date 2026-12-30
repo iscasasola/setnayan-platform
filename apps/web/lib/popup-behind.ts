@@ -139,6 +139,9 @@ export function inertBehind<N extends Node>(
     const parent: Node = node.parentElement;
     for (const sib of Array.from(parent.children)) {
       if (sib === node || SKIP.has(sib.tagName) || sib.hasAttribute('inert')) continue;
+      // A question that is not asked yet (`ConfirmDialog` stands closed on <body>): made inert here, it could not be answered
+      // when this pop-up asks it. Closed it draws nothing and takes no press.
+      if (sib.tagName === 'DIALOG' && !sib.hasAttribute('open')) continue;
       if (keep?.(sib as N)) continue;
       const aria = hide && 'getAttribute' in sib ? (sib as unknown as Element).getAttribute('aria-hidden') : null;
       sib.setAttribute('inert', '');

@@ -97,7 +97,7 @@ export default function GoogleAccessPage() {
           one Google permission:
         </p>
         <p>
-          <code className="font-mono text-[12px]">
+          <code className="break-all font-mono text-[12px]">
             https://www.googleapis.com/auth/youtube
           </code>
         </p>
@@ -141,7 +141,7 @@ export default function GoogleAccessPage() {
           independently of us. Setnayan asks for exactly one permission:
         </p>
         <p>
-          <code className="font-mono text-[12px]">
+          <code className="break-all font-mono text-[12px]">
             https://www.googleapis.com/auth/drive.file
           </code>
         </p>

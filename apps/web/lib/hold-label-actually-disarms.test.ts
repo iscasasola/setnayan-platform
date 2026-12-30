@@ -29,10 +29,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const HERE = dirname(new URL(import.meta.url).pathname);
+const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKFLOW = join(HERE, '../../../.github/workflows/auto-merge.yml');
 const src = readFileSync(WORKFLOW, 'utf8');
 
@@ -104,4 +107,86 @@ test('the three documented holds are all still wired', () => {
   assert.match(cond, /draft\s*==\s*false/, 'draft hold lost');
   assert.match(cond, /do-not-auto-merge/, 'label hold lost from the arming condition');
   assert.match(cond, /DO NOT AUTO-MERGE/, 'title hold lost');
+});
+
+/* ── THE RACE (2026-12-29, PR #9648) ─────────────────────────────────────────
+ * `gh pr create --label` fires `opened` (whose payload may not carry the label
+ * yet) and `labeled` together. The disarm job found nothing to disarm, and the
+ * arming job armed in the same second. These tests RUN the shipped arming script
+ * against a fake `gh`, so they hold the outcome, not the wording.
+ */
+
+/** The arming step's `run: |` script, dedented. */
+function armingScript(): string {
+  const job = src.slice(src.indexOf('\n  enable-automerge:'));
+  const lines = job.slice(job.indexOf('run: |\n') + 'run: |\n'.length).split('\n');
+  const end = lines.findIndex((l) => l.trim() !== '' && !l.startsWith(' '.repeat(10)));
+  return (end === -1 ? lines : lines.slice(0, end)).map((l) => l.slice(10)).join('\n');
+}
+
+type Reply = 'clear' | 'held' | 'fail';
+
+/** Run the script; each read of the PR takes the next reply (the last one repeats). */
+function arm(replies: Reply[], { disarmFails = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'hold-label-'));
+  try {
+    writeFileSync(join(dir, 'replies'), replies.join('\n') + '\n');
+    writeFileSync(join(dir, 'log'), '');
+    writeFileSync(
+      join(dir, 'gh'),
+      `#!/bin/bash
+case "$*" in
+  api*) n=$(grep -c read "$DIR/log"); echo read >> "$DIR/log"
+        r=$(sed -n "$((n + 1))p" "$DIR/replies"); [ -n "$r" ] || r=$(tail -1 "$DIR/replies")
+        [ "$r" = fail ] && exit 1; echo "$r" ;;
+  *--disable-auto*) echo disarm >> "$DIR/log"; exit ${disarmFails ? 1 : 0} ;;
+  *--auto*) echo arm >> "$DIR/log" ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    writeFileSync(join(dir, 'sleep'), '#!/bin/bash\n', { mode: 0o755 });
+    const run = spawnSync('bash', ['-e', '-c', armingScript()], {
+      env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`, DIR: dir, PR: '1', REPO: 'o/r' },
+      encoding: 'utf8',
+    });
+    const did = readFileSync(join(dir, 'log'), 'utf8').split('\n').filter((l) => l && l !== 'read');
+    return { did, status: run.status };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('an ordinary PR is armed and stays armed', () => {
+  assert.deepEqual(arm(['clear', 'clear']), { did: ['arm'], status: 0 });
+});
+
+test('a label missing from the event payload but live on the PR stops the arming', () => {
+  assert.deepEqual(arm(['held']), { did: [], status: 0 });
+});
+
+test('a label that lands WHILE arming is caught by the second read and disarmed', () => {
+  assert.deepEqual(arm(['clear', 'held']), { did: ['arm', 'disarm'], status: 0 });
+});
+
+test('a PR whose labels cannot be read is never left armed', () => {
+  assert.deepEqual(arm(['fail']), { did: [], status: 1 });
+  assert.deepEqual(arm(['clear', 'fail']), { did: ['arm', 'disarm'], status: 0 });
+});
+
+test('one failed read is retried, not taken as an answer', () => {
+  assert.deepEqual(arm(['fail', 'clear', 'clear']), { did: ['arm'], status: 0 });
+});
+
+test('a disarm that fails is loud', () => {
+  const { did, status } = arm(['clear', 'held'], { disarmFails: true });
+  assert.deepEqual(did, ['arm', 'disarm', 'disarm', 'disarm']);
+  assert.equal(status, 1);
+});
+
+test('the live read checks all three holds', () => {
+  const script = armingScript();
+  assert.match(script, /\.draft\b/, 'draft hold lost from the live read');
+  assert.match(script, /\.labels\[\]\.name; ascii_downcase == "do-not-auto-merge"/, 'label hold lost from the live read');
+  assert.match(script, /\.title \| ascii_upcase \| contains\("DO NOT AUTO-MERGE"\)/, 'title hold lost from the live read');
 });

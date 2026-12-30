@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { payPath } from '@/lib/pay-path';
+import { keepFirstTwin, openTwinReference } from '@/lib/one-press-one-order';
 import { railForNewOrder } from '@/lib/rail-for-new-order';
 import { PAYMENTS_PAUSED_MESSAGE } from '@/lib/payment-channels';
 import { createClient } from '@/lib/supabase/server';
@@ -188,6 +189,24 @@ export async function buyVendorPapicPortfolioPack(
   // nobody can pay into. A free grant needs no rail; only a paid mint gets here.
   const channel = await railForNewOrder(supabase, formData.get('channel'));
   if (!channel) return err(PAYMENTS_PAUSED_MESSAGE);
+  // ONE PRESS, ONE BILL: a second equal press lands on the unpaid bill the first one made (lib/one-press-one-order.ts).
+  const twin = {
+    vendorProfileId,
+    userId: user.id,
+    serviceKey: forGift ? shopGiftServiceKey(bundle ? bundle.code : pack.code) : shopPapicPackServiceKey(pack.code),
+    amountPhp: pricePhp,
+    // The /pay page's title (lib/payable-by-reference.ts reads
+    // orders.description) — the pack's own name.
+    description: bundle
+      ? `Gifts for your couples — ${formatCount(quantity)} × ${bundle.title} (${formatCount(quantity * bundle.quantity)} × ${pack.title})`
+      : unlockGift
+      ? `Gifts for your couples — ${formatCount(quantity)} × ${pack.title}`
+      : forGift
+        ? `Gifts for your couples — ${quantity} × ${pack.title} (${formatCount(pack.credits * quantity)} credits)`
+        : `${pack.title} — ${formatCount(pack.credits)} credits for your shop`,
+  };
+  const unpaid = await openTwinReference(admin, twin);
+  if (unpaid) redirect(payPath(unpaid));
   const referenceCode = generateReferenceCode();
   const moneyWriter = createMoneyWriterClient();
 
@@ -197,17 +216,9 @@ export async function buyVendorPapicPortfolioPack(
       orderRowFor(
         { userId: user.id, eventId: null, vendorProfileId },
         {
-          service_key: forGift ? shopGiftServiceKey(bundle ? bundle.code : pack.code) : shopPapicPackServiceKey(pack.code),
-          // The /pay page's title (lib/payable-by-reference.ts reads
-          // orders.description) — the pack's own name.
-          description: bundle
-            ? `Gifts for your couples — ${formatCount(quantity)} × ${bundle.title} (${formatCount(quantity * bundle.quantity)} × ${pack.title})`
-            : unlockGift
-            ? `Gifts for your couples — ${formatCount(quantity)} × ${pack.title}`
-            : forGift
-              ? `Gifts for your couples — ${quantity} × ${pack.title} (${formatCount(pack.credits * quantity)} credits)`
-              : `${pack.title} — ${formatCount(pack.credits)} credits for your shop`,
-          requested_total_php: pricePhp,
+          service_key: twin.serviceKey,
+          description: twin.description,
+          requested_total_php: twin.amountPhp,
           status: 'submitted',
           reference_code: referenceCode,
         },
@@ -219,6 +230,8 @@ export async function buyVendorPapicPortfolioPack(
     return err('Could not start the order. Please try again.');
   }
   const orderId = (orderRow as { order_id: string }).order_id;
+  const kept = await keepFirstTwin(admin, moneyWriter, twin, { orderId, referenceCode });
+  if (!kept.keptMine) redirect(payPath(kept.reference));
   // Takes the just-minted order back when a later write fails. Same client that minted it — a mixed-client
   // compensation is how a rollback silently stops rolling back. A failed undo leaves an unpaid order with no
   // payment behind it; it is logged so somebody sees it, and the customer is told the order did not start.
@@ -311,22 +324,32 @@ async function mintShopGiftCart(
 
   const channel = await railForNewOrder(supabase, formData.get('channel'));
   if (!channel) return err(PAYMENTS_PAUSED_MESSAGE);
-  const referenceCode = generateReferenceCode();
-  const moneyWriter = createMoneyWriterClient();
-
   const what = summary.lines
     .map((l) => `${formatCount(l.qty)} × ${l.bundle ? l.bundle.title : l.pack.title}`)
     .join(', ');
+  // ONE PRESS, ONE BILL: a second equal press lands on the unpaid bill the first one made (lib/one-press-one-order.ts).
+  const twin = {
+    vendorProfileId,
+    userId,
+    serviceKey: shopGiftServiceKey(SHOP_GIFT_CART_CODE),
+    amountPhp: totalPhp,
+    description: `Gifts for your couples — ${countNoun(summary.tickets, 'ticket', 'tickets')} (${what})`.slice(0, 480),
+  };
+  const unpaid = await openTwinReference(admin, twin);
+  if (unpaid) redirect(payPath(unpaid));
+  const referenceCode = generateReferenceCode();
+  const moneyWriter = createMoneyWriterClient();
+
   const { data: orderRow, error: oErr } = await moneyWriter
     .from('orders')
     .insert(
       orderRowFor(
         { userId, eventId: null, vendorProfileId },
         {
-          service_key: shopGiftServiceKey(SHOP_GIFT_CART_CODE),
+          service_key: twin.serviceKey,
           // The /pay page's title (lib/payable-by-reference.ts reads orders.description).
-          description: `Gifts for your couples — ${countNoun(summary.tickets, 'ticket', 'tickets')} (${what})`.slice(0, 480),
-          requested_total_php: totalPhp,
+          description: twin.description,
+          requested_total_php: twin.amountPhp,
           status: 'submitted',
           reference_code: referenceCode,
         },
@@ -336,6 +359,8 @@ async function mintShopGiftCart(
     .maybeSingle();
   if (oErr || !orderRow) return err('Could not start the order. Please try again.');
   const orderId = (orderRow as { order_id: string }).order_id;
+  const kept = await keepFirstTwin(admin, moneyWriter, twin, { orderId, referenceCode });
+  if (!kept.keptMine) redirect(payPath(kept.reference));
   const undoOrder = async (why: string) => {
     const { error: undoErr } = await moneyWriter.from('orders').delete().eq('order_id', orderId);
     if (undoErr) console.error(`[shop-gift-cart] could not take back order ${orderId} after ${why}:`, undoErr.message);

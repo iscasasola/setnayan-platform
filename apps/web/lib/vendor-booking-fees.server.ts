@@ -12,6 +12,8 @@ import {
 } from '@/lib/vendor-booking-fees';
 import { bookingFeeNoticeCopy } from '@/lib/booking-fee-disclosure';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { myShopsFeeOrderIds } from '@/lib/shop-fee-pay.server';
+import { readInChunks } from '@/lib/read-all-pages';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { feeOrdersToEmail } from '@/lib/booking-fee-top-up';
 
@@ -42,17 +44,32 @@ export async function fetchVendorFeeOrders(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<OrderRow[] | typeof FEE_ORDERS_UNREADABLE> {
-  const { data, error } = await supabase
-    .from('orders')
-    .select(FEE_ORDER_SELECT)
-    .eq('user_id', userId)
-    .like('service_key', VENDOR_BOOKING_FEE_SERVICE_KEY_LIKE)
-    .order('created_at', { ascending: false });
-  if (error) {
-    logQueryError('vendor-booking-fees: own fee orders', error);
+  const [own, shops] = await Promise.all([
+    supabase
+      .from('orders')
+      .select(FEE_ORDER_SELECT)
+      .eq('user_id', userId)
+      .like('service_key', VENDOR_BOOKING_FEE_SERVICE_KEY_LIKE)
+      .order('created_at', { ascending: false }),
+    myShopsFeeOrderIds(supabase),
+  ]);
+  // Also the fees of a shop they run without being billed for it (an unpaused Shop Manager): the database says which.
+  // Where it does not know that question yet there are only their own; any other failure is not "no fees".
+  const notYet = shops.error?.code === 'PGRST202' || shops.error?.code === '42883';
+  if (own.error || (shops.error && !notYet)) {
+    logQueryError('vendor-booking-fees: own fee orders', own.error ?? shops.error);
     return FEE_ORDERS_UNREADABLE;
   }
-  return (data ?? []) as OrderRow[];
+  const mine = (own.data ?? []) as OrderRow[];
+  const seen = new Set(mine.map((o) => o.order_id));
+  const others = shops.ids.filter((id) => !seen.has(id));
+  if (others.length === 0) return mine;
+  const rest = await readInChunks<OrderRow>(others, (part) => supabase.from('orders').select(FEE_ORDER_SELECT).in('order_id', part));
+  if (rest.error) {
+    logQueryError('vendor-booking-fees: fees of the shops they run', rest.error);
+    return FEE_ORDERS_UNREADABLE;
+  }
+  return [...mine, ...rest.rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 }
 
 /** Count of the caller's DUE (payable) fee orders — drives the doorway gate. */

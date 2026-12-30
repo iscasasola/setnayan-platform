@@ -342,7 +342,7 @@ test('search: every read that feeds a searchable preview is the viewer’s own s
   }
   // The shared reader itself: it asks through the client it was handed, and its function runs as the caller.
   const shared = stripComments(fs.readFileSync(path.join(WEB, 'lib/chat-last-lines.ts'), 'utf8'));
-  assert.deepEqual([...shared.matchAll(/([\w$]+)\s*\.(?:rpc|from)\(/g)].map((m) => m[1]), ['supabase', 'supabase']);
+  assert.deepEqual([...shared.matchAll(/([\w$]+)\s*\.(?:rpc|from)\(/g)].map((m) => m[1]), ['supabase', 'supabase', 'supabase']);
   assert.doesNotMatch(shared, /createAdminClient/);
   // The supplier-side reader is handed `supabase` by both callers — the session client in each.
   for (const caller of ['app/vendor-dashboard/messages/page.tsx', 'app/vendor-dashboard/messages/[threadId]/page.tsx']) {

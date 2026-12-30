@@ -246,6 +246,7 @@ function pickedBodies(
           stage: 'booked',
           isBooked: true,
           feeUnlocked: true,
+          money: true,
           eventVendorId: ME,
           eventDate: '2026-12-12',
         }}

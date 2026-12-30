@@ -1,6 +1,8 @@
 import { billPaidByCredit, carryCentavos, carryOnTheBill } from '@/lib/booking-fee-carry';
 import { openAccounts } from '@/lib/payment-channels';
 import { paymentWasLogged } from '@/lib/payment-logged';
+import { asSeenByTheOtherPayer } from '@/lib/payment-so-far';
+import { payerName, paysThisFeeForTheShop } from '@/lib/shop-fee-pay.server';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser, loginRedirectPath } from '@/lib/auth';
@@ -60,13 +62,10 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     logQueryError('booking-fees/[orderId]: the fee', { message: err instanceof Error ? err.message : String(err) });
     return <BookingFeeReadFailed orderId={orderId} />;
   }
-  if (
-    !order ||
-    order.user_id !== user.id ||
-    !isVendorBookingFeeServiceKey(order.service_key)
-  ) {
-    notFound();
-  }
+  if (!order || !isVendorBookingFeeServiceKey(order.service_key)) notFound();
+  // (a) is the bill of the person billed, or of a shop they run as its Shop Manager (`my_shops_fee_order_ids`).
+  const billedToMe = order.user_id === user.id;
+  if (!billedToMe && !(await paysThisFeeForTheShop(supabase, order.order_id))) notFound();
 
   // One round trip: the payments, the platform settings and the bill's dispute (🕵️ below) ask nothing of each other —
   // only of `order`, proven above. The dispute read never throws (it hands back its error), so the batch rejects
@@ -77,7 +76,8 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   const batch = await batchOrUnread(
     () =>
       Promise.all([
-    fetchPaymentsForOrder(supabase, orderId),
+    // Both payers' rows, for a bill just proven theirs; the other one's without a reference, a picture or our note.
+    fetchPaymentsForOrder(createAdminClient(), orderId).then((rows) => asSeenByTheOtherPayer(rows, user.id)),
     fetchPlatformSettings(supabase),
     chargeId
       ? supabase
@@ -205,13 +205,14 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
     }
   }
   // Disputable: an open bill, no dispute yet, and the dispute read answered.
-  const canDispute = payable && Boolean(chargeId) && dispute === null;
+  // The dispute is the owner's own word about the bill.
+  const canDispute = billedToMe && payable && Boolean(chargeId) && dispute === null;
 
   const paymentScreenshotMap: Record<string, string> = {};
   const [mayaOpen] = await Promise.all([
     mayaOpenP,
     ...payments.map(async (p) => {
-      if (!p.screenshot_url) return;
+      if (!p.screenshot_url || p.sent_by_other) return;
       // 🔒 Scoped to this fee order's own proof folders (the generic signer is
       // public-bucket-only); the order was matched to this vendor above.
       const url = await displayUrlForPrivateStoredAsset(
@@ -221,6 +222,10 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       if (url) paymentScreenshotMap[p.payment_id] = url;
     }),
   ]);
+
+  // Who sent what the reader did not, by name.
+  const others = [...new Set(loggedPayments.filter((p) => p.sent_by_other).map((p) => p.user_id))];
+  const sentBy = Object.fromEntries(await Promise.all(others.map(async (id) => [id, (await payerName(id)) ?? 'someone in your shop'] as const)));
 
   return (
     <BookingFeeBody
@@ -242,6 +247,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       loggedPayments={loggedPayments}
       screenshots={paymentScreenshotMap}
       search={search}
+      sentBy={sentBy}
       mayaOpen={mayaOpen === true}
     />
   );

@@ -141,6 +141,9 @@ test('every surface that reads the receipt shows it only through the scoped read
        this guard is what refused that, and the pin below keeps it scoped. */
     'lib/booked-money-step.server.ts',
     'lib/vendor-overview.ts',
+    /* ✚ 2026-12-30 · the payments a supplier is asked to confirm: the first payment's receipt sits on the booking, so
+       this list reads it there (bookings already filtered to this event and this shop) and hands on a LINK. */
+    'lib/vendor-service-payment-schedules.server.ts',
   ]);
   // No surface puts the stored value straight into a link.
   for (const rel of readers) {
@@ -158,6 +161,10 @@ test('the scoped reader is scoped by the ROW’s event, on every surface', () =>
     [
       'lib/booked-money-step.server.ts',
       /depositProofDisplayUrl\(booking\.deposit_proof_url, args\.eventId\)/,
+    ],
+    [
+      'lib/vendor-service-payment-schedules.server.ts',
+      /depositProofDisplayUrl\(bookingById\.get\(p\.vendor_id\)\?\.deposit_proof_url, eventId\)/,
     ],
   ];
   for (const [rel, re] of pins) assert.match(src(rel), re, `${rel} no longer scopes the receipt to its own event`);

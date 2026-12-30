@@ -196,7 +196,7 @@ export function PaymentPage({ ctx, shipped, reservationAcknowledgedAt, money, as
                     dueText: view.next.dueText,
                     late: view.next.late,
                     // ⏰ Said the same way as Details and the chat (owner screenshot 17 Nov: "Next ₱5,350 · Nov 13" on the 17th).
-                    overdue: isPastDue(view.next.dueDate, money.todayIso ?? null),
+                    overdue: !view.next.estimated && isPastDue(view.next.dueDate, money.todayIso ?? null),
                     action: view.next.check ? (
                       <BudgetNextLink href="#payment-logged" mark="check">
                         Check ›

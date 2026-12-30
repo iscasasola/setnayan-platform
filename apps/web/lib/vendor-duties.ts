@@ -112,6 +112,8 @@ export type VendorCapability =
   | 'shop_page'
   /** Clients, bookings, chat and payments — scoped further by RLS to the person's cards. */
   | 'clients'
+  /** What a client pays: quotes, payment plans, payments, receipts, contracts, changes, refunds. */
+  | 'client_money'
   /** Every client of the shop, not only their own. */
   | 'all_clients'
   /** Event day — the console and the Hub — for events the person may act on (RLS + `mayActForShopHere` decide which). */
@@ -129,6 +131,7 @@ const SHOP_MANAGER: ReadonlySet<VendorCapability> = new Set<VendorCapability>([
   'branches',
   'shop_page',
   'clients',
+  'client_money',
   'all_clients',
   'event_day',
   'insights',
@@ -137,8 +140,8 @@ const SHOP_MANAGER: ReadonlySet<VendorCapability> = new Set<VendorCapability>([
 
 export const VENDOR_DUTY_MAY: Record<VendorDuty, ReadonlySet<VendorCapability>> = {
   shop_manager: SHOP_MANAGER,
-  branch_manager: new Set<VendorCapability>(['team', 'branches', 'clients', 'event_day', 'schedule']),
-  account_manager: new Set<VendorCapability>(['clients', 'event_day', 'schedule']),
+  branch_manager: new Set<VendorCapability>(['team', 'branches', 'clients', 'client_money', 'event_day', 'schedule']),
+  account_manager: new Set<VendorCapability>(['clients', 'client_money', 'event_day', 'schedule']),
   marketing: new Set<VendorCapability>(['shop_page', 'schedule']),
   event_crew: new Set<VendorCapability>(['event_day', 'schedule']),
   helper: new Set<VendorCapability>(['clients', 'schedule']),
@@ -176,6 +179,7 @@ export const VENDOR_CAPABILITY_WORDS: Record<VendorCapability, string> = {
   branches: 'branches',
   shop_page: 'the shop page, cards and photos',
   clients: 'clients and bookings',
+  client_money: 'a client’s quotes and payments',
   all_clients: 'every client of the shop',
   event_day: 'event day',
   insights: 'the shop’s numbers',

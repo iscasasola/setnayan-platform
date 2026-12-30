@@ -40,9 +40,12 @@ import {
   vendorCategoryForCostCategory,
   type CostDraft,
 } from '@/lib/event-costs';
+import { formatPhp } from '@/lib/php';
 import { buildClaimUrl, ensureAutoShareInvite } from '@/lib/vendor-invites';
 import { renderUrlQrSvg } from '@/lib/qr';
 import { limitedHelperRefusal } from '@/lib/host-gate';
+import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
+import { repeatWords, savedAlreadyAs, type Repeat } from '@/lib/sent-once-words';
 
 export type RecordCostResult =
   | {
@@ -80,13 +83,19 @@ function revalidate(eventId: string) {
  */
 async function recordWithSupplier(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  args: { eventId: string; userId: string; draft: CostDraft; supplierName: string },
+  args: { eventId: string; userId: string; draft: CostDraft; supplierName: string; sent: FormData },
 ): Promise<RecordCostResult> {
   const { eventId, userId, draft, supplierName } = args;
+  // 🧾 Each row has its own key from this sheet, so a repeat finds the rows there and writes only what is missing.
+  const keyOf = (kind: 'expense_supplier' | 'expense_line' | 'expense_payment') => sentRowId({ kind, userId, place: eventId, form: args.sent });
+  const supplierId = keyOf('expense_supplier');
+  const lineId = keyOf('expense_line');
+  const paidId = keyOf('expense_payment');
 
   const { data: vendorRow, error: vendorErr } = await supabase
     .from('event_vendors')
     .insert({
+      ...(supplierId ? { vendor_id: supplierId } : {}),
       event_id: eventId,
       vendor_name: supplierName,
       category: vendorCategoryForCostCategory(draft.planGroupId),
@@ -110,25 +119,36 @@ async function recordWithSupplier(
     .select('vendor_id')
     .single();
 
-  if (vendorErr || !vendorRow) {
+  const again = Boolean(supplierId) && isTheSameRow(vendorErr, 'event_vendors');
+  if (again) {
+    const { data: first } = await supabase.from('event_vendors').select('event_id, vendor_name').eq('vendor_id', supplierId!).maybeSingle();
+    if (!first || first.event_id !== eventId) return repeatAnswer(eventId, { state: 'unread' });
+    if (first.vendor_name !== supplierName) return { ok: false, error: savedAlreadyAs(first.vendor_name) };
+  } else if (vendorErr || !vendorRow) {
     return {
       ok: false,
       error: vendorErr?.message ?? 'Could not save that supplier. Please try again.',
     };
   }
-  const eventVendorId = vendorRow.vendor_id as string;
+  const eventVendorId = again ? supplierId! : (vendorRow!.vendor_id as string);
 
   const { error: lineErr } = await supabase.from('event_vendor_line_items').insert({
+    ...(lineId ? { line_item_id: lineId } : {}),
     event_id: eventId,
     vendor_id: eventVendorId,
     label: draft.label,
     amount_php: draft.amountPhp,
     due_date: draft.dueDate,
   });
-  if (lineErr) {
+  if (lineId && isTheSameRow(lineErr, 'event_vendor_line_items')) {
+    const { data: first } = await supabase.from('event_vendor_line_items').select('vendor_id, label, amount_php, due_date').eq('line_item_id', lineId).maybeSingle();
+    const repeat = repeatOf(first, (r) => r.vendor_id === eventVendorId, { label: draft.label, amount_php: draft.amountPhp }, { due_date: draft.dueDate }, (r) => ({ amountPhp: Number(r.amount_php), how: r.label }));
+    if (repeat.state !== 'same') return repeatAnswer(eventId, repeat);
+  } else if (lineErr) {
     // The vendor row is already in; leaving it with no cost on it would show
     // the couple a supplier they never chose to add on its own. Roll it back.
-    await supabase.from('event_vendors').delete().eq('vendor_id', eventVendorId);
+    // Only a supplier THIS press made: a repeat leaves the one that was there.
+    if (!again) await supabase.from('event_vendors').delete().eq('vendor_id', eventVendorId);
     return { ok: false, error: lineErr.message };
   }
 
@@ -137,13 +157,18 @@ async function recordWithSupplier(
     // whenever it exists and treats the legacy field as a non-additive
     // fallback, so writing the log is the one that cannot double-count.
     const { error: payErr } = await supabase.from('event_vendor_payments').insert({
+      ...(paidId ? { payment_id: paidId } : {}),
       event_id: eventId,
       vendor_id: eventVendorId,
       amount_php: draft.paidPhp,
       paid_at: manilaTodayISO(), // Manila's day, not the server's
       method: 'Recorded on the budget page',
     });
-    if (payErr) {
+    if (paidId && isTheSameRow(payErr, 'event_vendor_payments')) {
+      const { data: first } = await supabase.from('event_vendor_payments').select('vendor_id, amount_php').eq('payment_id', paidId).maybeSingle();
+      const repeat = repeatOf(first, (r) => r.vendor_id === eventVendorId, { amount_php: draft.paidPhp }, {}, (r) => ({ amountPhp: Number(r.amount_php), how: 'paid' }));
+      if (repeat.state !== 'same') return repeatAnswer(eventId, repeat);
+    } else if (payErr) {
       // Do NOT roll back here. The cost is recorded and correct; only the
       // "already paid" half failed. Saying so leaves the couple one field to
       // fix, where a rollback would throw away work they just did.
@@ -260,6 +285,13 @@ async function updateRecordedCost(
   return { ok: true, supplier: null, inviteUnavailable: false };
 }
 
+/** What a repeated expense sheet answers. */
+function repeatAnswer(eventId: string, r: Repeat): RecordCostResult {
+  revalidate(eventId);
+  const words = repeatWords(r);
+  return words ? { ok: false, error: words } : { ok: true, supplier: null, inviteUnavailable: false };
+}
+
 export async function recordEventCost(formData: FormData): Promise<RecordCostResult> {
   const helperRefusal = await limitedHelperRefusal(formData.get('event_id'), 'budget');
   if (helperRefusal) return { ok: false, error: helperRefusal };
@@ -296,6 +328,7 @@ export async function recordEventCost(formData: FormData): Promise<RecordCostRes
     return recordWithSupplier(supabase, {
       eventId,
       userId: user.id,
+      sent: formData,
       draft,
       supplierName: draft.supplierName,
     });
@@ -305,16 +338,28 @@ export async function recordEventCost(formData: FormData): Promise<RecordCostRes
   // couple-write policy admits only `current_couple_event_ids()`, so a forged
   // event_id is refused by the database rather than by a check here that could
   // drift from it.
+  const main = { label: draft.label, amount_php: draft.amountPhp, paid_php: draft.paidPhp };
+  const rest = { plan_group_id: draft.planGroupId, due_date: draft.dueDate, note: draft.note };
+  const newCostId = sentRowId({ kind: 'expense', userId: user.id, place: eventId, form: formData });
   const { error } = await supabase.from('event_costs').insert({
+    ...(newCostId ? { cost_id: newCostId } : {}),
     event_id: eventId,
-    plan_group_id: draft.planGroupId,
-    label: draft.label,
-    amount_php: draft.amountPhp,
-    paid_php: draft.paidPhp,
-    due_date: draft.dueDate,
-    note: draft.note,
+    ...main,
+    ...rest,
     created_by_user_id: user.id,
   });
+  // 🧾 The same sheet a second time (`lib/sent-once.ts`): nothing was written.
+  if (newCostId && isTheSameRow(error, 'event_costs')) {
+    const { data: first } = await supabase
+      .from('event_costs')
+      .select('event_id, label, amount_php, paid_php, plan_group_id, due_date, note')
+      .eq('cost_id', newCostId)
+      .maybeSingle();
+    return repeatAnswer(
+      eventId,
+      repeatOf(first, (r) => r.event_id === eventId, main, rest, (r) => ({ amountPhp: Number(r.amount_php), how: `${r.label} · ${formatPhp(Number(r.paid_php))} paid` })),
+    );
+  }
   if (error) return { ok: false, error: error.message };
 
   revalidate(eventId);

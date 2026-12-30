@@ -243,8 +243,8 @@ test("a tagged block's time: one row per tagged shop; a clock change is said, a 
       [w.shop, blockId, '2026-12-12T07:30:00Z', '2026-12-13T07:30:00Z'],
     ],
   );
-  // 06:00Z = 2:00 PM Manila.
-  assert.deepEqual(await lines(w.threadId), ['Schedule change · Prep · 2:00 PM → 3:30 PM']);
+  // The stored clock is the venue's own: 06:00 reads 6:00 AM.
+  assert.deepEqual(await lines(w.threadId), ['Schedule change · Prep · 6:00 AM → 7:30 AM']);
 
   // An untagged block is nobody's call time: nothing.
   const u = await db.query<{ block_id: string }>(
@@ -254,6 +254,52 @@ test("a tagged block's time: one row per tagged shop; a clock change is said, a 
   );
   await db.query(`UPDATE public.event_schedule_blocks SET start_at = start_at + INTERVAL '1 hour' WHERE block_id = $1`, [u.rows[0]!.block_id]);
   assert.equal((await changes(w.eventId)).filter((c) => c.subject_id === u.rows[0]!.block_id).length, 0);
+});
+
+test("a moved chapter's chat line says the clock on the venue's wall, and the day only when the day changes", async () => {
+  const w = await newWorld();
+  const booking = await newBooking(w);
+  const chapter = async (label: string, at: string, tba = false) =>
+    (
+      await db.query<{ block_id: string }>(
+        `INSERT INTO public.event_schedule_blocks (event_id, label, start_at, time_tba, responsible_vendor_ids)
+         VALUES ($1, $2, $3::timestamptz, $4, ARRAY[$5]::uuid[]) RETURNING block_id`,
+        [w.eventId, label, at, tba, booking],
+      )
+    ).rows[0]!.block_id;
+  const move = (id: string, at: string) => db.query(`UPDATE public.event_schedule_blocks SET start_at = $2::timestamptz, time_tba = false WHERE block_id = $1`, [id, at]);
+  const last = async () => (await lines(w.threadId)).at(-1);
+
+  const dinner = await chapter('Dinner', '2026-12-12 18:15:00+00');
+  await move(dinner, '2026-12-12 18:30:00+00');
+  assert.equal(await last(), 'Schedule change · Dinner · 6:15 PM → 6:30 PM');
+  // 3:30 PM → 4:30 PM is one day on the wall (it was two under Manila's reading).
+  await move(dinner, '2026-12-12 15:30:00+00');
+  await move(dinner, '2026-12-12 16:30:00+00');
+  assert.equal(await last(), 'Schedule change · Dinner · 3:30 PM → 4:30 PM');
+  // Over midnight: both days are said.
+  await move(dinner, '2026-12-13 00:30:00+00');
+  assert.equal(await last(), 'Schedule change · Dinner · Dec 12, 4:30 PM → Dec 13, 12:30 AM');
+  // A whole day with the clock unchanged is the event's date moving: silent.
+  const before = (await lines(w.threadId)).length;
+  await move(dinner, '2026-12-14 00:30:00+00');
+  assert.equal((await lines(w.threadId)).length, before);
+  // From no time to a time.
+  const toast = await chapter('Toast', '2026-12-12 19:00:00+00', true);
+  await move(toast, '2026-12-12 20:00:00+00');
+  assert.equal(await last(), 'Schedule change · Toast · now at Dec 12, 8:00 PM');
+
+  // The history rows keep the stored value, as before.
+  assert.deepEqual(
+    (await changes(w.eventId)).filter((c) => c.subject_id === dinner).map((c) => [c.from_value, c.to_value]),
+    [
+      ['2026-12-12T18:15:00Z', '2026-12-12T18:30:00Z'],
+      ['2026-12-12T18:30:00Z', '2026-12-12T15:30:00Z'],
+      ['2026-12-12T15:30:00Z', '2026-12-12T16:30:00Z'],
+      ['2026-12-12T16:30:00Z', '2026-12-13T00:30:00Z'],
+      ['2026-12-13T00:30:00Z', '2026-12-14T00:30:00Z'],
+    ],
+  );
 });
 
 test("a meeting's time keeps every earlier value (the card already posts — no system line)", async () => {

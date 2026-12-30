@@ -12,7 +12,7 @@
  */
 import { addDays, type ScheduleDayItem } from './schedule-days';
 
-export type AgendaStatus = 'Set' | 'Asked' | 'Due' | 'Logged' | 'Done';
+export type AgendaStatus = 'Set' | 'Asked' | 'Due' | 'Estimated' | 'Logged' | 'Done';
 /** The row's colour family — the chat's kind ramps (`kind-meeting`, `kind-payment`, `kind-quote`). */
 export type AgendaKind = 'meeting' | 'payment' | 'quote';
 
@@ -72,7 +72,7 @@ export function rangeWords(from: string, to: string): string {
 /** A meeting's chip / a payment's chip (the shipped words) → the drawing's status. */
 function statusOf(item: ScheduleDayItem): AgendaStatus {
   if (item.kind === 'meeting') return item.chip === 'Both said yes' ? 'Set' : item.chip === 'Done' ? 'Done' : 'Asked';
-  return item.chip === 'Paid' ? 'Done' : item.chip === 'Waiting for you to confirm' ? 'Logged' : 'Due';
+  return item.chip === 'Paid' ? 'Done' : item.chip === 'Waiting for you to confirm' ? 'Logged' : item.chip === 'Estimated' ? 'Estimated' : 'Due';
 }
 
 export function clientAgenda(input: {

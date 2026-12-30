@@ -82,7 +82,8 @@ import {
   fetchPendingVendorPayments,
   readPendingVendorPayments,
 } from '@/lib/vendor-service-payment-schedules.server';
-import { computePlanRollup } from '@/lib/vendor-service-payment-schedules';
+import { computePlanRollup, estimatedAsks } from '@/lib/vendor-service-payment-schedules';
+import { EstimatedPayments } from '@/app/_components/chat/estimated-payments';
 import { awaitsTheSupplier } from '@/lib/payment-refusal';
 import { readVendorHeadcountRule, type SupplierHeadcount } from '@/lib/supplier-count.server';
 import { loadRoleNames } from '@/lib/role-names.server';
@@ -3158,7 +3159,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     eventDate: saidDay,
     isBooked,
     quoteWaiting: proposalRowsError ? null : isQuoted && !isAccepted && !lockRequest,
-    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate } : null,
+    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
     handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });
@@ -3236,7 +3237,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     peso: (php) => fmtPeso(php),
     hasQuote: proposalRowsError ? null : Boolean(sentQuote),
     hasMeetingAhead: stripMeetings === null ? null : stripMeetings.some((m) => m.day !== null && m.day >= stripToday),
-    nextDue: paymentsNotTracked ? null : !stripPay || (stripPay.partial && stripPay.paidPhp === null) ? undefined : stripPay.next && !stripPay.next.check ? { amountPhp: stripPay.next.amountPhp } : null,
+    nextDue: paymentsNotTracked ? null : !stripPay || (stripPay.partial && stripPay.paidPhp === null) ? undefined : stripPay.next && !stripPay.next.check ? { amountPhp: stripPay.next.amountPhp, ...(stripPay.next.estimated ? { estimated: true as const } : {}), ...(stripPay.next.asked ? { asked: true as const } : {}) } : null,
   });
   // 💬 The first inquiry, as a card (drawing screen 10): what the supplier may already see of the event. A fact the
   // brief holds back until they book is `undefined` (said as "After they book"), never "Not given".
@@ -3326,7 +3327,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventId={eventId}
         plan={(() => {
           const steps = planRowsAll.flatMap((p) => p.steps ?? []);
-          return quotePlanLine(planReadComplete, steps, computePlanRollup(steps).next?.dueDate ?? null);
+          return quotePlanLine(planReadComplete, steps, computePlanRollup(steps).next);
         })()}
         count={
           headcountRule
@@ -3340,6 +3341,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const myMute = await myMuteP;
 
   return (
+    <EstimatedPayments value={estimatedAsks(nextStepSteps)}>
     <PickedClientShell
       eventId={eventId}
       eventName={eventName}
@@ -3380,6 +3382,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         calendar: feeUnlocked && allBlocks.length > 0 ? { href: `/vendor-dashboard/clients/${eventId}/calendar.ics`, filename: `schedule-${eventId}.ics` } : null,
       }}
     />
+    </EstimatedPayments>
   );
 }
 

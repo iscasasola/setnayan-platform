@@ -2122,6 +2122,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           requestedFirstPaymentCentavos={acceptedQuote?.firstPaymentCentavos ?? null}
           requestedFirstPaymentSentence={firstPaymentSentence(acceptedQuote)}
           requestedTermsUnreadable={acceptedQuoteUnreadable}
+          askOpen={ev.marketplace_vendor_id && paymentAsks.measured ? paymentAsks.rows.length > 0 : undefined}
           step={bookedMoney.step}
           planShown={scheduleSource === 'plan'}
           mainLineHref={isHost && paidOnMainLine?.main ? depositStepHref(eventId, paidOnMainLine.main.vendorId) : null}
@@ -3388,7 +3389,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
     eventDate: deliverEventDate,
     isBooked: stage !== null,
     quoteToDecide: moneyHidden || paymentsNotTracked ? false : quoteToDecide,
-    nextDue: moneyHidden || paymentsNotTracked ? null : planProgressUnread ? undefined : nextDueStep ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
+    nextDue: moneyHidden || paymentsNotTracked ? null : planProgressUnread ? undefined : nextDueStep && !nextDueStep.estimated ? { amountPhp: nextDueStep.amount_php, dueDate: nextDueStep.due_date } : null,
     handoverWaiting: handoverRowsError ? undefined : handovers.some((h) => h.status === 'delivered' && !h.couple_acknowledged_at),
   });
 

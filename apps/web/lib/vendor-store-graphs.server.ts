@@ -119,7 +119,7 @@ async function readOwed(session: SupabaseClient, admin: SupabaseClient, nowMs: n
   // A read that did not reach the end is not a smaller total (lib/vendor-payday-read.ts).
   if (!read.complete) return null;
   const t = moneyPicture(read.rows, 'all', manilaDay(nowMs)).totals;
-  return t ? { receivedPhp: t.receivedPhp, toComePhp: t.toComePhp, overdue: t.overdue, unresolved: t.unresolved, bookings: t.bookings } : null;
+  return t ? { receivedPhp: t.receivedPhp, toComePhp: t.toComePhp, estimatedPhp: t.estimatedPhp, overdue: t.overdue, unresolved: t.unresolved, bookings: t.bookings } : null;
 }
 
 /** The section's monthly booked series (zero-filled by its RPC) → the value graph; `[]` there means it was refused. */

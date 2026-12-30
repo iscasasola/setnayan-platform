@@ -178,7 +178,7 @@ test('the deposit card shows the supplier’s methods FIRST, then "Record paymen
   /* 🔑 AND THE FIGURE THE SUPPLIER ASKED FOR. Without it the sheet cannot mint
      a code carrying the amount, and falls back to saying it must be typed —
      which is honest, but is not what the owner asked for on 2026-09-20. */
-  assert.match(card, /amountPhp=\{minimumPhp\}/, 'the pay sheet is not told the figure asked for');
+  assert.match(card, /amountPhp=\{heroCentavos === null \? null : heroCentavos \/ 100\}/, 'the pay sheet is not told the figure asked for');
 });
 
 test('the workspace hands the card the methods AND the read’s outcome', () => {

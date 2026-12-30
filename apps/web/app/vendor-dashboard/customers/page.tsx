@@ -1361,7 +1361,7 @@ function moneyNote(
   if (m.fullyPaid) return { text: `${formatPhp(m.expectedPhp)} · paid in full`, tone: 'ok' };
   if (m.balancePhp > 0) {
     const next = m.nextDue
-      ? `next ${formatPhp(m.nextDue.amountPhp)}${m.nextDue.dueDate ? ` ${shortDay(m.nextDue.dueDate)}` : ''}`
+      ? `next ${m.nextDue.estimated ? 'estimated ' : ''}${formatPhp(m.nextDue.amountPhp)}${m.nextDue.dueDate ? ` ${shortDay(m.nextDue.dueDate)}` : ''}`
       : null;
     return {
       text: [formatPhp(m.expectedPhp), `${formatPhp(m.collectedPhp)} paid`, next].filter(Boolean).join(' · '),

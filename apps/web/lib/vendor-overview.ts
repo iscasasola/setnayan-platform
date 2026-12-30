@@ -1212,6 +1212,8 @@ export type OwedBooking = {
   nextDue: string | null;
   /** An unconfirmed installment is past due. */
   overdue: boolean;
+  /** Some of it comes from a plan nobody agreed to. */
+  estimated?: true;
 };
 
 /**
@@ -1219,7 +1221,7 @@ export type OwedBooking = {
  * Pure — the Today list and its "to come in" count come from one read.
  */
 export function owedBookings(
-  rows: ReadonlyArray<{ event_vendor_id: string; event_id: string; event_name: string; amount_php: number | null; due_date: string | null; confirmed: boolean }>,
+  rows: ReadonlyArray<{ event_vendor_id: string; event_id: string; event_name: string; amount_php: number | null; due_date: string | null; confirmed: boolean; estimated?: true }>,
   todayIso: string,
 ): OwedBooking[] {
   const by = new Map<string, OwedBooking>();
@@ -1227,8 +1229,10 @@ export function owedBookings(
     if (r.confirmed || r.amount_php == null || r.amount_php <= 0) continue;
     const b = by.get(r.event_vendor_id) ?? { eventId: r.event_id, eventName: r.event_name, owedPhp: 0, nextDue: null, overdue: false };
     b.owedPhp += r.amount_php;
-    if (r.due_date && (b.nextDue === null || r.due_date < b.nextDue)) b.nextDue = r.due_date;
-    if (r.due_date && r.due_date < todayIso) b.overdue = true;
+    // An estimate counts in the sum; its day is nobody's, so it is neither next nor late.
+    if (r.estimated) b.estimated = true;
+    else if (r.due_date && (b.nextDue === null || r.due_date < b.nextDue)) b.nextDue = r.due_date;
+    if (!r.estimated && r.due_date && r.due_date < todayIso) b.overdue = true;
     by.set(r.event_vendor_id, b);
   }
   return [...by.values()].sort(

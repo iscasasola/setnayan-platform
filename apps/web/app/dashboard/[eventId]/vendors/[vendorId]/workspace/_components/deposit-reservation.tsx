@@ -55,6 +55,7 @@ import { recordDeposit } from '../../../actions';
 import { logScheduledPayment } from '@/app/dashboard/[eventId]/budget/actions';
 import { FileUpload } from '@/app/_components/file-upload';
 import { moneyStepLine, nothingOwedYet, pesoFromCentavos, type MoneyStep } from '@/lib/accepted-quote-terms';
+import { payCardAmount } from '@/lib/pay-card-amount';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
 import type { PaymentHistory } from '@/lib/payment-history';
 import { ProofImage } from '@/app/_components/proof-image';
@@ -108,6 +109,8 @@ type Props = {
   requestedFirstPaymentCentavos?: number | null;
   /** "First payment requested: ₱3,350 — due on lock" (`firstPaymentSentence`). */
   requestedFirstPaymentSentence?: string | null;
+  /** Does this supplier have a payment ask open? Absent = not known here, or nobody will ask: then nothing is said. */
+  askOpen?: boolean;
   /** The accepted-quote read was refused — say so rather than show no request. */
   requestedTermsUnreadable?: boolean;
   /**
@@ -169,6 +172,7 @@ function AmountToPay({
   ownWaysShown = false,
   requestedFirstPaymentCentavos = null,
   requestedFirstPaymentSentence = null,
+  askOpen,
   requestedTermsUnreadable = false,
   step = null,
   planShown = false,
@@ -250,10 +254,7 @@ function AmountToPay({
   }
 
   // The amount the top of the card shows big — what is due now, or the installment that is coming.
-  const heroCentavos: number | null =
-    later?.amountCentavos ??
-    notDueYet?.amountCentavos ??
-    (owed && firstPaymentOffered && requestedFirstPaymentCentavos ? requestedFirstPaymentCentavos : null);
+  const heroCentavos = payCardAmount({ step, firstDue: owed && firstPaymentOffered, firstCentavos: requestedFirstPaymentCentavos });
 
   // ↻ "Send it again" starts from what was sent: the refused first payment's own amount and method, never an empty form.
   const refusedFirst = declined && history?.state === 'rows' ? (history.rows.find((r) => r.isFirstPayment && !r.confirmed) ?? null) : null;
@@ -463,6 +464,11 @@ function AmountToPay({
           {requestedFirstPaymentSentence}
         </p>
       ) : null}
+      {owed && firstPaymentOffered && heroCentavos === null && !requestedTermsUnreadable && askOpen === false ? (
+        <p className="text-sn-md leading-snug text-[color:var(--m-slate-2)]" data-no-amount-yet="">
+          No amount set yet. {vendorName} will ask for it.
+        </p>
+      ) : null}
       {owed && firstPaymentOffered && requestedTermsUnreadable ? (
         <p role="status" className="text-[13px] leading-snug" style={{ color: 'rgb(var(--color-warn))' }}>
           We couldn&rsquo;t load the payment terms from your accepted quote, so the
@@ -487,16 +493,12 @@ function AmountToPay({
               {noMethods}
             </p>
           ) : (
-            /* 🔑 THE FIGURE THE SUPPLIER ASKED FOR RIDES INTO THE CODE.
-               `minimumPhp` is the accepted quote's first payment — the same
-               number the form below defaults to and refuses to go under — so
-               the QR in the sheet carries exactly what the couple is being
-               asked for. Null when the quote's terms could not be read, and
-               then the sheet says the amount must be typed. */
+            /* 🔑 THE FIGURE ON THE CARD RIDES INTO THE CODE: the first payment while that is due, a later instalment's own
+               amount after it. The form below starts from the same one. No figure: the sheet says the amount must be typed. */
             <VendorDirectPay
               vendorName={vendorName}
               methods={payMethods}
-              amountPhp={minimumPhp}
+              amountPhp={heroCentavos === null ? null : heroCentavos / 100}
             />
           )}
         </div>

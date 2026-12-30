@@ -116,7 +116,7 @@ test('the list counts and adds up only what is still to pay', async () => {
 
 test('the payment page opens on the receipt when only that is missing, whatever route is on', () => {
   const page = readFileSync('app/pay/[reference]/page.tsx', 'utf8');
-  assert.match(page, /const receiptOnly = pastMaya \|\| latestStatus === 'resubmit_requested';/);
+  assert.match(page, /const receiptOnly = pastMaya \|\| heldReceipt \|\| latestStatus === 'resubmit_requested';/);
   assert.match(page, /const mayaOpen = !waiting && !overCeiling && !receiptOnly &&/);
   assert.match(readFileSync('app/pay/[reference]/_components/pay-panel.tsx', 'utf8'), /proofSent \? 'Checking' : last \? 'Amount' : 'To pay'/);
   assert.match(page, /initialStage=\{parseStage\(search\.step \?\? \(receiptOnly \|\| search\.recheck \|\| search\.error \? String\(PROOF_STAGE\) : undefined\)\)\}/);

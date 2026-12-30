@@ -6,6 +6,7 @@ import { createMoneyWriterClient } from '@/lib/supabase/admin';
 import { fetchPayableByReference } from '@/lib/payable-by-reference';
 import { readFeeBillInHand } from '@/lib/shop-fee-pay.server';
 import { FEE_PAYMENT_UNREAD } from '@/lib/shop-fee-pay';
+import { feeOnHoldWords } from '@/lib/payment-so-far';
 import { coordinatorMoneyScopeAllowed, ONLY_A_HOST_PAYS } from '@/lib/coordinator-money-scope';
 import { siteOrigin } from '@/lib/site-origin';
 import { getMaxPaymentPhp } from '@/lib/max-payment.server';
@@ -50,7 +51,11 @@ export async function startMayaCheckout(formData: FormData): Promise<never> {
 
   const payable = await fetchPayableByReference(supabase, reference, user.id);
   if (!payable) redirect('/dashboard');
+  if (payable.status === 'unchecked' || payable.onHold === 'unread') back(FEE_PAYMENT_UNREAD);
   if (payable.status !== 'awaiting_payment') back('This one is already settled — nothing more to send.');
+
+  // The booking ended and Setnayan checks that it is off: nothing to pay, so Maya is not asked.
+  if (payable.onHold) back(feeOnHoldWords(payable.amountPhp));
 
   if (payable.eventId && payable.ownerUserId !== user.id && !payable.paysForShop) {
     const allowed = await coordinatorMoneyScopeAllowed(createMoneyWriterClient(), payable.eventId, user.id, 'checkout');

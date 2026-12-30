@@ -113,7 +113,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // 🔒 COULDN'T CHECK IS NOT "PAY" (plan-purchase audit, 2026-11-16): a plan order whose plan row could not be read
   // may already be confirmed, so it gets no QR — the honest sentence and a way to try again, on the closed tile. Returned BEFORE any code is minted.
   // 🔒 lib/a-confirmed-plan-is-not-payable-again.test.ts
-  if (payable.status === 'unchecked') {
+  if (payable.status === 'unchecked' || payable.onHold === 'unread') {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6">
         <section className="text-center" role="alert" data-pay-unchecked="">
@@ -183,7 +183,9 @@ export default async function PayPage({ params, searchParams }: Props) {
   } | null;
   const latestStatus = latestRow?.status ?? null;
   /** Only the receipt is missing: the page opens where it is uploaded, and asks for no money (no Maya, no first step). */
-  const receiptOnly = pastMaya || latestStatus === 'resubmit_requested';
+  // On hold: nothing is asked for, but money that left the bank before that still sends its receipt.
+  const heldReceipt = Boolean(payable.onHold) && (search.bank === '1' || Boolean(search.recheck));
+  const receiptOnly = pastMaya || heldReceipt || latestStatus === 'resubmit_requested';
   const needsBetterProof = latestStatus === 'resubmit_requested' || latestStatus === 'rejected';
   const carriesProof = Boolean(
     latestRow?.screenshot_url?.trim() || latestRow?.reference_number?.trim(),
@@ -218,6 +220,8 @@ export default async function PayPage({ params, searchParams }: Props) {
   const resubmitNotice =
     pastMaya
       ? other!.words
+      : heldReceipt && latestStatus !== 'resubmit_requested'
+      ? feeOnHoldWords(payable.amountPhp)
       : receiptOnly
       ? [
           theirs ? RECEIPT_REFUSED_TO_OTHERS : latestRow?.admin_resubmit_notice?.trim() || 'We could not read the last picture you sent. Please send a clearer one.',
@@ -515,11 +519,18 @@ export default async function PayPage({ params, searchParams }: Props) {
     );
   }
   // The booking ended and Setnayan checks that it is off: nothing to pay now, so nothing to pay with.
-  if (payable.onHold && !waiting) {
+  if (payable.onHold && !waiting && !receiptOnly) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6 text-center" data-pay-on-hold="">
         <h1 className="text-xl font-semibold text-ink">{payable.title}</h1>
         <p className="mt-3 text-sn-base text-ink/80">{feeOnHoldWords(payable.amountPhp)}</p>
+        {search.error && search.error !== feeOnHoldWords(payable.amountPhp) ? <p role="alert" className="mt-3 text-sn-base text-danger-700">{search.error}</p> : null}
+        <p className="mt-3 text-sn-base text-ink/80" data-pay-hold-receipt="">
+          Already paid by bank?{' '}
+          <Link href={`${payPath(payable.reference)}?bank=1`} className="text-link underline">
+            Send your receipt
+          </Link>
+        </p>
         <p className="mt-4">
           <Link href={vendorBookingFeePayPath(payable.orderId)} className="text-sn-base text-link underline">Open the bill</Link>
         </p>
@@ -789,7 +800,7 @@ export default async function PayPage({ params, searchParams }: Props) {
         */
         setup={setup}
         proofSent={false}
-        receiptOnly={pastMaya}
+        receiptOnly={pastMaya || payable.onHold === true}
         resubmitNotice={resubmitNotice}
         amountPhp={payable.amountPhp}
         reference={payable.reference}

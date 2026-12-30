@@ -53,7 +53,8 @@ export async function applyPayCode(formData: FormData): Promise<never> {
 
   const payable = await fetchPayableByReference(supabase, reference, user.id);
   if (!payable) redirect('/dashboard');
-  if (payable.status === 'unchecked') unchecked();
+  if (payable.status === 'unchecked' || payable.onHold === 'unread') unchecked();
+  if (payable.onHold) refuse('on_hold');
   if (payable.status !== 'awaiting_payment') refuse('settled');
   // A code is the owner's to use: somebody paying the bill for the shop neither adds one nor sends a bill it covered.
   if (payable.paysForShop) refuse('owners');
@@ -191,7 +192,8 @@ export async function confirmFreeCode(formData: FormData): Promise<never> {
 
   const payable = await fetchPayableByReference(supabase, reference, user.id);
   if (!payable) redirect('/dashboard');
-  if (payable.status === 'unchecked') refuse('unchecked');
+  if (payable.status === 'unchecked' || payable.onHold === 'unread') refuse('unchecked');
+  if (payable.onHold) refuse('on_hold');
   if (payable.status !== 'awaiting_payment') refuse('settled');
   // A code is the owner's to use: somebody paying the bill for the shop neither adds one nor sends a bill it covered.
   if (payable.paysForShop) refuse('owners');

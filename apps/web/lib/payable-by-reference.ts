@@ -106,8 +106,12 @@ export type Payable = {
    * `true` — the app refuses rather than take web money for a digital gift; the web is unaffected.
    */
   carriesGift: boolean;
-  /** A booking fee on hold: its booking ended, and nothing is to pay until Setnayan answers. Absent = no. */
-  onHold?: boolean;
+  /**
+   * A booking fee on hold: its booking ended, and nothing is to pay until Setnayan answers. 'unread' = it could not be
+   * checked, so nothing is asked for either. `status` stays the order's own: a Maya payment that was already open when the
+   * booking ended still settles. Absent = no.
+   */
+  onHold?: boolean | 'unread';
   /**
    * 🎟 The code on this order (`orders.voucher_code_applied`) and what it took off, or null. Optional so a hand-built
    * Payable (tests) still compiles; the resolver always sets it. The pay page draws "Code … applied" from it and hides
@@ -261,7 +265,7 @@ export async function fetchPayableByReference(
     fetchRows(supabase, order),
     isBookingFee ? bookingFeeCarriesGift(supabase, order.service_key) : Promise.resolve(false),
     !someoneElses ? Promise.resolve(false) : isBookingFee ? paysThisFeeForTheShop(supabase, order.order_id) : isShopBill ? paysThisBillForTheShop(supabase, order.order_id) : Promise.resolve(false),
-    isBookingFee ? readBillsOnHold(supabase, [order]).then((held) => held?.has(order.order_id) ?? false) : Promise.resolve(false),
+    isBookingFee && planAwarePayableStatus(order.status, null) === 'awaiting_payment' ? billOnHold(order) : Promise.resolve(false),
   ]);
 
   const backInput = {
@@ -298,6 +302,17 @@ export async function fetchPayableByReference(
     code: order.voucher_code_applied ? { code: order.voucher_code_applied, offPhp: num(order.voucher_discount_centavos) / 100 } : null,
     quoted: order.confirmed_total_php != null,
   };
+}
+
+/** The bill is proven the reader's; which fees wait for Setnayan is not a session's to read, so the server reads it. */
+async function billOnHold(order: OrderRow): Promise<boolean | 'unread'> {
+  try {
+    const held = await readBillsOnHold(createAdminClient(), [order]);
+    return held === null ? 'unread' : held.has(order.order_id);
+  } catch (err) {
+    console.error('[supabase-error] payable-by-reference: bill on hold threw', err);
+    return 'unread';
+  }
 }
 
 /** 💝 Does this booking-fee order's charge carry the Setnayan gift? Unreadable ⇒ `true` (see `Payable.carriesGift`). */

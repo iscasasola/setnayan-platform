@@ -71,6 +71,7 @@ export function BookingFeeBody({
   search,
   mayaOpen = false,
   onHold = false,
+  holdUnread = false,
 }: {
   orderId: string;
   order: OrderRow;
@@ -85,6 +86,8 @@ export function BookingFeeBody({
   paidByCredit?: boolean;
   /** The booking ended and Setnayan checks that it is off: nothing to pay now (owner 30 Dec 2026). */
   onHold?: boolean;
+  /** Whether it is on hold could not be read: nothing is asked for until it can. */
+  holdUnread?: boolean;
   topUp: { stage: TopUpStage; dueOn: string | null } | null;
   /** The resolver's own sentence about what the payment page's code carries (`qrWords(...).pointer`). */
   pointer: ReactNode;
@@ -146,6 +149,11 @@ export function BookingFeeBody({
       {onHold ? (
         <PartNote tone="plain" icon={Clock} role="status">
           <span data-fee-on-hold="">{feeOnHoldWords(headlineTotal)}</span>
+        </PartNote>
+      ) : null}
+      {holdUnread && !payable ? (
+        <PartNote tone="warn" icon={Info} role="alert">
+          <span data-fee-hold-unread="">We couldn’t check this bill just now. Please don’t send anything yet. Open this page again in a moment.</span>
         </PartNote>
       ) : null}
       {soFar ? (

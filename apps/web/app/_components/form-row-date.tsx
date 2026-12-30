@@ -42,6 +42,7 @@ export function DateRow({
   today = null,
   min = null,
   max = null,
+  startAt = null,
   onKeep,
   note,
   below,
@@ -63,6 +64,8 @@ export function DateRow({
   /** The earliest / latest day that may be picked. Left out, every day may. */
   min?: CalendarDay | null;
   max?: CalendarDay | null;
+  /** The month the calendar opens at while there is no day yet (a day inside it). Left out: today's month. */
+  startAt?: CalendarDay | null;
   /** Keep this day. It may answer `{ ok: false, error }` (or throw) when the save did not land. */
   onKeep: (day: CalendarDay) => KeepAnswer | Promise<KeepAnswer>;
   note?: ReactNode;
@@ -199,7 +202,7 @@ export function DateRow({
       {open && !sheet ? (
         <CalendarPop title={name} anchor={pill} onClose={close}>
           {/* The circle sits on the day the pill reads — a default that applies included. */}
-          <CalendarGrid data="row" value={reads} today={clock} min={min} max={max} onPick={pick} />
+          <CalendarGrid data="row" value={reads} today={clock} min={min} max={max} startAt={startAt} onPick={pick} />
         </CalendarPop>
       ) : null}
     </FormRow>

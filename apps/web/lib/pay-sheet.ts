@@ -40,6 +40,8 @@ export type PaySheetData = {
   mayPay: boolean;
   /** 📅 A live seat in the shop's calendar holds the day. */
   dayHeld: boolean;
+  /** 📅 The couple chose a day, so there is one to hold. */
+  dayChosen: boolean;
   depositProofUrl: string | null;
   depositDeclinedAt: string | null;
   depositDeclineReason: string | null;

@@ -83,7 +83,7 @@ import { composeHomeControl } from '@/app/dashboard/[eventId]/_components/home-c
 
 /** Home's own columns of the event row — every one is carried by `DASHBOARD_ROW_CARRIES`. */
 const HOME_EVENT_COLUMNS =
-  'event_id, event_date, event_end_date, event_type, ceremony_type, secondary_ceremony_type, estimated_pax, cleared_at, timezone, venue_latitude, venue_longitude, region, mahr_description, gender_separation, slug, display_name, created_at, setnayan_ai_active, event_date_precision, planning_mode, setnayan_ai_active_until, date_candidates, date_window_start, papic_on, papic_window_start, papic_window_end, landing_page_visibility, venue_name, std_invitation_launch_date, launch_mode, manual_phase';
+  'event_id, event_date, event_end_date, event_type, ceremony_type, secondary_ceremony_type, estimated_pax, cleared_at, timezone, venue_latitude, venue_longitude, region, mahr_description, gender_separation, slug, display_name, created_at, setnayan_ai_active, event_date_precision, planning_mode, setnayan_ai_active_until, date_candidates, date_window_start, date_mode, date_months, papic_on, papic_window_start, papic_window_end, landing_page_visibility, venue_name, std_invitation_launch_date, launch_mode, manual_phase';
 
 /**
  * Event row — lean select of exactly what Home reads, with the defensive fallback-to-'*' pattern for migration drift
@@ -602,6 +602,9 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     days: facts.days,
     daysN: facts.figures.days ?? null,
     eventDate: str('event_date'),
+    precision: str('event_date_precision'),
+    // 🗓 "Some months" at sign-up is kept here, with no date at all.
+    months: str('date_mode') === 'months' ? ((event.date_months as string[] | null | undefined) ?? null) : null,
     venueName: str('venue_name'),
     needs: shownNeeds,
     roster: guestsMeasured ? homeRoster : null,

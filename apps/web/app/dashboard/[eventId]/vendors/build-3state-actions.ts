@@ -49,6 +49,7 @@ import {
 import { limitedHelperRefusal } from '@/lib/host-gate';
 import { mergeBookingMoney, readBookingMoney } from '@/lib/event-vendor-money';
 import { BOOKED_EVENT_VENDOR_STATUSES } from '@/lib/booked-status';
+import { withoutWhoSaidNo } from '@/lib/said-no.server';
 
 export type RunBuildResult =
   | { ok: true; filled: number; cleared: number; unfilled: { groupId: string; label: string }[] }
@@ -172,7 +173,9 @@ export async function proposeBuildFromQuotes(input: {
     });
     return { ok: false, error: 'Could not load your suppliers.' };
   }
-  const vendors = mergeBookingMoney((vendorsRes.data ?? []) as Array<{ vendor_id: string }>, moneyRes.money) as unknown as VRow[];
+  const allVendors = mergeBookingMoney((vendorsRes.data ?? []) as Array<{ vendor_id: string }>, moneyRes.money) as unknown as VRow[];
+  // A shop that declined the inquiry has no quote to fill the build with. A booked one stays (it locks its category).
+  const vendors = await withoutWhoSaidNo(supabase, input.eventId, allVendors);
 
   // ── Setnayan-AI gate → rank mode. AI ON (flag on + assisted) ranks Auto rows
   // by compat-score (reception-anchored distance + reviews + verification +

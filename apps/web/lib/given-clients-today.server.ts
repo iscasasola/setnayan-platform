@@ -17,6 +17,26 @@ import { fetchVendorRoomEventsDetailed } from '@/lib/vendor-room-access';
 export type GivenClientsToday = { rows: GivenTodayRow[]; clients: number; complete: boolean };
 
 /**
+ * Of the clients given to somebody, the ones that wait on them: a card gives them its clients until one of those is handed
+ * to somebody else, and then it waits on that person. `read: false` = who has them could not be read.
+ */
+export async function clientsWaitingOn(
+  admin: SupabaseClient,
+  args: { vendorProfileId: string; userId: string; given: ReadonlySet<string> },
+): Promise<{ events: Set<string>; read: boolean }> {
+  const events = new Set(args.given);
+  const [handled, seats] = await Promise.all([
+    readHandledByForShop(admin, args.vendorProfileId),
+    admin.from('vendor_team_members').select('vendor_team_member_id, user_id').eq('vendor_profile_id', args.vendorProfileId).is('deactivated_at', null),
+  ]);
+  if (seats.error) logQueryError('clientsWaitingOn.seats', seats.error, { vendor_profile_id: args.vendorProfileId }, 'graceful_degrade');
+  if (handled === null || seats.error) return { events, read: false };
+  const live = (seats.data ?? []) as Array<{ vendor_team_member_id: string; user_id: string }>;
+  for (const eventId of args.given) if (withSomebodyElse(currentHandlerOf(handled.get(eventId)), live, args.userId)) events.delete(eventId);
+  return { events, read: true };
+}
+
+/**
  * What waits on this person, for the clients given to them (`my_given_clients`, the database's own list for the caller).
  * The desk is the shop's own reader, cut to those clients here on the server: nothing about another client leaves it.
  * A read that was refused or fell short says so (`complete: false`) and is never drawn as "nothing waits".
@@ -30,25 +50,15 @@ export async function readGivenClientsToday(
     logQueryError('readGivenClientsToday.given', error, { vendor_profile_id: args.vendorProfileId }, 'graceful_degrade');
     return { rows: [], clients: 0, complete: false };
   }
-  const given = new Set(
+  let given = new Set(
     ((data ?? []) as Array<{ vendor_profile_id: string; event_id: string }>)
       .filter((g) => g.vendor_profile_id === args.vendorProfileId)
       .map((g) => g.event_id),
   );
   if (given.size === 0) return { rows: [], clients: 0, complete: true };
-  // A card gives them its clients until one of those is handed to somebody else: then it waits on that person, not here.
-  const admin = createAdminClient();
-  const [handled, seats] = await Promise.all([
-    readHandledByForShop(admin, args.vendorProfileId),
-    admin.from('vendor_team_members').select('vendor_team_member_id, user_id').eq('vendor_profile_id', args.vendorProfileId).is('deactivated_at', null),
-  ]);
-  if (seats.error) logQueryError('readGivenClientsToday.seats', seats.error, { vendor_profile_id: args.vendorProfileId }, 'graceful_degrade');
-  const holdersRead = handled !== null && !seats.error;
-  if (holdersRead) {
-    const live = (seats.data ?? []) as Array<{ vendor_team_member_id: string; user_id: string }>;
-    for (const eventId of [...given]) if (withSomebodyElse(currentHandlerOf(handled.get(eventId)), live, args.userId)) given.delete(eventId);
-    if (given.size === 0) return { rows: [], clients: 0, complete: true };
-  }
+  const { events, read: holdersRead } = await clientsWaitingOn(createAdminClient(), { ...args, given });
+  given = events;
+  if (given.size === 0) return { rows: [], clients: 0, complete: true };
   // Their own bookings, not the desk's next five: those are the whole shop's.
   const [desk, room] = await Promise.all([
     fetchVendorOverviewData(supabase, args.vendorProfileId, args.services, true).catch((e: unknown) => {

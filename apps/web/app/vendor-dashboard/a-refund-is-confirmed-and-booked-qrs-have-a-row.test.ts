@@ -51,7 +51,9 @@ test('2 · "Record a refund" is confirmed before it writes; a remove has Undo', 
 
 test('3 · the refund lowers Paid; the client name reaches the code', () => {
   const pay = read('clients/[eventId]/_pages/payment.tsx');
-  assert.match(pay, /refundedPhp: refunds \? \(refunds\.measured \? refundedTotalPhp\(refunds\.rows\) : null\) : 0/, 'the Payment page does not hand its refunds to the balance');
+  assert.match(pay, /refundsUnread: refunds \? !refunds\.measured : false/, 'a refused list of refunds is not said on the Payment page');
+  // The plan and the ledger it draws come with the refunds already off, so none is taken off here again.
+  assert.match(fs.readFileSync(path.join(process.cwd(), 'lib/vendor-service-payment-schedules.server.ts'), 'utf8'), /await refundsTakenOff\(/, 'the refund does not lower Paid');
   const form = read('invite/_components/locked-qr-generator.tsx');
   assert.match(form, /fieldName="client_name"/, 'the Booked QR form lost its Client name field');
   const action = read('invite/actions.ts');

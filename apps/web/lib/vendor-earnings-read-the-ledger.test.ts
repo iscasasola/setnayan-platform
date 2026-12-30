@@ -142,6 +142,7 @@ function fakeAdmin(tables: Record<string, { data?: unknown[]; error?: { message:
         select: () => q,
         eq: (col: string, v: unknown) => (call.filters.push(['eq', col, v]), q),
         in: (col: string, v: unknown) => (call.filters.push(['in', col, v]), q),
+        is: (col: string, v: unknown) => (call.filters.push(['is', col, v]), q),
         limit: () => q,
         // The reads page to the server's exact count (`readAllPages`).
         order: () => q,

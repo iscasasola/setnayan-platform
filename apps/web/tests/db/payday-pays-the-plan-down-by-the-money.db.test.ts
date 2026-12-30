@@ -262,14 +262,17 @@ async function timelineOfStranger(b: Booking): Promise<PaydayInstallmentRow[]> {
 
 test('4 · THE PROOF BITES: with the old bodies the walk reads ₱0 received, and a plan paid in full cannot be cleared', async () => {
   const dir = join(process.cwd(), '../../supabase/migrations');
+  const LIST = 'public.vendor_payday_installments(uuid)';
   const old: Array<[string, string, string]> = [
-    ['20271233896417_', 'vendor_payday_installments', 'public.vendor_payday_installments()'],
+    ['20271233896417_', 'vendor_payday_installments', LIST],
     ['20270202160007_', 'clear_vendor_payment_plan', 'public.clear_vendor_payment_plan(uuid)'],
   ];
   const now: string[] = [];
   for (const [file, name, sig] of old) {
     now.push((await db.query<{ d: string }>(`SELECT pg_get_functiondef($1::regprocedure) AS d`, [sig])).rows[0]!.d);
     const src = readFileSync(join(dir, readdirSync(dir).find((f) => f.startsWith(file))!), 'utf8');
+    // The old list had no shop to name: beside the new one a call without a shop would have two meanings.
+    if (sig === LIST) await db.exec(`DROP FUNCTION ${LIST}`);
     const from = src.indexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);
     assert.ok(from >= 0, `${file} no longer holds ${name}`);
     const tag = /AS\s+(\$\w*\$)/.exec(src.slice(from))![1]!;
@@ -284,6 +287,7 @@ test('4 · THE PROOF BITES: with the old bodies the walk reads ₱0 received, an
     await pay(full, { amount: 35000 });
     assert.ok((await clear(full)).error, 'the old clear gate no longer shows the fault');
   } finally {
+    await db.exec('DROP FUNCTION IF EXISTS public.vendor_payday_installments()');
     for (const d of now) await db.exec(d);
   }
   const again = await booking(PLAN);

@@ -81,6 +81,9 @@ test('every action behind a door asks before it writes', () => {
     ['app/vendor-dashboard/forms/actions.ts', 'export async function formsAction', 'shopFormsRefusal(', 'saveDraft(supabase'],
     [`${C}/script-actions.ts`, 'export async function saveBlockScript', 'clientChangeRefusal(', ".from('vendor_block_scripts')"],
     [`${C}/finalization-actions.ts`, 'async function callVendorRpc', 'callerClientRefusal(', 'supabase.rpc(fn, args)'],
+    [`${C}/mood-board/suggestion-actions.ts`, 'export async function suggestInspirationPhoto', 'callerClientRefusal(', "rpc('vendor_begin_inspiration_suggestion'"],
+    [`${C}/mood-board/suggestion-actions.ts`, 'export async function withdrawInspirationSuggestion', 'callerClientRefusal(', "rpc('vendor_withdraw_inspiration_suggestion'"],
+    ['app/dashboard/[eventId]/colour-access-actions.ts', 'export async function applyColourChange', 'callerClientRefusal(', "rpc('apply_colour_change'"],
     ['app/vendor-dashboard/activities/question-actions.ts', 'async function ensureProfile', 'shopFormsRefusal(', 'return { supabase, profile }'],
   ] as const) {
     const b = body(p, from);
@@ -109,7 +112,17 @@ test('and the page draws none of them for a reader', () => {
   assert.match(page, /isBooked && mayChange && boothStudioEnabled\(\)/);
   assert.match(page, /<ScriptTab[\s\S]{0,160}mayWrite=\{mayAnswer\}/);
   assert.match(read(`${C}/_components/script-tab.tsx`), /\{mayWrite \? \(\s*<ScriptComposer/);
-  assert.match(read(`${C}/mood-board/page.tsx`), /\{mayAnswer \? \(\s*<VendorPartSignoff/);
+  // The mood board opens for whoever handles the event: the page asks first and names who can, before it reads the board.
+  const board = read(`${C}/mood-board/page.tsx`);
+  const asked = board.indexOf('const refusal = await clientChangeRefusal(');
+  assert.ok(board.indexOf('redirect(CLIENTS_CLOSED_HREF)') > 0 && board.indexOf('redirect(CLIENTS_CLOSED_HREF)') < asked);
+  assert.ok(asked < board.indexOf("rpc('get_vendor_mood_board'"));
+  assert.ok(asked < board.indexOf('await resolveEventFeeGate('), 'whoever only reads the client never meets the fee page');
+  assert.match(board, /\{holder\} can open their mood board\./);
+  assert.match(board, /refusal === CLIENT_ONLY_READ \? await whoHasTheClient\(/, 'a role that could not be read names nobody');
+  assert.match(page, /\{isBooked && mayChange \? \(\s*<Link\s*href=\{`\/vendor-dashboard\/clients\/\$\{eventId\}\/mood-board`\}/);
+  assert.match(page, /board: mayAnswer,/);
+  assert.match(read('lib/their-event.server.ts'), /i\.board \? rows : rows\.filter\(\(r\) => r\.part !== 'mood_board'\)/);
   const times = read(`${C}/_components/supplier-schedule.tsx`);
   assert.match(times, /\{timesBy \? null : lockedAt \? \(/);
   assert.match(times, /\{timesBy \? null : <ScheduleThumbRow/);

@@ -93,12 +93,12 @@ export const ADMIN_HELP_TOPICS: ReadonlyArray<AdminHelpTopic> = [
       {
         slug: 'escalation-queue',
         title: 'Work the escalation queue',
-        body: "/admin/force-majeure lists every flagged event. Each row shows: couple display name, event date, flag type (typhoon, illness, venue closure, etc.), evidence files the couple uploaded, the affected suppliers, and the 7-day auto-resolution clock.",
+        body: "/admin/force-majeure lists every flagged event. Each row shows: couple display name, event date, flag type (typhoon, illness, venue closure, etc.), evidence files the couple uploaded, the affected suppliers, and the time until it is marked Escalated (7 days).",
       },
       {
         slug: 'seven-day-window',
-        title: 'The 7-day auto-resolution window',
-        body: 'When a force-majeure flag is filed, suppliers have 7 days to propose terms directly with the couple in chat. If a resolution lands within 7 days, the flag closes without admin involvement. If day 7 passes with no resolution, the flag escalates to admin and shows up in your queue with an "ESCALATED" tag.',
+        title: 'What happens after 7 days',
+        body: 'When a force-majeure flag is filed it is in your queue at once, and the couple and the supplier can still agree in chat. If nobody settled it by day 7, it is marked Escalated and stays in the queue. Only an admin closes a flag; the clock never does.',
       },
       {
         slug: 'four-resolution-paths',

@@ -291,11 +291,12 @@ export function answerNext(card: WhatsNewCard, since: Date | null, now: number):
       };
     case 'lock_request_lapsed':
     case 'dispute':
+    case 'report':
       // Closed lines — never an answer (`deskDisposition`). Kept total so a
       // future disposition change cannot render an empty card.
       return {
         kind: 'answer',
-        title: card.kind === 'dispute' ? 'A delivery delay was flagged' : 'A booking window closed',
+        title: card.kind === 'report' ? 'A problem was reported' : card.kind === 'dispute' ? 'A delivery delay was flagged' : 'A booking window closed',
         body: 'Nothing to answer — it is listed below.',
         action: 'See it',
         target: { to: 'today' },
@@ -471,6 +472,7 @@ const ANSWER_LOOK: Record<WhatsNewCard['kind'], { tone: SupplierTone; icon: Supp
   contract_draft: { tone: 'brand', icon: 'send' },
   lock_request_lapsed: { tone: 'brand', icon: 'forward' },
   dispute: { tone: 'brand', icon: 'forward' },
+  report: { tone: 'brand', icon: 'forward' },
 };
 
 const RULE_LOOK: Record<Exclude<SupplierNextKind, 'answer'>, { tone: SupplierTone; icon: SupplierIcon }> = {
@@ -694,6 +696,7 @@ export function nextWho(next: SupplierNext, answer: WhatsNewCard | null): string
       return initialsOf(answer.coupleName);
     case 'mark_complete':
     case 'dispute':
+    case 'report':
       return initialsOf(answer.eventName);
     case 'inquiry':
       return initialsOf(inquiryName(answer));
@@ -800,6 +803,14 @@ export function todayRowWords(card: WhatsNewCard, now: number): TodayRowWords {
       return { label: 'Contract draft', line: card.title, icon: 'file', door: { to: 'contracts' } };
     case 'lock_request_lapsed':
       return { label: 'Ask lapsed', line: join([card.coupleName, shortDay(card.eventDate), 'released']), icon: 'clock', pill: { word: 'Lapsed', tone: 'quiet' } };
+    case 'report':
+      return {
+        label: 'They reported a problem',
+        line: join([card.eventName, card.about, 'Setnayan is looking']),
+        icon: 'help',
+        lineTone: 'danger',
+        door: card.threadHref ? { to: 'given', href: card.threadHref } : { to: 'card', eventId: card.eventId, tab: 'details' },
+      };
     case 'dispute':
       return {
         label: 'Dispute open',
@@ -975,6 +986,7 @@ export function needKindOf(kind: WhatsNewCard['kind']): TodayNeedKind {
     case 'mark_complete':
     case 'lock_request_lapsed':
     case 'dispute':
+    case 'report':
       return 'bookings';
   }
 }

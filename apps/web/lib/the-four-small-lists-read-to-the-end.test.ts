@@ -320,9 +320,9 @@ test('screens: an unfinished payday read is said, and its rows are never summed'
   // S-PR4: Money hands an unfinished read to the pure module as `null` (no totals, no rows — `lib/vendor-money.test.ts`
   // executes that), and its view says so in the figures' own place.
   const payday = read('app/vendor-dashboard/customers/_components/money-segment.tsx');
-  assert.match(payday, /moneyPicture\(paydayIncomplete \? null : paydayRead\.rows, /);
+  assert.match(payday, /moneyPicture\(paydayIncomplete \? null : paydayRows, /);
   const moneyView = read('app/vendor-dashboard/customers/_components/money-view.tsx');
-  assert.match(moneyView, /\) : \(\s*<div className="[^"]*" role="status" data-money-unread="">\s*<p[^>]*>\s*<b[^>]*>Couldn&rsquo;t load your payments\./);
+  assert.match(moneyView, /\) : \(\s*<div className="[^"]*" role="status" data-money-unread="">\s*\{data\.notForRole \? \([\s\S]{0,300}\) : \(\s*<>\s*<p[^>]*>\s*<b[^>]*>Couldn&rsquo;t load your payments\./);
 
   const customers = read('app/vendor-dashboard/customers/page.tsx');
   assert.match(customers, /const paydayRows = paydayIncomplete \? \[\] : paydayRes\.rows;/);
@@ -553,7 +553,7 @@ test('screens: the Overview desk reads through the paged helpers and reports a s
     lib,
     // Supplier audit T-2 (2026-11-17): the threads, meetings and unsent-quotes reads joined the desk's short-read flag,
     // ahead of the five below — every one of the original five is still pinned, in order.
-    /const deskIncomplete =\s*!threadsRead\.complete \|\|\s*meetingsRead === null \|\|\s*quotesRead === null \|\|\s*!lockRead\.complete \|\|\s*!lockAgreementRead\.complete \|\|\s*!deletionRead\.complete \|\|\s*!declinedRead\.complete \|\|\s*!dateChangeRead\.complete \|\|\s*!laterPayments\.complete \|\|\s*!changeAsks\.complete;/,
+    /const deskIncomplete =\s*!threadsRead\.complete \|\|\s*meetingsRead === null \|\|\s*quotesRead === null \|\|\s*!lockRead\.complete \|\|\s*!lockAgreementRead\.complete \|\|\s*!deletionRead\.complete \|\|\s*!declinedRead\.complete \|\|\s*!dateChangeRead\.complete \|\|\s*!laterPayments\.complete \|\|\s*!changeAsks\.complete \|\|\s*!reports\.complete;/,
   );
   // 📸 + nextDay, bookedThisMonth (THE ONE BUILD A3/A4) — read off the same room read, no read of their own.
   assert.match(lib, /return \{ whatsNew, ongoing, upcoming, deskIncomplete, bookingsComplete, inquiries28, newAsks: pendingThreads\.length, askDayHolds, nextDay, bookedThisMonth \};/);

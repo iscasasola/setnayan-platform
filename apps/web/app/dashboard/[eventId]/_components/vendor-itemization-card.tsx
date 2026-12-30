@@ -41,6 +41,7 @@
 //     when the per-vendor VendorBudgetSummary loads.
 // ============================================================================
 
+import { givenBackPhp } from '@/lib/refunds-taken-off';
 import { SentOnceField } from '@/app/_components/sent-once-field';
 import { WORKED_YOUR_EVENT_LINE } from '@/lib/registered-after';
 import { DOT } from '@/lib/dot';
@@ -998,6 +999,7 @@ function PaymentSection({
   const hasVendorControlled = vendorControlledItems.length > 0;
   const planInstallments = installments ?? [];
   const hasInstallments = planInstallments.length > 0;
+  const givenBack = givenBackPhp(payments);
   return (
     <section className="space-y-3 py-2">
       {/* Off-platform direct-pay surface — the vendor's published payment
@@ -1013,6 +1015,12 @@ function PaymentSection({
           Payments
         </h3>
       </header>
+      {givenBack > 0 ? (
+        <p data-given-back="" className="flex justify-between gap-4 py-2 text-sm text-ink">
+          <span>Given back by {vendorName}</span>
+          <span className="tabular-nums font-semibold">{formatPhp(givenBack)}</span>
+        </p>
+      ) : null}
       {payments.length === 0 ? (
         <p className="py-2 text-sm text-ink/70">
           {notTracked ? WORKED_YOUR_EVENT_LINE : readOnly || paymentDoor === 'main_line' ? 'No payments logged yet.' : 'No payments logged yet — record one below as soon as money moves.'}

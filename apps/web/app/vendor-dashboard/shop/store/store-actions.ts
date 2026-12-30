@@ -456,6 +456,7 @@ async function cardOp(formData: FormData, who: { userId: string; shopId: string;
     if (res.kind === 'not_due') return ok('Nothing is due. It is already paid.');
     if (res.kind === 'closed' && res.why === 'rail_off') return err('Card payments are not open just now. Pay another way — nothing was charged.');
     if (res.kind === 'closed' && res.why === 'no_plan') return err(`${MAKER_NEEDS_PLAN_WORDS}. Choose a plan first — nothing was charged.`);
+    if (res.kind === 'closed' && res.why === 'not_their_card') return err('This card can’t be charged: whoever added it no longer looks after your shop’s payments. Use another card or pay another way. Nothing was charged.');
     if (res.kind === 'closed') return err('Couldn’t charge your card just now. Nothing was charged — try again.');
     return ok('Checking your payment with Maya. This page updates once it is confirmed.');
   }

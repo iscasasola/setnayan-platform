@@ -11,5 +11,6 @@ SPEC IMPACT: None
   "View / download" was a "not found" page for the couple and the shop. Each page now signs its own link
   (`lib/contract-file.ts`), for contracts already uploaded too, and only for a file in that shop's own folder.
 - **"Switch Papic on" lands on the switch** — the Papic card in Memories. It opened the Event Hub's first scene.
-- **A supplier's gift is remembered as seen when it is drawn**, not when it is queued, so leaving Home quickly no longer loses it.
+- **A supplier's gift is remembered as seen when it is drawn**, not when it is queued, so leaving Home while its code is still loading no longer loses it
+  (found by reading the code; the walk itself saw the gift play).
 - The walk's stand-in storage sits on a port other programs do not borrow.

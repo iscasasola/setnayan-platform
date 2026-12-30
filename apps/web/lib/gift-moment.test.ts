@@ -206,7 +206,7 @@ test('a wrapped gift takes Escape: its keyboard and page lock start once it is d
 });
 
 test('a gift is remembered as seen when it is DRAWN, never when it is queued', () => {
-  // Queued, its code still loads; a person who left Home in that moment never saw it and it never opened again (30 Dec 2026).
+  // Queued, its code still loads; a person who left Home in that moment never saw it and it never opened by itself again.
   const at = join(process.cwd(), 'app', '_components', 'gift-moment');
   const host = readFileSync(join(at, 'gift-moments.tsx'), 'utf8');
   assert.equal(host.match(/markSeen\(/g)?.length, 1, 'marked seen in more than one place');

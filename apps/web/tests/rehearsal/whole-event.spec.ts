@@ -570,7 +570,8 @@ test('one whole event, both sides', async ({ browser }) => {
     return new URL(page.url());
   };
   await walk.step(LINKS, 'Every "About this service" page opens', () => couple, async (check) => {
-    for (const addon of ['papic', 'panood', 'website-pro', 'mood-board', 'seating', 'animated-monogram', 'photo-delivery', 'thank-you', 'indoor-blueprint', 'pakanta']) {
+    // Not 'pakanta': it lands on Home, where the shop's gift would play now — G5 is where the walk looks for it.
+    for (const addon of ['papic', 'panood', 'website-pro', 'mood-board', 'seating', 'animated-monogram', 'photo-delivery', 'thank-you', 'indoor-blueprint']) {
       const at = await stands(couple, `${event}/studio/about/${addon}`);
       check(`${addon} → ${at.pathname.replace(event, '') || '/'}${at.search}`);
     }

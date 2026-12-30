@@ -152,8 +152,8 @@ function LineEdit({ line, formId }: { line: ShownLine; formId: string }) {
       <TypedRow name="Your line" value={body} empty="Your line" long boxed required maxLength={2000} fieldName="body" onType={setBody} onKeep={(t) => setBody(t)} data="line-body" />
       <p className={TEMPLATE_SUBLINE}>
         {line.slots.length > 0
-          ? `Blanks filled per wedding: ${line.slots.map((s) => `⟨${s}⟩`).join(' · ')}`
-          : 'No blanks in this one — it reads the same at every wedding.'}
+          ? `Blanks filled per event: ${line.slots.map((s) => `⟨${s}⟩`).join(' · ')}`
+          : 'No blanks in this one — it reads the same at every event.'}
       </p>
     </StayForm>
   );

@@ -321,7 +321,7 @@ export function PageParts({
             />
             <SwitchRow
               title="Stories"
-              line="Weddings you worked on, as their clients told them"
+              line="Events you worked on, as their clients told them"
               on={shown.sections.editorials}
               onToggle={() => change({ sections: { ...shown.sections, editorials: !shown.sections.editorials } })}
             />

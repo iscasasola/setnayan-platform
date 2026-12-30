@@ -4,6 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { withFirstPaymentAnswer } from './first-payment-answer';
 import { buildPinFacts, firstBlocker, type PinFactInputs } from './chat-pin-facts';
 import { dayAnswerNotice } from './date-change';
@@ -11,6 +13,8 @@ import { countNewDayHolds, newDayHoldsWords } from './new-day-holds';
 import { finalWeekWords } from './supplier-schedule';
 
 const DECLINED = '2026-12-29T10:00:00Z';
+
+const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 
 test('a first payment the shop did not receive reads refused; every other payment is left alone', () => {
   const pay = (id: string, over: object = {}) => ({ id, vendor_id: 'v1', is_deposit_record: true, vendor_confirmed_at: null, payment_refused_at: null, ...over });

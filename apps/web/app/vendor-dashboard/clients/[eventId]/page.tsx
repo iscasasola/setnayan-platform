@@ -55,6 +55,9 @@ import { floorFlagWords, lowestTotalLine, type ChangeFloor } from '@/lib/change-
 import { readChangeFloor } from '@/lib/change-floor-read';
 import { ServerTimer } from '@/lib/server-timing';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { readClientHandling } from '@/lib/client-handling.server';
+import { ClientHandling } from '../../customers/_components/client-handling';
+import { setVendorRoleNames } from '../../team/actions';
 import { mainLineOf } from '@/lib/package-part';
 import { completionDay, type CompletionEvent } from '@/lib/completion-handshake';
 import { SUPPLIER_COMPLETION_WORDS, supplierCompletionStage, type SupplierCompletionStage } from '@/lib/supplier-completion-card';
@@ -2164,6 +2167,9 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // scheduler is meaningless at the inquiry stage. One cheap reference read of
   // the category → meeting-type catalog + this org's appointment rows on the
   // event, both under the vendor's own RLS.
+  // A teammate who reads this client without having it (the page let them in above) reads its meetings too: their own
+  // session gets no rows and no error for them, and "No appointments yet" was drawn over a meeting that stood.
+  const meetingsDb = mayAnswer ? supabase : admin;
   let appointmentPresets: AppointmentTypePreset[] = [];
   let appointmentViews: AppointmentView[] = [];
   // 🔎 A refused appointments read is KEPT (19 Nov 2026 review): the days strip says "couldn't load", never an empty day.
@@ -2176,7 +2182,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         .select('category, type, label, default_mode, default_duration_min, sort_order')
         .eq('is_active', true)
         .order('sort_order', { ascending: true }),
-      supabase
+      meetingsDb
         .from('event_appointments')
         .select(
           'appointment_id, kind, type, custom_label, location, scheduled_at, duration_min, status, initiated_by, note, thread_id, room_created_at',
@@ -2219,7 +2225,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   // is the rows it returned.
   let openMeetingRows: { type: string; custom_label: string | null; scheduled_at: string | null; status: string }[] = [];
   if (!isBooked) {
-    const { data: meetingRows, error } = await supabase
+    const { data: meetingRows, error } = await meetingsDb
       .from('event_appointments')
       .select('appointment_id, type, custom_label, scheduled_at, status')
       .eq('event_id', eventId)
@@ -2600,8 +2606,15 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       })
     : null;
 
+  // 👤 Who has this client, and giving it to somebody else: the Clients list shows it on a computer only.
+  const handlingView = tab === 'overview' ? await readClientHandling(createAdminClient(), { shopId: profile.vendor_profile_id, eventId, userId: user.id }) : null;
   const overviewNode = (
     <OverviewTab
+      handling={
+        handlingView ? (
+          <ClientHandling view={handlingView} action={setVendorRoleNames} returnTo={`/vendor-dashboard/clients/${eventId}?tab=details`} nobody="Nobody yet" />
+        ) : null
+      }
       saidDate={saidDate}
       yourBooking={yourBooking}
       eventId={eventId}
@@ -2771,6 +2784,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     // fact this page already read; the Event row is the card's own (it reads the event's type). No new read here.
     answerSaid,
     waitsOnYou,
+    happened: feeUnlocked ? <ActivityFeed events={activityEvents} /> : null,
     agreedFacts: agreedFacts({
       venue: brief.event.venue_name || regionLabel(brief.event.region),
       hosts: hostRows(brief.hosts)?.map((h) => h.name),
@@ -3070,7 +3084,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       • Chat     — the conversation, in place (C2 lands the shared thread body).
       • Schedule — the supplier's part of the day + appointments, then the Script fold (`?tab=script`).
       • Quotation · Payment · Files — the shipped money and files sections.
-      • Notes    — the team's private notes, alone · Report — the form to Setnayan, then the history.
+      • Notes    — the team's private notes, alone · Report — the form to Setnayan. What happened so far is on Details, under Agreed now.
   */
   // 🔢 The three numbers (v113): every input already read above — no new request. A refused read says so.
   const sentQuote = [...proposals]
@@ -3342,7 +3356,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       quote: quoteNode,
       payments: paymentsTabNode,
       notes: feeUnlocked ? notesNode : feeLockPanel,
-      report: feeUnlocked ? historyNode : feeLockPanel,
+      report: feeUnlocked ? undefined : feeLockPanel,
       // Files are fee-gated as before: while the fee withholds the event, the page draws the one lock panel.
       files: feeUnlocked ? undefined : feeLockPanel,
     },
@@ -3619,6 +3633,8 @@ function ReturningMarker({ returningFlag }: { returningFlag: ReturningClientFlag
 // OVERVIEW TAB
 // ===========================================================================
 function OverviewTab(props: {
+  /** "Handled by" and Keep / Give, for whoever may move or answer it (`readClientHandling`). */
+  handling: React.ReactNode;
   /** The event's date as far as it is known (`knownEventDate`). */
   saidDate: string | null;
   eventId: string;
@@ -3732,6 +3748,7 @@ function OverviewTab(props: {
       {/* Returning-client marker + quick-action bar (Relationship Workspace ·
           Details tab, PR 5). Additive — sits at the top of the Overview. */}
       <ReturningMarker returningFlag={returningFlag} />
+      {props.handling}
       {foundLine ? (
         <p data-found-you="" className="text-[13px] font-semibold text-terracotta-700">
           ★ {foundLine}

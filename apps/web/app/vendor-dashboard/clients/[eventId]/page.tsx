@@ -4406,7 +4406,7 @@ function ScheduleTab(props: {
   changeOrdersMeasured: boolean;
   /** The lowest the agreed total may become; null = nothing to say. */
   changeFloor: ChangeFloor | null;
-  search: { suggest?: string; handover?: string; change_order?: string; change_order_resp?: string };
+  search: { tab?: string; suggest?: string; handover?: string; change_order?: string; change_order_resp?: string };
   /** Appointments, drawn right after the supplier's part (v113 Schedule order); null before booking. */
   appointments?: React.ReactNode;
 }) {
@@ -4732,7 +4732,7 @@ function ScheduleTab(props: {
             declines, and an accepted change updates their budget. Setnayan never holds the money.
           </p>
 
-          <details open={wantsChangeForm(rawTab)} className="mb-4 sn-row p-3">
+          <details open={wantsChangeForm(search.tab)} className="mb-4 sn-row p-3">
             <summary className="cursor-pointer text-sm font-medium text-terracotta-700">
               Propose a change
             </summary>

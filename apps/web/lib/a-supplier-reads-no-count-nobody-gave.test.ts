@@ -46,6 +46,7 @@ test('every place a supplier reads the count asks first', () => {
     ['app/api/v1/vendor/leads/route.ts', /pricedCounts\(\{ live: r\.pax_current, atInquiry: r\.pax_at_inquiry \}, noCount\.get\(r\.event_id\)\)/],
     ['app/vendor-dashboard/clients/[eventId]/page.tsx', /pricedCounts\(\{ live: thread\?\.pax_current, atInquiry: thread\?\.pax_at_inquiry \}, hostNames\)/],
     ['app/vendor-dashboard/messages/[threadId]/page.tsx', /guestCounts: GuestCounts = pricedCounts\(\{ live: headerPax, atInquiry: thread\.pax_at_inquiry \}, hostNames\)/],
+    ['app/dashboard/[eventId]/messages/[threadId]/page.tsx', /guestCounts = pricedCounts\(\{ live: livePaxUnread \? null : \(livePax \?\? thread\.pax_current\), atInquiry: thread\.pax_at_inquiry \}, livePaxSourced\.hostNames\)/],
     ['app/_components/cake-maker/cake-actions.ts', /eventsWithNoCountGiven\(createAdminClient\(\), \[t\.event_id\]\)/],
   ] as const) assert.match(src(rel), says, rel);
 });

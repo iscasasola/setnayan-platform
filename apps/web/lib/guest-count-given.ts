@@ -1,5 +1,4 @@
-import { isHonoreeRole } from '@/lib/role-groups';
-import type { GuestRole } from '@/lib/guests';
+import { isHostsOwnName } from '@/lib/hosts-own-names';
 
 /** One event, with the first names on its list and its members. */
 export type GivenCountRow = {
@@ -14,8 +13,8 @@ export type GivenCountRow = {
 /** Did nobody give a guest count? No number, no closed list, and only the hosts' own names (the people the day is for, and co-hosts). */
 export function nobodyGaveACount(e: GivenCountRow): boolean {
   if (e.estimated_pax != null || e.final_pax != null || e.guest_count_locked_at != null) return false;
-  const hosts = new Set((e.event_members ?? []).filter((m) => m.member_type === 'couple' && m.guest_id).map((m) => m.guest_id));
-  return (e.guests ?? []).every((g) => isHonoreeRole(g.role as GuestRole) || hosts.has(g.guest_id));
+  const hosts = new Set((e.event_members ?? []).filter((m) => m.member_type === 'couple').flatMap((m) => m.guest_id ?? []));
+  return (e.guests ?? []).every((g) => isHostsOwnName(g, hosts));
 }
 
 /** The couple alone: a list may hold fewer names today than on the day they asked. */

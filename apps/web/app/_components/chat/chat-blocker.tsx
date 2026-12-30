@@ -60,7 +60,7 @@ const RING = 2 * Math.PI * 15;
  */
 export function ChatBlocker(props: ChatBlockerProps) {
   const tab = useSearchParams()?.get('tab');
-  return props.kind === 'call_time' && tab === 'schedule' ? null : <BlockerLayer {...props} />;
+  return props.kind === 'call_time_unset' && tab === 'schedule' ? null : <BlockerLayer {...props} />;
 }
 
 function BlockerLayer({

@@ -13,10 +13,10 @@ export function GivenClientsTodayList({ today }: { today: GivenClientsToday }) {
   return (
     <section aria-label="What waits with your clients" data-given-today={complete ? rows.length : 'short'} className="space-y-3">
       {rows.length > 0 ? (
-        <ul className="sn-tile divide-y divide-[color:var(--m-line)]">
+        <ul className="divide-y divide-[color:var(--m-line)]">
           {rows.map((r) => (
             <li key={r.key}>
-              <Link href={nextHref(r.target)} data-given-row={r.key} className="flex min-h-14 items-center gap-3 px-4 py-3">
+              <Link href={nextHref(r.target)} data-given-row={r.key} className="flex min-h-14 items-center gap-3 py-3">
                 <RowIcon name={r.icon} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sn-base font-medium text-ink">{r.label}</span>
@@ -29,12 +29,12 @@ export function GivenClientsTodayList({ today }: { today: GivenClientsToday }) {
         </ul>
       ) : null}
       {!complete ? (
-        <div role="status" className="sn-tile flex flex-wrap items-center justify-between gap-3 p-4">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 py-3">
           <p className="text-sn-base text-ink">Couldn’t load everything that waits with your clients.</p>
           <ActionButton tone="brand" icon={<RotateCw aria-hidden className="h-4 w-4" strokeWidth={1.9} />} label="Try again" href="/vendor-dashboard" />
         </div>
       ) : rows.length === 0 ? (
-        <div className="sn-tile flex flex-wrap items-center justify-between gap-3 p-4" data-given-today-empty="">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3" data-given-today-empty="">
           <p className="text-sn-base text-ink">
             {clients > 0 ? 'Nothing waits with your clients right now.' : 'No client is with you yet. A Shop Manager gives you clients.'}
           </p>

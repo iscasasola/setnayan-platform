@@ -8,10 +8,10 @@ import { nextHref, RowIcon } from './supplier-today-first-screen';
  * 📋 Today for somebody who works their own clients: what waits on them, each row a door to the page it is answered on.
  * The owner's list (bills, reviews, the shop's health) is not here. A read that fell short says so, never "nothing waits".
  */
-export function GivenClientsTodayList({ today }: { today: GivenClientsToday }) {
+export function GivenClientsTodayList({ today, crew = false }: { today: GivenClientsToday; /** Event Crew: the days they were given, never a client. */ crew?: boolean }) {
   const { rows, clients, complete } = today;
   return (
-    <section aria-label="What waits with your clients" data-given-today={complete ? rows.length : 'short'} className="space-y-3">
+    <section aria-label={crew ? 'Your event days' : 'What waits with your clients'} data-given-today={complete ? rows.length : 'short'} className="space-y-3">
       {rows.length > 0 ? (
         <ul className="divide-y divide-[color:var(--m-line)]">
           {rows.map((r) => (
@@ -30,15 +30,15 @@ export function GivenClientsTodayList({ today }: { today: GivenClientsToday }) {
       ) : null}
       {!complete ? (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <p className="text-sn-base text-ink">Couldn’t load everything that waits with your clients.</p>
+          <p className="text-sn-base text-ink">{crew ? 'Couldn’t load all your event days.' : 'Couldn’t load everything that waits with your clients.'}</p>
           <ActionButton tone="brand" icon={<RotateCw aria-hidden className="h-4 w-4" strokeWidth={1.9} />} label="Try again" href="/vendor-dashboard" />
         </div>
       ) : rows.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 py-3" data-given-today-empty="">
           <p className="text-sn-base text-ink">
-            {clients > 0 ? 'Nothing waits with your clients right now.' : 'No client is with you yet. A Shop Manager gives you clients.'}
+            {crew ? 'No event day is with you yet. The shop’s owner or a Shop Manager gives you events.' : clients > 0 ? 'Nothing waits with your clients right now.' : 'No client is with you yet. A Shop Manager gives you clients.'}
           </p>
-          {clients > 0 ? (
+          {clients > 0 && !crew ? (
             <ActionButton tone="brand" icon={<Users aria-hidden className="h-4 w-4" strokeWidth={1.9} />} label="Open Clients" href="/vendor-dashboard/customers" />
           ) : null}
         </div>

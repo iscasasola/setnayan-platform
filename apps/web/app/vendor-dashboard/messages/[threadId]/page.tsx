@@ -1776,7 +1776,7 @@ async function drawVendorThread(threadId: string, sp: ThreadSearch, embedded: bo
     if (!kind) return null;
     const base = { pinKey: blockFact.key, kind, subjectKey: blockFact.key, title: blockFact.title };
     // Somebody who may not answer keeps the chat: the ask's own panel above says who does.
-    if (blockFact.kind === 'booking_ask' && !mayAnswer) return null;
+    if ((blockFact.kind === 'booking_ask' || blockFact.kind === 'call_time') && !mayAnswer) return null;
     if (blockFact.kind === 'booking_ask' && lockHandshake?.eventVendorId) {
       return {
         ...base,

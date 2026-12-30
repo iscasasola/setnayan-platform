@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
+import { shopFormsRefusal } from '@/lib/vendor-role';
 import { QUESTION_HINT_MAX, QUESTION_PROMPT_MAX } from '@/lib/emcee-questions';
 
 /**
@@ -36,6 +37,8 @@ async function ensureProfile() {
   if (!user) redirect('/login?next=/vendor-dashboard/activities');
   const profile = await fetchOwnVendorProfile(supabase, user.id);
   if (!profile) redirect('/vendor-dashboard');
+  const refusal = await shopFormsRefusal(supabase, user.id, profile.vendor_profile_id);
+  if (refusal) back({ error: refusal });
   return { supabase, profile };
 }
 

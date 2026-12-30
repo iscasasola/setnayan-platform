@@ -451,6 +451,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
           vendorConfirmedAt: pay.vendor_confirmed_at,
           paymentRefusedAt: pay.payment_refused_at,
         }),
+        asksTheSupplier: onSetnayan && pay.is_deposit_record === true && !pay.vendor_confirmed_at && !pay.payment_refused_at,
         // 🧾 The receipt document exists for a payment to a supplier on Setnayan (`/receipts/payment/[paymentId]`).
         receiptHref: onSetnayan ? routes.receipts.payment(pay.payment_id) : null,
       })),

@@ -61,8 +61,8 @@ export function labMoney(reads?: MoneyReadStatus, now: Date = LAB_NOW, opts: { r
 
 /** How each fixture payment was made — the "· Bank transfer" a sheet's Paid row prints. */
 export const LAB_PAYMENTS: Record<string, SupplierPayment[]> = {
-  sv: [{ paymentId: 'p1', paidAt: '2026-08-02', amountPhp: 105_600, method: 'Bank transfer', standing: 'own', receiptHref: null }],
-  sd: [{ paymentId: 'p2', paidAt: '2026-07-21', amountPhp: 26_499, method: 'GCash', standing: 'own', receiptHref: null }],
+  sv: [{ paymentId: 'p1', paidAt: '2026-08-02', amountPhp: 105_600, method: 'Bank transfer', standing: 'own', receiptHref: null, asksTheSupplier: false }],
+  sd: [{ paymentId: 'p2', paidAt: '2026-07-21', amountPhp: 26_499, method: 'GCash', standing: 'own', receiptHref: null, asksTheSupplier: false }],
 };
 
 /**

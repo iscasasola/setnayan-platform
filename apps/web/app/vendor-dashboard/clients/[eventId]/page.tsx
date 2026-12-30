@@ -298,6 +298,7 @@ import {
   type SupplierFirstPaymentStatus,
 } from '@/lib/accepted-quote-terms';
 import { readBookedMoney } from '@/lib/booked-money-step.server';
+import { readFirstPaymentRecordedAt } from '@/lib/first-payment-there.server';
 import { PaymentHistoryList } from '@/app/_components/payment-history-list';
 import type { PaymentHistory } from '@/lib/payment-history';
 import { recordedDepositPhp, type LoggedPayment } from '@/lib/paid-to-vendor';
@@ -1101,6 +1102,14 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const completion = completionRow
     ? {
         ...completionRow,
+        // A mark with no payment behind it asks nobody to confirm one.
+        deposit_recorded_at: completionRow.vendor_id
+          ? await readFirstPaymentRecordedAt(admin, completionRow.vendor_id, {
+              recordedAt: completionRow.deposit_recorded_at,
+              acknowledgedAt: completionRow.deposit_acknowledged_at,
+              declinedAt: completionRow.deposit_declined_at,
+            })
+          : completionRow.deposit_recorded_at,
         deposit_proof_url: money ? await depositProofDisplayUrl(completionRow.deposit_proof_url, eventId) : null,
       }
     : null;

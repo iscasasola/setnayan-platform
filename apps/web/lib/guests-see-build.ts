@@ -9,6 +9,7 @@
  *
  * Pure: no React, no database.
  */
+import { entourageWord } from '@/lib/entourage-word';
 import type { InvitationWidgetRow, LifecyclePhase, WidgetType } from './invitation-widgets';
 import { isCustomSectionType, sanitizeCustomSection } from './custom-sections';
 import { resolveSiteBodyPlan } from './site-body-plan';
@@ -192,7 +193,8 @@ function fixedRow(key: FixedKey, input: GuestsSeeTableInput): GuestsSeeRow {
     key,
     scene: null,
     write: part && def.cols.includes('B') ? `part:${part}` : null,
-    label: def.label,
+    // 🕯 A wake's role-holders are its pallbearers (`entourageWord`).
+    label: key === 'entourage' ? entourageWord(input.solemn).label : def.label,
     note: key === 'entourage' && !input.hasEntourage ? GUESTS_SEE_WORDS.nobodyYet : (def.note ?? null),
     empty: false,
     cells,

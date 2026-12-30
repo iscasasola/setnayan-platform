@@ -57,10 +57,12 @@ export function agreedGuestBase(i: { onBooking: number | null; asked: number | n
 export type PaxChangeState = 'ask' | 'waiting' | 'no_number' | 'not_booked';
 
 /** The sentence the couple reads and agrees to. */
-export function guestCountChangeWords(p: { livePax: number; quoteBasePax: number; ratePhp: number; block: number; delta: number }, peso: (n: number) => string): { title: string; description: string } {
+export function guestCountChangeWords(p: { livePax: number; quoteBasePax: number; ratePhp: number; block: number; delta: number; agreedBefore: number }, peso: (n: number) => string): { title: string; description: string } {
   const per = p.block > 1 ? `each ${p.block} added guests` : 'each added guest';
+  // Said so the sum can be followed: a drop gives back part of what was agreed for the added guests.
+  const before = p.agreedBefore === 0 ? '' : ` ${peso(p.agreedBefore)} was agreed for added guests before.`;
   return {
     title: `Guest count: ${p.livePax} guests now`,
-    description: `${p.livePax} guests now. The price covers ${p.quoteBasePax} guests, and ${peso(p.ratePhp)} for ${per} above that. The difference: ${p.delta > 0 ? '+' : '−'}${peso(Math.abs(p.delta))}.`,
+    description: `${p.livePax} guests now. The price covers ${p.quoteBasePax} guests, and ${peso(p.ratePhp)} for ${per} above that.${before} The difference: ${p.delta > 0 ? '+' : '−'}${peso(Math.abs(p.delta))}.`,
   };
 }

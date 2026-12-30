@@ -280,12 +280,14 @@ export type PaxSurchargeProposal = {
   label: string;
   state: PaxChangeState;
   livePax: number;
-  /** The guests the agreed price covers (`agreedGuestBase`). null only for 'no_number'. */
+  /** The guests the agreed price covers (`agreedGuestBase`). null = none was agreed and the card names none. */
   quoteBasePax: number | null;
   ratePhp: number;
   block: number;
   /** What the couple is asked to agree to: the charge at today's count, minus what was applied and agreed before. */
   delta: number;
+  /** What was applied and agreed for added guests before this change. */
+  agreedBefore: number;
   /** 'waiting' = the change the couple has not answered yet: its own count and amount, not today's. */
   waiting?: { changeOrderId: string; pax: number; deltaPhp: number };
 };
@@ -388,7 +390,8 @@ export async function fetchVendorPaxProposals(
     const ratePhp = svc.added_pax_price_php as number;
     const block = svc.added_pax_block ?? 1;
     const base = agreedGuestBase({ onBooking: r.pax_quote_base, asked: paxAtInquiry, cardCovers: svc.base_pax ?? null, hostNames });
-    const said = { eventVendorId: r.vendor_id, label: r.vendor_name ?? r.category ?? 'Service', livePax, quoteBasePax: base, ratePhp, block };
+    const agreedBefore = Number(r.pax_surcharge_php ?? 0) + mine.filter((o) => o.status === 'accepted').reduce((sum, o) => sum + Number(o.delta_amount_php), 0);
+    const said = { eventVendorId: r.vendor_id, label: r.vendor_name ?? r.category ?? 'Service', livePax, quoteBasePax: base, ratePhp, block, agreedBefore };
 
     const open = mine.find((o) => o.status === 'proposed');
     if (open) {
@@ -398,14 +401,14 @@ export async function fetchVendorPaxProposals(
     // This count was answered already: the shop held its price, or the couple said yes or no to it.
     if (r.cost_basis_pax === livePax) continue;
     if (mine.some((o) => o.guest_count === livePax && (o.status === 'accepted' || o.status === 'declined'))) continue;
+    const booked = BOOKED_STATUSES.has(String(r.status));
     if (base === null) {
-      out.push({ ...said, state: 'no_number', delta: 0 });
+      out.push({ ...said, state: booked ? 'no_number' : 'not_booked', delta: 0 });
       continue;
     }
-    const agreedBefore = Number(r.pax_surcharge_php ?? 0) + mine.filter((o) => o.status === 'accepted').reduce((sum, o) => sum + Number(o.delta_amount_php), 0);
     const delta = computeAddedPaxSurcharge({ livePax, quoteBasePax: base, ratePhp, block }) - agreedBefore;
     if (delta === 0) continue;
-    out.push({ ...said, state: BOOKED_STATUSES.has(String(r.status)) ? 'ask' : 'not_booked', delta });
+    out.push({ ...said, state: booked ? 'ask' : 'not_booked', delta });
   }
   return out;
 }

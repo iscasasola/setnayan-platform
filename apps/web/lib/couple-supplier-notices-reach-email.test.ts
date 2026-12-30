@@ -671,7 +671,8 @@ test('8 · the four change-order notices left the in-app-only register, and the 
   ];
   for (const [file, fn, type] of doors) {
     const body = functionBody(file, fn);
-    assert.equal(body.split(`type: '${type}'`).length - 1, 1, `${fn} must emit ${type} exactly once`);
+    const at = fn === 'raiseShopChangeOrder' ? `type: c.guestCount === undefined ? '${type}' : 'pax_surcharge_changed'` : `type: '${type}'`;
+    assert.equal(body.split(at).length - 1, 1, `${fn} must emit ${type} exactly once`);
     assert.ok(!body.includes("type: 'schedule_suggestion'"), `${fn} still sends a money change on the in-app-only schedule register`);
     // The figure comes off the row — read back after a raise, selected on an answer.
     assert.match(

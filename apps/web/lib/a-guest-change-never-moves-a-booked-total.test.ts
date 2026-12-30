@@ -102,12 +102,19 @@ test('a quote that follows the guest list is never charged on top, BOOKED ones t
 
 test('before a booking there is no change order: a changed quote says it', async () => {
   assert.equal((await change({ live: 120, asked: 100, status: 'shortlisted' }))![0], 'not_booked');
+  assert.deepEqual(await change({ live: 52, asked: 2, status: 'shortlisted' }), ['not_booked', null, 0]);
 });
 
 test('a read that fails offers nothing', async () => {
   for (const broken of ['events', 'event_vendors', 'vendor_services', 'event_members', 'guests', 'vendor_change_orders']) {
     assert.equal(await change({ live: 120, asked: 100, broken }), null, broken);
   }
+});
+
+test('with no agreed number a booking is changed by its own change order: a booked quote cannot be sent again', () => {
+  const card = code('app/vendor-dashboard/messages/[threadId]/_components/guest-count-change.tsx');
+  assert.match(card, /No guest number was agreed\. Propose a change if the price should follow the guests\./);
+  assert.match(card, /p\.state === 'no_number' \? <ActionButton[^>]*label="Propose a change" href=\{supplierChangeOrderHref\(eventId\)\}/);
 });
 
 const code = (f: string) => stripComments(readFileSync(join(import.meta.dirname, '..', f), 'utf8'));
@@ -127,10 +134,15 @@ test('no door writes the total: an old page or a hand-made request is answered i
 });
 
 test('the couple reads what they agree to, with the new total and a question in the chat', () => {
-  assert.deepEqual(guestCountChangeWords({ livePax: 150, quoteBasePax: 100, ratePhp: 500, block: 1, delta: 25000 }, formatPhp), {
+  assert.deepEqual(guestCountChangeWords({ livePax: 150, quoteBasePax: 100, ratePhp: 500, block: 1, delta: 25000, agreedBefore: 0 }, formatPhp), {
     title: 'Guest count: 150 guests now',
     description: '150 guests now. The price covers 100 guests, and ₱500 for each added guest above that. The difference: +₱25,000.',
   });
+  // A drop: what was agreed before is in the sentence, so the minus can be followed.
+  assert.match(
+    guestCountChangeWords({ livePax: 45, quoteBasePax: 40, ratePhp: 500, block: 1, delta: -3500, agreedBefore: 6000 }, formatPhp).description,
+    /above that\. ₱6,000 was agreed for added guests before\. The difference: −₱3,500\.$/,
+  );
   const trail = code('app/dashboard/[eventId]/vendors/[vendorId]/workspace/_components/change-order-trail.tsx');
   assert.match(trail, /Your new total: <span[^>]*>\{formatPhp\(totalNowPhp \+ delta\)\}<\/span>/);
   assert.match(trail, /label="Ask in the chat"/);

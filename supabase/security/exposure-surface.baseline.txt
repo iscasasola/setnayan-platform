@@ -9,12 +9,12 @@
 # See README.md next to this file before changing it. Adding lines is a
 # WIDENING and fails CI; removing lines is a NARROWING and does not.
 #
-# facts: 9099
+# facts: 9100
 #   schema    4
 #   rls       0
 #   rlsforce  0
 #   tpriv     704
-#   col       6391
+#   col       6392
 #   policy    1517
 #   view      9
 #   func      474
@@ -5577,6 +5577,7 @@ col	public.vendor_change_orders.delta_amount_php	anon=S authenticated=SI
 col	public.vendor_change_orders.description	anon=S authenticated=SI
 col	public.vendor_change_orders.event_id	anon=S authenticated=SI
 col	public.vendor_change_orders.event_vendor_id	anon=S authenticated=SI
+col	public.vendor_change_orders.guest_count	anon=S authenticated=SI
 col	public.vendor_change_orders.proposed_by_user_id	anon=S authenticated=SI
 col	public.vendor_change_orders.proposed_due_date	anon=S authenticated=SI
 col	public.vendor_change_orders.raised_by	anon=S authenticated=SI

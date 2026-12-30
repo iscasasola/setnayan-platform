@@ -28,3 +28,15 @@ test('a read that fails falls back to the page’s own card, and only one runs a
   assert.match(EFFECT, /got\.ok \? got\.card : null/);
   assert.match(EFFECT, /if \(rereading\.current === cur\.seq\) return;/);
 });
+
+test('the card is drawn once: below xl the sheet draws it, and the unseen rail does not', () => {
+  assert.match(SRC, /\{isXl \? shown : mobileSheet && measured \? null : serverBody\}/, 'a second, unseen card runs beside the open one');
+});
+
+test('the seat map counts as open only while its own row is', () => {
+  const web = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const preview = stripComments(readFileSync(join(web, 'app/dashboard/[eventId]/guests/_components/guest-seat-preview.tsx'), 'utf8'));
+  assert.match(preview, /const rowOpen = useFoldsOpen\(\);\s*const mapShown = rowOpen && p !== null && p\.ok;/);
+  const fold = stripComments(readFileSync(join(web, 'app/_components/fold.tsx'), 'utf8'));
+  assert.match(fold, /<FoldsOpen\.Provider value=\{around && open\}>/);
+});

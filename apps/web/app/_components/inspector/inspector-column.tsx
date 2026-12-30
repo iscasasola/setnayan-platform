@@ -214,6 +214,8 @@ export function InspectorLayout({
 }) {
   const { selectedId, push, shallow } = useInspector(paramKey);
   const isXl = useIsInspectorViewport();
+  const [measured, setMeasured] = useState(false);
+  useEffect(() => setMeasured(true), []);
   const inPlace = inspectorId !== undefined;
 
   // 🪪 A body this layout read itself (`InspectorHeld`) — for one id; `card` null while it is being read.
@@ -378,7 +380,10 @@ export function InspectorLayout({
           {/* Persistent rail so the width transition can play on both open AND
               close (the body inside comes/goes with the server render). */}
           <div className="sn-inspector-rail" aria-hidden={open ? undefined : true}>
-            {isXl ? shown : serverBody}
+            {/* Below xl the sheet draws the card. A second, unseen copy here ran everything the card runs: its seat map
+                arriving counted as an opening and shut the row just opened in the sheet (the walk, 30 Dec 2026). Until
+                the width is known it is drawn, so a computer's first paint has its card. */}
+            {isXl ? shown : mobileSheet && measured ? null : serverBody}
           </div>
         </div>
         {sheetOpen ? (

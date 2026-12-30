@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Maximize2, Navigation, RotateCcw } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { useFoldsOpen } from '@/app/_components/fold';
 import { Sheet } from '@/app/_components/sheet';
 import { guestsViewHref } from '@/lib/guests-views';
 import { GUEST_SEAT_VIEW_LABEL, seatViewParts } from '@/lib/guest-seat-view';
@@ -53,7 +54,9 @@ export function GuestSeatPreview({
   }, [read]);
   /* 🪑 ONE OPEN AT A TIME, the seat plan too (part 2b, owner 11 Dec 2026): the card's map opening closes the seat plan's
      open table (phone) and pauses its small 3D picture (computer). 🔒 lib/one-open-table-one-3d.test.ts */
-  const mapShown = p !== null && p.ok;
+  // Only while its row is open: a shut row keeps it mounted, and its read landing there shut whichever row was being read.
+  const rowOpen = useFoldsOpen();
+  const mapShown = rowOpen && p !== null && p.ok;
   useOneOpenTakeover([mapShown && `guest-seat-map:${guestId}`]);
   useCardMapShown(mapShown);
 

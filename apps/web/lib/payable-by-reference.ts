@@ -9,7 +9,8 @@ import { getEffectiveVatRatePct } from './platform-settings';
 import { isBookingFeeOrder, payBackLink, payHomeHref } from './pay-back-link';
 import { SHOP_GIFT_KEY_PREFIX } from './shop-gifts';
 import { chargeIdFromBookingFeeLockServiceKey } from './booking-fee-lock';
-import { paysThisFeeForTheShop } from './shop-fee-pay.server';
+import { paysThisBillForTheShop, paysThisFeeForTheShop } from './shop-fee-pay.server';
+import { createAdminClient } from './supabase/admin';
 
 export type { PayableStatus };
 
@@ -70,10 +71,16 @@ export type Payable = {
    */
   ownerUserId: string | null;
   /**
-   * A booking fee billed to somebody else, of a shop the viewer runs (`my_shops_fee_order_ids`, the database's answer for
-   * the person signed in). They pay it for the shop: the bill stays the owner's. Absent = no.
+   * A booking fee, or a bill of the shop itself, that somebody else is billed for, of a shop the viewer runs
+   * (`my_shops_fee_order_ids`, `my_shops_bill_order_ids`: the database's answer for the person signed in). They pay it for
+   * the shop: the bill stays with whoever it is billed to. Absent = no.
    */
   paysForShop?: boolean;
+  /**
+   * A bill of the shop itself: its plan, seats, branches, tools and gifts, for no event. Its owner and a Shop Manager both
+   * open it, so it is paid once between them, as a booking fee is. Absent = no.
+   */
+  isShopBill?: boolean;
   /** Where this buyer came from, so the page is not a dead end. */
   back: { label: string; href: string } | null;
   /** The payer's HOME — where the sent screen's countdown lands (owner 2026-11-17). */
@@ -148,11 +155,13 @@ const num = (v: number | string | null | undefined): number => {
  * The plan row behind a `vendor_subscription__<id>` order. A refused read is reported as refused — never as "no row"
  * — because the page must then fail closed (`planAwarePayableStatus` → `unchecked`, no QR).
  */
-async function readPlanStatus(supabase: SupabaseClient, serviceKey: string | null): Promise<PlanRead | null> {
+async function readPlanStatus(serviceKey: string | null): Promise<PlanRead | null> {
   const purchaseId = purchaseIdFromVendorSubscriptionServiceKey(serviceKey);
   if (!purchaseId) return null;
   try {
-    const { data, error } = await supabase
+    // The bill is proven the reader's. The plan's own row opens for the shop's owner alone, and a Shop Manager read "no
+    // row", so a plan already on asked them for money again.
+    const { data, error } = await createAdminClient()
       .from('vendor_subscriptions')
       .select('status')
       .eq('purchase_id', purchaseId)
@@ -203,9 +212,11 @@ export async function fetchPayableByReference(
     purchaseIdFromVendorSubscriptionServiceKey(order.service_key) !== null;
   const isBookingFee = isBookingFeeOrder(order.service_key);
   // A plan confirmed or refused at /admin/subscriptions leaves this order open — the plan row decides
-  // (`planAwarePayableStatus`). Read on the SAME session client: a shop reads its own plan rows; anything else
-  // reads null and the order's own status stands.
-  const planStatus = isVendorPlan ? await readPlanStatus(supabase, order.service_key) : null;
+  // (`planAwarePayableStatus`). No row reads null and the order's own status stands.
+  const planStatus = isVendorPlan ? await readPlanStatus(order.service_key) : null;
+  // What a shop buys is keyed `vendor_…` (`lib/vendor-pays-setnayan.ts`); the database asks the same three things.
+  const isShopBill = !order.event_id && Boolean(order.vendor_profile_id) && !isBookingFee && Boolean(order.service_key?.startsWith('vendor_'));
+  const someoneElses = Boolean(viewerUserId) && order.user_id !== viewerUserId;
 
   // ── WHAT THEY ACTUALLY OWE ────────────────────────────────────────────────
   // 🔑 THE SAME FUNCTION THE SHORTFALL GUARD USES. `orderGrossOwed` is the
@@ -246,7 +257,7 @@ export async function fetchPayableByReference(
     fetchWho(supabase, order),
     fetchRows(supabase, order),
     isBookingFee ? bookingFeeCarriesGift(supabase, order.service_key) : Promise.resolve(false),
-    isBookingFee && viewerUserId && order.user_id !== viewerUserId ? paysThisFeeForTheShop(supabase, order.order_id) : Promise.resolve(false),
+    !someoneElses ? Promise.resolve(false) : isBookingFee ? paysThisFeeForTheShop(supabase, order.order_id) : isShopBill ? paysThisBillForTheShop(supabase, order.order_id) : Promise.resolve(false),
   ]);
 
   const backInput = {
@@ -273,6 +284,7 @@ export async function fetchPayableByReference(
     eventId: order.event_id ?? null,
     ownerUserId: order.user_id ?? null,
     paysForShop,
+    isShopBill,
     back: payBackLink(backInput),
     home: payHomeHref(backInput),
     requiresReference: isBookingFee,

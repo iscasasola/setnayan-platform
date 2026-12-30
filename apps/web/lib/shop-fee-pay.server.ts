@@ -13,13 +13,24 @@ import { feeInOtherHands, feeInOtherHandsWords, type FeeInHand, type FeeMayaRow,
  * for everybody else.
  */
 export async function paysThisFeeForTheShop(supabase: SupabaseClient, orderId: string): Promise<boolean> {
+  return isInMyList(supabase, 'my_shops_fee_order_ids', orderId);
+}
+
+/** The same question for a bill of the shop itself (its plan, seats, branches, tools and gifts). */
+export async function paysThisBillForTheShop(supabase: SupabaseClient, orderId: string): Promise<boolean> {
+  return isInMyList(supabase, 'my_shops_bill_order_ids', orderId);
+}
+
+type MyList = 'my_shops_fee_order_ids' | 'my_shops_bill_order_ids';
+
+async function isInMyList(supabase: SupabaseClient, list: MyList, orderId: string): Promise<boolean> {
   // Asked for this one id: the whole list is cut at the API's row limit. `pgrst_scalar` is the API's own name for the
   // value of a function that returns bare values; an API that does not know it gives the list, read to its end.
-  const one = await supabase.rpc('my_shops_fee_order_ids').eq('pgrst_scalar', orderId).limit(1);
+  const one = await supabase.rpc(list).eq('pgrst_scalar', orderId).limit(1);
   if (!one.error) return ((one.data ?? []) as string[]).includes(orderId);
-  const all = await myShopsFeeOrderIds(supabase);
+  const all = await wholeList(supabase, list);
   if (all.error) {
-    logQueryError('paysThisFeeForTheShop', all.error, { order_id: orderId }, 'graceful_degrade');
+    logQueryError(list, all.error, { order_id: orderId }, 'graceful_degrade');
     return false;
   }
   return all.ids.includes(orderId);
@@ -28,10 +39,12 @@ export async function paysThisFeeForTheShop(supabase: SupabaseClient, orderId: s
 const LIST_PAGE = 1000;
 
 /** The booking fees of the shops the person signed in runs, to the end of the list. */
-export async function myShopsFeeOrderIds(supabase: SupabaseClient): Promise<{ ids: string[]; error: { message: string; code?: string } | null }> {
+export const myShopsFeeOrderIds = (supabase: SupabaseClient) => wholeList(supabase, 'my_shops_fee_order_ids');
+
+async function wholeList(supabase: SupabaseClient, list: MyList): Promise<{ ids: string[]; error: { message: string; code?: string } | null }> {
   const ids = new Set<string>();
   for (let from = 0; ; ) {
-    const { data, error } = await supabase.rpc('my_shops_fee_order_ids').range(from, from + LIST_PAGE - 1);
+    const { data, error } = await supabase.rpc(list).range(from, from + LIST_PAGE - 1);
     if (error) return { ids: [], error };
     const page = (data ?? []) as string[];
     // The API may give less than was asked for: only an empty page is the end.
@@ -76,8 +89,8 @@ export async function payerName(userId: string | null): Promise<string | null> {
   return (data as { display_name: string | null } | null)?.display_name?.trim() || null;
 }
 
-/** One notice to the owner when a Shop Manager sent the payment for a fee billed to them. Never throws. */
-export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerUserId: string; orderId: string; eventId: string | null; maya?: true }): Promise<void> {
+/** One notice to whoever is billed when somebody else of the shop sent the payment. `bill`: what a shop's own bill is for. Never throws. */
+export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerUserId: string; orderId: string; eventId: string | null; maya?: true; bill?: string }): Promise<void> {
   try {
     const admin = createAdminClient();
     const [who, event] = await Promise.all([
@@ -88,9 +101,11 @@ export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerU
     await emitNotification({
       userId: args.ownerUserId,
       type: 'order_awaiting_reconciliation',
-      title: `${who ?? 'A Shop Manager'} ${args.maya ? 'paid the booking fee through Maya' : 'sent the booking fee payment'}${couple ? ` for ${couple}` : ''}`,
+      title: args.bill
+        ? `${who ?? 'Someone in your shop'} ${args.maya ? 'paid through Maya' : 'sent the payment'} for ${args.bill}`
+        : `${who ?? 'A Shop Manager'} ${args.maya ? 'paid the booking fee through Maya' : 'sent the booking fee payment'}${couple ? ` for ${couple}` : ''}`,
       body: `${args.maya ? '' : 'We are checking it. '}There is nothing for you to pay on this one.`,
-      relatedUrl: vendorBookingFeePayPath(args.orderId),
+      relatedUrl: args.bill ? '/vendor-dashboard' : vendorBookingFeePayPath(args.orderId),
       eventId: args.eventId,
       inAppOnly: true,
     });
@@ -100,13 +115,15 @@ export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerU
 }
 
 /**
- * A Maya payment was just written: when it is a booking fee somebody paid for its owner, the owner hears once. The caller
+ * A Maya payment was just written: when it is a booking fee or a shop's own bill somebody else paid, whoever is billed hears once. The caller
  * writes one row per Maya payment, so a second word from Maya about it tells nobody twice. Never throws.
  */
 export async function tellOwnerAFeeWasPaidByMaya(orderId: string, payerUserId: string): Promise<void> {
-  const { data, error } = await createAdminClient().from('orders').select('user_id, event_id, service_key').eq('order_id', orderId).maybeSingle();
+  const { data, error } = await createAdminClient().from('orders').select('user_id, event_id, service_key, vendor_profile_id, description').eq('order_id', orderId).maybeSingle();
   if (error) logQueryError('tellOwnerAFeeWasPaidByMaya', error, { order_id: orderId }, 'graceful_degrade');
-  const order = data as { user_id: string | null; event_id: string | null; service_key: string | null } | null;
-  if (!order?.user_id || order.user_id === payerUserId || !isVendorBookingFeeServiceKey(order.service_key)) return;
-  await tellOwnerTheFeeWasSent({ ownerUserId: order.user_id, payerUserId, orderId, eventId: order.event_id, maya: true });
+  const order = data as { user_id: string | null; event_id: string | null; service_key: string | null; vendor_profile_id: string | null; description: string | null } | null;
+  if (!order?.user_id || order.user_id === payerUserId) return;
+  const fee = isVendorBookingFeeServiceKey(order.service_key);
+  if (!fee && (order.event_id || !order.vendor_profile_id)) return;
+  await tellOwnerTheFeeWasSent({ ownerUserId: order.user_id, payerUserId, orderId, eventId: order.event_id, maya: true, ...(fee ? {} : { bill: order.description?.trim() || 'your shop’s bill' }) });
 }

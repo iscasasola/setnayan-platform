@@ -58,8 +58,8 @@ export async function startMayaCheckout(formData: FormData): Promise<never> {
     if (!allowed) back(ONLY_A_HOST_PAYS);
   }
 
-  // 🧾 ONE BILL, ONE PAYMENT (a booking fee: its owner or a Shop Manager) — the proof form's own check, before Maya is asked.
-  const inHand = payable.isBookingFee ? await readFeeBillInHand(payable.orderId, user.id) : undefined;
+  // 🧾 ONE BILL, ONE PAYMENT (a booking fee or a shop's own bill: its owner or a Shop Manager) — the proof form's own check, before Maya is asked.
+  const inHand = payable.isBookingFee || payable.isShopBill ? await readFeeBillInHand(payable.orderId, user.id) : undefined;
   if (inHand === null) back(FEE_PAYMENT_UNREAD);
   if (inHand?.other) back(inHand.other.words);
 

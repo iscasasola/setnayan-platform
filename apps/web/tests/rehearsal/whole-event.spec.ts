@@ -14,10 +14,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { FIXTURE, WHOLE_EVENT } from './fixture';
 import { assertLocalUrl } from './local-only';
 import { runDayJump, type DayJumpStage } from './day-jump';
-import { BASE, SCREENS, Walk, finishWalk, nameWalk, phone, records, rest } from './walk';
+import { BASE, SCREENS, Walk, finishWalk, nameWalk, phone, recordPresses, records, rest } from './walk';
 
 const PASSWORD = process.env.REHEARSAL_WHOLE_PASSWORD ?? '';
 const DB = assertLocalUrl(process.env.REHEARSAL_DB_URL ?? '', 'the rehearsal database');
@@ -39,6 +40,27 @@ function lookUp(sql: string): string {
   if (r.status !== 0 || !v) throw new Error(`nothing found in the database for this step (${(r.stderr ?? '').trim() || 'no row'})`);
   return v;
 }
+
+/** A real picture (a plain coloured one), so the phone can open and shrink it as it would a photo. */
+function picture(width: number, height: number, [r, g, b]: [number, number, number]): Buffer {
+  const chunk = (kind: string, data: Buffer) => {
+    const named = Buffer.concat([Buffer.from(kind, 'latin1'), data]);
+    const out = Buffer.alloc(8 + named.length);
+    out.writeUInt32BE(data.length, 0);
+    named.copy(out, 4);
+    out.writeUInt32BE(zlib.crc32(named), 4 + named.length);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x++) row.set([r, g, b], 1 + x * 3);
+  const rows = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n', 'latin1');
 
 /**
  * Waits until the controls on screen answer: a page is drawn before React has taken its buttons over, and a press in
@@ -66,6 +88,7 @@ test('one whole event, both sides', async ({ browser }) => {
 
   const walk = new Walk();
   const contexts = await Promise.all([phone(browser), phone(browser), phone(browser), phone(browser), phone(browser)]);
+  await Promise.all(contexts.map(recordPresses));
   const [couple, supplier, coordinator, guest, team] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page, Page];
 
   const event = `/dashboard/${E.eventId}`;
@@ -208,7 +231,7 @@ test('one whole event, both sides', async ({ browser }) => {
 
   // ── C · QUOTE AND BOOK ──────────────────────────────────────────────────
   const BOOK = 'C · Quote and book';
-  await walk.step(BOOK, 'The supplier sends a quote', () => supplier, async (check) => {
+  const sendQuote = async () => {
     await open(supplier, `/vendor-dashboard/messages/${thread}?compose=quote`);
     const form = supplier.locator('form[data-quote-one-screen]:visible').first();
     await expect(form.locator('[data-quote-line-title]:visible').first()).toHaveValue(SHOP.cardTitle, LONG);
@@ -218,17 +241,24 @@ test('one whole event, both sides', async ({ browser }) => {
     const send = supplier.getByRole('button', { name: 'Send quote', exact: true }).filter({ visible: true }).first();
     await send.click();
     await expect(supplier.locator('form[data-quote-one-screen]:visible')).toHaveCount(0, LONG);
-    check('the quote left the form');
-  }, [ASK]);
-  await walk.step(BOOK, 'The couple reads the quote and accepts it', () => couple, async (check) => {
+  };
+  /** Opens the newest quote in the chat, and accepts it. */
+  const acceptQuote = async () => {
     await open(couple, `${event}/messages/${thread}`);
-    await couple.getByRole('link', { name: 'See the quote' }).filter({ visible: true }).first().click();
+    await couple.getByRole('link', { name: 'See the quote' }).filter({ visible: true }).last().click();
     // It rises over the chat as a sheet; the address keeps which quote it is.
     await couple.waitForURL((u) => (u.searchParams.get('panel') ?? u.pathname).startsWith('/proposals/'), LONG);
     await expect(couple.getByText('30,000').filter({ visible: true }).first()).toBeVisible(LONG);
-    check('the quote shows ₱30,000');
     await button(couple, 'Accept quote').click();
     await expect(button(couple, `Ask ${SHOP.name} to confirm your booking`)).toBeVisible(LONG);
+  };
+  await walk.step(BOOK, 'The supplier sends a quote', () => supplier, async (check) => {
+    await sendQuote();
+    check('the quote left the form');
+  }, [ASK]);
+  await walk.step(BOOK, 'The couple reads the quote and accepts it', () => couple, async (check) => {
+    await acceptQuote();
+    check('the quote shows ₱30,000');
     check('accepted: the next step is to ask for the booking');
   });
   const askToBook = async () => {
@@ -271,18 +301,72 @@ test('one whole event, both sides', async ({ browser }) => {
     await askToBook();
     check('they can ask the same shop again');
   });
-  await walk.step(BOOK, 'The supplier agrees', () => supplier, async (check) => {
+  const agree = async () => {
     await open(supplier, client);
     await button(supplier, /^(Agree to this booking|Agree and book)$/).click();
     await supplier.waitForURL((u) => u.searchParams.has('lock_agree'), LONG);
     expect(new URL(supplier.url()).searchParams.get('lock_agree'), 'the answer to the supplier’s yes').toBe('ok');
-    check('the booking is agreed');
     booking = lookUp(`SELECT vendor_id FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}' AND archived_at IS NULL LIMIT 1`);
+  };
+  const seesBooked = async () => {
+    await open(couple, `${event}/messages/${thread}`);
+    await expect(couple.getByText(/^Booked/).filter({ visible: true }).first()).toBeVisible(LONG);
+  };
+  await walk.step(BOOK, 'The supplier agrees', () => supplier, async (check) => {
+    await agree();
+    check('the booking is agreed');
   });
   await walk.step(BOOK, 'The couple sees it is booked', () => couple, async (check) => {
-    await again(couple);
-    await expect(couple.getByText(/^Booked/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await seesBooked();
     check('their quote now reads Booked');
+  });
+
+  // ── C2 · CANCELLED, AND BOOKED AGAIN ────────────────────────────────────
+  // Before any money moved the couple may take a booking back; its quote is over with it (owner, 25 Dec 2026).
+  const UNDO = 'C2 · Cancelled, and booked again';
+  await walk.step(UNDO, 'The couple cancels the booking', () => couple, async (check) => {
+    await open(couple, `${event}/vendors/${booking}/workspace?tab=details`);
+    await couple.getByRole('button', { name: `Cancel booking with ${SHOP.name}` }).filter({ visible: true }).first().click();
+    await button(couple, 'Yes, cancel').click();
+    await expect.poll(() => lookUp(`SELECT count(*) FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}'`), LONG).toBe('0');
+    check('the booking is gone');
+    await open(couple, `${event}/messages/${thread}`);
+    await expect(couple.getByText(/Booking cancelled by the hosts/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(button(couple, 'Ask this shop again')).toBeVisible(LONG);
+    await expect(button(couple, `Ask ${SHOP.name} to confirm your booking`)).toHaveCount(0);
+    check('the chat says so; the old price can’t be booked, and they may ask again');
+  }, [BOOK]);
+  await walk.step(UNDO, 'The supplier is told, and their day is open', () => supplier, async (check) => {
+    await expect.poll(() => lookUp(`SELECT count(*) FROM public.notifications WHERE event_id = '${E.eventId}' AND type = 'booking_cancelled'`), LONG).toBe('1');
+    check('one notice, not two');
+    expect(lookUp(`SELECT count(*) FROM public.vendor_schedule_pool_bookings b WHERE b.vendor_profile_id = '${SHOP.id}' AND b.event_id = '${E.eventId}' AND b.released_at IS NULL`), 'days still held for this event').toBe('0');
+    check('nothing is held on their calendar for it');
+    await open(supplier, `/vendor-dashboard/messages/${thread}`);
+    await expect(supplier.getByText(/Booking cancelled by the hosts/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await open(supplier, '/vendor-dashboard');
+    await expect(supplier.locator('main:visible, [role="main"]:visible').first()).toBeVisible(LONG);
+    check('the chat says it was cancelled, and Today still opens');
+  });
+  await walk.step(UNDO, 'The couple asks the same shop again', () => couple, async (check) => {
+    await button(couple, 'Ask this shop again').click();
+    await expect(couple.getByText(/would like to ask (you )?again/i).filter({ visible: true }).first()).toBeVisible(LONG);
+    expect(new URL(couple.url()).pathname, 'the same conversation').toContain(thread);
+    await expect(button(couple, 'Ask this shop again')).toHaveCount(0, LONG);
+    check('it is said once, in the same chat');
+  });
+  await walk.step(UNDO, 'The supplier sends a new quote, and the couple accepts it', () => couple, async (check) => {
+    await sendQuote();
+    check('the new quote left the form');
+    await acceptQuote();
+    check('the couple accepted the new one');
+  });
+  await walk.step(UNDO, 'They book again', () => couple, async (check) => {
+    await askToBook();
+    await agree();
+    await seesBooked();
+    check('asked, agreed, and it reads Booked');
+    expect(lookUp(`SELECT count(*) FROM public.event_vendors WHERE event_id = '${E.eventId}' AND marketplace_vendor_id = '${SHOP.id}' AND archived_at IS NULL`), 'bookings of this shop').toBe('1');
+    check('one booking, not two');
   });
 
   // ── D · PAY ─────────────────────────────────────────────────────────────
@@ -294,15 +378,24 @@ test('one whole event, both sides', async ({ browser }) => {
     const method = couple.locator('#method:visible').first();
     if (await method.count()) await method.fill('Bank transfer').catch(() => {});
     await couple.locator('#reference:visible').first().fill(`WHOLE-${run}`);
+    await couple.locator('#proof').first().setInputFiles({ name: `receipt-${run}.png`, mimeType: 'image/png', buffer: picture(400, 800, [40, 90, 160]) });
     await couple.locator('button[type="submit"]:visible', { hasText: 'Record payment' }).last().click();
     await expect(couple.getByText(/Waiting (to|for).*confirm/i).filter({ visible: true }).first()).toBeVisible(LONG);
     check('₱10,000 is recorded and waits for the photographer');
-  }, [BOOK]);
+  }, [BOOK, UNDO]);
   await walk.step(PAY, 'The supplier confirms it arrived', () => supplier, async (check) => {
     await open(supplier, `${client}?tab=payments`);
     const row = supplier.locator('[data-client-payment-pending]:visible').first();
     await expect(row).toContainText('10,000', LONG);
     check('the same ₱10,000 is on the supplier’s side');
+    const receipt = (await row.getByRole('link', { name: 'Their receipt' }).getAttribute('href', LONG)) ?? '';
+    const brought = await supplier.evaluate(async (u) => {
+      const res = await fetch(u);
+      const shown = await createImageBitmap(await res.blob()).then((b) => b.width > 0, () => false);
+      return `${res.status} ${shown ? 'a picture' : 'not a picture'}`;
+    }, receipt);
+    expect(brought, 'what opening the receipt brings').toBe('200 a picture');
+    check('and the couple’s receipt opens');
     await row.getByRole('button', { name: /confirm received/i }).first().click();
     await expect(supplier.locator('[data-client-payment-pending]')).toHaveCount(0, LONG);
     check('confirmed: nothing is left waiting');
@@ -390,6 +483,47 @@ test('one whole event, both sides', async ({ browser }) => {
     await again(couple);
     await expect(couple.getByText(`Yes, one hour early. ${run}`).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the supplier’s answer reached the couple');
+  });
+
+  // ── E2 · FILES ──────────────────────────────────────────────────────────
+  // A file counts as sent once it OPENS on the other phone (the stand-in storage, file-store.mts).
+  const FILES = 'E2 · Files';
+  const sendFile = async (page: Page, input: string, file: { name: string; mimeType: string; buffer: Buffer }) => {
+    await page.locator(`#${input}`).setInputFiles(file);
+    await page.locator('[data-chat-one-box]:visible').first().getByRole('button', { name: /^Send/ }).first().click();
+  };
+  const pictureOpens = (page: Page, name: string) =>
+    expect
+      .poll(async () => {
+        const img = page.locator(`img[alt*="${name}"]`).first();
+        if (!(await img.count())) return 'no picture';
+        await img.scrollIntoViewIfNeeded().catch(() => {});
+        return img.evaluate((el) => ((el as HTMLImageElement).naturalWidth > 0 ? 'drawn' : 'not drawn'));
+      }, LONG)
+      .toBe('drawn');
+  await walk.step(FILES, 'The couple sends a photo, and the supplier sees it', () => couple, async (check) => {
+    await open(couple, `${event}/messages/${thread}`);
+    await sendFile(couple, 'thread-photo-input', { name: `peg-${run}.png`, mimeType: 'image/png', buffer: picture(900, 600, [190, 90, 60]) });
+    await pictureOpens(couple, `peg-${run}`);
+    check('it is drawn in the couple’s chat');
+    await open(supplier, `/vendor-dashboard/messages/${thread}`);
+    await pictureOpens(supplier, `peg-${run}`);
+    check('and on the supplier’s phone');
+  });
+  await walk.step(FILES, 'The supplier sends a PDF, and the couple can open it', () => supplier, async (check) => {
+    await sendFile(supplier, 'thread-attach-input', { name: `shot-list-${run}.pdf`, mimeType: 'application/pdf', buffer: PDF });
+    await expect(supplier.getByRole('link', { name: new RegExp(`shot-list-${run}`) }).filter({ visible: true }).first()).toBeVisible(LONG);
+    await open(couple, `${event}/messages/${thread}`);
+    const link = couple.getByRole('link', { name: new RegExp(`shot-list-${run}`) }).filter({ visible: true }).first();
+    await expect(link).toBeVisible(LONG);
+    check('it is in the couple’s chat');
+    const href = (await link.getAttribute('href')) ?? '';
+    const start = await couple.evaluate(async (u) => {
+      const res = await fetch(u);
+      return `${res.status} ${(await res.text()).slice(0, 8)}`;
+    }, href);
+    expect(start, 'what opening it brings').toBe('200 %PDF-1.4');
+    check('and it opens');
   });
 
   // ── F · THE DATE MOVES ──────────────────────────────────────────────────

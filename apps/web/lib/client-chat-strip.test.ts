@@ -60,7 +60,6 @@ test('booked: Paid ₱18,000 of ₱45,000 with its bar · Next · Forms — each
 test('1 · a refused read says so in the danger colour, and the box retries — never a figure, never a blank', () => {
   for (const [input, at, label] of [
     [{ ...booked, paid: null }, 0, 'Paid'],
-    [{ ...booked, paid: { paidPhp: null, agreedPhp: null, next: null } }, 0, 'Paid'],
     [{ ...booked, next: null }, 1, 'Next'],
     [{ ...booked, forms: null }, 2, 'Forms'],
     [{ ...asking, quote: null }, 0, 'Quote'],
@@ -171,4 +170,9 @@ test('a booking ask, a new date or a proposed meeting that waits on them is coun
   assert.deepEqual(pageAsksOf([pin('booking_ask'), pin('date_ask'), pin('meeting_ask'), pin('call_time'), pin('payment_due')]), { details: 2, schedule: 1 });
   assert.deepEqual(pageAsksOf([pin('booking_ask', { answerer: 'them' }), pin('date_ask', { seeOnly: true })]), { details: 0, schedule: 0 }, 'what somebody else answers is not theirs');
   assert.equal(box(null, 1, 0).failed, true, 'an unread count is still not a count');
+});
+
+test('booked, no plan and nothing logged: the read was whole, so nothing asks to be tried again', () => {
+  const box = chatStrip({ ...booked, paid: { paidPhp: null, agreedPhp: null, next: null } })[0]!;
+  assert.deepEqual([box.value, box.failed, box.tone, box.door], ['None recorded yet', false, 'quiet', 'payments']);
 });

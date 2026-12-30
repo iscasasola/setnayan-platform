@@ -61,7 +61,7 @@ test('2 + 3 · the asks panel: no "Nothing outstanding", no invented figure, fil
   assert.doesNotMatch(panel, /Nothing outstanding/);
   assert.match(panel, /No ask sent yet/);
   assert.doesNotMatch(panel, /placeholder="\d/, 'no example peso figure in the amount field');
-  assert.match(panel, /defaultValue=\{suggest \? String\(suggest\.amountPhp\) : undefined\}/);
+  assert.match(panel, /defaultValue=\{suggest && !suggest\.estimated \? String\(suggest\.amountPhp\) : undefined\}/, 'an agreed amount is filled in; an estimate is not');
   assert.match(panel, /formatPhp\(suggest\.amountPhp\)/);
   const page = src(`${C}/page.tsx`);
   assert.match(page, /suggest=\{askSuggestion\}/);

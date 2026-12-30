@@ -47,6 +47,7 @@ import {
   fetchMessagesMasked,
   withEarlier,
   withFreshPage,
+  withServerDraw,
   formatChatTimestamp,
   type ChatMessageRow,
 } from '@/lib/chat';
@@ -602,6 +603,11 @@ export function ChatMessageStream({
      pressed again it said "That didn’t go through" of a quote already accepted. A press that saved redraws the page, which
      hands this a fresh array, so the cards are read again with it. */
   const serverDraw = initialMessages;
+  // …and its MESSAGES join the ones on screen (walk, 30 Dec 2026): "Ask this shop again" was sent and drawn by the server,
+  // but this list only listened to the live connection, so the couple's own line never appeared and the button stayed.
+  useEffect(() => {
+    setMessages((prev) => withServerDraw(prev, serverDraw));
+  }, [serverDraw]);
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);

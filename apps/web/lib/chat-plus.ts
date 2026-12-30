@@ -245,11 +245,11 @@ export const MAKE_A_QUOTE_LABEL = 'Make a quote';
 
 /**
  * 🔒 WHERE A CHANGE AFTER BOOKING GOES (CHAT-19, walk 16 Nov 2026) — the supplier's SHIPPED change orders: the Change
- * orders card on the picked client's Schedule (`vendorRaiseChangeOrder`, "Propose a change"). The same href the (+)'s
- * other Schedule door uses (`linkHref` 'client-schedule'), so a locked quote card names a door that exists.
+ * orders card on the picked client's Schedule (`vendorRaiseChangeOrder`, "Propose a change"). `?tab=changes`
+ * lands on that card with its form open (`picked-client-menu.ts`), so a locked quote card names a door that exists.
  */
 export function supplierChangeOrderHref(eventId: string): string {
-  return `/vendor-dashboard/clients/${eventId}?tab=schedule`;
+  return `/vendor-dashboard/clients/${eventId}?tab=changes`;
 }
 
 /** 🏷 The supplier's Negotiate row that drops one of the shop's own offers (drawing S9ScH2Ps v3, screen 6). */

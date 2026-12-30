@@ -83,6 +83,8 @@ test('a couple who knows only the month: the message, the chat head and the ask 
   const read = (p: string) => stripComments(readFileSync(join(import.meta.dirname, '..', p), 'utf8'));
   const chat = read('app/vendor-dashboard/messages/[threadId]/page.tsx');
   assert.match(chat, /months: ev\.date_mode === 'months' \?/);
-  assert.match(chat, /if \(ev && !ev\.event_date && eventDateOptionWords\(chatDateOptions\(ev\)\)\) return null;/);
+  // The head says the months; no free or busy is judged for them, and it is never "No date yet".
+  assert.match(chat, /const options = ev && !ev\.event_date \? eventDateOptionWords\(chatDateOptions\(ev\)\) : null;\s*if \(options\) return \{ kind: 'options', words: options \};\s*if \(!ev\?\.event_date\) return \{ kind: 'no_date' \};/);
+  assert.match(chat, /dayAnswer\.kind === 'options' \|\|[^?]*\? null : threadDayIsOpen/);
   assert.match(read('lib/supplier-event-lines.server.ts'), /location: ev\?\.venue_name\?\.trim\(\) \|\| regionLabel\(ev\?\.region\)/);
 });

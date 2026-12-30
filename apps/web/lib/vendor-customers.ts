@@ -403,7 +403,7 @@ export type EventMoneyPosition = {
    * undated one). Null when none is left, or none resolved to an amount. The Customers › Events row says it as
    * "next ₱20,000 Nov 18" (owner 2026-10-29: the supplier's own money stays in the row's top line — price · paid · next).
    */
-  nextDue: { amountPhp: number; dueDate: string | null } | null;
+  nextDue: { amountPhp: number; dueDate: string | null; estimated?: true } | null;
 };
 
 export function computeEventMoneyPositions(
@@ -411,7 +411,7 @@ export function computeEventMoneyPositions(
 ): Map<string, EventMoneyPosition> {
   const byEvent = new Map<
     string,
-    { expected: number; collected: number; resolved: number; count: number; next: { amountPhp: number; dueDate: string | null } | null }
+    { expected: number; collected: number; resolved: number; count: number; next: { amountPhp: number; dueDate: string | null; estimated?: true } | null }
   >();
   for (const r of rows) {
     const cur = byEvent.get(r.event_id) ?? {
@@ -430,8 +430,9 @@ export function computeEventMoneyPositions(
         const due = r.due_date ?? null;
         const n = cur.next;
         // Earliest due first; an undated one only when nothing dated is left.
-        const sooner = !n || (due !== null && (n.dueDate === null || due < n.dueDate));
-        if (sooner) cur.next = { amountPhp: r.amount_php, dueDate: due };
+        // An estimate stands only when nothing agreed is left.
+        const sooner = !n || (n.estimated && !r.estimated) || (Boolean(n.estimated) === Boolean(r.estimated) && due !== null && (n.dueDate === null || due < n.dueDate));
+        if (sooner) cur.next = { amountPhp: r.amount_php, dueDate: due, ...(r.estimated ? { estimated: true as const } : {}) };
       }
     }
     byEvent.set(r.event_id, cur);

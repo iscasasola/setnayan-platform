@@ -84,7 +84,7 @@ export const USER_3_TOPICS: HelpTopic[] = [
       {
         // app/pay/[reference]/page.tsx "Pay this exact amount", "Send your proof", "the last 6 digits of your reference number"
         slug: 'how-the-payment-page-works',
-        title: 'How do I pay for an order?',
+        title: 'How does the payment page work?',
         body: 'The payment page shows the exact amount and where to send it — choose GCash, bank transfer or a QR. Pay that exact amount, then send your proof: a screenshot and the last 6 digits of your reference number. Your order reference has a Copy button.',
         appBody: HELP_NOT_IN_THE_APP,
       },

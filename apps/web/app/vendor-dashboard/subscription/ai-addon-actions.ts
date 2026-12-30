@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { payPath } from '@/lib/pay-path';
+import { keepFirstTwin, openTwinReference } from '@/lib/one-press-one-order';
 import { railForNewOrder } from '@/lib/rail-for-new-order';
 import { PAYMENTS_PAUSED_MESSAGE } from '@/lib/payment-channels';
 import { createClient } from '@/lib/supabase/server';
@@ -249,6 +250,16 @@ export async function activateVendorAiAddon(
   // nobody can pay into. A free grant needs no rail; only a paid mint gets here.
   const channel = await railForNewOrder(supabase, formData.get('channel'));
   if (!channel) return err(PAYMENTS_PAUSED_MESSAGE);
+  // ONE PRESS, ONE BILL: a second equal press lands on the unpaid bill the first one made (lib/one-press-one-order.ts).
+  const twin = {
+    vendorProfileId,
+    userId: user.id,
+    serviceKey: VENDOR_AI_ADDON_SKU_CODE,
+    amountPhp: pricePhp,
+    description: 'Vendor AI — AI Chatbot (28-day)',
+  };
+  const unpaid = await openTwinReference(createAdminClient(), twin);
+  if (unpaid) redirect(payPath(unpaid));
   const referenceCode = generateReferenceCode();
 
   // ── SEC-4b · service-role mint ─────────────────────────────────────────────
@@ -270,9 +281,9 @@ export async function activateVendorAiAddon(
       orderRowFor(
         { userId: user.id, eventId: null, vendorProfileId },
         {
-          service_key: VENDOR_AI_ADDON_SKU_CODE,
-          description: 'Vendor AI — AI Chatbot (28-day)',
-          requested_total_php: pricePhp,
+          service_key: twin.serviceKey,
+          description: twin.description,
+          requested_total_php: twin.amountPhp,
           status: 'submitted',
           reference_code: referenceCode,
         },
@@ -284,6 +295,8 @@ export async function activateVendorAiAddon(
     return err('Could not start the Vendor AI order. Please try again.');
   }
   const orderId = (orderRow as { order_id: string }).order_id;
+  const kept = await keepFirstTwin(createAdminClient(), moneyWriter, twin, { orderId, referenceCode });
+  if (!kept.keptMine) redirect(payPath(kept.reference));
 
   const { error: pErr } = await moneyWriter.from('payments').insert(
     paymentRowFor(

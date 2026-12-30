@@ -8,7 +8,7 @@
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { assertLocalUrl, isLocalUrl } from './local-only';
+import { assertLocalUrl, isLocalUrl, isStandInStore } from './local-only';
 
 const OUT = process.env.REHEARSAL_OUT ?? path.resolve(__dirname, '../../rehearsal-out');
 export const SCREENS = path.join(OUT, 'screens');
@@ -88,11 +88,12 @@ export async function phone(browser: Browser): Promise<BrowserContext> {
     // would simply wait through.
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
+    ignoreHTTPSErrors: true, // the stand-in store's own certificate (file-store.mts)
   });
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = request.url();
-    if (isLocalUrl(url)) {
+    if (isLocalUrl(url) || isStandInStore(url)) {
       if (running && url.startsWith(BASE)) {
         const h = request.headers();
         if (h['next-action']) running.app.presses += 1;
@@ -252,6 +253,8 @@ export class Walk {
         await p.screenshot({ path: path.join(SCREENS, record.screenshot), fullPage: true });
         fs.writeFileSync(path.join(OUT, `failure-${prefix}${num}-${slugOf(title)}.html`), await p.content());
         fs.writeFileSync(path.join(OUT, `failure-${prefix}${num}-${slugOf(title)}.url.txt`), p.url());
+        const presses = await p.evaluate(() => (window as unknown as { __presses?: string[] }).__presses ?? []).catch(() => []);
+        fs.writeFileSync(path.join(OUT, `failure-${prefix}${num}-${slugOf(title)}.presses.txt`), presses.join('\n'));
       } catch {
         record.screenshot = undefined;
       }
@@ -263,4 +266,62 @@ export class Walk {
     }
     writeReports();
   }
+}
+
+/**
+ * Writes down, in the page itself, what became of each press: did React own the button yet, was a form sent, was the
+ * button taken off the page. A press the app loses leaves nothing else behind (three walks, 30 Dec 2026). Read on a
+ * failure only (`failure-….presses.txt`); it changes nothing.
+ */
+export async function recordPresses(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    const lines: string[] = [];
+    (window as unknown as { __presses: string[] }).__presses = lines;
+    const say = (words: string) => {
+      lines.push(`${Math.round(performance.now())}ms ${words}`);
+      if (lines.length > 120) lines.shift();
+    };
+    const owned = (el: Element) => Object.keys(el).some((k) => k.startsWith('__reactProps$'));
+    const nameOf = (el: Element) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40);
+    for (const kind of ['pointerdown', 'click'] as const) {
+      window.addEventListener(
+        kind,
+        (e) => {
+          const t = e.target as Element;
+          const b = t.closest?.('button, a, [role="button"], [role="switch"]') ?? t;
+          say(`${kind} on <${b.tagName.toLowerCase()}> "${nameOf(b)}" owned=${owned(b)} disabled=${b.hasAttribute('disabled')}`);
+          if (kind === 'click') {
+            for (const ms of [100, 1_000, 5_000]) setTimeout(() => say(`  +${ms}ms: "${nameOf(b)}" on the page=${b.isConnected}`), ms);
+          }
+        },
+        true,
+      );
+    }
+    window.addEventListener(
+      'submit',
+      (e) => {
+        const f = e.target as HTMLFormElement;
+        say(`submit, form owned=${owned(f)}`);
+        setTimeout(() => say(`  after submit: prevented=${e.defaultPrevented}, form on the page=${f.isConnected}`), 0);
+      },
+      true,
+    );
+    window.addEventListener('error', (e) => say(`error: ${e.message}`));
+    window.addEventListener('unhandledrejection', (e) => say(`rejected: ${String((e as PromiseRejectionEvent).reason).slice(0, 200)}`));
+    const ask = window.fetch;
+    window.fetch = async (...args) => {
+      const method = args[1]?.method ?? (args[0] instanceof Request ? args[0].method : 'GET');
+      const where = args[0] instanceof Request ? args[0].url : String(args[0]);
+      if (method === 'GET' || /telemetry|csp-report|rpc\//.test(where)) return ask(...args);
+      say(`${method} ${where.slice(0, 120)}`);
+      try {
+        const r = await ask(...args);
+        say(`  answered ${r.status}`);
+        return r;
+      } catch (err) {
+        say(`  never answered: ${String(err).slice(0, 120)}`);
+        throw err;
+      }
+    };
+  });
 }

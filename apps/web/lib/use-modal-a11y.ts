@@ -56,6 +56,11 @@ const modalStack: string[] = [];
 const modalListeners = new Set<() => void>();
 const modalsChanged = () => modalListeners.forEach((tell) => tell());
 
+/** Is a native modal `<dialog>` open over `popup`? The browser draws it over everything it is not itself holding. */
+function questionOver(popup: HTMLElement): boolean {
+  return Array.from(document.querySelectorAll('dialog[open]')).some((d) => d.matches(':modal') && !d.contains(popup));
+}
+
 /**
  * True while ANY useModalA11y-managed dialog is open. For global shortcuts
  * (e.g. the launcher's ⌘K palette) that must stand down while a modal —
@@ -161,6 +166,8 @@ export function useModalA11y<T extends HTMLElement = HTMLElement>({
     function onKeyDown(event: KeyboardEvent) {
       // Only the frontmost modal handles keys; nested-under modals stand down.
       if (!isTopmost()) return;
+      // A question asked from this pop-up (`ConfirmDialog`, a native modal) stands over it: the keys are the question's.
+      if (questionOver(container!)) return;
 
       if (event.key === 'Escape') {
         // The topmost modal owns this Escape — stop it reaching global / parent

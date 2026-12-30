@@ -1,5 +1,6 @@
 import { priceNowOf } from '@/lib/ask-facts';
 import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
+import { pricedCounts } from '@/lib/guest-count-given';
 import { eventDateOptionWords } from '@/lib/event-chat-title';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
@@ -82,7 +83,8 @@ import {
   fetchPendingVendorPayments,
   readPendingVendorPayments,
 } from '@/lib/vendor-service-payment-schedules.server';
-import { computePlanRollup } from '@/lib/vendor-service-payment-schedules';
+import { computePlanRollup, estimatedAsks } from '@/lib/vendor-service-payment-schedules';
+import { EstimatedPayments } from '@/app/_components/chat/estimated-payments';
 import { awaitsTheSupplier } from '@/lib/payment-refusal';
 import { readVendorHeadcountRule, type SupplierHeadcount } from '@/lib/supplier-count.server';
 import { loadRoleNames } from '@/lib/role-names.server';
@@ -243,10 +245,12 @@ import { SupplierColumns } from '../../_components/supplier-columns';
 import { pickedClientCloseHref } from '@/lib/picked-client-close';
 import { PickedClientSettings } from './_components/picked-client-settings';
 import {
+  CHANGE_ORDERS_ID,
   SCRIPT_FOLD_ID,
   pickedAnchorOf,
   pickedMenuFor,
   visiblePickedPage,
+  wantsChangeForm,
   wantsScriptFold,
 } from './_components/picked-client-menu';
 import { pickedPageBodies } from './_pages/switch';
@@ -2674,7 +2678,8 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const quoteNodeFlagOff = quoteTab(<ReservationLine acknowledgedAt={reservationAcknowledgedAt} />);
 
   /* 🗂 What every picked-client page is handed (`_pages/context.ts`) — facts this page already resolved, no new read. */
-  const noCount = (await noCountRead).has(eventId);
+  const hostNames = (await noCountRead).get(eventId);
+  const noCount = hostNames !== undefined;
   const pickedCtx: PickedPageContext = {
     eventId,
     vendorProfileId: profile.vendor_profile_id,
@@ -3155,7 +3160,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     eventDate: saidDay,
     isBooked,
     quoteWaiting: proposalRowsError ? null : isQuoted && !isAccepted && !lockRequest,
-    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate } : null,
+    nextDue: !planReadComplete ? undefined : nextDueRollup ? { amountPhp: nextDueRollup.amountPhp, dueDate: nextDueRollup.dueDate, ...(nextDueRollup.estimated ? { estimated: true as const } : {}) } : null,
     crewCallAt: crewCalls === undefined ? undefined : (crewCalls[0] ?? null),
     handoverSent: handoversMeasured ? handovers.some((h) => Boolean(h.delivered_at)) : undefined,
   });
@@ -3233,11 +3238,12 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
     peso: (php) => fmtPeso(php),
     hasQuote: proposalRowsError ? null : Boolean(sentQuote),
     hasMeetingAhead: stripMeetings === null ? null : stripMeetings.some((m) => m.day !== null && m.day >= stripToday),
-    nextDue: paymentsNotTracked ? null : !stripPay || (stripPay.partial && stripPay.paidPhp === null) ? undefined : stripPay.next && !stripPay.next.check ? { amountPhp: stripPay.next.amountPhp } : null,
+    nextDue: paymentsNotTracked ? null : !stripPay || (stripPay.partial && stripPay.paidPhp === null) ? undefined : stripPay.next && !stripPay.next.check ? { amountPhp: stripPay.next.amountPhp, ...(stripPay.next.estimated ? { estimated: true as const } : {}), ...(stripPay.next.asked ? { asked: true as const } : {}) } : null,
   });
   // 💬 The first inquiry, as a card (drawing screen 10): what the supplier may already see of the event. A fact the
   // brief holds back until they book is `undefined` (said as "After they book"), never "Not given".
-  const paxAsked = noCount ? null : (thread?.pax_current ?? thread?.pax_at_inquiry ?? null);
+  const askedCounts = pricedCounts({ live: thread?.pax_current, atInquiry: thread?.pax_at_inquiry }, hostNames);
+  const paxAsked = askedCounts.live ?? askedCounts.atInquiry;
   // A6-B10: a BOOKED client's first inquiry is history, not a turn — no "An inquiry · Your turn · Reply with an offer".
   const inquiryFacts = threadId && !isBooked
     ? {
@@ -3322,7 +3328,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         eventId={eventId}
         plan={(() => {
           const steps = planRowsAll.flatMap((p) => p.steps ?? []);
-          return quotePlanLine(planReadComplete, steps, computePlanRollup(steps).next?.dueDate ?? null);
+          return quotePlanLine(planReadComplete, steps, computePlanRollup(steps).next);
         })()}
         count={
           headcountRule
@@ -3336,6 +3342,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
   const myMute = await myMuteP;
 
   return (
+    <EstimatedPayments value={estimatedAsks(nextStepSteps)}>
     <PickedClientShell
       eventId={eventId}
       eventName={eventName}
@@ -3376,6 +3383,7 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
         calendar: feeUnlocked && allBlocks.length > 0 ? { href: `/vendor-dashboard/clients/${eventId}/calendar.ics`, filename: `schedule-${eventId}.ics` } : null,
       }}
     />
+    </EstimatedPayments>
   );
 }
 
@@ -4420,7 +4428,7 @@ function ScheduleTab(props: {
   changeOrdersMeasured: boolean;
   /** The lowest the agreed total may become; null = nothing to say. */
   changeFloor: ChangeFloor | null;
-  search: { suggest?: string; handover?: string; change_order?: string; change_order_resp?: string };
+  search: { tab?: string; suggest?: string; handover?: string; change_order?: string; change_order_resp?: string };
   /** Appointments, drawn right after the supplier's part (v113 Schedule order); null before booking. */
   appointments?: React.ReactNode;
 }) {
@@ -4746,7 +4754,7 @@ function ScheduleTab(props: {
             declines, and an accepted change updates their budget. Setnayan never holds the money.
           </p>
 
-          <details className="mb-4 sn-row p-3">
+          <details id={CHANGE_ORDERS_ID} open={wantsChangeForm(search.tab)} className="mb-4 sn-row p-3">
             <summary className="cursor-pointer text-sm font-medium text-terracotta-700">
               Propose a change
             </summary>

@@ -1275,6 +1275,74 @@ test('one whole event, both sides', async ({ browser }) => {
     check('name, price and photo are as they left them');
   });
 
+  await walk.step(CARD, 'The supplier makes a package of two cards, and anyone can see it', () => supplier, async (check) => {
+    await open(supplier, '/vendor-dashboard/packages');
+    await supplier.getByRole('link', { name: 'Build a package' }).filter({ visible: true }).first().click();
+    const maker = supplier.locator('[data-bundle-maker]:visible').first();
+    await expect(maker).toBeVisible(LONG);
+    await awake(supplier);
+    for (const name of [SHOP.cardTitle, cardName]) {
+      await maker.locator('[data-bundle-add-card]:visible').first().click();
+      await supplier.getByRole('option', { name: new RegExp(name) }).filter({ visible: true }).first().click();
+      await expect(maker.locator('[data-bundle-line="card"]', { hasText: name }).first()).toBeVisible(LONG);
+    }
+    await expect(maker.locator('[data-bundle-total]').first()).toHaveText('₱42,500', LONG);
+    check('two cards add up to ₱42,500');
+    await maker.locator('#pkg-name').fill(`Photos and album ${run}`);
+    await supplier.locator('[data-testid="bundle-save"]:visible').first().click();
+    await expect
+      .poll(() => Number(lookUp(`SELECT count(*) FROM public.vendor_packages WHERE vendor_profile_id = '${SHOP.id}' AND package_name = 'Photos and album ${run}' AND total_price_centavos = 4250000`)), LONG)
+      .toBe(1);
+    check('it is saved');
+    await open(guest, `/v/${SHOP.slug}`);
+    await expect(guest.getByText(`Photos and album ${run}`).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('it is on the shop’s page');
+  });
+
+  // ── L3 · THE BUDGET ─────────────────────────────────────────────────────
+  const BUDGET = 'L3 · The budget';
+  await walk.step(BUDGET, 'The couple adds a cost of their own', () => couple, async (check) => {
+    await open(couple, `${event}/budget`);
+    await couple.locator('[data-budget-record]:visible').first().click();
+    const what = couple.locator('[data-budget-expense-name]:visible').first();
+    if (!(await what.waitFor({ timeout: 3_000 }).then(() => true, () => false))) {
+      await couple.locator('[data-budget-for]:visible').first().click();
+      await couple.getByRole('option', { name: 'Something else' }).filter({ visible: true }).first().click();
+    }
+    await what.fill(`Wedding rings ${run}`);
+    await couple.locator('[data-budget-expense-amount]:visible').first().fill('18000');
+    await couple.getByRole('textbox', { name: 'Paid so far' }).filter({ visible: true }).first().fill('5000');
+    await couple.locator('[data-budget-expense-add]:visible').first().click();
+    await expect(what).toBeHidden(LONG);
+    await again(couple);
+    const line = couple.locator('[data-budget-row]:visible', { hasText: `Wedding rings ${run}` }).first();
+    await expect(line).toBeVisible(LONG);
+    await expect(line).toContainText('18,000');
+    check(`its line stays: "${(await line.innerText()).replace(/\s+/g, ' ').trim()}"`);
+  }, [SIGN]);
+
+  // ── L4 · A PROBLEM ──────────────────────────────────────────────────────
+  const PROBLEM = 'L4 · A problem';
+  const wrong = `The album came with two pages missing from the middle. ${run}`;
+  await walk.step(PROBLEM, 'The couple reports a problem with a supplier', () => couple, async (check) => {
+    await open(couple, `${event}/disputes?supplier=${booking}`);
+    const form = couple.locator('details[open]', { hasText: 'Open a new dispute' }).first();
+    await expect(form).toContainText(SHOP.name, LONG);
+    check('the supplier is already chosen');
+    await form.locator('#description').fill(wrong);
+    await form.getByRole('button', { name: 'Send report' }).click();
+    await expect(couple.getByText('Your disputes (1)')).toBeVisible(LONG);
+    await again(couple);
+    await expect(couple.getByText(wrong).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('it is on their list, and stays');
+  }, [BOOK]);
+  await walk.step(PROBLEM, 'The supplier is told, but not what was written', () => supplier, async (check) => {
+    await open(supplier, '/vendor-dashboard/notifications');
+    await expect(supplier.getByText(/reported a problem/).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(supplier.getByText(wrong)).toHaveCount(0);
+    check('told that there is a problem, and nothing more');
+  });
+
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.
   const CODE = 'M · Two-step sign-in';

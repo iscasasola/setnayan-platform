@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { emitNotification } from '@/lib/notification-emit';
-import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
+import { isVendorBookingFeeServiceKey, vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import { feeInOtherHands, feeInOtherHandsWords, type FeeInHand, type FeeMayaRow, type FeePaymentRow } from '@/lib/shop-fee-pay';
 
 /**
@@ -57,7 +57,7 @@ export async function payerName(userId: string | null): Promise<string | null> {
 }
 
 /** One notice to the owner when a Shop Manager sent the payment for a fee billed to them. Never throws. */
-export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerUserId: string; orderId: string; eventId: string | null }): Promise<void> {
+export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerUserId: string; orderId: string; eventId: string | null; maya?: true }): Promise<void> {
   try {
     const admin = createAdminClient();
     const [who, event] = await Promise.all([
@@ -68,12 +68,24 @@ export async function tellOwnerTheFeeWasSent(args: { ownerUserId: string; payerU
     await emitNotification({
       userId: args.ownerUserId,
       type: 'order_awaiting_reconciliation',
-      title: `${who ?? 'A Shop Manager'} sent the booking fee payment${couple ? ` for ${couple}` : ''}`,
-      body: 'We are checking it. There is nothing for you to pay on this one.',
+      title: `${who ?? 'A Shop Manager'} ${args.maya ? 'paid the booking fee through Maya' : 'sent the booking fee payment'}${couple ? ` for ${couple}` : ''}`,
+      body: `${args.maya ? '' : 'We are checking it. '}There is nothing for you to pay on this one.`,
       relatedUrl: vendorBookingFeePayPath(args.orderId),
       eventId: args.eventId,
     });
   } catch (e) {
     console.error('[tellOwnerTheFeeWasSent] failed:', e);
   }
+}
+
+/**
+ * A Maya payment was just written: when it is a booking fee somebody paid for its owner, the owner hears once. The caller
+ * writes one row per Maya payment, so a second word from Maya about it tells nobody twice. Never throws.
+ */
+export async function tellOwnerAFeeWasPaidByMaya(orderId: string, payerUserId: string): Promise<void> {
+  const { data, error } = await createAdminClient().from('orders').select('user_id, event_id, service_key').eq('order_id', orderId).maybeSingle();
+  if (error) logQueryError('tellOwnerAFeeWasPaidByMaya', error, { order_id: orderId }, 'graceful_degrade');
+  const order = data as { user_id: string | null; event_id: string | null; service_key: string | null } | null;
+  if (!order?.user_id || order.user_id === payerUserId || !isVendorBookingFeeServiceKey(order.service_key)) return;
+  await tellOwnerTheFeeWasSent({ ownerUserId: order.user_id, payerUserId, orderId, eventId: order.event_id, maya: true });
 }

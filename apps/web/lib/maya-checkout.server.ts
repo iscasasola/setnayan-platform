@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { tellOwnerAFeeWasPaidByMaya } from '@/lib/shop-fee-pay.server';
 import { resolveMayaConfig, type MayaConfig } from '@/lib/integration-config';
 import { createAdminClient, createMoneyWriterClient } from '@/lib/supabase/admin';
 import { paymentRowFor } from '@/lib/order-mint-identity';
@@ -177,6 +178,7 @@ export function mayaSettleDeps(
           .is('screenshot_url', null)
           .neq('payment_id', inserted.payment_id);
         if (sweepError) console.error('[maya] placeholder payment row was not removed', { orderId, sweepError: sweepError.message });
+        await tellOwnerAFeeWasPaidByMaya(orderId, userId);
         return { paymentId: inserted.payment_id, status: inserted.status };
       }
       if ((error as { code?: string } | null)?.code === '23505') {

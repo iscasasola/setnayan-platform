@@ -685,11 +685,10 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <label className="text-[12px] uppercase tracking-[0.2em] text-ink/70">
-        {label}
-      </label>
+    // The box sits inside its label: a tap on the words opens it, and a screen reader says them.
+    <label className="block space-y-1.5">
+      <span className="block text-[12px] uppercase tracking-[0.2em] text-ink/70">{label}</span>
       {children}
-    </div>
+    </label>
   );
 }

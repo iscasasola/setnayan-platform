@@ -2,6 +2,8 @@ import { withFirstPaymentAnswer } from './first-payment-answer';
 import { readRegisteredAfter } from './registered-after';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { paidOnBookingCentavos } from './paid-to-vendor';
+import { givenBackPhp, keptPhp } from './refunds-taken-off';
+import { refundsTakenOff } from './refunds-taken-off-read';
 import { countedOnMainLine, mainLinesOf, type CountedPayment, type PackageLineFacts } from './package-money';
 import { readLinePayments } from './package-line-payments';
 import { VENDOR_CATEGORY_LABEL, type EventVendorRow } from './vendors';
@@ -63,6 +65,8 @@ export type PaymentRow = {
   vendor_confirmed_at?: string | null;
   /** The first payment: its "Not received" stands on the booking (`withFirstPaymentAnswer`). */
   is_deposit_record?: boolean | null;
+  /** What the shop gave back of it (`lib/refunds-taken-off.ts`). The row keeps the amount that was logged. */
+  given_back_php?: number;
 };
 
 /** What was paid on one booking. A payment on a line of a booked package counts on its main line (`lib/package-money.ts`). */
@@ -306,7 +310,7 @@ export function buildBudgetLiveSummary(
       const amount = Number(li.amount_php);
       const paidForLine = s.payments
         .filter((p) => p.line_item_id === li.line_item_id && !p.payment_refused_at)
-        .reduce((acc, p) => acc + Number(p.amount_php), 0);
+        .reduce((acc, p) => acc + keptPhp(p), 0);
       const remainingForLine = amount - paidForLine;
       if (remainingForLine <= 0) continue;
       upcoming.push({
@@ -725,13 +729,14 @@ export async function fetchVendorBudgetSummary(
     readLinePayments<PaymentRow>(supabase, vendor, 'payment_id,event_id,line_item_id,amount_php,paid_at,method,reference,notes,created_at'),
     readMainLine(supabase, vendor),
   ]);
-  const ownPayments = withFirstPaymentAnswer((paymentsRes.data ?? []) as PaymentRow[], [vendorRes.data as { vendor_id: string; deposit_declined_at?: string | null }]);
+  const kept = await refundsTakenOff((paymentsRes.data ?? []) as PaymentRow[]);
+  const ownPayments = withFirstPaymentAnswer(kept ?? [], [vendorRes.data as { vendor_id: string; deposit_declined_at?: string | null }]);
   const myPayments: CountedPayment<PaymentRow>[] = [...ownPayments, ...(fromLines ?? [])].sort((a, b) => b.paid_at.localeCompare(a.paid_at));
   // Supabase RESOLVES with `{ error }` rather than throwing, so a refused read
   // arrives here as `data: null` and `?? []` erases the difference between
   // "nothing paid" and "we could not find out".
   const lineItemsMeasured = !lineItemsRes.error;
-  const paymentsMeasured = !paymentsRes.error && fromLines !== null && mainLine !== undefined;
+  const paymentsMeasured = !paymentsRes.error && kept !== null && fromLines !== null && mainLine !== undefined;
 
   // Booked if paid, as in `fetchBudgetSnapshot`, so both ask the lookup about the same booking.
   const pricingLookup = await buildVendorPricingLookup(supabase, eventId, withBookedByPayment([vendor], ownPayments satisfies PaymentFact[]));
@@ -849,7 +854,9 @@ export async function fetchBudgetSnapshot(
   if (paymentsRes.error) throw new Error(paymentsRes.error.message);
 
   const lineItems = (lineItemsRes.data ?? []) as LineItemRow[];
-  const payments = withFirstPaymentAnswer((paymentsRes.data ?? []) as PaymentRow[], (vendorsRes.data ?? []) as Array<{ vendor_id: string; deposit_declined_at?: string | null }>);
+  const kept = await refundsTakenOff((paymentsRes.data ?? []) as PaymentRow[]);
+  if (kept === null) throw new Error('fetchBudgetSnapshot: what was given back could not be read');
+  const payments = withFirstPaymentAnswer(kept, (vendorsRes.data ?? []) as Array<{ vendor_id: string; deposit_declined_at?: string | null }>);
   // 💳 BOOKED IF PAID (owner 2026-10-20): a hand-added supplier with a recorded
   // payment reads as booked — the one resolver, at the load (lib/booked-by-payment.ts).
   const vendors = withBookedByPayment(
@@ -997,7 +1004,7 @@ export function renderBudgetIcs(args: {
       // calendar focused on still-owed money.
       const paidForLine = summary.payments
         .filter((p) => p.line_item_id === li.line_item_id && !p.payment_refused_at)
-        .reduce((acc, p) => acc + Number(p.amount_php), 0);
+        .reduce((acc, p) => acc + keptPhp(p), 0);
       const isFullyPaid = paidForLine >= Number(li.amount_php) && Number(li.amount_php) > 0;
       if (isFullyPaid) continue;
 

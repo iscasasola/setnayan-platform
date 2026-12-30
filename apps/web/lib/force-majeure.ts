@@ -23,6 +23,11 @@ export const FLAG_TYPE_LABEL: Record<FlagType, string> = {
   other: 'Other',
 };
 
+/** What a report is about, for a line beside its event. "Other" says nothing, so nothing is said. */
+export function reportAbout(type: string): string | null {
+  return isFlagType(type) && type !== 'other' ? FLAG_TYPE_LABEL[type] : null;
+}
+
 export const FLAG_STATUSES = [
   'open',
   'under_review',
@@ -127,12 +132,15 @@ export async function sweepEscalateStaleFlags(
   }
 }
 
-// Returns a human-readable "auto-resolve in X" string. Negative = elapsed.
-// Returns null when the input is null (no auto-resolve set, shouldn't happen
-// at the DB level but we tolerate it).
-export function formatAutoResolveCountdown(
+/**
+ * When a report nobody has settled moves up (`auto_resolve_at`; the sweep above sets `escalated`, it never settles one).
+ * Setnayan has it from the first minute (its desk is told when the report is filed), so the hosts read "With Setnayan · moved up
+ * in 6d 22h if not settled", then "With Setnayan · moved up"; the desk reads "Escalates in 6d 22h", "Escalated". Null = no time.
+ */
+export function reportMovesUpWords(
   isoTimestamp: string | null,
   now = new Date(),
+  forAdmin = false,
 ): string | null {
   if (!isoTimestamp) return null;
   const target = new Date(isoTimestamp).getTime();
@@ -141,11 +149,9 @@ export function formatAutoResolveCountdown(
   const days = Math.floor(absMs / 86_400_000);
   const hours = Math.floor((absMs % 86_400_000) / 3_600_000);
   if (diffMs <= 0) {
-    if (days > 0) return `auto-resolved ${days}d ago`;
-    return 'auto-resolve elapsed';
+    return forAdmin ? 'Escalated' : 'With Setnayan · moved up';
   }
-  if (days > 0) return `${days}d ${hours}h left`;
-  if (hours > 0) return `${hours}h left`;
   const mins = Math.max(1, Math.floor(absMs / 60_000));
-  return `${mins}m left`;
+  const left = days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h` : `${mins}m`;
+  return forAdmin ? `Escalates in ${left}` : `With Setnayan · moved up in ${left} if not settled`;
 }

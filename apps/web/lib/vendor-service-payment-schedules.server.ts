@@ -28,6 +28,7 @@ import { waitingDueWords } from '@/lib/payment-day-waits';
 import { dayIsChosenAndADateWaits, fillPaymentDatesFromTheDay } from '@/lib/payment-day-waits.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
+import { refundsTakenOff } from '@/lib/refunds-taken-off-read';
 import { readLinePayments } from '@/lib/package-line-payments';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
 import { displayUrlForPrivateStoredAsset } from '@/lib/uploads';
@@ -191,7 +192,7 @@ export async function fetchPlanProgressForCouple(opts: {
   const [{ data: payRows, error: payError }, { data: booking, error: bookingError }] = await Promise.all([
     authedClient
       .from('event_vendor_payments')
-      .select(`${PLAN_PAYMENT_COLUMNS}, created_at`)
+      .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}, created_at`)
       .eq('event_id', eventId)
       .eq('vendor_id', eventVendorId),
     authedClient.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
@@ -200,8 +201,9 @@ export async function fetchPlanProgressForCouple(opts: {
   const declinedAt = row?.deposit_declined_at ?? null;
   // 📦 What was logged on the lines its package covers pays the plan down too.
   const fromLines = row ? await readLinePayments<PlanPaymentRow & { vendor_id: string }>(authedClient, row, 'schedule_instance_seq, amount_php, created_at') : [];
+  const paid = await refundsTakenOff((payRows ?? []) as unknown as (PlanPaymentRow & { vendor_id: string })[]);
   const payments: PaymentSeqState[] = [
-    ...((payRows ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, declinedAt)),
+    ...(paid ?? []).map((p) => planPaymentOf(p, declinedAt)),
     ...(fromLines ?? []).map((p) => planPaymentOf(p, null)),
   ];
 
@@ -212,7 +214,7 @@ export async function fetchPlanProgressForCouple(opts: {
   const [stayedSeqs] = clearedAt || isDefaultSeeded
     ? [[]]
     : await readStayedDueDates(authedClient, eventId, [{ planMadeAt: (planRow as { created_at?: string | null }).created_at ?? null, steps }]);
-  return { steps, clearedAt, isDefaultSeeded, stayedSeqs, readComplete: !payError && !bookingError && fromLines !== null };
+  return { steps, clearedAt, isDefaultSeeded, stayedSeqs, readComplete: !payError && !bookingError && fromLines !== null && paid !== null };
 }
 
 /**
@@ -223,7 +225,7 @@ export async function fetchPlanProgressForCouple(opts: {
 export async function installmentForPayment(client: SupabaseClient, eventId: string, eventVendorId: string, amountPhp: number): Promise<number | null> {
   const [plan, pays, booking] = await Promise.all([
     client.from('event_vendor_payment_plan').select('instances_json').eq('event_id', eventId).eq('event_vendor_id', eventVendorId).maybeSingle(),
-    client.from('event_vendor_payments').select(PLAN_PAYMENT_COLUMNS).eq('event_id', eventId).eq('vendor_id', eventVendorId),
+    client.from('event_vendor_payments').select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}`).eq('event_id', eventId).eq('vendor_id', eventVendorId),
     client.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).eq('event_id', eventId).eq('vendor_id', eventVendorId).maybeSingle(),
   ]);
   const failed = plan.error ?? pays.error ?? booking.error;
@@ -235,9 +237,10 @@ export async function installmentForPayment(client: SupabaseClient, eventId: str
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const row = booking.data as unknown as (PackageLineFacts & { deposit_declined_at: string | null }) | null;
   const fromLines = row ? await readLinePayments<PlanPaymentRow & { vendor_id: string }>(client, row, 'schedule_instance_seq, amount_php') : [];
-  if (fromLines === null) return null;
+  const paid = await refundsTakenOff((pays.data ?? []) as unknown as (PlanPaymentRow & { vendor_id: string })[]);
+  if (fromLines === null || paid === null) return null;
   const logged = [
-    ...((pays.data ?? []) as unknown as PlanPaymentRow[]).map((p) => planPaymentOf(p, row?.deposit_declined_at)),
+    ...paid.map((p) => planPaymentOf(p, row?.deposit_declined_at)),
     ...fromLines.map((p) => planPaymentOf(p, null)),
   ];
   return installmentAPaymentFinishes(raw as PlanInstance[], logged, amountPhp);
@@ -320,9 +323,10 @@ export async function readPlanProgressForVendor(opts: {
     .from('event_vendor_payments')
     .select(`vendor_id, ${PLAN_PAYMENT_COLUMNS}, created_at`)
     .in('vendor_id', eventVendorIds);
+  const paid = await refundsTakenOff((payRows ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>, adminClient);
   const paymentsByVendor = new Map<string, PaymentSeqState[]>();
   const declinedBy = new Map(evRows.map((b) => [b.vendor_id, b.deposit_declined_at]));
-  for (const p of countedOnMainLine((payRows ?? []) as unknown as Array<PlanPaymentRow & { vendor_id: string }>, mainLinesOf(evRows), declinedBy)) {
+  for (const p of countedOnMainLine(paid ?? [], mainLinesOf(evRows), declinedBy)) {
     const list = paymentsByVendor.get(p.vendor_id) ?? [];
     list.push(planPaymentOf(p, declinedBy.get(p.vendor_id)));
     paymentsByVendor.set(p.vendor_id, list);
@@ -365,7 +369,7 @@ export async function readPlanProgressForVendor(opts: {
     eventId,
     rows.map((r, i) => ({ planMadeAt: planRows[i]!.created_at, steps: r.clearedAt || r.isDefaultSeeded ? [] : r.steps })),
   );
-  return { plans: rows.map((r, i) => ({ ...r, stayedSeqs: stayed[i] })), complete: !payError };
+  return { plans: rows.map((r, i) => ({ ...r, stayedSeqs: stayed[i] })), complete: !payError && paid !== null };
 }
 
 /** One couple-logged payment awaiting the vendor's confirmation. */

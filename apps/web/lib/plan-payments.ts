@@ -22,6 +22,8 @@ export type PlanPaymentRow = {
   payment_refused_at: string | null;
   /** Read by the callers that also match the shop's asks (`lib/asked-estimates.ts`). */
   created_at?: string | null;
+  /** What went back of it (`lib/refunds-taken-off.ts`). Never handed in where a plan is re-split. */
+  given_back_php?: number;
 };
 
 export function planPaymentOf(p: PlanPaymentRow, depositDeclinedAt: string | null | undefined): PaymentSeqState {
@@ -31,6 +33,7 @@ export function planPaymentOf(p: PlanPaymentRow, depositDeclinedAt: string | nul
     // A row whose amount could not be read as a number pays for nothing: 0, never "the whole instalment".
     amount_php: Number(p.amount_php) || 0,
     vendor_confirmed: confirmed,
+    ...(p.given_back_php ? { given_back_php: p.given_back_php } : {}),
     ...(p.created_at ? { logged_at: p.created_at } : {}),
     refused: p.payment_refused_at != null || (p.is_deposit_record === true && !confirmed && depositDeclinedAt != null),
   };

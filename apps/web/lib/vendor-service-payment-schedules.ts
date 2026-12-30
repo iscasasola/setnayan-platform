@@ -453,6 +453,8 @@ export type PaymentSeqState = {
   amount_php?: number | string | null;
   /** When it was logged: a payment answers the asks sent before it (`lib/asked-estimates.ts`). */
   logged_at?: string;
+  /** What the shop gave back of it (`lib/refunds-taken-off.ts`): it pays down only the rest. */
+  given_back_php?: number;
 };
 
 const planCentavos = (php: number | string | null | undefined): number | null => {
@@ -490,7 +492,8 @@ export function settleInstallments<T extends Pick<PlanInstance, 'seq' | 'label' 
   let pendingPool = 0;
   for (const p of payments) {
     if (p.refused && !p.vendor_confirmed) continue;
-    const c = planCentavos(p.amount_php);
+    const whole = planCentavos(p.amount_php);
+    const c = whole === null ? null : whole - (planCentavos(p.given_back_php) ?? 0);
     const seq = p.schedule_instance_seq;
     if (seq === null || seq === undefined || !known.has(seq)) {
       if (p.vendor_confirmed) confirmedPool += c ?? 0;

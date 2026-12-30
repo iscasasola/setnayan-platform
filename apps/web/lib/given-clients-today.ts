@@ -16,6 +16,7 @@ export const GIVEN_TODAY_KINDS: ReadonlySet<WhatsNewCard['kind']> = new Set<What
   'change_order',
   'date_change',
   'meeting',
+  'report',
 ]);
 
 export type GivenTodayRow = {

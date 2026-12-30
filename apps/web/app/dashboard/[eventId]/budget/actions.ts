@@ -12,6 +12,8 @@ import { isLockHandshakeEnabled } from '@/lib/lock-handshake-flag';
 import { emitShopNotice } from '@/lib/shop-notice.server';
 import { supplierChatHref } from '@/lib/upcoming-schedule-door';
 import { formatPhp } from '@/lib/php';
+import { paymentTakenBackLine } from '@/lib/chat-gap-lines';
+import { postThreadSystemLine } from '@/lib/chat-system-line.server';
 import { decideLogPayment } from '@/lib/accepted-quote-terms';
 import { isRedirectError } from 'next/dist/client/components/redirect-error';
 import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
@@ -669,6 +671,19 @@ export async function logScheduledPayment(
   }
 }
 
+/** One line in the conversation with a shop on Setnayan, and no notice. The payment is gone already, so nothing here refuses. */
+async function sayPaymentTakenBack(supabase: Awaited<ReturnType<typeof createClient>>, gone: { eventId: string; vendorId: string; amountPhp: number }) {
+  const { data, error } = await supabase
+    .from('event_vendors')
+    .select('marketplace_vendor_id')
+    .eq('vendor_id', gone.vendorId)
+    .eq('event_id', gone.eventId)
+    .maybeSingle();
+  if (error) logQueryError('deletePayment (chat line)', error, { eventId: gone.eventId, vendorId: gone.vendorId }, 'graceful_degrade');
+  const shop = (data as { marketplace_vendor_id: string | null } | null)?.marketplace_vendor_id;
+  if (shop) await postThreadSystemLine(createAdminClient(), { eventId: gone.eventId, vendorProfileId: shop, body: paymentTakenBackLine(gone.amountPhp) });
+}
+
 /**
  * Remove a logged payment. 👈 The hosts may remove one they recorded by mistake, by swipe with Undo, ONLY until the
  * supplier confirms it (owner 3 Dec 2026, SIMPLEST BUDGET answer 8). The server re-checks: a confirmed payment is the
@@ -717,7 +732,7 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
     .eq('event_id', eventId)
     // Same re-check in the write itself, so a confirmation landing between the read and the delete still wins.
     .is('vendor_confirmed_at', null)
-    .select('payment_id');
+    .select('payment_id, amount_php');
   if (error) {
     // Never the database's own sentence on a couple's screen (walk, 24 Dec 2026). The detail is in the log.
     logQueryError('deletePayment', error, { eventId, paymentId });
@@ -727,9 +742,12 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
   }
   if (!gone || gone.length === 0) return { ok: false, error: 'That payment could not be removed. Refresh and try again.' };
 
+  const vendorId = (paymentRow as { vendor_id: string | null }).vendor_id;
+  // 💬 Only the press that removed the row gets here: "Payment logged" in the chat no longer stands alone.
+  if (vendorId) await sayPaymentTakenBack(supabase, { eventId, vendorId, amountPhp: Number((gone[0] as { amount_php: number | string }).amount_php) });
+
   revalidatePath(`/dashboard/${eventId}/budget`);
   revalidatePath(`/dashboard/${eventId}`);
-  const vendorId = (paymentRow as { vendor_id: string | null }).vendor_id;
   if (vendorId) {
     revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`);
   }

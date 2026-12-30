@@ -33,7 +33,7 @@ import { readHomeSchedule } from '@/lib/home-schedule.server';
 import { homeUnseated, readHomeInspiration, readHomeSeatRows } from '@/lib/home-moved-lines.server';
 import { startAhead } from '@/lib/start-ahead';
 import { eventEntitlementClient } from '@/lib/event-entitlement-client.server';
-import { readEventDoneToday } from '@/lib/event-today-done.server';
+import { doneWithoutPayments, readEventDoneToday } from '@/lib/event-today-done.server';
 import { isInPrepWindow } from '@/lib/event-day-prep-window';
 import { manilaToday } from '@/lib/chat-cards';
 import { getIapGate, isStoreShellRequest } from '@/lib/request-platform';
@@ -380,8 +380,10 @@ export function startEventTodayReads(
       schedule: isDelegateWithoutArea(v, 'schedule'),
       // ✉ Sending invitations is the hosts' and whoever may mark one sent: nobody else is told to do it.
       invites: !v.isCouple && v.delegatePermissions !== null && !(await maySendInvitations(eventId)),
+      // 💳 Recording a payment is the hosts' own (`recordDeposit`, the payments log): no row says anybody else did it.
+      payments: !v.isCouple && v.delegatePermissions !== null,
     }))
-    .catch(() => ({ guests: false, schedule: false, invites: false }));
+    .catch(() => ({ guests: false, schedule: false, invites: false, payments: false }));
 
   const reads = {
     needs: early.needs,
@@ -664,7 +666,7 @@ export function composeEventToday(raw: EventTodayRaw, now: Date = new Date()) {
     todayIso: raw.todayIso,
     inviteNames: toInviteNames(guests),
     day: eventDayRows({ eventId, services: homeServiceRowAll, isDay, liveController: liveStudioRoamEnabled() }),
-    done: raw.done,
+    done: raw.closed.payments ? doneWithoutPayments(raw.done) : raw.done,
   });
 
   return {

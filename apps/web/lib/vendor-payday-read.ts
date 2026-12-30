@@ -23,6 +23,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { readAllPages, readInChunks } from '@/lib/read-all-pages';
 import type { PaydayInstallmentRow } from '@/lib/vendor-cashflow';
 import { PLAN_PAYMENT_COLUMNS, planPaymentOf, type PlanPaymentRow } from '@/lib/plan-payments';
+import { agreedTotalNow, CHANGE_LINES_EMBED, type ChangeLineRow } from '@/lib/agreed-total-and-its-changes';
+import { givenBackPhp } from '@/lib/refunds-taken-off';
+import { refundsTakenOff } from '@/lib/refunds-taken-off-read';
 import { countedOnMainLine, mainLinesOf, PACKAGE_LINE_FACTS, type PackageLineFacts } from '@/lib/package-money';
 import { readAsks, withAsks, type OpenAsk } from '@/lib/asked-estimates';
 import { settleInstallments, type PaymentSeqState, type StepperInstallment } from '@/lib/vendor-service-payment-schedules';
@@ -85,6 +88,8 @@ export function paydayRowsSettled(
     estimated?: ReadonlySet<string>;
     /** What the shop has asked for on those bookings: that payment is an estimate no more (`withAsks`). */
     asks?: ReadonlyMap<string, readonly OpenAsk[]>;
+    /** The agreed total by booking, for a balance that a refund opens again. Absent = none is known. */
+    totals?: ReadonlyMap<string, number>;
   },
 ): PaydayInstallmentRow[] {
   const mainLines = ledger.mainLines ?? new Map<string, string | null>();
@@ -94,7 +99,7 @@ export function paydayRowsSettled(
   const paid = new Map<string, (PlanPaymentRow & { vendor_id: string })[]>();
   for (const p of countedOnMainLine(ledger.payments, mainLines, ledger.declinedAt)) paid.set(p.vendor_id, [...(paid.get(p.vendor_id) ?? []), p]);
   return [...byBooking].flatMap(([id, mine]) => {
-    if (!ledger.planned.has(id)) return mine;
+    if (!ledger.planned.has(id)) return withRefunds(mine, givenBackPhp(paid.get(id) ?? []), ledger.totals?.get(id));
     const money = (paid.get(id) ?? []).map((p) => planPaymentOf(p, ledger.declinedAt.get(id)));
     const settled = settleInstallments(mine, money);
     const guesses = ledger.estimated?.has(id) ? askedRows(mine, settled, ledger.asks?.get(id) ?? [], money) : null;
@@ -110,6 +115,25 @@ export function paydayRowsSettled(
       ];
     });
   });
+}
+
+/** No plan: what went back comes off the newest money received, and is still to come while the booking stands. */
+function withRefunds(rows: readonly PaydayInstallmentRow[], backPhp: number, totalPhp: number | undefined): PaydayInstallmentRow[] {
+  if (backPhp <= 0) return [...rows];
+  const round = (n: number) => Math.round(n * 100) / 100;
+  let left = backPhp;
+  const out = [...rows].sort((a, b) => b.seq - a.seq).flatMap((r): PaydayInstallmentRow[] => {
+    if (!r.confirmed || r.amount_php === null || left <= 0) return [r];
+    const taken = Math.min(left, Number(r.amount_php) || 0);
+    left = round(left - taken);
+    const rest = round((Number(r.amount_php) || 0) - taken);
+    return rest > 0 ? [{ ...r, amount_php: rest }] : [];
+  });
+  const balance = out.find((r) => r.seq === BALANCE_SEQ);
+  if (balance) return out.map((r) => (r === balance ? { ...r, amount_php: round((Number(r.amount_php) || 0) + backPhp) } : r)).sort((a, b) => a.seq - b.seq);
+  const open = totalPhp === undefined ? 0 : round(totalPhp - out.reduce((n, r) => n + (Number(r.amount_php) || 0), 0));
+  if (open > 0) out.push({ ...rows[0]!, seq: BALANCE_SEQ, label: 'Balance', amount_php: open, due_date: null, confirmed: false });
+  return out.sort((a, b) => a.seq - b.seq);
 }
 
 /** On an estimated plan, what each unpaid row says: an estimate still, or the day the shop has asked for it. */
@@ -164,8 +188,8 @@ async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentR
     readInChunks<{ event_vendor_id: string; instances_json: unknown; is_default_seeded: boolean | null }>(ids, (part) =>
       ledger.from('event_vendor_payment_plan').select('event_vendor_id, instances_json, is_default_seeded').in('event_vendor_id', part),
     ),
-    readInChunks<PackageLineFacts & { deposit_declined_at: string | null }>(ids, (part) =>
-      ledger.from('event_vendors').select(`vendor_id, deposit_declined_at, ${PACKAGE_LINE_FACTS}`).in('vendor_id', part),
+    readInChunks<PackageLineFacts & { deposit_declined_at: string | null; total_cost_php: number | string | null; work_credit_id: string | null; change_lines: ChangeLineRow[] | null }>(ids, (part) =>
+      ledger.from('event_vendors').select(`vendor_id, deposit_declined_at, total_cost_php, work_credit_id, ${CHANGE_LINES_EMBED}, ${PACKAGE_LINE_FACTS}`).in('vendor_id', part),
     ),
     readInChunks<PlanPaymentRow & { vendor_id: string }>(ids, async (part) => {
       const chunk = await readAllPages(
@@ -189,10 +213,18 @@ async function settleFromLedger(ledger: SupabaseClient, rows: PaydayInstallmentR
   const failed = plans.error ?? bookings.error ?? payments.error;
   // Never a smaller total: a ledger that could not be read is "couldn't load", as a refused RPC is.
   if (failed) return { rows, error: failed.message, complete: false };
+  const kept = await refundsTakenOff(payments.rows, ledger);
+  if (kept === null) return { rows, error: 'what was given back could not be read', complete: false };
   return {
     rows: paydayRowsSettled(rows, {
       planned: new Set(plans.rows.filter((p) => Array.isArray(p.instances_json) && p.instances_json.length > 0).map((p) => p.event_vendor_id)),
-      payments: payments.rows,
+      payments: kept,
+      totals: new Map(
+        bookings.rows.flatMap((b) => {
+          const total = b.work_credit_id ? null : agreedTotalNow(b.total_cost_php, b.change_lines);
+          return total === null ? [] : [[b.vendor_id, total] as const];
+        }),
+      ),
       declinedAt: new Map(bookings.rows.map((b) => [b.vendor_id, b.deposit_declined_at])),
       mainLines: mainLinesOf(bookings.rows),
       asks: await readAsks(ledger, plans.rows.filter((p) => p.is_default_seeded).map((p) => p.event_vendor_id)),

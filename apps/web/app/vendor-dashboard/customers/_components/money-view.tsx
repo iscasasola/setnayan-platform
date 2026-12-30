@@ -271,7 +271,7 @@ export function MoneyView({ data }: { data: MoneyViewData }) {
                     key={m.ym}
                     data="money-month"
                     title={m.label}
-                    line={`${formatCount(m.payments)} payment${m.payments === 1 ? '' : 's'}`}
+                    line={`${formatCount(m.payments)} payment${m.payments === 1 ? '' : 's'}${m.givenBackPhp ? ` · ${formatPhp(m.givenBackPhp)} given back` : ''}`}
                     strong={<span className="text-[15px]">{formatPhp(m.php)}</span>}
                   />
                 ))

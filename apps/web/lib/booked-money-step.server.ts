@@ -39,6 +39,8 @@ import { CONFIRMED_VENDOR_STATUSES } from './events';
 import { MAIN_LINE_FACTS, mainLineOf, type PackagePart } from './package-part';
 import { readPackageParts } from './package-part.server';
 import { readRegisteredAfter } from './registered-after';
+import { givenBackPhp } from '@/lib/refunds-taken-off';
+import { refundsTakenOff } from '@/lib/refunds-taken-off-read';
 import { readLinePayments } from '@/lib/package-line-payments';
 import { bookingDayHeld } from '@/lib/schedule-pools';
 import { createAdminClient } from './supabase/admin';
@@ -170,7 +172,7 @@ export async function readBookedMoney(
     db
       .from('event_vendor_payments')
       .select(
-        'payment_id, amount_php, is_deposit_record, vendor_confirmed_at, paid_at, method, payment_refused_at',
+        'payment_id, vendor_id, amount_php, is_deposit_record, vendor_confirmed_at, paid_at, method, payment_refused_at',
       )
       .eq('event_id', args.eventId)
       .eq('vendor_id', booking.vendor_id)
@@ -204,20 +206,19 @@ export async function readBookedMoney(
     }
   }
 
+  // 💸 What the shop gave back is not paid any more.
+  const kept = payErr ? null : await refundsTakenOff((payRows ?? []) as (PaymentLedgerRow & { payment_id: string; vendor_id: string; is_deposit_record: boolean | null; vendor_confirmed_at: string | null })[]);
+  const backCentavos = Math.round(givenBackPhp([...(kept ?? []), ...(fromLines ?? [])]) * 100);
   let ledger: { count: number; paidCentavos: number; recordedFirstCentavos: number | null } | null = null;
   let firstPaymentRowId: string | null = null;
   // 🔑 A REFUSED READ IS NOT AN EMPTY LEDGER. `rowsOrNull` stays null on
   // `payErr`, so the history renders "we couldn't load your payments" and
   // never the "no payments recorded yet" sentence.
   let historyRows: PaymentLedgerRow[] | null = null;
-  if (payErr || fromLines === null) {
-    console.error('[readBookedMoney] ledger read refused', payErr?.message ?? 'the lines of the package', { event_id: args.eventId });
+  if (payErr || kept === null || fromLines === null) {
+    console.error('[readBookedMoney] ledger read refused', payErr?.message ?? 'its refunds, or the lines of the package', { event_id: args.eventId });
   } else {
-    const pays = (payRows ?? []) as (PaymentLedgerRow & {
-      payment_id: string;
-      is_deposit_record: boolean | null;
-      vendor_confirmed_at: string | null;
-    })[];
+    const pays = kept;
     // 🚫 The first payment's "Not received" stands on the BOOKING (`deposit_declined_at`), never on its row: the history is
     // told, or it goes on reading "Awaiting their confirmation" under "Hasn't reached them" (walk, 24 Dec 2026).
     historyRows = [...pays, ...fromLines].sort((a, b) => (a.paid_at ?? '').localeCompare(b.paid_at ?? '')).map((p) =>
@@ -236,7 +237,7 @@ export async function readBookedMoney(
       // The two saves (`recordDeposit`, the payments log) leave it out the same way.
       count: pays.filter((p) => !p.payment_refused_at).length,
       // 🚫 A payment the shop says never arrived pays for nothing: the instalment it was for is still the next one.
-      paidCentavos: [...pays, ...fromLines].reduce((sum, p) => sum + (p.payment_refused_at ? 0 : c(p.amount_php)), 0),
+      paidCentavos: [...pays, ...fromLines].reduce((sum, p) => sum + (p.payment_refused_at ? 0 : c(p.amount_php)), 0) - backCentavos,
       recordedFirstCentavos: first.length > 0 ? first.reduce((s, p) => s + c(p.amount_php), 0) : null,
     };
   }
@@ -252,7 +253,8 @@ export async function readBookedMoney(
   const totalUnread = now?.unread === true;
   if (terms && now && !now.unread) {
     const php = agreedTotalNow(now.pricePhp ?? terms.totalCentavos / 100, now.changes);
-    if (php !== null) terms = quoteTermsNow(terms, Math.round(php * 100), ledger?.paidCentavos ?? null);
+    // How a change was spread over the plan is by what was paid (`lib/plan-payments.ts`), so a refund does not move it.
+    if (php !== null) terms = quoteTermsNow(terms, Math.round(php * 100), ledger ? ledger.paidCentavos + backCentavos : null);
   }
   const step: MoneyStep =
     registered === null || parts === null ? { kind: 'unknown' } : moneyStep({

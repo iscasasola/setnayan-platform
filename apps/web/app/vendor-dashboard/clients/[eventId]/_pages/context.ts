@@ -27,6 +27,8 @@ export type PickedPageContext = {
   viewerUserId: string;
   /** This shop's conversation on this event, when there is one. */
   threadId: string | null;
+  /** No conversation came back for somebody whose role may not open every chat: there may be one they can't see. */
+  threadMayBeHidden?: boolean;
   /** The event's display name, or "This couple". */
   eventName: string;
   stage: PickedClientStage;

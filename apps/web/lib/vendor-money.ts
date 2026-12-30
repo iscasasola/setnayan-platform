@@ -205,7 +205,7 @@ export function moneyPicture(
 export type MoneyYear = {
   receivedPhp: number;
   payments: number;
-  months: { ym: string; label: string; php: number; payments: number }[];
+  months: { ym: string; label: string; php: number; payments: number; givenBackPhp?: number }[];
 };
 
 /** Null ⇒ the ledger was not read: the fold says so, never "₱0 this year". */
@@ -213,8 +213,8 @@ export function moneyYear(view: Pick<EarningsView, 'measured' | 'ytdPhp' | 'mont
   if (!view.measured || view.ytdPhp === null) return null;
   const year = todayIso.slice(0, 4);
   const months = view.months
-    .filter((m) => m.ym.startsWith(`${year}-`) && m.total_php > 0)
-    .map((m) => ({ ym: m.ym, label: m.label.replace(/\s\d{4}$/, ''), php: m.total_php, payments: m.order_count }))
+    .filter((m) => m.ym.startsWith(`${year}-`) && (m.total_php !== 0 || m.order_count > 0))
+    .map((m) => ({ ym: m.ym, label: m.label.replace(/\s\d{4}$/, ''), php: m.total_php, payments: m.order_count, ...(m.given_back_php ? { givenBackPhp: m.given_back_php } : {}) }))
     .reverse();
   return { receivedPhp: view.ytdPhp, payments: months.reduce((n, m) => n + m.payments, 0), months };
 }

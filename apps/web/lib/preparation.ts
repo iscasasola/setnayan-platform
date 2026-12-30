@@ -82,7 +82,10 @@
  *    the Milestone source.
  */
 
+import { PLAN_PAYMENT_COLUMNS } from '@/lib/plan-payments';
 import { readRegisteredAfter } from './registered-after';
+import { keptPhp } from './refunds-taken-off';
+import { refundsTakenOff } from './refunds-taken-off-read';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { CONFIRMED_VENDOR_STATUSES } from './events';
 import { completeByDate, DOCUMENT_META, type PaperworkDocumentType } from './paperwork';
@@ -270,8 +273,11 @@ type VendorLineItemRow = {
 };
 
 type EventVendorPaymentRow = {
+  vendor_id: string;
   line_item_id: string | null;
   amount_php: string | number;
+  vendor_confirmed_at: string | null;
+  is_deposit_record: boolean | null;
 };
 
 type EventVendorNameRow = {
@@ -353,7 +359,7 @@ async function fetchPaymentItems(
       .not('due_date', 'is', null),
     supabase
       .from('event_vendor_payments')
-      .select('line_item_id, amount_php')
+      .select(`vendor_id, line_item_id, ${PLAN_PAYMENT_COLUMNS}`)
       .eq('event_id', eventId)
       // A payment the supplier says never arrived settles nothing: its milestone is still owed.
       .is('payment_refused_at', null),
@@ -370,13 +376,15 @@ async function fetchPaymentItems(
   }
   const lineItems = (lineItemsRes.data ?? []) as VendorLineItemRow[];
   if (lineItems.length === 0) return [];
+  const payments = await refundsTakenOff((paymentsRes.data ?? []) as EventVendorPaymentRow[]);
+  if (payments === null) return null; // logged by its reader
 
   // Sum payments per line so fully-covered milestones drop out (same rule
   // as renderBudgetIcs — keep the agenda focused on still-owed money).
   const paidByLine = new Map<string, number>();
-  for (const p of (paymentsRes.data ?? []) as EventVendorPaymentRow[]) {
+  for (const p of payments) {
     if (!p.line_item_id) continue;
-    paidByLine.set(p.line_item_id, (paidByLine.get(p.line_item_id) ?? 0) + toPhp(p.amount_php));
+    paidByLine.set(p.line_item_id, (paidByLine.get(p.line_item_id) ?? 0) + keptPhp(p));
   }
 
   // Batched vendor-name lookup; RLS already scopes event_vendors to the host.

@@ -36,7 +36,7 @@ export async function ChatForAReader({
     <div data-picked-client-page="chat" className="flex min-h-0 flex-1 flex-col" data-chat-for-a-reader="">
       <MarkReadWhenShown threadId={threadId} />
       <ChatHomeTop />
-      <p className="shrink-0 border-b border-ink/10 px-4 py-2 text-sn-sm text-ink/70">You can read this chat. Your role doesn&rsquo;t write in it.</p>
+      <p className="shrink-0 border-b border-ink/10 px-4 py-2 text-sn-sm text-ink/70">You can read this chat.</p>
       {/* Reversed, so it opens on the newest line. */}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 py-4">
         {rows === null ? (

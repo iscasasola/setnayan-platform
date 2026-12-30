@@ -258,13 +258,14 @@ function AmountToPay({
   }
 
   // Asked for, with no amount of its own in a quote.
-  const askedNow = asked && owed && firstPaymentOffered && !later && !notDueYet && minimumPhp === null ? asked : null;
+  const askedNow = asked && (later ? later.amountCentavos === null : owed && firstPaymentOffered && minimumPhp === null) ? asked : null;
 
   // The amount the top of the card shows big — what is due now, or the installment that is coming.
   const heroCentavos: number | null =
     later?.amountCentavos ??
     notDueYet?.amountCentavos ??
-    (owed && firstPaymentOffered && requestedFirstPaymentCentavos ? requestedFirstPaymentCentavos : (askedNow?.amountCentavos ?? null));
+    askedNow?.amountCentavos ??
+    (owed && firstPaymentOffered && !later && requestedFirstPaymentCentavos ? requestedFirstPaymentCentavos : null);
 
   // ↻ "Send it again" starts from what was sent: the refused first payment's own amount and method, never an empty form.
   const refusedFirst = declined && history?.state === 'rows' ? (history.rows.find((r) => r.isFirstPayment && !r.confirmed) ?? null) : null;
@@ -600,7 +601,7 @@ function AmountToPay({
           label={later.label}
           line={stepLine ?? (compact ? null : '')}
           overdue={later.overdue}
-          amountCentavos={later.amountCentavos}
+          amountCentavos={later.amountCentavos ?? askedNow?.amountCentavos ?? null}
         />
       ) : null}
 

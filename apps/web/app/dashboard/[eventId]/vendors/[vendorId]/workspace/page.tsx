@@ -166,6 +166,7 @@ import {
   setVendorColourAccess,
   rejectColourChange,
 } from '@/app/dashboard/[eventId]/colour-access-actions';
+import { asksStillOpen } from '@/lib/next-payment-ask';
 import { PaymentAsksCard } from './_components/payment-asks-card';
 
 /** One open payment ask, as PostgREST returns it (NUMERIC arrives as a string). */
@@ -2090,15 +2091,13 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         <PaymentAsksCard
           vendorName={displayName}
           measured={paymentsNotTracked || paymentAsks.measured}
-          asks={(paymentsNotTracked ? [] : paymentAsks.rows).map((a) => ({
+          asks={asksStillOpen(paymentsNotTracked ? [] : paymentAsks.rows, bookedMoney.counted ?? []).map(({ row: a, left }) => ({
             askId: a.ask_id,
             // PostgREST returns NUMERIC as a STRING, and `Number(null)` is 0 —
             // which would print "₱0", a real-looking figure for a value we do
             // not have. Unreadable becomes null and renders an em dash.
-            amountPhp:
-              a.amount_php == null || Number.isNaN(Number(a.amount_php))
-                ? null
-                : Number(a.amount_php),
+            amountPhp: left === null ? null : left / 100,
+            ofPhp: left === null || left === Math.round(Number(a.amount_php) * 100) ? null : Number(a.amount_php),
             note: a.note,
             dueDate: a.due_date,
             createdAt: a.created_at,

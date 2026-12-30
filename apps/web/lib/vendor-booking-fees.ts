@@ -13,10 +13,10 @@
  * the charge path already created.
  */
 
-import type { BillSent } from '@/lib/payment-so-far';
+import { asksToBePaid, type BillSent } from '@/lib/payment-so-far';
 import {
   BOOKING_FEE_LOCK_SERVICE_PREFIX,
-  chargeIdFromBookingFeeLockServiceKey,
+  isAnyBookingFeeServiceKey,
 } from '@/lib/booking-fee-lock';
 import type { OrderStatus } from '@/lib/orders';
 import { payPath } from './pay-path';
@@ -32,7 +32,7 @@ export { BOOKING_FEE_LOCK_SERVICE_PREFIX };
 export function isVendorBookingFeeServiceKey(
   serviceKey: string | null | undefined,
 ): boolean {
-  return chargeIdFromBookingFeeLockServiceKey(serviceKey) !== null;
+  return isAnyBookingFeeServiceKey(serviceKey);
 }
 
 /**
@@ -60,8 +60,8 @@ export function vendorBookingFeePayPath(orderId: string): string {
  * the shipped door to the bill stands, and without an order at all, the list.
  */
 export function feePayHref(bill: { orderId: string | null; referenceCode?: string | null; sent?: BillSent | null }): string {
-  // Being checked, or not known: the bill says where the payment stands. A payment page would ask for the money.
-  if (bill.orderId && (bill.sent === 'checking' || bill.sent === 'unread')) return vendorBookingFeePayPath(bill.orderId);
+  // Being checked, on hold, or not known: the bill says where the payment stands. A payment page would ask for the money.
+  if (bill.orderId && (bill.sent === 'unread' || !asksToBePaid(bill.sent))) return vendorBookingFeePayPath(bill.orderId);
   const ref = bill.referenceCode?.trim();
   if (ref) return payPath(ref);
   return bill.orderId ? vendorBookingFeePayPath(bill.orderId) : VENDOR_BOOKING_FEES_PATH;

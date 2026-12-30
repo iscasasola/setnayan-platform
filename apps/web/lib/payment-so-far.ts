@@ -80,8 +80,19 @@ export function asSeenByTheOtherPayer<
   );
 }
 
-/** Where a bill's payment stands on a list: being checked, a clearer receipt asked for, or it could not be read. */
-export type BillSent = 'checking' | 'receipt' | 'unread';
+/**
+ * Where a bill stands on a list: its payment is being checked, a clearer receipt was asked for, it could not be read, or the
+ * bill is on hold because its booking ended and Setnayan checks that it is off (owner 30 Dec 2026, "Hold the unpaid fee").
+ */
+export type BillSent = 'checking' | 'receipt' | 'unread' | 'held';
+
+/** Is there anything for the shop to pay now? Not on a payment we are checking, and not on a bill on hold. PURE. */
+export const asksToBePaid = (sent: BillSent | null | undefined): boolean => sent !== 'checking' && sent !== 'held';
+
+/** The sentence of a bill on hold, for who may see fee amounts; without an amount for everybody else in the shop. PURE. */
+export const feeOnHoldWords = (amountPhp: number | null): string =>
+  `${amountPhp === null ? 'The booking fee' : `Your booking fee of ${formatPhp(amountPhp)}`} is on hold. ${FEE_HOLD_REST}`;
+const FEE_HOLD_REST = 'Setnayan checks that this booking is off, then it closes. Nothing to pay now.';
 
 export function billSent(payments: ReadonlyArray<PaymentEvidence & { amount_php: number | string; created_at: string }>, duePhp: number): BillSent | null {
   if ((paymentSoFar(payments, duePhp)?.sentPhp ?? 0) > 0) return 'checking';
@@ -95,6 +106,7 @@ export const DO_NOT_SEND_AGAIN = 'If the money was already sent, don’t send it
 export const BILL_SENT_WORDS: Record<BillSent, { line: string; button: string; pill: string }> = {
   checking: { line: 'Payment sent. We check it within 24 hours.', button: 'Open the bill', pill: 'Being checked' },
   receipt: { line: `${RECEIPT_AGAIN} ${DO_NOT_SEND_AGAIN}`, button: 'Send the receipt', pill: 'Receipt needed' },
+  held: { line: `On hold. ${FEE_HOLD_REST}`, button: 'Open the bill', pill: 'On hold' },
   unread: { line: 'We couldn’t check whether you already sent this. Open the bill before you pay.', button: 'Open the bill', pill: 'Not checked' },
 };
 

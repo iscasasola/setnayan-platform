@@ -32,7 +32,7 @@
  * a guess: **"don't guess."** A label on an invention does not make it safe.
  */
 
-import { BILL_SENT_WORDS, type BillSent } from '@/lib/payment-so-far';
+import { BILL_SENT_WORDS, feeOnHoldWords, type BillSent } from '@/lib/payment-so-far';
 import {
   bookingFeePhpFor,
   bookingFeeScheduleSummary,
@@ -749,6 +749,8 @@ export type DueFeeBill = {
 /** A bill something was already sent for: the same headline, what we wait for, and no word that asks for the money. */
 function sentCopy(bill: DueFeeBill, headline: string): FeeDisclosure | null {
   if (!bill.sent) return null;
+  if (bill.sent === 'held')
+    return { tone: 'due', headline: bill.coupleName?.trim() ? `Booking fee for ${bill.coupleName.trim()}` : 'Booking fee', detail: feeOnHoldWords(bill.amountPhp), payLabel: BILL_SENT_WORDS.held.button };
   const w = BILL_SENT_WORDS[bill.sent];
   return { tone: 'due', headline, detail: w.line, payLabel: w.button };
 }
@@ -756,7 +758,8 @@ function sentCopy(bill: DueFeeBill, headline: string): FeeDisclosure | null {
 /** The same for Today's row, whose title carries no amount. */
 export function sentRowCopy(bill: DueFeeBill, headline: string): FeeDisclosure | null {
   const copy = sentCopy(bill, headline);
-  return copy && { ...copy, detail: `${feePesos(bill.amountPhp)} · ${copy.detail}` };
+  if (!copy || bill.sent === 'held') return copy;
+  return { ...copy, detail: `${feePesos(bill.amountPhp)} · ${copy.detail}` };
 }
 
 /** The one line that tells a supplier why a booking the couple typed in carries a fee. Null = nothing to say. */

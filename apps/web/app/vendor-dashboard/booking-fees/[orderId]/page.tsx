@@ -1,3 +1,4 @@
+import { readBillsOnHold } from '@/lib/payment-so-far.server';
 import { manilaDayKey } from '@/lib/manila-clock';
 import { billPaidByCredit, carryCentavos, carryOnTheBill } from '@/lib/booking-fee-carry';
 import { openAccounts } from '@/lib/payment-channels';
@@ -96,7 +97,10 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
   // gross the vendor pays. Pass vatRatePct=0 so no VAT line is added on top.
   const totals = computeOrderTotals(order, payments, 0);
   const loggedPayments = payments.filter(paymentWasLogged);
-  const payable = isFeeOrderPayable(order.status);
+  // On hold: the booking ended, and Setnayan checks that it is off. Money already sent is told first, as on any bill.
+  const held = isFeeOrderPayable(order.status) ? await readBillsOnHold(createAdminClient(), [order]) : null;
+  const onHold = held?.has(order.order_id) ?? false;
+  const payable = isFeeOrderPayable(order.status) && !(onHold && !payments.some((p) => p.status !== 'rejected' && paymentWasLogged(p)));
   // 💳 THE WORDS FOLLOW THE ROUTE THAT IS ON (plan #8939 § 8 item 4): the ONE answer the pay page uses. Started here,
   // read beside the screenshots below; a failed read keeps today's backup-route words (never the reverse).
   const mayaOpenP = payable
@@ -234,6 +238,7 @@ export default async function VendorBookingFeeDetailPage({ params, searchParams 
       order={order}
       headlineTotal={paidByCredit ? 0 : totals.headlineTotal}
       payable={payable}
+      onHold={onHold}
       foundLine={foundLine}
       carryLine={carryLine}
       lastDayLine={lastDayLine}

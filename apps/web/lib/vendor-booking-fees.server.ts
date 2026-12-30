@@ -252,8 +252,8 @@ async function readFeeChargeKinds(
   ];
   if (chargeIds.length === 0) return [];
   // 🤝 A booking registered after the event is told once, at the yes, and never chased (owner 26 Dec 2026): not read here,
-  // so not emailed.
-  const { data, error } = await admin.from('booking_fee_charges').select('charge_id,kind').in('charge_id', chargeIds).is('work_credit_id', null);
+  // so not emailed. Nor is a bill whose booking ended: nothing is to pay on it.
+  const { data, error } = await admin.from('booking_fee_charges').select('charge_id,kind').in('charge_id', chargeIds).is('work_credit_id', null).is('booking_ended_at', null);
   if (error) {
     logQueryError('vendor-booking-fees: charge kinds (sweep skipped, nobody emailed)', error);
     return null;

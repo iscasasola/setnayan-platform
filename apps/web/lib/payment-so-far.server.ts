@@ -1,7 +1,9 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { asSeenByTheOtherPayer, billSent, paymentRefusedWords, type BillSent } from '@/lib/payment-so-far';
+import { readInChunks } from '@/lib/read-all-pages';
 import { readWhole } from '@/lib/read-whole';
+import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { logQueryError } from '@/lib/supabase/error-detect';
 
 /** A bill something was sent for: where that payment stands, and, once it was not confirmed, why. */
@@ -13,7 +15,7 @@ export type BillState = { sent: BillSent | null; refused: string | null };
  */
 export async function readBillsSent(
   client: SupabaseClient,
-  orders: ReadonlyArray<{ order_id: string; requested_total_php: number | string; confirmed_total_php: number | string | null }>,
+  orders: ReadonlyArray<{ order_id: string; service_key?: string | null; requested_total_php: number | string; confirmed_total_php: number | string | null }>,
   /** Who reads it: what we wrote to another payer of the same bill is not repeated to them. */
   viewerId: string | null,
 ): Promise<Map<string, BillState>> {
@@ -28,11 +30,33 @@ export async function readBillsSent(
       .order('payment_id'),
   );
   if (error) logQueryError('payment-so-far: payments already sent', error);
+  const held = await readBillsOnHold(client, orders);
   for (const o of orders) {
     const own = asSeenByTheOtherPayer((data ?? []).filter((p) => p.order_id === o.order_id), viewerId);
-    const sent = error ? 'unread' : billSent(own, Number(o.confirmed_total_php ?? o.requested_total_php ?? 0));
+    const onHold = held === null ? 'unread' : held.has(o.order_id) ? 'held' : null;
+    const sent = error ? 'unread' : (billSent(own, Number(o.confirmed_total_php ?? o.requested_total_php ?? 0)) ?? onHold);
     const refused = sent ? null : paymentRefusedWords(own);
     if (sent || refused) out.set(o.order_id, { sent, refused });
   }
   return out;
+}
+
+/**
+ * The bills on hold among these (owner 30 Dec 2026): the booking ended with a confirmed payment on it, and Setnayan has not
+ * answered yet whether it is off. Null = it could not be read. Hand over the caller's own bills only.
+ */
+export async function readBillsOnHold(
+  client: SupabaseClient,
+  orders: ReadonlyArray<{ order_id: string; service_key?: string | null }>,
+): Promise<Set<string> | null> {
+  const byCharge = new Map(orders.flatMap((o) => { const id = chargeIdFromBookingFeeLockServiceKey(o.service_key); return id ? [[id, o.order_id] as const] : []; }));
+  if (byCharge.size === 0) return new Set();
+  const { rows, error } = await readInChunks<{ charge_id: string }>([...byCharge.keys()], (part) =>
+    client.from('booking_fee_charges').select('charge_id').in('charge_id', part).eq('status', 'pending').not('off_check_at', 'is', null).is('off_check_answer', null),
+  );
+  if (error) {
+    logQueryError('payment-so-far: bills on hold', error);
+    return null;
+  }
+  return new Set(rows.flatMap((r) => byCharge.get(r.charge_id) ?? []));
 }

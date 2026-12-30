@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { vendorBookingFeePayPath } from '@/lib/vendor-booking-fees';
 import Link from 'next/link';
 import { CopyButton } from '@/app/_components/copy-button';
 import { InfoTip } from '@/app/_components/info-tip';
@@ -498,6 +500,8 @@ export default async function PayPage({ params, searchParams }: Props) {
   // 💳 BACK FROM MAYA, NOT CONFIRMED YET: what they bought and "Checking your payment…" — and NOTHING to pay with.
   // Never a live QR beside a started payment (ship review 21 Nov, item 5). Its own early return, like "Couldn't
   // check" above, so the shipped render below stays exactly as it is.
+  // On hold: the bill says so. A payment page would ask for the money.
+  if (payable.onHold && !waiting) redirect(vendorBookingFeePayPath(payable.orderId));
   if (maya.phase === 'checking' && !waiting && !pastMaya) {
     return (
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-6" data-pay-maya-checking-page="">

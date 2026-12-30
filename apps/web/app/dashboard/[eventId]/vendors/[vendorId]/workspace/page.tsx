@@ -275,7 +275,7 @@ import { completionDay, reviewState, type CompletionEvent, type ReviewState } fr
 import { markableFrom } from '@/lib/supplier-completion-card';
 import { withSupplierPart } from '@/lib/supplier-took-part';
 import { coupleConfirmReceived } from '../review/actions';
-import { ReportedProblem } from '../review/_components/reported-problem';
+import { ReportedProblem, ReportStillOpen } from '../review/_components/reported-problem';
 import { SomethingMissing } from '../review/_components/something-missing';
 import { DEPOSIT_DISPUTE_COLUMNS } from '@/lib/payment-refusal';
 import { resolveBudgetVisibility } from '@/lib/budget-visibility';
@@ -3165,6 +3165,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
         <p className="mt-1.5 text-xs text-ink/70">
           Your service is complete. Leave a public review to help other couples decide.
         </p>
+        <ReportStillOpen eventId={eventId} vendorId={ev.vendor_id} vendorName={displayName} />
         <Link
           href={reviewHref}
           className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-mulberry px-4 py-2 text-sm font-medium text-cream dark:text-cream transition-colors hover:bg-mulberry-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"

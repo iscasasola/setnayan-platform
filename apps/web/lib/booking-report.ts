@@ -31,7 +31,6 @@ const NEWS: Readonly<Record<string, string>> = {
   'report:already': 'This was already reported. Setnayan has it.',
   'confirm:failed': 'That didn’t save. Nothing changed. Try again in a moment.',
   'confirm:stands': 'Nothing changed. This booking has already moved on; the page shows where it stands.',
-  'confirm:open': 'Saved. We couldn’t close your report with Setnayan just now, so they may still write to you about it.',
 };
 export function reportNews(q: { report?: string | null; confirm?: string | null }): string | null {
   return NEWS[`report:${q.report}`] ?? NEWS[`confirm:${q.confirm}`] ?? null;

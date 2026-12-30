@@ -36,12 +36,12 @@ export function SomethingMissing({ eventId, vendorId, vendorName, label = 'Somet
             </fieldset>
             <label className="block space-y-1.5">
               <span className="text-sn-sm font-medium text-ink">Tell them more (optional)</span>
-              <textarea name="words" rows={4} maxLength={REPORT_WORDS_MAX} className="input-field w-full" />
+              <textarea name="words" rows={4} maxLength={REPORT_WORDS_MAX} className="input-field h-28 w-full py-2" />
             </label>
             <p className="text-sn-sm leading-snug text-ink/70" data-report-is-read-by="">
               {REPORT_IS_READ_BY}
             </p>
-            <SubmitButton className="button-primary min-h-11 w-full" pendingLabel="Sending…">
+            <SubmitButton className="button-primary inline-flex min-h-11 w-full items-center justify-center gap-2" pendingLabel="Sending…">
               <Send aria-hidden className="h-4 w-4" strokeWidth={1.75} />
               Send report
             </SubmitButton>

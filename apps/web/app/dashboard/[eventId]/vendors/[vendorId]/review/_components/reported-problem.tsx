@@ -60,3 +60,25 @@ export async function ReportedProblem({ eventId, vendorId, vendorName }: { event
     </div>
   );
 }
+
+/** After "It's sorted", while a report about this booking is still open: said for as long as it is true, never "all closed". */
+export async function ReportStillOpen({ eventId, vendorId, vendorName }: { eventId: string; vendorId: string; vendorName: string }) {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from('event_vendors')
+    .select('marketplace_vendor_id, completion_disputed_at')
+    .eq('event_id', eventId)
+    .eq('vendor_id', vendorId)
+    .not('completion_disputed_at', 'is', null)
+    .maybeSingle();
+  if (error) logQueryError('ReportStillOpen', error, { event_id: eventId, vendor_id: vendorId }, 'graceful_degrade');
+  const shop = (data as { marketplace_vendor_id: string | null } | null)?.marketplace_vendor_id;
+  if (!shop) return null;
+  const { report } = await bookingReport(admin, { eventId, eventVendorId: vendorId, vendorProfileId: shop });
+  if (report?.status !== 'open') return null;
+  return (
+    <p role="status" className="mt-1.5 max-w-prose text-sn-md text-ink/70" data-report-stands="still-open">
+      {vendorName} knows this is sorted. Your report is still open with Setnayan, and they close it.
+    </p>
+  );
+}

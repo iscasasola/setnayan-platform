@@ -29,7 +29,7 @@ import {
 } from '@/lib/self-review-gate';
 import { submitCoupleReview, submitReviewAppeal, coupleConfirmReceived } from './actions';
 import { reportNews } from '@/lib/booking-report';
-import { ReportedProblem } from './_components/reported-problem';
+import { ReportedProblem, ReportStillOpen } from './_components/reported-problem';
 import { SomethingMissing } from './_components/something-missing';
 import { completionDay, reviewState } from '@/lib/completion-handshake';
 import { EVENT_DAYS_COLUMNS } from '@/lib/event-date-words';
@@ -452,6 +452,7 @@ export default async function CoupleReviewVendorPage({ params, searchParams }: P
           How was {vendorProfile.business_name || eventVendor.vendor_name}?
         </h1>
         <PressNews text={reportNews(search)} />
+        {credit ? null : <ReportStillOpen eventId={eventId} vendorId={vendorId} vendorName={vendorProfile.business_name || eventVendor.vendor_name} />}
         <p className="max-w-prose text-base text-ink/65">
           Reviews are public on the Setnayan marketplace and on the supplier&rsquo;s landing
           page. They&rsquo;re permanent per the Vendor Agreement &sect;&nbsp;3.10 — the

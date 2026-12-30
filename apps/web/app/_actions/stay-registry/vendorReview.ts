@@ -15,10 +15,7 @@ const VENDOR_REVIEW_WORDS: StayWords = {
   refuse: (q) =>
     q.get('recommend') === 'blocked'
       ? 'We couldn’t save that yet — a recommendation needs the supplier’s service marked complete for this event.'
-      : q.get('confirm') === 'open'
-        ? null
-        : reportNews({ report: q.get('report'), confirm: q.get('confirm') }),
-  note: (q) => (q.get('confirm') === 'open' ? reportNews({ confirm: 'open' }) : null),
+      : reportNews({ report: q.get('report'), confirm: q.get('confirm') }),
 };
 const vendorReview = kind(VENDOR_REVIEW_WORDS, null);
 

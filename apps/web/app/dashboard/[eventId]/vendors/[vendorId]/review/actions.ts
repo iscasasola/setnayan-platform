@@ -423,7 +423,7 @@ export async function coupleConfirmReceived(formData: FormData) {
     redirect(`${back}?confirm=stands`);
   }
   // Only a report of THIS booking that is still open: a decision of the team's is never touched.
-  const report = await closeBookingReport(admin, vendorId);
+  const reportClosed = await closeBookingReport(admin, vendorId);
 
   const confirmed = (confirmedRows ?? [])[0] as
     | { marketplace_vendor_id: string | null; vendor_name: string | null }
@@ -449,7 +449,7 @@ export async function coupleConfirmReceived(formData: FormData) {
         admin.from('events').select(`display_name, ${AFTER_THE_DAY_ADD_COLUMNS}`).eq('event_id', eventId).maybeSingle(),
       ]);
       const vendorUserId = (profileRow as { user_id: string | null } | null)?.user_id ?? null;
-      if (report.closed) {
+      if (reportClosed) {
         await tellShopItIsSorted({ vendorProfileId: marketplaceVendorId, eventId, except: user.id });
       } else if (vendorUserId) {
         const coupleName =
@@ -494,7 +494,8 @@ export async function coupleConfirmReceived(formData: FormData) {
   }
 
   revalidatePath(back);
-  redirect(report.ok ? back : `${back}?confirm=open`);
+  // One that is still open after this (it couldn't be closed, or it is from before bookings were named) is said on the page.
+  redirect(back);
 }
 
 /**

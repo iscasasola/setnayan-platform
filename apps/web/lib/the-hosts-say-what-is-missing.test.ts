@@ -135,7 +135,7 @@ test('the sheet asks what happened first, and nothing is sent without an answer'
   assert.equal(long.to, '?report=long');
   for (const r of [none, long]) assert.deepEqual([r.writes, r.told, r.booking.completion_status], [[], [], 'vendor_marked']);
   for (const code of ['pick', 'long', 'failed', 'stands', 'already']) assert.ok(reportNews({ report: code }), code);
-  for (const code of ['failed', 'stands', 'open']) assert.ok(reportNews({ confirm: code }), code);
+  for (const code of ['failed', 'stands']) assert.ok(reportNews({ confirm: code }), code);
   assert.equal(reportNews({}), null);
   const sheet = readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/review/_components/something-missing.tsx', 'utf8');
   assert.match(sheet, /useState<ReportKind \| null>\(null\)/, 'an answer is chosen for them');
@@ -205,7 +205,38 @@ test('one the team already upheld stays with them, and a yes that did not save s
   const failed = await press('coupleConfirmReceived', { completion_status: 'disputed' }, { disputes, fail: { table: 'event_vendors', op: 'update' } });
   assert.deepEqual([failed.to, failed.told, disputes[0]!.status], ['?confirm=failed', [], 'open']);
   const left = await press('coupleConfirmReceived', { completion_status: 'disputed' }, { disputes, fail: { table: 'vendor_disputes', op: 'update' } });
-  assert.deepEqual([left.to, left.booking.completion_status], ['?confirm=open', 'confirmed']);
+  assert.deepEqual([left.to, left.booking.completion_status, disputes[0]!.status], ['', 'confirmed', 'open']);
+});
+
+test('a report that is still open after “It’s sorted” is said on the hosts’ page and on the team’s two pages', async () => {
+  for (const f of ['review/page.tsx', 'workspace/page.tsx']) assert.match(readFileSync(`app/dashboard/[eventId]/vendors/[vendorId]/${f}`, 'utf8'), /<ReportStillOpen /, f);
+  const booking = (vendor_id: string, o: Row = {}): Row => ({ vendor_id, event_id: 'e1', marketplace_vendor_id: 'shop1', completion_status: 'confirmed', completion_disputed_at: 'x', completion_resolved_at: null, ...o });
+  const report = (event_vendor_id: string | null) => ({ dispute_id: 'd1', vendor_profile_id: 'shop1', event_vendor_id, event_id: 'e1' });
+  const ask = async (bookings: Row[], r: ReturnType<typeof report>, fail: Fail = null) => {
+    const db = makeDb({ event_vendors: bookings });
+    db.state.fail = fail;
+    const need = createRequire(import.meta.url);
+    const Mod = need('node:module');
+    const load = Mod._load;
+    Mod._load = function (request: string, ...rest: unknown[]) {
+      if (request === 'server-only') return {};
+      if (/error-detect$/.test(request)) return { logQueryError: () => {} };
+      return load.call(this, request, ...rest);
+    };
+    try {
+      const { settledBookingsOf } = need('./booking-report.server') as typeof import('./booking-report.server');
+      return (await settledBookingsOf(db.client as never, [r])).get('d1');
+    } finally {
+      Mod._load = load;
+    }
+  };
+  assert.equal(await ask([booking('b1')], report('b1')), 'hosts');
+  assert.equal(await ask([booking('b1', { completion_resolved_at: 'y' })], report('b1')), 'team');
+  assert.equal(await ask([booking('b1')], report(null)), 'hosts', 'an older report, one booking');
+  assert.equal(await ask([booking('b1'), booking('b2')], report(null)), undefined, 'two bookings: nobody guesses which');
+  assert.equal(await ask([booking('b1', { completion_status: 'disputed' })], report('b1')), undefined);
+  assert.equal(await ask([booking('b1', { completion_disputed_at: null })], report('b1')), undefined, 'it was never reported by the hosts');
+  assert.equal(await ask([booking('b1')], report('b1'), { table: 'event_vendors', op: 'select' }), undefined);
 });
 
 test('the page says Setnayan has a report only when it read one, and one helper files for the hosts and the team', () => {

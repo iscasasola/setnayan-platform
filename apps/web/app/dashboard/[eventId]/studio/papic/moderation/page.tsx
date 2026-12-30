@@ -38,7 +38,7 @@ const REASON_OPTIONS: { value: string; label: string }[] = [
   { value: 'violence', label: 'Violence' },
   { value: 'hate_harassment', label: 'Hate / harassment' },
   { value: 'spam', label: 'Spam' },
-  { value: 'not_my_event', label: 'Not from this wedding' },
+  { value: 'not_my_event', label: 'Not from this event' },
   { value: 'other', label: 'Something else' },
 ];
 
@@ -293,7 +293,7 @@ export default async function PapicModerationPage({
     (search.reported && 'Report sent to the Setnayan team.') ||
     (search.hidden && 'Photo hidden from your Memories.') ||
     (search.unhidden && 'Photo restored to your Memories.') ||
-    (search.blocked && 'That guest can no longer add photos to this wedding.') ||
+    (search.blocked && 'That guest can no longer add photos to this event.') ||
     (search.unblocked && 'Block lifted — that guest can add photos again.') ||
     (search.approved && 'Photo approved — it will show in your Memories again.') ||
     (search.deleted && 'Photo deleted. Every copy of it is gone.') ||

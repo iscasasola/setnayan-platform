@@ -182,7 +182,7 @@ function buildFolderNamePreview(
   const date = eventDate ? eventDate.slice(0, 10) : null;
   if (couple && date) return `Setnayan · ${couple} · ${date}`;
   if (couple) return `Setnayan · ${couple}`;
-  return 'Setnayan · Your wedding';
+  return 'Setnayan · Your event';
 }
 
 /* -------------------------------------------------------------------------- */

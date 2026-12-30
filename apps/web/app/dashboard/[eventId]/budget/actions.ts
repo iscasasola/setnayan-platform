@@ -658,6 +658,7 @@ export async function logScheduledPayment(
  * supplier confirms it (owner 3 Dec 2026, SIMPLEST BUDGET answer 8). The server re-checks: a confirmed payment is the
  * supplier's word as much as the hosts', so it is refused here whatever the screen offered. Returns a result (never
  * throws for a refusal) so the Undo toast can put the row back and say why.
+ * 💳 A first payment takes its mark on the booking with it, in the same step (`first_payment_row_takes_its_mark`).
  */
 export async function deletePayment(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'budget');
@@ -675,7 +676,7 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
 
   const { data: paymentRow, error: readErr } = await supabase
     .from('event_vendor_payments')
-    .select('vendor_id, vendor_confirmed_at, payment_refused_at, payment_dispute_settled_at')
+    .select('vendor_id, is_deposit_record, vendor_confirmed_at, payment_refused_at, payment_dispute_settled_at, booking:event_vendors!event_vendor_payments_vendor_id_fkey(deposit_declined_at)')
     .eq('payment_id', paymentId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -684,12 +685,14 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
     return { ok: false, error: 'We couldn’t check that payment. Try again.' };
   }
   if (!paymentRow) return { ok: false, error: 'That payment is already gone. Refresh to see the latest.' };
-  const answer = paymentRow as { vendor_confirmed_at: string | null; payment_refused_at: string | null; payment_dispute_settled_at: string | null };
+  const answer = paymentRow as unknown as { is_deposit_record: boolean | null; booking: { deposit_declined_at: string | null } | null; vendor_confirmed_at: string | null; payment_refused_at: string | null; payment_dispute_settled_at: string | null };
   if (answer.vendor_confirmed_at) {
     return { ok: false, error: 'The supplier has confirmed this payment, so it stays.' };
   }
   // The database keeps these too (guard_vendor_payment_confirmation): the row is what Setnayan settles the question from.
-  if (answer.payment_refused_at || answer.payment_dispute_settled_at) {
+  // The first payment's answer stands on its booking.
+  const firstRefused = answer.is_deposit_record === true && Boolean(answer.booking?.deposit_declined_at);
+  if (answer.payment_refused_at || answer.payment_dispute_settled_at || firstRefused) {
     return { ok: false, error: 'The supplier said this payment did not arrive, so it stays on record.' };
   }
 

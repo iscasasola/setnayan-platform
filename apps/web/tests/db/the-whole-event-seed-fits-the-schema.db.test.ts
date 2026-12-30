@@ -30,10 +30,10 @@ test('the cast is in place, and nothing between them has happened yet', async ()
     (SELECT count(*)::int FROM public.event_vendors WHERE event_id = '${id}') AS booked,
     (SELECT count(*)::int FROM public.chat_threads WHERE event_id = '${id}') AS chats,
     (SELECT count(*)::int FROM public.event_moderators WHERE event_id = '${id}' AND removed_at IS NULL) AS seats,
-    (SELECT count(*)::int FROM public.shop_gift_stock_entries WHERE vendor_profile_id IN ('${WHOLE_EVENT.shops.supplier.id}', '${WHOLE_EVENT.shops.coordinator.id}')) AS gifts,
+    (SELECT count(*)::int FROM public.shop_gift_stock_entries WHERE vendor_profile_id IN ('${WHOLE_EVENT.shops.supplier.id}', '${WHOLE_EVENT.shops.coordinator.id}', '${WHOLE_EVENT.shops.caterer.id}')) AS gifts,
     (SELECT bookings_open FROM public.platform_settings WHERE id = 1) AS open,
     (SELECT count(*)::int FROM public.data_privacy_controls WHERE status = 'active' AND control_key IN ('coordinator_requests_inbox','coordinator_day_of_broadcast','coordinator_run_of_show')) AS controls`);
-  assert.deepEqual({ ...r, seats: Number(r.seats) >= 1 }, { guests: 9, booked: 1, chats: 0, seats: true, gifts: 2, open: true, controls: 3 });
+  assert.deepEqual({ ...r, seats: Number(r.seats) >= 1 }, { guests: 9, booked: 1, chats: 0, seats: true, gifts: 3, open: true, controls: 3 });
 });
 
 test('one team member holds the payments desk and nothing else, and there is an account to be paid into', async () => {

@@ -467,7 +467,7 @@ function AmountToPay({
         </p>
       ) : null}
       {owed && firstPaymentOffered && heroCentavos === null && !requestedTermsUnreadable && askOpen === false ? (
-        <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]" data-no-amount-yet="">
+        <p className="text-sn-md leading-snug text-[color:var(--m-slate-2)]" data-no-amount-yet="">
           No amount set yet. {vendorName} will ask for it.
         </p>
       ) : null}

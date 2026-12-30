@@ -434,7 +434,7 @@ test('a release asks about payments again, over every line, and leaves everythin
     ['logged', 'payment_logged', (w) => log(w, w.anchor)],
     ['logged on another line', 'payment_logged', async (w) => log(w, await covered(w))],
     ['a first payment marked', 'waits_for_answer', first],
-    ['only the mark is left', 'waits_for_answer', async (w) => { await first(w); await set(`DELETE FROM public.event_vendor_payments WHERE vendor_id = $1`, [w.anchor]); }],
+    ['only the mark is left', 'waits_for_answer', (w) => set(`UPDATE public.event_vendors SET deposit_recorded_at = now() WHERE vendor_id = $1`, [w.anchor])],
     ['the step after booked, unanswered', 'waits_for_answer', (w) => set(`UPDATE public.event_vendors SET status = 'deposit_paid' WHERE vendor_id = $1`, [w.anchor])],
     ['a first payment received', 'money_moved', async (w) => { await first(w); await run(mine.uid, `SELECT public.acknowledge_vendor_deposit($1)`, [w.anchor]); }],
     ['finished', 'money_moved', (w) => set(`UPDATE public.event_vendors SET status = 'complete' WHERE vendor_id = $1`, [w.anchor])],
@@ -447,6 +447,11 @@ test('a release asks about payments again, over every line, and leaves everythin
     assert.deepEqual(await standing(w), before, name);
   }
 
+  // The hosts removed the payment nobody had answered: its mark went with it.
+  const removed = await lock();
+  await first(removed);
+  await set(`DELETE FROM public.event_vendor_payments WHERE vendor_id = $1`, [removed.anchor]);
+  assert.equal((await letGo(removed)).status, 'released');
   // The shop said it did not arrive: a first payment, and a later one.
   const refused = await lock();
   await first(refused);

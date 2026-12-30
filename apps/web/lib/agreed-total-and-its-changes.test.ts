@@ -796,7 +796,9 @@ const SHOWS_TOTAL_NOW: Record<string, { needles: Array<[RegExp, number]>; column
     // 11 since #5936 (PR #7560, Fix A): the three reads inside updateVendorCosts' payload — the hidden-total
     // compare and the two `total_cost_php: newTotal` writes — moved to lib/booking-cost-write.ts.
     // 12: `updateVendorCosts` asks whether the FORM posted a total at all, for a price that stands (lib/agreed-price.ts).
-    column: 12,
+    // 14 since 2026-12-30: `whatTheAddLeft` reads the price the SAME add sheet wrote a moment before (null test + value),
+    // to compare it with what that sheet sends again — what was typed, so not one for agreedTotalNow either.
+    column: 14,
   },
   'lib/booking-payment-plan.server.ts': {
     what: 'the payment plan amounts — frozen at the direct lock and at the supplier’s yes',

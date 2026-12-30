@@ -145,7 +145,7 @@ test('recordDeposit hands in one-winner writes: the mark only where there is non
   const all = readFileSync(resolve(__dirname, '../app/dashboard/[eventId]/vendors/actions.ts'), 'utf8');
   const src = stripComments(all.slice(all.indexOf('export async function recordDeposit(')));
   const part = (from: string, to: string) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
-  assert.match(part('mark: async', 'write: async'), /\.update\(update\)[\s\S]*\.is\('deposit_recorded_at', null\)\s*\.select\(/);
+  assert.match(part('mark: async', 'write: async'), /\.update\(update\)[\s\S]*markAlone\s*\? booking\.eq\('updated_at', ev\.updated_at \?\? ''\)\s*: booking\.is\('deposit_recorded_at', null\)\s*\)\.select\(/);
   assert.match(part('unmark: async', 'read: readFirstPayment'), /\.eq\('deposit_recorded_at', markedAt\)/);
   assert.equal(src.slice(0, src.indexOf('letDayGo: async')).split('releaseSchedulePoolsForBooking(').length, 1, 'the day is given back outside letDayGo');
   const answered = src.indexOf("if (first.kind === 'there') return alreadyThere(");

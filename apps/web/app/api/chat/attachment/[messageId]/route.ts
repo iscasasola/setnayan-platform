@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { readerMayOpenFile, type ReaderRow } from '@/lib/chat-reader-lines';
+import { clientsAreClosed, onlyReadsAsShop } from '@/lib/vendor-role';
 import { createClient } from '@/lib/supabase/server';
 import { chatAttachmentPolicy } from '@/lib/r2-client-ref';
 import { presignClientRef } from '@/lib/r2-client-ref.server';
@@ -63,7 +65,7 @@ export async function GET(
   // is answered exactly as if the message did not exist.
   const { data, error } = await supabase
     .from('chat_messages')
-    .select('thread_id, attachment_r2_key, attachment_url')
+    .select('thread_id, event_id, vendor_profile_id, sender_role, body, proposal_id, change_order_id, amendment_id, vendor_offer_id, offered_service_id, attachment_r2_key, attachment_url')
     .eq('message_id', messageId)
     .maybeSingle();
 
@@ -74,12 +76,22 @@ export async function GET(
     return new NextResponse('Not found', { status: 404 });
   }
 
-  const row = data as {
+  const row = data as (ReaderRow & {
     thread_id: string;
+    event_id: string;
+    vendor_profile_id: string | null;
     attachment_r2_key: string | null;
     attachment_url: string | null;
-  } | null;
+  }) | null;
   if (!row) return new NextResponse('Not found', { status: 404 });
+  // A file on a quote's or a change's line opens for whoever may see that line (`client_money`); any other file is as before.
+  // A role without clients (Marketing, Event Crew) opens none of them.
+  if (row.vendor_profile_id) {
+    const closed = !readerMayOpenFile(row) || (await clientsAreClosed(supabase, user.id, row.vendor_profile_id));
+    if (closed && (await onlyReadsAsShop(supabase, user.id, row.vendor_profile_id, row.event_id))) {
+      return new NextResponse('Not found', { status: 404 });
+    }
+  }
 
   // 🚪 ONLY OUR OWN STORAGE, ONLY THIS CONVERSATION'S FOLDER.
   // This route used to hand the stored value to `displayUrlForStoredAsset`,

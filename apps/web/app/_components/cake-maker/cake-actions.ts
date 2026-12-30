@@ -17,6 +17,7 @@ import 'server-only';
  * Every refused read is `{ ok: false }` with the words to show — never an empty design or an empty Cake Maker.
  */
 import { createClient } from '@/lib/supabase/server';
+import { onlyReadsAsShop } from '@/lib/vendor-role';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
@@ -200,6 +201,8 @@ export async function runCakeAction(input: CakeActionInput): Promise<CakeActionR
     const ref = cakeDesignRefOf(msg.body);
     if (!ref) return fail();
     const thread = threadRes.data as { event_id: string | null; vendor_profile_id: string };
+    // The design carries its price: a shop role without `client_money` doesn't open it.
+    if (thread.event_id && (await onlyReadsAsShop(supabase, user.id, thread.vendor_profile_id, thread.event_id))) return fail();
     const [stored, profile, newer] = await Promise.all([
       readStoredCakeDesign(supabase, { threadId, designId: ref }),
       fetchOwnVendorProfile(supabase, user.id),

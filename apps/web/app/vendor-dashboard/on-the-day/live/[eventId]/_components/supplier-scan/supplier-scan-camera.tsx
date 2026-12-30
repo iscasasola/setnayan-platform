@@ -89,6 +89,7 @@ function CameraStage({
   finishWaits = false,
   stage: shotStage = null,
   videoFilter,
+  cameraPick,
   strip = null,
   aboutMore = null,
   onDone,
@@ -143,6 +144,8 @@ function CameraStage({
   videoFilter?: string;
   /** 📷 A camera on the cable (`CableStrip`), between the top and the picture. */
   strip?: ReactNode;
+  /** 📷 Choose camera (`CameraPick`), beside the ⓘ; nothing on a phone or with one camera. */
+  cameraPick?: ReactNode;
   /** More for the ⓘ sheet (`CableAbout`). */
   aboutMore?: ReactNode;
   onDone: () => void;
@@ -290,6 +293,7 @@ function CameraStage({
             </PickSheetContext.Provider>
           )}
         </div>
+        {cameraPick}
         <button type="button" className="pc-x" aria-label="About the scanner" aria-haspopup="dialog" onClick={() => setSheet('about')} data-supplier-scan-about="">
           <i>
             <Info aria-hidden strokeWidth={2} />

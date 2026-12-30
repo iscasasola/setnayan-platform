@@ -32,3 +32,15 @@ test('the board, its palette and the Maker\'s part list all take the word', () =
   assert.match(read(`${dir}/mood-board-parts.tsx`), /p\.key === 'reception' \? roomWord : p\.label/);
   assert.match(read('app/dashboard/[eventId]/launch/_components/maker-details.tsx'), /<MoodBoardPieces roomWord=\{moodBoardRoomWord\(eventContext\.profile\.eventType\)\} \/>/);
 });
+
+test('the inspiration board names its two venue slots by the same word — same slots, same photos', () => {
+  const dir = 'app/dashboard/[eventId]/studio/mood-board/_components';
+  const board = read(`${dir}/inspiration-board.tsx`);
+  assert.match(board, /venue: 'Main venue', reception_venue: 'Other venue'/);
+  assert.match(board, /if \(roomWord === 'Reception'\) return BASE_GROUPS;/, 'a wedding and a christening keep Ceremony / Reception venue');
+  assert.match(board, /const GROUPS = groupsFor\(roomWord\);/, 'the rows, the preview and "Move to another part" all read the renamed list');
+  assert.match(board, /\{ k: 'venue', label: 'Ceremony venue' \}/, 'the slot keys stay');
+  assert.match(board, /\{ k: 'reception_venue', label: 'Reception venue' \}/);
+  const editor = read(`${dir}/mood-board-editor.tsx`);
+  assert.equal((editor.match(/roomWord=\{(roomWord|board\.roomWord)\}\n\s*\/>/g) ?? []).length, 2, 'both callers pass the word');
+});

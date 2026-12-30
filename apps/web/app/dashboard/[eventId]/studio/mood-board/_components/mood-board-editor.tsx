@@ -868,6 +868,7 @@ const buildMoodBoard = cache(async (eventId: string, inMaker: boolean) => {
         gallerySlots={gallerySlotKeys(parts)}
         fetchGalleryAction={fetchGalleryAssets}
         applyGalleryAction={applyGalleryPick}
+        roomWord={roomWord}
       />
     </section>
   );
@@ -1046,6 +1047,7 @@ export async function InspirationBoardBody({ eventId }: { eventId: string }) {
       gallerySlots={gallerySlotKeys(parts)}
       fetchGalleryAction={fetchGalleryAssets}
       applyGalleryAction={applyGalleryPick}
+      roomWord={board.roomWord}
     />
   );
 }

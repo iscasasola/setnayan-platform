@@ -55,7 +55,7 @@ test('the picked client (flag ON) folds the Script in at the end of Schedule', (
 });
 
 test('the flag-OFF card still carries it, from the same gate', () => {
-  assert.match(PAGE, /<CardTabs eventId=\{eventId\} active=\{tab\} showScript=\{showScript\} \/>/);
+  assert.match(PAGE, /<CardTabs eventId=\{eventId\} active=\{tab\} showScript=\{showScript\} money=\{money\} \/>/);
   assert.match(PAGE, /\{tab === 'script' \? gated\(scriptNode\) : null\}/);
   // ONE definition of the node and ONE of the gate — not a copy per shell.
   assert.equal((PAGE.match(/const scriptNode = /g) ?? []).length, 1);

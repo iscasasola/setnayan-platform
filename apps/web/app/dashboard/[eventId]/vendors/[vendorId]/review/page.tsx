@@ -652,7 +652,7 @@ function DisputedState({ eventId, vendorId, vendorName, news }: { eventId: strin
         <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
         Back to suppliers
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">You reported a problem</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">A problem was reported</h1>
       <PressNews text={news} />
       <ReportedProblem eventId={eventId} vendorId={vendorId} vendorName={vendorName} />
     </section>

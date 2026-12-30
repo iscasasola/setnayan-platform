@@ -12,7 +12,7 @@ export type BookingReport = { dispute_id: string; status: string; category: stri
 const COLUMNS = 'dispute_id, status, category, description, created_at';
 
 /**
- * The report this booking stands on: the open one, else the newest. A report from before bookings were named is found by its
+ * The report this booking stands on: an open one, else its newest. A report from before bookings were named is found by its
  * order's event (`own: false`): it counts as the team having it, and is never closed from here.
  */
 export async function bookingReport(admin: SupabaseClient, b: BookingOfReport): Promise<{ ok: boolean; report: BookingReport | null; own: boolean }> {
@@ -27,7 +27,8 @@ export async function bookingReport(admin: SupabaseClient, b: BookingOfReport): 
     return { ok: false, report: null, own: false };
   }
   const own = (data ?? []) as BookingReport[];
-  if (own.length > 0) return { ok: true, report: own.find((r) => r.status === 'open') ?? own[0]!, own: true };
+  const standing = own.find((r) => r.status === 'open');
+  if (standing) return { ok: true, report: standing, own: true };
   const old = await admin
     .from('vendor_disputes')
     .select(`${COLUMNS}, order:orders!vendor_disputes_order_id_fkey!inner(event_id)`)
@@ -41,7 +42,8 @@ export async function bookingReport(admin: SupabaseClient, b: BookingOfReport): 
     logQueryError('bookingReport.older', old.error, { event_id: b.eventId }, 'graceful_degrade');
     return { ok: false, report: null, own: false };
   }
-  return { ok: true, report: ((old.data ?? [])[0] as unknown as BookingReport | undefined) ?? null, own: false };
+  const older = (old.data ?? [])[0] as unknown as BookingReport | undefined;
+  return older ? { ok: true, report: older, own: false } : { ok: true, report: own[0] ?? null, own: own.length > 0 };
 }
 
 /** `already`: an open report stands for this booking. `failed`: nothing was filed, and nobody may say it was. */

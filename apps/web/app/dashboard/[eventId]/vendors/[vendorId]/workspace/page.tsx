@@ -3144,7 +3144,7 @@ export default async function VendorWorkspacePage({ params, searchParams }: Prop
           className="flex items-center gap-2 text-sm font-semibold text-ink"
         >
           <Info aria-hidden className="h-4 w-4 text-warn-700" strokeWidth={1.75} />
-          You reported a problem
+          A problem was reported
         </h2>
         <ReportedProblem eventId={eventId} vendorId={ev.vendor_id} vendorName={displayName} />
       </section>

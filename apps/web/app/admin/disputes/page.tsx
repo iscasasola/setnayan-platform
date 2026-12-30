@@ -594,7 +594,7 @@ function DisputesTable({
             <>
               <p className="font-medium text-ink">{r.public_id}</p>
               {settledBookings.has(r.dispute_id) ? (
-                <p className="mt-1 max-w-[14rem] text-sn-sm text-ink" data-booking-settled="">
+                <p className="mt-1 max-w-[14rem] font-sans text-sn-sm text-ink" data-booking-settled="">
                   {settledBookings.get(r.dispute_id) === 'hosts' ? 'The hosts say it’s sorted. ' : 'The team marked this booking complete. '}
                   This report is still open.
                 </p>

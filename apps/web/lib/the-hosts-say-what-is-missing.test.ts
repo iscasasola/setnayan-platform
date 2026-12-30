@@ -242,7 +242,7 @@ test('a report that is still open after “It’s sorted” is said on the hosts
 test('the page says Setnayan has a report only when it read one, and one helper files for the hosts and the team', () => {
   const page = readFileSync('app/dashboard/[eventId]/vendors/[vendorId]/review/_components/reported-problem.tsx', 'utf8');
   assert.match(page, /!report \? 'unsent' : report\.status === 'open' \? 'open' : 'settled'/);
-  assert.equal(page.match(/and Setnayan have your report/g)?.length, 1);
+  assert.equal(page.match(/and Setnayan have the report/g)?.length, 1);
   for (const f of ['app/dashboard/[eventId]/vendors/[vendorId]/review/actions.ts', 'app/admin/completions/actions.ts']) {
     const src = readFileSync(f, 'utf8');
     assert.match(src, /fileBookingReport\(/, f);

@@ -90,7 +90,7 @@ test('a client handed to somebody else is off the list; a paused holder leaves i
 
 test('the owner is told a teammate had no gift to give, by name, once per ask', () => {
   assert.equal(giftStopWords({ teammate: 'Joy', couple: 'Sample Event' }).title, 'Joy wants to agree to Sample Event, but there is no gift left');
-  assert.match(giftStopWords({ teammate: ' ', couple: null }).title, /^Your teammate wants to agree to a couple,/);
+  assert.match(giftStopWords({ teammate: ' ', couple: null }).title, /^A teammate wants to agree to a couple,/);
   const src = read('lib/gift-stop-notice.server.ts');
   assert.match(src, /\.gte\('created_at', askedAt\)/, 'a new ask is told again, a second press is not');
   assert.ok(src.indexOf('if ((told.data ?? []).length > 0) return;') < src.indexOf('await emitNotification('));

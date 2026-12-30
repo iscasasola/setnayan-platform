@@ -91,7 +91,7 @@ export function clientScheduleDays(input: ScheduleDayInputs): ScheduleDayItem[] 
       day: d,
       kind: 'payment',
       time: 'All day',
-      title: p.estimated && p.state === 'due' ? p.label || 'A payment' : `${p.label || 'A payment'} due`,
+      title: p.estimated && p.state === 'due' ? p.label.replace(/ \(estimated\)$/, '') || 'A payment' : `${p.label || 'A payment'} due`,
       sub: "From the booking's payment plan",
       chip: p.state === 'paid' ? 'Paid' : p.state === 'pending' ? 'Waiting for you to confirm' : p.estimated ? 'Estimated' : 'Not paid yet',
     });

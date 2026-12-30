@@ -2,9 +2,12 @@
  * A plan nobody agreed to (Setnayan's own 50/50 split) says "Estimated" wherever its amount or its day stands on the shop's
  * side, and is never late, never sorted as due and never asked for by its amount. An agreed plan reads as it always did.
  */
+import { buildPinFacts } from './chat-pin-facts';
 import { planNextWords } from './chat-plan-fold';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { clientPaymentView } from './client-payment-view';
 import { chatStrip, suggestedStep } from './client-chat-strip';
 import { clientNextStep } from './client-next-step';
@@ -59,7 +62,7 @@ test('an estimate is nobody’s next step, and its line on the quote and the sch
   assert.match(step(agreed)!.line, /^₱15,000 due/);
   assert.deepEqual(quotePlanLine(true, guess, computePlanRollup(guess).next), { paid: 0, total: 2, nextDue: '2026-12-30', estimated: true });
   const day = (payments: typeof guess) => clientScheduleDays({ eventDate: null, chapters: [], meetings: [], payments })[0]!;
-  assert.deepEqual([day(guess).title, day(guess).chip], ['First payment (estimated)', 'Estimated']);
+  assert.deepEqual([day(guess).title, day(guess).chip], ['First payment', 'Estimated']);
   assert.deepEqual([day(agreed).title, day(agreed).chip], ['First payment (estimated) due', 'Not paid yet']);
 });
 
@@ -97,4 +100,17 @@ test('the chat’s plan row and Details’ Balance say estimated, and never over
   const rollup = (estimated: boolean) => ({ next: { amountPhp: 1250, dueDate: '2028-02-01', estimated } }) as unknown as Parameters<typeof planNextWords>[0];
   assert.equal(planNextWords(rollup(true), '2028-03-01'), 'next estimated ₱1,250 Feb 1');
   assert.equal(planNextWords(rollup(false), '2028-03-01'), '₱1,250 overdue since Feb 1');
+});
+
+test('a plan with no amount and no day keeps nobody waiting; the host’s next step never names an estimate', () => {
+  const step = { kind: 'installment_due', action: 'log_payment', label: 'Next payment', installmentLabel: 'Next payment', amountCentavos: null, firstConfirmed: true, dueOn: null, overdue: false } as const;
+  const pins = (over: object) =>
+    buildPinFacts({
+      side: 'vendor', themName: 'Maria', supplierName: 'Lumina', nowMs: Date.parse('2026-12-30T02:00:00Z'), mayReadMoney: true, money: { step: { ...step, ...over }, schedule: [] }, callTime: null,
+      eventDay: null, accessAsks: null, feeBills: null, coordinatorAgree: null, quote: null, decisions: null, todayPh: '2026-12-30',
+    }).filter((p) => p.kind === 'payment_due');
+  assert.deepEqual(pins({}), []);
+  assert.equal(pins({ amountCentavos: 100000 }).length, 1);
+  const page = readFileSync(join(process.cwd(), 'app/dashboard/[eventId]/vendors/[vendorId]/workspace/page.tsx'), 'utf8');
+  assert.match(page, /nextDueStep && !planProgress\.isDefaultSeeded \? \{ amountPhp/);
 });

@@ -121,6 +121,8 @@ function paymentDuePin(i: PinFactInputs): PinFact | null {
     };
   }
   if (step.kind === 'installment_due') {
+    // No amount and no day anywhere: nothing was asked, so nobody waits for anything.
+    if (step.amountCentavos === null && step.dueOn === null) return null;
     const row = i.money.schedule.find((r) => r.label === step.installmentLabel && r.dueOnISO);
     const due = row?.dueOnISO ?? null;
     const reminder = due ? paymentReminder(due, i.nowMs) : null;

@@ -1,0 +1,13 @@
+## 2026-12-30 · fix(suppliers): the shop's people read what is true for them
+
+- A payment is confirmed for the shop, not for "you": "Did ₱15,000 reach the shop?". A teammate who can't see the shop's bank
+  reads whom to check with, by name. Afterwards the shop reads "Confirmed by" and the name.
+- A teammate who may agree to a booking but doesn't pay reads that the shop pays the booking fee.
+- An ask to book mentions an accepted quote only when there was one.
+- Today, and the invite, tell a teammate about "your own clients". With no client yet, Clients says who gives them.
+- The shop's lowest price is not asked of somebody who can't see it.
+- The account switcher says "On the team", not "Helper", for every role.
+- The set-up list on Today names a way to be paid. The list of services to ask about names each one once.
+- After a yes the hosts are told to open the booking, not that payment details will follow.
+
+SPEC IMPACT: None.

@@ -169,7 +169,7 @@ export async function readBookedMoney(
     db
       .from('event_vendor_payments')
       .select(
-        'payment_id, amount_php, is_deposit_record, vendor_confirmed_at, paid_at, method, payment_refused_at',
+        'payment_id, amount_php, is_deposit_record, vendor_confirmed_at, paid_at, method, payment_refused_at, vendor_confirmed_by, payment_refused_by_user_id',
       )
       .eq('event_id', args.eventId)
       .eq('vendor_id', booking.vendor_id)
@@ -274,6 +274,7 @@ export async function readBookedMoney(
       totalCentavos: totalUnread ? null : (terms?.totalCentavos ?? null),
       viewer,
       otherName,
+      shopPeople: viewer === 'vendor' && historyRows?.length ? await shopNames(booking.marketplace_vendor_id) : undefined,
       supplierConfirms: Boolean(booking.marketplace_vendor_id),
     }),
     terms,
@@ -293,6 +294,24 @@ export async function readBookedMoney(
     },
     firstPaymentRowId,
   };
+}
+
+/** The shop's people by name, for "Confirmed by …". Asked only for the supplier's end. Unread = nobody is named. */
+async function shopNames(vendorProfileId: string | null): Promise<ReadonlyMap<string, string>> {
+  if (!vendorProfileId) return new Map();
+  try {
+    const admin = createAdminClient();
+    const [shop, team] = await Promise.all([
+      admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', vendorProfileId).maybeSingle(),
+      admin.from('vendor_team_members').select('user_id').eq('vendor_profile_id', vendorProfileId),
+    ]);
+    const ids = [(shop.data as { user_id: string | null } | null)?.user_id, ...((team.data ?? []) as { user_id: string | null }[]).map((t) => t.user_id)].filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return new Map();
+    const { data } = await admin.from('users').select('user_id, display_name').in('user_id', [...new Set(ids)]);
+    return new Map(((data ?? []) as { user_id: string; display_name: string | null }[]).flatMap((u) => (u.display_name?.trim() ? [[u.user_id, u.display_name.trim()] as const] : [])));
+  } catch {
+    return new Map();
+  }
 }
 
 /** Has this event a day, not only a month? */

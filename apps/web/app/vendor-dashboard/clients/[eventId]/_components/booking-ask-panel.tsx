@@ -31,7 +31,7 @@ import { BookingFeeNotice } from '@/app/_components/booking-fee-notice';
 import { BlockerAskRow } from '@/app/_components/chat/blocker-ask-row';
 import { PayoutMethodNudge } from '@/app/vendor-dashboard/_components/payout-method-nudge';
 import { askLine, type SupplierAskOutcome } from '@/lib/booking-ask-words';
-import type { FeeDisclosure } from '@/lib/booking-fee-disclosure';
+import { feeForATeammate, type FeeDisclosure } from '@/lib/booking-fee-disclosure';
 import type { PayoutReadiness } from '@/lib/deposit-pay-step';
 import { whoPaysTheFee } from '@/lib/shop-money-people';
 import { formatLongTimestamp } from '@/lib/format-date';
@@ -210,7 +210,7 @@ export function LockRequestAnswer({
       <PayoutMethodNudge readiness={payoutReadiness} context="lock" ask={whoPays} />
       {/* ⚠ ABOVE THE BUTTON, NOT BELOW IT. A fee named after the press is a
           receipt, not a disclosure. */}
-      <BookingFeeNotice disclosure={feeForecast} />
+      <BookingFeeNotice disclosure={feeForecast && whoPays ? feeForATeammate(feeForecast) : feeForecast} />
       {feeForecast && whoPays ? (
         <p className="mt-1 text-sn-md text-ink/70" data-booking-ask-who-pays="">
           {whoPaysTheFee(whoPays)}

@@ -126,7 +126,7 @@ export function AgreeGiftPicker({ basis, regift = false, afterEvent = false }: {
         </div>
         {regift ? null : (
         <div className="flex items-baseline justify-between gap-3 py-3 font-medium">
-          <dt className="text-ink">You pay if you agree</dt>
+          <dt className="text-ink">{basis.managerBuys ? 'The shop pays if you agree' : 'You pay if you agree'}</dt>
           <dd className="tabular-nums text-ink" data-agree-gift-total="">
             {fee > 0 ? pesoFromCentavos(fee) : pesoFromCentavos(0)}
           </dd>

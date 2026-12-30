@@ -1,4 +1,5 @@
 import { priceNowOf } from '@/lib/ask-facts';
+import { CheckFirst } from '@/app/vendor-dashboard/_components/money-check';
 import { eventDateOptionWords } from '@/lib/event-chat-title';
 import { eventsWithNoCountGiven } from '@/lib/guest-count-given.server';
 import { supplierChatHref, customerCardHref, supplierThreadNoticeSearch, supplierThreadPageHref } from '@/lib/upcoming-schedule-door';
@@ -2073,10 +2074,10 @@ export default async function VendorCustomerCardPage({ params, searchParams }: P
       title: depositAcked
         ? 'Payment confirmed'
         : depositDeclined
-          ? 'You said this never reached you'
+          ? 'The shop said this never arrived'
           : 'Payment recorded',
       detail: depositAcked
-        ? 'You confirmed the couple’s payment — their date is locked in.'
+        ? 'The shop confirmed the couple’s payment. Their date is locked in.'
         : depositDeclined
           ? 'They were told, and their own record of paying was kept. If they send it again you’ll be asked once more.'
           : 'The couple recorded a payment — confirm receipt to lock the date.',
@@ -4077,12 +4078,12 @@ function OverviewTab(props: {
             */
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="text-sm text-ink/70">
-                <span className="font-medium text-ink">You said this never reached you.</span> They
+                <span className="font-medium text-ink">The shop said this never arrived.</span> They
                 were told, and their own record of paying was kept.
                 {completion?.deposit_decline_reason ? (
                   <>
                     {' '}
-                    Your words: &ldquo;{completion.deposit_decline_reason}&rdquo;
+                    The shop&rsquo;s words: &ldquo;{completion.deposit_decline_reason}&rdquo;
                   </>
                 ) : null}
               {/* ── THE RECEIPT, BIG ENOUGH TO JUDGE (owner, live, 2026-09-20) ──
@@ -4118,7 +4119,7 @@ function OverviewTab(props: {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-ink/70">
                 <span className="font-medium text-ink">A couple recorded a payment.</span> The date is
-                held for you. Confirm you received it to lock it in.
+                held for you. Confirm that it reached the shop to lock it in.
               {/* ── THE RECEIPT, BIG ENOUGH TO JUDGE (owner, live, 2026-09-20) ──
                   This was the words "View proof" and nothing else, on the one
                   screen where a supplier decides whether a couple's money
@@ -4137,6 +4138,7 @@ function OverviewTab(props: {
                 ) : null}
               </div>
               <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                <CheckFirst className="text-sm text-ink/70" />
                 <NotThroughForm action={vendorAcknowledgeDeposit}>
                   <input type="hidden" name="event_id" value={eventId} />
                   <input type="hidden" name="vendor_id" value={eventVendorId} />

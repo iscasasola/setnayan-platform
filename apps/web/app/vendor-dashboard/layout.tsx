@@ -1,4 +1,6 @@
 import '@/app/_base-styles/full';
+import { MoneyCheck } from './_components/money-check';
+import { shopMoneyPeople } from '@/lib/shop-money-people.server';
 import { Suspense } from 'react';
 import { Arriving } from '@/components/page-enter';
 import { getUserRow } from '@/lib/user-row';
@@ -285,6 +287,8 @@ export default async function VendorDashboardLayout({
       bookingsPendingPromise,
     ]));
   const profile = profileRes.data;
+  // An Account Manager answers his own clients' payments and can't see the shop's bank: the page names who can.
+  const moneyCheckWith = vendorRole === 'agent' && tierProbe.vendorId ? await shopMoneyPeople(tierProbe.vendorId).catch(() => null) : null;
   // 🔁 Asked once when the agreement on record is not to the Terms in force; a failed read is not asked.
   const termsAsk = needsTermsAgreement(profile, { isAnonymous: !!user.is_anonymous });
 
@@ -675,7 +679,9 @@ export default async function VendorDashboardLayout({
             {/* 🔔 The supplier pages' TOP for notices (one notice system, owner approved 14 Nov 2026) — every page but
                 Today, whose top sits under the photo (badge-earned-line.tsx). */}
             <VendorNoticeTop />
-            <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
+            <MoneyCheck who={moneyCheckWith}>
+              <BasicSetupHold hold={setupHold}>{children}</BasicSetupHold>
+            </MoneyCheck>
             {/* ⚠ Never bare in this <div>: a late child here has React begin the <div> again (see `Arriving`). */}
             <Arriving>{rise}</Arriving>
             {/* 🚪 A press on a link to a page that opens on top opens it over this screen (`lib/supplier-panels.ts`). */}

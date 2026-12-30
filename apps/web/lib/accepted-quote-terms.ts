@@ -439,7 +439,7 @@ export function supplierFirstPaymentStatus(args: {
     return { state: 'confirmed', line: `You asked for ${asked}. They recorded ${got}, and you confirmed it.` };
   }
   if (args.declinedAt) {
-    return { state: 'refused', line: `You asked for ${asked}. They recorded ${got}; you said it hasn't reached you.` };
+    return { state: 'refused', line: `You asked for ${asked}. They recorded ${got}; the shop said it hasn't arrived.` };
   }
   if (args.recordedPhp !== null && Math.round(args.recordedPhp * 100) < min) {
     // Only a deposit recorded before the minimum was enforced can land here.
@@ -949,7 +949,7 @@ export function moneyStepLine(
       if (step.resend) {
         return couple
           ? `${otherName} says your first payment hasn't reached them. Your record is kept — send it again.`
-          : `You said the first payment hasn't reached you. Waiting for the couple to send it again.`;
+          : `The shop said the first payment hasn't arrived. Waiting for the couple to send it again.`;
       }
       // ✍ Live walk M9 (9 Dec 2026): with no amount read, "Waiting for the the payment first payment". The amount sits
       // in the line only when there is one.

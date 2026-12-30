@@ -15,7 +15,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { businessProfileChecklist, fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { readAlertsOn, readCouplePhotosWaiting, readTodaySchedules, readTodayShopRow, type TodaySchedules, type TodayShopRow } from '@/lib/supplier-today.server';
 import { resolveVendorRole, resolveVendorStanding, canManageVendor } from '@/lib/vendor-role';
-import { VENDOR_DUTY_DETAIL, VENDOR_DUTY_LINE, VENDOR_DUTY_NAME, type VendorDuty } from '@/lib/vendor-duties';
+import { VENDOR_DUTY_FOR_YOU, VENDOR_DUTY_NAME, type VendorDuty } from '@/lib/vendor-duties';
 import { fetchVendorOverviewData, cardTimestamp } from '@/lib/vendor-overview';
 import { ServerTimer } from '@/lib/server-timing';
 // ⤴ THE ONE BUILD (8 Nov 2026, owner v112 "Jump"): the date change and delete request are answered on the client's
@@ -106,8 +106,8 @@ function AgentHome({ duty, today }: { duty: VendorDuty | null; today: GivenClien
       <div className="sn-tile p-5 text-sm text-ink/65" data-agent-home-duty={duty ?? ''}>
         {duty ? (
           <>
-            <p className="font-medium text-ink">{VENDOR_DUTY_LINE[duty]}.</p>
-            <p className="mt-1">{VENDOR_DUTY_DETAIL[duty]}</p>
+            <p className="font-medium text-ink">{VENDOR_DUTY_FOR_YOU[duty].line}.</p>
+            <p className="mt-1">{VENDOR_DUTY_FOR_YOU[duty].detail}</p>
             <p className="mt-2">Need something your role doesn&apos;t open? Ask a Shop Manager — they can change your role on Team.</p>
           </>
         ) : (
@@ -156,10 +156,10 @@ function todayLabel(): string {
  * and the couple told. Four outcomes, each said plainly.
  */
 const DEPOSIT_ANSWER_NOTICE: Record<string, string> = {
-  ok: 'We told them it never reached you. Their record stays, marked as not received, and they can send it again.',
+  ok: 'We told them it never arrived. Their record stays, marked as not received, and they can send it again.',
   already: 'That was already answered — nothing changed.',
   already_confirmed:
-    'You had already confirmed this payment, so it can no longer be marked as never received. Open the customer if that needs sorting out.',
+    'This payment was already confirmed, so it can no longer be marked as never received. Open the customer if that needs sorting out.',
   not_recorded: 'There was nothing to answer — they have no payment recorded here.',
   error: 'That did not go through. Nothing changed — please try again.',
 };

@@ -482,7 +482,7 @@ function AmountToPay({
         </p>
       ) : null}
       {askedNow ? (
-        <p className="text-[13px] leading-snug text-[color:var(--m-slate-2)]" data-asked-amount="">
+        <p className="text-sn-md leading-snug text-[color:var(--m-slate-2)]" data-asked-amount="">
           {vendorName} asked for this{askedNow.dueDate ? `, due ${formatCalendarDate(askedNow.dueDate)}` : ''}.
         </p>
       ) : null}

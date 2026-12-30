@@ -288,6 +288,7 @@ const DECIDED: Record<string, string> = {
   manpower_gigs: 'OUT OF SCOPE — Manpower gigs',
   papic_guest_captures: 'OUT OF SCOPE — Papic points',
   papic_limited_snapshots: 'OUT OF SCOPE — Papic billing snapshot',
+  event_preparation_items: 'CLOSED — without the amounts a coordinator reads no step that names one, in its field or typed (migration 20271417500480)',
   booking_change_asks: 'CLOSED — amount_centavos · proposed_plan per column; change_asks_read masks (migration 20271340018194)',
 };
 test('every amount a member or delegate can SELECT is a decided route', async () => {

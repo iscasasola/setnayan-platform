@@ -66,6 +66,7 @@ export function BookingFeeBody({
   canDispute,
   loggedPayments,
   screenshots,
+  sentBy = {},
   search,
   mayaOpen = false,
 }: {
@@ -88,8 +89,10 @@ export function BookingFeeBody({
   disputeViewCount: number | null;
   decisionNote: string | null;
   canDispute: boolean;
-  loggedPayments: readonly PaymentRow[];
+  loggedPayments: readonly (PaymentRow & { sent_by_other?: boolean })[];
   screenshots: Readonly<Record<string, string>>;
+  /** Payments somebody else in the shop sent for this bill: their name, by account. */
+  sentBy?: Readonly<Record<string, string>>;
   search: { logged?: string; error?: string; dispute?: string };
   /**
    * 💳 Maya is the route for this fee (`mayaRailOpen`, the pay page's own answer). Then the bill says nothing about a
@@ -343,6 +346,7 @@ export function BookingFeeBody({
                     sub={
                       <>
                         Paid {p.paid_at}
+                        {p.sent_by_other ? ` · sent by ${sentBy[p.user_id] ?? 'someone in your shop'}` : ''}
                         {p.reviewed_at ? ` · reviewed ${p.reviewed_at.slice(0, 10)}` : ''}
                         {p.screenshot_url && paymentScreenshotMap[p.payment_id] ? (
                           <>

@@ -627,9 +627,9 @@ async function messageSend(ctx: Ctx, item: SupplierQueuedItem): Promise<SyncOutc
   const res = await sendChatMessageCore(ctx.supabase, { threadId, body, attachmentRef: ref ? { ref, name: name || 'file' } : null });
   if (res.ok) return { status: 'applied' };
   // These two are known to have written no message: the attempt failed, so its claim may be let go.
-  if (res.code === 'unauthenticated' || res.code === 'insert_failed') ctx.reachedAction = false;
+  if (res.code === 'unauthenticated' || res.code === 'insert_failed' || res.code === 'role_unread') ctx.reachedAction = false;
   if (res.code === 'unauthenticated') return { status: 'retry', why: 'signed_out' };
-  if (res.code === 'insert_failed') return { status: 'retry', why: 'unread' };
+  if (res.code === 'insert_failed' || res.code === 'role_unread') return { status: 'retry', why: 'unread' };
   return { status: 'refused', why: res.message };
 }
 

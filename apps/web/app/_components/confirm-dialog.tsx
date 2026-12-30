@@ -150,6 +150,10 @@ export function ConfirmDialog({
       ref={dialogRef}
       data-confirm-box=""
       className="m-auto w-[min(340px,calc(100vw-48px))] rounded-2xl border-0 bg-cream p-0 text-ink dark:bg-raised shadow-[0_24px_60px_-20px_rgba(0,0,0,.5)] backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      onKeyDown={(e) => {
+        // Escape answers the question alone: what asked it (a row being typed in, a menu) keeps standing.
+        if (e.key === 'Escape') e.stopPropagation();
+      }}
       onClick={(e) => {
         // Backdrop click closes — the dialog element itself has the click
         // target equal to the currentTarget only when the user clicked

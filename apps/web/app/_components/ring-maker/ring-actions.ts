@@ -21,6 +21,7 @@ import 'server-only';
  * Every refused read is `{ ok: false }` with the words to show — never an empty design or an empty library.
  */
 import { createClient } from '@/lib/supabase/server';
+import { onlyReadsAsShop } from '@/lib/vendor-role';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchOwnVendorProfile } from '@/lib/vendor-profile';
 import { canManageVendor, resolveVendorRoleForProfile } from '@/lib/vendor-role';
@@ -195,7 +196,7 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     const messageId = String((input as { messageId?: string }).messageId ?? '');
     const [msgRes, threadRes] = await Promise.all([
       supabase.from('chat_messages').select('message_id, body, sender_role, created_at').eq('message_id', messageId).eq('thread_id', threadId).maybeSingle(),
-      supabase.from('chat_threads').select('thread_id, vendor_profile_id').eq('thread_id', threadId).maybeSingle(),
+      supabase.from('chat_threads').select('thread_id, event_id, vendor_profile_id').eq('thread_id', threadId).maybeSingle(),
     ]);
     const failed = msgRes.error ?? threadRes.error;
     if (failed) {
@@ -205,6 +206,9 @@ export async function runRingAction(input: RingActionInput): Promise<RingActionR
     const msg = msgRes.data as { body: string | null; sender_role: string | null; created_at: string } | null;
     // Only the couple's own words name a design.
     if (!threadRes.data || !msg || msg.sender_role !== 'couple') return fail();
+    // The design carries its price: a shop role without `client_money` doesn't open it.
+    const of = threadRes.data as { vendor_profile_id: string; event_id: string | null };
+    if (of.event_id && (await onlyReadsAsShop(supabase, user.id, of.vendor_profile_id, of.event_id))) return fail();
     const setRef = jewelSetRefOf(msg.body);
     if (setRef) return readRingSet(supabase, user.id, { threadId, setId: setRef, vendorProfileId: (threadRes.data as { vendor_profile_id: string }).vendor_profile_id, sentAt: msg.created_at });
     const ref = ringDesignRefOf(msg.body);

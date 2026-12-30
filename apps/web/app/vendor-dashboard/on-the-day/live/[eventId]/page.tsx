@@ -1,6 +1,7 @@
 import { NotYourClient } from '@/app/vendor-dashboard/clients/[eventId]/_components/not-your-client';
 import { NOT_YOUR_CLIENT } from '@/lib/vendor-part-read';
 import { getCurrentUser } from '@/lib/auth';
+import { clientsAreClosed } from '@/lib/vendor-role';
 // 📷 The claim scanner opens full screen in the Papic camera's look (drawing supplier_scan_camera_2026-12-07_fable.html):
 // its stylesheet rides the route, never the component (the-camera-stylesheet-rides-the-route.test.ts).
 import '@/app/papic/guest/_components/papic-challenges.css';
@@ -352,11 +353,13 @@ export default async function VendorOnTheDayLivePage({
   // the run of show's own derivation; Coming is the RSVP headcount (a supplier cannot read arrivals yet — said, not
   // invented). "Events you run" (the Hub's read, cache()d) says whether this person coordinates THIS event: the
   // Check-in desk and Announce are theirs only then.
-  const [{ events: runEvents }, announceOn, deskDoorParts] = await Promise.all([
+  const [{ events: runEvents }, announceOn, deskDoorParts, clientsClosed] = await Promise.all([
     readEventsYouRun(supabase, user.id).catch(() => ({ events: [] as EventYouRun[], measured: false })),
     isCoordinatorP3Enabled().catch(() => false),
     // 🛂 The supplier the hosts picked for the Check-in desk's door (owner 16 Nov) — their way in, beside the coordinator's.
     readMyDeskDoorParts(eventId, user.id).catch(() => null),
+    // A role without clients has no chat to open from here.
+    clientsAreClosed(supabase, user.id, profile.vendor_profile_id),
   ]);
   const run = runEvents.find((e) => e.eventId === eventId) ?? null;
   const ros = deriveRunOfShow(blocks, new Date(), DEFAULT_EVENT_TZ);
@@ -381,7 +384,7 @@ export default async function VendorOnTheDayLivePage({
         dayWords,
         view,
         exitHref: hubHref(eventId),
-        chatHref: booking.threadId ? supplierChatHref(eventId, booking.threadId) : null,
+        chatHref: booking.threadId && !clientsClosed ? supplierChatHref(eventId, booking.threadId) : null,
         about: [place, brief ? `${formatCount(attending)} of ${formatCount(invited)} guests coming` : null, 'Your tools for the day — only this event.'].filter(Boolean).join(' · '),
       }}
       notes={<StageNotesCard eventId={eventId} notes={stageNotes} />}

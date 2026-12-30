@@ -90,6 +90,7 @@ export function PayPanel({
   rechecked,
   setup,
   proofSent,
+  receiptOnly = false,
   resubmitNotice,
   amountPhp,
   reference,
@@ -116,6 +117,11 @@ export function PayPanel({
   /** TRUE when this bill is part of the onboarding set-up flow (`?setup=1`). */
   setup: boolean;
   proofSent: boolean;
+  /**
+   * Somebody else may be paying this bill right now: the page is the receipt form and nothing else. No steps, no code, no
+   * account number, whatever the address or the Back button asks for.
+   */
+  receiptOnly?: boolean;
   /** What the admin asked for, when they sent the payer back for better proof. */
   resubmitNotice: string | null;
   amountPhp: number;
@@ -154,7 +160,7 @@ export function PayPanel({
 
   const mayaMode = maya != null;
   // On the Maya path there is no stage 3 to land on — an old `?step=3` address reads as the pay stage.
-  const [stage, setStage] = useState<PayStage>(mayaMode && initialStage === PROOF_STAGE ? 2 : initialStage);
+  const [stage, setStage] = useState<PayStage>(receiptOnly ? PROOF_STAGE : mayaMode && initialStage === PROOF_STAGE ? 2 : initialStage);
   /**
    * Has the proof stage ever been on screen in this visit?
    *
@@ -163,7 +169,7 @@ export function PayPanel({
    * code — losing the file they had picked and the digits they had typed, with
    * nothing on screen to say it had happened.
    */
-  const [reachedProof, setReachedProof] = useState(!mayaMode && initialStage === PROOF_STAGE);
+  const [reachedProof, setReachedProof] = useState(receiptOnly || (!mayaMode && initialStage === PROOF_STAGE));
   const proofMounted = shouldMountProof(stage, reachedProof);
 
   /**
@@ -173,6 +179,7 @@ export function PayPanel({
    * which is the one thing this component must not do.
    */
   useEffect(() => {
+    if (receiptOnly) return;
     const onPop = () => {
       const url = new URL(window.location.href);
       const raw = url.searchParams.get('step');
@@ -182,7 +189,7 @@ export function PayPanel({
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [mayaMode]);
+  }, [mayaMode, receiptOnly]);
 
   const go = (to: PayStage) => {
     setStage(to);
@@ -200,12 +207,13 @@ export function PayPanel({
 
   return (
     <>
-      <StageRail stage={stage} reference={reference} carryQuery={carryQuery} onGo={go} last={mayaMode ? 2 : PROOF_STAGE} />
+      {!receiptOnly && <StageRail stage={stage} reference={reference} carryQuery={carryQuery} onGo={go} last={mayaMode ? 2 : PROOF_STAGE} />}
 
       {/* ── STAGE 1 ─────────────────────────────────────────────────────────
           The summary is the server's; the way onward is this component's.
           `hidden` rather than unmounted, because the summary is cheap and a
           person who goes back to check the figure should not wait for it. */}
+      {!receiptOnly && (
       <div hidden={stage !== 1}>
         {summary}
         <div className="mt-5">
@@ -259,11 +267,13 @@ export function PayPanel({
         </details>
         )}
       </div>
+      )}
 
       {/* ── STAGE 2 · MAYA (when on) — the server's Maya stage, in place of everything below ── */}
       {mayaMode && <div hidden={stage !== 2}>{maya}</div>}
 
       {/* ── STAGE 2 ──────────────────────────────────────────────────────── */}
+      {!receiptOnly && (
       <div hidden={stage !== 2 || mayaMode}>
         <section id="payCard" className="mt-5 scroll-mt-4 border-t border-ink/10 pt-6">
           <StepHead n={2} title="Pay this exact amount" />
@@ -354,6 +364,7 @@ export function PayPanel({
           </div>
         </section>
       </div>
+      )}
 
       {/* ── STAGE 3 ──────────────────────────────────────────────────────────
           ⛔ ABSENT, NOT HIDDEN, UNTIL ITS STAGE IS REACHED — and never
@@ -361,7 +372,7 @@ export function PayPanel({
       {proofMounted && !mayaMode && (
         <div hidden={stage !== PROOF_STAGE}>
           <section id="proofCard" className="mt-5 scroll-mt-4 border-t border-ink/10 pt-6">
-            <StepHead n={3} title="Send your proof" />
+            {receiptOnly ? <h1 className="mb-4 text-lg font-semibold text-ink">Send your receipt</h1> : <StepHead n={3} title="Send your proof" />}
             {resubmitNotice && (
               <p className="mb-4 rounded-lg border border-mulberry/40 bg-mulberry/[0.06] p-3 text-sm text-ink">
                 {resubmitNotice}
@@ -385,6 +396,7 @@ export function PayPanel({
                 setup={setup}
               />
             )}
+            {!receiptOnly && (
             <div className="mt-4">
               <StageLink
                 stage={2}
@@ -396,6 +408,7 @@ export function PayPanel({
                 Back to the code
               </StageLink>
             </div>
+            )}
           </section>
         </div>
       )}

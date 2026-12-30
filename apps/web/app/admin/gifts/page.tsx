@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SentOnceField } from '@/app/_components/sent-once-field';
 import { isUuid } from '@/lib/is-uuid';
 import { readEventTypeNames, type EventTypeName } from '@/lib/admin/event-type-names.server';
 import { AlertTriangle, CheckCircle2, Gift, Store, Ticket } from 'lucide-react';
@@ -492,6 +493,7 @@ export default async function AdminGiftsPage({ searchParams }: Props) {
                 className="mt-4 space-y-3 border-t border-ink/10 pt-4"
                 data-admin-setnayan-shop-gift=""
               >
+                <SentOnceField eachAnswer />
                 <input type="hidden" name="op" value="setnayan_gift" />
                 <input type="hidden" name="vendor_id" value={grantVendor.vendor_profile_id} />
                 <p className="text-xs font-medium text-ink/70">

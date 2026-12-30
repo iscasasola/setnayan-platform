@@ -20,6 +20,7 @@ import { formatCount } from '@/lib/format-number';
 import { scanNumberLabel } from '@/lib/supplier-scan';
 import { Sk } from '@/components/skeletons';
 import { poseGuide, roamingKeep } from './shot-geometry';
+import { SavePhoto } from './save-photo';
 import { ScanSheet, serviceSheet } from './scan-sheet';
 import type { ShotPhotos } from './use-shot-photos';
 
@@ -198,7 +199,8 @@ export function RoamingShoot({ shots, videoRef, open }: { shots: ShotPhotos; vid
         {last ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- the photo held on this phone (blob URL) */}
-            <img src={last.url} alt="The last photo, in its frame" className="mx-auto max-h-[32vh] rounded-sm" />
+            <img src={last.url} alt="The last photo, in its frame" className="mx-auto mb-4 max-h-[24vh] rounded-sm" />
+            <SavePhoto photo={last.blob} number={last.number} nth={count} />
             <FrameRow shots={shots} next />
           </>
         ) : null}

@@ -96,7 +96,7 @@ import {
 } from './_components/on-demand';
 import { crewJoinPath, crewQrEndsWords, crewRoleOf } from '@/lib/crew-pass';
 import { isCoordinatorTrade } from '@/lib/coordinator-trade';
-import { canManageVendor, resolveVendorRole } from '@/lib/vendor-role';
+import { canManageVendor, clientsAreClosed, resolveVendorRole } from '@/lib/vendor-role';
 import { ShopEmpty } from '../_components/kit';
 import { InfoTip } from '@/app/_components/info-tip';
 import { resolveEventFeeGates, type EventFeeGate } from '@/lib/vendor-event-fee-access.server';
@@ -432,6 +432,8 @@ export default async function VendorOnTheDayPage({
   // ↩ ONE Undo toast for the console, whichever way it is drawn (full screen, or inside the client's Hub page).
   const undoHost = <UndoToastHost />;
 
+  const opensClient = !(await clientsAreClosed(supabase, user.id, profile.vendor_profile_id));
+
   if (embedHub && selected) {
     const [setup, crew] = await Promise.all([
       setupBody({
@@ -448,6 +450,7 @@ export default async function VendorOnTheDayPage({
         coupleName,
         invited,
         attending,
+        opensClient,
       }),
       crewBody({ supabase, userId: user.id, vendorProfileId: profile.vendor_profile_id, coordinator: isCoordinatorTrade(profile.services), event: selected, open }),
     ]);
@@ -510,6 +513,7 @@ export default async function VendorOnTheDayPage({
       coupleName,
       invited,
       attending,
+      opensClient,
     });
   }
 
@@ -540,6 +544,8 @@ type SetupInput = {
   coupleName: string;
   invited: number | null;
   attending: number | null;
+  /** False for a role without clients: the Hub stays, and no door in it leads to the client's page. */
+  opensClient: boolean;
 };
 
 /**
@@ -595,7 +601,7 @@ async function setupBody(input: SetupInput): Promise<ReactNode> {
       <div id="hub-tools" className="scroll-mt-28" data-tour="hub-setup">
         <ModuleConfigurator eventId={booking.eventId} modules={tools} />
       </div>
-      <HubRunOfShow blocks={blocks} moreHref={scheduleHref} />
+      <HubRunOfShow blocks={blocks} moreHref={input.opensClient || run ? scheduleHref : null} all={!input.opensClient && !run} />
       {coordinatorDoors}
       {isToday ? await onTheDayBody(input, booking) : null}
     </div>
@@ -661,7 +667,7 @@ async function readEventTools({
  * the website and recap, and the guest-review QR. Read only on the day.
  */
 async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Promise<ReactNode> {
-  const { profile, kind, coupleName, invited, attending } = input;
+  const { profile, kind, coupleName, invited, attending, opensClient } = input;
   const admin = createAdminClient();
   // Delivery-to-the-couple + editorial-media counts — both keyed on today's event. Admin reads (couple-scoped
   // tables); the vendor is already booked-gated by the RPC / room read above.
@@ -783,9 +789,9 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
             </p>
           </div>
         </div>
-      ) : (
+      ) : opensClient || kind === 'caterer' ? (
         <NonPhotoConsole kind={kind} eventId={booking.eventId} />
-      )}
+      ) : null}
 
       {/* Shot list — saved to event_shot_list_items (DAY-10) and read by the couple on their vendor workspace. */}
       {kind === 'photo' ? (
@@ -812,16 +818,18 @@ async function onTheDayBody(input: SetupInput, booking: { eventId: string }): Pr
             href={`/vendor-dashboard/clients/${booking.eventId}/editorial-media`}
             hint={!mediaUnread && photoCount >= MAX_MEDIA_PER_TYPE ? 'Limit reached' : null}
           />
-          <CaptureCard
-            icon={reviewTile.open ? Star : Circle}
-            title="Review the couple"
-            value={reviewTile.value}
-            sub={reviewTile.sub}
-            // "Opens once you mark complete" — and Mark complete is VendorCompletionCard, at the top of the card's
-            // Details section. Bare, this landed on the chat (#5614).
-            href={`/vendor-dashboard/clients/${booking.eventId}?tab=details`}
-            hint={null}
-          />
+          {opensClient ? (
+            <CaptureCard
+              icon={reviewTile.open ? Star : Circle}
+              title="Review the couple"
+              value={reviewTile.value}
+              sub={reviewTile.sub}
+              // "Opens once you mark complete" — and Mark complete is VendorCompletionCard, at the top of the card's
+              // Details section. Bare, this landed on the chat (#5614).
+              href={`/vendor-dashboard/clients/${booking.eventId}?tab=details`}
+              hint={null}
+            />
+          ) : null}
         </div>
       </div>
 

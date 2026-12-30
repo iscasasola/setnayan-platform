@@ -18,6 +18,8 @@ import { refuseLimitedHelper, limitedHelperRefusal } from '@/lib/host-gate';
 import { readOneBookingMoney } from '@/lib/event-vendor-money';
 import { fetchVendorBudgetSummary } from '@/lib/budget';
 import { manilaTodayISO } from '@/lib/event-board';
+import { isTheSameRow, repeatOf, sentRowId } from '@/lib/sent-once';
+import { repeatWords } from '@/lib/sent-once-words';
 import { installmentForPayment } from '@/lib/vendor-service-payment-schedules.server';
 
 // Hard upper bound on the budget setter (₱100,000,000 = 10_000_000_000
@@ -560,18 +562,32 @@ export async function logPayment(formData: FormData) {
   // The form names an instalment only where it asks; else the one this payment finishes.
   scheduleInstanceSeq ??= await installmentForPayment(supabase, eventId, vendorId, amount);
 
+  const main = { amount_php: amount, paid_at: paidAt, method: nullIfBlank(formData.get('method')) };
+  const rest = { line_item_id: lineItemId, reference: nullIfBlank(formData.get('reference')), notes, proof_r2_key: proofR2Key };
+  const paymentId = sentRowId({ kind: 'payment', userId: user.id, place: vendorId, form: formData });
   const { error } = await supabase.from('event_vendor_payments').insert({
+    ...(paymentId ? { payment_id: paymentId } : {}),
     event_id: eventId,
     vendor_id: vendorId,
-    line_item_id: lineItemId,
-    amount_php: amount,
-    paid_at: paidAt,
-    method: nullIfBlank(formData.get('method')),
-    reference: nullIfBlank(formData.get('reference')),
-    notes,
-    proof_r2_key: proofR2Key,
+    ...main,
+    ...rest,
     schedule_instance_seq: scheduleInstanceSeq,
   });
+  // 🧾 The same sheet a second time (`lib/sent-once.ts`): nothing was written, so nobody is told again.
+  if (paymentId && isTheSameRow(error, 'event_vendor_payments')) {
+    const { data: first } = await supabase
+      .from('event_vendor_payments')
+      .select('event_id, vendor_id, amount_php, paid_at, method, line_item_id, reference, notes, proof_r2_key')
+      .eq('payment_id', paymentId)
+      .maybeSingle();
+    const words = repeatWords(
+      repeatOf(first, (r) => r.vendor_id === vendorId && r.event_id === eventId, main, rest, (r) => ({ amountPhp: Number(r.amount_php), day: r.paid_at, how: r.method })),
+    );
+    if (words) throw new Error(words);
+    revalidatePath(`/dashboard/${eventId}/budget`);
+    revalidatePath(`/dashboard/${eventId}/vendors/${vendorId}/workspace`);
+    return;
+  }
   if (error) {
     // Said to the couple, so in plain words; the database's own go to the log.
     console.error('[supabase-error] budget/actions.ts · from:event_vendor_payments.insert', error);
@@ -658,6 +674,7 @@ export async function logScheduledPayment(
  * supplier confirms it (owner 3 Dec 2026, SIMPLEST BUDGET answer 8). The server re-checks: a confirmed payment is the
  * supplier's word as much as the hosts', so it is refused here whatever the screen offered. Returns a result (never
  * throws for a refusal) so the Undo toast can put the row back and say why.
+ * 💳 A first payment takes its mark on the booking with it, in the same step (`first_payment_row_takes_its_mark`).
  */
 export async function deletePayment(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
   await refuseLimitedHelper(formData.get('event_id'), 'budget');
@@ -704,6 +721,8 @@ export async function deletePayment(formData: FormData): Promise<{ ok: true } | 
   if (error) {
     // Never the database's own sentence on a couple's screen (walk, 24 Dec 2026). The detail is in the log.
     logQueryError('deletePayment', error, { eventId, paymentId });
+    // The first payment's answer stands on its booking, and the database asks it in the same step.
+    if (error.code === '42501') return { ok: false, error: 'The supplier has answered this payment, so it stays on record.' };
     return { ok: false, error: 'We couldn’t remove that payment. Nothing changed. Try again.' };
   }
   if (!gone || gone.length === 0) return { ok: false, error: 'That payment could not be removed. Refresh and try again.' };

@@ -54,3 +54,19 @@ export async function writePayWaysToContactCard(
     .select('manual_vendor_id');
   return !error && !!data && data.length > 0;
 }
+
+/** Is a way to pay kept on this contact card already? `null` = not readable, or no such card. */
+export async function contactCardHasPayWays(supabase: SupabaseClient, eventId: string, manualVendorId: string): Promise<boolean | null> {
+  const { data, error } = await supabase
+    .from('event_manual_vendors')
+    .select('pay_ways')
+    .eq('event_id', eventId)
+    .eq('manual_vendor_id', manualVendorId)
+    .maybeSingle();
+  if (error) {
+    console.error('[contactCardHasPayWays] the contact card could not be read', manualVendorId, error.message);
+    return null;
+  }
+  if (!data) return null;
+  return Array.isArray(data.pay_ways) && data.pay_ways.length > 0;
+}

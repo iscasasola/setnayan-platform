@@ -33,6 +33,7 @@
  *
  * THE RUSH (2026-12-29, for `scripts/load-test-rsvp-papic.mjs`) — `--rush 1` adds, and without it NOTHING here changes:
  *   · a fifth event, `lab-invite`: 60 days away, its Invitation open, `--guests N` guests who have not replied;
+ *   · a sixth event, `lab-after`: yesterday, its story out, so a walk can end where a real event does;
  *   · the writes a reply and a photo make are KEPT (`RUSH_KEPT`), a chair refuses a second guest (23505, as
  *     `event_seat_assignments_chair_uniq` does), and `papic_record_guest_capture_and_spend` writes one row per shot id;
  *   · an object store at `/__r2/<bucket>/<key>` (PUT · GET · HEAD · COPY · DELETE), reached through `lab-only-network.cjs`;
@@ -60,11 +61,12 @@ const DB_MS = RUSH ? Number(args['db-ms'] ?? 2) : 0;
 
 // ── Fixtures ───────────────────────────────────────────────────────────────────────────────────────────────────
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
-const iso = (h) => `${today}T${String(h).padStart(2, '0')}:00:00+08:00`;
+// The program stores the event's own wall clock, parked in UTC (see `formatBlockTimeRange`), as the database returns it.
+const iso = (h) => `${today}T${String(h).padStart(2, '0')}:00:00+00:00`;
 const uuid = (prefix, n) => `${prefix}-${String(n).padStart(4, '0')}-4000-8000-${String(n).padStart(12, '0')}`;
 const HOST = '11111111-1111-4111-8111-111111111111';
 const SEAT_USER = '11111111-1111-4111-8111-222222222222';
-const VIS = { 'lab-public': 'public', 'lab-unlisted': 'unlisted', 'lab-private': 'private', 'lab-invited': 'invited_accounts', ...(RUSH ? { 'lab-invite': 'public' } : {}) };
+const VIS = { 'lab-public': 'public', 'lab-unlisted': 'unlisted', 'lab-private': 'private', 'lab-invited': 'invited_accounts', ...(RUSH ? { 'lab-invite': 'public', 'lab-after': 'public' } : {}) };
 
 const db = {
   events: [],
@@ -76,6 +78,7 @@ const db = {
   event_schedule_blocks: [],
   event_floor_plan: [],
   coordinator_broadcasts: [],
+  invitation_widgets: [],
   guest_checkins: [],
   orders: [],
   users: [
@@ -83,6 +86,13 @@ const db = {
     { user_id: SEAT_USER, email: 'seat@example.test', display_name: 'Lab Seat', account_type: 'couple', is_internal: false, is_team_member: false },
   ],
 };
+// The 16 rows the database trigger `populate_default_invitation_widgets` gives every new event ([type, always on]).
+// Without them a guest's ticket and most of the invitation are not drawn, which no real event can show.
+const WIDGETS = [
+  ['hero', true], ['greeting', true], ['qr_card', true], ['event_details', false], ['countdown', false], ['schedule', false],
+  ['rsvp', true], ['venue_map', false], ['dress_code', false], ['photo_moments', false], ['your_photos', false],
+  ['tier_comparison', false], ['special_message', false], ['what_to_bring', false], ['our_photos', false], ['our_love_story', false],
+];
 const revs = {};
 let e = 0;
 for (const [slug, vis] of Object.entries(VIS)) {
@@ -100,7 +110,11 @@ for (const [slug, vis] of Object.entries(VIS)) {
     monogram_text: 'L&C', reveal_stages: null, style_preferences: null,
   });
   db.event_members.push({ event_id: EV, user_id: HOST, member_type: 'couple', guest_id: null, hidden_at: null, can_edit_site: true });
-  const n = slug === 'lab-public' || slug === 'lab-invite' ? GUESTS : 3;
+  WIDGETS.forEach(([widget_type, is_always_on], i) => db.invitation_widgets.push({
+    widget_id: uuid(`5555${String(e).padStart(4, '0')}`, i + 1), event_id: EV, widget_type, display_order: i + 1, is_visible: true,
+    is_always_on, tier: 'basic', config_json: {}, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', mode: 'auto', audience: 'public',
+  }));
+  const n = slug === 'lab-public' || slug === 'lab-invite' || slug === 'lab-after' ? GUESTS : 3;
   for (let g = 1; g <= n; g++) {
     const G = uuid(`3333${String(e).padStart(4, '0')}`, g);
     const T = uuid(`4444${String(e).padStart(4, '0')}`, Math.ceil(g / 10));
@@ -112,19 +126,25 @@ for (const [slug, vis] of Object.entries(VIS)) {
       attire: null, gender: null, email: null, mobile: null, avatar_url: null, invitation_sent_at: null,
     });
     if (g % 10 === 1) {
-      db.event_tables.push({ table_id: T, event_id: EV, table_label: `Table ${Math.ceil(g / 10)}`, link_group_label: null, table_type: 'round', capacity: 10, sort_order: Math.ceil(g / 10) });
+      db.event_tables.push({ table_id: T, event_id: EV, table_label: `Table ${Math.ceil(g / 10)}`, link_group_label: null, table_type: 'round', capacity: 10, sort_order: Math.ceil(g / 10),
+        // Four across the hall, rows down it: a room a couple could have drawn (the 3D room and the seat map read these).
+        public_id: `S89T-LAB${e}${String(Math.ceil(g / 10)).padStart(6, '0')}`, x_pos: 20 + ((Math.ceil(g / 10) - 1) % 4) * 20, y_pos: Math.min(88, 38 + Math.floor((Math.ceil(g / 10) - 1) / 4) * 14), rotation_deg: 0, removed_seats: [], link_group_id: null });
     }
-    db.event_seat_assignments.push({ event_id: EV, guest_id: G, table_id: T, seat_number: ((g - 1) % 10) + 1 });
+    db.event_seat_assignments.push({ event_id: EV, guest_id: G, table_id: T, seat_number: (g - 1) % 10 });
   }
   // The seat-holder account is bound to the first guest of every event.
   db.event_members.push({ event_id: EV, user_id: SEAT_USER, member_type: 'guest', guest_id: uuid(`3333${String(e).padStart(4, '0')}`, 1), hidden_at: null });
   const block = (id, label, h, state) => ({
     block_id: `${EV.slice(0, 8)}-b${id}`, event_id: EV, label, start_at: iso(h), end_at: iso(h + 1), location: 'Hall', run_state: state,
-    actual_start_at: state === 'upcoming' ? null : iso(h), is_public: true, audience: null, visibility: 'couple', parent_block_id: null,
+    // A real instant (the moment the host pressed Start), unlike the program's own parked wall clock.
+    actual_start_at: state === 'upcoming' ? null : new Date(Date.parse(iso(h)) - 8 * 3_600_000).toISOString(), is_public: true, audience: null, visibility: 'couple', parent_block_id: null,
     sort_order: h, block_type: 'ceremony', description: null, released_at: null,
   });
   db.event_schedule_blocks.push(block(1, 'Ceremony', 15, 'done'), block(2, 'Cocktails', 17, 'live'), block(3, 'Dinner', 19, 'upcoming'));
-  db.event_floor_plan.push({ event_id: EV, published_at: '2026-10-01T00:00:00Z' });
+  db.event_floor_plan.push({
+    event_id: EV, published_at: '2026-10-01T00:00:00Z', venue_width_m: 24, venue_length_m: 30, stage_x: 50, stage_y: 8, stage_w: 36, stage_h: 10,
+    entrance_enabled: true, entrance_x: 50, entrance_y: 98, entrance_kind: 'door', entrance_depth_m: 2, dance_enabled: true, dance_x: 50, dance_y: 23, dance_w: 26, dance_h: 12,
+  });
   db.coordinator_broadcasts.push({ broadcast_id: `cb-${e}`, event_id: EV, body: 'Dinner is served in the main hall.', created_at: new Date(Date.now() - 3600_000).toISOString(), created_by: HOST });
 }
 
@@ -139,6 +159,13 @@ if (RUSH) {
   const inSixtyDays = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
   Object.assign(invite, { event_date: inSixtyDays, manual_phase: 'rsvp', event_date_precision: 'day', rsvp_ask_config: null, guest_count_locked_at: null });
   Object.assign(db.events.find((r) => r.slug === 'lab-public'), { papic_on: true, papic_guest_capture_early: true, event_date_precision: 'day' });
+  // The day after: yesterday's event, its story out (`editorial`), its program all done.
+  const after = db.events.find((r) => r.slug === 'lab-after');
+  const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+  Object.assign(after, { event_date: yesterday, manual_phase: 'editorial', event_date_precision: 'day', papic_on: true });
+  for (const b of db.event_schedule_blocks) {
+    if (b.event_id === after.event_id) Object.assign(b, { run_state: 'done', start_at: b.start_at.replace(today, yesterday), end_at: b.end_at.replace(today, yesterday), actual_start_at: b.start_at.replace(today, yesterday) });
+  }
   for (const g of db.guests) {
     Object.assign(g, { passed_away: false, ugc_terms_accepted_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', mobile: '09170000000' });
   }
@@ -224,6 +251,37 @@ function keepWrite(method, table, url, raw) {
     else rows.push({ final_ref: null, settled_at: null, ...n });
   }
   return { code: 201, rows: incoming };
+}
+
+/** `public_venue_scene`: the posted room, who sits where (no names), and the pass holder's own table — the function's own shape. */
+function venueScene(a) {
+  const ev = db.events.find((r) => r.slug === a.p_slug);
+  const fp = ev && db.event_floor_plan.find((r) => r.event_id === ev.event_id);
+  if (!fp) return { published: false };
+  const tables = db.event_tables.filter((t) => t.event_id === ev.event_id);
+  const seats = db.event_seat_assignments.filter((r) => r.event_id === ev.event_id);
+  const at = (id) => tables.find((t) => t.table_id === id)?.public_id;
+  const me = a.p_token && db.guests.find((g) => g.event_id === ev.event_id && g.qr_token === a.p_token);
+  const mine = me && seats.find((r) => r.guest_id === me.guest_id);
+  return {
+    published: true,
+    floor: {
+      venueWidthM: fp.venue_width_m, venueLengthM: fp.venue_length_m,
+      stage: { xPct: fp.stage_x, yPct: fp.stage_y, wPct: fp.stage_w, hPct: fp.stage_h },
+      entrance: { enabled: fp.entrance_enabled, xPct: fp.entrance_x, yPct: fp.entrance_y, kind: fp.entrance_kind, depthM: fp.entrance_depth_m },
+      dance: { enabled: fp.dance_enabled, xPct: fp.dance_x, yPct: fp.dance_y, wPct: fp.dance_w, hPct: fp.dance_h },
+    },
+    tables: tables.map((t) => ({ id: t.public_id, type: t.table_type, capacity: t.capacity, xPct: t.x_pos, yPct: t.y_pos, rotationDeg: t.rotation_deg, removedSeats: [], linkGroupId: null })),
+    objects: [], booths: [], signs: [], cocktail: null,
+    occupancy: tables.map((t) => ({ table: t.public_id, seats: seats.filter((r) => r.table_id === t.table_id).map((r) => r.seat_number).sort((x, y) => x - y) })).filter((o) => o.seats.length),
+    receptionDesign: {}, venueSetting: 'banquet_hall', photoVisibility: 'table', photos: [], avatars: [],
+    you: mine
+      ? {
+          table: at(mine.table_id), seatNumber: mine.seat_number, avatarConfig: null,
+          tablemates: seats.filter((r) => r.table_id === mine.table_id).map((r) => ({ name: db.guests.find((g) => g.guest_id === r.guest_id)?.display_name, seatNumber: r.seat_number })),
+        }
+      : null,
+  };
 }
 
 /** `papic_record_guest_capture_and_spend`: one row per shot id, and the event's credits spent once. */
@@ -505,6 +563,10 @@ const server = http.createServer((req, res) => {
         });
       }
       if (RUSH && name === 'papic_record_guest_capture_and_spend') return send(200, await recordShot(a));
+      if (name === 'public_venue_scene') return send(200, venueScene(a));
+      if (RUSH && name === 'papic_event_pool_status') {
+        return send(200, [{ applies: true, guest_count: GUESTS, base_points: 1_000_000, granted_points: 0, total_points: 1_000_000, used_points: rush.spent, remaining_points: 1_000_000 - rush.spent, soft_stop_at: 900_000 }]);
+      }
       if (RUSH && name === 'papic_event_points_remaining') return send(200, 1_000_000);
       if (RUSH && name === 'check_rate_limit') return send(200, [{ allowed: true, remaining: 50, retry_after_secs: 0 }]);
       const fixed = {

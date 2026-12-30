@@ -13,8 +13,9 @@ type Act = (formData: FormData) => void | Promise<void>;
 export type TodayActions = {
   acceptInquiry: Act;
   declineInquiry: Act;
-  confirmLock: Act;
-  rejectLock: Act;
+  /** The two payment answers bring their words back when there is nothing to answer. */
+  confirmLock: (formData: FormData) => void | Promise<unknown>;
+  rejectLock: (formData: FormData) => void | Promise<unknown>;
   agreeLock: Act;
   declineLock: Act;
   agreeDeletion: Act;

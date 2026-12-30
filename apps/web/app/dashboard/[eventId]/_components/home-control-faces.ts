@@ -254,6 +254,8 @@ export type HomeControlInput = {
     door?: string;
     /** "July 2027" — known so far while the day is still open (a month or a year picked); absent = no date at all. */
     month?: string | null;
+    /** The same in the glance tile's room: "Jul 2027" · "Feb or Apr" · "3 months". */
+    monthShort?: string | null;
     /** "Sat 12 Dec" — the day beside the countdown on the event card (drawing 20 Nov 2026); absent = no firm day. */
     short?: string | null;
   };
@@ -1068,6 +1070,15 @@ function monthKnown(i: { eventDate: string | null; precision?: string | null; mo
   return m.length === 1 ? eventDateWords(m[0], 'month') || null : dateMonthsWords(m);
 }
 
+/** What fits a third of a small phone (360 px): the month short, two by name, more by their number. */
+function monthTile(i: { eventDate: string | null; precision?: string | null; months?: readonly string[] | null }): string | null {
+  const m = [...(i.months ?? [])].sort();
+  const short = (iso: string) => eventDateWords(iso, 'month').slice(0, 3);
+  if (!eventDateWords(i.eventDate, i.precision) && m.length > 1) return m.length === 2 ? `${short(m[0]!)} or ${short(m[1]!)}` : `${formatCount(m.length)} months`;
+  const said = monthKnown(i);
+  return said ? said.replace(/^(\p{L}{3})\p{L}+ /u, '$1 ') : null;
+}
+
 export function composeHomeControl(i: {
   eventId: string;
   next: HomeNext;
@@ -1103,7 +1114,7 @@ export function composeHomeControl(i: {
   return {
     eventId: i.eventId,
     next: i.next,
-    countdown: { value: i.days.value, label: i.days.label, days: i.daysN, hasDate, long: longDay(i.eventDate, hasDate), short: cardDay(i.eventDate, hasDate), month: hasDate ? null : monthKnown(i), placeLine: i.venueName?.trim() || null, ...(i.countdownDoor ? { door: i.countdownDoor } : {}) },
+    countdown: { value: i.days.value, label: i.days.label, days: i.daysN, hasDate, long: longDay(i.eventDate, hasDate), short: cardDay(i.eventDate, hasDate), month: hasDate ? null : monthKnown(i), monthShort: hasDate ? null : monthTile(i), placeLine: i.venueName?.trim() || null, ...(i.countdownDoor ? { door: i.countdownDoor } : {}) },
     guests:
       i.needs.guestList === false
         ? null

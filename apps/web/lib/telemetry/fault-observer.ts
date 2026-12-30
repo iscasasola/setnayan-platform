@@ -763,6 +763,10 @@ export function installFaultObserver(win: Win = window as Win): void {
         s.mutatedNearby = true; // a portal: sheet / toast appended to <body>
       });
       bodyMo.observe(doc.body, { childList: true });
+      // 💬 The app's one toast row (`toast-provider.tsx`) sits inside the app, far from the button: a note rising there is
+      //    the answer ("Done is off — …"). 🔒 lib/telemetry/a-note-is-an-answer.test.ts
+      const toasts = doc.querySelector('[data-toasts]');
+      if (toasts) bodyMo.observe(toasts, { childList: true });
       const onScroll = () => {
         s.scrolled = true;
       };

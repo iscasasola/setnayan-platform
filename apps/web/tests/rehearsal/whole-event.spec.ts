@@ -141,6 +141,27 @@ test('one whole event, both sides', async ({ browser }) => {
     thread = new URL(couple.url()).pathname.split('/').pop() ?? '';
     check('the chat with the photographer opens');
   }, [SIGN]);
+  await walk.step(ASK, 'On a computer, before answering, the supplier opens every part of "About this chat"', () => supplier, async (check) => {
+    const small = supplier.viewportSize();
+    await supplier.setViewportSize({ width: 1280, height: 900 });
+    try {
+      for (const part of ['Quote & payments', 'Files & contracts', 'Schedule', 'Full customer profile']) {
+        await open(supplier, '/vendor-dashboard/messages');
+        // On a computer the inbox opens the newest chat beside the list by itself.
+        await supplier.waitForURL((u) => u.pathname.endsWith(`/messages/${thread}`), LONG);
+        await awake(supplier);
+        await button(supplier, 'About this chat').click();
+        await supplier.getByRole('menuitem', { name: part, exact: true }).filter({ visible: true }).first().click();
+        // An unanswered ask sends some of these straight back to the chat; either way it is never the error screen.
+        await supplier.waitForTimeout(5_000);
+        await expect(supplier.getByText('Couldn’t open your shop console'), part).toHaveCount(0);
+        await expect(supplier.getByText(/Elena|Marco/).filter({ visible: true }).first(), part).toBeVisible(LONG);
+        check(`${part} → ${new URL(supplier.url()).pathname.startsWith(client) ? 'the client page' : 'the chat'}`);
+      }
+    } finally {
+      if (small) await supplier.setViewportSize(small);
+    }
+  });
   await walk.step(ASK, 'The supplier sees the ask and accepts it', () => supplier, async (check) => {
     await open(supplier, `/vendor-dashboard/messages/${thread}`);
     const ask = supplier.locator('[data-chat-inquiry-card]:visible').first();

@@ -788,7 +788,7 @@ export default async function CoupleThreadPage({ params, searchParams }: Props) 
   /*
     WHO CLOSED THIS, AND THEREFORE WHAT IT SAYS (owner 2026-09-22). The branch
     below used to end in a bare `else`, so a couple who WITHDREW their own
-    inquiry was told "{vendor} isn't available for your date" and offered
+    inquiry was told "{vendor} declined" and offered
     alternatives. One module decides for both sides — see lib/thread-closing-copy.ts,
     executed by lib/thread-closing-copy.test.ts.
     ⚠ `archived_at` is REQUIRED here: withdrawInquiry writes only that column and

@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchThreadById } from './chat';
+import { routes } from './routes';
 import { CLIENT_IS_NOT_YOURS } from './vendor-duties';
 import { mayChangeClient } from './vendor-role';
 import { refuseLimitedHelper } from './host-gate';
@@ -365,21 +366,19 @@ async function notifyCoupleOfInquiryOutcome(args: {
   threadId: string;
   type: 'inquiry_accepted' | 'inquiry_declined';
   /** Vendor's decline reason (declined only) · surfaced to the couple so the
-   *  "no" crosses the wire. Anonymity preserved — no vendor name with it. */
+   *  "no" crosses the wire. */
   reason?: string | null;
 }): Promise<void> {
   const admin = createAdminClient();
   const accepted = args.type === 'inquiry_accepted';
 
-  let vendorName = 'A supplier';
-  if (accepted) {
-    const { data } = await admin
-      .from('vendor_profiles')
-      .select('business_name')
-      .eq('vendor_profile_id', args.vendorProfileId)
-      .maybeSingle();
-    vendorName = data?.business_name?.trim() || 'A supplier';
-  }
+  // Named on a yes and on a no: the couple asked this shop by name, and may be waiting for several.
+  const { data: shop } = await admin
+    .from('vendor_profiles')
+    .select('business_name')
+    .eq('vendor_profile_id', args.vendorProfileId)
+    .maybeSingle();
+  const vendorName = shop?.business_name?.trim() || 'A supplier';
 
   const { data: members } = await admin
     .from('event_members')
@@ -393,15 +392,14 @@ async function notifyCoupleOfInquiryOutcome(args: {
       type: args.type,
       title: accepted
         ? `${vendorName} accepted your inquiry`
-        : 'A supplier declined your inquiry',
+        : `${vendorName} declined your inquiry`,
       body: accepted
         ? 'Your chat is open — send a message to keep planning together.'
         : args.reason
           ? `Why: “${args.reason}” — browse similar suppliers to keep your options open.`
-          : 'They are not available — browse similar suppliers to keep your options open.',
-      relatedUrl: accepted
-        ? `/dashboard/${args.eventId}/messages/${args.threadId}`
-        : `/dashboard/${args.eventId}/vendors`,
+          : 'Browse similar suppliers to keep your options open.',
+      // The chat, on a no as well: it holds "See similar suppliers" for the service they asked about.
+      relatedUrl: routes.dashboard.messages.detail(args.eventId, args.threadId),
     });
   }
 }

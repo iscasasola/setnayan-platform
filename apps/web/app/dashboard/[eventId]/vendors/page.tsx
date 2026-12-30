@@ -2548,7 +2548,8 @@ export default async function VendorsPage({ params, searchParams }: Props) {
           .map((c) => ({
             child: c,
             options: c.picks
-              .filter((p) => p.total_cost_php != null)
+              // A shop that declined has no quote to fill the build with (the action asks the same).
+              .filter((p) => p.total_cost_php != null && (isBookedStatus(p.raw_status) || enrichmentByVendorId.get(p.vendor_id)?.inquiry_status !== 'declined'))
               .map((p) => ({
                 vendorId: p.vendor_id,
                 name: p.marketplace_business_name ?? p.vendor_name ?? 'Supplier',

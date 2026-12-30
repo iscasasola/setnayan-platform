@@ -128,7 +128,7 @@ test('the shipped decline wording is unchanged, with and without a reason', () =
   });
   assert.equal(
     noReason.sentence,
-    'Liwanag Photo isn’t available for your date. Browse similar suppliers to keep your options open.',
+    'Liwanag Photo declined this inquiry. Browse similar suppliers to keep your options open.',
   );
   assert.equal(
     closingCopy({ inquiry_status: 'declined', archived_at: null }, 'vendor', { counterpartyLabel: 'the couple' })

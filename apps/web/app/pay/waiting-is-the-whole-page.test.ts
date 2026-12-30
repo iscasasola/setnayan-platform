@@ -33,7 +33,7 @@ const SRC = stripComments(PAGE);
 test('one name decides it, built from the proof state and the post-form redirect', () => {
   assert.match(
     SRC,
-    /const waiting = proofSent \|\| \(search\.sent === '1' && !needsBetterProof\)/,
+    /const waiting = Boolean\(other\) \|\| proofSent \|\| \(search\.sent === '1' && !needsBetterProof\)/,
     'the waiting state must cover the redirect arm too, or the page flickers back '
       + 'to "pay now" for the seconds before the proof row is readable',
   );

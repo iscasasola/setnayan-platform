@@ -59,11 +59,12 @@ before(async () => {
 });
 
 /** Minimal thenable query builder — every chained filter returns itself. */
-function stubClient(result: { data: unknown; error: unknown }): SupabaseClient {
+function stubClient(result: { data: unknown; error: unknown }, shops: { data: unknown; error: unknown } = { data: [], error: null }): SupabaseClient {
   const builder: Record<string, unknown> = {};
   for (const m of ['from', 'select', 'eq', 'like', 'in', 'order', 'limit']) {
     builder[m] = () => builder;
   }
+  builder.rpc = () => Promise.resolve(shops);
   builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return builder as unknown as SupabaseClient;
 }
@@ -95,6 +96,12 @@ test('booking fees: a REFUSED read is FEE_ORDERS_UNREADABLE, never []', async ()
   const r = await quiet(() => fees.fetchVendorFeeOrders(stubClient(REFUSED), 'u_1'));
   assert.equal(r, fees.FEE_ORDERS_UNREADABLE);
   assert.notDeepEqual(r, []);
+});
+
+test('booking fees: a refused list of the shop’s fees is not "no fees"; a database that has no such list yet gives the own ones', async () => {
+  const empty = { data: [], error: null };
+  assert.equal(await quiet(() => fees.fetchVendorFeeOrders(stubClient(empty, REFUSED), 'u_1')), fees.FEE_ORDERS_UNREADABLE);
+  assert.deepEqual(await fees.fetchVendorFeeOrders(stubClient(empty, { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }), 'u_1'), []);
 });
 
 test('booking fees: a genuine empty read is [] and counts 0 due', async () => {

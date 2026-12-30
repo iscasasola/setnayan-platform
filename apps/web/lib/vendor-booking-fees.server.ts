@@ -12,6 +12,7 @@ import {
 } from '@/lib/vendor-booking-fees';
 import { bookingFeeNoticeCopy } from '@/lib/booking-fee-disclosure';
 import { logQueryError } from '@/lib/supabase/error-detect';
+import { readInChunks } from '@/lib/read-all-pages';
 import { chargeIdFromBookingFeeLockServiceKey } from '@/lib/booking-fee-lock';
 import { feeOrdersToEmail } from '@/lib/booking-fee-top-up';
 
@@ -42,28 +43,32 @@ export async function fetchVendorFeeOrders(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<OrderRow[] | typeof FEE_ORDERS_UNREADABLE> {
-  const { data, error } = await supabase
-    .from('orders')
-    .select(FEE_ORDER_SELECT)
-    .or(await myFeeOrders(supabase, userId))
-    .like('service_key', VENDOR_BOOKING_FEE_SERVICE_KEY_LIKE)
-    .order('created_at', { ascending: false });
-  if (error) {
-    logQueryError('vendor-booking-fees: own fee orders', error);
+  const [own, shops] = await Promise.all([
+    supabase
+      .from('orders')
+      .select(FEE_ORDER_SELECT)
+      .eq('user_id', userId)
+      .like('service_key', VENDOR_BOOKING_FEE_SERVICE_KEY_LIKE)
+      .order('created_at', { ascending: false }),
+    supabase.rpc('my_shops_fee_order_ids'),
+  ]);
+  // Also the fees of a shop they run without being billed for it (an unpaused Shop Manager): the database says which.
+  // Where it does not know that question yet there are only their own; any other failure is not "no fees".
+  const notYet = shops.error?.code === 'PGRST202' || shops.error?.code === '42883';
+  if (own.error || (shops.error && !notYet)) {
+    logQueryError('vendor-booking-fees: own fee orders', own.error ?? shops.error);
     return FEE_ORDERS_UNREADABLE;
   }
-  return (data ?? []) as OrderRow[];
-}
-
-/**
- * Billed to me, or a fee of a shop I run (`my_shops_fee_order_ids`, the database's answer for the person signed in: the
- * owner and an unpaused Shop Manager). An answer that did not come leaves the caller's own bills, as before.
- */
-async function myFeeOrders(supabase: SupabaseClient, userId: string): Promise<string> {
-  const { data, error } = await supabase.rpc('my_shops_fee_order_ids');
-  if (error) logQueryError('vendor-booking-fees: fees of the shops I run', error);
-  const ids = error ? [] : ((data ?? []) as string[]);
-  return ids.length > 0 ? `user_id.eq.${userId},order_id.in.(${ids.join(',')})` : `user_id.eq.${userId}`;
+  const mine = (own.data ?? []) as OrderRow[];
+  const seen = new Set(mine.map((o) => o.order_id));
+  const others = ((shops.error ? [] : (shops.data ?? [])) as string[]).filter((id) => !seen.has(id));
+  if (others.length === 0) return mine;
+  const rest = await readInChunks<OrderRow>(others, (part) => supabase.from('orders').select(FEE_ORDER_SELECT).in('order_id', part));
+  if (rest.error) {
+    logQueryError('vendor-booking-fees: fees of the shops they run', rest.error);
+    return FEE_ORDERS_UNREADABLE;
+  }
+  return [...mine, ...rest.rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 }
 
 /** Count of the caller's DUE (payable) fee orders — drives the doorway gate. */

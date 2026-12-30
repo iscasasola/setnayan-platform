@@ -315,7 +315,7 @@ export default async function VendorOverviewPage({
     Badges · the setup ROWS here).
   */
   // ⚡ What this shop owes Setnayan and whether the gate holds need only the signed-in id.
-  const feeBillsP = fetchDueFeeBills(supabase, user.id).catch(() => FEE_BILLS_UNREADABLE);
+  const feeBillsP = fetchDueFeeBills(supabase, user.id, vendorProfileId).catch(() => FEE_BILLS_UNREADABLE);
   const feeEnforcedP = resolveFeeEnforcement();
   feeEnforcedP.catch(() => undefined);
   // 🔗 Joined from a couple's link and still waiting for their Approve (audit G3) — said on Today, never silent.

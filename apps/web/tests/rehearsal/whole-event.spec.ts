@@ -4,7 +4,7 @@
  * Owner, 28 Dec 2026: "test all different parts of an event, on how suppliers and clients interact to the dashboard
  * rather than just waiting for the date" · "exclusively for the purpose of being able to test all the features".
  *
- * Five people on five phones (375×812): the couple, a photographer, a coordinator, a guest and one of Setnayan's team. After each thing one of
+ * Six people on six phones (375×812): the couple, a photographer, a caterer, a coordinator, a guest and one of Setnayan's team. After each thing one of
  * them does, the OTHER side's screen is opened to see it. Between chapters `day-jump.sql` moves the event: Planning →
  * Invitation → The Day → the morning after → a month after.
  *
@@ -100,9 +100,9 @@ test('one whole event, both sides', async ({ browser }) => {
   nameWalk({ file: 'whole-steps.json', prefix: 'whole-' });
 
   const walk = new Walk();
-  const contexts = await Promise.all([phone(browser), phone(browser), phone(browser), phone(browser), phone(browser)]);
+  const contexts = await Promise.all(Array.from({ length: 6 }, () => phone(browser)));
   await Promise.all(contexts.map(recordPresses));
-  const [couple, supplier, coordinator, guest, team] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page, Page];
+  const [couple, supplier, coordinator, guest, team, caterer] = (await Promise.all(contexts.map((c) => c.newPage()))) as [Page, Page, Page, Page, Page, Page];
 
   const event = `/dashboard/${E.eventId}`;
   const client = `/vendor-dashboard/clients/${E.eventId}`;
@@ -992,6 +992,69 @@ test('one whole event, both sides', async ({ browser }) => {
     check('the guest list is back');
   }, [ACCESS]);
 
+  // ── G6 · A PACKAGE ──────────────────────────────────────────────────────
+  const PACK = 'G6 · A package';
+  const KITCHEN = E.shops.caterer;
+  let packPage = '';
+  await walk.step(PACK, 'The couple asks to book a shop’s package', () => couple, async (check) => {
+    await open(couple, `/v/${KITCHEN.slug}`);
+    await button(couple, 'Book this package').click();
+    const panel = couple.locator('[role="dialog"][aria-labelledby="lock-package-title"]');
+    await expect(panel).toContainText(E.package.name, LONG);
+    for (const line of E.package.lines) await expect(panel).toContainText(line);
+    check('both lines are in it');
+    await panel.getByRole('button', { name: 'Book this package' }).click();
+    await couple.waitForURL(/\/vendors\/packages\//, LONG);
+    packPage = new URL(couple.url()).pathname;
+    await expect(couple.getByRole('heading', { name: E.package.name }).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(couple.getByText('₱60,000').filter({ visible: true }).first()).toBeVisible(LONG);
+    check('its page opens, at ₱60,000');
+    await expect(button(couple, 'Release this package')).toHaveCount(0);
+    check('it is asked for, not booked');
+  }, [SIGN]);
+  await walk.step(PACK, 'The caterer agrees to it', () => caterer, async (check) => {
+    await signIn(caterer, E.accounts.caterer.email, '/vendor-dashboard');
+    await open(caterer, client);
+    await caterer.locator('[data-ask-without-chat] a:visible').first().click();
+    check('no one has written yet, and the client’s page still says they asked');
+    const yes = caterer.getByRole('button', { name: /^(Agree to this booking|Agree and book)$/ }).filter({ visible: true }).first();
+    await expect(yes).toBeVisible(LONG);
+    await expect(caterer.getByText(/60,000/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('they are asked to agree to ₱60,000');
+    await awake(caterer);
+    await yes.click();
+    await caterer.waitForURL((u) => u.searchParams.has('lock_agree'), LONG);
+    expect(new URL(caterer.url()).searchParams.get('lock_agree')).toBe('ok');
+    check('agreed');
+  });
+  await walk.step(PACK, 'The couple sees it booked, line by line', () => couple, async (check) => {
+    await open(couple, packPage);
+    for (const line of E.package.lines) await expect(couple.getByText(line).filter({ visible: true }).first()).toBeVisible(LONG);
+    await expect(button(couple, 'Release this package')).toBeVisible(LONG);
+    check('booked, with both lines');
+    await button(couple, 'Open thread').click();
+    await couple.waitForURL(/\/messages\/[0-9a-f-]{36}/, LONG);
+    await expect(couple.getByText(KITCHEN.name).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('"Open thread" opens the chat with that shop');
+  });
+  await walk.step(PACK, 'The couple releases it, and the caterer is told', () => couple, async (check) => {
+    await open(couple, packPage);
+    await button(couple, 'Release this package').click();
+    const sure = couple.getByRole('dialog').getByRole('button', { name: /^(Release|Yes)/ }).filter({ visible: true }).first();
+    if (await sure.waitFor({ timeout: 3_000 }).then(() => true, () => false)) await sure.click();
+    await expect(button(couple, 'Release this package')).toBeHidden(LONG);
+    await again(couple);
+    await expect(button(couple, 'Release this package')).toHaveCount(0);
+    check('it is released, and stays so');
+    await open(caterer, '/vendor-dashboard/notifications');
+    await expect(caterer.getByText(`cancelled their booking of your ${E.package.name}`).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('the caterer is told');
+    // Their yes came with a gift, and Home plays it once: let it, so it does not cover the day.
+    await open(couple, event);
+    const gift = couple.locator('[data-gift-surface]:visible');
+    if (await gift.first().waitFor({ timeout: 10_000 }).then(() => true, () => false)) await couple.keyboard.press('Escape');
+  });
+
   // ── H · THE DAY ─────────────────────────────────────────────────────────
   const DAY = 'H · The Day';
   await walk.step(DAY, 'The coordinator checks the guest in at the door', () => coordinator, async (check) => {
@@ -1135,6 +1198,58 @@ test('one whole event, both sides', async ({ browser }) => {
     await expect(supplier.getByText(/Elena|Marco/).filter({ visible: true }).first()).toBeVisible(LONG);
     check('the supplier’s client page');
   }, [SIGN]);
+
+  // ── L2 · A NEW SERVICE CARD ─────────────────────────────────────────────
+  const CARD = 'L2 · A new service card';
+  const cardName = `Same-day album ${run}`;
+  let card = '';
+  await walk.step(CARD, 'The supplier makes a service card', () => supplier, async (check) => {
+    await open(supplier, `/vendor-dashboard/services/new/${SHOP.category}`);
+    const form = supplier.locator('[data-card-form]');
+    const typed = async (row: string, words: string) => {
+      const line = form.locator(`[data-form-row="${row}"]:visible`).first();
+      if (!(await line.locator('input:visible').count())) await line.locator('[data-form-row-pill]').first().click();
+      await line.locator('input:visible').first().fill(words);
+      await line.locator('input:visible').first().press('Enter');
+    };
+    await expect(form.locator('[data-maker-status="warn"]:visible').first()).toContainText('Hidden until', LONG);
+    check('it says what is missing');
+    await typed('title', cardName);
+    await form.locator('[data-maker-gallery] input[type="file"]').first().setInputFiles({ name: 'album.png', mimeType: 'image/png', buffer: picture(1200, 900, [70, 110, 90]) });
+    await button(supplier, 'Looks good').click();
+    await expect(form.locator('input[name="primary_photo_r2_key"]')).toHaveCount(1, LONG);
+    check('its photo is up');
+    await typed('price', '12500');
+    if (!(await form.locator('[data-inclusion-line]').count())) {
+      await button(supplier, 'Add a line').click();
+      const line = form.locator('[data-inclusion-line]').last();
+      if (!(await line.locator('input:visible').count())) await line.locator('[data-form-row-pill]').first().click();
+      await line.locator('input:visible').first().fill('A printed album');
+      await line.locator('input:visible').first().press('Enter');
+    }
+    await expect(form.locator('[data-maker-status="ok"]:visible').first()).toContainText('Ready', LONG);
+    check('"Ready · couples will see it"');
+    await button(supplier, 'Create').click();
+    await supplier.waitForURL((u) => !u.pathname.includes('/services/new/'), LONG);
+    card = lookUp(`SELECT vendor_service_id FROM public.vendor_services WHERE vendor_profile_id = '${SHOP.id}' AND title = '${cardName}' AND is_active`);
+    await expect(supplier.getByText(cardName).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('it is in their list, live');
+  }, [SIGN]);
+  await walk.step(CARD, 'Anyone can see it on the shop’s page', () => guest, async (check) => {
+    await open(guest, `/v/${SHOP.slug}`);
+    const shown = guest.getByText(cardName).filter({ visible: true }).first();
+    await expect(shown).toBeVisible(LONG);
+    await expect(guest.getByText(/12,500/).filter({ visible: true }).first()).toBeVisible(LONG);
+    check('its name and "from ₱12,500"');
+  });
+  await walk.step(CARD, 'The supplier opens it again, and nothing they typed is lost', () => supplier, async (check) => {
+    await open(supplier, `/vendor-dashboard/services/${card}`);
+    const form = supplier.locator('[data-card-form]');
+    await expect(form.locator('input[name="title"]')).toHaveValue(cardName, LONG);
+    await expect(form.locator('input[name="starting_price_php"]').first()).toHaveValue(/^12,?500$/);
+    await expect(form.locator('input[name="primary_photo_r2_key"]')).toHaveCount(1);
+    check('name, price and photo are as they left them');
+  });
 
   // ── M · TWO-STEP SIGN-IN ────────────────────────────────────────────────
   // Last: from here the supplier's sign-in asks for a code. Where clients send money cannot be changed without one.

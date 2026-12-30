@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logQueryError } from '@/lib/supabase/error-detect';
 import { routes } from '@/lib/routes';
 import { emitNotification, type EmitNotificationArgs } from '@/lib/notification-emit';
+import { reportSettledWords } from '@/lib/force-majeure';
 import { holdersOfTheClient } from '@/lib/shop-notice-people';
 
 /**
@@ -78,11 +79,8 @@ export async function emitShopNotice(args: ShopNoticeArgs): Promise<void> {
   }
 }
 
-/**
- * A PROBLEM THE HOSTS REPORTED TO SETNAYAN about one booking: the owner, every live Shop Manager and whoever holds the client
- * are told, once each. The owner's copy is emailed as it always was; everybody else's stays in the app. What it is about is said; what the hosts wrote never is (they read that on the form).
- */
-export async function tellShopOfReport(args: { vendorProfileId: string; eventId: string; about: string | null; except?: string | null }): Promise<void> {
+/** Who in the shop hears about a reported problem: the owner, every live Shop Manager and whoever holds the client. */
+async function readReportPeople(args: { vendorProfileId: string; eventId: string }): Promise<{ owner: string | null; people: Set<string>; eventName: string }> {
   const admin = createAdminClient();
   const [shop, managers, event, holders] = await Promise.all([
     admin.from('vendor_profiles').select('user_id').eq('vendor_profile_id', args.vendorProfileId).maybeSingle(),
@@ -90,10 +88,19 @@ export async function tellShopOfReport(args: { vendorProfileId: string; eventId:
     admin.from('events').select('display_name').eq('event_id', args.eventId).maybeSingle(),
     readClientHolders(admin, args),
   ]);
-  for (const r of [shop, managers, event]) if (r.error) logQueryError('tellShopOfReport', r.error, { vendor_profile_id: args.vendorProfileId, event_id: args.eventId }, 'graceful_degrade');
+  for (const r of [shop, managers, event]) if (r.error) logQueryError('readReportPeople', r.error, { vendor_profile_id: args.vendorProfileId, event_id: args.eventId }, 'graceful_degrade');
   const owner = (shop.data as { user_id: string | null } | null)?.user_id ?? null;
   const people = new Set([owner, ...((managers.data ?? []) as Array<{ user_id: string | null }>).map((m) => m.user_id), ...holders].filter((id): id is string => Boolean(id)));
   const eventName = (event.data as { display_name: string | null } | null)?.display_name?.trim() || 'One of your clients';
+  return { owner, people, eventName };
+}
+
+/**
+ * A PROBLEM THE HOSTS REPORTED TO SETNAYAN about one booking: the owner, every live Shop Manager and whoever holds the client
+ * are told, once each. The owner's copy is emailed as it always was; everybody else's stays in the app. What it is about is said; what the hosts wrote never is (they read that on the form).
+ */
+export async function tellShopOfReport(args: { vendorProfileId: string; eventId: string; about: string | null; except?: string | null }): Promise<void> {
+  const { owner, people, eventName } = await readReportPeople(args);
   for (const userId of people) {
     if (userId === args.except) continue;
     await emitNotification({
@@ -104,6 +111,25 @@ export async function tellShopOfReport(args: { vendorProfileId: string; eventId:
       body: `${args.about ? `${args.about}. ` : ''}They sent it to Setnayan, who looks at it and writes to you if anything is needed. You can talk to them in your chat.`,
       relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
       ...(userId === owner ? {} : { inAppOnly: true }),
+    });
+  }
+}
+
+/**
+ * SETNAYAN SETTLED THAT PROBLEM: the same people of the shop hear how, in the app. `note` is what the hosts read too; the
+ * desk's box says so to whoever writes it (`REPORT_NOTE_IS_READ_BY`).
+ */
+export async function tellShopReportSettled(args: { vendorProfileId: string; eventId: string; outcome: string; note: string | null; except?: string | null }): Promise<void> {
+  const { people, eventName } = await readReportPeople(args);
+  for (const userId of people) {
+    if (userId === args.except) continue;
+    await emitNotification({
+      userId,
+      eventId: args.eventId,
+      type: 'dispute_resolved',
+      ...reportSettledWords({ eventName, outcome: args.outcome, note: args.note }),
+      relatedUrl: routes.vendorDashboard.clients.detail(args.eventId),
+      inAppOnly: true,
     });
   }
 }

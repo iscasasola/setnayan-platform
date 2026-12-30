@@ -479,7 +479,7 @@ export async function loadCollectionsData(
   });
   // 💸 THE OVERDUE TOP-UPS (owner 2026-11-12, booking-fee top-up): an event whose top-up is past its event day and
   // unsettled draws its album greyed — event id → its pay page. A held top-up greys nothing; a failed read greys nothing.
-  const unlistedRead: Promise<Map<string, string>> = fetchDueFeeBills(supabase, userId)
+  const unlistedRead: Promise<Map<string, string>> = fetchDueFeeBills(supabase, userId, vendorId)
     .then((bills) => {
       const out = new Map<string, string>();
       if (bills === FEE_BILLS_UNREADABLE) return out;

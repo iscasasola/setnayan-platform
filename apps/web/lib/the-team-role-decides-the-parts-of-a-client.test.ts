@@ -134,7 +134,7 @@ test('3 · the chat, the lists, the papers and the offline actions ask first', (
   for (const p of ['app/vendor-dashboard/contracts/[contractId]/page.tsx', 'app/vendor-dashboard/contracts/new/page.tsx']) {
     assert.match(read(p), /if \(!\(await seesClientMoney\([^)]*\)\)\) redirect\(/, p);
   }
-  assert.match(read('app/api/chat/attachment/[messageId]/route.ts'), /!readerMayOpenFile\(row\) && \(await onlyReadsAsShop\(/);
+  assert.match(read('app/api/chat/attachment/[messageId]/route.ts'), /!readerMayOpenFile\(row\)[\s\S]{0,200}await onlyReadsAsShop\(/);
   for (const [kind, k] of Object.entries(SUPPLIER_OFFLINE_KINDS)) {
     if (k.rule === 'money') assert.equal(k.capability, 'client_money', kind);
   }

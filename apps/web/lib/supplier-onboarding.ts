@@ -99,7 +99,7 @@ export const OPEN_SHOP_STEP_NAMES = ['Your shop', 'Your account'] as const;
  */
 export const SHOP_ROLES = ['Owner', 'Manager', 'Other'] as const;
 export type ShopRole = (typeof SHOP_ROLES)[number];
-export const SHOP_ROLE_HINT = 'You own the shop either way. This is the title couples see next to your name.';
+export const SHOP_ROLE_HINT = 'You own the shop either way. This is the title hosts see next to your name.';
 /** What a saved title reads back as: Owner / Manager as chips, anything else as Other with its words. */
 export function shopRoleOf(saved: string | null | undefined): { role: ShopRole; other: string } {
   const t = (saved ?? '').trim();

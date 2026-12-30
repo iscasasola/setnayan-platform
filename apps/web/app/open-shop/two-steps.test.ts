@@ -131,7 +131,8 @@ test('4 · "Your role in the shop": Owner · Manager · Other, Owner first — p
   assert.equal(shopRoleTitle('Owner', 'ignored'), 'Owner');
   assert.equal(shopRoleTitle('Other', '  Head florist '), 'Head florist');
   assert.equal(shopRoleTitle('Other', ''), '');
-  assert.equal(SHOP_ROLE_HINT, 'You own the shop either way. This is the title couples see next to your name.');
+  // "hosts", as the line under it says ("…when a host books you") — walkthrough round 6, 30 Dec 2026.
+  assert.equal(SHOP_ROLE_HINT, 'You own the shop either way. This is the title hosts see next to your name.');
   // The chips are the house PillSelector; the title is posted as the shipped field; Other opens one short box.
   assert.match(WIZARD, /<PillSelector<ShopRole>[\s\S]{0,200}options=\{SHOP_ROLES\.map\(/);
   assert.match(WIZARD, /<input type="hidden" name="contact_position" value=\{shopRoleTitle\(role, roleOther\)\} \/>/);
